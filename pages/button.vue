@@ -40,10 +40,20 @@
         UIButton(type="info" disabled) info
         UIButton(type="light" disabled) light
         UIButton(type="dark" disabled) dark
+    h2 loading
+    .container
+        UIButton(loading) default
+        UIButton(type="primary" loading) primary
+        UIButton(type="danger" loading) danger
+        UIButton(type="success" loading) success
+        UIButton(type="warning" loading) warning
+        UIButton(type="info" loading) info
+        UIButton(type="light" loading) light
+        UIButton(type="dark" loading) dark
 </template>
 
 <script lang="ts" setup>
-	import UIButton from '~/components/UIToolkit/UIButton.vue'
+	import UIButton from '~/components/UIToolkit/UIButton/index.vue'
 </script>
 
 <style lang="scss">
