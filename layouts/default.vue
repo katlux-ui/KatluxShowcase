@@ -31,7 +31,15 @@
 				li
 					NuxtLink(to="calendar") Calendar
 				li
-					NuxtLink(to="datetimepicker") Datetimepicker
+					NuxtLink(to="datetimepicker") DatetimePicker
+				li
+					NuxtLink(to="icon") Icon
+				li
+					NuxtLink(to="tooltip") Tooltip
+				li
+					NuxtLink(to="rangeslider") RangeSlider
+				li
+					NuxtLink(to="masktextbox") MaskTextbox
 					
 		main.content
 			slot
