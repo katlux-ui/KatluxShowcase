@@ -1,6 +1,10 @@
-<template>
-  <div>
-    <NuxtRouteAnnouncer />
-    <NuxtWelcome />
-  </div>
+<template lang="pug">
+  div
+    NuxtLayout
+      NuxtLoadingIndicator
+      NuxtPage
+
 </template>
+
+<script lang="ts" setup></script>
+<style lang="scss"></style>

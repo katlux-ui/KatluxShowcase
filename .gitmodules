@@ -1,3 +1,6 @@
+[submodule "UIToolkit"]
+	path = UIToolkit
+	url = git@github.com:toprakcagatay/UIToolkit.git
 [submodule "components/UIToolkit"]
 	path = components/UIToolkit
 	url = git@github.com:toprakcagatay/UIToolkit.git
