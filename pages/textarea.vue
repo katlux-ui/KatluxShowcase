@@ -1,5 +1,5 @@
 <template lang="pug">
-    button(type="primary") Button Click
+	button(type="primary") Button Click
 
 </template>
 

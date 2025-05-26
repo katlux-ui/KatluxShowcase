@@ -1,5 +1,5 @@
 <template lang="pug">
-    h1 UIShowcase
+	h1 UIShowcase
 
 </template>
 <script lang="ts" setup></script>

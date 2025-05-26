@@ -1,8 +1,14 @@
 <template lang="pug">
-    button(type="primary") Button check
+
+
+	UICheckbox(v-model="checkbox1Checked") Checkbox1({{checkbox1Checked}})
+	UICheckbox(disabled) Checkbox1
 
 </template>
 
-<script lang="ts" setup></script>
+<script lang="ts" setup>
+	import UICheckbox from '~/components/UIToolkit/UICheckbox/index.vue'
+	const checkbox1Checked = ref(false)
+</script>
 
 <style lang="sass"></style>

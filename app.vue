@@ -1,8 +1,8 @@
 <template lang="pug">
-  div
-    NuxtLayout
-      NuxtLoadingIndicator
-      NuxtPage
+div
+	NuxtLayout
+		NuxtLoadingIndicator
+		NuxtPage
 
 </template>
 

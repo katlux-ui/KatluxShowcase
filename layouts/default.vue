@@ -1,27 +1,42 @@
 <template lang="pug">
-    .layout
-        header
-            menu
-                li
-                    a(href="/") Home
-                li
-                    a(href="/about") About
-        aside
-            ul
-                li
-                    NuxtLink(to="button") Button
-                li
-                    NuxtLink(to="checkbox") Checkbox
-                li
-                    NuxtLink(to="radio") Radiobox
-                li
-                    NuxtLink(to="textbox") Textbox
-                li
-                    NuxtLink(to="textarea") Textarea
-        main.content
-            slot
-        footer
-            p UIShowcase
+	.layout
+		header
+			menu
+				li
+					a(href="/") Home
+				li
+					a(href="/about") About
+		aside
+			ul
+				li
+					NuxtLink(to="button") Button
+				li
+					NuxtLink(to="checkbox") Checkbox
+				li
+					NuxtLink(to="radiobox") Radiobox
+				li
+					NuxtLink(to="textbox") Textbox
+				li
+					NuxtLink(to="textarea") Textarea
+				li
+					NuxtLink(to="popup") Popup
+				li
+					NuxtLink(to="datatable") Datatable
+				li
+					NuxtLink(to="tabs") Tabs
+				li
+					NuxtLink(to="panel") Panel
+				li
+					NuxtLink(to="contextmenu") ContextMenu
+				li
+					NuxtLink(to="calendar") Calendar
+				li
+					NuxtLink(to="datetimepicker") Datetimepicker
+					
+		main.content
+			slot
+		footer
+			p UIShowcase
 </template>
 <script lang="ts" setup></script>
 <style lang="scss">
