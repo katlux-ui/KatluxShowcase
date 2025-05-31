@@ -7,7 +7,7 @@
 </template>
 
 <script lang="ts" setup>
-	import UICheckbox from '~/components/UIToolkit/UICheckbox/index.vue'
+	import UICheckbox from '~/components/UIToolkit/form-elements/UICheckbox/index.vue'
 	const checkbox1Checked = ref(false)
 </script>
 

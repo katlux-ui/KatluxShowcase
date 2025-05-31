@@ -53,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-	import UIButton from '~/components/UIToolkit/UIButton/index.vue'
+	import UIButton from '~/components/UIToolkit/form-elements/UIButton/index.vue'
 </script>
 
 <style lang="scss">
