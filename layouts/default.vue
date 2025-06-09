@@ -7,55 +7,56 @@
 				li
 					a(href="/about") About
 		aside
+			
 			ul
 				li Form Elements
 					ul
 						li
-							NuxtLink(to="/components/form-elements/button") Button
+							UIButton(@click="navigateToComponent('form-elements/button')") Button
 						li
-							NuxtLink(to="/components/form-elements/checkbox") Checkbox
+							UIButton(@click="navigateToComponent('form-elements/checkbox')") Checkbox
 						li
-							NuxtLink(to="/components/form-elements/radiobox") Radiobox
+							UIButton(@click="navigateToComponent('form-elements/radiobox')") Radiobox
 						li
-							NuxtLink(to="/components/form-elements/textbox") Textbox
+							UIButton(@click="navigateToComponent('form-elements/textbox')") Textbox
 						li
-							NuxtLink(to="/components/form-elements/textarea") Textarea
+							UIButton(@click="navigateToComponent('form-elements/textarea')") Textarea
 						li
-							NuxtLink(to="/components/form-elements/rangeslider") RangeSlider
+							UIButton(@click="navigateToComponent('form-elements/rangeslider')") RangeSlider
 						li
-							NuxtLink(to="/components/form-elements/dropdown") Dropdown
+							UIButton(@click="navigateToComponent('form-elements/dropdown')") Dropdown
 						li
-							NuxtLink(to="/components/form-elements/masktextbox") MaskTextbox
+							UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
 						li
-							NuxtLink(to="/components/form-elements/datetimepicker") DatetimePicker
+							UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
 						li
-							NuxtLink(to="/components/form-elements/calendar") Calendar
+							UIButton(@click="navigateToComponent('form-elements/calendar')") Calendar
 				li Presentation
 					ul 
 						li
-							NuxtLink(to="/components/presentation/popup") Popup
+							UIButton(@click="navigateToComponent('presentation/popup')") Popup
 						li
-							NuxtLink(to="/components/presentation/datatable") Datatable
+							UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
 						li
-							NuxtLink(to="/components/presentation/tabs") Tabs
+							UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
 						li
-							NuxtLink(to="/components/presentation/panel") Panel
+							UIButton(@click="navigateToComponent('presentation/panel')") Panel
 						li
-							NuxtLink(to="/components/presentation/accordion") Accordion
+							UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
 						li
-							NuxtLink(to="/components/presentation/alert") Alert
+							UIButton(@click="navigateToComponent('presentation/alert')") Alert
 				li Others
 					ul
 						li
-							NuxtLink(to="/components/others/contextmenu") ContextMenu
+							UIButton(@click="navigateToComponent('others/contextmenu')") ContextMenu
 						li
-							NuxtLink(to="/components/others/icon") Icon
+							UIButton(@click="navigateToComponent('others/icon')") Icon
 						li
-							NuxtLink(to="/components/others/tooltip") Tooltip
+							UIButton(@click="navigateToComponent('others/tooltip')") Tooltip
 				li Directives
 					ul
 						li
-							NuxtLink(to="/directives/validation/") Validation
+							UIButton(@click="navigateToComponent('directives/validation/')") Validation
 
 					
 		main.content
@@ -63,7 +64,12 @@
 		footer
 			p UIShowcase
 </template>
-<script lang="ts" setup></script>
+<script lang="ts" setup>
+	import UIButton from '@/components/UIToolkit/form-elements/UIButton/index.vue'
+	function navigateToComponent(component: string) {
+		navigateTo(`/components/${component}`)
+	}
+</script>
 <style lang="scss">
 	body {
 		margin: 0px;
