@@ -13,9 +13,11 @@ export default defineNuxtConfig({
 	  preprocessorOptions: {
 		scss: {
 		  additionalData: `
-		  @use "@/components/UIToolkit/assets/scss/colors.scss" as *;
-		  @use "@/components/UIToolkit/assets/scss/variables.scss" as *;
-		  @use "@/components/UIToolkit/assets/scss/mixins.scss" as *;
+		  @use "@/components/UIToolkit/assets/scss/UIStyles/colors" as *;
+		  @use "@/components/UIToolkit/assets/scss/UIStyles/variables" as *;
+		  @use "@/components/UIToolkit/assets/scss/UIStyles/index" as *;
+		  @use "@/components/UIToolkit/assets/scss/index" as *;
+		  @use "@/assets/scss/index.scss" as *;
 		  `,
 		},
 	  },

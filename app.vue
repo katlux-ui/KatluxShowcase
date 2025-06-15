@@ -7,4 +7,6 @@ div
 </template>
 
 <script lang="ts" setup></script>
-<style lang="scss"></style>
+<style lang="scss">
+	@use '/assets/scss/index.scss';
+</style>
