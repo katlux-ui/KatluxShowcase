@@ -1,5 +1,5 @@
 <template lang="pug">
-	UIGrid(direction="row")
+	UIGrid
 		UIPanel content1asdasdasdasd
 		UIPanel content1asdasd
 		UIPanel content1sdasdasd

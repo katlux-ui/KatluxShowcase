@@ -8,57 +8,36 @@
 					a(href="/about") About
 		aside
 			
-			ul
-				li Form Elements
-					ul
-						li
-							UIButton(@click="navigateToComponent('form-elements/button')") Button
-						li
-							UIButton(@click="navigateToComponent('form-elements/checkbox')") Checkbox
-						li
-							UIButton(@click="navigateToComponent('form-elements/radiobox')") Radiobox
-						li
-							UIButton(@click="navigateToComponent('form-elements/textbox')") Textbox
-						li
-							UIButton(@click="navigateToComponent('form-elements/textarea')") Textarea
-						li
-							UIButton(@click="navigateToComponent('form-elements/rangeslider')") RangeSlider
-						li
-							UIButton(@click="navigateToComponent('form-elements/dropdown')") Dropdown
-						li
-							UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
-						li
-							UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
-						li
-							UIButton(@click="navigateToComponent('form-elements/calendar')") Calendar
-				li Presentation
-					ul 
-						li
-							UIButton(@click="navigateToComponent('presentation/popup')") Popup
-						li
-							UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
-						li
-							UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
-						li
-							UIButton(@click="navigateToComponent('presentation/panel')") Panel
-						li
-							UIButton(@click="navigateToComponent('presentation/grid')") Grid
-						li
-							UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
-						li
-							UIButton(@click="navigateToComponent('presentation/alert')") Alert
-				li Others
-					ul
-						li
-							UIButton(@click="navigateToComponent('others/contextmenu')") ContextMenu
-						li
-							UIButton(@click="navigateToComponent('others/icon')") Icon
-						li
-							UIButton(@click="navigateToComponent('others/tooltip')") Tooltip
-				li Directives
-					ul
-						li
-							UIButton(@click="navigateToComponent('directives/validation/')") Validation
+			UIGrid(direction="column")
+				h6 Form Elements
+				UIGrid(direction="column")
+					UIButton(@click="navigateToComponent('form-elements/button')") Button
+					UIButton(@click="navigateToComponent('form-elements/checkbox')") Checkbox
+					UIButton(@click="navigateToComponent('form-elements/radiobox')") Radiobox
+					UIButton(@click="navigateToComponent('form-elements/textbox')") Textbox
+					UIButton(@click="navigateToComponent('form-elements/textarea')") Textarea
+					UIButton(@click="navigateToComponent('form-elements/rangeslider')") RangeSlider
+					UIButton(@click="navigateToComponent('form-elements/dropdown')") Dropdown
+					UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
+					UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
+					UIButton(@click="navigateToComponent('form-elements/calendar')") Calendar
+				h6 Presentation
+				UIGrid(direction="column")
+					UIButton(@click="navigateToComponent('presentation/popup')") Popup
+					UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
+					UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
+					UIButton(@click="navigateToComponent('presentation/panel')") Panel
+					UIButton(@click="navigateToComponent('presentation/grid')") Grid
+					UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
+					UIButton(@click="navigateToComponent('presentation/alert')") Alert
+				h6 Others
+				UIGrid(direction="column")
+					UIButton(@click="navigateToComponent('others/contextmenu')") ContextMenu
+					UIButton(@click="navigateToComponent('others/icon')") Icon
+					UIButton(@click="navigateToComponent('others/tooltip')") Tooltip
+				h6 Directives
+				UIGrid(direction="column")
+					UIButton(@click="navigateToComponent('directives/validation/')") Validation
 
 					
 		main.content
@@ -68,6 +47,7 @@
 </template>
 <script lang="ts" setup>
 	import UIButton from '@/components/UIToolkit/form-elements/UIButton/index.vue'
+	import UIGrid from '@/components/UIToolkit/presentation/UIGrid/index.vue'
 	function navigateToComponent(component: string) {
 		navigateTo(`/components/${component}`)
 	}
