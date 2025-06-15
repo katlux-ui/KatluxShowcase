@@ -42,6 +42,8 @@
 						li
 							UIButton(@click="navigateToComponent('presentation/panel')") Panel
 						li
+							UIButton(@click="navigateToComponent('presentation/grid')") Grid
+						li
 							UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
 						li
 							UIButton(@click="navigateToComponent('presentation/alert')") Alert
@@ -124,6 +126,8 @@
 		}
 		main {
 			padding: 20px;
+			max-width: calc(100% - 200px);
+			box-sizing: border-box;
 		}
 		footer {
 			min-width: 100%;
