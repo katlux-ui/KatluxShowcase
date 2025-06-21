@@ -8,9 +8,9 @@
 					a(href="/about") About
 		aside
 			
-			UIGrid(direction="column")
+			UIGrid(direction="column" align="stretch")
 				h6 Form Elements
-				UIGrid(direction="column")
+				UIGrid(direction="column" align="stretch")
 					UIButton(@click="navigateToComponent('form-elements/button')") Button
 					UIButton(@click="navigateToComponent('form-elements/checkbox')") Checkbox
 					UIButton(@click="navigateToComponent('form-elements/radiobox')") Radiobox
@@ -21,8 +21,11 @@
 					UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
 					UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
 					UIButton(@click="navigateToComponent('form-elements/calendar')") Calendar
+					UIButton(@click="navigateToComponent('form-elements/three')") Three
+					UIButton(@click="navigateToComponent('form-elements/searchtree')") Searchtree
+					UIButton(@click="navigateToComponent('form-elements/searchtreedropdown')") Searchtreedropdown
 				h6 Presentation
-				UIGrid(direction="column")
+				UIGrid(direction="column" align="stretch")
 					UIButton(@click="navigateToComponent('presentation/popup')") Popup
 					UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
 					UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
@@ -31,12 +34,12 @@
 					UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
 					UIButton(@click="navigateToComponent('presentation/alert')") Alert
 				h6 Others
-				UIGrid(direction="column")
+				UIGrid(direction="column" align="stretch")
 					UIButton(@click="navigateToComponent('others/contextmenu')") ContextMenu
 					UIButton(@click="navigateToComponent('others/icon')") Icon
 					UIButton(@click="navigateToComponent('others/tooltip')") Tooltip
 				h6 Directives
-				UIGrid(direction="column")
+				UIGrid(direction="column" align="stretch")
 					UIButton(@click="navigateToComponent('directives/validation/')") Validation
 
 					

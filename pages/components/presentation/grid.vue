@@ -1,5 +1,5 @@
 <template lang="pug">
-	UIGrid
+	UIGrid(:flex-child="true" align="strech")
 		UIPanel content1asdasdasdasd
 		UIPanel content1asdasd
 		UIPanel content1sdasdasd
