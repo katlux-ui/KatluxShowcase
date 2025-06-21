@@ -1,6 +1,14 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-05-15',
+  components: [
+	{
+		path: '~/components/UIToolkit',
+		pathPrefix: false,
+		extensions: ['vue'],
+		global: true
+	  },
+  ],
   devtools: { enabled: true },
   modules: [
 	'@nuxt/eslint',
@@ -23,4 +31,10 @@ export default defineNuxtConfig({
 	  },
 	},
   },
+  nitro: {
+    compressPublicAssets: {
+      gzip: true,
+      brotli: true, // Also enable Brotli for even better compression
+    },
+  }
 })

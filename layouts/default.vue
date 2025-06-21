@@ -26,7 +26,7 @@
 					UIButton(@click="navigateToComponent('form-elements/searchtreedropdown')") Searchtreedropdown
 				h6 Presentation
 				UIGrid(direction="column" align="stretch")
-					UIButton(@click="navigateToComponent('presentation/popup')") Popup
+					UIButton(@click="navigateToComponent('presentation/modal')") Modal
 					UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
 					UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
 					UIButton(@click="navigateToComponent('presentation/panel')") Panel
@@ -49,8 +49,6 @@
 			p UIShowcase
 </template>
 <script lang="ts" setup>
-	import UIButton from '@/components/UIToolkit/form-elements/UIButton/index.vue'
-	import UIGrid from '@/components/UIToolkit/presentation/UIGrid/index.vue'
 	function navigateToComponent(component: string) {
 		navigateTo(`/components/${component}`)
 	}

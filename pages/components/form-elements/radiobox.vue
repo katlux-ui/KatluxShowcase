@@ -10,8 +10,6 @@
 </template>
 
 <script lang="ts" setup>
-	import UIRadiobox from '~/components/UIToolkit/form-elements/UIRadiobox/index.vue'
-
 	const radioModel = ref()
 </script>
 

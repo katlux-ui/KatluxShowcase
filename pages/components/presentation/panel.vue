@@ -3,8 +3,6 @@
 
 </template>
 
-<script lang="ts" setup>
-	import UIPanel from '~/components/UIToolkit/presentation/UIPanel/index.vue'
-</script>
+<script lang="ts" setup></script>
 
 <style lang="sass"></style>

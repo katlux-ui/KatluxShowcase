@@ -10,9 +10,6 @@
 
 </template>
 
-<script lang="ts" setup>
-	import Accordion from '@/components/UIToolkit/presentation/UIAccordion/index.vue'
-	import AccordionItem from '@/components/UIToolkit/presentation/UIAccordion/accordion-item.vue'
-</script>
+<script lang="ts" setup></script>
 
 <style lang="sass"></style>

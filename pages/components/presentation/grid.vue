@@ -20,10 +20,6 @@
 
 </template>
 
-<script lang="ts" setup>
-	import UIGrid from '~/components/UIToolkit/presentation/UIGrid/index.vue'
-	import UIPanel from '~/components/UIToolkit/presentation/UIPanel/index.vue'
-	import UIButton from '~/components/UIToolkit/form-elements/UIButton/index.vue'
-</script>
+<script lang="ts" setup></script>
 
 <style lang="sass"></style>
