@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import svgLoader from 'vite-svg-loader'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-05-15',
   components: [
@@ -17,6 +19,7 @@ export default defineNuxtConfig({
 	'@nuxtjs/google-fonts',
   ],
   vite: {
+    plugins: [svgLoader()],
 	css: {
 	  preprocessorOptions: {
 		scss: {

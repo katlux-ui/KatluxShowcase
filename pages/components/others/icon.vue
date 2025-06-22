@@ -1,8 +1,19 @@
 <template lang="pug">
-	button(type="primary") Button Click
 
+	// Example usages of UIIcon
+
+	UIIcon(iconname="close" width=30, height=30).colorRed
+	UIIcon(iconname="search" width=30, height=30).colorRed
+	UIIcon(iconname="chevron" width=30, height=30).colorRed
 </template>
 
-<script lang="ts" setup></script>
+<script lang="ts" setup>
+	import _UIIcon from '@/components/UIToolkit/others/UIIcon/UIIcon.global.vue'
+	// Register UIIcon for use in the template
+</script>
 
-<style lang="sass"></style>
+<style lang="scss">
+	.colorRed {
+		color: #ff0000;
+	}
+</style>
