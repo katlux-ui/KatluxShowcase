@@ -1,5 +1,6 @@
 <template lang="pug">
-	button(type="primary") Button Click
+	UIPanel
+		UITextarea(placeholder="placeholder")
 
 </template>
 
