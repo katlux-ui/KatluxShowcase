@@ -1,5 +1,7 @@
 <template lang="pug">
-	UITextbox(v-model="text" placeholder="name")
+	UIPanel
+		template(#header) UITextbox examples
+		UITextbox(v-model="text" placeholder="name" showClear)
 
 </template>
 
