@@ -1,6 +1,6 @@
 <template lang="pug">
-	button(type="primary") Button Click
-
+	UIPanel
+		UICalendar(view="month" :viewCount="3")
 </template>
 
 <script lang="ts" setup></script>

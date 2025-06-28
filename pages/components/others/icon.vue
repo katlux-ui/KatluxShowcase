@@ -5,6 +5,7 @@
 	UIIcon(iconname="close" width=30 height=30).colorRed
 	UIIcon(iconname="search" width=30 height=30).hover
 	UIIcon(iconname="chevron" width=30 height=30)
+	UIIcon(iconname="chevron" width=30 height=30 rotate="45")
 	UIIcon(iconname="calendar" width="32" height="32").calendar-blue-pink
 </template>
 
