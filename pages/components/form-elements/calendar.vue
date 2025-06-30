@@ -1,7 +1,7 @@
 <template lang="pug">
 	UIPanel
 		h3 Calendar with Marked Days
-		UICalendar(view="month" :viewCount="3" :markedDays="markedDays")
+		UICalendar(view="month" :viewCount="12" day="2026-06-12" selectedDay="2025-06-12" :markedDays="markedDays" )
 		
 		h4 Example Marked Days:
 		ul
