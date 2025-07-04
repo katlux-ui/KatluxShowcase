@@ -1,7 +1,7 @@
 <template lang="pug">
 	UIPanel
 		h3 Calendar with Marked Days
-		UICalendar(view="month" :viewCount="12" day="2026-06-12" selectedDay="2025-06-12" :markedDays="markedDays" )
+		UICalendar(view="month" :viewCount="12" day="2025-06-12" selectedDay="2025-06-12" :markedDays="markedDays" )
 		
 		h4 Example Marked Days:
 		ul
@@ -13,8 +13,100 @@
 <script lang="ts" setup>
 	import { ref } from 'vue'
 
-	// Example marked days for current month (June 2025)
-	const markedDays = ref([
+	import type { MarkedDay } from '~/components/UIToolkit/presentation/UICalendar/types'
+
+	const markedDays = ref<MarkedDay[]>([
+		{
+			date: '2025-05-03',
+			type: 'default',
+			label: 'Saturday Off',
+			dayStyle: { isOffday: true },
+			description: 'Weekend offday',
+		},
+		{
+			date: '2025-05-06',
+			type: 'success',
+			label: 'Bold Day',
+			dayStyle: { isBold: true },
+			description: 'A special bolded day',
+		},
+		{
+			date: '2025-05-04',
+			type: 'default',
+			label: 'Sunday Off',
+			dayStyle: { isOffday: true },
+			description: 'Weekend offday',
+		},
+		{
+			date: '2025-05-05',
+			type: 'default',
+			label: 'First Monday Disabled',
+			dayStyle: { isDisabled: true },
+			description: 'First Monday of May is disabled',
+		},
+		{
+			date: '2025-06-01',
+			type: 'default',
+			label: 'Sunday Off',
+			dayStyle: { isOffday: true },
+			description: 'Weekend offday',
+		},
+		{
+			date: '2025-06-02',
+			type: 'default',
+			label: 'First Monday Disabled',
+			dayStyle: { isDisabled: true },
+			description: 'First Monday of June is disabled',
+		},
+		{
+			date: '2025-06-07',
+			type: 'default',
+			label: 'Saturday Off',
+			dayStyle: { isOffday: true },
+			description: 'Weekend offday',
+		},
+		{
+			date: '2025-06-08',
+			type: 'default',
+			label: 'Sunday Off',
+			dayStyle: { isOffday: true },
+			description: 'Weekend offday',
+		},
+		{
+			date: '2025-06-11',
+			type: 'primary',
+			label: 'Circle Day',
+			dayStyle: { isCircled: true },
+			description: 'Special circled day in June',
+		},
+		{
+			date: '2025-07-05',
+			type: 'default',
+			label: 'Saturday Off',
+			dayStyle: { isOffday: true },
+			description: 'Weekend offday',
+		},
+		{
+			date: '2025-07-06',
+			type: 'default',
+			label: 'Sunday Off',
+			dayStyle: { isOffday: true },
+			description: 'Weekend offday',
+		},
+		{
+			date: '2025-07-07',
+			type: 'default',
+			label: 'First Monday Disabled',
+			dayStyle: { isDisabled: true },
+			description: 'First Monday of July is disabled',
+		},
+		{
+			date: '2025-07-04',
+			type: 'success',
+			label: 'Independence Day',
+			dayStyle: { isUnderlined: true },
+			description: '4th of July, underlined for emphasis',
+		},
 		{
 			date: '2025-05-03',
 			type: 'primary',

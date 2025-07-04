@@ -20,12 +20,12 @@
 					UIButton(@click="navigateToComponent('form-elements/dropdown')") Dropdown
 					UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
 					UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
-					UIButton(@click="navigateToComponent('form-elements/calendar')") Calendar
 					UIButton(@click="navigateToComponent('form-elements/three')") Three
 					UIButton(@click="navigateToComponent('form-elements/searchtree')") Searchtree
 					UIButton(@click="navigateToComponent('form-elements/searchtreedropdown')") Searchtreedropdown
 				h6 Presentation
 				UIGrid(direction="column" align="stretch")
+					UIButton(@click="navigateToComponent('presentation/calendar')") Calendar
 					UIButton(@click="navigateToComponent('presentation/modal')") Modal
 					UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
 					UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
