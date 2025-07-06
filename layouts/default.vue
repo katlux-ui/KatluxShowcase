@@ -76,6 +76,7 @@
 			min-width: 100%;
 			background-color: $background-color-dark;
 			padding: 10px;
+			box-sizing: border-box;
 			menu {
 				list-style-type: none;
 				padding: 0px;
