@@ -1,7 +1,7 @@
 <template lang="pug">
 	UIPanel
 		h3 Calendar with Marked Days
-		UICalendar(view="month" :viewCount="12" day="2025-06-12" selectedDay="2025-06-12" :markedDays="markedDays" )
+		UICalendar(view="month" :viewCount="12" day="2025-06-12" selectedDay="2025-06-12" :definedDays="definedDays" :markedDays="markedDays" )
 		
 		h4 Example Marked Days:
 		ul
@@ -13,29 +13,58 @@
 <script lang="ts" setup>
 	import { ref } from 'vue'
 
-	import type { MarkedDay } from '~/components/UIToolkit/presentation/UICalendar/types'
+	import type {
+		MarkedDay,
+		DefinedDay,
+		RecurringDate,
+	} from '~/components/UIToolkit/presentation/UICalendar/types'
 
-	const markedDays = ref<MarkedDay[]>([
+	const recurringDateWeekend: RecurringDate = {
+		startDate: '2025-01-01',
+		endDate: '2025-12-31',
+		recurringRules: [
+			{
+				unit: 'month',
+				daysOfWeek: [0, 6], // weekend
+				//unitOccurrenceCount: 1, // once in every month
+				occuranceStartIndex: 0, // from first
+				//matchingDayStyle: { isUnderlined: true },
+			},
+		],
+	}
+
+	const lastWorkingDayOfMonth: RecurringDate = {
+		startDate: '2025-01-01',
+		endDate: '2025-12-31',
+		recurringRules: [
+			{
+				unit: 'month',
+				unitOccurrenceCount: 2, // once in every month
+				occuranceStartIndex: 0, // from first
+				reverse: true,
+				daysOfWeek: [1, 2, 3, 4, 5],
+				//matchingDayStyle: { isOffday: true },
+			},
+		],
+	}
+
+	const definedDays: DefinedDay[] = [
 		{
-			date: '2025-05-03',
-			type: 'default',
-			label: 'Saturday Off',
+			date: recurringDateWeekend,
 			dayStyle: { isOffday: true },
-			description: 'Weekend offday',
 		},
+		{
+			date: lastWorkingDayOfMonth,
+			dayStyle: { isUnderlined: true },
+		},
+	]
+	const markedDays = ref<MarkedDay[]>([
 		{
 			date: '2025-05-06',
 			type: 'success',
 			label: 'Bold Day',
 			dayStyle: { isBold: true },
 			description: 'A special bolded day',
-		},
-		{
-			date: '2025-05-04',
-			type: 'default',
-			label: 'Sunday Off',
-			dayStyle: { isOffday: true },
-			description: 'Weekend offday',
 		},
 		{
 			date: '2025-05-05',
@@ -45,13 +74,6 @@
 			description: 'First Monday of May is disabled',
 		},
 		{
-			date: '2025-06-01',
-			type: 'default',
-			label: 'Sunday Off',
-			dayStyle: { isOffday: true },
-			description: 'Weekend offday',
-		},
-		{
 			date: '2025-06-02',
 			type: 'default',
 			label: 'First Monday Disabled',
@@ -59,39 +81,11 @@
 			description: 'First Monday of June is disabled',
 		},
 		{
-			date: '2025-06-07',
-			type: 'default',
-			label: 'Saturday Off',
-			dayStyle: { isOffday: true },
-			description: 'Weekend offday',
-		},
-		{
-			date: '2025-06-08',
-			type: 'default',
-			label: 'Sunday Off',
-			dayStyle: { isOffday: true },
-			description: 'Weekend offday',
-		},
-		{
 			date: '2025-06-11',
 			type: 'primary',
 			label: 'Circle Day',
 			dayStyle: { isCircled: true },
 			description: 'Special circled day in June',
-		},
-		{
-			date: '2025-07-05',
-			type: 'default',
-			label: 'Saturday Off',
-			dayStyle: { isOffday: true },
-			description: 'Weekend offday',
-		},
-		{
-			date: '2025-07-06',
-			type: 'default',
-			label: 'Sunday Off',
-			dayStyle: { isOffday: true },
-			description: 'Weekend offday',
 		},
 		{
 			date: '2025-07-07',
@@ -104,7 +98,6 @@
 			date: '2025-07-04',
 			type: 'success',
 			label: 'Independence Day',
-			dayStyle: { isUnderlined: true },
 			description: '4th of July, underlined for emphasis',
 		},
 		{
@@ -224,7 +217,7 @@
 	])
 
 	// Expose markedDays to template
-	defineExpose({ markedDays })
+	//defineExpose({ markedDays })
 </script>
 
 <style lang="scss">
