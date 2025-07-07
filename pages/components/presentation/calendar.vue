@@ -39,10 +39,10 @@
 		recurringRules: [
 			{
 				unit: 'month',
-				unitOccurrenceCount: 2, // once in every month
+				unitOccurrenceCount: 4, // occur two times
 				occuranceStartIndex: 0, // from first
 				reverse: true,
-				daysOfWeek: [1, 2, 3, 4, 5],
+				daysOfWeek: [1, 5],
 				//matchingDayStyle: { isOffday: true },
 			},
 		],
