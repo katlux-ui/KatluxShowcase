@@ -2,12 +2,7 @@
 	UIPanel
 		h3 Calendar with Marked Days
 		UICalendar(view="month" :viewCount="12" day="2025-06-12" selectedDay="2025-06-12" :definedDays="_definedDays" :markedDays="_markedDays" )
-		
-		h4 Example Marked Days:
-		ul
-			li(v-for="day in markedDays" :key="day.date") 
-				strong {{new Date(day.date).toLocaleDateString()}}: 
-				| {{day.label}} ({{day.type}})
+
 </template>
 
 <script lang="ts" setup>
@@ -25,7 +20,7 @@
 		recurringRules: [
 			{
 				unit: 'month',
-				daysOfWeek: ['Sat', 'Sun'], // weekend
+				daysOfWeek: ['Thu', 'Tue', 'Sat'], // weekend
 				//unitOccurrenceLimit: 1, // once in every month
 				unitOccuranceStartIndex: 0, // from first
 				//matchingDayStyle: { isUnderlined: true },
@@ -67,7 +62,7 @@
 				recurringRules: [
 					{
 						unit: 'year',
-						daysOfYear: { month: 6, day: 14 },
+						daysOfYear: [{ month: 6, day: 14 }],
 					},
 				],
 			},
