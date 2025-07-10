@@ -1,7 +1,7 @@
 <template lang="pug">
 	UIPanel
 		h3 Calendar with Marked Days
-		UICalendar(view="month" :viewCount="12" day="2025-06-12" selectedDay="2025-06-12" :definedDays="definedDays" :markedDays="markedDays" )
+		UICalendar(view="month" :viewCount="12" day="2025-06-12" selectedDay="2025-06-12" :definedDays="_definedDays" :markedDays="_markedDays" )
 		
 		h4 Example Marked Days:
 		ul
@@ -25,9 +25,9 @@
 		recurringRules: [
 			{
 				unit: 'month',
-				daysOfWeek: [0, 6], // weekend
-				//unitOccurrenceCount: 1, // once in every month
-				occuranceStartIndex: 0, // from first
+				daysOfWeek: ['Sat', 'Sun'], // weekend
+				//unitOccurrenceLimit: 1, // once in every month
+				unitOccuranceStartIndex: 0, // from first
 				//matchingDayStyle: { isUnderlined: true },
 			},
 		],
@@ -39,180 +39,34 @@
 		recurringRules: [
 			{
 				unit: 'month',
-				unitOccurrenceCount: 4, // occur two times
-				occuranceStartIndex: 0, // from first
+				unitOccurrenceLimit: 2, // occur two times
+				unitOccuranceStartIndex: 0, // from first
 				reverse: true,
-				daysOfWeek: [1, 5],
-				//matchingDayStyle: { isOffday: true },
+				daysOfWeek: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+				//matchingDayStyle: { isOffday: false },
 			},
 		],
 	}
 
-	const definedDays: DefinedDay[] = [
+	const _definedDays: DefinedDay[] = [
 		{
 			date: recurringDateWeekend,
 			dayStyle: { isOffday: true },
 		},
+	]
+	const _markedDays = ref<MarkedDay[]>([
 		{
 			date: lastWorkingDayOfMonth,
-			dayStyle: { isUnderlined: true },
-		},
-	]
-	const markedDays = ref<MarkedDay[]>([
-		{
-			date: '2025-05-06',
-			type: 'success',
-			label: 'Bold Day',
-			dayStyle: { isBold: true },
-			description: 'A special bolded day',
-		},
-		{
-			date: '2025-05-05',
-			type: 'default',
-			label: 'First Monday Disabled',
-			dayStyle: { isDisabled: true },
-			description: 'First Monday of May is disabled',
-		},
-		{
-			date: '2025-06-02',
-			type: 'default',
-			label: 'First Monday Disabled',
-			dayStyle: { isDisabled: true },
-			description: 'First Monday of June is disabled',
-		},
-		{
-			date: '2025-06-11',
+			//date: '2025-05-05',
 			type: 'primary',
-			label: 'Circle Day',
-			dayStyle: { isCircled: true },
-			description: 'Special circled day in June',
+			label: 'Last Working Day',
+			description: 'This is the last working day of the month',
 		},
 		{
-			date: '2025-07-07',
-			type: 'default',
-			label: 'First Monday Disabled',
-			dayStyle: { isDisabled: true },
-			description: 'First Monday of July is disabled',
-		},
-		{
-			date: '2025-07-04',
-			type: 'success',
-			label: 'Independence Day',
-			description: '4th of July, underlined for emphasis',
-		},
-		{
-			date: '2025-05-03',
-			type: 'primary',
-			label: 'Sprint Planning',
-			description: 'Plan tasks for the next sprint',
-		},
-		{
-			date: '2025-05-10',
-			type: 'success',
-			label: 'Release v1.5',
-			description: 'Deploy new version to production',
-		},
-		{
-			date: '2025-05-10',
-			type: 'warning',
-			label: 'Docs Review',
-			description: 'Review documentation updates',
-		},
-		{
-			date: '2025-05-15',
+			date: '2025-06-14',
 			type: 'error',
-			label: 'Incident',
-			description: 'Unexpected downtime reported',
-		},
-		{
-			date: '2025-05-15',
-			type: 'secondary',
-			label: 'Team Lunch',
-			description: 'Lunch with the whole team',
-		},
-		{
-			date: '2025-05-20',
-			type: 'dark',
-			label: 'Security Audit',
-			description: 'Quarterly security review',
-		},
-		{
-			date: '2025-05-20',
-			type: 'primary',
-			label: 'Design Review',
-			description: 'UI/UX feedback session',
-		},
-		{
-			date: '2025-06-05',
-			type: 'primary',
-			label: 'Team Meeting',
-			description: 'Weekly team sync and project updates',
-		},
-		{
-			date: '2025-06-10',
-			type: 'success',
-			label: 'Project Completed',
-			description: 'Q2 milestone achieved ahead of schedule',
-		},
-		{
-			date: '2025-06-15',
-			type: 'warning',
-			label: 'Project Deadline',
-			description: 'Final review and client presentation due',
-		},
-		{
-			date: '2025-06-20',
-			type: 'error',
-			label: 'Critical Issue',
-			description: 'Server maintenance and security patch required',
-		},
-		{
-			date: '2025-06-25',
-			type: 'secondary',
-			label: 'Client Presentation',
-			description: 'Demo new features to stakeholders',
-		},
-		{
-			date: '2025-06-30',
-			type: 'dark',
-			label: 'System Maintenance',
-			description: 'Monthly backup and performance optimization',
-		},
-		{
-			date: '2025-07-04',
-			type: 'primary',
-			label: 'Independence Day',
-			description: 'National holiday and team celebration',
-		},
-		{
-			date: '2025-07-08',
-			type: 'success',
-			label: 'New Feature Launch',
-			description: 'Release version 2.0 to production',
-		},
-		{
-			date: '2025-07-12',
-			type: 'warning',
-			label: 'Code Review Deadline',
-			description: 'Submit pull requests for Q3 features',
-		},
-		{
-			date: '2025-07-18',
-			type: 'error',
-			label: 'Database Migration',
-			description: 'Critical system upgrade and data transfer',
-		},
-		{
-			date: '2025-07-22',
-			type: 'secondary',
-			label: 'Team Building',
-			description: 'Outdoor activities and team bonding',
-		},
-		{
-			date: '2025-07-28',
-			type: 'dark',
-			label: 'Quarterly Planning',
-			description: 'Q3 roadmap and resource allocation',
+			label: 'My Birthday',
+			description: 'This is my birthday',
 		},
 	])
 
