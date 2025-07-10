@@ -20,8 +20,8 @@
 	} from '~/components/UIToolkit/presentation/UICalendar/types'
 
 	const recurringDateWeekend: RecurringDate = {
-		startDate: '2025-01-01',
-		endDate: '2025-12-31',
+		//startDate: '2025-01-01',
+		//endDate: '2025-12-31',
 		recurringRules: [
 			{
 				unit: 'month',
@@ -34,8 +34,8 @@
 	}
 
 	const lastWorkingDayOfMonth: RecurringDate = {
-		startDate: '2025-01-01',
-		endDate: '2025-12-31',
+		//startDate: '2025-01-01',
+		//endDate: '2025-12-31',
 		recurringRules: [
 			{
 				unit: 'month',
@@ -63,7 +63,14 @@
 			description: 'This is the last working day of the month',
 		},
 		{
-			date: '2025-06-14',
+			date: {
+				recurringRules: [
+					{
+						unit: 'year',
+						daysOfYear: { month: 6, day: 14 },
+					},
+				],
+			},
 			type: 'error',
 			label: 'My Birthday',
 			description: 'This is my birthday',
