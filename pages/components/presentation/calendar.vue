@@ -53,7 +53,7 @@
 		{
 			date: lastWorkingDayOfMonth,
 			//date: '2025-05-05',
-			type: 'primary',
+			type: 'warning',
 			label: 'Last Working Day',
 			description: 'This is the last working day of the month',
 		},
