@@ -16,8 +16,8 @@
 					UIButton(@click="navigateToComponent('form-elements/radiobox')") Radiobox
 					UIButton(@click="navigateToComponent('form-elements/textbox')") Textbox
 					UIButton(@click="navigateToComponent('form-elements/textarea')") Textarea
+					UIButton(@click="navigateToComponent('form-elements/combobox')") Combobox
 					UIButton(@click="navigateToComponent('form-elements/rangeslider')") RangeSlider
-					UIButton(@click="navigateToComponent('form-elements/dropdown')") Dropdown
 					UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
 					UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
 					UIButton(@click="navigateToComponent('form-elements/three')") Three
@@ -30,6 +30,7 @@
 					UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
 					UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
 					UIButton(@click="navigateToComponent('presentation/panel')") Panel
+					UIButton(@click="navigateToComponent('presentation/dropdown')") Dropdown
 					UIButton(@click="navigateToComponent('presentation/grid')") Grid
 					UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
 					UIButton(@click="navigateToComponent('presentation/alert')") Alert
