@@ -6,6 +6,8 @@
 					a(href="/") Home
 				li
 					a(href="/about") About
+				li
+					a(href="/directives") Directives
 		aside
 			
 			UIGrid(direction="column" align="stretch")
@@ -41,7 +43,8 @@
 					UIButton(@click="navigateToComponent('others/tooltip')") Tooltip
 				h6 Directives
 				UIGrid(direction="column" align="stretch")
-					UIButton(@click="navigateToComponent('directives/validation/')") Validation
+					UIButton(@click="navigateToDirective('validation/')") Validation
+					UIButton(@click="navigateToDirective('click-outside/')") Click Outside
 
 					
 		main.content
@@ -52,6 +55,9 @@
 <script lang="ts" setup>
 	function navigateToComponent(component: string) {
 		navigateTo(`/components/${component}`)
+	}
+	function navigateToDirective(directive: string) {
+		navigateTo(`/directives/${directive}`)
 	}
 </script>
 <style lang="scss">
