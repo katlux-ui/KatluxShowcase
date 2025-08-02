@@ -1,6 +1,10 @@
 <template lang="pug">
-	UIPanel
-		UICombobox(:options="items" :selected="selectedItem")
+	UIGrid(direction="column" flexChild)
+		UIPanel
+			UICombobox(:options="items" :selected="selectedItem")
+		UIPanel
+			UICombobox(:options="items" :selected="selectedItem" :disabled="true")
+			div asdasd
 
 </template>
 
