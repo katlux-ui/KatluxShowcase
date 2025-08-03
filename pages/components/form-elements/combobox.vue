@@ -3,8 +3,12 @@
 		UIPanel
 			UICombobox(:options="items" :selected="selectedItem")
 		UIPanel
-			UICombobox(:options="items" :selected="selectedItem" :disabled="true")
+			UICombobox(:options="items" :selected="selectedItem" disabled)
 			div asdasd
+
+		UIPanel
+			UICombobox(:options="items" :selected="selectedItem" multiSelect)
+
 
 </template>
 
