@@ -11,6 +11,9 @@ export default defineNuxtConfig({
 		global: true
 	  },
   ],
+  plugins: [
+    '~/components/UIToolkit/plugins/registerDirectives.client.ts',
+  ],
   devtools: { enabled: true },
   modules: [
 	'@nuxt/eslint',

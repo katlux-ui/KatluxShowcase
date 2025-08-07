@@ -1,13 +1,13 @@
 <template lang="pug">
 	UIGrid(direction="column" flexChild)
 		UIPanel
-			UICombobox(:options="items" :selected="selectedItem")
+			UICombobox.single-select(:options="items" :selected="selectedItem" closeOnSelect)
 		UIPanel
 			UICombobox(:options="items" :selected="selectedItem" disabled)
 			div asdasd
 
 		UIPanel
-			UICombobox(:options="items" :selected="selectedItem" multiSelect)
+			UICombobox.multi-select(:options="items" :selected="selectedItem" multiSelect)
 
 
 </template>
@@ -31,4 +31,8 @@
 	const selectedItem = ref(items[2]) // Pre-select Cherry as default
 </script>
 
-<style lang="sass"></style>
+<style lang="scss">
+	.single-select {
+		width: 500px;
+	}
+</style>
