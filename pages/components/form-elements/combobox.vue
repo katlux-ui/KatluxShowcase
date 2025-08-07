@@ -7,7 +7,7 @@
 			div asdasd
 
 		UIPanel
-			UICombobox.multi-select(:options="items" :selected="selectedItem" multiSelect)
+			UICombobox.multi-select(:options="items" :selected="selectedItem" multiSelect searchbox)
 
 
 </template>
