@@ -35,4 +35,7 @@
 	.single-select {
 		width: 500px;
 	}
+	.multi-select {
+		width: 500px;
+	}
 </style>
