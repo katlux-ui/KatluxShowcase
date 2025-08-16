@@ -1,6 +1,7 @@
 <template lang="pug">
 	UIPanel
-		h3 Calendar with Marked Days
+		template(#header)
+			h3 Calendar with Marked Days
 		UICalendar(view="month" :viewCount="12" day="2025-06-12" selectedDay="2025-06-12" :definedDays="_definedDays" :markedDays="_markedDays" )
 
 </template>
@@ -76,23 +77,4 @@
 	//defineExpose({ markedDays })
 </script>
 
-<style lang="scss">
-	h3,
-	h4 {
-		margin-bottom: 1rem;
-	}
-
-	ul {
-		list-style: none;
-		padding: 0;
-
-		li {
-			padding: 0.5rem 0;
-			border-bottom: 1px solid #eee;
-
-			&:last-child {
-				border-bottom: none;
-			}
-		}
-	}
-</style>
+<style lang="scss"></style>
