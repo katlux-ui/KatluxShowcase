@@ -12,7 +12,7 @@ export default defineNuxtConfig({
 	  },
   ],
   plugins: [
-    '~/components/UIToolkit/plugins/registerDirectives.client.ts',
+    '~/components/UIToolkit/plugins/registerDirectives.ts',
   ],
   devtools: { enabled: true },
   modules: [
