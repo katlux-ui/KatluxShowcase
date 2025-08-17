@@ -2,7 +2,7 @@
 	UIPanel
 		template(#header)
 			h3 Calendar with Marked Days
-		UICalendar(view="month" :viewCount="12" day="2025-06-12" selectedDay="2025-06-12" :definedDays="_definedDays" :markedDays="_markedDays" )
+		UICalendar(view="month" :viewCount="12" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" )
 
 </template>
 
