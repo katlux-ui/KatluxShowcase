@@ -10,41 +10,41 @@
 					a(href="/directives") Directives
 		aside
 			
-			UIGrid(direction="column" align="stretch")
-				h6 Form Elements
-				UIGrid(direction="column" align="stretch")
-					UIButton(@click="navigateToComponent('form-elements/button')") Button
-					UIButton(@click="navigateToComponent('form-elements/checkbox')") Checkbox
-					UIButton(@click="navigateToComponent('form-elements/radiobox')") Radiobox
-					UIButton(@click="navigateToComponent('form-elements/textbox')") Textbox
-					UIButton(@click="navigateToComponent('form-elements/textarea')") Textarea
-					UIButton(@click="navigateToComponent('form-elements/combobox')") Combobox
-					UIButton(@click="navigateToComponent('form-elements/rangeslider')") RangeSlider
-					UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
-					UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
-					UIButton(@click="navigateToComponent('form-elements/three')") Three
-					UIButton(@click="navigateToComponent('form-elements/searchtree')") Searchtree
-					UIButton(@click="navigateToComponent('form-elements/searchtreedropdown')") Searchtreedropdown
-				h6 Presentation
-				UIGrid(direction="column" align="stretch")
-					UIButton(@click="navigateToComponent('presentation/calendar')") Calendar
-					UIButton(@click="navigateToComponent('presentation/modal')") Modal
-					UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
-					UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
-					UIButton(@click="navigateToComponent('presentation/panel')") Panel
-					UIButton(@click="navigateToComponent('presentation/dropdown')") Dropdown
-					UIButton(@click="navigateToComponent('presentation/grid')") Grid
-					UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
-					UIButton(@click="navigateToComponent('presentation/alert')") Alert
-				h6 Others
-				UIGrid(direction="column" align="stretch")
-					UIButton(@click="navigateToComponent('others/contextmenu')") ContextMenu
-					UIButton(@click="navigateToComponent('others/icon')") Icon
-					UIButton(@click="navigateToComponent('others/tooltip')") Tooltip
-				h6 Directives
-				UIGrid(direction="column" align="stretch")
-					UIButton(@click="navigateToDirective('validation/')") Validation
-					UIButton(@click="navigateToDirective('click-outside/')") Click Outside
+			UIAccordion
+				UIAccordionItem(title="Form Elements")
+					UIGrid(direction="column" align="stretch")
+						UIButton(@click="navigateToComponent('form-elements/button')") Button
+						UIButton(@click="navigateToComponent('form-elements/checkbox')") Checkbox
+						UIButton(@click="navigateToComponent('form-elements/radiobox')") Radiobox
+						UIButton(@click="navigateToComponent('form-elements/textbox')") Textbox
+						UIButton(@click="navigateToComponent('form-elements/textarea')") Textarea
+						UIButton(@click="navigateToComponent('form-elements/combobox')") Combobox
+						UIButton(@click="navigateToComponent('form-elements/rangeslider')") RangeSlider
+						UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
+						UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
+						UIButton(@click="navigateToComponent('form-elements/three')") Three
+						UIButton(@click="navigateToComponent('form-elements/searchtree')") Searchtree
+						UIButton(@click="navigateToComponent('form-elements/searchtreedropdown')") Searchtreedropdown
+				UIAccordionItem(title="Presentation")
+					UIGrid(direction="column" align="stretch")
+						UIButton(@click="navigateToComponent('presentation/calendar')") Calendar
+						UIButton(@click="navigateToComponent('presentation/modal')") Modal
+						UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
+						UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
+						UIButton(@click="navigateToComponent('presentation/panel')") Panel
+						UIButton(@click="navigateToComponent('presentation/dropdown')") Dropdown
+						UIButton(@click="navigateToComponent('presentation/grid')") Grid
+						UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
+						UIButton(@click="navigateToComponent('presentation/alert')") Alert
+				UIAccordionItem(title="Others")
+					UIGrid(direction="column" align="stretch")
+						UIButton(@click="navigateToComponent('others/contextmenu')") ContextMenu
+						UIButton(@click="navigateToComponent('others/icon')") Icon
+						UIButton(@click="navigateToComponent('others/tooltip')") Tooltip
+				UIAccordionItem(title="Directives")
+					UIGrid(direction="column" align="stretch")
+						UIButton(@click="navigateToDirective('validation/')") Validation
+						UIButton(@click="navigateToDirective('click-outside/')") Click Outside
 
 					
 		main.content
