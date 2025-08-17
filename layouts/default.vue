@@ -13,38 +13,38 @@
 			UIAccordion
 				UIAccordionItem(title="Form Elements")
 					UIGrid(direction="column" align="stretch")
-						UIButton(@click="navigateToComponent('form-elements/button')") Button
-						UIButton(@click="navigateToComponent('form-elements/checkbox')") Checkbox
-						UIButton(@click="navigateToComponent('form-elements/radiobox')") Radiobox
-						UIButton(@click="navigateToComponent('form-elements/textbox')") Textbox
-						UIButton(@click="navigateToComponent('form-elements/textarea')") Textarea
-						UIButton(@click="navigateToComponent('form-elements/combobox')") Combobox
-						UIButton(@click="navigateToComponent('form-elements/rangeslider')") RangeSlider
-						UIButton(@click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
-						UIButton(@click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
-						UIButton(@click="navigateToComponent('form-elements/three')") Three
-						UIButton(@click="navigateToComponent('form-elements/searchtree')") Searchtree
-						UIButton(@click="navigateToComponent('form-elements/searchtreedropdown')") Searchtreedropdown
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/button')") Button
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/checkbox')") Checkbox
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/radiobox')") Radiobox
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/textbox')") Textbox
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/textarea')") Textarea
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/combobox')") Combobox
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/rangeslider')") RangeSlider
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/three')") Three
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/searchtree')") Searchtree
+						UIButton(size="small" type="primary" @click="navigateToComponent('form-elements/searchtreedropdown')") Searchtreedropdown
 				UIAccordionItem(title="Presentation")
 					UIGrid(direction="column" align="stretch")
-						UIButton(@click="navigateToComponent('presentation/calendar')") Calendar
-						UIButton(@click="navigateToComponent('presentation/modal')") Modal
-						UIButton(@click="navigateToComponent('presentation/datatable')") Datatable
-						UIButton(@click="navigateToComponent('presentation/tabs')") Tabs
-						UIButton(@click="navigateToComponent('presentation/panel')") Panel
-						UIButton(@click="navigateToComponent('presentation/dropdown')") Dropdown
-						UIButton(@click="navigateToComponent('presentation/grid')") Grid
-						UIButton(@click="navigateToComponent('presentation/accordion')") Accordion
-						UIButton(@click="navigateToComponent('presentation/alert')") Alert
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/calendar')") Calendar
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/modal')") Modal
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/datatable')") Datatable
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/tabs')") Tabs
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/panel')") Panel
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/dropdown')") Dropdown
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/grid')") Grid
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/accordion')") Accordion
+						UIButton(size="small" type="primary" @click="navigateToComponent('presentation/alert')") Alert
 				UIAccordionItem(title="Others")
 					UIGrid(direction="column" align="stretch")
-						UIButton(@click="navigateToComponent('others/contextmenu')") ContextMenu
-						UIButton(@click="navigateToComponent('others/icon')") Icon
-						UIButton(@click="navigateToComponent('others/tooltip')") Tooltip
+						UIButton(size="small" type="primary" @click="navigateToComponent('others/contextmenu')") ContextMenu
+						UIButton(size="small" type="primary" @click="navigateToComponent('others/icon')") Icon
+						UIButton(size="small" type="primary" @click="navigateToComponent('others/tooltip')") Tooltip
 				UIAccordionItem(title="Directives")
 					UIGrid(direction="column" align="stretch")
-						UIButton(@click="navigateToDirective('validation/')") Validation
-						UIButton(@click="navigateToDirective('click-outside/')") Click Outside
+						UIButton(size="small" type="primary" @click="navigateToDirective('validation/')") Validation
+						UIButton(size="small" type="primary" @click="navigateToDirective('click-outside/')") Click Outside
 
 					
 		main.content
