@@ -1,8 +1,10 @@
 <template lang="pug">
 
-
-	UICheckbox(v-model="checkbox1Checked") Checkbox1({{checkbox1Checked}})
-	UICheckbox(disabled) Checkbox1
+UIPanel
+	template(#header) Checkbox
+	UIGrid(direction="column")
+		UICheckbox(v-model="checkbox1Checked") Checkbox1({{checkbox1Checked}})
+		UICheckbox(disabled) Checkbox1
 
 </template>
 
