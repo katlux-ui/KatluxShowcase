@@ -231,6 +231,24 @@
 				console.log('action', selectedRows)
 			},
 		},
+		{
+			label: 'Edit',
+			action: (selectedRows: any) => {
+				console.log('action', selectedRows)
+			},
+		},
+		{
+			label: 'More',
+			action: (selectedRows: any) => {
+				console.log('action', selectedRows)
+			},
+		},
+		{
+			label: 'Even More',
+			action: (selectedRows: any) => {
+				console.log('action', selectedRows)
+			},
+		},
 	])
 </script>
 
