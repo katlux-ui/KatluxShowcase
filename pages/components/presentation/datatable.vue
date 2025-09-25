@@ -3,7 +3,7 @@
 		template(#header)
 			h3 Datatable
 		Datatable(
-			:rows="rows"
+			:dataProvider="dataProvider"
 			:visibleFields="visibleFields"
 			:keyField="keyField"
 			:rowActions="rowActions"
@@ -12,6 +12,8 @@
 </template>
 
 <script lang="ts" setup>
+	import { ClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/ClientSideDataProvider'
+
 	const rows = ref([
 		{ id: 1, name: 'John Doe', email: 'john.doe@example.com' },
 		{ id: 2, name: 'Jane Smith', email: 'jane.smith@example.com' },
@@ -214,7 +216,7 @@
 		{ id: 99, name: 'Miles Hayes', email: 'miles.hayes@example.com' },
 		{ id: 100, name: 'Alice Myers', email: 'alice.myers@example.com' },
 	])
-
+	const dataProvider = new ClientSideDataProvider(rows.value)
 	const visibleFields = ref(['name', 'email'])
 
 	const keyField = ref('id')
