@@ -2,18 +2,19 @@
 	UIPanel
 		template(#header)
 			h3 Datatable
-		Datatable(
-			:dataProvider="dataProvider"
-			:visibleFields="visibleFields"
-			:keyField="keyField"
-			:rowActions="rowActions"
-			:bulkActions="bulkActions"
+		ClientOnly
+			Datatable(
+				:dataProvider="dataProvider"
+				:visibleFields="visibleFields"
+				:keyField="keyField"
+				:rowActions="rowActions"
+				:bulkActions="bulkActions"
 		)
 </template>
 
 <script lang="ts" setup>
 	import { ClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/ClientSideDataProvider'
-
+	import type { DataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
 	// Generate 10,000 records
 	const generateRows = () => {
 		const firstNames = [
@@ -246,33 +247,43 @@
 	const keyField = ref('id')
 
 	const rowActions = [
-		{ label: 'Edit', action: () => {} },
-		{ label: 'Delete', action: () => {} },
+		{
+			label: 'Edit',
+			action: (selectedRow: DataRow) => {
+				console.log('edit', selectedRow)
+			},
+		},
+		{
+			label: 'Delete',
+			action: (selectedRow: DataRow) => {
+				console.log('delete', selectedRow)
+			},
+		},
 	]
 
 	const bulkActions = [
 		{
 			label: 'Delete',
 			action: (selectedRows: DataRow[]) => {
-				console.log('action', selectedRows)
+				console.log('delete', selectedRows)
 			},
 		},
 		{
 			label: 'Edit',
-			action: (selectedRows: any) => {
-				console.log('action', selectedRows)
+			action: (selectedRows: DataRow[]) => {
+				console.log('edit', selectedRows)
 			},
 		},
 		{
 			label: 'More',
-			action: (selectedRows: any) => {
-				console.log('action', selectedRows)
+			action: (selectedRows: DataRow[]) => {
+				console.log('more', selectedRows)
 			},
 		},
 		{
 			label: 'Even More',
-			action: (selectedRows: any) => {
-				console.log('action', selectedRows)
+			action: (selectedRows: DataRow[]) => {
+				console.log('even more', selectedRows)
 			},
 		},
 	]
