@@ -245,15 +245,15 @@
 
 	const keyField = ref('id')
 
-	const rowActions = ref([
+	const rowActions = [
 		{ label: 'Edit', action: () => {} },
 		{ label: 'Delete', action: () => {} },
-	])
+	]
 
-	const bulkActions = ref([
+	const bulkActions = [
 		{
 			label: 'Delete',
-			action: (selectedRows: any) => {
+			action: (selectedRows: DataRow[]) => {
 				console.log('action', selectedRows)
 			},
 		},
@@ -275,8 +275,12 @@
 				console.log('action', selectedRows)
 			},
 		},
-	])
+	]
 	const dataProvider = new ClientSideDataProvider(rows.value)
+	dataProvider
+		.setKeyField('id')
+		.setBulkActions(bulkActions)
+		.setRowActions(rowActions)
 </script>
 
 <style lang="sass"></style>
