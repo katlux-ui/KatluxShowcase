@@ -6,7 +6,6 @@
 			Datatable(
 				:dataProvider="dataProvider"
 				:visibleFields="visibleFields"
-				:keyField="keyField"
 				:rowActions="rowActions"
 				:bulkActions="bulkActions"
 		)
@@ -14,6 +13,7 @@
 
 <script lang="ts" setup>
 	import { ClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/ClientSideDataProvider'
+	import type { DataProvider } from '~/components/UIToolkit/presentation/UIDatatable/DataProvider'
 	import type { DataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
 	// Generate 10,000 records
 	const generateRows = () => {
@@ -244,8 +244,6 @@
 
 	const visibleFields = ref(['name', 'email'])
 
-	const keyField = ref('id')
-
 	const rowActions = [
 		{
 			label: 'Edit',
@@ -264,34 +262,31 @@
 	const bulkActions = [
 		{
 			label: 'Delete',
-			action: (selectedRows: DataRow[]) => {
-				console.log('delete', selectedRows)
+			action: (selectedRows: DataRow[], selectAll: boolean) => {
+				console.log('delete', selectedRows, selectAll)
 			},
 		},
 		{
 			label: 'Edit',
-			action: (selectedRows: DataRow[]) => {
-				console.log('edit', selectedRows)
+			action: (selectedRows: DataRow[], selectAll: boolean) => {
+				console.log('edit', selectedRows, selectAll)
 			},
 		},
 		{
 			label: 'More',
-			action: (selectedRows: DataRow[]) => {
-				console.log('more', selectedRows)
+			action: (selectedRows: DataRow[], selectAll: boolean) => {
+				console.log('more', selectedRows, selectAll)
 			},
 		},
 		{
 			label: 'Even More',
-			action: (selectedRows: DataRow[]) => {
-				console.log('even more', selectedRows)
+			action: (selectedRows: DataRow[], selectAll: boolean) => {
+				console.log('even more', selectedRows, selectAll)
 			},
 		},
 	]
 	const dataProvider = new ClientSideDataProvider(rows.value)
-	dataProvider
-		.setKeyField('id')
-		.setBulkActions(bulkActions)
-		.setRowActions(rowActions)
+	dataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 </script>
 
 <style lang="sass"></style>
