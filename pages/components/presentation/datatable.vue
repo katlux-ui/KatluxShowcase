@@ -20,6 +20,16 @@ UIGrid(:flex-child="true")
 				:rowActions="rowActions"
 				:bulkActions="bulkActions"
 		)
+	UIPanel
+		template(#header)
+			h3 Datatable with server side data provider
+		ClientOnly
+			Datatable(
+				:dataProvider="serverSideDataProvider2"
+				:visibleFields="visibleFields"
+				:rowActions="rowActions"
+				:bulkActions="bulkActions"
+		)
 </template>
 
 <script lang="ts" setup>
@@ -320,7 +330,10 @@ UIGrid(:flex-child="true")
 			}
 		}
 	)
-	serverSideDataProvider.setPageDataHandler(
+	//serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+
+	const serverSideDataProvider2 = new ServerSideDataProvider()
+	serverSideDataProvider2.setPageDataHandler(
 		(currentPage: number, pageSize: number) => {
 			console.log(currentPage, pageSize)
 			return {
@@ -329,7 +342,9 @@ UIGrid(:flex-child="true")
 			}
 		}
 	)
-	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+	serverSideDataProvider2
+		.setBulkActions(bulkActions)
+		.setRowActions(rowActions)
 </script>
 
 <style lang="sass"></style>
