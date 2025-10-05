@@ -12,7 +12,7 @@ UIGrid(:flex-child="true")
 		)
 	UIPanel
 		template(#header)
-			h3 Datatable with server side data provider
+			h3 Datatable with server side data provider without bulkActions nor rowActions
 		ClientOnly
 			Datatable(
 				:dataProvider="serverSideDataProvider"
@@ -22,7 +22,7 @@ UIGrid(:flex-child="true")
 		)
 	UIPanel
 		template(#header)
-			h3 Datatable with server side data provider
+			h3 Datatable with empty server side data provider
 		ClientOnly
 			Datatable(
 				:dataProvider="serverSideDataProvider2"
@@ -315,13 +315,6 @@ UIGrid(:flex-child="true")
 	const serverSideDataProvider = new ServerSideDataProvider()
 	serverSideDataProvider.setPageDataHandler(
 		(currentPage: number, pageSize: number): DataResult => {
-			// Call data from server and bind it.
-			/*(new Promoise(resolve, reject)=>{
-
-			}).then((me)=>{
-
-			}).catch((error: Error)=>{})*/
-			setTimeout(() => {}, 1000)
 			const startIndex = (currentPage - 1) * pageSize
 			const endIndex = startIndex + pageSize
 			return {
