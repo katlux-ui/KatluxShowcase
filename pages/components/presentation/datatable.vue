@@ -1,10 +1,21 @@
 <template lang="pug">
+UIGrid(:flex-child="true")
 	UIPanel
 		template(#header)
-			h3 Datatable
+			h3 Datatable with client side data provider
 		ClientOnly
 			Datatable(
-				:dataProvider="dataProvider"
+				:dataProvider="clientSideDataProvider"
+				:visibleFields="visibleFields"
+				:rowActions="rowActions"
+				:bulkActions="bulkActions"
+		)
+	UIPanel
+		template(#header)
+			h3 Datatable with server side data provider
+		ClientOnly
+			Datatable(
+				:dataProvider="serverSideDataProvider"
 				:visibleFields="visibleFields"
 				:rowActions="rowActions"
 				:bulkActions="bulkActions"
@@ -13,8 +24,11 @@
 
 <script lang="ts" setup>
 	import { ClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/ClientSideDataProvider'
-	import type { DataProvider } from '~/components/UIToolkit/presentation/UIDatatable/DataProvider'
-	import type { DataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
+	import { ServerSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/ServerSideDataProvider'
+	import type {
+		DataRow,
+		DataResult,
+	} from '~/components/UIToolkit/presentation/UIDatatable/types'
 	// Generate 10,000 records
 	const generateRows = () => {
 		const firstNames = [
@@ -285,8 +299,37 @@
 			},
 		},
 	]
-	const dataProvider = new ClientSideDataProvider(rows.value)
-	dataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+	const clientSideDataProvider = new ClientSideDataProvider(rows.value)
+	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+
+	const serverSideDataProvider = new ServerSideDataProvider()
+	serverSideDataProvider.setPageDataHandler(
+		(currentPage: number, pageSize: number): DataResult => {
+			// Call data from server and bind it.
+			/*(new Promoise(resolve, reject)=>{
+
+			}).then((me)=>{
+
+			}).catch((error: Error)=>{})*/
+			setTimeout(() => {}, 1000)
+			const startIndex = (currentPage - 1) * pageSize
+			const endIndex = startIndex + pageSize
+			return {
+				rows: rows.value.slice(startIndex, endIndex),
+				rowCount: rows.value.length,
+			}
+		}
+	)
+	serverSideDataProvider.setPageDataHandler(
+		(currentPage: number, pageSize: number) => {
+			console.log(currentPage, pageSize)
+			return {
+				rows: [],
+				rowCount: 0,
+			}
+		}
+	)
+	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 </script>
 
 <style lang="sass"></style>
