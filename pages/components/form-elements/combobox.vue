@@ -1,13 +1,11 @@
 <template lang="pug">
 	UIGrid(direction="column" flexChild)
 		UIPanel
-			UICombobox.single-select(:options="items" :selected="selectedItem" closeOnSelect)
+			UICombobox.single-select(:options="items" v-model="selectedItem" closeOnSelect)
 		UIPanel
-			UICombobox(:options="items" :selected="selectedItem" disabled)
-			div asdasd
-
+			UICombobox(:options="items" v-model="selectedItem" disabled)
 		UIPanel
-			UICombobox.multi-select(:options="items" :selected="selectedItem" maxSelectedDisplay="3" multiSelect searchbox)
+			UICombobox.multi-select(:options="items" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox)
 
 
 </template>
@@ -16,16 +14,16 @@
 	import { ref } from 'vue'
 
 	const items = [
-		{ label: 'Apple', value: 'apple' },
-		{ label: 'Banana', value: 'banana' },
-		{ label: 'Cherry', value: 'cherry' },
-		{ label: 'Date', value: 'date' },
-		{ label: 'Elderberry', value: 'elderberry' },
-		{ label: 'Fig', value: 'fig' },
-		{ label: 'Grape', value: 'grape' },
-		{ label: 'Honeydew', value: 'honeydew' },
-		{ label: 'Kiwi', value: 'kiwi' },
-		{ label: 'Lemon', value: 'lemon' },
+		{ label: 'Apple' },
+		{ label: 'Banana' },
+		{ label: 'Cherry' },
+		{ label: 'Date' },
+		{ label: 'Elderberry' },
+		{ label: 'Fig' },
+		{ label: 'Grape' },
+		{ label: 'Honeydew' },
+		{ label: 'Kiwi' },
+		{ label: 'Lemon' },
 	]
 
 	const selectedItem = ref(items[2]) // Pre-select Cherry as default
