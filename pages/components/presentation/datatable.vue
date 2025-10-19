@@ -33,11 +33,11 @@ UIGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
-	import { ClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/ClientSideDataProvider'
-	import { ServerSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/ServerSideDataProvider'
+	import { CClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CClientSideDataProvider'
+	import { CServerSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CServerSideDataProvider'
 	import type {
-		DataRow,
-		DataResult,
+		TDataRow,
+		IDataResult,
 	} from '~/components/UIToolkit/presentation/UIDatatable/types'
 	// Generate 10,000 records
 	const generateRows = () => {
@@ -271,13 +271,13 @@ UIGrid(:flex-child="true")
 	const rowActions = [
 		{
 			label: 'Edit',
-			action: (selectedRow: DataRow) => {
+			action: (selectedRow: TDataRow) => {
 				console.log('edit', selectedRow)
 			},
 		},
 		{
 			label: 'Delete',
-			action: (selectedRow: DataRow) => {
+			action: (selectedRow: TDataRow) => {
 				console.log('delete', selectedRow)
 			},
 		},
@@ -286,35 +286,35 @@ UIGrid(:flex-child="true")
 	const bulkActions = [
 		{
 			label: 'Delete',
-			action: (selectedRows: DataRow[], selectAll: boolean) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('delete', selectedRows, selectAll)
 			},
 		},
 		{
 			label: 'Edit',
-			action: (selectedRows: DataRow[], selectAll: boolean) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('edit', selectedRows, selectAll)
 			},
 		},
 		{
 			label: 'More',
-			action: (selectedRows: DataRow[], selectAll: boolean) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('more', selectedRows, selectAll)
 			},
 		},
 		{
 			label: 'Even More',
-			action: (selectedRows: DataRow[], selectAll: boolean) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('even more', selectedRows, selectAll)
 			},
 		},
 	]
-	const clientSideDataProvider = new ClientSideDataProvider(rows.value)
+	const clientSideDataProvider = new CClientSideDataProvider(rows.value)
 	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 
-	const serverSideDataProvider = new ServerSideDataProvider()
+	const serverSideDataProvider = new CServerSideDataProvider()
 	serverSideDataProvider.setPageDataHandler(
-		(currentPage: number, pageSize: number): DataResult => {
+		(currentPage: number, pageSize: number): IDataResult => {
 			const startIndex = (currentPage - 1) * pageSize
 			const endIndex = startIndex + pageSize
 			return {
@@ -325,7 +325,7 @@ UIGrid(:flex-child="true")
 	)
 	//serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 
-	const serverSideDataProvider2 = new ServerSideDataProvider()
+	const serverSideDataProvider2 = new CServerSideDataProvider()
 	serverSideDataProvider2.setPageDataHandler(
 		(currentPage: number, pageSize: number) => {
 			console.log(currentPage, pageSize)
