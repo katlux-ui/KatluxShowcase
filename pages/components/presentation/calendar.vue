@@ -16,22 +16,21 @@
 	} from '~/components/UIToolkit/presentation/UICalendar/types'
 
 	const recurringDateWeekend: RecurringDate = {
-		//startDate: '2025-01-01',
-		//endDate: '2025-12-31',
+		startDate: '2025-01-01',
+		endDate: '2025-12-31',
 		recurringRules: [
 			{
 				unit: 'month',
 				daysOfWeek: ['Thu', 'Tue', 'Sat'], // weekend
 				//unitOccurrenceLimit: 1, // once in every month
 				unitOccuranceStartIndex: 0, // from first
-				//matchingDayStyle: { isUnderlined: true },
 			},
 		],
 	}
 
 	const lastWorkingDayOfMonth: RecurringDate = {
-		//startDate: '2025-01-01',
-		//endDate: '2025-12-31',
+		startDate: '2025-01-01',
+		endDate: '2025-12-31',
 		recurringRules: [
 			{
 				unit: 'month',
@@ -39,7 +38,6 @@
 				unitOccuranceStartIndex: 0, // from first
 				reverse: true,
 				daysOfWeek: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-				//matchingDayStyle: { isOffday: false },
 			},
 		],
 	}
@@ -47,7 +45,7 @@
 	const _definedDays: DefinedDay[] = [
 		{
 			date: recurringDateWeekend,
-			dayStyle: { isOffday: true },
+			dayStyle: { isOffday: true, isUnderlined: true },
 		},
 	]
 	const _markedDays = ref<MarkedDay[]>([
