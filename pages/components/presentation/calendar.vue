@@ -45,7 +45,7 @@
 	const _definedDays: DefinedDay[] = [
 		{
 			date: recurringDateWeekend,
-			dayStyle: { isOffday: true, isUnderlined: true },
+			dayStyle: { isOffday: true, isUnderlined: true, isDisabled: true },
 		},
 	]
 	const _markedDays = ref<MarkedDay[]>([
