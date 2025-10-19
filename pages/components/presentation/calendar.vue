@@ -2,7 +2,7 @@
 	UIPanel
 		template(#header)
 			h3 Calendar with Marked Days
-		UICalendar(view="month" :viewCount="12" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" )
+		UICalendar(view="month" :viewCount="12" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
 
 </template>
 
@@ -21,7 +21,7 @@
 		recurringRules: [
 			{
 				unit: 'month',
-				daysOfWeek: ['Thu', 'Tue', 'Sat'], // weekend
+				daysOfWeek: ['Sat', 'Sun'], // weekend
 				//unitOccurrenceLimit: 1, // once in every month
 				unitOccuranceStartIndex: 0, // from first
 			},
@@ -61,7 +61,7 @@
 				recurringRules: [
 					{
 						unit: 'year',
-						daysOfYear: [{ month: 6, day: 14 }],
+						daysOfYear: [{ month: 1, day: 30 }],
 					},
 				],
 			},
@@ -70,9 +70,9 @@
 			description: 'This is my birthday',
 		},
 	])
-
-	// Expose markedDays to template
-	//defineExpose({ markedDays })
+	const dayClicked = (date: Date, markedDays: MarkedDay[]) => {
+		console.log(date, markedDays)
+	}
 </script>
 
 <style lang="scss"></style>
