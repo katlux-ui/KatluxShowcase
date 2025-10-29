@@ -1,18 +1,18 @@
 <template lang="pug">
 	UIGrid(direction="column" flexChild)
 		UIPanel
-			UICombobox.single-select(:options="items" v-model="selectedItem" closeOnSelect)
+			UICombobox.single-select(:dataProvider="clientSideDataProvider" v-model="selectedItem" closeOnSelect :placeholder="'Select an item'")
 		UIPanel
-			UICombobox(:options="items" v-model="selectedItem" disabled)
+			UICombobox(:dataProvider="clientSideDataProvider" v-model="selectedItem" disabled :placeholder="'Select an item'")
 		UIPanel
-			UICombobox.multi-select(:options="items" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox)
+			UICombobox.multi-select(:dataProvider="clientSideDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 
 
 </template>
 
 <script lang="ts" setup>
 	import { ref } from 'vue'
-
+	import { CClientSideDataProvider } from '@/components/UIToolkit/presentation/UIDatatable/CClientSideDataProvider'
 	const items = [
 		{ label: 'Apple' },
 		{ label: 'Banana' },
@@ -25,6 +25,7 @@
 		{ label: 'Kiwi' },
 		{ label: 'Lemon' },
 	]
+	const clientSideDataProvider = new CClientSideDataProvider(items)
 
 	const selectedItem = ref(items[2]) // Pre-select Cherry as default
 </script>

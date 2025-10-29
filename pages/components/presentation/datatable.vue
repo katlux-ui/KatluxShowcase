@@ -2,13 +2,18 @@
 UIGrid(:flex-child="true")
 	UIPanel
 		template(#header)
-			h3 Datatable with client side data provider
+			h3 Datatable with client side data provider and name&email filter
 		ClientOnly
-			Datatable(
-				:dataProvider="clientSideDataProvider"
-				:visibleFields="visibleFields"
-				:rowActions="rowActions"
-				:bulkActions="bulkActions"
+			UIGrid
+				UIGrid(align="center")
+					UITextbox(v-model="name" placeholder="Name search...")
+					UITextbox(v-model="email" placeholder="Email search...")
+					span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
+				Datatable(
+					:dataProvider="clientSideDataProvider"
+					:visibleFields="visibleFields"
+					:rowActions="rowActions"
+					:bulkActions="bulkActions"
 		)
 	UIPanel
 		template(#header)
@@ -38,7 +43,9 @@ UIGrid(:flex-child="true")
 	import type {
 		TDataRow,
 		IDataResult,
+		IDataFilter,
 	} from '~/components/UIToolkit/presentation/UIDatatable/types'
+	import { EDataFilterOperator } from '~/components/UIToolkit/presentation/UIDatatable/types'
 	// Generate 10,000 records
 	const generateRows = () => {
 		const firstNames = [
@@ -265,6 +272,8 @@ UIGrid(:flex-child="true")
 	}
 
 	const rows = ref(generateRows())
+	const name = ref('')
+	const email = ref('')
 
 	const visibleFields = ref(['name', 'email'])
 
@@ -311,6 +320,50 @@ UIGrid(:flex-child="true")
 	]
 	const clientSideDataProvider = new CClientSideDataProvider(rows.value)
 	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+
+	const filteredCount = computed(
+		() => clientSideDataProvider.filteredData.value.length
+	)
+	const totalCount = computed(
+		() => clientSideDataProvider.allData.value.length
+	)
+
+	void visibleFields.value
+	void filteredCount.value
+	void totalCount.value
+
+	watch(
+		() => [name.value, email.value],
+		([nameValue, emailValue]) => {
+			const searchName = nameValue.trim().toLowerCase()
+			const searchEmail = emailValue.trim().toLowerCase()
+			const filters: IDataFilter[] = []
+
+			if (searchName) {
+				filters.push({
+					operator: EDataFilterOperator.In,
+					field: { name: searchName },
+					active: searchName != '',
+				})
+			}
+
+			if (searchEmail) {
+				filters.push({
+					operator: EDataFilterOperator.In,
+					field: { email: searchEmail },
+					active: searchEmail != '',
+				})
+			}
+
+			const filter: IDataFilter = {
+				operator: EDataFilterOperator.And,
+				field: filters,
+				active: filters.length > 0,
+			}
+
+			clientSideDataProvider.updateFilter(filter)
+		}
+	)
 
 	const serverSideDataProvider = new CServerSideDataProvider()
 	serverSideDataProvider.setPageDataHandler(
