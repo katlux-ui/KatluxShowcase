@@ -8,6 +8,7 @@ UIGrid(:flex-child="true")
 				UIGrid(align="center")
 					UITextbox(v-model="name" placeholder="Name search...")
 					UITextbox(v-model="email" placeholder="Email search...")
+					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 					span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 				Datatable(
 					:dataProvider="clientSideDataProvider"
@@ -254,7 +255,8 @@ UIGrid(:flex-child="true")
 			'Myers',
 		]
 
-		const rows = []
+		const dataRows = []
+		const comboboxRows = []
 		for (let i = 1; i <= 10000; i++) {
 			const firstName =
 				firstNames[Math.floor(Math.random() * firstNames.length)]
@@ -262,18 +264,25 @@ UIGrid(:flex-child="true")
 				lastNames[Math.floor(Math.random() * lastNames.length)]
 			const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`
 
-			rows.push({
+			dataRows.push({
 				id: i,
 				name: `${firstName} ${lastName}`,
 				email: email,
 			})
+			comboboxRows.push({
+				label: email,
+				value: email,
+			})
 		}
-		return rows
+		return { dataRows, comboboxRows }
 	}
+	const rows = generateRows()
 
-	const rows = ref(generateRows())
+	const datatableAllData = ref(rows.dataRows)
+	const comboboxRows = ref(rows.comboboxRows)
 	const name = ref('')
 	const email = ref('')
+	const selectedItem = ref()
 
 	const visibleFields = ref(['name', 'email'])
 
@@ -318,8 +327,11 @@ UIGrid(:flex-child="true")
 			},
 		},
 	]
-	const clientSideDataProvider = new CClientSideDataProvider(rows.value)
+	const clientSideDataProvider = new CClientSideDataProvider(
+		datatableAllData.value
+	)
 	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+	const comboboxDataProvider = new CClientSideDataProvider(comboboxRows.value)
 
 	const filteredCount = computed(
 		() => clientSideDataProvider.filteredData.value.length
@@ -331,28 +343,64 @@ UIGrid(:flex-child="true")
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value
+	void selectedItem.value
+	void comboboxDataProvider
 
 	watch(
-		() => [name.value, email.value],
-		([nameValue, emailValue]) => {
-			const searchName = nameValue.trim().toLowerCase()
-			const searchEmail = emailValue.trim().toLowerCase()
+		() => [name.value, email.value, selectedItem.value],
+		([nameValue, emailValue, selectedValue]) => {
 			const filters: IDataFilter[] = []
 
-			if (searchName) {
+			const nameText = String(nameValue || '')
+				.trim()
+				.toLowerCase()
+			const emailText = String(emailValue || '')
+				.trim()
+				.toLowerCase()
+
+			if (nameText) {
 				filters.push({
 					operator: EDataFilterOperator.In,
-					field: { name: searchName },
-					active: searchName != '',
+					field: { name: nameText },
+					active: true,
 				})
 			}
 
-			if (searchEmail) {
+			if (emailText) {
 				filters.push({
 					operator: EDataFilterOperator.In,
-					field: { email: searchEmail },
-					active: searchEmail != '',
+					field: { email: emailText },
+					active: true,
 				})
+			}
+
+			if (selectedValue) {
+				if (Array.isArray(selectedValue) && selectedValue.length > 0) {
+					const orFilters: IDataFilter[] = selectedValue
+						.filter((it) => it && it.label)
+						.map((it) => ({
+							operator: EDataFilterOperator.Equal,
+							field: { email: it.label },
+							active: true,
+						}))
+					if (orFilters.length > 0) {
+						filters.push({
+							operator: EDataFilterOperator.Or,
+							field: orFilters,
+							active: true,
+						})
+					}
+				} else if (
+					(selectedValue as { label?: string } | null)?.label
+				) {
+					filters.push({
+						operator: EDataFilterOperator.Equal,
+						field: {
+							email: (selectedValue as { label: string }).label,
+						},
+						active: true,
+					})
+				}
 			}
 
 			const filter: IDataFilter = {
@@ -371,8 +419,8 @@ UIGrid(:flex-child="true")
 			const startIndex = (currentPage - 1) * pageSize
 			const endIndex = startIndex + pageSize
 			return {
-				rows: rows.value.slice(startIndex, endIndex),
-				rowCount: rows.value.length,
+				rows: datatableAllData.value.slice(startIndex, endIndex),
+				rowCount: datatableAllData.value.length,
 			}
 		}
 	)
@@ -393,4 +441,8 @@ UIGrid(:flex-child="true")
 		.setRowActions(rowActions)
 </script>
 
-<style lang="sass"></style>
+<style lang="scss" scoped>
+	.combobox-filter {
+		width: 500px;
+	}
+</style>
