@@ -326,6 +326,12 @@ UIGrid(:flex-child="true")
 				console.log('even more', selectedRows, selectAll)
 			},
 		},
+		{
+			label: 'More More',
+			action: (selectedRows: TDataRow[], selectAll: boolean) => {
+				console.log('even more', selectedRows, selectAll)
+			},
+		},
 	]
 	const clientSideDataProvider = new CClientSideDataProvider(
 		datatableAllData.value
