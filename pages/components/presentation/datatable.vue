@@ -338,6 +338,7 @@ UIGrid(:flex-child="true")
 	)
 	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 	const comboboxDataProvider = new CClientSideDataProvider(comboboxRows.value)
+	comboboxDataProvider.pageSize.value = 100
 
 	const filteredCount = computed(
 		() => clientSideDataProvider.filteredData.value.length
