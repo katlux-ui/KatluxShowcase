@@ -1,4 +1,7 @@
 import type { IDataFilter, IDataResult, TDataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
+import { useFilterLogic } from '~/components/UIToolkit/composables/useFilterLogic'
+
+const { evaluateFilter } = useFilterLogic()
 
 // Generate data rows function
 const generateRows = (size: number = 1000) => {
@@ -226,6 +229,7 @@ const generateRows = (size: number = 1000) => {
 }
 
 let allData: TDataRow[] | null = null
+let filteredData: TDataRow[] | null = null
 
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
@@ -245,12 +249,18 @@ export default defineEventHandler(async (event) => {
 	if (allData === null) {
 		allData = generateRows(100)
 	}
+	// Apply filter
+	if (filter === undefined) filteredData = allData
+	else 
+		filteredData = allData.filter((row: TDataRow) => {
+			return evaluateFilter(filter as IDataFilter, row)
+		})
 
 	// If no pagination parameters provided, return all data
 	if (pageNumber === undefined || pageSize === undefined) {
 		return {
 			rows: allData,
-			rowCount: allData.length,
+			rowCount: filteredData.length,
 		} as IDataResult
 	}
 
@@ -259,14 +269,9 @@ export default defineEventHandler(async (event) => {
 	const endIndex = startIndex + pageSize
 
 	const result: IDataResult = {
-		rows: allData.slice(startIndex, endIndex),
-		rowCount: allData.length,
+		rows: filteredData.slice(startIndex, endIndex),
+		rowCount: filteredData.length,
 	}
-
-	// TODO: Apply filter when implemented
-	// if (filter) {
-	//   // Apply filter logic here
-	// }
 
 	return result
 })
