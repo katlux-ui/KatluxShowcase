@@ -94,11 +94,11 @@ UIGrid(:flex-child="true")
 	]
 	const sortList: IDataSort[] = [
 		{
-			field: 'id',
+			field: 'name',
 			direction: 'asc',
 		},
 		{
-			field: 'email',
+			field: 'id',
 			direction: 'asc',
 		},
 	]

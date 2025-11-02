@@ -258,7 +258,7 @@ export default defineEventHandler(async (event) => {
 		: undefined
 	// Generate all data
 	if (allData === null) {
-		allData = generateRows(100)
+		allData = generateRows(11)
 	}
 	// Apply filter
 	if (filter === undefined) filteredData = allData
