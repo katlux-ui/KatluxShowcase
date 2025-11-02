@@ -415,7 +415,7 @@ UIGrid(:flex-child="true")
 				active: filters.length > 0,
 			}
 
-			clientSideDataProvider.updateFilter(filter)
+			clientSideDataProvider.filter.value = filter as IDataFilter
 		}
 	)
 
