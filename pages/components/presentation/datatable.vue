@@ -47,239 +47,9 @@ UIGrid(:flex-child="true")
 		IDataFilter,
 	} from '~/components/UIToolkit/presentation/UIDatatable/types'
 	import { EDataFilterOperator } from '~/components/UIToolkit/presentation/UIDatatable/types'
-	// Generate 10,000 records
-	const generateRows = () => {
-		const firstNames = [
-			'John',
-			'Jane',
-			'Michael',
-			'Sarah',
-			'David',
-			'Lisa',
-			'Robert',
-			'Jennifer',
-			'Christopher',
-			'Amanda',
-			'Daniel',
-			'Jessica',
-			'Matthew',
-			'Ashley',
-			'James',
-			'Stephanie',
-			'Andrew',
-			'Nicole',
-			'Kevin',
-			'Rachel',
-			'Ryan',
-			'Lauren',
-			'Brandon',
-			'Megan',
-			'Tyler',
-			'Samantha',
-			'Justin',
-			'Brittany',
-			'Nathan',
-			'Kayla',
-			'Jonathan',
-			'Crystal',
-			'Aaron',
-			'Danielle',
-			'Zachary',
-			'Heather',
-			'Jordan',
-			'Monica',
-			'Austin',
-			'Tiffany',
-			'Caleb',
-			'Vanessa',
-			'Ethan',
-			'Maria',
-			'Noah',
-			'Angela',
-			'Lucas',
-			'Rebecca',
-			'Gabriel',
-			'Michelle',
-			'Isaac',
-			'Kimberly',
-			'Owen',
-			'Christina',
-			'Landon',
-			'Stephanie',
-			'Hunter',
-			'Amber',
-			'Connor',
-			'Sara',
-			'Carter',
-			'Kelly',
-			'Wyatt',
-			'Amy',
-			'Eli',
-			'Laura',
-			'Mason',
-			'Lisa',
-			'Logan',
-			'Nancy',
-			'Sebastian',
-			'Donna',
-			'Henry',
-			'Carol',
-			'Jack',
-			'Ruth',
-			'Owen',
-			'Sharon',
-			'Luke',
-			'Deborah',
-			'Grayson',
-			'Janet',
-			'Jaxon',
-			'Diane',
-			'Maverick',
-			'Frances',
-			'Elias',
-			'Kathryn',
-			'Theodore',
-			'Virginia',
-			'Asher',
-			'Beverly',
-			'Silas',
-			'Dorothy',
-			'Josiah',
-			'Betty',
-			'Ezra',
-			'Helen',
-			'Miles',
-			'Alice',
-		]
 
-		const lastNames = [
-			'Doe',
-			'Smith',
-			'Johnson',
-			'Williams',
-			'Brown',
-			'Davis',
-			'Miller',
-			'Wilson',
-			'Moore',
-			'Taylor',
-			'Anderson',
-			'Thomas',
-			'Jackson',
-			'White',
-			'Harris',
-			'Martin',
-			'Thompson',
-			'Garcia',
-			'Martinez',
-			'Robinson',
-			'Clark',
-			'Rodriguez',
-			'Lewis',
-			'Lee',
-			'Walker',
-			'Hall',
-			'Allen',
-			'Young',
-			'King',
-			'Wright',
-			'Lopez',
-			'Hill',
-			'Scott',
-			'Green',
-			'Adams',
-			'Baker',
-			'Gonzalez',
-			'Nelson',
-			'Carter',
-			'Mitchell',
-			'Perez',
-			'Roberts',
-			'Turner',
-			'Phillips',
-			'Campbell',
-			'Parker',
-			'Evans',
-			'Edwards',
-			'Collins',
-			'Stewart',
-			'Sanchez',
-			'Morris',
-			'Rogers',
-			'Reed',
-			'Cook',
-			'Morgan',
-			'Bell',
-			'Murphy',
-			'Bailey',
-			'Rivera',
-			'Cooper',
-			'Richardson',
-			'Cox',
-			'Howard',
-			'Ward',
-			'Torres',
-			'Peterson',
-			'Gray',
-			'Ramirez',
-			'James',
-			'Watson',
-			'Brooks',
-			'Kelly',
-			'Sanders',
-			'Price',
-			'Bennett',
-			'Wood',
-			'Barnes',
-			'Ross',
-			'Henderson',
-			'Coleman',
-			'Jenkins',
-			'Perry',
-			'Powell',
-			'Long',
-			'Patterson',
-			'Hughes',
-			'Flores',
-			'Washington',
-			'Butler',
-			'Simmons',
-			'Foster',
-			'Gonzales',
-			'Bryant',
-			'Alexander',
-			'Russell',
-			'Griffin',
-			'Diaz',
-			'Hayes',
-			'Myers',
-		]
-
-		const dataRows = []
-		const comboboxRows = []
-		for (let i = 1; i <= 10000; i++) {
-			const firstName =
-				firstNames[Math.floor(Math.random() * firstNames.length)]
-			const lastName =
-				lastNames[Math.floor(Math.random() * lastNames.length)]
-			const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`
-
-			dataRows.push({
-				id: i,
-				name: `${firstName} ${lastName}`,
-				email: email,
-			})
-			comboboxRows.push({
-				label: email,
-				value: email,
-			})
-		}
-		return { dataRows, comboboxRows }
-	}
-	const rows = generateRows()
-
-	const datatableAllData = ref(rows.dataRows)
-	const comboboxRows = ref(rows.comboboxRows)
+	const datatableAllData = ref<TDataRow[]>([])
+	const comboboxRows = ref<TDataRow[]>([])
 	const name = ref('')
 	const email = ref('')
 	const selectedItem = ref()
@@ -333,9 +103,7 @@ UIGrid(:flex-child="true")
 			},
 		},
 	]
-	const clientSideDataProvider = new CClientSideDataProvider(
-		datatableAllData.value
-	)
+	const clientSideDataProvider = new CClientSideDataProvider([])
 	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 	const comboboxDataProvider = new CClientSideDataProvider(comboboxRows.value)
 	comboboxDataProvider.pageSize.value = 100
@@ -446,6 +214,20 @@ UIGrid(:flex-child="true")
 	serverSideDataProvider2
 		.setBulkActions(bulkActions)
 		.setRowActions(rowActions)
+
+	// Update data providers when data is fetched
+	onMounted(async () => {
+		const response = await $fetch<IDataResult>('/api/datatable')
+
+		// Generate combobox rows from the fetched data
+		comboboxRows.value = response.rows.map((row) => ({
+			label: row.email,
+		}))
+
+		// Update the data providers with fetched data
+		clientSideDataProvider.setData(response.rows)
+		comboboxDataProvider.setData(comboboxRows.value)
+	})
 </script>
 
 <style lang="scss" scoped>

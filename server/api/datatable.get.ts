@@ -1,0 +1,273 @@
+import type { IDataFilter, IDataResult, TDataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
+
+// Generate data rows function
+const generateRows = (size: number = 1000) => {
+	const firstNames = [
+		'John',
+		'Jane',
+		'Michael',
+		'Sarah',
+		'David',
+		'Lisa',
+		'Robert',
+		'Jennifer',
+		'Christopher',
+		'Amanda',
+		'Daniel',
+		'Jessica',
+		'Matthew',
+		'Ashley',
+		'James',
+		'Stephanie',
+		'Andrew',
+		'Nicole',
+		'Kevin',
+		'Rachel',
+		'Ryan',
+		'Lauren',
+		'Brandon',
+		'Megan',
+		'Tyler',
+		'Samantha',
+		'Justin',
+		'Brittany',
+		'Nathan',
+		'Kayla',
+		'Jonathan',
+		'Crystal',
+		'Aaron',
+		'Danielle',
+		'Zachary',
+		'Heather',
+		'Jordan',
+		'Monica',
+		'Austin',
+		'Tiffany',
+		'Caleb',
+		'Vanessa',
+		'Ethan',
+		'Maria',
+		'Noah',
+		'Angela',
+		'Lucas',
+		'Rebecca',
+		'Gabriel',
+		'Michelle',
+		'Isaac',
+		'Kimberly',
+		'Owen',
+		'Christina',
+		'Landon',
+		'Stephanie',
+		'Hunter',
+		'Amber',
+		'Connor',
+		'Sara',
+		'Carter',
+		'Kelly',
+		'Wyatt',
+		'Amy',
+		'Eli',
+		'Laura',
+		'Mason',
+		'Lisa',
+		'Logan',
+		'Nancy',
+		'Sebastian',
+		'Donna',
+		'Henry',
+		'Carol',
+		'Jack',
+		'Ruth',
+		'Owen',
+		'Sharon',
+		'Luke',
+		'Deborah',
+		'Grayson',
+		'Janet',
+		'Jaxon',
+		'Diane',
+		'Maverick',
+		'Frances',
+		'Elias',
+		'Kathryn',
+		'Theodore',
+		'Virginia',
+		'Asher',
+		'Beverly',
+		'Silas',
+		'Dorothy',
+		'Josiah',
+		'Betty',
+		'Ezra',
+		'Helen',
+		'Miles',
+		'Alice',
+	]
+
+	const lastNames = [
+		'Doe',
+		'Smith',
+		'Johnson',
+		'Williams',
+		'Brown',
+		'Davis',
+		'Miller',
+		'Wilson',
+		'Moore',
+		'Taylor',
+		'Anderson',
+		'Thomas',
+		'Jackson',
+		'White',
+		'Harris',
+		'Martin',
+		'Thompson',
+		'Garcia',
+		'Martinez',
+		'Robinson',
+		'Clark',
+		'Rodriguez',
+		'Lewis',
+		'Lee',
+		'Walker',
+		'Hall',
+		'Allen',
+		'Young',
+		'King',
+		'Wright',
+		'Lopez',
+		'Hill',
+		'Scott',
+		'Green',
+		'Adams',
+		'Baker',
+		'Gonzalez',
+		'Nelson',
+		'Carter',
+		'Mitchell',
+		'Perez',
+		'Roberts',
+		'Turner',
+		'Phillips',
+		'Campbell',
+		'Parker',
+		'Evans',
+		'Edwards',
+		'Collins',
+		'Stewart',
+		'Sanchez',
+		'Morris',
+		'Rogers',
+		'Reed',
+		'Cook',
+		'Morgan',
+		'Bell',
+		'Murphy',
+		'Bailey',
+		'Rivera',
+		'Cooper',
+		'Richardson',
+		'Cox',
+		'Howard',
+		'Ward',
+		'Torres',
+		'Peterson',
+		'Gray',
+		'Ramirez',
+		'James',
+		'Watson',
+		'Brooks',
+		'Kelly',
+		'Sanders',
+		'Price',
+		'Bennett',
+		'Wood',
+		'Barnes',
+		'Ross',
+		'Henderson',
+		'Coleman',
+		'Jenkins',
+		'Perry',
+		'Powell',
+		'Long',
+		'Patterson',
+		'Hughes',
+		'Flores',
+		'Washington',
+		'Butler',
+		'Simmons',
+		'Foster',
+		'Gonzales',
+		'Bryant',
+		'Alexander',
+		'Russell',
+		'Griffin',
+		'Diaz',
+		'Hayes',
+		'Myers',
+	]
+
+	const dataRows = []
+	for (let i = 1; i <= size; i++) {
+		const firstName =
+			firstNames[Math.floor(Math.random() * firstNames.length)]
+		const lastName =
+			lastNames[Math.floor(Math.random() * lastNames.length)]
+		const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`
+
+		dataRows.push({
+			id: i,
+			name: `${firstName} ${lastName}`,
+			email: email,
+		})
+	}
+	return dataRows
+}
+
+let allData: TDataRow[] | null = null
+
+export default defineEventHandler(async (event) => {
+	const query = getQuery(event)
+	
+	// Parse optional parameters
+	const pageNumber = query.pageNumber 
+		? parseInt(query.pageNumber as string, 10) 
+		: undefined
+	const pageSize = query.pageSize 
+		? parseInt(query.pageSize as string, 10) 
+		: undefined
+	const filter = query.filter 
+		? JSON.parse(query.filter as string) as IDataFilter
+		: undefined
+
+	// Generate all data
+	if (allData === null) {
+		allData = generateRows(100)
+	}
+
+	// If no pagination parameters provided, return all data
+	if (pageNumber === undefined || pageSize === undefined) {
+		return {
+			rows: allData,
+			rowCount: allData.length,
+		} as IDataResult
+	}
+
+	// Apply pagination
+	const startIndex = (pageNumber - 1) * pageSize
+	const endIndex = startIndex + pageSize
+
+	const result: IDataResult = {
+		rows: allData.slice(startIndex, endIndex),
+		rowCount: allData.length,
+	}
+
+	// TODO: Apply filter when implemented
+	// if (filter) {
+	//   // Apply filter logic here
+	// }
+
+	return result
+})
+
