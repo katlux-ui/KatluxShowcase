@@ -1,20 +1,19 @@
 <template lang="pug">
 UIGrid(:flex-child="true")
+	UIGrid(align="center")
+		UITextbox(v-model="name" placeholder="Name search...")
+		UITextbox(v-model="email" placeholder="Email search...")
+		UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+		span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 	UIPanel
 		template(#header)
 			h3 Datatable with client side data provider and name&email filter
 		ClientOnly
-			UIGrid
-				UIGrid(align="center")
-					UITextbox(v-model="name" placeholder="Name search...")
-					UITextbox(v-model="email" placeholder="Email search...")
-					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
-					span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
-				Datatable(
-					:dataProvider="clientSideDataProvider"
-					:visibleFields="visibleFields"
-					:rowActions="rowActions"
-					:bulkActions="bulkActions"
+			Datatable(
+				:dataProvider="clientSideDataProvider"
+				:visibleFields="visibleFields"
+				:rowActions="rowActions"
+				:bulkActions="bulkActions"
 		)
 	UIPanel
 		template(#header)
@@ -22,16 +21,6 @@ UIGrid(:flex-child="true")
 		ClientOnly
 			Datatable(
 				:dataProvider="serverSideDataProvider"
-				:visibleFields="visibleFields"
-				:rowActions="rowActions"
-				:bulkActions="bulkActions"
-		)
-	UIPanel
-		template(#header)
-			h3 Datatable with empty server side data provider
-		ClientOnly
-			Datatable(
-				:dataProvider="serverSideDataProvider2"
 				:visibleFields="visibleFields"
 				:rowActions="rowActions"
 				:bulkActions="bulkActions"
@@ -48,7 +37,6 @@ UIGrid(:flex-child="true")
 	} from '~/components/UIToolkit/presentation/UIDatatable/types'
 	import { EDataFilterOperator } from '~/components/UIToolkit/presentation/UIDatatable/types'
 
-	const datatableAllData = ref<TDataRow[]>([])
 	const comboboxRows = ref<TDataRow[]>([])
 	const name = ref('')
 	const email = ref('')
@@ -103,9 +91,9 @@ UIGrid(:flex-child="true")
 			},
 		},
 	]
-	const clientSideDataProvider = new CClientSideDataProvider([])
+	const clientSideDataProvider = new CClientSideDataProvider()
 	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
-	const comboboxDataProvider = new CClientSideDataProvider(comboboxRows.value)
+	const comboboxDataProvider = new CClientSideDataProvider()
 	comboboxDataProvider.pageSize.value = 100
 
 	const filteredCount = computed(
@@ -185,36 +173,27 @@ UIGrid(:flex-child="true")
 			}
 
 			clientSideDataProvider.filter.value = filter as IDataFilter
+			serverSideDataProvider.filter.value = filter as IDataFilter
 		}
 	)
 
 	const serverSideDataProvider = new CServerSideDataProvider()
+	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 	serverSideDataProvider.setPageDataHandler(
-		(currentPage: number, pageSize: number): IDataResult => {
-			const startIndex = (currentPage - 1) * pageSize
-			const endIndex = startIndex + pageSize
-			return {
-				rows: datatableAllData.value.slice(startIndex, endIndex),
-				rowCount: datatableAllData.value.length,
-			}
+		async (
+			currentPage: number,
+			pageSize: number,
+			filter: IDataFilter
+		): Promise<IDataResult> => {
+			return await $fetch<IDataResult>('/api/datatable', {
+				query: {
+					pageNumber: currentPage,
+					pageSize: pageSize,
+					filter: filter,
+				},
+			})
 		}
 	)
-	//serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
-
-	const serverSideDataProvider2 = new CServerSideDataProvider()
-	serverSideDataProvider2.setPageDataHandler(
-		(currentPage: number, pageSize: number) => {
-			console.log(currentPage, pageSize)
-			return {
-				rows: [],
-				rowCount: 0,
-			}
-		}
-	)
-	serverSideDataProvider2
-		.setBulkActions(bulkActions)
-		.setRowActions(rowActions)
-
 	// Update data providers when data is fetched
 	onMounted(async () => {
 		const response = await $fetch<IDataResult>('/api/datatable')
@@ -226,7 +205,9 @@ UIGrid(:flex-child="true")
 
 		// Update the data providers with fetched data
 		clientSideDataProvider.setData(response.rows)
-		comboboxDataProvider.setData(comboboxRows.value)
+		comboboxDataProvider.setData(response.rows)
+
+		// Initialize server side data provider
 	})
 </script>
 
