@@ -1,7 +1,9 @@
-import type { IDataFilter, IDataResult, TDataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
+import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
 import { useFilterLogic } from '~/components/UIToolkit/composables/useFilterLogic'
+import { useSortLogic } from '~/components/UIToolkit/composables/useSortLogic'
 
 const { evaluateFilter } = useFilterLogic()
+const { sortData } = useSortLogic()
 
 // Generate data rows function
 const generateRows = (size: number = 1000) => {
@@ -233,7 +235,6 @@ let filteredData: TDataRow[] | null = null
 
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
-	
 	// Parse optional parameters
 	const pageNumber = query.pageNumber 
 		? parseInt(query.pageNumber as string, 10) 
@@ -244,7 +245,17 @@ export default defineEventHandler(async (event) => {
 	const filter = query.filter 
 		? JSON.parse(query.filter as string) as IDataFilter
 		: undefined
-
+	const sortList = query.sortList
+		? (typeof query.sortList === 'string'
+			? JSON.parse(query.sortList) as IDataSort[]
+			: Array.isArray(query.sortList)
+				? query.sortList.map((item) =>
+					typeof item === 'string'
+						? JSON.parse(item) as IDataSort
+						: item as IDataSort
+				)
+				: undefined)
+		: undefined
 	// Generate all data
 	if (allData === null) {
 		allData = generateRows(100)
@@ -256,6 +267,12 @@ export default defineEventHandler(async (event) => {
 			return evaluateFilter(filter as IDataFilter, row)
 		})
 
+	// Apply sort
+	if (sortList !== undefined && sortList.length > 0) {
+		filteredData = sortData(sortList, filteredData)
+	}
+	
+
 	// If no pagination parameters provided, return all data
 	if (pageNumber === undefined || pageSize === undefined) {
 		return {
@@ -263,6 +280,8 @@ export default defineEventHandler(async (event) => {
 			rowCount: filteredData.length,
 		} as IDataResult
 	}
+
+	// Apply sort
 
 	// Apply pagination
 	const startIndex = (pageNumber - 1) * pageSize

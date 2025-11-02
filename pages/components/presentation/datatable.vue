@@ -34,6 +34,7 @@ UIGrid(:flex-child="true")
 		TDataRow,
 		IDataResult,
 		IDataFilter,
+		IDataSort,
 	} from '~/components/UIToolkit/presentation/UIDatatable/types'
 	import { EDataFilterOperator } from '~/components/UIToolkit/presentation/UIDatatable/types'
 
@@ -42,7 +43,7 @@ UIGrid(:flex-child="true")
 	const email = ref('')
 	const selectedItem = ref()
 
-	const visibleFields = ref(['name', 'email'])
+	const visibleFields = ref(['id', 'name', 'email'])
 
 	const rowActions = [
 		{
@@ -91,8 +92,19 @@ UIGrid(:flex-child="true")
 			},
 		},
 	]
+	const sortList: IDataSort[] = [
+		{
+			field: 'id',
+			direction: 'asc',
+		},
+		{
+			field: 'email',
+			direction: 'asc',
+		},
+	]
 	const clientSideDataProvider = new CClientSideDataProvider()
 	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+	clientSideDataProvider.sortList.value = sortList
 	const comboboxDataProvider = new CClientSideDataProvider()
 	comboboxDataProvider.pageSize.value = 100
 
@@ -178,22 +190,27 @@ UIGrid(:flex-child="true")
 	)
 
 	const serverSideDataProvider = new CServerSideDataProvider()
+
+	serverSideDataProvider.sortList.value = sortList
 	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 	serverSideDataProvider.setPageDataHandler(
 		async (
 			currentPage: number,
 			pageSize: number,
-			filter: IDataFilter
+			filter: IDataFilter,
+			sortList: IDataSort[]
 		): Promise<IDataResult> => {
 			return await $fetch<IDataResult>('/api/datatable', {
 				query: {
 					pageNumber: currentPage,
 					pageSize: pageSize,
 					filter: filter,
+					sortList: sortList,
 				},
 			})
 		}
 	)
+
 	// Update data providers when data is fetched
 	onMounted(async () => {
 		const response = await $fetch<IDataResult>('/api/datatable')
