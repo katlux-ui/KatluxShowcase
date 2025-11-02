@@ -205,7 +205,7 @@ UIGrid(:flex-child="true")
 
 		// Update the data providers with fetched data
 		clientSideDataProvider.setData(response.rows)
-		comboboxDataProvider.setData(response.rows)
+		comboboxDataProvider.setData(comboboxRows.value)
 
 		// Initialize server side data provider
 	})
