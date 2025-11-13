@@ -1,12 +1,12 @@
 import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
 import { useFilterLogic } from '~/components/UIToolkit/composables/useFilterLogic'
 import { useSortLogic } from '~/components/UIToolkit/composables/useSortLogic'
-
+import { globalStorage } from '~/server/utils/memoryStorage';
 const { evaluateFilter } = useFilterLogic()
 const { sortData } = useSortLogic()
 
 // Generate data rows function
-const generateRows = (size: number = 1000) => {
+const _generateRows = (size: number = 1000) => {
 	const firstNames = [
 		'John',
 		'Jane',
@@ -230,8 +230,8 @@ const generateRows = (size: number = 1000) => {
 	return dataRows
 }
 
-let allData: TDataRow[] | null = null
-let filteredData: TDataRow[] | null = null
+
+globalStorage.datatable = _generateRows(11);
 
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
@@ -256,11 +256,10 @@ export default defineEventHandler(async (event) => {
 				)
 				: undefined)
 		: undefined
-	// Generate all data
-	if (allData === null) {
-		allData = generateRows(11)
-	}
+	// Always read from globalStorage to get the latest data
+	const allData = globalStorage.datatable
 	// Apply filter
+	let filteredData: TDataRow[]
 	if (filter === undefined) filteredData = allData
 	else 
 		filteredData = allData.filter((row: TDataRow) => {
@@ -286,7 +285,7 @@ export default defineEventHandler(async (event) => {
 	// Apply pagination
 	const startIndex = (pageNumber - 1) * pageSize
 	const endIndex = startIndex + pageSize
-
+	console.log("datatable get", filteredData.slice(startIndex, endIndex))
 	const result: IDataResult = {
 		rows: filteredData.slice(startIndex, endIndex),
 		rowCount: filteredData.length,
