@@ -20,7 +20,13 @@ export default defineNuxtConfig({
 	'@nuxt/fonts',
 	'@nuxt/icon',
 	'@nuxtjs/google-fonts',
+	'@pinia/nuxt',
   ],
+  // Optional: Pinia module configuration
+  pinia: {
+	// Allows stores to be used in server-side functions outside of setup()
+	storesDirs:['./stores/**']
+  },
   vite: {
     plugins: [svgLoader()],
 	css: {

@@ -1,5 +1,6 @@
 <template lang="pug">
 	UIGrid(direction="column" align="stretch")
+		div {{serverSideDataProvider.pageData}}
 		UITabs
 			UITabItem(title="Datatable" :isOpen="true")
 				Datatable(
@@ -59,6 +60,8 @@
 	} from '~/components/UIToolkit/presentation/UIDatatable/types'
 	import { EDataFilterOperator } from '~/components/UIToolkit/presentation/UIDatatable/types'
 
+	import { useDataProviderStore } from '~/stores/dataProvider'
+	const dataProviderStore = useDataProviderStore()
 	const formName = ref<String>('')
 	const formEmail = ref<String>('')
 	const save = async (name, email) => {
@@ -161,49 +164,7 @@
 			direction: 'asc',
 		},
 	]
-	const serverSideDataProvider = new CServerSideDataProvider()
 
-	//serverSideDataProvider.sortList.value = sortList //creates double
-	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
-	serverSideDataProvider.setPageDataHandler(
-		async (
-			currentPage: number,
-			pageSize: number,
-			filter: IDataFilter,
-			sortList: IDataSort[]
-		): Promise<IDataResult> => {
-			return $fetch<IDataResult>('/api/datatable', {
-				query: {
-					pageNumber: currentPage,
-					pageSize: pageSize,
-					filter: filter,
-					sortList: sortList,
-				},
-			})
-			/*const { data } = await useFetch<IDataResult>('/api/datatable', {
-				query: {
-					pageNumber: currentPage,
-					pageSize: pageSize,
-					filter: filter,
-					sortList: sortList,
-				},
-			})
-			return data.value || { rows: [], rowCount: 0 }
-*/
-			//return getDatatable(currentPage, pageSize, filter, sortList)
-			/*return await useAsyncData('my-unique-key', () => {
-				// The actual API call logic goes here
-				return $fetch<IDataResult>('/api/datatable', {
-					query: {
-						pageNumber: currentPage,
-						pageSize: pageSize,
-						filter: filter,
-						sortList: sortList,
-					},
-				})
-			})*/
-		}
-	)
 	const comboboxDataProvider = new CClientSideDataProvider()
 	//comboboxDataProvider.pageSize.value = 100
 
@@ -269,7 +230,55 @@
 				field: filters,
 				active: filters.length > 0,
 			}
-			serverSideDataProvider.filter.value = filter as IDataFilter
+			//serverSideDataProvider.value.filter.value = filter as IDataFilter
+		}
+	)
+	//const serverSideDataProvider = dataProviderStore.dataProvider
+	const serverSideDataProvider = ref(new CServerSideDataProvider())
+
+	//serverSideDataProvider.sortList.value = sortList //creates double
+	//serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+	serverSideDataProvider.value.setPageDataHandler(
+		async (
+			currentPage: number,
+			pageSize: number,
+			filter: IDataFilter,
+			sortList: IDataSort[]
+		): Promise<IDataResult> => {
+			/*return $fetch<IDataResult>('/api/datatable', {
+				query: {
+					pageNumber: currentPage,
+					pageSize: pageSize,
+					filter: filter,
+					sortList: sortList,
+				},
+			})*/
+			/*const { data } = await useFetch<IDataResult>('/api/datatable', {
+				query: {
+					pageNumber: currentPage,
+					pageSize: pageSize,
+					filter: filter,
+					sortList: sortList,
+				},
+			})
+			return data.value || { rows: [], rowCount: 0 }
+	*/
+			//return getDatatable(currentPage, pageSize, filter, sortList)
+			const { data } = await useAsyncData('my-unique-key', () => {
+				// The actual API call logic goes here
+				return $fetch<IDataResult>('/api/datatable', {
+					query: {
+						pageNumber: currentPage,
+						pageSize: pageSize,
+						filter: filter,
+						sortList: sortList,
+					},
+				})
+			})
+			return {
+				rows: data.value?.rows || [],
+				rowCount: data.value?.rowCount || 0,
+			}
 		}
 	)
 	const refreshData = async () => {
@@ -281,10 +290,15 @@
 			label: row.email,
 		}))
 		comboboxDataProvider.setData(comboboxRows.value)*/
-		serverSideDataProvider.loadPageData()
+
+		await serverSideDataProvider.value.loadPageData()
+		console.log('dataprovider', serverSideDataProvider.value)
+		console.log('server: ', import.meta.server)
+		console.log('client: ', import.meta.client)
 	}
 
-	if (import.meta.client) refreshData()
+	//if (import.meta.server)
+	await refreshData()
 	onMounted(async () => {})
 </script>
 
