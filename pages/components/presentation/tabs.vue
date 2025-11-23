@@ -164,8 +164,9 @@
 		},
 	]
 
-	const comboboxDataProvider = new CClientSideDataProvider()
-	comboboxDataProvider.pageSize.value = 100
+	const comboboxDataProvider = new CClientSideDataProvider({
+		pageSize: 100
+	})
 	comboboxDataProvider.setData(comboboxRows.value)
 
 	watch(

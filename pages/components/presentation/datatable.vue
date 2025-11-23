@@ -100,12 +100,16 @@ UIGrid(:flex-child="true")
 			direction: 'asc',
 		},
 	]
-	const clientSideDataProvider = new CClientSideDataProvider(undefined, {
-		sortList: sortList
+	const clientSideDataProvider = new CClientSideDataProvider({
+		sortList: sortList,
+		rowActions: rowActions,
+		bulkActions: bulkActions,
 	})
-	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
-	const comboboxDataProvider = new CClientSideDataProvider()
-	comboboxDataProvider.pageSize.value = 100
+	const comboboxDataProvider = new CClientSideDataProvider(
+		{
+			pageSize: 100,
+		}
+	)
 
 	const filteredCount = computed(
 		() => clientSideDataProvider.filteredData.value.length
