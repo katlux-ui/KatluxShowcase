@@ -63,7 +63,7 @@
 	const dataProviderStore = useDataProviderStore()
 	const formName = ref<String>('')
 	const formEmail = ref<String>('')
-	const save = async (name, email) => {
+	const save = async (name: string, email: string) => {
 		try {
 			// $fetch automatically serializes the 'body' object into JSON
 			// and sends a POST request.
@@ -249,8 +249,6 @@
 
 			const { data } = await useAsyncData(`datatable-${currentPage}-${pageSize}-${JSON.stringify(filter)}-${JSON.stringify(sortList)}`, () => {
 				// The actual API call logic goes here
-				console.log("server: ",import.meta.server)
-				console.log("client: ",import.meta.client)
 				return $fetch<IDataResult>('/api/datatable', {
 					query: {
 						pageNumber: currentPage,
