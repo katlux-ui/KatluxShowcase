@@ -1,6 +1,5 @@
 <template lang="pug">
 	UIGrid(direction="column" align="stretch")
-		div {{serverSideDataProvider.pageData}}
 		UITabs
 			UITabItem(title="Datatable" :isOpen="true")
 				Datatable(
@@ -11,8 +10,8 @@
 				
 			UITabItem(title="Filter")
 				UIGrid(align="center")
-					UITextbox(v-model="name" placeholder="Name search...")
-					UITextbox(v-model="email" placeholder="Email search...")
+					UITextbox(v-model="name" placeholder="Name search..." showClear)
+					UITextbox(v-model="email" placeholder="Email search..." showClear)
 					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 					span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 			UITabItem(title="Create")
@@ -157,7 +156,7 @@
 	const sortList: IDataSort[] = [
 		{
 			field: 'name',
-			direction: 'asc',
+			direction: 'desc',
 		},
 		{
 			field: 'id',
@@ -166,7 +165,8 @@
 	]
 
 	const comboboxDataProvider = new CClientSideDataProvider()
-	//comboboxDataProvider.pageSize.value = 100
+	comboboxDataProvider.pageSize.value = 100
+	comboboxDataProvider.setData(comboboxRows.value)
 
 	watch(
 		() => [name.value, email.value, selectedItem.value],
@@ -230,42 +230,24 @@
 				field: filters,
 				active: filters.length > 0,
 			}
-			//serverSideDataProvider.value.filter.value = filter as IDataFilter
+			serverSideDataProvider.filter.value = filter as IDataFilter
 		}
 	)
-	//const serverSideDataProvider = dataProviderStore.dataProvider
-	const serverSideDataProvider = ref(new CServerSideDataProvider())
+	const serverSideDataProvider = new CServerSideDataProvider()
 
-	//serverSideDataProvider.sortList.value = sortList //creates double
-	//serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
-	serverSideDataProvider.value.setPageDataHandler(
+	serverSideDataProvider.sortList.value = sortList 
+	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
+	serverSideDataProvider.setPageDataHandler(
 		async (
 			currentPage: number,
 			pageSize: number,
 			filter: IDataFilter,
 			sortList: IDataSort[]
 		): Promise<IDataResult> => {
-			/*return $fetch<IDataResult>('/api/datatable', {
-				query: {
-					pageNumber: currentPage,
-					pageSize: pageSize,
-					filter: filter,
-					sortList: sortList,
-				},
-			})*/
-			/*const { data } = await useFetch<IDataResult>('/api/datatable', {
-				query: {
-					pageNumber: currentPage,
-					pageSize: pageSize,
-					filter: filter,
-					sortList: sortList,
-				},
-			})
-			return data.value || { rows: [], rowCount: 0 }
-	*/
-			//return getDatatable(currentPage, pageSize, filter, sortList)
-			const { data } = await useAsyncData('my-unique-key', () => {
+
+			const { data } = await useAsyncData(`datatable-${currentPage}-${pageSize}-${JSON.stringify(filter)}-${JSON.stringify(sortList)}`, () => {
 				// The actual API call logic goes here
+				
 				return $fetch<IDataResult>('/api/datatable', {
 					query: {
 						pageNumber: currentPage,
@@ -281,25 +263,24 @@
 			}
 		}
 	)
-	const refreshData = async () => {
-		/*const { data } = await useFetch<IDataResult>('/api/datatable')
-		const response = data.value as IDataResult
-			*/
+	function refreshData() {
+		serverSideDataProvider.loadPageData()
+	}
+	// Update data providers when data is fetched
+	onMounted(async () => {
+		const response = await $fetch<IDataResult>('/api/datatable')
+
 		// Generate combobox rows from the fetched data
-		/*comboboxRows.value = response.rows.map((row) => ({
+		comboboxRows.value = response.rows.map((row) => ({
 			label: row.email,
 		}))
-		comboboxDataProvider.setData(comboboxRows.value)*/
 
-		await serverSideDataProvider.value.loadPageData()
-		console.log('dataprovider', serverSideDataProvider.value)
-		console.log('server: ', import.meta.server)
-		console.log('client: ', import.meta.client)
-	}
+		// Update the data providers with fetched data
+		comboboxDataProvider.setData(comboboxRows.value)
 
-	//if (import.meta.server)
-	await refreshData()
-	onMounted(async () => {})
+		// Initialize server side data provider
+	})
+
 </script>
 
 <style lang="sass"></style>

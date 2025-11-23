@@ -1,8 +1,8 @@
 <template lang="pug">
 UIGrid(:flex-child="true")
 	UIGrid(align="center")
-		UITextbox(v-model="name" placeholder="Name search...")
-		UITextbox(v-model="email" placeholder="Email search...")
+		UITextbox(v-model="name" placeholder="Name search..." showClear)
+		UITextbox(v-model="email" placeholder="Email search..." showClear)
 		UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 		span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 	UIPanel

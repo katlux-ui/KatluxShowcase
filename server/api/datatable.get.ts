@@ -231,18 +231,18 @@ const _generateRows = (size: number = 1000) => {
 }
 
 
-globalStorage.datatable = _generateRows(11);
+globalStorage.datatable = _generateRows(100000);
 
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
 	// Parse optional parameters
-	const pageNumber = query.pageNumber 
-		? parseInt(query.pageNumber as string, 10) 
+	const pageNumber = query.pageNumber
+		? parseInt(query.pageNumber as string, 10)
 		: undefined
-	const pageSize = query.pageSize 
-		? parseInt(query.pageSize as string, 10) 
+	const pageSize = query.pageSize
+		? parseInt(query.pageSize as string, 10)
 		: undefined
-	const filter = query.filter 
+	const filter = query.filter
 		? JSON.parse(query.filter as string) as IDataFilter
 		: undefined
 	const sortList = query.sortList
@@ -261,7 +261,7 @@ export default defineEventHandler(async (event) => {
 	// Apply filter
 	let filteredData: TDataRow[]
 	if (filter === undefined) filteredData = allData
-	else 
+	else
 		filteredData = allData.filter((row: TDataRow) => {
 			return evaluateFilter(filter as IDataFilter, row)
 		})
@@ -270,7 +270,7 @@ export default defineEventHandler(async (event) => {
 	if (sortList !== undefined && sortList.length > 0) {
 		filteredData = sortData(sortList, filteredData)
 	}
-	
+
 
 	// If no pagination parameters provided, return all data
 	if (pageNumber === undefined || pageSize === undefined) {
@@ -285,7 +285,6 @@ export default defineEventHandler(async (event) => {
 	// Apply pagination
 	const startIndex = (pageNumber - 1) * pageSize
 	const endIndex = startIndex + pageSize
-	console.log("datatable get", filteredData.slice(startIndex, endIndex))
 	const result: IDataResult = {
 		rows: filteredData.slice(startIndex, endIndex),
 		rowCount: filteredData.length,

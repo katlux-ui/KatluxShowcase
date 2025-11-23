@@ -19,16 +19,14 @@ export default defineEventHandler(async (event) => {
 		}
 		const filter: IDataFilter = {
 			operator: EDataFilterOperator.Equal,
-			field: {id: body.id},
+			field: { id: body.id },
 			active: true
 		}
 
 		// Remove data according to the filter
 		const originalLength = globalStorage.datatable.length;
-		console.log(originalLength)
 		globalStorage.datatable = globalStorage.datatable.filter((row: TDataRow) => !evaluateFilter(filter as IDataFilter, row));
 		const removedCount = originalLength - globalStorage.datatable.length;
-		console.log(globalStorage.datatable)
 		if (removedCount === 0) {
 			throw createError({
 				statusCode: 404,
@@ -52,4 +50,4 @@ export default defineEventHandler(async (event) => {
 			statusMessage: 'Internal Server Error during update.',
 		});
 	}
-  });
+});
