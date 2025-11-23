@@ -231,7 +231,7 @@ const _generateRows = (size: number = 1000) => {
 }
 
 
-globalStorage.datatable = _generateRows(100000);
+globalStorage.datatable = _generateRows(1000);
 
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)

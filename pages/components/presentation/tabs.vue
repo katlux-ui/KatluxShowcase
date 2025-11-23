@@ -233,9 +233,10 @@
 			serverSideDataProvider.filter.value = filter as IDataFilter
 		}
 	)
-	const serverSideDataProvider = new CServerSideDataProvider()
+	const serverSideDataProvider = new CServerSideDataProvider({
+		sortList: sortList
+	})
 
-	serverSideDataProvider.sortList.value = sortList 
 	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 	serverSideDataProvider.setPageDataHandler(
 		async (
@@ -247,7 +248,8 @@
 
 			const { data } = await useAsyncData(`datatable-${currentPage}-${pageSize}-${JSON.stringify(filter)}-${JSON.stringify(sortList)}`, () => {
 				// The actual API call logic goes here
-				
+				console.log("server: ",import.meta.server)
+				console.log("client: ",import.meta.client)
 				return $fetch<IDataResult>('/api/datatable', {
 					query: {
 						pageNumber: currentPage,
@@ -281,6 +283,10 @@
 		// Initialize server side data provider
 	})
 
+	// Initial load for SSR
+	await serverSideDataProvider.loadPageData()
+
 </script>
 
 <style lang="sass"></style>
+```

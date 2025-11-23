@@ -100,9 +100,10 @@ UIGrid(:flex-child="true")
 			direction: 'asc',
 		},
 	]
-	const clientSideDataProvider = new CClientSideDataProvider()
+	const clientSideDataProvider = new CClientSideDataProvider(undefined, {
+		sortList: sortList
+	})
 	clientSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
-	clientSideDataProvider.sortList.value = sortList
 	const comboboxDataProvider = new CClientSideDataProvider()
 	comboboxDataProvider.pageSize.value = 100
 
@@ -187,9 +188,10 @@ UIGrid(:flex-child="true")
 		}
 	)
 
-	const serverSideDataProvider = new CServerSideDataProvider()
+	const serverSideDataProvider = new CServerSideDataProvider({
+		sortList: sortList
+	})
 
-	serverSideDataProvider.sortList.value = sortList
 	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
 	serverSideDataProvider.setPageDataHandler(
 		async (
@@ -198,14 +200,23 @@ UIGrid(:flex-child="true")
 			filter: IDataFilter,
 			sortList: IDataSort[]
 		): Promise<IDataResult> => {
-			return await $fetch<IDataResult>('/api/datatable', {
-				query: {
-					pageNumber: currentPage,
-					pageSize: pageSize,
-					filter: filter,
-					sortList: sortList,
-				},
+
+			const { data } = await useAsyncData(`datatable-${currentPage}-${pageSize}-${JSON.stringify(filter)}-${JSON.stringify(sortList)}`, () => {
+				// The actual API call logic goes here
+				
+				return $fetch<IDataResult>('/api/datatable', {
+					query: {
+						pageNumber: currentPage,
+						pageSize: pageSize,
+						filter: filter,
+						sortList: sortList,
+					},
+				})
 			})
+			return {
+				rows: data.value?.rows || [],
+				rowCount: data.value?.rowCount || 0,
+			}
 		}
 	)
 
@@ -224,6 +235,9 @@ UIGrid(:flex-child="true")
 
 		// Initialize server side data provider
 	})
+
+	// Initial load for SSR
+	await serverSideDataProvider.loadPageData()
 </script>
 
 <style lang="scss" scoped>
