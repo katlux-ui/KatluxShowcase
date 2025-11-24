@@ -3,12 +3,12 @@
 		template(#header) Edit Data
 		template(#content)
 			UIGrid(direction="column" align="stretch")
-				UITextbox(v-model="editName" placeholder="Name")
-				UITextbox(v-model="editEmail" placeholder="Email")
+				UITextbox(v-model="form.name" placeholder="Name")
+				UITextbox(v-model="form.email" placeholder="Email")
 		template(#footer)
 			UIGrid(justify="space-between")
-				UIButton(type="secondary" @click="closeEditModal") Cancel
-				UIButton(type="primary" @click="saveEdit") Save
+				UIButton(type="secondary" @click="editModalRef.value?.closeModal()") Cancel
+				UIButton(type="primary" @click="save(form)") Save
 				
 	UIGrid(direction="column" align="stretch")
 		UITabs
@@ -21,15 +21,15 @@
 				
 			UITabItem(title="Filter")
 				UIGrid(align="center")
-					UITextbox(v-model="name" placeholder="Name search..." showClear)
-					UITextbox(v-model="email" placeholder="Email search..." showClear)
+					UITextbox(v-model="form.name" placeholder="Name search..." showClear)
+					UITextbox(v-model="form.email" placeholder="Email search..." showClear)
 					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 					span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 			UITabItem(title="Create")
 				UIGrid(direction="column" align="stretch")
 					UITextbox(v-model="formName" placeholder="Name")
 					UITextbox(v-model="formEmail" placeholder="Email")
-					UIButton(@click="save(formName, formEmail)") Save
+					UIButton(@click="save(form)") Save
 			UITabItem(title="Section 4")
 				p This is a longer section with more detailed content.
 				p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
@@ -70,24 +70,43 @@
 	} from '~/components/UIToolkit/presentation/UIDatatable/types'
 	import { EDataFilterOperator } from '~/components/UIToolkit/presentation/UIDatatable/types'
 
-	import { useDataProviderStore } from '~/stores/dataProvider'
-	const dataProviderStore = useDataProviderStore()
-	const formName = ref<String>('')
-	const formEmail = ref<String>('')
-	const formId = ref<String>('')
-	const save = async (name: string, email: string) => {
+	interface IForm {
+		id: string
+		name: string
+		email: string
+	}
+
+	const form = ref<IForm>({
+		id: '',
+		name: '',
+		email: '',
+	})
+	const save = async (form: IForm) => {
 		try {
-			// $fetch automatically serializes the 'body' object into JSON
-			// and sends a POST request.
-			const result = await $fetch('/api/datatable', {
-				method: 'POST',
-				body: {
-					name: name,
-					email: email,
-				},
-			})
-			formName.value = ''
-			formEmail.value = ''
+			if (form.id) {
+				const result = await $fetch('/api/datatable', {
+					method: 'PUT',
+					body: {
+						id: form.id,
+						name: form.name,
+						email: form.email,
+					},
+				})
+				editModalRef.value?.closeModal()
+			} else {
+				const result = await $fetch('/api/datatable', {
+					method: 'POST',
+					body: {
+						name: form.name,
+						email: form.email,
+					},
+				})
+			}
+			form = {
+				id: '',
+				name: '',
+				email: '',
+			}
 			refreshData()
 		} catch (e) {
 			console.error('Saving failed:', e)
@@ -106,41 +125,18 @@
 		() => 0 //serverSideDataProvider.allData.value.length
 	)
 	const editModalRef = ref()
-	function openEditModal() {
-		editModalRef.value?.openModal()
-	}
-	function closeEditModal() {
-		editModalRef.value?.closeModal()
-	}
-	const editName = ref('')
-	const editEmail = ref('')
-	async function saveEdit() {
-		try {
-			const result = await $fetch('/api/datatable', {
-				method: 'PUT',
-				body: {
-					id: formId.value,
-					name: editName.value,
-					email: editEmail.value,
-				},
-			})
-			formId.value = ''
-			editName.value = ''
-			editEmail.value = ''
-			refreshData()
-		} catch (e) {
-			console.error('Saving failed:', e)
-		}
-		closeEditModal()
-	}
+
+
 	const rowActions = [
 		{
 			label: 'Edit',
 			action: (selectedRow: TDataRow) => {
-				formId.value = selectedRow.id
-				editName.value = selectedRow.name
-				editEmail.value = selectedRow.email
-				openEditModal()
+				form.value = {
+					id: selectedRow.id,
+					name: selectedRow.name,
+					email: selectedRow.email,
+				}
+				editModalRef.value?.openModal()
 			},
 		},
 		{
