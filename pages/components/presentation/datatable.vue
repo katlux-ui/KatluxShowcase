@@ -27,7 +27,6 @@ UIGrid(:flex-child="true")
 
 <script lang="ts" setup>
 	import { CClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CClientSideDataProvider'
-	import { CServerSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CServerSideDataProvider'
 	import { CAPIDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CAPIDataProvider'
 	import type {
 		TDataRow,
@@ -187,9 +186,8 @@ UIGrid(:flex-child="true")
 				field: filters,
 				active: filters.length > 0,
 			}
-
-			clientSideDataProvider.filter.value = filter as IDataFilter
-			serverSideDataProvider.filter.value = filter as IDataFilter
+			clientSideDataProvider.setFilter(filter)
+			serverSideDataProvider.setFilter(filter)
 		}
 	)
 

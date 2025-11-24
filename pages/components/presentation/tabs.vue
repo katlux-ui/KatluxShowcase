@@ -50,8 +50,7 @@
 
 <script lang="ts" setup>
 	import { CClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CClientSideDataProvider'
-	import { CServerSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CServerSideDataProvider'
-	import { CAPIProvider } from '~/components/UIToolkit/presentation/UIDatatable/CAPIDataProvider'
+	import { CAPIDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CAPIDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
@@ -232,10 +231,10 @@
 				field: filters,
 				active: filters.length > 0,
 			}
-			serverSideDataProvider.filter.value = filter as IDataFilter
+			serverSideDataProvider.setFilter(filter)
 		}
 	)
-	const serverSideDataProvider = new CAPIProvider({
+	const serverSideDataProvider = new CAPIDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
