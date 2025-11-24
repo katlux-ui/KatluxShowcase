@@ -1,4 +1,15 @@
 <template lang="pug">
+	UIModal(ref="editModalRef")
+		template(#header) Edit Data
+		template(#content)
+			UIGrid(direction="column" align="stretch")
+				UITextbox(v-model="editName" placeholder="Name")
+				UITextbox(v-model="editEmail" placeholder="Email")
+		template(#footer)
+			UIGrid(justify="space-between")
+				UIButton(type="secondary" @click="closeEditModal") Cancel
+				UIButton(type="primary" @click="saveEdit") Save
+				
 	UIGrid(direction="column" align="stretch")
 		UITabs
 			UITabItem(title="Datatable" :isOpen="true")
@@ -63,6 +74,7 @@
 	const dataProviderStore = useDataProviderStore()
 	const formName = ref<String>('')
 	const formEmail = ref<String>('')
+	const formId = ref<String>('')
 	const save = async (name: string, email: string) => {
 		try {
 			// $fetch automatically serializes the 'body' object into JSON
@@ -93,12 +105,42 @@
 	const totalCount = computed(
 		() => 0 //serverSideDataProvider.allData.value.length
 	)
-
+	const editModalRef = ref()
+	function openEditModal() {
+		editModalRef.value?.openModal()
+	}
+	function closeEditModal() {
+		editModalRef.value?.closeModal()
+	}
+	const editName = ref('')
+	const editEmail = ref('')
+	async function saveEdit() {
+		try {
+			const result = await $fetch('/api/datatable', {
+				method: 'PUT',
+				body: {
+					id: formId.value,
+					name: editName.value,
+					email: editEmail.value,
+				},
+			})
+			formId.value = ''
+			editName.value = ''
+			editEmail.value = ''
+			refreshData()
+		} catch (e) {
+			console.error('Saving failed:', e)
+		}
+		closeEditModal()
+	}
 	const rowActions = [
 		{
 			label: 'Edit',
 			action: (selectedRow: TDataRow) => {
-				console.log('edit', selectedRow)
+				formId.value = selectedRow.id
+				editName.value = selectedRow.name
+				editEmail.value = selectedRow.email
+				openEditModal()
 			},
 		},
 		{
@@ -255,7 +297,6 @@
 		// Update the data providers with fetched data
 		comboboxDataProvider.setData(comboboxRows.value)
 
-		// Initialize server side data provider
 	})
 
 	// Initial load for SSR
