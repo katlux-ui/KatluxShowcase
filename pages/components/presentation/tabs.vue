@@ -51,6 +51,7 @@
 <script lang="ts" setup>
 	import { CClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CClientSideDataProvider'
 	import { CServerSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CServerSideDataProvider'
+	import { CAPIProvider } from '~/components/UIToolkit/presentation/UIDatatable/CAPIDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
@@ -234,36 +235,12 @@
 			serverSideDataProvider.filter.value = filter as IDataFilter
 		}
 	)
-	const serverSideDataProvider = new CServerSideDataProvider({
-		sortList: sortList
+	const serverSideDataProvider = new CAPIProvider({
+		sortList: sortList,
+		bulkActions: bulkActions,
+		rowActions: rowActions,
 	})
-
-	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
-	serverSideDataProvider.setPageDataHandler(
-		async (
-			currentPage: number,
-			pageSize: number,
-			filter: IDataFilter,
-			sortList: IDataSort[]
-		): Promise<IDataResult> => {
-
-			const { data } = await useAsyncData(`datatable-${currentPage}-${pageSize}-${JSON.stringify(filter)}-${JSON.stringify(sortList)}`, () => {
-				// The actual API call logic goes here
-				return $fetch<IDataResult>('/api/datatable', {
-					query: {
-						pageNumber: currentPage,
-						pageSize: pageSize,
-						filter: filter,
-						sortList: sortList,
-					},
-				})
-			})
-			return {
-				rows: data.value?.rows || [],
-				rowCount: data.value?.rowCount || 0,
-			}
-		}
-	)
+	serverSideDataProvider.setAPIUrl('/api/datatable')
 	function refreshData() {
 		serverSideDataProvider.loadPageData()
 	}

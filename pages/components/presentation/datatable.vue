@@ -28,6 +28,7 @@ UIGrid(:flex-child="true")
 <script lang="ts" setup>
 	import { CClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CClientSideDataProvider'
 	import { CServerSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CServerSideDataProvider'
+	import { CAPIDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CAPIDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
@@ -192,37 +193,13 @@ UIGrid(:flex-child="true")
 		}
 	)
 
-	const serverSideDataProvider = new CServerSideDataProvider({
-		sortList: sortList
+	const serverSideDataProvider = new CAPIDataProvider({
+		sortList: sortList,
+		bulkActions: bulkActions,
+		rowActions: rowActions,
 	})
 
-	serverSideDataProvider.setBulkActions(bulkActions).setRowActions(rowActions)
-	serverSideDataProvider.setPageDataHandler(
-		async (
-			currentPage: number,
-			pageSize: number,
-			filter: IDataFilter,
-			sortList: IDataSort[]
-		): Promise<IDataResult> => {
-
-			const { data } = await useAsyncData(`datatable-${currentPage}-${pageSize}-${JSON.stringify(filter)}-${JSON.stringify(sortList)}`, () => {
-				// The actual API call logic goes here
-				
-				return $fetch<IDataResult>('/api/datatable', {
-					query: {
-						pageNumber: currentPage,
-						pageSize: pageSize,
-						filter: filter,
-						sortList: sortList,
-					},
-				})
-			})
-			return {
-				rows: data.value?.rows || [],
-				rowCount: data.value?.rowCount || 0,
-			}
-		}
-	)
+	serverSideDataProvider.setAPIUrl('/api/datatable')
 
 	// Update data providers when data is fetched
 	onMounted(async () => {
