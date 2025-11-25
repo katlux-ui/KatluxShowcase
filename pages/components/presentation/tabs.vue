@@ -7,7 +7,7 @@
 				UITextbox(v-model="form.email" placeholder="Email")
 		template(#footer)
 			UIGrid(justify="space-between")
-				UIButton(type="secondary" @click="editModalRef.value?.closeModal()") Cancel
+				UIButton(type="secondary" @click="editModalRef.closeModal()") Cancel
 				UIButton(type="primary" @click="save(form)") Save
 				
 	UIGrid(direction="column" align="stretch")
@@ -24,7 +24,6 @@
 					UITextbox(v-model="form.name" placeholder="Name search..." showClear)
 					UITextbox(v-model="form.email" placeholder="Email search..." showClear)
 					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
-					span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 			UITabItem(title="Create")
 				UIGrid(direction="column" align="stretch")
 					UITextbox(v-model="formName" placeholder="Name")
@@ -118,12 +117,7 @@
 	const email = ref('')
 	const selectedItem = ref()
 	const visibleFields = ref(['id', 'name', 'email'])
-	const filteredCount = computed(
-		() => 0 //serverSideDataProvider.filteredData.value.length
-	)
-	const totalCount = computed(
-		() => 0 //serverSideDataProvider.allData.value.length
-	)
+
 	const editModalRef = ref()
 
 
