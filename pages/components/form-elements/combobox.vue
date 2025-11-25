@@ -25,7 +25,8 @@
 		{ label: 'Kiwi' },
 		{ label: 'Lemon' },
 	]
-	const clientSideDataProvider = new CClientSideDataProvider(items)
+	const clientSideDataProvider = new CClientSideDataProvider()
+	clientSideDataProvider.setData(items)
 
 	const selectedItem = ref(items[2]) // Pre-select Cherry as default
 </script>
