@@ -60,7 +60,7 @@
 
 <script lang="ts" setup>
 	import { CClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CClientSideDataProvider'
-	import { CAPIDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIDataProvider'
+	import { CAPIServerSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
@@ -266,7 +266,7 @@
 			serverSideDataProvider.setFilter(filter)
 		}
 	)
-	const serverSideDataProvider = new CAPIDataProvider({
+	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
@@ -277,7 +277,7 @@
 	}
 	// Update data providers when data is fetched
 	onMounted(async () => {
-		const response = await $fetch<IDataResult>('/api/datatable')
+		/*const response = await $fetch<IDataResult>('/api/datatable')
 
 		// Generate combobox rows from the fetched data
 		comboboxRows.value = response.rows.map((row) => ({
@@ -285,7 +285,7 @@
 		}))
 
 		// Update the data providers with fetched data
-		comboboxDataProvider.setData(comboboxRows.value)
+		comboboxDataProvider.setData(comboboxRows.value)*/
 
 	})
 

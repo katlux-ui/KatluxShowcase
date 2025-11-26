@@ -26,8 +26,9 @@ UIGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
+	import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIClientSideDataProvider'
 	import { CClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CClientSideDataProvider'
-	import { CAPIDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIDataProvider'
+	import { CAPIServerSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
@@ -100,11 +101,12 @@ UIGrid(:flex-child="true")
 			direction: 'asc',
 		},
 	]
-	const clientSideDataProvider = new CClientSideDataProvider({
+	const clientSideDataProvider = new CAPIClientSideDataProvider({
 		sortList: sortList,
 		rowActions: rowActions,
 		bulkActions: bulkActions,
 	})
+	clientSideDataProvider.setAPIUrl('/api/datatable')
 	const comboboxDataProvider = new CClientSideDataProvider(
 		{
 			pageSize: 100,
@@ -191,7 +193,7 @@ UIGrid(:flex-child="true")
 		}
 	)
 
-	const serverSideDataProvider = new CAPIDataProvider({
+	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
@@ -201,7 +203,7 @@ UIGrid(:flex-child="true")
 
 	// Update data providers when data is fetched
 	onMounted(async () => {
-		const response = await $fetch<IDataResult>('/api/datatable')
+		/*const response = await $fetch<IDataResult>('/api/datatable')
 
 		// Generate combobox rows from the fetched data
 		comboboxRows.value = response.rows.map((row) => ({
@@ -209,8 +211,8 @@ UIGrid(:flex-child="true")
 		}))
 
 		// Update the data providers with fetched data
-		clientSideDataProvider.setData(response.rows)
-		comboboxDataProvider.setData(comboboxRows.value)
+		//clientSideDataProvider.setData(response.rows)
+		comboboxDataProvider.setData(comboboxRows.value)*/
 
 	})
 
