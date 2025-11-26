@@ -26,8 +26,8 @@ UIGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
-	import { CClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CClientSideDataProvider'
-	import { CAPIDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CAPIDataProvider'
+	import { CClientSideDataProvider } from '~/components/UIToolkit/services/CClientSideDataProvider'
+	import { CAPIDataProvider } from '~/components/UIToolkit/services/CAPIDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
@@ -212,7 +212,6 @@ UIGrid(:flex-child="true")
 		clientSideDataProvider.setData(response.rows)
 		comboboxDataProvider.setData(comboboxRows.value)
 
-		// Initialize server side data provider
 	})
 
 	// Initial load for SSR

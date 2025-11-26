@@ -59,8 +59,8 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CClientSideDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CClientSideDataProvider'
-	import { CAPIDataProvider } from '~/components/UIToolkit/presentation/UIDatatable/CAPIDataProvider'
+	import { CClientSideDataProvider } from '~/components/UIToolkit/services/CClientSideDataProvider'
+	import { CAPIDataProvider } from '~/components/UIToolkit/services/CAPIDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
