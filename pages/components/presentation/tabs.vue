@@ -80,15 +80,15 @@
 		name: '',
 		email: '',
 	})
-	const save = async (form: IForm) => {
+	const save = async (formData: IForm) => {
 		try {
-			if (form.id) {
+			if (formData.id) {
 				const result = await $fetch('/api/datatable', {
 					method: 'PUT',
 					body: {
-						id: form.id,
-						name: form.name,
-						email: form.email,
+						id: formData.id,
+						name: formData.name,
+						email: formData.email,
 					},
 				})
 				editModalRef.value?.closeModal()
@@ -96,12 +96,12 @@
 				const result = await $fetch('/api/datatable', {
 					method: 'POST',
 					body: {
-						name: form.name,
-						email: form.email,
+						name: formData.name,
+						email: formData.email,
 					},
 				})
 			}
-			form = {
+			form.value = {
 				id: '',
 				name: '',
 				email: '',
