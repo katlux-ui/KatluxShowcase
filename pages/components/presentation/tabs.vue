@@ -59,15 +59,15 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CClientSideDataProvider } from '~/components/UIToolkit/services/CClientSideDataProvider'
-	import { CAPIDataProvider } from '~/components/UIToolkit/services/CAPIDataProvider'
+	import { CClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CClientSideDataProvider'
+	import { CAPIDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/UIToolkit/presentation/UIDatatable/types'
-	import { EDataFilterOperator } from '~/components/UIToolkit/presentation/UIDatatable/types'
+	} from '~/components/UIToolkit/services/DataProvider/types'
+	import { EDataFilterOperator } from '~/components/UIToolkit/services/DataProvider/types'
 
 	interface IForm {
 		id: string

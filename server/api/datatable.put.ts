@@ -1,5 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '~/components/UIToolkit/services/DataProvider/types'
 import { useFilterLogic } from '~/components/UIToolkit/composables/useFilterLogic'
 
 const { evaluateFilter } = useFilterLogic()
@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
 		}
 		const filter: IDataFilter = {
 			operator: EDataFilterOperator.Equal,
-			field: {id: body.id},
+			field: { id: body.id },
 			active: true
 		}
 		const index = globalStorage.datatable.findIndex((row: TDataRow) => {
@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
 				statusMessage: "Record not found"
 			})
 		}
-		
+
 		const newUser = {
 			id: body.id,
 			name: body.name,
@@ -61,4 +61,4 @@ export default defineEventHandler(async (event) => {
 			statusMessage: 'Internal Server Error during update.',
 		});
 	}
-  });
+});

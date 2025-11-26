@@ -1,4 +1,4 @@
-import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/UIToolkit/presentation/UIDatatable/types'
+import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/UIToolkit/services/DataProvider/types'
 import { useFilterLogic } from '~/components/UIToolkit/composables/useFilterLogic'
 import { useSortLogic } from '~/components/UIToolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';

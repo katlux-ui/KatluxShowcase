@@ -1,4 +1,4 @@
-import type { TDataRow } from "~/components/UIToolkit/presentation/UIDatatable/types";
+import type { TDataRow } from "~/components/UIToolkit/services/DataProvider/types";
 
 
 interface IGlobalStorage {
