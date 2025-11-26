@@ -26,8 +26,8 @@
 					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 			UITabItem(title="Create")
 				UIGrid(direction="column" align="stretch")
-					UITextbox(v-model="formName" placeholder="Name")
-					UITextbox(v-model="formEmail" placeholder="Email")
+					UITextbox(v-model="form.name" placeholder="Name")
+					UITextbox(v-model="form.email" placeholder="Email")
 					UIButton(@click="save(form)") Save
 			UITabItem(title="Section 4")
 				p This is a longer section with more detailed content.
