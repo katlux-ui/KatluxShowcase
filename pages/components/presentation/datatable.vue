@@ -37,7 +37,6 @@ UIGrid(:flex-child="true")
 	} from '~/components/UIToolkit/services/DataProvider/types'
 	import { EDataFilterOperator } from '~/components/UIToolkit/services/DataProvider/types'
 
-	const comboboxRows = ref<TDataRow[]>([])
 	const name = ref('')
 	const email = ref('')
 	const selectedItem = ref()
@@ -101,17 +100,7 @@ UIGrid(:flex-child="true")
 			direction: 'asc',
 		},
 	]
-	const clientSideDataProvider = new CAPIClientSideDataProvider({
-		sortList: sortList,
-		rowActions: rowActions,
-		bulkActions: bulkActions,
-	})
-	clientSideDataProvider.setAPIUrl('/api/datatable')
-	const comboboxDataProvider = new CClientSideDataProvider(
-		{
-			pageSize: 100,
-		}
-	)
+
 
 	const filteredCount = computed(
 		() => clientSideDataProvider.filteredData.value.length
@@ -120,11 +109,7 @@ UIGrid(:flex-child="true")
 		() => clientSideDataProvider.allData.value.length
 	)
 
-	void visibleFields.value
-	void filteredCount.value
-	void totalCount.value
-	void selectedItem.value
-	void comboboxDataProvider
+
 
 	watch(
 		() => [name.value, email.value, selectedItem.value],
@@ -192,7 +177,23 @@ UIGrid(:flex-child="true")
 			serverSideDataProvider.setFilter(filter)
 		}
 	)
-
+	const clientSideDataProvider = new CAPIClientSideDataProvider({
+		sortList: sortList,
+		rowActions: rowActions,
+		bulkActions: bulkActions,
+	})
+	clientSideDataProvider.setAPIUrl('/api/datatable')
+	const comboboxDataProvider = new CAPIClientSideDataProvider(
+		{
+			pageSize: 100,
+		}
+	)
+	comboboxDataProvider.setDataMapper((data: TDataRow) => {
+		return {
+			label: data.email,
+		}
+	})
+	comboboxDataProvider.setAPIUrl('/api/datatable')
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
@@ -200,21 +201,12 @@ UIGrid(:flex-child="true")
 	})
 
 	serverSideDataProvider.setAPIUrl('/api/datatable')
+	void visibleFields.value
+	void filteredCount.value
+	void totalCount.value
+	void selectedItem.value
+	void comboboxDataProvider
 
-	// Update data providers when data is fetched
-	onMounted(async () => {
-		/*const response = await $fetch<IDataResult>('/api/datatable')
-
-		// Generate combobox rows from the fetched data
-		comboboxRows.value = response.rows.map((row) => ({
-			label: row.email,
-		}))
-
-		// Update the data providers with fetched data
-		//clientSideDataProvider.setData(response.rows)
-		comboboxDataProvider.setData(comboboxRows.value)*/
-
-	})
 
 	// Initial load for SSR
 	await serverSideDataProvider.loadPageData()

@@ -68,6 +68,7 @@
 		IDataSort,
 	} from '~/components/UIToolkit/services/DataProvider/types'
 	import { EDataFilterOperator } from '~/components/UIToolkit/services/DataProvider/types'
+import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIClientSideDataProvider'
 
 	interface IForm {
 		id: string
@@ -112,7 +113,7 @@
 		}
 	}
 
-	const comboboxRows = ref<TDataRow[]>([])
+
 	const name = ref('')
 	const email = ref('')
 	const selectedItem = ref()
@@ -196,10 +197,7 @@
 		},
 	]
 
-	const comboboxDataProvider = new CClientSideDataProvider({
-		pageSize: 100
-	})
-	comboboxDataProvider.setData(comboboxRows.value)
+
 
 	watch(
 		() => [name.value, email.value, selectedItem.value],
@@ -266,6 +264,11 @@
 			serverSideDataProvider.setFilter(filter)
 		}
 	)
+	const comboboxDataProvider = new CAPIClientSideDataProvider()
+	comboboxDataProvider.setDataMapper((row) => ({
+		label: row.email,
+	}))
+	comboboxDataProvider.setAPIUrl('/api/datatable')
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
@@ -275,20 +278,6 @@
 	function refreshData() {
 		serverSideDataProvider.loadPageData()
 	}
-	// Update data providers when data is fetched
-	onMounted(async () => {
-		/*const response = await $fetch<IDataResult>('/api/datatable')
-
-		// Generate combobox rows from the fetched data
-		comboboxRows.value = response.rows.map((row) => ({
-			label: row.email,
-		}))
-
-		// Update the data providers with fetched data
-		comboboxDataProvider.setData(comboboxRows.value)*/
-
-	})
-
 	// Initial load for SSR
 	await serverSideDataProvider.loadPageData()
 
