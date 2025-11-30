@@ -266,7 +266,7 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 	)
 	const comboboxDataProvider = new CAPIClientSideDataProvider()
 	comboboxDataProvider.setAPIUrl('/api/datatable')
-	
+
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
@@ -276,8 +276,7 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 	function refreshData() {
 		serverSideDataProvider.loadPageData()
 	}
-	// Initial load for SSR
-	await serverSideDataProvider.loadPageData()
+
 
 </script>
 
