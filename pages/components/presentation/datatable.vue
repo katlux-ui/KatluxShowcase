@@ -140,10 +140,10 @@ UIGrid(:flex-child="true")
 			if (selectedValue) {
 				if (Array.isArray(selectedValue) && selectedValue.length > 0) {
 					const orFilters: IDataFilter[] = selectedValue
-						.filter((it) => it && it.label)
+						.filter((it) => it && it.email)
 						.map((it) => ({
 							operator: EDataFilterOperator.Equal,
-							field: { email: it.label },
+							field: { email: it.email },
 							active: true,
 						}))
 					if (orFilters.length > 0) {
@@ -154,12 +154,12 @@ UIGrid(:flex-child="true")
 						})
 					}
 				} else if (
-					(selectedValue as { label?: string } | null)?.label
+					(selectedValue as { email?: string } | null)?.email
 				) {
 					filters.push({
 						operator: EDataFilterOperator.Equal,
 						field: {
-							email: (selectedValue as { label: string }).label,
+							email: (selectedValue as { email: string }).email,
 						},
 						active: true,
 					})
