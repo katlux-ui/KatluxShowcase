@@ -30,6 +30,7 @@
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/calendar')" @click="navigateToComponent('presentation/calendar')") Calendar
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/modal')" @click="navigateToComponent('presentation/modal')") Modal
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/datatable')" @click="navigateToComponent('presentation/datatable')") Datatable
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/dataIterator')" @click="navigateToComponent('presentation/dataIterator')") DataIterator
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/tabs')" @click="navigateToComponent('presentation/tabs')") Tabs
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/panel')" @click="navigateToComponent('presentation/panel')") Panel
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/dropdown')" @click="navigateToComponent('presentation/dropdown')") Dropdown
