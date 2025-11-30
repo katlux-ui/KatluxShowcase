@@ -247,7 +247,7 @@ export default defineEventHandler(async (event) => {
 		: undefined
 	const sortList = query.sortList
 		? (typeof query.sortList === 'string'
-			? JSON.parse(query.sortList) as IDataSort[]
+			? [JSON.parse(query.sortList)].flat() as IDataSort[]
 			: Array.isArray(query.sortList)
 				? query.sortList.map((item) =>
 					typeof item === 'string'
@@ -266,6 +266,7 @@ export default defineEventHandler(async (event) => {
 			return evaluateFilter(filter as IDataFilter, row)
 		})
 
+
 	// Apply sort
 	if (sortList !== undefined && sortList.length > 0) {
 		filteredData = sortData(sortList, filteredData)
@@ -280,7 +281,6 @@ export default defineEventHandler(async (event) => {
 		} as IDataResult
 	}
 
-	// Apply sort
 
 	// Apply pagination
 	const startIndex = (pageNumber - 1) * pageSize

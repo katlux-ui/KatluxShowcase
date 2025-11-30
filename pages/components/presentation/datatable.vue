@@ -181,12 +181,20 @@ UIGrid(:flex-child="true")
 		bulkActions: bulkActions,
 	})
 	clientSideDataProvider.setAPIUrl('/api/datatable')
-	const comboboxDataProvider = new CAPIClientSideDataProvider(
+	const comboboxDataProvider = new CAPIServerSideDataProvider(
 		{
 			pageSize: 100,
+			sortList: [
+				{
+					field: 'name',
+					direction: 'asc',
+				}
+			]
 		}
 	)
 	comboboxDataProvider.setAPIUrl('/api/datatable')
+
+
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
@@ -201,8 +209,6 @@ UIGrid(:flex-child="true")
 	void comboboxDataProvider
 
 
-	// Initial load for SSR
-	await serverSideDataProvider.loadPageData()
 </script>
 
 <style lang="scss" scoped>
