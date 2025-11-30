@@ -84,7 +84,7 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 	const save = async (formData: IForm) => {
 		try {
 			if (formData.id) {
-				const result = await $fetch('/api/datatable', {
+				const result = await $fetch('/api/exampleDataList', {
 					method: 'PUT',
 					body: {
 						id: formData.id,
@@ -94,7 +94,7 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 				})
 				editModalRef.value?.closeModal()
 			} else {
-				const result = await $fetch('/api/datatable', {
+				const result = await $fetch('/api/exampleDataList', {
 					method: 'POST',
 					body: {
 						name: formData.name,
@@ -138,12 +138,10 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 			label: 'Delete',
 			action: async (selectedRow: TDataRow) => {
 				try {
-					await $fetch('/api/datatable', {
+					await $fetch('/api/exampleDataList', {
 						method: 'DELETE',
 						body: {
-							id: selectedRow.id,
-							name: selectedRow.name,
-							email: selectedRow.email,
+							id: selectedRow.id
 						},
 					})
 					refreshData()
@@ -157,8 +155,18 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 	const bulkActions = [
 		{
 			label: 'Delete',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('delete', selectedRows, selectAll)
+			action: async (selectedRows: TDataRow[], selectAll: boolean) => {
+				try {
+					await $fetch('/api/exampleDataList', {
+						method: 'DELETE',
+						body: {
+							id: selectedRows.map((row: TDataRow) => row.id),
+						},
+					})
+					refreshData()
+				} catch (e) {
+					console.error('Delete failed:', e)
+				}
 			},
 		},
 		{
@@ -265,14 +273,14 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 		}
 	)
 	const comboboxDataProvider = new CAPIClientSideDataProvider()
-	comboboxDataProvider.setAPIUrl('/api/datatable')
+	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
 	})
-	serverSideDataProvider.setAPIUrl('/api/datatable')
+	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	function refreshData() {
 		serverSideDataProvider.loadPageData()
 	}

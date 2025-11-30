@@ -180,7 +180,7 @@ UIGrid(:flex-child="true")
 		rowActions: rowActions,
 		bulkActions: bulkActions,
 	})
-	clientSideDataProvider.setAPIUrl('/api/datatable')
+	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
 	const comboboxDataProvider = new CAPIServerSideDataProvider(
 		{
 			pageSize: 100,
@@ -192,7 +192,7 @@ UIGrid(:flex-child="true")
 			]
 		}
 	)
-	comboboxDataProvider.setAPIUrl('/api/datatable')
+	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
 
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
@@ -201,7 +201,7 @@ UIGrid(:flex-child="true")
 		rowActions: rowActions,
 	})
 
-	serverSideDataProvider.setAPIUrl('/api/datatable')
+	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value

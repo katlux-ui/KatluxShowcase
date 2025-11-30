@@ -17,15 +17,32 @@ export default defineEventHandler(async (event) => {
 				statusMessage: 'Missing id.',
 			});
 		}
-		const filter: IDataFilter = {
-			operator: EDataFilterOperator.Equal,
-			field: { id: body.id },
-			active: true
+
+		let filter: IDataFilter;
+
+		if (Array.isArray(body.id)) {
+			filter = {
+				operator: EDataFilterOperator.Or,
+				field: body.id.map((id: any) => ({
+					operator: EDataFilterOperator.Equal,
+					field: { id: id },
+					active: true
+				})),
+				active: true
+			}
+		} else {
+			filter = {
+				operator: EDataFilterOperator.Equal,
+				field: { id: body.id },
+				active: true
+			}
 		}
 
 		// Remove data according to the filter
 		const originalLength = globalStorage.datatable.length;
-		globalStorage.datatable = globalStorage.datatable.filter((row: TDataRow) => !evaluateFilter(filter as IDataFilter, row));
+		// We want to keep rows that DO NOT match the filter (i.e., are NOT in the list of IDs to delete)
+		globalStorage.datatable = globalStorage.datatable.filter((row: TDataRow) => !evaluateFilter(filter, row));
+
 		const removedCount = originalLength - globalStorage.datatable.length;
 		if (removedCount === 0) {
 			throw createError({
@@ -37,7 +54,7 @@ export default defineEventHandler(async (event) => {
 		// 3. Return the response data (H3 automatically converts this to JSON)
 		return {
 			success: true,
-			message: `User '${body.name}' deleted successfully.`
+			message: `${removedCount} record(s) deleted successfully.`
 		};
 
 	} catch (error) {
