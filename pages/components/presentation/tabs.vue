@@ -23,7 +23,7 @@
 				UIGrid(align="center")
 					UITextbox(v-model="form.name" placeholder="Name search..." showClear)
 					UITextbox(v-model="form.email" placeholder="Email search..." showClear)
-					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 			UITabItem(title="Create")
 				UIGrid(direction="column" align="stretch")
 					UITextbox(v-model="form.name" placeholder="Name")
@@ -265,10 +265,8 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 		}
 	)
 	const comboboxDataProvider = new CAPIClientSideDataProvider()
-	comboboxDataProvider.setDataMapper((row) => ({
-		label: row.email,
-	}))
 	comboboxDataProvider.setAPIUrl('/api/datatable')
+	
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,

@@ -3,7 +3,7 @@ UIGrid(:flex-child="true")
 	UIGrid(align="center")
 		UITextbox(v-model="name" placeholder="Name search..." showClear)
 		UITextbox(v-model="email" placeholder="Email search..." showClear)
-		UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+		UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 		span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 	UIPanel
 		template(#header)
@@ -27,11 +27,9 @@ UIGrid(:flex-child="true")
 
 <script lang="ts" setup>
 	import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIClientSideDataProvider'
-	import { CClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CClientSideDataProvider'
 	import { CAPIServerSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
-		IDataResult,
 		IDataFilter,
 		IDataSort,
 	} from '~/components/UIToolkit/services/DataProvider/types'
@@ -188,11 +186,6 @@ UIGrid(:flex-child="true")
 			pageSize: 100,
 		}
 	)
-	comboboxDataProvider.setDataMapper((data: TDataRow) => {
-		return {
-			label: data.email,
-		}
-	})
 	comboboxDataProvider.setAPIUrl('/api/datatable')
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,

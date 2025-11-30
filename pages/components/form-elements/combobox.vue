@@ -1,11 +1,11 @@
 <template lang="pug">
 	UIGrid(direction="column" flexChild)
 		UIPanel
-			UICombobox.single-select(:dataProvider="clientSideDataProvider" v-model="selectedItem" closeOnSelect :placeholder="'Select an item'")
+			UICombobox.single-select(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" closeOnSelect :placeholder="'Select an item'")
 		UIPanel
-			UICombobox(:dataProvider="clientSideDataProvider" v-model="selectedItem" disabled :placeholder="'Select an item'")
+			UICombobox(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" disabled :placeholder="'Select an item'")
 		UIPanel
-			UICombobox.multi-select(:dataProvider="clientSideDataProvider" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+			UICombobox.multi-select(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 
 
 </template>
