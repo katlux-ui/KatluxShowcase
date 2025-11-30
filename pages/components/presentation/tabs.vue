@@ -200,7 +200,7 @@ import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/Data
 
 
 	watch(
-		() => [name.value, email.value, selectedItem.value],
+		() => [form.value.name, form.value.email, selectedItem.value],
 		([nameValue, emailValue, selectedValue]) => {
 			const filters: IDataFilter[] = []
 
