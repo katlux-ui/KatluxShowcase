@@ -10,7 +10,7 @@
 </template>
 
 <script lang="ts" setup>
-	import _UIIcon from '@/components/UIToolkit/others/UIIcon/UIIcon.global.vue'
+	import _UIIcon from '@/components/NUIToolkit/others/UIIcon/UIIcon.global.vue'
 	// Register UIIcon for use in the template
 </script>
 

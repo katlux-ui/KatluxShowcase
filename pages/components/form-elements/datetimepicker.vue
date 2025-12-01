@@ -7,12 +7,12 @@
 
 <script lang="ts" setup>
 	import type {
-		DefinedDay,
-		RecurringDate,
-	} from '~/components/UIToolkit/presentation/UICalendar/types'
+		IDefinedDay,
+		IRecurringDate,
+	} from '~/components/NUIToolkit/presentation/UICalendar/types'
 	const _date = ref('')
 
-	const recurringDateWeekend: RecurringDate = {
+	const recurringDateWeekend: IRecurringDate = {
 		startDate: '2025-01-01',
 		endDate: '2025-12-31',
 		recurringRules: [
@@ -23,7 +23,7 @@
 			},
 		],
 	}
-	const _definedDays: DefinedDay[] = [
+	const _definedDays: IDefinedDay[] = [
 		{
 			date: recurringDateWeekend,
 			dayStyle: { isOffday: true, isUnderlined: true, isDisabled: true },

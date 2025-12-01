@@ -10,12 +10,12 @@
 	import { ref } from 'vue'
 
 	import type {
-		MarkedDay,
-		DefinedDay,
-		RecurringDate,
-	} from '~/components/UIToolkit/presentation/UICalendar/types'
+		IMarkedDay,
+		IDefinedDay,
+		IRecurringDate,
+	} from '~/components/NUIToolkit/presentation/UICalendar/types'
 
-	const recurringDateWeekend: RecurringDate = {
+	const recurringDateWeekend: IRecurringDate = {
 		startDate: '2025-01-01',
 		endDate: '2025-12-31',
 		recurringRules: [
@@ -28,7 +28,7 @@
 		],
 	}
 
-	const lastWorkingDayOfMonth: RecurringDate = {
+	const lastWorkingDayOfMonth: IRecurringDate = {
 		startDate: '2025-01-01',
 		endDate: '2025-12-31',
 		recurringRules: [
@@ -42,13 +42,13 @@
 		],
 	}
 
-	const _definedDays: DefinedDay[] = [
+	const _definedDays: IDefinedDay[] = [
 		{
 			date: recurringDateWeekend,
 			dayStyle: { isOffday: true, isUnderlined: true, isDisabled: true },
 		},
 	]
-	const _markedDays = ref<MarkedDay[]>([
+	const _markedDays = ref<IMarkedDay[]>([
 		{
 			date: lastWorkingDayOfMonth,
 			//date: '2025-05-05',
@@ -70,7 +70,7 @@
 			description: 'This is my birthday',
 		},
 	])
-	const dayClicked = (date: Date, markedDays: MarkedDay[]) => {
+	const dayClicked = (date: Date, markedDays: IMarkedDay[]) => {
 		console.log(date, markedDays)
 	}
 </script>

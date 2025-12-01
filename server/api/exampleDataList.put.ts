@@ -1,6 +1,6 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '~/components/UIToolkit/services/DataProvider/types'
-import { useFilterLogic } from '~/components/UIToolkit/composables/useFilterLogic'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '~/components/NUIToolkit/services/DataProvider/types'
+import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
 
 const { evaluateFilter } = useFilterLogic()
 

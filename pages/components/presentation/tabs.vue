@@ -59,16 +59,16 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CClientSideDataProvider'
-	import { CAPIServerSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIServerSideDataProvider'
+	import { CClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CClientSideDataProvider'
+	import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
 		IDataResult,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/UIToolkit/services/DataProvider/types'
-	import { EDataFilterOperator } from '~/components/UIToolkit/services/DataProvider/types'
-import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIClientSideDataProvider'
+	} from '~/components/NUIToolkit/services/DataProvider/types'
+	import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
+import { CAPIClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIClientSideDataProvider'
 
 	interface IForm {
 		id: string

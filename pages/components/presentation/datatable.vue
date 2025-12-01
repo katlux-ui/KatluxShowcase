@@ -26,14 +26,14 @@ UIGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
-	import { CAPIClientSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIClientSideDataProvider'
-	import { CAPIServerSideDataProvider } from '~/components/UIToolkit/services/DataProvider/CAPIServerSideDataProvider'
+	import { CAPIClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIClientSideDataProvider'
+	import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/UIToolkit/services/DataProvider/types'
-	import { EDataFilterOperator } from '~/components/UIToolkit/services/DataProvider/types'
+	} from '~/components/NUIToolkit/services/DataProvider/types'
+	import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
 
 	const name = ref('')
 	const email = ref('')

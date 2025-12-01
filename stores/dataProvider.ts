@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { CServerSideDataProvider } from '~/components/UIToolkit/services/CServerSideDataProvider'
+import { CServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CServerSideDataProvider'
 
 export const useDataProviderStore = defineStore('serverSideDataProvider', {
 	state: () => ({

@@ -1,6 +1,6 @@
-import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/UIToolkit/services/DataProvider/types'
-import { useFilterLogic } from '~/components/UIToolkit/composables/useFilterLogic'
-import { useSortLogic } from '~/components/UIToolkit/composables/useSortLogic'
+import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/NUIToolkit/services/DataProvider/types'
+import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
+import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
 const { evaluateFilter } = useFilterLogic()
 const { sortData } = useSortLogic()

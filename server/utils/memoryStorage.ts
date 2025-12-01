@@ -1,4 +1,4 @@
-import type { TDataRow } from "~/components/UIToolkit/services/DataProvider/types";
+import type { TDataRow } from "~/components/NUIToolkit/services/DataProvider/types";
 
 
 interface IGlobalStorage {

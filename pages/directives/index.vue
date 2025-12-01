@@ -1,7 +1,7 @@
 <template lang="pug">
 .directives-page
 	h1 Directives
-	p.description Available Vue directives in the UIToolkit
+	p.description Available Vue directives in the NUIToolkit
 	
 	.directives-grid
 		.directive-card
