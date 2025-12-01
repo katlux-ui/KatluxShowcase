@@ -31,30 +31,22 @@ dataProvider.setAPIUrl('/api/exampleDataList')
 const search = ref('')
 
 watch(search, () => {
-	const filters: IDataFilter[] = []
 	const nameFilter = {
 		operator: EDataFilterOperator.In,
 		field: {name: search.value},
-		active: true,
+		active: search.value.length > 0,
 	}
 	const emailFilter = {
 		operator: EDataFilterOperator.In,
 		field: {email: search.value},
+		active: search.value.length > 0
+	}
+
+	dataProvider.setFilter({
+		operator: EDataFilterOperator.Or,
+		field: [nameFilter, emailFilter],
 		active: true
-	}
-	if (search.value.length) {
-		filters.push(nameFilter)
-		filters.push(emailFilter)
-	}
-	if (filters.length > 0) {
-		dataProvider.setFilter({
-			operator: EDataFilterOperator.Or,
-			field: filters,
-			active: true
-		})
-	}else{
-		dataProvider.setFilter(null)
-	}
+	})
 })
 function editRecord(row: TDataRow){
 	console.log(row)
