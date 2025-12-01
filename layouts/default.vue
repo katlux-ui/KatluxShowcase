@@ -51,7 +51,7 @@
 		main.content
 			slot
 		footer
-			p UIShowcase
+			p NUIShowcase
 </template>
 <script lang="ts" setup>
 	const route = useRoute()
