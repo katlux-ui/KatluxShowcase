@@ -1,10 +1,8 @@
 <template lang="pug">
-  span.UIIcon
+  span.UIIcon(:style="{ width: widthPx, height: heightPx }")
     component(
 		v-if="iconComponent"
 		:is="iconComponent"
-		:width="widthPx"
-		:height="heightPx"
 		:style="{ transform: rotate ? `rotate(${rotate}deg)` : undefined }"
     )
 </template>
@@ -46,7 +44,7 @@
 	const widthPx = computed(() =>
 		typeof props.width === 'number'
 			? `${props.width}px`
-			: props.width || '100%'
+			: props.width
 	)
 	const heightPx = computed(() =>
 		typeof props.height === 'number'
