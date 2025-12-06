@@ -28,8 +28,7 @@ export class CServerSideDataProvider extends ADataProvider {
 
 	async loadPageData(): Promise<void> {
 
-		// 1. Ensure the handler is set
-		if (!this.pageDataHandler.value) return;
+		if (!this.pageDataHandler.value || !this.SSR.value && import.meta.server) return;
 		this.loading.value = true
 
 		const fetcher = async () => await this.pageDataHandler.value(this.currentPage.value, this.pageSize.value, this.filter.value as IDataFilter, this.sortList.value as IDataSort[])

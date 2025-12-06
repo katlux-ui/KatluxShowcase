@@ -179,10 +179,12 @@ UIGrid(:flex-child="true")
 		sortList: sortList,
 		rowActions: rowActions,
 		bulkActions: bulkActions,
+		SSR: true
 	})
 	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
 	const comboboxDataProvider = new CAPIServerSideDataProvider(
 		{
+			SSR: true,
 			pageSize: 100,
 			sortList: [
 				{
@@ -199,6 +201,7 @@ UIGrid(:flex-child="true")
 		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
+		SSR: true
 	})
 
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')

@@ -15,6 +15,8 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 		this.contextKey.value = key
 	}
 	override async refreshData(): Promise<void> {
+		if (!this.SSR.value && import.meta.server) return;
+
 		const fetcher = async (): Promise<IDataResult> => {
 			return await $fetch<IDataResult>(this.apiUrl.value)
 		}

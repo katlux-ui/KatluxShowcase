@@ -16,6 +16,7 @@ export abstract class ADataProvider {
 	selectAll: Ref<Boolean> = ref(false)
 
 	loading: Ref<Boolean> = ref(false)
+	SSR: Ref<Boolean> = ref(false)
 
 	constructor(options?: IDataProviderOptions) {
 		if (options?.filter) {
@@ -35,6 +36,9 @@ export abstract class ADataProvider {
 		}
 		if (options?.bulkActions) {
 			this.bulkActions.value = options.bulkActions
+		}
+		if (options?.SSR) {
+			this.SSR.value = options.SSR
 		}
 
 
@@ -65,7 +69,6 @@ export abstract class ADataProvider {
 		})
 		watch(this.filter, useDebounce(() => {
 			this.currentPage.value = 1
-			console.log("filter change")
 			this.loadPageData()
 		}, 300))
 		watch(this.sortList, () => {

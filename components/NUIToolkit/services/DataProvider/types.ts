@@ -50,4 +50,5 @@ export interface IDataProviderOptions {
 	currentPage?: number
 	rowActions?: Array<IDatatableAction>
 	bulkActions?: Array<IDatatableAction>
+	SSR?: boolean
 }
