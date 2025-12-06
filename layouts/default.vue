@@ -42,6 +42,7 @@
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/contextmenu')" @click="navigateToComponent('others/contextmenu')") ContextMenu
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/icon')" @click="navigateToComponent('others/icon')") Icon
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/tooltip')" @click="navigateToComponent('others/tooltip')") Tooltip
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/request-provider')" @click="navigateToComponent('others/request-provider')") RequestProvider
 				UIAccordionItem(title="Directives" :isOpen="isDirectivesOpen")
 					UIGrid(direction="column" align="stretch")
 						UIButton(size="small" type="primary" :disabled="isCurrentDirective('validation/')" @click="navigateToDirective('validation/')") Validation
