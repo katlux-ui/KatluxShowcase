@@ -42,12 +42,12 @@
 	})
 
 	const widthPx = computed(() =>
-		typeof props.width === 'number'
+		typeof props.width === 'number' || typeof props.width === 'string'
 			? `${props.width}px`
 			: props.width
 	)
 	const heightPx = computed(() =>
-		typeof props.height === 'number'
+		typeof props.height === 'number' || typeof props.height === 'string'
 			? `${props.height}px`
 			: props.height
 			? props.height
