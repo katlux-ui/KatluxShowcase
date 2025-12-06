@@ -33,42 +33,17 @@
 				p This is a longer section with more detailed content.
 				p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
 				p Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
-
-		//UITabs
-			UITabItem(title="Section 2" :isOpen="true")
-				p This is the second accordion section.
-				p You can put any content here including:
-				ul
-					li Lists
-					li Buttons
-					li Forms
-					li Other components
-			
-			UITabItem(title="Section 3")
-				p This section demonstrates more complex content.
-				UIButton(type="primary") Action Button
-				UIButton(type="secondary") Another Button
-			
-			UITabItem(title="Section 4")
-				p This is a longer section with more detailed content.
-				p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-				p Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
-
-		
 	
 	</template>
 
 <script lang="ts" setup>
-	import { CClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CClientSideDataProvider'
 	import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
-		IDataResult,
 		IDataFilter,
 		IDataSort,
 	} from '~/components/NUIToolkit/services/DataProvider/types'
 	import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
-import { CAPIClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIClientSideDataProvider'
 
 	interface IForm {
 		id: string
@@ -272,11 +247,10 @@ import { CAPIClientSideDataProvider } from '~/components/NUIToolkit/services/Dat
 			serverSideDataProvider.setFilter(filter)
 		}
 	)
-	const comboboxDataProvider = new CAPIClientSideDataProvider()
+	const comboboxDataProvider = new CAPIServerSideDataProvider()
 	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
-		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
 	})
