@@ -1,0 +1,3 @@
+[submodule "assets/scss/UIStyles"]
+	path = assets/scss/UIStyles
+	url = git@github.com:toprakcagatay/UIStyles.git

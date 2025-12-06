@@ -1,0 +1,72 @@
+//mixins
+@use "UIStyles/colors" as *;
+@use "UIStyles/variables" as *;
+
+//shadow
+//border
+//flex
+
+// Shadow Mixin
+@mixin shadow($elevation: 1, $shadow-color: rgba(0,0,0,0.12)) {
+  @if $elevation == 1 {
+	box-shadow: 0 1px 3px $shadow-color, 0 1px 2px rgba(0,0,0,0.24);
+  } @else if $elevation == 2 {
+	box-shadow: 0 3px 6px $shadow-color, 0 3px 6px rgba(0,0,0,0.23);
+  } @else if $elevation == 3 {
+	box-shadow: 0 10px 20px $shadow-color, 0 6px 6px rgba(0,0,0,0.23);
+  } @else {
+	box-shadow: 0 1px 3px $shadow-color, 0 1px 2px rgba(0,0,0,0.24);
+  }
+}
+
+// Border Mixin
+@mixin border($width: 1px, $style: solid, $color: $border-color-medium, $radius: 0) {
+  border: $width $style $color;
+  border-radius: $radius;
+}
+
+// Flex Mixin
+@mixin flex($direction: row, $justify: flex-start, $align: stretch, $wrap: nowrap) {
+  display: flex;
+  flex-direction: $direction;
+  justify-content: $justify;
+  align-items: $align;
+  flex-wrap: $wrap;
+}
+
+@mixin loading-animation($size: 50px, $color: dark){
+  display: inline-block;
+  width: $size;
+  height: $size;
+  border-radius: 50%;
+  position: relative;
+  animation: rotate 1s linear infinite;
+
+  &::before {
+	content: "";
+	box-sizing: border-box;
+	position: absolute;
+	inset: 0px;
+	border-radius: 50%;
+	@if $color == dark {
+	  border: 1px solid $neutral-800;
+	} 
+	@if $color == light {
+	  border: 1px solid $neutral-50;
+	}
+	
+	animation: prixClipFix 2s linear infinite ;
+  }
+
+  @keyframes rotate {
+	100%   {transform: rotate(360deg)}
+  }
+
+  @keyframes prixClipFix {
+	  0%   {clip-path:polygon(50% 50%,0 0,0 0,0 0,0 0,0 0)}
+	  25%  {clip-path:polygon(50% 50%,0 0,100% 0,100% 0,100% 0,100% 0)}
+	  50%  {clip-path:polygon(50% 50%,0 0,100% 0,100% 100%,100% 100%,100% 100%)}
+	  75%  {clip-path:polygon(50% 50%,0 0,100% 0,100% 100%,0 100%,0 100%)}
+	  100% {clip-path:polygon(50% 50%,0 0,100% 0,100% 100%,0 100%,0 0)}
+  }
+}
