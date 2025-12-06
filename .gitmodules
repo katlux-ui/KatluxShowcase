@@ -1,6 +1,0 @@
-[submodule "NUIToolkit"]
-	path = NUIToolkit
-	url = git@github.com:toprakcagatay/NUIToolkit.git
-[submodule "assets/scss/UIStyles"]
-	path = assets/scss/UIStyles
-	url = git@github.com:toprakcagatay/UIStyles.git
