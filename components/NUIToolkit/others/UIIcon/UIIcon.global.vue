@@ -65,7 +65,6 @@
 		line-height: 0;
 		vertical-align: middle;
 		svg {
-			width: 100%;
 			height: 100%;
 		}
 	}
