@@ -29,6 +29,9 @@
 			line-height: $box-padding;
 			border-radius: $input-border-radius;
 			background-color: $checkbox-bg;
+			display: flex;
+			align-items: center;
+			justify-content: center;
 		}
 		.icon {
 			display: none;
