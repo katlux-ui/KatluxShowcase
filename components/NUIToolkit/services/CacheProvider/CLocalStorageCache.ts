@@ -2,7 +2,7 @@ import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../RequestProvider/types'
 import { useNuxtApp } from '#app' // Added this import for useNuxtApp
 
-export class CLocalCache extends ACacheProvider {
+export class CLocalStorageCache extends ACacheProvider {
 	get<T>(key: string, nuxtApp?: any): T | null {
 		if (import.meta.client) {
 			try {
