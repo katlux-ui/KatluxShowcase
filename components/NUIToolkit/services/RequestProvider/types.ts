@@ -14,6 +14,7 @@ export interface IRequestOptions {
 	cacheStrategy?: ECacheStrategy
 	lifetime?: number // milliseconds
 	key?: string // Unique key for caching, required if cacheStrategy is used
+	query?: Record<string, any>
 }
 
 export interface ICacheEntry<T> {

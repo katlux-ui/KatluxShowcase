@@ -46,33 +46,33 @@ const appResult = ref('')
 const lsResult = ref('')
 
 // Use a public API for testing
-const TEST_API = 'https://jsonplaceholder.typicode.com/todos/1'
+const TEST_API = 'https://jsonplaceholder.typicode.com/posts/'
 
 const testMemory = async () => {
-    const res = await provider.request<{title: string}>(TEST_API, {
+    const res = await provider.request<{ title: string }[]>(TEST_API, {
         cacheStrategy: ECacheStrategy.Memory,
         lifetime: 10000, // 10s
         key: 'test-memory-key'
     })
-    memoryResult.value = `${res.title} (${new Date().toLocaleTimeString()})`
+    memoryResult.value = `${res[0].title} (${new Date().toLocaleTimeString()})`
 }
 
 const testApplication = async () => {
-    const res = await provider.request<{title: string}>(TEST_API, {
+    const res = await provider.request<{ title: string }[]>(TEST_API, {
         cacheStrategy: ECacheStrategy.Application,
         lifetime: 10000, // 10s
         key: 'test-app-key'
     })
-    appResult.value = `${res.title} (${new Date().toLocaleTimeString()})`
+    appResult.value = `${res[0].title} (${new Date().toLocaleTimeString()})`
 }
 
 const testLocalStorage = async () => {
-    const res = await provider.request<{title: string}>(TEST_API, {
+    const res = await provider.request<{ title: string }[]>(TEST_API, {
         cacheStrategy: ECacheStrategy.LocalStorage,
         lifetime: 60000, // 60s
         key: 'test-ls-key'
     })
-    lsResult.value = `${res.title} (${new Date().toLocaleTimeString()})`
+    lsResult.value = `${res[0].title} (${new Date().toLocaleTimeString()})`
 }
 
 const clearLocalStorage = () => {

@@ -5,7 +5,7 @@ import type { ICacheEntry } from '../RequestProvider/types'
 const applicationCache = new Map<string, ICacheEntry<any>>()
 
 export class CApplicationCache extends ACacheProvider {
-	get<T>(key: string): T | null {
+	get<T>(key: string, nuxtApp?: any): T | null {
 		if (import.meta.server) {
 			const entry = applicationCache.get(key)
 			if (!entry) return null
@@ -20,7 +20,7 @@ export class CApplicationCache extends ACacheProvider {
 		return null
 	}
 
-	set<T>(key: string, data: T, lifetime: number): void {
+	set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): void {
 		if (import.meta.server) {
 			applicationCache.set(key, {
 				data,

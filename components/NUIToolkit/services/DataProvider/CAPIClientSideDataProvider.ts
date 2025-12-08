@@ -2,14 +2,18 @@ import { ref, type Ref } from 'vue'
 import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions } from './types'
 import { CClientSideDataProvider } from './CClientSideDataProvider';
 import { AAPIDataProvider } from './AAPIDataProvider';
+import { RequestProvider } from '../RequestProvider/RequestProvider';
 
 export class CAPIClientSideDataProvider extends CClientSideDataProvider implements AAPIDataProvider {
 
 	apiUrl: Ref<string> = ref("")
 	contextKey: Ref<string> = ref("")
 	initialLoad: Ref<boolean> = ref(true)
+	requestProvider: RequestProvider = new RequestProvider()
 	constructor(options?: IDataProviderOptions) {
 		super(options)
+		if (options?.cacheStrategy) this.requestProvider.setCacheProvider(options.cacheStrategy)
+		if (options?.cacheLifetime) this.requestProvider.setCacheLifetime(options.cacheLifetime)
 	}
 	setContextKey(key: string) {
 		this.contextKey.value = key
@@ -18,7 +22,7 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 		if (!this.SSR.value && import.meta.server) return;
 
 		const fetcher = async (): Promise<IDataResult> => {
-			return await $fetch<IDataResult>(this.apiUrl.value)
+			return await this.requestProvider.request<IDataResult>(this.apiUrl.value)
 		}
 		const key = `${this.contextKey.value}`
 

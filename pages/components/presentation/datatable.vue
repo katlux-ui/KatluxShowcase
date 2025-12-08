@@ -34,6 +34,7 @@ UIGrid(:flex-child="true")
 		IDataSort,
 	} from '~/components/NUIToolkit/services/DataProvider/types'
 	import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
+	import { ECacheStrategy } from '~/components/NUIToolkit/services/RequestProvider/types'
 
 	const name = ref('')
 	const email = ref('')
@@ -181,7 +182,7 @@ UIGrid(:flex-child="true")
 		bulkActions: bulkActions,
 		SSR: true
 	})
-	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
+	await clientSideDataProvider.setAPIUrl('/api/exampleDataList')
 	const comboboxDataProvider = new CAPIServerSideDataProvider(
 		{
 			SSR: true,
@@ -194,17 +195,19 @@ UIGrid(:flex-child="true")
 			]
 		}
 	)
-	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
+	await comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
 
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
-		SSR: true
+		SSR: true,
+		cacheStrategy: ECacheStrategy.Memory,
+		cacheLifetime: 60 * 1000
 	})
 
-	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
+	await serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value

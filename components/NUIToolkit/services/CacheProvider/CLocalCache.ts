@@ -3,7 +3,7 @@ import type { ICacheEntry } from '../RequestProvider/types'
 import { useNuxtApp } from '#app' // Added this import for useNuxtApp
 
 export class CLocalCache extends ACacheProvider {
-	get<T>(key: string): T | null {
+	get<T>(key: string, nuxtApp?: any): T | null {
 		if (import.meta.client) {
 			try {
 				// 1. Check LocalStorage
@@ -18,8 +18,8 @@ export class CLocalCache extends ACacheProvider {
 				}
 
 				// 2. Check SSR Payload (Hydration)
-				const nuxtApp = useNuxtApp()
-				const payloadEntry = nuxtApp.payload.data[key] as ICacheEntry<T>
+				const app = nuxtApp || useNuxtApp()
+				const payloadEntry = app.payload.data[key] as ICacheEntry<T>
 
 				if (payloadEntry) {
 					// Validate lifetime even for payload (though usually fresh)
@@ -39,8 +39,8 @@ export class CLocalCache extends ACacheProvider {
 
 		// Server: Check SSR Payload (Request Scoped Reuse)
 		if (import.meta.server) {
-			const nuxtApp = useNuxtApp()
-			const payloadEntry = nuxtApp.payload.data[key] as ICacheEntry<T>
+			const app = nuxtApp || useNuxtApp()
+			const payloadEntry = app.payload.data[key] as ICacheEntry<T>
 
 			if (payloadEntry) {
 				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
@@ -52,7 +52,7 @@ export class CLocalCache extends ACacheProvider {
 		return null
 	}
 
-	set<T>(key: string, data: T, lifetime: number): void {
+	set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): void {
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: Date.now(),
@@ -61,8 +61,8 @@ export class CLocalCache extends ACacheProvider {
 
 		if (import.meta.server) {
 			// Write to Payload for hydration
-			const nuxtApp = useNuxtApp()
-			nuxtApp.payload.data[key] = entry
+			const app = nuxtApp || useNuxtApp()
+			app.payload.data[key] = entry
 		}
 
 		if (import.meta.client) {

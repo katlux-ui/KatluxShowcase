@@ -2,6 +2,9 @@ import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components
 import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
 import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
+import { RequestProvider } from '~/components/NUIToolkit/services/RequestProvider/RequestProvider';
+import { ECacheStrategy } from '~/components/NUIToolkit/services/RequestProvider/types';
+import { ref, Ref } from 'vue';
 const { evaluateFilter } = useFilterLogic()
 const { sortData } = useSortLogic()
 
@@ -230,7 +233,6 @@ const _generateRows = (size: number = 1000) => {
 	return dataRows
 }
 
-
 globalStorage.datatable = _generateRows(1000);
 
 export default defineEventHandler(async (event) => {
@@ -258,6 +260,14 @@ export default defineEventHandler(async (event) => {
 		: undefined
 	// Always read from globalStorage to get the latest data
 	const allData = globalStorage.datatable
+
+	if (!allData) {
+		throw createError({
+			statusCode: 500,
+			statusMessage: 'Failed to fetch data'
+		})
+	}
+
 	// Apply filter
 	let filteredData: TDataRow[]
 	if (filter === undefined) filteredData = allData
@@ -285,11 +295,11 @@ export default defineEventHandler(async (event) => {
 	// Apply pagination
 	const startIndex = (pageNumber - 1) * pageSize
 	const endIndex = startIndex + pageSize
-	const result: IDataResult = {
+	const resultData: IDataResult = {
 		rows: filteredData.slice(startIndex, endIndex),
 		rowCount: filteredData.length,
 	}
 
-	return result
+	return resultData
 })
 

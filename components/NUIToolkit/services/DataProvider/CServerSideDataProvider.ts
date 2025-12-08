@@ -23,7 +23,7 @@ export class CServerSideDataProvider extends ADataProvider {
 
 	async setPageDataHandler(handler: TPageDataHandler) {
 		this.pageDataHandler.value = handler
-		this.loadPageData()
+		await this.loadPageData()
 	}
 
 	async loadPageData(): Promise<void> {

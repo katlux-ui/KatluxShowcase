@@ -7,7 +7,7 @@ import { useNuxtApp } from '#app'
 const memoryStorage = new Map<string, ICacheEntry<any>>()
 
 export class CMemoryCache extends ACacheProvider {
-	get<T>(key: string): T | null {
+	get<T>(key: string, nuxtApp?: any): T | null {
 		// Memory cache is primarily for Client Side reuse
 		if (import.meta.client) {
 			// 1. Check Memory Map
@@ -21,8 +21,8 @@ export class CMemoryCache extends ACacheProvider {
 			}
 
 			// 2. Check SSR Payload (Hydration)
-			const nuxtApp = useNuxtApp()
-			const payloadEntry = nuxtApp.payload.data[key] as ICacheEntry<T>
+			const app = nuxtApp || useNuxtApp()
+			const payloadEntry = app.payload.data[key] as ICacheEntry<T>
 
 			if (payloadEntry) {
 				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
@@ -37,8 +37,8 @@ export class CMemoryCache extends ACacheProvider {
 
 		// Server: Check SSR Payload (Request Scoped Reuse)
 		if (import.meta.server) {
-			const nuxtApp = useNuxtApp()
-			const payloadEntry = nuxtApp.payload.data[key] as ICacheEntry<T>
+			const app = nuxtApp || useNuxtApp()
+			const payloadEntry = app.payload.data[key] as ICacheEntry<T>
 
 			if (payloadEntry) {
 				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
@@ -50,7 +50,7 @@ export class CMemoryCache extends ACacheProvider {
 		return null
 	}
 
-	set<T>(key: string, data: T, lifetime: number): void {
+	set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): void {
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: Date.now(),
@@ -59,8 +59,12 @@ export class CMemoryCache extends ACacheProvider {
 
 		if (import.meta.server) {
 			// Write to Payload for hydration
-			const nuxtApp = useNuxtApp()
-			nuxtApp.payload.data[key] = entry
+			try {
+				const app = nuxtApp || useNuxtApp()
+				app.payload.data[key] = entry
+			} catch (e) {
+				console.warn('Failed to serialise cache entry', e)
+			}
 		}
 
 		if (import.meta.client) {

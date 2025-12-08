@@ -1,3 +1,5 @@
+import type { ECacheStrategy } from "../RequestProvider/types"
+
 export interface IDatatableAction {
 	action: Function
 	label: string
@@ -51,4 +53,6 @@ export interface IDataProviderOptions {
 	rowActions?: Array<IDatatableAction>
 	bulkActions?: Array<IDatatableAction>
 	SSR?: boolean
+	cacheStrategy?: ECacheStrategy
+	cacheLifetime?: number
 }
