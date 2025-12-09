@@ -7,6 +7,33 @@ import { useNuxtApp } from '#app'
 const memoryStorage = new Map<string, ICacheEntry<any>>()
 
 export class CMemoryCache extends ACacheProvider {
+	public storage = memoryStorage
+
+	constructor() {
+		super()
+		if (import.meta.client && memoryStorage.size === 0) {
+			try {
+				const nuxtApp = useNuxtApp()
+				const payloadData = nuxtApp.payload.data
+
+				// Iterate over payload to find potential cache entries
+				for (const key in payloadData) {
+					const value = payloadData[key]
+					// Check if it matches ICacheEntry shape (duck typing)
+					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
+						// Double check it's likely our cache entry
+						if (typeof (value as any).lifetime === 'number') {
+							memoryStorage.set(key, value as ICacheEntry<any>)
+						}
+					}
+				}
+			} catch (e) {
+				// useNuxtApp might fail if called outside of context, though constructor usually runs within setup
+				console.warn('Silent hydration failed', e)
+			}
+		}
+	}
+
 	get<T>(key: string, nuxtApp?: any): T | null {
 		// Memory cache is primarily for Client Side reuse
 		if (import.meta.client) {
