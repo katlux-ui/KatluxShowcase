@@ -34,4 +34,24 @@ export class CApplicationCache extends ACacheProvider {
 			})
 		}
 	}
+
+	async cleanupExpired(): Promise<void> {
+		if (import.meta.server) {
+			const prefix = `${this.cacheKey}:`
+			const now = Date.now()
+			const keysToDelete: string[] = []
+
+			for (const [key, entry] of applicationCache.entries()) {
+				if (key.startsWith(prefix)) {
+					if (now - entry.timestamp > entry.lifetime) {
+						keysToDelete.push(key)
+					}
+				}
+			}
+
+			for (const key of keysToDelete) {
+				applicationCache.delete(key)
+			}
+		}
+	}
 }

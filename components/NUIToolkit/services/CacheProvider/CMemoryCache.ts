@@ -104,4 +104,22 @@ export class CMemoryCache extends ACacheProvider {
 			memoryStorage.set(prefixedKey, entry)
 		}
 	}
+
+	async cleanupExpired(): Promise<void> {
+		const prefix = `${this.cacheKey}:`
+		const now = Date.now()
+		const keysToDelete: string[] = []
+
+		for (const [key, entry] of memoryStorage.entries()) {
+			if (key.startsWith(prefix)) {
+				if (now - entry.timestamp > entry.lifetime) {
+					keysToDelete.push(key)
+				}
+			}
+		}
+
+		for (const key of keysToDelete) {
+			memoryStorage.delete(key)
+		}
+	}
 }

@@ -154,4 +154,57 @@ export class CIndexedDBCache extends ACacheProvider {
 			}
 		}
 	}
+
+	async cleanupExpired(): Promise<void> {
+		if (import.meta.client && this.dbPromise) {
+			try {
+				const store = await this.getStore('readwrite')
+				const prefix = `${this.cacheKey}:`
+				const now = Date.now()
+				const keysToDelete: string[] = []
+
+				// Get all keys from the store
+				const allKeys = await new Promise<string[]>((resolve, reject) => {
+					const keys: string[] = []
+					const req = store.getAllKeys()
+					req.onsuccess = () => {
+						const result = req.result as IDBValidKey[]
+						for (const key of result) {
+							if (typeof key === 'string') {
+								keys.push(key)
+							}
+						}
+						resolve(keys)
+					}
+					req.onerror = () => reject(req.error)
+				})
+
+				// Check each key with our prefix
+				for (const key of allKeys) {
+					if (key.startsWith(prefix)) {
+						const entry = await new Promise<ICacheEntry<any> | undefined>((resolve, reject) => {
+							const req = store.get(key)
+							req.onsuccess = () => resolve(req.result)
+							req.onerror = () => reject(req.error)
+						})
+
+						if (entry && now - entry.timestamp > entry.lifetime) {
+							keysToDelete.push(key)
+						}
+					}
+				}
+
+				// Delete expired entries
+				for (const key of keysToDelete) {
+					await new Promise<void>((resolve, reject) => {
+						const req = store.delete(key)
+						req.onsuccess = () => resolve()
+						req.onerror = () => reject(req.error)
+					})
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
 }

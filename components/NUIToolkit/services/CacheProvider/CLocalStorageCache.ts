@@ -104,4 +104,39 @@ export class CLocalStorageCache extends ACacheProvider {
 			}
 		}
 	}
+
+	async cleanupExpired(): Promise<void> {
+		if (import.meta.client) {
+			try {
+				const prefix = `${this.cacheKey}:`
+				const now = Date.now()
+				const keysToDelete: string[] = []
+
+				// Scan localStorage for entries with our prefix
+				for (let i = 0; i < localStorage.length; i++) {
+					const key = localStorage.key(i)
+					if (key && key.startsWith(prefix)) {
+						const stored = localStorage.getItem(key)
+						if (stored) {
+							try {
+								const entry: ICacheEntry<any> = JSON.parse(stored)
+								if (now - entry.timestamp > entry.lifetime) {
+									keysToDelete.push(key)
+								}
+							} catch (e) {
+								// Invalid entry, remove it
+								keysToDelete.push(key)
+							}
+						}
+					}
+				}
+
+				for (const key of keysToDelete) {
+					localStorage.removeItem(key)
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
 }
