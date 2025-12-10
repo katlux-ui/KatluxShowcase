@@ -203,7 +203,7 @@ UIGrid(:flex-child="true")
 		bulkActions: bulkActions,
 		rowActions: rowActions,
 		SSR: true,
-		cacheStrategy: ECacheStrategy.Memory,
+		cacheStrategy: ECacheStrategy.LocalStorage,
 		cacheLifetime: 60 * 1000
 	})
 

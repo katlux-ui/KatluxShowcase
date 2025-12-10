@@ -4,7 +4,8 @@ export enum ECacheStrategy {
 	Application = 'Application',
 	Session = 'Session', // Not implemented yet
 	Memory = 'Memory',
-	LocalStorage = 'LocalStorage'
+	LocalStorage = 'LocalStorage',
+	IndexedDB = 'IndexedDB'
 }
 
 export interface IRequestOptions {
@@ -14,6 +15,7 @@ export interface IRequestOptions {
 	cacheStrategy?: ECacheStrategy
 	lifetime?: number // milliseconds
 	key?: string // Unique key for caching, required if cacheStrategy is used
+	cacheKey?: string // context/namespace key for shared cache storage
 	query?: Record<string, any>
 }
 

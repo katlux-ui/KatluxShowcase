@@ -9,8 +9,8 @@ const memoryStorage = new Map<string, ICacheEntry<any>>()
 export class CMemoryCache extends ACacheProvider {
 	public storage = memoryStorage
 
-	constructor() {
-		super()
+	constructor(cacheKey: string) {
+		super(cacheKey)
 		if (import.meta.client && memoryStorage.size === 0) {
 			try {
 				const nuxtApp = useNuxtApp()
@@ -18,6 +18,9 @@ export class CMemoryCache extends ACacheProvider {
 
 				// Iterate over payload to find potential cache entries
 				for (const key in payloadData) {
+					// Only process keys associated with this cacheKey (or all? Ideally we only care about ours but memory cache is shared global)
+					// Let's just hydrate everything into memoryStorage as before, but when accessing we use prefixed keys.
+					// Actually, payload keys will now be prefixed.
 					const value = payloadData[key]
 					// Check if it matches ICacheEntry shape (duck typing)
 					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
@@ -34,27 +37,29 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
-	get<T>(key: string, nuxtApp?: any): T | null {
+	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+		const prefixedKey = this.getPrefixedKey(key)
+
 		// Memory cache is primarily for Client Side reuse
 		if (import.meta.client) {
 			// 1. Check Memory Map
-			const entry = memoryStorage.get(key)
+			const entry = memoryStorage.get(prefixedKey)
 			if (entry) {
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
 					return entry.data as T
 				} else {
-					memoryStorage.delete(key)
+					memoryStorage.delete(prefixedKey)
 				}
 			}
 
 			// 2. Check SSR Payload (Hydration)
 			const app = nuxtApp || useNuxtApp()
-			const payloadEntry = app.payload.data[key] as ICacheEntry<T>
+			const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
 
 			if (payloadEntry) {
 				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
 					// Hydrate Memory Map
-					memoryStorage.set(key, payloadEntry)
+					memoryStorage.set(prefixedKey, payloadEntry)
 					return payloadEntry.data
 				}
 			}
@@ -65,7 +70,7 @@ export class CMemoryCache extends ACacheProvider {
 		// Server: Check SSR Payload (Request Scoped Reuse)
 		if (import.meta.server) {
 			const app = nuxtApp || useNuxtApp()
-			const payloadEntry = app.payload.data[key] as ICacheEntry<T>
+			const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
 
 			if (payloadEntry) {
 				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
@@ -77,7 +82,8 @@ export class CMemoryCache extends ACacheProvider {
 		return null
 	}
 
-	set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): void {
+	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+		const prefixedKey = this.getPrefixedKey(key)
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: Date.now(),
@@ -88,14 +94,14 @@ export class CMemoryCache extends ACacheProvider {
 			// Write to Payload for hydration
 			try {
 				const app = nuxtApp || useNuxtApp()
-				app.payload.data[key] = entry
+				app.payload.data[prefixedKey] = entry
 			} catch (e) {
 				console.warn('Failed to serialise cache entry', e)
 			}
 		}
 
 		if (import.meta.client) {
-			memoryStorage.set(key, entry)
+			memoryStorage.set(prefixedKey, entry)
 		}
 	}
 }

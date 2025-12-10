@@ -5,13 +5,18 @@ import type { ICacheEntry } from '../RequestProvider/types'
 const applicationCache = new Map<string, ICacheEntry<any>>()
 
 export class CApplicationCache extends ACacheProvider {
-	get<T>(key: string, nuxtApp?: any): T | null {
+	constructor(cacheKey: string) {
+		super(cacheKey)
+	}
+
+	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
 		if (import.meta.server) {
-			const entry = applicationCache.get(key)
+			const prefixedKey = this.getPrefixedKey(key)
+			const entry = applicationCache.get(prefixedKey)
 			if (!entry) return null
 
 			if (Date.now() - entry.timestamp > entry.lifetime) {
-				applicationCache.delete(key)
+				applicationCache.delete(prefixedKey)
 				return null
 			}
 
@@ -20,9 +25,9 @@ export class CApplicationCache extends ACacheProvider {
 		return null
 	}
 
-	set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): void {
+	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
 		if (import.meta.server) {
-			applicationCache.set(key, {
+			applicationCache.set(this.getPrefixedKey(key), {
 				data,
 				timestamp: Date.now(),
 				lifetime

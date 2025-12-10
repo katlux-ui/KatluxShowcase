@@ -3,6 +3,7 @@ import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions } from '
 import { CClientSideDataProvider } from './CClientSideDataProvider';
 import { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
+import { ECacheStrategy } from '../RequestProvider/types';
 
 export class CAPIClientSideDataProvider extends CClientSideDataProvider implements AAPIDataProvider {
 
@@ -10,13 +11,19 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 	contextKey: Ref<string> = ref("")
 	initialLoad: Ref<boolean> = ref(true)
 	requestProvider: RequestProvider = new RequestProvider()
+	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
+	cacheLifetime: Ref<number> = ref(0)
+
 	constructor(options?: IDataProviderOptions) {
 		super(options)
-		if (options?.cacheStrategy) this.requestProvider.setCacheProvider(options.cacheStrategy)
-		if (options?.cacheLifetime) this.requestProvider.setCacheLifetime(options.cacheLifetime)
+		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
+		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
 	}
 	setContextKey(key: string) {
 		this.contextKey.value = key
+		this.requestProvider.cacheKey = key
+		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value, key)
+		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
 	}
 	override async refreshData(): Promise<void> {
 		if (!this.SSR.value && import.meta.server) return;
