@@ -4,6 +4,7 @@ import { CApplicationCache } from './CApplicationCache'
 import { CMemoryCache } from './CMemoryCache'
 import { CLocalStorageCache } from './CLocalStorageCache'
 import { CIndexedDBCache } from './CIndexedDBCache'
+import { CCookieCache } from './CCookieCache'
 
 export class CacheProviderFactory {
 	static getProvider(strategy: ECacheStrategy, cacheKey: string): ACacheProvider | null {
@@ -12,6 +13,7 @@ export class CacheProviderFactory {
 			case ECacheStrategy.Memory: return new CMemoryCache(cacheKey)
 			case ECacheStrategy.LocalStorage: return new CLocalStorageCache(cacheKey)
 			case ECacheStrategy.IndexedDB: return new CIndexedDBCache(cacheKey, cacheKey)
+			case ECacheStrategy.Cookie: return new CCookieCache(cacheKey)
 			default: return null
 		}
 	}

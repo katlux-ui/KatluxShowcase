@@ -9,7 +9,8 @@ export enum ECacheStrategy {
 	Session = 'Session', // Not implemented yet
 	Memory = 'Memory',
 	LocalStorage = 'LocalStorage',
-	IndexedDB = 'IndexedDB'
+	IndexedDB = 'IndexedDB',
+	Cookie = 'Cookie'
 }
 
 export interface ICacheEntry<T> {
