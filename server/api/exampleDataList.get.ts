@@ -2,9 +2,7 @@ import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components
 import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
 import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
-import { RequestProvider } from '~/components/NUIToolkit/services/RequestProvider/RequestProvider';
-import { ECacheStrategy } from '~/components/NUIToolkit/services/RequestProvider/types';
-import { ref, Ref } from 'vue';
+
 const { evaluateFilter } = useFilterLogic()
 const { sortData } = useSortLogic()
 

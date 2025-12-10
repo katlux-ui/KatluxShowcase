@@ -38,7 +38,7 @@
 
 <script setup lang="ts">
 import { RequestProvider } from '~/components/NUIToolkit/services/RequestProvider/RequestProvider'
-import { ECacheStrategy } from '~/components/NUIToolkit/services/RequestProvider/types'
+import { ECacheStrategy } from '~/components/NUIToolkit/services/types'
 
 const provider = new RequestProvider()
 const memoryResult = ref('')
