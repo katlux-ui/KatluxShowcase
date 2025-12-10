@@ -1,5 +1,5 @@
 import { ACacheProvider } from './ACacheProvider'
-import type { ICacheEntry } from '../RequestProvider/types'
+import type { ICacheEntry } from '../types'
 
 // Global cache storage for Application strategy (Server Side Only)
 const applicationCache = new Map<string, ICacheEntry<any>>()

@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
-import { ECacheStrategy } from '../RequestProvider/types';
-import type { IDataProviderOptions } from './types';
+import { ECacheStrategy } from '../types';
+import type { IDataProviderOptions } from '../types';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 
 export abstract class AAPIDataProvider {

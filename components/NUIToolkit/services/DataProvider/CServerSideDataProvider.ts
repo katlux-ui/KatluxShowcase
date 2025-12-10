@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
-import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from './types'
+import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
 
 export class CServerSideDataProvider extends ADataProvider {
 

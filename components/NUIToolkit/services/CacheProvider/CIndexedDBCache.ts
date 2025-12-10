@@ -1,5 +1,5 @@
 import { ACacheProvider } from './ACacheProvider'
-import type { ICacheEntry } from '../RequestProvider/types'
+import type { ICacheEntry } from '../types'
 import { useNuxtApp } from '#app'
 
 export class CIndexedDBCache extends ACacheProvider {

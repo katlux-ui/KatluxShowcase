@@ -1,5 +1,5 @@
-import { ref, type Ref, watch } from 'vue'
-import type { TDataRow, IDataFilter, IDataSort, IDataResult, IDatatableAction, IDataProviderOptions } from './types'
+import { ref, type Ref } from 'vue'
+import type { TDataRow, IDataFilter, IDataSort, IDataResult, IDatatableAction, IDataProviderOptions } from '../types'
 import { useDebounce } from '~/components/NUIToolkit/composables/useDebounce'
 
 // DataProvider abstract class

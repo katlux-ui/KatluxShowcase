@@ -1,9 +1,9 @@
 import { ref, type Ref } from 'vue'
-import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions } from './types'
+import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
 import { CClientSideDataProvider } from './CClientSideDataProvider';
 import { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { ECacheStrategy } from '../RequestProvider/types';
+import { ECacheStrategy } from '../types';
 
 export class CAPIClientSideDataProvider extends CClientSideDataProvider implements AAPIDataProvider {
 

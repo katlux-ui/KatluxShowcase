@@ -1,4 +1,4 @@
-import { ECacheStrategy } from '../RequestProvider/types'
+import { ECacheStrategy } from '../types'
 import { ACacheProvider } from './ACacheProvider'
 import { CApplicationCache } from './CApplicationCache'
 import { CMemoryCache } from './CMemoryCache'
