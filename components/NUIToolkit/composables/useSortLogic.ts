@@ -1,4 +1,4 @@
-import type { TDataRow, IDataSort } from '~/components/NUIToolkit/services/DataProvider/types'
+import type { TDataRow, IDataSort } from '~/components/NUIToolkit/services/types'
 
 export const useSortLogic = () => {
 

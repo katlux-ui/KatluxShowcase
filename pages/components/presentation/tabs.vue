@@ -42,8 +42,8 @@
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/NUIToolkit/services/DataProvider/types'
-	import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
+	} from '~/components/NUIToolkit/services/types'
+	import { EDataFilterOperator } from '~/components/NUIToolkit/services/types'
 
 	interface IForm {
 		id: string

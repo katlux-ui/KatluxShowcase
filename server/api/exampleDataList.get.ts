@@ -1,4 +1,4 @@
-import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/NUIToolkit/services/DataProvider/types'
+import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/NUIToolkit/services/types'
 import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
 import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';

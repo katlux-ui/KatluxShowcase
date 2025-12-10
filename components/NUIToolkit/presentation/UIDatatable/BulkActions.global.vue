@@ -9,7 +9,7 @@
 </template>
 
 <script setup lang="ts">
-	import type { IDatatableAction, TDataRow } from '../../services/DataProvider/types'
+	import type { IDatatableAction, TDataRow } from '../../services/types'
 	import { CClientSideDataProvider } from '../../services/DataProvider/CClientSideDataProvider'
 	interface Props {
 		bulkActions: Ref<IDatatableAction[]>

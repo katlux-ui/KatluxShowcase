@@ -1,4 +1,4 @@
-import { ECacheStrategy, type IRequestOptions } from './types'
+import { ECacheStrategy, type IRequestOptions } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 import { useNuxtApp } from '#app'

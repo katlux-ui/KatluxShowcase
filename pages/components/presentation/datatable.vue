@@ -32,9 +32,9 @@ UIGrid(:flex-child="true")
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/NUIToolkit/services/DataProvider/types'
-	import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
-	import { ECacheStrategy } from '~/components/NUIToolkit/services/RequestProvider/types'
+	} from '~/components/NUIToolkit/services/types'
+	import { EDataFilterOperator } from '~/components/NUIToolkit/services/types'
+	import { ECacheStrategy } from '~/components/NUIToolkit/services/types'
 
 	const name = ref('')
 	const email = ref('')

@@ -22,7 +22,7 @@
 	import DatatablePagination from './Pagination.global.vue'
 
 	import { ADataProvider } from '../../services/DataProvider/ADataProvider'
-	import type { IDatatableAction } from '../../services/DataProvider/types'
+	import type { IDatatableAction } from '../../services/types'
 
 	interface Props {
 		dataProvider: ADataProvider

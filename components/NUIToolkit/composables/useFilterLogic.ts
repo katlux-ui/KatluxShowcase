@@ -1,5 +1,5 @@
-import type { TDataRow, IDataFilter } from '~/components/NUIToolkit/services/DataProvider/types'
-import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
+import type { TDataRow, IDataFilter } from '~/components/NUIToolkit/services/types'
+import { EDataFilterOperator } from '~/components/NUIToolkit/services/types'
 export const useFilterLogic = () => {
 
 	const evaluateFilter = (filter: IDataFilter, row: TDataRow): boolean => {

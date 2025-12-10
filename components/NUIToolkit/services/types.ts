@@ -6,7 +6,7 @@ import type { Ref } from 'vue'
 
 export enum ECacheStrategy {
 	Application = 'Application',
-	Session = 'Session', // Not implemented yet
+	Session = 'Session',
 	Memory = 'Memory',
 	LocalStorage = 'LocalStorage',
 	IndexedDB = 'IndexedDB',
