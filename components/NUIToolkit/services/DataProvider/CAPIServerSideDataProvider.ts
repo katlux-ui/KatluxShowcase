@@ -18,14 +18,16 @@ export class CAPIServerSideDataProvider extends CServerSideDataProvider implemen
 		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
 
 	}
-	async setAPIUrl(url: string) {
+	setAPIUrl(url: string): Promise<void> {
 		this.apiUrl.value = url
 		this.setContextKey(url)
 		this.requestProvider.cacheKey = this.contextKey.value
 		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value, this.contextKey.value)
 		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
 
-		await this.setPageDataHandler(
+		// Return the promise so it CAN be awaited during SSR
+		// But doesn't HAVE to be awaited on client for parallel fetching
+		const promise = this.setPageDataHandler(
 			async (
 				currentPage: number,
 				pageSize: number,
@@ -41,6 +43,13 @@ export class CAPIServerSideDataProvider extends CServerSideDataProvider implemen
 					},
 				})
 			}
-		)
+		).catch(err => {
+			console.error('[CAPIServerSideDataProvider] Error setting page data handler:', err)
+		}) || Promise.resolve()
+
+		// Register with parent class for SSR/client handling
+		AAPIDataProvider.registerProvider(this, url, promise, !!this.SSR.value)
+
+		return promise
 	}
 }

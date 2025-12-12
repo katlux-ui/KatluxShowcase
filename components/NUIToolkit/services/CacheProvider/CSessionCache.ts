@@ -6,14 +6,14 @@ import { CCookieCache } from './CCookieCache'
 const sessionStorage = new Map<string, Map<string, ICacheEntry<any>>>()
 
 export class CSessionCache extends ACacheProvider {
-	private sessionIdCache: CCookieCache
-	private sessionId: string | null = null
+	// Static sessionIdCache shared across all instances
+	private static sessionIdCache: CCookieCache = new CCookieCache('session')
+	private static sessionId: string | null = null
+	private static sessionIdPromise: Promise<string> | null = null // Lock for parallel requests
 	private readonly SESSION_ID_KEY = '_session_id'
 
 	constructor(cacheKey: string) {
 		super(cacheKey)
-		// Use cookie cache for storing sessionId on client
-		this.sessionIdCache = new CCookieCache('session')
 	}
 
 	/**
@@ -28,32 +28,63 @@ export class CSessionCache extends ACacheProvider {
 	}
 
 	/**
-	 * Get or create sessionId
+	 * Get or create sessionId with promise-based locking for parallel requests
 	 */
 	private async getSessionId(nuxtApp?: any): Promise<string> {
-		if (this.sessionId) {
-			return this.sessionId
+		const startTime = Date.now()
+
+		// If sessionId already exists, return it immediately
+		if (CSessionCache.sessionId) {
+			console.log(`[SessionCache] Using existing sessionId: ${CSessionCache.sessionId} (${Date.now() - startTime}ms)`)
+			return CSessionCache.sessionId
 		}
 
-		// Try to get existing sessionId from cookie
-		const existingId = await this.sessionIdCache.get<string>(this.SESSION_ID_KEY, nuxtApp)
-
-		if (existingId) {
-			this.sessionId = existingId
-			return existingId
+		// If another request is already fetching sessionId, wait for it
+		if (CSessionCache.sessionIdPromise) {
+			console.log("[SessionCache] Waiting for parallel sessionId retrieval...")
+			const result = await CSessionCache.sessionIdPromise
+			console.log(`[SessionCache] Parallel wait completed (${Date.now() - startTime}ms)`)
+			return result
 		}
 
-		// Generate new sessionId
-		const newId = this.generateSessionId()
-		this.sessionId = newId
+		// Start sessionId retrieval and store the promise
+		console.log("[SessionCache] Starting sessionId retrieval...")
+		CSessionCache.sessionIdPromise = (async () => {
+			try {
+				const cookieStartTime = Date.now()
+				// Try to get existing sessionId from cookie
+				const existingId = await CSessionCache.sessionIdCache.get<string>(this.SESSION_ID_KEY, nuxtApp)
+				console.log(`[SessionCache] Cookie check completed in ${Date.now() - cookieStartTime}ms`)
 
-		// Store in cookie (1 year lifetime by default)
-		await this.sessionIdCache.set(this.SESSION_ID_KEY, newId, 365 * 24 * 60 * 60 * 1000, nuxtApp)
+				if (existingId) {
+					console.log(`[SessionCache] Retrieved sessionId from cookie: ${existingId} (total: ${Date.now() - startTime}ms)`)
+					CSessionCache.sessionId = existingId
+					return existingId
+				}
 
-		return newId
+				// Generate new sessionId
+				const newId = this.generateSessionId()
+				CSessionCache.sessionId = newId
+				console.log(`[SessionCache] Generated NEW sessionId: ${newId}`)
+
+				// Store in cookie (1 year lifetime by default)
+				const setStartTime = Date.now()
+				await CSessionCache.sessionIdCache.set(this.SESSION_ID_KEY, newId, 365 * 24 * 60 * 60 * 1000, nuxtApp)
+				console.log(`[SessionCache] Cookie set completed in ${Date.now() - setStartTime}ms (total: ${Date.now() - startTime}ms)`)
+
+				return newId
+			} finally {
+				// Clear the promise lock once complete
+				CSessionCache.sessionIdPromise = null
+			}
+		})()
+
+		return await CSessionCache.sessionIdPromise
 	}
 
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+		const startTime = Date.now()
+
 		// Client: Data is NOT available on client side
 		if (import.meta.client) {
 			return null
@@ -66,19 +97,23 @@ export class CSessionCache extends ACacheProvider {
 
 			const sessionData = sessionStorage.get(sessionId)
 			if (!sessionData) {
+				console.log(`[SessionCache] MISS - No session data for sessionId: ${sessionId} (${Date.now() - startTime}ms)`)
 				return null
 			}
 
 			const entry = sessionData.get(prefixedKey)
 			if (!entry) {
+				console.log(`[SessionCache] MISS - No entry for key: ${prefixedKey} (${Date.now() - startTime}ms)`)
 				return null
 			}
 
 			// Check expiration
 			if (Date.now() - entry.timestamp <= entry.lifetime) {
+				console.log(`[SessionCache] HIT - Retrieved data for key: ${prefixedKey} (${Date.now() - startTime}ms)`)
 				return entry.data as T
 			} else {
 				// Remove expired entry
+				console.log(`[SessionCache] EXPIRED - Removing key: ${prefixedKey} (${Date.now() - startTime}ms)`)
 				sessionData.delete(prefixedKey)
 				return null
 			}
@@ -88,6 +123,8 @@ export class CSessionCache extends ACacheProvider {
 	}
 
 	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+		const startTime = Date.now()
+
 		// Client: No-op (data not stored on client)
 		if (import.meta.client) {
 			return
@@ -112,6 +149,7 @@ export class CSessionCache extends ACacheProvider {
 			}
 
 			sessionData.set(prefixedKey, entry)
+			console.log(`[SessionCache] SET - Stored data for key: ${prefixedKey}, sessionId: ${sessionId} (${Date.now() - startTime}ms)`)
 		}
 	}
 

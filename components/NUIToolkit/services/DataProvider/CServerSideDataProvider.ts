@@ -28,13 +28,24 @@ export class CServerSideDataProvider extends ADataProvider {
 
 	async loadPageData(): Promise<void> {
 
-		if (!this.pageDataHandler.value || !this.SSR.value && import.meta.server) return;
-		this.loading.value = true
+		// Skip if no handler is set
+		if (!this.pageDataHandler.value) return;
+
+		// Skip server-side execution only if SSR is explicitly disabled AND we're on server
+		// This prevents the function from running on server when SSR is off
+		if (import.meta.server && !this.SSR.value) return;
+
+		// Skip client-side execution during initial load if SSR is disabled
+		// This ensures consistent empty state with server for proper hydration
+		if (import.meta.client && !this.SSR.value && this.initialLoad.value) return;
 
 		const fetcher = async () => await this.pageDataHandler.value(this.currentPage.value, this.pageSize.value, this.filter.value as IDataFilter, this.sortList.value as IDataSort[])
 		const key = `${this.contextKey.value}-${this.currentPage.value}-${this.pageSize.value}-${JSON.stringify(this.filter.value)}-${JSON.stringify(this.sortList.value)}`
 
-		if (this.contextKey.value && this.initialLoad.value) {
+		// On client during initial load with SSR enabled, check if we have hydrated data first
+		// Skip this check if SSR is disabled to prevent hydration mismatch
+		// This prevents hydration mismatch (server rendered table, client would render div if loading=true)
+		if (this.SSR.value && this.contextKey.value && this.initialLoad.value) {
 			const { data } = useNuxtData(key)
 			if (data.value) {
 				const result = data.value as IDataResult
@@ -45,6 +56,9 @@ export class CServerSideDataProvider extends ADataProvider {
 				return
 			}
 		}
+
+		// Only set loading=true if we're actually going to fetch (no cached data available)
+		this.loading.value = true
 
 		if (import.meta.server && this.contextKey.value) {
 			const { data } = await useAsyncData(key, fetcher)

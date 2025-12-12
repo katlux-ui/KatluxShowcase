@@ -34,6 +34,17 @@
       
       template(#footer)
         .text-sm.text-gray-500 Reload page -> Should load from LS (No Network).
+
+    // Session Cache Test
+    UIPanel
+      template(#header)
+        h2.text-xl.font-bold Session Strategy
+      
+      UIButton(type="info" @click="testSession") Fetch Session
+      .mt-2 Result: {{ sessionResult }}
+      
+      template(#footer)
+        .text-sm.text-gray-500 SessionId should persist across requests. Check server logs.
 </template>
 
 <script setup lang="ts">
@@ -44,6 +55,7 @@ const provider = new RequestProvider()
 const memoryResult = ref('')
 const appResult = ref('')
 const lsResult = ref('')
+const sessionResult = ref('')
 
 // Use a public API for testing
 const TEST_API = 'https://jsonplaceholder.typicode.com/posts/'
@@ -73,6 +85,16 @@ const testLocalStorage = async () => {
         key: 'test-ls-key'
     })
     lsResult.value = `${res[0].title} (${new Date().toLocaleTimeString()})`
+}
+
+const testSession = async () => {
+    const res = await provider.request<{ title: string }[]>(TEST_API, {
+        cacheStrategy: ECacheStrategy.Session,
+        lifetime: 60000, // 60s
+        key: 'test-session-key',
+        cacheKey: 'session-test'
+    })
+    sessionResult.value = `${res[0].title} (${new Date().toLocaleTimeString()})`
 }
 
 const clearLocalStorage = () => {

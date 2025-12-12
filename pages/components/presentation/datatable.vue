@@ -28,6 +28,7 @@ UIGrid(:flex-child="true")
 <script lang="ts" setup>
 	import { CAPIClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIClientSideDataProvider'
 	import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
+	import { AAPIDataProvider } from '~/components/NUIToolkit/services/DataProvider/AAPIDataProvider'
 	import type {
 		TDataRow,
 		IDataFilter,
@@ -180,34 +181,40 @@ UIGrid(:flex-child="true")
 		sortList: sortList,
 		rowActions: rowActions,
 		bulkActions: bulkActions,
-		SSR: true
+		//SSR: true,
+		//cacheStrategy: ECacheStrategy.Session,
+		cacheLifetime: 5 * 60 * 1000
 	})
-	await clientSideDataProvider.setAPIUrl('/api/exampleDataList')
+	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
+	
 	const comboboxDataProvider = new CAPIServerSideDataProvider(
 		{
-			SSR: true,
+			//SSR: true,
 			pageSize: 100,
 			sortList: [
 				{
 					field: 'name',
 					direction: 'asc',
 				}
-			]
+			],
+			//cacheStrategy: ECacheStrategy.IndexedDB,
+			cacheLifetime: 60 * 1000
 		}
 	)
-	await comboboxDataProvider.setAPIUrl('/api/exampleDataList')
-
+	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
-		SSR: true,
-		cacheStrategy: ECacheStrategy.LocalStorage,
+		//SSR: true,
+		//cacheStrategy: ECacheStrategy.IndexedDB,
 		cacheLifetime: 60 * 1000
 	})
+	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 
-	await serverSideDataProvider.setAPIUrl('/api/exampleDataList')
+	// Finalize all registered providers - handles SSR/client logic internally
+	await AAPIDataProvider.finalize()
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value

@@ -33,7 +33,7 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 		}
 		const key = `${this.contextKey.value}`
 
-		if (this.contextKey.value && this.initialLoad.value) {
+		if (this.SSR.value && this.contextKey.value && this.initialLoad.value) {
 			const { data } = useNuxtData(key)
 			if (data.value) {
 				const result = data.value as IDataResult
@@ -43,6 +43,10 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 				return
 			}
 		}
+
+		// Set loading state before fetching
+		this.loading.value = true
+
 		if (import.meta.server && this.contextKey.value) {
 			const { data } = await useAsyncData(key, fetcher)
 			if (data.value) {
@@ -60,11 +64,31 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 
 		this.setData(returnedData.rows)
 	}
-	async setAPIUrl(url: string) {
-		this.loading.value = true
+	setAPIUrl(url: string): Promise<void> {
 		this.apiUrl.value = url
 		this.setContextKey(url)
-		if (this.allData.value.length == 0)
-			await this.refreshData()
+
+		let promise: Promise<void>
+
+		// Skip loading data during initial load when SSR is disabled
+		// This ensures server and client have consistent empty state for hydration
+		if (!this.SSR.value && import.meta.client && this.initialLoad.value) {
+			promise = Promise.resolve()
+		} else if (this.allData.value.length == 0) {
+			// Only set loading=true when we're actually going to fetch
+			// This prevents hydration mismatch during initial client-side mount
+			this.loading.value = true
+			promise = this.refreshData().catch(err => {
+				console.error('[CAPIClientSideDataProvider] Error refreshing data:', err)
+				this.loading.value = false
+			})
+		} else {
+			promise = Promise.resolve()
+		}
+
+		// Register with parent class for SSR/client handling
+		AAPIDataProvider.registerProvider(this, url, promise, !!this.SSR.value)
+
+		return promise
 	}
 }
