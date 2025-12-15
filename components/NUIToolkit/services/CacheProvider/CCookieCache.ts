@@ -1,114 +1,54 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { useNuxtApp } from '#app'
+import { useCookie, useNuxtApp } from '#app'
 
 export class CCookieCache extends ACacheProvider {
 	public type = 'Cookie'
 
 	constructor(cacheKey: string) {
 		super(cacheKey)
-		if (import.meta.client) {
-			try {
-				const nuxtApp = useNuxtApp()
-				const payloadData = nuxtApp.payload.data
-				const prefix = this.cacheKey + ':'
-
-				for (const key in payloadData) {
-					if (key.startsWith(prefix)) {
-						const value = payloadData[key]
-						if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
-							// Eagerly persist to Cookies
-							try {
-								this.setCookie(key, JSON.stringify(value), value.lifetime)
-							} catch (e) {
-								// Ignore errors (cookie size limit, etc.)
-							}
-						}
-					}
-				}
-			} catch (e) {
-				// Silent fail
-			}
-		}
-	}
-
-	private setCookie(name: string, value: string, maxAge: number): void {
-		if (import.meta.client) {
-			const maxAgeSeconds = Math.floor(maxAge / 1000)
-			document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; max-age=${maxAgeSeconds}; path=/; SameSite=Lax`
-		}
-	}
-
-	private getCookie(name: string): string | null {
-		if (import.meta.client) {
-			const nameEQ = encodeURIComponent(name) + '='
-			const cookies = document.cookie.split(';')
-			for (let i = 0; i < cookies.length; i++) {
-				let cookie = cookies[i]
-				while (cookie.charAt(0) === ' ') cookie = cookie.substring(1)
-				if (cookie.indexOf(nameEQ) === 0) {
-					return decodeURIComponent(cookie.substring(nameEQ.length))
-				}
-			}
-		}
-		return null
-	}
-
-	private deleteCookie(name: string): void {
-		if (import.meta.client) {
-			document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/`
-		}
+		// We can't eagerly initialize all cookies here because potential keys are dynamic
 	}
 
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
 		const prefixedKey = this.getPrefixedKey(key)
 
-		if (import.meta.client) {
-			try {
-				// 1. Check Cookies
-				const stored = this.getCookie(prefixedKey)
-				if (stored) {
-					const entry: ICacheEntry<T> = JSON.parse(stored)
-					if (Date.now() - entry.timestamp <= entry.lifetime) {
-						return entry.data
-					} else {
-						this.deleteCookie(prefixedKey)
+		try {
+			// Helper to get cookie using Nuxt context if available
+			const getCookieValue = () => {
+				const cookie = useCookie<ICacheEntry<T> | null>(prefixedKey)
+				return cookie.value
+			}
+
+			// Try to use provided context, or fall back to global
+			let val: ICacheEntry<T> | null | undefined
+			if (nuxtApp) {
+				val = await nuxtApp.runWithContext(getCookieValue) as ICacheEntry<T> | null
+			} else {
+				try {
+					val = getCookieValue()
+				} catch (e) {
+					// Fallback if context is lost
+					const app = tryGetNuxtApp()
+					if (app) {
+						val = await app.runWithContext(getCookieValue) as ICacheEntry<T> | null
 					}
 				}
-
-				// 2. Check SSR Payload (Hydration)
-				const app = nuxtApp || useNuxtApp()
-				const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
-
-				if (payloadEntry) {
-					// Validate lifetime even for payload (though usually fresh)
-					if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
-						// Save to Cookie for future use
-						this.setCookie(prefixedKey, JSON.stringify(payloadEntry), payloadEntry.lifetime)
-						return payloadEntry.data
-					}
-				}
-
-				return null
-
-			} catch (e) {
-				return null
 			}
-		}
 
-		// Server: Check SSR Payload (Request Scoped Reuse)
-		if (import.meta.server) {
-			const app = nuxtApp || useNuxtApp()
-			const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
-
-			if (payloadEntry) {
-				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
-					return payloadEntry.data
+			if (val && val.timestamp && val.lifetime) {
+				if (Date.now() - val.timestamp <= val.lifetime) {
+					return val.data
+				} else {
+					// Expired
+					await this.set(key, null as any, 0, nuxtApp)
 				}
 			}
-		}
+			return null
 
-		return null
+		} catch (e) {
+			return null
+		}
 	}
 
 	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
@@ -119,19 +59,30 @@ export class CCookieCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server) {
-			// Write to Payload for hydration
-			const app = nuxtApp || useNuxtApp()
-			app.payload.data[prefixedKey] = entry
-		}
-
-		if (import.meta.client) {
-			try {
-				this.setCookie(prefixedKey, JSON.stringify(entry), lifetime)
-			} catch (e) {
-				// Cookie size exceeded or other error
-				console.warn('Failed to write to cookie', e)
+		try {
+			const setCookieValue = () => {
+				const cookie = useCookie<ICacheEntry<T> | null>(prefixedKey, {
+					maxAge: Math.floor(lifetime / 1000),
+					path: '/',
+					sameSite: 'lax'
+				})
+				cookie.value = entry
 			}
+
+			if (nuxtApp) {
+				nuxtApp.runWithContext(setCookieValue)
+			} else {
+				try {
+					setCookieValue()
+				} catch (e) {
+					const app = tryGetNuxtApp()
+					if (app) {
+						app.runWithContext(setCookieValue)
+					}
+				}
+			}
+		} catch (e) {
+			console.warn('CCookieCache set failed', e)
 		}
 	}
 
@@ -140,9 +91,7 @@ export class CCookieCache extends ACacheProvider {
 			try {
 				const prefix = `${this.cacheKey}:`
 				const now = Date.now()
-				const cookiesToDelete: string[] = []
 
-				// Parse all cookies
 				const cookies = document.cookie.split(';')
 				for (let i = 0; i < cookies.length; i++) {
 					let cookie = cookies[i].trim()
@@ -154,22 +103,25 @@ export class CCookieCache extends ACacheProvider {
 							try {
 								const entry: ICacheEntry<any> = JSON.parse(value)
 								if (now - entry.timestamp > entry.lifetime) {
-									cookiesToDelete.push(name)
+									document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/`
 								}
 							} catch (e) {
-								// Invalid entry, remove it
-								cookiesToDelete.push(name)
+								document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/`
 							}
 						}
 					}
-				}
-
-				for (const name of cookiesToDelete) {
-					this.deleteCookie(name)
 				}
 			} catch (e) {
 				// Silent fail
 			}
 		}
+	}
+}
+
+function tryGetNuxtApp() {
+	try {
+		return useNuxtApp()
+	} catch (e) {
+		return null
 	}
 }

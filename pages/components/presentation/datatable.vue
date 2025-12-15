@@ -33,7 +33,8 @@ UIGrid(:flex-child="true")
 		IDataFilter,
 		IDataSort,
 	} from '~/components/NUIToolkit/services/types'
-	import { EDataFilterOperator } from '~/components/NUIToolkit/services/types'
+	import {EDataFilterOperator} from '~/components/NUIToolkit/services/types'
+	import {} from '~/components/NUIToolkit/services/types'
 	import { ECacheStrategy } from '~/components/NUIToolkit/services/types'
 
 	const name = ref('')
@@ -100,15 +101,12 @@ UIGrid(:flex-child="true")
 		},
 	]
 
-
 	const filteredCount = computed(
 		() => clientSideDataProvider.filteredData.value.length
 	)
 	const totalCount = computed(
 		() => clientSideDataProvider.allData.value.length
 	)
-
-
 
 	watch(
 		() => [name.value, email.value, selectedItem.value],
@@ -180,41 +178,38 @@ UIGrid(:flex-child="true")
 		sortList: sortList,
 		rowActions: rowActions,
 		bulkActions: bulkActions,
-		SSR: true
+		//SSR: true
 	})
-	await clientSideDataProvider.setAPIUrl('/api/exampleDataList')
-	const comboboxDataProvider = new CAPIServerSideDataProvider(
-		{
-			SSR: true,
-			pageSize: 100,
-			sortList: [
-				{
-					field: 'name',
-					direction: 'asc',
-				}
-			]
-		}
-	)
-	await comboboxDataProvider.setAPIUrl('/api/exampleDataList')
-
+	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
+	const comboboxDataProvider = new CAPIServerSideDataProvider({
+		SSR: true,
+		pageSize: 10,
+		sortList: [
+			{
+				field: 'name',
+				direction: 'asc',
+			},
+		],
+		cacheStrategy: ECacheStrategy.Session,
+		cacheLifetime: 60 * 1000,
+	})
+	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		bulkActions: bulkActions,
 		rowActions: rowActions,
 		SSR: true,
-		cacheStrategy: ECacheStrategy.LocalStorage,
-		cacheLifetime: 60 * 1000
+		cacheStrategy: ECacheStrategy.Session,
+		cacheLifetime: 60 * 1000,
 	})
 
-	await serverSideDataProvider.setAPIUrl('/api/exampleDataList')
+	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value
 	void selectedItem.value
 	void comboboxDataProvider
-
-
 </script>
 
 <style lang="scss" scoped>

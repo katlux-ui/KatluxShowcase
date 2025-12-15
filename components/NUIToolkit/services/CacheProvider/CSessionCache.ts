@@ -1,19 +1,27 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 import { CCookieCache } from './CCookieCache'
+import { ECacheStrategy } from '../types'
+import { CacheProviderFactory } from './CacheProviderFactory'
+import { useNuxtApp } from '#app'
 
 // Server-side session storage: Map<sessionId, Map<key, ICacheEntry>>
-const sessionStorage = new Map<string, Map<string, ICacheEntry<any>>>()
+// Use globalThis to persist across HMR/Reloads in dev mode
+const globalAny = globalThis as any
+if (!globalAny._sessionCacheStorage) {
+	globalAny._sessionCacheStorage = new Map<string, Map<string, ICacheEntry<any>>>()
+}
+const sessionStorage = globalAny._sessionCacheStorage as Map<string, Map<string, ICacheEntry<any>>>
 
 export class CSessionCache extends ACacheProvider {
-	private sessionIdCache: CCookieCache
+	private sessionIdCache: ACacheProvider | null = null
 	private sessionId: string | null = null
 	private readonly SESSION_ID_KEY = '_session_id'
 
 	constructor(cacheKey: string) {
 		super(cacheKey)
-		// Use cookie cache for storing sessionId on client
-		this.sessionIdCache = new CCookieCache('session')
+		// Use cookie cache for storing sessionId on client via Factory
+		this.sessionIdCache = CacheProviderFactory.getProvider(ECacheStrategy.Cookie, 'session')
 	}
 
 	/**
@@ -35,6 +43,10 @@ export class CSessionCache extends ACacheProvider {
 			return this.sessionId
 		}
 
+		if (!this.sessionIdCache) {
+			return this.generateSessionId()
+		}
+
 		// Try to get existing sessionId from cookie
 		const existingId = await this.sessionIdCache.get<string>(this.SESSION_ID_KEY, nuxtApp)
 
@@ -47,14 +59,16 @@ export class CSessionCache extends ACacheProvider {
 		const newId = this.generateSessionId()
 		this.sessionId = newId
 
-		// Store in cookie (1 year lifetime by default)
-		await this.sessionIdCache.set(this.SESSION_ID_KEY, newId, 365 * 24 * 60 * 60 * 1000, nuxtApp)
+		// Store in cookie (1 year lifetime)
+		if (this.sessionIdCache) {
+			await this.sessionIdCache.set(this.SESSION_ID_KEY, newId, 365 * 24 * 60 * 60 * 1000, nuxtApp)
+		}
 
 		return newId
 	}
 
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
-		// Client: Data is NOT available on client side
+		// Client: Data is NOT available on client side for Session Cache strategy
 		if (import.meta.client) {
 			return null
 		}
@@ -88,30 +102,34 @@ export class CSessionCache extends ACacheProvider {
 	}
 
 	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
-		// Client: No-op (data not stored on client)
+		// Client: No-op
 		if (import.meta.client) {
 			return
 		}
 
 		// Server: Store in session storage
 		if (import.meta.server) {
-			const sessionId = await this.getSessionId(nuxtApp)
-			const prefixedKey = this.getPrefixedKey(key)
+			try {
+				const sessionId = await this.getSessionId(nuxtApp)
+				const prefixedKey = this.getPrefixedKey(key)
 
-			const entry: ICacheEntry<T> = {
-				data,
-				timestamp: Date.now(),
-				lifetime
+				const entry: ICacheEntry<T> = {
+					data,
+					timestamp: Date.now(),
+					lifetime
+				}
+
+				// Get or create session data map
+				let sessionData = sessionStorage.get(sessionId)
+				if (!sessionData) {
+					sessionData = new Map<string, ICacheEntry<any>>()
+					sessionStorage.set(sessionId, sessionData)
+				}
+
+				sessionData.set(prefixedKey, entry)
+			} catch (e) {
+				// Silent fail
 			}
-
-			// Get or create session data map
-			let sessionData = sessionStorage.get(sessionId)
-			if (!sessionData) {
-				sessionData = new Map<string, ICacheEntry<any>>()
-				sessionStorage.set(sessionId, sessionData)
-			}
-
-			sessionData.set(prefixedKey, entry)
 		}
 	}
 

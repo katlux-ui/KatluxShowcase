@@ -234,6 +234,12 @@ const _generateRows = (size: number = 1000) => {
 globalStorage.datatable = _generateRows(1000);
 
 export default defineEventHandler(async (event) => {
+	// Add random delay between 3-10 seconds to test parallel data binding
+	//const delay = Math.floor(Math.random() * 3000) + 1000 // 3000-10000ms
+	const delay = 4000
+	await new Promise(resolve => setTimeout(resolve, delay))
+	console.log(`[API] exampleDataList.get - Processing request after ${delay}ms delay`)
+
 	const query = getQuery(event)
 	// Parse optional parameters
 	const pageNumber = query.pageNumber
@@ -297,7 +303,7 @@ export default defineEventHandler(async (event) => {
 		rows: filteredData.slice(startIndex, endIndex),
 		rowCount: filteredData.length,
 	}
-
+	console.log(resultData)
 	return resultData
 })
 

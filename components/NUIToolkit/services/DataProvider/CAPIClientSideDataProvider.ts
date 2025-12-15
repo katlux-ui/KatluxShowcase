@@ -1,9 +1,9 @@
 import { ref, type Ref } from 'vue'
-import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
+import type { IDataResult, IDataProviderOptions, ECacheStrategy } from '../types'
 import { CClientSideDataProvider } from './CClientSideDataProvider';
-import { AAPIDataProvider } from './AAPIDataProvider';
+import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { ECacheStrategy } from '../types';
+
 
 export class CAPIClientSideDataProvider extends CClientSideDataProvider implements AAPIDataProvider {
 
@@ -29,7 +29,16 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 		if (!this.SSR.value && import.meta.server) return;
 
 		const fetcher = async (): Promise<IDataResult> => {
-			return await this.requestProvider.request<IDataResult>(this.apiUrl.value)
+			// Register request - execution happens automatically
+			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value)
+			
+			// If SSR is enabled and we're on server, await to ensure content is ready for rendering
+			if (this.SSR.value && import.meta.server) {
+				return await promise
+			}
+			
+			// For non-SSR, return promise - useAsyncData will handle it
+			return promise
 		}
 		const key = `${this.contextKey.value}`
 
@@ -54,10 +63,25 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 			}
 		}
 
+		// For non-SSR client-side, register and handle asynchronously
+		if (!this.SSR.value) {
+			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value)
+			// Don't await - deliver when finished
+			promise.then((returnedData) => {
+				this.initialLoad.value = false
+				this.loading.value = false
+				this.setData(returnedData.rows)
+			}).catch(() => {
+				this.initialLoad.value = false
+				this.loading.value = false
+			})
+			return
+		}
+
+		// SSR client-side or fallback: await the request
 		const returnedData: IDataResult = await fetcher()
 		this.initialLoad.value = false
 		this.loading.value = false
-
 		this.setData(returnedData.rows)
 	}
 	async setAPIUrl(url: string) {

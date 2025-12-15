@@ -1,12 +1,25 @@
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { ECacheStrategy, type IRequestOptions } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 import { useNuxtApp } from '#app'
 
+interface IQueuedRequest {
+	url: string
+	options?: IRequestOptions
+	instance: RequestProvider
+	nuxtApp?: any
+	resolve?: (value: unknown) => void
+	reject?: (error: Error) => void
+}
+
 export class RequestProvider {
 	cacheProvider: ACacheProvider | null = null
-	cacheLifetime: number | null = null
+	cacheLifetime: number | null = 60 * 60 * 1000
 	cacheKey: string = ""
+	private static requestQueue: IQueuedRequest[] = []
+	private static executing: boolean = false
+
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, cacheKey?: string) {
 		if (cacheKey) this.cacheKey = cacheKey
 		if (provider) this.setCacheProvider(provider, cacheKey)
@@ -26,6 +39,76 @@ export class RequestProvider {
 		this.cacheLifetime = lifetime
 	}
 
+	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
+		const nuxtApp = tryGetNuxtApp()
+		return new Promise<T>((resolve, reject) => {
+			RequestProvider.requestQueue.push({
+				url,
+				options,
+				instance: this,
+				nuxtApp,
+				resolve: resolve as (value: unknown) => void,
+				reject: reject as (error: Error) => void
+			})
+			// Automatically execute requests as soon as they are registered
+			RequestProvider.executeAll()
+		})
+	}
+
+	static registerAndExecute<T>(
+		registerFn: () => Promise<T>
+	): Promise<T> {
+		// Register the request and return the promise
+		// Execution happens automatically when the request is registered
+		return registerFn()
+	}
+
+	static executeAll(): void {
+		if (RequestProvider.executing) {
+			// If already executing, schedule another execution after current one finishes
+			Promise.resolve().then(() => {
+				if (!RequestProvider.executing && RequestProvider.requestQueue.length > 0) {
+					RequestProvider.executeAll()
+				}
+			})
+			return
+		}
+
+		if (RequestProvider.requestQueue.length === 0) return
+
+		RequestProvider.executing = true
+		const queue = [...RequestProvider.requestQueue]
+		RequestProvider.requestQueue = []
+
+		// Execute all requests asynchronously without awaiting
+		// Fire off all requests in parallel
+		queue.forEach((queuedRequest) => {
+			const execute = () => {
+				// Don't await - fire and forget, but still resolve/reject the promise
+				// Use the instance's request method to preserve cache settings
+				queuedRequest.instance.request(queuedRequest.url, queuedRequest.options)
+					.then((result) => queuedRequest.resolve?.(result))
+					.catch((error) => queuedRequest.reject?.(error instanceof Error ? error : new Error(String(error))))
+			}
+
+			if (queuedRequest.nuxtApp) {
+				queuedRequest.nuxtApp.runWithContext(execute)
+			} else {
+				execute()
+			}
+		})
+
+		// Reset executing flag after a microtask to allow requests to start
+		// Also check if there are more requests queued and execute them
+		Promise.resolve().then(() => {
+			RequestProvider.executing = false
+			// If there are more requests queued, execute them
+			if (RequestProvider.requestQueue.length > 0) {
+				RequestProvider.executeAll()
+			}
+		})
+	}
+
 	async request<T>(url: string, options?: IRequestOptions): Promise<T> {
 		const { cacheStrategy, lifetime, key, query, body, headers, method, cacheKey } = options || { cacheStrategy: null, lifetime: null, key: null, query: {}, body: null, headers: {}, method: "GET", cacheKey: null }
 		const uniqueKey: string = key || (url + JSON.stringify(query) + JSON.stringify(body) + JSON.stringify(headers) + method)
@@ -42,12 +125,13 @@ export class RequestProvider {
 		let nuxtApp = null
 		try {
 			nuxtApp = useNuxtApp()
-		} catch (e) {
+		} catch {
 			// context not available
 		}
 
 		// 1. Check Cache (Providers handle hydration checks now)
 		if (this.cacheProvider) {
+
 			const cached = await this.cacheProvider.get<T>(uniqueKey, nuxtApp)
 			if (cached) return cached
 		}
@@ -68,5 +152,14 @@ export class RequestProvider {
 		}
 
 		return responseData
+	}
+}
+
+
+function tryGetNuxtApp() {
+	try {
+		return useNuxtApp()
+	} catch (e) {
+		return null
 	}
 }

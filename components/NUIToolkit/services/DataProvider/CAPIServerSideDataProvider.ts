@@ -1,9 +1,9 @@
 import { ref, type Ref } from 'vue'
-import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
+import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheStrategy } from '../types'
 import { CServerSideDataProvider } from './CServerSideDataProvider';
-import { AAPIDataProvider } from './AAPIDataProvider';
+import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { ECacheStrategy } from '../types';
+
 
 export class CAPIServerSideDataProvider extends CServerSideDataProvider implements AAPIDataProvider {
 
@@ -32,7 +32,9 @@ export class CAPIServerSideDataProvider extends CServerSideDataProvider implemen
 				filter: IDataFilter,
 				sortList: IDataSort[]
 			): Promise<IDataResult> => {
-				return await this.requestProvider.request<IDataResult>(this.apiUrl.value, {
+				// Register request - execution happens automatically
+				// Always await the promise - loadPageData will decide whether to await the fetcher
+				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
 					query: {
 						pageNumber: currentPage,
 						pageSize: pageSize,
