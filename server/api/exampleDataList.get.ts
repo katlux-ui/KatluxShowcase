@@ -241,6 +241,7 @@ export default defineEventHandler(async (event) => {
 	console.log(`[API] exampleDataList.get - Processing request after ${delay}ms delay`)
 
 	const query = getQuery(event)
+	console.log(query)
 	// Parse optional parameters
 	const pageNumber = query.pageNumber
 		? parseInt(query.pageNumber as string, 10)

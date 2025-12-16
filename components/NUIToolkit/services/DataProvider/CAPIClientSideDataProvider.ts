@@ -30,13 +30,13 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 
 		const fetcher = async (): Promise<IDataResult> => {
 			// Register request - execution happens automatically
-			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value)
-			
+			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, { deduplicate: this.deduplicate.value as boolean })
+
 			// If SSR is enabled and we're on server, await to ensure content is ready for rendering
 			if (this.SSR.value && import.meta.server) {
 				return await promise
 			}
-			
+
 			// For non-SSR, return promise - useAsyncData will handle it
 			return promise
 		}
@@ -65,7 +65,7 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 
 		// For non-SSR client-side, register and handle asynchronously
 		if (!this.SSR.value) {
-			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value)
+			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, { deduplicate: this.deduplicate.value as boolean })
 			// Don't await - deliver when finished
 			promise.then((returnedData) => {
 				this.initialLoad.value = false

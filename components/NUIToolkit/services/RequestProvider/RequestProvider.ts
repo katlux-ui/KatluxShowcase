@@ -17,13 +17,16 @@ export class RequestProvider {
 	cacheProvider: ACacheProvider | null = null
 	cacheLifetime: number | null = 60 * 60 * 1000
 	cacheKey: string = ""
+	deduplicate: boolean = true
 	private static requestQueue: IQueuedRequest[] = []
 	private static executing: boolean = false
+	private static requestsInFlight: Map<string, Promise<any>> = new Map()
 
-	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, cacheKey?: string) {
+	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, cacheKey?: string, deduplicate?: boolean) {
 		if (cacheKey) this.cacheKey = cacheKey
 		if (provider) this.setCacheProvider(provider, cacheKey)
 		if (lifetime) this.setCacheLifetime(lifetime)
+		if (deduplicate !== undefined) this.setDeduplicate(deduplicate)
 	}
 
 	setCacheProvider(provider?: ACacheProvider | ECacheStrategy, cacheKey?: string): void {
@@ -38,10 +41,27 @@ export class RequestProvider {
 	setCacheLifetime(lifetime: number): void {
 		this.cacheLifetime = lifetime
 	}
+	setDeduplicate(deduplicate: boolean): void {
+		this.deduplicate = deduplicate
+	}
 
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
+		// Generate unique key for deduplication
+		const { query, body, headers, method } = options || { query: {}, body: null, headers: {}, method: "GET" }
+		const uniqueKey = url + JSON.stringify(query) + JSON.stringify(body) + JSON.stringify(headers) + method
+
+		// Check if identical request is already in flight
+		// Only checks if deduplicate is set to true on the instance or the request options
+		// Default to TRUE if not specified (options?.deduplicate might be undefined)
+		const shouldDeduplicate = options?.deduplicate ?? this.deduplicate
+
+		if (shouldDeduplicate && RequestProvider.requestsInFlight.has(uniqueKey)) {
+			// Return existing promise
+			return RequestProvider.requestsInFlight.get(uniqueKey) as Promise<T>
+		}
+
 		const nuxtApp = tryGetNuxtApp()
-		return new Promise<T>((resolve, reject) => {
+		const promise = new Promise<T>((resolve, reject) => {
 			RequestProvider.requestQueue.push({
 				url,
 				options,
@@ -52,7 +72,19 @@ export class RequestProvider {
 			})
 			// Automatically execute requests as soon as they are registered
 			RequestProvider.executeAll()
+		}).finally(() => {
+			// Remove from inflight map when settled
+			if (shouldDeduplicate) {
+				RequestProvider.requestsInFlight.delete(uniqueKey)
+			}
 		})
+
+		// Store in inflight map
+		if (shouldDeduplicate) {
+			RequestProvider.requestsInFlight.set(uniqueKey, promise)
+		}
+
+		return promise
 	}
 
 	static registerAndExecute<T>(

@@ -17,6 +17,7 @@ export abstract class ADataProvider {
 
 	loading: Ref<Boolean> = ref(false)
 	SSR: Ref<Boolean> = ref(false)
+	deduplicate: Ref<Boolean> = ref(true)
 
 	constructor(options?: IDataProviderOptions) {
 		if (options?.filter) {
@@ -39,6 +40,9 @@ export abstract class ADataProvider {
 		}
 		if (options?.SSR) {
 			this.SSR.value = options.SSR
+		}
+		if (options?.deduplicate !== undefined) {
+			this.deduplicate.value = options.deduplicate
 		}
 
 

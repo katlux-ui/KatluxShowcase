@@ -184,14 +184,10 @@ UIGrid(:flex-child="true")
 	const comboboxDataProvider = new CAPIServerSideDataProvider({
 		SSR: true,
 		pageSize: 10,
-		sortList: [
-			{
-				field: 'name',
-				direction: 'asc',
-			},
-		],
+		sortList: sortList,
 		cacheStrategy: ECacheStrategy.Session,
 		cacheLifetime: 60 * 1000,
+		deduplicate: true
 	})
 	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
@@ -202,6 +198,7 @@ UIGrid(:flex-child="true")
 		SSR: true,
 		cacheStrategy: ECacheStrategy.Session,
 		cacheLifetime: 60 * 1000,
+		deduplicate: true
 	})
 
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')

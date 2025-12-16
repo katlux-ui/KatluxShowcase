@@ -32,6 +32,7 @@ export interface IRequestOptions {
 	key?: string // Unique key for caching, required if cacheStrategy is used
 	cacheKey?: string // context/namespace key for shared cache storage
 	query?: Record<string, any>
+	deduplicate?: boolean
 }
 
 // ============================================================================
@@ -93,4 +94,5 @@ export interface IDataProviderOptions {
 	SSR?: boolean
 	cacheStrategy?: ECacheStrategy
 	cacheLifetime?: number
+	deduplicate?: boolean
 }

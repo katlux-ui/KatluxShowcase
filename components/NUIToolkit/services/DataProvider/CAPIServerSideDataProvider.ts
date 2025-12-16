@@ -41,6 +41,7 @@ export class CAPIServerSideDataProvider extends CServerSideDataProvider implemen
 						filter: filter,
 						sortList: sortList,
 					},
+					deduplicate: this.deduplicate.value as boolean
 				})
 			}
 		)
