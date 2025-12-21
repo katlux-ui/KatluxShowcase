@@ -5,13 +5,13 @@ import { useNuxtApp } from '#app' // Added this import for useNuxtApp
 export class CLocalStorageCache extends ACacheProvider {
 	public type = 'LocalStorage'
 
-	constructor(cacheKey: string) {
-		super(cacheKey)
+	constructor() {
+		super()
 		if (import.meta.client) {
 			try {
 				const nuxtApp = useNuxtApp()
 				const payloadData = nuxtApp.payload.data
-				const prefix = this.cacheKey + ':'
+				const prefix = 'cache:'
 
 				for (const key in payloadData) {
 					if (key.startsWith(prefix)) {
@@ -31,8 +31,14 @@ export class CLocalStorageCache extends ACacheProvider {
 			}
 		}
 	}
+	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+		const prefix = 'cache:'
+		return Object.keys(localStorage)
+			.filter(key => key.startsWith(prefix))
+			.map(key => key.substring(prefix.length))
+	}
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
-		const prefixedKey = this.getPrefixedKey(key)
+		const prefixedKey = 'cache:' + key
 
 		if (import.meta.client) {
 			try {
@@ -83,7 +89,7 @@ export class CLocalStorageCache extends ACacheProvider {
 	}
 
 	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
-		const prefixedKey = this.getPrefixedKey(key)
+		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: Date.now(),
@@ -105,10 +111,26 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
+	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+		if (import.meta.client) {
+			const prefixedKey = 'cache:' + key
+			const entryStr = localStorage.getItem(prefixedKey)
+			if (!entryStr) return null
+
+			try {
+				const entry: ICacheEntry<any> = JSON.parse(entryStr)
+				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
+			} catch (e) {
+				return null
+			}
+		}
+		return null
+	}
+
 	async cleanupExpired(): Promise<void> {
 		if (import.meta.client) {
 			try {
-				const prefix = `${this.cacheKey}:`
+				const prefix = 'cache:'
 				const now = Date.now()
 				const keysToDelete: string[] = []
 
@@ -139,4 +161,5 @@ export class CLocalStorageCache extends ACacheProvider {
 			}
 		}
 	}
+
 }

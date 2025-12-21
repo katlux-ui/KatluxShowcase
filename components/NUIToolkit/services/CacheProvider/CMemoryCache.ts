@@ -9,8 +9,8 @@ const memoryStorage = new Map<string, ICacheEntry<any>>()
 export class CMemoryCache extends ACacheProvider {
 	public storage = memoryStorage
 
-	constructor(cacheKey: string) {
-		super(cacheKey)
+	constructor() {
+		super()
 		if (import.meta.client && memoryStorage.size === 0) {
 			try {
 				const nuxtApp = useNuxtApp()
@@ -36,9 +36,14 @@ export class CMemoryCache extends ACacheProvider {
 			}
 		}
 	}
-
+	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+		const prefix = 'cache:'
+		return Array.from(memoryStorage.keys())
+			.filter(key => key.startsWith(prefix))
+			.map(key => key.substring(prefix.length))
+	}
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
-		const prefixedKey = this.getPrefixedKey(key)
+		const prefixedKey = 'cache:' + key
 
 		// Memory cache is primarily for Client Side reuse
 		if (import.meta.client) {
@@ -83,7 +88,7 @@ export class CMemoryCache extends ACacheProvider {
 	}
 
 	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
-		const prefixedKey = this.getPrefixedKey(key)
+		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: Date.now(),
@@ -105,8 +110,15 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
+	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+		const prefixedKey = 'cache:' + key
+		const entry = memoryStorage.get(prefixedKey)
+		if (!entry) return null
+		return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
+	}
+
 	async cleanupExpired(): Promise<void> {
-		const prefix = `${this.cacheKey}:`
+		const prefix = 'cache:'
 		const now = Date.now()
 		const keysToDelete: string[] = []
 
@@ -122,4 +134,5 @@ export class CMemoryCache extends ACacheProvider {
 			memoryStorage.delete(key)
 		}
 	}
+
 }

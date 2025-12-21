@@ -1,9 +1,8 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { CCookieCache } from './CCookieCache'
 import { ECacheStrategy } from '../types'
 import { CacheProviderFactory } from './CacheProviderFactory'
-import { useNuxtApp } from '#app'
+
 
 // Server-side session storage: Map<sessionId, Map<key, ICacheEntry>>
 // Use globalThis to persist across HMR/Reloads in dev mode
@@ -18,10 +17,10 @@ export class CSessionCache extends ACacheProvider {
 	private sessionId: string | null = null
 	private readonly SESSION_ID_KEY = '_session_id'
 
-	constructor(cacheKey: string) {
-		super(cacheKey)
+	constructor() {
+		super()
 		// Use cookie cache for storing sessionId on client via Factory
-		this.sessionIdCache = CacheProviderFactory.getProvider(ECacheStrategy.Cookie, 'session')
+		this.sessionIdCache = CacheProviderFactory.getProvider(ECacheStrategy.Cookie)
 	}
 
 	/**
@@ -67,6 +66,18 @@ export class CSessionCache extends ACacheProvider {
 		return newId
 	}
 
+	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+		const sessionId = await this.getSessionId(nuxtApp)
+		const sessionData = sessionStorage.get(sessionId)
+		if (!sessionData) {
+			return []
+		}
+
+		const prefix = 'cache:'
+		return Array.from(sessionData.keys())
+			.filter(key => key.startsWith(prefix))
+			.map(key => key.substring(prefix.length))
+	}
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
 		// Client: Data is NOT available on client side for Session Cache strategy
 		if (import.meta.client) {
@@ -76,7 +87,7 @@ export class CSessionCache extends ACacheProvider {
 		// Server: Retrieve from session storage
 		if (import.meta.server) {
 			const sessionId = await this.getSessionId(nuxtApp)
-			const prefixedKey = this.getPrefixedKey(key)
+			const prefixedKey = 'cache:' + key
 
 			const sessionData = sessionStorage.get(sessionId)
 			if (!sessionData) {
@@ -111,7 +122,7 @@ export class CSessionCache extends ACacheProvider {
 		if (import.meta.server) {
 			try {
 				const sessionId = await this.getSessionId(nuxtApp)
-				const prefixedKey = this.getPrefixedKey(key)
+				const prefixedKey = 'cache:' + key
 
 				const entry: ICacheEntry<T> = {
 					data,
@@ -133,6 +144,22 @@ export class CSessionCache extends ACacheProvider {
 		}
 	}
 
+	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+		if (import.meta.server) {
+			const sessionId = await this.getSessionId(nuxtApp)
+			const prefixedKey = 'cache:' + key
+
+			const sessionData = sessionStorage.get(sessionId)
+			if (!sessionData) return null
+
+			const entry = sessionData.get(prefixedKey)
+			if (!entry) return null
+
+			return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
+		}
+		return null
+	}
+
 	async cleanupExpired(): Promise<void> {
 		if (import.meta.server) {
 			const now = Date.now()
@@ -141,7 +168,7 @@ export class CSessionCache extends ACacheProvider {
 			// Iterate through all sessions
 			for (const [sessionId, sessionData] of sessionStorage.entries()) {
 				const keysToDelete: string[] = []
-				const prefix = `${this.cacheKey}:`
+				const prefix = 'cache:'
 
 				// Check each entry in the session
 				for (const [key, entry] of sessionData.entries()) {

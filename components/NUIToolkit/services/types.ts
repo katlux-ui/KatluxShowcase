@@ -89,8 +89,6 @@ export interface IDataProviderOptions {
 	sortList?: IDataSort[]
 	pageSize?: number
 	currentPage?: number
-	rowActions?: Array<IDatatableAction>
-	bulkActions?: Array<IDatatableAction>
 	SSR?: boolean
 	cacheStrategy?: ECacheStrategy
 	cacheLifetime?: number

@@ -8,11 +8,7 @@ export class CIndexedDBCache extends ACacheProvider {
 	private version = 2
 	private dbPromise: Promise<IDBDatabase> | null = null
 
-	constructor(cacheKey: string, storeName: string) {
-		super(cacheKey)
-		this.setStore(storeName)
-	}
-	public setStore(storeName: string) {
+	public setStore(storeName: string = "cache") {
 		this.storeName = storeName || 'cache'
 		if (import.meta.client) {
 			this.dbPromise = this.openDB()
@@ -21,7 +17,7 @@ export class CIndexedDBCache extends ACacheProvider {
 			try {
 				const nuxtApp = useNuxtApp()
 				const payloadData = nuxtApp.payload.data
-				const prefix = this.cacheKey + ':'
+				const prefix = ''
 
 				for (const key in payloadData) {
 					if (key.startsWith(prefix)) {
@@ -69,8 +65,23 @@ export class CIndexedDBCache extends ACacheProvider {
 		return db.transaction(this.storeName, mode).objectStore(this.storeName)
 	}
 
+	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+		if (!this.dbPromise) return Promise.reject("IndexedDB not initialized")
+		const db = await this.dbPromise
+		const store = db.transaction(this.storeName, 'readonly').objectStore(this.storeName)
+		const keys = await new Promise<string[]>((resolve, reject) => {
+			const req = store.getAllKeys()
+			req.onsuccess = () => resolve(req.result as string[])
+			req.onerror = () => reject(req.error)
+		})
+		const prefix = 'cache:'
+		return keys
+			.filter(key => key.startsWith(prefix))
+			.map(key => key.substring(prefix.length))
+	}
+
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
-		const prefixedKey = this.getPrefixedKey(key)
+		const prefixedKey = 'cache:' + key
 
 		if (import.meta.client) {
 			try {
@@ -128,7 +139,7 @@ export class CIndexedDBCache extends ACacheProvider {
 	}
 
 	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
-		const prefixedKey = this.getPrefixedKey(key)
+		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: Date.now(),
@@ -136,7 +147,6 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 
 		if (import.meta.server) {
-			// Write to Payload for hydration
 			const app = nuxtApp || useNuxtApp()
 			app.payload.data[prefixedKey] = entry
 		}
@@ -155,31 +165,40 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async cleanupExpired(): Promise<void> {
-		if (import.meta.client && this.dbPromise) {
+	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+		if (import.meta.client) {
 			try {
-				const store = await this.getStore('readwrite')
-				const prefix = `${this.cacheKey}:`
-				const now = Date.now()
-				const keysToDelete: string[] = []
-
-				// Get all keys from the store
-				const allKeys = await new Promise<string[]>((resolve, reject) => {
-					const keys: string[] = []
-					const req = store.getAllKeys()
-					req.onsuccess = () => {
-						const result = req.result as IDBValidKey[]
-						for (const key of result) {
-							if (typeof key === 'string') {
-								keys.push(key)
-							}
-						}
-						resolve(keys)
-					}
+				const prefixedKey = 'cache:' + key
+				const store = await this.getStore('readonly')
+				const entry = await new Promise<ICacheEntry<any> | undefined>((resolve, reject) => {
+					const req = store.get(prefixedKey)
+					req.onsuccess = () => resolve(req.result)
 					req.onerror = () => reject(req.error)
 				})
 
-				// Check each key with our prefix
+				if (!entry) return null
+				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
+			} catch (e) {
+				return null
+			}
+		}
+		return null
+	}
+
+	async cleanupExpired(): Promise<void> {
+		if (import.meta.client && this.dbPromise) {
+			try {
+				const prefix = 'cache:'
+				const now = Date.now()
+				const keysToDelete: string[] = []
+
+				const store = await this.getStore('readwrite')
+				const allKeys = await new Promise<string[]>((resolve, reject) => {
+					const req = store.getAllKeys()
+					req.onsuccess = () => resolve(req.result as string[])
+					req.onerror = () => reject(req.error)
+				})
+
 				for (const key of allKeys) {
 					if (key.startsWith(prefix)) {
 						const entry = await new Promise<ICacheEntry<any> | undefined>((resolve, reject) => {
@@ -194,7 +213,6 @@ export class CIndexedDBCache extends ACacheProvider {
 					}
 				}
 
-				// Delete expired entries
 				for (const key of keysToDelete) {
 					await new Promise<void>((resolve, reject) => {
 						const req = store.delete(key)

@@ -250,10 +250,7 @@
 	const comboboxDataProvider = new CAPIServerSideDataProvider()
 	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
-	const serverSideDataProvider = new CAPIServerSideDataProvider({
-		bulkActions: bulkActions,
-		rowActions: rowActions,
-	})
+	const serverSideDataProvider = new CAPIServerSideDataProvider()
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	function refreshData() {
 		serverSideDataProvider.loadPageData()

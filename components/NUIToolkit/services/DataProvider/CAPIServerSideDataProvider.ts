@@ -21,8 +21,7 @@ export class CAPIServerSideDataProvider extends CServerSideDataProvider implemen
 	async setAPIUrl(url: string) {
 		this.apiUrl.value = url
 		this.setContextKey(url)
-		this.requestProvider.cacheKey = this.contextKey.value
-		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value, this.contextKey.value)
+		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value)
 		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
 
 		await this.setPageDataHandler(

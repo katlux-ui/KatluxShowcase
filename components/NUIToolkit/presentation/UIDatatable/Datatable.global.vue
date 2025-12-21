@@ -1,5 +1,5 @@
 <template lang="pug">
-	.datatable(:style="{ '--page-size': props.dataProvider.pageSize.value }")
+	.datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
 		UIGrid(:flex-child="true")
 			.datatable-container
 				div(v-if="props.dataProvider.loading.value") loading...
@@ -16,27 +16,42 @@
 							td.check(v-if="props.dataProvider.bulkActions.value.length>0")
 								UICheckbox(:value="row" v-model="props.dataProvider.selectedRows.value")
 							td(v-for="visibleField in visibleFields") {{row[visibleField]}}
-							td.rowAction(v-if="props.dataProvider.rowActions.value.length>0") 
-								UIButton(v-for="rowAction in props.dataProvider.rowActions.value" size="small" @click="rowAction.action(row)") {{rowAction.label}} 
+							td.rowAction(v-if="rowActions.length>0") 
+								UIButton(v-for="rowAction in rowActions" size="small" @click="rowAction.onClick(row)") {{rowAction.label}} 
 			.footer
 				DatatableBulkActions.bulk-actions(v-if="props.dataProvider.bulkActions.value.length>0" :bulkActions="props.dataProvider.bulkActions" :selectedRows="props.dataProvider.selectedRows" :selectAll="props.dataProvider.selectAll")
 				DatatablePagination.pagination(:dataProvider="props.dataProvider") 
 </template>
 
 <script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
 	import DatatableBulkActions from './BulkActions.global.vue'
 	import DatatablePagination from './Pagination.global.vue'
 
 	import { ADataProvider } from '../../services/DataProvider/ADataProvider'
+	import type { IDatatableAction } from '../../services/types'
 
 	interface Props {
 		dataProvider: ADataProvider
 		visibleFields: Array<String> | null
+		rowActions?: Array<any>
 	}
 	const props = withDefaults(defineProps<Props>(), {
 		visibleFields: null,
+		rowActions: () => []
 	})
 	const selectedRows: Record<string, any> = ref([])
+
+
+	// Sync rowActions to dataProvider if provided (compatibility)
+	watch(() => props.rowActions, (newActions) => {
+		if (newActions && newActions.length > 0) {
+			props.dataProvider.setRowActions(newActions.map(a => ({
+				label: a.label,
+				action: a.onClick
+			})))
+		}
+	}, { immediate: true })
 </script>
 
 <style lang="scss">

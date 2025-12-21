@@ -8,14 +8,14 @@ import { CCookieCache } from './CCookieCache'
 import { CSessionCache } from './CSessionCache'
 
 export class CacheProviderFactory {
-	static getProvider(strategy: ECacheStrategy, cacheKey: string): ACacheProvider | null {
+	static getProvider(strategy: ECacheStrategy): ACacheProvider | null {
 		switch (strategy) {
-			case ECacheStrategy.Application: return new CApplicationCache(cacheKey)
-			case ECacheStrategy.Session: return new CSessionCache(cacheKey)
-			case ECacheStrategy.Memory: return new CMemoryCache(cacheKey)
-			case ECacheStrategy.LocalStorage: return new CLocalStorageCache(cacheKey)
-			case ECacheStrategy.IndexedDB: return new CIndexedDBCache(cacheKey, cacheKey)
-			case ECacheStrategy.Cookie: return new CCookieCache(cacheKey)
+			case ECacheStrategy.Application: return new CApplicationCache()
+			case ECacheStrategy.Session: return new CSessionCache()
+			case ECacheStrategy.Memory: return new CMemoryCache()
+			case ECacheStrategy.LocalStorage: return new CLocalStorageCache()
+			case ECacheStrategy.IndexedDB: return new CIndexedDBCache()
+			case ECacheStrategy.Cookie: return new CCookieCache()
 			default: return null
 		}
 	}

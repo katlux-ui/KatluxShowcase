@@ -43,6 +43,7 @@
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/icon')" @click="navigateToComponent('others/icon')") Icon
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/tooltip')" @click="navigateToComponent('others/tooltip')") Tooltip
 						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/request-provider')" @click="navigateToComponent('others/request-provider')") RequestProvider
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/cacheviewer')" @click="navigateToComponent('others/cacheviewer')") CacheViewer
 				UIAccordionItem(title="Directives" :isOpen="isDirectivesOpen")
 					UIGrid(direction="column" align="stretch")
 						UIButton(size="small" type="primary" :disabled="isCurrentDirective('validation/')" @click="navigateToDirective('validation/')") Validation

@@ -2,7 +2,7 @@
 import { ECacheStrategy, type IRequestOptions } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
-import { useNuxtApp } from '#app'
+import { useNuxtApp, useRequestHeaders } from '#app'
 
 interface IQueuedRequest {
 	url: string
@@ -16,27 +16,24 @@ interface IQueuedRequest {
 export class RequestProvider {
 	cacheProvider: ACacheProvider | null = null
 	cacheLifetime: number | null = 60 * 60 * 1000
-	cacheKey: string = ""
 	deduplicate: boolean = true
 	private static requestQueue: IQueuedRequest[] = []
 	private static executing: boolean = false
 	private static requestsInFlight: Map<string, Promise<any>> = new Map()
 
-	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, cacheKey?: string, deduplicate?: boolean) {
-		if (cacheKey) this.cacheKey = cacheKey
-		if (provider) this.setCacheProvider(provider, cacheKey)
+	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
+		if (provider) this.setCacheProvider(provider)
 		if (lifetime) this.setCacheLifetime(lifetime)
 		if (deduplicate !== undefined) this.setDeduplicate(deduplicate)
 	}
 
-	setCacheProvider(provider?: ACacheProvider | ECacheStrategy, cacheKey?: string): void {
-		const key = cacheKey || this.cacheKey
-		if (!key && typeof provider !== 'object') {
+	setCacheProvider(provider?: ACacheProvider | ECacheStrategy): void {
+		if (!provider) {
 			console.warn("RequestProvider: cacheKey is required when setting a cache strategy")
 		}
 
 		if (provider instanceof ACacheProvider) this.cacheProvider = provider
-		else if (key && provider) this.cacheProvider = CacheProviderFactory.getProvider(provider, key)
+		else this.cacheProvider = CacheProviderFactory.getProvider(provider as ECacheStrategy)
 	}
 	setCacheLifetime(lifetime: number): void {
 		this.cacheLifetime = lifetime
@@ -142,39 +139,40 @@ export class RequestProvider {
 	}
 
 	async request<T>(url: string, options?: IRequestOptions): Promise<T> {
-		const { cacheStrategy, lifetime, key, query, body, headers, method, cacheKey } = options || { cacheStrategy: null, lifetime: null, key: null, query: {}, body: null, headers: {}, method: "GET", cacheKey: null }
+		const { cacheStrategy, lifetime, key, query, body, headers, method } = options || { cacheStrategy: null, lifetime: null, key: null, query: {}, body: null, headers: {}, method: "GET" }
 		const uniqueKey: string = key || (url + JSON.stringify(query) + JSON.stringify(body) + JSON.stringify(headers) + method)
 
-		// Use provided cacheKey or fallback to instance cacheKey or use url as cacheKey if nothing else
-		// Actually if they provide cacheStrategy in options, they should provide cacheKey/contextKey in options or we can't create provider properly
-		// Let's use url as default cacheKey namespace if none provided, though it might be too granular.
-		const effectiveCacheKey = cacheKey || this.cacheKey || url
-
-		this.cacheProvider = cacheStrategy ? CacheProviderFactory.getProvider(cacheStrategy, effectiveCacheKey) : this.cacheProvider
-		const cacheLifetime = lifetime || this.cacheLifetime
-
-		// 0. Capture Context
+		// 0. Capture Context and Headers early (before any await)
 		let nuxtApp = null
+		let serverHeaders = {}
 		try {
 			nuxtApp = useNuxtApp()
+			if (import.meta.server) {
+				// useRequestHeaders must be called synchronously within the request context
+				serverHeaders = useRequestHeaders(['cookie'])
+			}
 		} catch {
 			// context not available
 		}
 
-		// 1. Check Cache (Providers handle hydration checks now)
-		if (this.cacheProvider) {
+		this.cacheProvider = cacheStrategy ? CacheProviderFactory.getProvider(cacheStrategy) : this.cacheProvider
+		const cacheLifetime = lifetime || this.cacheLifetime
 
+		// 1. Check Cache
+		if (this.cacheProvider) {
 			const cached = await this.cacheProvider.get<T>(uniqueKey, nuxtApp)
 			if (cached) return cached
 		}
 
 		// 2. Perform Request
-		const res = await $fetch<T>(url, {
+		const fetchOptions: any = {
 			method: method || 'GET',
 			body: body,
-			headers: headers,
+			headers: { ...headers, ...serverHeaders },
 			query: query
-		})
+		}
+
+		const res = await $fetch<T>(url, fetchOptions)
 		const responseData = res as T
 
 		// 3. Save to Cache (Providers handle SSR payload writing for hydration)
