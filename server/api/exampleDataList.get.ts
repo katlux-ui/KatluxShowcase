@@ -238,7 +238,7 @@ export default defineEventHandler(async (event) => {
 	// Add random delay between 3-10 seconds to test parallel data binding
 	//const delay = Math.floor(Math.random() * 3000) + 1000 // 3000-10000ms
 	const query = getQuery(event)
-	const cacheProvider = new CSessionCache()
+	const cacheProvider = CSessionCache.getInstance()
 	const cacheKey = '/api/exampleDataList' + JSON.stringify(query)
 	if (cacheProvider) {
 		const cacheData = await cacheProvider.get(cacheKey, event)

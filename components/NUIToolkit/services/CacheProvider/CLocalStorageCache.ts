@@ -2,9 +2,18 @@ import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 
 export class CLocalStorageCache extends ACacheProvider {
+	private static instance: CLocalStorageCache | null = null
+
+	public static getInstance(): CLocalStorageCache {
+		if (!this.instance) {
+			this.instance = new CLocalStorageCache()
+		}
+		return this.instance
+	}
+
 	public type = 'LocalStorage'
 
-	constructor() {
+	private constructor() {
 		super()
 		if (import.meta.client) {
 			this._hydrateFromPayload()

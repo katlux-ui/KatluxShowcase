@@ -1,50 +1,58 @@
+import { CSessionCache } from '~/components/NUIToolkit/services/CacheProvider/CSessionCache'
+import { CApplicationCache } from '~/components/NUIToolkit/services/CacheProvider/CApplicationCache'
+
 export default defineEventHandler(async (event) => {
 	const results: Array<{ key: string, type: string, strategy: string, lifetime: number, data: any }> = []
 
-	// Session Cache (Server Side)
-	const globalAny = globalThis as any
-	const sessionStorageMap = globalAny._sessionCacheStorage as Map<string, Map<string, any>>
-	if (sessionStorageMap) {
-		const cookieVal = getCookie(event, 'cache:_session_id')
-		let sessionId: string | undefined
+	// 1. Session Cache (Server Side)
+	try {
+		const sessionStorageMap = CSessionCache.getSnapshot()
+		if (sessionStorageMap) {
+			const cookieVal = getCookie(event, 'cache:_session_id')
+			let sessionId: string | undefined
 
-		if (cookieVal) {
-			try {
-				// The cookie is stored as a JSON object (ICacheEntry) by CCookieCache
-				const decoded = decodeURIComponent(cookieVal)
-				if (decoded.startsWith('j:')) {
-					sessionId = JSON.parse(decoded.substring(2)).data
-				} else {
-					sessionId = JSON.parse(decoded).data
+			if (cookieVal) {
+				try {
+					const decoded = decodeURIComponent(cookieVal)
+					// Handle "j:" prefix if using something like cookie-parser style or just raw JSON
+					if (decoded.startsWith('j:')) {
+						sessionId = JSON.parse(decoded.substring(2)).data
+					} else {
+						sessionId = JSON.parse(decoded).data
+					}
+				} catch (e) {
+					sessionId = cookieVal
 				}
-			} catch (e) {
-				// Fallback to raw value if not JSON
-				sessionId = cookieVal
 			}
-		}
 
-		if (sessionId && sessionStorageMap.has(sessionId)) {
-			const sessionData = sessionStorageMap.get(sessionId)
-			if (sessionData) {
-				for (const [key, entry] of sessionData.entries()) {
-					if (key.startsWith('cache:')) {
-						results.push({
-							key: key.substring(6),
-							type: 'Server',
-							strategy: 'Session',
-							lifetime: Math.max(0, (entry.timestamp + entry.lifetime) - Date.now()),
-							data: entry.data
-						})
+			// If we have a sessionId, show entries for THIS user
+			if (sessionId && sessionStorageMap.has(sessionId)) {
+				const sessionData = sessionStorageMap.get(sessionId)
+				if (sessionData) {
+					for (const [key, entry] of sessionData.entries()) {
+						if (key.startsWith('cache:')) {
+							results.push({
+								key: key.substring(6),
+								type: 'Server',
+								strategy: 'Session',
+								lifetime: Math.max(0, (entry.timestamp + entry.lifetime) - Date.now()),
+								data: entry.data
+							})
+						}
 					}
 				}
 			}
+
+			// Optional: Also look for entries in ALL sessions? 
+			// For now, let's just stick to the current user's session for the viewer to match what they see.
 		}
+	} catch (e) {
+		console.error('Debug API: Failed to read Session Cache', e)
 	}
 
-	// Application Cache (Server Side)
+	// 2. Application Cache (Server Side)
 	try {
-		const { CApplicationCache } = await import('~/components/NUIToolkit/services/CacheProvider/CApplicationCache')
-		const appCache = CApplicationCache.debugStorage
+		const appCache = CApplicationCache.getSnapshot()
 		if (appCache) {
 			for (const [key, entry] of appCache.entries()) {
 				if (key.startsWith('cache:')) {
@@ -59,7 +67,7 @@ export default defineEventHandler(async (event) => {
 			}
 		}
 	} catch (e) {
-		// Ignore if unable to load CApplicationCache
+		console.error('Debug API: Failed to read Application Cache', e)
 	}
 
 	return results

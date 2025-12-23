@@ -2,7 +2,20 @@ import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 
 export class CCookieCache extends ACacheProvider {
+	private static instance: CCookieCache | null = null
+
+	public static getInstance(): CCookieCache {
+		if (!this.instance) {
+			this.instance = new CCookieCache()
+		}
+		return this.instance
+	}
+
 	public type = 'Cookie'
+
+	private constructor() {
+		super()
+	}
 
 	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
 		const prefix = 'cache:'

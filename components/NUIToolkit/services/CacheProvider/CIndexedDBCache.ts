@@ -2,6 +2,15 @@ import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 
 export class CIndexedDBCache extends ACacheProvider {
+	private static instance: CIndexedDBCache | null = null
+
+	public static getInstance(): CIndexedDBCache {
+		if (!this.instance) {
+			this.instance = new CIndexedDBCache()
+		}
+		return this.instance
+	}
+
 	private dbName = 'NUIDB'
 	private storeName = 'cache'
 	private version = 2
@@ -15,7 +24,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	constructor() {
+	private constructor() {
 		super()
 		this.setStore()
 	}
@@ -23,7 +32,7 @@ export class CIndexedDBCache extends ACacheProvider {
 	private _hydrateFromPayload() {
 		try {
 			const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
-			const payloadData = nuxtApp?.payload?.data || (window as any).__NUXT__?.payload?.data
+			const payloadData = nuxtApp?.payload?.data || (globalThis as any).__NUXT__?.payload?.data
 			if (!payloadData) return
 
 			const prefix = 'cache:'
@@ -120,7 +129,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		try {
 			let payloadData: any = null
 			if (import.meta.client) {
-				payloadData = (window as any).__NUXT__?.payload?.data
+				payloadData = (globalThis as any).__NUXT__?.payload?.data
 			} else if (nuxtApp) {
 				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
 			}

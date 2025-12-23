@@ -1,24 +1,35 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 
-const getGlobalStorage = () => {
-	const globalAny = globalThis as any
-	if (!globalAny._applicationCacheStorage) {
-		globalAny._applicationCacheStorage = new Map<string, ICacheEntry<any>>()
-	}
-	return globalAny._applicationCacheStorage as Map<string, ICacheEntry<any>>
-}
-
 export class CApplicationCache extends ACacheProvider {
-	public static get debugStorage() { return getGlobalStorage() } // Expose for debugging
+	private static instance: CApplicationCache | null = null
+	private static _storage: Map<string, ICacheEntry<any>> | null = null
 
-	private get storage() {
-		return getGlobalStorage()
+	private static get storage(): Map<string, ICacheEntry<any>> {
+		if (!this._storage) {
+			this._storage = new Map<string, ICacheEntry<any>>()
+		}
+		return this._storage
+	}
+
+	public static getInstance(): CApplicationCache {
+		if (!this.instance) {
+			this.instance = new CApplicationCache()
+		}
+		return this.instance
+	}
+
+	public static getSnapshot(): Map<string, ICacheEntry<any>> {
+		return this.storage
+	}
+
+	private constructor() {
+		super()
 	}
 
 	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
 		const prefix = 'cache:'
-		const storage = this.storage
+		const storage = CApplicationCache.storage
 		return Array.from(storage.keys())
 			.filter(key => key.startsWith(prefix))
 			.map(key => key.substring(prefix.length))
@@ -27,7 +38,7 @@ export class CApplicationCache extends ACacheProvider {
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key
-			const storage = this.storage
+			const storage = CApplicationCache.storage
 			const entry = storage.get(prefixedKey)
 			if (!entry) return null
 
@@ -44,7 +55,7 @@ export class CApplicationCache extends ACacheProvider {
 	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key
-			const storage = this.storage
+			const storage = CApplicationCache.storage
 			storage.set(prefixedKey, {
 				data,
 				timestamp: Date.now(),
@@ -56,14 +67,14 @@ export class CApplicationCache extends ACacheProvider {
 	async remove(key: string, nuxtApp?: any): Promise<void> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key
-			this.storage.delete(prefixedKey)
+			CApplicationCache.storage.delete(prefixedKey)
 		}
 	}
 
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key
-			const storage = this.storage
+			const storage = CApplicationCache.storage
 			const entry = storage.get(prefixedKey)
 			if (!entry) return null
 			return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
@@ -75,7 +86,7 @@ export class CApplicationCache extends ACacheProvider {
 		if (import.meta.server) {
 			const prefix = 'cache:'
 			const now = Date.now()
-			const storage = this.storage
+			const storage = CApplicationCache.storage
 			const keysToDelete: string[] = []
 
 			for (const [key, entry] of storage.entries()) {

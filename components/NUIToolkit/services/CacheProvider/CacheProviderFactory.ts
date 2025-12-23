@@ -10,12 +10,12 @@ import { CSessionCache } from './CSessionCache'
 export class CacheProviderFactory {
 	static getProvider(strategy: ECacheStrategy): ACacheProvider | null {
 		switch (strategy) {
-			case ECacheStrategy.Application: return new CApplicationCache()
-			case ECacheStrategy.Session: return new CSessionCache()
-			case ECacheStrategy.Memory: return new CMemoryCache()
-			case ECacheStrategy.LocalStorage: return new CLocalStorageCache()
-			case ECacheStrategy.IndexedDB: return new CIndexedDBCache()
-			case ECacheStrategy.Cookie: return new CCookieCache()
+			case ECacheStrategy.Application: return CApplicationCache.getInstance()
+			case ECacheStrategy.Session: return CSessionCache.getInstance()
+			case ECacheStrategy.Memory: return CMemoryCache.getInstance()
+			case ECacheStrategy.LocalStorage: return CLocalStorageCache.getInstance()
+			case ECacheStrategy.IndexedDB: return CIndexedDBCache.getInstance()
+			case ECacheStrategy.Cookie: return CCookieCache.getInstance()
 			default: return null
 		}
 	}

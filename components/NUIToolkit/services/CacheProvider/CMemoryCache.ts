@@ -1,28 +1,40 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 
-const memoryStorage = new Map<string, ICacheEntry<any>>()
-
 export class CMemoryCache extends ACacheProvider {
-	public storage = memoryStorage
+	private static instance: CMemoryCache | null = null
+	private static _storage: Map<string, ICacheEntry<any>> | null = null
 
-	constructor() {
+	private static get storage(): Map<string, ICacheEntry<any>> {
+		if (!this._storage) this._storage = new Map()
+		return this._storage
+	}
+
+	public static getInstance(): CMemoryCache {
+		if (!this.instance) {
+			this.instance = new CMemoryCache()
+		}
+		return this.instance
+	}
+
+	private constructor() {
 		super()
-		if (import.meta.client && memoryStorage.size === 0) {
+		if (import.meta.client && CMemoryCache.storage.size === 0) {
 			this._hydrateFromPayload()
 		}
 	}
 
 	private _hydrateFromPayload() {
 		try {
-			const payloadData = (window as any).__NUXT__?.payload?.data
+			const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
+			const payloadData = nuxtApp?.payload?.data || (globalThis as any).__NUXT__?.payload?.data
 			if (!payloadData) return
 
 			for (const key in payloadData) {
 				const value = payloadData[key]
 				if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
 					if (typeof (value as any).lifetime === 'number') {
-						memoryStorage.set(key, value as ICacheEntry<any>)
+						CMemoryCache.storage.set(key, value as ICacheEntry<any>)
 					}
 				}
 			}
@@ -33,7 +45,7 @@ export class CMemoryCache extends ACacheProvider {
 
 	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
 		const prefix = 'cache:'
-		return Array.from(memoryStorage.keys())
+		return Array.from(CMemoryCache.storage.keys())
 			.filter(key => key.startsWith(prefix))
 			.map(key => key.substring(prefix.length))
 	}
@@ -42,12 +54,12 @@ export class CMemoryCache extends ACacheProvider {
 		const prefixedKey = 'cache:' + key
 
 		if (import.meta.client) {
-			const entry = memoryStorage.get(prefixedKey)
+			const entry = CMemoryCache.storage.get(prefixedKey)
 			if (entry) {
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
 					return entry.data as T
 				} else {
-					memoryStorage.delete(prefixedKey)
+					CMemoryCache.storage.delete(prefixedKey)
 				}
 			}
 		}
@@ -56,7 +68,7 @@ export class CMemoryCache extends ACacheProvider {
 		try {
 			let payloadData: any = null
 			if (import.meta.client) {
-				payloadData = (window as any).__NUXT__?.payload?.data
+				payloadData = (globalThis as any).__NUXT__?.payload?.data
 			} else if (nuxtApp) {
 				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
 			}
@@ -65,7 +77,7 @@ export class CMemoryCache extends ACacheProvider {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
 					if (import.meta.client) {
-						memoryStorage.set(prefixedKey, entry)
+						CMemoryCache.storage.set(prefixedKey, entry)
 					}
 					return entry.data
 				}
@@ -97,13 +109,13 @@ export class CMemoryCache extends ACacheProvider {
 		}
 
 		if (import.meta.client) {
-			memoryStorage.set(prefixedKey, entry)
+			CMemoryCache.storage.set(prefixedKey, entry)
 		}
 	}
 
 	async remove(key: string, nuxtApp?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
-		memoryStorage.delete(prefixedKey)
+		CMemoryCache.storage.delete(prefixedKey)
 
 		if (import.meta.server && nuxtApp) {
 			try {
@@ -119,7 +131,7 @@ export class CMemoryCache extends ACacheProvider {
 
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
-		const entry = memoryStorage.get(prefixedKey)
+		const entry = CMemoryCache.storage.get(prefixedKey)
 		if (!entry) return null
 		return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 	}
@@ -129,7 +141,7 @@ export class CMemoryCache extends ACacheProvider {
 		const now = Date.now()
 		const keysToDelete: string[] = []
 
-		for (const [key, entry] of memoryStorage.entries()) {
+		for (const [key, entry] of CMemoryCache.storage.entries()) {
 			if (key.startsWith(prefix)) {
 				if (now - entry.timestamp > entry.lifetime) {
 					keysToDelete.push(key)
@@ -138,7 +150,7 @@ export class CMemoryCache extends ACacheProvider {
 		}
 
 		for (const key of keysToDelete) {
-			memoryStorage.delete(key)
+			CMemoryCache.storage.delete(key)
 		}
 	}
 }
