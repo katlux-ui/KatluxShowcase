@@ -13,23 +13,26 @@ export class CLocalStorageCache extends ACacheProvider {
 
 	private _hydrateFromPayload() {
 		try {
-			// standard way to access Nuxt payload on client without #app
-			const payloadData = (window as any).__NUXT__?.payload?.data
+			const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
+			const payloadData = nuxtApp?.payload?.data || (window as any).__NUXT__?.payload?.data
 			if (!payloadData) return
 
 			const prefix = 'cache:'
+			let count = 0
 			for (const key in payloadData) {
 				if (key.startsWith(prefix)) {
 					const value = payloadData[key]
 					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
 						try {
 							localStorage.setItem(key, JSON.stringify(value))
+							count++
 						} catch (e) {
 							// Ignore quota errors
 						}
 					}
 				}
 			}
+			if (count > 0) console.log(`[CLocalStorageCache] Hydrated ${count} entries from payload`)
 		} catch (e) {
 			// Silent fail
 		}
@@ -53,10 +56,14 @@ export class CLocalStorageCache extends ACacheProvider {
 				if (stored) {
 					const entry: ICacheEntry<T> = JSON.parse(stored)
 					if (Date.now() - entry.timestamp <= entry.lifetime) {
+						console.log(`[CLocalStorageCache] GET SUCCESS: ${key}`)
 						return entry.data
 					} else {
+						console.log(`[CLocalStorageCache] EXPIRED: ${key}`)
 						localStorage.removeItem(prefixedKey)
 					}
+				} else {
+					console.log(`[CLocalStorageCache] NOT IN STORAGE: ${key}`)
 				}
 			} catch (e) {
 				// Serialisation error

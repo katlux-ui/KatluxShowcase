@@ -43,9 +43,24 @@ export class RequestProvider {
 		this.deduplicate = deduplicate
 	}
 
+	private getUniqueKey(url: string, options?: IRequestOptions): string {
+		if (options?.key) return options.key
+		const { query, body, headers, method } = options || {}
+
+		// Stable stringification: treats undefined as null for consistency
+		const stableStringify = (val: any) => JSON.stringify(val === undefined ? null : val)
+
+		return [
+			url,
+			stableStringify(query || {}),
+			stableStringify(body || null),
+			stableStringify(headers || {}),
+			method || 'GET'
+		].join('|')
+	}
+
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
-		const { query, body, headers, method } = options || { query: {}, body: null, headers: {}, method: "GET" }
-		const uniqueKey = url + JSON.stringify(query) + JSON.stringify(body) + JSON.stringify(headers) + method
+		const uniqueKey = this.getUniqueKey(url, options)
 		const shouldDeduplicate = options?.deduplicate ?? this.deduplicate
 
 		if (shouldDeduplicate && RequestProvider.requestsInFlight.has(uniqueKey)) {
@@ -98,16 +113,12 @@ export class RequestProvider {
 	}
 
 	async request<T>(url: string, options?: IRequestOptions): Promise<T> {
-		const { cacheStrategy, lifetime, key, query, body, headers, method } = options || {}
-		const uniqueKey: string = key || (url + JSON.stringify(query) + JSON.stringify(body) + JSON.stringify(headers) + method)
+		const { cacheStrategy, lifetime, query, body, headers, method } = options || {}
+		const uniqueKey = this.getUniqueKey(url, options)
 
 		// Get context if possible (environment agnostic)
-		let nuxtApp = options?.nuxtApp
+		const nuxtApp = options?.nuxtApp
 		let serverHeaders = {}
-
-		if (import.meta.server && !nuxtApp) {
-			// Try to get from global if available, but passing it is safer
-		}
 
 		if (nuxtApp && import.meta.server) {
 			const req = (nuxtApp as any).node?.req || (nuxtApp as any).ssrContext?.event?.node?.req
@@ -122,7 +133,11 @@ export class RequestProvider {
 		// 1. Check Cache
 		if (provider) {
 			const cached = await provider.get<T>(uniqueKey, nuxtApp)
-			if (cached) return cached
+			if (cached) {
+				console.log(`[RequestProvider] CACHE HIT: ${url}`)
+				return cached
+			}
+			console.log(`[RequestProvider] CACHE MISS: ${url}`)
 		}
 
 		// 2. Perform Request
@@ -140,7 +155,6 @@ export class RequestProvider {
 		if (provider && cacheLifetime && responseData) {
 			await provider.set(uniqueKey, responseData, cacheLifetime, nuxtApp)
 		}
-		console.log("responseData: ", responseData)
 		return responseData
 	}
 }

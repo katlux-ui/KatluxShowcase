@@ -31,8 +31,17 @@ export class CServerSideDataProvider extends ADataProvider {
 
 		if (!this.pageDataHandler.value || (!this.SSR.value && import.meta.server)) return;
 
+		// Stable key generation for Nuxt hydration
+		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
+		const key = [
+			this.contextKey.value,
+			this.currentPage.value,
+			this.pageSize.value,
+			stableStringify(this.filter.value),
+			stableStringify(this.sortList.value)
+		].join('-')
+
 		const fetcher = async () => await this.pageDataHandler.value(this.currentPage.value, this.pageSize.value, this.filter.value as IDataFilter, this.sortList.value as IDataSort[])
-		const key = `${this.contextKey.value}-${this.currentPage.value}-${this.pageSize.value}-${JSON.stringify(this.filter.value)}-${JSON.stringify(this.sortList.value)}`
 
 
 		// Check for existing data from SSR payload first (Only if SSR is enabled)

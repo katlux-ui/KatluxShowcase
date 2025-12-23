@@ -184,7 +184,7 @@ UIGrid(:flex-child="true")
 		SSR: true,
 		pageSize: 10,
 		sortList: sortList,
-		cacheStrategy: ECacheStrategy.Session,
+		cacheStrategy: ECacheStrategy.IndexedDB,
 		cacheLifetime: 60 * 60 * 1000,
 		deduplicate: true
 	})
@@ -193,7 +193,7 @@ UIGrid(:flex-child="true")
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
 		SSR: true,
-		cacheStrategy: ECacheStrategy.Application,
+		cacheStrategy: ECacheStrategy.IndexedDB,
 		cacheLifetime: 60 * 60 * 1000,
 		deduplicate: false,
 		pageSize: 10,

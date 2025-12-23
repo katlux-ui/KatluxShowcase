@@ -15,26 +15,38 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
+	constructor() {
+		super()
+		this.setStore()
+	}
+
 	private _hydrateFromPayload() {
 		try {
-			const payloadData = (window as any).__NUXT__?.payload?.data
+			const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
+			const payloadData = nuxtApp?.payload?.data || (window as any).__NUXT__?.payload?.data
 			if (!payloadData) return
 
+			const prefix = 'cache:'
+			let count = 0
 			for (const key in payloadData) {
-				const value = payloadData[key]
-				if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
-					this.dbPromise?.then(async (db) => {
-						try {
-							const tx = db.transaction(this.storeName, 'readwrite')
-							const store = tx.objectStore(this.storeName)
-							store.put(value, key)
-							tx.commit?.()
-						} catch (e) {
-							// Silent fail
-						}
-					})
+				if (key.startsWith(prefix)) {
+					const value = payloadData[key]
+					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
+						this.dbPromise?.then(async (db) => {
+							try {
+								const tx = db.transaction(this.storeName, 'readwrite')
+								const store = tx.objectStore(this.storeName)
+								store.put(value, key)
+								tx.commit?.()
+							} catch (e) {
+								// Silent fail
+							}
+						})
+						count++
+					}
 				}
 			}
+			if (count > 0) console.log(`[CIndexedDBCache] Hydrated ${count} entries from payload`)
 		} catch (e) {
 			// Silent fail
 		}
@@ -89,11 +101,15 @@ export class CIndexedDBCache extends ACacheProvider {
 
 				if (data) {
 					if (Date.now() - data.timestamp <= data.lifetime) {
+						console.log(`[CIndexedDBCache] GET SUCCESS: ${key}`)
 						return data.data
 					} else {
+						console.log(`[CIndexedDBCache] EXPIRED: ${key}`)
 						const writeStore = await this.getStore('readwrite')
 						writeStore.delete(prefixedKey)
 					}
+				} else {
+					console.log(`[CIndexedDBCache] NOT IN DB: ${key}`)
 				}
 			} catch (e) {
 				// Silent fail
