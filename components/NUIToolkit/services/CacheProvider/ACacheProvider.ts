@@ -6,6 +6,7 @@ export abstract class ACacheProvider {
 	abstract getKeyList(nuxtApp?: any): Array<string> | Promise<Array<string>>
 	abstract get<T>(key: string, nuxtApp?: any): Promise<T | null>
 	abstract set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void>
+	abstract remove(key: string, nuxtApp?: any): Promise<void>
 	abstract getRemainingTime(key: string, nuxtApp?: any): Promise<number | null>
 	abstract cleanupExpired(): Promise<void>
 }

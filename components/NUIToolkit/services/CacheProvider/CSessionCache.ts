@@ -142,6 +142,21 @@ export class CSessionCache extends ACacheProvider {
 		}
 	}
 
+	async remove(key: string, nuxtApp?: any): Promise<void> {
+		if (import.meta.server) {
+			try {
+				const sessionId = await this.getSessionId(nuxtApp)
+				const sessionData = sessionStorage.get(sessionId)
+				if (sessionData) {
+					const prefixedKey = 'cache:' + key
+					sessionData.delete(prefixedKey)
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		if (import.meta.server) {
 			const sessionId = await this.getSessionId(nuxtApp)

@@ -53,6 +53,13 @@ export class CApplicationCache extends ACacheProvider {
 		}
 	}
 
+	async remove(key: string, nuxtApp?: any): Promise<void> {
+		if (import.meta.server) {
+			const prefixedKey = 'cache:' + key
+			this.storage.delete(prefixedKey)
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key

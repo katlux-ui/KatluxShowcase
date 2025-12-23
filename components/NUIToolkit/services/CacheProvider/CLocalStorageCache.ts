@@ -118,6 +118,23 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
+	async remove(key: string, nuxtApp?: any): Promise<void> {
+		const prefixedKey = 'cache:' + key
+		if (import.meta.client) {
+			localStorage.removeItem(prefixedKey)
+		}
+		if (import.meta.server && nuxtApp) {
+			try {
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload && payload[prefixedKey]) {
+					delete payload[prefixedKey]
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		if (import.meta.client) {
 			const prefixedKey = 'cache:' + key

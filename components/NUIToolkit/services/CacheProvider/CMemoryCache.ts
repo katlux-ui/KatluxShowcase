@@ -101,6 +101,22 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
+	async remove(key: string, nuxtApp?: any): Promise<void> {
+		const prefixedKey = 'cache:' + key
+		memoryStorage.delete(prefixedKey)
+
+		if (import.meta.server && nuxtApp) {
+			try {
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload && payload[prefixedKey]) {
+					delete payload[prefixedKey]
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
 		const entry = memoryStorage.get(prefixedKey)

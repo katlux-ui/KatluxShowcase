@@ -109,6 +109,27 @@ export class CCookieCache extends ACacheProvider {
 		}
 	}
 
+	async remove(key: string, nuxtApp?: any): Promise<void> {
+		const prefixedKey = 'cache:' + key
+		const cookieStr = `${prefixedKey}=; Max-Age=0; Path=/; SameSite=Lax${import.meta.server ? '; HttpOnly' : ''}`
+
+		if (import.meta.client) {
+			document.cookie = cookieStr
+		} else if (nuxtApp) {
+			const res = (nuxtApp as any).node?.res || (nuxtApp as any).ssrContext?.event?.node?.res
+			if (res) {
+				const existing = res.getHeader('Set-Cookie')
+				if (!existing) {
+					res.setHeader('Set-Cookie', cookieStr)
+				} else if (Array.isArray(existing)) {
+					res.setHeader('Set-Cookie', [...existing, cookieStr])
+				} else {
+					res.setHeader('Set-Cookie', [existing as string, cookieStr])
+				}
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
 		let cookieValue: string | null = null

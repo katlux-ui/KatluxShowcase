@@ -39,19 +39,10 @@ import { useRemainingTime } from '~/components/NUIToolkit/composables/useRemaini
 	const dataProvider = new CClientSideDataProvider({
 		pageSize: 10,
 	})
-	const rowActions = ref([
-		{
-			label: 'View data',
-			onClick: (row: TDataRow) => {
-				modalRef.value?.openModal()
-				selectedRow.value = row
-			}
-		}
-	])
-	onMounted(async () => {
+	const loadData = async () => {
 		const allData: Array<{ key: string, type: string, strategy: string, lifetime: number, data: any }> = []
 
-		// 1. Fetch Server-Side Cache Data
+		// 1. Fetch Server-Side Cache Data (Application strategy is server-side)
 		try {
 			const requestProvider = new RequestProvider()
 			const serverData = await requestProvider.request<Array<{ key: string, type: string, strategy: string, lifetime: number, data: any }>>('/api/debug/caches')
@@ -77,7 +68,6 @@ import { useRemainingTime } from '~/components/NUIToolkit/composables/useRemaini
 				if (provider) {
 					const keys = await provider.getKeyList()
 					for (let fullKey of keys) {
-						// getKeyList returns keys without prefix now, but let's be safe
 						let keyToGet = fullKey
 						const prefix = 'cache:'
 						
@@ -118,6 +108,51 @@ import { useRemainingTime } from '~/components/NUIToolkit/composables/useRemaini
 			data: item.data
 		}))
 		dataProvider.setData(cacheData.value)
+	}
+
+	const removeCache = async (row: TDataRow) => {
+		try {
+			if (row.type === 'Browser') {
+				// Remove directly for browser-accessible strategies
+				const provider = CacheProviderFactory.getProvider(row.strategy as ECacheStrategy)
+				if (provider) {
+					await provider.remove(row.key)
+				}
+			} else {
+				// For purely server-side strategies like Application, call the debug API
+				const requestProvider = new RequestProvider()
+				await requestProvider.request('/api/debug/removeCache', {
+					method: 'DELETE',
+					body: {
+						strategy: row.strategy,
+						key: row.key
+					}
+				})
+			}
+			await loadData()
+		} catch (e) {
+			console.error('Failed to remove cache entry', e)
+		}
+	}
+
+	const rowActions = ref([
+		{
+			label: 'View data',
+			action: (row: TDataRow) => {
+				modalRef.value?.openModal()
+				selectedRow.value = row
+			}
+		},
+		{
+			label: 'Remove',
+			action: (row: TDataRow) => {
+				removeCache(row)
+			}
+		}
+	])
+	
+	onMounted(() => {
+		loadData()
 	})
 </script>
 <style lang="scss" scoped>

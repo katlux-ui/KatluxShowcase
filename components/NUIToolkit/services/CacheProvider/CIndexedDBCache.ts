@@ -158,6 +158,32 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
+	async remove(key: string, nuxtApp?: any): Promise<void> {
+		const prefixedKey = 'cache:' + key
+		if (import.meta.client) {
+			try {
+				const store = await this.getStore('readwrite')
+				await new Promise<void>((resolve, reject) => {
+					const req = store.delete(prefixedKey)
+					req.onsuccess = () => resolve()
+					req.onerror = () => reject(req.error)
+				})
+			} catch (e) {
+				// Silent fail
+			}
+		}
+		if (import.meta.server && nuxtApp) {
+			try {
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload && payload[prefixedKey]) {
+					delete payload[prefixedKey]
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		if (import.meta.client) {
 			try {
