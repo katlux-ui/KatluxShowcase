@@ -22,7 +22,7 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 	setContextKey(key: string) {
 		this.contextKey.value = key
 		this.requestProvider.cacheKey = key
-		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value, key)
+		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value)
 		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
 	}
 	override async refreshData(): Promise<void> {
@@ -30,7 +30,7 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 
 		const fetcher = async (): Promise<IDataResult> => {
 			// Register request - execution happens automatically
-			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, { deduplicate: this.deduplicate.value as boolean })
+			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, { deduplicate: this.deduplicate.value as boolean, nuxtApp: this.nuxtApp })
 
 			// If SSR is enabled and we're on server, await to ensure content is ready for rendering
 			if (this.SSR.value && import.meta.server) {
@@ -65,7 +65,7 @@ export class CAPIClientSideDataProvider extends CClientSideDataProvider implemen
 
 		// For non-SSR client-side, register and handle asynchronously
 		if (!this.SSR.value) {
-			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, { deduplicate: this.deduplicate.value as boolean })
+			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, { deduplicate: this.deduplicate.value as boolean, nuxtApp: this.nuxtApp })
 			// Don't await - deliver when finished
 			promise.then((returnedData) => {
 				this.initialLoad.value = false

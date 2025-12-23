@@ -1,7 +1,8 @@
-import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/NUIToolkit/services/types'
+import { ECacheStrategy, type IDataFilter, type IDataResult, type IDataSort, type TDataRow } from '~/components/NUIToolkit/services/types'
 import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
 import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
+import { CSessionCache } from '~/components/NUIToolkit/services/CacheProvider/CSessionCache';
 
 const { evaluateFilter } = useFilterLogic()
 const { sortData } = useSortLogic()
@@ -236,12 +237,24 @@ globalStorage.datatable = _generateRows(1000);
 export default defineEventHandler(async (event) => {
 	// Add random delay between 3-10 seconds to test parallel data binding
 	//const delay = Math.floor(Math.random() * 3000) + 1000 // 3000-10000ms
+	const query = getQuery(event)
+	const cacheProvider = new CSessionCache()
+	const cacheKey = '/api/exampleDataList' + JSON.stringify(query)
+	if (cacheProvider) {
+		const cacheData = await cacheProvider.get(cacheKey, event)
+		if (cacheData) {
+			console.log(`[API] exampleDataList.get - Returning cached data`)
+			return cacheData
+		}
+	}
+
+
 	const delay = 4000
 	await new Promise(resolve => setTimeout(resolve, delay))
 	console.log(`[API] exampleDataList.get - Processing request after ${delay}ms delay`)
 
-	const query = getQuery(event)
-	console.log(query)
+
+	console.log("query: " + JSON.stringify(query))
 	// Parse optional parameters
 	const pageNumber = query.pageNumber
 		? parseInt(query.pageNumber as string, 10)
@@ -304,7 +317,10 @@ export default defineEventHandler(async (event) => {
 		rows: filteredData.slice(startIndex, endIndex),
 		rowCount: filteredData.length,
 	}
-	console.log(resultData)
+	console.log("resultData: ", resultData)
+	if (cacheProvider) {
+		await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+	}
 	return resultData
 })
 

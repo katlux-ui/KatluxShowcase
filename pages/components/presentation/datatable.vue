@@ -195,8 +195,8 @@ UIGrid(:flex-child="true")
 		SSR: true,
 		cacheStrategy: ECacheStrategy.Application,
 		cacheLifetime: 60 * 60 * 1000,
-		deduplicate: true,
-		pageSize: 20,
+		deduplicate: false,
+		pageSize: 10,
 	})
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	void visibleFields.value

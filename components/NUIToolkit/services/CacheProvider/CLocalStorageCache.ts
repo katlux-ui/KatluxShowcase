@@ -1,6 +1,5 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { useNuxtApp } from '#app' // Added this import for useNuxtApp
 
 export class CLocalStorageCache extends ACacheProvider {
 	public type = 'LocalStorage'
@@ -8,35 +7,42 @@ export class CLocalStorageCache extends ACacheProvider {
 	constructor() {
 		super()
 		if (import.meta.client) {
-			try {
-				const nuxtApp = useNuxtApp()
-				const payloadData = nuxtApp.payload.data
-				const prefix = 'cache:'
+			this._hydrateFromPayload()
+		}
+	}
 
-				for (const key in payloadData) {
-					if (key.startsWith(prefix)) {
-						const value = payloadData[key]
-						if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
-							// Eagerly persist to LocalStorage
-							try {
-								localStorage.setItem(key, JSON.stringify(value))
-							} catch (e) {
-								// Ignore quota errors
-							}
+	private _hydrateFromPayload() {
+		try {
+			// standard way to access Nuxt payload on client without #app
+			const payloadData = (window as any).__NUXT__?.payload?.data
+			if (!payloadData) return
+
+			const prefix = 'cache:'
+			for (const key in payloadData) {
+				if (key.startsWith(prefix)) {
+					const value = payloadData[key]
+					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
+						try {
+							localStorage.setItem(key, JSON.stringify(value))
+						} catch (e) {
+							// Ignore quota errors
 						}
 					}
 				}
-			} catch (e) {
-				// Silent fail
 			}
+		} catch (e) {
+			// Silent fail
 		}
 	}
+
 	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+		if (!import.meta.client) return []
 		const prefix = 'cache:'
 		return Object.keys(localStorage)
 			.filter(key => key.startsWith(prefix))
 			.map(key => key.substring(prefix.length))
 	}
+
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
@@ -52,37 +58,32 @@ export class CLocalStorageCache extends ACacheProvider {
 						localStorage.removeItem(prefixedKey)
 					}
 				}
-
-				// 2. Check SSR Payload (Hydration)
-				const app = nuxtApp || useNuxtApp()
-				const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
-
-				if (payloadEntry) {
-					// Validate lifetime even for payload (though usually fresh)
-					if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
-						// Save to LocalStorage for future use
-						localStorage.setItem(prefixedKey, JSON.stringify(payloadEntry))
-						return payloadEntry.data
-					}
-				}
-
-				return null
-
 			} catch (e) {
-				return null
+				// Serialisation error
 			}
 		}
 
-		// Server: Check SSR Payload (Request Scoped Reuse)
-		if (import.meta.server) {
-			const app = nuxtApp || useNuxtApp()
-			const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
+		// 2. Check SSR Payload (Hydration/Request Scoped Reuse)
+		// On server, payload is in nuxtApp. On client, it's also in nuxtApp if passed, or window.__NUXT__
+		try {
+			let payloadData: any = null
+			if (import.meta.client) {
+				payloadData = (window as any).__NUXT__?.payload?.data
+			} else if (nuxtApp) {
+				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+			}
 
-			if (payloadEntry) {
-				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
-					return payloadEntry.data
+			if (payloadData && payloadData[prefixedKey]) {
+				const entry = payloadData[prefixedKey] as ICacheEntry<T>
+				if (Date.now() - entry.timestamp <= entry.lifetime) {
+					if (import.meta.client) {
+						localStorage.setItem(prefixedKey, JSON.stringify(entry))
+					}
+					return entry.data
 				}
 			}
+		} catch (e) {
+			// Silent fail
 		}
 
 		return null
@@ -96,17 +97,23 @@ export class CLocalStorageCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server) {
+		if (import.meta.server && nuxtApp) {
 			// Write to Payload for hydration
-			const app = nuxtApp || useNuxtApp()
-			app.payload.data[prefixedKey] = entry
+			try {
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload) {
+					payload[prefixedKey] = entry
+				}
+			} catch (e) {
+				// Serialisation error
+			}
 		}
 
 		if (import.meta.client) {
 			try {
 				localStorage.setItem(prefixedKey, JSON.stringify(entry))
 			} catch (e) {
-				// Quota exceeded or serialization error
+				// Quota exceeded
 			}
 		}
 	}
@@ -134,7 +141,6 @@ export class CLocalStorageCache extends ACacheProvider {
 				const now = Date.now()
 				const keysToDelete: string[] = []
 
-				// Scan localStorage for entries with our prefix
 				for (let i = 0; i < localStorage.length; i++) {
 					const key = localStorage.key(i)
 					if (key && key.startsWith(prefix)) {
@@ -146,7 +152,6 @@ export class CLocalStorageCache extends ACacheProvider {
 									keysToDelete.push(key)
 								}
 							} catch (e) {
-								// Invalid entry, remove it
 								keysToDelete.push(key)
 							}
 						}
@@ -161,5 +166,4 @@ export class CLocalStorageCache extends ACacheProvider {
 			}
 		}
 	}
-
 }

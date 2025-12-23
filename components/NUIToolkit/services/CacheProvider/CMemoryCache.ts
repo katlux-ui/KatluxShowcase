@@ -1,9 +1,6 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { useNuxtApp } from '#app'
 
-// Shared memory for the session scope (Client side)
-// Using a module-level variable to persist across class instances like the original implementation
 const memoryStorage = new Map<string, ICacheEntry<any>>()
 
 export class CMemoryCache extends ACacheProvider {
@@ -12,42 +9,39 @@ export class CMemoryCache extends ACacheProvider {
 	constructor() {
 		super()
 		if (import.meta.client && memoryStorage.size === 0) {
-			try {
-				const nuxtApp = useNuxtApp()
-				const payloadData = nuxtApp.payload.data
-
-				// Iterate over payload to find potential cache entries
-				for (const key in payloadData) {
-					// Only process keys associated with this cacheKey (or all? Ideally we only care about ours but memory cache is shared global)
-					// Let's just hydrate everything into memoryStorage as before, but when accessing we use prefixed keys.
-					// Actually, payload keys will now be prefixed.
-					const value = payloadData[key]
-					// Check if it matches ICacheEntry shape (duck typing)
-					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
-						// Double check it's likely our cache entry
-						if (typeof (value as any).lifetime === 'number') {
-							memoryStorage.set(key, value as ICacheEntry<any>)
-						}
-					}
-				}
-			} catch (e) {
-				// useNuxtApp might fail if called outside of context, though constructor usually runs within setup
-				console.warn('Silent hydration failed', e)
-			}
+			this._hydrateFromPayload()
 		}
 	}
+
+	private _hydrateFromPayload() {
+		try {
+			const payloadData = (window as any).__NUXT__?.payload?.data
+			if (!payloadData) return
+
+			for (const key in payloadData) {
+				const value = payloadData[key]
+				if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
+					if (typeof (value as any).lifetime === 'number') {
+						memoryStorage.set(key, value as ICacheEntry<any>)
+					}
+				}
+			}
+		} catch (e) {
+			// Silent fail
+		}
+	}
+
 	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
 		const prefix = 'cache:'
 		return Array.from(memoryStorage.keys())
 			.filter(key => key.startsWith(prefix))
 			.map(key => key.substring(prefix.length))
 	}
+
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
-		// Memory cache is primarily for Client Side reuse
 		if (import.meta.client) {
-			// 1. Check Memory Map
 			const entry = memoryStorage.get(prefixedKey)
 			if (entry) {
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
@@ -56,32 +50,28 @@ export class CMemoryCache extends ACacheProvider {
 					memoryStorage.delete(prefixedKey)
 				}
 			}
-
-			// 2. Check SSR Payload (Hydration)
-			const app = nuxtApp || useNuxtApp()
-			const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
-
-			if (payloadEntry) {
-				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
-					// Hydrate Memory Map
-					memoryStorage.set(prefixedKey, payloadEntry)
-					return payloadEntry.data
-				}
-			}
-
-			return null
 		}
 
-		// Server: Check SSR Payload (Request Scoped Reuse)
-		if (import.meta.server) {
-			const app = nuxtApp || useNuxtApp()
-			const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
+		// Check SSR Payload
+		try {
+			let payloadData: any = null
+			if (import.meta.client) {
+				payloadData = (window as any).__NUXT__?.payload?.data
+			} else if (nuxtApp) {
+				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+			}
 
-			if (payloadEntry) {
-				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
-					return payloadEntry.data
+			if (payloadData && payloadData[prefixedKey]) {
+				const entry = payloadData[prefixedKey] as ICacheEntry<T>
+				if (Date.now() - entry.timestamp <= entry.lifetime) {
+					if (import.meta.client) {
+						memoryStorage.set(prefixedKey, entry)
+					}
+					return entry.data
 				}
 			}
+		} catch (e) {
+			// Silent fail
 		}
 
 		return null
@@ -95,13 +85,14 @@ export class CMemoryCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server) {
-			// Write to Payload for hydration
+		if (import.meta.server && nuxtApp) {
 			try {
-				const app = nuxtApp || useNuxtApp()
-				app.payload.data[prefixedKey] = entry
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload) {
+					payload[prefixedKey] = entry
+				}
 			} catch (e) {
-				console.warn('Failed to serialise cache entry', e)
+				// Silent fail
 			}
 		}
 
@@ -134,5 +125,4 @@ export class CMemoryCache extends ACacheProvider {
 			memoryStorage.delete(key)
 		}
 	}
-
 }

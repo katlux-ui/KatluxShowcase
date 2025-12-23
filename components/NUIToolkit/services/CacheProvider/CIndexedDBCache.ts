@@ -1,6 +1,5 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { useNuxtApp } from '#app'
 
 export class CIndexedDBCache extends ACacheProvider {
 	private dbName = 'NUIDB'
@@ -12,49 +11,45 @@ export class CIndexedDBCache extends ACacheProvider {
 		this.storeName = storeName || 'cache'
 		if (import.meta.client) {
 			this.dbPromise = this.openDB()
+			this._hydrateFromPayload()
+		}
+	}
 
-			// Eager hydration
-			try {
-				const nuxtApp = useNuxtApp()
-				const payloadData = nuxtApp.payload.data
-				const prefix = ''
+	private _hydrateFromPayload() {
+		try {
+			const payloadData = (window as any).__NUXT__?.payload?.data
+			if (!payloadData) return
 
-				for (const key in payloadData) {
-					if (key.startsWith(prefix)) {
-						const value = payloadData[key]
-						if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
-							this.dbPromise.then(async (db) => {
-								try {
-									const tx = db.transaction(this.storeName, 'readwrite')
-									const store = tx.objectStore(this.storeName)
-									store.put(value, key)
-									tx.commit?.()
-								} catch (e) {
-									// Ignore write errors during hydration
-								}
-							})
+			for (const key in payloadData) {
+				const value = payloadData[key]
+				if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
+					this.dbPromise?.then(async (db) => {
+						try {
+							const tx = db.transaction(this.storeName, 'readwrite')
+							const store = tx.objectStore(this.storeName)
+							store.put(value, key)
+							tx.commit?.()
+						} catch (e) {
+							// Silent fail
 						}
-					}
+					})
 				}
-			} catch (e) {
-				// Silent fail
 			}
+		} catch (e) {
+			// Silent fail
 		}
 	}
 
 	private openDB(): Promise<IDBDatabase> {
 		return new Promise((resolve, reject) => {
 			const request = indexedDB.open(this.dbName, this.version)
-
 			request.onerror = () => reject(request.error)
 			request.onsuccess = () => resolve(request.result)
-
 			request.onupgradeneeded = (event) => {
 				const db = (event.target as IDBOpenDBRequest).result
 				if (!db.objectStoreNames.contains(this.storeName)) {
 					db.createObjectStore(this.storeName)
 				}
-
 			}
 		})
 	}
@@ -66,7 +61,7 @@ export class CIndexedDBCache extends ACacheProvider {
 	}
 
 	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
-		if (!this.dbPromise) return Promise.reject("IndexedDB not initialized")
+		if (!import.meta.client || !this.dbPromise) return []
 		const db = await this.dbPromise
 		const store = db.transaction(this.storeName, 'readonly').objectStore(this.storeName)
 		const keys = await new Promise<string[]>((resolve, reject) => {
@@ -85,7 +80,6 @@ export class CIndexedDBCache extends ACacheProvider {
 
 		if (import.meta.client) {
 			try {
-				// 1. Check IDB
 				const store = await this.getStore('readonly')
 				const data = await new Promise<ICacheEntry<T> | undefined>((resolve, reject) => {
 					const req = store.get(prefixedKey)
@@ -97,42 +91,35 @@ export class CIndexedDBCache extends ACacheProvider {
 					if (Date.now() - data.timestamp <= data.lifetime) {
 						return data.data
 					} else {
-						// Expired, delete from DB
 						const writeStore = await this.getStore('readwrite')
 						writeStore.delete(prefixedKey)
 					}
 				}
-
-				// 2. Check SSR Payload (Hydration)
-				const app = nuxtApp || useNuxtApp()
-				const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
-
-				if (payloadEntry) {
-					// Validate lifetime even for payload (though usually fresh)
-					if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
-						// Save to IDB for future use
-						this.set(key, payloadEntry.data, payloadEntry.lifetime, nuxtApp)
-						return payloadEntry.data
-					}
-				}
-
-				return null
-
 			} catch (e) {
-				return null
+				// Silent fail
 			}
 		}
 
-		// Server: Check SSR Payload (Request Scoped Reuse)
-		if (import.meta.server) {
-			const app = nuxtApp || useNuxtApp()
-			const payloadEntry = app.payload.data[prefixedKey] as ICacheEntry<T>
+		// Check SSR Payload
+		try {
+			let payloadData: any = null
+			if (import.meta.client) {
+				payloadData = (window as any).__NUXT__?.payload?.data
+			} else if (nuxtApp) {
+				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+			}
 
-			if (payloadEntry) {
-				if (Date.now() - payloadEntry.timestamp <= payloadEntry.lifetime) {
-					return payloadEntry.data
+			if (payloadData && payloadData[prefixedKey]) {
+				const entry = payloadData[prefixedKey] as ICacheEntry<T>
+				if (Date.now() - entry.timestamp <= entry.lifetime) {
+					if (import.meta.client) {
+						this.set(key, entry.data, entry.lifetime, nuxtApp)
+					}
+					return entry.data
 				}
 			}
+		} catch (e) {
+			// Silent fail
 		}
 
 		return null
@@ -146,9 +133,15 @@ export class CIndexedDBCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server) {
-			const app = nuxtApp || useNuxtApp()
-			app.payload.data[prefixedKey] = entry
+		if (import.meta.server && nuxtApp) {
+			try {
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload) {
+					payload[prefixedKey] = entry
+				}
+			} catch (e) {
+				// Silent fail
+			}
 		}
 
 		if (import.meta.client) {
@@ -160,7 +153,7 @@ export class CIndexedDBCache extends ACacheProvider {
 					req.onerror = () => reject(req.error)
 				})
 			} catch (e) {
-				console.warn('Failed to write to IndexedDB', e)
+				// Silent fail
 			}
 		}
 	}

@@ -1,8 +1,6 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { ECacheStrategy } from '../types'
-import { CacheProviderFactory } from './CacheProviderFactory'
-
+import { CCookieCache } from './CCookieCache'
 
 // Server-side session storage: Map<sessionId, Map<key, ICacheEntry>>
 // Use globalThis to persist across HMR/Reloads in dev mode
@@ -20,7 +18,7 @@ export class CSessionCache extends ACacheProvider {
 	constructor() {
 		super()
 		// Use cookie cache for storing sessionId on client via Factory
-		this.sessionIdCache = CacheProviderFactory.getProvider(ECacheStrategy.Cookie)
+		this.sessionIdCache = new CCookieCache()
 	}
 
 	/**

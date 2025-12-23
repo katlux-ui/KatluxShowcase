@@ -33,6 +33,7 @@ export interface IRequestOptions {
 	cacheKey?: string // context/namespace key for shared cache storage
 	query?: Record<string, any>
 	deduplicate?: boolean
+	nuxtApp?: any
 }
 
 // ============================================================================
@@ -93,4 +94,5 @@ export interface IDataProviderOptions {
 	cacheStrategy?: ECacheStrategy
 	cacheLifetime?: number
 	deduplicate?: boolean
+	nuxtApp?: any
 }

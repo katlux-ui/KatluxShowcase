@@ -10,16 +10,22 @@ export abstract class ADataProvider {
 	pageSize: Ref<number> = ref(10)
 	pageData: Ref<TDataRow[]> = ref([])
 	rowCount: Ref<number> = ref(0)
-	rowActions: Ref<Array<IDatatableAction>> = ref([])
-	bulkActions: Ref<Array<IDatatableAction>> = ref([])
-	selectedRows: Record<string, any> = ref([])
-	selectAll: Ref<Boolean> = ref(false)
-
 	loading: Ref<Boolean> = ref(false)
 	SSR: Ref<Boolean> = ref(false)
 	deduplicate: Ref<Boolean> = ref(true)
+	nuxtApp: any = null
 
 	constructor(options?: IDataProviderOptions) {
+		if (options?.nuxtApp) {
+			this.nuxtApp = options.nuxtApp
+		} else if (import.meta.server) {
+			try {
+				this.nuxtApp = useNuxtApp()
+			} catch (e) {
+				// Outside nuxt context
+			}
+		}
+
 		if (options?.filter) {
 			this.filter.value = options.filter
 		}
@@ -31,12 +37,6 @@ export abstract class ADataProvider {
 		}
 		if (options?.currentPage) {
 			this.currentPage.value = options.currentPage
-		}
-		if (options?.rowActions) {
-			this.rowActions.value = options.rowActions
-		}
-		if (options?.bulkActions) {
-			this.bulkActions.value = options.bulkActions
 		}
 		if (options?.SSR) {
 			this.SSR.value = options.SSR
@@ -57,20 +57,6 @@ export abstract class ADataProvider {
 			this.loadPageData()
 		})
 
-		watch(this.selectAll, () => {
-			if (this.selectAll.value == false) {
-				this.selectedRows.value = []
-			} else {
-				const selected = []
-				const data = this.pageData.value || []
-				for (const rowIndex in data) {
-					const row = data[rowIndex]
-					selected.push(row)
-				}
-				this.selectedRows.value = selected
-			}
-
-		})
 		watch(this.filter, useDebounce(() => {
 			this.currentPage.value = 1
 			this.loadPageData()
@@ -91,20 +77,6 @@ export abstract class ADataProvider {
 	}
 	setPageSize(pageSize: number) {
 		this.pageSize.value = pageSize
-	}
-	setSelectedRows(selectedRows: Record<string, any>) {
-		this.selectedRows.value = selectedRows
-	}
-	setSelectAll(selectAll: boolean) {
-		this.selectAll.value = selectAll
-	}
-	setRowActions(actions: Array<IDatatableAction>) {
-		this.rowActions.value = actions
-		return this
-	}
-	setBulkActions(actions: Array<IDatatableAction>) {
-		this.bulkActions.value = actions
-		return this
 	}
 	abstract loadPageData(): void
 }
