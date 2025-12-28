@@ -29,7 +29,7 @@
 		EDataFilterOperator,
 		type IDataFilter,
 		type TDataRow,
-	} from '../../services/DataProvider/types'
+	} from '../../services/types'
 
 	type ComboboxItem = TDataRow
 

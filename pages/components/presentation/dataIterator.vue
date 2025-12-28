@@ -22,7 +22,7 @@ UIPanel
 
 <script lang="ts" setup>
 import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '~/components/NUIToolkit/services/DataProvider/types'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '~/components/NUIToolkit/services/types'
 const dataProvider = new CAPIServerSideDataProvider({
 	pageSize: 10,
 })

@@ -1,7 +1,9 @@
-import type { IDataFilter, IDataResult, IDataSort, TDataRow } from '~/components/NUIToolkit/services/DataProvider/types'
+import { ECacheStrategy, type IDataFilter, type IDataResult, type IDataSort, type TDataRow } from '~/components/NUIToolkit/services/types'
 import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
 import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
+import { CSessionCache } from '~/components/NUIToolkit/services/CacheProvider/CSessionCache';
+
 const { evaluateFilter } = useFilterLogic()
 const { sortData } = useSortLogic()
 
@@ -230,11 +232,29 @@ const _generateRows = (size: number = 1000) => {
 	return dataRows
 }
 
-
 globalStorage.datatable = _generateRows(1000);
 
 export default defineEventHandler(async (event) => {
+	// Add random delay between 3-10 seconds to test parallel data binding
+	//const delay = Math.floor(Math.random() * 3000) + 1000 // 3000-10000ms
 	const query = getQuery(event)
+	const cacheProvider = CSessionCache.getInstance()
+	const cacheKey = '/api/exampleDataList' + JSON.stringify(query)
+	if (cacheProvider) {
+		const cacheData = await cacheProvider.get(cacheKey, event)
+		if (cacheData) {
+			console.log(`[API] exampleDataList.get - Returning cached data`)
+			return cacheData
+		}
+	}
+
+
+	const delay = 4000
+	await new Promise(resolve => setTimeout(resolve, delay))
+	console.log(`[API] exampleDataList.get - Processing request after ${delay}ms delay`)
+
+
+	console.log("query: " + JSON.stringify(query))
 	// Parse optional parameters
 	const pageNumber = query.pageNumber
 		? parseInt(query.pageNumber as string, 10)
@@ -258,6 +278,14 @@ export default defineEventHandler(async (event) => {
 		: undefined
 	// Always read from globalStorage to get the latest data
 	const allData = globalStorage.datatable
+
+	if (!allData) {
+		throw createError({
+			statusCode: 500,
+			statusMessage: 'Failed to fetch data'
+		})
+	}
+
 	// Apply filter
 	let filteredData: TDataRow[]
 	if (filter === undefined) filteredData = allData
@@ -285,11 +313,14 @@ export default defineEventHandler(async (event) => {
 	// Apply pagination
 	const startIndex = (pageNumber - 1) * pageSize
 	const endIndex = startIndex + pageSize
-	const result: IDataResult = {
+	const resultData: IDataResult = {
 		rows: filteredData.slice(startIndex, endIndex),
 		rowCount: filteredData.length,
 	}
-
-	return result
+	console.log("resultData: ", resultData)
+	if (cacheProvider) {
+		await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+	}
+	return resultData
 })
 
