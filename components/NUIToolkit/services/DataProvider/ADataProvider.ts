@@ -14,6 +14,7 @@ export abstract class ADataProvider {
 	SSR: Ref<Boolean> = ref(false)
 	deduplicate: Ref<Boolean> = ref(true)
 	nuxtApp: any = null
+	urlPageParam: Ref<string> = ref('')
 
 	constructor(options?: IDataProviderOptions) {
 		if (options?.nuxtApp) {
@@ -45,10 +46,36 @@ export abstract class ADataProvider {
 			this.deduplicate.value = options.deduplicate
 		}
 
-
+		// URL-based pagination: read initial page from URL
+		if (options?.urlPageParam) {
+			this.urlPageParam.value = options.urlPageParam
+			try {
+				const route = useRoute()
+				const pageFromUrl = route.query[options.urlPageParam]
+				if (pageFromUrl) {
+					const parsedPage = parseInt(pageFromUrl as string, 10)
+					if (!isNaN(parsedPage) && parsedPage > 0) {
+						this.currentPage.value = parsedPage
+					}
+				}
+			} catch (e) {
+				// useRoute not available (outside Vue context)
+			}
+		}
 
 		// Watch for changes in currentPage and pageSize to automatically reload data
-		watch(this.currentPage, () => {
+		watch(this.currentPage, (newPage) => {
+			// URL-based pagination: update URL when page changes (client-side only)
+			if (import.meta.client && this.urlPageParam.value) {
+				try {
+					const router = useRouter()
+					router.replace({
+						query: { ...router.currentRoute.value.query, [this.urlPageParam.value]: newPage.toString() }
+					})
+				} catch (e) {
+					// useRouter not available
+				}
+			}
 			this.loadPageData()
 		})
 
