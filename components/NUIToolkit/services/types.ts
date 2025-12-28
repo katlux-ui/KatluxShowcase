@@ -95,4 +95,5 @@ export interface IDataProviderOptions {
 	cacheLifetime?: number
 	deduplicate?: boolean
 	nuxtApp?: any
+	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
 }
