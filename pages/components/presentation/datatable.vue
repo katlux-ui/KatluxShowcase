@@ -178,6 +178,7 @@ UIGrid(:flex-child="true")
 		SSR: true,
 		cacheStrategy: ECacheStrategy.Session,
 		cacheLifetime: 60 * 60 * 1000,
+		urlPageParam: 'page2',
 	})
 	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
 	const comboboxDataProvider = new CAPIServerSideDataProvider({
@@ -197,6 +198,7 @@ UIGrid(:flex-child="true")
 		cacheLifetime: 60 * 60 * 1000,
 		deduplicate: false,
 		pageSize: 10,
+		urlPageParam: 'page',
 	})
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	void visibleFields.value
