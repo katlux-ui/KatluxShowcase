@@ -1,42 +1,58 @@
 <template lang="pug">
-	.datatable(:style="{ '--page-size': props.dataProvider.pageSize.value }")
+	.datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
 		UIGrid(:flex-child="true")
 			.datatable-container
 				div(v-if="props.dataProvider.loading.value") loading...
 				table(v-else)
 					thead
 						tr
-							th.check(v-if="props.dataProvider.bulkActions.value.length>0")
-								UICheckbox(v-model="props.dataProvider.selectAll.value")
+							th.check(v-if="props.bulkActions && props.bulkActions.length>0")
+								UICheckbox(v-model="selectAll")
 							th(v-for="field in visibleFields || fields") {{field}}
-							th(v-if="props.dataProvider.rowActions.value.length>0")
+							th(v-if="props.rowActions && props.rowActions.length>0")
 
 					tbody
 						tr(v-for="(row, index) in props.dataProvider.pageData.value")
-							td.check(v-if="props.dataProvider.bulkActions.value.length>0")
-								UICheckbox(:value="row" v-model="props.dataProvider.selectedRows.value")
+							td.check(v-if="props.bulkActions && props.bulkActions.length>0")
+								UICheckbox(:value="row" v-model="selectedRows")
 							td(v-for="visibleField in visibleFields") {{row[visibleField]}}
-							td.rowAction(v-if="props.dataProvider.rowActions.value.length>0") 
-								UIButton(v-for="rowAction in props.dataProvider.rowActions.value" size="small" @click="rowAction.action(row)") {{rowAction.label}} 
+							td.rowAction(v-if="props.rowActions && props.rowActions.length>0") 
+								UIButton(v-for="rowAction in props.rowActions" size="small" @click="rowAction.action(row)") {{rowAction.label}} 
 			.footer
-				DatatableBulkActions.bulk-actions(v-if="props.dataProvider.bulkActions.value.length>0" :bulkActions="props.dataProvider.bulkActions" :selectedRows="props.dataProvider.selectedRows" :selectAll="props.dataProvider.selectAll")
+				DatatableBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length>0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
 				DatatablePagination.pagination(:dataProvider="props.dataProvider") 
 </template>
 
 <script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
 	import DatatableBulkActions from './BulkActions.global.vue'
 	import DatatablePagination from './Pagination.global.vue'
 
 	import { ADataProvider } from '../../services/DataProvider/ADataProvider'
+	import type { IDatatableAction } from '../../services/types'
 
 	interface Props {
 		dataProvider: ADataProvider
-		visibleFields: Array<String> | null
+		visibleFields: Array<string> | null
+		rowActions?: Array<IDatatableAction>
+		bulkActions?: Array<IDatatableAction>
 	}
 	const props = withDefaults(defineProps<Props>(), {
 		visibleFields: null,
+		rowActions: () => [],
+		bulkActions: () => []
 	})
-	const selectedRows: Record<string, any> = ref([])
+	
+	const selectedRows = ref<any[]>([])
+	const selectAll = ref(false)
+
+	watch(selectAll, (newVal) => {
+		if (newVal === false) {
+			selectedRows.value = []
+		} else {
+			selectedRows.value = [...(props.dataProvider.pageData.value || [])]
+		}
+	})
 </script>
 
 <style lang="scss">

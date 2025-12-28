@@ -1,6 +1,6 @@
 <template lang="pug">
 	.UIPanel
-		UIGrid(direction="column" align="strech" :no-gap="noGap").full-height
+		UIGrid(direction="column" align="strech" :no-gap="noGap" wrap="nowrap").full-height
 			.UIPanel--header(v-if="$slots.header")
 				slot(name="header")
 			.UIPanel--content(:class="{'flex-content': flexContent}")
@@ -38,6 +38,7 @@
 		}
 		&--content {
 			padding: $box-padding;
+			overflow-y: auto;
 			&.flex-content {
 				flex-grow: 1;
 			}

@@ -1,0 +1,160 @@
+import { ECacheStrategy, type IRequestOptions } from '../types'
+import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
+import { ACacheProvider } from '../CacheProvider/ACacheProvider'
+
+interface IQueuedRequest {
+	url: string
+	options?: IRequestOptions
+	instance: RequestProvider
+	nuxtApp?: any
+	resolve?: (value: unknown) => void
+	reject?: (error: Error) => void
+}
+
+export class RequestProvider {
+	cacheProvider: ACacheProvider | null = null
+	cacheLifetime: number | null = 60 * 60 * 1000
+	deduplicate: boolean = true
+	cacheKey: string = ""
+	private static requestQueue: IQueuedRequest[] = []
+	private static executing: boolean = false
+	private static requestsInFlight: Map<string, Promise<any>> = new Map()
+
+	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
+		if (provider) this.setCacheProvider(provider)
+		if (lifetime) this.setCacheLifetime(lifetime)
+		if (deduplicate !== undefined) this.setDeduplicate(deduplicate)
+	}
+
+	setCacheProvider(provider?: ACacheProvider | ECacheStrategy): void {
+		if (!provider) {
+			console.warn("RequestProvider: provider is required")
+		}
+
+		if (provider instanceof ACacheProvider) this.cacheProvider = provider
+		else this.cacheProvider = CacheProviderFactory.getProvider(provider as ECacheStrategy)
+	}
+
+	setCacheLifetime(lifetime: number): void {
+		this.cacheLifetime = lifetime
+	}
+
+	setDeduplicate(deduplicate: boolean): void {
+		this.deduplicate = deduplicate
+	}
+
+	private getUniqueKey(url: string, options?: IRequestOptions): string {
+		if (options?.key) return options.key
+		const { query, body, headers, method } = options || {}
+
+		// Stable stringification: treats undefined as null for consistency
+		const stableStringify = (val: any) => JSON.stringify(val === undefined ? null : val)
+
+		return [
+			url,
+			stableStringify(query || {}),
+			stableStringify(body || null),
+			stableStringify(headers || {}),
+			method || 'GET'
+		].join('|')
+	}
+
+	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
+		const uniqueKey = this.getUniqueKey(url, options)
+		const shouldDeduplicate = options?.deduplicate ?? this.deduplicate
+
+		if (shouldDeduplicate && RequestProvider.requestsInFlight.has(uniqueKey)) {
+			return RequestProvider.requestsInFlight.get(uniqueKey) as Promise<T>
+		}
+
+		// Context is optional here, we'll try to get it during execution if needed
+		const promise = new Promise<T>((resolve, reject) => {
+			RequestProvider.requestQueue.push({
+				url,
+				options,
+				instance: this,
+				resolve: resolve as (value: unknown) => void,
+				reject: reject as (error: Error) => void
+			})
+			RequestProvider.executeAll()
+		}).finally(() => {
+			if (shouldDeduplicate) {
+				RequestProvider.requestsInFlight.delete(uniqueKey)
+			}
+		})
+
+		if (shouldDeduplicate) {
+			RequestProvider.requestsInFlight.set(uniqueKey, promise)
+		}
+
+		return promise
+	}
+
+	static executeAll(): void {
+		if (RequestProvider.executing) return
+		if (RequestProvider.requestQueue.length === 0) return
+
+		RequestProvider.executing = true
+		const queue = [...RequestProvider.requestQueue]
+		RequestProvider.requestQueue = []
+
+		queue.forEach((queuedRequest) => {
+			queuedRequest.instance.request(queuedRequest.url, queuedRequest.options)
+				.then((result) => queuedRequest.resolve?.(result))
+				.catch((error) => queuedRequest.reject?.(error instanceof Error ? error : new Error(String(error))))
+		})
+
+		Promise.resolve().then(() => {
+			RequestProvider.executing = false
+			if (RequestProvider.requestQueue.length > 0) {
+				RequestProvider.executeAll()
+			}
+		})
+	}
+
+	async request<T>(url: string, options?: IRequestOptions): Promise<T> {
+		const { cacheStrategy, lifetime, query, body, headers, method } = options || {}
+		const uniqueKey = this.getUniqueKey(url, options)
+
+		// Get context if possible (environment agnostic)
+		const nuxtApp = options?.nuxtApp
+		let serverHeaders = {}
+
+		if (nuxtApp && import.meta.server) {
+			const req = (nuxtApp as any).node?.req || (nuxtApp as any).ssrContext?.event?.node?.req
+			if (req?.headers?.cookie) {
+				serverHeaders = { cookie: req.headers.cookie }
+			}
+		}
+
+		const provider = cacheStrategy ? CacheProviderFactory.getProvider(cacheStrategy) : this.cacheProvider
+		const cacheLifetime = lifetime || this.cacheLifetime
+
+		// 1. Check Cache
+		if (provider) {
+			const cached = await provider.get<T>(uniqueKey, nuxtApp)
+			if (cached) {
+				console.log(`[RequestProvider] CACHE HIT: ${url}`)
+				return cached
+			}
+			console.log(`[RequestProvider] CACHE MISS: ${url}`)
+		}
+
+		// 2. Perform Request
+		const fetchOptions: any = {
+			method: method || 'GET',
+			body: body,
+			headers: { ...headers, ...serverHeaders },
+			query: query
+		}
+
+		// $fetch is universal in Nuxt 3
+		const responseData = await ($fetch as any)(url, fetchOptions) as T
+
+		// 3. Save to Cache
+		if (provider && cacheLifetime && responseData) {
+			await provider.set(uniqueKey, responseData, cacheLifetime, nuxtApp)
+		}
+		return responseData
+	}
+}

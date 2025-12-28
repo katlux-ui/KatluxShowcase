@@ -42,8 +42,8 @@
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/NUIToolkit/services/DataProvider/types'
-	import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
+	} from '~/components/NUIToolkit/services/types'
+	import { EDataFilterOperator } from '~/components/NUIToolkit/services/types'
 
 	interface IForm {
 		id: string
@@ -250,10 +250,7 @@
 	const comboboxDataProvider = new CAPIServerSideDataProvider()
 	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
-	const serverSideDataProvider = new CAPIServerSideDataProvider({
-		bulkActions: bulkActions,
-		rowActions: rowActions,
-	})
+	const serverSideDataProvider = new CAPIServerSideDataProvider()
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	function refreshData() {
 		serverSideDataProvider.loadPageData()

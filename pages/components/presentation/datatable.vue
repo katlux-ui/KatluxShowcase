@@ -20,8 +20,6 @@ UIGrid(:flex-child="true")
 		Datatable(
 			:dataProvider="serverSideDataProvider"
 			:visibleFields="visibleFields"
-			:rowActions="rowActions"
-			:bulkActions="bulkActions"
 		)
 </template>
 
@@ -32,8 +30,11 @@ UIGrid(:flex-child="true")
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/NUIToolkit/services/DataProvider/types'
-	import { EDataFilterOperator } from '~/components/NUIToolkit/services/DataProvider/types'
+	} from '~/components/NUIToolkit/services/types'
+	import {EDataFilterOperator} from '~/components/NUIToolkit/services/types'
+	import {} from '~/components/NUIToolkit/services/types'
+	import { ECacheStrategy } from '~/components/NUIToolkit/services/types'
+	import { CacheProviderFactory } from '~/components/NUIToolkit/services/CacheProvider/CacheProviderFactory'
 
 	const name = ref('')
 	const email = ref('')
@@ -99,15 +100,12 @@ UIGrid(:flex-child="true")
 		},
 	]
 
-
 	const filteredCount = computed(
 		() => clientSideDataProvider.filteredData.value.length
 	)
 	const totalCount = computed(
 		() => clientSideDataProvider.allData.value.length
 	)
-
-
 
 	watch(
 		() => [name.value, email.value, selectedItem.value],
@@ -177,41 +175,35 @@ UIGrid(:flex-child="true")
 	)
 	const clientSideDataProvider = new CAPIClientSideDataProvider({
 		sortList: sortList,
-		rowActions: rowActions,
-		bulkActions: bulkActions,
-		SSR: true
+		SSR: true,
+		cacheStrategy: ECacheStrategy.Session,
+		cacheLifetime: 60 * 60 * 1000,
 	})
 	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
-	const comboboxDataProvider = new CAPIServerSideDataProvider(
-		{
-			SSR: true,
-			pageSize: 100,
-			sortList: [
-				{
-					field: 'name',
-					direction: 'asc',
-				}
-			]
-		}
-	)
+	const comboboxDataProvider = new CAPIServerSideDataProvider({
+		SSR: true,
+		pageSize: 10,
+		sortList: sortList,
+		cacheStrategy: ECacheStrategy.IndexedDB,
+		cacheLifetime: 60 * 60 * 1000,
+		deduplicate: true
+	})
 	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
-
 
 	const serverSideDataProvider = new CAPIServerSideDataProvider({
 		sortList: sortList,
-		bulkActions: bulkActions,
-		rowActions: rowActions,
-		SSR: true
+		SSR: true,
+		cacheStrategy: ECacheStrategy.IndexedDB,
+		cacheLifetime: 60 * 60 * 1000,
+		deduplicate: false,
+		pageSize: 10,
 	})
-
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value
 	void selectedItem.value
 	void comboboxDataProvider
-
-
 </script>
 
 <style lang="scss" scoped>

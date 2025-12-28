@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
-import type { TDataRow, IDataFilter, IDataProviderOptions } from './types'
+import type { TDataRow, IDataFilter, IDataProviderOptions } from '../types'
 import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
 import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
 
