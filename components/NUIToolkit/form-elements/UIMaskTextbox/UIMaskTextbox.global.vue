@@ -1,22 +1,27 @@
-<template lang="pug">
-	.UIMaskTextbox
-		UITextbox(v-model="text" :placeholder="placeholder" showClear)
-</template>
 <script lang="ts" setup>
-	const props = defineProps<{
-		modelValue?: string
-		placeholder?: string
-		showClear?: boolean
-		mask: string
-	}>()
+import { useUIMaskTextboxLogic, UIMaskTextboxDefaultProps, type UIMaskTextboxProps, type UIMaskTextboxEmits } from './UIMaskTextbox.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import UIMaskTextboxDefault from '../../templates/default/UIMaskTextbox/UIMaskTextbox.vue'
 
-	const emit = defineEmits<{
-		(e: 'update:modelValue', value: string): void
-	}>()
+const props = defineProps(UIMaskTextboxDefaultProps)
+const emit = defineEmits<UIMaskTextboxEmits>()
 
-	const text = computed({
-		get: () => props.modelValue,
-		set: (value) => emit('update:modelValue', value),
-	})
+// Use the logic composable
+const { text } = useUIMaskTextboxLogic(props as UIMaskTextboxProps, emit)
+
+// Dynamically load the template component
+const templateComponent = useTemplateComponent('UIMaskTextbox', UIMaskTextboxDefault)
+
+// Prepare props to pass to template component
+const templateProps = computed(() => ({
+	text: text.value,
+	placeholder: props.placeholder,
+	showClear: props.showClear,
+	mask: props.mask,
+}))
 </script>
-<style lang="scss"></style>
+
+<template lang="pug">
+component(:is="templateComponent" v-bind="templateProps" @update:text="text = $event")
+</template>

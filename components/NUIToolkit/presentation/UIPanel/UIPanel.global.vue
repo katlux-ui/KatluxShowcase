@@ -1,50 +1,22 @@
-<template lang="pug">
-	.UIPanel
-		UIGrid(direction="column" align="strech" :no-gap="noGap" wrap="nowrap").full-height
-			.UIPanel--header(v-if="$slots.header")
-				slot(name="header")
-			.UIPanel--content(:class="{'flex-content': flexContent}")
-				slot
-			.UIPanel--footer(v-if="$slots.footer")
-				slot(name="footer")
-</template>
 <script lang="ts" setup>
-	const props = defineProps({
-		noGap: {
-			type: Boolean,
-			default: true,
-		},
-		flexContent: {
-			type: Boolean,
-			default: false,
-		},
-	})
-</script>
-<style lang="scss">
-	.UIPanel {
-		border-radius: $box-border-radius;
-		//overflow: hidden;
-		border: $box-border;
-		box-shadow: $box-shadow;
-		background-color: $background-color-light;
-		width: 100%;
+import { useUIPanelLogic, UIPanelDefaultProps, type UIPanelProps } from './UIPanel.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import UIPanelDefault from '../../templates/default/UIPanel/UIPanel.vue'
 
-		.full-height {
-			height: 100%;
-		}
-		&--header {
-			padding: $component-gap;
-			background-color: $background-color-medium;
-		}
-		&--content {
-			padding: $box-padding;
-			overflow-y: auto;
-			&.flex-content {
-				flex-grow: 1;
-			}
-		}
-		&--footer {
-			padding: $box-padding;
-		}
-	}
-</style>
+const props = defineProps(UIPanelDefaultProps)
+useUIPanelLogic(props as UIPanelProps)
+
+const templateComponent = useTemplateComponent('UIPanel', UIPanelDefault)
+
+const templateProps = computed(() => ({
+	noGap: props.noGap,
+	flexContent: props.flexContent
+}))
+</script>
+
+<template lang="pug">
+component(:is="templateComponent" v-bind="templateProps")
+	template(v-for="(_, slot) in $slots" #[slot]="scope")
+		slot(:name="slot" v-bind="scope")
+</template>

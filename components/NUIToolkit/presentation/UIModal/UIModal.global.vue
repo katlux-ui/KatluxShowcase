@@ -1,52 +1,28 @@
-<script setup lang="ts">
-	var opened = ref(false)
-	function openModal() {
-		opened.value = true
-	}
-	function closeModal() {
-		opened.value = false
-	}
-	defineExpose({
-		openModal,
-		closeModal,
-	})
+<script lang="ts" setup>
+import { useUIModalLogic, UIModalDefaultProps, type UIModalProps } from './UIModal.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import UIModalDefault from '../../templates/default/UIModal/UIModal.vue'
+
+const props = defineProps(UIModalDefaultProps)
+
+const { opened, openModal, closeModal } = useUIModalLogic(props as UIModalProps)
+
+defineExpose({
+	openModal,
+	closeModal,
+})
+
+const templateComponent = useTemplateComponent('UIModal', UIModalDefault)
+
+const templateProps = computed(() => ({
+	opened: opened.value,
+	closeModal
+}))
 </script>
 
 <template lang="pug">
-	.modal(v-if="opened")
-		.layover(@click.self="closeModal()")
-			UIPanel(no-gap flex-content).modal-container
-				template(#header)
-					slot(name="header")
-				slot(name="content")
-				template(#footer)
-					slot(name="footer")
+component(:is="templateComponent" v-bind="templateProps")
+	template(v-for="(_, slot) in $slots" #[slot]="scope")
+		slot(:name="slot" v-bind="scope")
 </template>
-
-<style lang="scss">
-	.modal {
-		.layover {
-			position: fixed;
-			background-color: rgba($layover, 0.5);
-			left: 0px;
-			right: 0px;
-			top: 0px;
-			bottom: 0px;
-			z-index: 1;
-			.modal-container {
-				bottom: 0;
-				max-height: 600px;
-				height: 80%;
-				max-width: 700px;
-				min-width: 500px;
-
-				left: 0;
-				margin: auto;
-				position: absolute;
-				right: 0;
-				top: 0;
-				z-index: 2;
-			}
-		}
-	}
-</style>

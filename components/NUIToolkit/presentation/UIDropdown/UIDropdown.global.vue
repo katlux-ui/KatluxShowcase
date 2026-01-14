@@ -1,53 +1,25 @@
-<template lang="pug">
-	.UIDropdown(v-if="open" v-click-outside="clickoutside")
-		UIPanel.UIDropdown-container(:class="{'fullWidth': fullWidth}")
-			slot
-
-</template>
 <script lang="ts" setup>
-	const props = defineProps({
-		isOpen: {
-			type: Boolean,
-			default: false,
-		},
-		fullWidth: {
-			type: Boolean,
-			default: false,
-		},
-	})
-	const emit = defineEmits<{
-		(e: 'update:isOpen', value: boolean): void
-	}>()
+import { useUIDropdownLogic, UIDropdownDefaultProps, type UIDropdownProps, type UIDropdownEmits } from './UIDropdown.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import UIDropdownDefault from '../../templates/default/UIDropdown/UIDropdown.vue'
 
-	const clickoutside = () => {
-		open.value = false
-		emit('update:isOpen', open.value)
-	}
-	const open = ref(false)
-	watch(
-		() => props.isOpen,
-		(newValue) => {
-			open.value = newValue
-		}
-	)
-	onMounted(() => {
-		open.value = props.isOpen
-	})
+const props = defineProps(UIDropdownDefaultProps)
+const emit = defineEmits<UIDropdownEmits>()
+
+const { open, clickoutside } = useUIDropdownLogic(props as UIDropdownProps, emit)
+
+const templateComponent = useTemplateComponent('UIDropdown', UIDropdownDefault)
+
+const templateProps = computed(() => ({
+	open: open.value,
+	fullWidth: props.fullWidth,
+	clickoutside
+}))
 </script>
-<style lang="scss">
-	.UIDropdown {
-		position: relative;
-		.UIPanel {
-			position: absolute;
-			max-width: 100%;
-			left: 0px;
-			top: $component-gap;
-			z-index: 2;
-			&.fullWidth {
-				//width: 100%;
-				width: unset;
-				max-width: unset;
-			}
-		}
-	}
-</style>
+
+<template lang="pug">
+component(:is="templateComponent" v-bind="templateProps")
+	template(v-for="(_, slot) in $slots" #[slot]="scope")
+		slot(:name="slot" v-bind="scope")
+</template>

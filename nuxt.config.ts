@@ -10,9 +10,16 @@ export default defineNuxtConfig({
 			extensions: ['vue'],
 			global: true
 		},
+		{
+			path: '~/templates',
+			pathPrefix: false,
+			extensions: ['vue'],
+			global: true
+		},
 	],
 	plugins: [
 		'~/components/NUIToolkit/plugins/registerDirectives.ts',
+		'~/components/NUIToolkit/plugins/TemplatePlugin.ts',
 	],
 	devtools: { enabled: true },
 	modules: [
@@ -44,5 +51,13 @@ export default defineNuxtConfig({
 			gzip: true,
 			brotli: true, // Also enable Brotli for even better compression
 		},
-	}
+	},
+	runtimeConfig: {
+		public: {
+			nuitoolkit: {
+				template: 'default',
+				templatesDir: '~/templates',
+			},
+		},
+	},
 })

@@ -1,71 +1,24 @@
-<template lang="pug">
-	.UITab-item(v-if="isOpen")
-		slot
-</template>
 <script lang="ts" setup>
-	import { inject, ref, onMounted, computed, watch, nextTick } from 'vue'
-	const props = defineProps<{
-		title: string
-		isOpen?: boolean
-	}>()
-	const register = inject<(item: any) => number>('tabRegister')
-	const toggle = inject<(index: number) => void>('tabToggle')
-	const isOpenFn = inject<(index: number) => boolean>('tabIsOpen')
-	const index = ref<number>(-1)
+import { useUITabItemLogic, UITabItemDefaultProps, type UITabItemProps } from './UITabItem.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import UITabItemDefault from '../../templates/default/UITabs/UITabItem.vue'
 
-	if (register) {
-		index.value = register(props)
-		// If isOpen prop is true, open this item after registration
-		if (props.isOpen && toggle && index.value !== -1) {
-			if (!isOpenFn || !isOpenFn(index.value)) {
-				toggle(index.value)
-			}
-		}
-	}
+const props = defineProps(UITabItemDefaultProps)
 
-	const isOpen = computed(() => {
-		if (index.value === -1 || !isOpenFn) return !!props.isOpen
-		return isOpenFn(index.value)
-	})
-	function toggleTab() {
-		if (toggle && index.value !== -1) {
-			toggle(index.value)
-		}
-	}
+const { isOpen, toggleTab } = useUITabItemLogic(props as UITabItemProps)
+
+const templateComponent = useTemplateComponent('UITabItem', UITabItemDefault)
+
+const templateProps = computed(() => ({
+	title: props.title,
+	isOpen: isOpen.value,
+	toggleTab
+}))
 </script>
-<style lang="scss">
-	.UITab-item {
-		&__header {
-			padding: $component-gap;
-			background-color: $background-color-medium;
-			cursor: pointer;
-			border-radius: $box-border-radius;
 
-			.isOpen & {
-				border-bottom-left-radius: 0;
-				border-bottom-right-radius: 0;
-			}
-		}
-		&__title {
-			flex-grow: 1;
-		}
-		&__chevron {
-			transform: rotate(90deg);
-			transition: transform 0.3s ease-in-out;
-			&.open {
-				transform: rotate(270deg);
-			}
-		}
-		&__content {
-			display: none;
-			padding-top: $box-padding;
-			padding-bottom: $box-padding;
-			&.open {
-				border-bottom: $box-border;
-			}
-			.isOpen & {
-				display: block;
-			}
-		}
-	}
-</style>
+<template lang="pug">
+component(:is="templateComponent" v-bind="templateProps")
+	template(v-for="(_, slot) in $slots" #[slot]="scope")
+		slot(:name="slot" v-bind="scope")
+</template>

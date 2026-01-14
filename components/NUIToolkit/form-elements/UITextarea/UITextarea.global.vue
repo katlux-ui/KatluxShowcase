@@ -1,30 +1,26 @@
-<template lang="pug">
-	UIGrid(align="center").UITextarea
-		textarea(v-model="text" :placeholder="placeholder" rows="4")
-</template>
-<script lang="ts" setup>
-	const props = defineProps<{
-		placeholder: string
-	}>()
+<script setup lang="ts">
+import { useUITextareaLogic, UITextareaDefaultProps, type UITextareaProps, type UITextareaEmits } from './UITextarea.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import UITextareaDefault from '../../templates/default/UITextarea/UITextarea.vue'
 
-	const text = ref('')
+const props = defineProps(UITextareaDefaultProps)
+const emit = defineEmits<UITextareaEmits>()
+
+// Use the logic composable
+const { text } = useUITextareaLogic(props as UITextareaProps, emit)
+
+// Dynamically load the template component
+const templateComponent = useTemplateComponent('UITextarea', UITextareaDefault)
+
+// Prepare props to pass to template component
+const templateProps = computed(() => ({
+	text: text.value,
+	placeholder: props.placeholder,
+	rows: props.rows,
+}))
 </script>
-<style lang="scss">
-	.UITextarea {
-		border: $input-border;
-		border-radius: $input-border-radius;
-		overflow: hidden;
-		background-color: $neutral-50;
-		textarea {
-			background-color: $neutral-50;
-			box-sizing: border-box;
-			flex-grow: 1;
-			padding: $component-gap;
-			border: none;
-			outline: none;
-			resize: vertical;
-			font-family: inherit;
-			font-size: inherit;
-		}
-	}
-</style>
+
+<template lang="pug">
+component(:is="templateComponent" v-bind="templateProps" @update:text="text = $event")
+</template>

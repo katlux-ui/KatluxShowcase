@@ -1,43 +1,28 @@
-<template lang="pug">
-	label.UICheckbox
-		input(type="checkbox" v-model="model" :value="props.value" :disabled="disabled")
-		.icon-container
-			UIIcon.icon(iconname="check")
-		span
-			slot
-</template>
-<script lang="ts" setup>
-	interface Props {
-		disabled?: boolean
-		value?: any
-	}
-	const props = withDefaults(defineProps<Props>(), {})
-	const model = defineModel()
+<script setup lang="ts">
+import { useUICheckboxLogic, UICheckboxDefaultProps, type UICheckboxProps } from './UICheckbox.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import UICheckboxDefault from '../../templates/default/UICheckbox/UICheckbox.vue'
+
+const props = defineProps(UICheckboxDefaultProps)
+const model = defineModel()
+
+// Use the logic composable
+const { isDisabled, checkboxValue } = useUICheckboxLogic(props as UICheckboxProps, model)
+
+// Dynamically load the template component
+const templateComponent = useTemplateComponent('UICheckbox', UICheckboxDefault)
+
+// Prepare props to pass to template component
+const templateProps = computed(() => ({
+	model: model.value,
+	checkboxValue: checkboxValue.value,
+	isDisabled: isDisabled.value,
+}))
 </script>
-<style lang="scss">
-	.UICheckbox {
-		display: flex;
-		gap: 5px;
-		input {
-			display: none;
-		}
-		.icon-container {
-			border: $input-border;
-			width: $box-padding;
-			height: $box-padding;
-			text-align: center;
-			line-height: $box-padding;
-			border-radius: $input-border-radius;
-			background-color: $checkbox-bg;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-		}
-		.icon {
-			display: none;
-		}
-		:checked + .icon-container > .icon {
-			display: block;
-		}
-	}
-</style>
+
+<template lang="pug">
+component(:is="templateComponent" v-bind="templateProps" @update:model="model = $event")
+	template(v-for="(_, slot) in $slots" #[slot]="scope")
+		slot(:name="slot" v-bind="scope")
+</template>

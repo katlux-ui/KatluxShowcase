@@ -1,4 +1,10 @@
+<script lang="ts" setup>
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import UIAlertDefault from '../../templates/default/UIAlert/UIAlert.vue'
+
+const templateComponent = useTemplateComponent('UIAlert', UIAlertDefault)
+</script>
+
 <template lang="pug">
+component(:is="templateComponent")
 </template>
-<script lang="ts" setup></script>
-<style lang="scss"></style>

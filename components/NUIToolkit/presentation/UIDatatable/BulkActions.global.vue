@@ -1,48 +1,37 @@
-<template lang="pug">
-	.bulk-actions
-		template(v-if="props.bulkActions.length>3")
-			UICombobox(:dataProvider="dp" v-model="selected" labelField="label" closeOnSelect :disabled="props.selectedRows.length === 0" placeholder="Select an action")
-			UIButton(@click="doAction(selected)" size="small" :disabled="props.selectedRows.length === 0 || selected == undefined") Do
-		template(v-else-if="props.bulkActions.length<=3" v-for="(action, index) in props.bulkActions")
-			UIButton(@click="doAction(action)" size="small" :disabled="props.selectedRows.length === 0") {{action.label}}
-		.info Selected {{props.selectedRows.length}} items
-</template>
+<script lang="ts" setup>
+import { useBulkActionsLogic, BulkActionsDefaultProps, type BulkActionsProps } from './BulkActions.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import BulkActionsDefault from '../../templates/default/BulkActions/BulkActions.vue'
+import type { IDatatableAction, TDataRow } from '../../services/types'
 
-<script setup lang="ts">
-	import { ref, onMounted, watch } from 'vue'
-	import type { IDatatableAction, TDataRow } from '../../services/types'
-	import { CClientSideDataProvider } from '../../services/DataProvider/CClientSideDataProvider'
-	interface Props {
-		bulkActions: IDatatableAction[]
-		selectedRows: TDataRow[]
-		selectAll: boolean
-	}
-	const props = withDefaults(defineProps<Props>(), {})
-	const selected = ref<IDatatableAction | null>(null)
-	const dp = new CClientSideDataProvider()
-	
-	watch(() => props.bulkActions, (actions) => {
-		dp.setData(actions.map((row)=>({
-			label: row.label,
-			action: row.action
-		})))
-	}, { immediate: true })
+interface Props {
+	bulkActions: IDatatableAction[]
+	selectedRows: TDataRow[]
+	selectAll: boolean
+}
+const props = withDefaults(defineProps<Props>(), {})
 
-	function doAction(action: any) {
-		const act = action as IDatatableAction
-		if (act && act.action) {
-			act.action(props.selectedRows, props.selectAll)
-		}
-	}
+const { selected, dp, doAction } = useBulkActionsLogic(props as BulkActionsProps)
+
+const templateComponent = useTemplateComponent('BulkActions', BulkActionsDefault)
+
+const templateProps = computed(() => ({
+	bulkActions: props.bulkActions,
+	selectedRows: props.selectedRows,
+	selectAll: props.selectAll,
+	selected: selected.value,
+	dp,
+	doAction
+}))
+
+const updateSelected = (val: any) => { selected.value = val }
 </script>
 
-<style lang="scss">
-	.bulk-actions {
-		display: flex;
-		gap: 10px;
-		.info {
-			display: flex;
-			align-items: center;
-		}
-	}
-</style>
+<template lang="pug">
+component(
+	:is="templateComponent" 
+	v-bind="templateProps"
+	@update:selected="updateSelected"
+)
+</template>

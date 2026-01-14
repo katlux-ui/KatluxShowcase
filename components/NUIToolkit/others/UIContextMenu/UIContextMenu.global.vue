@@ -1,4 +1,10 @@
+<script lang="ts" setup>
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import UIContextMenuDefault from '../../templates/default/UIContextMenu/UIContextMenu.vue'
+
+const templateComponent = useTemplateComponent('UIContextMenu', UIContextMenuDefault)
+</script>
+
 <template lang="pug">
+component(:is="templateComponent")
 </template>
-<script lang="ts" setup></script>
-<style lang="scss"></style>

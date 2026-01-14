@@ -1,48 +1,29 @@
-<template lang="pug">
-	label.UIRadiobox
-		input(type="radio" v-model="model" :disabled="disabled" :value)
-		.icon-container
-			UIIcon.icon(iconname="check")
-		span
-			slot
-</template>
 <script lang="ts" setup>
-	const props = defineProps({
-		label: {
-			type: String,
-		},
-		value: {
-			type: String,
-		},
-		disabled: {
-			type: Boolean,
-			default: false,
-		},
-	})
+import { useUIRadioboxLogic, UIRadioboxDefaultProps, type UIRadioboxProps } from './UIRadiobox.logic'
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { computed } from 'vue'
+import UIRadioboxDefault from '../../templates/default/UIRadiobox/UIRadiobox.vue'
 
-	const model = defineModel()
+const props = defineProps(UIRadioboxDefaultProps)
+const model = defineModel()
+
+// Use the logic composable
+const logic = useUIRadioboxLogic(props as UIRadioboxProps, model)
+
+// Dynamically load the template component
+const templateComponent = useTemplateComponent('UIRadiobox', UIRadioboxDefault)
+
+// Prepare props to pass to template component
+const templateProps = computed(() => ({
+	model: model.value,
+	label: props.label,
+	value: props.value,
+	disabled: props.disabled,
+}))
 </script>
-<style lang="scss">
-	.UIRadiobox {
-		display: flex;
-		gap: 5px;
-		input {
-			display: none;
-		}
-		.icon-container {
-			border: $input-border;
-			width: $box-padding;
-			height: $box-padding;
-			text-align: center;
-			line-height: $box-padding;
-			border-radius: $input-border-radius;
-			background-color: $checkbox-bg;
-		}
-		.icon {
-			display: none;
-		}
-		:checked + .icon-container > .icon {
-			display: block;
-		}
-	}
-</style>
+
+<template lang="pug">
+component(:is="templateComponent" v-bind="templateProps" v-model="model")
+	template(v-for="(_, slot) in $slots" #[slot]="scope")
+		slot(:name="slot" v-bind="scope")
+</template>

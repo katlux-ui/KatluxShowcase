@@ -1,4 +1,10 @@
+<script lang="ts" setup>
+import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import UITooltipDefault from '../../templates/default/UITooltip/UITooltip.vue'
+
+const templateComponent = useTemplateComponent('UITooltip', UITooltipDefault)
+</script>
+
 <template lang="pug">
+component(:is="templateComponent")
 </template>
-<script lang="ts" setup></script>
-<style lang="scss"></style>
