@@ -4,20 +4,12 @@ textarea.UITextarea.modern-textarea(v-model="text" :placeholder="placeholder" :r
 
 <script lang="ts" setup>
 // Modern template for UITextarea
-const props = defineProps<{
-	text: string
+const text = defineModel<string>('text')
+
+defineProps<{
 	placeholder: string
 	rows: number
 }>()
-
-const emit = defineEmits<{
-	(e: 'update:text', value: string): void
-}>()
-
-const text = computed({
-	get: () => props.text,
-	set: (value) => emit('update:text', value)
-})
 </script>
 
 <style lang="scss" scoped>

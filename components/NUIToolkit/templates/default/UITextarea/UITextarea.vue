@@ -1,24 +1,15 @@
 <template lang="pug">
-textarea.UITextarea(v-model="internalText" :placeholder="placeholder" :rows="rows")
+textarea.UITextarea(v-model="text" :placeholder="placeholder" :rows="rows")
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
 // Default template for UITextarea
-const props = defineProps<{
-	text: string
+const text = defineModel<string>('text')
+
+defineProps<{
 	placeholder: string
 	rows: number
 }>()
-
-const emit = defineEmits<{
-	(e: 'update:text', value: string): void
-}>()
-
-const internalText = computed({
-	get: () => props.text,
-	set: (value) => emit('update:text', value)
-})
 </script>
 
 <style lang="scss" scoped>

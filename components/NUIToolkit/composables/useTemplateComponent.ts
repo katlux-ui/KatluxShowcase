@@ -35,7 +35,7 @@ export function useTemplateComponent(
 		// Dynamically load from templates directory using path structure
 		// templates/{templateName}/{Component}/{Component}.vue
 		return defineAsyncComponent({
-			loader: () => import(`../../../../templates/${activeTemplate.value}/${componentBaseName}/${componentBaseName}.vue`)
+			loader: () => import(`../../../templates/${activeTemplate.value}/${componentBaseName}/${componentBaseName}.vue`)
 				.catch((e) => {
 					console.warn(
 						`[${componentBaseName}] Template "${activeTemplate.value}" not found, falling back to default`,

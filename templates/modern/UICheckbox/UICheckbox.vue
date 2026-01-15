@@ -1,6 +1,6 @@
 <template lang="pug">
 label.UICheckbox.modern-checkbox
-	input(type="checkbox" v-model="model" :value="checkboxValue" :disabled="isDisabled")
+	input(type="checkbox" v-model="formattedModel" :value="checkboxValue" :disabled="isDisabled")
 	.checkbox-box
 		.checkbox-checkmark
 			UIIcon.icon(iconname="check")
@@ -10,11 +10,20 @@ label.UICheckbox.modern-checkbox
 
 <script lang="ts" setup>
 // Modern template for UICheckbox
-defineProps<{
+const props = defineProps<{
 	model: any
 	checkboxValue: any
 	isDisabled: boolean
 }>()
+
+const emit = defineEmits<{
+	(e: 'update:model', value: any): void
+}>()
+
+const formattedModel = computed({
+	get: () => props.model,
+	set: (value) => emit('update:model', value)
+})
 </script>
 
 <style lang="scss" scoped>
