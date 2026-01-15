@@ -10,6 +10,11 @@ export default defineNuxtConfig({
 			extensions: ['vue'],
 			global: true
 		},
+		{
+			path: '~/components',
+			extensions: ['vue'],
+			global: true
+		},
 	],
 	plugins: [
 		'~/components/NUIToolkit/plugins/registerDirectives.ts',
