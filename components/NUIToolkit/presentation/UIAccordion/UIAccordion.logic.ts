@@ -11,32 +11,34 @@ export const UIAccordionDefaultProps = {
 }
 
 export function useUIAccordionLogic(props: UIAccordionProps) {
-	const openIndexes = ref<number[]>([])
-	const items = ref<any[]>([])
+	const openIds = ref<string[]>([])
+	const items = ref<Map<string, any>>(new Map())
 
-	function registerItem(item: any) {
-		items.value.push(item)
-		return items.value.length - 1 // index
+	function registerItem(id: string, item: any) {
+		items.value.set(id, item)
+		return () => {
+			items.value.delete(id)
+		}
 	}
 
-	function toggleItem(index: number) {
+	function toggleItem(id: string) {
 		if (props.multiOpen) {
-			if (openIndexes.value.includes(index)) {
-				openIndexes.value = openIndexes.value.filter((i) => i !== index)
+			if (openIds.value.includes(id)) {
+				openIds.value = openIds.value.filter((i) => i !== id)
 			} else {
-				openIndexes.value.push(index)
+				openIds.value.push(id)
 			}
 		} else {
-			if (openIndexes.value[0] === index) {
-				openIndexes.value = []
+			if (openIds.value[0] === id) {
+				openIds.value = []
 			} else {
-				openIndexes.value = [index]
+				openIds.value = [id]
 			}
 		}
 	}
 
-	function isOpen(index: number) {
-		return openIndexes.value.includes(index)
+	function isOpen(id: string) {
+		return openIds.value.includes(id)
 	}
 
 	provide('accordionRegister', registerItem)

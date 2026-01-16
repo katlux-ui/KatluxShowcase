@@ -19,6 +19,8 @@ import { useAppConfig } from '#app'
  * // With activeTemplate: 'my-theme' → resolves to UIButtonMyTheme
  * ```
  */
+const componentCache = new Map<string, Component>()
+
 export function useTemplateComponent(
 	componentBaseName: string,
 	defaultComponent: Component
@@ -32,19 +34,25 @@ export function useTemplateComponent(
 			return defaultComponent
 		}
 
+		const cacheKey = `${activeTemplate.value}:${componentBaseName}`
+		if (componentCache.has(cacheKey)) {
+			return componentCache.get(cacheKey)!
+		}
+
 		// Dynamically load from templates directory using path structure
 		// templates/{templateName}/{Component}/{Component}.vue
-		return defineAsyncComponent({
+		const asyncComp = defineAsyncComponent({
 			loader: () => import(`../../../templates/${activeTemplate.value}/${componentBaseName}/${componentBaseName}.vue`)
 				.catch((e) => {
 					console.warn(
 						`[${componentBaseName}] Template "${activeTemplate.value}" not found, falling back to default`,
 						e
 					)
-					// Return the default component (wrapped in a promise-like structure if needed, but defineAsyncComponent handles components directly too? 
-					// Actually the loader expects a Promise resolving to a component.
 					return Promise.resolve(defaultComponent)
 				}),
 		})
+
+		componentCache.set(cacheKey, asyncComp)
+		return asyncComp
 	})
 }

@@ -1,4 +1,4 @@
-import { inject, ref, onMounted, computed, watch, nextTick } from 'vue'
+import { inject, ref, onMounted, computed, watch, nextTick, onUnmounted } from 'vue'
 
 export interface UIAccordionItemProps {
 	title: string
@@ -16,46 +16,52 @@ export const UIAccordionItemDefaultProps = {
 }
 
 export function useUIAccordionItemLogic(props: UIAccordionItemProps) {
-	const register = inject<(item: any) => number>('accordionRegister')
-	const toggle = inject<(index: number) => void>('accordionToggle')
-	const isOpenFn = inject<(index: number) => boolean>('accordionIsOpen')
-	const index = ref<number>(-1)
+	const register = inject<(id: string, item: any) => () => void>('accordionRegister')
+	const toggle = inject<(id: string) => void>('accordionToggle')
+	const isOpenFn = inject<(id: string) => boolean>('accordionIsOpen')
+	let unregister: (() => void) | null = null
 
 	onMounted(() => {
 		if (register) {
-			index.value = register({})
-			if (props.isOpen && toggle && index.value !== -1) {
+			unregister = register(props.title, {})
+			if (props.isOpen && toggle) {
 				nextTick(() => {
-					if (!isOpenFn || !isOpenFn(index.value)) {
-						toggle(index.value)
+					if (!isOpenFn || !isOpenFn(props.title)) {
+						toggle(props.title)
 					}
 				})
 			}
 		}
 	})
 
+	onUnmounted(() => {
+		if (unregister) {
+			unregister()
+		}
+	})
+
 	watch(
 		() => props.isOpen,
 		(shouldBeOpen) => {
-			if (index.value !== -1 && toggle && isOpenFn) {
-				const currentlyOpen = isOpenFn(index.value)
+			if (toggle && isOpenFn) {
+				const currentlyOpen = isOpenFn(props.title)
 				if (shouldBeOpen && !currentlyOpen) {
-					toggle(index.value)
+					toggle(props.title)
 				} else if (!shouldBeOpen && currentlyOpen) {
-					toggle(index.value)
+					toggle(props.title)
 				}
 			}
 		}
 	)
 
 	const isOpen = computed(() => {
-		if (index.value === -1 || !isOpenFn) return !!props.isOpen
-		return isOpenFn(index.value)
+		if (!isOpenFn) return !!props.isOpen
+		return isOpenFn(props.title)
 	})
 
 	function toggleAccordion() {
-		if (toggle && index.value !== -1) {
-			toggle(index.value)
+		if (toggle) {
+			toggle(props.title)
 		}
 	}
 

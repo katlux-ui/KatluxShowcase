@@ -31,10 +31,11 @@ const resolver = useTemplateResolver()
 watch(activeTemplate, (newVal) => {
 	if (newVal && typeof newVal === 'object') {
 		const templateName = newVal.value as string
-		// Update global appConfig for useTemplateComponent reactivity
-		appConfig.nuitoolkit.activeTemplate = templateName
-		// Update resolver for consistency
-		resolver.setActiveTemplate(templateName)
+		// Only update if it's actually different to avoid redundant triggers
+		if (appConfig.nuitoolkit.activeTemplate !== templateName) {
+			appConfig.nuitoolkit.activeTemplate = templateName
+			resolver.setActiveTemplate(templateName)
+		}
 	}
 })
 </script>
