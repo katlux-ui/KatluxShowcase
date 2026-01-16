@@ -2,11 +2,23 @@
 	.layout
 		AppHeader
 		aside
-			//- Empty aside for default layout
+			UIGrid(direction="column" align="stretch")
+				UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentRoute('home/getting-started')" @click="navigateToComponent('home/getting-started')") Getting Started
+				UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentRoute('home/install')" @click="navigateToComponent('home/install')") Install
+
 		main.content
 			slot
 		AppFooter
 </template>
+<script lang="ts" setup>
+	const route = useRoute()
+	function navigateToComponent(component: string) {
+		navigateTo(`/${component}`)
+	}
+	function isCurrentRoute(routePath: string) {
+		return route.path === `/${routePath}`
+	}
+</script>
 
 <style lang="scss">
 	body {
