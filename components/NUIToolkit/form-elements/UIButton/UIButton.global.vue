@@ -1,5 +1,9 @@
 <template lang="pug">
-button.UIButton(@click="onClick" :class="[type, size]" :disabled="disabled")
+NuxtLink.UIButton(v-if="href" :to="href" @click.prevent="onClick" :class="[type, size, { disabled: disabled }]")
+	span
+		slot
+	span.loading(v-if="loading")
+button.UIButton(v-else @click="onClick" :class="[type, size]" :disabled="disabled")
 	span
 		slot
 	span.loading(v-if="loading")
@@ -31,11 +35,16 @@ button.UIButton(@click="onClick" :class="[type, size]" :disabled="disabled")
 			type: Boolean,
 			default: false,
 		},
+		href: {
+			type: String,
+			default: undefined,
+		},
 	})
 
 	const emit = defineEmits(['click'])
 
 	function onClick() {
+		if (props.disabled) return
 		emit('click')
 	}
 </script>
@@ -51,6 +60,7 @@ button.UIButton(@click="onClick" :class="[type, size]" :disabled="disabled")
 		display: flex;
 		gap: 10px;
 		align-items: center;
+		text-decoration: none;
 
 		&:disabled {
 			opacity: 0.5;

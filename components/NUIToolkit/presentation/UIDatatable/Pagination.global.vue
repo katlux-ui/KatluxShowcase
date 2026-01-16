@@ -3,11 +3,11 @@
 		ul
 			// Previous button
 			li(v-if="showPrevButton")
-				UIButton(@click="goToPrev" size="small" variant="outline") ‹
+				UIButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline") ‹
 			
 			// First page button
 			li(v-if="showFirstEllipsis")
-				UIButton(@click="goToFirst" size="small" variant="outline") 1
+				UIButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline") 1
 			
 			// First ellipsis
 			li(v-if="showFirstEllipsis")
@@ -15,7 +15,7 @@
 			
 			// Visible page numbers
 			li(v-for="item in visiblePages" :key="item")
-				UIButton(@click="pageClicked(item)", :class="{'light': item==dp.currentPage.value}" size="small") {{item}}
+				UIButton(@click="pageClicked(item)" :href="getPageHref(item)" :class="{'light': item==dp.currentPage.value}" size="small") {{item}}
 			
 			// Last ellipsis
 			li(v-if="showLastEllipsis")
@@ -23,11 +23,11 @@
 			
 			// Last page button
 			li(v-if="showLastEllipsis")
-				UIButton(@click="goToLast" size="small" variant="outline") {{totalPages}}
+				UIButton(@click="goToLast" :href="getPageHref(totalPages)" size="small" variant="outline") {{totalPages}}
 			
 			// Next button
 			li(v-if="showNextButton")
-				UIButton(@click="goToNext" size="small" variant="outline") ›
+				UIButton(@click="goToNext" :href="getPageHref(dp.currentPage.value + 1)" size="small" variant="outline") ›
 </template>
 
 <script setup lang="ts">
@@ -38,10 +38,23 @@
 	}
 	const props = withDefaults(defineProps<Props>(), {})
 	const dp = props.dataProvider
+	const route = useRoute()
+	
 	const totalPages = computed(() =>
 		Math.ceil(dp.rowCount.value / dp.pageSize.value)
 	)
 	const maxVisiblePages = 10
+
+	// Generate href for SEO when urlPageParam is set
+	const getPageHref = (page: number): string | undefined => {
+		if (!dp.urlPageParam.value) return undefined
+		
+		const query = { ...route.query, [dp.urlPageParam.value]: page.toString() }
+		const queryString = Object.entries(query)
+			.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value as string)}`)
+			.join('&')
+		return `${route.path}?${queryString}`
+	}
 
 	const visiblePages = computed(() => {
 		if (totalPages.value <= maxVisiblePages) {

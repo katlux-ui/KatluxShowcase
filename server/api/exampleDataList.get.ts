@@ -3,6 +3,7 @@ import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLog
 import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
 import { CSessionCache } from '~/components/NUIToolkit/services/CacheProvider/CSessionCache';
+import { createHash } from 'node:crypto'
 
 const { evaluateFilter } = useFilterLogic()
 const { sortData } = useSortLogic()
@@ -235,92 +236,103 @@ const _generateRows = (size: number = 1000) => {
 globalStorage.datatable = _generateRows(1000);
 
 export default defineEventHandler(async (event) => {
-	// Add random delay between 3-10 seconds to test parallel data binding
-	//const delay = Math.floor(Math.random() * 3000) + 1000 // 3000-10000ms
 	const query = getQuery(event)
 	const cacheProvider = CSessionCache.getInstance()
 	const cacheKey = '/api/exampleDataList' + JSON.stringify(query)
+
+	let resultData: any = null
+
 	if (cacheProvider) {
 		const cacheData = await cacheProvider.get(cacheKey, event)
 		if (cacheData) {
 			console.log(`[API] exampleDataList.get - Returning cached data`)
-			return cacheData
+			resultData = cacheData
 		}
 	}
 
+	if (!resultData) {
+		const delay = 4000
+		await new Promise(resolve => setTimeout(resolve, delay))
+		console.log(`[API] exampleDataList.get - Processing request after ${delay}ms delay`)
 
-	const delay = 4000
-	await new Promise(resolve => setTimeout(resolve, delay))
-	console.log(`[API] exampleDataList.get - Processing request after ${delay}ms delay`)
+		// Parse optional parameters
+		const pageNumber = query.pageNumber
+			? parseInt(query.pageNumber as string, 10)
+			: undefined
+		const pageSize = query.pageSize
+			? parseInt(query.pageSize as string, 10)
+			: undefined
+		const filter = query.filter
+			? JSON.parse(query.filter as string) as IDataFilter
+			: undefined
+		const sortList = query.sortList
+			? (typeof query.sortList === 'string'
+				? [JSON.parse(query.sortList)].flat() as IDataSort[]
+				: Array.isArray(query.sortList)
+					? query.sortList.map((item) =>
+						typeof item === 'string'
+							? JSON.parse(item) as IDataSort
+							: item as IDataSort
+					)
+					: undefined)
+			: undefined
 
+		const allData = globalStorage.datatable
 
-	console.log("query: " + JSON.stringify(query))
-	// Parse optional parameters
-	const pageNumber = query.pageNumber
-		? parseInt(query.pageNumber as string, 10)
-		: undefined
-	const pageSize = query.pageSize
-		? parseInt(query.pageSize as string, 10)
-		: undefined
-	const filter = query.filter
-		? JSON.parse(query.filter as string) as IDataFilter
-		: undefined
-	const sortList = query.sortList
-		? (typeof query.sortList === 'string'
-			? [JSON.parse(query.sortList)].flat() as IDataSort[]
-			: Array.isArray(query.sortList)
-				? query.sortList.map((item) =>
-					typeof item === 'string'
-						? JSON.parse(item) as IDataSort
-						: item as IDataSort
-				)
-				: undefined)
-		: undefined
-	// Always read from globalStorage to get the latest data
-	const allData = globalStorage.datatable
+		if (!allData) {
+			throw createError({
+				statusCode: 500,
+				statusMessage: 'Failed to fetch data'
+			})
+		}
 
-	if (!allData) {
-		throw createError({
-			statusCode: 500,
-			statusMessage: 'Failed to fetch data'
-		})
+		// Apply filter
+		let filteredData: TDataRow[]
+		if (filter === undefined) filteredData = allData
+		else
+			filteredData = allData.filter((row: TDataRow) => {
+				return evaluateFilter(filter as IDataFilter, row)
+			})
+
+		// Apply sort
+		if (sortList !== undefined && sortList.length > 0) {
+			filteredData = sortData(sortList, filteredData)
+		}
+
+		// Apply pagination / Final result construction
+		if (pageNumber === undefined || pageSize === undefined) {
+			resultData = {
+				rows: allData,
+				rowCount: filteredData.length,
+			} as IDataResult
+		} else {
+			const startIndex = (pageNumber - 1) * pageSize
+			const endIndex = startIndex + pageSize
+			resultData = {
+				rows: filteredData.slice(startIndex, endIndex),
+				rowCount: filteredData.length,
+			} as IDataResult
+		}
+
+		if (cacheProvider) {
+			await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		}
 	}
 
-	// Apply filter
-	let filteredData: TDataRow[]
-	if (filter === undefined) filteredData = allData
-	else
-		filteredData = allData.filter((row: TDataRow) => {
-			return evaluateFilter(filter as IDataFilter, row)
-		})
+	// 304 Logic
+	// Generate ETag by hashing the result data
+	const etag = createHash('md5').update(JSON.stringify(resultData)).digest('hex')
 
+	setResponseHeader(event, 'ETag', etag)
+	setResponseHeader(event, 'Cache-Control', 'no-cache')
 
-	// Apply sort
-	if (sortList !== undefined && sortList.length > 0) {
-		filteredData = sortData(sortList, filteredData)
+	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
+	if (ifNoneMatch === etag) {
+		console.log(`[API] exampleDataList.get - Returning 304 Not Modified (ETag: ${etag})`)
+		setResponseStatus(event, 304)
+		return ""
 	}
 
-
-	// If no pagination parameters provided, return all data
-	if (pageNumber === undefined || pageSize === undefined) {
-		return {
-			rows: allData,
-			rowCount: filteredData.length,
-		} as IDataResult
-	}
-
-
-	// Apply pagination
-	const startIndex = (pageNumber - 1) * pageSize
-	const endIndex = startIndex + pageSize
-	const resultData: IDataResult = {
-		rows: filteredData.slice(startIndex, endIndex),
-		rowCount: filteredData.length,
-	}
-	console.log("resultData: ", resultData)
-	if (cacheProvider) {
-		await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
-	}
 	return resultData
 })
 

@@ -109,35 +109,30 @@
 	}
 
 	const testRegisterExecute = async () => {
-		// Register requests one by one - each promise can be used elsewhere
-		// Requests execute automatically as soon as they are registered
-		const promise1 = RequestProvider.registerAndExecute(() =>
-			provider1.registerRequest<{ title: string }>(TEST_API + '1', {
-				cacheStrategy: ECacheStrategy.Memory,
-				lifetime: 10000,
-				key: 'register-test-1',
-			})
-		)
+		// Register requests - they execute automatically via executeAll() internally
+		const promise1 = provider1.registerRequest<{ title: string }>(TEST_API + '1', {
+			cacheStrategy: ECacheStrategy.Memory,
+			lifetime: 10000,
+			key: 'register-test-1',
+		})
 
-		const promise2 = RequestProvider.registerAndExecute(() =>
-			provider2.registerRequest<{ title: string }>(TEST_API + '2', {
-				cacheStrategy: ECacheStrategy.Memory,
-				lifetime: 10000,
-				key: 'register-test-2',
-			})
-		)
+		const promise2 = provider2.registerRequest<{ title: string }>(TEST_API + '2', {
+			cacheStrategy: ECacheStrategy.Memory,
+			lifetime: 10000,
+			key: 'register-test-2',
+		})
 
-		const promise3 = RequestProvider.registerAndExecute(() =>
-			provider3.registerRequest<{ title: string }>(TEST_API + '3', {
-				cacheStrategy: ECacheStrategy.Memory,
-				lifetime: 10000,
-				key: 'register-test-3',
-			})
-		)
+		const promise3 = provider3.registerRequest<{ title: string }>(TEST_API + '3', {
+			cacheStrategy: ECacheStrategy.Memory,
+			lifetime: 10000,
+			key: 'register-test-3',
+		})
 
-		registerResult1.value = `${await promise1} (${new Date().toLocaleTimeString()})`
-		registerResult2.value = `${await promise2} (${new Date().toLocaleTimeString()})`
-		registerResult3.value = `${await promise3} (${new Date().toLocaleTimeString()})`
+		const [result1, result2, result3] = await Promise.all([promise1, promise2, promise3])
+		
+		registerResult1.value = `${result1.title} (${new Date().toLocaleTimeString()})`
+		registerResult2.value = `${result2.title} (${new Date().toLocaleTimeString()})`
+		registerResult3.value = `${result3.title} (${new Date().toLocaleTimeString()})`
 	}
 
 	const clearResults = () => {
