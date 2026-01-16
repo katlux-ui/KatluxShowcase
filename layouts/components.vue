@@ -5,41 +5,41 @@
 			UIAccordion
 				UIAccordionItem(title="Form Elements" :isOpen="isFormElementsOpen")
 					UIGrid(direction="column" align="stretch")
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/button')" @click="navigateToComponent('form-elements/button')") Button
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/checkbox')" @click="navigateToComponent('form-elements/checkbox')") Checkbox
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/radiobox')" @click="navigateToComponent('form-elements/radiobox')") Radiobox
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/textbox')" @click="navigateToComponent('form-elements/textbox')") Textbox
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/textarea')" @click="navigateToComponent('form-elements/textarea')") Textarea
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/combobox')" @click="navigateToComponent('form-elements/combobox')") Combobox
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/rangeslider')" @click="navigateToComponent('form-elements/rangeslider')") RangeSlider
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/masktextbox')" @click="navigateToComponent('form-elements/masktextbox')") MaskTextbox
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/datetimepicker')" @click="navigateToComponent('form-elements/datetimepicker')") DatetimePicker
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/three')" @click="navigateToComponent('form-elements/three')") Three
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/searchtree')" @click="navigateToComponent('form-elements/searchtree')") Searchtree
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/searchtreedropdown')" @click="navigateToComponent('form-elements/searchtreedropdown')") Searchtreedropdown
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/button')" @click="navigateToComponent('form-elements/button')" isLink=true) Button
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/checkbox')" @click="navigateToComponent('form-elements/checkbox')" isLink=true) Checkbox
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/radiobox')" @click="navigateToComponent('form-elements/radiobox')" isLink=true) Radiobox
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/textbox')" @click="navigateToComponent('form-elements/textbox')" isLink=true) Textbox
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/textarea')" @click="navigateToComponent('form-elements/textarea')" isLink=true) Textarea
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/combobox')" @click="navigateToComponent('form-elements/combobox')" isLink=true) Combobox
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/rangeslider')" @click="navigateToComponent('form-elements/rangeslider')" isLink=true) RangeSlider
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/masktextbox')" @click="navigateToComponent('form-elements/masktextbox')" isLink=true) MaskTextbox
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/datetimepicker')" @click="navigateToComponent('form-elements/datetimepicker')" isLink=true) DatetimePicker
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/three')" @click="navigateToComponent('form-elements/three')" isLink=true) Three
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/searchtree')" @click="navigateToComponent('form-elements/searchtree')" isLink=true) Searchtree
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('form-elements/searchtreedropdown')" @click="navigateToComponent('form-elements/searchtreedropdown')" isLink=true) Searchtreedropdown
 				UIAccordionItem(title="Presentation" :isOpen="isPresentationOpen")
 					UIGrid(direction="column" align="stretch")
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/calendar')" @click="navigateToComponent('presentation/calendar')") Calendar
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/modal')" @click="navigateToComponent('presentation/modal')") Modal
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/datatable')" @click="navigateToComponent('presentation/datatable')") Datatable
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/dataIterator')" @click="navigateToComponent('presentation/dataIterator')") DataIterator
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/tabs')" @click="navigateToComponent('presentation/tabs')") Tabs
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/panel')" @click="navigateToComponent('presentation/panel')") Panel
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/dropdown')" @click="navigateToComponent('presentation/dropdown')") Dropdown
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/grid')" @click="navigateToComponent('presentation/grid')") Grid
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/accordion')" @click="navigateToComponent('presentation/accordion')") Accordion
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/alert')" @click="navigateToComponent('presentation/alert')") Alert
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/calendar')" @click="navigateToComponent('presentation/calendar')" isLink=true) Calendar
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/modal')" @click="navigateToComponent('presentation/modal')" isLink=true) Modal
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/datatable')" @click="navigateToComponent('presentation/datatable')" isLink=true) Datatable
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/dataIterator')" @click="navigateToComponent('presentation/dataIterator')" isLink=true) DataIterator
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/tabs')" @click="navigateToComponent('presentation/tabs')" isLink=true) Tabs
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/panel')" @click="navigateToComponent('presentation/panel')" isLink=true) Panel
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/dropdown')" @click="navigateToComponent('presentation/dropdown')" isLink=true) Dropdown
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/grid')" @click="navigateToComponent('presentation/grid')" isLink=true) Grid
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/accordion')" @click="navigateToComponent('presentation/accordion')" isLink=true) Accordion
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('presentation/alert')" @click="navigateToComponent('presentation/alert')" isLink=true) Alert
 				UIAccordionItem(title="Others" :isOpen="isOthersOpen")
 					UIGrid(direction="column" align="stretch")
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/contextmenu')" @click="navigateToComponent('others/contextmenu')") ContextMenu
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/icon')" @click="navigateToComponent('others/icon')") Icon
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/tooltip')" @click="navigateToComponent('others/tooltip')") Tooltip
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/request-provider')" @click="navigateToComponent('others/request-provider')") RequestProvider
-						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/cacheviewer')" @click="navigateToComponent('others/cacheviewer')") CacheViewer
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/contextmenu')" @click="navigateToComponent('others/contextmenu')" isLink=true) ContextMenu
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/icon')" @click="navigateToComponent('others/icon')" isLink=true) Icon
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/tooltip')" @click="navigateToComponent('others/tooltip')" isLink=true) Tooltip
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/request-provider')" @click="navigateToComponent('others/request-provider')" isLink=true) RequestProvider
+						UIButton(size="small" type="primary" :disabled="isCurrentRoute('others/cacheviewer')" @click="navigateToComponent('others/cacheviewer')" isLink=true) CacheViewer
 				UIAccordionItem(title="Directives" :isOpen="isDirectivesOpen")
 					UIGrid(direction="column" align="stretch")
-						UIButton(size="small" type="primary" :disabled="isCurrentDirective('validation/')" @click="navigateToDirective('validation/')") Validation
-						UIButton(size="small" type="primary" :disabled="isCurrentDirective('click-outside/')" @click="navigateToDirective('click-outside/')") Click Outside
+						UIButton(size="small" type="primary" :disabled="isCurrentDirective('validation/')" @click="navigateToDirective('validation/')" isLink=true) Validation
+						UIButton(size="small" type="primary" :disabled="isCurrentDirective('click-outside/')" @click="navigateToDirective('click-outside/')" isLink=true) Click Outside
 		main.content
 			slot
 		AppFooter
