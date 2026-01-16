@@ -28,6 +28,25 @@ templateDP.setData(templateList)
 
 const resolver = useTemplateResolver()
 
+import { CacheProviderFactory } from '../components/NUIToolkit/services/CacheProvider/CacheProviderFactory'
+import { ECacheStrategy } from '../components/NUIToolkit/services/types'
+
+const cache = CacheProviderFactory.getProvider(ECacheStrategy.LocalStorage)
+
+onMounted(async () => {
+	if (cache) {
+		const storedTemplate = await cache.get<string>('activeTemplate')
+		if (storedTemplate) {
+			const found = templateList.find(t => t.value === storedTemplate)
+			if (found) {
+				activeTemplate.value = found
+				appConfig.nuitoolkit.activeTemplate = storedTemplate
+				resolver.setActiveTemplate(storedTemplate)
+			}
+		}
+	}
+})
+
 watch(activeTemplate, (newVal) => {
 	if (newVal && typeof newVal === 'object') {
 		const templateName = newVal.value as string
@@ -35,6 +54,11 @@ watch(activeTemplate, (newVal) => {
 		if (appConfig.nuitoolkit.activeTemplate !== templateName) {
 			appConfig.nuitoolkit.activeTemplate = templateName
 			resolver.setActiveTemplate(templateName)
+
+			if (cache) {
+				const dayInMs = 24 * 60 * 60 * 1000
+				cache.set('activeTemplate', templateName, 30 * dayInMs)
+			}
 		}
 	}
 })
