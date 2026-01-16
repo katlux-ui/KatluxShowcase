@@ -9,5 +9,6 @@ footer.app-footer
 		padding: 10px;
 		text-align: center;
 		color: $font-color-light;
+		box-sizing: border-box;
 	}
 </style>
