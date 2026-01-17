@@ -11,8 +11,8 @@ export const UIDatatableDefaultProps = {
 }
 
 export function useUIDatatableLogic(props: UIDatatableProps) {
-	const selectedRows = ref<any[]>([])
-	const selectAll = ref(false)
+	const selectedRows = props.dataProvider.selectedRows
+	const selectAll = props.dataProvider.selectAll
 
 	watch(selectAll, (newVal) => {
 		if (newVal === false) {

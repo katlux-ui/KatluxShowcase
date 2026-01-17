@@ -15,6 +15,8 @@ export abstract class ADataProvider {
 	deduplicate: Ref<Boolean> = ref(true)
 	nuxtApp: any = null
 	urlPageParam: Ref<string> = ref('')
+	selectedRows: Ref<any[]> = ref([])
+	selectAll: Ref<boolean> = ref(false)
 
 	constructor(options?: IDataProviderOptions) {
 		if (options?.nuxtApp) {

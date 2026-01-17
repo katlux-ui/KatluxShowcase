@@ -8,8 +8,8 @@ export interface UIDataIteratorProps {
 export const UIDataIteratorDefaultProps = {}
 
 export function useUIDataIteratorLogic(props: UIDataIteratorProps) {
-	const selectedRows = ref<any[]>([])
-	const selectAll = ref(false)
+	const selectedRows = props.dataProvider.selectedRows
+	const selectAll = props.dataProvider.selectAll
 
 	watch(selectAll, (newVal) => {
 		if (newVal === false) {
