@@ -1,8 +1,8 @@
 <script lang="ts" setup>
-import { usePaginationLogic, PaginationDefaultProps, type PaginationProps } from './Pagination.logic'
+import { useUIPaginationLogic, UIPaginationDefaultProps, type UIPaginationProps } from './UIPagination.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import PaginationDefault from '../../templates/default/Pagination/Pagination.vue'
+import UIPaginationDefault from '../../templates/default/UIPagination/UIPagination.vue'
 import { ADataProvider } from '../../services/DataProvider/ADataProvider'
 
 interface Props {
@@ -24,9 +24,9 @@ const {
 	goToNext,
 	goToFirst,
 	goToLast
-} = usePaginationLogic(props as PaginationProps)
+} = useUIPaginationLogic(props as UIPaginationProps)
 
-const templateComponent = useTemplateComponent('Pagination', PaginationDefault)
+const templateComponent = useTemplateComponent('UIPagination', UIPaginationDefault)
 
 const templateProps = computed(() => ({
 	dp,

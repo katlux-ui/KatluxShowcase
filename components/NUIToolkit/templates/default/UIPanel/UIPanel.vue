@@ -33,7 +33,7 @@ const props = defineProps<{
 	}
 	&--content {
 		padding: $box-padding;
-		//overflow-y: auto; It causes Datatable bulk action combobox to overflow UIPanel
+		//overflow-y: auto; It causes UIDatatable bulk action combobox to overflow UIPanel
 		&.flex-content {
 			flex-grow: 1;
 		}

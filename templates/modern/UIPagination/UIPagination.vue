@@ -1,5 +1,5 @@
 <template lang="pug">
-.pagination-modern(v-if="totalPages > 1")
+.ui-pagination-modern(v-if="totalPages > 1")
     ul.pagination-list
         li
             UIButton.nav-btn(
@@ -71,7 +71,7 @@ defineProps<{
 </script>
 
 <style lang="scss" scoped>
-.pagination-modern {
+.ui-pagination-modern {
     display: flex;
     justify-content: flex-end;
     font-family: inherit;

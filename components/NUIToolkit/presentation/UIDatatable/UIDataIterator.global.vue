@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import { useDataIteratorLogic, DataIteratorDefaultProps, type DataIteratorProps } from './DataIterator.logic'
+import { useUIDataIteratorLogic, UIDataIteratorDefaultProps, type UIDataIteratorProps } from './UIDataIterator.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import DataIteratorDefault from '../../templates/default/DataIterator/DataIterator.vue'
+import UIDataIteratorDefault from '../../templates/default/UIDataIterator/UIDataIterator.vue'
 import { ADataProvider } from '../../services/DataProvider/ADataProvider'
-import type { IDatatableAction } from '../../services/types'
+import type { IUIDatatableAction } from '../../services/types'
 
 interface Props {
 	dataProvider: ADataProvider
 	visibleFields?: Array<string> | null
-	rowActions?: IDatatableAction[]
-	bulkActions?: IDatatableAction[]
+	rowActions?: IUIDatatableAction[]
+	bulkActions?: IUIDatatableAction[]
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -18,9 +18,9 @@ const props = withDefaults(defineProps<Props>(), {
 	bulkActions: () => [],
 })
 
-const { selectedRows, selectAll } = useDataIteratorLogic(props as DataIteratorProps)
+const { selectedRows, selectAll } = useUIDataIteratorLogic(props as UIDataIteratorProps)
 
-const templateComponent = useTemplateComponent('DataIterator', DataIteratorDefault)
+const templateComponent = useTemplateComponent('UIDataIterator', UIDataIteratorDefault)
 
 const templateProps = computed(() => ({
 	dataProvider: props.dataProvider,

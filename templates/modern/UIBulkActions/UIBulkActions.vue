@@ -1,5 +1,5 @@
 <template lang="pug">
-.bulk-actions-modern
+.ui-bulk-actions-modern
 	.actions-wrapper
 		//- Display actions as buttons if few, or dropdown if many
 		template(v-if="bulkActions.length > 3")
@@ -30,7 +30,7 @@
 
 <script setup lang="ts">
 import { CClientSideDataProvider } from '../../../components/NUIToolkit/services/DataProvider/CClientSideDataProvider'
-import type { IDatatableAction } from '../../../components/NUIToolkit/services/types'
+import type { IUIDatatableAction } from '../../../components/NUIToolkit/services/types'
 // Explicitly importing UIButton/UICombobox might be needed if not auto-imported, 
 // but usually in Nuxt they are. Assuming auto-imports for global components.
 
@@ -38,7 +38,7 @@ import type { IDatatableAction } from '../../../components/NUIToolkit/services/t
 const selected = defineModel<any>('selected')
 
 defineProps<{
-	bulkActions: IDatatableAction[]
+	bulkActions: IUIDatatableAction[]
 	selectedRows: any[]
 	selectAll: boolean
 	dp: CClientSideDataProvider
@@ -47,7 +47,7 @@ defineProps<{
 </script>
 
 <style lang="scss" scoped>
-.bulk-actions-modern {
+.ui-bulk-actions-modern {
 	display: flex;
 	align-items: center;
 

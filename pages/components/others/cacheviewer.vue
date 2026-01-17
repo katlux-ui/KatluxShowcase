@@ -3,7 +3,7 @@ UIGrid(:flex-child="true")
 	UIPanel
 		template(#header)
 			span Application Cache Viewer
-		Datatable(:dataProvider="dataProvider" :visibleFields="['key', 'type', 'strategy', 'lifetime']" :rowActions="rowActions")
+		UIDatatable(:dataProvider="dataProvider" :visibleFields="['key', 'type', 'strategy', 'lifetime']" :rowActions="rowActions")
 	UIModal(ref="modalRef")
 		template(#header)
 			span Cache Data
@@ -24,7 +24,7 @@ import { ref, onMounted } from 'vue'
 import { useNuxtApp } from '#app'
 import { CacheProviderFactory } from '~/components/NUIToolkit/services/CacheProvider/CacheProviderFactory'
 import { ECacheStrategy, type TDataRow } from '~/components/NUIToolkit/services/types'
-import Datatable from '~/components/NUIToolkit/presentation/UIDatatable/Datatable.global.vue'
+import UIDatatable from '~/components/NUIToolkit/presentation/UIDatatable/UIDatatable.global.vue'
 
 import { CClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CClientSideDataProvider'
 import { RequestProvider } from '~/components/NUIToolkit/services/RequestProvider/RequestProvider'

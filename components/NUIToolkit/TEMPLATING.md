@@ -200,5 +200,5 @@ Note: You may need to refresh the page for changes to take effect.
 More components will be made templateable soon! The same pattern will apply to:
 - UICheckbox
 - UITextbox
-- UIDatatable
+- UIDatatable, UIBulkActions, UIDataIterator, UIPagination
 - And more...

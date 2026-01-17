@@ -8,7 +8,7 @@ UIGrid(:flex-child="true")
 	UIPanel
 		template(#header)
 			h3 Datatable with client side data provider and name&email filter
-		Datatable(
+		UIDatatable(
 			:dataProvider="clientSideDataProvider"
 			:visibleFields="visibleFields"
 			:rowActions="rowActions"
@@ -17,7 +17,7 @@ UIGrid(:flex-child="true")
 	UIPanel
 		template(#header)
 			h3 Datatable with server side data provider without bulkActions nor rowActions
-		Datatable(
+		UIDatatable(
 			:dataProvider="serverSideDataProvider"
 			:visibleFields="visibleFields"
 		)

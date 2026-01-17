@@ -1,5 +1,5 @@
 <template lang="pug">
-.bulk-actions
+.ui-bulk-actions
 	template(v-if="props.bulkActions.length>3")
 		UICombobox(:dataProvider="dp" v-model="internalSelected" labelField="label" closeOnSelect :disabled="props.selectedRows.length === 0" placeholder="Select an action")
 		UIButton(@click="doAction(internalSelected)" size="small" :disabled="props.selectedRows.length === 0 || internalSelected == undefined") Do
@@ -11,10 +11,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { CClientSideDataProvider } from '../../../services/DataProvider/CClientSideDataProvider'
-import type { IDatatableAction } from '../../../services/types'
+import type { IUIDatatableAction } from '../../../services/types'
 
 const props = defineProps<{
-	bulkActions: IDatatableAction[]
+	bulkActions: IUIDatatableAction[]
 	selectedRows: any[]
 	selectAll: boolean
 	selected: any
@@ -34,7 +34,7 @@ const internalSelected = computed({
 </script>
 
 <style lang="scss" scoped>
-.bulk-actions {
+.ui-bulk-actions {
 	display: flex;
 	gap: 10px;
 	.info {

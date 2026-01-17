@@ -1,5 +1,5 @@
 <template lang="pug">
-.pagination(v-if="totalPages > 1") 
+.ui-pagination(v-if="totalPages > 1") 
 	ul
 		li(v-if="showPrevButton")
 			UIButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline") ‹
@@ -44,7 +44,7 @@ const props = defineProps<{
 </script>
 
 <style lang="scss" scoped>
-.pagination {
+.ui-pagination {
 	text-align: right;
 	ul {
 		list-style-type: none;

@@ -1,17 +1,17 @@
 import { ref, watch } from 'vue'
-import type { IDatatableAction, TDataRow } from '../../services/types'
+import type { IUIDatatableAction, TDataRow } from '../../services/types'
 import { CClientSideDataProvider } from '../../services/DataProvider/CClientSideDataProvider'
 
-export interface BulkActionsProps {
-	bulkActions: IDatatableAction[]
+export interface UIBulkActionsProps {
+	bulkActions: IUIDatatableAction[]
 	selectedRows: TDataRow[]
 	selectAll: boolean
 }
 
-export const BulkActionsDefaultProps = {}
+export const UIBulkActionsDefaultProps = {}
 
-export function useBulkActionsLogic(props: BulkActionsProps) {
-	const selected = ref<IDatatableAction | null>(null)
+export function useUIBulkActionsLogic(props: UIBulkActionsProps) {
+	const selected = ref<IUIDatatableAction | null>(null)
 	const dp = new CClientSideDataProvider()
 
 	watch(() => props.bulkActions, (actions) => {
@@ -22,7 +22,7 @@ export function useBulkActionsLogic(props: BulkActionsProps) {
 	}, { immediate: true })
 
 	function doAction(action: any) {
-		const act = action as IDatatableAction
+		const act = action as IUIDatatableAction
 		if (act && act.action) {
 			act.action(props.selectedRows, props.selectAll)
 		}

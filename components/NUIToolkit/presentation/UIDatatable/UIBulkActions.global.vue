@@ -1,20 +1,20 @@
 <script lang="ts" setup>
-import { useBulkActionsLogic, BulkActionsDefaultProps, type BulkActionsProps } from './BulkActions.logic'
+import { useUIBulkActionsLogic, UIBulkActionsDefaultProps, type UIBulkActionsProps } from './UIBulkActions.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import BulkActionsDefault from '../../templates/default/BulkActions/BulkActions.vue'
-import type { IDatatableAction, TDataRow } from '../../services/types'
+import UIBulkActionsDefault from '../../templates/default/UIBulkActions/UIBulkActions.vue'
+import type { IUIDatatableAction, TDataRow } from '../../services/types'
 
 interface Props {
-	bulkActions: IDatatableAction[]
+	bulkActions: IUIDatatableAction[]
 	selectedRows: TDataRow[]
 	selectAll: boolean
 }
 const props = withDefaults(defineProps<Props>(), {})
 
-const { selected, dp, doAction } = useBulkActionsLogic(props as BulkActionsProps)
+const { selected, dp, doAction } = useUIBulkActionsLogic(props as UIBulkActionsProps)
 
-const templateComponent = useTemplateComponent('BulkActions', BulkActionsDefault)
+const templateComponent = useTemplateComponent('UIBulkActions', UIBulkActionsDefault)
 
 const templateProps = computed(() => ({
 	bulkActions: props.bulkActions,

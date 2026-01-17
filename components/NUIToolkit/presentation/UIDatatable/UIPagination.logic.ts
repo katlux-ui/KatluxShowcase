@@ -2,13 +2,13 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ADataProvider } from '../../services/DataProvider/ADataProvider'
 
-export interface PaginationProps {
+export interface UIPaginationProps {
 	dataProvider: ADataProvider
 }
 
-export const PaginationDefaultProps = {}
+export const UIPaginationDefaultProps = {}
 
-export function usePaginationLogic(props: PaginationProps) {
+export function useUIPaginationLogic(props: UIPaginationProps) {
 	const dp = props.dataProvider
 	const route = useRoute()
 

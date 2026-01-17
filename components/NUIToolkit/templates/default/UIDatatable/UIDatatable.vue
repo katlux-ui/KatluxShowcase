@@ -1,5 +1,5 @@
 <template lang="pug">
-.datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
+.ui-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
 	UIGrid(:flex-child="true")
 		.datatable-container
 			div(v-if="props.dataProvider.loading.value") loading...
@@ -19,23 +19,23 @@
 						td.rowAction(v-if="props.rowActions && props.rowActions.length>0") 
 							UIButton(v-for="rowAction in props.rowActions" :key="rowAction.label" size="small" @click="rowAction.action(row)") {{rowAction.label}} 
 		.footer
-			BulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length>0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
-			Pagination.pagination(:dataProvider="props.dataProvider") 
+			UIBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length>0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
+			UIPagination.pagination(:dataProvider="props.dataProvider") 
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ADataProvider } from '../../../services/DataProvider/ADataProvider'
-import type { IDatatableAction } from '../../../services/types'
+import type { IUIDatatableAction } from '../../../services/types'
 // Import global components to be used in template
-import BulkActions from '../../../presentation/UIDatatable/BulkActions.global.vue'
-import Pagination from '../../../presentation/UIDatatable/Pagination.global.vue'
+import UIBulkActions from '../../../presentation/UIDatatable/UIBulkActions.global.vue'
+import UIPagination from '../../../presentation/UIDatatable/UIPagination.global.vue'
 
 const props = defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
-	rowActions: Array<IDatatableAction>
-	bulkActions: Array<IDatatableAction>
+	rowActions: Array<IUIDatatableAction>
+	bulkActions: Array<IUIDatatableAction>
 	selectedRows: any[]
 	selectAll: boolean
 }>()
@@ -58,7 +58,7 @@ const selectAll = computed({
 </script>
 
 <style lang="scss" scoped>
-.datatable {
+.ui-datatable {
 	--page-height: 40px;
 	width: 100%;
 	.datatable-container {

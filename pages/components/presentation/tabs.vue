@@ -13,7 +13,7 @@
 	UIGrid(direction="column" align="stretch")
 		UITabs
 			UITabItem(title="Datatable" :isOpen="true")
-				Datatable(
+				UIDatatable(
 					:dataProvider="serverSideDataProvider"
 					:visibleFields="visibleFields"
 					:rowActions="rowActions"

@@ -1,10 +1,10 @@
 <template lang="pug">
-.datatable.modern-datatable(:style="{ '--page-size': dataProvider?.pageSize?.value || 10 }")
+.ui-datatable.modern-datatable(:style="{ '--page-size': dataProvider?.pageSize?.value || 10 }")
 	.header(v-if="bulkActions && bulkActions.length > 0 && selectedRows.length > 0")
 		.selected-count {{ selectedRows.length }} items selected
-		BulkActions.bulk-actions(:bulkActions="bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
+		UIBulkActions.bulk-actions(:bulkActions="bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
 	
-	.datatable-wrapper
+	.ui-datatable-wrapper
 		.loading-overlay(v-if="dataProvider.loading.value")
 			.spinner
 		
@@ -32,14 +32,14 @@
 							) {{ rowAction.label }}
 
 	.footer
-		Pagination.pagination(:dataProvider="dataProvider")
+		UIPagination.pagination(:dataProvider="dataProvider")
 </template>
 
 <script setup lang="ts">
 import { ADataProvider } from '../../../components/NUIToolkit/services/DataProvider/ADataProvider'
-import type { IDatatableAction } from '../../../components/NUIToolkit/services/types'
-import BulkActions from '../../../components/NUIToolkit/presentation/UIDatatable/BulkActions.global.vue'
-import Pagination from '../../../components/NUIToolkit/presentation/UIDatatable/Pagination.global.vue'
+import type { IUIDatatableAction } from '../../../components/NUIToolkit/services/types'
+import UIBulkActions from '../../../components/NUIToolkit/presentation/UIDatatable/UIBulkActions.global.vue'
+import UIPagination from '../../../components/NUIToolkit/presentation/UIDatatable/UIPagination.global.vue'
 
 // Define models using Vue 3.5 defineModel
 const selectedRows = defineModel<any[]>('selectedRows', { default: [] })
@@ -48,8 +48,8 @@ const selectAll = defineModel<boolean>('selectAll', { default: false })
 defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
-	rowActions: Array<IDatatableAction>
-	bulkActions: Array<IDatatableAction>
+	rowActions: Array<IUIDatatableAction>
+	bulkActions: Array<IUIDatatableAction>
 }>()
 </script>
 
@@ -77,7 +77,7 @@ defineProps<{
 		}
 	}
 
-	.datatable-wrapper {
+	.ui-datatable-wrapper {
 		position: relative;
 		border-radius: 16px;
 		box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);

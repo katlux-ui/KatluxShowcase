@@ -5,7 +5,7 @@ UIPanel
 	
 	UIGrid(direction="column" gap="10px" align="stretch")
 		UITextbox(v-model="search" showClear)
-		DataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
+		UIDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
 			template(#row="{ row }")
 				UIPanel
 					template(#header)

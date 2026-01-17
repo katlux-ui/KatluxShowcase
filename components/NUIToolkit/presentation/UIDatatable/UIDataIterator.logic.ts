@@ -1,13 +1,13 @@
 import { ref, watch } from 'vue'
 import { ADataProvider } from '../../services/DataProvider/ADataProvider'
 
-export interface DataIteratorProps {
+export interface UIDataIteratorProps {
 	dataProvider: ADataProvider
 }
 
-export const DataIteratorDefaultProps = {}
+export const UIDataIteratorDefaultProps = {}
 
-export function useDataIteratorLogic(props: DataIteratorProps) {
+export function useUIDataIteratorLogic(props: UIDataIteratorProps) {
 	const selectedRows = ref<any[]>([])
 	const selectAll = ref(false)
 

@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import { useUIDatatableLogic, UIDatatableDefaultProps, type UIDatatableProps } from './Datatable.logic'
+import { useUIDatatableLogic, UIDatatableDefaultProps, type UIDatatableProps } from './UIDatatable.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import DatatableDefault from '../../templates/default/UIDatatable/Datatable.vue'
+import DatatableDefault from '../../templates/default/UIDatatable/UIDatatable.vue'
 import { ADataProvider } from '../../services/DataProvider/ADataProvider'
-import type { IDatatableAction } from '../../services/types'
+import type { IUIDatatableAction } from '../../services/types'
 
 interface Props {
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
-	rowActions?: Array<IDatatableAction>
-	bulkActions?: Array<IDatatableAction>
+	rowActions?: Array<IUIDatatableAction>
+	bulkActions?: Array<IUIDatatableAction>
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
