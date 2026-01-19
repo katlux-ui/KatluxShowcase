@@ -79,6 +79,17 @@
 </script>
 
 <style lang="scss">
+	body {
+		margin: 0px;
+		padding: 0px;
+		background-color: $background-color-light;
+		font-family: $font-family;
+	}
+	ul {
+		list-style-type: none;
+		padding: 0px;
+		margin: 0px;
+	}
 	.layout {
 		display: flex;
 		flex-direction: row;
@@ -86,28 +97,11 @@
 		> * {
 			flex: 1;
 		}
-
-		.component-aside {
+		
+		aside {
 			max-width: 200px;
 			padding: 20px;
-
-			ul {
-				list-style-type: none;
-				padding: 0px;
-				margin: 0px;
-				display: flex;
-				flex-direction: column;
-				flex-wrap: nowrap;
-				align-content: flex-start;
-				align-items: stretch;
-				gap: 10px;
-
-				ul {
-					margin-left: 10px;
-				}
-			}
 		}
-
 		main {
 			padding: 20px;
 			max-width: calc(100% - 200px);
