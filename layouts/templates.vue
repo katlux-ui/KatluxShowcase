@@ -9,6 +9,17 @@
 </template>
 
 <style lang="scss">
+	body {
+		margin: 0px;
+		padding: 0px;
+		background-color: $background-color-light;
+		font-family: $font-family;
+	}
+	ul {
+		list-style-type: none;
+		padding: 0px;
+		margin: 0px;
+	}
 	.layout {
 		display: flex;
 		flex-direction: row;
