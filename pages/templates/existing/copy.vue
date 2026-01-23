@@ -6,6 +6,5 @@ div
 
 <script lang="ts" setup>
 	definePageMeta({
-		layout: 'templates'
 	})
 </script>

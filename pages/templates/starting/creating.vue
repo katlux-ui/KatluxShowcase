@@ -73,27 +73,7 @@
 
 <script lang="ts" setup>
 	definePageMeta({
-		layout: 'templates'
 	})
 </script>
 
-<style scoped>
-.template-docs h2 {
-	margin-top: 2rem;
-	border-bottom: 1px solid #eee;
-	padding-bottom: 0.5rem;
-}
-.template-docs pre {
-	background: #f4f4f4;
-	padding: 1rem;
-	border-radius: 8px;
-	overflow-x: auto;
-	margin: 1rem 0;
-}
-.template-docs .note {
-	background: #e7f3ff;
-	border-left: 4px solid #2196f3;
-	padding: 1rem;
-	margin-top: 2rem;
-}
-</style>
+

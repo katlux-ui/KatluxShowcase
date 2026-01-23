@@ -8,5 +8,4 @@
 // Landing page for templates section
 </script>
 
-<style lang="scss" scoped>
-</style>
+

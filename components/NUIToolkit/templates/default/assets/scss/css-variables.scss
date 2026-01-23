@@ -170,6 +170,13 @@
 	--layover: var(--neutral-600);
 	--modal-overlay-bg: rgba(0, 0, 0, 0.5);
 
+	// Layout Variables
+	--layout-header-height: 60px;
+	--layout-header-bg: var(--background-color-dark);
+	--layout-sidebar-width: 200px;
+	--layout-sidebar-bg: var(--background-color);
+	--layout-content-bg: var(--background-color-light);
+
 	// Missing Icon Variables
 	--icon-color-light: var(--neutral-200);
 	--icon-color-medium: var(--neutral-400);

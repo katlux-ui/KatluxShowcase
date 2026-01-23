@@ -117,6 +117,9 @@ const searchtextModel = computed({
 				&:hover {
 					background-color: var(--background-color-medium);
 				}
+				&:last-child {
+					border-bottom: none;
+				}
 			}
 
 			.UIIcon {

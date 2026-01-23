@@ -20,12 +20,19 @@ const props = defineProps<{
 		max-width: 100%;
 		left: 0px;
 		top: var(--component-gap);
+		
 		z-index: 2;
 		&.fullWidth {
 			//width: 100%;
 			width: unset;
 			max-width: unset;
 		}
+		:deep {
+			.UIPanel--content {
+				padding: var(--component-gap);
+			}
+		}
+
 	}
 }
 </style>

@@ -98,35 +98,7 @@
 
 <script lang="ts" setup>
 	definePageMeta({
-		layout: 'templates'
 	})
 </script>
 
-<style scoped>
-.template-docs h2 {
-	margin-top: 2rem;
-	border-bottom: 1px solid #eee;
-	padding-bottom: 0.5rem;
-}
-.template-docs pre {
-	background: #f4f4f4;
-	padding: 1rem;
-	border-radius: 8px;
-	overflow-x: auto;
-	margin: 1rem 0;
-}
-.template-docs .important {
-	background: #fff4e5;
-	border-left: 4px solid #ffa000;
-	padding: 1rem;
-	margin-top: 1rem;
-	margin-bottom: 1rem;
-}
-.template-docs ul, .template-docs ol {
-	margin: 1rem 0;
-	padding-left: 1.5rem;
-}
-.template-docs li {
-	margin-bottom: 0.5rem;
-}
-</style>
+

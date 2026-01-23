@@ -1,0 +1,239 @@
+{
+	"home": [
+		{
+			"label": "Getting Started",
+			"path": "/home/getting-started"
+		},
+		{
+			"label": "Install",
+			"path": "/home/install"
+		}
+	],
+	"components": [
+		{
+			"title": "Form Elements",
+			"items": [
+				{
+					"label": "Button",
+					"path": "/components/form-elements/button"
+				},
+				{
+					"label": "Checkbox",
+					"path": "/components/form-elements/checkbox"
+				},
+				{
+					"label": "Radiobox",
+					"path": "/components/form-elements/radiobox"
+				},
+				{
+					"label": "Textbox",
+					"path": "/components/form-elements/textbox"
+				},
+				{
+					"label": "Textarea",
+					"path": "/components/form-elements/textarea"
+				},
+				{
+					"label": "Combobox",
+					"path": "/components/form-elements/combobox"
+				},
+				{
+					"label": "RangeSlider",
+					"path": "/components/form-elements/rangeslider"
+				},
+				{
+					"label": "MaskTextbox",
+					"path": "/components/form-elements/masktextbox"
+				},
+				{
+					"label": "DatetimePicker",
+					"path": "/components/form-elements/datetimepicker"
+				},
+				{
+					"label": "Three",
+					"path": "/components/form-elements/three"
+				},
+				{
+					"label": "Searchtree",
+					"path": "/components/form-elements/searchtree"
+				},
+				{
+					"label": "Searchtreedropdown",
+					"path": "/components/form-elements/searchtreedropdown"
+				}
+			]
+		},
+		{
+			"title": "Presentation",
+			"items": [
+				{
+					"label": "Calendar",
+					"path": "/components/presentation/calendar"
+				},
+				{
+					"label": "Modal",
+					"path": "/components/presentation/modal"
+				},
+				{
+					"label": "Datatable",
+					"path": "/components/presentation/datatable"
+				},
+				{
+					"label": "DataIterator",
+					"path": "/components/presentation/dataIterator"
+				},
+				{
+					"label": "Tabs",
+					"path": "/components/presentation/tabs"
+				},
+				{
+					"label": "Panel",
+					"path": "/components/presentation/panel"
+				},
+				{
+					"label": "Dropdown",
+					"path": "/components/presentation/dropdown"
+				},
+				{
+					"label": "Grid",
+					"path": "/components/presentation/grid"
+				},
+				{
+					"label": "Accordion",
+					"path": "/components/presentation/accordion"
+				},
+				{
+					"label": "Alert",
+					"path": "/components/presentation/alert"
+				}
+			]
+		},
+		{
+			"title": "Others",
+			"items": [
+				{
+					"label": "ContextMenu",
+					"path": "/components/others/contextmenu"
+				},
+				{
+					"label": "Icon",
+					"path": "/components/others/icon"
+				},
+				{
+					"label": "Tooltip",
+					"path": "/components/others/tooltip"
+				},
+				{
+					"label": "RequestProvider",
+					"path": "/components/others/request-provider"
+				},
+				{
+					"label": "CacheViewer",
+					"path": "/components/others/cacheviewer"
+				}
+			]
+		},
+		{
+			"title": "Directives",
+			"items": [
+				{
+					"label": "Validation",
+					"path": "/directives/validation"
+				},
+				{
+					"label": "Click Outside",
+					"path": "/directives/click-outside"
+				}
+			]
+		}
+	],
+	"providers": [
+		{
+			"title": "Cache Providers",
+			"items": [
+				{
+					"label": "Application Cache",
+					"path": "/providers/cache/application"
+				},
+				{
+					"label": "Session Cache",
+					"path": "/providers/cache/session"
+				},
+				{
+					"label": "Memory Cache",
+					"path": "/providers/cache/memory"
+				},
+				{
+					"label": "LocalStorage Cache",
+					"path": "/providers/cache/localstorage"
+				},
+				{
+					"label": "IndexedDB Cache",
+					"path": "/providers/cache/indexeddb"
+				},
+				{
+					"label": "Cookie Cache",
+					"path": "/providers/cache/cookie"
+				}
+			]
+		},
+		{
+			"title": "Data Providers",
+			"items": [
+				{
+					"label": "API ClientSide DataProvider",
+					"path": "/providers/data/api-client-side"
+				},
+				{
+					"label": "API ServerSide DataProvider",
+					"path": "/providers/data/api-server-side"
+				},
+				{
+					"label": "ClientSide DataProvider",
+					"path": "/providers/data/client-side"
+				},
+				{
+					"label": "ServerSide DataProvider",
+					"path": "/providers/data/server-side"
+				}
+			]
+		},
+		{
+			"title": "Request Providers",
+			"items": [
+				{
+					"label": "Request Provider",
+					"path": "/providers/request/request-provider"
+				}
+			]
+		}
+	],
+	"templates": [
+		{
+			"title": "Starting Template",
+			"items": [
+				{
+					"label": "Creating one",
+					"path": "/templates/starting/creating"
+				},
+				{
+					"label": "Adding components",
+					"path": "/templates/starting/components"
+				}
+			]
+		},
+		{
+			"title": "Existing Template",
+			"items": [
+				{
+					"label": "Copy code",
+					"path": "/templates/existing/copy"
+				},
+				{
+					"label": "Install",
+					"path": "/templates/existing/install"
+				}
+			]
+		}
+	]
+}

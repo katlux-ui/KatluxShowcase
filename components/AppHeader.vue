@@ -66,7 +66,7 @@ watch(activeTemplate, (newVal) => {
 <style lang="scss">
 	.app-header {
 		min-width: 100%;
-		background-color: var(--background-color-dark);
+		background-color: var(--layout-header-bg);
 		padding: 10px;
 		box-sizing: border-box;
 
@@ -83,7 +83,8 @@ watch(activeTemplate, (newVal) => {
 			gap: 10px;
 
 			li a {
-				color: white;
+				color: var(--font-color-light);
+				font-weight: var(--font-weight-medium);
 				text-decoration: none;
 				&:hover {
 					text-decoration: underline;
