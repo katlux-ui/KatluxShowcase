@@ -2,7 +2,7 @@
 import { useUIRadioboxLogic, UIRadioboxDefaultProps, type UIRadioboxProps } from './UIRadiobox.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIRadioboxDefault from '../../templates/default/UIRadiobox/UIRadiobox.vue'
+import UIRadioboxDefault from '../../templates/default/components/UIRadiobox/UIRadiobox.vue'
 
 const props = defineProps(UIRadioboxDefaultProps)
 const model = defineModel()

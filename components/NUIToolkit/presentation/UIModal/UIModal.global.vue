@@ -2,7 +2,7 @@
 import { useUIModalLogic, UIModalDefaultProps, type UIModalProps } from './UIModal.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIModalDefault from '../../templates/default/UIModal/UIModal.vue'
+import UIModalDefault from '../../templates/default/components/UIModal/UIModal.vue'
 
 const props = defineProps(UIModalDefaultProps)
 

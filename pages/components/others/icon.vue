@@ -20,13 +20,13 @@
 	}
 	.hover {
 		cursor: pointer;
-		color: $primary-300;
+		color: var(--primary-300);
 		&:hover {
-			color: $primary-700;
+			color: var(--primary-700);
 		}
 	}
 	.calendar-blue-pink {
-		color: $primary-700;
-		--icon-secondary: #{$primary-900};
+		color: var(--primary-700);
+		--icon-secondary: var(--primary-900);
 	}
 </style>

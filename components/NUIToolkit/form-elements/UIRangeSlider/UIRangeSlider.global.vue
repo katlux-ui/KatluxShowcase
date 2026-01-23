@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import UIRangeSliderDefault from '../../templates/default/UIRangeSlider/UIRangeSlider.vue'
+import UIRangeSliderDefault from '../../templates/default/components/UIRangeSlider/UIRangeSlider.vue'
 
 const templateComponent = useTemplateComponent('UIRangeSlider', UIRangeSliderDefault)
 </script>

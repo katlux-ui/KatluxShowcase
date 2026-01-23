@@ -2,7 +2,7 @@
 import { useUIPanelLogic, UIPanelDefaultProps, type UIPanelProps } from './UIPanel.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIPanelDefault from '../../templates/default/UIPanel/UIPanel.vue'
+import UIPanelDefault from '../../templates/default/components/UIPanel/UIPanel.vue'
 
 const props = defineProps(UIPanelDefaultProps)
 useUIPanelLogic(props as UIPanelProps)

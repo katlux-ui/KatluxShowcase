@@ -2,7 +2,7 @@
 import { useUIIconLogic, UIIconDefaultProps, type UIIconProps } from './UIIcon.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIIconDefault from '../../templates/default/UIIcon/UIIcon.vue'
+import UIIconDefault from '../../templates/default/components/UIIcon/UIIcon.vue'
 
 const props = defineProps(UIIconDefaultProps)
 

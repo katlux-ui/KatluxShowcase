@@ -2,7 +2,7 @@
 import { useUIMaskTextboxLogic, UIMaskTextboxDefaultProps, type UIMaskTextboxProps, type UIMaskTextboxEmits } from './UIMaskTextbox.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIMaskTextboxDefault from '../../templates/default/UIMaskTextbox/UIMaskTextbox.vue'
+import UIMaskTextboxDefault from '../../templates/default/components/UIMaskTextbox/UIMaskTextbox.vue'
 
 const props = defineProps(UIMaskTextboxDefaultProps)
 const emit = defineEmits<UIMaskTextboxEmits>()

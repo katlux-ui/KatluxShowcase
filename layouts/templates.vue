@@ -41,8 +41,8 @@
 	body {
 		margin: 0px;
 		padding: 0px;
-		background-color: $background-color-light;
-		font-family: $font-family;
+		background-color: var(--background-color-light);
+		font-family: var(--font-family);
 	}
 	ul {
 		list-style-type: none;

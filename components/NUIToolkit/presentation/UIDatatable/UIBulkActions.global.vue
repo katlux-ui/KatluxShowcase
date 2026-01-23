@@ -2,7 +2,7 @@
 import { useUIBulkActionsLogic, UIBulkActionsDefaultProps, type UIBulkActionsProps } from './UIBulkActions.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIBulkActionsDefault from '../../templates/default/UIBulkActions/UIBulkActions.vue'
+import UIBulkActionsDefault from '../../templates/default/components/UIBulkActions/UIBulkActions.vue'
 import type { IUIDatatableAction, TDataRow } from '../../services/types'
 
 interface Props {

@@ -2,7 +2,7 @@
 import { useUIGridLogic, UIGridDefaultProps, type UIGridProps } from './UIGrid.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIGridDefault from '../../templates/default/UIGrid/UIGrid.vue'
+import UIGridDefault from '../../templates/default/components/UIGrid/UIGrid.vue'
 
 const props = defineProps(UIGridDefaultProps)
 

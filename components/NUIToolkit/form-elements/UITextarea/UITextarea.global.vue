@@ -2,7 +2,7 @@
 import { useUITextareaLogic, UITextareaDefaultProps, type UITextareaProps, type UITextareaEmits } from './UITextarea.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UITextareaDefault from '../../templates/default/UITextarea/UITextarea.vue'
+import UITextareaDefault from '../../templates/default/components/UITextarea/UITextarea.vue'
 
 const props = defineProps(UITextareaDefaultProps)
 const emit = defineEmits<UITextareaEmits>()

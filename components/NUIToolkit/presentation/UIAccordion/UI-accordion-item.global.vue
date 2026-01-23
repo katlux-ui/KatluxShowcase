@@ -2,7 +2,7 @@
 import { useUIAccordionItemLogic, UIAccordionItemDefaultProps, type UIAccordionItemProps } from './UIAccordionItem.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIAccordionItemDefault from '../../templates/default/UIAccordion/UIAccordionItem.vue'
+import UIAccordionItemDefault from '../../templates/default/components/UIAccordion/UIAccordionItem.vue'
 
 const props = defineProps(UIAccordionItemDefaultProps)
 

@@ -2,7 +2,7 @@
 import { useUIDatatableLogic, UIDatatableDefaultProps, type UIDatatableProps } from './UIDatatable.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import DatatableDefault from '../../templates/default/UIDatatable/UIDatatable.vue'
+import DatatableDefault from '../../templates/default/components/UIDatatable/UIDatatable.vue'
 import { ADataProvider } from '../../services/DataProvider/ADataProvider'
 import type { IUIDatatableAction } from '../../services/types'
 

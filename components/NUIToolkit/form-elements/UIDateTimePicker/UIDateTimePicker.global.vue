@@ -2,7 +2,7 @@
 import { useUIDateTimePickerLogic, UIDateTimePickerDefaultProps, type UIDateTimePickerProps } from './UIDateTimePicker.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIDateTimePickerDefault from '../../templates/default/UIDateTimePicker/UIDateTimePicker.vue'
+import UIDateTimePickerDefault from '../../templates/default/components/UIDateTimePicker/UIDateTimePicker.vue'
 
 const props = defineProps(UIDateTimePickerDefaultProps)
 

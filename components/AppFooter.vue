@@ -8,7 +8,7 @@ footer.app-footer
 		min-width: 100%;
 		padding: 10px;
 		text-align: center;
-		color: $font-color-light;
+		color: var(--font-color-light);
 		box-sizing: border-box;
 	}
 </style>

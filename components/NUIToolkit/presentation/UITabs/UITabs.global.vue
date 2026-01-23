@@ -2,7 +2,7 @@
 import { useUITabsLogic, UITabsDefaultProps, type UITabsProps } from './UITabs.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UITabsDefault from '../../templates/default/UITabs/UITabs.vue'
+import UITabsDefault from '../../templates/default/components/UITabs/UITabs.vue'
 
 const props = defineProps(UITabsDefaultProps)
 

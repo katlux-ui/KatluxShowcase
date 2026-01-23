@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import UIAlertDefault from '../../templates/default/UIAlert/UIAlert.vue'
+import UIAlertDefault from '../../templates/default/components/UIAlert/UIAlert.vue'
 
 const templateComponent = useTemplateComponent('UIAlert', UIAlertDefault)
 </script>

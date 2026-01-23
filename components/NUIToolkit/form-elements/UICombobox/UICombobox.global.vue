@@ -2,7 +2,7 @@
 import { useUIComboboxLogic, UIComboboxDefaultProps, type UIComboboxProps, type UIComboboxEmits } from './UICombobox.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIComboboxDefault from '../../templates/default/UICombobox/UICombobox.vue'
+import UIComboboxDefault from '../../templates/default/components/UICombobox/UICombobox.vue'
 
 const props = defineProps(UIComboboxDefaultProps)
 const emit = defineEmits<UIComboboxEmits>()

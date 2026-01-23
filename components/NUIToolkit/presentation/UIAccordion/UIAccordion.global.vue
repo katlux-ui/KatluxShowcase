@@ -2,7 +2,7 @@
 import { useUIAccordionLogic, UIAccordionDefaultProps, type UIAccordionProps } from './UIAccordion.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIAccordionDefault from '../../templates/default/UIAccordion/UIAccordion.vue'
+import UIAccordionDefault from '../../templates/default/components/UIAccordion/UIAccordion.vue'
 
 const props = defineProps(UIAccordionDefaultProps)
 

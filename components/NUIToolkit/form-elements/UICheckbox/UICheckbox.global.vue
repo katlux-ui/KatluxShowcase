@@ -2,7 +2,7 @@
 import { useUICheckboxLogic, UICheckboxDefaultProps, type UICheckboxProps } from './UICheckbox.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UICheckboxDefault from '../../templates/default/UICheckbox/UICheckbox.vue'
+import UICheckboxDefault from '../../templates/default/components/UICheckbox/UICheckbox.vue'
 
 const props = defineProps(UICheckboxDefaultProps)
 const model = defineModel()

@@ -2,7 +2,7 @@
 import { useUIPaginationLogic, UIPaginationDefaultProps, type UIPaginationProps } from './UIPagination.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIPaginationDefault from '../../templates/default/UIPagination/UIPagination.vue'
+import UIPaginationDefault from '../../templates/default/components/UIPagination/UIPagination.vue'
 import { ADataProvider } from '../../services/DataProvider/ADataProvider'
 
 interface Props {

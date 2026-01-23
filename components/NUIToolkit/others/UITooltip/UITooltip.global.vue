@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import UITooltipDefault from '../../templates/default/UITooltip/UITooltip.vue'
+import UITooltipDefault from '../../templates/default/components/UITooltip/UITooltip.vue'
 
 const templateComponent = useTemplateComponent('UITooltip', UITooltipDefault)
 </script>

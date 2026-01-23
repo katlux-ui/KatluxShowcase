@@ -2,7 +2,7 @@
 import { useUIButtonLogic, UIButtonDefaultProps, type UIButtonProps } from './UIButton.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIButtonDefault from '../../templates/default/UIButton/UIButton.vue'
+import UIButtonDefault from '../../templates/default/components/UIButton/UIButton.vue'
 
 const props = defineProps(UIButtonDefaultProps)
 const emit = defineEmits<{
@@ -14,8 +14,8 @@ const { isLink, isDisabled, buttonClasses, onClick } = useUIButtonLogic(props as
 
 // Dynamically load the template component based on active template
 // This will automatically resolve to:
-//   - templates/default/UIButton/UIButton.vue (when activeTemplate: 'default')
-//   - templates/modern/UIButton/UIButton.vue (when activeTemplate: 'modern')
+//   - templates/default/components/UIButton/UIButton.vue (when activeTemplate: 'default')
+//   - templates/modern/components/UIButton/UIButton.vue (when activeTemplate: 'modern')
 //   - templates/my-theme/UIButton/UIButton.vue (when activeTemplate: 'my-theme')
 const templateComponent = useTemplateComponent('UIButton', UIButtonDefault)
 

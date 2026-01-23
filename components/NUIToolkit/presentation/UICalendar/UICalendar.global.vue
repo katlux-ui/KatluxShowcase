@@ -2,7 +2,7 @@
 import { useUICalendarLogic, UICalendarDefaultProps, type UICalendarProps, type UICalendarEmits } from './UICalendar.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UICalendarDefault from '../../templates/default/UICalendar/UICalendar.vue'
+import UICalendarDefault from '../../templates/default/components/UICalendar/UICalendar.vue'
 
 const props = defineProps(UICalendarDefaultProps)
 const emit = defineEmits<UICalendarEmits>()

@@ -66,7 +66,7 @@ watch(activeTemplate, (newVal) => {
 <style lang="scss">
 	.app-header {
 		min-width: 100%;
-		background-color: $background-color-dark;
+		background-color: var(--background-color-dark);
 		padding: 10px;
 		box-sizing: border-box;
 

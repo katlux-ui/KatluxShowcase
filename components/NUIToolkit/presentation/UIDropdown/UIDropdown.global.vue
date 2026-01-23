@@ -2,7 +2,7 @@
 import { useUIDropdownLogic, UIDropdownDefaultProps, type UIDropdownProps, type UIDropdownEmits } from './UIDropdown.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIDropdownDefault from '../../templates/default/UIDropdown/UIDropdown.vue'
+import UIDropdownDefault from '../../templates/default/components/UIDropdown/UIDropdown.vue'
 
 const props = defineProps(UIDropdownDefaultProps)
 const emit = defineEmits<UIDropdownEmits>()

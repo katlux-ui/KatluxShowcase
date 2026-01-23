@@ -1,1 +1,3 @@
-@forward "@/components/NUIToolkit/assets/scss/index";
+@forward "@/components/NUIToolkit/templates/default/assets/scss/index";
+// Include modern template CSS variables so they're available when template switches
+@use "@/templates/modern/assets/scss/css-variables";

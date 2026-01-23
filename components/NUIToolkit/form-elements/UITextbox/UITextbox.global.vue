@@ -2,7 +2,7 @@
 import { useUITextboxLogic, UITextboxDefaultProps, type UITextboxProps, type UITextboxEmits } from './UITextbox.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UITextboxDefault from '../../templates/default/UITextbox/UITextbox.vue'
+import UITextboxDefault from '../../templates/default/components/UITextbox/UITextbox.vue'
 
 const props = defineProps(UITextboxDefaultProps)
 const emit = defineEmits<UITextboxEmits>()

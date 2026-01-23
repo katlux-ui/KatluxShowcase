@@ -5,9 +5,7 @@ Add this to vite config
 	  preprocessorOptions: {
 		scss: {
 		  additionalData: `
-		  @use "@/components/NUIToolkit/assets/scss/colors.scss" as *;
-		  @use "@/components/NUIToolkit/assets/scss/variables.scss" as *;
-		  @use "@/components/NUIToolkit/assets/scss/mixins.scss" as *;
+		  @use "@/components/NUIToolkit/templates/default/assets/scss/index.scss" as *;
 		  `,
 		},
 	  },

@@ -2,7 +2,7 @@
 import { useUIDataIteratorLogic, UIDataIteratorDefaultProps, type UIDataIteratorProps } from './UIDataIterator.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIDataIteratorDefault from '../../templates/default/UIDataIterator/UIDataIterator.vue'
+import UIDataIteratorDefault from '../../templates/default/components/UIDataIterator/UIDataIterator.vue'
 import { ADataProvider } from '../../services/DataProvider/ADataProvider'
 import type { IUIDatatableAction } from '../../services/types'
 

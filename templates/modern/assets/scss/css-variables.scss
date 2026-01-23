@@ -1,0 +1,163 @@
+// Modern Template - CSS Custom Properties
+// Vibrant gradients and modern aesthetics
+// Applied when data-template="modern" is set on the root element
+
+[data-template="modern"] {
+	// Primary Colors - Purple-blue gradient palette
+	--primary-100: #ede9fe;
+	--primary-300: #c4b5fd;
+	--primary-500: #8b5cf6;
+	--primary-700: #7c3aed;
+	--primary-900: #5b21b6;
+
+	// Accent Colors - Cyan/teal
+	--accent-100: #cffafe;
+	--accent-300: #67e8f9;
+	--accent-500: #06b6d4;
+	--accent-700: #0891b2;
+	--accent-900: #155e75;
+
+	// Neutral Colors - Slate tones
+	--neutral-50: #f8fafc;
+	--neutral-100: #f1f5f9;
+	--neutral-200: #e2e8f0;
+	--neutral-300: #cbd5e1;
+	--neutral-400: #94a3b8;
+	--neutral-500: #64748b;
+	--neutral-600: #475569;
+	--neutral-700: #334155;
+	--neutral-800: #1e293b;
+	--neutral-900: #0f172a;
+
+	// Semantic Colors
+	--success-color: #10b981;
+	--warning-color: #f59e0b;
+	--error-color: #ef4444;
+	--info-color: #3b82f6;
+
+	// Font Colors
+	--font-color-primary: var(--neutral-700);
+	--font-color-secondary: var(--neutral-500);
+	--font-color-heading: var(--neutral-900);
+	--font-color-light: #ffffff;
+
+	// Background Colors
+	--background-color: #ffffff;
+	--background-color-light: var(--neutral-50);
+	--background-color-medium: var(--neutral-100);
+	--background-color-dark: var(--neutral-800);
+
+	// Border Colors
+	--border-color-light: var(--neutral-200);
+	--border-color-medium: var(--neutral-300);
+	--border-color-dark: var(--neutral-500);
+
+	// Spacing
+	--gap-sm: 8px;
+	--gap-md: 16px;
+	--gap-lg: 24px;
+	--gap-xl: 32px;
+
+	// Border Radius - More rounded for modern look
+	--border-radius-sm: 8px;
+	--border-radius-md: 12px;
+	--border-radius-lg: 16px;
+	--border-radius-xl: 24px;
+	--border-radius-full: 9999px;
+
+	// Shadows - Modern elevated shadows
+	--shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+	--shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+	--shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+	--shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+	// Glow shadows for buttons
+	--shadow-glow-primary: 0 10px 15px -3px rgba(102, 126, 234, 0.4), 0 4px 6px -2px rgba(102, 126, 234, 0.2);
+	--shadow-glow-danger: 0 10px 15px -3px rgba(245, 87, 108, 0.4), 0 4px 6px -2px rgba(245, 87, 108, 0.2);
+	--shadow-glow-success: 0 10px 15px -3px rgba(79, 172, 254, 0.4), 0 4px 6px -2px rgba(79, 172, 254, 0.2);
+
+	// Typography
+	--font-size-xs: 12px;
+	--font-size-sm: 14px;
+	--font-size-md: 16px;
+	--font-size-lg: 18px;
+	--font-size-xl: 20px;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+	--font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+	// Transitions
+	--transition-fast: 0.15s ease;
+	--transition-normal: 0.3s ease;
+	--transition-slow: 0.5s ease;
+	--transition-bounce: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+	// Button-specific
+	--button-border-radius: var(--border-radius-md);
+	--button-font-size-sm: var(--font-size-sm);
+	--button-font-size-md: var(--font-size-md);
+	--button-font-size-lg: var(--font-size-lg);
+
+	// Button Gradients
+	--button-gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	--button-gradient-danger: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+	--button-gradient-success: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+	--button-gradient-warning: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+	--button-gradient-info: linear-gradient(135deg, #30cfd0 0%, #330867 100%);
+	--button-gradient-light: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+	--button-gradient-dark: linear-gradient(135deg, #434343 0%, #000000 100%);
+
+	// Button Colors (using gradients as backgrounds)
+	--button-bg-default: var(--button-gradient-primary);
+	--button-text-default: var(--font-color-light);
+	--button-hover-bg-default: var(--button-gradient-primary);
+
+	--button-bg-primary: var(--button-gradient-primary);
+	--button-text-primary: var(--font-color-light);
+	--button-hover-bg-primary: var(--button-gradient-primary);
+
+	--button-bg-success: var(--button-gradient-success);
+	--button-text-success: var(--font-color-light);
+	--button-hover-bg-success: var(--button-gradient-success);
+
+	--button-bg-warning: var(--button-gradient-warning);
+	--button-text-warning: var(--neutral-800);
+	--button-hover-bg-warning: var(--button-gradient-warning);
+
+	--button-bg-danger: var(--button-gradient-danger);
+	--button-text-danger: var(--font-color-light);
+	--button-hover-bg-danger: var(--button-gradient-danger);
+
+	--button-bg-info: var(--button-gradient-info);
+	--button-text-info: var(--font-color-light);
+	--button-hover-bg-info: var(--button-gradient-info);
+
+	--button-bg-light: var(--button-gradient-light);
+	--button-text-light: var(--neutral-800);
+	--button-hover-bg-light: var(--button-gradient-light);
+
+	--button-bg-dark: var(--button-gradient-dark);
+	--button-text-dark: var(--font-color-light);
+	--button-hover-bg-dark: var(--button-gradient-dark);
+
+	// Input
+	--input-border-radius: var(--border-radius-sm);
+	--input-border-color: var(--border-color-medium);
+	--input-focus-border-color: var(--primary-500);
+	--input-focus-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+
+	// Table
+	--table-header-bg: var(--neutral-100);
+	--table-header-color: var(--neutral-600);
+	--table-border-color: var(--neutral-200);
+	--table-row-hover: var(--neutral-100);
+	--table-row-selected: #eff6ff;
+
+	// Checkbox
+	--checkbox-bg: var(--background-color);
+	--checkbox-checked-bg: var(--button-gradient-primary);
+	--checkbox-border-color: var(--neutral-400);
+	--modal-overlay-bg: rgba(15, 23, 42, 0.6);
+}
