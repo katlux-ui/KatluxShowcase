@@ -234,6 +234,19 @@
 					"path": "/templates/existing/install"
 				}
 			]
+		},
+		{
+			"title": "Styling",
+			"items": [
+				{
+					"label": "Variables",
+					"path": "/templates/styling"
+				},
+				{
+					"label": "Design Tokens",
+					"path": "/templates/styling/tokens"
+				}
+			]
 		}
 	]
 }

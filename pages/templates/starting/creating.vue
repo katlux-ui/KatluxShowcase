@@ -11,6 +11,23 @@
 			| └── templates/
 			|     └── modern/
 
+	h2 2. Template Folder Structure
+	p A NUIToolkit template must follow a specific subfolder structure to be correctly recognized by the system and to maintain modularity:
+	pre
+		code
+			| templates/modern/
+			| ├── assets/             # Global template styles and themes
+			| │   └── scss/
+			| │       ├── css-variables.scss  # Your design tokens (colors, gaps, etc)
+			| │       ├── index.scss          # Main entry point (includes all assets)
+			| │       └── ...
+			| └── components/         # Custom component implementations
+			|     ├── UIButton/
+			|     │   └── UIButton.vue
+			|     ├── UITextbox/
+			|     │   └── UITextbox.vue
+			|     └── ...
+
 	h2 3. Register Your Template
 	p To make your template selectable in the application, register it in your `app.config.ts`.
 	pre
@@ -26,15 +43,15 @@
 			| })
 
 	h2 4. Component Structure
-	p Each component in your custom template must follow this structure:
+	p Each component in your custom template must be placed inside the `components/` subfolder:
 	pre
 		code
-			| templates/modern/
+			| templates/modern/components/
 			| └── UIButton/
 			|     └── UIButton.vue
 
 	h2 5. Example Implementation
-	p Here is a simplified example of what a custom component (`UIButton.vue`) looks like in your template folder. It receives pre-calculated logic from the global component.
+	p Here is a simplified example of what a custom component (`UIButton.vue`) looks like. It receives pre-calculated logic from the global component.
 
 	pre
 		code.language-vue
@@ -57,10 +74,10 @@
 			|
 			| &lt;style scoped&gt;
 			| .modern-button {
-			|   border-radius: 12px;
+			|   border-radius: var(--border-radius-md);
 			|   padding: 12px 24px;
-			|   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-			|   color: white;
+			|   background: var(--button-gradient-primary);
+			|   color: var(--font-color-light);
 			|   border: none;
 			| }
 			| &lt;/style&gt;
@@ -68,12 +85,10 @@
 	.note
 		p
 			strong Tip: 
-			| When starting a new template, you can copy component folders from an existing template into your root `templates/your-theme/` folder and start customizing.
+			| When starting a new template, you can copy component folders from the default toolkit into your `templates/your-theme/components/` folder and start customizing.
 </template>
 
 <script lang="ts" setup>
 	definePageMeta({
 	})
 </script>
-
-

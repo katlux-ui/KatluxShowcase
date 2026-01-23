@@ -1,17 +1,27 @@
 <template lang="pug">
 .template-docs
 	h1 Adding Components to a Template
-	p Once you have created a template, you can start adding custom component implementations to it. NUIToolkit uses a dynamic resolution system that searches for components within your root `templates/` folder.
+	p Once you have created a template, you can start adding custom component implementations to it. NUIToolkit uses a dynamic resolution system that searches for components within your `templates/{templateName}/components/` folder.
 
-	h2 1. How to Add a Component
-	p To add a component (e.g., `UIButton`) to your custom template (e.g., `modern`), create the following file structure in the root of your project:
+	h2 1. Template Structure Checklist
+	p Before adding components, ensure your template follows the standard structure:
 	pre
 		code
 			| templates/modern/
+			| ├── assets/             # Global assets (css, images)
+			| └── components/         # Component overrides (Place them here!)
+			|     └── UIButton/
+			|         └── UIButton.vue
+
+	h2 2. How to Add a Component
+	p To add a component (e.g., `UIButton`) to your custom template, simply create its folder and file implementation inside the `components/` sub-directory:
+	pre
+		code
+			| templates/modern/components/
 			| └── UIButton/
 			|     └── UIButton.vue
 
-	h2 2. The Fallback Mechanism
+	h2 3. The Fallback Mechanism
 	p One of the most powerful features of NUIToolkit is the fallback mechanism. You don't need to implement every single component for every template.
 	
 	.important
@@ -25,14 +35,14 @@
 		li Only override the components that need a different visual style.
 		li Ensure your application always works even if a template is incomplete.
 
-	h2 3. Component Resolution Example
+	h2 4. Component Resolution Example
 	p When you use a global component like `UIButton` while the active template is set to `modern`:
 	ol
-		li The system looks in the root folder for: `templates/modern/UIButton/UIButton.vue`.
+		li The system looks in: `templates/modern/components/UIButton/UIButton.vue`.
 		li If found, it renders that component.
-		li If NOT found, it falls back to the default implementation.
+		li If NOT found, it falls back to the default toolkit implementation.
 
-	h2 4. Defining Props and Models
+	h2 5. Defining Props and Models
 	p When creating a component in your template, you must define the `props` and `models` it receives. These are passed down from the global component. 
 	
 	.note
@@ -42,7 +52,7 @@
 
 	h3 Advanced Example: Modern Datatable
 	p For complex components like `UIDatatable`, you often need to handle selection states and large data objects. 
-	p In `templates/modern/UIDatatable/UIDatatable.vue`:
+	p In `templates/modern/components/UIDatatable/UIDatatable.vue`:
 	pre
 		code.language-vue
 			| &lt;script setup lang="ts"&gt;
@@ -73,7 +83,7 @@
 			| &lt;/template&gt;
 
 	h3 Simplest Example: Modern Button
-	p In `templates/modern/UIButton/UIButton.vue`:
+	p In `templates/modern/components/UIButton/UIButton.vue`:
 	pre
 		code.language-vue
 			| &lt;template lang="pug"&gt;
@@ -90,7 +100,7 @@
 			|
 			| &lt;style scoped&gt;
 			| .modern-style {
-			|   border-radius: 20px;
+			|   border-radius: var(--border-radius-xl);
 			|   transition: transform 0.2s;
 			| }
 			| &lt;/style&gt;
@@ -100,5 +110,3 @@
 	definePageMeta({
 	})
 </script>
-
-
