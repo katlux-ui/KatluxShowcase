@@ -134,12 +134,6 @@ body {
 	}
 }
 
-.app-header {
-	height: var(--layout-header-height);
-	z-index: 100;
-	position: sticky;
-	top: 0;
-}
 
 .app-footer {
 	margin-top: auto;

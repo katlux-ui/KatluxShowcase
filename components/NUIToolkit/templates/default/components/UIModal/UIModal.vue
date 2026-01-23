@@ -25,7 +25,7 @@ const props = defineProps<{
 		right: 0px;
 		top: 0px;
 		bottom: 0px;
-		z-index: 1;
+		z-index: 2;
 		.modal-container {
 			bottom: 0;
 			max-height: 600px;

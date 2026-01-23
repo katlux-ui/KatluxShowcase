@@ -1,15 +1,11 @@
 <template lang="pug">
 header.app-header
 	UIGrid(align="center" justify="space-between")
-		menu
-			li
-				a(href="/") Home
-			li
-				a(href="/components") Components
-			li
-				a(href="/providers") Providers
-			li
-				a(href="/templates") Templates
+		UIGrid(align="center" gap="10px").header-navigation
+			UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentSection('home')" @click="navigateToPath('/')") Home
+			UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentSection('components')" @click="navigateToPath('/components')") Components
+			UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentSection('providers')" @click="navigateToPath('/providers')") Providers
+			UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentSection('templates')" @click="navigateToPath('/templates')") Templates
 		UICombobox(v-model="activeTemplate" :dataProvider="templateDP" labelField="name" closeOnSelect)
 </template>
 
@@ -62,34 +58,37 @@ watch(activeTemplate, (newVal) => {
 		}
 	}
 })
+
+const route = useRoute()
+
+function navigateToPath(path: string) {
+	navigateTo(path)
+}
+
+function isCurrentSection(section: string) {
+	if (section === 'home') {
+		return route.path === '/' || route.path.startsWith('/home')
+	}
+	return route.path.startsWith(`/${section}`)
+}
 </script>
 <style lang="scss">
 	.app-header {
+		height: var(--layout-header-height);
+		z-index: 2;
+		position: sticky;
+		top: 0;
 		min-width: 100%;
 		background-color: var(--layout-header-bg);
-		padding: 10px;
+		padding: 0 20px;
 		box-sizing: border-box;
+		height: var(--layout-header-height);
 
-		menu {
-			list-style-type: none;
-			padding: 0px;
-			margin: 0px;
-			display: flex;
-			flex-direction: row;
-			flex-wrap: nowrap;
-			align-content: center;
-			justify-content: flex-start;
-			align-items: center;
-			gap: 10px;
-
-			li a {
-				color: var(--font-color-light);
-				font-weight: var(--font-weight-medium);
-				text-decoration: none;
-				&:hover {
-					text-decoration: underline;
-				}
-			}
+		.header-navigation {
+			height: 100%;
+		}
+		> * {
+			height: 100%;
 		}
 	}
 </style>
