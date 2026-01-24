@@ -55,8 +55,8 @@
 <script setup lang="ts">
 	/* eslint-disable @typescript-eslint/no-unused-vars */
 	// Functions are used in template via @click handlers
-	import { RequestProvider } from '~/components/NUIToolkit/services/RequestProvider/RequestProvider'
-	import { ECacheStrategy } from '~/components/NUIToolkit/services/types'
+	import { RequestProvider } from '@nui/providers/services/RequestProvider/RequestProvider'
+	import { ECacheStrategy } from '@nui/providers/services/types'
 
 	const provider = new RequestProvider()
 	const memoryResult = ref('')

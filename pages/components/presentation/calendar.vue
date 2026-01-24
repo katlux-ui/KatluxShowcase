@@ -13,7 +13,7 @@
 		IMarkedDay,
 		IDefinedDay,
 		IRecurringDate,
-	} from '~/components/NUIToolkit/presentation/UICalendar/types'
+	} from '@nui/toolkit/components/presentation/UICalendar/types'
 
 	const recurringDateWeekend: IRecurringDate = {
 		startDate: '2025-01-01',
