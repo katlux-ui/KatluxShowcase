@@ -5,7 +5,7 @@ UIPanel
 	
 	UIGrid(direction="column" gap="10px" align="stretch")
 		UITextbox(v-model="search" showClear)
-		DataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
+		UIDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
 			template(#row="{ row }")
 				UIPanel
 					template(#header)
@@ -21,8 +21,8 @@ UIPanel
 </template>
 
 <script lang="ts" setup>
-import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '~/components/NUIToolkit/services/types'
+import { CAPIServerSideDataProvider } from '@nui/providers/services/DataProvider/CAPIServerSideDataProvider'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@nui/providers/services/types'
 const dataProvider = new CAPIServerSideDataProvider({
 	pageSize: 10,
 })

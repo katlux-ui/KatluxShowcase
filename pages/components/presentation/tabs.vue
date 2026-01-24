@@ -13,7 +13,7 @@
 	UIGrid(direction="column" align="stretch")
 		UITabs
 			UITabItem(title="Datatable" :isOpen="true")
-				Datatable(
+				UIDatatable(
 					:dataProvider="serverSideDataProvider"
 					:visibleFields="visibleFields"
 					:rowActions="rowActions"
@@ -21,8 +21,8 @@
 				
 			UITabItem(title="Filter")
 				UIGrid(align="center")
-					UITextbox(v-model="form.name" placeholder="Name search..." showClear)
-					UITextbox(v-model="form.email" placeholder="Email search..." showClear)
+					UITextbox(v-model="filterForm.name" placeholder="Name search..." showClear)
+					UITextbox(v-model="filterForm.email" placeholder="Email search..." showClear)
 					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 			UITabItem(title="Create")
 				UIGrid(direction="column" align="stretch")
@@ -37,13 +37,13 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
+	import { CAPIServerSideDataProvider } from '@nui/providers/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/NUIToolkit/services/types'
-	import { EDataFilterOperator } from '~/components/NUIToolkit/services/types'
+	} from '@nui/providers/services/types'
+	import { EDataFilterOperator } from '@nui/providers/services/types'
 
 	interface IForm {
 		id: string
@@ -52,6 +52,11 @@
 	}
 
 	const form = ref<IForm>({
+		id: '',
+		name: '',
+		email: '',
+	})
+	const filterForm = ref<IForm>({
 		id: '',
 		name: '',
 		email: '',
@@ -183,7 +188,7 @@
 
 
 	watch(
-		() => [form.value.name, form.value.email, selectedItem.value],
+		() => [filterForm.value.name, filterForm.value.email, selectedItem.value],
 		([nameValue, emailValue, selectedValue]) => {
 			const filters: IDataFilter[] = []
 

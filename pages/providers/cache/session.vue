@@ -6,6 +6,5 @@
 
 <script lang="ts" setup>
 	definePageMeta({
-		layout: 'providers'
 	})
 </script>

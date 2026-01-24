@@ -1,12 +1,15 @@
 <template lang="pug">
-div
+div(:data-template="activeTemplate")
 	NuxtLayout
 		NuxtLoadingIndicator
 		NuxtPage
 
 </template>
 
-<script lang="ts" setup></script>
+<script lang="ts" setup>
+const appConfig = useAppConfig()
+const activeTemplate = computed(() => appConfig.nuitoolkit?.activeTemplate || 'default')
+</script>
 <style lang="scss">
 	@use '/assets/scss/index.scss';
 </style>
