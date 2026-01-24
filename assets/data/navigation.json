@@ -208,17 +208,17 @@
 			]
 		}
 	],
-	"templates": [
+	"templating": [
 		{
 			"title": "Starting Template",
 			"items": [
 				{
 					"label": "Creating one",
-					"path": "/templates/starting/creating"
+					"path": "/templating/starting/creating"
 				},
 				{
 					"label": "Adding components",
-					"path": "/templates/starting/components"
+					"path": "/templating/starting/components"
 				}
 			]
 		},
@@ -227,11 +227,11 @@
 			"items": [
 				{
 					"label": "Copy code",
-					"path": "/templates/existing/copy"
+					"path": "/templating/existing/copy"
 				},
 				{
 					"label": "Install",
-					"path": "/templates/existing/install"
+					"path": "/templating/existing/install"
 				}
 			]
 		},
@@ -240,11 +240,11 @@
 			"items": [
 				{
 					"label": "Variables",
-					"path": "/templates/styling"
+					"path": "/templating/styling"
 				},
 				{
 					"label": "Design Tokens",
-					"path": "/templates/styling/tokens"
+					"path": "/templating/styling/tokens"
 				}
 			]
 		}

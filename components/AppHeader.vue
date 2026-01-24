@@ -2,10 +2,11 @@
 header.app-header
 	UIGrid(align="center" justify="space-between")
 		UIGrid(align="center" gap="10px").header-navigation
-			UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentSection('home')" @click="navigateToPath('/')") Home
-			UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentSection('components')" @click="navigateToPath('/components')") Components
-			UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentSection('providers')" @click="navigateToPath('/providers')") Providers
-			UIButton(size="small" type="primary" :isLink="true" :disabled="isCurrentSection('templates')" @click="navigateToPath('/templates')") Templates
+			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('home')" @click="navigateToPath('/')") Home
+			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('components')" @click="navigateToPath('/components')") Components
+			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('templating')" @click="navigateToPath('/templating')") Templating
+			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('providers')" @click="navigateToPath('/providers')") Providers
+			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('community')" @click="navigateToPath('/community')") Community
 		UICombobox(v-model="activeTemplate" :dataProvider="templateDP" labelField="name" closeOnSelect)
 </template>
 
