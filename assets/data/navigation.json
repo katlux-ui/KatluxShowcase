@@ -1,12 +1,20 @@
 {
 	"home": [
 		{
-			"label": "Getting Started",
-			"path": "/home/getting-started"
+			"label": "Introduction",
+			"path": "/home/introduction"
 		},
 		{
 			"label": "Install",
 			"path": "/home/install"
+		},
+		{
+			"label": "Getting Started",
+			"path": "/home/getting-started"
+		},
+		{
+			"label": "Example",
+			"path": "/home/example"
 		}
 	],
 	"components": [
