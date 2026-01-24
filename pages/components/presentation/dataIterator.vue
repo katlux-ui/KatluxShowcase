@@ -21,8 +21,8 @@ UIPanel
 </template>
 
 <script lang="ts" setup>
-import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '~/components/NUIToolkit/services/types'
+import { CAPIServerSideDataProvider } from '@nui/providers/services/DataProvider/CAPIServerSideDataProvider'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@nui/providers/services/types'
 const dataProvider = new CAPIServerSideDataProvider({
 	pageSize: 10,
 })

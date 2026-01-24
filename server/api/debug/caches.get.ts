@@ -1,5 +1,5 @@
-import { CSessionCache } from '~/components/NUIToolkit/services/CacheProvider/CSessionCache'
-import { CApplicationCache } from '~/components/NUIToolkit/services/CacheProvider/CApplicationCache'
+import { CSessionCache } from '@nui/providers/services/CacheProvider/CSessionCache'
+import { CApplicationCache } from '@nui/providers/services/CacheProvider/CApplicationCache'
 
 export default defineEventHandler(async (event) => {
 	const results: Array<{ key: string, type: string, strategy: string, lifetime: number, data: any }> = []

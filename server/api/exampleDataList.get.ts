@@ -1,8 +1,7 @@
-import { ECacheStrategy, type IDataFilter, type IDataResult, type IDataSort, type TDataRow } from '~/components/NUIToolkit/services/types'
-import { useFilterLogic } from '~/components/NUIToolkit/composables/useFilterLogic'
-import { useSortLogic } from '~/components/NUIToolkit/composables/useSortLogic'
+import { ECacheStrategy, EDataFilterOperator, type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CSessionCache } from '@nui/providers'
+import { useFilterLogic } from '@nui/toolkit/composables/useFilterLogic'
+import { useSortLogic } from '@nui/toolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
-import { CSessionCache } from '~/components/NUIToolkit/services/CacheProvider/CSessionCache';
 import { createHash } from 'node:crypto'
 
 const { evaluateFilter } = useFilterLogic()

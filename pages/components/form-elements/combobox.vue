@@ -12,7 +12,7 @@
 
 <script lang="ts" setup>
 	import { ref } from 'vue'
-	import { CClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CClientSideDataProvider'
+	import { CClientSideDataProvider } from '@nui/providers'
 	const items = [
 		{ label: 'Apple' },
 		{ label: 'Banana' },

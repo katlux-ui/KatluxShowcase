@@ -37,13 +37,13 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
+	import { CAPIServerSideDataProvider } from '@nui/providers/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/NUIToolkit/services/types'
-	import { EDataFilterOperator } from '~/components/NUIToolkit/services/types'
+	} from '@nui/providers/services/types'
+	import { EDataFilterOperator } from '@nui/providers/services/types'
 
 	interface IForm {
 		id: string

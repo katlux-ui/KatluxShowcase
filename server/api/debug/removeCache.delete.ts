@@ -1,6 +1,6 @@
 import { defineEventHandler, readBody, createError } from 'h3'
-import { CacheProviderFactory } from '~/components/NUIToolkit/services/CacheProvider/CacheProviderFactory'
-import { ECacheStrategy } from '~/components/NUIToolkit/services/types'
+import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory'
+import { ECacheStrategy } from '@nui/providers/services/types'
 
 export default defineEventHandler(async (event) => {
 	// Accept only DELETE (as per client expectation)

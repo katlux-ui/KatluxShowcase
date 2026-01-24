@@ -12,8 +12,8 @@ header.app-header
 </template>
 
 <script lang="ts" setup>
-import { useTemplateResolver } from '../components/NUIToolkit/utils/TemplateResolver'
-import { CClientSideDataProvider } from '../components/NUIToolkit/services/DataProvider/CClientSideDataProvider'
+import { useTemplateResolver } from '@nui/toolkit/utils/TemplateResolver'
+import { CClientSideDataProvider } from '@nui/providers/services/DataProvider/CClientSideDataProvider'
 
 const appConfig = useAppConfig()
 const templateList = appConfig.nuitoolkit.templateList
@@ -26,8 +26,8 @@ templateDP.setData(templateList)
 
 const resolver = useTemplateResolver()
 
-import { CacheProviderFactory } from '../components/NUIToolkit/services/CacheProvider/CacheProviderFactory'
-import { ECacheStrategy } from '../components/NUIToolkit/services/types'
+import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory'
+import { ECacheStrategy } from '@nui/providers/services/types'
 
 const cache = CacheProviderFactory.getProvider(ECacheStrategy.LocalStorage)
 

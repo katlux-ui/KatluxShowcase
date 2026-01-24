@@ -1,11 +1,18 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import svgLoader from 'vite-svg-loader'
+import { fileURLToPath } from 'node:url'
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
 	components: [
 		{
-			path: '~/components/NUIToolkit',
+			path: '~/modules/nui-toolkit/components',
+			pathPrefix: false,
+			extensions: ['vue'],
+			global: true
+		},
+		{
+			path: '~/modules/nui-template-modern',
 			pathPrefix: false,
 			extensions: ['vue'],
 			global: true
@@ -22,9 +29,14 @@ export default defineNuxtConfig({
 			global: true
 		},
 	],
+	alias: {
+		'@nui/providers': fileURLToPath(new URL('./modules/nui-providers', import.meta.url)),
+		'@nui/toolkit': fileURLToPath(new URL('./modules/nui-toolkit', import.meta.url)),
+		'@nui/template-modern': fileURLToPath(new URL('./modules/nui-template-modern', import.meta.url)),
+	},
 	plugins: [
-		'~/components/NUIToolkit/plugins/registerDirectives.ts',
-		'~/components/NUIToolkit/plugins/TemplatePlugin.ts',
+		'~/modules/nui-toolkit/plugins/registerDirectives.ts',
+		'~/modules/nui-toolkit/plugins/TemplatePlugin.ts',
 	],
 	devtools: { enabled: true },
 	modules: [

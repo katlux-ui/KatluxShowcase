@@ -24,17 +24,17 @@ UIGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
-	import { CAPIClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIClientSideDataProvider'
-	import { CAPIServerSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CAPIServerSideDataProvider'
+	import { CAPIClientSideDataProvider } from '@nui/providers/services/DataProvider/CAPIClientSideDataProvider'
+	import { CAPIServerSideDataProvider } from '@nui/providers/services/DataProvider/CAPIServerSideDataProvider'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '~/components/NUIToolkit/services/types'
-	import {EDataFilterOperator} from '~/components/NUIToolkit/services/types'
-	import {} from '~/components/NUIToolkit/services/types'
-	import { ECacheStrategy } from '~/components/NUIToolkit/services/types'
-	import { CacheProviderFactory } from '~/components/NUIToolkit/services/CacheProvider/CacheProviderFactory'
+	} from '@nui/providers/services/types'
+	import {EDataFilterOperator} from '@nui/providers/services/types'
+	import {} from '@nui/providers/services/types'
+	import { ECacheStrategy } from '@nui/providers/services/types'
+	import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory'
 
 	const name = ref('')
 	const email = ref('')
