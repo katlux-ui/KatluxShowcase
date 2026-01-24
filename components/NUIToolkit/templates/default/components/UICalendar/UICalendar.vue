@@ -21,7 +21,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { IMarkedDay, IDefinedDay } from '../../../../presentation/UICalendar/types'
+import type { IMarkedDay, IDefinedDay } from '../../../../components/presentation/UICalendar/types'
 
 const props = defineProps<{
 	view: string

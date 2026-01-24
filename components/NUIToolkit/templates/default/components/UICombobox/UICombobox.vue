@@ -24,7 +24,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { ComboboxItem } from '../../../../form-elements/UICombobox/UICombobox.logic'
+import type { ComboboxItem } from '../../../../components/form-elements/UICombobox/UICombobox.logic'
 
 const props = defineProps<{
 	disabled: boolean

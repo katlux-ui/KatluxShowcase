@@ -24,7 +24,7 @@ import { ref, onMounted } from 'vue'
 import { useNuxtApp } from '#app'
 import { CacheProviderFactory } from '~/components/NUIToolkit/services/CacheProvider/CacheProviderFactory'
 import { ECacheStrategy, type TDataRow } from '~/components/NUIToolkit/services/types'
-import UIDatatable from '~/components/NUIToolkit/presentation/UIDatatable/UIDatatable.global.vue'
+import UIDatatable from '~/components/NUIToolkit/components/presentation/UIDatatable/UIDatatable.global.vue'
 
 import { CClientSideDataProvider } from '~/components/NUIToolkit/services/DataProvider/CClientSideDataProvider'
 import { RequestProvider } from '~/components/NUIToolkit/services/RequestProvider/RequestProvider'
