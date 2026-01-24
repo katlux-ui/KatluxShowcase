@@ -248,5 +248,19 @@
 				}
 			]
 		}
+	],
+	"developers": [
+		{
+			"label": "NUI Toolkit",
+			"path": "/developers/toolkit"
+		},
+		{
+			"label": "NUI Providers",
+			"path": "/developers/providers"
+		},
+		{
+			"label": "NUI Templates",
+			"path": "/developers/templates"
+		}
 	]
 }

@@ -8,6 +8,7 @@ header.app-header
 			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('providers')" @click="navigateToPath('/providers')") Providers
 			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('internationalization')" @click="navigateToPath('/internationalization')") Internationalization
 			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('community')" @click="navigateToPath('/community')") Community
+			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('developers')" @click="navigateToPath('/developers')") Developers
 		UICombobox(v-model="activeTemplate" :dataProvider="templateDP" labelField="name" closeOnSelect)
 </template>
 
@@ -89,6 +90,7 @@ function isCurrentSection(section: string) {
 		.header-navigation {
 			height: 100%;
 		}
+
 		> * {
 			height: 100%;
 		}

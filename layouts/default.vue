@@ -4,7 +4,7 @@
 	.content-wrapper
 		aside(v-if="currentMenu")
 			// Sections with accordions (Components, Providers, Templates)
-			template(v-if="currentMenu && !isHome")
+			template(v-if="currentMenu && !isSimpleMenu")
 				UIAccordion
 					UIAccordionItem(
 						v-for="section in currentMenu" 
@@ -23,8 +23,8 @@
 								@click="navigateToPath(item.path)"
 							) {{ item.label }}
 			
-			// Simple list for Home section
-			template(v-else-if="isHome")
+			// Simple list for Home and Developers section
+			template(v-else-if="isSimpleMenu")
 				UIGrid(direction="column" align="stretch")
 					UIButton(
 						v-for="item in currentMenu" 
@@ -50,11 +50,16 @@ const isHome = computed(() => {
 	return route.path === '/' || route.path.startsWith('/home')
 })
 
+const isSimpleMenu = computed(() => {
+	return isHome.value || currentSection.value === 'developers'
+})
+
 const currentSection = computed(() => {
 	if (route.path === '/' || route.path.startsWith('/home')) return 'home'
 	if (route.path.startsWith('/components') || route.path.startsWith('/directives')) return 'components'
 	if (route.path.startsWith('/providers')) return 'providers'
 	if (route.path.startsWith('/templating')) return 'templating'
+	if (route.path.startsWith('/developers')) return 'developers'
 	return null
 })
 
@@ -74,7 +79,7 @@ function isCurrentRoute(routePath: string) {
 }
 
 function isSectionOpen(section: any) {
-	return section.items.some((item: any) => isCurrentRoute(item.path) || route.path.startsWith(item.path))
+	return section.items?.some((item: any) => isCurrentRoute(item.path) || route.path.startsWith(item.path))
 }
 </script>
 
