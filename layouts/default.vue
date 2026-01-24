@@ -2,7 +2,7 @@
 .layout
 	AppHeader
 	.content-wrapper
-		aside
+		aside(v-if="currentMenu")
 			// Sections with accordions (Components, Providers, Templates)
 			template(v-if="currentMenu && !isHome")
 				UIAccordion
@@ -28,7 +28,7 @@
 				UIGrid(direction="column" align="stretch")
 					UIButton(
 						v-for="item in currentMenu" 
-						:key="item.path"
+						:key="item.path" 
 						size="small" 
 						type="primary" 
 						:isLink="true" 
