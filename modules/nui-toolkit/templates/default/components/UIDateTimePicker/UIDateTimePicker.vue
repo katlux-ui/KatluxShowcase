@@ -9,7 +9,7 @@
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '@nui/toolkit/components/presentation/UICalendar/types'
+} from '@nui/toolkit/components/UICalendar/types'
 
 const props = defineProps<{
 	maskedModel: string

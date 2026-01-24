@@ -23,51 +23,51 @@
 			"items": [
 				{
 					"label": "Button",
-					"path": "/components/form-elements/button"
+					"path": "/components/button"
 				},
 				{
 					"label": "Checkbox",
-					"path": "/components/form-elements/checkbox"
+					"path": "/components/checkbox"
 				},
 				{
 					"label": "Radiobox",
-					"path": "/components/form-elements/radiobox"
+					"path": "/components/radiobox"
 				},
 				{
 					"label": "Textbox",
-					"path": "/components/form-elements/textbox"
+					"path": "/components/textbox"
 				},
 				{
 					"label": "Textarea",
-					"path": "/components/form-elements/textarea"
+					"path": "/components/textarea"
 				},
 				{
 					"label": "Combobox",
-					"path": "/components/form-elements/combobox"
+					"path": "/components/combobox"
 				},
 				{
 					"label": "RangeSlider",
-					"path": "/components/form-elements/rangeslider"
+					"path": "/components/rangeslider"
 				},
 				{
 					"label": "MaskTextbox",
-					"path": "/components/form-elements/masktextbox"
+					"path": "/components/masktextbox"
 				},
 				{
 					"label": "DatetimePicker",
-					"path": "/components/form-elements/datetimepicker"
+					"path": "/components/datetimepicker"
 				},
 				{
 					"label": "Three",
-					"path": "/components/form-elements/three"
+					"path": "/components/three"
 				},
 				{
 					"label": "Searchtree",
-					"path": "/components/form-elements/searchtree"
+					"path": "/components/searchtree"
 				},
 				{
 					"label": "Searchtreedropdown",
-					"path": "/components/form-elements/searchtreedropdown"
+					"path": "/components/searchtreedropdown"
 				}
 			]
 		},
@@ -76,43 +76,43 @@
 			"items": [
 				{
 					"label": "Calendar",
-					"path": "/components/presentation/calendar"
+					"path": "/components/calendar"
 				},
 				{
 					"label": "Modal",
-					"path": "/components/presentation/modal"
+					"path": "/components/modal"
 				},
 				{
 					"label": "Datatable",
-					"path": "/components/presentation/datatable"
+					"path": "/components/datatable"
 				},
 				{
 					"label": "DataIterator",
-					"path": "/components/presentation/dataIterator"
+					"path": "/components/dataIterator"
 				},
 				{
 					"label": "Tabs",
-					"path": "/components/presentation/tabs"
+					"path": "/components/tabs"
 				},
 				{
 					"label": "Panel",
-					"path": "/components/presentation/panel"
+					"path": "/components/panel"
 				},
 				{
 					"label": "Dropdown",
-					"path": "/components/presentation/dropdown"
+					"path": "/components/dropdown"
 				},
 				{
 					"label": "Grid",
-					"path": "/components/presentation/grid"
+					"path": "/components/grid"
 				},
 				{
 					"label": "Accordion",
-					"path": "/components/presentation/accordion"
+					"path": "/components/accordion"
 				},
 				{
 					"label": "Alert",
-					"path": "/components/presentation/alert"
+					"path": "/components/alert"
 				}
 			]
 		},
@@ -121,23 +121,23 @@
 			"items": [
 				{
 					"label": "ContextMenu",
-					"path": "/components/others/contextmenu"
+					"path": "/components/contextmenu"
 				},
 				{
 					"label": "Icon",
-					"path": "/components/others/icon"
+					"path": "/components/icon"
 				},
 				{
 					"label": "Tooltip",
-					"path": "/components/others/tooltip"
+					"path": "/components/tooltip"
 				},
 				{
 					"label": "RequestProvider",
-					"path": "/components/others/request-provider"
+					"path": "/components/request-provider"
 				},
 				{
 					"label": "CacheViewer",
-					"path": "/components/others/cacheviewer"
+					"path": "/components/cacheviewer"
 				}
 			]
 		},
