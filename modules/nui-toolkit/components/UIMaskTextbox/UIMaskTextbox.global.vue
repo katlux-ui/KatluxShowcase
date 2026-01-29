@@ -8,20 +8,25 @@ const props = defineProps(UIMaskTextboxDefaultProps)
 const emit = defineEmits<UIMaskTextboxEmits>()
 
 // Use the logic composable
-const { text } = useUIMaskTextboxLogic(props as UIMaskTextboxProps, emit)
+const { maskedValue, handleClear, placeholder, showClear } = useUIMaskTextboxLogic(props as UIMaskTextboxProps, emit)
 
 // Dynamically load the template component
 const templateComponent = useTemplateComponent('UIMaskTextbox', UIMaskTextboxDefault)
 
 // Prepare props to pass to template component
 const templateProps = computed(() => ({
-	text: text.value,
-	placeholder: props.placeholder,
-	showClear: props.showClear,
+	maskedValue: maskedValue.value,
+	placeholder: placeholder.value,
+	showClear: showClear.value,
 	mask: props.mask,
 }))
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps" @update:text="text = $event")
+component(
+	:is="templateComponent" 
+	v-bind="templateProps" 
+	@update:maskedValue="maskedValue = $event"
+	@clear="handleClear"
+)
 </template>
