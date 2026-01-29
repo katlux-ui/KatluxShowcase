@@ -1,7 +1,7 @@
 <template lang="pug">
 .UIDatePicker
 	UIMaskTextbox(v-model="maskedModel" :key="maskedModel" :mask="format" :placeholder="format" @click="textboxClicked" showClear)
-	UIDropdown(v-model:isOpen="calendarShow")
+	UIDropdown(v-model:isOpen="calendarShow" fullWidth)
 		UICalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
 </template>
 
