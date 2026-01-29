@@ -1,11 +1,12 @@
 <template lang="pug">
 .UIDatePicker
-	UIMaskTextbox(v-model="maskedModel" mask="99/99/9999" placeholder="MM-DD-YYYY" @click="textboxClicked" showClear)
+	UIMaskTextbox(v-model="maskedModel" :key="maskedModel" :mask="format" :placeholder="format" @click="textboxClicked" showClear)
 	UIDropdown(v-model:isOpen="calendarShow")
-		UICalendar(view="month" :viewCount="3" day="2025-06-13" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
+		UICalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
 </template>
 
 <script lang="ts" setup>
+import { computed, watch } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,
@@ -15,6 +16,8 @@ const props = defineProps<{
 	maskedModel: string
 	calendarShow: boolean
 	_date: any
+	calendarDay: Date | string
+	format: string
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
 	textboxClicked: () => void
@@ -34,6 +37,11 @@ const maskedModel = computed({
 const calendarShow = computed({
 	get: () => props.calendarShow,
 	set: (value) => emit('update:calendarShow', value)
+})
+
+// Debug: watch prop changes
+watch(() => props.maskedModel, (newVal) => {
+	console.log('Template component received new maskedModel prop:', newVal)
 })
 </script>
 

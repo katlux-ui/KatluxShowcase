@@ -59,7 +59,7 @@
 				},
 				{
 					"label": "DatePicker",
-					"path": "/components/datetimepicker"
+					"path": "/components/datepicker"
 				},
 				{
 					"label": "Three",

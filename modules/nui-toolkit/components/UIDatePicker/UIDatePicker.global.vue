@@ -11,6 +11,7 @@ const {
 	_date,
 	maskedModel,
 	calendarShow,
+	calendarDay,
 	textboxClicked,
 	dateSelected,
 } = useUIDatePickerLogic(props as UIDatePickerProps)
@@ -23,14 +24,21 @@ const templateProps = computed(() => ({
 	maskedModel: maskedModel.value,
 	calendarShow: calendarShow.value,
 	_date: _date.value,
+	calendarDay: calendarDay.value,
+	format: props.format,
 	calendarDefinedDays: props.calendarDefinedDays,
 	calendarMarkedDays: props.calendarMarkedDays,
 	textboxClicked,
-	dateSelected
+	dateSelected: handleDateSelected
 }))
 
 const updateMaskedModel = (val: string) => { maskedModel.value = val }
 const updateCalendarShow = (val: boolean) => { calendarShow.value = val }
+
+// Wrap dateSelected to ensure reactivity
+const handleDateSelected = (date: Date) => {
+	dateSelected(date)
+}
 
 </script>
 
