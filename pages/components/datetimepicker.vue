@@ -1,7 +1,7 @@
 <template lang="pug">
 	UIPanel
-		template(#header) UIDateTimePicker
-		UIDateTimePicker(:calendarDefinedDays="_definedDays")
+		template(#header) UIDatePicker
+		UIDatePicker(:calendarDefinedDays="_definedDays")
 
 </template>
 

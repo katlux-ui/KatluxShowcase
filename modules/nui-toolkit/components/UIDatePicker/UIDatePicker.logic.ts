@@ -4,13 +4,13 @@ import type {
 	IDefinedDay,
 } from '@nui/toolkit/components/UICalendar/types'
 
-export interface UIDateTimePickerProps {
+export interface UIDatePickerProps {
 	format: string
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
 }
 
-export const UIDateTimePickerDefaultProps = {
+export const UIDatePickerDefaultProps = {
 	format: {
 		type: String,
 		default: 'DD-MM-YYYY',
@@ -25,7 +25,7 @@ export const UIDateTimePickerDefaultProps = {
 	},
 }
 
-export function useUIDateTimePickerLogic(props: UIDateTimePickerProps) {
+export function useUIDatePickerLogic(props: UIDatePickerProps) {
 	const _date = ref<Date | String>('')
 	const maskedModel = ref<String>('')
 	const calendarShow = ref(false)

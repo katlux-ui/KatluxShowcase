@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { useUIDateTimePickerLogic, UIDateTimePickerDefaultProps, type UIDateTimePickerProps } from './UIDateTimePicker.logic'
+import { useUIDatePickerLogic, UIDatePickerDefaultProps, type UIDatePickerProps } from './UIDatePicker.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
-import UIDateTimePickerDefault from '@nui/toolkit/templates/default/components/UIDateTimePicker/UIDateTimePicker.vue'
+import UIDatePickerDefault from '@nui/toolkit/templates/default/components/UIDatePicker/UIDatePicker.vue'
 
-const props = defineProps(UIDateTimePickerDefaultProps)
+const props = defineProps(UIDatePickerDefaultProps)
 
 // Use the logic composable
 const {
@@ -13,10 +13,10 @@ const {
 	calendarShow,
 	textboxClicked,
 	dateSelected,
-} = useUIDateTimePickerLogic(props as UIDateTimePickerProps)
+} = useUIDatePickerLogic(props as UIDatePickerProps)
 
 // Dynamically load the template component
-const templateComponent = useTemplateComponent('UIDateTimePicker', UIDateTimePickerDefault)
+const templateComponent = useTemplateComponent('UIDatePicker', UIDatePickerDefault)
 
 // Prepare props to pass to template component
 const templateProps = computed(() => ({

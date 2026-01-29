@@ -58,7 +58,7 @@
 					"path": "/components/masktextbox"
 				},
 				{
-					"label": "DatetimePicker",
+					"label": "DatePicker",
 					"path": "/components/datetimepicker"
 				},
 				{
