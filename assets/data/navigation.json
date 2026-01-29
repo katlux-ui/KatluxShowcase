@@ -50,6 +50,10 @@
 					"path": "/components/rangeslider"
 				},
 				{
+					"label": "Slider",
+					"path": "/components/slider"
+				},
+				{
 					"label": "MaskTextbox",
 					"path": "/components/masktextbox"
 				},
