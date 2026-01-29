@@ -62,6 +62,10 @@
 					"path": "/components/datepicker"
 				},
 				{
+					"label": "DateTimePicker",
+					"path": "/components/datetimepicker"
+				},
+				{
 					"label": "HourSelect",
 					"path": "/components/hourselect"
 				},
