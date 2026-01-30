@@ -8,7 +8,7 @@ const { evaluateFilter } = useFilterLogic()
 const { sortData } = useSortLogic()
 
 
-export class CClientSideDataProvider extends ADataProvider {
+export class CFlatClientDataProvider extends ADataProvider {
 	allData: Ref<TDataRow[]> = ref([])
 	filteredData: Ref<TDataRow[]> = ref([])
 

@@ -14,7 +14,7 @@ header.app-header
 
 <script lang="ts" setup>
 import { useTemplateResolver } from '@nui/toolkit/utils/TemplateResolver'
-import { CClientSideDataProvider } from '@nui/providers/services/DataProvider/CClientSideDataProvider'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
 
 const appConfig = useAppConfig()
 const templateList = appConfig.nuitoolkit.templateList
@@ -22,7 +22,7 @@ const templateList = appConfig.nuitoolkit.templateList
 // Initialize as an object to match DataProvider items
 const activeTemplate = ref(templateList.find(t => t.value === appConfig.nuitoolkit.activeTemplate))
 
-const templateDP = new CClientSideDataProvider()
+const templateDP = new CFlatClientDataProvider()
 templateDP.setData(templateList)
 
 const resolver = useTemplateResolver()

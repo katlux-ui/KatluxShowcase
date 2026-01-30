@@ -21,9 +21,9 @@ UIPanel
 </template>
 
 <script lang="ts" setup>
-import { CAPIServerSideDataProvider } from '@nui/providers/services/DataProvider/CAPIServerSideDataProvider'
+import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider'
 import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@nui/providers/services/types'
-const dataProvider = new CAPIServerSideDataProvider({
+const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 10,
 })
 dataProvider.setAPIUrl('/api/exampleDataList')

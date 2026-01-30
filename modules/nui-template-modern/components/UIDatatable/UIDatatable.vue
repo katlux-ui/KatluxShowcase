@@ -20,7 +20,9 @@
 				tr(v-for="(row, index) in dataProvider.pageData.value" :key="index" :class="{ 'selected': selectedRows.includes(row) }")
 					td.check-cell(v-if="bulkActions && bulkActions.length > 0")
 						UICheckbox(:value="row" v-model="selectedRows")
-					td(v-for="visibleField in visibleFields || dataProvider.fields" :key="visibleField") {{ row[visibleField] }}
+					td(v-for="visibleField in visibleFields || dataProvider.fields" :key="visibleField")
+						component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
+						span(v-else) {{ row[visibleField] }}
 					td.actions-cell(v-if="rowActions && rowActions.length > 0")
 						.action-buttons
 							UIButton.action-btn(
@@ -45,12 +47,18 @@ import UIPagination from '@nui/toolkit/components/UIDatatable/UIPagination.globa
 const selectedRows = defineModel<any[]>('selectedRows', { default: [] })
 const selectAll = defineModel<boolean>('selectAll', { default: false })
 
-defineProps<{
+const props = defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
 	rowActions: Array<IUIDatatableAction>
 	bulkActions: Array<IUIDatatableAction>
+	cellSlots?: Record<string, any>
 }>()
+
+const getCellSlot = (fieldName: string) => {
+	const slotName = 'cell-' + fieldName
+	return props.cellSlots?.[slotName]
+}
 </script>
 
 <style lang="scss" scoped>

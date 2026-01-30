@@ -80,13 +80,13 @@ export function useUITreeViewLogic(props: UITreeViewProps) {
 
 	// Build tree structure from flat data
 	const treeNodes = computed<ITreeNode[]>(() => {
-		const pageData = props.dataProvider?.pageData?.value || []
-		console.log('TreeView pageData:', pageData)
+		// Use allData to get ALL items, not just current page - tree handles its own visibility
+		const allData = (props.dataProvider as any)?.allData?.value || props.dataProvider?.pageData?.value || []
 		const nodeMap = new Map<string | number, ITreeNode>()
 		const childrenMap = new Map<string | number, any[]>()
 
 		// First pass: create nodes and map children
-		pageData.forEach((item: any) => {
+		allData.forEach((item: any) => {
 			const id = item[props.idKey]
 			const parentId = item[props.parentKey] || null
 

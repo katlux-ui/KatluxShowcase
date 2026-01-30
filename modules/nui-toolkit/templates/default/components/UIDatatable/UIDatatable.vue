@@ -15,7 +15,9 @@
 					tr(v-for="(row, index) in props.dataProvider.pageData.value" :key="index")
 						td.check(v-if="props.bulkActions && props.bulkActions.length>0")
 							UICheckbox(:value="row" v-model="selectedRows")
-						td(v-for="visibleField in visibleFields || props.dataProvider.fields" :key="visibleField") {{row[visibleField]}}
+						td(v-for="visibleField in visibleFields || props.dataProvider.fields" :key="visibleField")
+							component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
+							span(v-else) {{ row[visibleField] }}
 						td.rowAction(v-if="props.rowActions && props.rowActions.length>0") 
 							UIButton(v-for="rowAction in props.rowActions" :key="rowAction.label" size="small" @click="rowAction.action(row)") {{rowAction.label}} 
 		.footer
@@ -38,6 +40,7 @@ const props = defineProps<{
 	bulkActions: Array<IUIDatatableAction>
 	selectedRows: any[]
 	selectAll: boolean
+	cellSlots?: Record<string, any>
 }>()
 
 const emit = defineEmits<{
@@ -55,6 +58,11 @@ const selectAll = computed({
 	get: () => props.selectAll,
 	set: (val) => emit('update:selectAll', val)
 })
+
+const getCellSlot = (fieldName: string) => {
+	const slotName = 'cell-' + fieldName
+	return props.cellSlots?.[slotName]
+}
 </script>
 
 <style lang="scss" scoped>

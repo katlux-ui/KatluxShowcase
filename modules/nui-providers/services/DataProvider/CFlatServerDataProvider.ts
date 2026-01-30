@@ -2,7 +2,7 @@ import { ref, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
 
-export class CServerSideDataProvider extends ADataProvider {
+export class CFlatServerDataProvider extends ADataProvider {
 
 	pageDataHandler: Ref<TPageDataHandler> = ref((currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[]): IDataResult | Promise<IDataResult> => {
 		return {

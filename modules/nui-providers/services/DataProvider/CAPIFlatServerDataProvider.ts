@@ -1,11 +1,11 @@
 import { ref, type Ref } from 'vue'
 import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheStrategy } from '../types'
-import { CServerSideDataProvider } from './CServerSideDataProvider';
+import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 
 
-export class CAPIServerSideDataProvider extends CServerSideDataProvider implements AAPIDataProvider {
+export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implements AAPIDataProvider {
 
 	apiUrl: Ref<string> = ref("")
 	requestProvider: RequestProvider = new RequestProvider()

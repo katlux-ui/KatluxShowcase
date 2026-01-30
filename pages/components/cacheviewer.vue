@@ -26,7 +26,7 @@ import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/Cach
 import { ECacheStrategy, type TDataRow } from '@nui/providers/services/types'
 import UIDatatable from '@nui/toolkit/components/UIDatatable/UIDatatable.global.vue'
 
-import { CClientSideDataProvider } from '@nui/providers/services/DataProvider/CClientSideDataProvider'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
 import { RequestProvider } from '@nui/providers/services/RequestProvider/RequestProvider'
 import { useRemainingTime } from '@nui/toolkit/composables/useRemainingTime'
 
@@ -36,7 +36,7 @@ import { useRemainingTime } from '@nui/toolkit/composables/useRemainingTime'
 	const selectedRow = ref<TDataRow | null>(null)
 
 	const cacheData = ref<Array<{ key: string, type: string, strategy: string, lifetime: any, data: any }>>([])
-	const dataProvider = new CClientSideDataProvider({
+	const dataProvider = new CFlatClientDataProvider({
 		pageSize: 10,
 	})
 	const loadData = async () => {
