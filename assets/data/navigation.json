@@ -125,6 +125,10 @@
 				{
 					"label": "Alert",
 					"path": "/components/alert"
+				},
+				{
+					"label": "TreeView",
+					"path": "/components/treeview"
 				}
 			]
 		},
