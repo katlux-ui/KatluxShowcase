@@ -162,7 +162,7 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 	private isNodeVisible(node: ITreeNodeStatic, nodeMap: Map<string | number, ITreeNodeStatic>): boolean {
 		if (node.parentId === null) return true
 
-		let currentId = node.parentId
+		let currentId: string | number | null = node.parentId
 		while (currentId !== null) {
 			const parent = nodeMap.get(currentId)
 			if (!parent) return false

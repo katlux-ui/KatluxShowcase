@@ -1,0 +1,69 @@
+import { ref, type Ref } from 'vue'
+import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, ECacheStrategy, TreePaginationMode } from '../types'
+import { CTreeServerDataProvider } from './CTreeServerDataProvider';
+import type { AAPIDataProvider } from './AAPIDataProvider';
+import { RequestProvider } from '../RequestProvider/RequestProvider';
+
+
+/**
+ * API-based Server-side Tree Data Provider
+ * 
+ * Extends CTreeServerDataProvider with:
+ * - API URL configuration
+ * - Request management (caching, deduplication)
+ * - Automatic tree parameter serialization in query
+ */
+export class CAPITreeServerDataProvider extends CTreeServerDataProvider implements AAPIDataProvider {
+
+	apiUrl: Ref<string> = ref("")
+	requestProvider: RequestProvider = new RequestProvider()
+	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
+	cacheLifetime: Ref<number> = ref(0)
+
+	constructor(options?: ITreeDataProviderOptions) {
+		super(options)
+		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
+		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
+	}
+
+	async setAPIUrl(url: string) {
+		this.apiUrl.value = url
+		this.setContextKey(url)
+		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value)
+		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
+
+		await this.setPageDataHandler(
+			async (
+				currentPage: number,
+				pageSize: number,
+				filter: IDataFilter,
+				sortList: IDataSort[],
+				treeParams: {
+					expandedNodes: (string | number)[],
+					parentKey: string,
+					idKey: string,
+					paginateBy: TreePaginationMode,
+					expandedByDefault: boolean
+				}
+			): Promise<IDataResult> => {
+				// Send all parameters to server for server-side tree pagination
+				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
+					query: {
+						pageNumber: currentPage,
+						pageSize: pageSize,
+						filter: filter,
+						sortList: sortList,
+						// Tree-specific params for server-side processing
+						expandedNodes: JSON.stringify(treeParams.expandedNodes),
+						parentKey: treeParams.parentKey,
+						idKey: treeParams.idKey,
+						paginateBy: treeParams.paginateBy,
+						expandedByDefault: treeParams.expandedByDefault
+					},
+					deduplicate: this.deduplicate.value as boolean,
+					nuxtApp: this.nuxtApp
+				})
+			}
+		)
+	}
+}
