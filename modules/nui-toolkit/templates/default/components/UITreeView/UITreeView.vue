@@ -61,15 +61,9 @@
 
 <script lang="ts" setup>
 import type { ITreeViewColumn, IRowAction } from '@nui/toolkit/components/UITreeView/UITreeView.logic'
-import type { IUIDatatableAction } from '@nui/providers/services/types'
+import type { IUIDatatableAction, ITreeNode } from '@nui/providers/services/types'
 
-interface ITreeNode {
-	data: any
-	id: string | number
-	depth: number
-	hasChildren: boolean
-	isExpanded: boolean
-}
+
 
 const props = defineProps<{
 	columns: ITreeViewColumn[]

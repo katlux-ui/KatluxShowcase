@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { computed, h, useSlots, resolveComponent } from 'vue'
-import { CTreeClientDataProvider, type ITreeNode } from '@nui/providers/services/DataProvider/CTreeClientDataProvider'
+import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider'
 import UIDatatable from '../UIDatatable/UIDatatable.global.vue'
-import type { IUIDatatableAction } from '@nui/providers/services/types'
+import type { IUIDatatableAction, ITreeNode } from '@nui/providers/services/types'
 
 interface Props {
 	dataProvider: CTreeClientDataProvider

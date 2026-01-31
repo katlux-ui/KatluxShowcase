@@ -97,3 +97,35 @@ export interface IDataProviderOptions {
 	nuxtApp?: any
 	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
 }
+
+// ============================================================================
+// Tree Data Provider Types
+// ============================================================================
+
+export interface ITreeNode {
+	data: TDataRow
+	id: string | number
+	parentId: string | number | null
+	depth: number
+	hasChildren: boolean
+	isExpanded: boolean
+}
+
+// Internal node without expansion state (static structure)
+export interface ITreeNodeStatic {
+	data: TDataRow
+	id: string | number
+	parentId: string | number | null
+	depth: number
+	hasChildren: boolean
+}
+
+export type TreePaginationMode = 'all' | 'root'
+
+export interface ITreeDataProviderOptions extends IDataProviderOptions {
+	parentKey?: string
+	idKey?: string
+	expandedByDefault?: boolean
+	paginateBy?: TreePaginationMode
+}
+

@@ -1,33 +1,13 @@
 import { ref, computed, watch, type Ref, type ComputedRef } from 'vue'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
-import type { TDataRow, IDataProviderOptions } from '../types'
+import type {
+	TDataRow,
+	ITreeNode,
+	ITreeNodeStatic,
+	TreePaginationMode,
+	ITreeDataProviderOptions
+} from '../types'
 
-export interface ITreeNode {
-	data: TDataRow
-	id: string | number
-	parentId: string | number | null
-	depth: number
-	hasChildren: boolean
-	isExpanded: boolean
-}
-
-// Internal node without expansion state (static structure)
-interface ITreeNodeStatic {
-	data: TDataRow
-	id: string | number
-	parentId: string | number | null
-	depth: number
-	hasChildren: boolean
-}
-
-export type TreePaginationMode = 'all' | 'root'
-
-export interface ITreeDataProviderOptions extends IDataProviderOptions {
-	parentKey?: string
-	idKey?: string
-	expandedByDefault?: boolean
-	paginateBy?: TreePaginationMode
-}
 
 export class CTreeClientDataProvider extends CFlatClientDataProvider {
 	// Tree configuration
@@ -212,7 +192,7 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 			const getRootId = (node: ITreeNode): string | number => {
 				let current = node
 				while (current.parentId !== null) {
-					const parent = nodeMap.get(current.parentId)
+					const parent = nodeMap.get(current.parentId as string | number)
 					if (!parent) break
 					current = parent
 				}

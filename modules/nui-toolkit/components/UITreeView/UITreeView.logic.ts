@@ -1,6 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import { ADataProvider } from '@nui/providers/services/DataProvider/ADataProvider'
-import type { IUIDatatableAction } from '@nui/providers/services/types'
+import type { IUIDatatableAction, ITreeNode } from '@nui/providers/services/types'
 
 export interface ITreeViewColumn {
 	field: string
@@ -64,14 +64,7 @@ export const UITreeViewDefaultProps = {
 	},
 }
 
-interface ITreeNode {
-	data: any
-	id: string | number
-	parentId: string | number | null
-	depth: number
-	hasChildren: boolean
-	isExpanded: boolean
-}
+
 
 export function useUITreeViewLogic(props: UITreeViewProps) {
 	const expandedNodes = ref<Set<string | number>>(new Set())
