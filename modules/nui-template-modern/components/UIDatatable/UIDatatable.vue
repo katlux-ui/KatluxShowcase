@@ -40,8 +40,8 @@
 <script setup lang="ts">
 import { ADataProvider } from '@nui/providers'
 import type { IUIDatatableAction } from '@nui/providers'
-import UIBulkActions from '@nui/toolkit/components/UIDatatable/UIBulkActions.global.vue'
-import UIPagination from '@nui/toolkit/components/UIDatatable/UIPagination.global.vue'
+import UIBulkActions from '@nui/toolkit/components/UIBulkActions/UIBulkActions.global.vue'
+import UIPagination from '@nui/toolkit/components/UIPagination/UIPagination.global.vue'
 
 // Define models using Vue 3.5 defineModel
 const selectedRows = defineModel<any[]>('selectedRows', { default: [] })
