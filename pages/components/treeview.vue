@@ -120,7 +120,7 @@ const _treeClientProvider = new CTreeClientDataProvider({
 	idKey: 'id',
 	expandedByDefault: false,
 	paginateBy: 'all',
-	pageSize: 10,
+	pageSize: 10
 })
 _treeClientProvider.setData(_staticTreeData)
 
@@ -135,6 +135,7 @@ const _apiTreeServerProvider = new CAPITreeServerDataProvider({
 	pageSize: 10,
 	SSR: false,
 	cacheStrategy: ECacheStrategy.Memory,
+	urlPageParam: 'page'
 })
 _apiTreeServerProvider.setAPIUrl('/api/treeDataList')
 </script>
