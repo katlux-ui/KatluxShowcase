@@ -12,7 +12,9 @@
 	UIDropdown(:isOpen="isOptionsOpen" fullWidth).UICombobox__options
 		.UICombobox__options-content
 			UITextbox(v-if="searchbox" v-model="searchtextModel" placeholder="Search..." showClear)
-			ul.UICombobox__options-list
+			.UICombobox__loading(v-if="loading")
+				.UICombobox__loading-spinner
+			ul.UICombobox__options-list(v-else)
 				li.UICombobox__options-list-item(
 					v-for="option in filteredOptions"
 					:key="option.value"
@@ -39,6 +41,7 @@ const props = defineProps<{
 	closeDropdown: () => void
 	selectItem: (option: ComboboxItem) => void
 	isSelected: (option: ComboboxItem) => boolean
+	loading: boolean
 }>()
 
 const emit = defineEmits<{
@@ -128,6 +131,28 @@ const searchtextModel = computed({
 					visibility: visible;
 					width: 12px;
 				}
+			}
+		}
+	}
+
+	&__loading {
+		padding: 10px;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+
+		&-spinner {
+			width: 20px;
+			height: 20px;
+			border: 2px solid var(--border-color-light);
+			border-top-color: var(--primary-color-500);
+			border-radius: 50%;
+			animation: spin 0.8s linear infinite;
+		}
+
+		@keyframes spin {
+			to {
+				transform: rotate(360deg);
 			}
 		}
 	}
