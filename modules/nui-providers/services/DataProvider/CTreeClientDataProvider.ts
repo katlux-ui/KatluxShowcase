@@ -147,7 +147,7 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 			for (const node of (filtered as ITreeNodeStatic[])) {
 				visibleNodes.push({
 					...node,
-					isExpanded: expandedNodes.has(node[this.idKey])
+					isExpanded: expandedNodes.has(node.id)
 				})
 			}
 
