@@ -4,6 +4,17 @@ UIGrid(:flex-child="true")
 	UIPanel
 		template(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
 		p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
+		UIGrid.search-container
+			UICombobox.search-combobox(
+				:dataProvider="_searchProvider1"
+				labelField="name"
+				v-model="selectedNode1"
+				placeholder="Search Node..."
+				searchbox
+				clearable
+				multiSelect
+				maxSelectedDisplay="3"
+			)
 		UITreeView(
 			:dataProvider="_apiTreeClientProvider"
 			:columns="_columns"
@@ -12,10 +23,20 @@ UIGrid(:flex-child="true")
 			:rowActions="_rowActions"
 		)
 
-	//- Example 2: Tree Client Provider (static data)
 	UIPanel
 		template(#header) 2. CTreeClientDataProvider (Static Data)
 		p.description Uses static data passed via setData(). Purely client-side tree processing.
+		UIGrid.search-container
+			UICombobox.search-combobox(
+				:dataProvider="_searchProvider"
+				labelField="name"
+				v-model="selectedNode"
+				placeholder="Search Node..."
+				searchbox
+				clearable
+				multiSelect
+				maxSelectedDisplay="3"
+			)
 		UITreeView(
 			:dataProvider="_treeClientProvider"
 			:columns="_columns"
@@ -27,6 +48,17 @@ UIGrid(:flex-child="true")
 	UIPanel
 		template(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
 		p.description Server handles tree building, visibility, and pagination. Best for large datasets. Pagination: {{ _apiTreeServerProvider.paginateBy }}
+		UIGrid.search-container
+			UICombobox.search-combobox(
+				:dataProvider="_searchProvider3"
+				labelField="name"
+				v-model="selectedNode3"
+				placeholder="Search Node..."
+				searchbox
+				clearable
+				multiSelect
+				maxSelectedDisplay="3"
+			)
 		UITreeView(
 			:dataProvider="_apiTreeServerProvider"
 			:columns="_columns"
@@ -40,7 +72,10 @@ UIGrid(:flex-child="true")
 import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider'
 import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider'
 import { CAPITreeServerDataProvider } from '@nui/providers/services/DataProvider/CAPITreeServerDataProvider'
-import { ECacheStrategy } from '@nui/providers/services/types'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
+import { CAPIFlatClientDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatClientDataProvider'
+import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider'
+import { ECacheStrategy, EDataFilterOperator } from '@nui/providers/services/types'
 import type { IUIDatatableAction } from '@nui/providers/services/types'
 
 // Static tree data for CTreeClientDataProvider
@@ -52,6 +87,36 @@ const _staticTreeData = [
 	{ id: 5, parentId: null, name: '📁 Another Root', size: '-', type: 'folder', modified: '2026-01-20' },
 	{ id: 6, parentId: 5, name: '🖼️ Image.jpg', size: '2 MB', type: 'image', modified: '2026-01-19' },
 ]
+
+// Search Provider for Example 2
+const selectedNode = ref()
+const _searchProvider = new CFlatClientDataProvider({ pageSize: 100 })
+_searchProvider.setData(_staticTreeData)
+
+watch(selectedNode, (val) => {
+	let filter = null
+	if (val) {
+		if (Array.isArray(val) && val.length > 0) {
+			const orFilters = val.map((item: any) => ({
+				operator: EDataFilterOperator.Equal,
+				field: { id: item.id },
+				active: true
+			}))
+			filter = {
+				operator: EDataFilterOperator.Or,
+				field: orFilters,
+				active: true
+			}
+		} else if (!Array.isArray(val) && val.id) {
+			filter = {
+				operator: EDataFilterOperator.Equal,
+				field: { id: val.id },
+				active: true
+			}
+		}
+	}
+	_treeClientProvider.setFilter(filter)
+})
 
 // Shared columns
 const _columns = [
@@ -112,6 +177,37 @@ const _apiTreeClientProvider = new CAPITreeClientDataProvider({
 })
 _apiTreeClientProvider.setAPIUrl('/api/treeDataList')
 
+// Search Provider for Example 1
+const selectedNode1 = ref()
+// Using Client API Flat Provider to get all data (since API returns all if no expand params)
+const _searchProvider1 = new CAPIFlatClientDataProvider({ pageSize: 100 })
+_searchProvider1.setAPIUrl('/api/treeDataList')
+
+watch(selectedNode1, (val) => {
+	let filter = null
+	if (val) {
+		if (Array.isArray(val) && val.length > 0) {
+			const orFilters = val.map((item: any) => ({
+				operator: EDataFilterOperator.Equal,
+				field: { id: item.id },
+				active: true
+			}))
+			filter = {
+				operator: EDataFilterOperator.Or,
+				field: orFilters,
+				active: true
+			}
+		} else if (!Array.isArray(val) && val.id) {
+			filter = {
+				operator: EDataFilterOperator.Equal,
+				field: { id: val.id },
+				active: true
+			}
+		}
+	}
+	_apiTreeClientProvider.setFilter(filter)
+})
+
 // ============================================
 // Example 2: CTreeClientDataProvider
 // ============================================
@@ -138,6 +234,37 @@ const _apiTreeServerProvider = new CAPITreeServerDataProvider({
 	urlPageParam: 'page'
 })
 _apiTreeServerProvider.setAPIUrl('/api/treeDataList')
+
+// Search Provider for Example 3
+const selectedNode3 = ref()
+// Using Server API Flat Provider to fetch matches from server (or all data if API allows)
+const _searchProvider3 = new CAPIFlatServerDataProvider({ pageSize: 100 })
+_searchProvider3.setAPIUrl('/api/treeDataList')
+
+watch(selectedNode3, (val) => {
+	let filter = null
+	if (val) {
+		if (Array.isArray(val) && val.length > 0) {
+			const orFilters = val.map((item: any) => ({
+				operator: EDataFilterOperator.Equal,
+				field: { id: item.id },
+				active: true
+			}))
+			filter = {
+				operator: EDataFilterOperator.Or,
+				field: orFilters,
+				active: true
+			}
+		} else if (!Array.isArray(val) && val.id) {
+			filter = {
+				operator: EDataFilterOperator.Equal,
+				field: { id: val.id },
+				active: true
+			}
+		}
+	}
+	_apiTreeServerProvider.setFilter(filter)
+})
 </script>
 
 <style lang="scss" scoped>
@@ -145,5 +272,11 @@ _apiTreeServerProvider.setAPIUrl('/api/treeDataList')
 	margin-bottom: 12px;
 	color: #666;
 	font-size: 14px;
+}
+.search-container {
+	margin-bottom: 12px;
+}
+.search-combobox {
+	width: 300px;
 }
 </style>

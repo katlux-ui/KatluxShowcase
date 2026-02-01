@@ -1,5 +1,6 @@
 import { ref, computed, watch, type Ref, type ComputedRef } from 'vue'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
+import { useFilterLogic } from '@nui/toolkit/composables/useFilterLogic'
 import type {
 	TDataRow,
 	ITreeNode,
@@ -7,6 +8,8 @@ import type {
 	TreePaginationMode,
 	ITreeDataProviderOptions
 } from '../types'
+
+const { evaluateFilter, filterTreeData } = useFilterLogic()
 
 
 export class CTreeClientDataProvider extends CFlatClientDataProvider {
@@ -128,24 +131,43 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 	private updatePageData(): void {
 		const nodeMap = this._nodeMap.value
 		const sortedIds = this._sortedNodeIds.value
-
-		// Check visibility for each node ID in sorted order
 		const visibleNodes: ITreeNode[] = []
 
-		for (const id of sortedIds) {
-			const staticNode = nodeMap.get(id)
-			if (!staticNode) continue
+		if (this.filter.value && this.filter.value.active) {
+			// FILTER LOGIC
+			// Use shared filterTreeData
+			// Static nodes are already in flat format needed
+			const { visibleNodes: filtered, expandedNodes } = filterTreeData(
+				this._staticNodes.value,
+				this.filter.value,
+				{ idKey: this.idKey, parentKey: this.parentKey }
+			)
 
-			// Check if node is visible (all ancestors expanded)
-			if (this.isNodeVisible(staticNode, nodeMap)) {
-				const isExpanded = this.expandedByDefault
-					? !this.expandedNodes.value.has(id)
-					: this.expandedNodes.value.has(id)
-
+			// We need to update isExpanded based on the result
+			for (const node of (filtered as ITreeNodeStatic[])) {
 				visibleNodes.push({
-					...staticNode,
-					isExpanded
+					...node,
+					isExpanded: expandedNodes.has(node[this.idKey])
 				})
+			}
+
+		} else {
+			// STANDARD TREE VISIBILITY LOGIC
+			for (const id of sortedIds) {
+				const staticNode = nodeMap.get(id)
+				if (!staticNode) continue
+
+				// Check if node is visible (all ancestors expanded)
+				if (this.isNodeVisible(staticNode, nodeMap)) {
+					const isExpanded = this.expandedByDefault
+						? !this.expandedNodes.value.has(id)
+						: this.expandedNodes.value.has(id)
+
+					visibleNodes.push({
+						...staticNode,
+						isExpanded
+					})
+				}
 			}
 		}
 

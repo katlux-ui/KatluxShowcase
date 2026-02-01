@@ -1,5 +1,6 @@
 import type { TDataRow, IDataFilter } from '@nui/providers/services/types'
 import { EDataFilterOperator } from '@nui/providers/services/types'
+
 export const useFilterLogic = () => {
 
 	const evaluateFilter = (filter: IDataFilter, row: TDataRow): boolean => {
@@ -131,7 +132,90 @@ export const useFilterLogic = () => {
 		// Fallback: convert to string and compare
 		return String(rowValue).localeCompare(String(filterValue))
 	}
+
+	const filterTreeData = (
+		nodes: any[],
+		filter: IDataFilter,
+		options: { idKey: string; parentKey: string }
+	): { visibleNodes: any[]; expandedNodes: Set<string | number> } => {
+		const { idKey, parentKey } = options
+		const nodeMap = new Map(nodes.map(node => [node[idKey], node]))
+
+		// Build children map for descendant traversal
+		const childrenMap = new Map<string | number, any[]>()
+		nodes.forEach(node => {
+			const pId = node[parentKey]
+			if (pId != null) {
+				if (!childrenMap.has(pId)) {
+					childrenMap.set(pId, [])
+				}
+				childrenMap.get(pId)!.push(node)
+			}
+		})
+
+		const matchingNodeIds = new Set<string | number>()
+		const expandedNodes = new Set<string | number>()
+		const visibleNodeIds = new Set<string | number>()
+
+		// First pass: Find directly matching nodes
+		nodes.forEach(node => {
+			// Strategy: Flatten for evaluation
+			const evalRow = node.data ? { ...node.data, ...node } : node
+
+			if (evaluateFilter(filter, evalRow)) {
+				matchingNodeIds.add(node[idKey])
+			}
+		})
+
+		// Helper to add descendants recursively
+		const addDescendants = (nodeId: string | number) => {
+			const children = childrenMap.get(nodeId)
+			if (children && children.length > 0) {
+				expandedNodes.add(nodeId) // Expand parent to show children
+				children.forEach(child => {
+					visibleNodeIds.add(child[idKey])
+					addDescendants(child[idKey])
+				})
+			}
+		}
+
+		// Second pass: Include ancestors and descendants of matching nodes
+		matchingNodeIds.forEach(id => {
+
+			// 1. All descendants
+			visibleNodeIds.add(id)
+			addDescendants(id)
+
+			// 2. All ancestors
+			let currentId: string | number | null = id
+			while (currentId != null) {
+				visibleNodeIds.add(currentId)
+				const node = nodeMap.get(currentId)
+				if (node) {
+					// Expand parent if it exists
+					if (node[parentKey] != null) {
+						expandedNodes.add(node[parentKey])
+						currentId = node[parentKey]
+					} else {
+						currentId = null
+					}
+				} else {
+					break
+				}
+			}
+		})
+
+		// Return filtered nodes in original order
+		const visibleNodes = nodes.filter(node => visibleNodeIds.has(node[idKey]))
+
+		return {
+			visibleNodes,
+			expandedNodes
+		}
+	}
+
 	return {
-		evaluateFilter
+		evaluateFilter,
+		filterTreeData
 	}
 }
