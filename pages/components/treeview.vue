@@ -4,7 +4,9 @@ UIGrid(:flex-child="true")
 	UIPanel
 		template(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
 		p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
-		UIGrid.search-container
+		UIGrid.search-container(align="center")
+			UITextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
+			UITextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
 			UICombobox.search-combobox(
 				:dataProvider="_searchProvider1"
 				labelField="name"
@@ -26,7 +28,9 @@ UIGrid(:flex-child="true")
 	UIPanel
 		template(#header) 2. CTreeClientDataProvider (Static Data)
 		p.description Uses static data passed via setData(). Purely client-side tree processing.
-		UIGrid.search-container
+		UIGrid.search-container(align="center")
+			UITextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
+			UITextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
 			UICombobox.search-combobox(
 				:dataProvider="_searchProvider"
 				labelField="name"
@@ -48,7 +52,9 @@ UIGrid(:flex-child="true")
 	UIPanel
 		template(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
 		p.description Server handles tree building, visibility, and pagination. Best for large datasets. Pagination: {{ _apiTreeServerProvider.paginateBy }}
-		UIGrid.search-container
+		UIGrid.search-container(align="center")
+			UITextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
+			UITextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
 			UICombobox.search-combobox(
 				:dataProvider="_searchProvider3"
 				labelField="name"
@@ -90,31 +96,61 @@ const _staticTreeData = [
 
 // Search Provider for Example 2
 const selectedNode = ref()
+const nameFilter = ref('')
+const typeFilter = ref('')
 const _searchProvider = new CFlatClientDataProvider({ pageSize: 100 })
 _searchProvider.setData(_staticTreeData)
 
-watch(selectedNode, (val) => {
-	let filter = null
-	if (val) {
-		if (Array.isArray(val) && val.length > 0) {
-			const orFilters = val.map((item: any) => ({
+watch([selectedNode, nameFilter, typeFilter], ([selected, name, type]) => {
+	const filters: import('@nui/providers/services/types').IDataFilter[] = []
+
+	// 1. Name Filter
+	if (name) {
+		filters.push({
+			operator: EDataFilterOperator.In,
+			field: { name },
+			active: true
+		})
+	}
+
+	// 2. Type Filter
+	if (type) {
+		filters.push({
+			operator: EDataFilterOperator.In,
+			field: { type },
+			active: true
+		})
+	}
+
+	// 3. Selection Filter (OR logic for multiple selections)
+	if (selected) {
+		if (Array.isArray(selected) && selected.length > 0) {
+			const orFilters = selected.map((item: any) => ({
 				operator: EDataFilterOperator.Equal,
 				field: { id: item.id },
 				active: true
 			}))
-			filter = {
+			filters.push({
 				operator: EDataFilterOperator.Or,
 				field: orFilters,
 				active: true
-			}
-		} else if (!Array.isArray(val) && val.id) {
-			filter = {
+			})
+		} else if (!Array.isArray(selected) && selected.id) {
+			filters.push({
 				operator: EDataFilterOperator.Equal,
-				field: { id: val.id },
+				field: { id: selected.id },
 				active: true
-			}
+			})
 		}
 	}
+
+	// Combine all into main AND filter
+	const filter = {
+		operator: EDataFilterOperator.And,
+		field: filters,
+		active: filters.length > 0
+	}
+
 	_treeClientProvider.setFilter(filter)
 })
 
@@ -179,31 +215,59 @@ _apiTreeClientProvider.setAPIUrl('/api/treeDataList')
 
 // Search Provider for Example 1
 const selectedNode1 = ref()
+const nameFilter1 = ref('')
+const typeFilter1 = ref('')
 // Using Client API Flat Provider to get all data (since API returns all if no expand params)
 const _searchProvider1 = new CAPIFlatClientDataProvider({ pageSize: 100 })
 _searchProvider1.setAPIUrl('/api/treeDataList')
 
-watch(selectedNode1, (val) => {
-	let filter = null
-	if (val) {
-		if (Array.isArray(val) && val.length > 0) {
-			const orFilters = val.map((item: any) => ({
+watch([selectedNode1, nameFilter1, typeFilter1], ([selected, name, type]) => {
+	const filters: import('@nui/providers/services/types').IDataFilter[] = []
+
+	// 1. Name Filter
+	if (name) {
+		filters.push({
+			operator: EDataFilterOperator.In,
+			field: { name },
+			active: true
+		})
+	}
+
+	// 2. Type Filter
+	if (type) {
+		filters.push({
+			operator: EDataFilterOperator.In,
+			field: { type },
+			active: true
+		})
+	}
+
+	// 3. Selection Filter
+	if (selected) {
+		if (Array.isArray(selected) && selected.length > 0) {
+			const orFilters = selected.map((item: any) => ({
 				operator: EDataFilterOperator.Equal,
 				field: { id: item.id },
 				active: true
 			}))
-			filter = {
+			filters.push({
 				operator: EDataFilterOperator.Or,
 				field: orFilters,
 				active: true
-			}
-		} else if (!Array.isArray(val) && val.id) {
-			filter = {
+			})
+		} else if (!Array.isArray(selected) && selected.id) {
+			filters.push({
 				operator: EDataFilterOperator.Equal,
-				field: { id: val.id },
+				field: { id: selected.id },
 				active: true
-			}
+			})
 		}
+	}
+
+	const filter = {
+		operator: EDataFilterOperator.And,
+		field: filters,
+		active: filters.length > 0
 	}
 	_apiTreeClientProvider.setFilter(filter)
 })
@@ -237,31 +301,59 @@ _apiTreeServerProvider.setAPIUrl('/api/treeDataList')
 
 // Search Provider for Example 3
 const selectedNode3 = ref()
+const nameFilter3 = ref('')
+const typeFilter3 = ref('')
 // Using Server API Flat Provider to fetch matches from server (or all data if API allows)
 const _searchProvider3 = new CAPIFlatServerDataProvider({ pageSize: 100 })
 _searchProvider3.setAPIUrl('/api/treeDataList')
 
-watch(selectedNode3, (val) => {
-	let filter = null
-	if (val) {
-		if (Array.isArray(val) && val.length > 0) {
-			const orFilters = val.map((item: any) => ({
+watch([selectedNode3, nameFilter3, typeFilter3], ([selected, name, type]) => {
+	const filters: import('@nui/providers/services/types').IDataFilter[] = []
+
+	// 1. Name Filter
+	if (name) {
+		filters.push({
+			operator: EDataFilterOperator.In,
+			field: { name },
+			active: true
+		})
+	}
+
+	// 2. Type Filter
+	if (type) {
+		filters.push({
+			operator: EDataFilterOperator.In,
+			field: { type },
+			active: true
+		})
+	}
+
+	// 3. Selection Filter
+	if (selected) {
+		if (Array.isArray(selected) && selected.length > 0) {
+			const orFilters = selected.map((item: any) => ({
 				operator: EDataFilterOperator.Equal,
 				field: { id: item.id },
 				active: true
 			}))
-			filter = {
+			filters.push({
 				operator: EDataFilterOperator.Or,
 				field: orFilters,
 				active: true
-			}
-		} else if (!Array.isArray(val) && val.id) {
-			filter = {
+			})
+		} else if (!Array.isArray(selected) && selected.id) {
+			filters.push({
 				operator: EDataFilterOperator.Equal,
-				field: { id: val.id },
+				field: { id: selected.id },
 				active: true
-			}
+			})
 		}
+	}
+
+	const filter = {
+		operator: EDataFilterOperator.And,
+		field: filters,
+		active: filters.length > 0
 	}
 	_apiTreeServerProvider.setFilter(filter)
 })

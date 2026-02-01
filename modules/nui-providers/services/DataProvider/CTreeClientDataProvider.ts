@@ -9,7 +9,7 @@ import type {
 	ITreeDataProviderOptions
 } from '../types'
 
-const { evaluateFilter, filterTreeData } = useFilterLogic()
+const { evaluateFilter, filterData } = useFilterLogic()
 
 
 export class CTreeClientDataProvider extends CFlatClientDataProvider {
@@ -135,19 +135,25 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 
 		if (this.filter.value && this.filter.value.active) {
 			// FILTER LOGIC
-			// Use shared filterTreeData
+			// Use shared filterData with treeOptions
 			// Static nodes are already in flat format needed
-			const { visibleNodes: filtered, expandedNodes } = filterTreeData(
+			const { results: filtered, expandedNodes: expandedResults } = filterData(
 				this._staticNodes.value,
 				this.filter.value,
-				{ idKey: this.idKey, parentKey: this.parentKey }
+				{
+					treeOptions: {
+						idKey: this.idKey,
+						parentKey: this.parentKey
+					}
+				}
 			)
 
 			// We need to update isExpanded based on the result
+			const expandedSet = expandedResults || new Set()
 			for (const node of (filtered as ITreeNodeStatic[])) {
 				visibleNodes.push({
 					...node,
-					isExpanded: expandedNodes.has(node.id)
+					isExpanded: expandedSet.has(node.id)
 				})
 			}
 

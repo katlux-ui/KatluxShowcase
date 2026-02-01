@@ -214,8 +214,32 @@ export const useFilterLogic = () => {
 		}
 	}
 
+	const filterData = (
+		data: any[],
+		filter: IDataFilter,
+		options?: {
+			treeOptions?: {
+				idKey: string
+				parentKey: string
+			}
+		}
+	): { results: any[]; expandedNodes?: Set<string | number> } => {
+		if (options?.treeOptions) {
+			const { visibleNodes, expandedNodes } = filterTreeData(
+				data,
+				filter,
+				options.treeOptions
+			)
+			return { results: visibleNodes, expandedNodes }
+		}
+
+		const results = data.filter((row) => evaluateFilter(filter, row))
+		return { results }
+	}
+
 	return {
 		evaluateFilter,
-		filterTreeData
+		filterTreeData,
+		filterData,
 	}
 }
