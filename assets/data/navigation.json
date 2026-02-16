@@ -146,10 +146,6 @@
 				{
 					"label": "Tooltip",
 					"path": "/components/tooltip"
-				},
-				{
-					"label": "CacheViewer",
-					"path": "/components/cacheviewer"
 				}
 			]
 		},
@@ -281,6 +277,10 @@
 		{
 			"label": "NUI Templates",
 			"path": "/developers/templates"
+		},
+		{
+			"label": "Cache Viewer",
+			"path": "/developers/cacheviewer"
 		}
 	]
 }
