@@ -122,12 +122,12 @@ import { ref, reactive, watch } from 'vue'
 
 // Static tree data for CTreeClientDataProvider
 const _staticTreeData = [
-	{ id: 1, parentId: null, name: '📁 Root Folder', size: '-', type: 'folder', modified: '2026-01-15' },
-	{ id: 2, parentId: 1, name: '📄 Document.pdf', size: '125 KB', type: 'file', modified: '2026-01-10' },
-	{ id: 3, parentId: 1, name: '📁 Subfolder', size: '-', type: 'folder', modified: '2026-01-12' },
-	{ id: 4, parentId: 3, name: '📄 Nested.txt', size: '5 KB', type: 'file', modified: '2026-01-11' },
-	{ id: 5, parentId: null, name: '📁 Another Root', size: '-', type: 'folder', modified: '2026-01-20' },
-	{ id: 6, parentId: 5, name: '🖼️ Image.jpg', size: '2 MB', type: 'image', modified: '2026-01-19' },
+	{ id: 1, parentId: null, name: 'Root Folder', size: '-', type: 'folder', modified: '2026-01-15' },
+	{ id: 2, parentId: 1, name: 'Document.pdf', size: '125 KB', type: 'file', modified: '2026-01-10' },
+	{ id: 3, parentId: 1, name: 'Subfolder', size: '-', type: 'folder', modified: '2026-01-12' },
+	{ id: 4, parentId: 3, name: 'Nested.txt', size: '5 KB', type: 'file', modified: '2026-01-11' },
+	{ id: 5, parentId: null, name: 'Another Root', size: '-', type: 'folder', modified: '2026-01-20' },
+	{ id: 6, parentId: 5, name: 'Image.jpg', size: '2 MB', type: 'image', modified: '2026-01-19' },
 ]
 
 // Search Provider for Example 2

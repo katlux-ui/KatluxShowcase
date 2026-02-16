@@ -133,6 +133,10 @@
 				{
 					"label": "TreeView",
 					"path": "/components/treeview"
+				},
+				{
+					"label": "Tree",
+					"path": "/components/tree"
 				}
 			]
 		},
