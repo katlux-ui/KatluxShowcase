@@ -70,6 +70,10 @@
 					"path": "/components/hourselect"
 				},
 				{
+					"label": "HourPicker",
+					"path": "/components/hourpicker"
+				},
+				{
 					"label": "Three",
 					"path": "/components/three"
 				},
