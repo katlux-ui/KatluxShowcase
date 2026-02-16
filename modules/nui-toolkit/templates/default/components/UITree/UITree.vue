@@ -19,7 +19,16 @@
 				.tree-spacer(v-else)
 
 				// Content
-				.node-label
+				.node-label(@click="onNodeClick(row)")
+					.selection-control(v-if="selectable") 
+						// Always show selection control if selectable (implied by usage in picker)
+						// In future we might want a 'selectable' prop on row or tree
+						UICheckbox(
+							:modelValue="isNodeSelected(row)"
+							@update:modelValue="onNodeClick(row)"
+							@click.stop
+						)
+
 					slot(name="item" :node="row.__treeNode" :data="row")
 						slot(name="default" :node="row.__treeNode" :data="row")
 							// Default content
@@ -31,18 +40,32 @@
 
 <script lang="ts" setup>
 import type { ITreeNode } from '@nui/providers/services/types'
+import UICheckbox from '@nui/toolkit/components/UICheckbox/UICheckbox.global.vue'
 
-defineProps<{
+const props = defineProps<{
 	visibleRows: any[] // Rows with __treeNode attached
 	expandedNodes: Set<string | number>
 	labelField: string
 	iconField: string
 	disabled: boolean
+	multiSelect: boolean
+	isNodeSelected: (node: any) => boolean
 	toggleNode: (id: string | number) => void
+	selectable: boolean
 }>()
 
 // Helper to get ID if needed, but we use row[idKey] or row.id in key
 const idKey = 'id' // Simplify for now, or pass as prop if needed. usually id.
+
+const emit = defineEmits<{
+	(e: 'select', row: any): void
+}>()
+
+function onNodeClick(row: any) {
+	if (!props.disabled) {
+		emit('select', row)
+	}
+}
 </script>
 
 <style lang="scss" scoped>
@@ -100,6 +123,12 @@ const idKey = 'id' // Simplify for now, or pass as prop if needed. usually id.
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+		}
+
+		.selection-control {
+			margin-right: 8px;
+			display: flex;
+			align-items: center;
 		}
 		
 		.default-item {

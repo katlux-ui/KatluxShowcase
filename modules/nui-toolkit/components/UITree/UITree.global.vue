@@ -20,6 +20,10 @@ const templateProps = computed(() => ({
 	labelField: props.labelField,
 	iconField: props.iconField,
 	disabled: props.disabled,
+	multiSelect: props.multiSelect,
+	isNodeSelected: props.isNodeSelected,
+	selectable: props.selectable,
+	searchtext: props.searchtext,
 	toggleNode
 }))
 

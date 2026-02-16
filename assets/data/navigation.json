@@ -58,6 +58,10 @@
 					"path": "/components/masktextbox"
 				},
 				{
+					"label": "TreePicker",
+					"path": "/components/treepicker"
+				},
+				{
 					"label": "DatePicker",
 					"path": "/components/datepicker"
 				},

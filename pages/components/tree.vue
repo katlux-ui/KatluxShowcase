@@ -29,6 +29,18 @@ UIGrid(direction="column")
 					UIIcon(v-else-if="data.type === 'file'" iconname="file" :width="16" :height="16")
 					span.node-text {{ data.name }} 
 					small.node-id (ID: {{ node.id }})
+
+	//- Example 3: Selectable Tree
+	UIPanel
+		template(#header) Selectable Tree (Selectable Mode)
+		p.description Tree with selection enabled (checkboxes).
+		UITree(
+			:dataProvider="_cTreeClientProvider"
+			labelField="name"
+			:selectable="true"
+			:isNodeSelected="isNodeSelected"
+			@select="toggleSelection"
+		)
 </template>
 
 <script lang="ts" setup>
@@ -63,6 +75,21 @@ const _apiTreeServerProvider = new CAPITreeServerDataProvider({
 	pageSize: 20
 })
 _apiTreeServerProvider.setAPIUrl('/api/treeDataList')
+
+// 3. Selection Logic for Example 3
+const selectedIds = ref<Set<number>>(new Set())
+
+function isNodeSelected(node: any) {
+	return selectedIds.value.has(node.id)
+}
+
+function toggleSelection(node: any) {
+	if (selectedIds.value.has(node.id)) {
+		selectedIds.value.delete(node.id)
+	} else {
+		selectedIds.value.add(node.id)
+	}
+}
 
 </script>
 

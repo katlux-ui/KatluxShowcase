@@ -1,5 +1,6 @@
-import { computed, ref, defineProps } from 'vue'
+import { computed, ref, defineProps, watch, type PropType } from 'vue'
 import { ADataProvider } from '@nui/providers/services/DataProvider/ADataProvider'
+import { EDataFilterOperator } from '@nui/providers/services/types'
 
 // Note: We use any for DataProvider because interfaces are complex here and we rely on known structure of TreeProviders
 export interface UITreeProps {
@@ -7,6 +8,10 @@ export interface UITreeProps {
 	labelField?: string
 	iconField?: string
 	disabled?: boolean
+	multiSelect?: boolean
+	isNodeSelected?: (node: any) => boolean
+	selectable?: boolean
+	searchtext?: string
 }
 
 export const UITreeDefaultProps = {
@@ -26,6 +31,22 @@ export const UITreeDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
+	multiSelect: {
+		type: Boolean,
+		default: false,
+	},
+	isNodeSelected: {
+		type: Function as PropType<(node: any) => boolean>,
+		default: () => false,
+	},
+	selectable: {
+		type: Boolean,
+		default: false,
+	},
+	searchtext: {
+		type: String,
+		default: '',
+	},
 }
 
 // Interface for DataProvider with Tree capabilities (duplicating from UITreeView for now or we could move to shared types)
@@ -39,6 +60,18 @@ export function useUITreeLogic(props: UITreeProps) {
 
 	const visibleRows = computed(() => {
 		return props.dataProvider.pageData.value || []
+	})
+
+	watch(() => props.searchtext, (newVal) => {
+		if (newVal) {
+			props.dataProvider.filter.value = {
+				operator: EDataFilterOperator.In,
+				field: { [props.labelField || 'name']: newVal },
+				active: true
+			}
+		} else {
+			props.dataProvider.filter.value = null
+		}
 	})
 
 	const toggleNode = (nodeId: string | number) => {
