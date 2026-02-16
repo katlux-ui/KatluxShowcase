@@ -24,24 +24,12 @@ export interface TemplateCache {
  * - Caching template resolution for performance
  */
 export class TemplateResolver {
-	private static instance: TemplateResolver
 	private cache: TemplateCache = {}
 	private activeTemplate: string = 'default'
 	private templatesDir: string = '~/templates'
 
-	private constructor() {
-		// Singleton pattern to ensure only one instance exists
+	constructor() {
 		this.initialize()
-	}
-
-	/**
-	 * Get the singleton instance of TemplateResolver
-	 */
-	public static getInstance(): TemplateResolver {
-		if (!TemplateResolver.instance) {
-			TemplateResolver.instance = new TemplateResolver()
-		}
-		return TemplateResolver.instance
 	}
 
 	/**
@@ -52,8 +40,13 @@ export class TemplateResolver {
 			const appConfig = useAppConfig()
 			const runtimeConfig = useRuntimeConfig()
 
-			// Get active template from app config (runtime switchable)
-			if (appConfig.nuitoolkit?.activeTemplate) {
+			// Check cookie first for user preference (SSR compatible)
+			const templateCookie = useCookie('nui-active-template')
+			if (templateCookie.value) {
+				this.activeTemplate = templateCookie.value as string
+			}
+			// Fallback to app config if no cookie
+			else if (appConfig.nuitoolkit?.activeTemplate) {
 				this.activeTemplate = appConfig.nuitoolkit.activeTemplate as string
 			}
 
@@ -123,6 +116,10 @@ export class TemplateResolver {
 		if (this.activeTemplate !== templateName) {
 			this.activeTemplate = templateName
 			this.clearCache()
+
+			// Update cookie
+			const templateCookie = useCookie('nui-active-template')
+			templateCookie.value = templateName
 		}
 	}
 
@@ -156,5 +153,6 @@ export class TemplateResolver {
  * This is the recommended way to access the resolver in composables
  */
 export function useTemplateResolver(): TemplateResolver {
-	return TemplateResolver.getInstance()
+	const nuxtApp = useNuxtApp()
+	return nuxtApp.$templateResolver as TemplateResolver
 }

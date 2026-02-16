@@ -11,13 +11,21 @@ import { TemplateResolver } from '../utils/TemplateResolver'
  * - Provides global template utilities
  */
 export default defineNuxtPlugin((nuxtApp) => {
-	// Initialize the template resolver
-	const resolver = TemplateResolver.getInstance()
+	// Initialize the template resolver (per request for SSR safety)
+	const resolver = new TemplateResolver()
+
+	// Sync the resolved template (from cookie) with appConfig immediately
+	// This ensures useAppConfig() returns the correct template during SSR
+	const activeTemplate = resolver.getActiveTemplate()
+	const appConfig = useAppConfig()
+	if (activeTemplate && appConfig.nuitoolkit) {
+		appConfig.nuitoolkit.activeTemplate = activeTemplate
+	}
 
 	// Log initialization in dev mode
 	if (process.dev) {
 		console.log('[NUIToolkit] Template system initialized')
-		console.log(`[NUIToolkit] Active template: ${resolver.getActiveTemplate()}`)
+		console.log(`[NUIToolkit] Active template: ${activeTemplate}`)
 	}
 
 	// Provide the resolver to the app (single provide statement)
