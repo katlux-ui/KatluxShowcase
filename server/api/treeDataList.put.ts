@@ -1,5 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@nui/providers'
+import { EDataFilterOperator, type IDataFilter, type TDataRow, CSessionCache, CApplicationCache } from '@nui/providers'
 import { useFilterLogic } from '@nui/toolkit/composables/useFilterLogic'
 
 const { evaluateFilter } = useFilterLogic()
@@ -47,7 +47,14 @@ export default defineEventHandler(async (event) => {
 
 		globalStorage.treeData[index] = updatedItem;
 
-		// 3. Return the response data (H3 automatically converts this to JSON)
+		// 3. Clear server cache for this resource group
+		const cacheProvider = CSessionCache.getInstance()
+		await cacheProvider.removeByPrefix('/api/treeDataList', event)
+
+		const appCache = CApplicationCache.getInstance()
+		await appCache.removeByPrefix('/api/treeDataList', event)
+
+		// 4. Return the response data (H3 automatically converts this to JSON)
 		return {
 			success: true,
 			message: `Item '${updatedItem.name}' updated successfully.`,

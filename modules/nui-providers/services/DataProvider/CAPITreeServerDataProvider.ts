@@ -19,11 +19,13 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 	requestProvider: RequestProvider = new RequestProvider()
 	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
 	cacheLifetime: Ref<number> = ref(0)
+	refreshOnMutation: Ref<boolean | undefined> = ref(true) // Default true for server
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
 		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
+		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation.value = options.refreshOnMutation
 	}
 
 	async setAPIUrl(url: string) {
@@ -44,7 +46,8 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 					idKey: string,
 					paginateBy: TreePaginationMode,
 					expandedByDefault: boolean
-				}
+				},
+				options?: { disableCache?: boolean }
 			): Promise<IDataResult> => {
 				// Send all parameters to server for server-side tree pagination
 				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
@@ -61,9 +64,35 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 						expandedByDefault: treeParams.expandedByDefault
 					},
 					deduplicate: this.deduplicate.value as boolean,
-					nuxtApp: this.nuxtApp
+					nuxtApp: this.nuxtApp,
+					disableCache: options?.disableCache
 				})
 			}
 		)
+	}
+
+	async delete(items: any[]): Promise<void> {
+		if (!this.apiUrl.value) return
+		if (!items || items.length === 0) return
+
+		const ids = items.map(i => i.id)
+
+		// Use RequestProvider for the delete request
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'DELETE',
+			body: { id: ids },
+			nuxtApp: this.nuxtApp
+		})
+
+		if (this.refreshOnMutation.value !== false) {
+			// Clear client-side cache for this resource to ensure consistency (e.g. other pages/filters)
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+
+			// Trigger reload which calls the setPageDataHandler defined above
+			// Disable cache to ensure fresh data
+			this.loadPageData({ disableCache: true })
+		}
 	}
 }

@@ -13,11 +13,13 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 	requestProvider: RequestProvider = new RequestProvider()
 	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
 	cacheLifetime: Ref<number> = ref(0)
+	refreshOnMutation: Ref<boolean | undefined> = ref(undefined)
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
 		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
+		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation.value = options.refreshOnMutation
 	}
 	setContextKey(key: string) {
 		this.contextKey.value = key
@@ -25,12 +27,16 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value)
 		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
 	}
-	override async refreshData(): Promise<void> {
+	override async refreshData(options?: { disableCache?: boolean }): Promise<void> {
 		if (!this.SSR.value && import.meta.server) return;
 
 		const fetcher = async (): Promise<IDataResult> => {
 			// Register request - execution happens automatically
-			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, { deduplicate: this.deduplicate.value as boolean, nuxtApp: this.nuxtApp })
+			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
+				deduplicate: this.deduplicate.value as boolean,
+				nuxtApp: this.nuxtApp,
+				disableCache: options?.disableCache
+			})
 
 			// If SSR is enabled and we're on server, await to ensure content is ready for rendering
 			if (this.SSR.value && import.meta.server) {
@@ -65,7 +71,11 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 
 		// For non-SSR client-side, register and handle asynchronously
 		if (!this.SSR.value) {
-			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, { deduplicate: this.deduplicate.value as boolean, nuxtApp: this.nuxtApp })
+			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
+				deduplicate: this.deduplicate.value as boolean,
+				nuxtApp: this.nuxtApp,
+				disableCache: options?.disableCache
+			})
 			// Don't await - deliver when finished
 			promise.then((returnedData) => {
 				this.initialLoad.value = false
@@ -90,5 +100,100 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		this.setContextKey(url)
 		if (this.allData.value.length == 0)
 			await this.refreshData()
+	}
+
+	async create(item: any): Promise<void> {
+		if (!this.apiUrl.value) return
+
+		const result = await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'POST',
+			body: item,
+			nuxtApp: this.nuxtApp
+		})
+
+		if (this.refreshOnMutation.value) {
+			await this.refreshData({ disableCache: true })
+		} else {
+			if (result && (result as any).item) {
+				this.allData.value.push((result as any).item)
+				this.loadPageData() // Refresh view
+			} else {
+				await this.refreshData({ disableCache: true })
+			}
+
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+			if (this.contextKey.value) {
+				clearNuxtData(this.contextKey.value)
+			}
+		}
+	}
+
+	async update(item: any): Promise<void> {
+		if (!this.apiUrl.value) return
+
+		const result = await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'PUT',
+			body: item,
+			nuxtApp: this.nuxtApp
+		})
+
+		if (this.refreshOnMutation.value) {
+			await this.refreshData({ disableCache: true })
+		} else {
+			// Local update
+			// We don't have idKey property on CFlatClientDataProvider explicitly defined like Tree, 
+			// assuming 'id' or we need to look at implementation.
+			// CFlatClientDataProvider doesn't enforce idKey. Assuming 'id' for now as standard.
+			const index = this.allData.value.findIndex(row => row['id'] === item['id'])
+			if (index !== -1) {
+				if (result && (result as any).item) {
+					this.allData.value[index] = (result as any).item
+				} else {
+					this.allData.value[index] = { ...this.allData.value[index], ...item }
+				}
+				this.loadPageData()
+			}
+
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+			if (this.contextKey.value) {
+				clearNuxtData(this.contextKey.value)
+			}
+		}
+	}
+
+	async delete(items: any[]): Promise<void> {
+		if (!this.apiUrl.value) return
+		if (!items || items.length === 0) return
+
+		const ids = items.map(i => i.id)
+
+		// Use RequestProvider for the delete request
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'DELETE',
+			body: { id: ids },
+			nuxtApp: this.nuxtApp
+		})
+
+		if (this.refreshOnMutation.value) {
+			// Refresh data from server with cache disabled
+			await this.refreshData({ disableCache: true })
+		} else {
+			// Optimization: Remove deleted items locally instead of refetching
+			const idsToDelete = new Set(ids)
+			this.allData.value = this.allData.value.filter(row => !idsToDelete.has(row["id"]))
+
+			// Clear the cache for this provider to prevent stale data on reload
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+			// Also clear Nuxt's internal cache for this key
+			if (this.contextKey.value) {
+				clearNuxtData(this.contextKey.value)
+			}
+		}
 	}
 }

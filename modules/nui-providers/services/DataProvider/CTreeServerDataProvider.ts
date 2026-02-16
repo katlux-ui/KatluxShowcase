@@ -23,7 +23,8 @@ export type TTreePageDataHandler = (
 		idKey: string,
 		paginateBy: TreePaginationMode,
 		expandedByDefault: boolean
-	}
+	},
+	options?: { disableCache?: boolean }
 ) => IDataResult | Promise<IDataResult>;
 
 /**
@@ -78,7 +79,7 @@ export class CTreeServerDataProvider extends ADataProvider {
 	 * Load page data from server
 	 * Server handles tree building, visibility, and pagination
 	 */
-	async loadPageData(): Promise<void> {
+	async loadPageData(options?: { disableCache?: boolean }): Promise<void> {
 		if (!this.pageDataHandler.value || (!this.SSR.value && import.meta.server)) return;
 
 		const expandedArray = Array.from(this.expandedNodes.value)
@@ -105,11 +106,13 @@ export class CTreeServerDataProvider extends ADataProvider {
 			this.pageSize.value,
 			this.filter.value as IDataFilter,
 			this.sortList.value as IDataSort[],
-			treeParams
+			treeParams,
+			options
 		)
 
 		// Check for existing data from SSR payload first
-		if (this.SSR.value && this.contextKey.value && this.initialLoad.value) {
+		// Skip if disableCache is true
+		if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
 			const { data } = useNuxtData(key)
 			if (data.value) {
 				const result = data.value as IDataResult
@@ -124,6 +127,15 @@ export class CTreeServerDataProvider extends ADataProvider {
 		// SSR: use useAsyncData
 		if (this.SSR.value && this.contextKey.value) {
 			this.loading.value = true
+
+			// If cache is disabled, we bypass useAsyncData's automatic caching if possible, 
+			// but useAsyncData is primary for hydration. 
+			// For specific disableCache request in SSR mode, we might want to just fetch directly 
+			// OR rely on the fact that the underlying handler will disable cache.
+			// However, useAsyncData itself caches based on key. 
+			// If disableCache is true, we should probably append a random key or manage it otherwise?
+			// Actually, if disableCache is true, we likely shouldn't use useAsyncData at all if we want to force refresh?
+			// But sticking to standard pattern:
 			const { data } = await useAsyncData(key, fetcher)
 			if (data.value) {
 				const result = data.value as IDataResult

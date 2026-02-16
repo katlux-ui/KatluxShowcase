@@ -1,4 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
+import { CSessionCache, CApplicationCache } from '@nui/providers';
 
 // Defines a handler for POST requests to /api/treeDataList
 export default defineEventHandler(async (event) => {
@@ -29,7 +30,14 @@ export default defineEventHandler(async (event) => {
 
 		globalStorage.treeData.push(newItem);
 
-		// 3. Return the response data (H3 automatically converts this to JSON)
+		// 3. Clear server cache for this resource group
+		const cacheProvider = CSessionCache.getInstance()
+		await cacheProvider.removeByPrefix('/api/treeDataList', event)
+
+		const appCache = CApplicationCache.getInstance()
+		await appCache.removeByPrefix('/api/treeDataList', event)
+
+		// 4. Return the response data (H3 automatically converts this to JSON)
 		return {
 			success: true,
 			message: `Item '${newItem.name}' created successfully.`,

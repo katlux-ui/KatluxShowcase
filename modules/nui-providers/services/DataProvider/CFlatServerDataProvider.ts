@@ -26,7 +26,7 @@ export class CFlatServerDataProvider extends ADataProvider {
 		await this.loadPageData()
 	}
 
-	async loadPageData(): Promise<void> {
+	async loadPageData(options?: { disableCache?: boolean }): Promise<void> {
 
 
 		if (!this.pageDataHandler.value || (!this.SSR.value && import.meta.server)) return;
@@ -41,11 +41,12 @@ export class CFlatServerDataProvider extends ADataProvider {
 			stableStringify(this.sortList.value)
 		].join('-')
 
-		const fetcher = async () => await this.pageDataHandler.value(this.currentPage.value, this.pageSize.value, this.filter.value as IDataFilter, this.sortList.value as IDataSort[])
+		const fetcher = async () => await this.pageDataHandler.value(this.currentPage.value, this.pageSize.value, this.filter.value as IDataFilter, this.sortList.value as IDataSort[], options)
 
 
 		// Check for existing data from SSR payload first (Only if SSR is enabled)
-		if (this.SSR.value && this.contextKey.value && this.initialLoad.value) {
+		// Skip if disableCache is true
+		if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
 			const { data } = useNuxtData(key)
 			if (data.value) {
 				const result = data.value as IDataResult

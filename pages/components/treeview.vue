@@ -17,13 +17,48 @@ UIGrid(:flex-child="true")
 				multiSelect
 				maxSelectedDisplay="3"
 			)
+			UIButton(@click="openCreateModal" variant="primary") Create
 		UITreeView(
 			:dataProvider="_apiTreeClientProvider"
 			:columns="_columns"
 			:treeColumnIndex="1"
-			:bulkActions="_bulkActions"
-			:rowActions="_rowActions"
+			:bulkActions="_bulkActions1"
+			:rowActions="_rowActions1"
 		)
+
+		//- Shared Create/Edit Modal
+		UIModal(:opened="modalOpen" @close="closeModal")
+			template(#header)
+				div(v-if="modalMode === 'create'") Create Item
+				div(v-else) Edit Item
+			template(#content)
+				UIGrid(direction="column")
+					UITextbox(v-model="formData.name" label="Name" placeholder="Item Name")
+					UIGrid(style="--grid-gap: 10px")
+						UIRadiobox(v-model="formData.type" value="folder") Folder
+						UIRadiobox(v-model="formData.type" value="file") File
+						UIRadiobox(v-model="formData.type" value="image") Image
+			template(#footer)
+				UIGrid(columns="2" gap="10px")
+					UIButton(@click="closeModal" variant="secondary") Cancel
+					UIButton(@click="saveItem" variant="primary") Save
+
+		//- Move Item Modal
+		UIModal(:opened="moveModalOpen" @close="closeMoveModal")
+			template(#header) Move Item
+			template(#content)
+				UIGrid(direction="column" gap="10px")
+					p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
+					UITextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
+					UITreeView(
+						:dataProvider="_moveTreeProvider"
+						:columns="[{ field: 'name', header: 'Name', width: '100%' }]"
+						:treeColumnIndex="0"
+						:rowActions="_moveRowActions"
+					)
+			template(#footer)
+				UIGrid(columns="1")
+					UIButton(@click="closeMoveModal" variant="secondary") Cancel
 
 	UIPanel
 		template(#header) 2. CTreeClientDataProvider (Static Data)
@@ -45,7 +80,7 @@ UIGrid(:flex-child="true")
 			:dataProvider="_treeClientProvider"
 			:columns="_columns"
 			:treeColumnIndex="1"
-			:rowActions="_rowActions"
+			:rowActions="_rowActions2"
 		)
 
 	//- Example 3: API Tree Server Provider
@@ -69,8 +104,8 @@ UIGrid(:flex-child="true")
 			:dataProvider="_apiTreeServerProvider"
 			:columns="_columns"
 			:treeColumnIndex="1"
-			:bulkActions="_bulkActions"
-			:rowActions="_rowActions"
+			:bulkActions="_bulkActions3"
+			:rowActions="_rowActions3"
 		)
 </template>
 
@@ -83,6 +118,7 @@ import { CAPIFlatClientDataProvider } from '@nui/providers/services/DataProvider
 import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider'
 import { ECacheStrategy, EDataFilterOperator } from '@nui/providers/services/types'
 import type { IUIDatatableAction } from '@nui/providers/services/types'
+import { ref, reactive, watch } from 'vue'
 
 // Static tree data for CTreeClientDataProvider
 const _staticTreeData = [
@@ -162,40 +198,252 @@ const _columns = [
 	{ field: 'modified', header: 'Modified', width: '120px' },
 ]
 
-// Shared bulk actions
-const _bulkActions: IUIDatatableAction[] = [
+// --------------------------------------------------------
+// MODAL STATE & LOGIC
+// --------------------------------------------------------
+const modalOpen = ref(false)
+const modalMode = ref<'create' | 'edit'>('create')
+const formData = reactive({
+	id: null as number | null,
+	parentId: null as number | null,
+	name: '',
+	type: 'folder'
+})
+
+const openCreateModal = () => {
+	modalMode.value = 'create'
+	formData.id = null
+	formData.parentId = null // Default to root or selected logic if implemented
+	formData.name = ''
+	formData.type = 'folder'
+	modalOpen.value = true
+}
+
+const openEditModal = (row: any) => {
+	modalMode.value = 'edit'
+	formData.id = row.id
+	formData.parentId = row.parentId
+	formData.name = row.name
+	formData.type = row.type
+	modalOpen.value = true
+}
+
+const closeModal = () => {
+	modalOpen.value = false
+}
+
+const saveItem = async () => {
+	try {
+		if (modalMode.value === 'create') {
+			await _apiTreeClientProvider.create({ ...formData })
+			alert('Created successfully')
+		} else {
+			await _apiTreeClientProvider.update({ ...formData })
+			alert('Updated successfully')
+		}
+		closeModal()
+	} catch (e) {
+		console.error('Save failed', e)
+		alert('Save failed')
+	}
+}
+
+// --------------------------------------------------------
+// MOVE MODAL STATE & LOGIC
+// --------------------------------------------------------
+const moveModalOpen = ref(false)
+const sourceMoveNode = ref<any>(null)
+const moveSearchFilter = ref('')
+
+const _moveTreeProvider = new CAPITreeServerDataProvider({
+	parentKey: 'parentId',
+	idKey: 'id',
+	expandedByDefault: false,
+	paginateBy: 'all', // Server handles pagination logic
+	pageSize: 20,
+	SSR: false,
+	cacheStrategy: ECacheStrategy.Memory,
+	urlPageParam: 'page'
+})
+_moveTreeProvider.setAPIUrl('/api/treeDataList')
+
+// Configure Search for Move Modal
+watch(moveSearchFilter, (val) => {
+	if (val) {
+		const filter: import('@nui/providers/services/types').IDataFilter = {
+			operator: EDataFilterOperator.In,
+			field: { name: val },
+			active: true
+		}
+		_moveTreeProvider.setFilter(filter)
+	} else {
+		_moveTreeProvider.setFilter(null)
+	}
+})
+
+const openMoveModal = (row: any) => {
+	sourceMoveNode.value = row
+	moveSearchFilter.value = ''
+	moveModalOpen.value = true
+	// Refresh provider to ensure fresh state
+	_moveTreeProvider.currentPage.value = 1
+	_moveTreeProvider.loadPageData()
+}
+
+const closeMoveModal = () => {
+	moveModalOpen.value = false
+	sourceMoveNode.value = null
+}
+
+const handleMoveSelection = async (targetRow: any) => {
+	if (!sourceMoveNode.value) return
+
+	// Basic validation: Cannot move to self
+	if (targetRow.id === sourceMoveNode.value.id) {
+		alert('Cannot move an item to itself.')
+		return
+	}
+
+	// Cannot move to immediate parent (no-op)
+	if (targetRow.id === sourceMoveNode.value.parentId) {
+		alert('Item is already in this folder.')
+		return
+	}
+	
+	// API call to update parentId
+	try {
+		await _apiTreeClientProvider.update({
+			id: sourceMoveNode.value.id,
+			parentId: targetRow.id
+		})
+		
+		alert(`Moved '${sourceMoveNode.value.name}' to '${targetRow.name}'`)
+		
+		// Refresh main providers
+		_apiTreeClientProvider.currentPage.value = 1
+		_apiTreeClientProvider.loadPageData() // Refresh client provider
+		
+		_apiTreeServerProvider.currentPage.value = 1
+		_apiTreeServerProvider.loadPageData() // Refresh server provider if needed
+
+		closeMoveModal()
+	} catch (e) {
+		console.error('Move failed', e)
+		alert('Move failed')
+	}
+}
+
+const _moveRowActions: IUIDatatableAction[] = [
 	{
-		label: 'Delete',
-		action: (rows: any[]) => {
-			console.log('Delete selected:', rows)
-			alert(`Delete ${rows.length} items`)
-		},
+		label: 'Select',
+		action: (row: any) => handleMoveSelection(row)
+	}
+]
+
+// --------------------------------------------------------
+// Example 1 ACTIONS (API Client)
+// --------------------------------------------------------
+const _rowActions1: IUIDatatableAction[] = [
+	{
+		label: 'Edit',
+		action: (row: any) => openEditModal(row)
 	},
 	{
 		label: 'Move',
-		action: (rows: any[]) => {
-			console.log('Move selected:', rows)
-			alert(`Move ${rows.length} items`)
-		},
-	},
-]
-
-// Shared row actions
-const _rowActions: IUIDatatableAction[] = [
-	{
-		label: 'Edit',
-		action: (row: any) => {
-			console.log('Edit:', row)
-			alert(`Edit: ${row.name}`)
-		},
+		action: (row: any) => openMoveModal(row)
 	},
 	{
 		label: 'Delete',
+		action: async (row: any) => {
+			if (!confirm(`Are you sure you want to delete 1 item(s)?`)) return
+			try {
+				await _apiTreeClientProvider.delete([row])
+				alert('Deleted successfully')
+			} catch (e) {
+				console.error('Delete failed', e)
+				alert('Delete failed')
+			}
+		}
+	}
+]
+const _bulkActions1: IUIDatatableAction[] = [
+	{
+		label: 'Delete',
+		action: async (rows: any[]) => {
+			if (!confirm(`Are you sure you want to delete ${rows.length} item(s)?`)) return
+			try {
+				await _apiTreeClientProvider.delete(rows)
+				alert('Deleted successfully')
+			} catch (e) {
+				console.error('Delete failed', e)
+				alert('Delete failed')
+			}
+		}
+	}
+]
+
+// --------------------------------------------------------
+// Example 2 ACTIONS (Static)
+// --------------------------------------------------------
+const _rowActions2: IUIDatatableAction[] = [
+	{
+		label: 'Delete',
 		action: (row: any) => {
-			console.log('Delete:', row)
-			alert(`Delete: ${row.name}`)
-		},
+			if (!confirm(`Are you sure you want to delete 1 item(s)?`)) return
+			
+			// Filter out deleted items from the local static data source
+			const ids = [row].map(item => item.id)
+			const idSet = new Set(ids)
+			const newData = _staticTreeData.filter(item => !idSet.has(item.id))
+			
+			// Update the static source reference
+			_staticTreeData.length = 0
+			_staticTreeData.push(...newData)
+			
+			_treeClientProvider.setData(_staticTreeData)
+			alert('Deleted from static data')
+		}
+	}
+]
+// Static usually doesn't need bulk actions in this demo but we can add
+const _bulkActions2 = undefined
+
+// --------------------------------------------------------
+// Example 3 ACTIONS (API Server)
+// --------------------------------------------------------
+const _rowActions3: IUIDatatableAction[] = [
+	{
+		label: 'Move',
+		action: (row: any) => openMoveModal(row)
 	},
+	{
+		label: 'Delete',
+		action: async (row: any) => {
+			if (!confirm(`Are you sure you want to delete 1 item(s)?`)) return
+			try {
+				await _apiTreeServerProvider.delete([row])
+				alert('Deleted successfully')
+			} catch (e) {
+				console.error('Delete failed', e)
+				alert('Delete failed')
+			}
+		}
+	}
+]
+const _bulkActions3: IUIDatatableAction[] = [
+	{
+		label: 'Delete',
+		action: async (rows: any[]) => {
+			if (!confirm(`Are you sure you want to delete ${rows.length} item(s)?`)) return
+			try {
+				await _apiTreeServerProvider.delete(rows)
+				alert('Deleted successfully')
+			} catch (e) {
+				console.error('Delete failed', e)
+				alert('Delete failed')
+			}
+		}
+	}
 ]
 
 // ============================================

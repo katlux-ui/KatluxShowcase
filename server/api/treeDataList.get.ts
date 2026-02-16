@@ -226,7 +226,7 @@ export default defineEventHandler(async (event) => {
 	if (cacheProvider) {
 		const cacheData = await cacheProvider.get(cacheKey, event)
 		if (cacheData) {
-			console.log(`[API] treeDataList.get - Returning cached data`)
+			// console.log(`[API] treeDataList.get - Returning cached data`)
 			resultData = cacheData
 		}
 	}
@@ -254,17 +254,20 @@ export default defineEventHandler(async (event) => {
 		const expandedByDefault = query.expandedByDefault === 'true' || query.expandedByDefault === true
 		const pageNumber = parseInt(query.pageNumber as string) || 1
 		const pageSize = parseInt(query.pageSize as string) || 10
-		let filter = query.filter as unknown as IDataFilter
-		if (typeof filter === 'string') {
+		let filter = query.filter as any
+		if (typeof filter === 'string' && filter.trim() !== '') {
 			try {
 				filter = JSON.parse(filter)
 			} catch (e) {
 				console.error('[API] treeDataList.get - Failed to parse filter:', e)
 				filter = { active: false, field: {}, operator: 'and' } as IDataFilter
 			}
+		} else if (typeof filter === 'string') {
+			// Handle empty string as no filter
+			filter = { active: false, field: {}, operator: 'and' } as IDataFilter
 		}
 
-		const { evaluateFilter, filterTreeData } = useFilterLogic()
+		const { evaluateFilter, filterData } = useFilterLogic()
 
 		if (expandedNodes !== undefined) {
 			// Server-side tree pagination mode
@@ -300,68 +303,23 @@ export default defineEventHandler(async (event) => {
 
 
 			if (filter && filter.active === true) {
-				// Use shared tree filter logic
-				// Note: filterTreeData needs raw data, but here we have ITreeNodeServer wrappers. 
-				// However, evaluateFilter works on data.
-				// We can pass the treeNodes and tell filterTreeData to look at `data` property? 
-				// Or we can just adapt the logic here since we have a specific structure?
-
-				// Actually filterTreeData expects flat array of objects.
-				// Our treeNodes ARE flat array of objects (ITreeNodeServer).
-				// But evaluateFilter inside `filterTreeData` will check properties on the node itself (id, parentId, data, etc.)
-				// But our search is likely on `name` which is inside `data`.
-				// So if filter is field: { name: '...' }, it won't find it on ITreeNodeServer unless we flatten or change filter.
-
-				// Wait, the client side CTreeClientDataProvider filters on `staticNode.data`.
-				// So `filterTreeData` should probably accept a "accessor" or we pass `node.data`?
-				// But `node.data` doesn't have ID/ParentID usually (wrapper has it). 
-
-				// Let's stick to the inline implementation here OR update filterTreeData to be more flexible.
-				// Given user request "add filterlogic tree filter logic", they likely want `filterTreeData` to work.
-
-				// Let's look at `filterTreeData` again.
-				// It does: `evaluateFilter(filter, node)`.
-				// If `node` is ITreeNodeServer, `evaluateFilter` checks `node[key]`.
-				// If we filter by 'name', it checks `node.name`. ITreeNodeServer DOES NOT have name. It has `data.name`.
-
-				// Fix: We need to pass the raw data to `filterTreeData`? 
-				// No, `treeNodes` are what we want to filter.
-				// If we use `treeNodes`, we need the filter to target `data.name`.
-
-				// Let's keep it simple: We re-implement the logic using `evaluateFilter` but properly this time using the fix I made (JSON.parse).
-				// OR, we modify `filterTreeData` to support a data accessor.
-
-				// Let's modify the API code to just use the logic directly for now as per the "Refactor" step in plan which said "Move tree matching logic... create filterTreeData".
-
-				// Checking `useFilterLogic.ts` change I just made:
-				// `evaluateFilter(filter, node)`
-
-				// So I need to pass an array of objects where the properties match the filter.
-				// In `treeDataList`, the objects are `ITreeNodeServer`.
-				// The filter comes from the client `UICombobox`.
-				// Client `UICombobox` uses `_searchProvider3` (CAPIFlatServerDataProvider).
-				// That provider just sends the search text? No, it sends a filter?
-				// The watcher in `treeview.vue`:
-				// `_apiTreeServerProvider.setFilter({ field: { id: val.id } })`
-				// So it filters by ID.
-				// ITreeNodeServer HAS `id`. So this works!
-
-				// So `filterTreeData` will work if we filter by ID.
-				// If we filtered by Name, it would fail unless we used `data.name`.
-
-				// Implementation:
-				const { visibleNodes: filtered, expandedNodes: expanded } = filterTreeData(
+				const { results: filteredNodes, expandedNodes: expanded } = filterData(
 					treeNodes,
 					filter,
-					{ idKey: 'id', parentKey: 'parentId' }
+					{
+						treeOptions: {
+							idKey,
+							parentKey
+						}
+					}
 				)
 
 				// We need to map back to ITreeNodeServer structure and set expansion
-				visibleNodes = (filtered as ITreeNodeServer[]).map(node => ({
+				const expandedSet = expanded || new Set()
+				visibleNodes = (filteredNodes as ITreeNodeServer[]).map(node => ({
 					...node,
-					isExpanded: expanded.has(node.id)
+					isExpanded: expandedSet.has(node.id)
 				}))
-
 			} else {
 				// Get visible nodes (Standard)
 				visibleNodes = treeNodes.filter(node => isNodeVisible(node, nodeMap))

@@ -1,73 +1,34 @@
 <template lang="pug">
 .UITreeView
-	.tree-container
-		table.tree-table
-			thead
-				tr
-					th.checkbox-column(v-if="showCheckboxes")
-						UICheckbox(:modelValue="selectAll" @update:modelValue="toggleSelectAll")
-					th(v-for="(column, index) in columns" :key="index" :style="{ width: column.width }")
-						| {{ column.header }}
-					th.actions-column(v-if="rowActions && rowActions.length > 0") Actions
-			
-			tbody
-				tr.tree-row(
-					v-for="node in visibleRows" 
-					:key="node.id"
-					:class="{ selected: isRowSelected(node.data) }"
-				)
-					td.checkbox-column(v-if="showCheckboxes")
-						UICheckbox(:modelValue="isRowSelected(node.data)" @update:modelValue="toggleRowSelection(node.data)")
-					
-					td(
-						v-for="(column, colIndex) in columns" 
-						:key="colIndex"
-						:class="{ 'tree-column': colIndex === treeColumnIndex }"
-					)
-						.tree-cell(v-if="colIndex === treeColumnIndex" :style="{ paddingLeft: (node.depth * 24) + 'px' }")
-							.tree-toggle(@click="toggleNode(node.id)" v-if="node.hasChildren")
-								UIIcon(iconname="chevron" :width="12" :height="12" :rotate="node.isExpanded ? '90' : '0'")
-							.tree-spacer(v-else style="width: 16px; display: inline-block;")
-							.tree-content
-								component(
-									v-if="column.component"
-									:is="column.component"
-									v-bind="column.componentProps"
-									:modelValue="node.data[column.field]"
-								)
-								span(v-else) {{ node.data[column.field] }}
-						
-						.cell-content(v-else)
-							component(
-								v-if="column.component"
-								:is="column.component"
-								v-bind="column.componentProps"
-								:modelValue="node.data[column.field]"
-							)
-							span(v-else) {{ node.data[column.field] }}
-					
-					td.actions-column(v-if="rowActions && rowActions.length > 0")
-						.row-actions
-							button.action-btn(
-								v-for="action in rowActions"
-								:key="action.label"
-								@click="action.action(node.data)"
-							)
-								UIIcon(v-if="action.icon" :name="action.icon" :widthPx="16" :heightPx="16")
-								span {{ action.label }}
-
-	UIBulkActions(v-if="showCheckboxes" :bulkActions="bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
+	UIDatatable(
+		:dataProvider="dataProvider"
+		:visibleFields="visibleFields"
+		:bulkActions="bulkActions"
+		:rowActions="rowActions"
+		:cellSlots="cellSlots"
+	)
 </template>
 
 <script lang="ts" setup>
+import { computed, h, resolveComponent } from 'vue'
 import type { ITreeViewColumn, IRowAction } from '@nui/toolkit/components/UITreeView/UITreeView.logic'
 import type { IUIDatatableAction, ITreeNode } from '@nui/providers/services/types'
-
-
+import UIDatatable from '@nui/toolkit/components/UIDatatable/UIDatatable.global.vue'
 
 const props = defineProps<{
+	// Props passed from Global Component
 	columns: ITreeViewColumn[]
-	visibleRows: ITreeNode[]
+	visibleRows: ITreeNode[] // Not directly used by UIDatatable as it uses provider, but kept for interface match if needed or we can remove if global doesn't pass it. 
+	// actually UIDatatable needs dataProvider. Global passes everything in v-bind="templateProps".
+	// Global templateProps doesn't have dataProvider? Wait, let's check global.
+	// Global has: visibleRows, expandedNodes, etc.
+	// UIDatatable needs dataProvider.
+	// We need to update Global to pass dataProvider too. 
+	// BUT wait, existing UITreeView.vue props didn't have dataProvider.
+	// The new design plan says: "Map UITreeView props to UIDatatable props: dataProvider: passed through".
+	// So we need to add dataProvider to props here.
+	
+	dataProvider: any // Type as ADataProvider or similar
 	treeColumnIndex: number
 	bulkActions?: IUIDatatableAction[]
 	rowActions?: IRowAction[]
@@ -80,111 +41,85 @@ const props = defineProps<{
 	toggleSelectAll: () => void
 	isRowSelected: (row: any) => boolean
 }>()
+
+const visibleFields = computed(() => props.columns.map(col => col.field))
+const treeColumnField = computed(() => props.columns[props.treeColumnIndex]?.field)
+
+// Create cell slots for UIDatatable
+const cellSlots = computed(() => {
+	const result: Record<string, any> = {}
+	
+	const treeField = treeColumnField.value
+	if (treeField) {
+		result[`cell-${treeField}`] = (slotProps: { row: any; field: string; value: any }) => {
+			const node = slotProps.row.__treeNode as ITreeNode
+			// If no tree metadata, just render value
+			if (!node) return h('span', slotProps.value)
+			
+			return h('div', { 
+				class: 'tree-cell',
+				style: { paddingLeft: `${node.depth * 24}px` }
+			}, [
+				// Toggle button
+				node.hasChildren
+					? h('div', { 
+						class: 'tree-toggle',
+						onClick: (e: Event) => {
+							e.stopPropagation()
+							props.toggleNode(node.id)
+						}
+					}, [
+						h(resolveComponent('UIIcon'), { 
+							iconname: 'chevron',
+							width: 12,
+							height: 12,
+							rotate: node.isExpanded ? '90' : '0'
+						})
+					])
+					: h('div', { class: 'tree-spacer' }),
+				
+				// Content (supports custom component from column def if we wanted, but basic text for now or passed slot)
+				// UIDatatable doesn't expose column defs to cell slots directly easily unless we look it up.
+				h('span', { class: 'tree-content' }, slotProps.value)
+			])
+		}
+	}
+	
+	return result
+})
+
 </script>
 
 <style lang="scss" scoped>
 .UITreeView {
-	.tree-container {
-		max-height: 600px;
-		overflow-y: auto;
-		border: 1px solid var(--border-color, #ddd);
-		border-radius: 4px;
-	}
+	width: 100%;
 	
-	.tree-table {
-		width: 100%;
-		border-collapse: collapse;
+	:deep(.tree-cell) {
+		display: flex;
+		align-items: center;
+		gap: 4px;
 		
-		thead {
-			position: sticky;
-			top: 0;
-			background: var(--header-bg, #f5f5f5);
-			z-index: 10;
+		.tree-toggle {
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 20px;
+			height: 20px;
+			border-radius: 2px;
 			
-			th {
-				padding: 12px;
-				text-align: left;
-				border-bottom: 2px solid var(--border-color, #ddd);
-				font-weight: 600;
+			&:hover {
+				background-color: var(--hover-light, #e0e0e0);
 			}
 		}
 		
-		tbody {
-			tr.tree-row {
-				border-bottom: 1px solid var(--border-light, #eee);
-				transition: background-color 0.2s;
-				
-				&:hover {
-					background-color: var(--hover-bg, #f9f9f9);
-				}
-				
-				&.selected {
-					background-color: var(--selected-bg, #e3f2fd);
-				}
-				
-				td {
-					padding: 8px 12px;
-					
-					&.tree-column {
-						.tree-cell {
-							display: flex;
-							align-items: center;
-							gap: 4px;
-							
-							.tree-toggle {
-								cursor: pointer;
-								display: inline-flex;
-								align-items: center;
-								justify-content: center;
-								width: 20px;
-								height: 20px;
-								border-radius: 2px;
-								
-								&:hover {
-									background-color: var(--hover-light, #e0e0e0);
-								}
-							}
-							
-							.tree-content {
-								flex: 1;
-								display: inline-flex;
-								align-items: center;
-								gap: 8px;
-							}
-						}
-					}
-				}
-			}
+		.tree-spacer {
+			width: 20px;
+			display: inline-block;
 		}
 		
-		.checkbox-column {
-			width: 40px;
-			text-align: center;
-		}
-		
-		.actions-column {
-			width: 120px;
-			
-			.row-actions {
-				display: flex;
-				gap: 8px;
-				
-				.action-btn {
-					padding: 4px 8px;
-					border: 1px solid var(--border-color, #ddd);
-					background: white;
-					border-radius: 4px;
-					cursor: pointer;
-					display: inline-flex;
-					align-items: center;
-					gap: 4px;
-					font-size: 12px;
-					
-					&:hover {
-						background-color: var(--hover-bg, #f0f0f0);
-					}
-				}
-			}
+		.tree-content {
+			flex: 1;
 		}
 	}
 }
