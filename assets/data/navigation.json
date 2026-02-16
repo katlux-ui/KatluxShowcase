@@ -148,10 +148,6 @@
 					"path": "/components/tooltip"
 				},
 				{
-					"label": "RequestProvider",
-					"path": "/components/request-provider"
-				},
-				{
 					"label": "CacheViewer",
 					"path": "/components/cacheviewer"
 				}
