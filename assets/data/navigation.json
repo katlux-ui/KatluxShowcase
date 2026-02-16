@@ -76,18 +76,6 @@
 				{
 					"label": "HourPicker",
 					"path": "/components/hourpicker"
-				},
-				{
-					"label": "Three",
-					"path": "/components/three"
-				},
-				{
-					"label": "Searchtree",
-					"path": "/components/searchtree"
-				},
-				{
-					"label": "Searchtreedropdown",
-					"path": "/components/searchtreedropdown"
 				}
 			]
 		},
