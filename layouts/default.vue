@@ -3,38 +3,20 @@
 	AppHeader
 	.content-wrapper
 		aside(v-if="currentMenu")
-			// Sections with accordions (Components, Providers, Templates)
-			template(v-if="currentMenu && !isSimpleMenu")
-				UIAccordion
-					UIAccordionItem(
-						v-for="section in currentMenu" 
-						:key="section.title" 
-						:title="section.title" 
-						:isOpen="isSectionOpen(section)"
+			UITree(
+				:dataProvider="treeDP"
+				idKey="id"
+				parentKey="parentId"
+				:isNodeSelected="isNodeSelected"
+			)
+				template(#item="{ data }")
+					NuxtLink.tree-link(
+						v-if="data.path" 
+						:to="data.path"
 					)
-						UIGrid(direction="column" align="stretch")
-							UIButton(
-								v-for="item in section.items" 
-								:key="item.path"
-								size="small" 
-								type="primary" 
-								:isLink="true" 
-								:disabled="isCurrentRoute(item.path)" 
-								@click="navigateToPath(item.path)"
-							) {{ item.label }}
-			
-			// Simple list for Home and Developers section
-			template(v-else-if="isSimpleMenu")
-				UIGrid(direction="column" align="stretch")
-					UIButton(
-						v-for="item in currentMenu" 
-						:key="item.path" 
-						size="small" 
-						type="primary" 
-						:isLink="true" 
-						:disabled="isCurrentRoute(item.path)" 
-						@click="navigateToPath(item.path)"
-					) {{ item.label }}
+						span {{ data.label }}
+					
+					span.tree-group-label(v-else) {{ data.label }}
 
 		main.content
 			slot
@@ -43,15 +25,12 @@
 
 <script lang="ts" setup>
 import navigation from '@/assets/data/navigation.json'
+import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider'
 
 const route = useRoute()
 
 const isHome = computed(() => {
 	return route.path === '/' || route.path.startsWith('/home')
-})
-
-const isSimpleMenu = computed(() => {
-	return isHome.value || currentSection.value === 'developers'
 })
 
 const currentSection = computed(() => {
@@ -67,19 +46,83 @@ const currentMenu = computed(() => {
 	return currentSection.value ? (navigation as any)[currentSection.value] : null
 })
 
-function navigateToPath(path: string) {
-	navigateTo(path)
+const treeDP = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	expandedByDefault: false
+})
+
+function transformMenuToTree(menuItems: any[]) {
+	const nodes: any[] = []
+	if (!menuItems) return []
+	
+	menuItems.forEach(item => {
+		if (item.title) {
+			// It's a group
+			const groupId = item.title
+			nodes.push({
+				id: groupId,
+				label: item.title,
+				parentId: null,
+				isGroup: true
+			})
+			
+			if (item.items) {
+				item.items.forEach((subItem: any) => {
+					nodes.push({
+						id: subItem.path,
+						label: subItem.label,
+						parentId: groupId,
+						path: subItem.path
+					})
+				})
+			}
+		} else {
+			// It's a leaf item at root
+			nodes.push({
+				id: item.path,
+				label: item.label,
+				parentId: null,
+				path: item.path
+			})
+		}
+	})
+	return nodes
 }
 
+watch(currentMenu, (newMenu) => {
+	const nodes = transformMenuToTree(newMenu)
+	treeDP.setData(nodes)
+	
+	// Auto expand parent of current active route
+	nextTick(() => {
+		expandActiveNodes(nodes)
+	})
+}, { immediate: true })
+
+function expandActiveNodes(nodes: any[]) {
+    if (!nodes) return
+    const activeNode = nodes.find(n => n.path && (isCurrentRoute(n.path) || route.path.startsWith(n.path)))
+    if (activeNode && activeNode.parentId) {
+        treeDP.expand(activeNode.parentId)
+    }
+}
+
+watch(() => route.path, () => {
+    const allNodes = treeDP.allData.value || []
+    expandActiveNodes(allNodes)
+})
+
 function isCurrentRoute(routePath: string) {
-	// Remove trailing slash for comparison if needed
+	if (!routePath) return false
 	const normalizedPath = routePath.endsWith('/') ? routePath.slice(0, -1) : routePath
 	const normalizedCurrent = route.path.endsWith('/') ? route.path.slice(0, -1) : route.path
 	return normalizedCurrent === normalizedPath
 }
 
-function isSectionOpen(section: any) {
-	return section.items?.some((item: any) => isCurrentRoute(item.path) || route.path.startsWith(item.path))
+function isNodeSelected(node: any) {
+    if (!node.path) return false
+    return isCurrentRoute(node.path)
 }
 </script>
 
@@ -115,12 +158,33 @@ body {
 		position: sticky;
 		top: var(--layout-header-height);
 
-		.UIGrid {
-			gap: 8px;
+		.UITree {
+			.tree-node {
+				padding: 0; 
+				min-height: 32px;
+				
+				.node-label {
+					display: flex;
+					flex: 1; // Ensure label takes full width
+				}
+			}
 		}
 
-		.UIAccordion {
-			margin-bottom: 20px;
+		.tree-link {
+			text-decoration: none;
+			color: inherit;
+			flex: 1;
+			display: flex;
+			align-items: center;
+			height: 100%;
+			&:hover {
+				color: var(--color-primary-600);
+			}
+		}
+
+		.tree-group-label {
+			font-weight: 600;
+			color: var(--font-color-heading);
 		}
 	}
 

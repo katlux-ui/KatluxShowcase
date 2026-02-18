@@ -129,6 +129,35 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
+	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+		const fullPrefix = 'cache:' + prefix
+
+		const keysToDelete: string[] = []
+		for (const key of CMemoryCache.storage.keys()) {
+			if (key.startsWith(fullPrefix)) {
+				keysToDelete.push(key)
+			}
+		}
+		for (const key of keysToDelete) {
+			CMemoryCache.storage.delete(key)
+		}
+
+		if (import.meta.server && nuxtApp) {
+			try {
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload) {
+					for (const key in payload) {
+						if (key.startsWith(fullPrefix)) {
+							delete payload[key]
+						}
+					}
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
 		const entry = CMemoryCache.storage.get(prefixedKey)

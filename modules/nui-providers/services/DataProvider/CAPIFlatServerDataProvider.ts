@@ -1,0 +1,77 @@
+import { ref, type Ref } from 'vue'
+import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheStrategy } from '../types'
+import { CFlatServerDataProvider } from './CFlatServerDataProvider';
+import type { AAPIDataProvider } from './AAPIDataProvider';
+import { RequestProvider } from '../RequestProvider/RequestProvider';
+
+
+export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implements AAPIDataProvider {
+
+	apiUrl: Ref<string> = ref("")
+	requestProvider: RequestProvider = new RequestProvider()
+	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
+	cacheLifetime: Ref<number> = ref(0)
+	refreshOnMutation: Ref<boolean | undefined> = ref(true) // Default true for server
+
+	constructor(options?: IDataProviderOptions) {
+		super(options)
+		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
+		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
+		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation.value = options.refreshOnMutation
+
+	}
+	async setAPIUrl(url: string) {
+		this.apiUrl.value = url
+		this.setContextKey(url)
+		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value)
+		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
+
+		await this.setPageDataHandler(
+			async (
+				currentPage: number,
+				pageSize: number,
+				filter: IDataFilter,
+				sortList: IDataSort[],
+				options?: { disableCache?: boolean }
+			): Promise<IDataResult> => {
+				// Register request - execution happens automatically
+				// Always await the promise - loadPageData will decide whether to await the fetcher
+				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
+					query: {
+						pageNumber: currentPage,
+						pageSize: pageSize,
+						filter: filter,
+						sortList: sortList,
+					},
+					deduplicate: this.deduplicate.value as boolean,
+					nuxtApp: this.nuxtApp,
+					disableCache: options?.disableCache
+				})
+			}
+		)
+	}
+
+	async delete(items: any[]): Promise<void> {
+		if (!this.apiUrl.value) return
+		if (!items || items.length === 0) return
+
+		const ids = items.map(i => i.id)
+
+		// Use RequestProvider for the delete request
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'DELETE',
+			body: { id: ids },
+			nuxtApp: this.nuxtApp
+		})
+
+		// Refresh data (refetch from server)
+		if (this.refreshOnMutation.value !== false) {
+			// Clear client-side cache for this resource
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+
+			this.loadPageData({ disableCache: true })
+		}
+	}
+}
