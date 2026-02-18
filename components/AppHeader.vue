@@ -2,13 +2,13 @@
 header.app-header
 	UIGrid(align="center" justify="space-between")
 		UIGrid(align="center" gap="10px").header-navigation
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('home')" @click="navigateToPath('/')") Home
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('components')" @click="navigateToPath('/components')") Components
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('templating')" @click="navigateToPath('/templating')") Templating
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('providers')" @click="navigateToPath('/providers')") Providers
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('internationalization')" @click="navigateToPath('/internationalization')") Internationalization
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('community')" @click="navigateToPath('/community')") Community
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('developers')" @click="navigateToPath('/developers')") Developers
+			NuxtLink.header-link(to="/" :class="{ active: isCurrentSection('home') }") Home
+			NuxtLink.header-link(to="/components" :class="{ active: isCurrentSection('components') }") Components
+			NuxtLink.header-link(to="/templating" :class="{ active: isCurrentSection('templating') }") Templating
+			NuxtLink.header-link(to="/providers" :class="{ active: isCurrentSection('providers') }") Providers
+			NuxtLink.header-link(to="/internationalization" :class="{ active: isCurrentSection('internationalization') }") Internationalization
+			NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
+			NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
 		UICombobox(v-model="activeTemplate" :dataProvider="templateDP" labelField="name" closeOnSelect)
 </template>
 
@@ -71,9 +71,30 @@ function isCurrentSection(section: string) {
 		padding: 0 20px;
 		box-sizing: border-box;
 		height: var(--layout-header-height);
+		border-bottom: 1px solid var(--border-color-medium);
 
 		.header-navigation {
 			height: 100%;
+			
+			.header-link {
+				text-decoration: none;
+				color: var(--font-color-primary);
+				font-size: var(--font-size-body);
+				padding: 0 10px;
+				display: flex;
+				align-items: center;
+				height: 100%;
+				transition: color 0.2s;
+
+				&:hover {
+					color: var(--font-color-heading);
+				}
+
+				&.active {
+					color: var(--color-primary-500);
+					font-weight: 600;
+				}
+			}
 		}
 
 		> * {
