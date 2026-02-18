@@ -22,7 +22,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { IMarkedDay } from '../../../../components/presentation/UICalendar/types'
+import type { IMarkedDay } from '../../../../components/UICalendar/types'
 
 const props = defineProps<{
 	year: number

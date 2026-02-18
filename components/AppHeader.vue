@@ -2,19 +2,19 @@
 header.app-header
 	UIGrid(align="center" justify="space-between")
 		UIGrid(align="center" gap="10px").header-navigation
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('home')" @click="navigateToPath('/')") Home
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('components')" @click="navigateToPath('/components')") Components
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('templating')" @click="navigateToPath('/templating')") Templating
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('providers')" @click="navigateToPath('/providers')") Providers
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('internationalization')" @click="navigateToPath('/internationalization')") Internationalization
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('community')" @click="navigateToPath('/community')") Community
-			UIButton(size="small" type="light" :isLink="true" :disabled="isCurrentSection('developers')" @click="navigateToPath('/developers')") Developers
+			NuxtLink.header-link(to="/" :class="{ active: isCurrentSection('home') }") Home
+			NuxtLink.header-link(to="/components" :class="{ active: isCurrentSection('components') }") Components
+			NuxtLink.header-link(to="/templating" :class="{ active: isCurrentSection('templating') }") Templating
+			NuxtLink.header-link(to="/providers" :class="{ active: isCurrentSection('providers') }") Providers
+			NuxtLink.header-link(to="/internationalization" :class="{ active: isCurrentSection('internationalization') }") Internationalization
+			NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
+			NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
 		UICombobox(v-model="activeTemplate" :dataProvider="templateDP" labelField="name" closeOnSelect)
 </template>
 
 <script lang="ts" setup>
 import { useTemplateResolver } from '@nui/toolkit/utils/TemplateResolver'
-import { CClientSideDataProvider } from '@nui/providers/services/DataProvider/CClientSideDataProvider'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
 
 const appConfig = useAppConfig()
 const templateList = appConfig.nuitoolkit.templateList
@@ -22,30 +22,19 @@ const templateList = appConfig.nuitoolkit.templateList
 // Initialize as an object to match DataProvider items
 const activeTemplate = ref(templateList.find(t => t.value === appConfig.nuitoolkit.activeTemplate))
 
-const templateDP = new CClientSideDataProvider()
+const templateDP = new CFlatClientDataProvider()
 templateDP.setData(templateList)
 
 const resolver = useTemplateResolver()
 
-import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory'
-import { ECacheStrategy } from '@nui/providers/services/types'
-
-const cache = CacheProviderFactory.getProvider(ECacheStrategy.LocalStorage)
-
-onMounted(async () => {
-	if (cache) {
-		const storedTemplate = await cache.get<string>('activeTemplate')
-		if (storedTemplate) {
-			const found = templateList.find(t => t.value === storedTemplate)
-			if (found) {
-				activeTemplate.value = found
-				appConfig.nuitoolkit.activeTemplate = storedTemplate
-				resolver.setActiveTemplate(storedTemplate)
-			}
-		}
-	}
+// Use cookie for persistence (SSR compatible)
+// This works on both server and client, preventing hydration mismatch
+const templateCookie = useCookie('nui-active-template', {
+	maxAge: 60 * 60 * 24 * 365, // 1 year
+	path: '/'
 })
 
+// Sync cookie with active template state
 watch(activeTemplate, (newVal) => {
 	if (newVal && typeof newVal === 'object') {
 		const templateName = newVal.value as string
@@ -53,11 +42,7 @@ watch(activeTemplate, (newVal) => {
 		if (appConfig.nuitoolkit.activeTemplate !== templateName) {
 			appConfig.nuitoolkit.activeTemplate = templateName
 			resolver.setActiveTemplate(templateName)
-
-			if (cache) {
-				const dayInMs = 24 * 60 * 60 * 1000
-				cache.set('activeTemplate', templateName, 30 * dayInMs)
-			}
+			templateCookie.value = templateName
 		}
 	}
 })
@@ -86,9 +71,30 @@ function isCurrentSection(section: string) {
 		padding: 0 20px;
 		box-sizing: border-box;
 		height: var(--layout-header-height);
+		border-bottom: 1px solid var(--border-color-medium);
 
 		.header-navigation {
 			height: 100%;
+			
+			.header-link {
+				text-decoration: none;
+				color: var(--font-color-primary);
+				font-size: var(--font-size-body);
+				padding: 0 10px;
+				display: flex;
+				align-items: center;
+				height: 100%;
+				transition: color 0.2s;
+
+				&:hover {
+					color: var(--font-color-heading);
+				}
+
+				&.active {
+					color: var(--color-primary-500);
+					font-weight: 600;
+				}
+			}
 		}
 
 		> * {

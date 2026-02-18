@@ -4,20 +4,22 @@ import { CCookieCache } from './CCookieCache'
 
 export class CSessionCache extends ACacheProvider {
 	private static instance: CSessionCache | null = null
-	private static _storage: Map<string, Map<string, ICacheEntry<any>>> | null = null
-
-	private static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
-		if (!this._storage) {
-			this._storage = new Map<string, Map<string, ICacheEntry<any>>>()
-		}
-		return this._storage
-	}
 
 	public static getInstance(): CSessionCache {
 		if (!this.instance) {
 			this.instance = new CSessionCache()
 		}
 		return this.instance
+	}
+
+	// Use global symbol to share storage across module instances (API vs App)
+	private static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
+		const globalKey = Symbol.for('NUI_CSessionCache_Storage')
+		const _global = globalThis as any
+		if (!_global[globalKey]) {
+			_global[globalKey] = new Map<string, Map<string, ICacheEntry<any>>>()
+		}
+		return _global[globalKey]
 	}
 
 	public static getSnapshot(): Map<string, Map<string, ICacheEntry<any>>> {
@@ -225,6 +227,58 @@ export class CSessionCache extends ACacheProvider {
 					const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
 					if (payload && payload[prefixedKey]) {
 						delete payload[prefixedKey]
+					}
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
+
+	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+		const fullPrefix = 'cache:' + prefix
+
+		// Client: Iterate sessionStorage
+		if (import.meta.client) {
+			const keysToDelete: string[] = []
+			for (let i = 0; i < sessionStorage.length; i++) {
+				const key = sessionStorage.key(i)
+				if (key && key.startsWith(fullPrefix)) {
+					keysToDelete.push(key)
+				}
+			}
+			for (const key of keysToDelete) {
+				sessionStorage.removeItem(key)
+			}
+		}
+
+		// Server: Iterate session map
+		if (import.meta.server) {
+			try {
+				const sessionId = await this.getSessionId(nuxtApp)
+				const sessionData = CSessionCache.storage.get(sessionId)
+
+				if (sessionData) {
+					const keysToDelete: string[] = []
+					for (const key of sessionData.keys()) {
+						if (key.startsWith(fullPrefix)) {
+							keysToDelete.push(key)
+						}
+					}
+					for (const key of keysToDelete) {
+						sessionData.delete(key)
+					}
+				}
+
+				// Payload cleanup
+				if (nuxtApp) {
+					const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+					if (payload) {
+						for (const key in payload) {
+							if (key.startsWith(fullPrefix)) {
+								delete payload[key]
+							}
+						}
 					}
 				}
 			} catch (e) {

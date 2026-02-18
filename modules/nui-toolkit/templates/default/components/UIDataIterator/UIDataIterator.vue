@@ -20,8 +20,8 @@
 import { computed } from 'vue'
 import { ADataProvider } from '@nui/providers/services/DataProvider/ADataProvider'
 import type { IUIDatatableAction } from '@nui/providers/services/types'
-import UIBulkActions from '../../../../components/presentation/UIDatatable/UIBulkActions.global.vue'
-import UIPagination from '../../../../components/presentation/UIDatatable/UIPagination.global.vue'
+import UIBulkActions from '../../../../components/UIDatatable/UIBulkActions.global.vue'
+import UIPagination from '../../../../components/UIDatatable/UIPagination.global.vue'
 
 const props = defineProps<{
 	dataProvider: ADataProvider

@@ -1,7 +1,7 @@
 <template lang="pug">
 .modal(v-if="opened")
 	.layover(@click.self="closeModal()")
-		UIPanel(no-gap flex-content).modal-container
+		UIPanel(no-gap flex-content scrollable).modal-container
 			template(#header)
 				slot(name="header")
 			slot(name="content")

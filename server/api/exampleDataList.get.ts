@@ -4,7 +4,7 @@ import { useSortLogic } from '@nui/toolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
 import { createHash } from 'node:crypto'
 
-const { evaluateFilter } = useFilterLogic()
+const { evaluateFilter, filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
 
 // Generate data rows function
@@ -288,10 +288,10 @@ export default defineEventHandler(async (event) => {
 		// Apply filter
 		let filteredData: TDataRow[]
 		if (filter === undefined) filteredData = allData
-		else
-			filteredData = allData.filter((row: TDataRow) => {
-				return evaluateFilter(filter as IDataFilter, row)
-			})
+		else {
+			const { results } = filterData(allData, filter as IDataFilter)
+			filteredData = results
+		}
 
 		// Apply sort
 		if (sortList !== undefined && sortList.length > 0) {

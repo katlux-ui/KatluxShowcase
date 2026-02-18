@@ -130,8 +130,12 @@ export class RequestProvider {
 		const provider = cacheStrategy ? CacheProviderFactory.getProvider(cacheStrategy) : this.cacheProvider
 		const cacheLifetime = lifetime || this.cacheLifetime
 
-		// 1. Check Cache
-		if (provider) {
+		// Use 'GET' as default if method is undefined
+		const requestMethod = method || 'GET'
+		const isGetRequest = requestMethod === 'GET'
+
+		// 1. Check Cache (Only for GET requests and if NOT disabled)
+		if (provider && isGetRequest && !options?.disableCache) {
 			const cached = await provider.get<T>(uniqueKey, nuxtApp)
 			if (cached) {
 				console.log(`[RequestProvider] CACHE HIT: ${url}`)
@@ -140,9 +144,10 @@ export class RequestProvider {
 			console.log(`[RequestProvider] CACHE MISS: ${url}`)
 		}
 
+
 		// 2. Perform Request
 		const fetchOptions: any = {
-			method: method || 'GET',
+			method: requestMethod,
 			body: body,
 			headers: { ...headers, ...serverHeaders },
 			query: query
@@ -151,8 +156,8 @@ export class RequestProvider {
 		// $fetch is universal in Nuxt 3
 		const responseData = await ($fetch as any)(url, fetchOptions) as T
 
-		// 3. Save to Cache
-		if (provider && cacheLifetime && responseData) {
+		// 3. Save to Cache (Only for GET requests)
+		if (provider && cacheLifetime && responseData && isGetRequest) {
 			await provider.set(uniqueKey, responseData, cacheLifetime, nuxtApp)
 		}
 		return responseData
