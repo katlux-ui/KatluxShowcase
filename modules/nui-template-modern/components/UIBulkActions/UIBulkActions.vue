@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { CClientSideDataProvider } from '@nui/providers'
+import { CFlatClientDataProvider } from '@nui/providers'
 import type { IUIDatatableAction } from '@nui/providers'
 
 // Use defineModel for simpler two-way binding
@@ -39,7 +39,7 @@ defineProps<{
 	bulkActions: IUIDatatableAction[]
 	selectedRows: any[]
 	selectAll: boolean
-	dp: CClientSideDataProvider
+	dp: CFlatClientDataProvider
 	doAction: (action: any) => void
 }>()
 </script>

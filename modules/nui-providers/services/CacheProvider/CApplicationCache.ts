@@ -71,6 +71,24 @@ export class CApplicationCache extends ACacheProvider {
 		}
 	}
 
+	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+		if (import.meta.server) {
+			const fullPrefix = 'cache:' + prefix
+			const storage = CApplicationCache.storage
+			const keysToDelete: string[] = []
+
+			for (const key of storage.keys()) {
+				if (key.startsWith(fullPrefix)) {
+					keysToDelete.push(key)
+				}
+			}
+
+			for (const key of keysToDelete) {
+				storage.delete(key)
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key

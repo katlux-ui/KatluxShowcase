@@ -17,7 +17,8 @@ const {
 	getSelectedContent,
 	toggleDropdown,
 	closeDropdown,
-	filteredOptions
+	filteredOptions,
+	loading
 } = useUIComboboxLogic(props as UIComboboxProps, emit)
 
 // Dynamically load the template component
@@ -36,7 +37,8 @@ const templateProps = computed(() => ({
 	toggleDropdown,
 	closeDropdown,
 	selectItem,
-	isSelected
+	isSelected,
+	loading: loading.value
 }))
 
 function updateSearchText(val: string) {

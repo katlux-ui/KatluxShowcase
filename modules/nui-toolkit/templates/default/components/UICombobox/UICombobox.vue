@@ -4,26 +4,26 @@
 		UIGrid(align="center" wrap="no-wrap").UICombobox__selected-content 
 			.UICombobox__selected-content-item(
 				v-if="getSelectedContent().length>0"
-				v-for="item in getSelectedContent()"
-				:key="item.value"
+				v-for="(item, index) in getSelectedContent()"
+				:key="item.value || item.id || index"
 			) {{ item[labelField] }}
 			.UICombobox__selected-content-placeholder(v-else) {{placeholder}}
 		UIIcon(iconname="chevron" width="12" height="12").chevron
 	UIDropdown(:isOpen="isOptionsOpen" fullWidth).UICombobox__options
-		.UICombobox__options-content
-			UITextbox(v-if="searchbox" v-model="searchtextModel" placeholder="Search..." showClear)
-			ul.UICombobox__options-list
-				li.UICombobox__options-list-item(
-					v-for="option in filteredOptions"
-					:key="option.value"
-					@click.stop="selectItem(option)"
-				)
-					UIGrid(align="center" justify="space-between" wrap="nowrap")
-						span {{ option[labelField] }}
-						UIIcon(iconname="check" width="12" height="12" :class="{'visible': isSelected(option)}")
+		slot
+			UIComboboxList(
+				:searchbox="searchbox"
+				v-model:searchtext="searchtextModel"
+				:loading="loading"
+				:filteredOptions="filteredOptions"
+				:labelField="labelField"
+				:selectItem="selectItem"
+				:isSelected="isSelected"
+			)
 </template>
 
 <script lang="ts" setup>
+import UIComboboxList from './UIComboboxList.vue'
 import type { ComboboxItem } from '../../../../components/UICombobox/UICombobox.logic'
 
 const props = defineProps<{
@@ -39,6 +39,7 @@ const props = defineProps<{
 	closeDropdown: () => void
 	selectItem: (option: ComboboxItem) => void
 	isSelected: (option: ComboboxItem) => boolean
+	loading: boolean
 }>()
 
 const emit = defineEmits<{
@@ -98,38 +99,8 @@ const searchtextModel = computed({
 			}
 		}
 	}
-
-	&__options {
-		width: 100%;
-		&-content {
-			margin: -var(--grid-gap);
-		}
-		&-list {
-			max-height: 500px;
-			overflow-y: auto;
-			&-item {
-				cursor: pointer;
-				height: 40px;
-				padding: 10px;
-				box-sizing: border-box;
-
-				border-bottom: 1px solid var(--border-color-light);
-				&:hover {
-					background-color: var(--background-color-medium);
-				}
-				&:last-child {
-					border-bottom: none;
-				}
-			}
-
-			.UIIcon {
-				visibility: hidden;
-				&.visible {
-					visibility: visible;
-					width: 12px;
-				}
-			}
-		}
+	&__selected-content-placeholder {
+		color: var(--neutral-400);
 	}
 }
 </style>

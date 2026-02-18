@@ -37,7 +37,7 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CAPIServerSideDataProvider } from '@nui/providers/services/DataProvider/CAPIServerSideDataProvider'
+	import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider'
 	import type {
 		TDataRow,
 		IDataFilter,
@@ -252,10 +252,10 @@
 			serverSideDataProvider.setFilter(filter)
 		}
 	)
-	const comboboxDataProvider = new CAPIServerSideDataProvider()
+	const comboboxDataProvider = new CAPIFlatServerDataProvider()
 	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
-	const serverSideDataProvider = new CAPIServerSideDataProvider()
+	const serverSideDataProvider = new CAPIFlatServerDataProvider()
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 	function refreshData() {
 		serverSideDataProvider.loadPageData()

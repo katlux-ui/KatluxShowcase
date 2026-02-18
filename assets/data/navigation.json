@@ -58,20 +58,24 @@
 					"path": "/components/masktextbox"
 				},
 				{
-					"label": "DatetimePicker",
+					"label": "TreePicker",
+					"path": "/components/treepicker"
+				},
+				{
+					"label": "DatePicker",
+					"path": "/components/datepicker"
+				},
+				{
+					"label": "DateTimePicker",
 					"path": "/components/datetimepicker"
 				},
 				{
-					"label": "Three",
-					"path": "/components/three"
+					"label": "HourSelect",
+					"path": "/components/hourselect"
 				},
 				{
-					"label": "Searchtree",
-					"path": "/components/searchtree"
-				},
-				{
-					"label": "Searchtreedropdown",
-					"path": "/components/searchtreedropdown"
+					"label": "HourPicker",
+					"path": "/components/hourpicker"
 				}
 			]
 		},
@@ -117,6 +121,14 @@
 				{
 					"label": "Alert",
 					"path": "/components/alert"
+				},
+				{
+					"label": "TreeView",
+					"path": "/components/treeview"
+				},
+				{
+					"label": "Tree",
+					"path": "/components/tree"
 				}
 			]
 		},
@@ -134,14 +146,6 @@
 				{
 					"label": "Tooltip",
 					"path": "/components/tooltip"
-				},
-				{
-					"label": "RequestProvider",
-					"path": "/components/request-provider"
-				},
-				{
-					"label": "CacheViewer",
-					"path": "/components/cacheviewer"
 				}
 			]
 		},
@@ -273,6 +277,10 @@
 		{
 			"label": "NUI Templates",
 			"path": "/developers/templates"
+		},
+		{
+			"label": "Cache Viewer",
+			"path": "/developers/cacheviewer"
 		}
 	]
 }

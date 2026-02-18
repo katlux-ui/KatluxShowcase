@@ -1,11 +1,16 @@
 <template lang="pug">
 .UIDateTimePicker
-	UIMaskTextbox(v-model="maskedModel" mask="99/99/9999" placeholder="MM-DD-YYYY" @click="textboxClicked" showClear)
-	UIDropdown(v-model:isOpen="calendarShow")
-		UICalendar(view="month" :viewCount="3" day="2025-06-13" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
+	UIMaskTextbox(v-model="maskedModel" :key="maskedModel" :mask="format" :placeholder="format" @click="textboxClicked" showClear)
+	UIDropdown(v-model:isOpen="calendarShow" fullWidth)
+		.datetime-picker-content
+			.calendar-section
+				UICalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
+			.time-section
+				UIHourSelect(v-model="_time" :format="timeFormat" :step="timeStep" @update:modelValue="timeSelected")
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,
@@ -15,10 +20,16 @@ const props = defineProps<{
 	maskedModel: string
 	calendarShow: boolean
 	_date: any
+	_time: string
+	calendarDay: Date | string
+	format: string
+	timeFormat: string
+	timeStep: number
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
 	textboxClicked: () => void
 	dateSelected: (date: Date) => void
+	timeSelected: (time: string) => void
 }>()
 
 const emit = defineEmits<{
@@ -35,7 +46,39 @@ const calendarShow = computed({
 	get: () => props.calendarShow,
 	set: (value) => emit('update:calendarShow', value)
 })
+
+const _time = computed({
+	get: () => props._time,
+	set: (value) => props.timeSelected(value)
+})
 </script>
 
 <style lang="scss" scoped>
+.UIDateTimePicker {
+	.datetime-picker-content {
+		display: flex;
+		gap: 16px;
+		padding: 8px;
+		
+		.calendar-section {
+			flex: 1;
+		}
+		
+		.time-section {
+			min-width: 120px;
+			display: flex;
+			flex-direction: column;
+			
+			:deep(.UIHourSelect) {
+				display: flex;
+				flex-direction: column;
+				
+				.time-list {
+					max-height: 280px;
+					overflow-y: auto;
+				}
+			}
+		}
+	}
+}
 </style>

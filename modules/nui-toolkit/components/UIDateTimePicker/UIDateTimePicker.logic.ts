@@ -1,19 +1,34 @@
-import { ref, watch, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,
 } from '@nui/toolkit/components/UICalendar/types'
 
 export interface UIDateTimePickerProps {
-	format: string
-	calendarDefinedDays: IDefinedDay[]
-	calendarMarkedDays: IMarkedDay[]
+	format?: string
+	timeFormat?: string
+	day?: Date | string
+	timeStep?: number
+	calendarDefinedDays?: IDefinedDay[]
+	calendarMarkedDays?: IMarkedDay[]
 }
 
 export const UIDateTimePickerDefaultProps = {
 	format: {
 		type: String,
-		default: 'DD-MM-YYYY',
+		default: 'MM-DD-YYYY HH:mm',
+	},
+	timeFormat: {
+		type: String,
+		default: 'HH:mm',
+	},
+	day: {
+		type: [Date, String],
+		default: undefined,
+	},
+	timeStep: {
+		type: Number,
+		default: 30,
 	},
 	calendarDefinedDays: {
 		type: Array as PropType<IDefinedDay[]>,
@@ -26,8 +41,9 @@ export const UIDateTimePickerDefaultProps = {
 }
 
 export function useUIDateTimePickerLogic(props: UIDateTimePickerProps) {
-	const _date = ref<Date | String>('')
-	const maskedModel = ref<String>('')
+	const _date = ref<Date | string>('')
+	const _time = ref<string>('')
+	const maskedModel = ref<string>('')
 	const calendarShow = ref(false)
 
 	const textboxClicked = () => {
@@ -36,27 +52,52 @@ export function useUIDateTimePickerLogic(props: UIDateTimePickerProps) {
 
 	const dateSelected = (date: Date) => {
 		_date.value = date
-		maskedModel.value = formatDate(date)
+		updateMaskedModel()
 	}
 
-	const formatDate = (date: Date): String => {
+	const timeSelected = (time: string) => {
+		_time.value = time
+		updateMaskedModel()
+	}
+
+	const updateMaskedModel = () => {
+		if (_date.value && _time.value) {
+			const dateStr = formatDate(_date.value as Date)
+			maskedModel.value = `${dateStr} ${_time.value}`
+		}
+	}
+
+	const formatDate = (date: Date): string => {
 		const day = date.getDate().toString().padStart(2, '0')
 		const month = (date.getMonth() + 1).toString().padStart(2, '0')
 		const year = date.getFullYear()
 
-		const customFormat = `${day}-${month}-${year}`
-		return customFormat
+		// Extract date part from format (before time part)
+		const dateFormat = props.format?.split(' ')[0] || 'MM-DD-YYYY'
+		let formattedDate = dateFormat
+		formattedDate = formattedDate.replace('DD', day)
+		formattedDate = formattedDate.replace('MM', month)
+		formattedDate = formattedDate.replace('YYYY', year.toString())
+
+		return formattedDate
 	}
 
-	onMounted(() => {
-		maskedModel.value = _date.value.toString()
+	// Compute calendar day - use prop if provided, otherwise use current date
+	const calendarDay = computed(() => {
+		if (props.day) {
+			return props.day
+		}
+		return new Date()
 	})
 
 	return {
 		_date,
+		_time,
 		maskedModel,
 		calendarShow,
+		calendarDay,
 		textboxClicked,
 		dateSelected,
+		timeSelected,
 	}
 }

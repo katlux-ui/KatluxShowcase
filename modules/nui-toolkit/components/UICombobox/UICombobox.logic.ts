@@ -189,5 +189,6 @@ export function useUIComboboxLogic(props: UIComboboxProps, emit: UIComboboxEmits
 		toggleDropdown,
 		closeDropdown,
 		filteredOptions,
+		loading: props.dataProvider.loading,
 	}
 }

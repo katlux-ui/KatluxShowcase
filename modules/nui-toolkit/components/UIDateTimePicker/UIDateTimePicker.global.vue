@@ -9,10 +9,13 @@ const props = defineProps(UIDateTimePickerDefaultProps)
 // Use the logic composable
 const {
 	_date,
+	_time,
 	maskedModel,
 	calendarShow,
+	calendarDay,
 	textboxClicked,
 	dateSelected,
+	timeSelected,
 } = useUIDateTimePickerLogic(props as UIDateTimePickerProps)
 
 // Dynamically load the template component
@@ -23,10 +26,16 @@ const templateProps = computed(() => ({
 	maskedModel: maskedModel.value,
 	calendarShow: calendarShow.value,
 	_date: _date.value,
+	_time: _time.value,
+	calendarDay: calendarDay.value,
+	format: props.format,
+	timeFormat: props.timeFormat,
+	timeStep: props.timeStep,
 	calendarDefinedDays: props.calendarDefinedDays,
 	calendarMarkedDays: props.calendarMarkedDays,
 	textboxClicked,
-	dateSelected
+	dateSelected,
+	timeSelected,
 }))
 
 const updateMaskedModel = (val: string) => { maskedModel.value = val }

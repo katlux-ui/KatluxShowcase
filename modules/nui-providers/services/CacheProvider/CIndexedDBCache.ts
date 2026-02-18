@@ -209,6 +209,46 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
+	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+		const fullPrefix = 'cache:' + prefix
+		if (import.meta.client) {
+			try {
+				const store = await this.getStore('readwrite')
+				const allKeys = await new Promise<string[]>((resolve, reject) => {
+					const req = store.getAllKeys()
+					req.onsuccess = () => resolve(req.result as string[])
+					req.onerror = () => reject(req.error)
+				})
+
+				const keysToDelete = allKeys.filter(k => k.startsWith(fullPrefix))
+
+				for (const key of keysToDelete) {
+					await new Promise<void>((resolve, reject) => {
+						const req = store.delete(key)
+						req.onsuccess = () => resolve()
+						req.onerror = () => reject(req.error)
+					})
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+		if (import.meta.server && nuxtApp) {
+			try {
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload) {
+					for (const key in payload) {
+						if (key.startsWith(fullPrefix)) {
+							delete payload[key]
+						}
+					}
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		if (import.meta.client) {
 			try {

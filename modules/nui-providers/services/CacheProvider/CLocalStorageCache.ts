@@ -151,6 +151,36 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
+	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+		const fullPrefix = 'cache:' + prefix
+		if (import.meta.client) {
+			const keysToDelete: string[] = []
+			for (let i = 0; i < localStorage.length; i++) {
+				const key = localStorage.key(i)
+				if (key && key.startsWith(fullPrefix)) {
+					keysToDelete.push(key)
+				}
+			}
+			for (const key of keysToDelete) {
+				localStorage.removeItem(key)
+			}
+		}
+		if (import.meta.server && nuxtApp) {
+			try {
+				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (payload) {
+					for (const key in payload) {
+						if (key.startsWith(fullPrefix)) {
+							delete payload[key]
+						}
+					}
+				}
+			} catch (e) {
+				// Silent fail
+			}
+		}
+	}
+
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
 		if (import.meta.client) {
 			const prefixedKey = 'cache:' + key

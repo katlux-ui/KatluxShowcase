@@ -4,11 +4,11 @@ import type { TDataRow, IDataFilter, IDataProviderOptions } from '../types'
 import { useFilterLogic } from '@nui/toolkit/composables/useFilterLogic'
 import { useSortLogic } from '@nui/toolkit/composables/useSortLogic'
 
-const { evaluateFilter } = useFilterLogic()
+const { evaluateFilter, filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
 
 
-export class CClientSideDataProvider extends ADataProvider {
+export class CFlatClientDataProvider extends ADataProvider {
 	allData: Ref<TDataRow[]> = ref([])
 	filteredData: Ref<TDataRow[]> = ref([])
 
@@ -26,9 +26,10 @@ export class CClientSideDataProvider extends ADataProvider {
 		// Apply filters
 		if (!this.filter.value) {
 			this.filteredData.value = this.allData.value
-		} else this.filteredData.value = this.allData.value.filter((row: TDataRow) => {
-			return evaluateFilter(this.filter.value as IDataFilter, row)
-		})
+		} else {
+			const { results } = filterData(this.allData.value, this.filter.value)
+			this.filteredData.value = results
+		}
 		this.rowCount.value = this.filteredData.value.length
 
 		// Apply sort

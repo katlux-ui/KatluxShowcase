@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue'
 import type { IUIDatatableAction, TDataRow } from '@nui/providers/services/types'
-import { CClientSideDataProvider } from '@nui/providers/services/DataProvider/CClientSideDataProvider'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
 
 export interface UIBulkActionsProps {
 	bulkActions: IUIDatatableAction[]
@@ -12,7 +12,7 @@ export const UIBulkActionsDefaultProps = {}
 
 export function useUIBulkActionsLogic(props: UIBulkActionsProps) {
 	const selected = ref<IUIDatatableAction | null>(null)
-	const dp = new CClientSideDataProvider()
+	const dp = new CFlatClientDataProvider()
 
 	watch(() => props.bulkActions, (actions) => {
 		dp.setData(actions.map((row) => ({

@@ -12,7 +12,7 @@
 
 <script lang="ts" setup>
 	import { ref } from 'vue'
-	import { CClientSideDataProvider } from '@nui/providers'
+	import { CFlatClientDataProvider } from '@nui/providers'
 	const items = [
 		{ label: 'Apple' },
 		{ label: 'Banana' },
@@ -25,7 +25,7 @@
 		{ label: 'Kiwi' },
 		{ label: 'Lemon' },
 	]
-	const clientSideDataProvider = new CClientSideDataProvider()
+	const clientSideDataProvider = new CFlatClientDataProvider()
 	clientSideDataProvider.setData(items)
 
 	const selectedItem = ref(items[2]) // Pre-select Cherry as default

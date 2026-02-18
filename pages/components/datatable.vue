@@ -21,11 +21,27 @@ UIGrid(:flex-child="true")
 			:dataProvider="serverSideDataProvider"
 			:visibleFields="visibleFields"
 		)
+	UIPanel
+		template(#header)
+			h3 Datatable with Custom Cell Slots
+		p.description You can customize individual cells using named slots: #[code #cell-fieldName]
+		UIDatatable(
+			:dataProvider="clientSideDataProvider"
+			:visibleFields="visibleFields"
+		)
+			template(#cell-id="{ value }")
+				span.id-cell \#{{ value }}
+			template(#cell-name="{ value }")
+				.name-cell
+					UIIcon(iconname="user" :width="16" :height="16")
+					strong {{ value }}
+			template(#cell-email="{ value, row }")
+				a.email-link(:href="`mailto:${value}`") {{ value }}
 </template>
 
 <script lang="ts" setup>
-	import { CAPIClientSideDataProvider } from '@nui/providers/services/DataProvider/CAPIClientSideDataProvider'
-	import { CAPIServerSideDataProvider } from '@nui/providers/services/DataProvider/CAPIServerSideDataProvider'
+	import { CAPIFlatClientDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatClientDataProvider'
+	import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider'
 	import type {
 		TDataRow,
 		IDataFilter,
@@ -173,7 +189,7 @@ UIGrid(:flex-child="true")
 			serverSideDataProvider.setFilter(filter)
 		}
 	)
-	const clientSideDataProvider = new CAPIClientSideDataProvider({
+	const clientSideDataProvider = new CAPIFlatClientDataProvider({
 		sortList: sortList,
 		SSR: true,
 		cacheStrategy: ECacheStrategy.Session,
@@ -181,7 +197,7 @@ UIGrid(:flex-child="true")
 		urlPageParam: 'page2',
 	})
 	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
-	const comboboxDataProvider = new CAPIServerSideDataProvider({
+	const comboboxDataProvider = new CAPIFlatServerDataProvider({
 		SSR: true,
 		pageSize: 10,
 		sortList: sortList,
@@ -191,7 +207,7 @@ UIGrid(:flex-child="true")
 	})
 	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
 
-	const serverSideDataProvider = new CAPIServerSideDataProvider({
+	const serverSideDataProvider = new CAPIFlatServerDataProvider({
 		sortList: sortList,
 		SSR: true,
 		cacheStrategy: ECacheStrategy.IndexedDB,
@@ -211,5 +227,34 @@ UIGrid(:flex-child="true")
 <style lang="scss" scoped>
 	.combobox-filter {
 		width: 500px;
+	}
+	.description {
+		margin-bottom: 12px;
+		color: #666;
+		code {
+			background: #f0f0f0;
+			padding: 2px 6px;
+			border-radius: 4px;
+			font-family: monospace;
+		}
+	}
+	.id-cell {
+		color: #888;
+		font-family: monospace;
+		background: #f5f5f5;
+		padding: 2px 8px;
+		border-radius: 4px;
+	}
+	.name-cell {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.email-link {
+		color: #007bff;
+		text-decoration: none;
+		&:hover {
+			text-decoration: underline;
+		}
 	}
 </style>

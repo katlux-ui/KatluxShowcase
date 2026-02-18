@@ -34,6 +34,7 @@ export interface IRequestOptions {
 	query?: Record<string, any>
 	deduplicate?: boolean
 	nuxtApp?: any
+	disableCache?: boolean
 }
 
 // ============================================================================
@@ -83,7 +84,7 @@ export interface IDataResult {
 }
 
 // Function type for getting a page of data
-export type TPageDataHandler = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[]) => IDataResult | Promise<IDataResult>;
+export type TPageDataHandler = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[], options?: { disableCache?: boolean }) => IDataResult | Promise<IDataResult>;
 
 export interface IDataProviderOptions {
 	filter?: IDataFilter
@@ -96,4 +97,56 @@ export interface IDataProviderOptions {
 	deduplicate?: boolean
 	nuxtApp?: any
 	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
+	refreshOnMutation?: boolean
 }
+
+// ============================================================================
+// Tree Data Provider Types
+// ============================================================================
+
+export interface ITreeNode {
+	data: TDataRow
+	id: string | number
+	parentId: string | number | null
+	depth: number
+	hasChildren: boolean
+	isExpanded: boolean
+}
+
+// Internal node without expansion state (static structure)
+export interface ITreeNodeStatic {
+	data: TDataRow
+	id: string | number
+	parentId: string | number | null
+	depth: number
+	hasChildren: boolean
+}
+
+export type TreePaginationMode = 'all' | 'root'
+
+export interface ITreeDataProviderOptions extends IDataProviderOptions {
+	parentKey?: string
+	idKey?: string
+	expandedByDefault?: boolean
+	paginateBy?: TreePaginationMode
+}
+
+/**
+ * Tree-specific page data handler that includes tree parameters
+ * Server handles tree building, visibility, and pagination
+ */
+export type TTreePageDataHandler = (
+	currentPage: number,
+	pageSize: number,
+	filter: IDataFilter,
+	sortList: IDataSort[],
+	treeParams: {
+		expandedNodes: (string | number)[],
+		parentKey: string,
+		idKey: string,
+		paginateBy: TreePaginationMode,
+		expandedByDefault: boolean
+	},
+	options?: { disableCache?: boolean }
+) => IDataResult | Promise<IDataResult>;
+

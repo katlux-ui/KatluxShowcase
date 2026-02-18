@@ -10,7 +10,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CClientSideDataProvider } from '@nui/providers/services/DataProvider/CClientSideDataProvider'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
 import type { IUIDatatableAction } from '@nui/providers/services/types'
 
 const props = defineProps<{
@@ -18,7 +18,7 @@ const props = defineProps<{
 	selectedRows: any[]
 	selectAll: boolean
 	selected: any
-	dp: CClientSideDataProvider
+	dp: CFlatClientDataProvider
 	doAction: (action: any) => void
 }>()
 
