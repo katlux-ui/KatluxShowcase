@@ -24,7 +24,8 @@ const templateProps = computed(() => ({
 	isNodeSelected: props.isNodeSelected,
 	selectable: props.selectable,
 	searchtext: props.searchtext,
-	toggleNode
+	toggleNode,
+	dataProvider: props.dataProvider
 }))
 
 </script>

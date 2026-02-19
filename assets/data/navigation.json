@@ -111,6 +111,10 @@
 					"path": "/components/dropdown"
 				},
 				{
+					"label": "Loader",
+					"path": "/components/loader"
+				},
+				{
 					"label": "Grid",
 					"path": "/components/grid"
 				},
