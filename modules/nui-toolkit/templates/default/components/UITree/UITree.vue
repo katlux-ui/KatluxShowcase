@@ -1,5 +1,6 @@
 <template lang="pug">
 .UITree
+	UILoader(:loading="isLoading" overlay)
 	.tree-list
 		.tree-node(
 			v-for="row in visibleRows"
@@ -39,8 +40,10 @@
 </template>
 
 <script lang="ts" setup>
+import type { Ref } from 'vue'
 import type { ITreeNode } from '@nui/providers/services/types'
 import UICheckbox from '@nui/toolkit/components/UICheckbox/UICheckbox.global.vue'
+import UILoader from '../../../../components/UILoader/UILoader.global.vue'
 
 const props = defineProps<{
 	visibleRows: any[] // Rows with __treeNode attached
@@ -52,6 +55,10 @@ const props = defineProps<{
 	isNodeSelected: (node: any) => boolean
 	toggleNode: (id: string | number) => void
 	selectable: boolean
+	dataProvider?: {
+		loading: Ref<boolean>
+		initialLoad?: Ref<boolean>
+	}
 }>()
 
 // Helper to get ID if needed, but we use row[idKey] or row.id in key
@@ -66,11 +73,14 @@ function onNodeClick(row: any) {
 		emit('select', row)
 	}
 }
+
+const isLoading = computed(() => props.dataProvider?.loading?.value || props.dataProvider?.initialLoad?.value || false)
 </script>
 
 <style lang="scss" scoped>
 .UITree {
 	width: 100%;
+	position: relative; // Ensure loader overlay is contained
 	
 	.tree-list {
 		display: flex;
