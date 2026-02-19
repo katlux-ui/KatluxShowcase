@@ -2,8 +2,8 @@
 .ui-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
 	UIGrid(:flex-child="true")
 		.datatable-container
-			div(v-if="props.dataProvider.loading.value") loading...
-			table(v-else)
+			UILoader(:loading="isLoading" overlay)
+			table
 				thead
 					tr
 						th.check(v-if="props.bulkActions && props.bulkActions.length>0")
@@ -32,6 +32,7 @@ import type { IUIDatatableAction } from '@nui/providers/services/types'
 // Import global components to be used in template
 import UIBulkActions from '../../../../components/UIBulkActions/UIBulkActions.global.vue'
 import UIPagination from '../../../../components/UIPagination/UIPagination.global.vue'
+import UILoader from '../../../../components/UILoader/UILoader.global.vue'
 
 const props = defineProps<{
 	dataProvider: ADataProvider
@@ -63,6 +64,10 @@ const getCellSlot = (fieldName: string) => {
 	const slotName = 'cell-' + fieldName
 	return props.cellSlots?.[slotName]
 }
+
+const isLoading = computed(() => {
+	return props.dataProvider.loading.value || (props.dataProvider as any).initialLoad?.value || false
+})
 </script>
 
 <style lang="scss" scoped>
@@ -71,6 +76,7 @@ const getCellSlot = (fieldName: string) => {
 	width: 100%;
 	.datatable-container {
 		min-height: calc(var(--page-height) * (var(--page-size) + 1));
+		position: relative; // Ensure loader overlay is contained
 	}
 	table {
 		width: 100%;
