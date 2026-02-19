@@ -49,7 +49,8 @@ const currentMenu = computed(() => {
 const treeDP = new CTreeClientDataProvider({
 	idKey: 'id',
 	parentKey: 'parentId',
-	expandedByDefault: false
+	expandedByDefault: false,
+	pageSize: -1
 })
 
 function transformMenuToTree(menuItems: any[]) {
@@ -151,6 +152,7 @@ body {
 		width: var(--layout-sidebar-width);
 		flex-shrink: 0;
 		padding: 20px;
+		box-sizing: border-box;
 		background-color: var(--layout-sidebar-bg);
 		border-right: 1px solid var(--border-color-light);
 		overflow-y: auto;
