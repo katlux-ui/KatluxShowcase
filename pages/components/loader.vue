@@ -26,6 +26,7 @@
 				| Custom Size
 			UIGrid
 				UILoader(loading size="large")
+				UILoader(loading size="medium")
 				UILoader(loading size="small")
 				// Assuming UILoader might support color or class styling if implemented
 				
