@@ -21,8 +21,8 @@ UIPanel
 </template>
 
 <script lang="ts" setup>
-import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider'
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@nui/providers/services/types'
+import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@nui/providers/services/types.ts'
 const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 10,
 })

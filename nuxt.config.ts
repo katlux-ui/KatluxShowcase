@@ -5,18 +5,7 @@ import { fileURLToPath } from 'node:url'
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
 	components: [
-		{
-			path: '~/modules/nui-toolkit/components',
-			pathPrefix: false,
-			extensions: ['vue'],
-			global: true
-		},
-		{
-			path: '~/modules/nui-template-modern',
-			pathPrefix: false,
-			extensions: ['vue'],
-			global: true
-		},
+
 		{
 			path: '~/templates',
 			pathPrefix: false,
@@ -29,17 +18,11 @@ export default defineNuxtConfig({
 			global: true
 		},
 	],
-	alias: {
-		'@nui/providers': fileURLToPath(new URL('./modules/nui-providers', import.meta.url)),
-		'@nui/toolkit': fileURLToPath(new URL('./modules/nui-toolkit', import.meta.url)),
-		'@nui/template-modern': fileURLToPath(new URL('./modules/nui-template-modern', import.meta.url)),
-	},
-	plugins: [
-		'~/modules/nui-toolkit/plugins/registerDirectives.ts',
-		'~/modules/nui-toolkit/plugins/TemplatePlugin.ts',
-	],
+
 	devtools: { enabled: true },
 	modules: [
+		'@nui/toolkit',
+		'@nui/template-modern',
 		'@nuxt/eslint',
 		'@nuxt/fonts',
 		'@nuxt/icon',

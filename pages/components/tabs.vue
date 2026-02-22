@@ -37,13 +37,13 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider'
+	import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '@nui/providers/services/types'
-	import { EDataFilterOperator } from '@nui/providers/services/types'
+	} from '@nui/providers/services/types.ts'
+	import { EDataFilterOperator } from '@nui/providers/services/types.ts'
 
 	interface IForm {
 		id: string

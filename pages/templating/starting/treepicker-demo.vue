@@ -36,8 +36,8 @@ UIPanel(padding="20px")
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
-import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider'
-import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
+import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider.ts'
 import UITreePicker from '@nui/toolkit/templates/default/components/UITreePicker/UITreePicker.vue'
 import UICombobox from '@nui/toolkit/templates/default/components/UICombobox/UICombobox.vue'
 import UIPanel from '@nui/toolkit/templates/default/components/UIPanel/UIPanel.vue'

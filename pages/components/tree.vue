@@ -44,9 +44,9 @@ UIGrid(direction="column")
 </template>
 
 <script lang="ts" setup>
-import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider'
-import { CAPITreeServerDataProvider } from '@nui/providers/services/DataProvider/CAPITreeServerDataProvider'
-import { ECacheStrategy } from '@nui/providers/services/types'
+import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider.ts'
+import { CAPITreeServerDataProvider } from '@nui/providers/services/DataProvider/CAPITreeServerDataProvider.ts'
+import { ECacheStrategy } from '@nui/providers/services/types.ts'
 import { ref } from 'vue'
 
 // 1. Client Data Provider Setup

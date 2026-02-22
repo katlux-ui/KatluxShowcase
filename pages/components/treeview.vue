@@ -110,14 +110,14 @@ UIGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
-import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider'
-import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider'
-import { CAPITreeServerDataProvider } from '@nui/providers/services/DataProvider/CAPITreeServerDataProvider'
-import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
-import { CAPIFlatClientDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatClientDataProvider'
-import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider'
-import { ECacheStrategy, EDataFilterOperator } from '@nui/providers/services/types'
-import type { IUIDatatableAction } from '@nui/providers/services/types'
+import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider.ts'
+import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
+import { CAPITreeServerDataProvider } from '@nui/providers/services/DataProvider/CAPITreeServerDataProvider.ts'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider.ts'
+import { CAPIFlatClientDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatClientDataProvider.ts'
+import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
+import { ECacheStrategy, EDataFilterOperator } from '@nui/providers/services/types.ts'
+import type { IUIDatatableAction } from '@nui/providers/services/types.ts'
 import { ref, reactive, watch } from 'vue'
 
 // Static tree data for CTreeClientDataProvider

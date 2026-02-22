@@ -1,8 +1,8 @@
 import { ECacheStrategy, type IDataResult, CSessionCache } from '@nui/providers'
 import { globalStorage } from '~/server/utils/memoryStorage';
 import { createHash } from 'node:crypto'
-import { useFilterLogic } from '@nui/toolkit/composables/useFilterLogic'
-import type { IDataFilter } from '@nui/providers/services/types'
+import { useFilterLogic } from '@nui/toolkit/composables/useFilterLogic.ts'
+import type { IDataFilter } from '@nui/providers/services/types.ts'
 
 // Hierarchical file system tree data
 const _generateTreeData = () => [

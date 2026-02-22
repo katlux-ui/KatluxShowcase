@@ -18,7 +18,7 @@ UIGrid(direction="column")
 import type {
 	IDefinedDay,
 	IRecurringDate,
-} from '@nui/toolkit/components/UICalendar/types'
+} from '@nui/toolkit/components/UICalendar/types.ts'
 
 const recurringDateWeekend: IRecurringDate = {
 	startDate: '2025-01-01',

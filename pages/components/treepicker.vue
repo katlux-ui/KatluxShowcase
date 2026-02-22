@@ -28,7 +28,7 @@ UIGrid(direction="column" flexChild)
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider'
+import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
 import UICheckbox from '@nui/toolkit/components/UICheckbox/UICheckbox.global.vue'
 
 // Tree Picker Data

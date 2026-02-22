@@ -22,13 +22,13 @@ UIGrid(:flex-child="true")
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
 import { useNuxtApp } from '#app'
-import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory'
-import { ECacheStrategy, type TDataRow } from '@nui/providers/services/types'
+import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory.ts'
+import { ECacheStrategy, type TDataRow } from '@nui/providers/services/types.ts'
 import UIDatatable from '@nui/toolkit/components/UIDatatable/UIDatatable.global.vue'
 
-import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
-import { RequestProvider } from '@nui/providers/services/RequestProvider/RequestProvider'
-import { useRemainingTime } from '@nui/toolkit/composables/useRemainingTime'
+import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider.ts'
+import { RequestProvider } from '@nui/providers/services/RequestProvider/RequestProvider.ts'
+import { useRemainingTime } from '@nui/toolkit/composables/useRemainingTime.ts'
 
 	const { formatRemainingTime } = useRemainingTime()
 

@@ -1,0 +1,136 @@
+import { ref, computed, watch } from 'vue'
+import { ADataProvider } from '@nui/providers/services/DataProvider/ADataProvider.ts'
+import type { IUIDatatableAction, ITreeNode } from '@nui/providers/services/types.ts'
+
+export interface ITreeViewColumn {
+	field: string
+	header: string
+	component?: string
+	componentProps?: any
+	width?: string
+}
+
+
+
+export interface IRowAction {
+	label: string
+	action: (row: any) => void
+	icon?: string
+}
+
+export interface UITreeViewProps {
+	dataProvider: ADataProvider
+	columns: ITreeViewColumn[]
+	treeColumnIndex: number
+	parentKey: string
+	idKey: string
+	bulkActions?: IUIDatatableAction[]
+	rowActions?: IRowAction[]
+	expandedByDefault?: boolean
+}
+
+export const UITreeViewDefaultProps = {
+	dataProvider: {
+		type: Object,
+		required: true,
+	},
+	columns: {
+		type: Array,
+		required: true,
+	},
+	treeColumnIndex: {
+		type: Number,
+		default: 0,
+	},
+	parentKey: {
+		type: String,
+		default: 'parentId',
+	},
+	idKey: {
+		type: String,
+		default: 'id',
+	},
+	expandedByDefault: {
+		type: Boolean,
+		default: false,
+	},
+	bulkActions: {
+		type: Array,
+		default: () => [],
+	},
+	rowActions: {
+		type: Array,
+		default: () => [],
+	},
+}
+
+
+
+// Interface for DataProvider with Tree capabilities
+interface ITreeDataProvider {
+	pageData: import('vue').Ref<any[]>
+	toggleNode(id: string | number): void
+	expandedNodes: import('vue').Ref<Set<string | number>>
+	selectAll?: () => void
+}
+
+export function useUITreeViewLogic(props: UITreeViewProps) {
+	const selectedRows = ref<any[]>([])
+	const selectAll = ref(false)
+
+	// In the new architecture, the DataProvider manages the tree structure and visibility.
+	// visibleRows is simply the current pageData from the provider.
+	const visibleRows = computed(() => {
+		return props.dataProvider.pageData.value || []
+	})
+
+	// Toggle node expansion via provider
+	const toggleNode = (nodeId: string | number) => {
+		if (typeof (props.dataProvider as any).toggleNode === 'function') {
+			(props.dataProvider as any).toggleNode(nodeId)
+		} else {
+			console.warn('DataProvider does not support toggleNode')
+		}
+	}
+
+	// Selection management
+	const toggleRowSelection = (row: any) => {
+		const index = selectedRows.value.findIndex(r => r[props.idKey] === row[props.idKey])
+		if (index > -1) {
+			selectedRows.value.splice(index, 1)
+		} else {
+			selectedRows.value.push(row)
+		}
+	}
+
+	const toggleSelectAll = () => {
+		selectAll.value = !selectAll.value
+		if (selectAll.value) {
+			selectedRows.value = visibleRows.value.map(n => n)
+		} else {
+			selectedRows.value = []
+		}
+	}
+
+	// Check if row is selected
+	const isRowSelected = (row: any): boolean => {
+		return selectedRows.value.some(r => r[props.idKey] === row[props.idKey])
+	}
+
+	// Show checkboxes if bulk actions exist
+	const showCheckboxes = computed(() => {
+		return props.bulkActions && props.bulkActions.length > 0
+	})
+
+	return {
+		visibleRows,
+		expandedNodes: (props.dataProvider as any).expandedNodes || ref(new Set()),
+		selectedRows,
+		selectAll,
+		showCheckboxes,
+		toggleNode,
+		toggleRowSelection,
+		toggleSelectAll,
+		isRowSelected,
+	}
+}
