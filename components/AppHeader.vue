@@ -14,7 +14,7 @@ header.app-header
 
 <script lang="ts" setup>
 import { useTemplateResolver } from '@nui/toolkit/utils/TemplateResolver'
-import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider'
+import { CFlatClientDataProvider } from '@nui/providers'
 
 const appConfig = useAppConfig()
 const templateList = appConfig.nuitoolkit.templateList

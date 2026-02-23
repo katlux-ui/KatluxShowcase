@@ -9,7 +9,7 @@
 	import type {
 		IDefinedDay,
 		IRecurringDate,
-	} from '@nui/toolkit/components/UICalendar/types'
+	} from '@nui/toolkit/components/UICalendar/types.ts'
 	const _date = ref('')
 
 	const recurringDateWeekend: IRecurringDate = {

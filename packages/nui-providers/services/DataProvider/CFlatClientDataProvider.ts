@@ -1,0 +1,48 @@
+import { ref, type Ref } from 'vue'
+import { ADataProvider } from './ADataProvider'
+import type { TDataRow, IDataFilter, IDataProviderOptions } from '../types'
+import { useFilterLogic } from '@nui/toolkit/composables/useFilterLogic.ts'
+import { useSortLogic } from '@nui/toolkit/composables/useSortLogic.ts'
+
+const { evaluateFilter, filterData } = useFilterLogic()
+const { sortData } = useSortLogic()
+
+
+export class CFlatClientDataProvider extends ADataProvider {
+	allData: Ref<TDataRow[]> = ref([])
+	filteredData: Ref<TDataRow[]> = ref([])
+
+	constructor(options?: IDataProviderOptions) {
+		super(options)
+	}
+
+	setData(data: TDataRow[]) {
+		this.allData.value = [...data]
+		this.loadPageData()
+	}
+
+	async loadPageData(): Promise<void> {
+
+		// Apply filters
+		if (!this.filter.value) {
+			this.filteredData.value = this.allData.value
+		} else {
+			const { results } = filterData(this.allData.value, this.filter.value)
+			this.filteredData.value = results
+		}
+		this.rowCount.value = this.filteredData.value.length
+
+		// Apply sort
+		if (this.sortList.value.length > 0)
+			this.filteredData.value = sortData(this.sortList.value, this.filteredData.value)
+		// Apply pagination
+		const startIndex = (this.currentPage.value - 1) * this.pageSize.value
+		const endIndex = startIndex + this.pageSize.value
+		this.pageData.value = this.filteredData.value.slice(startIndex, endIndex)
+	}
+
+	refreshData(): void {
+
+	}
+
+}
