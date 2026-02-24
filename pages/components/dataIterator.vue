@@ -1,28 +1,28 @@
 <template lang="pug">
-UIPanel
+KPanel
 	template(#header)
 		span Data Iterator
 	
-	UIGrid(direction="column" gap="10px" align="stretch")
-		UITextbox(v-model="search" showClear)
-		UIDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
+	KGrid(direction="column" gap="10px" align="stretch")
+		KTextbox(v-model="search" showClear)
+		KDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
 			template(#row="{ row }")
-				UIPanel
+				KPanel
 					template(#header)
 						span {{ row.name }}
-					UIGrid(justify="space-between")
-						UIGrid
+					KGrid(justify="space-between")
+						KGrid
 							span {{ row.id }}
 							span {{ row.name }}
 							span {{ row.email }}
-						UIGrid
-							UIButton(label="Edit" @click="editRecord(row)") Edit
-							UIButton(label="Delete" @click="deleteRecord(row)") Delete
+						KGrid
+							KButton(label="Edit" @click="editRecord(row)") Edit
+							KButton(label="Delete" @click="deleteRecord(row)") Delete
 </template>
 
 <script lang="ts" setup>
-import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@nui/providers/services/types.ts'
+import { CAPIFlatServerDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@katlux/providers/services/types.ts'
 const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 10,
 })

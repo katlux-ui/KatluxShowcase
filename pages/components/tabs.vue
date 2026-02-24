@@ -1,35 +1,35 @@
 <template lang="pug">
-	UIModal(ref="editModalRef")
+	KModal(ref="editModalRef")
 		template(#header) Edit Data
 		template(#content)
-			UIGrid(direction="column" align="stretch")
-				UITextbox(v-model="form.name" placeholder="Name")
-				UITextbox(v-model="form.email" placeholder="Email")
+			KGrid(direction="column" align="stretch")
+				KTextbox(v-model="form.name" placeholder="Name")
+				KTextbox(v-model="form.email" placeholder="Email")
 		template(#footer)
-			UIGrid(justify="space-between")
-				UIButton(type="secondary" @click="editModalRef.closeModal()") Cancel
-				UIButton(type="primary" @click="save(form)") Save
+			KGrid(justify="space-between")
+				KButton(type="secondary" @click="editModalRef.closeModal()") Cancel
+				KButton(type="primary" @click="save(form)") Save
 				
-	UIGrid(direction="column" align="stretch")
-		UITabs
-			UITabItem(title="Datatable" :isOpen="true")
-				UIDatatable(
+	KGrid(direction="column" align="stretch")
+		KTabs
+			KTabItem(title="Datatable" :isOpen="true")
+				KDatatable(
 					:dataProvider="serverSideDataProvider"
 					:visibleFields="visibleFields"
 					:rowActions="rowActions"
 					:bulkActions="bulkActions")
 				
-			UITabItem(title="Filter")
-				UIGrid(align="center")
-					UITextbox(v-model="filterForm.name" placeholder="Name search..." showClear)
-					UITextbox(v-model="filterForm.email" placeholder="Email search..." showClear)
-					UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
-			UITabItem(title="Create")
-				UIGrid(direction="column" align="stretch")
-					UITextbox(v-model="form.name" placeholder="Name")
-					UITextbox(v-model="form.email" placeholder="Email")
-					UIButton(@click="save(form)") Save
-			UITabItem(title="Section 4")
+			KTabItem(title="Filter")
+				KGrid(align="center")
+					KTextbox(v-model="filterForm.name" placeholder="Name search..." showClear)
+					KTextbox(v-model="filterForm.email" placeholder="Email search..." showClear)
+					KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+			KTabItem(title="Create")
+				KGrid(direction="column" align="stretch")
+					KTextbox(v-model="form.name" placeholder="Name")
+					KTextbox(v-model="form.email" placeholder="Email")
+					KButton(@click="save(form)") Save
+			KTabItem(title="Section 4")
 				p This is a longer section with more detailed content.
 				p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
 				p Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
@@ -37,13 +37,13 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
+	import { CAPIFlatServerDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '@nui/providers/services/types.ts'
-	import { EDataFilterOperator } from '@nui/providers/services/types.ts'
+	} from '@katlux/providers/services/types.ts'
+	import { EDataFilterOperator } from '@katlux/providers/services/types.ts'
 
 	interface IForm {
 		id: string

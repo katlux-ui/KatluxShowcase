@@ -1,31 +1,31 @@
 <template lang="pug">
-UIGrid(:flex-child="true")
-	UIGrid(align="center")
-		UITextbox(v-model="name" placeholder="Name search..." showClear)
-		UITextbox(v-model="email" placeholder="Email search..." showClear)
-		UICombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+KGrid(:flex-child="true")
+	KGrid(align="center")
+		KTextbox(v-model="name" placeholder="Name search..." showClear)
+		KTextbox(v-model="email" placeholder="Email search..." showClear)
+		KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 		span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
-	UIPanel
+	KPanel
 		template(#header)
 			h3 Datatable with client side data provider and name&email filter
-		UIDatatable(
+		KDatatable(
 			:dataProvider="clientSideDataProvider"
 			:visibleFields="visibleFields"
 			:rowActions="rowActions"
 			:bulkActions="bulkActions"
 		)
-	UIPanel
+	KPanel
 		template(#header)
 			h3 Datatable with server side data provider without bulkActions nor rowActions
-		UIDatatable(
+		KDatatable(
 			:dataProvider="serverSideDataProvider"
 			:visibleFields="visibleFields"
 		)
-	UIPanel
+	KPanel
 		template(#header)
 			h3 Datatable with Custom Cell Slots
 		p.description You can customize individual cells using named slots: #[code #cell-fieldName]
-		UIDatatable(
+		KDatatable(
 			:dataProvider="clientSideDataProvider"
 			:visibleFields="visibleFields"
 		)
@@ -33,24 +33,24 @@ UIGrid(:flex-child="true")
 				span.id-cell \#{{ value }}
 			template(#cell-name="{ value }")
 				.name-cell
-					UIIcon(iconname="user" :width="16" :height="16")
+					KIcon(iconname="user" :width="16" :height="16")
 					strong {{ value }}
 			template(#cell-email="{ value, row }")
 				a.email-link(:href="`mailto:${value}`") {{ value }}
 </template>
 
 <script lang="ts" setup>
-	import { CAPIFlatClientDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatClientDataProvider.ts'
-	import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
+	import { CAPIFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatClientDataProvider.ts'
+	import { CAPIFlatServerDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '@nui/providers/services/types.ts'
-	import {EDataFilterOperator} from '@nui/providers/services/types.ts'
-	import {} from '@nui/providers/services/types.ts'
-	import { ECacheStrategy } from '@nui/providers/services/types.ts'
-	import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory.ts'
+	} from '@katlux/providers/services/types.ts'
+	import {EDataFilterOperator} from '@katlux/providers/services/types.ts'
+	import {} from '@katlux/providers/services/types.ts'
+	import { ECacheStrategy } from '@katlux/providers/services/types.ts'
+	import { CacheProviderFactory } from '@katlux/providers/services/CacheProvider/CacheProviderFactory.ts'
 
 	const name = ref('')
 	const email = ref('')

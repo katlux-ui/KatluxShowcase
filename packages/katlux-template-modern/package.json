@@ -1,0 +1,14 @@
+{
+	"name": "@katlux/template-modern",
+	"version": "0.1.0",
+	"main": "./index.ts",
+	"types": "./index.ts",
+	"exports": {
+		".": "./index.ts",
+		"./*": "./*"
+	},
+	"dependencies": {
+		"@katlux/toolkit": "*",
+		"@nuxt/kit": "^3.20.1"
+	}
+}

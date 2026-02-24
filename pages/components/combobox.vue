@@ -1,18 +1,18 @@
 <template lang="pug">
-	UIGrid(direction="column" flexChild)
-		UIPanel
-			UICombobox.single-select(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" closeOnSelect :placeholder="'Select an item'")
-		UIPanel
-			UICombobox(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" disabled :placeholder="'Select an item'")
-		UIPanel
-			UICombobox.multi-select(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+	KGrid(direction="column" flexChild)
+		KPanel
+			KCombobox.single-select(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" closeOnSelect :placeholder="'Select an item'")
+		KPanel
+			KCombobox(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" disabled :placeholder="'Select an item'")
+		KPanel
+			KCombobox.multi-select(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 
 
 </template>
 
 <script lang="ts" setup>
 	import { ref } from 'vue'
-	import { CFlatClientDataProvider } from '@nui/providers'
+	import { CFlatClientDataProvider } from '@katlux/providers'
 	const items = [
 		{ label: 'Apple' },
 		{ label: 'Banana' },

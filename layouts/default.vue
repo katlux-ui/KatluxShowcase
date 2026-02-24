@@ -3,7 +3,7 @@
 	AppHeader
 	.content-wrapper
 		aside(v-if="currentMenu")
-			UITree(
+			KTree(
 				:dataProvider="treeDP"
 				idKey="id"
 				parentKey="parentId"
@@ -25,7 +25,7 @@
 
 <script lang="ts" setup>
 import navigation from '@/assets/data/navigation.json'
-import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider'
+import { CTreeClientDataProvider } from '@katlux/providers/services/DataProvider/CTreeClientDataProvider'
 
 const route = useRoute()
 
@@ -160,7 +160,7 @@ body {
 		position: sticky;
 		top: var(--layout-header-height);
 
-		.UITree {
+		.KTree {
 			.tree-node {
 				padding: 0; 
 				min-height: 32px;

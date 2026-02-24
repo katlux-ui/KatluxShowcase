@@ -1,5 +1,5 @@
 <template lang="pug">
-	UIPanel content
+	KPanel content
 
 </template>
 

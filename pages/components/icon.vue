@@ -1,17 +1,17 @@
 <template lang="pug">
 
-	// Example usages of UIIcon
+	// Example usages of KIcon
 
-	UIIcon(iconname="close" width=30 height=30).colorRed
-	UIIcon(iconname="search" width=30 height=30).hover
-	UIIcon(iconname="chevron" width=30 height=30)
-	UIIcon(iconname="chevron" width=30 height=30 rotate="45")
-	UIIcon(iconname="calendar" width="32" height="32").calendar-blue-pink
+	KIcon(iconname="close" width=30 height=30).colorRed
+	KIcon(iconname="search" width=30 height=30).hover
+	KIcon(iconname="chevron" width=30 height=30)
+	KIcon(iconname="chevron" width=30 height=30 rotate="45")
+	KIcon(iconname="calendar" width="32" height="32").calendar-blue-pink
 </template>
 
 <script lang="ts" setup>
-	import _UIIcon from '@nui/toolkit/components/UIIcon/UIIcon.global.vue'
-	// Register UIIcon for use in the template
+	import _UIIcon from '@katlux/toolkit/components/KIcon/KIcon.global.vue'
+	// Register KIcon for use in the template
 </script>
 
 <style lang="scss">

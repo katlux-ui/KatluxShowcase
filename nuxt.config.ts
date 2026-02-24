@@ -21,8 +21,8 @@ export default defineNuxtConfig({
 
 	devtools: { enabled: true },
 	modules: [
-		'@nui/toolkit',
-		'@nui/template-modern',
+		'@katlux/toolkit',
+		'@katlux/template-modern',
 		'@nuxt/eslint',
 		'@nuxt/fonts',
 		'@nuxt/icon',

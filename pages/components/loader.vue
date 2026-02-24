@@ -1,34 +1,34 @@
 <template lang="pug">
 	h1 Loader
 	
-	UIGrid(direction="column")
-		UIPanel
+	KGrid(direction="column")
+		KPanel
 			template(#header)
 				| Overlay
-			UIGrid(direction="column")
-				UIGrid(justify="flex-end")
-					UIButton(@click="toggleLoading") Toggle Loading
+			KGrid(direction="column")
+				KGrid(justify="flex-end")
+					KButton(@click="toggleLoading") Toggle Loading
 				
 				.loader-container
-					UILoader(:loading="isLoading" overlay)
+					KLoader(:loading="isLoading" overlay)
 					p This represents content that is being loaded.
 					p When loading is active, an overlay appears over this content.
 					p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
 		
-		UIPanel
+		KPanel
 			template(#header)
 				| Inline (Default)
-			UIGrid
-				UILoader(loading)
+			KGrid
+				KLoader(loading)
 		
-		UIPanel
+		KPanel
 			template(#header)
 				| Custom Size
-			UIGrid
-				UILoader(loading size="large")
-				UILoader(loading size="medium")
-				UILoader(loading size="small")
-				// Assuming UILoader might support color or class styling if implemented
+			KGrid
+				KLoader(loading size="large")
+				KLoader(loading size="medium")
+				KLoader(loading size="small")
+				// Assuming KLoader might support color or class styling if implemented
 				
 </template>
 

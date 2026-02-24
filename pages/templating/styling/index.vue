@@ -63,7 +63,7 @@
 	.note
 		p
 			strong Pro Tip: 
-			| Check `components/NUIToolkit/templates/default/assets/scss/css-variables.scss` for the full list of available tokens that you can override in your custom templates.
+			| Check `packages/katlux-toolkit/templates/default/assets/scss/css-variables.scss` for the full list of available tokens that you can override in your custom templates.
 </template>
 
 <script lang="ts" setup>

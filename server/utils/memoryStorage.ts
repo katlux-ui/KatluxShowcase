@@ -1,4 +1,4 @@
-import type { TDataRow } from "@nui/providers/services/types.ts";
+import type { TDataRow } from "@katlux/providers/services/types.ts";
 
 
 interface IGlobalStorage {

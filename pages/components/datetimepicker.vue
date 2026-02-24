@@ -1,16 +1,16 @@
 <template lang="pug">
-UIGrid(direction="column")
-	UIPanel
+KGrid(direction="column")
+	KPanel
 		template(#header) Default (MM-DD-YYYY HH:mm)
-		UIDateTimePicker(:calendarDefinedDays="_definedDays")
+		KDateTimePicker(:calendarDefinedDays="_definedDays")
 	
-	UIPanel
+	KPanel
 		template(#header) 15 min intervals
-		UIDateTimePicker(:calendarDefinedDays="_definedDays" :timeStep="15")
+		KDateTimePicker(:calendarDefinedDays="_definedDays" :timeStep="15")
 	
-	UIPanel
+	KPanel
 		template(#header) 12-hour format
-		UIDateTimePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
+		KDateTimePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
 
 </template>
 
@@ -18,7 +18,7 @@ UIGrid(direction="column")
 import type {
 	IDefinedDay,
 	IRecurringDate,
-} from '@nui/toolkit/components/UICalendar/types.ts'
+} from '@katlux/toolkit/components/KCalendar/types.ts'
 
 const recurringDateWeekend: IRecurringDate = {
 	startDate: '2025-01-01',

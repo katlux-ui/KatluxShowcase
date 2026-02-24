@@ -1,8 +1,8 @@
 <template lang="pug">
-	UIPanel
+	KPanel
 		template(#header)
 			h3 Calendar with Marked Days
-		UICalendar(view="month" :viewCount="12" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
+		KCalendar(view="month" :viewCount="12" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
 
 </template>
 
@@ -13,7 +13,7 @@
 		IMarkedDay,
 		IDefinedDay,
 		IRecurringDate,
-	} from '@nui/toolkit/components/UICalendar/types.ts'
+	} from '@katlux/toolkit/components/KCalendar/types.ts'
 
 	const recurringDateWeekend: IRecurringDate = {
 		startDate: '2025-01-01',

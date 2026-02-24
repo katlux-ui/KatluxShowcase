@@ -1,0 +1,14 @@
+{
+	"name": "@katlux/toolkit",
+	"version": "0.1.0",
+	"main": "./index.ts",
+	"types": "./index.ts",
+	"exports": {
+		".": "./index.ts",
+		"./*": "./*"
+	},
+	"dependencies": {
+		"@katlux/providers": "*",
+		"@nuxt/kit": "^3.20.1"
+	}
+}

@@ -1,6 +1,6 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@nui/providers'
-import { useFilterLogic } from '@nui/toolkit/composables/useFilterLogic.ts'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@katlux/providers'
+import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic.ts'
 
 const { evaluateFilter } = useFilterLogic()
 

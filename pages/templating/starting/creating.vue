@@ -22,10 +22,10 @@
 			| │       ├── index.scss          # Main entry point (includes all assets)
 			| │       └── ...
 			| └── components/         # Custom component implementations
-			|     ├── UIButton/
-			|     │   └── UIButton.vue
-			|     ├── UITextbox/
-			|     │   └── UITextbox.vue
+			|     ├── KButton/
+			|     │   └── KButton.vue
+			|     ├── KTextbox/
+			|     │   └── KTextbox.vue
 			|     └── ...
 
 	h2 3. Register Your Template
@@ -47,16 +47,16 @@
 	pre
 		code
 			| templates/modern/components/
-			| └── UIButton/
-			|     └── UIButton.vue
+			| └── KButton/
+			|     └── KButton.vue
 
 	h2 5. Example Implementation
-	p Here is a simplified example of what a custom component (`UIButton.vue`) looks like. It receives pre-calculated logic from the global component.
+	p Here is a simplified example of what a custom component (`KButton.vue`) looks like. It receives pre-calculated logic from the global component.
 
 	pre
 		code.language-vue
 			| &lt;template lang="pug"&gt;
-			| button.UIButton.modern-button(
+			| button.KButton.modern-button(
 			|   @click="onClick" 
 			|   :class="buttonClasses" 
 			|   :disabled="isDisabled"

@@ -1,7 +1,7 @@
 <template lang="pug">
-	UIPanel
-		template(#header) UITextbox examples
-		UITextbox(v-model="text" placeholder="name" showClear)
+	KPanel
+		template(#header) KTextbox examples
+		KTextbox(v-model="text" placeholder="name" showClear)
 
 </template>
 

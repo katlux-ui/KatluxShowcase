@@ -1,14 +1,14 @@
 <template lang="pug">
-UIGrid(:flex-child="true")
-	UIPanel
+KGrid(:flex-child="true")
+	KPanel
 		template(#header)
 			span Application Cache Viewer
-		UIDatatable(:dataProvider="dataProvider" :visibleFields="['key', 'type', 'strategy', 'lifetime']" :rowActions="rowActions")
-	UIModal(ref="modalRef")
+		KDatatable(:dataProvider="dataProvider" :visibleFields="['key', 'type', 'strategy', 'lifetime']" :rowActions="rowActions")
+	KModal(ref="modalRef")
 		template(#header)
 			span Cache Data
 		template(#content)
-			UIGrid
+			KGrid
 				div
 					span {{ selectedRow?.key }}
 					span {{ selectedRow?.type }}
@@ -16,19 +16,19 @@ UIGrid(:flex-child="true")
 					span {{ selectedRow?.lifetime }}
 				p {{ selectedRow?.data }}
 		template(#footer)
-			UIButton(type="success" @click="modalRef?.closeModal()") Close
+			KButton(type="success" @click="modalRef?.closeModal()") Close
 </template>
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
 import { useNuxtApp } from '#app'
-import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory.ts'
-import { ECacheStrategy, type TDataRow } from '@nui/providers/services/types.ts'
-import UIDatatable from '@nui/toolkit/components/UIDatatable/UIDatatable.global.vue'
+import { CacheProviderFactory } from '@katlux/providers/services/CacheProvider/CacheProviderFactory.ts'
+import { ECacheStrategy, type TDataRow } from '@katlux/providers/services/types.ts'
+import KDatatable from '@katlux/toolkit/components/KDatatable/KDatatable.global.vue'
 
-import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider.ts'
-import { RequestProvider } from '@nui/providers/services/RequestProvider/RequestProvider.ts'
-import { useRemainingTime } from '@nui/toolkit/composables/useRemainingTime.ts'
+import { CFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CFlatClientDataProvider.ts'
+import { RequestProvider } from '@katlux/providers/services/RequestProvider/RequestProvider.ts'
+import { useRemainingTime } from '@katlux/toolkit/composables/useRemainingTime.ts'
 
 	const { formatRemainingTime } = useRemainingTime()
 

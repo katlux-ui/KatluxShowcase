@@ -1,13 +1,13 @@
 <template lang="pug">
-UIGrid(:flex-child="true")
+KGrid(:flex-child="true")
 	//- Example 1: API Tree Client Provider
-	UIPanel
+	KPanel
 		template(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
 		p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
-		UIGrid.search-container(align="center")
-			UITextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
-			UITextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
-			UICombobox.search-combobox(
+		KGrid.search-container(align="center")
+			KTextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
+			KTextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
+			KCombobox.search-combobox(
 				:dataProvider="_searchProvider1"
 				labelField="name"
 				v-model="selectedNode1"
@@ -17,8 +17,8 @@ UIGrid(:flex-child="true")
 				multiSelect
 				maxSelectedDisplay="3"
 			)
-			UIButton(@click="openCreateModal" variant="primary") Create
-		UITreeView(
+			KButton(@click="openCreateModal" variant="primary") Create
+		KTreeView(
 			:dataProvider="_apiTreeClientProvider"
 			:columns="_columns"
 			:treeColumnIndex="1"
@@ -27,46 +27,46 @@ UIGrid(:flex-child="true")
 		)
 
 		//- Shared Create/Edit Modal
-		UIModal(:opened="modalOpen" @close="closeModal")
+		KModal(:opened="modalOpen" @close="closeModal")
 			template(#header)
 				div(v-if="modalMode === 'create'") Create Item
 				div(v-else) Edit Item
 			template(#content)
-				UIGrid(direction="column")
-					UITextbox(v-model="formData.name" label="Name" placeholder="Item Name")
-					UIGrid(style="--grid-gap: 10px")
-						UIRadiobox(v-model="formData.type" value="folder") Folder
-						UIRadiobox(v-model="formData.type" value="file") File
-						UIRadiobox(v-model="formData.type" value="image") Image
+				KGrid(direction="column")
+					KTextbox(v-model="formData.name" label="Name" placeholder="Item Name")
+					KGrid(style="--grid-gap: 10px")
+						KRadiobox(v-model="formData.type" value="folder") Folder
+						KRadiobox(v-model="formData.type" value="file") File
+						KRadiobox(v-model="formData.type" value="image") Image
 			template(#footer)
-				UIGrid(columns="2" gap="10px")
-					UIButton(@click="closeModal" variant="secondary") Cancel
-					UIButton(@click="saveItem" variant="primary") Save
+				KGrid(columns="2" gap="10px")
+					KButton(@click="closeModal" variant="secondary") Cancel
+					KButton(@click="saveItem" variant="primary") Save
 
 		//- Move Item Modal
-		UIModal(:opened="moveModalOpen" @close="closeMoveModal")
+		KModal(:opened="moveModalOpen" @close="closeMoveModal")
 			template(#header) Move Item
 			template(#content)
-				UIGrid(direction="column" gap="10px")
+				KGrid(direction="column" gap="10px")
 					p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
-					UITextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
-					UITreeView(
+					KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
+					KTreeView(
 						:dataProvider="_moveTreeProvider"
 						:columns="[{ field: 'name', header: 'Name', width: '100%' }]"
 						:treeColumnIndex="0"
 						:rowActions="_moveRowActions"
 					)
 			template(#footer)
-				UIGrid(columns="1")
-					UIButton(@click="closeMoveModal" variant="secondary") Cancel
+				KGrid(columns="1")
+					KButton(@click="closeMoveModal" variant="secondary") Cancel
 
-	UIPanel
+	KPanel
 		template(#header) 2. CTreeClientDataProvider (Static Data)
 		p.description Uses static data passed via setData(). Purely client-side tree processing.
-		UIGrid.search-container(align="center")
-			UITextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
-			UITextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
-			UICombobox.search-combobox(
+		KGrid.search-container(align="center")
+			KTextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
+			KTextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
+			KCombobox.search-combobox(
 				:dataProvider="_searchProvider"
 				labelField="name"
 				v-model="selectedNode"
@@ -76,7 +76,7 @@ UIGrid(:flex-child="true")
 				multiSelect
 				maxSelectedDisplay="3"
 			)
-		UITreeView(
+		KTreeView(
 			:dataProvider="_treeClientProvider"
 			:columns="_columns"
 			:treeColumnIndex="1"
@@ -84,13 +84,13 @@ UIGrid(:flex-child="true")
 		)
 
 	//- Example 3: API Tree Server Provider
-	UIPanel
+	KPanel
 		template(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
 		p.description Server handles tree building, visibility, and pagination. Best for large datasets. Pagination: {{ _apiTreeServerProvider.paginateBy }}
-		UIGrid.search-container(align="center")
-			UITextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
-			UITextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
-			UICombobox.search-combobox(
+		KGrid.search-container(align="center")
+			KTextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
+			KTextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
+			KCombobox.search-combobox(
 				:dataProvider="_searchProvider3"
 				labelField="name"
 				v-model="selectedNode3"
@@ -100,7 +100,7 @@ UIGrid(:flex-child="true")
 				multiSelect
 				maxSelectedDisplay="3"
 			)
-		UITreeView(
+		KTreeView(
 			:dataProvider="_apiTreeServerProvider"
 			:columns="_columns"
 			:treeColumnIndex="1"
@@ -110,14 +110,14 @@ UIGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
-import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider.ts'
-import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
-import { CAPITreeServerDataProvider } from '@nui/providers/services/DataProvider/CAPITreeServerDataProvider.ts'
-import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider.ts'
-import { CAPIFlatClientDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatClientDataProvider.ts'
-import { CAPIFlatServerDataProvider } from '@nui/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
-import { ECacheStrategy, EDataFilterOperator } from '@nui/providers/services/types.ts'
-import type { IUIDatatableAction } from '@nui/providers/services/types.ts'
+import { CTreeClientDataProvider } from '@katlux/providers/services/DataProvider/CTreeClientDataProvider.ts'
+import { CAPITreeClientDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
+import { CAPITreeServerDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeServerDataProvider.ts'
+import { CFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CFlatClientDataProvider.ts'
+import { CAPIFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatClientDataProvider.ts'
+import { CAPIFlatServerDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
+import { ECacheStrategy, EDataFilterOperator } from '@katlux/providers/services/types.ts'
+import type { IUIDatatableAction } from '@katlux/providers/services/types.ts'
 import { ref, reactive, watch } from 'vue'
 
 // Static tree data for CTreeClientDataProvider
@@ -138,7 +138,7 @@ const _searchProvider = new CFlatClientDataProvider({ pageSize: 100 })
 _searchProvider.setData(_staticTreeData)
 
 watch([selectedNode, nameFilter, typeFilter], ([selected, name, type]) => {
-	const filters: import('@nui/providers/services/types').IDataFilter[] = []
+	const filters: import('@katlux/providers/services/types').IDataFilter[] = []
 
 	// 1. Name Filter
 	if (name) {
@@ -270,7 +270,7 @@ _moveTreeProvider.setAPIUrl('/api/treeDataList')
 // Configure Search for Move Modal
 watch(moveSearchFilter, (val) => {
 	if (val) {
-		const filter: import('@nui/providers/services/types').IDataFilter = {
+		const filter: import('@katlux/providers/services/types').IDataFilter = {
 			operator: EDataFilterOperator.In,
 			field: { name: val },
 			active: true
@@ -470,7 +470,7 @@ const _searchProvider1 = new CAPIFlatClientDataProvider({ pageSize: 100 })
 _searchProvider1.setAPIUrl('/api/treeDataList')
 
 watch([selectedNode1, nameFilter1, typeFilter1], ([selected, name, type]) => {
-	const filters: import('@nui/providers/services/types').IDataFilter[] = []
+	const filters: import('@katlux/providers/services/types').IDataFilter[] = []
 
 	// 1. Name Filter
 	if (name) {
@@ -556,7 +556,7 @@ const _searchProvider3 = new CAPIFlatServerDataProvider({ pageSize: 100 })
 _searchProvider3.setAPIUrl('/api/treeDataList')
 
 watch([selectedNode3, nameFilter3, typeFilter3], ([selected, name, type]) => {
-	const filters: import('@nui/providers/services/types').IDataFilter[] = []
+	const filters: import('@katlux/providers/services/types').IDataFilter[] = []
 
 	// 1. Name Filter
 	if (name) {

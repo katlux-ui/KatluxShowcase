@@ -1,6 +1,6 @@
 <template lang="pug">
-	UIPanel
-		UITextarea(placeholder="placeholder")
+	KPanel
+		KTextarea(placeholder="placeholder")
 
 </template>
 

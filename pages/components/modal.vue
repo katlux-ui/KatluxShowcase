@@ -1,14 +1,14 @@
 <template lang="pug">
-	UIButton(type="primary" @click="openModal") Open Modal
-	UIModal(ref="modalRef")
+	KButton(type="primary" @click="openModal") Open Modal
+	KModal(ref="modalRef")
 		template(#header) example modal
 		template(#content)
-			UIButton button 1
+			KButton button 1
 			p explanation explanation
 		template(#footer)
-			UIGrid(justify="space-between")
-				UIButton(type="success") Save
-				UIButton(type="danger" @click="cancel") Cancel
+			KGrid(justify="space-between")
+				KButton(type="success") Save
+				KButton(type="danger" @click="cancel") Cancel
 
 </template>
 

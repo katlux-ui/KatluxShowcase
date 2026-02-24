@@ -1,21 +1,21 @@
 <template lang="pug">
-	UIGrid(:flex-child="true" align="strech")
-		UIPanel content1asdasdasdasd
-		UIPanel content1asdasd
-		UIPanel content1sdasdasd
-		UIPanel content1
-		UIPanel content1asdasdaasdasd
+	KGrid(:flex-child="true" align="strech")
+		KPanel content1asdasdasdasd
+		KPanel content1asdasd
+		KPanel content1sdasdasd
+		KPanel content1
+		KPanel content1asdasdaasdasd
 			|
-			UIButton Button1
-		UIPanel content1
-		UIPanel content1
-		UIPanel content1
-		UIPanel content1
-		UIPanel content1
-		UIPanel content1
-		UIPanel content1
-		UIPanel content1
-		UIPanel content1
+			KButton Button1
+		KPanel content1
+		KPanel content1
+		KPanel content1
+		KPanel content1
+		KPanel content1
+		KPanel content1
+		KPanel content1
+		KPanel content1
+		KPanel content1
 
 
 </template>

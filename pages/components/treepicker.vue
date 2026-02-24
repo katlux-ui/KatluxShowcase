@@ -1,12 +1,12 @@
 <template lang="pug">
-UIGrid(direction="column" flexChild)
-	UIPanel
-		UIGrid(direction="column")
-			UIGrid(direction="row")
-				UICheckbox(v-model="isMultiSelect") Multi-select
-				UICheckbox(v-model="hasSearch") Search
+KGrid(direction="column" flexChild)
+	KPanel
+		KGrid(direction="column")
+			KGrid(direction="row")
+				KCheckbox(v-model="isMultiSelect") Multi-select
+				KCheckbox(v-model="hasSearch") Search
 
-			UITreePicker(
+			KTreePicker(
 				v-model="selectedNode"
 				:dataProvider="treeDataProvider"
 				idKey="id"
@@ -28,8 +28,8 @@ UIGrid(direction="column" flexChild)
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
-import UICheckbox from '@nui/toolkit/components/UICheckbox/UICheckbox.global.vue'
+import { CAPITreeClientDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
+import KCheckbox from '@katlux/toolkit/components/KCheckbox/KCheckbox.global.vue'
 
 // Tree Picker Data
 const isMultiSelect = ref(false)
@@ -48,7 +48,7 @@ treeDataProvider.setData(treeData)
 </script>
 
 <style lang="scss">
-.UITreePicker-demo {
+.KTreePicker-demo {
 	background-color: var(--neutral-100);
 }
 </style>

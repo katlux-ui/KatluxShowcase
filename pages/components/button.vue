@@ -1,67 +1,67 @@
 <template lang="pug">
 	h1 Buttons
 	
-	UIGrid(direction="column")
-		UIPanel
+	KGrid(direction="column")
+		KPanel
 			template(#header)
 				h2 Large
-			UIGrid
-				UIButton(size="large") default
-				UIButton(type="primary" size="large") primary
-				UIButton(type="danger" size="large") danger
-				UIButton(type="success" size="large") success
-				UIButton(type="warning" size="large") warning
-				UIButton(type="info" size="large") info
-				UIButton(type="light" size="large") light
-				UIButton(type="dark" size="large") dark
-		UIPanel
+			KGrid
+				KButton(size="large") default
+				KButton(type="primary" size="large") primary
+				KButton(type="danger" size="large") danger
+				KButton(type="success" size="large") success
+				KButton(type="warning" size="large") warning
+				KButton(type="info" size="large") info
+				KButton(type="light" size="large") light
+				KButton(type="dark" size="large") dark
+		KPanel
 			template(#header)
 				h2 Medium(default)
-			UIGrid
-				UIButton() default
-				UIButton(type="primary") primary
-				UIButton(type="danger") danger
-				UIButton(type="success") success
-				UIButton(type="warning") warning
-				UIButton(type="info") info
-				UIButton(type="light") light
-				UIButton(type="dark") dark
-		UIPanel
+			KGrid
+				KButton() default
+				KButton(type="primary") primary
+				KButton(type="danger") danger
+				KButton(type="success") success
+				KButton(type="warning") warning
+				KButton(type="info") info
+				KButton(type="light") light
+				KButton(type="dark") dark
+		KPanel
 			template(#header)
 				h2 Small
-			UIGrid
-				UIButton() default
-				UIButton(type="primary" size="small") primary
-				UIButton(type="danger" size="small") danger
-				UIButton(type="success" size="small") success
-				UIButton(type="warning" size="small") warning
-				UIButton(type="info" size="small") info
-				UIButton(type="light" size="small") light
-				UIButton(type="dark" size="small") dark
-		UIPanel
+			KGrid
+				KButton() default
+				KButton(type="primary" size="small") primary
+				KButton(type="danger" size="small") danger
+				KButton(type="success" size="small") success
+				KButton(type="warning" size="small") warning
+				KButton(type="info" size="small") info
+				KButton(type="light" size="small") light
+				KButton(type="dark" size="small") dark
+		KPanel
 			template(#header)
 				h2 disabled
-			UIGrid
-				UIButton(disabled) default
-				UIButton(type="primary" disabled) primary
-				UIButton(type="danger" disabled) danger
-				UIButton(type="success" disabled) success
-				UIButton(type="warning" disabled) warning
-				UIButton(type="info" disabled) info
-				UIButton(type="light" disabled) light
-				UIButton(type="dark" disabled) dark
-		UIPanel
+			KGrid
+				KButton(disabled) default
+				KButton(type="primary" disabled) primary
+				KButton(type="danger" disabled) danger
+				KButton(type="success" disabled) success
+				KButton(type="warning" disabled) warning
+				KButton(type="info" disabled) info
+				KButton(type="light" disabled) light
+				KButton(type="dark" disabled) dark
+		KPanel
 			template(#header)
 				h2 loading
-			UIGrid
-				UIButton(loading) default
-				UIButton(type="primary" loading) primary
-				UIButton(type="danger" loading) danger
-				UIButton(type="success" loading) success
-				UIButton(type="warning" loading) warning
-				UIButton(type="info" loading) info
-				UIButton(type="light" loading) light
-				UIButton(type="dark" loading) dark
+			KGrid
+				KButton(loading) default
+				KButton(type="primary" loading) primary
+				KButton(type="danger" loading) danger
+				KButton(type="success" loading) success
+				KButton(type="warning" loading) warning
+				KButton(type="info" loading) info
+				KButton(type="light" loading) light
+				KButton(type="dark" loading) dark
 </template>
 
 <script lang="ts" setup></script>

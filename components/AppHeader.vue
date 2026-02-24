@@ -1,7 +1,7 @@
 <template lang="pug">
 header.app-header
-	UIGrid(align="center" justify="space-between")
-		UIGrid(align="center" gap="10px").header-navigation
+	KGrid(align="center" justify="space-between")
+		KGrid(align="center" gap="10px").header-navigation
 			NuxtLink.header-link(to="/" :class="{ active: isCurrentSection('home') }") Home
 			NuxtLink.header-link(to="/components" :class="{ active: isCurrentSection('components') }") Components
 			NuxtLink.header-link(to="/templating" :class="{ active: isCurrentSection('templating') }") Templating
@@ -9,12 +9,12 @@ header.app-header
 			NuxtLink.header-link(to="/internationalization" :class="{ active: isCurrentSection('internationalization') }") Internationalization
 			NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
 			NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
-		UICombobox(v-model="activeTemplate" :dataProvider="templateDP" labelField="name" closeOnSelect)
+		KCombobox(v-model="activeTemplate" :dataProvider="templateDP" labelField="name" closeOnSelect)
 </template>
 
 <script lang="ts" setup>
-import { useTemplateResolver } from '@nui/toolkit/utils/TemplateResolver'
-import { CFlatClientDataProvider } from '@nui/providers'
+import { useTemplateResolver } from '@katlux/toolkit/utils/TemplateResolver'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const appConfig = useAppConfig()
 const templateList = appConfig.nuitoolkit.templateList
@@ -29,7 +29,7 @@ const resolver = useTemplateResolver()
 
 // Use cookie for persistence (SSR compatible)
 // This works on both server and client, preventing hydration mismatch
-const templateCookie = useCookie('nui-active-template', {
+const templateCookie = useCookie('katlux-active-template', {
 	maxAge: 60 * 60 * 24 * 365, // 1 year
 	path: '/'
 })

@@ -1,6 +1,6 @@
 import { defineEventHandler, readBody, createError } from 'h3'
-import { CacheProviderFactory } from '@nui/providers/services/CacheProvider/CacheProviderFactory.ts'
-import { ECacheStrategy } from '@nui/providers/services/types.ts'
+import { CacheProviderFactory } from '@katlux/providers/services/CacheProvider/CacheProviderFactory.ts'
+import { ECacheStrategy } from '@katlux/providers/services/types.ts'
 
 export default defineEventHandler(async (event) => {
 	// Accept only DELETE (as per client expectation)

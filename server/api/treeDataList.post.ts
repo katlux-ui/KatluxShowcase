@@ -1,5 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { CSessionCache, CApplicationCache } from '@nui/providers';
+import { CSessionCache, CApplicationCache } from '@katlux/providers';
 
 // Defines a handler for POST requests to /api/treeDataList
 export default defineEventHandler(async (event) => {

@@ -1,25 +1,25 @@
 <template lang="pug">
-UIPanel
+KPanel
 	template(#header) Slider
-	UIGrid(direction="column")
+	KGrid(direction="column")
 		.example
 			h3 Basic Slider
-			UISlider(v-model:value="slider1Value")
+			KSlider(v-model:value="slider1Value")
 			.values Value: {{slider1Value}}
 		
 		.example
 			h3 Custom Range (0-1000, step 10)
-			UISlider(v-model:value="slider2Value" :min="0" :max="1000" :step="10")
+			KSlider(v-model:value="slider2Value" :min="0" :max="1000" :step="10")
 			.values Value: {{slider2Value}}
 		
 		.example
 			h3 Decimal Slider (0-10, step 0.5)
-			UISlider(v-model:value="slider3Value" :min="0" :max="10" :step="0.5")
+			KSlider(v-model:value="slider3Value" :min="0" :max="10" :step="0.5")
 			.values Value: {{slider3Value}}
 		
 		.example
 			h3 Disabled Slider
-			UISlider(v-model:value="slider4Value" disabled)
+			KSlider(v-model:value="slider4Value" disabled)
 			.values Disabled
 
 </template>

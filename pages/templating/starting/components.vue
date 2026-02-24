@@ -10,16 +10,16 @@
 			| templates/modern/
 			| ├── assets/             # Global assets (css, images)
 			| └── components/         # Component overrides (Place them here!)
-			|     └── UIButton/
-			|         └── UIButton.vue
+			|     └── KButton/
+			|         └── KButton.vue
 
 	h2 2. How to Add a Component
-	p To add a component (e.g., `UIButton`) to your custom template, simply create its folder and file implementation inside the `components/` sub-directory:
+	p To add a component (e.g., `KButton`) to your custom template, simply create its folder and file implementation inside the `components/` sub-directory:
 	pre
 		code
 			| templates/modern/components/
-			| └── UIButton/
-			|     └── UIButton.vue
+			| └── KButton/
+			|     └── KButton.vue
 
 	h2 3. The Fallback Mechanism
 	p One of the most powerful features of NUIToolkit is the fallback mechanism. You don't need to implement every single component for every template.
@@ -36,9 +36,9 @@
 		li Ensure your application always works even if a template is incomplete.
 
 	h2 4. Component Resolution Example
-	p When you use a global component like `UIButton` while the active template is set to `modern`:
+	p When you use a global component like `KButton` while the active template is set to `modern`:
 	ol
-		li The system looks in: `templates/modern/components/UIButton/UIButton.vue`.
+		li The system looks in: `templates/modern/components/KButton/KButton.vue`.
 		li If found, it renders that component.
 		li If NOT found, it falls back to the default toolkit implementation.
 
@@ -51,8 +51,8 @@
 			| Use Vue 3.5's `defineModel` for two-way bindings (like selection state) and `defineProps` for data passed down from the logic layer.
 
 	h3 Advanced Example: Modern Datatable
-	p For complex components like `UIDatatable`, you often need to handle selection states and large data objects. 
-	p In `templates/modern/components/UIDatatable/UIDatatable.vue`:
+	p For complex components like `KDatatable`, you often need to handle selection states and large data objects. 
+	p In `templates/modern/components/KDatatable/KDatatable.vue`:
 	pre
 		code.language-vue
 			| &lt;script setup lang="ts"&gt;
@@ -74,20 +74,20 @@
 			|   table
 			|     thead
 			|       tr
-			|         th: UICheckbox(v-model="selectAll")
+			|         th: KCheckbox(v-model="selectAll")
 			|         th(v-for="field in visibleFields") &#123;&#123; field &#125;&#125;
 			|     tbody
 			|       tr(v-for="row in dataProvider.pageData.value")
-			|         td: UICheckbox(:value="row" v-model="selectedRows")
+			|         td: KCheckbox(:value="row" v-model="selectedRows")
 			|         td(v-for="field in visibleFields") &#123;&#123; row[field] &#125;&#125;
 			| &lt;/template&gt;
 
 	h3 Simplest Example: Modern Button
-	p In `templates/modern/components/UIButton/UIButton.vue`:
+	p In `templates/modern/components/KButton/KButton.vue`:
 	pre
 		code.language-vue
 			| &lt;template lang="pug"&gt;
-			| button.UIButton.modern-style(
+			| button.KButton.modern-style(
 			|   @click="onClick" 
 			|   :class="buttonClasses"
 			| )

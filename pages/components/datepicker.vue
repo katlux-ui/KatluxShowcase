@@ -1,7 +1,7 @@
 <template lang="pug">
-	UIPanel
-		template(#header) UIDatePicker
-		UIDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+	KPanel
+		template(#header) KDatePicker
+		KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
 
 </template>
 
@@ -9,7 +9,7 @@
 	import type {
 		IDefinedDay,
 		IRecurringDate,
-	} from '@nui/toolkit/components/UICalendar/types.ts'
+	} from '@katlux/toolkit/components/KCalendar/types.ts'
 	const _date = ref('')
 
 	const recurringDateWeekend: IRecurringDate = {

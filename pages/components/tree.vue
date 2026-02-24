@@ -1,10 +1,10 @@
 <template lang="pug">
-UIGrid(direction="column")
+KGrid(direction="column")
 	//- Example 1: Client-side Tree
-	UIPanel
+	KPanel
 		template(#header) Client-side Tree (CTreeClientDataProvider)
 		p.description Simple collapsible tree with client-side data.
-		UITree(
+		KTree(
 			:dataProvider="_cTreeClientProvider"
 			labelField="name"
 		)
@@ -15,26 +15,26 @@ UIGrid(direction="column")
 			//- So let's show it without template.
 
 	//- Example 2: Server-side Tree
-	UIPanel
+	KPanel
 		template(#header) Server-side Tree (CAPITreeServerDataProvider)
 		p.description Tree that fetches children on expand from server.
-		UITree(
+		KTree(
 			:dataProvider="_apiTreeServerProvider"
 			labelField="name"
 		)
 			//- Custom item slot example
 			template(#item="{ node, data }")
 				.custom-node
-					UIIcon(v-if="data.type === 'folder'" iconname="folder" :width="16" :height="16")
-					UIIcon(v-else-if="data.type === 'file'" iconname="file" :width="16" :height="16")
+					KIcon(v-if="data.type === 'folder'" iconname="folder" :width="16" :height="16")
+					KIcon(v-else-if="data.type === 'file'" iconname="file" :width="16" :height="16")
 					span.node-text {{ data.name }} 
 					small.node-id (ID: {{ node.id }})
 
 	//- Example 3: Selectable Tree
-	UIPanel
+	KPanel
 		template(#header) Selectable Tree (Selectable Mode)
 		p.description Tree with selection enabled (checkboxes).
-		UITree(
+		KTree(
 			:dataProvider="_cTreeClientProvider"
 			labelField="name"
 			:selectable="true"
@@ -44,9 +44,9 @@ UIGrid(direction="column")
 </template>
 
 <script lang="ts" setup>
-import { CTreeClientDataProvider } from '@nui/providers/services/DataProvider/CTreeClientDataProvider.ts'
-import { CAPITreeServerDataProvider } from '@nui/providers/services/DataProvider/CAPITreeServerDataProvider.ts'
-import { ECacheStrategy } from '@nui/providers/services/types.ts'
+import { CTreeClientDataProvider } from '@katlux/providers/services/DataProvider/CTreeClientDataProvider.ts'
+import { CAPITreeServerDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeServerDataProvider.ts'
+import { ECacheStrategy } from '@katlux/providers/services/types.ts'
 import { ref } from 'vue'
 
 // 1. Client Data Provider Setup

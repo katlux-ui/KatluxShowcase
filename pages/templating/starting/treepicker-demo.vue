@@ -1,12 +1,12 @@
 <template lang="pug">
-UIPanel(padding="20px")
-	UIGrid(gap="20px" direction="column")
-		h1 UITreePicker Demo
+KPanel(padding="20px")
+	KGrid(gap="20px" direction="column")
+		h1 KTreePicker Demo
 
-		UIGrid(gap="20px")
-			UIPanel(flex="1")
+		KGrid(gap="20px")
+			KPanel(flex="1")
 				h3 Single Selection
-				UITreePicker(
+				KTreePicker(
 					v-model="selectedNode"
 					:dataProvider="treeDataProvider"
 					:idKey="'id'"
@@ -20,9 +20,9 @@ UIPanel(padding="20px")
 					strong Selected: 
 					span {{ selectedNode ? selectedNode.name : 'None' }}
 
-			UIPanel(flex="1")
+			KPanel(flex="1")
 				h3 Standard Combobox (Regression Test)
-				UICombobox(
+				KCombobox(
 					v-model="comboSelection"
 					:dataProvider="flatDataProvider"
 					labelField="name"
@@ -36,12 +36,12 @@ UIPanel(padding="20px")
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
-import { CAPITreeClientDataProvider } from '@nui/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
-import { CFlatClientDataProvider } from '@nui/providers/services/DataProvider/CFlatClientDataProvider.ts'
-import UITreePicker from '@nui/toolkit/templates/default/components/UITreePicker/UITreePicker.vue'
-import UICombobox from '@nui/toolkit/templates/default/components/UICombobox/UICombobox.vue'
-import UIPanel from '@nui/toolkit/templates/default/components/UIPanel/UIPanel.vue'
-import UIGrid from '@nui/toolkit/templates/default/components/UIGrid/UIGrid.vue'
+import { CAPITreeClientDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
+import { CFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CFlatClientDataProvider.ts'
+import KTreePicker from '@katlux/toolkit/templates/default/components/KTreePicker/KTreePicker.vue'
+import KCombobox from '@katlux/toolkit/templates/default/components/KCombobox/KCombobox.vue'
+import KPanel from '@katlux/toolkit/templates/default/components/KPanel/KPanel.vue'
+import KGrid from '@katlux/toolkit/templates/default/components/KGrid/KGrid.vue'
 
 // Tree Picker Data
 const selectedNode = ref(null)

@@ -1,6 +1,6 @@
 <template lang="pug">
-	UIButton(type="primary" @click="openDropdown") Open Dropdown
-	UIDropdown(:isOpen="isOpen") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
+	KButton(type="primary" @click="openDropdown") Open Dropdown
+	KDropdown(:isOpen="isOpen") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
 
 </template>
 
