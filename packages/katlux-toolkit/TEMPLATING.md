@@ -23,7 +23,7 @@ To use a custom template, update your `app.config.ts`:
 
 ```typescript
 export default defineAppConfig({
-  nuitoolkit: {
+  katluxToolkit: {
     activeTemplate: 'modern', // Change from 'default' to 'modern'
   },
 })
@@ -125,7 +125,7 @@ Update `app.config.ts`:
 
 ```typescript
 export default defineAppConfig({
-  nuitoolkit: {
+  katluxToolkit: {
     activeTemplate: 'my-custom-theme',
   },
 })
@@ -175,7 +175,7 @@ You can switch templates programmatically:
 
 ```typescript
 const appConfig = useAppConfig()
-appConfig.nuitoolkit.activeTemplate = 'modern'
+appConfig.katluxToolkit.activeTemplate = 'modern'
 ```
 
 Note: You may need to refresh the page for changes to take effect.

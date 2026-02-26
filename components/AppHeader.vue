@@ -17,10 +17,10 @@ import { useTemplateResolver } from '@katlux/toolkit/utils/TemplateResolver'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 const appConfig = useAppConfig()
-const templateList = appConfig.nuitoolkit.templateList
+const templateList = appConfig.katluxToolkit.templateList
 
 // Initialize as an object to match DataProvider items
-const activeTemplate = ref(templateList.find(t => t.value === appConfig.nuitoolkit.activeTemplate))
+const activeTemplate = ref(templateList.find(t => t.value === appConfig.katluxToolkit.activeTemplate))
 
 const templateDP = new CFlatClientDataProvider()
 templateDP.setData(templateList)
@@ -39,8 +39,8 @@ watch(activeTemplate, (newVal) => {
 	if (newVal && typeof newVal === 'object') {
 		const templateName = newVal.value as string
 		// Only update if it's actually different to avoid redundant triggers
-		if (appConfig.nuitoolkit.activeTemplate !== templateName) {
-			appConfig.nuitoolkit.activeTemplate = templateName
+		if (appConfig.katluxToolkit.activeTemplate !== templateName) {
+			appConfig.katluxToolkit.activeTemplate = templateName
 			resolver.setActiveTemplate(templateName)
 			templateCookie.value = templateName
 		}

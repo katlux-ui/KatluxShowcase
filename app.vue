@@ -8,7 +8,7 @@ div(:data-template="activeTemplate")
 
 <script lang="ts" setup>
 const appConfig = useAppConfig()
-const activeTemplate = computed(() => appConfig.nuitoolkit?.activeTemplate || 'default')
+const activeTemplate = computed(() => appConfig.katluxToolkit?.activeTemplate || 'default')
 </script>
 <style lang="scss">
 	@use '/assets/scss/index.scss';

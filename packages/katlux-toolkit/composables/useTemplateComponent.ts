@@ -30,7 +30,7 @@ export function useTemplateComponent(
 	defaultComponent: Component
 ) {
 	const appConfig = useAppConfig()
-	const activeTemplate = computed(() => appConfig.nuitoolkit?.activeTemplate || 'default')
+	const activeTemplate = computed(() => appConfig.katluxToolkit?.activeTemplate || 'default')
 
 	return computed(() => {
 		// Use default component for 'default' template

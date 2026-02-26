@@ -41,7 +41,7 @@ In `app.config.ts`:
 
 ```typescript
 export default defineAppConfig({
-  nuitoolkit: {
+  katluxToolkit: {
     activeTemplate: 'my-custom-theme', // Will load from templates/my-custom-theme/components/
   },
 })

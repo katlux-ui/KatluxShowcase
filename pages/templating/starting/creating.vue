@@ -33,7 +33,7 @@
 	pre
 		code.language-typescript
 			| export default defineAppConfig({
-			|   nuitoolkit: {
+			|   katluxToolkit: {
 			|     templateList: [
 			|       { name: 'Default', value: 'default' },
 			|       { name: 'Modern Style', value: 'modern' }

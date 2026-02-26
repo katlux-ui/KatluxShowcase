@@ -54,7 +54,7 @@ export default defineNuxtConfig({
 	},
 	runtimeConfig: {
 		public: {
-			nuitoolkit: {
+			katluxToolkit: {
 				template: 'default',
 				templatesDir: '~/templates',
 			},

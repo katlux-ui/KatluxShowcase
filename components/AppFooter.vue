@@ -1,6 +1,6 @@
 <template lang="pug">
 footer.app-footer
-	p NUIShowcase
+	p KatluxShowcase
 </template>
 
 <style lang="scss">

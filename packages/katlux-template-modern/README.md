@@ -93,7 +93,7 @@ The modern template provides a fresh, contemporary design for NUIToolkit compone
 Edit `app.config.ts`:
 ```typescript
 export default defineAppConfig({
-  nuitoolkit: {
+  katluxToolkit: {
     activeTemplate: 'modern', // or 'default'
   },
 })

@@ -1,5 +1,5 @@
 <template lang="pug">
-	h1 NUIShowcase
+	h1 KatluxShowcase
 
 </template>
 <script lang="ts" setup></script>

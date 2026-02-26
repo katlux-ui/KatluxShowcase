@@ -46,14 +46,14 @@ export class TemplateResolver {
 				this.activeTemplate = templateCookie.value as string
 			}
 			// Fallback to app config if no cookie
-			else if (appConfig.nuitoolkit?.activeTemplate) {
-				this.activeTemplate = appConfig.nuitoolkit.activeTemplate as string
+			else if (appConfig.katluxToolkit?.activeTemplate) {
+				this.activeTemplate = appConfig.katluxToolkit.activeTemplate as string
 			}
 
 			// Get templates directory from runtime config
 			const publicConfig = runtimeConfig.public as any
-			if (publicConfig?.nuitoolkit?.templatesDir) {
-				this.templatesDir = publicConfig.nuitoolkit.templatesDir as string
+			if (publicConfig?.katluxToolkit?.templatesDir) {
+				this.templatesDir = publicConfig.katluxToolkit.templatesDir as string
 			}
 		} catch (error) {
 			// If config is not available (e.g., during build), use defaults

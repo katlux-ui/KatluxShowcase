@@ -1,5 +1,5 @@
 export default defineAppConfig({
-	nuitoolkit: {
+	katluxToolkit: {
 		// Active template name - can be changed at runtime
 		// Options: 'default', 'modern', or your custom template name
 		templateList: [

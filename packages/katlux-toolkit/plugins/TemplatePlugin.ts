@@ -18,8 +18,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 	// This ensures useAppConfig() returns the correct template during SSR
 	const activeTemplate = resolver.getActiveTemplate()
 	const appConfig = useAppConfig()
-	if (activeTemplate && appConfig.nuitoolkit) {
-		appConfig.nuitoolkit.activeTemplate = activeTemplate
+	if (activeTemplate && appConfig.katluxToolkit) {
+		appConfig.katluxToolkit.activeTemplate = activeTemplate
 	}
 
 	// Log initialization in dev mode
