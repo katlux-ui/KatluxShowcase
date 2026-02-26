@@ -3,7 +3,7 @@ import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, createRes
 export default defineNuxtModule({
 	meta: {
 		name: '@katlux/toolkit',
-		configKey: 'nuiToolkit'
+		configKey: 'katluxToolkit'
 	},
 	setup(options, nuxt) {
 		const { resolve } = createResolver(import.meta.url)

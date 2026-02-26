@@ -1,7 +1,7 @@
 <template lang="pug">
 .template-docs
 	h1 Adding Components to a Template
-	p Once you have created a template, you can start adding custom component implementations to it. NUIToolkit uses a dynamic resolution system that searches for components within your `templates/{templateName}/components/` folder.
+	p Once you have created a template, you can start adding custom component implementations to it. KatluxToolkit uses a dynamic resolution system that searches for components within your `templates/{templateName}/components/` folder.
 
 	h2 1. Template Structure Checklist
 	p Before adding components, ensure your template follows the standard structure:
@@ -22,12 +22,12 @@
 			|     └── KButton.vue
 
 	h2 3. The Fallback Mechanism
-	p One of the most powerful features of NUIToolkit is the fallback mechanism. You don't need to implement every single component for every template.
+	p One of the most powerful features of KatluxToolkit is the fallback mechanism. You don't need to implement every single component for every template.
 	
 	.important
 		p
 			strong Important: 
-			| If a component is missing in your active template, NUIToolkit will automatically fall back to the default component implementation.
+			| If a component is missing in your active template, KatluxToolkit will automatically fall back to the default component implementation.
 
 	p This allows you to:
 	ul

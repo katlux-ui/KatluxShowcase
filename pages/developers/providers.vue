@@ -1,6 +1,6 @@
 <template lang="pug">
 .page-developers-providers
-	h1 NUI Providers
+	h1 Katlux Providers
 	p Repository URLs and more information will be shared here later.
 </template>
 

@@ -14,7 +14,7 @@ export class CSessionCache extends ACacheProvider {
 
 	// Use global symbol to share storage across module instances (API vs App)
 	private static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
-		const globalKey = Symbol.for('NUI_CSessionCache_Storage')
+		const globalKey = Symbol.for('Katlux_CSessionCache_Storage')
 		const _global = globalThis as any
 		if (!_global[globalKey]) {
 			_global[globalKey] = new Map<string, Map<string, ICacheEntry<any>>>()

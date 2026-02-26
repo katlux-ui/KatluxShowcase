@@ -2,7 +2,7 @@ import { defineNuxtPlugin } from '#app'
 import { TemplateResolver } from '../utils/TemplateResolver'
 
 /**
- * NUIToolkit Template Plugin
+ * Katlux Template Plugin
  * 
  * This plugin initializes the template system on app startup:
  * - Creates the TemplateResolver singleton
@@ -24,8 +24,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 
 	// Log initialization in dev mode
 	if (process.dev) {
-		console.log('[NUIToolkit] Template system initialized')
-		console.log(`[NUIToolkit] Active template: ${activeTemplate}`)
+		console.log('[Katlux] Template system initialized')
+		console.log(`[Katlux] Active template: ${activeTemplate}`)
 	}
 
 	// Provide the resolver to the app (single provide statement)
@@ -34,7 +34,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 	// In development mode, set up HMR for template changes
 	if (process.dev && import.meta.hot) {
 		import.meta.hot.accept(() => {
-			console.log('[NUIToolkit] Template files changed, clearing cache')
+			console.log('[Katlux] Template files changed, clearing cache')
 			resolver.clearCache()
 		})
 	}

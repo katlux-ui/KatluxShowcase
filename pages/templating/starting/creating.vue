@@ -1,7 +1,7 @@
 <template lang="pug">
 .template-docs
 	h1 Creating a New Template
-	p NUIToolkit's templating system allows you to create completely different visual styles for your components while maintaining the same logic. 
+	p KatluxToolkit's templating system allows you to create completely different visual styles for your components while maintaining the same logic. 
 
 	h2 1. Create Your Template Directory
 	p To create a new template (e.g., `modern`), create a subfolder in the root `templates/` directory of your project:
@@ -12,7 +12,7 @@
 			|     └── modern/
 
 	h2 2. Template Folder Structure
-	p A NUIToolkit template must follow a specific subfolder structure to be correctly recognized by the system and to maintain modularity:
+	p A KatluxToolkit template must follow a specific subfolder structure to be correctly recognized by the system and to maintain modularity:
 	pre
 		code
 			| templates/modern/

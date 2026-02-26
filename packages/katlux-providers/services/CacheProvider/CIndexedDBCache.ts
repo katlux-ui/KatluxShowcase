@@ -11,7 +11,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		return this.instance
 	}
 
-	private dbName = 'NUIDB'
+	private dbName = 'KatluxDB'
 	private storeName = 'cache'
 	private version = 2
 	private dbPromise: Promise<IDBDatabase> | null = null

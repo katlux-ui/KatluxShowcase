@@ -1,7 +1,7 @@
 <template lang="pug">
 .template-docs
 	h1 Styling and Theming
-	p NUIToolkit uses CSS Custom Properties (CSS variables) for modern, dynamic theming. This allows you to switch templates at runtime without reloading the page.
+	p KatluxToolkit uses CSS Custom Properties (CSS variables) for modern, dynamic theming. This allows you to switch templates at runtime without reloading the page.
 
 	h2 1. How Variables Work
 	p Variables are defined in `assets/scss/css-variables.scss` within each template folder. They are scoped using a `data-template` attribute on the root element.
@@ -45,7 +45,7 @@
 			| }
 
 	h2 4. Standard Design Tokens
-	p NUIToolkit provides a set of standard tokens that you should implement in your `css-variables.scss` for full compatibility:
+	p KatluxToolkit provides a set of standard tokens that you should implement in your `css-variables.scss` for full compatibility:
 	ul
 		li 
 			strong Colors: 

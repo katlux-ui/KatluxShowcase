@@ -1,6 +1,6 @@
-# NUIToolkit Templating System - Usage Guide
+# KatluxToolkit Templating System - Usage Guide
 
-This guide shows you how to use the NUIToolkit templating system to customize component appearance while keeping their logic intact.
+This guide shows you how to use the KatluxToolkit templating system to customize component appearance while keeping their logic intact.
 
 ## Quick Start
 
@@ -193,7 +193,7 @@ Note: You may need to refresh the page for changes to take effect.
 
 1. Make sure SCSS syntax is correct
 2. Check that you're using the correct class names
-3. Verify SCSS variables are available (from NUIToolkit)
+3. Verify SCSS variables are available (from KatluxToolkit)
 
 ## Next Steps
 

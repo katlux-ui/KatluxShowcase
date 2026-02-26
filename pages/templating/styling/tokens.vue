@@ -1,7 +1,7 @@
 <template lang="pug">
 .template-docs
 	h1 Design Tokens
-	p This page lists all the standard CSS variables (Design Tokens) available in NUIToolkit. These variables should be implemented in your template's `css-variables.scss` file.
+	p This page lists all the standard CSS variables (Design Tokens) available in KatluxToolkit. These variables should be implemented in your template's `css-variables.scss` file.
 
 	.token-section(v-for="section in tokenSections" :key="section.title")
 		h2 {{ section.title }}

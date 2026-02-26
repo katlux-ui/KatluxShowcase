@@ -271,15 +271,15 @@
 	],
 	"developers": [
 		{
-			"label": "NUI Toolkit",
+			"label": "Katlux Toolkit",
 			"path": "/developers/toolkit"
 		},
 		{
-			"label": "NUI Providers",
+			"label": "Katlux Providers",
 			"path": "/developers/providers"
 		},
 		{
-			"label": "NUI Templates",
+			"label": "Katlux Templates",
 			"path": "/developers/templates"
 		},
 		{

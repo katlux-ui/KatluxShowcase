@@ -3,7 +3,7 @@ import { defineNuxtModule, addComponentsDir, createResolver } from '@nuxt/kit'
 export default defineNuxtModule({
 	meta: {
 		name: '@katlux/template-modern',
-		configKey: 'nuiTemplateModern'
+		configKey: 'katluxTemplateModern'
 	},
 	setup(options, nuxt) {
 		const { resolve } = createResolver(import.meta.url)

@@ -1,6 +1,6 @@
 # Modern Template - Component Summary
 
-The modern template provides a fresh, contemporary design for NUIToolkit components with gradients, smooth animations, and enhanced visual feedback.
+The modern template provides a fresh, contemporary design for KatluxToolkit components with gradients, smooth animations, and enhanced visual feedback.
 
 ## Supported Components
 

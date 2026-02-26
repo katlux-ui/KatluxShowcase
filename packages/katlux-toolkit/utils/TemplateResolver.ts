@@ -15,7 +15,7 @@ export interface TemplateCache {
 }
 
 /**
- * TemplateResolver - Manages template resolution and discovery for NUIToolkit components
+ * TemplateResolver - Manages template resolution and discovery for Katlux components
  * 
  * This utility class handles:
  * - Discovering custom templates in the user's project

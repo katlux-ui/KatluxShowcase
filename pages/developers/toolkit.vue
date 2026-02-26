@@ -1,6 +1,6 @@
 <template lang="pug">
 .page-developers-toolkit
-	h1 NUI Toolkit
+	h1 Katlux Toolkit
 	p Repository URLs and more information will be shared here later.
 </template>
 
