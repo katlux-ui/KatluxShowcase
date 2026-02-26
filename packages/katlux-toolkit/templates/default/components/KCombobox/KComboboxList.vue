@@ -1,10 +1,10 @@
 <template lang="pug">
-.UICombobox__options-content
+.KCombobox__options-content
 	KTextbox(v-if="searchbox" v-model="searchtextModel" placeholder="Search..." showClear)
-	.UICombobox__loading(v-if="loading")
-		.UICombobox__loading-spinner
-	ul.UICombobox__options-list(v-else)
-		li.UICombobox__options-list-item(
+	.KCombobox__loading(v-if="loading")
+		.KCombobox__loading-spinner
+	ul.KCombobox__options-list(v-else)
+		li.KCombobox__options-list-item(
 			v-for="option in filteredOptions"
 			:key="option.value"
 			@click.stop="selectItem(option)"
@@ -38,7 +38,7 @@ const searchtextModel = computed({
 </script>
 
 <style lang="scss" scoped>
-.UICombobox__options {
+.KCombobox__options {
 	&-content {
 		margin: -var(--grid-gap);
 	}
@@ -70,7 +70,7 @@ const searchtextModel = computed({
 	}
 }
 
-.UICombobox__loading {
+.KCombobox__loading {
 	padding: 10px;
 	display: flex;
 	justify-content: center;

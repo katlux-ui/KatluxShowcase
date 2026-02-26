@@ -71,13 +71,13 @@ export const KTreePickerDefaultProps = {
 	}
 }
 
-import { useUIComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
+import { useKComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
 
 export function useUITreePickerLogic(props: KTreePickerProps, emit: any) {
 	// Reuse KCombobox logic for dropdown state and selection management
 	// We cast props because KTreePickerProps is a superset of KComboboxProps (mostly)
 	// or compatible enough for the logic we need.
-	const comboboxLogic = useUIComboboxLogic(props as unknown as KComboboxProps, emit)
+	const comboboxLogic = useKComboboxLogic(props as unknown as KComboboxProps, emit)
 
 	return {
 		...comboboxLogic

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useUIComboboxLogic, KComboboxDefaultProps, type KComboboxProps, type KComboboxEmits } from './KCombobox.logic'
+import { useKComboboxLogic, KComboboxDefaultProps, type KComboboxProps, type KComboboxEmits } from './KCombobox.logic'
 import { useTemplateComponent } from '../../composables/useTemplateComponent'
 import { computed } from 'vue'
 import KComboboxDefault from '@katlux/toolkit/templates/default/components/KCombobox/KCombobox.vue'
@@ -19,7 +19,7 @@ const {
 	closeDropdown,
 	filteredOptions,
 	loading
-} = useUIComboboxLogic(props as KComboboxProps, emit)
+} = useKComboboxLogic(props as KComboboxProps, emit)
 
 // Dynamically load the template component
 const templateComponent = useTemplateComponent('KCombobox', KComboboxDefault)

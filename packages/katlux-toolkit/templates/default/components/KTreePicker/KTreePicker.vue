@@ -15,8 +15,8 @@ KCombobox(
 	:loading="loading"
 )
 	template(#default)
-		.UITreePicker__tree-container
-			.UITreePicker__search(v-if="searchbox" style="margin-bottom: 10px")
+		.KTreePicker__tree-container
+			.KTreePicker__search(v-if="searchbox" style="margin-bottom: 10px")
 				KTextbox(
 					v-model="searchtextModel"
 					placeholder="Search..."
@@ -92,7 +92,7 @@ function onTreeSelect(node: any) {
 </script>
 
 <style lang="scss" scoped>
-.UITreePicker__tree-container {
+.KTreePicker__tree-container {
 	padding: 10px;
 	max-height: 400px;
 	overflow-y: auto;

@@ -68,7 +68,7 @@ export const KComboboxDefaultProps = {
 	},
 }
 
-export function useUIComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
+export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
 	const searchtext = ref('')

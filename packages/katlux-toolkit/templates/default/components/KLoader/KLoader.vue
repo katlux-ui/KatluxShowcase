@@ -1,6 +1,6 @@
 <template lang="pug">
 .KLoader(:class="loaderClasses")
-	.UILoader__spinner
+	.KLoader__spinner
 </template>
 
 <script lang="ts" setup>
@@ -39,19 +39,19 @@ defineProps<{
 		animation: spin 0.8s linear infinite;
 	}
 
-	&.is-small .UILoader__spinner {
+	&.is-small .KLoader__spinner {
 		width: var(--gap-md);
 		height: var(--gap-md);
 		border-width: 2px;
 	}
 
-	&.is-medium .UILoader__spinner {
+	&.is-medium .KLoader__spinner {
 		width: var(--gap-lg);
 		height: var(--gap-lg);
 		border-width: 3px;
 	}
 
-	&.is-large .UILoader__spinner {
+	&.is-large .KLoader__spinner {
 		width: var(--gap-xl);
 		height: var(--gap-xl);
 		border-width: 4px;

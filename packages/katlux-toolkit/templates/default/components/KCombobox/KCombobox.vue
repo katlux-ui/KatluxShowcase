@@ -1,15 +1,15 @@
 <template lang="pug">
 .KCombobox(v-click-outside="closeDropdown" :class="{ disabled: disabled, open: isOptionsOpen }")
-	KGrid(@click.stop="toggleDropdown"  align="center" justify="space-between").UICombobox__selected-content-container
-		KGrid(align="center" wrap="no-wrap").UICombobox__selected-content 
-			.UICombobox__selected-content-item(
+	KGrid(@click.stop="toggleDropdown"  align="center" justify="space-between").KCombobox__selected-content-container
+		KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
+			.KCombobox__selected-content-item(
 				v-if="getSelectedContent().length>0"
 				v-for="(item, index) in getSelectedContent()"
 				:key="item.value || item.id || index"
 			) {{ item[labelField] }}
-			.UICombobox__selected-content-placeholder(v-else) {{placeholder}}
+			.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
 		KIcon(iconname="chevron" width="12" height="12").chevron
-	KDropdown(:isOpen="isOptionsOpen" fullWidth).UICombobox__options
+	KDropdown(:isOpen="isOptionsOpen" fullWidth).KCombobox__options
 		slot
 			KComboboxList(
 				:searchbox="searchbox"
