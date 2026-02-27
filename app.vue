@@ -1,5 +1,5 @@
 <template lang="pug">
-div(:data-template="activeTemplate")
+div(:data-preset="activePreset")
 	NuxtLayout
 		NuxtLoadingIndicator
 		NuxtPage
@@ -8,7 +8,7 @@ div(:data-template="activeTemplate")
 
 <script lang="ts" setup>
 const appConfig = useAppConfig()
-const activeTemplate = computed(() => appConfig.katluxToolkit?.activeTemplate || 'default')
+const activePreset = computed(() => appConfig.katluxToolkit?.activePreset || 'default')
 </script>
 <style lang="scss">
 	@use '/assets/scss/index.scss';

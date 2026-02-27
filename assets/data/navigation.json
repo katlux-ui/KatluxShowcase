@@ -228,17 +228,17 @@
 			]
 		}
 	],
-	"templating": [
+	"presetting": [
 		{
 			"title": "Starting Template",
 			"items": [
 				{
 					"label": "Creating one",
-					"path": "/templating/starting/creating"
+					"path": "/presetting/starting/creating"
 				},
 				{
 					"label": "Adding components",
-					"path": "/templating/starting/components"
+					"path": "/presetting/starting/components"
 				}
 			]
 		},
@@ -247,11 +247,11 @@
 			"items": [
 				{
 					"label": "Copy code",
-					"path": "/templating/existing/copy"
+					"path": "/presetting/existing/copy"
 				},
 				{
 					"label": "Install",
-					"path": "/templating/existing/install"
+					"path": "/presetting/existing/install"
 				}
 			]
 		},
@@ -260,11 +260,11 @@
 			"items": [
 				{
 					"label": "Variables",
-					"path": "/templating/styling"
+					"path": "/presetting/styling"
 				},
 				{
 					"label": "Design Tokens",
-					"path": "/templating/styling/tokens"
+					"path": "/presetting/styling/tokens"
 				}
 			]
 		}
@@ -279,8 +279,8 @@
 			"path": "/developers/providers"
 		},
 		{
-			"label": "Katlux Templates",
-			"path": "/developers/templates"
+			"label": "Katlux Presets",
+			"path": "/developers/presets"
 		},
 		{
 			"label": "Cache Viewer",

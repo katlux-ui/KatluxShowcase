@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KAlertDefault from '@katlux/toolkit/templates/default/components/KAlert/KAlert.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KAlertDefault from '@katlux/toolkit/presets/default/components/KAlert/KAlert.vue'
 
-const templateComponent = useTemplateComponent('KAlert', KAlertDefault)
+const presetComponent = usePresetComponent('KAlert', KAlertDefault)
 </script>
 
 <template lang="pug">
-component(:is="templateComponent")
+component(:is="presetComponent")
 </template>

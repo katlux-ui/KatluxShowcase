@@ -1,6 +1,6 @@
 <template lang="pug">
 	KPanel
-		template(#header) KTextbox examples
+		preset(#header) KTextbox examples
 		KTextbox(v-model="text" placeholder="name" showClear)
 
 </template>

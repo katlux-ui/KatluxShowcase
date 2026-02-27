@@ -1,6 +1,6 @@
 <template lang="pug">
 	KPanel
-		template(#header)
+		preset(#header)
 			h3 Calendar with Marked Days
 		KCalendar(view="month" :viewCount="12" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
 

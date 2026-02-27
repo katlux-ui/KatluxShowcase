@@ -1,22 +1,22 @@
 <template lang="pug">
-.template-docs
-	h1 Creating a New Template
+.preset-docs
+	h1 Creating a New Preset
 	p KatluxToolkit's templating system allows you to create completely different visual styles for your components while maintaining the same logic. 
 
-	h2 1. Create Your Template Directory
-	p To create a new template (e.g., `modern`), create a subfolder in the root `templates/` directory of your project:
+	h2 1. Create Your Preset Directory
+	p To create a new preset (e.g., `modern`), create a subfolder in the root `presets/` directory of your project:
 	pre
 		code
 			| / (root)
-			| └── templates/
+			| └── presets/
 			|     └── modern/
 
-	h2 2. Template Folder Structure
-	p A KatluxToolkit template must follow a specific subfolder structure to be correctly recognized by the system and to maintain modularity:
+	h2 2. Preset Folder Structure
+	p A KatluxToolkit preset must follow a specific subfolder structure to be correctly recognized by the system and to maintain modularity:
 	pre
 		code
-			| templates/modern/
-			| ├── assets/             # Global template styles and themes
+			| presets/modern/
+			| ├── assets/             # Global preset styles and themes
 			| │   └── scss/
 			| │       ├── css-variables.scss  # Your design tokens (colors, gaps, etc)
 			| │       ├── index.scss          # Main entry point (includes all assets)
@@ -28,25 +28,25 @@
 			|     │   └── KTextbox.vue
 			|     └── ...
 
-	h2 3. Register Your Template
-	p To make your template selectable in the application, register it in your `app.config.ts`.
+	h2 3. Register Your Preset
+	p To make your preset selectable in the application, register it in your `app.config.ts`.
 	pre
 		code.language-typescript
 			| export default defineAppConfig({
 			|   katluxToolkit: {
-			|     templateList: [
+			|     presetList: [
 			|       { name: 'Default', value: 'default' },
 			|       { name: 'Modern Style', value: 'modern' }
 			|     ],
-			|     activeTemplate: 'default',
+			|     activePreset: 'default',
 			|   },
 			| })
 
 	h2 4. Component Structure
-	p Each component in your custom template must be placed inside the `components/` subfolder:
+	p Each component in your custom preset must be placed inside the `components/` subfolder:
 	pre
 		code
-			| templates/modern/components/
+			| presets/modern/components/
 			| └── KButton/
 			|     └── KButton.vue
 
@@ -55,14 +55,14 @@
 
 	pre
 		code.language-vue
-			| &lt;template lang="pug"&gt;
+			| &lt;preset lang="pug"&gt;
 			| button.KButton.modern-button(
 			|   @click="onClick" 
 			|   :class="buttonClasses" 
 			|   :disabled="isDisabled"
 			| )
 			|   slot
-			| &lt;/template&gt;
+			| &lt;/preset&gt;
 			|
 			| &lt;script lang="ts" setup&gt;
 			| defineProps&lt;{
@@ -85,7 +85,7 @@
 	.note
 		p
 			strong Tip: 
-			| When starting a new template, you can copy component folders from the default toolkit into your `templates/your-theme/components/` folder and start customizing.
+			| When starting a new preset, you can copy component folders from the default toolkit into your `presets/your-theme/components/` folder and start customizing.
 </template>
 
 <script lang="ts" setup>

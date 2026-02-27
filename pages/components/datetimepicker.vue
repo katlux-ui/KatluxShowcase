@@ -1,15 +1,15 @@
 <template lang="pug">
 KGrid(direction="column")
 	KPanel
-		template(#header) Default (MM-DD-YYYY HH:mm)
+		preset(#header) Default (MM-DD-YYYY HH:mm)
 		KDateTimePicker(:calendarDefinedDays="_definedDays")
 	
 	KPanel
-		template(#header) 15 min intervals
+		preset(#header) 15 min intervals
 		KDateTimePicker(:calendarDefinedDays="_definedDays" :timeStep="15")
 	
 	KPanel
-		template(#header) 12-hour format
+		preset(#header) 12-hour format
 		KDateTimePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
 
 </template>

@@ -2,28 +2,28 @@
 KGrid(direction="column")
 	//- Example 1: Client-side Tree
 	KPanel
-		template(#header) Client-side Tree (CTreeClientDataProvider)
+		preset(#header) Client-side Tree (CTreeClientDataProvider)
 		p.description Simple collapsible tree with client-side data.
 		KTree(
 			:dataProvider="_cTreeClientProvider"
 			labelField="name"
 		)
-			//- No template needed for default plain data rendering (name + icon if available)
+			//- No preset needed for default plain data rendering (name + icon if available)
 			//- But since we removed icons from data, it will just show name.
 			//- If we want icons, we might need to add them back or use slot.
-			//- Wait, user said "if the template is not provided, there will be default plain data."
-			//- So let's show it without template.
+			//- Wait, user said "if the preset is not provided, there will be default plain data."
+			//- So let's show it without preset.
 
 	//- Example 2: Server-side Tree
 	KPanel
-		template(#header) Server-side Tree (CAPITreeServerDataProvider)
+		preset(#header) Server-side Tree (CAPITreeServerDataProvider)
 		p.description Tree that fetches children on expand from server.
 		KTree(
 			:dataProvider="_apiTreeServerProvider"
 			labelField="name"
 		)
 			//- Custom item slot example
-			template(#item="{ node, data }")
+			preset(#item="{ node, data }")
 				.custom-node
 					KIcon(v-if="data.type === 'folder'" iconname="folder" :width="16" :height="16")
 					KIcon(v-else-if="data.type === 'file'" iconname="file" :width="16" :height="16")
@@ -32,7 +32,7 @@ KGrid(direction="column")
 
 	//- Example 3: Selectable Tree
 	KPanel
-		template(#header) Selectable Tree (Selectable Mode)
+		preset(#header) Selectable Tree (Selectable Mode)
 		p.description Tree with selection enabled (checkboxes).
 		KTree(
 			:dataProvider="_cTreeClientProvider"

@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useUITreeViewLogic, KTreeViewDefaultProps, type KTreeViewProps } from './KTreeView.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KTreeViewDefault from '@katlux/toolkit/templates/default/components/KTreeView/KTreeView.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KTreeViewDefault from '@katlux/toolkit/presets/default/components/KTreeView/KTreeView.vue'
 
 const props = defineProps(KTreeViewDefaultProps)
 
@@ -19,10 +19,10 @@ const {
 	isRowSelected
 } = useUITreeViewLogic(props as KTreeViewProps)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KTreeView', KTreeViewDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KTreeView', KTreeViewDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	dataProvider: props.dataProvider,
 	columns: props.columns,
@@ -42,7 +42,7 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps")
+component(:is="presetComponent" v-bind="templateProps")
 </template>
 
 <style lang="scss" scoped>

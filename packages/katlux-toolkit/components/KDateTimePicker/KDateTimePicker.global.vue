@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUIDateTimePickerLogic, KDateTimePickerDefaultProps, type KDateTimePickerProps } from './KDateTimePicker.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KDateTimePickerDefault from '@katlux/toolkit/templates/default/components/KDateTimePicker/KDateTimePicker.vue'
+import KDateTimePickerDefault from '@katlux/toolkit/presets/default/components/KDateTimePicker/KDateTimePicker.vue'
 
 const props = defineProps(KDateTimePickerDefaultProps)
 
@@ -18,10 +18,10 @@ const {
 	timeSelected,
 } = useUIDateTimePickerLogic(props as KDateTimePickerProps)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KDateTimePicker', KDateTimePickerDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KDateTimePicker', KDateTimePickerDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	maskedModel: maskedModel.value,
 	calendarShow: calendarShow.value,
@@ -45,7 +45,7 @@ const updateCalendarShow = (val: boolean) => { calendarShow.value = val }
 
 <template lang="pug">
 component(
-	:is="templateComponent" 
+	:is="presetComponent" 
 	v-bind="templateProps"
 	@update:maskedModel="updateMaskedModel" 
 	@update:calendarShow="updateCalendarShow"

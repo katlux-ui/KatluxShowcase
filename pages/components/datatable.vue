@@ -6,7 +6,7 @@ KGrid(:flex-child="true")
 		KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 		span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 	KPanel
-		template(#header)
+		preset(#header)
 			h3 Datatable with client side data provider and name&email filter
 		KDatatable(
 			:dataProvider="clientSideDataProvider"
@@ -15,27 +15,27 @@ KGrid(:flex-child="true")
 			:bulkActions="bulkActions"
 		)
 	KPanel
-		template(#header)
+		preset(#header)
 			h3 Datatable with server side data provider without bulkActions nor rowActions
 		KDatatable(
 			:dataProvider="serverSideDataProvider"
 			:visibleFields="visibleFields"
 		)
 	KPanel
-		template(#header)
+		preset(#header)
 			h3 Datatable with Custom Cell Slots
 		p.description You can customize individual cells using named slots: #[code #cell-fieldName]
 		KDatatable(
 			:dataProvider="clientSideDataProvider"
 			:visibleFields="visibleFields"
 		)
-			template(#cell-id="{ value }")
+			preset(#cell-id="{ value }")
 				span.id-cell \#{{ value }}
-			template(#cell-name="{ value }")
+			preset(#cell-name="{ value }")
 				.name-cell
 					KIcon(iconname="user" :width="16" :height="16")
 					strong {{ value }}
-			template(#cell-email="{ value, row }")
+			preset(#cell-email="{ value, row }")
 				a.email-link(:href="`mailto:${value}`") {{ value }}
 </template>
 

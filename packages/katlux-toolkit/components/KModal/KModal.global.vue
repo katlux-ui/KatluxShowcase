@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUIModalLogic, KModalDefaultProps, type KModalProps } from './KModal.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KModalDefault from '@katlux/toolkit/templates/default/components/KModal/KModal.vue'
+import KModalDefault from '@katlux/toolkit/presets/default/components/KModal/KModal.vue'
 
 const props = defineProps(KModalDefaultProps)
 
@@ -13,7 +13,7 @@ defineExpose({
 	closeModal,
 })
 
-const templateComponent = useTemplateComponent('KModal', KModalDefault)
+const presetComponent = usePresetComponent('KModal', KModalDefault)
 
 const templateProps = computed(() => ({
 	opened: opened.value,
@@ -22,7 +22,7 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps")
+component(:is="presetComponent" v-bind="templateProps")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

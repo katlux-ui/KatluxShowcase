@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KTooltipDefault from '@katlux/toolkit/templates/default/components/KTooltip/KTooltip.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KTooltipDefault from '@katlux/toolkit/presets/default/components/KTooltip/KTooltip.vue'
 
-const templateComponent = useTemplateComponent('KTooltip', KTooltipDefault)
+const presetComponent = usePresetComponent('KTooltip', KTooltipDefault)
 </script>
 
 <template lang="pug">
-component(:is="templateComponent")
+component(:is="presetComponent")
 </template>

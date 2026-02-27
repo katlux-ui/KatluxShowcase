@@ -1,5 +1,5 @@
 {
-	"name": "@katlux/template-modern",
+	"name": "@katlux/preset-modern",
 	"version": "0.1.0",
 	"main": "./module.ts",
 	"types": "./module.ts",

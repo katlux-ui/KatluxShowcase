@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUIPaginationLogic, KPaginationDefaultProps, type KPaginationProps } from './KPagination.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KPaginationDefault from '@katlux/toolkit/templates/default/components/KPagination/KPagination.vue'
+import KPaginationDefault from '@katlux/toolkit/presets/default/components/KPagination/KPagination.vue'
 import { ADataProvider } from '@katlux/providers/services/DataProvider/ADataProvider.ts'
 
 interface Props {
@@ -26,7 +26,7 @@ const {
 	goToLast
 } = useUIPaginationLogic(props as KPaginationProps)
 
-const templateComponent = useTemplateComponent('KPagination', KPaginationDefault)
+const presetComponent = usePresetComponent('KPagination', KPaginationDefault)
 
 const templateProps = computed(() => ({
 	dp,
@@ -46,5 +46,5 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps")
+component(:is="presetComponent" v-bind="templateProps")
 </template>

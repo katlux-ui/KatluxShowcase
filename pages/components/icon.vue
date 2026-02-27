@@ -11,7 +11,7 @@
 
 <script lang="ts" setup>
 	import _UIIcon from '@katlux/toolkit/components/KIcon/KIcon.global.vue'
-	// Register KIcon for use in the template
+	// Register KIcon for use in the preset
 </script>
 
 <style lang="scss">

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useUITextboxLogic, KTextboxDefaultProps, type KTextboxProps, type KTextboxEmits } from './KTextbox.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KTextboxDefault from '@katlux/toolkit/templates/default/components/KTextbox/KTextbox.vue'
+import KTextboxDefault from '@katlux/toolkit/presets/default/components/KTextbox/KTextbox.vue'
 
 const props = defineProps(KTextboxDefaultProps)
 const emit = defineEmits<KTextboxEmits>()
@@ -10,10 +10,10 @@ const emit = defineEmits<KTextboxEmits>()
 // Use the logic composable
 const { text, showClearIcon, clear } = useUITextboxLogic(props as KTextboxProps, emit)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KTextbox', KTextboxDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KTextbox', KTextboxDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	text: text.value,
 	showClearIcon: showClearIcon.value,
@@ -23,5 +23,5 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps" @update:text="text = $event")
+component(:is="presetComponent" v-bind="templateProps" @update:text="text = $event")
 </template>

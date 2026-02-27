@@ -1,11 +1,11 @@
 <template lang="pug">
 	KModal(ref="editModalRef")
-		template(#header) Edit Data
-		template(#content)
+		preset(#header) Edit Data
+		preset(#content)
 			KGrid(direction="column" align="stretch")
 				KTextbox(v-model="form.name" placeholder="Name")
 				KTextbox(v-model="form.email" placeholder="Email")
-		template(#footer)
+		preset(#footer)
 			KGrid(justify="space-between")
 				KButton(type="secondary" @click="editModalRef.closeModal()") Cancel
 				KButton(type="primary" @click="save(form)") Save

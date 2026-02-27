@@ -4,45 +4,45 @@ header.app-header
 		KGrid(align="center" gap="10px").header-navigation
 			NuxtLink.header-link(to="/" :class="{ active: isCurrentSection('home') }") Home
 			NuxtLink.header-link(to="/components" :class="{ active: isCurrentSection('components') }") Components
-			NuxtLink.header-link(to="/templating" :class="{ active: isCurrentSection('templating') }") Templating
+			NuxtLink.header-link(to="/presetting" :class="{ active: isCurrentSection('presetting') }") Presetting
 			NuxtLink.header-link(to="/providers" :class="{ active: isCurrentSection('providers') }") Providers
 			NuxtLink.header-link(to="/internationalization" :class="{ active: isCurrentSection('internationalization') }") Internationalization
 			NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
 			NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
-		KCombobox(v-model="activeTemplate" :dataProvider="templateDP" labelField="name" closeOnSelect)
+		KCombobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
 </template>
 
 <script lang="ts" setup>
-import { useTemplateResolver } from '@katlux/toolkit/utils/TemplateResolver'
+import { usePresetResolver } from '@katlux/toolkit/utils/PresetResolver'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 const appConfig = useAppConfig()
-const templateList = appConfig.katluxToolkit.templateList
+const presetList = appConfig.katluxToolkit.presetList
 
 // Initialize as an object to match DataProvider items
-const activeTemplate = ref(templateList.find(t => t.value === appConfig.katluxToolkit.activeTemplate))
+const activePreset = ref(presetList.find(t => t.value === appConfig.katluxToolkit.activePreset))
 
-const templateDP = new CFlatClientDataProvider()
-templateDP.setData(templateList)
+const presetDP = new CFlatClientDataProvider()
+presetDP.setData(presetList)
 
-const resolver = useTemplateResolver()
+const resolver = usePresetResolver()
 
 // Use cookie for persistence (SSR compatible)
 // This works on both server and client, preventing hydration mismatch
-const templateCookie = useCookie('katlux-active-template', {
+const presetCookie = useCookie('katlux-active-preset', {
 	maxAge: 60 * 60 * 24 * 365, // 1 year
 	path: '/'
 })
 
-// Sync cookie with active template state
-watch(activeTemplate, (newVal) => {
+// Sync cookie with active preset state
+watch(activePreset, (newVal) => {
 	if (newVal && typeof newVal === 'object') {
-		const templateName = newVal.value as string
+		const presetName = newVal.value as string
 		// Only update if it's actually different to avoid redundant triggers
-		if (appConfig.katluxToolkit.activeTemplate !== templateName) {
-			appConfig.katluxToolkit.activeTemplate = templateName
-			resolver.setActiveTemplate(templateName)
-			templateCookie.value = templateName
+		if (appConfig.katluxToolkit.activePreset !== presetName) {
+			appConfig.katluxToolkit.activePreset = presetName
+			resolver.setActivePreset(presetName)
+			presetCookie.value = presetName
 		}
 	}
 })

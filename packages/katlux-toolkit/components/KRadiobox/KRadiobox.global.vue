@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUIRadioboxLogic, KRadioboxDefaultProps, type KRadioboxProps } from './KRadiobox.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KRadioboxDefault from '@katlux/toolkit/templates/default/components/KRadiobox/KRadiobox.vue'
+import KRadioboxDefault from '@katlux/toolkit/presets/default/components/KRadiobox/KRadiobox.vue'
 
 const props = defineProps(KRadioboxDefaultProps)
 const model = defineModel()
@@ -10,10 +10,10 @@ const model = defineModel()
 // Use the logic composable
 const logic = useUIRadioboxLogic(props as KRadioboxProps, model)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KRadiobox', KRadioboxDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KRadiobox', KRadioboxDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	model: model.value,
 	label: props.label,
@@ -23,7 +23,7 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps" v-model="model")
+component(:is="presetComponent" v-bind="templateProps" v-model="model")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

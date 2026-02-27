@@ -1,6 +1,6 @@
 <template lang="pug">
 KPanel
-	template(#header) Range Slider
+	preset(#header) Range Slider
 	KGrid(direction="column")
 		.example
 			KRangeSlider(v-model:minValue="range1Min" v-model:maxValue="range1Max")

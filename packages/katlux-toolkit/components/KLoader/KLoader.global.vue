@@ -1,14 +1,14 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useUILoaderLogic, KLoaderDefaultProps, type KLoaderProps } from './KLoader.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KLoaderDefault from '@katlux/toolkit/templates/default/components/KLoader/KLoader.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KLoaderDefault from '@katlux/toolkit/presets/default/components/KLoader/KLoader.vue'
 
 const props = defineProps(KLoaderDefaultProps)
 
 const { loaderClasses } = useUILoaderLogic(props as KLoaderProps)
 
-const templateComponent = useTemplateComponent('KLoader', KLoaderDefault)
+const presetComponent = usePresetComponent('KLoader', KLoaderDefault)
 
 const templateProps = computed(() => ({
 	loading: props.loading,
@@ -21,7 +21,7 @@ const templateProps = computed(() => ({
 
 <template lang="pug">
 component(
-	:is="templateComponent" 
+	:is="presetComponent" 
 	v-bind="templateProps"
 )
 </template>

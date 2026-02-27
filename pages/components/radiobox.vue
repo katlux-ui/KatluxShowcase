@@ -1,6 +1,6 @@
 <template lang="pug">
 KPanel
-	template(#header) Radiobox
+	preset(#header) Radiobox
 	KGrid(direction="column")
 		KRadiobox(v-model="radioModel" value="radio1") radio1
 		KRadiobox(v-model="radioModel" value="radio2") radio2

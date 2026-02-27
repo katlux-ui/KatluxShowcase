@@ -1,14 +1,14 @@
 <template lang="pug">
 KPanel
-	template(#header)
+	preset(#header)
 		span Data Iterator
 	
 	KGrid(direction="column" gap="10px" align="stretch")
 		KTextbox(v-model="search" showClear)
 		KDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
-			template(#row="{ row }")
+			preset(#row="{ row }")
 				KPanel
-					template(#header)
+					preset(#header)
 						span {{ row.name }}
 					KGrid(justify="space-between")
 						KGrid

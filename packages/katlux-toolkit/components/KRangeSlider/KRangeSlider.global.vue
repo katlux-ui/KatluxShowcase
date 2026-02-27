@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useUIRangeSliderLogic, KRangeSliderDefaultProps, type KRangeSliderProps } from './KRangeSlider.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KRangeSliderDefault from '@katlux/toolkit/templates/default/components/KRangeSlider/KRangeSlider.vue'
+import KRangeSliderDefault from '@katlux/toolkit/presets/default/components/KRangeSlider/KRangeSlider.vue'
 
 const props = defineProps(KRangeSliderDefaultProps)
 const minModel = defineModel('minValue')
@@ -20,10 +20,10 @@ const {
 	maxPercent 
 } = useUIRangeSliderLogic(props as KRangeSliderProps, minModel, maxModel)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KRangeSlider', KRangeSliderDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KRangeSlider', KRangeSliderDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	rangeMin: rangeMin.value,
 	rangeMax: rangeMax.value,
@@ -37,7 +37,7 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps" @update:minValue="minModel = $event" @update:maxValue="maxModel = $event")
+component(:is="presetComponent" v-bind="templateProps" @update:minValue="minModel = $event" @update:maxValue="maxModel = $event")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

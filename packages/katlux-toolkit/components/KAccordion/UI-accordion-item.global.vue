@@ -1,14 +1,14 @@
 <script lang="ts" setup>
 import { useUIAccordionItemLogic, KAccordionItemDefaultProps, type KAccordionItemProps } from './KAccordionItem.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KAccordionItemDefault from '@katlux/toolkit/templates/default/components/KAccordion/KAccordionItem.vue'
+import KAccordionItemDefault from '@katlux/toolkit/presets/default/components/KAccordion/KAccordionItem.vue'
 
 const props = defineProps(KAccordionItemDefaultProps)
 
 const { isOpen, toggleAccordion } = useUIAccordionItemLogic(props as KAccordionItemProps)
 
-const templateComponent = useTemplateComponent('KAccordionItem', KAccordionItemDefault)
+const presetComponent = usePresetComponent('KAccordionItem', KAccordionItemDefault)
 
 const templateProps = computed(() => ({
 	title: props.title,
@@ -18,7 +18,7 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps")
+component(:is="presetComponent" v-bind="templateProps")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

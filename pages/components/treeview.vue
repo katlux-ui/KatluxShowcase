@@ -2,7 +2,7 @@
 KGrid(:flex-child="true")
 	//- Example 1: API Tree Client Provider
 	KPanel
-		template(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
+		preset(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
 		p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
 		KGrid.search-container(align="center")
 			KTextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
@@ -28,25 +28,25 @@ KGrid(:flex-child="true")
 
 		//- Shared Create/Edit Modal
 		KModal(:opened="modalOpen" @close="closeModal")
-			template(#header)
+			preset(#header)
 				div(v-if="modalMode === 'create'") Create Item
 				div(v-else) Edit Item
-			template(#content)
+			preset(#content)
 				KGrid(direction="column")
 					KTextbox(v-model="formData.name" label="Name" placeholder="Item Name")
 					KGrid(style="--grid-gap: 10px")
 						KRadiobox(v-model="formData.type" value="folder") Folder
 						KRadiobox(v-model="formData.type" value="file") File
 						KRadiobox(v-model="formData.type" value="image") Image
-			template(#footer)
+			preset(#footer)
 				KGrid(columns="2" gap="10px")
 					KButton(@click="closeModal" variant="secondary") Cancel
 					KButton(@click="saveItem" variant="primary") Save
 
 		//- Move Item Modal
 		KModal(:opened="moveModalOpen" @close="closeMoveModal")
-			template(#header) Move Item
-			template(#content)
+			preset(#header) Move Item
+			preset(#content)
 				KGrid(direction="column" gap="10px")
 					p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
 					KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
@@ -56,12 +56,12 @@ KGrid(:flex-child="true")
 						:treeColumnIndex="0"
 						:rowActions="_moveRowActions"
 					)
-			template(#footer)
+			preset(#footer)
 				KGrid(columns="1")
 					KButton(@click="closeMoveModal" variant="secondary") Cancel
 
 	KPanel
-		template(#header) 2. CTreeClientDataProvider (Static Data)
+		preset(#header) 2. CTreeClientDataProvider (Static Data)
 		p.description Uses static data passed via setData(). Purely client-side tree processing.
 		KGrid.search-container(align="center")
 			KTextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
@@ -85,7 +85,7 @@ KGrid(:flex-child="true")
 
 	//- Example 3: API Tree Server Provider
 	KPanel
-		template(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
+		preset(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
 		p.description Server handles tree building, visibility, and pagination. Best for large datasets. Pagination: {{ _apiTreeServerProvider.paginateBy }}
 		KGrid.search-container(align="center")
 			KTextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)

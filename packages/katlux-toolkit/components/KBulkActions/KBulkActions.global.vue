@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUIBulkActionsLogic, KBulkActionsDefaultProps, type KBulkActionsProps } from './KBulkActions.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KBulkActionsDefault from '@katlux/toolkit/templates/default/components/KBulkActions/KBulkActions.vue'
+import KBulkActionsDefault from '@katlux/toolkit/presets/default/components/KBulkActions/KBulkActions.vue'
 import type { IUIDatatableAction, TDataRow } from '@katlux/providers/services/types.ts'
 
 interface Props {
@@ -14,7 +14,7 @@ const props = withDefaults(defineProps<Props>(), {})
 
 const { selected, dp, doAction } = useUIBulkActionsLogic(props as KBulkActionsProps)
 
-const templateComponent = useTemplateComponent('KBulkActions', KBulkActionsDefault)
+const presetComponent = usePresetComponent('KBulkActions', KBulkActionsDefault)
 
 const templateProps = computed(() => ({
 	bulkActions: props.bulkActions,
@@ -30,7 +30,7 @@ const updateSelected = (val: any) => { selected.value = val }
 
 <template lang="pug">
 component(
-	:is="templateComponent" 
+	:is="presetComponent" 
 	v-bind="templateProps"
 	@update:selected="updateSelected"
 )

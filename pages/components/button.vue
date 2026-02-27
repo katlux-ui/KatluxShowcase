@@ -3,7 +3,7 @@
 	
 	KGrid(direction="column")
 		KPanel
-			template(#header)
+			preset(#header)
 				h2 Large
 			KGrid
 				KButton(size="large") default
@@ -15,7 +15,7 @@
 				KButton(type="light" size="large") light
 				KButton(type="dark" size="large") dark
 		KPanel
-			template(#header)
+			preset(#header)
 				h2 Medium(default)
 			KGrid
 				KButton() default
@@ -27,7 +27,7 @@
 				KButton(type="light") light
 				KButton(type="dark") dark
 		KPanel
-			template(#header)
+			preset(#header)
 				h2 Small
 			KGrid
 				KButton() default
@@ -39,7 +39,7 @@
 				KButton(type="light" size="small") light
 				KButton(type="dark" size="small") dark
 		KPanel
-			template(#header)
+			preset(#header)
 				h2 disabled
 			KGrid
 				KButton(disabled) default
@@ -51,7 +51,7 @@
 				KButton(type="light" disabled) light
 				KButton(type="dark" disabled) dark
 		KPanel
-			template(#header)
+			preset(#header)
 				h2 loading
 			KGrid
 				KButton(loading) default

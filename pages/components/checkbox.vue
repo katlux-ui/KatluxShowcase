@@ -1,7 +1,7 @@
 <template lang="pug">
 
 KPanel
-	template(#header) Checkbox
+	preset(#header) Checkbox
 	KGrid(direction="column")
 		KCheckbox(v-model="checkbox1Checked") Checkbox1({{checkbox1Checked}})
 		KCheckbox(disabled) Checkbox1

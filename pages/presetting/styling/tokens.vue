@@ -1,7 +1,7 @@
 <template lang="pug">
-.template-docs
+.preset-docs
 	h1 Design Tokens
-	p This page lists all the standard CSS variables (Design Tokens) available in KatluxToolkit. These variables should be implemented in your template's `css-variables.scss` file.
+	p This page lists all the standard CSS variables (Design Tokens) available in KatluxToolkit. These variables should be implemented in your preset's `css-variables.scss` file.
 
 	.token-section(v-for="section in tokenSections" :key="section.title")
 		h2 {{ section.title }}
@@ -128,7 +128,7 @@ const tokenSections = [
 <style lang="scss" scoped>
 .token-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+	grid-preset-columns: repeat(auto-fill, minmax(300px, 1fr));
 	gap: 20px;
 	margin-top: 1rem;
 }

@@ -1,6 +1,6 @@
 <template lang="pug">
 KPanel
-	template(#header) Slider
+	preset(#header) Slider
 	KGrid(direction="column")
 		.example
 			h3 Basic Slider

@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUIHourSelectLogic, KHourSelectDefaultProps, type KHourSelectProps } from './KHourSelect.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KHourSelectDefault from '@katlux/toolkit/templates/default/components/KHourSelect/KHourSelect.vue'
+import KHourSelectDefault from '@katlux/toolkit/presets/default/components/KHourSelect/KHourSelect.vue'
 
 const props = defineProps(KHourSelectDefaultProps)
 const emit = defineEmits<{
@@ -16,10 +16,10 @@ const {
 	selectTime,
 } = useUIHourSelectLogic(props as KHourSelectProps)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KHourSelect', KHourSelectDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KHourSelect', KHourSelectDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	timeSlots: timeSlots.value,
 	selectedTime: selectedTime.value,
@@ -35,7 +35,7 @@ const handleSelectTime = (time: string) => {
 
 <template lang="pug">
 component(
-	:is="templateComponent" 
+	:is="presetComponent" 
 	v-bind="templateProps"
 )
 </template>

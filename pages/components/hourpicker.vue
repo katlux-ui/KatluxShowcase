@@ -1,7 +1,7 @@
 <template lang="pug">
 KGrid(direction="column")
 	KPanel
-		template(#header) Default Hour Picker
+		preset(#header) Default Hour Picker
 		p.description 30 minute steps, HH:mm format, full day range
 		KHourPicker(v-model="_time1" placeholder="Select time...")
 		.selected-value
@@ -9,7 +9,7 @@ KGrid(direction="column")
 			span {{ _time1 || 'None' }}
 	
 	KPanel
-		template(#header) 15 Minute Steps
+		preset(#header) 15 Minute Steps
 		p.description Steps of 15 minutes
 		KHourPicker(v-model="_time2" :step="15" placeholder="Select time (15m step)")
 		.selected-value
@@ -17,7 +17,7 @@ KGrid(direction="column")
 			span {{ _time2 || 'None' }}
 
 	KPanel
-		template(#header) 12-Hour Format (AM/PM)
+		preset(#header) 12-Hour Format (AM/PM)
 		p.description Using 'hh:mm A' format
 		KHourPicker(v-model="_time3" format="hh:mm A" placeholder="Select time (12h format)")
 		.selected-value
@@ -25,7 +25,7 @@ KGrid(direction="column")
 			span {{ _time3 || 'None' }}
 
 	KPanel
-		template(#header) Business Hours Only
+		preset(#header) Business Hours Only
 		p.description 09:00 to 18:00
 		KHourPicker(v-model="_time4" startHour="09:00" endHour="18:00" :step="60" placeholder="Select business hour")
 		.selected-value
@@ -33,7 +33,7 @@ KGrid(direction="column")
 			span {{ _time4 || 'None' }}
 
 	KPanel
-		template(#header) Disabled State
+		preset(#header) Disabled State
 		KHourPicker(v-model="_time5" disabled placeholder="Disabled picker")
 </template>
 

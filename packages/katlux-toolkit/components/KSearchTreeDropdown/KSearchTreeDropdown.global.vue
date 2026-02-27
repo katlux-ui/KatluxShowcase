@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KSearchTreeDropdownDefault from '@katlux/toolkit/templates/default/components/KSearchTreeDropdown/KSearchTreeDropdown.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KSearchTreeDropdownDefault from '@katlux/toolkit/presets/default/components/KSearchTreeDropdown/KSearchTreeDropdown.vue'
 
-const templateComponent = useTemplateComponent('KSearchTreeDropdown', KSearchTreeDropdownDefault)
+const presetComponent = usePresetComponent('KSearchTreeDropdown', KSearchTreeDropdownDefault)
 </script>
 
 <template lang="pug">
-component(:is="templateComponent")
+component(:is="presetComponent")
 </template>

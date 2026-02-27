@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KContextMenuDefault from '@katlux/toolkit/templates/default/components/KContextMenu/KContextMenu.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KContextMenuDefault from '@katlux/toolkit/presets/default/components/KContextMenu/KContextMenu.vue'
 
-const templateComponent = useTemplateComponent('KContextMenu', KContextMenuDefault)
+const presetComponent = usePresetComponent('KContextMenu', KContextMenuDefault)
 </script>
 
 <template lang="pug">
-component(:is="templateComponent")
+component(:is="presetComponent")
 </template>

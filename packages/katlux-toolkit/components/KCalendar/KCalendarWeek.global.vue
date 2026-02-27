@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KCalendarWeekDefault from '@katlux/toolkit/templates/default/components/KCalendar/KCalendarWeek.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KCalendarWeekDefault from '@katlux/toolkit/presets/default/components/KCalendar/KCalendarWeek.vue'
 
-const templateComponent = useTemplateComponent('KCalendarWeek', KCalendarWeekDefault)
+const presetComponent = usePresetComponent('KCalendarWeek', KCalendarWeekDefault)
 </script>
 
 <template lang="pug">
-component(:is="templateComponent")
+component(:is="presetComponent")
 </template>

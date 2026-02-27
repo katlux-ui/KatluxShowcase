@@ -1,11 +1,11 @@
 export default defineAppConfig({
 	katluxToolkit: {
-		// Active template name - can be changed at runtime
-		// Options: 'default', 'modern', or your custom template name
-		templateList: [
+		// Active preset name - can be changed at runtime
+		// Options: 'default', 'modern', or your custom preset name
+		presetList: [
 			{ name: 'Default', value: 'default' },
 			{ name: 'Modern', value: 'modern' }
 		],
-		activeTemplate: 'default',
+		activePreset: 'default',
 	},
 })

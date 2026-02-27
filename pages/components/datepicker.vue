@@ -1,6 +1,6 @@
 <template lang="pug">
 	KPanel
-		template(#header) KDatePicker
+		preset(#header) KDatePicker
 		KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
 
 </template>

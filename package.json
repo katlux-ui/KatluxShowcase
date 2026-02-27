@@ -16,7 +16,7 @@
 	},
 	"dependencies": {
 		"@katlux/providers": "*",
-		"@katlux/template-modern": "*",
+		"@katlux/preset-modern": "*",
 		"@katlux/toolkit": "*",
 		"@nuxt/eslint": "^1.4.1",
 		"@nuxt/fonts": "^0.11.4",

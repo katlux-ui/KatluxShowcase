@@ -3,7 +3,7 @@
 	
 	KGrid(direction="column")
 		KPanel
-			template(#header)
+			preset(#header)
 				| Overlay
 			KGrid(direction="column")
 				KGrid(justify="flex-end")
@@ -16,13 +16,13 @@
 					p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
 		
 		KPanel
-			template(#header)
+			preset(#header)
 				| Inline (Default)
 			KGrid
 				KLoader(loading)
 		
 		KPanel
-			template(#header)
+			preset(#header)
 				| Custom Size
 			KGrid
 				KLoader(loading size="large")

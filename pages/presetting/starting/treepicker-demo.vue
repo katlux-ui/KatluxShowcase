@@ -38,10 +38,10 @@ KPanel(padding="20px")
 import { ref, onMounted } from 'vue'
 import { CAPITreeClientDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
 import { CFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CFlatClientDataProvider.ts'
-import KTreePicker from '@katlux/toolkit/templates/default/components/KTreePicker/KTreePicker.vue'
-import KCombobox from '@katlux/toolkit/templates/default/components/KCombobox/KCombobox.vue'
-import KPanel from '@katlux/toolkit/templates/default/components/KPanel/KPanel.vue'
-import KGrid from '@katlux/toolkit/templates/default/components/KGrid/KGrid.vue'
+import KTreePicker from '@katlux/toolkit/presets/default/components/KTreePicker/KTreePicker.vue'
+import KCombobox from '@katlux/toolkit/presets/default/components/KCombobox/KCombobox.vue'
+import KPanel from '@katlux/toolkit/presets/default/components/KPanel/KPanel.vue'
+import KGrid from '@katlux/toolkit/presets/default/components/KGrid/KGrid.vue'
 
 // Tree Picker Data
 const selectedNode = ref(null)

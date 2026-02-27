@@ -21,6 +21,6 @@ export default defineNuxtModule({
 
 		// 3. Register plugins
 		addPlugin(resolve('./plugins/registerDirectives.ts'))
-		addPlugin(resolve('./plugins/TemplatePlugin.ts'))
+		addPlugin(resolve('./plugins/PresetPlugin.ts'))
 	}
 })

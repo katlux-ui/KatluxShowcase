@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUICalendarLogic, KCalendarDefaultProps, type KCalendarProps, type KCalendarEmits } from './KCalendar.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KCalendarDefault from '@katlux/toolkit/templates/default/components/KCalendar/KCalendar.vue'
+import KCalendarDefault from '@katlux/toolkit/presets/default/components/KCalendar/KCalendar.vue'
 
 const props = defineProps(KCalendarDefaultProps)
 const emit = defineEmits<KCalendarEmits>()
@@ -20,7 +20,7 @@ const {
 	dayClicked
 } = useUICalendarLogic(props as KCalendarProps, emit)
 
-const templateComponent = useTemplateComponent('KCalendar', KCalendarDefault)
+const presetComponent = usePresetComponent('KCalendar', KCalendarDefault)
 
 const templateProps = computed(() => ({
 	view: props.view,
@@ -39,5 +39,5 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps")
+component(:is="presetComponent" v-bind="templateProps")
 </template>

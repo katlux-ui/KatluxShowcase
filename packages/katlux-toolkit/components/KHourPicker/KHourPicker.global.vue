@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useUIHourPickerLogic, KHourPickerDefaultProps, type KHourPickerProps } from './KHourPicker.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KHourPickerDefault from '@katlux/toolkit/templates/default/components/KHourPicker/KHourPicker.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KHourPickerDefault from '@katlux/toolkit/presets/default/components/KHourPicker/KHourPicker.vue'
 
 const props = defineProps(KHourPickerDefaultProps)
 const emit = defineEmits<{
@@ -17,7 +17,7 @@ const {
 	onTimeSelect
 } = useUIHourPickerLogic(props as KHourPickerProps, emit as any)
 
-const templateComponent = useTemplateComponent('KHourPicker', KHourPickerDefault)
+const presetComponent = usePresetComponent('KHourPicker', KHourPickerDefault)
 
 const templateProps = computed(() => ({
 	modelValue: inputValue.value,
@@ -40,7 +40,7 @@ const handleUpdateIsOpen = (val: boolean) => {
 
 <template lang="pug">
 component(
-	:is="templateComponent" 
+	:is="presetComponent" 
 	v-bind="templateProps"
 	@update:isOpen="handleUpdateIsOpen"
 )

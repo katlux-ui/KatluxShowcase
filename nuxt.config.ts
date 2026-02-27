@@ -22,7 +22,7 @@ export default defineNuxtConfig({
 	devtools: { enabled: true },
 	modules: [
 		'@katlux/toolkit',
-		'@katlux/template-modern',
+		'@katlux/preset-modern',
 		'@nuxt/eslint',
 		'@nuxt/fonts',
 		'@nuxt/icon',

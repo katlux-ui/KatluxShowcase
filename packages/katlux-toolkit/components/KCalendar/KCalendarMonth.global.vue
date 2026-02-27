@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUICalendarMonthLogic, KCalendarMonthDefaultProps, type KCalendarMonthProps, type KCalendarMonthEmits } from './KCalendarMonth.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KCalendarMonthDefault from '@katlux/toolkit/templates/default/components/KCalendar/KCalendarMonth.vue'
+import KCalendarMonthDefault from '@katlux/toolkit/presets/default/components/KCalendar/KCalendarMonth.vue'
 
 const props = defineProps(KCalendarMonthDefaultProps)
 const emit = defineEmits<KCalendarMonthEmits>()
@@ -17,7 +17,7 @@ const {
 	getCalendarDaysData
 } = useUICalendarMonthLogic(props as KCalendarMonthProps, emit)
 
-const templateComponent = useTemplateComponent('KCalendarMonth', KCalendarMonthDefault)
+const presetComponent = usePresetComponent('KCalendarMonth', KCalendarMonthDefault)
 
 const templateProps = computed(() => ({
 	month: props.month,
@@ -33,5 +33,5 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps")
+component(:is="presetComponent" v-bind="templateProps")
 </template>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useUICheckboxLogic, KCheckboxDefaultProps, type KCheckboxProps } from './KCheckbox.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KCheckboxDefault from '@katlux/toolkit/templates/default/components/KCheckbox/KCheckbox.vue'
+import KCheckboxDefault from '@katlux/toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 
 const props = defineProps(KCheckboxDefaultProps)
 const model = defineModel()
@@ -10,10 +10,10 @@ const model = defineModel()
 // Use the logic composable
 const { isDisabled, checkboxValue } = useUICheckboxLogic(props as KCheckboxProps, model)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KCheckbox', KCheckboxDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KCheckbox', KCheckboxDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	model: model.value,
 	checkboxValue: checkboxValue.value,
@@ -22,7 +22,7 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps" @update:model="model = $event")
+component(:is="presetComponent" v-bind="templateProps" @update:model="model = $event")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

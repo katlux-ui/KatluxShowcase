@@ -1,22 +1,22 @@
 <template lang="pug">
-.template-docs
+.preset-docs
 	h1 Styling and Theming
-	p KatluxToolkit uses CSS Custom Properties (CSS variables) for modern, dynamic theming. This allows you to switch templates at runtime without reloading the page.
+	p KatluxToolkit uses CSS Custom Properties (CSS variables) for modern, dynamic theming. This allows you to switch presets at runtime without reloading the page.
 
 	h2 1. How Variables Work
-	p Variables are defined in `assets/scss/css-variables.scss` within each template folder. They are scoped using a `data-template` attribute on the root element.
+	p Variables are defined in `assets/scss/css-variables.scss` within each preset folder. They are scoped using a `data-preset` attribute on the root element.
 
 	pre
 		code.language-scss
-			| // templates/modern/assets/scss/css-variables.scss
-			| [data-template="modern"] {
+			| // presets/modern/assets/scss/css-variables.scss
+			| [data-preset="modern"] {
 			|   --primary-500: #8b5cf6;
 			|   --background-color: #ffffff;
 			|   // ... other tokens
 			| }
 
 	h2 2. Writing Variables
-	p When creating styles for your components, always use the `var(--variable-name)` syntax instead of hardcoded colors or SCSS variables. This ensures your component automatically adapts when the template changes.
+	p When creating styles for your components, always use the `var(--variable-name)` syntax instead of hardcoded colors or SCSS variables. This ensures your component automatically adapts when the preset changes.
 
 	pre
 		code.language-scss
@@ -26,13 +26,13 @@
 			| }
 
 	h2 3. Overwriting Variables
-	p You can overwrite existing variables in your template's `css-variables.scss` or even at the component level for specific overrides.
+	p You can overwrite existing variables in your preset's `css-variables.scss` or even at the component level for specific overrides.
 
-	h3 Template Level Override
-	p If you want to change the primary color for the entire `modern` template:
+	h3 Preset Level Override
+	p If you want to change the primary color for the entire `modern` preset:
 	pre
 		code.language-scss
-			| [data-template="modern"] {
+			| [data-preset="modern"] {
 			|   --primary-500: #ff00ea; // New vibrant pink
 			| }
 
@@ -63,7 +63,7 @@
 	.note
 		p
 			strong Pro Tip: 
-			| Check `packages/katlux-toolkit/templates/default/assets/scss/css-variables.scss` for the full list of available tokens that you can override in your custom templates.
+			| Check `packages/katlux-toolkit/presets/default/assets/scss/css-variables.scss` for the full list of available tokens that you can override in your custom presets.
 </template>
 
 <script lang="ts" setup>

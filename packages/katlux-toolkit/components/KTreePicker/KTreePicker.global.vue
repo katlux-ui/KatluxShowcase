@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { KTreePickerDefaultProps, type KTreePickerProps, useUITreePickerLogic } from './KTreePicker.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KTreePickerDefault from '../../templates/default/components/KTreePicker/KTreePicker.vue'
+import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTreePicker.vue'
 
 const props = defineProps(KTreePickerDefaultProps)
 const emit = defineEmits<{
@@ -24,10 +24,10 @@ const {
 	loading
 } = useUITreePickerLogic(props as KTreePickerProps, emit)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KTreePicker', KTreePickerDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KTreePicker', KTreePickerDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	// KTreePicker specific
 	modelValue: props.modelValue,
@@ -69,7 +69,7 @@ function updateSearchText(val: string) {
 
 <template lang="pug">
 component(
-	:is="templateComponent" 
+	:is="presetComponent" 
 	v-bind="templateProps"
 	@update:modelValue="onUpdateModelValue"
 	@change="onChange"

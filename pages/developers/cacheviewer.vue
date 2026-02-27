@@ -1,13 +1,13 @@
 <template lang="pug">
 KGrid(:flex-child="true")
 	KPanel
-		template(#header)
+		preset(#header)
 			span Application Cache Viewer
 		KDatatable(:dataProvider="dataProvider" :visibleFields="['key', 'type', 'strategy', 'lifetime']" :rowActions="rowActions")
 	KModal(ref="modalRef")
-		template(#header)
+		preset(#header)
 			span Cache Data
-		template(#content)
+		preset(#content)
 			KGrid
 				div
 					span {{ selectedRow?.key }}
@@ -15,7 +15,7 @@ KGrid(:flex-child="true")
 					span {{ selectedRow?.strategy }}
 					span {{ selectedRow?.lifetime }}
 				p {{ selectedRow?.data }}
-		template(#footer)
+		preset(#footer)
 			KButton(type="success" @click="modalRef?.closeModal()") Close
 </template>
 

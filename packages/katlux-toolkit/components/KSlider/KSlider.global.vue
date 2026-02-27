@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useUISliderLogic, KSliderDefaultProps, type KSliderProps } from './KSlider.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KSliderDefault from '@katlux/toolkit/templates/default/components/KSlider/KSlider.vue'
+import KSliderDefault from '@katlux/toolkit/presets/default/components/KSlider/KSlider.vue'
 
 const props = defineProps(KSliderDefaultProps)
 const valueModel = defineModel('value')
@@ -17,10 +17,10 @@ const {
 	valuePercent 
 } = useUISliderLogic(props as KSliderProps, valueModel)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KSlider', KSliderDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KSlider', KSliderDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	rangeMin: rangeMin.value,
 	rangeMax: rangeMax.value,
@@ -32,7 +32,7 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps" @update:value="valueModel = $event")
+component(:is="presetComponent" v-bind="templateProps" @update:value="valueModel = $event")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

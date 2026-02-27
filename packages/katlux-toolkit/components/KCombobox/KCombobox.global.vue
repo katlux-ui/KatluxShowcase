@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useKComboboxLogic, KComboboxDefaultProps, type KComboboxProps, type KComboboxEmits } from './KCombobox.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KComboboxDefault from '@katlux/toolkit/templates/default/components/KCombobox/KCombobox.vue'
+import KComboboxDefault from '@katlux/toolkit/presets/default/components/KCombobox/KCombobox.vue'
 
 const props = defineProps(KComboboxDefaultProps)
 const emit = defineEmits<KComboboxEmits>()
@@ -21,10 +21,10 @@ const {
 	loading
 } = useKComboboxLogic(props as KComboboxProps, emit)
 
-// Dynamically load the template component
-const templateComponent = useTemplateComponent('KCombobox', KComboboxDefault)
+// Dynamically load the preset component
+const presetComponent = usePresetComponent('KCombobox', KComboboxDefault)
 
-// Prepare props to pass to template component
+// Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	disabled: props.disabled,
 	isOptionsOpen: isOptionsOpen.value,
@@ -47,5 +47,5 @@ function updateSearchText(val: string) {
 </script>
 
 <template lang="pug">
-component(:is="templateComponent" v-bind="templateProps" @update:searchtext="updateSearchText")
+component(:is="presetComponent" v-bind="templateProps" @update:searchtext="updateSearchText")
 </template>

@@ -1,6 +1,6 @@
 <template lang="pug">
-.page-developers-templates
-	h1 Katlux Templates
+.page-developers-presets
+	h1 Katlux Presets
 	p Repository URLs and more information will be shared here later.
 </template>
 

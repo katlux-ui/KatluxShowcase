@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useUIDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps } from './KDataIterator.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
+import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KDataIteratorDefault from '@katlux/toolkit/templates/default/components/KDataIterator/KDataIterator.vue'
+import KDataIteratorDefault from '@katlux/toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
 import { ADataProvider } from '@katlux/providers/services/DataProvider/ADataProvider.ts'
 import type { IUIDatatableAction } from '@katlux/providers/services/types.ts'
 
@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { selectedRows, selectAll } = useUIDataIteratorLogic(props as KDataIteratorProps)
 
-const templateComponent = useTemplateComponent('KDataIterator', KDataIteratorDefault)
+const presetComponent = usePresetComponent('KDataIterator', KDataIteratorDefault)
 
 const templateProps = computed(() => ({
 	dataProvider: props.dataProvider,
@@ -37,7 +37,7 @@ const updateSelectAll = (val: boolean) => { selectAll.value = val }
 
 <template lang="pug">
 component(
-	:is="templateComponent" 
+	:is="presetComponent" 
 	v-bind="templateProps"
 	@update:selectedRows="updateSelectedRows"
 	@update:selectAll="updateSelectAll"

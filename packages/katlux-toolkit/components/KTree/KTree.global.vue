@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useUITreeLogic, KTreeDefaultProps, type KTreeProps } from './KTree.logic'
-import { useTemplateComponent } from '../../composables/useTemplateComponent'
-import KTreeDefault from '@katlux/toolkit/templates/default/components/KTree/KTree.vue'
+import { usePresetComponent } from '../../composables/usePresetComponent'
+import KTreeDefault from '@katlux/toolkit/presets/default/components/KTree/KTree.vue'
 
 const props = defineProps(KTreeDefaultProps)
 
@@ -12,7 +12,7 @@ const {
 	toggleNode
 } = useUITreeLogic(props as KTreeProps)
 
-const templateComponent = useTemplateComponent('KTree', KTreeDefault)
+const presetComponent = usePresetComponent('KTree', KTreeDefault)
 
 const templateProps = computed(() => ({
 	visibleRows: visibleRows.value,
@@ -32,7 +32,7 @@ const templateProps = computed(() => ({
 
 <template lang="pug">
 component(
-	:is="templateComponent" 
+	:is="presetComponent" 
 	v-bind="templateProps"
 )
 	// Passes slots from parent to template (for custom node content)
