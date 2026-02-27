@@ -1,0 +1,3 @@
+@forward "@katlux/toolkit/presets/default/assets/scss/index";
+// Include modern preset assets so they're available when preset switches
+@use "@katlux/preset-modern/assets/scss/index";
