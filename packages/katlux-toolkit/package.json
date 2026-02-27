@@ -5,6 +5,7 @@
 	"types": "./module.ts",
 	"exports": {
 		".": "./module.ts",
+		"./utils/*": "./utils/*.ts",
 		"./*": "./*"
 	},
 	"dependencies": {
