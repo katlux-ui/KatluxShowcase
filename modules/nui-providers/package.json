@@ -1,7 +1,0 @@
-{
-	"name": "@nui/providers",
-	"version": "0.1.0",
-	"main": "./services/index.ts",
-	"types": "./services/index.ts",
-	"dependencies": {}
-}

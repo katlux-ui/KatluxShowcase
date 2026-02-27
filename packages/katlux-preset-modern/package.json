@@ -1,0 +1,14 @@
+{
+	"name": "@katlux/preset-modern",
+	"version": "0.1.0",
+	"main": "./module.ts",
+	"types": "./module.ts",
+	"exports": {
+		".": "./module.ts",
+		"./*": "./*"
+	},
+	"dependencies": {
+		"@katlux/toolkit": "*",
+		"@nuxt/kit": "^3.20.1"
+	}
+}

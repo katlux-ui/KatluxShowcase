@@ -1,0 +1,290 @@
+{
+	"home": [
+		{
+			"label": "Introduction",
+			"path": "/home/introduction"
+		},
+		{
+			"label": "Install",
+			"path": "/home/install"
+		},
+		{
+			"label": "Getting Started",
+			"path": "/home/getting-started"
+		},
+		{
+			"label": "Example",
+			"path": "/home/example"
+		}
+	],
+	"components": [
+		{
+			"title": "Form Elements",
+			"items": [
+				{
+					"label": "Button",
+					"path": "/components/button"
+				},
+				{
+					"label": "Checkbox",
+					"path": "/components/checkbox"
+				},
+				{
+					"label": "Radiobox",
+					"path": "/components/radiobox"
+				},
+				{
+					"label": "Textbox",
+					"path": "/components/textbox"
+				},
+				{
+					"label": "Textarea",
+					"path": "/components/textarea"
+				},
+				{
+					"label": "Combobox",
+					"path": "/components/combobox"
+				},
+				{
+					"label": "RangeSlider",
+					"path": "/components/rangeslider"
+				},
+				{
+					"label": "Slider",
+					"path": "/components/slider"
+				},
+				{
+					"label": "MaskTextbox",
+					"path": "/components/masktextbox"
+				},
+				{
+					"label": "TreePicker",
+					"path": "/components/treepicker"
+				},
+				{
+					"label": "DatePicker",
+					"path": "/components/datepicker"
+				},
+				{
+					"label": "DateTimePicker",
+					"path": "/components/datetimepicker"
+				},
+				{
+					"label": "HourSelect",
+					"path": "/components/hourselect"
+				},
+				{
+					"label": "HourPicker",
+					"path": "/components/hourpicker"
+				}
+			]
+		},
+		{
+			"title": "Presentation",
+			"items": [
+				{
+					"label": "Calendar",
+					"path": "/components/calendar"
+				},
+				{
+					"label": "Modal",
+					"path": "/components/modal"
+				},
+				{
+					"label": "Datatable",
+					"path": "/components/datatable"
+				},
+				{
+					"label": "DataIterator",
+					"path": "/components/dataIterator"
+				},
+				{
+					"label": "Tabs",
+					"path": "/components/tabs"
+				},
+				{
+					"label": "Panel",
+					"path": "/components/panel"
+				},
+				{
+					"label": "Dropdown",
+					"path": "/components/dropdown"
+				},
+				{
+					"label": "Loader",
+					"path": "/components/loader"
+				},
+				{
+					"label": "Grid",
+					"path": "/components/grid"
+				},
+				{
+					"label": "Accordion",
+					"path": "/components/accordion"
+				},
+				{
+					"label": "Alert",
+					"path": "/components/alert"
+				},
+				{
+					"label": "TreeView",
+					"path": "/components/treeview"
+				},
+				{
+					"label": "Tree",
+					"path": "/components/tree"
+				}
+			]
+		},
+		{
+			"title": "Others",
+			"items": [
+				{
+					"label": "ContextMenu",
+					"path": "/components/contextmenu"
+				},
+				{
+					"label": "Icon",
+					"path": "/components/icon"
+				},
+				{
+					"label": "Tooltip",
+					"path": "/components/tooltip"
+				}
+			]
+		},
+		{
+			"title": "Directives",
+			"items": [
+				{
+					"label": "Validation",
+					"path": "/directives/validation"
+				},
+				{
+					"label": "Click Outside",
+					"path": "/directives/click-outside"
+				}
+			]
+		}
+	],
+	"providers": [
+		{
+			"title": "Cache Providers",
+			"items": [
+				{
+					"label": "Application Cache",
+					"path": "/providers/cache/application"
+				},
+				{
+					"label": "Session Cache",
+					"path": "/providers/cache/session"
+				},
+				{
+					"label": "Memory Cache",
+					"path": "/providers/cache/memory"
+				},
+				{
+					"label": "LocalStorage Cache",
+					"path": "/providers/cache/localstorage"
+				},
+				{
+					"label": "IndexedDB Cache",
+					"path": "/providers/cache/indexeddb"
+				},
+				{
+					"label": "Cookie Cache",
+					"path": "/providers/cache/cookie"
+				}
+			]
+		},
+		{
+			"title": "Data Providers",
+			"items": [
+				{
+					"label": "API ClientSide DataProvider",
+					"path": "/providers/data/api-client-side"
+				},
+				{
+					"label": "API ServerSide DataProvider",
+					"path": "/providers/data/api-server-side"
+				},
+				{
+					"label": "ClientSide DataProvider",
+					"path": "/providers/data/client-side"
+				},
+				{
+					"label": "ServerSide DataProvider",
+					"path": "/providers/data/server-side"
+				}
+			]
+		},
+		{
+			"title": "Request Providers",
+			"items": [
+				{
+					"label": "Request Provider",
+					"path": "/providers/request/request-provider"
+				}
+			]
+		}
+	],
+	"presetting": [
+		{
+			"title": "Starting Template",
+			"items": [
+				{
+					"label": "Creating one",
+					"path": "/presetting/starting/creating"
+				},
+				{
+					"label": "Adding components",
+					"path": "/presetting/starting/components"
+				}
+			]
+		},
+		{
+			"title": "Existing Template",
+			"items": [
+				{
+					"label": "Copy code",
+					"path": "/presetting/existing/copy"
+				},
+				{
+					"label": "Install",
+					"path": "/presetting/existing/install"
+				}
+			]
+		},
+		{
+			"title": "Styling",
+			"items": [
+				{
+					"label": "Variables",
+					"path": "/presetting/styling"
+				},
+				{
+					"label": "Design Tokens",
+					"path": "/presetting/styling/tokens"
+				}
+			]
+		}
+	],
+	"developers": [
+		{
+			"label": "Katlux Toolkit",
+			"path": "/developers/toolkit"
+		},
+		{
+			"label": "Katlux Providers",
+			"path": "/developers/providers"
+		},
+		{
+			"label": "Katlux Presets",
+			"path": "/developers/presets"
+		},
+		{
+			"label": "Cache Viewer",
+			"path": "/developers/cacheviewer"
+		}
+	]
+}
