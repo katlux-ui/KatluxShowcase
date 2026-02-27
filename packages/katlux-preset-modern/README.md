@@ -1,0 +1,112 @@
+# Modern Template - Component Summary
+
+The modern template provides a fresh, contemporary design for KatluxToolkit components with gradients, smooth animations, and enhanced visual feedback.
+
+## Supported Components
+
+### ✅ KButton
+- Gradient backgrounds for all button types
+- Smooth hover lift animation
+- Enhanced shadows for depth
+- Icon slot support
+- Custom animated loading spinner
+
+### ✅ KCheckbox
+- Gradient-filled checkmark on selection
+- Smooth check animation with pop effect
+- Hover glow effect
+- Rounded corners
+- Disabled state styling
+
+### ✅ KTextbox
+- Clean, minimal design
+- Focus ring with brand color
+- Animated clear button
+- Smooth transitions
+- Enhanced placeholder styling
+
+### ✅ KTextarea
+- Consistent styling with KTextbox
+- Focus ring animation
+- Smooth border transitions
+- Comfortable padding
+- Disabled state support
+
+## Design Features
+
+### Color Palette
+- Primary: `#667eea` → `#764ba2` (gradient)
+- Focus ring: `rgba(102, 126, 234, 0.1)`
+- Borders: `#e5e7eb` (default), `#667eea` (focus)
+- Text: `#1f2937` (primary), `#9ca3af` (placeholder)
+
+### Animations
+- Cubic-bezier easing: `cubic-bezier(0.4, 0, 0.2, 1)`
+- Transition duration: `0.3s` (standard), `0.2s` (quick)
+- Transform effects: lift, scale, pop
+
+### Spacing
+- Border radius: `10-14px` (depending on component)
+- Padding: `12-16px`
+- Focus ring: `3px` offset
+- Gaps: `8-12px`
+
+## Usage Examples
+
+### KButton with Icon
+```vue
+<KButton type="primary">
+  <template #icon>
+    <Icon name="mdi:check" />
+  </template>
+  Save Changes
+</KButton>
+```
+
+### KCheckbox
+```vue
+<KCheckbox v-model="accepted">
+  I accept the terms and conditions
+</KCheckbox>
+```
+
+### KTextbox with Clear
+```vue
+<KTextbox 
+  v-model="searchQuery" 
+  placeholder="Search..." 
+  :showClear="true"
+/>
+```
+
+### KTextarea
+```vue
+<KTextarea 
+  v-model="description" 
+  placeholder="Enter description..." 
+  :rows="6"
+/>
+```
+
+## Switching Templates
+
+Edit `app.config.ts`:
+```typescript
+export default defineAppConfig({
+  katluxToolkit: {
+    activeTemplate: 'modern', // or 'default'
+  },
+})
+```
+
+Then restart your dev server.
+
+## Next Components
+
+Coming soon:
+- KRadiobox
+- KCombobox
+- KDatatable
+- KModal
+- KPanel
+- And more...

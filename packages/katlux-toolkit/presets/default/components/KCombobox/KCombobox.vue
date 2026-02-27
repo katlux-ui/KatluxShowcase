@@ -1,0 +1,106 @@
+<template lang="pug">
+.KCombobox(v-click-outside="closeDropdown" :class="{ disabled: disabled, open: isOptionsOpen }")
+	KGrid(@click.stop="toggleDropdown"  align="center" justify="space-between").KCombobox__selected-content-container
+		KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
+			.KCombobox__selected-content-item(
+				v-if="getSelectedContent().length>0"
+				v-for="(item, index) in getSelectedContent()"
+				:key="item.value || item.id || index"
+			) {{ item[labelField] }}
+			.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
+		KIcon(iconname="chevron" width="12" height="12").chevron
+	KDropdown(:isOpen="isOptionsOpen" fullWidth).KCombobox__options
+		slot
+			KComboboxList(
+				:searchbox="searchbox"
+				v-model:searchtext="searchtextModel"
+				:loading="loading"
+				:filteredOptions="filteredOptions"
+				:labelField="labelField"
+				:selectItem="selectItem"
+				:isSelected="isSelected"
+			)
+</template>
+
+<script lang="ts" setup>
+import KComboboxList from './KComboboxList.vue'
+import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
+
+const props = defineProps<{
+	disabled: boolean
+	isOptionsOpen: boolean
+	labelField: string
+	placeholder: string
+	searchbox: boolean
+	searchtext: string
+	filteredOptions: any[]
+	getSelectedContent: () => any[]
+	toggleDropdown: () => void
+	closeDropdown: () => void
+	selectItem: (option: ComboboxItem) => void
+	isSelected: (option: ComboboxItem) => boolean
+	loading: boolean
+}>()
+
+const emit = defineEmits<{
+	(e: 'update:searchtext', value: string): void
+}>()
+
+const searchtextModel = computed({
+	get: () => props.searchtext,
+	set: (value) => emit('update:searchtext', value)
+})
+</script>
+
+<style lang="scss" scoped>
+.KCombobox {
+	box-sizing: border-box;
+	width: 200px;
+	border: var(--input-border);
+	border-radius: var(--input-border-radius);
+	padding: 0px var(--component-gap);
+
+	background-color: var(--neutral-50);
+	height: 40px;
+	position: relative;
+	&__selected-content-container {
+		cursor: pointer;
+
+		box-sizing: border-box;
+		height: 100%;
+	}
+	.chevron {
+		transform: rotate(90deg);
+		transition: transform 0.3s ease-in-out;
+	}
+	&.open {
+		.chevron {
+			transform: rotate(270deg);
+		}
+	}
+	&.disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	&__selected-content {
+		height: 100%;
+		max-width: calc(100% - 40px);
+		text-overflow: ellipsis;
+		overflow: hidden;
+		white-space: nowrap;
+		gap: var(--component-gap);
+		&-item {
+			padding: calc(var(--component-gap) / 2);
+			border: var(--input-border);
+			border-radius: var(--input-border-radius);
+			background-color: var(--input-button-bg);
+			&:hover {
+				background-color: var(--input-button-hover-bg);
+			}
+		}
+	}
+	&__selected-content-placeholder {
+		color: var(--neutral-400);
+	}
+}
+</style>
