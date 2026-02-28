@@ -1,6 +1,7 @@
 {
 	"name": "@katlux/providers",
 	"version": "0.1.0",
+	"license": "MIT",
 	"main": "./index.ts",
 	"types": "./index.ts",
 	"exports": {
