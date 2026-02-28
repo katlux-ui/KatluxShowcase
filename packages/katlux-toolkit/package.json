@@ -1,6 +1,7 @@
 {
 	"name": "@katlux/toolkit",
 	"version": "0.1.0",
+	"license": "MIT",
 	"main": "./module.ts",
 	"types": "./module.ts",
 	"exports": {
