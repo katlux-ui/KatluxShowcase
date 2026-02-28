@@ -4,21 +4,7 @@ Core UI toolkit and components for the Katlux framework.
 
 ## Setup
 
-Add this to your Vite configuration:
-
-```typescript
-vite: {
-	css: {
-	  preprocessorOptions: {
-		scss: {
-		  additionalData: `
-		  @use "@/packages/katlux-toolkit/templates/default/assets/scss/index.scss" as *;
-		  `,
-		},
-	  },
-	},
-},
-```
+You do not need to configure Vite manually! Simply install the preset and add it to your `nuxt.config.ts` modules array. The Katlux Toolkit will automatically inject its SCSS variables into your project.
 
 ## Trademark Policy
 

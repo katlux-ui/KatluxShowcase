@@ -35,16 +35,7 @@ export default defineNuxtConfig({
 		storesDirs: ['./stores/**']
 	},
 	vite: {
-		plugins: [svgLoader()],
-		css: {
-			preprocessorOptions: {
-				scss: {
-					additionalData: `
-		  @use "@/assets/scss/index.scss" as *;
-		  `,
-				},
-			},
-		},
+		plugins: [svgLoader()]
 	},
 	nitro: {
 		compressPublicAssets: {
