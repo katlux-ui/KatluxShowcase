@@ -11,7 +11,8 @@
 		"dev": "npm run dev --workspace=@katlux/showcase",
 		"build": "npm run build --workspace=@katlux/showcase",
 		"generate": "npm run generate --workspace=@katlux/showcase",
-		"preview": "npm run preview --workspace=@katlux/showcase"
+		"preview": "npm run preview --workspace=@katlux/showcase",
+		"postinstall": "npm run build -w @katlux/providers -w @katlux/preset-modern -w @katlux/toolkit"
 	},
 	"devDependencies": {
 		"@nuxt/module-builder": "^1.0.2",
