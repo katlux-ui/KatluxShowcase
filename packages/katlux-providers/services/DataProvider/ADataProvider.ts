@@ -75,20 +75,25 @@ export abstract class ADataProvider {
 
 		// Watch for changes in currentPage and pageSize to automatically reload data
 		watch(this.currentPage, (newPage) => {
+			this.loadPageData()
+
 			// URL-based pagination: update URL when page changes (client-side only)
 			if (import.meta.client && this.urlPageParam.value) {
 				try {
 					import(/* @vite-ignore */ APP_MODULE).then(appModule => {
 						const router = appModule.useRouter()
-						router.replace({
-							query: { ...router.currentRoute.value.query, [this.urlPageParam.value]: newPage.toString() }
-						})
+						const currentQuery = { ...router.currentRoute.value.query }
+						if (newPage === 1) {
+							delete currentQuery[this.urlPageParam.value]
+						} else {
+							currentQuery[this.urlPageParam.value] = String(newPage)
+						}
+						router.replace({ query: currentQuery })
 					}).catch(() => { })
 				} catch (e) {
 					// useRouter not available
 				}
 			}
-			this.loadPageData()
 		})
 
 		watch(this.pageSize, () => {
