@@ -110,14 +110,14 @@ KGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
-import { CTreeClientDataProvider } from '@katlux/providers/services/DataProvider/CTreeClientDataProvider.ts'
-import { CAPITreeClientDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
-import { CAPITreeServerDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeServerDataProvider.ts'
-import { CFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CFlatClientDataProvider.ts'
-import { CAPIFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatClientDataProvider.ts'
-import { CAPIFlatServerDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
-import { ECacheStrategy, EDataFilterOperator } from '@katlux/providers/services/types.ts'
-import type { IUIDatatableAction } from '@katlux/providers/services/types.ts'
+import { CTreeClientDataProvider } from '@katlux/providers'
+import { CAPITreeClientDataProvider } from '@katlux/providers'
+import { CAPITreeServerDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider } from '@katlux/providers'
+import { CAPIFlatClientDataProvider } from '@katlux/providers'
+import { CAPIFlatServerDataProvider } from '@katlux/providers'
+import { ECacheStrategy, EDataFilterOperator } from '@katlux/providers'
+import type { IUIDatatableAction } from '@katlux/providers'
 import { ref, reactive, watch } from 'vue'
 
 // Static tree data for CTreeClientDataProvider
@@ -138,7 +138,7 @@ const _searchProvider = new CFlatClientDataProvider({ pageSize: 100 })
 _searchProvider.setData(_staticTreeData)
 
 watch([selectedNode, nameFilter, typeFilter], ([selected, name, type]) => {
-	const filters: import('@katlux/providers/services/types').IDataFilter[] = []
+	const filters: import('@katlux/providers').IDataFilter[] = []
 
 	// 1. Name Filter
 	if (name) {
@@ -270,7 +270,7 @@ _moveTreeProvider.setAPIUrl('/api/treeDataList')
 // Configure Search for Move Modal
 watch(moveSearchFilter, (val) => {
 	if (val) {
-		const filter: import('@katlux/providers/services/types').IDataFilter = {
+		const filter: import('@katlux/providers').IDataFilter = {
 			operator: EDataFilterOperator.In,
 			field: { name: val },
 			active: true
@@ -470,7 +470,7 @@ const _searchProvider1 = new CAPIFlatClientDataProvider({ pageSize: 100 })
 _searchProvider1.setAPIUrl('/api/treeDataList')
 
 watch([selectedNode1, nameFilter1, typeFilter1], ([selected, name, type]) => {
-	const filters: import('@katlux/providers/services/types').IDataFilter[] = []
+	const filters: import('@katlux/providers').IDataFilter[] = []
 
 	// 1. Name Filter
 	if (name) {
@@ -556,7 +556,7 @@ const _searchProvider3 = new CAPIFlatServerDataProvider({ pageSize: 100 })
 _searchProvider3.setAPIUrl('/api/treeDataList')
 
 watch([selectedNode3, nameFilter3, typeFilter3], ([selected, name, type]) => {
-	const filters: import('@katlux/providers/services/types').IDataFilter[] = []
+	const filters: import('@katlux/providers').IDataFilter[] = []
 
 	// 1. Name Filter
 	if (name) {

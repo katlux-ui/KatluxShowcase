@@ -22,13 +22,13 @@ KGrid(:flex-child="true")
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
 import { useNuxtApp } from '#app'
-import { CacheProviderFactory } from '@katlux/providers/services/CacheProvider/CacheProviderFactory.ts'
-import { ECacheStrategy, type TDataRow } from '@katlux/providers/services/types.ts'
+import { CacheProviderFactory } from '@katlux/providers'
+import { ECacheStrategy, type TDataRow } from '@katlux/providers'
 import KDatatable from '@katlux/toolkit/components/KDatatable/KDatatable.global.vue'
 
-import { CFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CFlatClientDataProvider.ts'
-import { RequestProvider } from '@katlux/providers/services/RequestProvider/RequestProvider.ts'
-import { useRemainingTime } from '@katlux/toolkit/composables/useRemainingTime.ts'
+import { CFlatClientDataProvider } from '@katlux/providers'
+import { RequestProvider } from '@katlux/providers'
+import { useRemainingTime } from '@katlux/toolkit/composables/useRemainingTime'
 
 	const { formatRemainingTime } = useRemainingTime()
 

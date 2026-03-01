@@ -1,0 +1,26 @@
+import { ref, watch } from 'vue'
+import { ADataProvider } from '@katlux/providers'
+
+export interface KDataIteratorProps {
+	dataProvider: ADataProvider
+}
+
+export const KDataIteratorDefaultProps = {}
+
+export function useUIDataIteratorLogic(props: KDataIteratorProps) {
+	const selectedRows = props.dataProvider.selectedRows
+	const selectAll = props.dataProvider.selectAll
+
+	watch(selectAll, (newVal) => {
+		if (newVal === false) {
+			selectedRows.value = []
+		} else {
+			selectedRows.value = [...(props.dataProvider.pageData.value || [])]
+		}
+	})
+
+	return {
+		selectedRows,
+		selectAll
+	}
+}

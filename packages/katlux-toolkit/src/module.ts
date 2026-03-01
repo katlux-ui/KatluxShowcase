@@ -10,17 +10,17 @@ export default defineNuxtModule({
 
 		// 1. Auto-import components
 		addComponentsDir({
-			path: resolve('./components'),
+			path: resolve('./runtime/components'),
 			pathPrefix: false,
 			extensions: ['vue'],
 			global: true
 		})
 
 		// 2. Auto-import composables
-		addImportsDir(resolve('./composables'))
+		addImportsDir(resolve('./runtime/composables'))
 
 		// 3. Register plugins
-		addPlugin(resolve('./plugins/registerDirectives.ts'))
-		addPlugin(resolve('./plugins/PresetPlugin.ts'))
+		addPlugin(resolve('./runtime/plugins/registerDirectives'))
+		addPlugin(resolve('./runtime/plugins/PresetPlugin'))
 	}
 })

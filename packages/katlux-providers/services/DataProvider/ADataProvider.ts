@@ -1,7 +1,11 @@
 import { ref, type Ref } from 'vue'
 import type { TDataRow, IDataFilter, IDataSort, IDataResult, IUIDatatableAction, IDataProviderOptions } from '../types'
-import { useDebounce } from '@katlux/toolkit/composables/useDebounce.ts'
+import { useDebounce } from '@katlux/toolkit/composables/useDebounce'
 
+// Note: In an isomorphic package, we must handle Nuxt auto-imports carefully. 
+// Standard Vue ref and watch are explicitly imported.
+import { watch } from 'vue'
+const APP_MODULE = '#app';
 // DataProvider abstract class
 export abstract class ADataProvider {
 	filter: Ref<IDataFilter | null> = ref(null)
@@ -23,7 +27,9 @@ export abstract class ADataProvider {
 			this.nuxtApp = options.nuxtApp
 		} else if (import.meta.server) {
 			try {
-				this.nuxtApp = useNuxtApp()
+				import(/* @vite-ignore */ APP_MODULE).then(appModule => {
+					this.nuxtApp = appModule.useNuxtApp()
+				}).catch(() => { })
 			} catch (e) {
 				// Outside nuxt context
 			}
@@ -52,14 +58,16 @@ export abstract class ADataProvider {
 		if (options?.urlPageParam) {
 			this.urlPageParam.value = options.urlPageParam
 			try {
-				const route = useRoute()
-				const pageFromUrl = route.query[options.urlPageParam]
-				if (pageFromUrl) {
-					const parsedPage = parseInt(pageFromUrl as string, 10)
-					if (!isNaN(parsedPage) && parsedPage > 0) {
-						this.currentPage.value = parsedPage
+				import(/* @vite-ignore */ APP_MODULE).then(appModule => {
+					const route = appModule.useRoute()
+					const pageFromUrl = route.query[options.urlPageParam!]
+					if (pageFromUrl) {
+						const parsedPage = parseInt(pageFromUrl as string, 10)
+						if (!isNaN(parsedPage) && parsedPage > 0) {
+							this.currentPage.value = parsedPage
+						}
 					}
-				}
+				}).catch(() => { })
 			} catch (e) {
 				// useRoute not available (outside Vue context)
 			}
@@ -70,10 +78,12 @@ export abstract class ADataProvider {
 			// URL-based pagination: update URL when page changes (client-side only)
 			if (import.meta.client && this.urlPageParam.value) {
 				try {
-					const router = useRouter()
-					router.replace({
-						query: { ...router.currentRoute.value.query, [this.urlPageParam.value]: newPage.toString() }
-					})
+					import(/* @vite-ignore */ APP_MODULE).then(appModule => {
+						const router = appModule.useRouter()
+						router.replace({
+							query: { ...router.currentRoute.value.query, [this.urlPageParam.value]: newPage.toString() }
+						})
+					}).catch(() => { })
 				} catch (e) {
 					// useRouter not available
 				}
