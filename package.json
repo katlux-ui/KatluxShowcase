@@ -11,12 +11,14 @@
 		"dev": "npm run dev --workspace=@katlux/showcase",
 		"build": "npm run build:packages && npm run build:showcase",
 		"build:showcase": "npm run build --workspace=@katlux/showcase",
-		"build:packages": "cd packages/katlux-providers && npx -y unbuild && cd ../katlux-preset-modern && npx -y -p @nuxt/module-builder -p sass nuxt-module-build build && cd ../katlux-toolkit && npx -y -p @nuxt/module-builder -p sass nuxt-module-build build",
+		"build:packages": "cd packages/katlux-providers && npx unbuild && cd ../katlux-preset-modern && npx nuxt-module-build build && cd ../katlux-toolkit && npx nuxt-module-build build",
 		"generate": "npm run generate --workspace=@katlux/showcase",
 		"preview": "npm run preview --workspace=@katlux/showcase"
 	},
 	"devDependencies": {
 		"@nuxt/module-builder": "^1.0.2",
+		"sass": "^1.80.0",
+		"unbuild": "^3.3.1",
 		"vue-tsc": "^3.2.5"
 	}
 }
