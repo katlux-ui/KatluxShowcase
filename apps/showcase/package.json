@@ -4,6 +4,7 @@
 	"license": "MIT",
 	"type": "module",
 	"scripts": {
+		"prebuild": "npm run build:packages --prefix ../../",
 		"build": "nuxt build",
 		"dev": "nuxt dev",
 		"generate": "nuxt generate",
