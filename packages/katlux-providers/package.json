@@ -15,5 +15,7 @@
 			"require": "./dist/index.cjs"
 		}
 	},
-	"dependencies": {}
+	"dependencies": {
+		"unbuild": "^3.3.1"
+	}
 }
