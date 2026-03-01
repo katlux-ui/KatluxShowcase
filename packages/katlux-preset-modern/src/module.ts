@@ -10,7 +10,7 @@ export default defineNuxtModule({
 
 		// 1. Auto-import components
 		addComponentsDir({
-			path: resolve('./components'),
+			path: resolve('./runtime/components'),
 			pathPrefix: false,
 			extensions: ['vue'],
 			global: true
@@ -24,8 +24,8 @@ export default defineNuxtModule({
 		const currentAdditionalData = nuxt.options.vite.css.preprocessorOptions.scss.additionalData || ''
 
 		// The preset needs to inject the toolkit base SCSS (for mixins) AND its own overrides
-		const toolkitScss = `@use "@katlux/toolkit/presets/default/assets/scss/index.scss" as *;`
-		const presetScssImport = `@use "${resolve('./assets/scss/index.scss')}" as *;`
+		const toolkitScss = `@use "@katlux/toolkit/dist/runtime/presets/default/assets/scss/index.css" as *;`
+		const presetScssImport = `@use "${resolve('./runtime/assets/scss/index.css')}" as *;`
 
 		nuxt.options.vite.css.preprocessorOptions.scss.additionalData = `${toolkitScss}\n${presetScssImport}\n${currentAdditionalData}`
 	}

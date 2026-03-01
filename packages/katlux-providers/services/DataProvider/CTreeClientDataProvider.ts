@@ -1,6 +1,6 @@
 import { ref, computed, watch, type Ref, type ComputedRef } from 'vue'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic.ts'
+import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
 import type {
 	TDataRow,
 	ITreeNode,

@@ -36,8 +36,8 @@ KPanel(padding="20px")
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
-import { CAPITreeClientDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
-import { CFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CFlatClientDataProvider.ts'
+import { CAPITreeClientDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider } from '@katlux/providers'
 import KTreePicker from '@katlux/toolkit/presets/default/components/KTreePicker/KTreePicker.vue'
 import KCombobox from '@katlux/toolkit/presets/default/components/KCombobox/KCombobox.vue'
 import KPanel from '@katlux/toolkit/presets/default/components/KPanel/KPanel.vue'

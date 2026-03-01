@@ -1,8 +1,8 @@
 import { ECacheStrategy, type IDataResult, CSessionCache } from '@katlux/providers'
 import { globalStorage } from '~/server/utils/memoryStorage';
 import { createHash } from 'node:crypto'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic.ts'
-import type { IDataFilter } from '@katlux/providers/services/types.ts'
+import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
+import type { IDataFilter } from '@katlux/providers'
 
 // Hierarchical file system tree data
 const _generateTreeData = () => [

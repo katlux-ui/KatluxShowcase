@@ -1,8 +1,8 @@
 import { ref, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataFilter, IDataProviderOptions } from '../types'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic.ts'
-import { useSortLogic } from '@katlux/toolkit/composables/useSortLogic.ts'
+import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
+import { useSortLogic } from '@katlux/toolkit/composables/useSortLogic'
 
 const { evaluateFilter, filterData } = useFilterLogic()
 const { sortData } = useSortLogic()

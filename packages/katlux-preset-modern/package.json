@@ -3,17 +3,15 @@
 	"version": "0.1.0",
 	"license": "MIT",
 	"main": "./dist/module.mjs",
-	"types": "./dist/types.d.ts",
 	"scripts": {
 		"build": "nuxt-module-build build",
 		"dev": "nuxt-module-build build --stub"
 	},
 	"exports": {
 		".": {
-			"types": "./dist/types.d.ts",
-			"import": "./dist/module.mjs",
-			"require": "./dist/module.cjs"
-		}
+			"import": "./dist/module.mjs"
+		},
+		"./dist/runtime/assets/*": "./dist/runtime/assets/*"
 	},
 	"dependencies": {
 		"@katlux/toolkit": "*",

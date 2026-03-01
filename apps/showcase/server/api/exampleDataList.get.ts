@@ -1,6 +1,6 @@
 import { ECacheStrategy, EDataFilterOperator, type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CSessionCache } from '@katlux/providers'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic.ts'
-import { useSortLogic } from '@katlux/toolkit/composables/useSortLogic.ts'
+import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
+import { useSortLogic } from '@katlux/toolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
 import { createHash } from 'node:crypto'
 

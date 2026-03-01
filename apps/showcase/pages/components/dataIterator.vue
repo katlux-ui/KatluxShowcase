@@ -21,8 +21,8 @@ KPanel
 </template>
 
 <script lang="ts" setup>
-import { CAPIFlatServerDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@katlux/providers/services/types.ts'
+import { CAPIFlatServerDataProvider } from '@katlux/providers'
+import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@katlux/providers'
 const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 10,
 })
