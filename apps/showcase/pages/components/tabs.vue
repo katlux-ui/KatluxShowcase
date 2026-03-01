@@ -37,13 +37,13 @@
 	</template>
 
 <script lang="ts" setup>
-	import { CAPIFlatServerDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
+	import { CAPIFlatServerDataProvider } from '@katlux/providers'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '@katlux/providers/services/types.ts'
-	import { EDataFilterOperator } from '@katlux/providers/services/types.ts'
+	} from '@katlux/providers'
+	import { EDataFilterOperator } from '@katlux/providers'
 
 	interface IForm {
 		id: string

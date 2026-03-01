@@ -28,7 +28,7 @@ KGrid(direction="column" flexChild)
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-import { CAPITreeClientDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeClientDataProvider.ts'
+import { CAPITreeClientDataProvider } from '@katlux/providers'
 import KCheckbox from '@katlux/toolkit/components/KCheckbox/KCheckbox.global.vue'
 
 // Tree Picker Data

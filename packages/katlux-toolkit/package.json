@@ -2,15 +2,34 @@
 	"name": "@katlux/toolkit",
 	"version": "0.1.0",
 	"license": "MIT",
-	"main": "./module.ts",
-	"types": "./module.ts",
+	"main": "./dist/module.mjs",
+	"scripts": {
+		"build": "nuxt-module-build build",
+		"dev": "nuxt-module-build build --stub"
+	},
 	"exports": {
-		".": "./module.ts",
-		"./utils/*": "./utils/*.ts",
-		"./*": "./*"
+		".": {
+			"types": "./dist/types.d.ts",
+			"import": "./dist/module.mjs",
+			"require": "./dist/module.cjs"
+		},
+		"./components/*": "./dist/runtime/components/*",
+		"./composables/*": {
+			"types": "./dist/runtime/composables/*.d.ts",
+			"default": "./dist/runtime/composables/*.js"
+		},
+		"./plugins/*": "./dist/runtime/plugins/*",
+		"./utils/*": {
+			"types": "./dist/runtime/utils/*.d.ts",
+			"default": "./dist/runtime/utils/*.js"
+		},
+		"./presets/*": "./dist/runtime/presets/*",
+		"./dist/runtime/presets/*": "./dist/runtime/presets/*"
 	},
 	"dependencies": {
 		"@katlux/providers": "*",
-		"@nuxt/kit": "^3.20.1"
+		"@nuxt/kit": "^3.20.1",
+		"pug": "^3.0.0",
+		"sass": "^1.80.0"
 	}
 }

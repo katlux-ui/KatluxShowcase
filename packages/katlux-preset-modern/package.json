@@ -2,11 +2,16 @@
 	"name": "@katlux/preset-modern",
 	"version": "0.1.0",
 	"license": "MIT",
-	"main": "./module.ts",
-	"types": "./module.ts",
+	"main": "./dist/module.mjs",
+	"scripts": {
+		"build": "nuxt-module-build build",
+		"dev": "nuxt-module-build build --stub"
+	},
 	"exports": {
-		".": "./module.ts",
-		"./*": "./*"
+		".": {
+			"import": "./dist/module.mjs"
+		},
+		"./dist/runtime/assets/*": "./dist/runtime/assets/*"
 	},
 	"dependencies": {
 		"@katlux/toolkit": "*",

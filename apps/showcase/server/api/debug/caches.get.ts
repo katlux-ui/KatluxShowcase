@@ -1,5 +1,5 @@
-import { CSessionCache } from '@katlux/providers/services/CacheProvider/CSessionCache.ts'
-import { CApplicationCache } from '@katlux/providers/services/CacheProvider/CApplicationCache.ts'
+import { CSessionCache } from '@katlux/providers'
+import { CApplicationCache } from '@katlux/providers'
 
 export default defineEventHandler(async (event) => {
 	const results: Array<{ key: string, type: string, strategy: string, lifetime: number, data: any }> = []

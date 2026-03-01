@@ -2,11 +2,18 @@
 	"name": "@katlux/providers",
 	"version": "0.1.0",
 	"license": "MIT",
-	"main": "./index.ts",
-	"types": "./index.ts",
+	"main": "./dist/index.mjs",
+	"types": "./dist/index.d.ts",
+	"scripts": {
+		"build": "unbuild",
+		"dev": "unbuild --stub"
+	},
 	"exports": {
-		".": "./index.ts",
-		"./*": "./*"
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.mjs",
+			"require": "./dist/index.cjs"
+		}
 	},
 	"dependencies": {}
 }

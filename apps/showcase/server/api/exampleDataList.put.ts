@@ -1,6 +1,6 @@
 import { globalStorage } from "../utils/memoryStorage";
 import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@katlux/providers'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic.ts'
+import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
 
 const { evaluateFilter } = useFilterLogic()
 

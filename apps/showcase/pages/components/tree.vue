@@ -44,9 +44,9 @@ KGrid(direction="column")
 </template>
 
 <script lang="ts" setup>
-import { CTreeClientDataProvider } from '@katlux/providers/services/DataProvider/CTreeClientDataProvider.ts'
-import { CAPITreeServerDataProvider } from '@katlux/providers/services/DataProvider/CAPITreeServerDataProvider.ts'
-import { ECacheStrategy } from '@katlux/providers/services/types.ts'
+import { CTreeClientDataProvider } from '@katlux/providers'
+import { CAPITreeServerDataProvider } from '@katlux/providers'
+import { ECacheStrategy } from '@katlux/providers'
 import { ref } from 'vue'
 
 // 1. Client Data Provider Setup

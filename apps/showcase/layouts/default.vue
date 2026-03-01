@@ -25,7 +25,7 @@
 
 <script lang="ts" setup>
 import navigation from '@/assets/data/navigation.json'
-import { CTreeClientDataProvider } from '@katlux/providers/services/DataProvider/CTreeClientDataProvider'
+import { CTreeClientDataProvider } from '@katlux/providers'
 
 const route = useRoute()
 

@@ -40,17 +40,17 @@ KGrid(:flex-child="true")
 </template>
 
 <script lang="ts" setup>
-	import { CAPIFlatClientDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatClientDataProvider.ts'
-	import { CAPIFlatServerDataProvider } from '@katlux/providers/services/DataProvider/CAPIFlatServerDataProvider.ts'
+	import { CAPIFlatClientDataProvider } from '@katlux/providers'
+	import { CAPIFlatServerDataProvider } from '@katlux/providers'
 	import type {
 		TDataRow,
 		IDataFilter,
 		IDataSort,
-	} from '@katlux/providers/services/types.ts'
-	import {EDataFilterOperator} from '@katlux/providers/services/types.ts'
-	import {} from '@katlux/providers/services/types.ts'
-	import { ECacheStrategy } from '@katlux/providers/services/types.ts'
-	import { CacheProviderFactory } from '@katlux/providers/services/CacheProvider/CacheProviderFactory.ts'
+	} from '@katlux/providers'
+	import {EDataFilterOperator} from '@katlux/providers'
+	import {} from '@katlux/providers'
+	import { ECacheStrategy } from '@katlux/providers'
+	import { CacheProviderFactory } from '@katlux/providers'
 
 	const name = ref('')
 	const email = ref('')
