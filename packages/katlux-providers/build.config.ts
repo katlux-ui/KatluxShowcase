@@ -1,6 +1,4 @@
-import { defineBuildConfig } from 'unbuild'
-
-export default defineBuildConfig({
+export default {
 	failOnWarn: false,
 	externals: ['#app', '@katlux/toolkit']
-})
+}
