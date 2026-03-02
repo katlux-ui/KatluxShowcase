@@ -9,7 +9,7 @@
 	],
 	"scripts": {
 		"dev": "npm run dev:stub && npm run dev --workspace=@katlux/showcase",
-		"dev:stub": "npm run dev -w @katlux/providers && npm run dev -w @katlux/preset-modern && npm run dev -w @katlux/toolkit",
+		"dev:stub": "npm run dev -w @katlux/providers && npm run build -w @katlux/toolkit && npm run build -w @katlux/preset-modern",
 		"build": "npm run build:packages && npm run build:showcase",
 		"build:showcase": "npm run build --workspace=@katlux/showcase",
 		"build:packages": "npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/toolkit",

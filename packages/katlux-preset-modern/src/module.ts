@@ -1,4 +1,5 @@
 import { defineNuxtModule, addComponentsDir, createResolver } from '@nuxt/kit'
+import { createRequire } from 'node:module'
 
 export default defineNuxtModule({
 	meta: {
@@ -7,6 +8,7 @@ export default defineNuxtModule({
 	},
 	setup(options, nuxt) {
 		const { resolve } = createResolver(import.meta.url)
+		const _require = createRequire(import.meta.url)
 
 		// 1. Auto-import components
 		addComponentsDir({
@@ -23,8 +25,10 @@ export default defineNuxtModule({
 
 		const currentAdditionalData = nuxt.options.vite.css.preprocessorOptions.scss.additionalData || ''
 
-		// The preset needs to inject the toolkit base SCSS (for mixins) AND its own overrides
-		const toolkitScss = `@use "@katlux/toolkit/dist/runtime/presets/default/assets/scss/index.css" as *;`
+		// Resolve toolkit SCSS via require, so this works whether toolkit is stubbed or built
+		const toolkitPkgDir = _require.resolve('@katlux/toolkit/package.json').replace(/\/package\.json$/, '')
+		const toolkitScssPath = `${toolkitPkgDir}/dist/runtime/presets/default/assets/scss/index.css`
+		const toolkitScss = `@use "${toolkitScssPath}" as *;`
 		const presetScssImport = `@use "${resolve('./runtime/assets/scss/index.css')}" as *;`
 
 		nuxt.options.vite.css.preprocessorOptions.scss.additionalData = `${toolkitScss}\n${presetScssImport}\n${currentAdditionalData}`
