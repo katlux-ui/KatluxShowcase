@@ -3,20 +3,30 @@
 	AppHeader
 	.content-wrapper
 		aside(v-if="currentMenu")
-			KTree(
-				:dataProvider="treeDP"
-				idKey="id"
-				parentKey="parentId"
-				:isNodeSelected="isNodeSelected"
-			)
-				template(#item="{ data }")
-					NuxtLink.tree-link(
-						v-if="data.path" 
-						:to="data.path"
+			nav.tree-nav
+				template(v-for="node in treeNodes" :key="node.id")
+					// Group header (has children, no path)
+					.tree-group(
+						v-if="node.hasChildren"
+						@click="toggleGroup(node.id)"
 					)
-						span {{ data.label }}
-					
-					span.tree-group-label(v-else) {{ data.label }}
+						.tree-toggle(:class="{ expanded: isExpanded(node.id) }")
+							KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded(node.id) ? '90' : '0'")
+						span.tree-group-label {{ node.label }}
+
+					// Leaf link (child of a group)
+					NuxtLink.tree-link(
+						v-else-if="node.path && node.parentId && isExpanded(node.parentId)"
+						:to="node.path"
+						:class="{ active: isCurrentRoute(node.path) }"
+					) {{ node.label }}
+
+					// Root-level link (no parent group)
+					NuxtLink.tree-link.tree-root-link(
+						v-else-if="node.path && !node.parentId"
+						:to="node.path"
+						:class="{ active: isCurrentRoute(node.path) }"
+					) {{ node.label }}
 
 		main.content
 			slot
@@ -25,19 +35,13 @@
 
 <script lang="ts" setup>
 import navigation from '@/assets/data/navigation.json'
-import { CTreeClientDataProvider } from '@katlux/providers'
 
 const route = useRoute()
-
-const isHome = computed(() => {
-	return route.path === '/' || route.path.startsWith('/home')
-})
 
 const currentSection = computed(() => {
 	if (route.path === '/' || route.path.startsWith('/home')) return 'home'
 	if (route.path.startsWith('/components') || route.path.startsWith('/directives')) return 'components'
 	if (route.path.startsWith('/providers')) return 'providers'
-	// Use presetting instead of templating
 	if (route.path.startsWith('/presetting')) return 'presetting'
 	if (route.path.startsWith('/developers')) return 'developers'
 	return null
@@ -47,86 +51,67 @@ const currentMenu = computed(() => {
 	return currentSection.value ? (navigation as any)[currentSection.value] : null
 })
 
-const treeDP = new CTreeClientDataProvider({
-	idKey: 'id',
-	parentKey: 'parentId',
-	expandedByDefault: false,
-	pageSize: -1
-})
+// Plain reactive tree state — no class-based provider needed for the sidebar
+const treeNodes = ref<any[]>([])
+const expandedNodes = ref<Set<string>>(new Set())
 
 function transformMenuToTree(menuItems: any[]) {
 	const nodes: any[] = []
 	if (!menuItems) return []
-	
 	menuItems.forEach(item => {
 		if (item.title) {
-			// It's a group
 			const groupId = item.title
-			nodes.push({
-				id: groupId,
-				label: item.title,
-				parentId: null,
-				isGroup: true
-			})
-			
+			nodes.push({ id: groupId, label: item.title, parentId: null, hasChildren: true })
 			if (item.items) {
 				item.items.forEach((subItem: any) => {
-					nodes.push({
-						id: subItem.path,
-						label: subItem.label,
-						parentId: groupId,
-						path: subItem.path
-					})
+					nodes.push({ id: subItem.path, label: subItem.label, parentId: groupId, path: subItem.path })
 				})
 			}
 		} else {
-			// It's a leaf item at root
-			nodes.push({
-				id: item.path,
-				label: item.label,
-				parentId: null,
-				path: item.path
-			})
+			nodes.push({ id: item.path, label: item.label, parentId: null, path: item.path })
 		}
 	})
 	return nodes
 }
 
-watch(currentMenu, (newMenu) => {
-	const nodes = transformMenuToTree(newMenu)
-	treeDP.setData(nodes)
-	
-	// Auto expand parent of current active route
-	nextTick(() => {
-		expandActiveNodes(nodes)
-	})
-}, { immediate: true })
-
-function expandActiveNodes(nodes: any[]) {
-    if (!nodes) return
-    const activeNode = nodes.find(n => n.path && (isCurrentRoute(n.path) || route.path.startsWith(n.path)))
-    if (activeNode && activeNode.parentId) {
-        treeDP.expand(activeNode.parentId)
-    }
+function toggleGroup(id: string) {
+	const next = new Set(expandedNodes.value)
+	if (next.has(id)) { next.delete(id) } else { next.add(id) }
+	expandedNodes.value = next
 }
 
-watch(() => route.path, () => {
-    const allNodes = treeDP.allData.value || []
-    expandActiveNodes(allNodes)
-})
+function isExpanded(id: string) {
+	return expandedNodes.value.has(id)
+}
 
 function isCurrentRoute(routePath: string) {
 	if (!routePath) return false
-	const normalizedPath = routePath.endsWith('/') ? routePath.slice(0, -1) : routePath
-	const normalizedCurrent = route.path.endsWith('/') ? route.path.slice(0, -1) : route.path
-	return normalizedCurrent === normalizedPath
+	const a = routePath.endsWith('/') ? routePath.slice(0, -1) : routePath
+	const b = route.path.endsWith('/') ? route.path.slice(0, -1) : route.path
+	return b === a
 }
 
-function isNodeSelected(node: any) {
-    if (!node.path) return false
-    return isCurrentRoute(node.path)
+function autoExpandActive(nodes: any[]) {
+	const active = nodes.find(n => n.path && (isCurrentRoute(n.path) || route.path.startsWith(n.path)))
+	if (active?.parentId) {
+		const next = new Set(expandedNodes.value)
+		next.add(active.parentId)
+		expandedNodes.value = next
+	}
 }
+
+watch(currentMenu, (newMenu) => {
+	expandedNodes.value = new Set()
+	const nodes = transformMenuToTree(newMenu || [])
+	treeNodes.value = nodes
+	nextTick(() => autoExpandActive(nodes))
+}, { immediate: true })
+
+watch(() => route.path, () => {
+	autoExpandActive(treeNodes.value)
+})
 </script>
+
 
 <style lang="scss">
 body {
@@ -161,35 +146,54 @@ body {
 		position: sticky;
 		top: var(--layout-header-height);
 
-		.KTree {
-			.tree-node {
-				padding: 0; 
-				min-height: 32px;
-				
-				.node-label {
-					display: flex;
-					flex: 1; // Ensure label takes full width
-				}
-			}
+		.tree-nav {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
 		}
 
-		.tree-link {
-			text-decoration: none;
-			color: inherit;
-			flex: 1;
+		.tree-group {
 			display: flex;
 			align-items: center;
-			height: 100%;
-			&:hover {
-				color: var(--color-primary-600);
+			gap: 6px;
+			padding: 6px 4px;
+			cursor: pointer;
+			user-select: none;
+			&:hover { background-color: var(--hover-bg, #f5f5f5); border-radius: 4px; }
+
+			.tree-toggle {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 16px;
+				height: 16px;
+				flex-shrink: 0;
+				transition: transform 0.2s;
 			}
 		}
 
 		.tree-group-label {
 			font-weight: 600;
+			font-size: 0.85rem;
 			color: var(--font-color-heading);
 		}
-	}
+
+		.tree-link {
+			text-decoration: none;
+			color: var(--font-color-secondary, inherit);
+			display: flex;
+			align-items: center;
+			padding: 5px 8px 5px 26px;
+			border-radius: 4px;
+			font-size: 0.9rem;
+			&:hover { color: var(--color-primary-600); background-color: var(--hover-bg, #f5f5f5); }
+			&.active { color: var(--color-primary-600); font-weight: 500; background-color: var(--hover-bg, #f0f7ff); }
+		}
+
+		.tree-root-link {
+			padding-left: 8px;
+		}
+	} // end aside
 
 	main {
 		flex: 1;
