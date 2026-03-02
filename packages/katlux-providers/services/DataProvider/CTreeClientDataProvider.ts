@@ -209,6 +209,12 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 		const pageSize = this.pageSize.value
 		const currentPage = this.currentPage.value
 
+		// pageSize <= 0 means no pagination
+		if (pageSize <= 0) {
+			this.rowCount.value = visible.length
+			return visible
+		}
+
 		if (this.paginateBy === 'root') {
 			const rootNodes = visible.filter(n => n.parentId === null)
 			const startIndex = (currentPage - 1) * pageSize

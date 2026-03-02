@@ -22,7 +22,7 @@ defineProps<{
 </script>
 
 <style lang="scss" scoped>
-@import "../../assets/scss/mixins.scss";
+@use "../../assets/scss/mixins.scss" as mixins;
 .KButton {
 	border-radius: var(--button-border-radius);
 	font-weight: 400;
@@ -45,7 +45,7 @@ defineProps<{
 		border-color: var(--neutral-900);
 		color: var(--font-color-light);
 		.loading {
-			@include loading-animation($size: 10px, $color: light);
+			@include mixins.loading-animation($size: 10px, $color: light);
 		}
 	}
 	&.primary {
@@ -53,7 +53,7 @@ defineProps<{
 		border-color: var(--button-bg-primary);
 		color: var(--button-text-primary);
 		.loading {
-			@include loading-animation($size: 10px, $color: light);
+			@include mixins.loading-animation($size: 10px, $color: light);
 		}
 	}
 	&.danger {
@@ -61,7 +61,7 @@ defineProps<{
 		border-color: var(--button-bg-error);
 		color: var(--button-text-error);
 		.loading {
-			@include loading-animation($size: 10px, $color: light);
+			@include mixins.loading-animation($size: 10px, $color: light);
 		}
 	}
 	&.success {
@@ -69,7 +69,7 @@ defineProps<{
 		border-color: var(--button-bg-success);
 		color: var(--button-text-success);
 		.loading {
-			@include loading-animation($size: 10px, $color: light);
+			@include mixins.loading-animation($size: 10px, $color: light);
 		}
 	}
 	&.warning {
@@ -77,7 +77,7 @@ defineProps<{
 		border-color: var(--button-bg-warning);
 		color: var(--button-text-warning);
 		.loading {
-			@include loading-animation($size: 10px, $color: dark);
+			@include mixins.loading-animation($size: 10px, $color: dark);
 		}
 	}
 	&.info {
@@ -85,7 +85,7 @@ defineProps<{
 		border-color: var(--info-color);
 		color: var(--font-color-light);
 		.loading {
-			@include loading-animation($size: 10px, $color: light);
+			@include mixins.loading-animation($size: 10px, $color: light);
 		}
 	}
 	&.light {
@@ -93,7 +93,7 @@ defineProps<{
 		border-color: var(--neutral-900);
 		color: var(--neutral-900);
 		.loading {
-			@include loading-animation($size: 10px, $color: dark);
+			@include mixins.loading-animation($size: 10px, $color: dark);
 		}
 	}
 	&.dark {
@@ -101,7 +101,7 @@ defineProps<{
 		border-color: var(--neutral-900);
 		color: var(--font-color-light);
 		.loading {
-			@include loading-animation($size: 10px, $color: light);
+			@include mixins.loading-animation($size: 10px, $color: light);
 		}
 	}
 	&:hover {

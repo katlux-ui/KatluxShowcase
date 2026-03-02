@@ -35,10 +35,14 @@ export class CFlatClientDataProvider extends ADataProvider {
 		// Apply sort
 		if (this.sortList.value.length > 0)
 			this.filteredData.value = sortData(this.sortList.value, this.filteredData.value)
-		// Apply pagination
-		const startIndex = (this.currentPage.value - 1) * this.pageSize.value
-		const endIndex = startIndex + this.pageSize.value
-		this.pageData.value = this.filteredData.value.slice(startIndex, endIndex)
+		// Apply pagination (pageSize <= 0 means no pagination)
+		if (this.pageSize.value <= 0) {
+			this.pageData.value = this.filteredData.value
+		} else {
+			const startIndex = (this.currentPage.value - 1) * this.pageSize.value
+			const endIndex = startIndex + this.pageSize.value
+			this.pageData.value = this.filteredData.value.slice(startIndex, endIndex)
+		}
 	}
 
 	refreshData(): void {
