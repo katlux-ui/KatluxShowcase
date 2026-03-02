@@ -40,9 +40,9 @@ export default defineNuxtConfig({
 	},
 	vite: {
 		plugins: [svgLoader()],
-		resolve: {
+		resolve: process.env.NODE_ENV === 'production' ? undefined : {
 			alias: {
-				// Point providers to source — Vite transpiles it live, no rebuild needed
+				// Point providers to source — Vite transpiles it live in dev, no rebuild needed
 				'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url))
 			}
 		}
