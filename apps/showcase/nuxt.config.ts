@@ -1,7 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import svgLoader from 'vite-svg-loader'
 import { fileURLToPath } from 'node:url'
-import { resolve } from 'node:path'
+
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
@@ -43,7 +43,7 @@ export default defineNuxtConfig({
 		resolve: {
 			alias: {
 				// Point providers to source — Vite transpiles it live, no rebuild needed
-				'@katlux/providers': resolve(__dirname, '../packages/katlux-providers/src/index.ts')
+				'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url))
 			}
 		}
 	},
