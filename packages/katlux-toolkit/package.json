@@ -13,6 +13,7 @@
 			"import": "./dist/module.mjs",
 			"require": "./dist/module.cjs"
 		},
+		"./package.json": "./package.json",
 		"./components/*": "./dist/runtime/components/*",
 		"./composables/*": {
 			"types": "./dist/runtime/composables/*.d.ts",

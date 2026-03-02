@@ -1,6 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import svgLoader from 'vite-svg-loader'
 import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
@@ -34,8 +35,17 @@ export default defineNuxtConfig({
 		// Allows stores to be used in server-side functions outside of setup()
 		storesDirs: ['./stores/**']
 	},
+	build: {
+		transpile: ['@katlux/providers']
+	},
 	vite: {
-		plugins: [svgLoader()]
+		plugins: [svgLoader()],
+		resolve: {
+			alias: {
+				// Point providers to source — Vite transpiles it live, no rebuild needed
+				'@katlux/providers': resolve(__dirname, '../packages/katlux-providers/src/index.ts')
+			}
+		}
 	},
 	nitro: {
 		compressPublicAssets: {
