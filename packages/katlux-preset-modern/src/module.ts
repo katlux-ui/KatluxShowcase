@@ -25,8 +25,9 @@ export default defineNuxtModule({
 
 		const currentAdditionalData = nuxt.options.vite.css.preprocessorOptions.scss.additionalData || ''
 
-		// Resolve toolkit SCSS via require, so this works whether toolkit is stubbed or built
-		const toolkitPkgDir = _require.resolve('@katlux/toolkit/package.json').replace(/\/package\.json$/, '')
+		// Resolve toolkit SCSS: resolve main entry, strip dist suffix to get package root
+		const toolkitMain = _require.resolve('@katlux/toolkit')
+		const toolkitPkgDir = toolkitMain.replace(/[\\/]dist[\\/]module\.(m|c)?js$/, '')
 		const toolkitScssPath = `${toolkitPkgDir}/dist/runtime/presets/default/assets/scss/index.css`
 		const toolkitScss = `@use "${toolkitScssPath}" as *;`
 		const presetScssImport = `@use "${resolve('./runtime/assets/scss/index.css')}" as *;`
