@@ -38,6 +38,7 @@ KCombobox(
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 // Props passed from global component (which handles the logic)
 const props = defineProps<{
 	// Tree specific
