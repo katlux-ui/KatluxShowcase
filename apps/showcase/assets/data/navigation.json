@@ -133,10 +133,6 @@
 				{
 					"label": "Tree",
 					"path": "/components/tree"
-				},
-				{
-					"label": "Product List",
-					"path": "/components/product-list"
 				}
 			]
 		},
@@ -167,6 +163,17 @@
 				{
 					"label": "Click Outside",
 					"path": "/directives/click-outside"
+				}
+			]
+		}
+	],
+	"blocks": [
+		{
+			"title": "E-Commerce",
+			"items": [
+				{
+					"label": "Product List",
+					"path": "/blocks/ecommerce/product-list"
 				}
 			]
 		}

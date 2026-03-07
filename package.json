@@ -11,7 +11,7 @@
 		"dev": "npm run dev --workspace=@katlux/showcase",
 		"build": "npm run build:packages && npm run build:showcase",
 		"build:showcase": "npm run build --workspace=@katlux/showcase",
-		"build:packages": "npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/toolkit",
+		"build:packages": "npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/toolkit && npm run build -w @katlux/ecommerce-blocks",
 		"generate": "npm run generate --workspace=@katlux/showcase",
 		"preview": "npm run preview --workspace=@katlux/showcase"
 	},

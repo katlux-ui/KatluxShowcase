@@ -51,7 +51,7 @@ export function useKProductListLogic(props: KProductListProps) {
 
 		return {
 			display: 'flex',
-			flexDirection: 'column',
+			flexDirection: 'column' as const,
 			gap: props.gap
 		}
 	})

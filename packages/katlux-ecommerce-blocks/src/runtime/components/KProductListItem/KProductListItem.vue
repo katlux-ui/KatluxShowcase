@@ -23,12 +23,13 @@
 <script lang="ts" setup>
 import type { KProductItemData, KProductRowAction } from '@katlux/providers'
 
-defineProps<{
+const props = defineProps<{
 	item: KProductItemData
 	rowActions?: KProductRowAction[]
-	hasActions: boolean
-	formattedPrice: string
 }>()
+
+import { useKProductListItemLogic } from './KProductListItem.logic'
+const { hasActions, formattedPrice } = useKProductListItemLogic(props)
 </script>
 
 <style lang="scss" scoped>

@@ -13,6 +13,7 @@
 		"@katlux/providers": "*",
 		"@katlux/preset-modern": "*",
 		"@katlux/toolkit": "*",
+		"@katlux/ecommerce-blocks": "*",
 		"@nuxt/eslint": "^1.4.1",
 		"@nuxt/fonts": "^0.11.4",
 		"@nuxt/icon": "^1.13.0",

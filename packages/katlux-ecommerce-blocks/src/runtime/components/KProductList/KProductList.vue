@@ -32,17 +32,22 @@
 <script lang="ts" setup>
 import type { KProductItemData, KProductRowAction } from '@katlux/providers'
 import { ADataProvider } from '@katlux/providers'
+import { useKProductListLogic } from './KProductList.logic'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	dataProvider: ADataProvider
-	layout: 'grid' | 'list'
+	layout?: 'grid' | 'list'
 	rowActions?: KProductRowAction[]
-	gridColumns: number | string
-	gap: string
-	isGrid: boolean
-	gridStyles: Record<string, any>
-	listStyles: Record<string, any>
-}>()
+	gridColumns?: number | string
+	gap?: string
+}>(), {
+	layout: 'grid',
+	rowActions: () => [],
+	gridColumns: 4,
+	gap: '1rem'
+})
+
+const { isGrid, gridStyles, listStyles } = useKProductListLogic(props as any)
 </script>
 
 <style lang="scss" scoped>

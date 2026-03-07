@@ -24,6 +24,7 @@ export default defineNuxtConfig({
 	modules: [
 		'@katlux/toolkit',
 		'@katlux/preset-modern',
+		'@katlux/ecommerce-blocks',
 		'@nuxt/eslint',
 		'@nuxt/fonts',
 		'@nuxt/icon',
