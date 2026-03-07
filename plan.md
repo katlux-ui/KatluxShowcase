@@ -36,5 +36,21 @@ A comprehensive suite of data visualization charts will be implemented.
     *   Specific data point `click` events for interactivity.
     *   Parametric export functionality allowing users to download the chart as `PNG` or `SVG`.
 
-## 4. Theming and Presets
+## 4. Map Component
+*   **Provider:** Will use OpenStreetMap initially. A Google Maps variant will be implemented later.
+*   **Data Handling:** Will utilize standard `dataproviders` to fetch points and drawings. May use `tree dataproviders` for child areas or drawings.
+*   **Data Standardization:** Each map item must implement an interface for standardizing data (e.g., coordinates, title).
+*   **Interactivity & Templating:** Will add a template option for elements on click/events. Row actions will be used for click actions (further discussion pending).
+*   **Goal:** Enable developers to create interactive maps.
+
+## 5. Video Player Component
+*   **Functionality:** Designed to play videos. 
+*   **Future Scope:** Later iterations will include components for live video chat. For now, we are adding it to the plan and will consider the design approach later.
+
+## 6. SVG Mapper Component
+*   **Purpose:** Allow users to use custom SVGs (e.g., a country map or floor plan) for data visualization, such as showing election results or regional statistics.
+*   **Functionality:** Will map data to specific SVG paths/regions (often called a Choropleth map).
+*   **Data Handling:** Will use standard `dataproviders` to bind values to SVG regions via unique IDs.
+
+## 7. Theming and Presets
 *   **Initial Scope:** Only the **default preset** will be developed for these components. Additional presets will be deferred to a later phase.

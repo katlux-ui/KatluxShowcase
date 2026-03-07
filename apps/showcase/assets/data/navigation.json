@@ -133,6 +133,10 @@
 				{
 					"label": "Tree",
 					"path": "/components/tree"
+				},
+				{
+					"label": "Product List",
+					"path": "/components/product-list"
 				}
 			]
 		},

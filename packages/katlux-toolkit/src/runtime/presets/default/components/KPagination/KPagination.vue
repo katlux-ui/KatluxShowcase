@@ -1,5 +1,5 @@
 <template lang="pug">
-.k-pagination(v-if="totalPages > 1") 
+.k-pagination(v-if="totalPages > 1")
 	ul
 		li(v-if="showPrevButton")
 			KButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline") ‹
