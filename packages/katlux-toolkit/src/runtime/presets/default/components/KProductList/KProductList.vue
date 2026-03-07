@@ -32,7 +32,6 @@
 <script lang="ts" setup>
 import type { KProductItemData, KProductRowAction } from '@katlux/providers'
 import { ADataProvider } from '@katlux/providers'
-import KPagination from '../../../../components/KPagination/KPagination.global.vue'
 
 const props = defineProps<{
 	dataProvider: ADataProvider

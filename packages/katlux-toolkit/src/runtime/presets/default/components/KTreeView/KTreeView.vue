@@ -13,7 +13,6 @@
 import { computed, h, resolveComponent } from 'vue'
 import type { ITreeViewColumn, IRowAction } from '../../../../components/KTreeView/KTreeView.logic'
 import type { IUIDatatableAction, ITreeNode } from '@katlux/providers'
-import KDatatable from '../../../../components/KDatatable/KDatatable.global.vue'
 
 const props = defineProps<{
 	// Props passed from Global Component

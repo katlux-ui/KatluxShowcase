@@ -40,8 +40,6 @@
 <script setup lang="ts">
 import { ADataProvider } from '@katlux/providers'
 import type { IUIDatatableAction } from '@katlux/providers'
-import KBulkActions from '@katlux/toolkit/components/KBulkActions/KBulkActions.global.vue'
-import KPagination from '@katlux/toolkit/components/KPagination/KPagination.global.vue'
 
 // Define models using Vue 3.5 defineModel
 const selectedRows = defineModel<any[]>('selectedRows', { default: [] })

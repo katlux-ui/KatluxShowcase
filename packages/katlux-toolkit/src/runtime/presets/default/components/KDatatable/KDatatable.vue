@@ -29,10 +29,6 @@
 import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IUIDatatableAction } from '@katlux/providers'
-// Import global components to be used in template
-import KBulkActions from '../../../../components/KBulkActions/KBulkActions.global.vue'
-import KPagination from '../../../../components/KPagination/KPagination.global.vue'
-import KLoader from '../../../../components/KLoader/KLoader.global.vue'
 
 const props = defineProps<{
 	dataProvider: ADataProvider
