@@ -62,6 +62,10 @@ export const KTreeViewDefaultProps = {
 		type: Array,
 		default: () => [],
 	},
+	headerSlots: {
+		type: Object,
+		default: null,
+	},
 }
 
 

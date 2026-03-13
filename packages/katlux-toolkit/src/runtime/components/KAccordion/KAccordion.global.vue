@@ -2,7 +2,7 @@
 import { useUIAccordionLogic, KAccordionDefaultProps, type KAccordionProps } from './KAccordion.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KAccordionDefault from '@katlux/toolkit/presets/default/components/KAccordion/KAccordion.vue'
+import KAccordionDefault from '../../presets/default/components/KAccordion/KAccordion.vue'
 
 const props = defineProps(KAccordionDefaultProps)
 

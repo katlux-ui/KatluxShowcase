@@ -1,0 +1,277 @@
+<template lang="pug">
+.KGantt
+	.KGantt__scroll-container
+		.KGantt__inner
+			KTreeView(
+				:dataProvider="dataProvider"
+				:columns="ganttColumns"
+				:treeColumnIndex="treeColumnIndex ?? 0"
+				:bulkActions="bulkActions ?? []"
+				:rowActions="rowActions ?? []"
+			)
+				template(#header-ganttTimeline)
+					KGanttRuler(
+						:startMs="globalDateRange.start"
+						:endMs="globalDateRange.end"
+					)
+				template(#cell-ganttTimeline="{ row }")
+					KGanttTimeline(
+						:row="row"
+						:tasks="getTasksForRow(row)"
+						:titleField="resolvedMapping.title ?? 'title'"
+						:getTaskStyle="getTaskStyle"
+						:startMs="globalDateRange.start"
+						:endMs="globalDateRange.end"
+						:editable="editable"
+						:snapTo="snapTo"
+						:resourceTypeField="resourceTypeField"
+						:resolvedMapping="resolvedMapping"
+						:activeDrag="activeDragState && activeDragState.sourceRowId === row?.id ? activeDragState : null"
+						@task-dragstart="onTaskDragStart($event, row)"
+						@cell-mouseenter="onCellMouseEnter($event, row)"
+					)
+</template>
+
+<script lang="ts" setup>
+import { computed, ref } from 'vue'
+import KGanttRuler from './KGanttRuler.vue'
+import KGanttTimeline from './KGanttTimeline.vue'
+import type { ITreeViewColumn, IRowAction } from '../../../../components/KTreeView/KTreeView.logic'
+import type { IUIDatatableAction } from '@katlux/providers'
+import type { IGanttTask } from '../../../../components/KGantt/KGantt.logic'
+import { getSnapMs, isTaskOverlapping } from '../../../../components/KGantt/KGantt.logic'
+
+const props = defineProps<{
+	dataProvider: any 
+	columns: ITreeViewColumn[]
+	treeColumnIndex?: number
+	bulkActions?: IUIDatatableAction[]
+	rowActions?: IRowAction[]
+	
+	globalDateRange: { start: number, end: number }
+	totalDuration: number
+	resolvedMapping: any
+	getTasksForRow: (row: any) => IGanttTask[]
+	getTaskStyle: (task: any) => any
+	
+	editable?: boolean
+	snapTo?: string
+	resourceTypeField?: string
+	taskTypeField?: string
+}>()
+
+const emit = defineEmits<{
+	(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
+}>()
+
+// ── Drag state (owned here so all rows can share it) ─────────────
+interface ActiveDrag {
+	taskId: string | number
+	task: IGanttTask
+	sourceRow: any
+	sourceRowId: string | number
+	currentHoverRow: any
+	mode: 'move' | 'resize-left' | 'resize-right'
+	startX: number
+	wrapperWidth: number
+	originalStartMs: number
+	originalEndMs: number
+	currentStartMs: number
+	currentEndMs: number
+}
+
+const activeDragState = ref<ActiveDrag | null>(null)
+
+const onTaskDragStart = (
+	{ event, task, rowId, mode, wrapperEl }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperEl: HTMLElement | null },
+	row: any
+) => {
+	console.log('[KGantt] onTaskDragStart called', { editable: props.editable, mode, taskId: task.id, wrapperElFound: !!wrapperEl })
+	if (!props.editable) { console.warn('[KGantt] ABORT: not editable'); return }
+	event.preventDefault()
+
+	const wrapperRect = wrapperEl?.getBoundingClientRect()
+	const wrapperWidth = wrapperRect?.width ?? 1000
+
+	const startField = props.resolvedMapping?.startDate ?? 'startDate'
+	const endField = props.resolvedMapping?.endDate ?? 'endDate'
+	const originalStartMs = new Date(task[startField]).getTime()
+	const originalEndMs = new Date(task[endField]).getTime()
+
+	activeDragState.value = {
+		taskId: task.id,
+		task,
+		sourceRow: row,
+		sourceRowId: row?.id,
+		currentHoverRow: row,
+		mode: mode as ActiveDrag['mode'],
+		startX: event.clientX,
+		wrapperWidth,
+		originalStartMs,
+		originalEndMs,
+		currentStartMs: originalStartMs,
+		currentEndMs: originalEndMs
+	}
+
+	window.addEventListener('mousemove', onMouseMove)
+	window.addEventListener('mouseup', onMouseUp)
+}
+
+const onCellMouseEnter = (rowId: any, row: any) => {
+	if (!activeDragState.value) return
+	// Track which row the mouse is hovering over during a move drag
+	if (activeDragState.value.mode === 'move') {
+		activeDragState.value.currentHoverRow = row
+	}
+}
+
+const onMouseMove = (e: MouseEvent) => {
+	if (!activeDragState.value) return
+
+	const state = activeDragState.value
+	const msPerPx = (props.globalDateRange.end - props.globalDateRange.start) / state.wrapperWidth
+	const deltaX = e.clientX - state.startX
+	const deltaMs = deltaX * msPerPx
+	const snapMs = getSnapMs(props.snapTo || 'day')
+
+	let newStart = state.originalStartMs
+	let newEnd = state.originalEndMs
+
+	if (state.mode === 'move') {
+		const snappedDelta = Math.round(deltaMs / snapMs) * snapMs
+		newStart = state.originalStartMs + snappedDelta
+		newEnd = state.originalEndMs + snappedDelta
+	} else if (state.mode === 'resize-left') {
+		const snappedDelta = Math.round(deltaMs / snapMs) * snapMs
+		newStart = Math.min(state.originalStartMs + snappedDelta, state.originalEndMs - snapMs)
+	} else if (state.mode === 'resize-right') {
+		const snappedDelta = Math.round(deltaMs / snapMs) * snapMs
+		newEnd = Math.max(state.originalEndMs + snappedDelta, state.originalStartMs + snapMs)
+	}
+
+	state.currentStartMs = newStart
+	state.currentEndMs = newEnd
+}
+
+const onMouseUp = () => {
+	window.removeEventListener('mousemove', onMouseMove)
+	window.removeEventListener('mouseup', onMouseUp)
+
+	if (!activeDragState.value) { console.warn('[KGantt] onMouseUp: no activeDragState'); return }
+
+	const state = activeDragState.value
+	const startField = props.resolvedMapping?.startDate ?? 'startDate'
+	const endField = props.resolvedMapping?.endDate ?? 'endDate'
+	const tasksField = props.resolvedMapping?.tasksField ?? 'tasks'
+
+	const updatedTask = {
+		...state.task,
+		[startField]: state.currentStartMs,
+		[endField]: state.currentEndMs
+	}
+
+	console.log('[KGantt] onMouseUp', {
+		mode: state.mode,
+		originalStart: new Date(state.originalStartMs).toISOString(),
+		currentStart: new Date(state.currentStartMs).toISOString(),
+		sameTime: state.currentStartMs === state.originalStartMs,
+		wrapperWidth: state.wrapperWidth
+	})
+
+	let targetRow = state.sourceRow
+
+	// Check if the task was moved to a different row
+	if (state.mode === 'move' && state.currentHoverRow !== state.sourceRow) {
+		const hoverRow = state.currentHoverRow
+
+		// Enforce resource type compatibility
+		const resourceTypeField = props.resourceTypeField || 'type'
+		const taskTypeField = props.resolvedMapping?.taskTypeField || 'type'
+		const taskType = state.task[taskTypeField]
+
+		if (resourceTypeField) {
+			const myType = state.sourceRow?.[resourceTypeField]
+			const theirType = hoverRow?.[resourceTypeField]
+			console.log('[KGantt] cross-row check', { myType, theirType, taskType, taskTypeField })
+
+			// If task has a specific type, it MUST match the target resource type
+			if (taskType && theirType && taskType !== theirType) {
+				console.warn('[KGantt] CANCEL: task type mismatch with target resource')
+				activeDragState.value = null
+				return
+			}
+
+			// Original logic: if source resource has a type, target must match (if resourceTypeField is set)
+			// This covers the case where the task doesn't have a type, but we still want to keep it within the same resource group
+			if (myType && theirType && myType !== theirType) {
+				console.warn('[KGantt] CANCEL: resource type mismatch')
+				activeDragState.value = null
+				return
+			}
+		}
+
+		targetRow = hoverRow
+	}
+
+	// Overlap check on target row (excluding the task itself)
+	const targetTasks: IGanttTask[] = targetRow === state.sourceRow
+		? props.getTasksForRow(targetRow)
+		: (targetRow?.[tasksField] || [])
+
+	const overlapping = isTaskOverlapping(updatedTask, targetTasks, startField, endField)
+	console.log('[KGantt] overlap check', {
+		updatedTask: { id: updatedTask.id, start: updatedTask[startField], end: updatedTask[endField] },
+		targetTaskCount: targetTasks.length,
+		overlapping
+	})
+
+	if (overlapping) {
+		console.warn('[KGantt] CANCEL: overlap detected')
+		activeDragState.value = null
+		return
+	}
+
+	console.log('[KGantt] COMMIT: emitting update:task')
+	emit('update:task', {
+
+		task: updatedTask,
+		sourceRow: state.sourceRow,
+		targetRow: targetRow !== state.sourceRow ? targetRow : undefined
+	})
+
+	activeDragState.value = null
+}
+
+// User columns shrink to content; timeline fills remaining space
+const ganttColumns = computed(() => [
+	...props.columns.map(col => ({ ...col, width: col.width ?? '1%' })),
+	{ field: 'ganttTimeline', header: 'Timeline' }
+])
+
+</script>
+
+<style lang="scss" scoped>
+.KGantt {
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+
+	&__scroll-container {
+		flex: 1;
+		width: 100%;
+		overflow-x: auto;
+		overflow-y: auto;
+	}
+
+	&__inner {
+		min-width: 100%;
+	}
+
+	:deep(th[data-field="ganttTimeline"]),
+	:deep(td[data-field="ganttTimeline"]) {
+		padding: 0;
+	}
+}
+</style>

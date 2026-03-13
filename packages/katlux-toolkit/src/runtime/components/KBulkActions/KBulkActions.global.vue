@@ -2,7 +2,7 @@
 import { useUIBulkActionsLogic, KBulkActionsDefaultProps, type KBulkActionsProps } from './KBulkActions.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KBulkActionsDefault from '@katlux/toolkit/presets/default/components/KBulkActions/KBulkActions.vue'
+import KBulkActionsDefault from '../../presets/default/components/KBulkActions/KBulkActions.vue'
 import type { IUIDatatableAction, TDataRow } from '@katlux/providers'
 
 interface Props {

@@ -2,7 +2,7 @@
 import { useUIDateTimePickerLogic, KDateTimePickerDefaultProps, type KDateTimePickerProps } from './KDateTimePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KDateTimePickerDefault from '@katlux/toolkit/presets/default/components/KDateTimePicker/KDateTimePicker.vue'
+import KDateTimePickerDefault from '../../presets/default/components/KDateTimePicker/KDateTimePicker.vue'
 
 const props = defineProps(KDateTimePickerDefaultProps)
 

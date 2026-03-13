@@ -2,7 +2,7 @@
 import { useUIButtonLogic, KButtonDefaultProps, type KButtonProps } from './KButton.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KButtonDefault from '@katlux/toolkit/presets/default/components/KButton/KButton.vue'
+import KButtonDefault from '../../presets/default/components/KButton/KButton.vue'
 
 const props = defineProps(KButtonDefaultProps)
 const emit = defineEmits<{

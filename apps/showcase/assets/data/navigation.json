@@ -133,6 +133,10 @@
 				{
 					"label": "Tree",
 					"path": "/components/tree"
+				},
+				{
+					"label": "Gantt",
+					"path": "/components/gantt"
 				}
 			]
 		},

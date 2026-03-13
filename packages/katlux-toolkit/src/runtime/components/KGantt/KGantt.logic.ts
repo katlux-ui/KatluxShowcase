@@ -1,0 +1,217 @@
+import { computed } from 'vue'
+import type { IUIDatatableAction } from '@katlux/providers'
+import type { ITreeViewColumn, IRowAction } from '../KTreeView/KTreeView.logic'
+
+/**
+ * A single task (time block) assigned to a resource.
+ * Resources can have multiple tasks displayed as bars on the timeline.
+ */
+export interface IGanttTask {
+	id: string | number
+	title: string
+	startDate: Date | string | number
+	endDate: Date | string | number
+	color?: string
+	[key: string]: any
+}
+
+/**
+ * A resource is a row in the Gantt chart (e.g., a person, machine, team).
+ * It can optionally have child resources (nested) and has a `tasks` array
+ * representing the work assigned to it.
+ */
+export interface IGanttResource {
+	[key: string]: any
+}
+
+/**
+ * Mapping configuration for where to find task fields in the resource data.
+ */
+export interface IGanttTaskMapping {
+	/** Field on the resource that contains the tasks array (default: 'tasks') */
+	tasksField?: string
+	/** Field on each task for start date (default: 'startDate') */
+	startDate?: string
+	/** Field on each task for end date (default: 'endDate') */
+	endDate?: string
+	/** Field on each task for display color (default: 'color') */
+	color?: string
+	/** Field on each task for display title (default: 'title') */
+	title?: string
+	/** Field on each task for its type constraints (default: 'type') */
+	taskTypeField?: string
+}
+
+export interface KGanttProps {
+	dataProvider: any
+	columns: ITreeViewColumn[]
+	treeColumnIndex?: number
+	bulkActions?: IUIDatatableAction[]
+	rowActions?: IRowAction[]
+
+	// Date range for the visible timeline. If not provided, defaults to ±15/+45 days
+	startDate?: Date | string | number
+	endDate?: Date | string | number
+
+	// Field mapping for tasks
+	taskMapping?: IGanttTaskMapping
+
+	// Editable props
+	editable?: boolean
+	snapTo?: string
+	resourceTypeField?: string
+	taskTypeField?: string
+}
+
+export const KGanttDefaultProps = {
+	dataProvider: {
+		type: Object,
+		required: true,
+	},
+	columns: {
+		type: Array,
+		required: true,
+	},
+	treeColumnIndex: {
+		type: Number,
+		default: 0,
+	},
+	bulkActions: {
+		type: Array,
+		default: () => [],
+	},
+	rowActions: {
+		type: Array,
+		default: () => [],
+	},
+	startDate: {
+		type: [Date, String, Number],
+		default: null,
+	},
+	endDate: {
+		type: [Date, String, Number],
+		default: null,
+	},
+	taskMapping: {
+		type: Object,
+		default: (): IGanttTaskMapping => ({
+			tasksField: 'tasks',
+			startDate: 'startDate',
+			endDate: 'endDate',
+			color: 'color',
+			title: 'title',
+			taskTypeField: 'type',
+		})
+	},
+	editable: {
+		type: Boolean,
+		default: false,
+	},
+	snapTo: {
+		type: String,
+		default: 'day', // '15m', '30m', 'hour', 'day', 'week'
+	},
+	resourceTypeField: {
+		type: String,
+		default: 'type',
+	},
+	taskTypeField: {
+		type: String,
+		default: 'type',
+	}
+}
+
+export function useUIGanttLogic(props: KGanttProps) {
+	const globalDateRange = computed(() => {
+		const now = Date.now()
+		const msInDay = 24 * 60 * 60 * 1000
+		return {
+			start: props.startDate ? new Date(props.startDate).getTime() : now - (15 * msInDay),
+			end: props.endDate ? new Date(props.endDate).getTime() : now + (45 * msInDay)
+		}
+	})
+
+	const totalDuration = computed(() => {
+		return globalDateRange.value.end - globalDateRange.value.start
+	})
+
+	const resolvedMapping = computed(() => ({
+		tasksField: 'tasks',
+		startDate: 'startDate',
+		endDate: 'endDate',
+		color: 'color',
+		title: 'title',
+		taskTypeField: 'type',
+		...(props.taskMapping || {})
+	}))
+
+	/**
+	 * Given a resource row, returns the array of tasks on it.
+	 */
+	const getTasksForRow = (row: any): IGanttTask[] => {
+		const field = resolvedMapping.value.tasksField!
+		return Array.isArray(row[field]) ? row[field] : []
+	}
+
+	/**
+	 * For a given task, calculates its CSS position/width as a percentage of the timeline.
+	 */
+	const getTaskStyle = (task: any) => {
+		const m = resolvedMapping.value
+		const taskStartVal = task[m.startDate!]
+		const taskEndVal = task[m.endDate!]
+
+		if (!taskStartVal || !taskEndVal) return { display: 'none' }
+
+		const tStart = new Date(taskStartVal).getTime()
+		const tEnd = new Date(taskEndVal).getTime()
+		const gStart = globalDateRange.value.start
+		const duration = totalDuration.value
+
+		let leftPct = ((tStart - gStart) / duration) * 100
+		let widthPct = ((tEnd - tStart) / duration) * 100
+
+		if (leftPct < 0) { widthPct += leftPct; leftPct = 0 }
+		if (leftPct + widthPct > 100) { widthPct = 100 - leftPct }
+		if (widthPct <= 0 || leftPct >= 100) return { display: 'none' }
+
+		return {
+			left: `${leftPct}%`,
+			width: `calc(${widthPct}% - 1px)`,
+			backgroundColor: task[m.color!] || 'var(--primary-color, #3b82f6)'
+		}
+	}
+
+	return {
+		globalDateRange,
+		totalDuration,
+		resolvedMapping,
+		getTasksForRow,
+		getTaskStyle
+	}
+}
+
+export function getSnapMs(snapTo: string): number {
+	const min = 60 * 1000
+	const hr = 60 * min
+	const day = 24 * hr
+	switch (snapTo) {
+		case '15m': return 15 * min
+		case '30m': return 30 * min
+		case 'hour': return hr
+		case 'day': return day
+		case 'week': return 7 * day
+		default: return day
+	}
+}
+
+export function isTaskOverlapping(task: any, tasks: any[], startDateField: string, endDateField: string): boolean {
+	const tStart = new Date(task[startDateField]).getTime()
+	const tEnd = new Date(task[endDateField]).getTime()
+	return tasks.some(other => {
+		if (other.id === task.id) return false
+		const oStart = new Date(other[startDateField]).getTime()
+		const oEnd = new Date(other[endDateField]).getTime()
+		return tStart < oEnd && tEnd > oStart // Strict overlap
+	})
+}

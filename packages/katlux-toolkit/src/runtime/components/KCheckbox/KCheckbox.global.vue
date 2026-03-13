@@ -2,7 +2,7 @@
 import { useUICheckboxLogic, KCheckboxDefaultProps, type KCheckboxProps } from './KCheckbox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KCheckboxDefault from '@katlux/toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
+import KCheckboxDefault from '../../presets/default/components/KCheckbox/KCheckbox.vue'
 
 const props = defineProps(KCheckboxDefaultProps)
 const model = defineModel()

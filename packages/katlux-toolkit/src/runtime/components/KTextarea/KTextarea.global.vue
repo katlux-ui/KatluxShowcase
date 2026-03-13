@@ -2,7 +2,7 @@
 import { useUITextareaLogic, KTextareaDefaultProps, type KTextareaProps, type KTextareaEmits } from './KTextarea.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KTextareaDefault from '@katlux/toolkit/presets/default/components/KTextarea/KTextarea.vue'
+import KTextareaDefault from '../../presets/default/components/KTextarea/KTextarea.vue'
 
 const props = defineProps(KTextareaDefaultProps)
 const emit = defineEmits<KTextareaEmits>()

@@ -2,7 +2,7 @@
 import { useUIDropdownLogic, KDropdownDefaultProps, type KDropdownProps, type KDropdownEmits } from './KDropdown.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KDropdownDefault from '@katlux/toolkit/presets/default/components/KDropdown/KDropdown.vue'
+import KDropdownDefault from '../../presets/default/components/KDropdown/KDropdown.vue'
 
 const props = defineProps(KDropdownDefaultProps)
 const emit = defineEmits<KDropdownEmits>()
