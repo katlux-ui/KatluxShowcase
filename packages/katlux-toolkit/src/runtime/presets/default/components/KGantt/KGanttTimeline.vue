@@ -16,7 +16,7 @@
 			:key="task.id"
 			:style="getBarStyle(task)"
 			:title="task[titleField] || ''"
-			:class="{ 'is-dragging': isDraggingThisTask(task.id) }"
+			:class="[{ 'is-dragging': isDraggingThisTask(task.id) }, 'gantt-bar--' + getTaskAppearance(task)]"
 			@mousedown="editable ? $emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'move', wrapperEl: wrapperRef }) : null"
 		)
 			.gantt-resize-handle.left(
@@ -86,6 +86,11 @@ const displayTasks = computed(() => {
 	})
 })
 
+const getTaskAppearance = (task: any) => {
+	const field = props.resolvedMapping?.appearanceField || 'appearance'
+	return task[field] || 'filled'
+}
+
 // Use parent getTaskStyle but pass live task data
 const getBarStyle = (task: any) => props.getTaskStyle(task)
 
@@ -133,6 +138,40 @@ const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs, p
 	z-index: 1;
 	cursor: grab;
 	user-select: none;
+	transition: filter 0.2s;
+
+	&--filled {
+		background-color: var(--task-color);
+		.gantt-title { color: #fff; }
+	}
+
+	&--bordered {
+		background-color: #fff;
+		border: 1px solid var(--task-color);
+		.gantt-title { color: #000; }
+	}
+
+	&--dashed {
+		background-color: #fff;
+		border: 1px dashed var(--task-color);
+		.gantt-title { color: #000; }
+	}
+
+	&--shaded {
+		background: repeating-linear-gradient(
+			45deg,
+			color-mix(in srgb, var(--task-color), transparent 80%),
+			color-mix(in srgb, var(--task-color), transparent 80%) 8px,
+			#fff 8px,
+			#fff 16px
+		);
+		border: 1px solid var(--task-color);
+		.gantt-title { 
+			color: #000; 
+			background: rgba(255, 255, 255, 0.6);
+			border-radius: 2px;
+		}
+	}
 
 	&.is-dragging {
 		opacity: 0.8;
@@ -167,9 +206,8 @@ const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs, p
 	}
 
 	.gantt-title {
-		color: #fff;
 		font-size: 0.72rem;
-		font-weight: 500;
+		font-weight: 600;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		user-select: none;

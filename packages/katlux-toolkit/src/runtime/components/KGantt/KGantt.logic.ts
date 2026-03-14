@@ -12,6 +12,7 @@ export interface IGanttTask {
 	startDate: Date | string | number
 	endDate: Date | string | number
 	color?: string
+	appearance?: 'filled' | 'bordered' | 'dashed' | 'shaded'
 	[key: string]: any
 }
 
@@ -40,6 +41,8 @@ export interface IGanttTaskMapping {
 	title?: string
 	/** Field on each task for its type constraints (default: 'type') */
 	taskTypeField?: string
+	/** Field on each task for its visual appearance (default: 'appearance') */
+	appearanceField?: string
 }
 
 export interface KGanttProps {
@@ -115,6 +118,7 @@ export const KGanttDefaultProps = {
 			color: 'color',
 			title: 'title',
 			taskTypeField: 'type',
+			appearanceField: 'appearance',
 		})
 	},
 	editable: {
@@ -172,6 +176,7 @@ export function useUIGanttLogic(props: KGanttProps) {
 		color: 'color',
 		title: 'title',
 		taskTypeField: 'type',
+		appearanceField: 'appearance',
 		...(props.taskMapping || {})
 	}))
 
@@ -219,7 +224,7 @@ export function useUIGanttLogic(props: KGanttProps) {
 		return {
 			left: `${leftPct}%`,
 			width: `calc(${widthPct}% - 1px)`,
-			backgroundColor: task[m.color!] || 'var(--primary-color, #3b82f6)'
+			'--task-color': task[m.color!] || 'var(--primary-color, #3b82f6)'
 		}
 	}
 

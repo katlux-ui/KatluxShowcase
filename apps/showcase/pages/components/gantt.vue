@@ -81,9 +81,9 @@ const generateDateData = () => {
 			parentId: 1,
 			type: 'project',
 			tasks: [
-				{ id: 'p1', title: 'Phase 1: Research', startDate: '2026-03-01', endDate: '2026-03-03', color: '#64748b', type: 'project' },
-				{ id: 'p2', title: 'Phase 2: Planning', startDate: '2026-03-04', endDate: '2026-03-06', color: '#94a3b8', type: 'project' },
-				{ id: 'p3', title: 'Phase 3: Execution', startDate: '2026-03-07', endDate: '2026-03-10', color: '#cbd5e1', type: 'project' },
+				{ id: 'p1', title: 'Phase 1: Research', startDate: '2026-03-01', endDate: '2026-03-03', color: '#64748b', type: 'project', appearance: 'filled' },
+				{ id: 'p2', title: 'Phase 2: Planning', startDate: '2026-03-04', endDate: '2026-03-06', color: '#94a3b8', type: 'project', appearance: 'bordered' },
+				{ id: 'p3', title: 'Phase 3: Execution', startDate: '2026-03-07', endDate: '2026-03-10', color: '#cbd5e1', type: 'project', appearance: 'dashed' },
 			]
 		},
 		{
@@ -92,8 +92,8 @@ const generateDateData = () => {
 			parentId: 100,
 			type: 'frontend',
 			tasks: [
-				{ id: 't3', title: 'UI Components', startDate: '2026-03-01', endDate: '2026-03-04', color: '#3b82f6', type: 'frontend' },
-				{ id: 't3-2', title: 'Integration', startDate: '2026-03-05', endDate: '2026-03-08', color: '#60a5fa', type: 'frontend' },
+				{ id: 't3', title: 'UI Components', startDate: '2026-03-01', endDate: '2026-03-04', color: '#3b82f6', type: 'frontend', appearance: 'shaded' },
+				{ id: 't3-2', title: 'Integration', startDate: '2026-03-05', endDate: '2026-03-08', color: '#60a5fa', type: 'frontend', appearance: 'filled' },
 			]
 		},
 		{
@@ -143,8 +143,8 @@ const generateDateData = () => {
 			resource: 'Frank (Content)',
 			parentId: 3,
 			tasks: [
-				{ id: 't31-1', title: 'Copywriting', startDate: '2026-03-02', endDate: '2026-03-05', color: '#ef4444' },
-				{ id: 't31-2', title: 'SEO Review', startDate: '2026-03-06', endDate: '2026-03-08', color: '#f87171' },
+				{ id: 't31-1', title: 'Copywriting', startDate: '2026-03-02', endDate: '2026-03-05', color: '#ef4444', appearance: 'dashed' },
+				{ id: 't31-2', title: 'SEO Review', startDate: '2026-03-06', endDate: '2026-03-08', color: '#f87171', appearance: 'shaded' },
 			]
 		},
 		{
@@ -169,9 +169,9 @@ const generateNumericData = () => {
 			resource: 'Robot 1 (Welding)',
 			parentId: 1,
 			tasks: [
-				{ id: 'n1', title: 'Weld Phase 1', startDate: 10, endDate: 25, color: '#10b981' },
-				{ id: 'n2', title: 'Weld Phase 2', startDate: 30, endDate: 55, color: '#6366f1' },
-				{ id: 'n3', title: 'Weld Phase 3', startDate: 60, endDate: 90, color: '#34d399' },
+				{ id: 'n1', title: 'Weld Phase 1', startDate: 10, endDate: 25, color: '#10b981', appearance: 'shaded' },
+				{ id: 'n2', title: 'Weld Phase 2', startDate: 30, endDate: 55, color: '#6366f1', appearance: 'bordered' },
+				{ id: 'n3', title: 'Weld Phase 3', startDate: 60, endDate: 90, color: '#34d399', appearance: 'filled' },
 			]
 		},
 		{
