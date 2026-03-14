@@ -52,6 +52,9 @@ export interface KGanttProps {
 	// Date range for the visible timeline. If not provided, defaults to ±15/+45 days
 	startDate?: Date | string | number
 	endDate?: Date | string | number
+	/** @deprecated use startingPoint and endingPoint */
+	startingPoint?: Date | string | number
+	endingPoint?: Date | string | number
 
 	// Field mapping for tasks
 	taskMapping?: IGanttTaskMapping
@@ -92,6 +95,14 @@ export const KGanttDefaultProps = {
 		type: [Date, String, Number],
 		default: null,
 	},
+	startingPoint: {
+		type: [Date, String, Number],
+		default: null,
+	},
+	endingPoint: {
+		type: [Date, String, Number],
+		default: null,
+	},
 	taskMapping: {
 		type: Object,
 		default: (): IGanttTaskMapping => ({
@@ -125,9 +136,13 @@ export function useUIGanttLogic(props: KGanttProps) {
 	const globalDateRange = computed(() => {
 		const now = Date.now()
 		const msInDay = 24 * 60 * 60 * 1000
+
+		const start = props.startingPoint || props.startDate
+		const end = props.endingPoint || props.endDate
+
 		return {
-			start: props.startDate ? new Date(props.startDate).getTime() : now - (15 * msInDay),
-			end: props.endDate ? new Date(props.endDate).getTime() : now + (45 * msInDay)
+			start: start ? new Date(start).getTime() : now - (15 * msInDay),
+			end: end ? new Date(end).getTime() : now + (45 * msInDay)
 		}
 	})
 
@@ -189,6 +204,74 @@ export function useUIGanttLogic(props: KGanttProps) {
 		getTasksForRow,
 		getTaskStyle
 	}
+}
+
+export interface IGanttMarker {
+	label: string
+	position: number // percent 0-100
+}
+
+/**
+ * Generates ruler/grid markers based on a date range.
+ */
+export function getGanttMarkers(startMs: number, endMs: number): IGanttMarker[] {
+	const duration = endMs - startMs
+	if (duration <= 0) return []
+
+	const result: IGanttMarker[] = []
+	const durationDays = duration / (1000 * 60 * 60 * 24)
+	const d = new Date(startMs)
+	d.setHours(0, 0, 0, 0)
+
+	let stepUnit: 'day' | 'week' | 'month' = 'month'
+	if (durationDays <= 31) {
+		stepUnit = 'day'
+	} else if (durationDays <= 180) {
+		stepUnit = 'week'
+		d.setDate(d.getDate() - d.getDay()) // Start of week (Sunday)
+	} else {
+		stepUnit = 'month'
+		d.setDate(1)
+	}
+
+	while (d.getTime() < endMs) {
+		const pct = ((d.getTime() - startMs) / duration) * 100
+		if (pct <= 100) {
+			let label = ''
+			if (stepUnit === 'day') {
+				label = d.toLocaleDateString('en', { month: 'short', day: 'numeric' })
+			} else if (stepUnit === 'week') {
+				label = d.toLocaleDateString('en', { month: 'short', day: 'numeric' })
+			} else {
+				label = d.toLocaleDateString('en', { month: 'short', year: '2-digit' })
+			}
+
+			result.push({
+				label,
+				position: Math.max(0, pct)
+			})
+		}
+
+		if (stepUnit === 'day') {
+			d.setDate(d.getDate() + 1)
+		} else if (stepUnit === 'week') {
+			d.setDate(d.getDate() + 7)
+		} else {
+			d.setMonth(d.getMonth() + 1)
+		}
+	}
+	return result
+}
+
+/**
+ * Calculates the minimum width of the Gantt timeline based on markers and min marker width.
+ */
+export function calculateGanttMinWidth(startMs: number, endMs: number, minMarkerWidth: number = 80): string {
+	const markers = getGanttMarkers(startMs, endMs)
+	if (markers.length <= 1) return '100%'
+	// The total width should be at least (markers.length) * minMarkerWidth
+	const minWidthPx = (markers.length) * minMarkerWidth
+	return `${minWidthPx}px`
 }
 
 export function getSnapMs(snapTo: string): number {

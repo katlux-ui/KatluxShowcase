@@ -36,10 +36,10 @@
 import { computed, ref } from 'vue'
 import KGanttRuler from './KGanttRuler.vue'
 import KGanttTimeline from './KGanttTimeline.vue'
-import type { ITreeViewColumn, IRowAction } from '../../../../components/KTreeView/KTreeView.logic'
+import type { ITreeViewColumn, IRowAction } from '#toolkit/components/KTreeView/KTreeView.logic'
 import type { IUIDatatableAction } from '@katlux/providers'
-import type { IGanttTask } from '../../../../components/KGantt/KGantt.logic'
-import { getSnapMs, isTaskOverlapping } from '../../../../components/KGantt/KGantt.logic'
+import type { IGanttTask } from '#toolkit/components/KGantt/KGantt.logic'
+import { getSnapMs, isTaskOverlapping, calculateGanttMinWidth } from '#toolkit/components/KGantt/KGantt.logic'
 
 const props = defineProps<{
 	dataProvider: any 
@@ -58,6 +58,9 @@ const props = defineProps<{
 	snapTo?: string
 	resourceTypeField?: string
 	taskTypeField?: string
+
+	startingPoint?: Date | string | number
+	endingPoint?: Date | string | number
 }>()
 
 const emit = defineEmits<{
@@ -245,7 +248,11 @@ const onMouseUp = () => {
 // User columns shrink to content; timeline fills remaining space
 const ganttColumns = computed(() => [
 	...props.columns.map(col => ({ ...col, width: col.width ?? '1%' })),
-	{ field: 'ganttTimeline', header: 'Timeline' }
+	{ 
+		field: 'ganttTimeline', 
+		header: 'Timeline',
+		width: calculateGanttMinWidth(props.globalDateRange.start, props.globalDateRange.end)
+	}
 ])
 
 </script>

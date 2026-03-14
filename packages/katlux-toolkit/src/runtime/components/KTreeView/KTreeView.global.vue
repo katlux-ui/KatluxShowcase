@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { computed, useSlots } from 'vue'
 import { useUITreeViewLogic, KTreeViewDefaultProps, type KTreeViewProps } from './KTreeView.logic'
-import { usePresetComponent } from '../../composables/usePresetComponent'
-import KTreeViewDefault from '../../presets/default/components/KTreeView/KTreeView.vue'
+import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
+import KTreeViewDefault from '#toolkit/presets/default/components/KTreeView/KTreeView.vue'
 
 const props = defineProps(KTreeViewDefaultProps)
 

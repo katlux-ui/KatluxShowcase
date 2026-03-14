@@ -2,13 +2,21 @@
 .page-container
 	h1 KGantt
 
+	.controls
+		.button-group
+			button(@click="moveTime(-2)") Reverse (2d)
+			button(@click="moveTime(2)") Forward (2d)
+		.button-group
+			button(@click="zoom(0.1)") Zoom In
+			button(@click="zoom(-0.1)") Zoom Out
+
 	.gantt-wrapper
 		KGantt(
 			:dataProvider="ganttProvider"
 			:columns="columns"
 			:treeColumnIndex="0"
-			startDate="2026-03-01"
-			endDate="2026-03-31"
+			:startingPoint="startingPoint"
+			:endingPoint="endingPoint"
 			editable
 			snapTo="day"
 			resourceTypeField="type"
@@ -17,7 +25,41 @@
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue'
 import { CTreeClientDataProvider } from '@katlux/providers'
+
+const startingPoint = ref('2026-03-01')
+const endingPoint = ref('2026-03-10')
+
+const moveTime = (days: number) => {
+	const ms = days * 24 * 60 * 60 * 1000
+	startingPoint.value = new Date(new Date(startingPoint.value).getTime() + ms).toISOString().split('T')[0]
+	endingPoint.value = new Date(new Date(endingPoint.value).getTime() + ms).toISOString().split('T')[0]
+}
+
+const zoom = (factor: number) => {
+	const start = new Date(startingPoint.value).getTime()
+	const end = new Date(endingPoint.value).getTime()
+	const duration = end - start
+	
+	// Factor 0.1 = Zoom In (makes duration smaller)
+	// Factor -0.1 = Zoom Out (makes duration larger)
+	
+	const change = duration * factor
+	const newStart = start + change
+	const newEnd = end - change
+	const newDuration = newEnd - newStart
+
+	const ONE_DAY = 24 * 60 * 60 * 1000
+	const MAX_DURATION = 3650 * ONE_DAY // 10 years
+
+	// Safety guards
+	if (factor > 0 && newDuration < ONE_DAY) return // Don't zoom in past 1 day
+	if (factor < 0 && newDuration > MAX_DURATION) return // Don't zoom out past 10 years
+
+	startingPoint.value = new Date(newStart).toISOString().split('T')[0]
+	endingPoint.value = new Date(newEnd).toISOString().split('T')[0]
+}
 
 /**
  * Resources = rows in the Gantt.
@@ -171,7 +213,41 @@ const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 	height: 100vh;
 
 	h1 {
-		margin-bottom: 1.5rem;
+		margin-bottom: 1rem;
+	}
+}
+
+.controls {
+	margin-bottom: 1.5rem;
+	display: flex;
+	gap: 2rem;
+	background: var(--bg-color-light, #f8fafc);
+	padding: 1rem;
+	border-radius: 8px;
+	border: 1px solid var(--border-color-light, #e2e8f0);
+
+	.button-group {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	button {
+		padding: 0.5rem 1rem;
+		border-radius: 6px;
+		border: 1px solid var(--border-color, #cbd5e1);
+		background: white;
+		cursor: pointer;
+		font-weight: 500;
+		transition: all 0.2s;
+
+		&:hover {
+			background: #f1f5f9;
+			border-color: #94a3b8;
+		}
+
+		&:active {
+			background: #e2e8f0;
+		}
 	}
 }
 

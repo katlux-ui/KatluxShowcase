@@ -1,6 +1,13 @@
 {
 	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
 		"allowArbitraryExtensions": true,
-		"moduleResolution": "bundler"
+		"moduleResolution": "bundler",
+		"paths": {
+			"#toolkit/*": [
+				"./src/runtime/*"
+			]
+		}
 	}
 }

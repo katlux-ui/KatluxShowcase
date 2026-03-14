@@ -23,7 +23,10 @@ export default defineNuxtModule({
 		addPlugin(resolve('./runtime/plugins/registerDirectives'))
 		addPlugin(resolve('./runtime/plugins/PresetPlugin'))
 
-		// 4. Inject TypeScript compilerOptions into the generated tsconfig.json 
+		// 4. Add aliases for easier internal imports
+		nuxt.options.alias['#toolkit'] = resolve('./runtime')
+
+		// 5. Inject TypeScript compilerOptions into the generated tsconfig.json 
 		// so users don't have to manually configure 'allowArbitraryExtensions'
 		nuxt.hook('prepare:types', (options) => {
 			options.tsConfig.compilerOptions = options.tsConfig.compilerOptions || {}

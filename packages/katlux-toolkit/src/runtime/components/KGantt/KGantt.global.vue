@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useUIGanttLogic, KGanttDefaultProps, type KGanttProps } from './KGantt.logic'
-import { usePresetComponent } from '../../composables/usePresetComponent'
-import KGanttDefault from '../../presets/default/components/KGantt/KGantt.vue'
+import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
+import KGanttDefault from '#toolkit/presets/default/components/KGantt/KGantt.vue'
 
 const props = defineProps(KGanttDefaultProps)
 
@@ -31,7 +31,9 @@ const templateProps = computed(() => ({
 	editable: props.editable,
 	snapTo: props.snapTo,
 	resourceTypeField: props.resourceTypeField,
-	taskTypeField: props.taskTypeField
+	taskTypeField: props.taskTypeField,
+	startingPoint: props.startingPoint,
+	endingPoint: props.endingPoint
 }))
 </script>
 
