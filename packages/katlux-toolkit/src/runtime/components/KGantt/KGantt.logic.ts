@@ -204,12 +204,69 @@ export function useUIGanttLogic(props: KGanttProps) {
 		}
 	}
 
+	/**
+	 * Moves the timeline by a given amount.
+	 * @param delta - Amount to move (ms for date mode, units for numeric)
+	 */
+	const moveTime = (delta: number, startingPoint: any, endingPoint: any) => {
+		const isDate = props.mode === 'date'
+		if (isDate) {
+			const newStart = new Date(new Date(startingPoint).getTime() + delta).toISOString()
+			const newEnd = new Date(new Date(endingPoint).getTime() + delta).toISOString()
+			return { startingPoint: newStart, endingPoint: newEnd }
+		} else {
+			const newStart = Number(startingPoint) + delta
+			const newEnd = Number(endingPoint) + delta
+			return { startingPoint: newStart, endingPoint: newEnd }
+		}
+	}
+
+	/**
+	 * Zooms the timeline by a given factor.
+	 */
+	const zoom = (factor: number, startingPoint: any, endingPoint: any) => {
+		const isDate = props.mode === 'date'
+		const start = isDate ? new Date(startingPoint).getTime() : Number(startingPoint)
+		const end = isDate ? new Date(endingPoint).getTime() : Number(endingPoint)
+		const duration = end - start
+
+		const change = duration * factor
+		const newStart = start + change
+		const newEnd = end - change
+		const newDuration = newEnd - newStart
+
+		const minDuration = isDate ? 1000 : 1 // 1 sec or 1 unit
+		const maxDuration = isDate ? 10 * 365 * 24 * 60 * 60 * 1000 : 1000000
+
+		if (factor > 0 && newDuration < minDuration) return null
+		if (factor < 0 && newDuration > maxDuration) return null
+
+		if (isDate) {
+			return {
+				startingPoint: new Date(newStart).toISOString(),
+				endingPoint: newEnd > 0 ? new Date(newEnd).toISOString() : new Date(0).toISOString()
+			}
+		} else {
+			return {
+				startingPoint: newStart,
+				endingPoint: newEnd
+			}
+		}
+	}
+
+	const selectedRows = props.dataProvider.selectedRows
+	const selectAll = props.dataProvider.selectAll
+
 	return {
 		globalDateRange,
 		totalDuration,
 		resolvedMapping,
 		getTasksForRow,
-		getTaskStyle
+		getTaskStyle,
+		moveTime,
+		zoom,
+		selectedRows,
+		selectAll
 	}
 }
 

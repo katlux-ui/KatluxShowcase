@@ -13,18 +13,19 @@
 					closeOnSelect
 				)
 		.button-group
-			KButton(@click="moveTime(-moveAmount)") {{ mode === 'date' ? 'Reverse (2d)' : 'Back (' + moveAmount + ')' }}
-			KButton(@click="moveTime(moveAmount)") {{ mode === 'date' ? 'Forward (2d)' : 'Forward (' + moveAmount + ')' }}
+			KButton(@click="ganttRef?.moveTime(mode === 'date' ? -moveAmount * 24 * 60 * 60 * 1000 : -moveAmount)") {{ mode === 'date' ? 'Reverse (2d)' : 'Back (' + moveAmount + ')' }}
+			KButton(@click="ganttRef?.moveTime(mode === 'date' ? moveAmount * 24 * 60 * 60 * 1000 : moveAmount)") {{ mode === 'date' ? 'Forward (2d)' : 'Forward (' + moveAmount + ')' }}
 		.button-group
-			KButton(@click="zoom(0.1)") Zoom In
-			KButton(@click="zoom(-0.1)") Zoom Out
+			KButton(@click="ganttRef?.zoom(0.1)") Zoom In
+			KButton(@click="ganttRef?.zoom(-0.1)") Zoom Out
 
 	KGantt(
+		ref="ganttRef"
 		:dataProvider="ganttProvider"
 		:columns="columns"
 		:treeColumnIndex="0"
-		:startingPoint="startingPoint"
-		:endingPoint="endingPoint"
+		v-model:startingPoint="startingPoint"
+		v-model:endingPoint="endingPoint"
 		:mode="mode"
 		editable
 		:snapTo="mode === 'date' ? 'day' : 'none'"
@@ -48,11 +49,7 @@ modesProvider.setData(modes)
 const selectedMode = ref(modes[0])
 const mode = computed(() => selectedMode.value.id as 'date' | 'numeric')
 
-// ── State ────────────────────────────────────────────────────────
-const startingPoint = ref<any>('2026-03-01')
-const endingPoint = ref<any>('2026-03-10')
-
-const moveAmount = computed(() => mode.value === 'date' ? 2 : 10)
+const ganttRef = ref<any>(null)
 
 // ── Watchers ─────────────────────────────────────────────────────
 watch(mode, (newMode) => {
@@ -68,42 +65,11 @@ watch(mode, (newMode) => {
 	expandAll()
 })
 
-// ── Actions ──────────────────────────────────────────────────────
-const moveTime = (amount: number) => {
-	if (mode.value === 'date') {
-		const ms = amount * 24 * 60 * 60 * 1000
-		startingPoint.value = new Date(new Date(startingPoint.value).getTime() + ms).toISOString()
-		endingPoint.value = new Date(new Date(endingPoint.value).getTime() + ms).toISOString()
-	} else {
-		startingPoint.value = Number(startingPoint.value) + amount
-		endingPoint.value = Number(endingPoint.value) + amount
-	}
-}
+// ── State ────────────────────────────────────────────────────────
+const startingPoint = ref<any>('2026-03-01')
+const endingPoint = ref<any>('2026-03-10')
 
-const zoom = (factor: number) => {
-	const start = mode.value === 'date' ? new Date(startingPoint.value).getTime() : Number(startingPoint.value)
-	const end = mode.value === 'date' ? new Date(endingPoint.value).getTime() : Number(endingPoint.value)
-	const duration = end - start
-	
-	const change = duration * factor
-	const newStart = start + change
-	const newEnd = end - change
-	const newDuration = newEnd - newStart
-
-	const minDuration = mode.value === 'date' ? 1000 : 1 // 1 sec or 1 unit
-	const maxDuration = mode.value === 'date' ? 10 * 365 * 24 * 60 * 60 * 1000 : 1000000
-
-	if (factor > 0 && newDuration < minDuration) return
-	if (factor < 0 && newDuration > maxDuration) return
-
-	if (mode.value === 'date') {
-		startingPoint.value = new Date(newStart).toISOString()
-		endingPoint.value = newEnd > 0 ? new Date(newEnd).toISOString() : new Date(0).toISOString()
-	} else {
-		startingPoint.value = newStart
-		endingPoint.value = newEnd
-	}
-}
+const moveAmount = computed(() => mode.value === 'date' ? 2 : 10)
 
 // ── Mock Data Generation ──────────────────────────────────────────
 const generateDateData = () => {

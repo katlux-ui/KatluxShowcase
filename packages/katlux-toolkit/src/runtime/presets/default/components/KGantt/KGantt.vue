@@ -1,6 +1,9 @@
 <template lang="pug">
 .KGantt
-	.KGantt__scroll-container
+	.KGantt__scroll-container(
+		ref="scrollContainer"
+		@wheel="onWheel"
+	)
 		.KGantt__inner
 			KTreeView(
 				:dataProvider="dataProvider"
@@ -8,6 +11,12 @@
 				:treeColumnIndex="treeColumnIndex ?? 0"
 				:bulkActions="bulkActions ?? []"
 				:rowActions="rowActions ?? []"
+				:cellSlots="cellSlots"
+				:headerSlots="headerSlots"
+				:selectedRows="selectedRows"
+				:selectAll="selectAll"
+				@update:selectedRows="$emit('update:selectedRows', $event)"
+				@update:selectAll="$emit('update:selectAll', $event)"
 			)
 				template(#header-ganttTimeline)
 					KGanttRuler(
@@ -61,13 +70,22 @@ const props = defineProps<{
 	resourceTypeField?: string
 	taskTypeField?: string
 
-	startingPoint?: Date | string | number
+	selectedRows?: any[]
+	selectAll?: boolean
+	cellSlots?: any
+	headerSlots?: any
+
 	endingPoint?: Date | string | number
 	mode?: 'date' | 'numeric'
+
+	moveTime?: (amount: number) => void
+	zoom?: (factor: number) => void
 }>()
 
 const emit = defineEmits<{
 	(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
+	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectAll', value: boolean): void
 }>()
 
 // ── Drag state (owned here so all rows can share it) ─────────────
@@ -87,6 +105,25 @@ interface ActiveDrag {
 }
 
 const activeDragState = ref<ActiveDrag | null>(null)
+const scrollContainer = ref<HTMLElement | null>(null)
+
+const onWheel = (e: WheelEvent) => {
+	const viewportDuration = props.globalDateRange.end - props.globalDateRange.start
+
+	if (e.ctrlKey) {
+		// Ctrl + Scroll = Zoom
+		e.preventDefault()
+		const factor = e.deltaY > 0 ? -0.1 : 0.1
+		props.zoom?.(factor)
+	} else if (e.shiftKey) {
+		// Shift + Scroll = Horizontal Move
+		e.preventDefault()
+		const direction = e.deltaY > 0 ? 1 : -1
+		const delta = viewportDuration * 0.1 * direction
+		props.moveTime?.(delta)
+	}
+	// Let normal scroll through for vertical scrolling
+}
 
 const onTaskDragStart = (
 	{ event, task, rowId, mode, wrapperEl }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperEl: HTMLElement | null },
