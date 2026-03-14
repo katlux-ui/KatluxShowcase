@@ -52,6 +52,7 @@ const props = defineProps<{
 		currentEndMs: number
 		sourceRowId: string | number
 	} | null
+	mode?: 'date' | 'numeric'
 }>()
 
 const emit = defineEmits<{
@@ -88,7 +89,7 @@ const displayTasks = computed(() => {
 // Use parent getTaskStyle but pass live task data
 const getBarStyle = (task: any) => props.getTaskStyle(task)
 
-const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs))
+const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs, props.mode))
 </script>
 
 <style lang="scss" scoped>

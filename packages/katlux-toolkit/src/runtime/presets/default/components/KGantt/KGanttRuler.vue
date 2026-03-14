@@ -16,9 +16,10 @@ import { getGanttMarkers } from '#toolkit/components/KGantt/KGantt.logic'
 const props = defineProps<{
 	startMs: number
 	endMs: number
+	mode?: 'date' | 'numeric'
 }>()
 
-const markers = computed(() => getGanttMarkers(props.startMs, props.endMs))
+const markers = computed(() => getGanttMarkers(props.startMs, props.endMs, props.mode))
 </script>
 
 <style lang="scss" scoped>

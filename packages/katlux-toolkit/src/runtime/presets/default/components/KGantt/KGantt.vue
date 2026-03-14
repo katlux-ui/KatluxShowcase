@@ -13,6 +13,7 @@
 					KGanttRuler(
 						:startMs="globalDateRange.start"
 						:endMs="globalDateRange.end"
+						:mode="mode"
 					)
 				template(#cell-ganttTimeline="{ row }")
 					KGanttTimeline(
@@ -24,6 +25,7 @@
 						:endMs="globalDateRange.end"
 						:editable="editable"
 						:snapTo="snapTo"
+						:mode="mode"
 						:resourceTypeField="resourceTypeField"
 						:resolvedMapping="resolvedMapping"
 						:activeDrag="activeDragState && activeDragState.sourceRowId === row?.id ? activeDragState : null"
@@ -61,6 +63,7 @@ const props = defineProps<{
 
 	startingPoint?: Date | string | number
 	endingPoint?: Date | string | number
+	mode?: 'date' | 'numeric'
 }>()
 
 const emit = defineEmits<{
@@ -251,7 +254,7 @@ const ganttColumns = computed(() => [
 	{ 
 		field: 'ganttTimeline', 
 		header: 'Timeline',
-		width: calculateGanttMinWidth(props.globalDateRange.start, props.globalDateRange.end)
+		width: calculateGanttMinWidth(props.globalDateRange.start, props.globalDateRange.end, 80, props.mode)
 	}
 ])
 

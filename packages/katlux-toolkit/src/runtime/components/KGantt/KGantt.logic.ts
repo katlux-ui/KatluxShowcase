@@ -64,6 +64,9 @@ export interface KGanttProps {
 	snapTo?: string
 	resourceTypeField?: string
 	taskTypeField?: string
+
+	/** 'date' (Standard calendar) or 'numeric' (Plain numbers) */
+	mode?: 'date' | 'numeric'
 }
 
 export const KGanttDefaultProps = {
@@ -129,6 +132,10 @@ export const KGanttDefaultProps = {
 	taskTypeField: {
 		type: String,
 		default: 'type',
+	},
+	mode: {
+		type: String,
+		default: 'date', // 'date' | 'numeric'
 	}
 }
 
@@ -137,12 +144,12 @@ export function useUIGanttLogic(props: KGanttProps) {
 		const now = Date.now()
 		const msInDay = 24 * 60 * 60 * 1000
 
-		const start = props.startingPoint || props.startDate
-		const end = props.endingPoint || props.endDate
+		const start = props.startingPoint !== null && props.startingPoint !== undefined ? props.startingPoint : props.startDate
+		const end = props.endingPoint !== null && props.endingPoint !== undefined ? props.endingPoint : props.endDate
 
 		return {
-			start: start ? new Date(start).getTime() : now - (15 * msInDay),
-			end: end ? new Date(end).getTime() : now + (45 * msInDay)
+			start: (start !== null && start !== undefined) ? new Date(start).getTime() : now - (15 * msInDay),
+			end: (end !== null && end !== undefined) ? new Date(end).getTime() : now + (45 * msInDay)
 		}
 	})
 
@@ -212,62 +219,110 @@ export interface IGanttMarker {
 }
 
 /**
- * Generates ruler/grid markers based on a date range.
+ * Generates ruler/grid markers based on a range.
+ * Supports both Date objects/timestamps and raw numbers.
  */
-export function getGanttMarkers(startMs: number, endMs: number): IGanttMarker[] {
-	const duration = endMs - startMs
+export function getGanttMarkers(start: number, end: number, mode: 'date' | 'numeric' = 'date'): IGanttMarker[] {
+	const duration = end - start
 	if (duration <= 0) return []
 
 	const result: IGanttMarker[] = []
-	const durationDays = duration / (1000 * 60 * 60 * 24)
-	const d = new Date(startMs)
-	d.setHours(0, 0, 0, 0)
 
-	let stepUnit: 'day' | 'week' | 'month' = 'month'
-	if (durationDays <= 31) {
+	if (mode === 'numeric') {
+		// Numeric mode: Divide into ~10-15 tidy steps
+		const idealSteps = 10
+		let stepSize = duration / idealSteps
+
+		// Round to nearest power of 10 or 5-multiple
+		const magnitude = Math.pow(10, Math.floor(Math.log10(stepSize)))
+		const normalized = stepSize / magnitude
+		if (normalized < 1.5) stepSize = magnitude
+		else if (normalized < 3) stepSize = 2 * magnitude
+		else if (normalized < 7) stepSize = 5 * magnitude
+		else stepSize = 10 * magnitude
+
+		let current = Math.ceil(start / stepSize) * stepSize
+		while (current < end) {
+			result.push({
+				label: current.toString(),
+				position: ((current - start) / duration) * 100
+			})
+			current += stepSize
+		}
+		return result
+	}
+
+	// Date mode: Calendar units
+	const durationDays = duration / (1000 * 60 * 60 * 24)
+	const durationHours = duration / (1000 * 60 * 60)
+	const durationMinutes = duration / (1000 * 60)
+
+	const d = new Date(start)
+	let stepUnit: 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' = 'month'
+
+	if (durationMinutes <= 2) {
+		stepUnit = 'second'
+		d.setMilliseconds(0)
+	} else if (durationHours <= 1) {
+		stepUnit = 'minute'
+		d.setSeconds(0, 0)
+	} else if (durationDays <= 1) {
+		stepUnit = 'hour'
+		d.setMinutes(0, 0, 0)
+	} else if (durationDays <= 31) {
 		stepUnit = 'day'
+		d.setHours(0, 0, 0, 0)
 	} else if (durationDays <= 180) {
 		stepUnit = 'week'
-		d.setDate(d.getDate() - d.getDay()) // Start of week (Sunday)
+		d.setHours(0, 0, 0, 0)
+		d.setDate(d.getDate() - d.getDay())
 	} else {
 		stepUnit = 'month'
+		d.setHours(0, 0, 0, 0)
 		d.setDate(1)
 	}
 
-	while (d.getTime() < endMs) {
-		const pct = ((d.getTime() - startMs) / duration) * 100
-		if (pct <= 100) {
+	while (d.getTime() < end) {
+		const pct = ((d.getTime() - start) / duration) * 100
+		if (pct >= 0 && pct <= 100) {
 			let label = ''
-			if (stepUnit === 'day') {
-				label = d.toLocaleDateString('en', { month: 'short', day: 'numeric' })
-			} else if (stepUnit === 'week') {
+			const options: Intl.DateTimeFormatOptions = {}
+
+			if (stepUnit === 'second') {
+				label = d.toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+			} else if (stepUnit === 'minute') {
+				label = d.toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit' })
+			} else if (stepUnit === 'hour') {
+				label = d.toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit' })
+			} else if (stepUnit === 'day' || stepUnit === 'week') {
 				label = d.toLocaleDateString('en', { month: 'short', day: 'numeric' })
 			} else {
 				label = d.toLocaleDateString('en', { month: 'short', year: '2-digit' })
 			}
 
-			result.push({
-				label,
-				position: Math.max(0, pct)
-			})
+			result.push({ label, position: pct })
 		}
 
-		if (stepUnit === 'day') {
-			d.setDate(d.getDate() + 1)
-		} else if (stepUnit === 'week') {
-			d.setDate(d.getDate() + 7)
-		} else {
-			d.setMonth(d.getMonth() + 1)
-		}
+		// Increment
+		if (stepUnit === 'second') d.setSeconds(d.getSeconds() + 1)
+		else if (stepUnit === 'minute') d.setMinutes(d.getMinutes() + 1)
+		else if (stepUnit === 'hour') d.setHours(d.getHours() + 1)
+		else if (stepUnit === 'day') d.setDate(d.getDate() + 1)
+		else if (stepUnit === 'week') d.setDate(d.getDate() + 7)
+		else d.setMonth(d.getMonth() + 1)
+
+		// Safety break to prevent infinite loops if something goes wrong with Date
+		if (result.length > 1000) break
 	}
+
 	return result
 }
 
 /**
  * Calculates the minimum width of the Gantt timeline based on markers and min marker width.
  */
-export function calculateGanttMinWidth(startMs: number, endMs: number, minMarkerWidth: number = 80): string {
-	const markers = getGanttMarkers(startMs, endMs)
+export function calculateGanttMinWidth(startMs: number, endMs: number, minMarkerWidth: number = 80, mode: 'date' | 'numeric' = 'date'): string {
+	const markers = getGanttMarkers(startMs, endMs, mode)
 	if (markers.length <= 1) return '100%'
 	// The total width should be at least (markers.length) * minMarkerWidth
 	const minWidthPx = (markers.length) * minMarkerWidth
@@ -279,12 +334,15 @@ export function getSnapMs(snapTo: string): number {
 	const hr = 60 * min
 	const day = 24 * hr
 	switch (snapTo) {
+		case 'second': return 1000
+		case 'minute': return min
 		case '15m': return 15 * min
 		case '30m': return 30 * min
 		case 'hour': return hr
 		case 'day': return day
 		case 'week': return 7 * day
-		default: return day
+		case 'none': return 0.001
+		default: return 1
 	}
 }
 

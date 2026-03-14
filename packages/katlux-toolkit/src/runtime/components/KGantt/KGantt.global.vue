@@ -33,7 +33,8 @@ const templateProps = computed(() => ({
 	resourceTypeField: props.resourceTypeField,
 	taskTypeField: props.taskTypeField,
 	startingPoint: props.startingPoint,
-	endingPoint: props.endingPoint
+	endingPoint: props.endingPoint,
+	mode: props.mode
 }))
 </script>
 
