@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import KCalendarWeekDefault from '@katlux/toolkit/presets/default/components/KCalendar/KCalendarWeek.vue'
+import KCalendarWeekDefault from '../../presets/default/components/KCalendar/KCalendarWeek.vue'
 
 const presetComponent = usePresetComponent('KCalendarWeek', KCalendarWeekDefault)
 </script>

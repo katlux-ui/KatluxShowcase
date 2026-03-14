@@ -2,7 +2,7 @@
 import { useUICalendarLogic, KCalendarDefaultProps, type KCalendarProps, type KCalendarEmits } from './KCalendar.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KCalendarDefault from '@katlux/toolkit/presets/default/components/KCalendar/KCalendar.vue'
+import KCalendarDefault from '../../presets/default/components/KCalendar/KCalendar.vue'
 
 const props = defineProps(KCalendarDefaultProps)
 const emit = defineEmits<KCalendarEmits>()

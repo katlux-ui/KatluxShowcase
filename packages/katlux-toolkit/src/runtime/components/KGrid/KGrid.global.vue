@@ -2,7 +2,7 @@
 import { useUIGridLogic, KGridDefaultProps, type KGridProps } from './KGrid.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KGridDefault from '@katlux/toolkit/presets/default/components/KGrid/KGrid.vue'
+import KGridDefault from '../../presets/default/components/KGrid/KGrid.vue'
 
 const props = defineProps(KGridDefaultProps)
 

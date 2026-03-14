@@ -2,7 +2,7 @@
 import { useUICalendarMonthLogic, KCalendarMonthDefaultProps, type KCalendarMonthProps, type KCalendarMonthEmits } from './KCalendarMonth.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KCalendarMonthDefault from '@katlux/toolkit/presets/default/components/KCalendar/KCalendarMonth.vue'
+import KCalendarMonthDefault from '../../presets/default/components/KCalendar/KCalendarMonth.vue'
 
 const props = defineProps(KCalendarMonthDefaultProps)
 const emit = defineEmits<KCalendarMonthEmits>()

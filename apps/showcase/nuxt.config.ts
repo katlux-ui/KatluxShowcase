@@ -40,13 +40,17 @@ export default defineNuxtConfig({
 		transpile: ['@katlux/providers']
 	},
 	vite: {
-		plugins: [svgLoader()],
-		resolve: process.env.NODE_ENV === 'production' ? undefined : {
-			alias: {
-				// Point providers to source — Vite transpiles it live in dev, no rebuild needed
-				'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url))
-			}
-		}
+		plugins: [svgLoader()]
+	},
+	// Top-level alias is respected by both Vite (client) and Nitro (server)
+	alias: process.env.NODE_ENV === 'production' ? {} : {
+		'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url)),
+		'@katlux/toolkit/utils/PresetResolver': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils/PresetResolver.ts', import.meta.url)),
+		'@katlux/toolkit/composables/useFilterLogic.js': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useFilterLogic.ts', import.meta.url)),
+		'@katlux/toolkit/composables/useSortLogic.js': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useSortLogic.ts', import.meta.url)),
+		'@katlux/toolkit/components': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/components', import.meta.url)),
+		'@katlux/toolkit/composables': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables', import.meta.url)),
+		'@katlux/toolkit/utils': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils', import.meta.url)),
 	},
 	nitro: {
 		compressPublicAssets: {

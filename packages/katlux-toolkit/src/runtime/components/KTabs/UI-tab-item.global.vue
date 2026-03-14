@@ -2,7 +2,7 @@
 import { useUITabItemLogic, KTabItemDefaultProps, type KTabItemProps } from './KTabItem.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KTabItemDefault from '@katlux/toolkit/presets/default/components/KTabs/KTabItem.vue'
+import KTabItemDefault from '../../presets/default/components/KTabs/KTabItem.vue'
 
 const props = defineProps(KTabItemDefaultProps)
 

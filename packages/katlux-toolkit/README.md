@@ -4,7 +4,34 @@ Core UI toolkit and components for the Katlux framework.
 
 ## Setup
 
-You do not need to configure Vite manually! Simply install the preset and add it to your `nuxt.config.ts` modules array. The Katlux Toolkit will automatically inject its SCSS variables into your project.
+Katlux is built to be a zero-configuration UI toolkit for Nuxt 3. You only need to install a Katlux preset, and the core toolkit will be automatically installed and configured for you!
+
+### Option 1: Automatic Installation (Recommended)
+Use the Nuxt CLI to automatically install the preset and add it to your `nuxt.config.ts` in one atomic step:
+```bash
+npx nuxi module add @katlux/preset-modern
+```
+
+### Option 2: Manual Installation
+1. Install the preset package via your favorite package manager:
+```bash
+npm install @katlux/preset-modern
+```
+*(This automatically installs `@katlux/toolkit` and data providers under the hood)*
+
+2. Add the module to your `nuxt.config.ts`:
+```ts
+export default defineNuxtConfig({
+  modules: [
+    '@katlux/preset-modern'
+  ]
+})
+```
+
+That's it! Katlux will now automatically:
+- Globally register all component auto-imports (e.g. `<KButton>`)
+- Inject necessary SCSS variables
+- Configure TypeScript properly so your IDE understands the components
 
 ## Trademark Policy
 

@@ -1,4 +1,4 @@
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, type PropType } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IUIDatatableAction, ITreeNode } from '@katlux/providers'
 
@@ -27,16 +27,18 @@ export interface KTreeViewProps {
 	bulkActions?: IUIDatatableAction[]
 	rowActions?: IRowAction[]
 	expandedByDefault?: boolean
+	headerSlots?: Record<string, any>
+	cellSlots?: Record<string, any>
 }
 
 export const KTreeViewDefaultProps = {
 	dataProvider: {
-		type: Object,
-		required: true,
+		type: Object as PropType<ADataProvider>,
+		required: true as const,
 	},
 	columns: {
-		type: Array,
-		required: true,
+		type: Array as PropType<ITreeViewColumn[]>,
+		required: true as const,
 	},
 	treeColumnIndex: {
 		type: Number,
@@ -55,12 +57,20 @@ export const KTreeViewDefaultProps = {
 		default: false,
 	},
 	bulkActions: {
-		type: Array,
+		type: Array as PropType<IUIDatatableAction[]>,
 		default: () => [],
 	},
 	rowActions: {
-		type: Array,
+		type: Array as PropType<IRowAction[]>,
 		default: () => [],
+	},
+	headerSlots: {
+		type: Object as PropType<Record<string, any>>,
+		default: null,
+	},
+	cellSlots: {
+		type: Object as PropType<Record<string, any>>,
+		default: () => ({})
 	},
 }
 

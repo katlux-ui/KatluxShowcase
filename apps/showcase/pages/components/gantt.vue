@@ -1,0 +1,471 @@
+<template lang="pug">
+.page-container
+	h1 KGantt
+
+	.controls
+		.button-group
+			label Mode:
+			.combobox-w
+				KCombobox(
+					:dataProvider="modesProvider"
+					labelField="label"
+					v-model="selectedMode"
+					closeOnSelect
+				)
+		.button-group
+			KButton(@click="ganttRef?.moveTime(mode === 'date' ? -moveAmount * 24 * 60 * 60 * 1000 : -moveAmount)") {{ mode === 'date' ? 'Reverse (2d)' : 'Back (' + moveAmount + ')' }}
+			KButton(@click="ganttRef?.moveTime(mode === 'date' ? moveAmount * 24 * 60 * 60 * 1000 : moveAmount)") {{ mode === 'date' ? 'Forward (2d)' : 'Forward (' + moveAmount + ')' }}
+		.button-group
+			KButton(@click="ganttRef?.zoom(0.1)") Zoom In
+			KButton(@click="ganttRef?.zoom(-0.1)") Zoom Out
+
+	KGantt(
+		ref="ganttRef"
+		:dataProvider="ganttProvider"
+		:columns="columns"
+		:treeColumnIndex="0"
+		v-model:startingPoint="startingPoint"
+		v-model:endingPoint="endingPoint"
+		:mode="mode"
+		editable
+		:snapTo="mode === 'date' ? 'hour' : 'none'"
+		resourceTypeField="type"
+		@update:task="onUpdateTask"
+		)
+</template>
+
+<script lang="ts" setup>
+import { ref, computed, watch, onMounted } from 'vue'
+import { CTreeClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
+
+// ── Modes Configuration ──────────────────────────────────────────
+const modes = [
+	{ id: 'date', label: 'Date' },
+	{ id: 'numeric', label: 'Numeric' }
+]
+const modesProvider = new CFlatClientDataProvider()
+modesProvider.setData(modes)
+
+const selectedMode = ref(modes[0])
+const mode = computed(() => selectedMode.value.id as 'date' | 'numeric')
+
+const ganttRef = ref<any>(null)
+
+// ── Watchers ─────────────────────────────────────────────────────
+watch(mode, (newMode) => {
+	if (newMode === 'numeric') {
+		startingPoint.value = 0
+		endingPoint.value = 100
+		ganttProvider.setData([...numericMockData])
+	} else {
+		startingPoint.value = '2026-03-01'
+		endingPoint.value = '2026-03-10'
+		ganttProvider.setData([...dateMockData])
+	}
+	expandAll()
+})
+
+// ── State ────────────────────────────────────────────────────────
+const startingPoint = ref<any>('2026-03-01')
+const endingPoint = ref<any>('2026-03-10')
+
+const moveAmount = computed(() => mode.value === 'date' ? 2 : 10)
+
+// ── Mock Data Generation ──────────────────────────────────────────
+const generateDateData = () => {
+	const base = [
+		{ id: 1, resource: 'Engineering Department', parentId: null, tasks: [] },
+		{
+			id: 100,
+			resource: 'Project Alpha',
+			parentId: 1,
+			type: 'project',
+			tasks: [
+				{ id: 'p1', title: 'Phase 1: Research', startDate: '2026-03-01', endDate: '2026-03-03', color: '#64748b', type: 'project', appearance: 'filled' },
+				{ id: 'p2', title: 'Phase 2: Planning', startDate: '2026-03-04', endDate: '2026-03-06', color: '#94a3b8', type: 'project', appearance: 'bordered' },
+				{ id: 'p3', title: 'Phase 3: Execution', startDate: '2026-03-07', endDate: '2026-03-10', color: '#cbd5e1', type: 'project', appearance: 'dashed' },
+			]
+		},
+		{
+			id: 11,
+			resource: 'Alice (Frontend)',
+			parentId: 100,
+			type: 'frontend',
+			tasks: [
+				{ id: 't3', title: 'Initial Design', startDate: '2026-02-20', endDate: '2026-02-28', color: '#3b82f6', appearance: 'shaded' },
+				{ id: 't3-2', title: 'Implementation', startDate: '2026-03-01', endDate: '2026-03-10', color: '#60a5fa', appearance: 'filled' },
+				{ id: 't3-3', title: 'Production Fixes', startDate: '2026-03-12', endDate: '2026-03-20', color: '#10b981', appearance: 'bordered' }
+			]
+		},
+		{
+			id: 12,
+			resource: 'Bob (Backend)',
+			parentId: 100,
+			type: 'backend',
+			tasks: [
+				{ id: 't-pre', title: 'Pre-Planning', startDate: '2026-02-15', endDate: '2026-02-28', color: '#64748b', appearance: 'dashed' },
+				{ id: 't4', title: 'API Design', startDate: '2026-03-01', endDate: '2026-03-04', color: '#10b981', type: 'backend' },
+				{ id: 't4-2', title: 'DB Prototyping', startDate: '2026-03-05', endDate: '2026-03-10', color: '#34d399', type: 'backend' },
+				{ id: 't4-v2', title: 'v2 Architecture', startDate: '2026-06-01', endDate: '2026-06-15', color: '#059669', appearance: 'bordered' },
+				{ id: 't-post', title: 'Post-Release Fixes', startDate: '2026-03-12', endDate: '2026-03-20', color: '#ef4444', appearance: 'shaded' }
+			]
+		},
+		{
+			id: 14,
+			resource: 'Quality Assurance',
+			parentId: 100,
+			tasks: [
+				{ id: 'qa-1', title: 'Unit Tests', startDate: '2026-03-15', endDate: '2026-03-25', color: '#8b5cf6', appearance: 'dashed' },
+				{ id: 'qa-far', title: 'Annual Audit', startDate: '2026-05-10', endDate: '2026-05-20', color: '#6d28d9', appearance: 'filled' }
+			]
+		},
+		{
+			id: 10,
+			resource: 'Executive Board',
+			parentId: null,
+			tasks: [
+				{ id: 'exec-jan', title: 'Q1 Review', startDate: '2026-01-10', endDate: '2026-01-20', color: '#000', appearance: 'shaded' },
+				{ id: 'exec-dec', title: 'Strategic Planning', startDate: '2026-11-15', endDate: '2026-12-15', color: '#000', appearance: 'bordered' }
+			]
+		},
+		{
+			id: 13,
+			resource: 'Charlie (DevOps)',
+			parentId: 100,
+			type: 'devops',
+			tasks: [
+				{ id: 't13-1', title: 'CI/CD Pipeline', startDate: '2026-03-02', endDate: '2026-03-05', color: '#f59e0b', type: 'devops' },
+				{ id: 't13-2', title: 'Cloud Setup', startDate: '2026-03-06', endDate: '2026-03-09', color: '#fbbf24', type: 'devops' },
+			]
+		},
+		{ id: 2, resource: 'Design Department', parentId: null, tasks: [] },
+		{
+			id: 21,
+			resource: 'Dan (UX)',
+			parentId: 2,
+			type: 'ux',
+			tasks: [
+				{ id: 't5', title: 'User Research', startDate: '2026-03-01', endDate: '2026-03-04', color: '#ec4899', type: 'ux' },
+				{ id: 't5-2', title: 'Wireframes', startDate: '2026-03-05', endDate: '2026-03-10', color: '#f472b6', type: 'ux' },
+			]
+		},
+		{
+			id: 22,
+			resource: 'Eve (Visual Design)',
+			parentId: 2,
+			type: 'ui',
+			tasks: [
+				{ id: 't6', title: 'Style Guide', startDate: '2026-03-01', endDate: '2026-03-06', color: '#8b5cf6', type: 'ui' },
+				{ id: 't6-2', title: 'Mockups', startDate: '2026-03-07', endDate: '2026-03-10', color: '#a78bfa', type: 'ui' },
+			]
+		},
+		{ id: 3, resource: 'Marketing Department', parentId: null, tasks: [] },
+		{
+			id: 31,
+			resource: 'Frank (Content)',
+			parentId: 3,
+			tasks: [
+				{ id: 't31-1', title: 'Copywriting', startDate: '2026-03-02', endDate: '2026-03-05', color: '#ef4444', appearance: 'dashed' },
+				{ id: 't31-2', title: 'SEO Review', startDate: '2026-03-06', endDate: '2026-03-08', color: '#f87171', appearance: 'shaded' },
+			]
+		},
+		{
+			id: 32,
+			resource: 'Grace (Social Media)',
+			parentId: 3,
+			tasks: [
+				{ id: 't32-1', title: 'Campaign Setup', startDate: '2026-03-01', endDate: '2026-03-04', color: '#06b6d4' },
+				{ id: 't32-2', title: 'Ad Creative', startDate: '2026-03-05', endDate: '2026-03-09', color: '#22d3ee' },
+			]
+		},
+		{
+			id: 5,
+			resource: 'Project Lifecycle',
+			parentId: null,
+			tasks: [
+				{ id: 'ext-1', title: 'Prep Phase', startDate: '2026-02-15', endDate: '2026-02-28', color: '#64748b', appearance: 'dashed' },
+				{ id: 'ext-2', title: 'Active Phase', startDate: '2026-03-01', endDate: '2026-03-10', color: '#3b82f6', appearance: 'filled' },
+				{ id: 'ext-3', title: 'Review Phase', startDate: '2026-03-12', endDate: '2026-03-25', color: '#10b981', appearance: 'shaded' },
+				{ id: 'ext-4', title: 'Post-Mortem', startDate: '2026-10-01', endDate: '2026-10-15', color: '#64748b', appearance: 'dashed' }
+			]
+		},
+		{
+			id: 15,
+			resource: 'External Contractors',
+			parentId: null,
+			tasks: [
+				{ id: 'cont-0', title: 'Q1 Review', startDate: '2026-01-15', endDate: '2026-01-25', color: '#f59e0b', appearance: 'dashed' },
+				{ id: 'cont-1', title: 'Audit A', startDate: '2026-04-05', endDate: '2026-04-10', color: '#f59e0b', appearance: 'filled' },
+				{ id: 'cont-2', title: 'Audit B', startDate: '2026-05-12', endDate: '2026-05-18', color: '#f59e0b', appearance: 'bordered' },
+				{ id: 'cont-3', title: 'Final Report', startDate: '2026-06-20', endDate: '2026-06-30', color: '#f59e0b', appearance: 'dashed' },
+				{ id: 'cont-sep', title: 'Follow-up', startDate: '2026-09-05', endDate: '2026-09-12', color: '#fbbf24', appearance: 'shaded' }
+			]
+		},
+		{
+			id: 16,
+			resource: 'Legal & Compliance',
+			parentId: null,
+			tasks: [
+				{ id: 'leg-q1', title: 'Jan Filing', startDate: '2026-01-05', endDate: '2026-01-15', color: '#475569', appearance: 'shaded' },
+				{ id: 'leg-q2', title: 'April Filing', startDate: '2026-04-05', endDate: '2026-04-15', color: '#475569', appearance: 'bordered' },
+				{ id: 'leg-q3', title: 'July Audit', startDate: '2026-07-10', endDate: '2026-07-25', color: '#475569', appearance: 'filled' },
+				{ id: 'leg-q4', title: 'Oct Filing', startDate: '2026-10-05', endDate: '2026-10-15', color: '#475569', appearance: 'dashed' }
+			]
+		},
+		{
+			id: 17,
+			resource: 'R&D Lab',
+			parentId: null,
+			tasks: Array.from({ length: 12 }, (_, i) => ({
+				id: `rd-${i}`,
+				title: `Sprint ${i+1}`,
+				startDate: `2026-${String(i+1).padStart(2, '0')}-01`,
+				endDate: `2026-${String(i+1).padStart(2, '0')}-05`,
+				color: `hsl(${i * 30}, 50%, 45%)`,
+				appearance: 'bordered'
+			}))
+		}
+	]
+
+	return base
+}
+
+const generateNumericData = () => {
+	const base = [
+		{ id: 1, resource: 'Assembly Line A', parentId: null, tasks: [] },
+		{
+			id: 101,
+			resource: 'Robot 1 (Welding)',
+			parentId: 1,
+			tasks: [
+				{ id: 'n-pre', title: 'Pre-Weld Prep', startDate: -30, endDate: 5, color: '#64748b', appearance: 'dashed' },
+				{ id: 'n1', title: 'Weld Phase 1', startDate: 10, endDate: 25, color: '#10b981', appearance: 'shaded' },
+				{ id: 'n2', title: 'Weld Phase 2', startDate: 30, endDate: 55, color: '#6366f1', appearance: 'bordered' },
+				{ id: 'n3', title: 'Weld Phase 3', startDate: 60, endDate: 90, color: '#34d399', appearance: 'filled' },
+				{ id: 'n-post', title: 'Inspection', startDate: 105, endDate: 130, color: '#f59e0b', appearance: 'shaded' }
+			]
+		},
+		{
+			id: 102,
+			resource: 'Robot 2 (Painting)',
+			parentId: 1,
+			tasks: [
+				{ id: 'n4', title: 'Surface Prep', startDate: 5, endDate: 15, color: '#f59e0b' },
+				{ id: 'n5', title: 'Base Coat', startDate: 20, endDate: 45, color: '#fbbf24' },
+				{ id: 'n6', title: 'Clear Coat', startDate: 50, endDate: 80, color: '#fcd34d' },
+			]
+		},
+		{ id: 2, resource: 'Packaging Line B', parentId: null, tasks: [] },
+		{
+			id: 201,
+			resource: 'Labeler X1',
+			parentId: 2,
+			tasks: [
+				{ id: 'n7', title: 'Calibration', startDate: 0, endDate: 20, color: '#ec4899' },
+				{ id: 'n8', title: 'Batch Alpha', startDate: 25, endDate: 60, color: '#f472b6' },
+			]
+		},
+		{
+			id: 202,
+			resource: 'Sealer Y2',
+			parentId: 2,
+			tasks: [
+				{ id: 'n9', title: 'Warm up', startDate: 10, endDate: 30, color: '#8b5cf6' },
+				{ id: 'n10', title: 'Sealing OP', startDate: 35, endDate: 75, color: '#a78bfa' },
+			]
+		},
+		{ id: 4, resource: 'Logistics Center', parentId: null, tasks: [] },
+		{
+			id: 401,
+			resource: 'Conveyor 1',
+			parentId: 4,
+			tasks: [
+				{ id: 'n11', title: 'Sort Batch 1', startDate: 5, endDate: 35, color: '#14b8a6' },
+				{ id: 'n12', title: 'Sort Batch 2', startDate: 40, endDate: 70, color: '#0694a2' },
+			]
+		},
+		{
+			id: 402,
+			resource: 'Forklift 3',
+			parentId: 4,
+			tasks: [
+				{ id: 'n13', title: 'Unload A', startDate: 0, endDate: 15, color: '#d946ef' },
+				{ id: 'n14', title: 'Unload B', startDate: 20, endDate: 50, color: '#c026d3' },
+				{ id: 'n15', title: 'Unload C', startDate: 55, endDate: 85, color: '#a21caf' },
+			]
+		},
+		{
+			id: 5,
+			resource: 'Manual Line C',
+			parentId: null,
+			tasks: [
+				{ id: 'n-back', title: 'Pre-Shift', startDate: -50, endDate: -10, color: '#64748b', appearance: 'dashed' },
+				{ id: 'n-main', title: 'Main Shift', startDate: 10, endDate: 90, color: '#3b82f6', appearance: 'filled' },
+				{ id: 'n-over', title: 'Overtime', startDate: 110, endDate: 150, color: '#10b981', appearance: 'shaded' }
+			]
+		},
+		{
+			id: 7,
+			resource: 'Automated Line D',
+			parentId: null,
+			tasks: [
+				{ id: 'n-far-1', title: 'Future Batch X', startDate: 400, endDate: 450, color: '#f59e0b', appearance: 'filled' },
+				{ id: 'n-far-2', title: 'Maintenance Window', startDate: 550, endDate: 650, color: '#ef4444', appearance: 'dashed' }
+			]
+		},
+		{
+			id: 8,
+			resource: 'Manual Line E',
+			parentId: null,
+			tasks: [
+				{ id: 'n-long', title: 'Annual Campaign', startDate: -200, endDate: 800, color: '#14b8a6', appearance: 'shaded' }
+			]
+		},
+		{
+			id: 20,
+			resource: 'Assembly Line F',
+			parentId: null,
+			tasks: [
+				{ id: 'nf-pre', title: 'Ancient Log', startDate: -2500, endDate: -2300, color: '#4f46e5', appearance: 'shaded' },
+				{ id: 'nf-1', title: 'Legacy Run A', startDate: -1200, endDate: -1100, color: '#6366f1', appearance: 'filled' },
+				{ id: 'nf-1b', title: 'Legacy Run B', startDate: -1000, endDate: -900, color: '#818cf8', appearance: 'bordered' },
+				{ id: 'nf-2', title: 'Legacy Run C', startDate: -800, endDate: -600, color: '#6366f1', appearance: 'dashed' },
+				{ id: 'nf-3', title: 'Legacy Run D', startDate: -400, endDate: -200, color: '#a5b4fc', appearance: 'shaded' }
+			]
+		},
+		{
+			id: 21,
+			resource: 'Testing Zone G',
+			parentId: null,
+			tasks: [
+				{ id: 'ng-1', title: 'Future Stress 1', startDate: 2000, endDate: 2200, color: '#ec4899', appearance: 'bordered' },
+				{ id: 'ng-2', title: 'Future Stress 2', startDate: 3500, endDate: 3800, color: '#ec4899', appearance: 'shaded' }
+			]
+		},
+		{
+			id: 22,
+			resource: 'Buffer Zone H',
+			parentId: null,
+			tasks: [
+				{ id: 'nh-1', title: 'Eternal Process', startDate: -5000, endDate: 5000, color: '#000', appearance: 'bordered' }
+			]
+		}
+	]
+
+	return base
+}
+
+const dateMockData = generateDateData()
+const numericMockData = generateNumericData()
+
+// ── Providers ────────────────────────────────────────────────────
+const ganttProvider = new CTreeClientDataProvider({ 
+	idKey: 'id',
+	parentKey: 'parentId',
+	pageSize: 10 // Enable pagination
+})
+
+const expandAll = () => {
+	ganttProvider.expand(1)
+	ganttProvider.expand(100)
+	ganttProvider.expand(2)
+}
+
+onMounted(() => {
+	ganttProvider.setData([...dateMockData])
+	expandAll()
+})
+
+const columns = [{ field: 'resource', header: 'Resource' }]
+
+const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
+	const isDateMode = mode.value === 'date'
+	const currentData = isDateMode ? dateMockData : numericMockData
+	
+	const sourceId = sourceRow?.id ?? sourceRow?.__treeNode?.id
+	const targetId = targetRow ? (targetRow?.id ?? targetRow?.__treeNode?.id) : sourceId
+
+	const findRow = (id: any) => currentData.find((r: any) => r.id === id)
+
+	const originalSource = findRow(sourceId)
+	const originalTarget = targetId !== sourceId ? findRow(targetId) : originalSource
+
+	if (!originalSource) return
+
+	// Typed update helper
+	const updateData = (data: any[]) => {
+		const src = data.find((r: any) => r.id === sourceId)
+		const tgt = targetId !== sourceId ? data.find((r: any) => r.id === targetId) : src
+		
+		if (!src) return
+
+		// Remove from source
+		src.tasks = src.tasks.filter((t: any) => t.id !== task.id)
+
+		// Add/update in target
+		const dest = tgt || src
+		const existingIdx = dest.tasks.findIndex((t: any) => t.id === task.id)
+		if (existingIdx > -1) {
+			dest.tasks[existingIdx] = task
+		} else {
+			dest.tasks.push(task)
+		}
+	}
+
+	if (isDateMode) {
+		updateData(dateMockData)
+		ganttProvider.setData([...dateMockData])
+	} else {
+		updateData(numericMockData)
+		ganttProvider.setData([...numericMockData])
+	}
+
+	expandAll()
+}
+</script>
+
+<style lang="scss" scoped>
+.page-container {
+	padding: 2rem;
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	background: white;
+
+	h1 {
+		margin-bottom: 2rem;
+		font-weight: 700;
+		color: #1e293b;
+	}
+}
+
+.controls {
+	margin-bottom: 1.5rem;
+	display: flex;
+	gap: 2rem;
+	background: #f8fafc;
+	padding: 1.25rem;
+	border-radius: 12px;
+	border: 1px solid #e2e8f0;
+	align-items: center;
+
+	.button-group {
+		display: flex;
+		gap: 0.75rem;
+		align-items: center;
+
+		label {
+			font-weight: 600;
+			font-size: 0.875rem;
+			color: #64748b;
+			white-space: nowrap;
+		}
+
+		.combobox-w {
+			width: 12rem;
+		}
+	}
+}
+
+
+</style>

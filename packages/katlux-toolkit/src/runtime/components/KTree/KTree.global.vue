@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useUITreeLogic, KTreeDefaultProps, type KTreeProps } from './KTree.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import KTreeDefault from '@katlux/toolkit/presets/default/components/KTree/KTree.vue'
+import KTreeDefault from '../../presets/default/components/KTree/KTree.vue'
 
 const props = defineProps(KTreeDefaultProps)
 
