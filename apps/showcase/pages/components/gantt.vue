@@ -28,7 +28,7 @@
 		v-model:endingPoint="endingPoint"
 		:mode="mode"
 		editable
-		:snapTo="mode === 'date' ? 'day' : 'none'"
+		:snapTo="mode === 'date' ? 'hour' : 'none'"
 		resourceTypeField="type"
 		@update:task="onUpdateTask"
 		)
