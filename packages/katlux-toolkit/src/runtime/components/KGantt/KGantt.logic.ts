@@ -136,6 +136,14 @@ export const KGanttDefaultProps = {
 	mode: {
 		type: String,
 		default: 'date', // 'date' | 'numeric'
+	},
+	cellSlots: {
+		type: Object,
+		default: () => ({})
+	},
+	headerSlots: {
+		type: Object,
+		default: () => ({})
 	}
 }
 
@@ -183,12 +191,23 @@ export function useUIGanttLogic(props: KGanttProps) {
 		const taskStartVal = task[m.startDate!]
 		const taskEndVal = task[m.endDate!]
 
-		if (!taskStartVal || !taskEndVal) return { display: 'none' }
+		// Use a helper to normalize everything to timestamps, treating numeric mode correctly.
+		const toMs = (val: any) => {
+			if (val === null || val === undefined || val === '') return NaN
+			if (typeof val === 'number') return val
+			if (val instanceof Date) return val.getTime()
+			return new Date(val).getTime()
+		}
 
-		const tStart = new Date(taskStartVal).getTime()
-		const tEnd = new Date(taskEndVal).getTime()
+		const tStart = toMs(taskStartVal)
+		const tEnd = toMs(taskEndVal)
+
+		if (isNaN(tStart) || isNaN(tEnd)) return { display: 'none' }
+
 		const gStart = globalDateRange.value.start
 		const duration = totalDuration.value
+
+		if (duration <= 0) return { display: 'none' }
 
 		let leftPct = ((tStart - gStart) / duration) * 100
 		let widthPct = ((tEnd - tStart) / duration) * 100

@@ -43,7 +43,7 @@ const modes = [
 	{ id: 'date', label: 'Date' },
 	{ id: 'numeric', label: 'Numeric' }
 ]
-const modesProvider = new CFlatClientDataProvider({ idKey: 'id' })
+const modesProvider = new CFlatClientDataProvider()
 modesProvider.setData(modes)
 
 const selectedMode = ref(modes[0])

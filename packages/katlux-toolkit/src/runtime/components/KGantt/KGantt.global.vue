@@ -67,7 +67,7 @@ const templateProps = computed(() => ({
 	zoom,
 	selectedRows: selectedRows.value,
 	selectAll: selectAll.value,
-	cellSlots: slots
+	cellSlots: { ...slots, ...((props as any).cellSlots || {}) }
 }))
 </script>
 

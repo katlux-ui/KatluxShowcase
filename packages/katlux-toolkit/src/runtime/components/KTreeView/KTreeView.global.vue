@@ -42,6 +42,13 @@ const columnWidths = computed(() => {
 	return Object.keys(map).length ? map : undefined
 })
 
+const mergedCellSlots = computed(() => {
+	return {
+		...slots,
+		...((props as any).cellSlots || {})
+	}
+})
+
 const templateProps = computed(() => ({
 	dataProvider: props.dataProvider,
 	columns: props.columns,
@@ -56,7 +63,7 @@ const templateProps = computed(() => ({
 	toggleRowSelection,
 	toggleSelectAll,
 	isRowSelected,
-	cellSlots: slots,
+	cellSlots: mergedCellSlots.value,
 	columnHeaders: columnHeaders.value,
 	columnWidths: columnWidths.value,
 	headerSlots: (props as any).headerSlots || undefined
