@@ -45,7 +45,6 @@ const props = withDefaults(defineProps<{
 	donut?: boolean
 	animated?: boolean
 	colors?: string[]
-	colors?: string[]
 	backgroundColor?: string
 	showLegend?: boolean
 	title?: string
@@ -131,14 +130,6 @@ const draw = () => {
 		c.closePath()
 		c.fillStyle = color
 		c.fill()
-		if (props.donut) {
-			c.beginPath()
-			c.arc(cx, cy, rr * 0.5, 0, Math.PI * 2)
-			c.fillStyle = 'transparent'
-			c.globalCompositeOperation = 'destination-out'
-			c.fill()
-			c.globalCompositeOperation = 'source-over'
-		}
 		c.restore()
 
 		// Label
@@ -165,7 +156,19 @@ const draw = () => {
 			startAngle, endAngle
 		})
 		startAngle = endAngle
-	}) // Added missing closing brace
+	})
+	
+	if (props.donut) {
+		c.save()
+		c.beginPath()
+		c.arc(cx, cy, r * 0.5, 0, Math.PI * 2)
+		c.fillStyle = '#000'
+		c.globalCompositeOperation = 'destination-out'
+		c.fill()
+		c.globalCompositeOperation = 'source-over'
+		c.restore()
+	}
+
 	hitSegments.value = segs
 
 	if (props.showLegend) {
@@ -210,7 +213,7 @@ const drawLegend = (c: CanvasRenderingContext2D) => {
 	c.restore()
 }
 
-watch([items, hoveredIndex, progress], draw, { deep: true })
+watch([items, hoveredIndex, progress, () => props.donut], draw, { deep: true })
 watch(items, () => { if (props.animated) animate() }, { deep: true })
 
 onMounted(async () => {
