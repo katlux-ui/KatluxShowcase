@@ -110,8 +110,8 @@ const draw = () => {
 	const segs: ISegment[] = []
 
 	const cx = width.value / 2
-	const cy = height.value / 2
-	const r = Math.min(width.value, height.value) / 2 - 20
+	const cy = props.showLegend ? (height.value - 50) / 2 : height.value / 2
+	const r = Math.min(width.value - 40, props.showLegend ? height.value - 100 : height.value - 40) / 2
 
 	let startAngle = -Math.PI / 2
 	const tot = total.value || 1
@@ -229,8 +229,8 @@ const onMouseMove = (e: MouseEvent) => {
 	if (!rect) return
 	
 	const cx = width.value / 2
-	const cy = height.value / 2
-	const r = Math.min(width.value, height.value) / 2 - 20
+	const cy = props.showLegend ? (height.value - 50) / 2 : height.value / 2
+	const r = Math.min(width.value - 40, props.showLegend ? height.value - 100 : height.value - 40) / 2
 
 	const mx = e.clientX - rect.left
 	const my = e.clientY - rect.top
