@@ -17,8 +17,11 @@
 			:data-provider="activeProvider"
 			x-field="x"
 			y-field="y"
+			series-field="series"
 			size-field="size"
 			label-field="label"
+			x-axis-title="Dimension X"
+			y-axis-title="Dimension Y"
 			:animated="true"
 			@click-point="onPointClick"
 		)
@@ -36,6 +39,7 @@ const clientItems = ref(Array.from({ length: 50 }, (_, i) => ({
 	x: Math.round(Math.random() * 100 * 10) / 10,
 	y: Math.round(Math.random() * 100 * 10) / 10,
 	size: Math.round(1 + Math.random() * 30),
+	series: i < 25 ? 'Alpha' : 'Beta',
 	label: `Point ${i + 1}`
 })))
 const clientProvider = new CFlatClientDataProvider({})

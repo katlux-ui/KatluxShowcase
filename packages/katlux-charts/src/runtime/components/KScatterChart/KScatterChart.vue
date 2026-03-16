@@ -15,11 +15,19 @@
 	.k-chart-inner(ref="containerRef")
 		canvas(ref="canvasRef")
 		svg.k-chart-svg(ref="svgRef" :width="width" :height="height")
+			defs
+				clipPath(id="plot-clip")
+					rect(
+						:x="axes.plotLeft"
+						:y="axes.plotTop"
+						:width="axes.plotWidth.value"
+						:height="axes.plotHeight.value"
+					)
 			g.k-chart-hits
 				// No circles here! Distance-based hit testing now.
 			
 			// Dynamic Interaction Layer
-			g.k-chart-interaction(v-if="hoveredIndex !== -1")
+			g.k-chart-interaction(v-if="hoveredIndex !== -1" clip-path="url(#plot-clip)")
 				circle.k-chart-hit-proxy(
 					:cx="hoveredPoint.x"
 					:cy="hoveredPoint.y"
@@ -33,7 +41,7 @@
 					:cy="hoveredPoint.y"
 					:r="hoveredPoint.r + 3"
 					fill="transparent"
-					:stroke="color"
+					:stroke="hoveredPoint.color"
 					stroke-width="2"
 					pointer-events="none"
 				)
@@ -57,21 +65,31 @@ const props = withDefaults(defineProps<{
 	dataProvider?: any
 	xField?: string
 	yField?: string
+	seriesField?: string
 	sizeField?: string
 	labelField?: string
 	animated?: boolean
 	zoomable?: boolean
 	maxZoom?: number
-	color?: string
+	colors?: string[]
+	backgroundColor?: string
+	showLegend?: boolean
+	xAxisTitle?: string
+	yAxisTitle?: string
 }>(), {
 	xField: 'x',
 	yField: 'y',
+	seriesField: 'series',
 	sizeField: 'size',
 	labelField: 'label',
 	animated: true,
 	zoomable: true,
 	maxZoom: 20,
-	color: '#6366f1'
+	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7', '#14b8a6', '#fb923c'],
+	backgroundColor: '#ffffff',
+	showLegend: true,
+	xAxisTitle: '',
+	yAxisTitle: ''
 })
 
 const emit = defineEmits<{
@@ -94,10 +112,15 @@ const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
 const maxZoomRef = computed(() => props.maxZoom)
 const plotWidthRef = computed(() => Math.max(0, width.value - 75))
-const viewport = useChartViewport({ maxZoom: maxZoomRef, plotWidth: plotWidthRef })
+const plotLeftRef = computed(() => 55)
+const viewport = useChartViewport({ maxZoom: maxZoomRef, plotWidth: plotWidthRef, plotLeft: plotLeftRef })
 const { findNearestEuclidean } = useChartHitTest()
 
-const { scale, panOffset, isDragging, canPan, onWheel, onMouseDown, onMouseMove: onViewportMouseMove, onMouseUp, onMouseLeave: onViewportMouseLeave } = viewport
+const {
+	scale, panOffset, isDragging, canPan,
+	zoomIn, zoomOut, resetZoom,
+	onWheel, onMouseDown, onMouseMove: onViewportMouseMove, onMouseUp, onMouseLeave: onViewportMouseLeave
+} = viewport
 
 const xFieldRef = computed(() => props.xField)
 const yFieldRef = computed(() => props.yField)
@@ -107,15 +130,34 @@ const axes = useChartAxes({ items, xField: xFieldRef, yField: yFieldRef, width, 
 
 const maxSize = computed(() => Math.max(...items.value.map(r => Number(r[props.sizeField] ?? 1)), 1))
 
+// Group items by series
+const seriesMap = computed(() => {
+	const map = new Map<string, any[]>()
+	for (const item of items.value) {
+		const key = String(item[props.seriesField] ?? 'default')
+		if (!map.has(key)) map.set(key, [])
+		map.get(key)!.push(item)
+	}
+	return map
+})
+
 const hoveredPoint = computed(() => {
 	if (hoveredIndex.value === -1) return null
 	const item = items.value[hoveredIndex.value]
 	const sizeRaw = Number(item[props.sizeField] ?? 1)
 	const r = 4 + (sizeRaw / maxSize.value) * 16
+
+	// Find color for this item
+	const seriesKey = String(item[props.seriesField] ?? 'default')
+	const seriesKeys = Array.from(seriesMap.value.keys())
+	const seriesIdx = seriesKeys.indexOf(seriesKey)
+	const color = props.colors[seriesIdx % props.colors.length]
+
 	return {
 		x: axes.toX(Number(item[props.xField])),
 		y: axes.toY(Number(item[props.yField])),
 		r,
+		color,
 		item,
 		index: hoveredIndex.value
 	}
@@ -123,45 +165,125 @@ const hoveredPoint = computed(() => {
 
 const draw = () => {
 	if (!ctx.value) return
-	clear()
+	clear(props.backgroundColor)
 	const c = ctx.value
 	const p = easeOut(progress.value)
 
 	// Grid & axes
 	c.save()
-	c.strokeStyle = 'rgba(100,100,120,0.15)'; c.lineWidth = 1
+	c.strokeStyle = 'rgba(100,100,120,0.1)'; c.lineWidth = 1
+	// Horizontal grid
 	for (let i = 0; i <= 6; i++) {
 		const y = axes.plotTop + (axes.plotHeight.value / 6) * i
 		c.beginPath(); c.moveTo(axes.plotLeft, y); c.lineTo(axes.plotLeft + axes.plotWidth.value, y); c.stroke()
 	}
-	c.strokeStyle = 'rgba(150,150,170,0.6)'
+	// Vertical grid
+	for (let i = 0; i <= 6; i++) {
+		const x = axes.plotLeft + (axes.plotWidth.value / 6) * i
+		c.beginPath(); c.moveTo(x, axes.plotTop); c.lineTo(x, axes.plotTop + axes.plotHeight.value); c.stroke()
+	}
+
+	c.strokeStyle = 'rgba(150,150,170,0.5)'
 	c.beginPath(); c.moveTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value); c.lineTo(axes.plotLeft + axes.plotWidth.value, axes.plotTop + axes.plotHeight.value); c.stroke()
-	c.fillStyle = 'rgba(150,150,170,0.9)'; c.font = '11px system-ui, sans-serif'; c.textAlign = 'right'
+	c.beginPath(); c.moveTo(axes.plotLeft, axes.plotTop); c.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value); c.stroke()
+
+	c.fillStyle = 'rgba(150,150,170,0.8)'; c.font = '11px system-ui, sans-serif'
+	
+	// Y labels
+	c.textAlign = 'right'
 	for (let i = 0; i <= 5; i++) {
 		const val = axes.yMin.value + (axes.yMax.value - axes.yMin.value) * (i / 5)
-		c.fillText(val.toFixed(1), axes.plotLeft - 6, axes.toY(val) + 4)
+		c.fillText(val.toFixed(1), axes.plotLeft - 8, axes.toY(val) + 4)
+	}
+	
+	// X labels
+	c.textAlign = 'center'
+	for (let i = 0; i <= 5; i++) {
+		const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
+		c.fillText(val.toFixed(1), axes.toX(val), axes.plotTop + axes.plotHeight.value + 16)
+	}
+
+	// Titles
+	c.fillStyle = 'rgba(120,120,140,0.8)'
+	if (props.xAxisTitle) {
+		c.fillText(props.xAxisTitle, axes.plotLeft + axes.plotWidth.value / 2, axes.plotTop + axes.plotHeight.value + 34)
+	}
+	if (props.yAxisTitle) {
+		c.save()
+		c.translate(axes.plotLeft - 40, axes.plotTop + axes.plotHeight.value / 2)
+		c.rotate(-Math.PI / 2)
+		c.textAlign = 'center'
+		c.fillText(props.yAxisTitle, 0, 0)
+		c.restore()
 	}
 	c.restore()
 
-	items.value.forEach((item, i) => {
-		const x = axes.toX(Number(item[props.xField]))
-		const y = axes.toY(Number(item[props.yField]))
-		const sizeRaw = Number(item[props.sizeField] ?? 1)
-		const r = 4 + (sizeRaw / maxSize.value) * 16
-		const isHovered = hoveredIndex.value === i
-		const alpha = p
+	c.save()
+	c.beginPath()
+	c.rect(axes.plotLeft, axes.plotTop, axes.plotWidth.value, axes.plotHeight.value)
+	c.clip()
 
-		c.save()
-		c.globalAlpha = alpha * (isHovered ? 1 : 0.75)
-		c.beginPath()
-		c.arc(x, y, isHovered ? r + 3 : r, 0, Math.PI * 2)
-		c.fillStyle = props.color
-		c.fill()
-		c.strokeStyle = '#fff'
-		c.lineWidth = 1.5
-		c.stroke()
-		c.restore()
-	})
+	let seriesIdx = 0
+	for (const [, seriesItems] of seriesMap.value) {
+		const color = props.colors[seriesIdx % props.colors.length]
+		
+		seriesItems.forEach((item) => {
+			const x = axes.toX(Number(item[props.xField]))
+			const y = axes.toY(Number(item[props.yField]))
+			const sizeRaw = Number(item[props.sizeField] ?? 1)
+			const r = 4 + (sizeRaw / maxSize.value) * 16
+			
+			// Global index if needed for hover, but findNearestEuclidean uses full items array
+			// We need to know if THIS specific item is the one hovered
+			const isHovered = items.value[hoveredIndex.value] === item
+			const alpha = p
+
+			c.save()
+			c.globalAlpha = alpha * (isHovered ? 1 : 0.75)
+			c.beginPath()
+			c.arc(x, y, isHovered ? r + 3 : r, 0, Math.PI * 2)
+			c.fillStyle = color
+			c.fill()
+			c.strokeStyle = '#fff'
+			c.lineWidth = 1.5
+			c.stroke()
+			c.restore()
+		})
+		seriesIdx++
+	}
+
+	c.restore()
+
+	if (props.showLegend) {
+		drawLegend(c)
+	}
+}
+
+const drawLegend = (c: CanvasRenderingContext2D) => {
+	c.save()
+	c.font = '11px system-ui, sans-serif'
+	c.textAlign = 'left'
+	c.textBaseline = 'middle'
+	
+	let xOffset = axes.plotLeft
+	const yPos = axes.plotTop + axes.plotHeight.value + 28
+
+	let seriesIdx = 0
+	for (const [key] of seriesMap.value) {
+		const color = props.colors[seriesIdx % props.colors.length]
+		
+		c.fillStyle = color
+		c.beginPath(); c.arc(xOffset + 5, yPos, 4, 0, Math.PI * 2); c.fill()
+		
+		c.fillStyle = 'rgba(150,150,170,0.9)'
+		const label = key === 'default' ? 'Series' : key
+		c.fillText(label, xOffset + 15, yPos)
+		
+		const metrics = c.measureText(label)
+		xOffset += metrics.width + 35
+		seriesIdx++
+	}
+	c.restore()
 }
 
 watch([items, scale, panOffset, hoveredIndex, progress], draw, { deep: true })
@@ -181,6 +303,7 @@ onMounted(async () => {
 const onMouseMove = (e: MouseEvent) => {
 	onViewportMouseMove(e)
 	if (isDragging.value) {
+		setHovered(-1)
 		hideTooltip()
 		return
 	}

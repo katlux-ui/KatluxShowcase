@@ -45,12 +45,19 @@ const props = withDefaults(defineProps<{
 	donut?: boolean
 	animated?: boolean
 	colors?: string[]
+	colors?: string[]
+	backgroundColor?: string
+	showLegend?: boolean
+	title?: string
 }>(), {
 	labelField: 'label',
 	valueField: 'value',
 	donut: false,
 	animated: true,
-	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7', '#14b8a6', '#fb923c']
+	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7', '#14b8a6', '#fb923c'],
+	backgroundColor: '#ffffff',
+	showLegend: true,
+	title: ''
 })
 
 const emit = defineEmits<{
@@ -98,7 +105,7 @@ const arcPath = (cx: number, cy: number, r: number, startAngle: number, endAngle
 
 const draw = () => {
 	if (!ctx.value) return
-	clear()
+	clear(props.backgroundColor)
 	const c = ctx.value
 	const p = easeOut(progress.value)
 	const segs: ISegment[] = []
@@ -158,9 +165,49 @@ const draw = () => {
 			startAngle, endAngle
 		})
 		startAngle = endAngle
-	})
-
+	}) // Added missing closing brace
 	hitSegments.value = segs
+
+	if (props.showLegend) {
+		drawLegend(c)
+	}
+
+	if (props.title) {
+		c.save()
+		c.fillStyle = 'rgba(120,120,140,0.9)'
+		c.font = 'bold 16px system-ui, sans-serif'
+		c.textAlign = 'center'
+		c.fillText(props.title, width.value / 2, 30)
+		c.restore()
+	}
+}
+
+const drawLegend = (c: CanvasRenderingContext2D) => {
+	c.save()
+	c.font = '11px system-ui, sans-serif'
+	c.textAlign = 'left'
+	c.textBaseline = 'middle'
+	
+	const keys = items.value.map(it => String(it[props.labelField]))
+	let xOffset = 20
+	let yOffset = height.value - 25
+
+	keys.forEach((key, i) => {
+		const color = props.colors[i % props.colors.length]
+		c.fillStyle = color
+		c.fillRect(xOffset, yOffset - 4, 10, 8)
+		
+		c.fillStyle = 'rgba(150,150,170,0.9)'
+		c.fillText(key, xOffset + 15, yOffset)
+		
+		const textWidth = c.measureText(key).width
+		xOffset += textWidth + 35
+		if (xOffset > width.value - 50) {
+			xOffset = 20
+			yOffset -= 15
+		}
+	})
+	c.restore()
 }
 
 watch([items, hoveredIndex, progress], draw, { deep: true })

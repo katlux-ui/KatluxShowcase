@@ -6,7 +6,7 @@ export interface IChartCanvasContext {
 	width: Ref<number>
 	height: Ref<number>
 	dpr: Ref<number>
-	clear: () => void
+	clear: (color?: string) => void
 	setupCanvas: (el: HTMLCanvasElement) => void
 }
 
@@ -49,9 +49,13 @@ export function useChartCanvas(): IChartCanvasContext {
 		resizeObserver.observe(el)
 	}
 
-	const clear = () => {
+	const clear = (color?: string) => {
 		if (ctx.value && canvas.value) {
 			ctx.value.clearRect(0, 0, width.value, height.value)
+			if (color && color !== 'transparent') {
+				ctx.value.fillStyle = color
+				ctx.value.fillRect(0, 0, width.value, height.value)
+			}
 		}
 	}
 

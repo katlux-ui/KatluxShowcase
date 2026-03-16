@@ -19,11 +19,19 @@
 			:width="width"
 			:height="height"
 		)
+			defs
+				clipPath(id="plot-clip")
+					rect(
+						:x="axes.plotLeft"
+						:y="axes.plotTop"
+						:width="axes.plotWidth.value"
+						:height="axes.plotHeight.value"
+					)
 			g.k-chart-hits
 				// No more rect v-for here.
 			
 			// Dynamic Interaction Layer
-			g.k-chart-interaction(v-if="hoveredIndex !== -1")
+			g.k-chart-interaction(v-if="hoveredIndex !== -1" clip-path="url(#plot-clip)")
 				circle.k-chart-hit-proxy(
 					v-for="(pt, i) in hoveredPoints"
 					:key="i"
@@ -74,6 +82,10 @@ const props = withDefaults(defineProps<{
 	maxZoom?: number
 	stacked?: boolean
 	colors?: string[]
+	backgroundColor?: string
+	showLegend?: boolean
+	xAxisTitle?: string
+	yAxisTitle?: string
 }>(), {
 	xField: 'x',
 	yField: 'y',
@@ -82,7 +94,11 @@ const props = withDefaults(defineProps<{
 	zoomable: true,
 	maxZoom: 10,
 	stacked: false,
-	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7']
+	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7'],
+	backgroundColor: '#ffffff',
+	showLegend: true,
+	xAxisTitle: '',
+	yAxisTitle: ''
 })
 
 const emit = defineEmits<{
@@ -105,10 +121,15 @@ const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
 const maxZoomRef = computed(() => props.maxZoom)
 const plotWidthRef = computed(() => Math.max(0, width.value - 75))
-const viewport = useChartViewport({ maxZoom: maxZoomRef, plotWidth: plotWidthRef })
+const plotLeftRef = computed(() => 55)
+const viewport = useChartViewport({ maxZoom: maxZoomRef, plotWidth: plotWidthRef, plotLeft: plotLeftRef })
 const { findNearestX } = useChartHitTest()
 
-const { scale, panOffset, isDragging, canPan, onWheel, onMouseDown, onMouseMove: onViewportMouseMove, onMouseUp, onMouseLeave: onViewportMouseLeave } = viewport
+const {
+	scale, panOffset, isDragging, canPan,
+	zoomIn, zoomOut, resetZoom,
+	onWheel, onMouseDown, onMouseMove: onViewportMouseMove, onMouseUp, onMouseLeave: onViewportMouseLeave
+} = viewport
 
 const xFieldRef = computed(() => props.xField)
 const yFieldRef = computed(() => props.yField)
@@ -129,13 +150,13 @@ const axes = useChartAxes({ items, xField: xFieldRef, yField: yFieldRef, width, 
 
 const draw = () => {
 	if (!ctx.value) return
-	clear()
+	clear(props.backgroundColor)
 	const c = ctx.value
 	const p = easeOut(progress.value)
 
 	// Draw grid
 	c.save()
-	c.strokeStyle = 'rgba(100,100,120,0.15)'
+	c.strokeStyle = 'rgba(100,100,120,0.1)'
 	c.lineWidth = 1
 	for (let i = 0; i <= 6; i++) {
 		const y = axes.plotTop + (axes.plotHeight.value / 6) * i
@@ -144,31 +165,63 @@ const draw = () => {
 		c.lineTo(axes.plotLeft + axes.plotWidth.value, y)
 		c.stroke()
 	}
+	for (let i = 0; i <= 6; i++) {
+		const x = axes.plotLeft + (axes.plotWidth.value / 6) * i
+		c.beginPath()
+		c.moveTo(x, axes.plotTop)
+		c.lineTo(x, axes.plotTop + axes.plotHeight.value)
+		c.stroke()
+	}
 	c.restore()
 
-	// Axes labels
+	// Axes labels & lines
 	c.save()
-	c.fillStyle = 'rgba(150,150,170,0.9)'
+	c.fillStyle = 'rgba(150,150,170,0.8)'
 	c.font = '11px system-ui, sans-serif'
 	c.textAlign = 'right'
 	for (let i = 0; i <= 5; i++) {
 		const val = axes.yMin.value + (axes.yMax.value - axes.yMin.value) * (i / 5)
-		c.fillText(val.toFixed(1), axes.plotLeft - 6, axes.toY(val) + 4)
+		c.fillText(val.toFixed(1), axes.plotLeft - 8, axes.toY(val) + 4)
 	}
+	c.textAlign = 'center'
+	for (let i = 0; i <= 5; i++) {
+		const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
+		const x = axes.toX(val)
+		let label = val.toFixed(1)
+		if (val > 1000000000000) label = new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+		c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+	}
+
+	c.beginPath()
+	c.moveTo(axes.plotLeft, axes.plotTop)
+	c.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
+	c.stroke()
+
+	if (props.xAxisTitle) {
+		c.fillStyle = 'rgba(120,120,140,0.8)'
+		c.textAlign = 'center'
+		c.fillText(props.xAxisTitle, axes.plotLeft + axes.plotWidth.value / 2, axes.plotTop + axes.plotHeight.value + 34)
+	}
+	if (props.yAxisTitle) {
+		c.save()
+		c.fillStyle = 'rgba(120,120,140,0.8)'
+		c.translate(axes.plotLeft - 40, axes.plotTop + axes.plotHeight.value / 2)
+		c.rotate(-Math.PI / 2)
+		c.textAlign = 'center'
+		c.fillText(props.yAxisTitle, 0, 0)
+		c.restore()
+	}
+
 	c.restore()
 
-	// X axis
+	// Clipping for plot area
 	c.save()
-	c.strokeStyle = 'rgba(150,150,170,0.6)'
 	c.beginPath()
-	c.moveTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
-	c.lineTo(axes.plotLeft + axes.plotWidth.value, axes.plotTop + axes.plotHeight.value)
-	c.stroke()
-	c.restore()
+	c.rect(axes.plotLeft, axes.plotTop, axes.plotWidth.value, axes.plotHeight.value)
+	c.clip()
 
 	// Draw filled areas per series
 	let seriesIdx = 0
-	const seriesKeys = [...seriesMap.value.keys()]
 	for (const [key, seriesItems] of seriesMap.value) {
 		const color = props.colors[seriesIdx % props.colors.length]
 		const sorted = [...seriesItems].sort((a, b) => parseValue(a[props.xField]) - parseValue(b[props.xField]))
@@ -212,6 +265,34 @@ const draw = () => {
 
 		seriesIdx++
 	}
+	c.restore()
+
+	if (props.showLegend) {
+		drawLegend(c)
+	}
+}
+
+const drawLegend = (c: CanvasRenderingContext2D) => {
+	c.save()
+	c.font = '11px system-ui, sans-serif'
+	c.textAlign = 'left'
+	c.textBaseline = 'middle'
+	
+	const keys = Array.from(seriesMap.value.keys())
+	let xOffset = axes.plotLeft
+	const yPos = axes.plotTop + axes.plotHeight.value + 28
+
+	keys.forEach((key, i) => {
+		const color = props.colors[i % props.colors.length]
+		c.fillStyle = color
+		c.fillRect(xOffset, yPos - 4, 10, 8)
+		
+		c.fillStyle = 'rgba(150,150,170,0.9)'
+		const label = key === 'default' ? 'Series' : key
+		c.fillText(label, xOffset + 15, yPos)
+		xOffset += c.measureText(label).width + 35
+	})
+	c.restore()
 }
 
 watch([items, scale, panOffset, hoveredIndex, progress], draw, { deep: true })
@@ -256,6 +337,7 @@ onMounted(async () => {
 const onMouseMove = (e: MouseEvent) => {
 	viewport.onMouseMove(e)
 	if (isDragging.value) {
+		setHovered(-1)
 		hideTooltip()
 		return
 	}

@@ -20,8 +20,16 @@
 			:width="width"
 			:height="height"
 		)
+			defs
+				clipPath(id="plot-clip")
+					rect(
+						:x="axes.plotLeft"
+						:y="axes.plotTop"
+						:width="axes.plotWidth.value"
+						:height="axes.plotHeight.value"
+					)
 			// Dynamic Interaction Layer: Repositions one set of circles to the nearest point
-			g.k-chart-interaction(v-if="hoveredIndex !== -1")
+			g.k-chart-interaction(v-if="hoveredIndex !== -1" clip-path="url(#plot-clip)")
 				circle.k-chart-hit-proxy(
 					v-for="(pt, i) in hoveredPoints"
 					:key="i"
@@ -75,6 +83,10 @@ const props = withDefaults(defineProps<{
 	zoomable?: boolean
 	maxZoom?: number
 	colors?: string[]
+	backgroundColor?: string
+	showLegend?: boolean
+	xAxisTitle?: string
+	yAxisTitle?: string
 }>(), {
 	xField: 'x',
 	yField: 'y',
@@ -82,7 +94,11 @@ const props = withDefaults(defineProps<{
 	animated: true,
 	zoomable: true,
 	maxZoom: 10,
-	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7', '#14b8a6', '#fb923c']
+	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7', '#14b8a6', '#fb923c'],
+	backgroundColor: '#ffffff',
+	showLegend: true,
+	xAxisTitle: '',
+	yAxisTitle: ''
 })
 
 const emit = defineEmits<{
@@ -106,11 +122,16 @@ const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
 const maxZoomRef = computed(() => props.maxZoom)
 const plotWidthRef = computed(() => Math.max(0, width.value - 75))
+const plotLeftRef = computed(() => 55)
 
-const viewport = useChartViewport({ maxZoom: maxZoomRef, plotWidth: plotWidthRef })
+const viewport = useChartViewport({ maxZoom: maxZoomRef, plotWidth: plotWidthRef, plotLeft: plotLeftRef })
 const { findNearestX } = useChartHitTest()
 
-const { scale, panOffset, isDragging, canPan, onWheel, onMouseDown, onMouseMove: onViewportMouseMove, onMouseUp, onMouseLeave: onViewportMouseLeave } = viewport
+const {
+	scale, panOffset, isDragging, canPan,
+	zoomIn, zoomOut, resetZoom,
+	onWheel, onMouseDown, onMouseMove: onViewportMouseMove, onMouseUp, onMouseLeave: onViewportMouseLeave
+} = viewport
 
 const xFieldRef = computed(() => props.xField)
 const yFieldRef = computed(() => props.yField)
@@ -142,12 +163,18 @@ const axes = useChartAxes({
 
 const draw = () => {
 	if (!ctx.value) return
-	clear()
+	clear(props.backgroundColor)
 	const c = ctx.value
 	const p = easeOut(progress.value)
 
 	drawGrid(c)
 	drawAxes(c)
+
+	// Clipping for plot area
+	c.save()
+	c.beginPath()
+	c.rect(axes.plotLeft, axes.plotTop, axes.plotWidth.value, axes.plotHeight.value)
+	c.clip()
 
 	let seriesIdx = 0
 	for (const [, seriesItems] of seriesMap.value) {
@@ -155,18 +182,64 @@ const draw = () => {
 		drawLine(c, seriesItems, color, p)
 		seriesIdx++
 	}
+	c.restore()
+
+	if (props.showLegend) {
+		drawLegend(c)
+	}
+}
+
+const drawLegend = (c: CanvasRenderingContext2D) => {
+	c.save()
+	c.font = '11px system-ui, sans-serif'
+	c.textAlign = 'left'
+	c.textBaseline = 'middle'
+	
+	const keys = Array.from(seriesMap.value.keys())
+	let xOffset = axes.plotLeft
+	const yPos = axes.plotTop + axes.plotHeight.value + 28
+
+	keys.forEach((key, i) => {
+		const color = props.colors[i % props.colors.length]
+		
+		// Icon
+		c.fillStyle = color
+		c.beginPath()
+		c.arc(xOffset + 5, yPos, 4, 0, Math.PI * 2)
+		c.fill()
+		
+		// Text
+		c.fillStyle = 'rgba(150,150,170,0.9)'
+		const label = key === 'default' ? 'Series' : key
+		c.fillText(label, xOffset + 15, yPos)
+		
+		xOffset += c.measureText(label).width + 35
+	})
+	c.restore()
 }
 
 const drawGrid = (c: CanvasRenderingContext2D) => {
 	c.save()
-	c.strokeStyle = 'rgba(100,100,120,0.15)'
+	c.strokeStyle = 'rgba(100,100,120,0.1)'
 	c.lineWidth = 1
-	const steps = 6
-	for (let i = 0; i <= steps; i++) {
-		const y = axes.plotTop + (axes.plotHeight.value / steps) * i
+	
+	// Horizontal grid
+	const ySteps = 6
+	for (let i = 0; i <= ySteps; i++) {
+		const y = axes.plotTop + (axes.plotHeight.value / ySteps) * i
 		c.beginPath()
 		c.moveTo(axes.plotLeft, y)
 		c.lineTo(axes.plotLeft + axes.plotWidth.value, y)
+		c.stroke()
+	}
+
+	// Vertical grid
+	const xSteps = 6
+	for (let i = 0; i <= xSteps; i++) {
+		const x = axes.plotLeft + (axes.plotWidth.value / xSteps) * i
+		c.beginPath()
+		c.moveTo(x, axes.plotTop)
+		c.lineTo(x, axes.plotTop + axes.plotHeight.value)
 		c.stroke()
 	}
 	c.restore()
@@ -174,18 +247,32 @@ const drawGrid = (c: CanvasRenderingContext2D) => {
 
 const drawAxes = (c: CanvasRenderingContext2D) => {
 	c.save()
-	c.strokeStyle = 'rgba(150,150,170,0.6)'
+	c.strokeStyle = 'rgba(150,150,170,0.5)'
 	c.lineWidth = 1
-	c.fillStyle = 'rgba(150,150,170,0.9)'
+	c.fillStyle = 'rgba(150,150,170,0.8)'
 	c.font = '11px system-ui, sans-serif'
-	c.textAlign = 'right'
 
 	// Y axis labels
-	const steps = 5
-	for (let i = 0; i <= steps; i++) {
-		const val = axes.yMin.value + (axes.yMax.value - axes.yMin.value) * (i / steps)
+	c.textAlign = 'right'
+	const ySteps = 5
+	for (let i = 0; i <= ySteps; i++) {
+		const val = axes.yMin.value + (axes.yMax.value - axes.yMin.value) * (i / ySteps)
 		const y = axes.toY(val)
-		c.fillText(val.toFixed(1), axes.plotLeft - 6, y + 4)
+		c.fillText(val.toFixed(1), axes.plotLeft - 8, y + 4)
+	}
+
+	// X axis labels
+	c.textAlign = 'center'
+	const xSteps = 5
+	for (let i = 0; i <= xSteps; i++) {
+		const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / xSteps)
+		const x = axes.toX(val)
+		
+		let label = val.toFixed(1)
+		// If it's a large number (like a timestamp), format it briefly
+		if (val > 1000000000000) label = new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+		
+		c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
 	}
 
 	// X axis line
@@ -193,6 +280,28 @@ const drawAxes = (c: CanvasRenderingContext2D) => {
 	c.moveTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
 	c.lineTo(axes.plotLeft + axes.plotWidth.value, axes.plotTop + axes.plotHeight.value)
 	c.stroke()
+	
+	// Y axis line
+	c.beginPath()
+	c.moveTo(axes.plotLeft, axes.plotTop)
+	c.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
+	c.stroke()
+	
+	// Axis Titles
+	c.fillStyle = 'rgba(120,120,140,0.8)'
+	if (props.xAxisTitle) {
+		c.textAlign = 'center'
+		c.fillText(props.xAxisTitle, axes.plotLeft + axes.plotWidth.value / 2, axes.plotTop + axes.plotHeight.value + 34)
+	}
+	if (props.yAxisTitle) {
+		c.save()
+		c.translate(axes.plotLeft - 40, axes.plotTop + axes.plotHeight.value / 2)
+		c.rotate(-Math.PI / 2)
+		c.textAlign = 'center'
+		c.fillText(props.yAxisTitle, 0, 0)
+		c.restore()
+	}
+	
 	c.restore()
 }
 
@@ -278,6 +387,7 @@ const onMouseMove = (e: MouseEvent) => {
 	onViewportMouseMove(e)
 	
 	if (isDragging.value) {
+		setHovered(-1)
 		hideTooltip()
 		return
 	}

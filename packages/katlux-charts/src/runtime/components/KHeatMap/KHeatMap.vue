@@ -35,27 +35,6 @@
 				)
 			
 			// Labels remain in SVG for sharpness and easy styling
-			g.k-chart-labels
-			// Row labels
-			text(
-				v-for="(row, i) in rows"
-				:key="'r' + i"
-				:x="padLeft - 6"
-				:y="padTop + i * cellH + cellH / 2 + 4"
-				text-anchor="end"
-				font-size="11"
-				fill="rgba(150,150,170,0.9)"
-			) {{ row }}
-			// Column labels
-			text(
-				v-for="(col, i) in cols"
-				:key="'c' + i"
-				:x="padLeft + i * cellW + cellW / 2"
-				:y="padTop - 6"
-				text-anchor="middle"
-				font-size="11"
-				fill="rgba(150,150,170,0.9)"
-			) {{ col.length > 5 ? col.slice(0, 5) + '…' : col }}
 		.k-chart-tooltip(v-if="tooltipState.visible" :style="{ left: tooltipState.x + 'px', top: tooltipState.y + 'px' }")
 			slot(name="tooltip" :item="tooltipState.item" :index="tooltipState.index")
 				span {{ tooltipState.content }}
@@ -75,12 +54,22 @@ const props = withDefaults(defineProps<{
 	valueField?: string
 	colorLow?: string
 	colorHigh?: string
+	colors?: string[]
+	backgroundColor?: string
+	showLegend?: boolean
+	xAxisTitle?: string
+	yAxisTitle?: string
 }>(), {
 	rowField: 'row',
 	columnField: 'column',
 	valueField: 'value',
 	colorLow: '#1e1e2e',
-	colorHigh: '#6366f1'
+	colorHigh: '#6366f1',
+	colors: () => ['#1e1e2e', '#313244', '#45475a', '#585b70', '#cba6f7', '#f5c2e7', '#eba0ac', '#f38ba8'],
+	backgroundColor: '#ffffff',
+	showLegend: true,
+	xAxisTitle: '',
+	yAxisTitle: ''
 })
 
 const emit = defineEmits<{
@@ -120,8 +109,8 @@ const hoveredCell = computed(() => {
 const minVal = computed(() => Math.min(...items.value.map(r => Number(r[props.valueField])), 0))
 
 const lerp = (t: number) => {
-	const low = parseInt(props.colorLow.replace('#', ''), 16)
-	const high = parseInt(props.colorHigh.replace('#', ''), 16)
+	const low = parseInt((props.colorLow || '#1e1e2e').replace('#', ''), 16)
+	const high = parseInt((props.colorHigh || '#6366f1').replace('#', ''), 16)
 	const lr = (low >> 16) & 0xff; const lg = (low >> 8) & 0xff; const lb = low & 0xff
 	const hr = (high >> 16) & 0xff; const hg = (high >> 8) & 0xff; const hb = high & 0xff
 	const r = Math.round(lr + (hr - lr) * t)
@@ -152,23 +141,86 @@ const renderedCells = computed<ICell[]>(() => {
 
 const draw = () => {
 	if (!ctx.value) return
-	clear()
+	clear(props.backgroundColor)
 	const c = ctx.value
+
+	drawAxes(c)
 
 	renderedCells.value.forEach((cell, i) => {
 		const isHovered = hoveredIndex.value === i
 		c.fillStyle = cell.color
 		c.beginPath()
-		// Simple rounded rect or square
-		c.roundRect(cell.x, cell.y, cell.w, cell.h, 2)
+		c.rect(cell.x, cell.y, cell.w, cell.h)
 		c.fill()
 		
 		if (isHovered) {
 			c.strokeStyle = '#fff'
 			c.lineWidth = 2
-			c.stroke()
+			c.strokeRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2)
 		}
 	})
+
+	if (props.showLegend) drawLegend(c)
+}
+
+const drawAxes = (c: CanvasRenderingContext2D) => {
+	c.save()
+	c.fillStyle = 'rgba(120,120,140,0.8)'
+	c.font = '11px system-ui, sans-serif'
+	
+	const plotW = width.value - padLeft - padRight
+	const plotH = height.value - padTop - padBottom
+
+	// Row labels (Y)
+	c.textAlign = 'right'
+	rows.value.forEach((label, i) => {
+		const y = padTop + i * cellH.value + cellH.value / 2 + 4
+		c.fillText(label, padLeft - 8, y)
+	})
+
+	// Col labels (X)
+	c.textAlign = 'center'
+	cols.value.forEach((label, i) => {
+		const x = padLeft + i * cellW.value + cellW.value / 2
+		c.fillText(label, x, padTop + plotH + 16)
+	})
+
+	// Titles
+	if (props.xAxisTitle) {
+		c.fillText(props.xAxisTitle, padLeft + plotW / 2, padTop + plotH + 34)
+	}
+	if (props.yAxisTitle) {
+		c.save()
+		c.translate(padLeft - 55, padTop + plotH / 2)
+		c.rotate(-Math.PI / 2)
+		c.textAlign = 'center'
+		c.fillText(props.yAxisTitle, 0, 0)
+		c.restore()
+	}
+	c.restore()
+}
+
+const drawLegend = (c: CanvasRenderingContext2D) => {
+	c.save()
+	const gradW = 120
+	const gradH = 10
+	const x = width.value - padRight - gradW
+	const y = height.value - padBottom + 10
+	
+	const grad = c.createLinearGradient(x, 0, x + gradW, 0)
+	grad.addColorStop(0, props.colorLow || '#1e1e2e')
+	grad.addColorStop(1, props.colorHigh || '#6366f1')
+	
+	c.fillStyle = grad
+	c.fillRect(x, y, gradW, gradH)
+	
+	c.fillStyle = 'rgba(150,150,170,0.9)'
+	c.font = '10px system-ui, sans-serif'
+	c.textAlign = 'left'
+	c.fillText(minVal.value.toString(), x, y + gradH + 10)
+	c.textAlign = 'right'
+	c.fillText(maxVal.value.toString(), x + gradW, y + gradH + 10)
+	c.restore()
 }
 
 watch([renderedCells, hoveredIndex, width, height], draw)
@@ -221,15 +273,17 @@ defineExpose({
 		width: 100%;
 		height: 400px;
 		position: relative;
-		.k-chart-svg {
-			pointer-events: none;
+		canvas, .k-chart-svg {
 			position: absolute;
 			top: 0;
 			left: 0;
 			width: 100%;
 			height: 100%;
 			display: block;
+		}
+		.k-chart-svg {
 			overflow: visible;
+			pointer-events: none;
 			.k-chart-hit-proxy {
 				pointer-events: all;
 				cursor: pointer;

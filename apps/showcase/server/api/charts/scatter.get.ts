@@ -4,8 +4,11 @@ import { createHash } from 'node:crypto'
 // Scatter data: { id, x, y, size, label }
 function generateScatter(count: number) {
 	const clusters = [
-		{ cx: 20, cy: 30 }, { cx: 60, cy: 70 }, { cx: 80, cy: 20 },
-		{ cx: 40, cy: 60 }, { cx: 90, cy: 85 }
+		{ cx: 20, cy: 30, name: 'Region A' },
+		{ cx: 60, cy: 70, name: 'Region B' },
+		{ cx: 80, cy: 20, name: 'Region C' },
+		{ cx: 40, cy: 60, name: 'Region D' },
+		{ cx: 90, cy: 85, name: 'Region E' }
 	]
 	return Array.from({ length: count }, (_, i) => {
 		const cl = clusters[i % clusters.length]
@@ -14,6 +17,7 @@ function generateScatter(count: number) {
 			x: Math.round((cl.cx + (Math.random() - 0.5) * 25) * 10) / 10,
 			y: Math.round((cl.cy + (Math.random() - 0.5) * 25) * 10) / 10,
 			size: Math.round(1 + Math.random() * 30),
+			series: cl.name,
 			label: `Point ${i + 1}`
 		}
 	})

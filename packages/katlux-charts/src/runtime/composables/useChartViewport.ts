@@ -26,6 +26,7 @@ export function useChartViewport(
 	options: {
 		maxZoom?: Ref<number>
 		plotWidth: Ref<number>
+		plotLeft?: Ref<number>
 	}
 ): IChartViewportContext {
 	const maxZoom = options.maxZoom ?? ref(10)
@@ -59,10 +60,8 @@ export function useChartViewport(
 
 		if (anchorX !== undefined && prev !== clamped) {
 			// Keep the data point under cursor fixed
-			// panOffset.x represents how far (in px) we've shifted
-			// New panOffset = anchorX * (clamped/prev - 1) + panOffset * (clamped/prev)
-			const ratio = clamped / prev
-			panOffset.value.x = panOffset.value.x * ratio + anchorX * (ratio - 1)
+			// anchorX is relative to chart plot area
+			panOffset.value.x += anchorX * (1 / prev - 1 / clamped)
 		}
 
 		scale.value = clamped
@@ -85,7 +84,8 @@ export function useChartViewport(
 		e.preventDefault()
 
 		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-		const anchorX = e.clientX - rect.left
+		const plotLeft = options.plotLeft?.value ?? 0
+		const anchorX = e.clientX - rect.left - plotLeft
 
 		const delta = e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP
 		zoomTo(scale.value + delta, anchorX)
@@ -93,7 +93,7 @@ export function useChartViewport(
 
 	// Mouse drag for pan
 	const onMouseDown = (e: MouseEvent) => {
-		if (!canPan.value) return
+		if (e.button !== 0 || !canPan.value) return
 		isDragging.value = true
 		dragStart = { x: e.clientX, y: e.clientY }
 		panStart = { x: panOffset.value.x, y: panOffset.value.y }
@@ -101,7 +101,7 @@ export function useChartViewport(
 
 	const onMouseMove = (e: MouseEvent) => {
 		if (!isDragging.value || !canPan.value) return
-		const dx = -(e.clientX - dragStart.x)
+		const dx = -(e.clientX - dragStart.x) / scale.value
 		panOffset.value.x = panStart.x + dx
 		clampPan()
 	}
