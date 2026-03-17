@@ -180,6 +180,35 @@
 					"path": "/blocks/ecommerce/product-list"
 				}
 			]
+		},
+		{
+			"title": "Charts",
+			"items": [
+				{
+					"label": "Line Chart",
+					"path": "/blocks/charts/line"
+				},
+				{
+					"label": "Area Chart",
+					"path": "/blocks/charts/area"
+				},
+				{
+					"label": "Bar Chart",
+					"path": "/blocks/charts/bar"
+				},
+				{
+					"label": "Pie Chart",
+					"path": "/blocks/charts/pie"
+				},
+				{
+					"label": "Scatter Chart",
+					"path": "/blocks/charts/scatter"
+				},
+				{
+					"label": "Heat Map",
+					"path": "/blocks/charts/heatmap"
+				}
+			]
 		}
 	],
 	"providers": [
