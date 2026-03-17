@@ -190,7 +190,7 @@
 	--input-focus-border-color: var(--primary-500);
 
 	// Button Hover Specifics
-	--button-hover-bg-error: #d32f2f;
+	--button-hover-bg-danger: #d32f2f;
 	--button-hover-bg-info: var(--primary-300);
 	--button-hover-bg-light: var(--neutral-200);
 	--button-hover-bg-primary: var(--primary-700);
@@ -198,10 +198,19 @@
 	--button-hover-bg-warning: #e6ac00;
 	--button-hover-bg-dark: var(--neutral-700);
 
-	--button-text-error: var(--font-color-light);
+	--button-text-danger: var(--font-color-light);
 	--button-text-primary: var(--font-color-light);
 	--button-text-success: var(--font-color-light);
 	--button-text-warning: var(--neutral-900);
+	--button-text-info: var(--font-color-light);
 	--button-text-light: var(--neutral-900);
 	--button-text-dark: var(--font-color-light);
+
+	--button-hover-text-danger: var(--button-text-danger);
+	--button-hover-text-primary: var(--button-text-primary);
+	--button-hover-text-success: var(--button-text-success);
+	--button-hover-text-warning: var(--button-text-warning);
+	--button-hover-text-info: var(--button-text-info);
+	--button-hover-text-light: var(--button-text-light);
+	--button-hover-text-dark: var(--button-text-dark);
 }

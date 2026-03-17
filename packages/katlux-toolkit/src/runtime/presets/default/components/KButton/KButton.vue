@@ -57,9 +57,9 @@ defineProps<{
 		}
 	}
 	&.danger {
-		background-color: var(--button-bg-error);
-		border-color: var(--button-bg-error);
-		color: var(--button-text-error);
+		background-color: var(--button-bg-danger);
+		border-color: var(--button-bg-danger);
+		color: var(--button-text-danger);
 		.loading {
 			@include mixins.loading-animation($size: 10px, $color: light);
 		}
@@ -81,25 +81,25 @@ defineProps<{
 		}
 	}
 	&.info {
-		background-color: var(--info-color);
-		border-color: var(--info-color);
-		color: var(--font-color-light);
+		background-color: var(--button-bg-info);
+		border-color: var(--button-bg-info);
+		color: var(--button-text-info);
 		.loading {
 			@include mixins.loading-animation($size: 10px, $color: light);
 		}
 	}
 	&.light {
-		background-color: var(--neutral-50);
-		border-color: var(--neutral-900);
-		color: var(--neutral-900);
+		background-color: var(--button-bg-light);
+		border-color: var(--button-bg-light);
+		color: var(--button-text-light);
 		.loading {
 			@include mixins.loading-animation($size: 10px, $color: dark);
 		}
 	}
 	&.dark {
-		background-color: var(--neutral-900);
-		border-color: var(--neutral-900);
-		color: var(--font-color-light);
+		background-color: var(--button-bg-dark);
+		border-color: var(--button-bg-dark);
+		color: var(--button-text-dark);
 		.loading {
 			@include mixins.loading-animation($size: 10px, $color: light);
 		}
@@ -116,9 +116,9 @@ defineProps<{
 			color: var(--button-hover-text-primary);
 		}
 		&.danger {
-			background-color: var(--button-hover-bg-error);
-			border-color: var(--button-hover-bg-error);
-			color: var(--button-hover-text-error);
+			background-color: var(--button-hover-bg-danger);
+			border-color: var(--button-hover-bg-danger);
+			color: var(--button-hover-text-danger);
 		}
 		&.success {
 			background-color: var(--button-hover-bg-success);
@@ -137,7 +137,7 @@ defineProps<{
 		}
 		&.light {
 			background-color: var(--button-hover-bg-light);
-			border-color: var(--neutral-900);
+			border-color: var(--button-hover-bg-light);
 			color: var(--button-hover-text-light);
 		}
 		&.dark {
