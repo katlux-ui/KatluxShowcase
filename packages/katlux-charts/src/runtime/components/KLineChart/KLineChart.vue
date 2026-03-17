@@ -14,8 +14,10 @@
 		KButton(size="small" @click="zoomOut" title="Zoom Out") −
 		KButton(size="small" @click="resetZoom" title="Reset Zoom") ↺
 	.k-chart-inner(ref="containerRef")
-		canvas(ref="canvasRef")
+		KLoader(:loading="isLoading" overlay)
+		canvas(ref="canvasRef" v-show="!isLoading")
 		svg.k-chart-svg(
+			v-show="!isLoading"
 			ref="svgRef"
 			:width="width"
 			:height="height"
@@ -54,7 +56,7 @@
 				)
 		// Tooltip
 		.k-chart-tooltip(
-			v-if="tooltipState.visible"
+			v-if="tooltipState.visible && !isLoading"
 			:style="{ left: tooltipState.x + 'px', top: tooltipState.y + 'px' }"
 		)
 			slot(name="tooltip" :item="tooltipState.item" :index="tooltipState.index")
@@ -119,6 +121,10 @@ const dataRef = computed(() => props.dataProvider)
 const { items, loading } = useChartData(dataRef)
 const { progress, animate } = useChartAnimation()
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
+
+const isLoading = computed(() => {
+	return props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
+})
 
 const maxZoomRef = computed(() => props.maxZoom)
 const plotWidthRef = computed(() => Math.max(0, width.value - 75))

@@ -5,8 +5,10 @@
 		@mousemove="onMouseMove"
 		@mouseleave="onMouseLeave"
 	)
-		canvas(ref="canvasRef")
+		KLoader(:loading="isLoading" overlay)
+		canvas(ref="canvasRef" v-show="!isLoading")
 		svg.k-chart-svg(
+			v-show="!isLoading"
 			ref="svgRef"
 			:width="width"
 			:height="height"
@@ -35,7 +37,7 @@
 				)
 			
 			// Labels remain in SVG for sharpness and easy styling
-		.k-chart-tooltip(v-if="tooltipState.visible" :style="{ left: tooltipState.x + 'px', top: tooltipState.y + 'px' }")
+		.k-chart-tooltip(v-if="tooltipState.visible && !isLoading" :style="{ left: tooltipState.x + 'px', top: tooltipState.y + 'px' }")
 			slot(name="tooltip" :item="tooltipState.item" :index="tooltipState.index")
 				span {{ tooltipState.content }}
 </template>
@@ -87,6 +89,10 @@ const { hoveredIndex, tooltipState, showTooltip, hideTooltip, setHovered } = use
 const dataRef = computed(() => props.dataProvider)
 const { items } = useChartData(dataRef)
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
+
+const isLoading = computed(() => {
+	return props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
+})
 
 const padLeft = 80
 const padTop = 30
