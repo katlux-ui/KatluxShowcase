@@ -2,7 +2,7 @@
 import { useUISliderLogic, KSliderDefaultProps, type KSliderProps } from './KSlider.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KSliderDefault from '@katlux/toolkit/presets/default/components/KSlider/KSlider.vue'
+import KSliderDefault from '../../presets/default/components/KSlider/KSlider.vue'
 
 const props = defineProps(KSliderDefaultProps)
 const valueModel = defineModel('value')

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import KSearchTreeDropdownDefault from '@katlux/toolkit/presets/default/components/KSearchTreeDropdown/KSearchTreeDropdown.vue'
+import KSearchTreeDropdownDefault from '../../presets/default/components/KSearchTreeDropdown/KSearchTreeDropdown.vue'
 
 const presetComponent = usePresetComponent('KSearchTreeDropdown', KSearchTreeDropdownDefault)
 </script>

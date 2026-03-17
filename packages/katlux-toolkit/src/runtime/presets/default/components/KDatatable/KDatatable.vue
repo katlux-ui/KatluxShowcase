@@ -8,14 +8,26 @@
 					tr
 						th.check(v-if="props.bulkActions && props.bulkActions.length>0")
 							KCheckbox(v-model="selectAll")
-						th(v-for="field in visibleFields || props.dataProvider.fields" :key="field") {{field}}
+						th(
+							v-for="field in visibleFields || props.dataProvider.fields"
+							:key="field"
+							:data-field="field"
+							:style="getColumnStyle(field)"
+						)
+							component(v-if="getHeaderSlot(field)" :is="getHeaderSlot(field)" :field="field")
+							span(v-else) {{ columnHeaders?.[field] ?? field }}
 						th(v-if="props.rowActions && props.rowActions.length>0")
 
 				tbody
 					tr(v-for="(row, index) in props.dataProvider.pageData.value" :key="index")
 						td.check(v-if="props.bulkActions && props.bulkActions.length>0")
 							KCheckbox(:value="row" v-model="selectedRows")
-						td(v-for="visibleField in visibleFields || props.dataProvider.fields" :key="visibleField")
+						td(
+							v-for="visibleField in visibleFields || props.dataProvider.fields"
+							:key="visibleField"
+							:data-field="visibleField"
+							:style="getColumnStyle(visibleField)"
+						)
 							component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 							span(v-else) {{ row[visibleField] }}
 						td.rowAction(v-if="props.rowActions && props.rowActions.length>0") 
@@ -29,10 +41,6 @@
 import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IUIDatatableAction } from '@katlux/providers'
-// Import global components to be used in template
-import KBulkActions from '../../../../components/KBulkActions/KBulkActions.global.vue'
-import KPagination from '../../../../components/KPagination/KPagination.global.vue'
-import KLoader from '../../../../components/KLoader/KLoader.global.vue'
 
 const props = defineProps<{
 	dataProvider: ADataProvider
@@ -42,6 +50,9 @@ const props = defineProps<{
 	selectedRows: any[]
 	selectAll: boolean
 	cellSlots?: Record<string, any>
+	headerSlots?: Record<string, any>
+	columnHeaders?: Record<string, string>
+	columnWidths?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
@@ -63,6 +74,17 @@ const selectAll = computed({
 const getCellSlot = (fieldName: string) => {
 	const slotName = 'cell-' + fieldName
 	return props.cellSlots?.[slotName]
+}
+
+const getHeaderSlot = (fieldName: string) => {
+	const slotName = 'header-' + fieldName
+	return props.headerSlots?.[slotName] || props.cellSlots?.[slotName]
+}
+
+const getColumnStyle = (field: string) => {
+	const w = props.columnWidths?.[field]
+	if (!w) return undefined
+	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
 const isLoading = computed(() => {

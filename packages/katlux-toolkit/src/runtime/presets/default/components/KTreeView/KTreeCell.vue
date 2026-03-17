@@ -1,0 +1,53 @@
+<template lang="pug">
+.tree-cell(:style="{ paddingLeft: depth * 24 + 'px' }")
+	.tree-toggle(v-if="hasChildren" @click.stop="toggle")
+		KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded ? '90' : '0'")
+	.tree-spacer(v-else)
+	span.tree-content {{ value }}
+</template>
+
+<script lang="ts" setup>
+defineProps<{
+	value: any
+	depth: number
+	hasChildren: boolean
+	isExpanded: boolean
+	toggle: () => void
+}>()
+</script>
+
+<style lang="scss" scoped>
+.tree-cell {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.tree-toggle {
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 2px;
+	flex-shrink: 0;
+
+	&:hover {
+		background-color: var(--hover-light, #e0e0e0);
+	}
+}
+
+.tree-spacer {
+	width: 20px;
+	flex-shrink: 0;
+	display: inline-block;
+}
+
+.tree-content {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+</style>

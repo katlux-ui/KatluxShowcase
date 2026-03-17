@@ -39,9 +39,6 @@ KCombobox(
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import KCombobox from '../KCombobox/KCombobox.vue'
-import KTree from '../../../../components/KTree/KTree.global.vue'
-import KTextbox from '../../../../components/KTextbox/KTextbox.global.vue'
 // Props passed from global component (which handles the logic)
 const props = defineProps<{
 	// Tree specific

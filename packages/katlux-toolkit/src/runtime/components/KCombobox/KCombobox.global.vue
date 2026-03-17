@@ -2,7 +2,7 @@
 import { useKComboboxLogic, KComboboxDefaultProps, type KComboboxProps, type KComboboxEmits } from './KCombobox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KComboboxDefault from '@katlux/toolkit/presets/default/components/KCombobox/KCombobox.vue'
+import KComboboxDefault from '../../presets/default/components/KCombobox/KCombobox.vue'
 
 const props = defineProps(KComboboxDefaultProps)
 const emit = defineEmits<KComboboxEmits>()

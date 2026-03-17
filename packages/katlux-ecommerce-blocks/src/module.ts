@@ -1,0 +1,25 @@
+import { defineNuxtModule, createResolver, addComponentsDir } from '@nuxt/kit'
+
+export interface ModuleOptions { }
+
+export default defineNuxtModule<ModuleOptions>({
+	meta: {
+		name: '@katlux/ecommerce-blocks',
+		configKey: 'katluxEcommerceBlocks',
+		compatibility: {
+			nuxt: '^3.0.0'
+		}
+	},
+	defaults: {},
+	async setup(options, nuxt) {
+		const resolver = createResolver(import.meta.url)
+
+		// Add components directory
+		addComponentsDir({
+			path: resolver.resolve('./runtime/components'),
+			pathPrefix: false,
+			prefix: '',
+			global: true
+		})
+	}
+})

@@ -2,7 +2,7 @@
 import { useUIRangeSliderLogic, KRangeSliderDefaultProps, type KRangeSliderProps } from './KRangeSlider.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KRangeSliderDefault from '@katlux/toolkit/presets/default/components/KRangeSlider/KRangeSlider.vue'
+import KRangeSliderDefault from '../../presets/default/components/KRangeSlider/KRangeSlider.vue'
 
 const props = defineProps(KRangeSliderDefaultProps)
 const minModel = defineModel('minValue')

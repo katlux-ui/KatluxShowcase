@@ -2,7 +2,7 @@
 import { useUIRadioboxLogic, KRadioboxDefaultProps, type KRadioboxProps } from './KRadiobox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KRadioboxDefault from '@katlux/toolkit/presets/default/components/KRadiobox/KRadiobox.vue'
+import KRadioboxDefault from '../../presets/default/components/KRadiobox/KRadiobox.vue'
 
 const props = defineProps(KRadioboxDefaultProps)
 const model = defineModel()

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useUILoaderLogic, KLoaderDefaultProps, type KLoaderProps } from './KLoader.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import KLoaderDefault from '@katlux/toolkit/presets/default/components/KLoader/KLoader.vue'
+import KLoaderDefault from '../../presets/default/components/KLoader/KLoader.vue'
 
 const props = defineProps(KLoaderDefaultProps)
 

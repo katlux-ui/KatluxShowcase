@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useUIHourPickerLogic, KHourPickerDefaultProps, type KHourPickerProps } from './KHourPicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import KHourPickerDefault from '@katlux/toolkit/presets/default/components/KHourPicker/KHourPicker.vue'
+import KHourPickerDefault from '../../presets/default/components/KHourPicker/KHourPicker.vue'
 
 const props = defineProps(KHourPickerDefaultProps)
 const emit = defineEmits<{

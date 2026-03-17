@@ -1,0 +1,82 @@
+<script lang="ts" setup>
+import { computed, useSlots } from 'vue'
+import { useUIGanttLogic, KGanttDefaultProps, type KGanttProps } from './KGantt.logic'
+import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
+import KGanttDefault from '#toolkit/presets/default/components/KGantt/KGantt.vue'
+
+const props = defineProps(KGanttDefaultProps)
+
+const {
+	globalDateRange,
+	totalDuration,
+	resolvedMapping,
+	getTasksForRow,
+	getTaskStyle,
+	moveTime: moveTimeLogic,
+	zoom: zoomLogic,
+	selectedRows,
+	selectAll
+} = useUIGanttLogic(props as KGanttProps)
+
+const emit = defineEmits(['update:startingPoint', 'update:endingPoint', 'update:task', 'update:selectedRows', 'update:selectAll'])
+
+const moveTime = (amount: number) => {
+	const result = moveTimeLogic(amount, props.startingPoint, props.endingPoint)
+	if (result) {
+		emit('update:startingPoint', result.startingPoint)
+		emit('update:endingPoint', result.endingPoint)
+	}
+}
+
+const zoom = (factor: number) => {
+	const result = zoomLogic(factor, props.startingPoint, props.endingPoint)
+	if (result) {
+		emit('update:startingPoint', result.startingPoint)
+		emit('update:endingPoint', result.endingPoint)
+	}
+}
+
+defineExpose({
+	moveTime,
+	zoom
+})
+
+const slots = useSlots()
+const presetComponent = usePresetComponent('KGantt', KGanttDefault)
+
+const templateProps = computed(() => ({
+	dataProvider: props.dataProvider,
+	columns: props.columns,
+	treeColumnIndex: props.treeColumnIndex,
+	bulkActions: props.bulkActions,
+	rowActions: props.rowActions,
+	
+	globalDateRange: globalDateRange.value,
+	totalDuration: totalDuration.value,
+	resolvedMapping: resolvedMapping.value,
+	getTasksForRow,
+	getTaskStyle,
+	editable: props.editable,
+	snapTo: props.snapTo,
+	resourceTypeField: props.resourceTypeField,
+	taskTypeField: props.taskTypeField,
+	startingPoint: props.startingPoint,
+	endingPoint: props.endingPoint,
+	mode: props.mode,
+	moveTime,
+	zoom,
+	selectedRows: selectedRows.value,
+	selectAll: selectAll.value,
+	cellSlots: { ...slots, ...((props as any).cellSlots || {}) }
+}))
+</script>
+
+<template lang="pug">
+component(
+	:is="presetComponent" 
+	v-bind="templateProps" 
+	@update:task="$emit('update:task', $event)"
+	@update:selectedRows="$emit('update:selectedRows', $event)"
+	@update:selectAll="$emit('update:selectAll', $event)"
+)
+</template>

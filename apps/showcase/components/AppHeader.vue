@@ -4,6 +4,7 @@ header.app-header
 		KGrid(align="center" gap="10px").header-navigation
 			NuxtLink.header-link(to="/" :class="{ active: isCurrentSection('home') }") Home
 			NuxtLink.header-link(to="/components" :class="{ active: isCurrentSection('components') }") Components
+			NuxtLink.header-link(to="/blocks" :class="{ active: isCurrentSection('blocks') }") Blocks
 			NuxtLink.header-link(to="/presetting" :class="{ active: isCurrentSection('presetting') }") Presetting
 			NuxtLink.header-link(to="/providers" :class="{ active: isCurrentSection('providers') }") Providers
 			NuxtLink.header-link(to="/internationalization" :class="{ active: isCurrentSection('internationalization') }") Internationalization

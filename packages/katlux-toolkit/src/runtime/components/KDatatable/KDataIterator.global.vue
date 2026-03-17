@@ -2,7 +2,7 @@
 import { useUIDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps } from './KDataIterator.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KDataIteratorDefault from '@katlux/toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
+import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IUIDatatableAction } from '@katlux/providers'
 
