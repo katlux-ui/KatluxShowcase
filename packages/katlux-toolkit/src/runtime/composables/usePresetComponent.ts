@@ -22,7 +22,7 @@ import { useAppConfig } from '#app'
 const componentCache = new Map<string, Component>()
 
 // Pre-define globs for all possible preset components
-const modernComponents = import.meta.glob('../../katlux-preset-modern/components/**/*.vue')
+const modernComponents = import.meta.glob('../../../../katlux-preset-modern/src/runtime/components/**/*.vue')
 const toolkitPresets = import.meta.glob('../presets/**/*.vue')
 
 export function usePresetComponent(
@@ -46,7 +46,7 @@ export function usePresetComponent(
 		let loader: (() => Promise<any>) | undefined
 
 		if (activePreset.value === 'modern') {
-			const path = `../../katlux-preset-modern/components/${componentBaseName}/${componentBaseName}.vue`
+			const path = `../../../../katlux-preset-modern/src/runtime/components/${componentBaseName}/${componentBaseName}.vue`
 			loader = modernComponents[path] as (() => Promise<any>)
 		} else {
 			const path = `../presets/${activePreset.value}/components/${componentBaseName}/${componentBaseName}.vue`

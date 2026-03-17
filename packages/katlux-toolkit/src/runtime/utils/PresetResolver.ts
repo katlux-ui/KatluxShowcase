@@ -1,4 +1,4 @@
-import { useRuntimeConfig, useAppConfig } from '#app'
+import { useRuntimeConfig, useAppConfig, useCookie, useNuxtApp } from '#app'
 import type { Component } from 'vue'
 
 export interface PresetMetadata {

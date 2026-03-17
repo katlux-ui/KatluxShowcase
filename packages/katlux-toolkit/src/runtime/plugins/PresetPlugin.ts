@@ -1,4 +1,5 @@
-import { defineNuxtPlugin } from '#app'
+import { defineNuxtPlugin, useHead, useAppConfig } from '#app'
+import { watch } from 'vue'
 import { PresetResolver } from '../utils/PresetResolver'
 
 /**
@@ -22,10 +23,27 @@ export default defineNuxtPlugin((nuxtApp) => {
 		appConfig.katluxToolkit.activePreset = activePreset
 	}
 
-	// Log initialization in dev mode
-	if (process.dev) {
-		console.log('[Katlux] Preset system initialized')
-		console.log(`[Katlux] Active preset: ${activePreset}`)
+	// Update the root attribute for CSS variable scoping
+	// Use useHead for SSR compatibility and automatic cleanup
+	const updateRootAttribute = (preset: string) => {
+		useHead({
+			htmlAttrs: {
+				'data-template': preset
+			}
+		})
+	}
+
+	// Set initial attribute
+	updateRootAttribute(activePreset)
+
+	// Watch for changes at runtime (e.g. from a theme/preset switcher)
+	if (appConfig.katluxToolkit) {
+		watch(() => appConfig.katluxToolkit?.activePreset, (newPreset) => {
+			if (newPreset) {
+				updateRootAttribute(newPreset)
+				resolver.setActivePreset(newPreset)
+			}
+		})
 	}
 
 	// Provide the resolver to the app (single provide statement)
