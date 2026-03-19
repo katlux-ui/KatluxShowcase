@@ -88,18 +88,32 @@ The modern template provides a fresh, contemporary design for KatluxToolkit comp
 />
 ```
 
-## Switching Templates
+## Installation
 
-Edit `app.config.ts`:
-```typescript
-export default defineAppConfig({
-  katluxToolkit: {
-    activeTemplate: 'modern', // or 'default'
-  },
+Katlux is a zero-configuration Nuxt module. When you install this preset, the core `@katlux/toolkit` is automatically provisioned for you.
+
+### Option 1: Using Nuxt CLI (Recommended)
+```bash
+npx nuxi module add @katlux/preset-modern
+```
+This single command installs the package and adds it to your `nuxt.config.ts`.
+
+### Option 2: Manual Installation
+1. Install via NPM:
+```bash
+npm install @katlux/preset-modern
+```
+
+2. Register the module in `nuxt.config.ts`:
+```ts
+export default defineNuxtConfig({
+  modules: [
+    '@katlux/preset-modern'
+  ]
 })
 ```
 
-Then restart your dev server.
+That's all! Start using Katlux components like `<KButton>` in your Vue files immediately. No imports required.
 
 ## Next Components
 

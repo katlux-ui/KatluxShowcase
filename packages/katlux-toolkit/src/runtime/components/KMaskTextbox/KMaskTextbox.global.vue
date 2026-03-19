@@ -2,7 +2,7 @@
 import { useUIMaskTextboxLogic, KMaskTextboxDefaultProps, type KMaskTextboxProps, type KMaskTextboxEmits } from './KMaskTextbox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KMaskTextboxDefault from '@katlux/toolkit/presets/default/components/KMaskTextbox/KMaskTextbox.vue'
+import KMaskTextboxDefault from '../../presets/default/components/KMaskTextbox/KMaskTextbox.vue'
 
 const props = defineProps(KMaskTextboxDefaultProps)
 const emit = defineEmits<KMaskTextboxEmits>()

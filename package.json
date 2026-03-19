@@ -8,10 +8,11 @@
 		"packages/*"
 	],
 	"scripts": {
-		"dev": "npm run dev --workspace=@katlux/showcase",
+		"dev": "npm run dev:packages && npm run dev --workspace=@katlux/showcase",
+		"dev:packages": "npm run dev -w @katlux/providers && npm run dev -w @katlux/preset-modern && npm run dev -w @katlux/toolkit && npm run dev -w @katlux/ecommerce-blocks && npm run dev -w @katlux/charts",
 		"build": "npm run build:packages && npm run build:showcase",
 		"build:showcase": "npm run build --workspace=@katlux/showcase",
-		"build:packages": "npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/toolkit",
+		"build:packages": "npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/toolkit && npm run build -w @katlux/ecommerce-blocks && npm run build -w @katlux/charts",
 		"generate": "npm run generate --workspace=@katlux/showcase",
 		"preview": "npm run preview --workspace=@katlux/showcase"
 	},

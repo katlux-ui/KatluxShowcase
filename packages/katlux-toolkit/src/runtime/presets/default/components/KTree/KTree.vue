@@ -41,8 +41,6 @@
 
 <script lang="ts" setup>
 import { computed, type Ref } from 'vue'
-import KCheckbox from '../../../../components/KCheckbox/KCheckbox.global.vue'
-import KLoader from '../../../../components/KLoader/KLoader.global.vue'
 
 const props = defineProps<{
 	visibleRows: any[] // Rows with __treeNode attached

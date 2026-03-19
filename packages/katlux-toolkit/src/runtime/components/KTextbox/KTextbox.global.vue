@@ -2,7 +2,7 @@
 import { useUITextboxLogic, KTextboxDefaultProps, type KTextboxProps, type KTextboxEmits } from './KTextbox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KTextboxDefault from '@katlux/toolkit/presets/default/components/KTextbox/KTextbox.vue'
+import KTextboxDefault from '../../presets/default/components/KTextbox/KTextbox.vue'
 
 const props = defineProps(KTextboxDefaultProps)
 const emit = defineEmits<KTextboxEmits>()

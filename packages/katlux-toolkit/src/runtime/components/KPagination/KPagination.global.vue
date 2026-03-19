@@ -2,7 +2,7 @@
 import { useUIPaginationLogic, KPaginationDefaultProps, type KPaginationProps } from './KPagination.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KPaginationDefault from '@katlux/toolkit/presets/default/components/KPagination/KPagination.vue'
+import KPaginationDefault from '../../presets/default/components/KPagination/KPagination.vue'
 import { ADataProvider } from '@katlux/providers'
 
 interface Props {

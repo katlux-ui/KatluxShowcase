@@ -41,6 +41,7 @@ const route = useRoute()
 const currentSection = computed(() => {
 	if (route.path === '/' || route.path.startsWith('/home')) return 'home'
 	if (route.path.startsWith('/components') || route.path.startsWith('/directives')) return 'components'
+	if (route.path.startsWith('/blocks')) return 'blocks'
 	if (route.path.startsWith('/providers')) return 'providers'
 	if (route.path.startsWith('/presetting')) return 'presetting'
 	if (route.path.startsWith('/developers')) return 'developers'

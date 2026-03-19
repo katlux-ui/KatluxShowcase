@@ -2,7 +2,7 @@
 import { useUIIconLogic, KIconDefaultProps, type KIconProps } from './KIcon.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
-import KIconDefault from '@katlux/toolkit/presets/default/components/KIcon/KIcon.vue'
+import KIconDefault from '../../presets/default/components/KIcon/KIcon.vue'
 
 const props = defineProps(KIconDefaultProps)
 
