@@ -32,6 +32,11 @@ const props = defineProps<{
 	bulkActions: Array<IUIDatatableAction>
 	selectedRows: any[]
 	selectAll: boolean
+	loading?: boolean
+	search?: string
+	itemsPerPage?: number
+	page?: number
+	slots?: any
 }>()
 
 const emit = defineEmits<{
@@ -49,7 +54,7 @@ const selectAll = computed({
 	set: (val) => emit('update:selectAll', val)
 })
 
-const isLoading = computed(() => props.dataProvider.loading?.value || (props.dataProvider as any).initialLoad?.value || false)
+const isLoading = computed(() => props.loading || props.dataProvider.loading?.value || (props.dataProvider as any).initialLoad?.value || false)
 const hasData = computed(() => (props.dataProvider.pageData.value?.length || 0) > 0)
 const showNoRecord = computed(() => !isLoading.value && !hasData.value)
 </script>
