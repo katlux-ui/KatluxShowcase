@@ -1,8 +1,9 @@
 import { defineNuxtConfig } from 'nuxt/config'
+import { fileURLToPath } from 'node:url'
 
 export default defineNuxtConfig({
 	alias: {
-		'#toolkit': './src/runtime',
-		'#toolkit/*': './src/runtime/*'
+		'#toolkit': fileURLToPath(new URL('./src/runtime', import.meta.url)),
+		'#toolkit/*': fileURLToPath(new URL('./src/runtime/*', import.meta.url))
 	}
 })
