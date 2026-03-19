@@ -3,6 +3,7 @@
 	.KGantt__scroll-container(
 		ref="scrollContainer"
 		@wheel="onWheel"
+		@mousedown="onMouseDown"
 	)
 		.KGantt__inner
 			KTreeView(
@@ -106,6 +107,46 @@ interface ActiveDrag {
 
 const activeDragState = ref<ActiveDrag | null>(null)
 const scrollContainer = ref<HTMLElement | null>(null)
+
+// ── Drag to pan state ─────────────
+const isDraggingGantt = ref(false)
+let ganttDragStartX = 0
+
+const onMouseDown = (e: MouseEvent) => {
+	// Only initiate drag if left button and target is not a task bar or its resize handles
+	if (e.button !== 0) return
+	const target = e.target as HTMLElement
+	if (target.closest('.gantt-bar')) return
+
+	isDraggingGantt.value = true
+	ganttDragStartX = e.clientX
+
+	window.addEventListener('mousemove', onGanttMouseMove)
+	window.addEventListener('mouseup', onGanttMouseUp)
+}
+
+const onGanttMouseMove = (e: MouseEvent) => {
+	if (!isDraggingGantt.value) return
+	e.preventDefault()
+	
+	const deltaX = e.clientX - ganttDragStartX
+	ganttDragStartX = e.clientX
+
+	if (scrollContainer.value) {
+		const wrapperWidth = scrollContainer.value.clientWidth || 1000
+		const viewportDuration = props.globalDateRange.end - props.globalDateRange.start
+		const msPerPx = viewportDuration / wrapperWidth
+		
+		// If we drag mouse left (deltaX < 0), time moves forward (moveTime > 0)
+		props.moveTime?.(-deltaX * msPerPx)
+	}
+}
+
+const onGanttMouseUp = () => {
+	isDraggingGantt.value = false
+	window.removeEventListener('mousemove', onGanttMouseMove)
+	window.removeEventListener('mouseup', onGanttMouseUp)
+}
 
 const onWheel = (e: WheelEvent) => {
 	const viewportDuration = props.globalDateRange.end - props.globalDateRange.start
@@ -310,6 +351,11 @@ const ganttColumns = computed(() => [
 		width: 100%;
 		overflow-x: auto;
 		overflow-y: auto;
+		cursor: grab;
+		
+		&:active {
+			cursor: grabbing;
+		}
 	}
 
 	&__inner {

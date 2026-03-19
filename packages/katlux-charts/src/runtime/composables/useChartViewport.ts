@@ -78,17 +78,26 @@ export function useChartViewport(
 		updateCanPan()
 	}
 
-	// Ctrl + scroll to zoom
+	// Ctrl + scroll to zoom, Shift + scroll to pan
 	const onWheel = (e: WheelEvent) => {
-		if (!e.ctrlKey) return
-		e.preventDefault()
+		if (e.ctrlKey) {
+			e.preventDefault()
 
-		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-		const plotLeft = options.plotLeft?.value ?? 0
-		const anchorX = e.clientX - rect.left - plotLeft
+			const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+			const plotLeft = options.plotLeft?.value ?? 0
+			const anchorX = e.clientX - rect.left - plotLeft
 
-		const delta = e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP
-		zoomTo(scale.value + delta, anchorX)
+			const delta = e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP
+			zoomTo(scale.value + delta, anchorX)
+		} else if (e.shiftKey) {
+			e.preventDefault()
+			if (!canPan.value) return
+
+			const delta = e.deltaX !== 0 ? e.deltaX : e.deltaY
+			const dx = delta / scale.value
+			panOffset.value.x += dx
+			clampPan()
+		}
 	}
 
 	// Mouse drag for pan
