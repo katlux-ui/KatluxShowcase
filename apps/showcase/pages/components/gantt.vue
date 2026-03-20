@@ -30,6 +30,7 @@
 		editable
 		:snapTo="mode === 'date' ? 'hour' : 'none'"
 		resourceTypeField="type"
+		:rowActions="rowActions"
 		@update:task="onUpdateTask"
 		)
 </template>
@@ -377,6 +378,11 @@ onMounted(() => {
 })
 
 const columns = [{ field: 'resource', header: 'Resource' }]
+
+const rowActions = [
+	{ label: 'Edit', action: (row: any) => alert('Edit ' + row.resource) },
+	{ label: 'Delete', action: (row: any) => alert('Delete ' + row.resource) } // Use simple type instead of danger, as it handles logic
+]
 
 const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 	const isDateMode = mode.value === 'date'

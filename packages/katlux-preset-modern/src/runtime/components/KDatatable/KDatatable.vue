@@ -13,7 +13,7 @@
 				tr
 					th.check-cell(v-if="bulkActions && bulkActions.length > 0")
 						KCheckbox(v-model="selectAll")
-					th(v-for="field in visibleFields || dataProvider.fields" :key="field" :style="getColumnStyle(field)")
+					th(v-for="field in visibleFields || dataProvider.fields" :key="field" :data-field="field" :style="getColumnStyle(field)")
 						component(v-if="getHeaderSlot(field)" :is="getHeaderSlot(field)" :field="field")
 						span(v-else) {{ columnHeaders?.[field] ?? field }}
 					th.actions-cell(v-if="rowActions && rowActions.length > 0") Actions
@@ -22,7 +22,7 @@
 				tr(v-for="(row, index) in dataProvider.pageData.value" :key="index" :class="{ 'selected': selectedRows.includes(row) }")
 					td.check-cell(v-if="bulkActions && bulkActions.length > 0")
 						KCheckbox(:value="row" v-model="selectedRows")
-					td(v-for="visibleField in visibleFields || dataProvider.fields" :key="visibleField" :style="getColumnStyle(visibleField)")
+					td(v-for="visibleField in visibleFields || dataProvider.fields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
 						component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 						span(v-else) {{ row[visibleField] }}
 					td.actions-cell(v-if="rowActions && rowActions.length > 0")
