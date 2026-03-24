@@ -1,17 +1,73 @@
 <template lang="pug">
-KPanel
-	preset(#header) Radiobox
-	KGrid(direction="column")
-		KRadiobox(v-model="radioModel" value="radio1") radio1
-		KRadiobox(v-model="radioModel" value="radio2") radio2
-		KRadiobox(v-model="radioModel" value="radio3") radio3
-		KRadiobox(v-model="radioModel" value="radio4") radio4
-		KRadiobox(v-model="radioModel" value="radio5" disabled) radio5
+h1 Radiobox
+p.api-description Use the KRadiobox component to allow users to select a single option from a predefined set of mutually exclusive options.
 
+ShowcaseViewer
+	template(#showcase)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Basic Radiobox Group
+				KGrid(direction="column")
+					KRadiobox(v-model="radioModel" value="radio1") Option 1
+					KRadiobox(v-model="radioModel" value="radio2") Option 2
+					KRadiobox(v-model="radioModel" value="radio3") Option 3
+				p.mt-2 Selected: {{ radioModel || 'None' }}
+			KPanel
+				template(#header) Disabled State
+				KGrid(direction="column")
+					KRadiobox(v-model="radioModel2" value="radio4") Active Option
+					KRadiobox(v-model="radioModel2" value="radio5" disabled) Disabled Option
+	template(#code)
+		pre
+			code
+				| KRadiobox(v-model="selected" value="opt1") Option 1
+				| KRadiobox(v-model="selected" value="opt2") Option 2
+				| KRadiobox(v-model="selected" value="opt3" disabled) Option 3
+	template(#api)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KRadiobox component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td modelValue (v-model)
+							td any
+							td -
+							td Binding value for the selected radio button
+						tr
+							td value
+							td string
+							td -
+							td The value of this specific radio button
+						tr
+							td label
+							td string
+							td -
+							td Optional label text (can also use default slot)
+						tr
+							td disabled
+							td boolean
+							td false
+							td Disables the radiobox
 </template>
 
 <script lang="ts" setup>
-	const radioModel = ref()
+import { ref } from 'vue'
+
+const radioModel = ref('radio1')
+const radioModel2 = ref('radio4')
 </script>
 
-<style lang="sass"></style>
+<style lang="scss" scoped>
+.mt-2 {
+	margin-top: 10px;
+	font-weight: 500;
+}
+</style>

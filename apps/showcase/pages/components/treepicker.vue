@@ -1,54 +1,118 @@
 <template lang="pug">
-KGrid(direction="column" flexChild)
-	KPanel
+h1 TreePicker
+p.api-description Use the KTreePicker component to select values from hierarchical data within a dropdown combobox.
+
+ShowcaseViewer
+	template(#showcase)
+		KGrid(direction="column" flexChild)
+			KPanel
+				KGrid(direction="column")
+					KGrid(direction="row")
+						KCheckbox(v-model="isMultiSelect") Multi-select
+						KCheckbox(v-model="hasSearch") Search
+
+					KTreePicker(
+						v-model="selectedNode"
+						:dataProvider="treeDataProvider"
+						idKey="id"
+						parentKey="parentId"
+						labelField="name"
+						iconField="icon"
+						:closeOnSelect="!isMultiSelect"
+						placeholder="Select a node..."
+						:multiSelect="isMultiSelect"
+						:searchbox="hasSearch"
+					)
+					div(style="margin-top: 10px")
+						strong Selected: 
+						span(v-if="!isMultiSelect") {{ selectedNode ? selectedNode.name : 'None' }}
+						div(v-else)
+							div(v-for="item in selectedNode" :key="item.id") {{ item.name }}
+	template(#code)
+		pre
+			code
+				| // 1. Setup Tree Data Provider
+				| const provider = new CAPITreeClientDataProvider()
+				| provider.setData([...])
+				| 
+				| // 2. Use Component
+				| KTreePicker(
+				|   v-model="selected"
+				|   :dataProvider="provider"
+				|   labelField="name"
+				|   placeholder="Select..."
+				| )
+	template(#api)
 		KGrid(direction="column")
-			KGrid(direction="row")
-				KCheckbox(v-model="isMultiSelect") Multi-select
-				KCheckbox(v-model="hasSearch") Search
-
-			KTreePicker(
-				v-model="selectedNode"
-				:dataProvider="treeDataProvider"
-				idKey="id"
-				parentKey="parentId"
-				labelField="name"
-				iconField="icon"
-				:closeOnSelect="!isMultiSelect"
-				placeholder="Select a node..."
-				:multiSelect="isMultiSelect"
-				:searchbox="hasSearch"
-			)
-			div(style="margin-top: 10px")
-				strong Selected: 
-				span(v-if="!isMultiSelect") {{ selectedNode ? selectedNode.name : 'None' }}
-				div(v-else)
-					div(v-for="item in selectedNode" :key="item.id") {{ item.name }}
-
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KTreePicker component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td dataProvider
+							td ADataProvider
+							td -
+							td Required. Data provider supplying tree structured items
+						tr
+							td modelValue (v-model)
+							td any
+							td null
+							td The currently selected node(s)
+						tr
+							td labelField
+							td string
+							td -
+							td Required. Property from data object to use as the label
+						tr
+							td placeholder
+							td string
+							td 'Select...'
+							td Input placeholder text
+						tr
+							td multiSelect
+							td boolean
+							td false
+							td Enables selection of multiple nodes
+						tr
+							td searchbox
+							td boolean
+							td false
+							td Shows a search input inside the dropdown
+						tr
+							td closeOnSelect
+							td boolean
+							td true
+							td Closes the dropdown automatically when a selection is made
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue'
 import { CAPITreeClientDataProvider } from '@katlux/providers'
-import KCheckbox from '@katlux/toolkit/components/KCheckbox/KCheckbox.global.vue'
 
-// Tree Picker Data
 const isMultiSelect = ref(false)
 const hasSearch = ref(false)
 const selectedNode = ref(null)
 const treeDataProvider = new CAPITreeClientDataProvider()
-// Mock data for tree
+
 const treeData = [
 	{ id: 1, parentId: null, name: 'Root 1', icon: 'folder' },
 	{ id: 2, parentId: 1, name: 'Child 1.1', icon: 'file' },
 	{ id: 3, parentId: 1, name: 'Child 1.2', icon: 'file' },
 	{ id: 4, parentId: null, name: 'Root 2', icon: 'folder' },
-	{ id: 5, parentId: 4, name: 'Child 2.1', icon: 'file' }
+	{ id: 5, parentId: 4, name: 'Child 2.1', icon: 'file' },
+	{ id: 6, parentId: null, name: 'Root 3', icon: 'folder' },
+	{ id: 7, parentId: 6, name: 'Deep Tree', icon: 'folder' },
+	{ id: 8, parentId: 7, name: 'Leaf 3.1.1', icon: 'file' },
 ]
 treeDataProvider.setData(treeData)
 </script>
 
-<style lang="scss">
-.KTreePicker-demo {
-	background-color: var(--neutral-100);
-}
+<style lang="scss" scoped>
 </style>
