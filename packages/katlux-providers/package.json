@@ -1,7 +1,12 @@
 {
 	"name": "@katlux/providers",
-	"version": "0.1.0",
+	"version": "0.1.0-beta.0",
+	"description": "Core data calculation and caching providers for the Katlux ecosystem",
+	"author": "Katlux",
 	"license": "MIT",
+	"publishConfig": {
+		"access": "public"
+	},
 	"main": "./dist/index.mjs",
 	"types": "./dist/index.d.ts",
 	"scripts": {

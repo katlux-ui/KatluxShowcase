@@ -1,7 +1,12 @@
 {
 	"name": "@katlux/block-ecommerce",
-	"version": "0.1.0",
+	"version": "0.1.0-beta.0",
+	"description": "Pre-built eCommerce block components for Katlux toolkit",
+	"author": "Katlux",
 	"license": "MIT",
+	"publishConfig": {
+		"access": "public"
+	},
 	"main": "./dist/module.mjs",
 	"scripts": {
 		"build": "nuxt-module-build build",
