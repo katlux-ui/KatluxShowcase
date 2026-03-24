@@ -1,5 +1,5 @@
 {
-	"name": "@katlux/ecommerce-blocks",
+	"name": "@katlux/block-charts",
 	"version": "0.1.0",
 	"license": "MIT",
 	"main": "./dist/module.mjs",

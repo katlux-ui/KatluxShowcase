@@ -4,8 +4,8 @@ export interface ModuleOptions { }
 
 export default defineNuxtModule<ModuleOptions>({
 	meta: {
-		name: '@katlux/ecommerce-blocks',
-		configKey: 'katluxEcommerceBlocks',
+		name: '@katlux/block-charts',
+		configKey: 'katluxCharts',
 		compatibility: {
 			nuxt: '^3.0.0'
 		}
