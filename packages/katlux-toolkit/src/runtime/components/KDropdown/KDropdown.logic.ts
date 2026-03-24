@@ -20,7 +20,7 @@ export const KDropdownDefaultProps = {
 	},
 }
 
-export function useUIDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
+export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	const open = ref(false)
 
 	const clickoutside = () => {

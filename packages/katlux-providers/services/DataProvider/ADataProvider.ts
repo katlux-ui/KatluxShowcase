@@ -1,5 +1,5 @@
 import { ref, type Ref } from 'vue'
-import type { TDataRow, IDataFilter, IDataSort, IDataResult, IUIDatatableAction, IDataProviderOptions } from '../types'
+import type { TDataRow, IDataFilter, IDataSort, IDataResult, IKDatatableAction, IDataProviderOptions } from '../types'
 import { useDebounce } from '@katlux/toolkit/composables/useDebounce'
 
 // Note: In an isomorphic package, we must handle Nuxt auto-imports carefully. 

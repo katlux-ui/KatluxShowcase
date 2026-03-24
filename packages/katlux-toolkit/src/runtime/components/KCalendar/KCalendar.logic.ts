@@ -44,7 +44,7 @@ export const KCalendarDefaultProps = {
 	},
 }
 
-export function useUICalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
+export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	const monthSelectedDay = ref<Date | String>('')
 	const actualMonth = ref()
 	const actualWeek = ref()

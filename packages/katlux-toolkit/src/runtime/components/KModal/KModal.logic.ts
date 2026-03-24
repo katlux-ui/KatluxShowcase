@@ -3,7 +3,7 @@ import { ref } from 'vue'
 export interface KModalProps { }
 export const KModalDefaultProps = {}
 
-export function useUIModalLogic(props: KModalProps) {
+export function useKModalLogic(props: KModalProps) {
 	const opened = ref(false)
 	function openModal() {
 		opened.value = true

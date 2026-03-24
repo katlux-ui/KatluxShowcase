@@ -41,7 +41,7 @@ export const KHourPickerDefaultProps = {
 	},
 }
 
-export function useUIHourPickerLogic(props: KHourPickerProps, emit: (event: string, ...args: any[]) => void) {
+export function useKHourPickerLogic(props: KHourPickerProps, emit: (event: string, ...args: any[]) => void) {
 	const isOpen = ref(false)
 	const inputValue = ref(props.modelValue || '')
 

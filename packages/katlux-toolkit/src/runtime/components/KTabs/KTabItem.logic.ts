@@ -15,7 +15,7 @@ export const KTabItemDefaultProps = {
 	},
 }
 
-export function useUITabItemLogic(props: KTabItemProps) {
+export function useKTabItemLogic(props: KTabItemProps) {
 	const register = inject<(item: any) => number>('tabRegister')
 	const toggle = inject<(index: number) => void>('tabToggle')
 	const isOpenFn = inject<(index: number) => boolean>('tabIsOpen')

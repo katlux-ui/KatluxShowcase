@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useUICalendarLogic, KCalendarDefaultProps, type KCalendarProps, type KCalendarEmits } from './KCalendar.logic'
+import { useKCalendarLogic, KCalendarDefaultProps, type KCalendarProps, type KCalendarEmits } from './KCalendar.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KCalendarDefault from '../../presets/default/components/KCalendar/KCalendar.vue'
@@ -18,7 +18,7 @@ const {
 	getExpandedDefinedDays,
 	getExpandedMarkedDays,
 	dayClicked
-} = useUICalendarLogic(props as KCalendarProps, emit)
+} = useKCalendarLogic(props as KCalendarProps, emit)
 
 const presetComponent = usePresetComponent('KCalendar', KCalendarDefault)
 

@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-import { useUIGridLogic, KGridDefaultProps, type KGridProps } from './KGrid.logic'
+import { useKGridLogic, KGridDefaultProps, type KGridProps } from './KGrid.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KGridDefault from '../../presets/default/components/KGrid/KGrid.vue'
 
 const props = defineProps(KGridDefaultProps)
 
-const { classes } = useUIGridLogic(props as KGridProps)
+const { classes } = useKGridLogic(props as KGridProps)
 
 const presetComponent = usePresetComponent('KGrid', KGridDefault)
 

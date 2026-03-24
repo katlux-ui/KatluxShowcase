@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import { useUIPanelLogic, KPanelDefaultProps, type KPanelProps } from './KPanel.logic'
+import { useKPanelLogic, KPanelDefaultProps, type KPanelProps } from './KPanel.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPanelDefault from '../../presets/default/components/KPanel/KPanel.vue'
 
 const props = defineProps(KPanelDefaultProps)
-useUIPanelLogic(props as KPanelProps)
+useKPanelLogic(props as KPanelProps)
 
 const presetComponent = usePresetComponent('KPanel', KPanelDefault)
 

@@ -41,7 +41,7 @@ export interface IRequestOptions {
 // Data Provider Types
 // ============================================================================
 
-export interface IUIDatatableAction {
+export interface IKDatatableAction {
 	action: Function
 	label: string
 }

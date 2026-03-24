@@ -15,7 +15,7 @@ export const KAccordionItemDefaultProps = {
 	},
 }
 
-export function useUIAccordionItemLogic(props: KAccordionItemProps) {
+export function useKAccordionItemLogic(props: KAccordionItemProps) {
 	const register = inject<(id: string, item: any) => () => void>('accordionRegister')
 	const toggle = inject<(id: string) => void>('accordionToggle')
 	const isOpenFn = inject<(id: string) => boolean>('accordionIsOpen')

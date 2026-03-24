@@ -1,3 +1,3 @@
 export interface KSearchTreeProps { }
 export const KSearchTreeDefaultProps = {}
-export function useUISearchTreeLogic() { return {} }
+export function useKSearchTreeLogic() { return {} }

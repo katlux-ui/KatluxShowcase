@@ -56,7 +56,7 @@ interface ITreeDataProvider {
 	expandedNodes: import('vue').Ref<Set<string | number>>
 }
 
-export function useUITreeLogic(props: KTreeProps) {
+export function useKTreeLogic(props: KTreeProps) {
 
 	const visibleRows = computed(() => {
 		return props.dataProvider.pageData.value || []

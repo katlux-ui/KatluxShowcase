@@ -17,7 +17,7 @@ export const KRadioboxDefaultProps = {
 	},
 }
 
-export function useUIRadioboxLogic(props: KRadioboxProps, model: any) {
+export function useKRadioboxLogic(props: KRadioboxProps, model: any) {
 	return {
 		// Pass-through props that don't need transformation
 		label: props.label,

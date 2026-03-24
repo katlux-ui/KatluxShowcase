@@ -21,7 +21,7 @@ export const KLoaderDefaultProps = {
 	}
 }
 
-export function useUILoaderLogic(props: KLoaderProps) {
+export function useKLoaderLogic(props: KLoaderProps) {
 	const loaderClasses = computed(() => [
 		{ 'is-overlay': props.overlay },
 		{ 'is-loading': props.loading },

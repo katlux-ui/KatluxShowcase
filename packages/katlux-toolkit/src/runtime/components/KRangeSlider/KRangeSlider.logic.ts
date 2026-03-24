@@ -14,7 +14,7 @@ export interface KRangeSliderProps {
  * 
  * Contains all business logic for the KRangeSlider component
  */
-export function useUIRangeSliderLogic(props: KRangeSliderProps, minModel: any, maxModel: any) {
+export function useKRangeSliderLogic(props: KRangeSliderProps, minModel: any, maxModel: any) {
 	// Computed properties for range bounds
 	const rangeMin = computed(() => props.min ?? 0)
 	const rangeMax = computed(() => props.max ?? 100)

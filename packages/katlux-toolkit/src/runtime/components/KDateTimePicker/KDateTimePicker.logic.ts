@@ -40,7 +40,7 @@ export const KDateTimePickerDefaultProps = {
 	},
 }
 
-export function useUIDateTimePickerLogic(props: KDateTimePickerProps) {
+export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	const _date = ref<Date | string>('')
 	const _time = ref<string>('')
 	const maskedModel = ref<string>('')

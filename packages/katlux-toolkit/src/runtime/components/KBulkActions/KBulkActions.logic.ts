@@ -1,17 +1,17 @@
 import { ref, watch } from 'vue'
-import type { IUIDatatableAction, TDataRow } from '@katlux/providers'
+import type { IKDatatableAction, TDataRow } from '@katlux/providers'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 export interface KBulkActionsProps {
-	bulkActions: IUIDatatableAction[]
+	bulkActions: IKDatatableAction[]
 	selectedRows: TDataRow[]
 	selectAll: boolean
 }
 
 export const KBulkActionsDefaultProps = {}
 
-export function useUIBulkActionsLogic(props: KBulkActionsProps) {
-	const selected = ref<IUIDatatableAction | null>(null)
+export function useKBulkActionsLogic(props: KBulkActionsProps) {
+	const selected = ref<IKDatatableAction | null>(null)
 	const dp = new CFlatClientDataProvider()
 
 	watch(() => props.bulkActions, (actions) => {
@@ -22,7 +22,7 @@ export function useUIBulkActionsLogic(props: KBulkActionsProps) {
 	}, { immediate: true })
 
 	function doAction(action: any) {
-		const act = action as IUIDatatableAction
+		const act = action as IKDatatableAction
 		if (act && act.action) {
 			act.action(props.selectedRows, props.selectAll)
 		}

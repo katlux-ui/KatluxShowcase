@@ -10,7 +10,7 @@ export interface KCheckboxProps {
  * 
  * Contains all business logic for the KCheckbox component
  */
-export function useUICheckboxLogic(props: KCheckboxProps, model: any) {
+export function useKCheckboxLogic(props: KCheckboxProps, model: any) {
 	const isDisabled = computed(() => props.disabled)
 	const checkboxValue = computed(() => props.value)
 

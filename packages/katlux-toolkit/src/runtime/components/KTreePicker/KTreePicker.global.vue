@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KTreePickerDefaultProps, type KTreePickerProps, useUITreePickerLogic } from './KTreePicker.logic'
+import { KTreePickerDefaultProps, type KTreePickerProps, useKTreePickerLogic } from './KTreePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTreePicker.vue'
@@ -22,7 +22,7 @@ const {
 	closeDropdown,
 	filteredOptions, 
 	loading
-} = useUITreePickerLogic(props as KTreePickerProps, emit)
+} = useKTreePickerLogic(props as KTreePickerProps, emit)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KTreePicker', KTreePickerDefault)

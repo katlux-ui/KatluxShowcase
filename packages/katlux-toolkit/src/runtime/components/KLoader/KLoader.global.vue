@@ -1,12 +1,12 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useUILoaderLogic, KLoaderDefaultProps, type KLoaderProps } from './KLoader.logic'
+import { useKLoaderLogic, KLoaderDefaultProps, type KLoaderProps } from './KLoader.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import KLoaderDefault from '../../presets/default/components/KLoader/KLoader.vue'
 
 const props = defineProps(KLoaderDefaultProps)
 
-const { loaderClasses } = useUILoaderLogic(props as KLoaderProps)
+const { loaderClasses } = useKLoaderLogic(props as KLoaderProps)
 
 const presetComponent = usePresetComponent('KLoader', KLoaderDefault)
 

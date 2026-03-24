@@ -36,7 +36,7 @@ export const KGridDefaultProps = {
 	},
 }
 
-export function useUIGridLogic(props: KGridProps) {
+export function useKGridLogic(props: KGridProps) {
 	const classes = computed(() => {
 		const classesList: string[] = []
 

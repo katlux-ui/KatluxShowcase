@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useUICalendarMonthLogic, KCalendarMonthDefaultProps, type KCalendarMonthProps, type KCalendarMonthEmits } from './KCalendarMonth.logic'
+import { useKCalendarMonthLogic, KCalendarMonthDefaultProps, type KCalendarMonthProps, type KCalendarMonthEmits } from './KCalendarMonth.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KCalendarMonthDefault from '../../presets/default/components/KCalendar/KCalendarMonth.vue'
@@ -15,7 +15,7 @@ const {
 	getMarkedDayClass,
 	selectDay,
 	getCalendarDaysData
-} = useUICalendarMonthLogic(props as KCalendarMonthProps, emit)
+} = useKCalendarMonthLogic(props as KCalendarMonthProps, emit)
 
 const presetComponent = usePresetComponent('KCalendarMonth', KCalendarMonthDefault)
 

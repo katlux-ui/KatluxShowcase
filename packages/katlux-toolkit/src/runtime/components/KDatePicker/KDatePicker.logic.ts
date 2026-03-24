@@ -30,7 +30,7 @@ export const KDatePickerDefaultProps = {
 	},
 }
 
-export function useUIDatePickerLogic(props: KDatePickerProps) {
+export function useKDatePickerLogic(props: KDatePickerProps) {
 	const _date = ref<Date | string>('')
 	const maskedModel = ref<string>('')
 	const calendarShow = ref(false)

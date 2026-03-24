@@ -251,7 +251,7 @@ export function handleMaskInput(newValue: string, mask: string, currentValue: st
 	return masked
 }
 
-export function useUIMaskTextboxLogic(props: KMaskTextboxProps, emit: KMaskTextboxEmits) {
+export function useKMaskTextboxLogic(props: KMaskTextboxProps, emit: KMaskTextboxEmits) {
 	const internalValue = ref(props.modelValue || '')
 
 	// Apply mask to initial value if provided

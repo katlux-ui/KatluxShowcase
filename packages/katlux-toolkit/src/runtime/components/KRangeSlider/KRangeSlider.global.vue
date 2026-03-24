@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useUIRangeSliderLogic, KRangeSliderDefaultProps, type KRangeSliderProps } from './KRangeSlider.logic'
+import { useKRangeSliderLogic, KRangeSliderDefaultProps, type KRangeSliderProps } from './KRangeSlider.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KRangeSliderDefault from '../../presets/default/components/KRangeSlider/KRangeSlider.vue'
@@ -18,7 +18,7 @@ const {
 	currentMaxValue,
 	minPercent,
 	maxPercent 
-} = useUIRangeSliderLogic(props as KRangeSliderProps, minModel, maxModel)
+} = useKRangeSliderLogic(props as KRangeSliderProps, minModel, maxModel)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KRangeSlider', KRangeSliderDefault)

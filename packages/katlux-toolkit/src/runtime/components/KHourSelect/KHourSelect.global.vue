@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useUIHourSelectLogic, KHourSelectDefaultProps, type KHourSelectProps } from './KHourSelect.logic'
+import { useKHourSelectLogic, KHourSelectDefaultProps, type KHourSelectProps } from './KHourSelect.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KHourSelectDefault from '../../presets/default/components/KHourSelect/KHourSelect.vue'
@@ -14,7 +14,7 @@ const {
 	timeSlots,
 	selectedTime,
 	selectTime,
-} = useUIHourSelectLogic(props as KHourSelectProps)
+} = useKHourSelectLogic(props as KHourSelectProps)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KHourSelect', KHourSelectDefault)

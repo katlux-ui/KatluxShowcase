@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-import { useUITabsLogic, KTabsDefaultProps, type KTabsProps } from './KTabs.logic'
+import { useKTabsLogic, KTabsDefaultProps, type KTabsProps } from './KTabs.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KTabsDefault from '../../presets/default/components/KTabs/KTabs.vue'
 
 const props = defineProps(KTabsDefaultProps)
 
-const { items, toggleItem, isOpen } = useUITabsLogic()
+const { items, toggleItem, isOpen } = useKTabsLogic()
 
 const presetComponent = usePresetComponent('KTabs', KTabsDefault)
 

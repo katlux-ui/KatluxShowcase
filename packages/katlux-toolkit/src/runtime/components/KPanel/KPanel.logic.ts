@@ -19,6 +19,6 @@ export const KPanelDefaultProps = {
 	},
 }
 
-export function useUIPanelLogic(props: KPanelProps) {
+export function useKPanelLogic(props: KPanelProps) {
 	return {}
 }

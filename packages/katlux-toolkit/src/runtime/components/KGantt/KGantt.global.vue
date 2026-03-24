@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, useSlots } from 'vue'
-import { useUIGanttLogic, KGanttDefaultProps, type KGanttProps } from './KGantt.logic'
+import { useKGanttLogic, KGanttDefaultProps, type KGanttProps } from './KGantt.logic'
 import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
 import KGanttDefault from '#toolkit/presets/default/components/KGantt/KGantt.vue'
 
@@ -16,7 +16,7 @@ const {
 	zoom: zoomLogic,
 	selectedRows,
 	selectAll
-} = useUIGanttLogic(props as KGanttProps)
+} = useKGanttLogic(props as KGanttProps)
 
 const emit = defineEmits(['update:startingPoint', 'update:endingPoint', 'update:task', 'update:selectedRows', 'update:selectAll'])
 

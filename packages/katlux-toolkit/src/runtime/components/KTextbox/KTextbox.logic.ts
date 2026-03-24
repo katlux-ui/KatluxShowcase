@@ -13,7 +13,7 @@ export interface KTextboxEmits {
 /**
  * KTextbox Logic Composable
  */
-export function useUITextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
+export function useKTextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 	const text = computed({
 		get: () => props.modelValue,
 		set: (value) => emit('update:modelValue', value),

@@ -13,7 +13,7 @@ export interface KTextareaEmits {
 /**
  * KTextarea Logic Composable
  */
-export function useUITextareaLogic(props: KTextareaProps, emit: KTextareaEmits) {
+export function useKTextareaLogic(props: KTextareaProps, emit: KTextareaEmits) {
 	const text = computed({
 		get: () => props.modelValue,
 		set: (value) => emit('update:modelValue', value),

@@ -54,7 +54,7 @@ ShowcaseViewer
 </template>
 
 <script lang="ts" setup>
-	import _UIIcon from '@katlux/toolkit/components/KIcon/KIcon.global.vue'
+	import _KIcon from '@katlux/toolkit/components/KIcon/KIcon.global.vue'
 	// Register KIcon for use in the preset
 </script>
 

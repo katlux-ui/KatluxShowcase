@@ -58,7 +58,7 @@ import { computed, ref } from 'vue'
 import KGanttRuler from './KGanttRuler.vue'
 import KGanttTimeline from './KGanttTimeline.vue'
 import type { ITreeViewColumn, IRowAction } from '#toolkit/components/KTreeView/KTreeView.logic'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 import type { IGanttTask } from '#toolkit/components/KGantt/KGantt.logic'
 import { getSnapMs, isTaskOverlapping, calculateGanttMinWidth } from '#toolkit/components/KGantt/KGantt.logic'
 
@@ -66,7 +66,7 @@ const props = defineProps<{
 	dataProvider: any 
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
-	bulkActions?: IUIDatatableAction[]
+	bulkActions?: IKDatatableAction[]
 	rowActions?: IRowAction[]
 	
 	globalDateRange: { start: number, end: number }

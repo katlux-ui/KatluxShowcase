@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-import { useUIAccordionItemLogic, KAccordionItemDefaultProps, type KAccordionItemProps } from './KAccordionItem.logic'
+import { useKAccordionItemLogic, KAccordionItemDefaultProps, type KAccordionItemProps } from './KAccordionItem.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KAccordionItemDefault from '../../presets/default/components/KAccordion/KAccordionItem.vue'
 
 const props = defineProps(KAccordionItemDefaultProps)
 
-const { isOpen, toggleAccordion } = useUIAccordionItemLogic(props as KAccordionItemProps)
+const { isOpen, toggleAccordion } = useKAccordionItemLogic(props as KAccordionItemProps)
 
 const presetComponent = usePresetComponent('KAccordionItem', KAccordionItemDefault)
 

@@ -10,7 +10,7 @@ export const KDatatableDefaultProps = {
 	visibleFields: null,
 }
 
-export function useUIDatatableLogic(props: KDatatableProps) {
+export function useKDatatableLogic(props: KDatatableProps) {
 	const selectedRows = props.dataProvider.selectedRows
 	const selectAll = props.dataProvider.selectAll
 

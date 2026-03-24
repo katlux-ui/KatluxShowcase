@@ -178,7 +178,7 @@
 								td Action buttons aligned at the end of each row
 							tr
 								td bulkActions
-								td IUIDatatableAction[]
+								td IKDatatableAction[]
 								td []
 								td Appears when checkboxes select multiple rows
 							tr
@@ -196,7 +196,7 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 import { CAPIFlatClientDataProvider } from '@katlux/providers'
 import { CAPIFlatServerDataProvider } from '@katlux/providers'
 import { ECacheStrategy, EDataFilterOperator } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 import { ref, reactive, watch } from 'vue'
 
 // Static tree data for CTreeClientDataProvider
@@ -413,7 +413,7 @@ const handleMoveSelection = async (targetRow: any) => {
 	}
 }
 
-const _moveRowActions: IUIDatatableAction[] = [
+const _moveRowActions: IKDatatableAction[] = [
 	{
 		label: 'Select',
 		action: (row: any) => handleMoveSelection(row)
@@ -423,7 +423,7 @@ const _moveRowActions: IUIDatatableAction[] = [
 // --------------------------------------------------------
 // Example 1 ACTIONS (API Client)
 // --------------------------------------------------------
-const _rowActions1: IUIDatatableAction[] = [
+const _rowActions1: IKDatatableAction[] = [
 	{
 		label: 'Edit',
 		action: (row: any) => openEditModal(row)
@@ -446,7 +446,7 @@ const _rowActions1: IUIDatatableAction[] = [
 		}
 	}
 ]
-const _bulkActions1: IUIDatatableAction[] = [
+const _bulkActions1: IKDatatableAction[] = [
 	{
 		label: 'Delete',
 		action: async (rows: any[]) => {
@@ -465,7 +465,7 @@ const _bulkActions1: IUIDatatableAction[] = [
 // --------------------------------------------------------
 // Example 2 ACTIONS (Static)
 // --------------------------------------------------------
-const _rowActions2: IUIDatatableAction[] = [
+const _rowActions2: IKDatatableAction[] = [
 	{
 		label: 'Delete',
 		action: (row: any) => {
@@ -491,7 +491,7 @@ const _bulkActions2 = undefined
 // --------------------------------------------------------
 // Example 3 ACTIONS (API Server)
 // --------------------------------------------------------
-const _rowActions3: IUIDatatableAction[] = [
+const _rowActions3: IKDatatableAction[] = [
 	{
 		label: 'Move',
 		action: (row: any) => openMoveModal(row)
@@ -510,7 +510,7 @@ const _rowActions3: IUIDatatableAction[] = [
 		}
 	}
 ]
-const _bulkActions3: IUIDatatableAction[] = [
+const _bulkActions3: IKDatatableAction[] = [
 	{
 		label: 'Delete',
 		action: async (rows: any[]) => {

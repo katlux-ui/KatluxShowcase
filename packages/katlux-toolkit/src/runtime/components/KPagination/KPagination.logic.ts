@@ -8,7 +8,7 @@ export interface KPaginationProps {
 
 export const KPaginationDefaultProps = {}
 
-export function useUIPaginationLogic(props: KPaginationProps) {
+export function useKPaginationLogic(props: KPaginationProps) {
 	const dp = props.dataProvider
 	const route = useRoute()
 

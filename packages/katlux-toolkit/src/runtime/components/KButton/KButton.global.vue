@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useUIButtonLogic, KButtonDefaultProps, type KButtonProps } from './KButton.logic'
+import { useKButtonLogic, KButtonDefaultProps, type KButtonProps } from './KButton.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KButtonDefault from '../../presets/default/components/KButton/KButton.vue'
@@ -10,7 +10,7 @@ const emit = defineEmits<{
 }>()
 
 // Use the logic composable
-const { isLink, isDisabled, buttonClasses, onClick } = useUIButtonLogic(props as KButtonProps, emit)
+const { isLink, isDisabled, buttonClasses, onClick } = useKButtonLogic(props as KButtonProps, emit)
 
 // Dynamically load the preset component based on active preset
 // This will automatically resolve to:

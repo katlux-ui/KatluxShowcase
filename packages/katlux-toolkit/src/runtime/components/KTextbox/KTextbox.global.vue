@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useUITextboxLogic, KTextboxDefaultProps, type KTextboxProps, type KTextboxEmits } from './KTextbox.logic'
+import { useKTextboxLogic, KTextboxDefaultProps, type KTextboxProps, type KTextboxEmits } from './KTextbox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KTextboxDefault from '../../presets/default/components/KTextbox/KTextbox.vue'
@@ -8,7 +8,7 @@ const props = defineProps(KTextboxDefaultProps)
 const emit = defineEmits<KTextboxEmits>()
 
 // Use the logic composable
-const { text, showClearIcon, clear } = useUITextboxLogic(props as KTextboxProps, emit)
+const { text, showClearIcon, clear } = useKTextboxLogic(props as KTextboxProps, emit)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KTextbox', KTextboxDefault)

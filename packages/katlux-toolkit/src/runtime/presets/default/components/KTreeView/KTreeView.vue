@@ -25,13 +25,13 @@
 import { computed } from 'vue'
 import KTreeCell from './KTreeCell.vue'
 import type { ITreeViewColumn, IRowAction } from '../../../../components/KTreeView/KTreeView.logic'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 const props = defineProps<{
 	dataProvider: any
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
-	bulkActions?: IUIDatatableAction[]
+	bulkActions?: IKDatatableAction[]
 	rowActions?: IRowAction[]
 	showCheckboxes: boolean
 	selectedRows: any[]

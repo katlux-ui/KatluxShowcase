@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-import { useUIModalLogic, KModalDefaultProps, type KModalProps } from './KModal.logic'
+import { useKModalLogic, KModalDefaultProps, type KModalProps } from './KModal.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KModalDefault from '../../presets/default/components/KModal/KModal.vue'
 
 const props = defineProps(KModalDefaultProps)
 
-const { opened, openModal, closeModal } = useUIModalLogic(props as KModalProps)
+const { opened, openModal, closeModal } = useKModalLogic(props as KModalProps)
 
 defineExpose({
 	openModal,

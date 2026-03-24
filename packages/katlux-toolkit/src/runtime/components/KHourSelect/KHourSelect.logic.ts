@@ -31,7 +31,7 @@ export const KHourSelectDefaultProps = {
 	},
 }
 
-export function useUIHourSelectLogic(props: KHourSelectProps) {
+export function useKHourSelectLogic(props: KHourSelectProps) {
 	const selectedTime = ref(props.modelValue || '')
 
 	// Generate time slots based on step

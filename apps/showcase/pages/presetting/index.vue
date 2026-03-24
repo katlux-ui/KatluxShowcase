@@ -1,7 +1,7 @@
 <template lang="pug">
 	div
 		h1 Presets
-		p Documentation for UI presets will be available here soon.
+		p Documentation for Katlux presets will be available here soon.
 </template>
 
 <script lang="ts" setup>

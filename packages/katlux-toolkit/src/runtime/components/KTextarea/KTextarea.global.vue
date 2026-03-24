@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useUITextareaLogic, KTextareaDefaultProps, type KTextareaProps, type KTextareaEmits } from './KTextarea.logic'
+import { useKTextareaLogic, KTextareaDefaultProps, type KTextareaProps, type KTextareaEmits } from './KTextarea.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KTextareaDefault from '../../presets/default/components/KTextarea/KTextarea.vue'
@@ -8,7 +8,7 @@ const props = defineProps(KTextareaDefaultProps)
 const emit = defineEmits<KTextareaEmits>()
 
 // Use the logic composable
-const { text } = useUITextareaLogic(props as KTextareaProps, emit)
+const { text } = useKTextareaLogic(props as KTextareaProps, emit)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KTextarea', KTextareaDefault)

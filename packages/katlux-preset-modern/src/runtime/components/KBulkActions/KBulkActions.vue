@@ -30,13 +30,13 @@
 
 <script setup lang="ts">
 import { CFlatClientDataProvider } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 // Use defineModel for simpler two-way binding
 const selected = defineModel<any>('selected')
 
 defineProps<{
-	bulkActions: IUIDatatableAction[]
+	bulkActions: IKDatatableAction[]
 	selectedRows: any[]
 	selectAll: boolean
 	dp: CFlatClientDataProvider

@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 import { ADataProvider } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 // Define models using Vue 3.5 defineModel
 const selectedRows = defineModel<any[]>('selectedRows', { default: [] })
@@ -50,8 +50,8 @@ const selectAll = defineModel<boolean>('selectAll', { default: false })
 const props = defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
-	rowActions: Array<IUIDatatableAction>
-	bulkActions: Array<IUIDatatableAction>
+	rowActions: Array<IKDatatableAction>
+	bulkActions: Array<IKDatatableAction>
 	cellSlots?: Record<string, any>
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>

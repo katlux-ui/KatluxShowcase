@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useUIHourPickerLogic, KHourPickerDefaultProps, type KHourPickerProps } from './KHourPicker.logic'
+import { useKHourPickerLogic, KHourPickerDefaultProps, type KHourPickerProps } from './KHourPicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import KHourPickerDefault from '../../presets/default/components/KHourPicker/KHourPicker.vue'
 
@@ -15,7 +15,7 @@ const {
 	toggleDropdown,
 	closeDropdown,
 	onTimeSelect
-} = useUIHourPickerLogic(props as KHourPickerProps, emit as any)
+} = useKHourPickerLogic(props as KHourPickerProps, emit as any)
 
 const presetComponent = usePresetComponent('KHourPicker', KHourPickerDefault)
 

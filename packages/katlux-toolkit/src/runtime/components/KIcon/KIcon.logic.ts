@@ -26,7 +26,7 @@ export const KIconDefaultProps = {
 	},
 }
 
-export function useUIIconLogic(props: KIconProps) {
+export function useKIconLogic(props: KIconProps) {
 	// Automatically import all SVGs in the svg folder
 	const modules = import.meta.glob('../../presets/default/assets/svg/*.svg', { eager: true })
 

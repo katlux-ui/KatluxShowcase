@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useUIRadioboxLogic, KRadioboxDefaultProps, type KRadioboxProps } from './KRadiobox.logic'
+import { useKRadioboxLogic, KRadioboxDefaultProps, type KRadioboxProps } from './KRadiobox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KRadioboxDefault from '../../presets/default/components/KRadiobox/KRadiobox.vue'
@@ -8,7 +8,7 @@ const props = defineProps(KRadioboxDefaultProps)
 const model = defineModel()
 
 // Use the logic composable
-const logic = useUIRadioboxLogic(props as KRadioboxProps, model)
+const logic = useKRadioboxLogic(props as KRadioboxProps, model)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KRadiobox', KRadioboxDefault)

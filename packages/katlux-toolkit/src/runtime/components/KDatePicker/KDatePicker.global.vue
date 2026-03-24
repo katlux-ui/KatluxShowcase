@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useUIDatePickerLogic, KDatePickerDefaultProps, type KDatePickerProps } from './KDatePicker.logic'
+import { useKDatePickerLogic, KDatePickerDefaultProps, type KDatePickerProps } from './KDatePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KDatePickerDefault from '../../presets/default/components/KDatePicker/KDatePicker.vue'
@@ -14,7 +14,7 @@ const {
 	calendarDay,
 	textboxClicked,
 	dateSelected,
-} = useUIDatePickerLogic(props as KDatePickerProps)
+} = useKDatePickerLogic(props as KDatePickerProps)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KDatePicker', KDatePickerDefault)
