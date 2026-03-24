@@ -1,40 +1,101 @@
 <template lang="pug">
-KGrid(direction="column")
-	KPanel
-		preset(#header) Default Hour Picker
-		p.description 30 minute steps, HH:mm format, full day range
-		KHourPicker(v-model="_time1" placeholder="Select time...")
-		.selected-value
-			strong Selected: 
-			span {{ _time1 || 'None' }}
-	
-	KPanel
-		preset(#header) 15 Minute Steps
-		p.description Steps of 15 minutes
-		KHourPicker(v-model="_time2" :step="15" placeholder="Select time (15m step)")
-		.selected-value
-			strong Selected: 
-			span {{ _time2 || 'None' }}
+h1 HourPicker
+p.api-description Use the KHourPicker component to allow the user to select a time from a dropdown list.
 
-	KPanel
-		preset(#header) 12-Hour Format (AM/PM)
-		p.description Using 'hh:mm A' format
-		KHourPicker(v-model="_time3" format="hh:mm A" placeholder="Select time (12h format)")
-		.selected-value
-			strong Selected: 
-			span {{ _time3 || 'None' }}
+ShowcaseViewer
+	template(#showcase)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Default Hour Picker
+				p.description 30 minute steps, HH:mm format, full day range
+				KHourPicker(v-model="_time1" placeholder="Select time...")
+				.selected-value
+					strong Selected: 
+					span {{ _time1 || 'None' }}
+			
+			KPanel
+				template(#header) 15 Minute Steps
+				p.description Steps of 15 minutes
+				KHourPicker(v-model="_time2" :step="15" placeholder="Select time (15m step)")
+				.selected-value
+					strong Selected: 
+					span {{ _time2 || 'None' }}
 
-	KPanel
-		preset(#header) Business Hours Only
-		p.description 09:00 to 18:00
-		KHourPicker(v-model="_time4" startHour="09:00" endHour="18:00" :step="60" placeholder="Select business hour")
-		.selected-value
-			strong Selected: 
-			span {{ _time4 || 'None' }}
+			KPanel
+				template(#header) 12-Hour Format (AM/PM)
+				p.description Using 'hh:mm A' format
+				KHourPicker(v-model="_time3" format="hh:mm A" placeholder="Select time (12h format)")
+				.selected-value
+					strong Selected: 
+					span {{ _time3 || 'None' }}
 
-	KPanel
-		preset(#header) Disabled State
-		KHourPicker(v-model="_time5" disabled placeholder="Disabled picker")
+			KPanel
+				template(#header) Business Hours Only
+				p.description 09:00 to 18:00
+				KHourPicker(v-model="_time4" startHour="09:00" endHour="18:00" :step="60" placeholder="Select business hour")
+				.selected-value
+					strong Selected: 
+					span {{ _time4 || 'None' }}
+
+			KPanel
+				template(#header) Disabled State
+				KHourPicker(v-model="_time5" disabled placeholder="Disabled picker")
+	template(#code)
+		pre
+			code
+				| // Default
+				| KHourPicker(v-model="time" placeholder="Select time")
+				| 
+				| // Custom usage
+				| KHourPicker(v-model="time" :step="15" format="hh:mm A" startHour="09:00" endHour="18:00")
+	template(#api)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KHourPicker component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td step
+							td number
+							td 30
+							td The minute interval between selectable times
+						tr
+							td format
+							td string
+							td 'HH:mm'
+							td The time format string
+						tr
+							td startHour
+							td string
+							td '00:00'
+							td The starting time in HH:mm format
+						tr
+							td endHour
+							td string
+							td undefined
+							td The ending time in HH:mm format
+						tr
+							td modelValue (v-model)
+							td string
+							td ''
+							td Binding value for the selected time
+						tr
+							td placeholder
+							td string
+							td ''
+							td Placeholder text when no value is selected
+						tr
+							td disabled
+							td boolean
+							td false
+							td Disables the picker
 </template>
 
 <script lang="ts" setup>

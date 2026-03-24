@@ -1,15 +1,58 @@
 <template lang="pug">
-	KPanel
-		preset(#header) KDatePicker
-		KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+h1 DatePicker
+p.api-description Use the KDatePicker component to allow users to navigate through a calendar and select a specific date.
 
+ShowcaseViewer
+	template(#showcase)
+		KPanel
+			template(#header) KDatePicker
+			KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+	template(#code)
+		pre
+			code
+				| KDatePicker(:calendarDefinedDays="definedDays" format="MM-DD-YYYY")
+	template(#api)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KDatePicker component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td format
+							td string
+							td 'MM-DD-YYYY'
+							td The date format string (e.g. DD-MM-YYYY)
+						tr
+							td day
+							td Date | string
+							td undefined
+							td The initial or selected date
+						tr
+							td calendarDefinedDays
+							td IDefinedDay[]
+							td []
+							td Array of defined days with custom styles or behaviors (like weekends)
+						tr
+							td calendarMarkedDays
+							td IMarkedDay[]
+							td []
+							td Array of marked days to indicate specific events
 </template>
 
 <script lang="ts" setup>
+	import { ref } from 'vue'
 	import type {
 		IDefinedDay,
 		IRecurringDate,
 	} from '@katlux/toolkit/components/KCalendar/types.ts'
+
 	const _date = ref('')
 
 	const recurringDateWeekend: IRecurringDate = {
@@ -18,8 +61,8 @@
 		recurringRules: [
 			{
 				unit: 'month',
-				daysOfWeek: ['Sat', 'Sun'], // weekend
-				unitOccuranceStartIndex: 0, // from first
+				daysOfWeek: ['Sat', 'Sun'],
+				unitOccuranceStartIndex: 0,
 			},
 		],
 	}

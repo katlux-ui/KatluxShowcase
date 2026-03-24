@@ -1,26 +1,169 @@
 <template lang="pug">
 .chart-page
 	h1 Area Chart
-	p Filled area chart with multiple series. Zoom with Ctrl+scroll, drag to pan when zoomed.
+	p.api-description Filled area chart with multiple series. Zoom with Ctrl+scroll, drag to pan when zoomed.
 
-	KPanel(title="Data Source Controls" class="mb-lg")
-		.controls
-			label Source:
-			KButton(size="small" :type="source === 'client' ? 'primary' : 'light'" @click="source = 'client'") Client (static)
-			KButton(size="small" :type="source === 'server-small' ? 'primary' : 'light'" @click="loadServer('small')") Server Small
-			KButton(size="small" :type="source === 'server-large' ? 'primary' : 'light'" @click="loadServer('large')") Server Large
-			KButton.export-btn(size="small" type="light" @click="chartRef?.exportPng()") Export PNG
+	ShowcaseViewer
+		template(#showcase)
+			KGrid(direction="column")
+				KPanel.mb-lg
+					template(#header) Data Source Controls
+					.controls
+						KButton(size="small" :type="source === 'client' ? 'primary' : 'light'" @click="source = 'client'") Client (static)
+						KButton(size="small" :type="source === 'server-small' ? 'primary' : 'light'" @click="loadServer('small')") Server Small
+						KButton(size="small" :type="source === 'server-large' ? 'primary' : 'light'" @click="loadServer('large')") Server Large
+						KButton.export-btn(size="small" type="light" @click="chartRef?.exportPng()") Export PNG
 
-	KPanel(title="Area Chart" class="mb-lg")
-		KAreaChart(
-			ref="chartRef"
-			:data-provider="activeProvider"
-			x-field="date"
-			y-field="value"
-			series-field="series"
-			:animated="true"
-			@click-point="onPointClick"
-		)
+				KPanel.mb-lg
+					template(#header) Area Chart
+					KAreaChart(
+						ref="chartRef"
+						:data-provider="activeProvider"
+						x-field="date"
+						y-field="value"
+						series-field="series"
+						:animated="true"
+						@click-point="onPointClick"
+					)
+
+		template(#code)
+			pre(v-pre)
+				code
+					| // 1. Setup Data Provider
+					| const clientProvider = new CFlatClientDataProvider()
+					| clientProvider.setData([
+					|   { date: 1, series: 'Revenue', value: 45 },
+					|   { date: 2, series: 'Revenue', value: 65 }
+					| ])
+					| 
+					| // 2. Component Usage
+					| KAreaChart(
+					|   :data-provider="clientProvider"
+					|   x-field="date"
+					|   y-field="value"
+					|   series-field="series"
+					|   :animated="true"
+					|   @click-point="onPointClick"
+					| )
+
+		template(#api)
+			KGrid(direction="column")
+				KPanel
+					template(#header) Attributes
+					p.api-description Configure the KAreaChart component using these attributes.
+					table.api-table
+						thead
+							tr
+								th Name
+								th Type
+								th Default
+								th Description
+						tbody
+							tr
+								td dataProvider
+								td ADataProvider
+								td -
+								td Required. Provides chart dataset
+							tr
+								td xField
+								td string
+								td 'x'
+								td Data property for the X-axis
+							tr
+								td yField
+								td string
+								td 'y'
+								td Data property for the Y-axis
+							tr
+								td seriesField
+								td string
+								td 'series'
+								td Data property to group lines/series
+							tr
+								td animated
+								td boolean
+								td true
+								td Animates chart on load or data change
+							tr
+								td zoomable
+								td boolean
+								td true
+								td Allows Ctrl+Scroll zooming
+							tr
+								td maxZoom
+								td number
+								td 10
+								td Max zoom scale
+							tr
+								td stacked
+								td boolean
+								td false
+								td Whether areas visually stack (if implemented)
+							tr
+								td colors
+								td string[]
+								td (palette)
+								td Array of series colors
+							tr
+								td backgroundColor
+								td string
+								td '#ffffff'
+								td Chart canvas background color
+							tr
+								td showLegend
+								td boolean
+								td true
+								td Shows series legend
+							tr
+								td xAxisTitle
+								td string
+								td ''
+								td Title label for X axis
+							tr
+								td yAxisTitle
+								td string
+								td ''
+								td Title label for Y axis
+
+				KPanel
+					template(#header) Events
+					table.api-table
+						thead
+							tr
+								th Name
+								th Payload
+								th Description
+						tbody
+							tr
+								td click-point
+								td (item: any, index: number)
+								td Triggered when a data point is clicked
+							tr
+								td hover-point
+								td (item: any, index: number)
+								td Triggered when hovering over a data point
+							tr
+								td zoom-change
+								td (scale: number)
+								td Emitted on chart zoom
+							tr
+								td pan-change
+								td (offset: { x: number, y: number })
+								td Emitted on chart pan
+
+				KPanel
+					template(#header) Slots
+					table.api-table
+						thead
+							tr
+								th Name
+								th Props
+								th Description
+						tbody
+							tr
+								td tooltip
+								td { item, index }
+								td Custom template for the data point tooltip
 </template>
 
 <script lang="ts" setup>
@@ -54,11 +197,9 @@ const onPointClick = (item: any, index: number) => {
 
 <style lang="scss" scoped>
 .chart-page {
-	padding: 2rem; max-width: 1100px; margin: 0 auto;
 	h1 { margin-bottom: 0.5rem; }
-	p { color: var(--text-color-secondary, #6c757d); margin-bottom: 2rem; }
-	.mb-lg { margin-bottom: 1.5rem; }
-	.controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; label { font-weight: 600; margin-right: 0.25rem; } }
+	.mb-lg { margin-bottom: 2rem; }
+	.controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;}
 	.export-btn { margin-left: auto; }
 }
 </style>

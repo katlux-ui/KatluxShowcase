@@ -1,46 +1,102 @@
 <template lang="pug">
-KGrid(direction="column")
-	//- Example 1: Client-side Tree
-	KPanel
-		preset(#header) Client-side Tree (CTreeClientDataProvider)
-		p.description Simple collapsible tree with client-side data.
-		KTree(
-			:dataProvider="_cTreeClientProvider"
-			labelField="name"
-		)
-			//- No preset needed for default plain data rendering (name + icon if available)
-			//- But since we removed icons from data, it will just show name.
-			//- If we want icons, we might need to add them back or use slot.
-			//- Wait, user said "if the preset is not provided, there will be default plain data."
-			//- So let's show it without preset.
+h1 Tree
+p.api-description Use the KTree component to display hierarchical data in a collapsible tree structure.
 
-	//- Example 2: Server-side Tree
-	KPanel
-		preset(#header) Server-side Tree (CAPITreeServerDataProvider)
-		p.description Tree that fetches children on expand from server.
-		KTree(
-			:dataProvider="_apiTreeServerProvider"
-			labelField="name"
-		)
-			//- Custom item slot example
-			preset(#item="{ node, data }")
-				.custom-node
-					KIcon(v-if="data.type === 'folder'" iconname="folder" :width="16" :height="16")
-					KIcon(v-else-if="data.type === 'file'" iconname="file" :width="16" :height="16")
-					span.node-text {{ data.name }} 
-					small.node-id (ID: {{ node.id }})
+ShowcaseViewer
+	template(#showcase)
+		KGrid(direction="column")
+			//- Example 1: Client-side Tree
+			KPanel
+				template(#header) Client-side Tree (CTreeClientDataProvider)
+				p.description Simple collapsible tree with client-side data.
+				KTree(
+					:dataProvider="_cTreeClientProvider"
+					labelField="name"
+				)
 
-	//- Example 3: Selectable Tree
-	KPanel
-		preset(#header) Selectable Tree (Selectable Mode)
-		p.description Tree with selection enabled (checkboxes).
-		KTree(
-			:dataProvider="_cTreeClientProvider"
-			labelField="name"
-			:selectable="true"
-			:isNodeSelected="isNodeSelected"
-			@select="toggleSelection"
-		)
+			//- Example 2: Server-side Tree
+			KPanel
+				template(#header) Server-side Tree (CAPITreeServerDataProvider)
+				p.description Tree that fetches children on expand from server.
+				KTree(
+					:dataProvider="_apiTreeServerProvider"
+					labelField="name"
+				)
+					template(#item="{ node, data }")
+						.custom-node
+							KIcon(v-if="data.type === 'folder'" iconname="folder" width="16" height="16")
+							KIcon(v-else-if="data.type === 'file'" iconname="file" width="16" height="16")
+							span.node-text {{ data.name }} 
+							small.node-id (ID: {{ node.id }})
+
+			//- Example 3: Selectable Tree
+			KPanel
+				template(#header) Selectable Tree (Selectable Mode)
+				p.description Tree with selection enabled (checkboxes).
+				KTree(
+					:dataProvider="_cTreeClientProvider"
+					labelField="name"
+					:selectable="true"
+					:isNodeSelected="isNodeSelected"
+					@select="toggleSelection"
+				)
+	template(#code)
+		pre
+			code
+				| // 1. Setup Data Provider
+				| const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+				| treeProvider.setData([...data])
+				| 
+				| // 2. Use Component
+				| KTree(:dataProvider="treeProvider" labelField="name")
+	template(#api)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KTree component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td dataProvider
+							td ADataProvider
+							td -
+							td Required. The provider that supplies the hierarchal data
+						tr
+							td labelField
+							td string
+							td 'name'
+							td The data object property to display as the node label
+						tr
+							td iconField
+							td string
+							td 'icon'
+							td The data object property to use for displaying icons
+						tr
+							td disabled
+							td boolean
+							td false
+							td Disables tree interactions
+						tr
+							td selectable
+							td boolean
+							td false
+							td Enables row selection (checkboxes)
+						tr
+							td multiSelect
+							td boolean
+							td false
+							td Controls if multiple nodes can be selected
+						tr
+							td searchtext
+							td string
+							td ''
+							td Text to filter/search nodes
 </template>
 
 <script lang="ts" setup>
@@ -49,7 +105,6 @@ import { CAPITreeServerDataProvider } from '@katlux/providers'
 import { ECacheStrategy } from '@katlux/providers'
 import { ref } from 'vue'
 
-// 1. Client Data Provider Setup
 const _staticTreeData = [
 	{ id: 1, parentId: null, name: 'Root Folder', type: 'folder' },
 	{ id: 2, parentId: 1, name: 'Documents', type: 'folder' },
@@ -66,8 +121,6 @@ const _cTreeClientProvider = new CTreeClientDataProvider({
 })
 _cTreeClientProvider.setData(_staticTreeData)
 
-
-// 2. Server Data Provider Setup
 const _apiTreeServerProvider = new CAPITreeServerDataProvider({
 	idKey: 'id',
 	parentKey: 'parentId',
@@ -76,7 +129,6 @@ const _apiTreeServerProvider = new CAPITreeServerDataProvider({
 })
 _apiTreeServerProvider.setAPIUrl('/api/treeDataList')
 
-// 3. Selection Logic for Example 3
 const selectedIds = ref<Set<number>>(new Set())
 
 function isNodeSelected(node: any) {
@@ -90,7 +142,6 @@ function toggleSelection(node: any) {
 		selectedIds.value.add(node.id)
 	}
 }
-
 </script>
 
 <style lang="scss" scoped>
@@ -107,5 +158,10 @@ function toggleSelection(node: any) {
 		color: #888;
 		margin-left: 4px;
 	}
+}
+.description {
+	color: #666;
+	font-size: 14px;
+	margin-bottom: 12px;
 }
 </style>

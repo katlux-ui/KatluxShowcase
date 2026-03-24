@@ -1,10 +1,58 @@
 <template lang="pug">
-	KButton(type="primary" @click="openDropdown") Open Dropdown
-	KDropdown(:isOpen="isOpen") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
+h1 Dropdown
+p.api-description Use the KDropdown component to display contextual overlays or menus attached to an element.
 
+ShowcaseViewer
+	template(#showcase)
+		KButton(type="primary" @click="openDropdown") Open Dropdown
+		KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
+	template(#code)
+		pre
+			code
+				| KButton(@click="isOpen = !isOpen") Open Dropdown
+				| KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event")
+				|   | Dropdown Content here
+	template(#api)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KDropdown component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td isOpen (v-model)
+							td boolean
+							td false
+							td Controls the visibility of the dropdown
+						tr
+							td fullWidth
+							td boolean
+							td false
+							td Makes the dropdown span the full width of its reference target
+			KPanel
+				template(#header) Events
+				p.api-description Listen to these events emitted by the KDropdown component.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Payload
+							th Description
+					tbody
+						tr
+							td update:isOpen
+							td boolean
+							td Fired when the dropdown is opened or closed (e.g. by clicking outside)
 </template>
 
 <script lang="ts" setup>
+	import { ref } from 'vue'
 	const isOpen = ref(false)
 	function openDropdown() {
 		isOpen.value = !isOpen.value

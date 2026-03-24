@@ -1,72 +1,163 @@
 <template lang="pug">
-	h1 Buttons
-	
-	KGrid(direction="column")
-		KPanel
-			preset(#header)
-				h2 Large
-			KGrid
-				KButton(size="large") default
-				KButton(type="primary" size="large") primary
-				KButton(type="danger" size="large") danger
-				KButton(type="success" size="large") success
-				KButton(type="warning" size="large") warning
-				KButton(type="info" size="large") info
-				KButton(type="light" size="large") light
-				KButton(type="dark" size="large") dark
-		KPanel
-			preset(#header)
-				h2 Medium(default)
-			KGrid
-				KButton() default
-				KButton(type="primary") primary
-				KButton(type="danger") danger
-				KButton(type="success") success
-				KButton(type="warning") warning
-				KButton(type="info") info
-				KButton(type="light") light
-				KButton(type="dark") dark
-		KPanel
-			preset(#header)
-				h2 Small
-			KGrid
-				KButton() default
-				KButton(type="primary" size="small") primary
-				KButton(type="danger" size="small") danger
-				KButton(type="success" size="small") success
-				KButton(type="warning" size="small") warning
-				KButton(type="info" size="small") info
-				KButton(type="light" size="small") light
-				KButton(type="dark" size="small") dark
-		KPanel
-			preset(#header)
-				h2 disabled
-			KGrid
-				KButton(disabled) default
-				KButton(type="primary" disabled) primary
-				KButton(type="danger" disabled) danger
-				KButton(type="success" disabled) success
-				KButton(type="warning" disabled) warning
-				KButton(type="info" disabled) info
-				KButton(type="light" disabled) light
-				KButton(type="dark" disabled) dark
-		KPanel
-			preset(#header)
-				h2 loading
-			KGrid
-				KButton(loading) default
-				KButton(type="primary" loading) primary
-				KButton(type="danger" loading) danger
-				KButton(type="success" loading) success
-				KButton(type="warning" loading) warning
-				KButton(type="info" loading) info
-				KButton(type="light" loading) light
-				KButton(type="dark" loading) dark
+h1 Buttons
+p.api-description Use the KButton component to allow users to trigger an action or event with a single click.
+
+ShowcaseViewer
+	template(#showcase)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Large
+				KGrid
+					KButton(size="large") default
+					KButton(type="primary" size="large") primary
+					KButton(type="danger" size="large") danger
+					KButton(type="success" size="large") success
+					KButton(type="warning" size="large") warning
+					KButton(type="info" size="large") info
+					KButton(type="light" size="large") light
+					KButton(type="dark" size="large") dark
+			KPanel
+				template(#header) Medium(default)
+				KGrid
+					KButton() default
+					KButton(type="primary") primary
+					KButton(type="danger") danger
+					KButton(type="success") success
+					KButton(type="warning") warning
+					KButton(type="info") info
+					KButton(type="light") light
+					KButton(type="dark") dark
+			KPanel
+				template(#header) Small
+				KGrid
+					KButton(size="small") default
+					KButton(type="primary" size="small") primary
+					KButton(type="danger" size="small") danger
+					KButton(type="success" size="small") success
+					KButton(type="warning" size="small") warning
+					KButton(type="info" size="small") info
+					KButton(type="light" size="small") light
+					KButton(type="dark" size="small") dark
+			KPanel
+				template(#header) disabled
+				KGrid
+					KButton(disabled) default
+					KButton(type="primary" disabled) primary
+					KButton(type="danger" disabled) danger
+					KButton(type="success" disabled) success
+					KButton(type="warning" disabled) warning
+					KButton(type="info" disabled) info
+					KButton(type="light" disabled) light
+					KButton(type="dark" disabled) dark
+			KPanel
+				template(#header) loading
+				KGrid
+					KButton(loading) default
+					KButton(type="primary" loading) primary
+					KButton(type="danger" loading) danger
+					KButton(type="success" loading) success
+					KButton(type="warning" loading) warning
+					KButton(type="info" loading) info
+					KButton(type="light" loading) light
+					KButton(type="dark" loading) dark
+	template(#code)
+		pre
+			code
+				| // Large Buttons
+				| KButton(size="large") default
+				| KButton(type="primary" size="large") primary
+				| KButton(type="danger" size="large") danger
+				| ...
+				| 
+				| // Medium Buttons (Default)
+				| KButton() default
+				| KButton(type="primary") primary
+				| KButton(type="danger") danger
+				| ...
+				| 
+				| // Small Buttons
+				| KButton(size="small") default
+				| KButton(type="primary" size="small") primary
+				| KButton(type="danger" size="small") danger
+				| ...
+				| 
+				| // Disabled Buttons
+				| KButton(disabled) default
+				| KButton(type="primary" disabled) primary
+				| ...
+				| 
+				| // Loading Buttons
+				| KButton(loading) default
+				| KButton(type="primary" loading) primary
+				| ...
+	template(#api)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KButton component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td type
+							td 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
+							td 'default'
+							td Button visual type
+						tr
+							td size
+							td 'large' | 'medium' | 'small'
+							td 'medium'
+							td Button size
+						tr
+							td disabled
+							td boolean
+							td false
+							td Disables the button
+						tr
+							td loading
+							td boolean
+							td false
+							td Shows a loading state
+						tr
+							td href
+							td string
+							td undefined
+							td Render as a link instead of a button
+			KPanel
+				template(#header) Events
+				p.api-description Listen to these events emitted by the KButton component.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Payload
+							th Description
+					tbody
+						tr
+							td click
+							td []
+							td Fired when the button is clicked
+			KPanel
+				template(#header) Slots
+				p.api-description Customize the content of KButton using these slots.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td default
+							td Button content
 </template>
 
 <script lang="ts" setup></script>
 
-<style lang="scss">
-	.container {
-	}
+<style scoped>
+/* placeholder */
 </style>
