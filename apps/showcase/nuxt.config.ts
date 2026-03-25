@@ -47,8 +47,8 @@ export default defineNuxtConfig({
 	alias: process.env.NODE_ENV === 'production' ? {} : {
 		'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url)),
 		'@katlux/toolkit/utils/PresetResolver': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils/PresetResolver.ts', import.meta.url)),
-		'@katlux/toolkit/composables/useFilterLogic.js': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useFilterLogic.ts', import.meta.url)),
-		'@katlux/toolkit/composables/useSortLogic.js': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useSortLogic.ts', import.meta.url)),
+		'@katlux/toolkit/composables/useFilterLogic': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useFilterLogic.ts', import.meta.url)),
+		'@katlux/toolkit/composables/useSortLogic': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useSortLogic.ts', import.meta.url)),
 		'@katlux/toolkit/components': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/components', import.meta.url)),
 		'@katlux/toolkit/composables': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables', import.meta.url)),
 		'@katlux/toolkit/utils': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils', import.meta.url)),

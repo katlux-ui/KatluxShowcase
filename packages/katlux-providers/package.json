@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/providers",
-	"version": "0.1.0-beta.1",
+	"version": "0.1.0-beta.9",
 	"description": "Core data calculation and caching providers for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "MIT",
@@ -11,7 +11,8 @@
 	"types": "./dist/index.d.ts",
 	"scripts": {
 		"build": "unbuild",
-		"dev": "unbuild --stub"
+		"dev": "unbuild --stub",
+		"prepublishOnly": "npm run build"
 	},
 	"exports": {
 		".": {
@@ -20,9 +21,7 @@
 			"require": "./dist/index.cjs"
 		}
 	},
-	"dependencies": {
-		"@katlux/toolkit": "*"
-	},
+	"dependencies": {},
 	"files": [
 		"dist"
 	]

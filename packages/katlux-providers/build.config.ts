@@ -1,4 +1,4 @@
 export default {
 	failOnWarn: false,
-	externals: ['#app', '@katlux/toolkit']
+	externals: ['#app']
 }
