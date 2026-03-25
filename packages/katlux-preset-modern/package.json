@@ -21,5 +21,8 @@
 	"dependencies": {
 		"@katlux/toolkit": "*",
 		"@nuxt/kit": "^3.20.1"
-	}
+	},
+	"files": [
+		"dist"
+	]
 }

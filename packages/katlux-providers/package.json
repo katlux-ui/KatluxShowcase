@@ -20,5 +20,8 @@
 			"require": "./dist/index.cjs"
 		}
 	},
-	"dependencies": {}
+	"dependencies": {},
+	"files": [
+		"dist"
+	]
 }
