@@ -4,23 +4,30 @@ p.api-description Use the KGrid component to create flexible, responsive layouts
 
 ShowcaseViewer
 	template(#showcase)
-		KGrid(:flex-child="true" align="stretch")
-			KPanel content1asdasdasdasd
-			KPanel content1asdasd
-			KPanel content1sdasdasd
-			KPanel content1
-			KPanel content1asdasdaasdasd
-				|
+		KGrid(align="stretch" direction="column")
+			KGrid(align="stretch" flexChild=true)
+				KPanel content1asdasdasdasd
+				KPanel content1asdasd
+				KPanel content1sdasdasd
+				KPanel content1
+				KPanel content1asdasdaasdasd
+					|
+					KButton Button1
+				KPanel content1
+				KPanel content1
+				KPanel content1
+				KPanel content1
+				KPanel content1
+				KPanel content1
+				KPanel content1
+				KPanel content1
+				KPanel content1
+			KGrid(align="stretch" direction="column")
+				KPanel content1asdasdasdasd
+				KPanel content1asdasd
+				KPanel content1sdasdasd
 				KButton Button1
-			KPanel content1
-			KPanel content1
-			KPanel content1
-			KPanel content1
-			KPanel content1
-			KPanel content1
-			KPanel content1
-			KPanel content1
-			KPanel content1
+
 	template(#code)
 		pre
 			code
