@@ -6,8 +6,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Publish in dependency order
 const packages = [
-	'katlux-providers',
 	'katlux-toolkit',
+	'katlux-providers',
 	'katlux-preset-modern',
 	'katlux-block-ecommerce',
 	'katlux-block-charts'

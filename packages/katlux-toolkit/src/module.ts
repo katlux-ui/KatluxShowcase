@@ -1,4 +1,5 @@
 import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, createResolver } from '@nuxt/kit'
+import { existsSync } from 'node:fs'
 
 export default defineNuxtModule({
 	meta: {
@@ -7,6 +8,75 @@ export default defineNuxtModule({
 	},
 	setup(options, nuxt) {
 		const { resolve } = createResolver(import.meta.url)
+		const runtimePath = resolve('./runtime')
+		nuxt.options.build.transpile.push(runtimePath)
+		nuxt.options.build.transpile.push('@katlux/toolkit')
+		// Resolve default preset CSS/SCSS (SCSS is preferred if it exists)
+		const scssPath = resolve('./runtime/presets/default/assets/scss/index.scss')
+		const cssPath = resolve('./runtime/presets/default/assets/scss/index.css')
+		const finalCssPath = existsSync(scssPath) ? scssPath : cssPath
+		nuxt.options.css.push(finalCssPath)
+
+		// Configure Nuxt's internal watcher to prevent ENOSPC errors on Linux
+		// This handles the watcher used by Nuxt's core (auto-imports, layers, etc.)
+		const sharedIgnored = [
+			'**/node_modules/**',
+			'**/.nuxt/**',
+			'**/.output/**',
+			'**/dist/**',
+			'**/.git/**',
+			'**/tmp/**',
+			'**/.firebase/**'
+		]
+		nuxt.options.watchers = nuxt.options.watchers || {}
+		const chokidar = nuxt.options.watchers.chokidar = nuxt.options.watchers.chokidar || {}
+		const existingIgnored = chokidar.ignored ? (Array.isArray(chokidar.ignored) ? chokidar.ignored : [chokidar.ignored]) : []
+		chokidar.ignored = [...new Set([...existingIgnored, ...sharedIgnored])]
+		chokidar.usePolling = true
+		chokidar.interval = 1000
+
+		// Configure Nitro's watcher as well
+		nuxt.options.nitro = nuxt.options.nitro || {}
+		const watchOptions = nuxt.options.nitro.watchOptions = nuxt.options.nitro.watchOptions || {}
+		watchOptions.usePolling = true
+		watchOptions.interval = 1000
+		watchOptions.ignored = sharedIgnored
+
+		// Ensure Vite can access assets from the toolkit's runtime directory (important for linked packages)
+		// and exclude node_modules from being watched to prevent ENOSPC errors
+		nuxt.hook('vite:extendConfig', (config: any) => {
+			const server = config.server || (config.server = {})
+
+			// Watch configuration - Agressive exclusions and polling fallback
+			// This ensures the project 'just works' on Linux without needing sudo sysctl changes
+			const watch = server.watch || (server.watch = {})
+			const currentIgnored = watch.ignored || []
+			if (Array.isArray(currentIgnored)) {
+				watch.ignored = [...new Set([...currentIgnored, ...sharedIgnored])]
+			} else if (currentIgnored) {
+				watch.ignored = [currentIgnored, ...sharedIgnored]
+			} else {
+				watch.ignored = sharedIgnored
+			}
+
+			// Use polling to avoid hitting system inotify limits on Linux
+			// This is slightly more CPU intensive but much more portable
+			watch.usePolling = true
+			watch.interval = 1000
+
+			const fs = server.fs || (server.fs = {})
+			const allow = fs.allow || (fs.allow = [])
+			if (!allow.includes(runtimePath)) {
+				allow.push(runtimePath)
+			}
+
+			// Configure SSR to include this package for asset processing
+			const ssr = config.ssr || (config.ssr = {})
+			const noExternal = ssr.noExternal || (ssr.noExternal = [])
+			if (Array.isArray(noExternal) && !noExternal.includes('@katlux/toolkit')) {
+				noExternal.push('@katlux/toolkit')
+			}
+		})
 
 		// 1. Auto-import components
 		addComponentsDir({

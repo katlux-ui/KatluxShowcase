@@ -1,4 +1,4 @@
-import { defineProps } from 'vue'
+import { defineProps, computed, type PropType } from 'vue'
 
 export interface KLoaderProps {
 	loading?: boolean

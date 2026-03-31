@@ -2,3 +2,11 @@
 @use "css-variables";
 @use "docs";
 @forward "mixins";
+
+body {
+	margin: 0;
+	padding: 0;
+	background-color: var(--layout-content-bg);
+	font-family: var(--font-family);
+	color: var(--font-color-primary);
+}

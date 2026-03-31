@@ -115,14 +115,6 @@ watch(() => route.path, () => {
 
 
 <style lang="scss">
-body {
-	margin: 0;
-	padding: 0;
-	background-color: var(--layout-content-bg);
-	font-family: var(--font-family);
-	color: var(--font-color-primary);
-}
-
 .layout {
 	display: flex;
 	flex-direction: column;

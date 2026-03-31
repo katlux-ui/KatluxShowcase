@@ -1,12 +1,9 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-import svgLoader from 'vite-svg-loader'
 import { fileURLToPath } from 'node:url'
-
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
 	components: [
-
 		{
 			path: '~/templates',
 			pathPrefix: false,
@@ -41,7 +38,7 @@ export default defineNuxtConfig({
 		transpile: ['@katlux/providers']
 	},
 	vite: {
-		plugins: [svgLoader()]
+		plugins: []
 	},
 	// Top-level alias is respected by both Vite (client) and Nitro (server)
 	alias: process.env.NODE_ENV === 'production' ? {} : {
@@ -58,6 +55,19 @@ export default defineNuxtConfig({
 			gzip: true,
 			brotli: true, // Also enable Brotli for even better compression
 		},
+		watchOptions: {
+			ignored: [
+				'**/node_modules/**',
+				'**/.nuxt/**',
+				'**/.output/**',
+				'**/dist/**',
+				'**/.git/**',
+				'**/tmp/**',
+				'**/.firebase/**'
+			],
+			usePolling: true,
+			interval: 1000
+		}
 	},
 	runtimeConfig: {
 		public: {
@@ -67,4 +77,19 @@ export default defineNuxtConfig({
 			},
 		},
 	},
+	watchers: {
+		chokidar: {
+			ignored: [
+				'**/node_modules/**',
+				'**/.nuxt/**',
+				'**/.output/**',
+				'**/dist/**',
+				'**/.git/**',
+				'**/tmp/**',
+				'**/.firebase/**'
+			],
+			usePolling: true,
+			interval: 1000
+		}
+	}
 })

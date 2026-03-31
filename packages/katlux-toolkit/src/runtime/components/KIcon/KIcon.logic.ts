@@ -27,15 +27,15 @@ export const KIconDefaultProps = {
 }
 
 export function useKIconLogic(props: KIconProps) {
-	// Automatically import all SVGs in the svg folder
-	const modules = import.meta.glob('../../presets/default/assets/svg/*.svg', { eager: true })
+	// Automatically import all SVGs in the svg folder as RAW strings (Vite native feature)
+	const modules = import.meta.glob('../../presets/default/assets/svg/*.svg', { eager: true, as: 'raw' })
 
-	// Build the icon map: { iconname: component }
-	const iconMap: Record<string, any> = {}
+	// Build the icon map: { iconname: svgContent }
+	const iconMap: Record<string, string> = {}
 	for (const path in modules) {
 		const match = path.match(/([^/]+)\.svg$/)
 		if (match) {
-			iconMap[match[1]] = (modules[path] as any).default
+			iconMap[match[1]] = modules[path] as string
 		}
 	}
 

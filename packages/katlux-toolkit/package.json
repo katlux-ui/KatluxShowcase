@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/toolkit",
-	"version": "0.1.0-beta.5",
+	"version": "0.1.0-beta.30",
 	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "MIT",
@@ -9,7 +9,7 @@
 	},
 	"main": "./dist/module.mjs",
 	"scripts": {
-		"build": "nuxt-module-build build && unbuild",
+		"build": "nuxt-module-build build && unbuild && mkdir -p dist/runtime && cp -r src/runtime/presets dist/runtime/",
 		"dev": "nuxt-module-build build --stub",
 		"prepare": "nuxi prepare",
 		"prepublishOnly": "npm run build"
@@ -36,7 +36,7 @@
 	},
 	"dependencies": {
 		"@katlux/providers": "*",
-		"@nuxt/kit": "^3.20.1",
+		"@nuxt/kit": "^3.12.0",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
 	},

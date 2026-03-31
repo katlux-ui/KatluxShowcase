@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/block-ecommerce",
-	"version": "0.1.0-beta.3",
+	"version": "0.1.0-beta.24",
 	"description": "Pre-built eCommerce block components for Katlux toolkit",
 	"author": "Katlux",
 	"license": "MIT",
@@ -25,7 +25,7 @@
 	"dependencies": {
 		"@katlux/providers": "*",
 		"@katlux/toolkit": "*",
-		"@nuxt/kit": "^3.20.1",
+		"@nuxt/kit": "^3.12.0",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
 	},

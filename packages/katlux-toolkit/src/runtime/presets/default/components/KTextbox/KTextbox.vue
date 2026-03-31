@@ -5,6 +5,7 @@ KGrid(align="center" noGap).KTextbox
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 // Default template for KTextbox
 const props = defineProps<{
 	text: string

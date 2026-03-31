@@ -15,6 +15,7 @@
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
 
 const props = defineProps<{
