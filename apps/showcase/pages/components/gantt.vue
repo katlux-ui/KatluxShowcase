@@ -76,7 +76,8 @@
 								td Required. Tree data provider supplying the resource and task data
 							tr
 								td columns
-								td ITreeViewColumn[]
+								td 
+									NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
 								td -
 								td Required. Column configuration for the left-side resource tree
 							tr

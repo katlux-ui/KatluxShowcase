@@ -1,10 +1,99 @@
 <template lang="pug">
-	div
-		h1 Request Provider
-		p Documentation for Request Provider will be here.
+h1 Request Provider
+p.api-description The RequestProvider orchestrates out-bound API requests by integrating deduplication, multiple cache strategies, and Server-Side Rendering (SSR) states.
+
+ShowcaseViewer
+	template(#showcase)
+		KPanel
+			template(#header) Request Provider Architecture
+			p Instead of calling `$fetch` directly everywhere, Katlux uses the RequestProvider. It ensures that identical requests running simultaneously do not trigger multiple network calls (deduplication) and automatically proxies data into configured Cache Providers.
+			p 
+				b Commonly used by: 
+				NuxtLink(to="/providers/data/api-client-side") API ClientSide DataProvider
+				|  and 
+				NuxtLink(to="/providers/data/api-server-side") API ServerSide DataProvider
+	template(#code)
+		pre
+			code
+				| import { RequestProvider } from '@katlux/providers/request'
+				| 
+				| const requestProvider = new RequestProvider()
+				| requestProvider.setCacheProvider('Memory')
+				| requestProvider.setCacheLifetime(60000)
+				| 
+				| // Registers a request. Automatically deduplicates and caches the result.
+				| const result = await requestProvider.registerRequest('/api/v1/resource', {
+				|     method: 'GET',
+				|     deduplicate: true
+				| })
+	template(#api)
+		KGrid(direction="column")
+			KPanel
+				template(#header) Constructor Properties
+				p.api-description Optional configuration parameters passed when initializing a new RequestProvider.
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Description
+					tbody
+						tr
+							td provider
+							td 
+								NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
+								|  | 
+								NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+							td Replaces the standard no-cache behavior with a predefined cache strategy.
+						tr
+							td lifetime
+							td number
+							td Sets the default tracking TTL assigned to generated cache entries in milliseconds.
+						tr
+							td deduplicate
+							td boolean
+							td Enables/disables implicit request merging for overlapping API pulls.
+			KPanel
+				template(#header) Methods & Reactive Properties
+				p.api-description Public methods available on the RequestProvider instance
+				table.api-table
+					thead
+						tr
+							th Method
+							th Parameters
+							th Returns
+							th Description
+					tbody
+						tr
+							td setCacheProvider
+							td 
+								| (strategy: 
+								NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+								|  | null)
+							td void
+							td Sets the active cache strategy for this provider instance
+						tr
+							td setCacheLifetime
+							td (ms: number)
+							td void
+							td Configures the duration for which successful requests should be cached
+						tr
+							td registerRequest
+							td 
+								| (url: string, options: 
+								NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions
+								| )
+							td Promise&lt;T&gt;
+							td Executes the request. Returns cached data if available, or dedupes the request if already in progress.
+						tr
+							td clearCache
+							td () =&gt; Promise&lt;void&gt;
+							td Promise&lt;void&gt;
+							td Erases the cache entries specific to this RequestProvider instance
 </template>
 
 <script lang="ts" setup>
-	definePageMeta({
-	})
+	definePageMeta({})
 </script>
+
+<style lang="sass"></style>

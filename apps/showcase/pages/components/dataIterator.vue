@@ -49,7 +49,8 @@ ShowcaseViewer
 					tbody
 						tr
 							td dataProvider
-							td ADataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
 							td -
 							td Required. Provides data and handles pagination/filtering logic
 						tr

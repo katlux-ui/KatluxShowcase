@@ -36,12 +36,14 @@ ShowcaseViewer
 							td The initial or selected date
 						tr
 							td calendarDefinedDays
-							td IDefinedDay[]
+							td 
+								NuxtLink(to="/components/interfaces/IDefinedDay") IDefinedDay[]
 							td []
 							td Array of defined days with custom styles or behaviors (like weekends)
 						tr
 							td calendarMarkedDays
-							td IMarkedDay[]
+							td 
+								NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
 							td []
 							td Array of marked days to indicate specific events
 </template>

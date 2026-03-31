@@ -1,11 +1,14 @@
 <script lang="ts" setup>
-import { useKPanelLogic, KPanelDefaultProps, type KPanelProps } from './KPanel.logic'
+import { useKPanelLogic, type KPanelProps } from './KPanel.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPanelDefault from '../../presets/default/components/KPanel/KPanel.vue'
 
-const props = defineProps(KPanelDefaultProps)
-useKPanelLogic(props as KPanelProps)
+const props = withDefaults(defineProps<KPanelProps>(), {
+	title: '',
+	noGap: true,
+	flexContent: false,
+})
 
 const presetComponent = usePresetComponent('KPanel', KPanelDefault)
 

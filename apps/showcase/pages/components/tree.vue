@@ -64,7 +64,8 @@ ShowcaseViewer
 					tbody
 						tr
 							td dataProvider
-							td ADataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
 							td -
 							td Required. The provider that supplies the hierarchal data
 						tr

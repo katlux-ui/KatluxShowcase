@@ -57,7 +57,8 @@ ShowcaseViewer
 					tbody
 						tr
 							td dataProvider
-							td ADataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
 							td -
 							td Required. Data provider supplying tree structured items
 						tr

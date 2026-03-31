@@ -148,12 +148,14 @@
 						tbody
 							tr
 								td dataProvider
-								td ADataProvider
+								td 
+									NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
 								td -
 								td Required. Manages nested tree logic and pagination
 							tr
 								td columns
-								td ITreeViewColumn[]
+								td 
+									NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
 								td -
 								td Required. The column definitions for the grid
 							tr
@@ -173,12 +175,14 @@
 								td Object property indicating the parent row ID
 							tr
 								td rowActions
-								td IRowAction[]
+								td 
+									NuxtLink(to="/components/interfaces/IRowAction") IRowAction[]
 								td []
 								td Action buttons aligned at the end of each row
 							tr
 								td bulkActions
-								td IKDatatableAction[]
+								td 
+									NuxtLink(to="/providers/interfaces/IKDatatableAction") IKDatatableAction[]
 								td []
 								td Appears when checkboxes select multiple rows
 							tr

@@ -77,12 +77,14 @@ ShowcaseViewer
 							td The currently selected date
 						tr
 							td definedDays
-							td IDefinedDay[]
+							td 
+								NuxtLink(to="/components/interfaces/IDefinedDay") IDefinedDay[]
 							td []
 							td Array of rules to style or disable specific days (e.g. weekends)
 						tr
 							td markedDays
-							td IMarkedDay[]
+							td 
+								NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
 							td []
 							td Array of specific events or highlights attached to dates
 			KPanel

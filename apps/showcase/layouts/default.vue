@@ -8,7 +8,9 @@
 					// Group header (has children, no path)
 					.tree-group(
 						v-if="node.hasChildren"
+						v-show="isVisible(node)"
 						@click="toggleGroup(node.id)"
+						:style="{ paddingLeft: `${node.depth * 16 + 4}px` }"
 					)
 						.tree-toggle(:class="{ expanded: isExpanded(node.id) }")
 							KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded(node.id) ? '90' : '0'")
@@ -16,14 +18,17 @@
 
 					// Leaf link (child of a group)
 					NuxtLink.tree-link(
-						v-else-if="node.path && node.parentId && isExpanded(node.parentId)"
+						v-else-if="node.path && node.parentId"
+						v-show="isVisible(node)"
 						:to="node.path"
 						:class="{ active: isCurrentRoute(node.path) }"
+						:style="{ paddingLeft: `${(node.depth * 16) + 26}px` }"
 					) {{ node.label }}
 
 					// Root-level link (no parent group)
 					NuxtLink.tree-link.tree-root-link(
 						v-else-if="node.path && !node.parentId"
+						v-show="isVisible(node)"
 						:to="node.path"
 						:class="{ active: isCurrentRoute(node.path) }"
 					) {{ node.label }}
@@ -59,19 +64,22 @@ const expandedNodes = ref<Set<string>>(new Set())
 function transformMenuToTree(menuItems: any[]) {
 	const nodes: any[] = []
 	if (!menuItems) return []
-	menuItems.forEach(item => {
-		if (item.title) {
-			const groupId = item.title
-			nodes.push({ id: groupId, label: item.title, parentId: null, hasChildren: true })
-			if (item.items) {
-				item.items.forEach((subItem: any) => {
-					nodes.push({ id: subItem.path, label: subItem.label, parentId: groupId, path: subItem.path })
-				})
+	
+	function traverse(items: any[], parentId: string | null, depth: number) {
+		items.forEach(item => {
+			if (item.title) {
+				const groupId = parentId ? `${parentId}-${item.title}` : item.title
+				nodes.push({ id: groupId, label: item.title, parentId, hasChildren: true, depth })
+				if (item.items) {
+					traverse(item.items, groupId, depth + 1)
+				}
+			} else {
+				nodes.push({ id: item.path, label: item.label, parentId, path: item.path, depth })
 			}
-		} else {
-			nodes.push({ id: item.path, label: item.label, parentId: null, path: item.path })
-		}
-	})
+		})
+	}
+	
+	traverse(menuItems, null, 0)
 	return nodes
 }
 
@@ -85,6 +93,16 @@ function isExpanded(id: string) {
 	return expandedNodes.value.has(id)
 }
 
+function isVisible(node: any): boolean {
+	if (!node.parentId) return true
+	if (!isExpanded(node.parentId)) return false
+	
+	const parentNode = treeNodes.value.find(n => n.id === node.parentId)
+	if (parentNode) return isVisible(parentNode)
+	
+	return true
+}
+
 function isCurrentRoute(routePath: string) {
 	if (!routePath) return false
 	const a = routePath.endsWith('/') ? routePath.slice(0, -1) : routePath
@@ -96,7 +114,15 @@ function autoExpandActive(nodes: any[]) {
 	const active = nodes.find(n => n.path && (isCurrentRoute(n.path) || route.path.startsWith(n.path)))
 	if (active?.parentId) {
 		const next = new Set(expandedNodes.value)
-		next.add(active.parentId)
+		
+		// Recursively expand all parents
+		let currentParentId: string | null = active.parentId
+		while (currentParentId) {
+			next.add(currentParentId)
+			const parentNode = nodes.find(n => n.id === currentParentId)
+			currentParentId = parentNode ? parentNode.parentId : null
+		}
+		
 		expandedNodes.value = next
 	}
 }
