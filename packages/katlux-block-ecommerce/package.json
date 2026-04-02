@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/block-ecommerce",
-	"version": "0.1.0-beta.24",
+	"version": "0.1.0-beta.33",
 	"description": "Pre-built eCommerce block components for Katlux toolkit",
 	"author": "Katlux",
 	"license": "MIT",
@@ -15,9 +15,9 @@
 	},
 	"exports": {
 		".": {
-			"types": "./dist/types.d.ts",
+			"types": "./dist/types.d.mts",
 			"import": "./dist/module.mjs",
-			"require": "./dist/module.cjs"
+			"require": "./dist/module.mjs"
 		},
 		"./package.json": "./package.json",
 		"./components/*": "./dist/runtime/components/*"

@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/toolkit",
-	"version": "0.1.0-beta.30",
+	"version": "0.1.0-beta.39",
 	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "MIT",
@@ -16,9 +16,9 @@
 	},
 	"exports": {
 		".": {
-			"types": "./dist/types.d.ts",
+			"types": "./dist/types.d.mts",
 			"import": "./dist/module.mjs",
-			"require": "./dist/module.cjs"
+			"require": "./dist/module.mjs"
 		},
 		"./package.json": "./package.json",
 		"./components/*": "./dist/runtime/components/*",

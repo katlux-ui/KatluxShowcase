@@ -14,7 +14,8 @@
 		"build:showcase": "npm run build --workspace=@katlux/showcase",
 		"build:packages": "npm run build -w @katlux/toolkit && npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/block-ecommerce && npm run build -w @katlux/block-charts",
 		"generate": "npm run generate --workspace=@katlux/showcase",
-		"preview": "npm run preview --workspace=@katlux/showcase"
+		"preview": "npm run preview --workspace=@katlux/showcase",
+		"publish-beta": "npm run build:packages && npm publish -w @katlux/toolkit -w @katlux/providers -w @katlux/preset-modern -w @katlux/block-ecommerce -w @katlux/block-charts --tag beta"
 	},
 	"devDependencies": {
 		"@nuxt/module-builder": "^1.0.2",
