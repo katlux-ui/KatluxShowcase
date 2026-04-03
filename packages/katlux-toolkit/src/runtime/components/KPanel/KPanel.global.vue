@@ -8,13 +8,18 @@ const props = withDefaults(defineProps<KPanelProps>(), {
 	title: '',
 	noGap: true,
 	flexContent: false,
+	scrollable: false,
+	color: 'default'
 })
 
 const presetComponent = usePresetComponent('KPanel', KPanelDefault)
 
 const templateProps = computed(() => ({
+	title: props.title,
 	noGap: props.noGap,
-	flexContent: props.flexContent
+	flexContent: props.flexContent,
+	scrollable: props.scrollable,
+	color: props.color
 }))
 </script>
 

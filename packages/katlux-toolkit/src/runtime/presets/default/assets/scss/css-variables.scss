@@ -70,12 +70,12 @@
 	// Semantic Colors
 	--success-color: var(--accent-500);
 	--success-color-light: var(--accent-100);
-	--warning-color: #ffc107;
-	--warning-color-light: #fff3e0;
-	--error-color: #f44336;
-	--error-color-light: #fbe9e7;
-	--info-color: var(--primary-500);
-	--info-color-light: var(--primary-100);
+	--warning-color: var(--yellow-500);
+	--warning-color-light: var(--yellow-100);
+	--error-color: var(--red-500);
+	--error-color-light: var(--red-100);
+	--info-color: var(--cyan-500);
+	--info-color-light: var(--cyan-100);
 
 	// Font Colors
 	--font-color-primary: var(--neutral-800);
@@ -155,17 +155,17 @@
 	// Button Colors - Warning
 	--button-bg-warning: var(--warning-color);
 	--button-text-warning: var(--neutral-900);
-	--button-hover-bg-warning: #e6ac00;
+	--button-hover-bg-warning: var(--yellow-700);
 
 	// Button Colors - Danger/Error
 	--button-bg-danger: var(--error-color);
 	--button-text-danger: var(--font-color-light);
-	--button-hover-bg-danger: #d32f2f;
+	--button-hover-bg-danger: var(--red-700);
 
 	// Button Colors - Info
 	--button-bg-info: var(--info-color);
 	--button-text-info: var(--font-color-light);
-	--button-hover-bg-info: var(--primary-300);
+	--button-hover-bg-info: var(--cyan-700);
 
 	// Button Colors - Light
 	--button-bg-light: var(--neutral-50);
@@ -176,6 +176,36 @@
 	--button-bg-dark: var(--neutral-900);
 	--button-text-dark: var(--font-color-light);
 	--button-hover-bg-dark: var(--neutral-700);
+
+	// Panel Colors - Default
+	--panel-bg-default: var(--yellow-300);
+	--panel-header-bg-default: var(--yellow-500);
+	--panel-footer-bg-default: var(--blue-100);
+
+	// Panel Colors - Primary
+	--panel-bg-primary: var(--blue-300);
+	--panel-header-bg-primary: var(--blue-500);
+	--panel-footer-bg-primary: var(--blue-100);
+
+	// Panel Colors - Success
+	--panel-bg-success: var(--green-300);
+	--panel-header-bg-success: var(--green-500);
+	--panel-footer-bg-success: var(--green-100);
+
+	// Panel Colors - Warning
+	--panel-bg-warning: var(--yellow-300);
+	--panel-header-bg-warning: var(--yellow-500);
+	--panel-footer-bg-warning: var(--yellow-100);
+
+	// Panel Colors - Danger/Error
+	--panel-bg-danger: var(--red-300);
+	--panel-header-bg-danger: var(--red-500);
+	--panel-footer-bg-danger: var(--red-100);
+
+	// Panel Colors - Info
+	--panel-bg-info: var(--cyan-300);
+	--panel-header-bg-info: var(--cyan-500);
+	--panel-footer-bg-info: var(--cyan-100);
 
 	// Input
 	--input-border-radius: var(--border-radius-sm);
@@ -188,7 +218,7 @@
 	--table-header-color: var(--neutral-700);
 	--table-border-color: var(--neutral-300);
 	--table-row-hover: var(--neutral-100);
-	--table-row-selected: #e3f2fd;
+	--table-row-selected: var(--blue-100);
 
 	// Checkbox
 	--checkbox-bg: var(--neutral-50);
@@ -227,12 +257,12 @@
 	--input-focus-border-color: var(--primary-500);
 
 	// Button Hover Specifics
-	--button-hover-bg-danger: #d32f2f;
-	--button-hover-bg-info: var(--primary-300);
+	--button-hover-bg-danger: var(--red-700);
+	--button-hover-bg-info: var(--cyan-700);
 	--button-hover-bg-light: var(--neutral-200);
 	--button-hover-bg-primary: var(--primary-700);
 	--button-hover-bg-success: var(--accent-700);
-	--button-hover-bg-warning: #e6ac00;
+	--button-hover-bg-warning: var(--yellow-700);
 	--button-hover-bg-dark: var(--neutral-700);
 
 	--button-text-danger: var(--font-color-light);

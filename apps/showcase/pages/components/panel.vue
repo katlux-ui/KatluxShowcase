@@ -18,7 +18,7 @@ KTabs
 						| The elements inside will flow according to your styles.
 			template(#code)
 				CodeBlock
-					pre.
+					pre(v-pre).
 						// Using Title Prop
 						KPanel(title="General Information")
 						  | Panel content here
@@ -27,49 +27,76 @@ KTabs
 						KPanel
 						  template(#header) Advanced Options
 						  | Panel content here
+
+		ShowcaseViewer(title="Semantic Variants")
+			template(#showcase)
+				KGrid(direction="column" gap="20px")
+					KPanel(title="Primary Panel" color="primary")
+						| This panel uses the "primary" color variant.
+					KPanel(title="Success Panel" color="success")
+						| This panel uses the "success" color variant.
+					KPanel(title="Warning Panel" color="warning")
+						| This panel uses the "warning" color variant.
+					KPanel(title="Danger Panel" color="danger")
+						| This panel uses the "danger" color variant.
+					KPanel(title="Info Panel" color="info")
+						| This panel uses the "info" color variant.
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						KPanel(title="Primary Panel" color="primary")
+						KPanel(title="Success Panel" color="success")
+						KPanel(title="Warning Panel" color="warning")
+						KPanel(title="Danger Panel" color="danger")
+						KPanel(title="Info Panel" color="info")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
-					KPanel
-						template(#header) Attributes
-						p.api-description Configure the KPanel component using these attributes.
-						table.api-table
-							thead
-								tr
-									th Name
-									th Type
-									th Default
-									th Description
-							tbody
-								tr
-									td title
-									td string
-									td ''
-									td Optional panel title. Can also be provided via #header slot
-								tr
-									td noGap
-									td boolean
-									td true
-									td Removes default spacing around content
-								tr
-									td flexContent
-									td boolean
-									td false
-									td Applies basic flexbox layout to the inner content wrapper
-					KPanel
-						template(#header) Slots
-						p.api-description Customize the content of KPanel using these slots.
-						table.api-table
-							thead
-								tr
-									th Name
-									th Description
-							tbody
-								tr
-									td default
-									td Main body content of the panel
-								tr
-									td header
-									td Custom header content (overrides the 'title' prop)
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KPanel component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td title
+							td string
+							td ''
+							td Optional panel title. Can also be provided via #header slot
+						tr
+							td noGap
+							td boolean
+							td true
+							td Removes default spacing around content
+						tr
+							td flexContent
+							td boolean
+							td false
+							td Applies basic flexbox layout to the inner content wrapper
+						tr
+							td color
+							td string
+							td 'default'
+							td Semantic color variant: 'default', 'primary', 'success', 'warning', 'danger', 'info'
+			KPanel
+				template(#header) Slots
+				p.api-description Customize the content of KPanel using these slots.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td default
+							td Main body content of the panel
+						tr
+							td header
+							td Custom header content (overrides the 'title' prop)
 </template>
 
 <script lang="ts" setup></script>

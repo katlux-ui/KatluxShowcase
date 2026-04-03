@@ -29,7 +29,7 @@ defineProps<{
 	cursor: pointer;
 	transition: all 0.3s ease;
 	border: 1px solid;
-	display: flex;
+	display: inline-flex;
 	gap: 10px;
 	align-items: center;
 	text-decoration: none;
