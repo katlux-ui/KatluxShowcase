@@ -1,6 +1,6 @@
 <template lang="pug">
 .k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
-	KGrid(:flex-child="true")
+	KGrid(:flex-child="true" align="stretch" direction="column")
 		.datatable-container
 			KLoader(:loading="isLoading" overlay)
 			table

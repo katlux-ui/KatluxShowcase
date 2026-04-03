@@ -4,7 +4,7 @@ p.api-description Use the KDatatable component to display tabulated data from a 
 
 ShowcaseViewer
 	template(#showcase)
-		KGrid(:flex-child="true")
+		KGrid(direction="column")
 			KGrid(align="center")
 				KTextbox(v-model="name" placeholder="Name search..." showClear)
 				KTextbox(v-model="email" placeholder="Email search..." showClear)
