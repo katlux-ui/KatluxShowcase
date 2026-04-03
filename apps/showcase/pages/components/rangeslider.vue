@@ -4,7 +4,7 @@ p.api-description Use the KRangeSlider component to allow users to select a rang
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Dual Handle Range Selection")
 			template(#showcase)
 				KGrid(direction="column")
 					KPanel
@@ -31,7 +31,7 @@ KTabs
 					pre.
 						KRangeSlider(v-model:minValue="minVal" v-model:maxValue="maxVal" :min="0" :max="100" :step="5")
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KRangeSlider component using these attributes.

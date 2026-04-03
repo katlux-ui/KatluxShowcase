@@ -4,17 +4,15 @@ p.api-description Use the KDatePicker component to allow users to navigate throu
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Basic DatePicker")
 			template(#showcase)
-				KPanel
-					template(#header) KDatePicker
-					KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+				KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
 			template(#code)
 				CodeBlock
 					pre.
 						KDatePicker(:calendarDefinedDays="definedDays" format="MM-DD-YYYY")
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KDatePicker component using these attributes.

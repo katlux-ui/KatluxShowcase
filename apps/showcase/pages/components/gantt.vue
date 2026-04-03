@@ -5,42 +5,42 @@
 	
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-			ShowcaseViewer
-				template(#showcase)
-					.controls
-						.button-group
-							label Mode:
-							.combobox-w
-								KCombobox(
-									:dataProvider="modesProvider"
-									labelField="label"
-									v-model="selectedMode"
-									closeOnSelect
-								)
-						.button-group
-							KButton(@click="ganttRef?.moveTime(mode === 'date' ? -moveAmount * 24 * 60 * 60 * 1000 : -moveAmount)") {{ mode === 'date' ? 'Reverse (2d)' : 'Back (' + moveAmount + ')' }}
-							KButton(@click="ganttRef?.moveTime(mode === 'date' ? moveAmount * 24 * 60 * 60 * 1000 : moveAmount)") {{ mode === 'date' ? 'Forward (2d)' : 'Forward (' + moveAmount + ')' }}
-						.button-group
-							KButton(@click="ganttRef?.zoom(0.1)") Zoom In
-							KButton(@click="ganttRef?.zoom(-0.1)") Zoom Out
+		ShowcaseViewer(title="Gantt Chart with Tree Navigation")
+			template(#showcase)
+				.controls
+					.button-group
+						label Mode:
+						.combobox-w
+							KCombobox(
+								:dataProvider="modesProvider"
+								labelField="label"
+								v-model="selectedMode"
+								closeOnSelect
+							)
+					.button-group
+						KButton(@click="ganttRef?.moveTime(mode === 'date' ? -moveAmount * 24 * 60 * 60 * 1000 : -moveAmount)") {{ mode === 'date' ? 'Reverse (2d)' : 'Back (' + moveAmount + ')' }}
+						KButton(@click="ganttRef?.moveTime(mode === 'date' ? moveAmount * 24 * 60 * 60 * 1000 : moveAmount)") {{ mode === 'date' ? 'Forward (2d)' : 'Forward (' + moveAmount + ')' }}
+					.button-group
+						KButton(@click="ganttRef?.zoom(0.1)") Zoom In
+						KButton(@click="ganttRef?.zoom(-0.1)") Zoom Out
 
-					KGantt(
-						ref="ganttRef"
-						:dataProvider="ganttProvider"
-						:columns="columns"
-						:treeColumnIndex="0"
-						v-model:startingPoint="startingPoint"
-						v-model:endingPoint="endingPoint"
-						:mode="mode"
-						editable
-						:snapTo="mode === 'date' ? 'hour' : 'none'"
-						resourceTypeField="type"
-						:rowActions="rowActions"
-						@update:task="onUpdateTask"
-					)
-				template(#code)
-					CodeBlock
-						pre.
+				KGantt(
+					ref="ganttRef"
+					:dataProvider="ganttProvider"
+					:columns="columns"
+					:treeColumnIndex="0"
+					v-model:startingPoint="startingPoint"
+					v-model:endingPoint="endingPoint"
+					:mode="mode"
+					editable
+					:snapTo="mode === 'date' ? 'hour' : 'none'"
+					resourceTypeField="type"
+					:rowActions="rowActions"
+					@update:task="onUpdateTask"
+				)
+			template(#code)
+				CodeBlock
+					pre.
 							// 1. Setup Tree Data Provider
 							const ganttProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
 							ganttProvider.setData([...tasksData])

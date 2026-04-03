@@ -4,7 +4,7 @@ p.api-description Use the KRadiobox component to allow users to select a single 
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Mutually Exclusive Options")
 			template(#showcase)
 				KGrid(direction="column")
 					KPanel
@@ -21,12 +21,12 @@ KTabs
 							KRadiobox(v-model="radioModel2" value="radio5" disabled) Disabled Option
 			template(#code)
 				CodeBlock
-					pre.
+					pre(v-pre).
 						KRadiobox(v-model="selected" value="opt1") Option 1
 						KRadiobox(v-model="selected" value="opt2") Option 2
 						KRadiobox(v-model="selected" value="opt3" disabled) Option 3
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KRadiobox component using these attributes.

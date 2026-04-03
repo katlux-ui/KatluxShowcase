@@ -4,7 +4,7 @@ p.api-description Use the KTextarea component for multi-line text input fields.
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Multi-line Text Inputs")
 			template(#showcase)
 				KGrid(direction="column")
 					KPanel
@@ -23,7 +23,7 @@ KTabs
 						// With custom height
 						KTextarea(v-model="text" :rows="8")
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KTextarea component using these attributes.

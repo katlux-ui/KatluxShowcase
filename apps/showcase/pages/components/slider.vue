@@ -4,7 +4,7 @@ p.api-description Use the KSlider component to allow users to select a single va
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Single Value Range Selection")
 			template(#showcase)
 				KGrid(direction="column")
 					KPanel
@@ -35,7 +35,7 @@ KTabs
 						// With configuration
 						KSlider(v-model:value="myValue" :min="0" :max="10" :step="0.5")
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KSlider component using these attributes.

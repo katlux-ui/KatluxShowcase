@@ -4,7 +4,7 @@ p.api-description Use the KTabs component to organize content into separate view
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Tabbed Content Navigation")
 			template(#showcase)
 				KTabs
 					KTabItem(title="Profile" :isOpen="true")
@@ -27,7 +27,7 @@ KTabs
 						  KTabItem(title="Settings")
 						    p Settings content
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) KTabItem Attributes
 						p.api-description Configure individual tabs using these attributes on the KTabItem component.

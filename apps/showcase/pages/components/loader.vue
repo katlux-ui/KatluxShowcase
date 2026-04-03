@@ -4,7 +4,7 @@ p.api-description Use the KLoader component to indicate that a background proces
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Progress Indication")
 			template(#showcase)
 				KGrid(direction="column")
 					KPanel
@@ -41,7 +41,7 @@ KTabs
 						// Inline usage
 						KLoader(loading size="small")
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KLoader component using these attributes.

@@ -4,13 +4,9 @@ p.api-description Use the KCalendar component to display dates, view events, and
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Calendar with Marked Days")
 			template(#showcase)
-				KGrid(direction="column")
-					KGrid(align="center")
-						KPanel
-							template(#header) Calendar with Marked Days
-							KCalendar(view="month" :viewCount="1" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
+				KCalendar(view="month" :viewCount="1" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
 			template(#code)
 				CodeBlock
 					pre.

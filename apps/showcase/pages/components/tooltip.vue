@@ -4,7 +4,7 @@ p.api-description Use the KTooltip component to display informative text when ho
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Contextual Information")
 			template(#showcase)
 				KGrid(justify="center" style="padding: 2rem;")
 					KButton(type="primary") Hover Me (Tooltip Demo)
@@ -15,7 +15,7 @@ KTabs
 						KTooltip(text="Helpful information")
 						  KButton Hover Me
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KTooltip component.

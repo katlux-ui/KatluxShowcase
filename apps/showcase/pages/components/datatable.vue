@@ -4,7 +4,7 @@ p.api-description Use the KDatatable component to display tabulated data from a 
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Datatable with client side data provider and name&email filter")
 			template(#showcase)
 				KGrid(direction="column")
 					KGrid(align="center")
@@ -12,14 +12,12 @@ KTabs
 						KTextbox(v-model="email" placeholder="Email search..." showClear)
 						KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 						span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
-					KPanel
-						template(#header) Datatable with client side data provider and name&email filter
-						KDatatable(
-							:dataProvider="clientSideDataProvider"
-							:visibleFields="visibleFields"
-							:rowActions="rowActions"
-							:bulkActions="bulkActions"
-						)
+					KDatatable(
+						:dataProvider="clientSideDataProvider"
+						:visibleFields="visibleFields"
+						:rowActions="rowActions"
+						:bulkActions="bulkActions"
+					)
 			template(#code)
 				CodeBlock
 					pre.
@@ -36,14 +34,12 @@ KTabs
 						  :bulkActions="bulkActions"
 						)
 
-		ShowcaseViewer
+		ShowcaseViewer(title="Datatable with server side data provider without bulkActions nor rowActions")
 			template(#showcase)
-				KPanel
-					template(#header) Datatable with server side data provider without bulkActions nor rowActions
-					KDatatable(
-						:dataProvider="serverSideDataProvider"
-						:visibleFields="visibleFields"
-					)
+				KDatatable(
+					:dataProvider="serverSideDataProvider"
+					:visibleFields="visibleFields"
+				)
 			template(#code)
 				CodeBlock
 					pre.
@@ -58,26 +54,24 @@ KTabs
 						  :visibleFields="['id', 'name', 'email']"
 						)
 
-		ShowcaseViewer
+		ShowcaseViewer(title="Datatable with Custom Cell Slots")
 			template(#showcase)
-				KPanel
-					template(#header) Datatable with Custom Cell Slots
-					p.description You can customize individual cells using named slots: #[code #cell-fieldName]
-					KDatatable(
-						:dataProvider="clientSideDataProvider"
-						:visibleFields="visibleFields"
-					)
-						template(#cell-id="{ value }")
-							span.id-cell \#{{ value }}
-						template(#cell-name="{ value }")
-							.name-cell
-								KIcon(iconname="user" :width="16" :height="16")
-								strong {{ value }}
-						template(#cell-email="{ value, row }")
-							a.email-link(:href="`mailto:${value}`") {{ value }}
+				p.description You can customize individual cells using named slots: #[code #cell-fieldName]
+				KDatatable(
+					:dataProvider="clientSideDataProvider"
+					:visibleFields="visibleFields"
+				)
+					template(#cell-id="{ value }")
+						span.id-cell \#{{ value }}
+					template(#cell-name="{ value }")
+						.name-cell
+							KIcon(iconname="user" :width="16" :height="16")
+							strong {{ value }}
+					template(#cell-email="{ value, row }")
+						a.email-link(:href="`mailto:${value}`") {{ value }}
 			template(#code)
 				CodeBlock
-					pre.
+					pre(v-pre).
 						KDatatable(
 						  :dataProvider="provider"
 						  :visibleFields="['id', 'name', 'email']"

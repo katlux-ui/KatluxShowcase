@@ -4,7 +4,7 @@ p.api-description Use the KPanel component to group content logically, providing
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Content Framing & Grouping")
 			template(#showcase)
 				KGrid(direction="column")
 					KPanel(title="Panel with Title Prop")
@@ -28,7 +28,7 @@ KTabs
 						  template(#header) Advanced Options
 						  | Panel content here
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KPanel component using these attributes.

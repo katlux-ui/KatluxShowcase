@@ -4,7 +4,7 @@ p.api-description Use the KDropdown component to display contextual overlays or 
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Basic Dropdown")
 			template(#showcase)
 				KButton(type="primary" @click="openDropdown") Open Dropdown
 				KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
@@ -15,7 +15,7 @@ KTabs
 						KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event")
 						  | Dropdown Content here
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KDropdown component using these attributes.

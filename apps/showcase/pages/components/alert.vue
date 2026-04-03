@@ -4,17 +4,17 @@ p.api-description Use the KAlert component to display important messages, alerts
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Basic Alert")
 			template(#showcase)
 				KAlert(type="info") This is an alert
 			template(#code)
 				CodeBlock
-					pre.
+					pre(v-pre).
 						KAlert(type="info") This is an alert
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
-					KPanel
-						template(#header) Attributes
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
 						p.api-description Configure the KAlert component using these attributes.
 						table.api-table
 							thead

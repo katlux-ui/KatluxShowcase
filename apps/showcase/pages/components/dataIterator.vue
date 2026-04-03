@@ -4,27 +4,24 @@ p.api-description Use the KDataIterator component to display data collections fl
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Basic Data Iterator")
 			template(#showcase)
-				KGrid(direction="column")
-					KPanel
-						template(#header) Basic Data Iterator
-						KGrid(direction="column" gap="10px" align="stretch")
-							KTextbox(v-model="search" placeholder="Search..." showClear)
-							KDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
-								template(#row="{ row }")
-									KPanel.iterator-card
-										template(#header) {{ row.name }}
-										KGrid(justify="space-between" align="center")
-											KGrid(gap="15px")
-												span.data-id ID: {{ row.id }}
-												span.data-email ✉️ {{ row.email }}
-											KGrid(gap="10px")
-												KButton(size="small" @click="editRecord(row)") Edit
-												KButton(size="small" type="danger" @click="deleteRecord(row)") Delete
+				KGrid(direction="column" gap="10px" align="stretch")
+					KTextbox(v-model="search" placeholder="Search..." showClear)
+					KDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
+						template(#row="{ row }")
+							KPanel.iterator-card
+								template(#header) {{ row.name }}
+								KGrid(justify="space-between" align="center")
+									KGrid(gap="15px")
+										span.data-id ID: {{ row.id }}
+										span.data-email ✉️ {{ row.email }}
+									KGrid(gap="10px")
+										KButton(size="small" @click="editRecord(row)") Edit
+										KButton(size="small" type="danger" @click="deleteRecord(row)") Delete
 			template(#code)
 				CodeBlock
-					pre.
+					pre(v-pre).
 						// 1. Setup Data Provider
 						const dataProvider = new CAPIFlatServerDataProvider({ pageSize: 10 })
 						dataProvider.setAPIUrl('/api/exampleDataList')
@@ -37,7 +34,7 @@ KTabs
 						      h2 {{ row.title }}
 						      p {{ row.description }}
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KDataIterator component using these attributes.

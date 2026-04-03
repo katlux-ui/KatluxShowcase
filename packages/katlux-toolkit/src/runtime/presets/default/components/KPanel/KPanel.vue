@@ -23,33 +23,53 @@ const props = withDefaults(defineProps<{
 
 <style lang="scss" scoped>
 .KPanel {
-	border-radius: var(--box-border-radius);
-	border: var(--box-border);
-	box-shadow: var(--box-shadow);
-	background-color: var(--background-color-light);
+	border-radius: var(--border-radius-lg);
+	border: 1px solid var(--neutral-200);
+	box-shadow: var(--shadow-md);
+	background-color: color-mix(in srgb, var(--yellow-300), transparent 95%);
+	backdrop-filter: blur(8px);
 	width: 100%;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+
+	&:hover {
+		transform: translateY(-2px);
+		box-shadow: var(--shadow-lg);
+	}
 
 	.full-height {
 		height: 100%;
 	}
+
 	&--header {
-		padding: var(--component-gap);
-		background-color: var(--background-color-medium);
+		padding: var(--gap-md);
+		background-color: color-mix(in srgb, var(--yellow-500), transparent 92%);
+		border-bottom: 1px solid var(--neutral-200);
+		font-weight: var(--font-weight-semibold);
+		color: var(--font-color-heading);
+		font-size: var(--font-size-lg);
 	}
+
 	&--content {
-		padding: var(--box-padding);
-		// overflow-y: auto; // removed default scrolling to allow visible overflow
+		padding: var(--gap-md);
+		flex: 1;
 		
 		&.scrollable {
 			overflow-y: auto;
 		}
 
 		&.flex-content {
-			flex-grow: 1;
+			display: flex;
+			flex-direction: column;
 		}
 	}
+
 	&--footer {
-		padding: var(--box-padding);
+		padding: var(--gap-md);
+		background-color: color-mix(in srgb, var(--blue-100), transparent 92%);
+		border-top: 1px solid var(--neutral-200);
 	}
 }
 </style>

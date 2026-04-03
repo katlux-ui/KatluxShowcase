@@ -4,7 +4,7 @@ p.api-description Use the KIcon component to display unified SVG icons from the 
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Unified SVG Icons")
 			template(#showcase)
 				KGrid(align="center" style="gap: 1rem;")
 					KIcon(iconname="close" width="30" height="30").colorRed
@@ -21,7 +21,7 @@ KTabs
 						// Icon with styling and rotation
 						KIcon(iconname="chevron" width="30" height="30" rotate="45").calendar-blue-pink
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KIcon component using these attributes.

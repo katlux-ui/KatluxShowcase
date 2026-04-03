@@ -4,53 +4,59 @@ p.api-description Use the KTree component to display hierarchical data in a coll
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Client-side Tree (CTreeClientDataProvider)")
 			template(#showcase)
-				KGrid(direction="column")
-					//- Example 1: Client-side Tree
-					KPanel
-						template(#header) Client-side Tree (CTreeClientDataProvider)
-						p.description Simple collapsible tree with client-side data.
-						KTree(
-							:dataProvider="_cTreeClientProvider"
-							labelField="name"
-						)
-
-					//- Example 2: Server-side Tree
-					KPanel
-						template(#header) Server-side Tree (CAPITreeServerDataProvider)
-						p.description Tree that fetches children on expand from server.
-						KTree(
-							:dataProvider="_apiTreeServerProvider"
-							labelField="name"
-						)
-							template(#item="{ node, data }")
-								.custom-node
-									KIcon(v-if="data.type === 'folder'" iconname="folder" width="16" height="16")
-									KIcon(v-else-if="data.type === 'file'" iconname="file" width="16" height="16")
-									span.node-text {{ data.name }} 
-									small.node-id (ID: {{ node.id }})
-
-					//- Example 3: Selectable Tree
-					KPanel
-						template(#header) Selectable Tree (Selectable Mode)
-						p.description Tree with selection enabled (checkboxes).
-						KTree(
-							:dataProvider="_cTreeClientProvider"
-							labelField="name"
-							:selectable="true"
-							:isNodeSelected="isNodeSelected"
-							@select="toggleSelection"
-						)
+				p.description Simple collapsible tree with client-side data.
+				KTree(
+					:dataProvider="_cTreeClientProvider"
+					labelField="name"
+				)
 			template(#code)
 				CodeBlock
-					pre.
-						// 1. Setup Data Provider
+					pre(v-pre).
 						const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
 						treeProvider.setData([...data])
-
-						// 2. Use Component
 						KTree(:dataProvider="treeProvider" labelField="name")
+
+		ShowcaseViewer(title="Server-side Tree (CAPITreeServerDataProvider)")
+			template(#showcase)
+				p.description Tree that fetches children on expand from server.
+				KTree(
+					:dataProvider="_apiTreeServerProvider"
+					labelField="name"
+				)
+					template(#item="{ node, data }")
+						.custom-node
+							KIcon(v-if="data.type === 'folder'" iconname="folder" width="16" height="16")
+							KIcon(v-else-if="data.type === 'file'" iconname="file" width="16" height="16")
+							span.node-text {{ data.name }} 
+							small.node-id (ID: {{ node.id }})
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CAPITreeServerDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setAPIUrl('/api/treeDataList')
+						KTree(:dataProvider="treeProvider" labelField="name")
+
+		ShowcaseViewer(title="Selectable Tree (Selectable Mode)")
+			template(#showcase)
+				p.description Tree with selection enabled (checkboxes).
+				KTree(
+					:dataProvider="_cTreeClientProvider"
+					labelField="name"
+					:selectable="true"
+					:isNodeSelected="isNodeSelected"
+					@select="toggleSelection"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						KTree(
+						  :dataProvider="treeProvider"
+						  :selectable="true"
+						  :isNodeSelected="isNodeSelected"
+						  @select="toggleSelection"
+						)
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel

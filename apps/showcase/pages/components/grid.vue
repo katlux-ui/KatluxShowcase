@@ -4,7 +4,7 @@ p.api-description Use the KGrid component to create flexible, responsive layouts
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Responsive Flex Grid")
 			template(#showcase)
 				KGrid(align="stretch" direction="column")
 					KGrid(align="stretch" flexChild=true)
@@ -38,7 +38,7 @@ KTabs
 						  KPanel Item 2
 						  KPanel Item 3
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KGrid component using these attributes.

@@ -4,7 +4,7 @@ p.api-description Use the KTextbox component for standard single-line text input
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Single-line Text Input")
 			template(#showcase)
 				KGrid(direction="column")
 					KPanel
@@ -18,14 +18,14 @@ KTabs
 						.values Value: {{ text2 }}
 			template(#code)
 				CodeBlock
-					pre.
+					pre(v-pre).
 						// Basic usage
 						KTextbox(v-model="text" placeholder="Enter name")
 
 						// With clear icon
 						KTextbox(v-model="text" showClear)
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KTextbox component using these attributes.

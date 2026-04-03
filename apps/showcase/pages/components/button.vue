@@ -4,7 +4,7 @@ p.api-description Use the KButton component to allow users to trigger an action 
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Button Variants & Sizes")
 			template(#showcase)
 				KGrid(direction="column")
 					KPanel
@@ -93,7 +93,7 @@ KTabs
 						KButton(type="primary" loading) primary
 						...
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KButton component using these attributes.

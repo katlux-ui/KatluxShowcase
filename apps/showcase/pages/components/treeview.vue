@@ -5,136 +5,144 @@
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-			ShowcaseViewer
-				template(#showcase)
-					KGrid(direction="column" flexChild)
-						//- Example 1: API Tree Client Provider
-						KPanel
-							template(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
-							p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
-							KGrid.search-container(align="center")
-								KTextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
-								KTextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
-								KCombobox.search-combobox(
-									:dataProvider="_searchProvider1"
-									labelField="name"
-									v-model="selectedNode1"
-									placeholder="Search Node..."
-									searchbox
-									clearable
-									multiSelect
-									maxSelectedDisplay="3"
-								)
-								KButton(@click="openCreateModal" type="primary") Create
-							KTreeView(
-								:dataProvider="_apiTreeClientProvider"
-								:columns="_columns"
-								:treeColumnIndex="1"
-								:bulkActions="_bulkActions1"
-								:rowActions="_rowActions1"
-							)
+		ShowcaseViewer(title="1. CAPITreeClientDataProvider (Client-side Tree)")
+			template(#showcase)
+				p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
+				KGrid.search-container(align="center")
+					KTextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
+					KTextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
+					KCombobox.search-combobox(
+						:dataProvider="_searchProvider1"
+						labelField="name"
+						v-model="selectedNode1"
+						placeholder="Search Node..."
+						searchbox
+						clearable
+						multiSelect
+						maxSelectedDisplay="3"
+					)
+					KButton(@click="openCreateModal" type="primary") Create
+				KTreeView(
+					:dataProvider="_apiTreeClientProvider"
+					:columns="_columns"
+					:treeColumnIndex="1"
+					:bulkActions="_bulkActions1"
+					:rowActions="_rowActions1"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CAPITreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setAPIUrl('/api/treeDataList')
 
-							//- Shared Create/Edit Modal
-							KModal(ref="modalRef")
-								template(#header)
-									div(v-if="modalMode === 'create'") Create Item
-									div(v-else) Edit Item
-								template(#content)
-									KGrid(direction="column")
-										KTextbox(v-model="formData.name" placeholder="Item Name")
-										KGrid(style="--grid-gap: 10px")
-											KRadiobox(v-model="formData.type" value="folder") Folder
-											KRadiobox(v-model="formData.type" value="file") File
-											KRadiobox(v-model="formData.type" value="image") Image
-								template(#footer)
-									KGrid(columns="2" justify="space-between")
-										KButton(@click="closeModal" type="secondary") Cancel
-										KButton(@click="saveItem" type="primary") Save
+						KTreeView(
+						  :dataProvider="treeProvider"
+						  :columns="columns"
+						  :treeColumnIndex="1"
+						)
 
-							//- Move Item Modal
-							KModal(ref="moveModalRef")
-								template(#header) Move Item
-								template(#content)
-									KGrid(direction="column" style="gap:10px")
-										p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
-										KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
-										KTreeView(
-											:dataProvider="_moveTreeProvider"
-											:columns="[{ field: 'name', header: 'Name', width: '100%' }]"
-											:treeColumnIndex="0"
-											:rowActions="_moveRowActions"
-										)
-								template(#footer)
-									KGrid(columns="1")
-										KButton(@click="closeMoveModal" type="secondary") Cancel
+		ShowcaseViewer(title="2. CTreeClientDataProvider (Static Data)")
+			template(#showcase)
+				p.description Uses static data passed via setData(). Purely client-side tree processing.
+				KGrid.search-container(align="center")
+					KTextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
+					KTextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
+					KCombobox.search-combobox(
+						:dataProvider="_searchProvider"
+						labelField="name"
+						v-model="selectedNode"
+						placeholder="Search Node..."
+						searchbox
+						clearable
+						multiSelect
+						maxSelectedDisplay="3"
+					)
+				KTreeView(
+					:dataProvider="_treeClientProvider"
+					:columns="_columns"
+					:treeColumnIndex="1"
+					:rowActions="_rowActions2"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setData([...staticData])
 
-						KPanel
-							template(#header) 2. CTreeClientDataProvider (Static Data)
-							p.description Uses static data passed via setData(). Purely client-side tree processing.
-							KGrid.search-container(align="center")
-								KTextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
-								KTextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
-								KCombobox.search-combobox(
-									:dataProvider="_searchProvider"
-									labelField="name"
-									v-model="selectedNode"
-									placeholder="Search Node..."
-									searchbox
-									clearable
-									multiSelect
-									maxSelectedDisplay="3"
-								)
-							KTreeView(
-								:dataProvider="_treeClientProvider"
-								:columns="_columns"
-								:treeColumnIndex="1"
-								:rowActions="_rowActions2"
-							)
+						KTreeView(
+						  :dataProvider="treeProvider"
+						  :columns="columns"
+						  :treeColumnIndex="1"
+						)
 
-						//- Example 3: API Tree Server Provider
-						KPanel
-							template(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
-							p.description Server handles tree building, visibility, and pagination. Best for large datasets. Pagination: {{ _apiTreeServerProvider.paginateBy }}
-							KGrid.search-container(align="center")
-								KTextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
-								KTextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
-								KCombobox.search-combobox(
-									:dataProvider="_searchProvider3"
-									labelField="name"
-									v-model="selectedNode3"
-									placeholder="Search Node..."
-									searchbox
-									clearable
-									multiSelect
-									maxSelectedDisplay="3"
-								)
-							KTreeView(
-								:dataProvider="_apiTreeServerProvider"
-								:columns="_columns"
-								:treeColumnIndex="1"
-								:bulkActions="_bulkActions3"
-								:rowActions="_rowActions3"
-							)
-				template(#code)
-					CodeBlock
-						pre.
-							// 1. Set up columns
-							const columns = [
-							  { field: 'type', header: 'Type', width: '80px' },
-							  { field: 'name', header: 'Name', width: '300px' },
-							  { field: 'size', header: 'Size', width: '100px' },
-							]
+		ShowcaseViewer(title="3. CAPITreeServerDataProvider (Server-side Tree)")
+			template(#showcase)
+				p.description Server handles tree building, visibility, and pagination. Best for large datasets.
+				KGrid.search-container(align="center")
+					KTextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
+					KTextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
+					KCombobox.search-combobox(
+						:dataProvider="_searchProvider3"
+						labelField="name"
+						v-model="selectedNode3"
+						placeholder="Search Node..."
+						searchbox
+						clearable
+						multiSelect
+						maxSelectedDisplay="3"
+					)
+				KTreeView(
+					:dataProvider="_apiTreeServerProvider"
+					:columns="_columns"
+					:treeColumnIndex="1"
+					:bulkActions="_bulkActions3"
+					:rowActions="_rowActions3"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CAPITreeServerDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setAPIUrl('/api/treeDataList')
 
-							// 2. Configure Tree Provider
-							const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
-							treeProvider.setData([...])
+						KTreeView(
+						  :dataProvider="treeProvider"
+						  :columns="columns"
+						  :treeColumnIndex="1"
+						)
 
-							// 3. Use Component
-							KTreeView(
-							  :dataProvider="treeProvider"
-							  :columns="columns"
-							  :treeColumnIndex="1"
-							)
+		//- Shared Create/Edit Modal
+		KModal(ref="modalRef")
+			template(#header)
+				div(v-if="modalMode === 'create'") Create Item
+				div(v-else) Edit Item
+			template(#content)
+				KGrid(direction="column")
+					KTextbox(v-model="formData.name" placeholder="Item Name")
+					KGrid(style="--grid-gap: 10px")
+						KRadiobox(v-model="formData.type" value="folder") Folder
+						KRadiobox(v-model="formData.type" value="file") File
+						KRadiobox(v-model="formData.type" value="image") Image
+			template(#footer)
+				KGrid(columns="2" justify="space-between")
+					KButton(@click="closeModal" type="secondary") Cancel
+					KButton(@click="saveItem" type="primary") Save
+
+		//- Move Item Modal
+		KModal(ref="moveModalRef")
+			template(#header) Move Item
+			template(#content)
+				KGrid(direction="column" style="gap:10px")
+					p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
+					KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
+					KTreeView(
+						:dataProvider="_moveTreeProvider"
+						:columns="[{ field: 'name', header: 'Name', width: '100%' }]"
+						:treeColumnIndex="0"
+						:rowActions="_moveRowActions"
+					)
+			template(#footer)
+				KGrid(columns="1")
+					KButton(@click="closeMoveModal" type="secondary") Cancel
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel

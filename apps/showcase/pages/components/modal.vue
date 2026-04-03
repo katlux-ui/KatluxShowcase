@@ -4,7 +4,7 @@ p.api-description Use the KModal component to display critical information or re
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer
+		ShowcaseViewer(title="Critical Information Overlays")
 			template(#showcase)
 				KButton(type="primary" @click="openModal") Open Modal
 				KModal(ref="modalRef")
@@ -28,7 +28,7 @@ KTabs
 						  preset(#footer)
 						    KButton(@click="modalRef.closeModal()") Close
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
+		KGrid(direction="column")
 					KPanel
 						template(#header) Attributes
 						p.api-description Configure the KModal component using these attributes.
