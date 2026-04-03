@@ -2,72 +2,74 @@
 h1 Panel
 p.api-description Use the KPanel component to group content logically, providing a clear visual structure with headers and distinct boundaries.
 
-ShowcaseViewer
-	template(#showcase)
-		KGrid(direction="column")
-			KPanel(title="Panel with Title Prop")
-				| This panel uses the "title" prop for its header.
-			KPanel
-				template(#header) Panel with Header Slot
-				| This panel uses the #header slot for customized header content.
-				KButton(type="primary" size="small" style="margin-left: 10px;") Header Action
-			KPanel(title="Flex Content Panel" flexContent)
-				| This panel uses "flexContent" so its body behaves like a flex container.
-				| The elements inside will flow according to your styles.
-	template(#code)
-		CodeBlock
-			pre.
-				// Using Title Prop
-				KPanel(title="General Information")
-				  | Panel content here
-				
-				// Using Header Slot
-				KPanel
-				  template(#header) Advanced Options
-				  | Panel content here
-	template(#api)
-		KGrid(direction="column")
-			KPanel
-				template(#header) Attributes
-				p.api-description Configure the KPanel component using these attributes.
-				table.api-table
-					thead
-						tr
-							th Name
-							th Type
-							th Default
-							th Description
-					tbody
-						tr
-							td title
-							td string
-							td ''
-							td Optional panel title. Can also be provided via #header slot
-						tr
-							td noGap
-							td boolean
-							td true
-							td Removes default spacing around content
-						tr
-							td flexContent
-							td boolean
-							td false
-							td Applies basic flexbox layout to the inner content wrapper
-			KPanel
-				template(#header) Slots
-				p.api-description Customize the content of KPanel using these slots.
-				table.api-table
-					thead
-						tr
-							th Name
-							th Description
-					tbody
-						tr
-							td default
-							td Main body content of the panel
-						tr
-							td header
-							td Custom header content (overrides the 'title' prop)
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KGrid(direction="column")
+					KPanel(title="Panel with Title Prop")
+						| This panel uses the "title" prop for its header.
+					KPanel
+						template(#header) Panel with Header Slot
+						| This panel uses the #header slot for customized header content.
+						KButton(type="primary" size="small" style="margin-left: 10px;") Header Action
+					KPanel(title="Flex Content Panel" flexContent)
+						| This panel uses "flexContent" so its body behaves like a flex container.
+						| The elements inside will flow according to your styles.
+			template(#code)
+				CodeBlock
+					pre.
+						// Using Title Prop
+						KPanel(title="General Information")
+						  | Panel content here
+
+						// Using Header Slot
+						KPanel
+						  template(#header) Advanced Options
+						  | Panel content here
+	KTabItem(title="API Reference")
+				KGrid(direction="column")
+					KPanel
+						template(#header) Attributes
+						p.api-description Configure the KPanel component using these attributes.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Type
+									th Default
+									th Description
+							tbody
+								tr
+									td title
+									td string
+									td ''
+									td Optional panel title. Can also be provided via #header slot
+								tr
+									td noGap
+									td boolean
+									td true
+									td Removes default spacing around content
+								tr
+									td flexContent
+									td boolean
+									td false
+									td Applies basic flexbox layout to the inner content wrapper
+					KPanel
+						template(#header) Slots
+						p.api-description Customize the content of KPanel using these slots.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Description
+							tbody
+								tr
+									td default
+									td Main body content of the panel
+								tr
+									td header
+									td Custom header content (overrides the 'title' prop)
 </template>
 
 <script lang="ts" setup></script>

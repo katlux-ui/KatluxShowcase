@@ -2,54 +2,56 @@
 h1 Textbox
 p.api-description Use the KTextbox component for standard single-line text input.
 
-ShowcaseViewer
-	template(#showcase)
-		KGrid(direction="column")
-			KPanel
-				template(#header) Basic Textbox
-				KTextbox(v-model="text1" placeholder="Type something...")
-				.values Value: {{ text1 }}
-			
-			KPanel
-				template(#header) With Clear Button
-				KTextbox(v-model="text2" placeholder="Has a clear button" showClear)
-				.values Value: {{ text2 }}
-	template(#code)
-		CodeBlock
-			pre.
-				// Basic usage
-				KTextbox(v-model="text" placeholder="Enter name")
-				
-				// With clear icon
-				KTextbox(v-model="text" showClear)
-	template(#api)
-		KGrid(direction="column")
-			KPanel
-				template(#header) Attributes
-				p.api-description Configure the KTextbox component using these attributes.
-				table.api-table
-					thead
-						tr
-							th Name
-							th Type
-							th Default
-							th Description
-					tbody
-						tr
-							td modelValue (v-model)
-							td string
-							td -
-							td Required. Binding value for the input
-						tr
-							td placeholder
-							td string
-							td ''
-							td Input placeholder text
-						tr
-							td showClear
-							td boolean
-							td false
-							td Displays an 'x' icon to clear the input when it has a value
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KGrid(direction="column")
+					KPanel
+						template(#header) Basic Textbox
+						KTextbox(v-model="text1" placeholder="Type something...")
+						.values Value: {{ text1 }}
+
+					KPanel
+						template(#header) With Clear Button
+						KTextbox(v-model="text2" placeholder="Has a clear button" showClear)
+						.values Value: {{ text2 }}
+			template(#code)
+				CodeBlock
+					pre.
+						// Basic usage
+						KTextbox(v-model="text" placeholder="Enter name")
+
+						// With clear icon
+						KTextbox(v-model="text" showClear)
+	KTabItem(title="API Reference")
+				KGrid(direction="column")
+					KPanel
+						template(#header) Attributes
+						p.api-description Configure the KTextbox component using these attributes.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Type
+									th Default
+									th Description
+							tbody
+								tr
+									td modelValue (v-model)
+									td string
+									td -
+									td Required. Binding value for the input
+								tr
+									td placeholder
+									td string
+									td ''
+									td Input placeholder text
+								tr
+									td showClear
+									td boolean
+									td false
+									td Displays an 'x' icon to clear the input when it has a value
 </template>
 
 <script lang="ts" setup>

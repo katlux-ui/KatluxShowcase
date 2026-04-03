@@ -1,3 +1,22 @@
 // SCSS from @katlux/toolkit and @katlux/preset-modern is injected automatically
 // by the Nuxt modules via vite.css.preprocessorOptions.scss.additionalData.
 // No manual @forward needed here.
+
+.api-table {
+	width: 100%;
+	border-collapse: collapse;
+	th, td {
+		padding: 0.75rem;
+		border-bottom: 1px solid var(--k-color-gray-200, #eee);
+		text-align: left;
+	}
+	th {
+		font-weight: bold;
+		background-color: var(--k-color-gray-100, #f5f5f5);
+	}
+}
+
+.api-description {
+	margin-bottom: 1rem;
+	color: var(--k-color-gray-600);
+}

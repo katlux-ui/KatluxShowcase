@@ -3,150 +3,192 @@
 	h1 Gantt Chart
 	p.api-description Use the KGantt component to visualize tasks and activities against a time or numeric scale.
 	
-	ShowcaseViewer
-		template(#showcase)
-			.controls
-				.button-group
-					label Mode:
-					.combobox-w
-						KCombobox(
-							:dataProvider="modesProvider"
-							labelField="label"
-							v-model="selectedMode"
-							closeOnSelect
-						)
-				.button-group
-					KButton(@click="ganttRef?.moveTime(mode === 'date' ? -moveAmount * 24 * 60 * 60 * 1000 : -moveAmount)") {{ mode === 'date' ? 'Reverse (2d)' : 'Back (' + moveAmount + ')' }}
-					KButton(@click="ganttRef?.moveTime(mode === 'date' ? moveAmount * 24 * 60 * 60 * 1000 : moveAmount)") {{ mode === 'date' ? 'Forward (2d)' : 'Forward (' + moveAmount + ')' }}
-				.button-group
-					KButton(@click="ganttRef?.zoom(0.1)") Zoom In
-					KButton(@click="ganttRef?.zoom(-0.1)") Zoom Out
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+			ShowcaseViewer
+				template(#showcase)
+					.controls
+						.button-group
+							label Mode:
+							.combobox-w
+								KCombobox(
+									:dataProvider="modesProvider"
+									labelField="label"
+									v-model="selectedMode"
+									closeOnSelect
+								)
+						.button-group
+							KButton(@click="ganttRef?.moveTime(mode === 'date' ? -moveAmount * 24 * 60 * 60 * 1000 : -moveAmount)") {{ mode === 'date' ? 'Reverse (2d)' : 'Back (' + moveAmount + ')' }}
+							KButton(@click="ganttRef?.moveTime(mode === 'date' ? moveAmount * 24 * 60 * 60 * 1000 : moveAmount)") {{ mode === 'date' ? 'Forward (2d)' : 'Forward (' + moveAmount + ')' }}
+						.button-group
+							KButton(@click="ganttRef?.zoom(0.1)") Zoom In
+							KButton(@click="ganttRef?.zoom(-0.1)") Zoom Out
 
-			KGantt(
-				ref="ganttRef"
-				:dataProvider="ganttProvider"
-				:columns="columns"
-				:treeColumnIndex="0"
-				v-model:startingPoint="startingPoint"
-				v-model:endingPoint="endingPoint"
-				:mode="mode"
-				editable
-				:snapTo="mode === 'date' ? 'hour' : 'none'"
-				resourceTypeField="type"
-				:rowActions="rowActions"
-				@update:task="onUpdateTask"
-			)
-		template(#code)
-			CodeBlock
-				pre.
-					// 1. Setup Tree Data Provider
-					const ganttProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
-					ganttProvider.setData([...tasksData])
-					
-					// 2. Setup Columns for Resource List
-					const columns = [{ field: 'resource', header: 'Resource' }]
-					
-					// 3. Component Usage
 					KGantt(
-					  :dataProvider="ganttProvider"
-					  :columns="columns"
-					  v-model:startingPoint="startingPoint"
-					  v-model:endingPoint="endingPoint"
-					  mode="date"
-					  editable
-					  snapTo="hour"
+						ref="ganttRef"
+						:dataProvider="ganttProvider"
+						:columns="columns"
+						:treeColumnIndex="0"
+						v-model:startingPoint="startingPoint"
+						v-model:endingPoint="endingPoint"
+						:mode="mode"
+						editable
+						:snapTo="mode === 'date' ? 'hour' : 'none'"
+						resourceTypeField="type"
+						:rowActions="rowActions"
+						@update:task="onUpdateTask"
 					)
-		template(#api)
-			KGrid(direction="column")
-				KPanel
-					template(#header) Attributes
-					p.api-description Configure the KGantt component using these attributes.
-					table.api-table
-						thead
-							tr
-								th Name
-								th Type
-								th Default
-								th Description
-						tbody
-							tr
-								td dataProvider
-								td any
-								td -
-								td Required. Tree data provider supplying the resource and task data
-							tr
-								td columns
-								td 
-									NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
-								td -
-								td Required. Column configuration for the left-side resource tree
-							tr
-								td treeColumnIndex
-								td number
-								td 0
-								td Which column should handle the expansion indicator
-							tr
-								td mode
-								td 'date' | 'numeric'
-								td 'date'
-								td Determines if the timeline is date-based or raw numeric-based
-							tr
-								td startingPoint
-								td Date | string | number
-								td null
-								td The active starting view of the timeline (supports v-model)
-							tr
-								td endingPoint
-								td Date | string | number
-								td null
-								td The active ending view of the timeline (supports v-model)
-							tr
-								td editable
-								td boolean
-								td false
-								td Enables dragging and resizing tasks
-							tr
-								td snapTo
-								td string
-								td 'day'
-								td Grid snapping interval (e.g., '15m', 'hour', 'day')
-							tr
-								td rowActions
-								td Array
-								td []
-								td Row actions shown at the end of the resource column
-							tr
-								td bulkActions
-								td Array
-								td []
-								td Bulk actions available for multiple selected items
-							tr
-								td taskMapping
-								td IGanttTaskMapping
-								td (default mapping)
-								td Override the property fields (startDate, endDate, title, color, appearance) mapped to tasks
-				KPanel
-					template(#header) Events
-					p.api-description Listen to these events emitted by the KGantt component.
-					table.api-table
-						thead
-							tr
-								th Name
-								th Payload
-								th Description
-						tbody
-							tr
-								td update:startingPoint
-								td Date | string | number
-								td Triggered when timeline visibility starting point changes
-							tr
-								td update:endingPoint
-								td Date | string | number
-								td Triggered when timeline visibility ending point changes
-							tr
-								td update:task
-								td { task, sourceRow, targetRow }
-								td Triggered after a task finishes dragging or resizing
+				template(#code)
+					CodeBlock
+						pre.
+							// 1. Setup Tree Data Provider
+							const ganttProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+							ganttProvider.setData([...tasksData])
+
+							// 2. Setup Columns for Resource List
+							const columns = [{ field: 'resource', header: 'Resource' }]
+
+							// 3. Component Usage
+							KGantt(
+							  :dataProvider="ganttProvider"
+							  :columns="columns"
+							  v-model:startingPoint="startingPoint"
+							  v-model:endingPoint="endingPoint"
+							  mode="date"
+							  editable
+							  snapTo="hour"
+							)
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KGantt component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td dataProvider
+							td any
+							td -
+							td Required. Tree data provider supplying the resource and task data
+						tr
+							td columns
+							td 
+								NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
+							td -
+							td Required. Column configuration for the left-side resource tree
+						tr
+							td treeColumnIndex
+							td number
+							td 0
+							td Which column should handle the expansion indicator
+						tr
+							td mode
+							td 'date' | 'numeric'
+							td 'date'
+							td Determines if the timeline is date-based or raw numeric-based
+						tr
+							td startingPoint
+							td Date | string | number
+							td null
+							td The active starting view of the timeline (supports v-model:startingPoint)
+						tr
+							td endingPoint
+							td Date | string | number
+							td null
+							td The active ending view of the timeline (supports v-model:endingPoint)
+						tr
+							td startDate
+							td Date | string | number
+							td (auto)
+							td The absolute start limit of the timeline
+						tr
+							td endDate
+							td Date | string | number
+							td (auto)
+							td The absolute end limit of the timeline
+						tr
+							td editable
+							td boolean
+							td false
+							td Enables dragging and resizing tasks
+						tr
+							td snapTo
+							td string
+							td 'day'
+							td Grid snapping interval (e.g., '15m', 'hour', 'day')
+						tr
+							td resourceTypeField
+							td string
+							td 'type'
+							td Resource property used for task placement constraints
+						tr
+							td taskTypeField
+							td string
+							td 'type'
+							td Task property used for type constraints
+						tr
+							td taskMapping
+							td 
+								NuxtLink(to="/components/interfaces/IGanttTaskMapping") IGanttTaskMapping
+							td (default)
+							td Override property fields (startDate, endDate, title, color, appearance)
+			KPanel
+				template(#header) Slots
+				p.api-description Customize task bars and timeline headers.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td task
+							td Custom render for task bars (Props: task, resource)
+						tr
+							td timeline-header
+							td Custom render for the timeline ruler/header
+						tr
+							td cell-[fieldName]
+							td Inherited from TreeView. Custom render for resource columns
+						tr
+							td header-[fieldName]
+							td Inherited from TreeView. Custom render for resource headers
+			KPanel
+				template(#header) Events
+				p.api-description Interactivity and data update hooks.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Payload
+							th Description
+					tbody
+						tr
+							td @update:startingPoint
+							td Date | string | number
+							td Triggered when timeline visibility starting point changes
+						tr
+							td @update:endingPoint
+							td Date | string | number
+							td Triggered when timeline visibility ending point changes
+						tr
+							td @update:task
+							td { task, sourceRow, targetRow }
+							td Triggered after a task finishes dragging or resizing
+						tr
+							td @update:selectedRows
+							td any[]
+							td Triggered when resource selection changes
+						tr
+							td @update:selectAll
+							td boolean
+							td Triggered when 'select all' is toggled
 </template>
 
 <script lang="ts" setup>

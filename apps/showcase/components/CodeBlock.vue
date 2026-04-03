@@ -35,6 +35,76 @@ const slotRef = ref<HTMLDivElement | null>(null)
 const isCopied = ref(false)
 const rawCode = ref('')
 
+const DOCS_MAP: Record<string, string> = {
+  // Components
+  KDatatable: '/components/datatable',
+  KCalendar: '/components/calendar',
+  KDataIterator: '/components/dataIterator',
+  KGrid: '/components/grid',
+  KPanel: '/components/panel',
+  KTextbox: '/components/textbox',
+  KCombobox: '/components/combobox',
+  KButton: '/components/button',
+  KIcon: '/components/icon',
+  KTabs: '/components/tabs',
+  KTabItem: '/components/tabs',
+  KLoader: '/components/loader',
+  KAccordion: '/components/accordion',
+  KAlert: '/components/alert',
+  KCheckbox: '/components/checkbox',
+  KRadiobox: '/components/radiobox',
+  KDropdown: '/components/dropdown',
+  KModal: '/components/modal',
+  KSlider: '/components/slider',
+  KRangeSlider: '/components/rangeslider',
+  KTooltip: '/components/tooltip',
+  KHourSelect: '/components/hourselect',
+  KHourPicker: '/components/hourpicker',
+  KDatePicker: '/components/datepicker',
+  KDateTimePicker: '/components/datetimepicker',
+  KTree: '/components/tree',
+  KTreeView: '/components/treeview',
+  KTreePicker: '/components/treepicker',
+  KMaskTextbox: '/components/masktextbox',
+  KGantt: '/components/gantt',
+
+  // Providers & Classes
+  CAPIFlatClientDataProvider: '/providers/data/flat-api-client-side',
+  CAPIFlatServerDataProvider: '/providers/data/flat-api-server-side',
+  CFlatClientDataProvider: '/providers/data/flat-client-side',
+  ADataProvider: '/providers/classes/ADataProvider',
+  ACacheProvider: '/providers/classes/ACacheProvider',
+  RequestProvider: '/providers/request/request-provider',
+
+  // Interfaces & Types
+  IDataFilter: '/providers/interfaces/IDataFilter',
+  IDataSort: '/providers/interfaces/IDataSort',
+  TDataRow: '/providers/types/TDataRow',
+  ECacheStrategy: '/providers/types/ECacheStrategy',
+  EDataFilterOperator: '/providers/types/EDataFilterOperator',
+  IMarkedDay: '/components/interfaces/IMarkedDay',
+  IDefinedDay: '/components/interfaces/IDefinedDay',
+  IRowAction: '/components/interfaces/IRowAction',
+}
+
+const highlighted = computed(() => {
+  if (!rawCode.value) return ''
+  const res = hljs.highlight(rawCode.value, { language: props.lang })
+  let html = res.value
+
+  // Post-process to add interactive links
+  // We look for words that match our DOCS_MAP keys
+  // We use a regex that avoids matching inside existing tags or partial words
+  Object.entries(DOCS_MAP).forEach(([key, url]) => {
+    // Regex matches the word 'key' if it's not preceded or followed by alphanumeric chars
+    // and is NOT inside an opening tag (to avoid breaking <span class="...">)
+    const regex = new RegExp(`(?<![\\w-])${key}(?![\\w-])(?![^<]*>)`, 'g')
+    html = html.replace(regex, `<a href="${url}" target="_blank" rel="noopener noreferrer" class="docs-link">${key}</a>`)
+  })
+
+  return html
+})
+
 /** Strip common leading whitespace from all non-empty lines */
 function dedent(code: string): string {
   if (!code) return ''
@@ -76,16 +146,6 @@ const displayLang = computed(() => {
   return map[props.lang] ?? props.lang.toUpperCase()
 })
 
-const highlighted = computed(() => {
-  const code = rawCode.value
-  if (!code) return ''
-  try {
-    return hljs.highlight(code, { language: props.lang }).value
-  } catch {
-    return hljs.highlightAuto(code).value
-  }
-})
-
 async function copyCode() {
   await navigator.clipboard.writeText(rawCode.value)
   isCopied.value = true
@@ -94,24 +154,23 @@ async function copyCode() {
 </script>
 
 <style lang="scss">
-// highlight.js atom-one-dark theme (inlined)
+@import "highlight.js/styles/atom-one-dark.css";
+
 .code-block {
-  .hljs {
-    color: #abb2bf;
-    background: transparent;
+  pre code {
+    .docs-link {
+      color: inherit;
+      text-decoration: underline;
+      text-decoration-color: #61afef;
+      text-underline-offset: 3px;
+      transition: all 0.2s;
+
+      &:hover {
+        color: #61afef !important;
+        text-decoration-color: #e06c75;
+      }
+    }
   }
-  .hljs-comment, .hljs-quote { color: #5c6370; font-style: italic; }
-  .hljs-doctag, .hljs-keyword, .hljs-formula { color: #c678dd; }
-  .hljs-section, .hljs-name, .hljs-selector-tag, .hljs-deletion, .hljs-subst { color: #e06c75; }
-  .hljs-literal { color: #56b6c2; }
-  .hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute, .hljs-meta-string { color: #98c379; }
-  .hljs-built_in, .hljs-class .hljs-title { color: #e6c07b; }
-  .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-type, .hljs-selector-class,
-  .hljs-selector-attr, .hljs-selector-pseudo, .hljs-number { color: #d19a66; }
-  .hljs-symbol, .hljs-bullet, .hljs-link, .hljs-meta, .hljs-selector-id, .hljs-title { color: #61aeee; }
-  .hljs-emphasis { font-style: italic; }
-  .hljs-strong { font-weight: bold; }
-  .hljs-link { text-decoration: underline; }
 }
 </style>
 

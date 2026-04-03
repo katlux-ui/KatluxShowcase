@@ -2,70 +2,72 @@
 h1 Loader
 p.api-description Use the KLoader component to indicate that a background process like an HTTP request or data computation is ongoing.
 
-ShowcaseViewer
-	template(#showcase)
-		KGrid(direction="column")
-			KPanel
-				template(#header) Overlay
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
 				KGrid(direction="column")
-					KGrid(justify="flex-end")
-						KButton(@click="toggleLoading") Toggle Loading
-					
-					.loader-container
-						KLoader(:loading="isLoading" overlay)
-						p This represents content that is being loaded.
-						p When loading is active, an overlay appears over this content.
-						p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-			
-			KPanel
-				template(#header) Inline (Default)
-				KGrid
-					KLoader(loading)
-			
-			KPanel
-				template(#header) Custom Size
-				KGrid
-					KLoader(loading size="large")
-					KLoader(loading size="medium")
-					KLoader(loading size="small")
-	template(#code)
-		CodeBlock
-			pre.
-				// Overlay usage (covers parent container which should have position: relative)
-				.loader-container
-				  KLoader(:loading="isLoading" overlay)
-				  p Content inside container
-				
-				// Inline usage
-				KLoader(loading size="small")
-	template(#api)
-		KGrid(direction="column")
-			KPanel
-				template(#header) Attributes
-				p.api-description Configure the KLoader component using these attributes.
-				table.api-table
-					thead
-						tr
-							th Name
-							th Type
-							th Default
-							th Description
-					tbody
-						tr
-							td loading
-							td boolean
-							td false
-							td Controls the visibility of the loader
-						tr
-							td overlay
-							td boolean
-							td false
-							td Overlays the loader across the parent container
-						tr
-							td size
-							td 'small' | 'medium' | 'large'
-							td 'medium'
-							td The size of the loader
+					KPanel
+						template(#header) Overlay
+						KGrid(direction="column")
+							KGrid(justify="flex-end")
+								KButton(@click="toggleLoading") Toggle Loading
+
+							.loader-container
+								KLoader(:loading="isLoading" overlay)
+								p This represents content that is being loaded.
+								p When loading is active, an overlay appears over this content.
+								p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+
+					KPanel
+						template(#header) Inline (Default)
+						KGrid
+							KLoader(loading)
+
+					KPanel
+						template(#header) Custom Size
+						KGrid
+							KLoader(loading size="large")
+							KLoader(loading size="medium")
+							KLoader(loading size="small")
+			template(#code)
+				CodeBlock
+					pre.
+						// Overlay usage (covers parent container which should have position: relative)
+						.loader-container
+						  KLoader(:loading="isLoading" overlay)
+						  p Content inside container
+
+						// Inline usage
+						KLoader(loading size="small")
+	KTabItem(title="API Reference")
+				KGrid(direction="column")
+					KPanel
+						template(#header) Attributes
+						p.api-description Configure the KLoader component using these attributes.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Type
+									th Default
+									th Description
+							tbody
+								tr
+									td loading
+									td boolean
+									td false
+									td Controls the visibility of the loader
+								tr
+									td overlay
+									td boolean
+									td false
+									td Overlays the loader across the parent container
+								tr
+									td size
+									td 'small' | 'medium' | 'large'
+									td 'medium'
+									td The size of the loader
 </template>
 
 <script lang="ts" setup>

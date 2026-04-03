@@ -3,193 +3,249 @@
 	h1 TreeView
 	p.api-description Use the KTreeView component to display hierarchical data in a rich, multi-column grid layout with filtering, sorting, and row/bulk actions.
 
-	ShowcaseViewer
-		template(#showcase)
-			KGrid(direction="column" flexChild)
-				//- Example 1: API Tree Client Provider
-				KPanel
-					template(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
-					p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
-					KGrid.search-container(align="center")
-						KTextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
-						KTextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
-						KCombobox.search-combobox(
-							:dataProvider="_searchProvider1"
-							labelField="name"
-							v-model="selectedNode1"
-							placeholder="Search Node..."
-							searchbox
-							clearable
-							multiSelect
-							maxSelectedDisplay="3"
-						)
-						KButton(@click="openCreateModal" type="primary") Create
-					KTreeView(
-						:dataProvider="_apiTreeClientProvider"
-						:columns="_columns"
-						:treeColumnIndex="1"
-						:bulkActions="_bulkActions1"
-						:rowActions="_rowActions1"
-					)
-
-					//- Shared Create/Edit Modal
-					KModal(ref="modalRef")
-						template(#header)
-							div(v-if="modalMode === 'create'") Create Item
-							div(v-else) Edit Item
-						template(#content)
-							KGrid(direction="column")
-								KTextbox(v-model="formData.name" placeholder="Item Name")
-								KGrid(style="--grid-gap: 10px")
-									KRadiobox(v-model="formData.type" value="folder") Folder
-									KRadiobox(v-model="formData.type" value="file") File
-									KRadiobox(v-model="formData.type" value="image") Image
-						template(#footer)
-							KGrid(columns="2" justify="space-between")
-								KButton(@click="closeModal" type="secondary") Cancel
-								KButton(@click="saveItem" type="primary") Save
-
-					//- Move Item Modal
-					KModal(ref="moveModalRef")
-						template(#header) Move Item
-						template(#content)
-							KGrid(direction="column" style="gap:10px")
-								p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
-								KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
-								KTreeView(
-									:dataProvider="_moveTreeProvider"
-									:columns="[{ field: 'name', header: 'Name', width: '100%' }]"
-									:treeColumnIndex="0"
-									:rowActions="_moveRowActions"
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+			ShowcaseViewer
+				template(#showcase)
+					KGrid(direction="column" flexChild)
+						//- Example 1: API Tree Client Provider
+						KPanel
+							template(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
+							p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
+							KGrid.search-container(align="center")
+								KTextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
+								KTextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
+								KCombobox.search-combobox(
+									:dataProvider="_searchProvider1"
+									labelField="name"
+									v-model="selectedNode1"
+									placeholder="Search Node..."
+									searchbox
+									clearable
+									multiSelect
+									maxSelectedDisplay="3"
 								)
-						template(#footer)
-							KGrid(columns="1")
-								KButton(@click="closeMoveModal" type="secondary") Cancel
+								KButton(@click="openCreateModal" type="primary") Create
+							KTreeView(
+								:dataProvider="_apiTreeClientProvider"
+								:columns="_columns"
+								:treeColumnIndex="1"
+								:bulkActions="_bulkActions1"
+								:rowActions="_rowActions1"
+							)
 
-				KPanel
-					template(#header) 2. CTreeClientDataProvider (Static Data)
-					p.description Uses static data passed via setData(). Purely client-side tree processing.
-					KGrid.search-container(align="center")
-						KTextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
-						KTextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
-						KCombobox.search-combobox(
-							:dataProvider="_searchProvider"
-							labelField="name"
-							v-model="selectedNode"
-							placeholder="Search Node..."
-							searchbox
-							clearable
-							multiSelect
-							maxSelectedDisplay="3"
-						)
-					KTreeView(
-						:dataProvider="_treeClientProvider"
-						:columns="_columns"
-						:treeColumnIndex="1"
-						:rowActions="_rowActions2"
-					)
+							//- Shared Create/Edit Modal
+							KModal(ref="modalRef")
+								template(#header)
+									div(v-if="modalMode === 'create'") Create Item
+									div(v-else) Edit Item
+								template(#content)
+									KGrid(direction="column")
+										KTextbox(v-model="formData.name" placeholder="Item Name")
+										KGrid(style="--grid-gap: 10px")
+											KRadiobox(v-model="formData.type" value="folder") Folder
+											KRadiobox(v-model="formData.type" value="file") File
+											KRadiobox(v-model="formData.type" value="image") Image
+								template(#footer)
+									KGrid(columns="2" justify="space-between")
+										KButton(@click="closeModal" type="secondary") Cancel
+										KButton(@click="saveItem" type="primary") Save
 
-				//- Example 3: API Tree Server Provider
-				KPanel
-					template(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
-					p.description Server handles tree building, visibility, and pagination. Best for large datasets. Pagination: {{ _apiTreeServerProvider.paginateBy }}
-					KGrid.search-container(align="center")
-						KTextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
-						KTextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
-						KCombobox.search-combobox(
-							:dataProvider="_searchProvider3"
-							labelField="name"
-							v-model="selectedNode3"
-							placeholder="Search Node..."
-							searchbox
-							clearable
-							multiSelect
-							maxSelectedDisplay="3"
-						)
-					KTreeView(
-						:dataProvider="_apiTreeServerProvider"
-						:columns="_columns"
-						:treeColumnIndex="1"
-						:bulkActions="_bulkActions3"
-						:rowActions="_rowActions3"
-					)
-		template(#code)
-			CodeBlock
-				pre.
-					// 1. Set up columns
-					const columns = [
-					  { field: 'type', header: 'Type', width: '80px' },
-					  { field: 'name', header: 'Name', width: '300px' },
-					  { field: 'size', header: 'Size', width: '100px' },
-					]
-					
-					// 2. Configure Tree Provider
-					const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
-					treeProvider.setData([...])
-					
-					// 3. Use Component
-					KTreeView(
-					  :dataProvider="treeProvider"
-					  :columns="columns"
-					  :treeColumnIndex="1"
-					)
-		template(#api)
-			KGrid(direction="column")
-				KPanel
-					template(#header) Attributes
-					p.api-description Configure the KTreeView component using these attributes.
-					table.api-table
-						thead
-							tr
-								th Name
-								th Type
-								th Default
-								th Description
-						tbody
-							tr
-								td dataProvider
-								td 
-									NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
-								td -
-								td Required. Manages nested tree logic and pagination
-							tr
-								td columns
-								td 
-									NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
-								td -
-								td Required. The column definitions for the grid
-							tr
-								td treeColumnIndex
-								td number
-								td 0
-								td Which column should render the arrow expansion icons
-							tr
-								td idKey
-								td string
-								td 'id'
-								td Object property containing the unique row ID
-							tr
-								td parentKey
-								td string
-								td 'parentId'
-								td Object property indicating the parent row ID
-							tr
-								td rowActions
-								td 
-									NuxtLink(to="/components/interfaces/IRowAction") IRowAction[]
-								td []
-								td Action buttons aligned at the end of each row
-							tr
-								td bulkActions
-								td 
-									NuxtLink(to="/providers/interfaces/IKDatatableAction") IKDatatableAction[]
-								td []
-								td Appears when checkboxes select multiple rows
-							tr
-								td expandedByDefault
-								td boolean
-								td false
-								td Whether nodes start off expanded
+							//- Move Item Modal
+							KModal(ref="moveModalRef")
+								template(#header) Move Item
+								template(#content)
+									KGrid(direction="column" style="gap:10px")
+										p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
+										KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
+										KTreeView(
+											:dataProvider="_moveTreeProvider"
+											:columns="[{ field: 'name', header: 'Name', width: '100%' }]"
+											:treeColumnIndex="0"
+											:rowActions="_moveRowActions"
+										)
+								template(#footer)
+									KGrid(columns="1")
+										KButton(@click="closeMoveModal" type="secondary") Cancel
+
+						KPanel
+							template(#header) 2. CTreeClientDataProvider (Static Data)
+							p.description Uses static data passed via setData(). Purely client-side tree processing.
+							KGrid.search-container(align="center")
+								KTextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
+								KTextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
+								KCombobox.search-combobox(
+									:dataProvider="_searchProvider"
+									labelField="name"
+									v-model="selectedNode"
+									placeholder="Search Node..."
+									searchbox
+									clearable
+									multiSelect
+									maxSelectedDisplay="3"
+								)
+							KTreeView(
+								:dataProvider="_treeClientProvider"
+								:columns="_columns"
+								:treeColumnIndex="1"
+								:rowActions="_rowActions2"
+							)
+
+						//- Example 3: API Tree Server Provider
+						KPanel
+							template(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
+							p.description Server handles tree building, visibility, and pagination. Best for large datasets. Pagination: {{ _apiTreeServerProvider.paginateBy }}
+							KGrid.search-container(align="center")
+								KTextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
+								KTextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
+								KCombobox.search-combobox(
+									:dataProvider="_searchProvider3"
+									labelField="name"
+									v-model="selectedNode3"
+									placeholder="Search Node..."
+									searchbox
+									clearable
+									multiSelect
+									maxSelectedDisplay="3"
+								)
+							KTreeView(
+								:dataProvider="_apiTreeServerProvider"
+								:columns="_columns"
+								:treeColumnIndex="1"
+								:bulkActions="_bulkActions3"
+								:rowActions="_rowActions3"
+							)
+				template(#code)
+					CodeBlock
+						pre.
+							// 1. Set up columns
+							const columns = [
+							  { field: 'type', header: 'Type', width: '80px' },
+							  { field: 'name', header: 'Name', width: '300px' },
+							  { field: 'size', header: 'Size', width: '100px' },
+							]
+
+							// 2. Configure Tree Provider
+							const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+							treeProvider.setData([...])
+
+							// 3. Use Component
+							KTreeView(
+							  :dataProvider="treeProvider"
+							  :columns="columns"
+							  :treeColumnIndex="1"
+							)
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KTreeView component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td dataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
+							td -
+							td Required. Manages nested tree logic and pagination
+						tr
+							td columns
+							td 
+								NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
+							td -
+							td Required. The column definitions for the grid
+						tr
+							td treeColumnIndex
+							td number
+							td 0
+							td Which column should render the arrow expansion icons
+						tr
+							td idKey
+							td string
+							td 'id'
+							td Object property containing the unique row ID
+						tr
+							td parentKey
+							td string
+							td 'parentId'
+							td Object property indicating the parent row ID
+						tr
+							td rowActions
+							td 
+								NuxtLink(to="/components/interfaces/IRowAction") IRowAction[]
+							td []
+							td Action buttons aligned at the end of each row
+						tr
+							td bulkActions
+							td 
+								NuxtLink(to="/providers/interfaces/IKDatatableAction") IKDatatableAction[]
+							td []
+							td Appears when checkboxes select multiple rows
+						tr
+							td expandedByDefault
+							td boolean
+							td false
+							td Whether nodes start off expanded
+						tr
+							td headerSlots
+							td Record&lt;string, any&gt;
+							td null
+							td Manual mapping of header slots (internal/advanced)
+						tr
+							td cellSlots
+							td Record&lt;string, any&gt;
+							td {}
+							td Manual mapping of cell slots (internal/advanced)
+			KPanel
+				template(#header) Slots
+				p.api-description Customize individual columns and headers.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td cell-[fieldName]
+							td Custom render slot for a specific column field (Props: row, field, value)
+						tr
+							td header-[fieldName]
+							td Custom render slot for a specific column header (Props: field)
+			KPanel
+				template(#header) [Interface] ITreeViewColumn
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Description
+					tbody
+						tr
+							td field
+							td string
+							td The data property to display in this column
+						tr
+							td header
+							td string
+							td The label shown in the header row
+						tr
+							td width
+							td string
+							td CSS width for the column (e.g. '100px', '20%')
+						tr
+							td component
+							td string
+							td Optional Vue component name for custom rendering
+						tr
+							td componentProps
+							td any
+							td Optional props passed to the custom component
 </template>
 
 <script lang="ts" setup>

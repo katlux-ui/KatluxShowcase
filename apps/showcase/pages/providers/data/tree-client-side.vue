@@ -2,89 +2,127 @@
 h1 Tree ClientSide DataProvider
 p.api-description The CTreeClientDataProvider manages hierarchical data on the client side, providing reactivity and basic CRUD abstractions for nested node structures.
 
-ShowcaseViewer
-	template(#showcase)
-		KPanel
-			template(#header) Tree ClientSide DataProvider Details
-			p ClientSide Tree DataProviders manage a local array of hierarchical items, supporting nested formatting and node tracking.
-			p 
-				b Dependent Providers: 
-				| Inherited by 
-				NuxtLink(to="/providers/data/tree-api-client-side") Tree API ClientSide DataProvider
-	template(#code)
-		CodeBlock
-			pre.
-				import { CTreeClientDataProvider } from '@katlux/providers/data'
-				import { RequestProvider } from '@katlux/providers/request'
-				
-				const requestProvider = new RequestProvider()
-				const provider = new CTreeClientDataProvider()
-				
-				// Manual Data Fetching Integration
-				async function loadTreeData() {
-				    provider.loading.value = true
-				    try {
-				        // RequestProvider handles caching and deduping automatically
-				        const result = await requestProvider.registerRequest('/api/taxonomy')
-				        // Expected HTTP JSON response format arriving: Array of node objects
-				        // Example: [{ id: 1, name: 'Root', parentId: null }, { id: 2, name: 'Leaf', parentId: 1 }]
-				        provider.setData(result)
-				    } finally {
-				        provider.loading.value = false
-				    }
-				}
-				
-				await loadTreeData()
-	template(#api)
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Tree ClientSide DataProvider Details
+					p ClientSide Tree DataProviders manage a local array of hierarchical items, supporting nested formatting and node tracking.
+					p 
+						b Dependent Providers: 
+						| Inherited by 
+						NuxtLink(to="/providers/data/tree-api-client-side") Tree API ClientSide DataProvider
+			template(#code)
+				CodeBlock
+					pre.
+						import { CTreeClientDataProvider } from '@katlux/providers/data'
+						import { RequestProvider } from '@katlux/providers/request'
+
+						const requestProvider = new RequestProvider()
+						const provider = new CTreeClientDataProvider()
+
+						// Manual Data Fetching Integration
+						async function loadTreeData() {
+						    provider.loading.value = true
+						    try {
+						        // RequestProvider handles caching and deduping automatically
+						        const result = await requestProvider.registerRequest('/api/taxonomy')
+						        // Expected HTTP JSON response format arriving: Array of node objects
+						        // Example: [{ id: 1, name: 'Root', parentId: null }, { id: 2, name: 'Leaf', parentId: 1 }]
+						        provider.setData(result)
+						    } finally {
+						        provider.loading.value = false
+						    }
+						}
+
+						await loadTreeData()
+	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties
-				p.api-description Configuration options passed when initializing the provider
+				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				p.api-description Configuration for local hierarchical data management.
 				table.api-table
 					thead
 						tr
 							th Property
 							th Type
+							th Default
 							th Description
 					tbody
 						tr
-							td SSR
-							td boolean
-							td Indicates if Server Side Rendering requests are executed
-						tr
 							td idKey
 							td string
-							td Default: 'id'. The object field tracking node IDs locally 
+							td 'id'
+							td The unique identifier field for each node
 						tr
 							td parentKey
 							td string
-							td Default: 'parentId'. The object field used for hierarchial placement
+							td 'parentId'
+							td The field used to establish parent-child relationships
+						tr
+							td expandedByDefault
+							td boolean
+							td false
+							td Whether to show all nodes as expanded on initial load
+						tr
+							td paginateBy
+							td 'all' | 'root'
+							td 'all'
+							td Determines if pageSize limits total visible nodes or just top-level roots
+						tr
+							td pageSize
+							td number
+							td 10
+							td Number of visible nodes (or roots) to display per page
+						tr
+							td currentPage
+							td number
+							td 1
+							td Initial page index
+						tr
+							td SSR
+							td boolean
+							td false
+							td Controls useAsyncData integration
 			KPanel
 				template(#header) Methods & Reactive Properties
-				p.api-description Commmon properties & methods from ADataProvider
+				p.api-description Control methods for local hierarchy and state.
 				table.api-table
 					thead
 						tr
-							th Property / Method
+							th Name
 							th Type
 							th Description
 					tbody
 						tr
-							td loading
-							td Ref&lt;boolean&gt;
-							td Indicates if a data operation is currently active
+							td expandedNodes
+							td Ref&lt;Set&gt;
+							td Reactive set containing the IDs of expanded nodes
 						tr
-							td allData
+							td toggleNode
+							td (id: string | number) => void
+							td Expands or collapses a specific node locally
+						tr
+							td expandAll / collapseAll
+							td () => void
+							td Bulk controls for all parent nodes in the local dataset
+						tr
+							td rowCount
+							td Ref&lt;number&gt;
+							td Total visible nodes (after filtering and expansion rules)
+						tr
+							td pageData
 							td Ref&lt;any[]&gt;
-							td Contains the internal reactive state of the root nodes
+							td Currently visible slice of the hierarchy for the active page
 						tr
 							td setData
 							td (data: any[]) => void
-							td Replaces the local array of tree nodes
+							td Sets the source data and triggers hierarchical rebuilding
 						tr
-							td refreshData
-							td (options?) => Promise&lt;void&gt;
-							td Virtual method to refresh data
+							td getNode / getChildren
+							td (id: string | number) => ITreeNode
+							td Helper methods to traverse the processed hierarchy
 </template>
 
 <script lang="ts" setup>

@@ -2,96 +2,141 @@
 h1 Tree ServerSide DataProvider
 p.api-description The CTreeServerDataProvider manages server-side structured hierarchical data operations with node expansion and async loading in mind.
 
-ShowcaseViewer
-	template(#showcase)
-		KPanel
-			template(#header) Tree ServerSide DataProvider Details
-			p ServerSide Tree DataProviders format requests expected by a backend infrastructure where fetching deeply nested node children is handled incrementally or via async paths.
-			p 
-				b Dependent Providers: 
-				| Inherited by 
-				NuxtLink(to="/providers/data/tree-api-server-side") Tree API ServerSide DataProvider
-	template(#code)
-		CodeBlock
-			pre.
-				import { CTreeServerDataProvider } from '@katlux/providers/data'
-				import { RequestProvider } from '@katlux/providers/request'
-				
-				const requestProvider = new RequestProvider()
-				
-				// Extend to build custom Server Tree APIs
-				class CustomServerTreeProvider extends CTreeServerDataProvider {
-				    async refreshData() {
-				        this.loading.value = true
-				        try {
-				            // Add taxonomy queries
-				            // Outgoing format constructed: ?sortList=[...]&expandedNodes=[1,5,6]
-				            const query = new URLSearchParams({
-				                sortList: JSON.stringify(this.sortList.value),
-				                expandedNodes: JSON.stringify(Array.from(this.expandedNodes.value))
-				            })
-				            
-				            const result = await requestProvider.registerRequest(`/api/taxonomy?${query}`)
-				            
-				            // Reconcile response
-				            // Expected HTTP JSON response format arriving: { rows: Array&lt;any&gt;, rowCount: number }
-				            this.setData(result.rows)
-				            this.totalRecords.value = result.rowCount
-				        } finally {
-				            this.loading.value = false
-				        }
-				    }
-				}
-				
-				const provider = new CustomServerTreeProvider()
-				await provider.refreshData()
-	template(#api)
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Tree ServerSide DataProvider Details
+					p ServerSide Tree DataProviders format requests expected by a backend infrastructure where fetching deeply nested node children is handled incrementally or via async paths.
+					p 
+						b Dependent Providers: 
+						| Inherited by 
+						NuxtLink(to="/providers/data/tree-api-server-side") Tree API ServerSide DataProvider
+			template(#code)
+				CodeBlock
+					pre.
+						import { CTreeServerDataProvider } from '@katlux/providers/data'
+						import { RequestProvider } from '@katlux/providers/request'
+
+						const requestProvider = new RequestProvider()
+
+						// Extend to build custom Server Tree APIs
+						class CustomServerTreeProvider extends CTreeServerDataProvider {
+						    async refreshData() {
+						        this.loading.value = true
+						        try {
+						            // Add taxonomy queries
+						            // Outgoing format constructed: ?sortList=[...]&expandedNodes=[1,5,6]
+						            const query = new URLSearchParams({
+						                sortList: JSON.stringify(this.sortList.value),
+						                expandedNodes: JSON.stringify(Array.from(this.expandedNodes.value))
+						            })
+
+						            const result = await requestProvider.registerRequest(`/api/taxonomy?${query}`)
+
+						            // Reconcile response
+						            // Expected HTTP JSON response format arriving: { rows: Array&lt;any&gt;, rowCount: number }
+						            this.setData(result.rows)
+						            this.totalRecords.value = result.rowCount
+						        } finally {
+						            this.loading.value = false
+						        }
+						    }
+						}
+
+						const provider = new CustomServerTreeProvider()
+						await provider.refreshData()
+	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties
-				p.api-description Configuration options passed when initializing the provider
+				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				p.api-description Configuration for custom server-side hierarchical data management.
 				table.api-table
 					thead
 						tr
 							th Property
 							th Type
+							th Default
 							th Description
 					tbody
 						tr
-							td SSR
+							td idKey
+							td string
+							td 'id'
+							td The unique identifier field for each node
+						tr
+							td parentKey
+							td string
+							td 'parentId'
+							td The field used to establish parent-child relationships
+						tr
+							td expandedByDefault
 							td boolean
-							td Indicates if Server Side Rendering execution is active
+							td false
+							td Whether nodes are expanded by default on the server
+						tr
+							td paginateBy
+							td 'all' | 'root'
+							td 'all'
+							td Mode for server-side pagination (all visible nodes vs only roots)
 						tr
 							td pageSize
 							td number
-							td Defaults the pagination sizing requested per fetch. e.g. 10 or 25
+							td 10
+							td Items per page (reported to handler)
 						tr
-							td deduplicate
+							td currentPage
+							td number
+							td 1
+							td Initial page index (reported to handler)
+						tr
+							td SSR
 							td boolean
-							td Groups simultaneous identical request queries avoiding redundant tree hits
-						tr
-							td paginateBy
-							td 
-								NuxtLink(to="/providers/types/TreePaginationMode") TreePaginationMode
-							td Controls if pagination queries scale against all expanded nodes or strictly roots
+							td false
+							td Enables useAsyncData integration
 			KPanel
 				template(#header) Methods & Reactive Properties
-				p.api-description Common methods expected by TreeView components using server-side processing
+				p.api-description Reactive state and methods for server-side tree expansion control.
 				table.api-table
 					thead
 						tr
-							th Property / Method
+							th Name
 							th Type
 							th Description
 					tbody
 						tr
-							td sortField / sortDir
-							td Ref&lt;string&gt;
-							td The current server-side sort configuration
+							td expandedNodes
+							td Ref&lt;Set&gt;
+							td Reactive set of IDs representing the toggled expansion state
 						tr
-							td refreshData
-							td () => Promise&lt;void&gt;
-							td Virtual method to trigger tree re-fetch
+							td toggleNode
+							td (id: string | number) => void
+							td Toggles expansion state and triggers a server reload
+						tr
+							td expand / collapse
+							td (id: string | number) => void
+							td Explicitly adds or removes node from expanded set
+						tr
+							td rowCount
+							td Ref&lt;number&gt;
+							td Total visible records reported by the server result
+						tr
+							td loading
+							td Ref&lt;boolean&gt;
+							td Indicates if a server-side request is pending
+						tr
+							td pageData
+							td Ref&lt;any[]&gt;
+							td Array of already-processed hierarchical records for current page
+						tr
+							td setPageDataHandler
+							td (handler: TTreePageDataHandler) => void
+							td Sets the core function for custom server-side logic
+						tr
+							td loadPageData
+							td (opts?: { disableCache? }) => Promise&lt;void&gt;
+							td Recovers current expansion and pagination state from handler
 </template>
 
 <script lang="ts" setup>

@@ -3,163 +3,165 @@
 	h1 Line Chart
 	p.api-description Multi-series line chart with zoom (Ctrl+scroll) and drag-to-pan when zoomed in.
 
-	ShowcaseViewer
-		template(#showcase)
-			KGrid(direction="column")
-				KPanel.mb-lg
-					template(#header) Data Source Controls
-					.controls
-						label Source:
-						KButton(size="small" :type="source === 'client' ? 'primary' : 'light'" @click="source = 'client'") Client (static)
-						KButton(size="small" :type="source === 'server-small' ? 'primary' : 'light'" @click="loadServer('small')") Server Small (36 rows)
-						KButton(size="small" :type="source === 'server-large' ? 'primary' : 'light'" @click="loadServer('large')") Server Large (3650 rows)
-						KButton.export-btn(size="small" type="light" @click="chartRef?.exportPng()") Export PNG
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+			ShowcaseViewer
+				template(#showcase)
+					KGrid(direction="column")
+						KPanel.mb-lg
+							template(#header) Data Source Controls
+							.controls
+								label Source:
+								KButton(size="small" :type="source === 'client' ? 'primary' : 'light'" @click="source = 'client'") Client (static)
+								KButton(size="small" :type="source === 'server-small' ? 'primary' : 'light'" @click="loadServer('small')") Server Small (36 rows)
+								KButton(size="small" :type="source === 'server-large' ? 'primary' : 'light'" @click="loadServer('large')") Server Large (3650 rows)
+								KButton.export-btn(size="small" type="light" @click="chartRef?.exportPng()") Export PNG
 
-				KPanel.mb-lg
-					template(#header) Line Chart
-					KLineChart(
-						ref="chartRef"
-						:data-provider="activeProvider"
-						x-field="date"
-						y-field="value"
-						series-field="series"
-						:animated="true"
-						@click-point="onPointClick"
-					)
+						KPanel.mb-lg
+							template(#header) Line Chart
+							KLineChart(
+								ref="chartRef"
+								:data-provider="activeProvider"
+								x-field="date"
+								y-field="value"
+								series-field="series"
+								:animated="true"
+								@click-point="onPointClick"
+							)
 
-		template(#code)
-			CodeBlock
-				pre.
-					  // 1. Setup Data Provider
-					  const clientProvider = new CFlatClientDataProvider()
-					  clientProvider.setData([
-					    { date: 1, series: 'Revenue', value: 45 },
-					    { date: 2, series: 'Revenue', value: 65 }
-					  ])
-					  
-					  // 2. Component Usage
-					  KLineChart(
-					    :data-provider="clientProvider"
-					    x-field="date"
-					    y-field="value"
-					    series-field="series"
-					    :animated="true"
-					    @click-point="onPointClick"
-					  )
+				template(#code)
+					CodeBlock
+						pre.
+							  // 1. Setup Data Provider
+							  const clientProvider = new CFlatClientDataProvider()
+							  clientProvider.setData([
+							    { date: 1, series: 'Revenue', value: 45 },
+							    { date: 2, series: 'Revenue', value: 65 }
+							  ])
 
-		template(#api)
-			KGrid(direction="column")
-				KPanel
-					template(#header) Attributes
-					p.api-description Configure the KLineChart component using these attributes.
-					table.api-table
-						thead
-							tr
-								th Name
-								th Type
-								th Default
-								th Description
-						tbody
-							tr
-								td dataProvider
-								td ADataProvider
-								td -
-								td Required. Provides chart dataset
-							tr
-								td xField
-								td string
-								td 'x'
-								td Data property for the X-axis
-							tr
-								td yField
-								td string
-								td 'y'
-								td Data property for the Y-axis
-							tr
-								td seriesField
-								td string
-								td 'series'
-								td Data property to group lines/series
-							tr
-								td animated
-								td boolean
-								td true
-								td Animates chart on load or data change
-							tr
-								td zoomable
-								td boolean
-								td true
-								td Allows Ctrl+Scroll zooming
-							tr
-								td maxZoom
-								td number
-								td 10
-								td Max zoom scale
-							tr
-								td colors
-								td string[]
-								td (palette)
-								td Array of series colors
-							tr
-								td backgroundColor
-								td string
-								td '#ffffff'
-								td Chart canvas background color
-							tr
-								td showLegend
-								td boolean
-								td true
-								td Shows series legend
-							tr
-								td xAxisTitle
-								td string
-								td ''
-								td Title label for X axis
-							tr
-								td yAxisTitle
-								td string
-								td ''
-								td Title label for Y axis
+							  // 2. Component Usage
+							  KLineChart(
+							    :data-provider="clientProvider"
+							    x-field="date"
+							    y-field="value"
+							    series-field="series"
+							    :animated="true"
+							    @click-point="onPointClick"
+							  )
 
-				KPanel
-					template(#header) Events
-					table.api-table
-						thead
-							tr
-								th Name
-								th Payload
-								th Description
-						tbody
-							tr
-								td click-point
-								td (item: any, index: number)
-								td Triggered when a data point is clicked
-							tr
-								td hover-point
-								td (item: any, index: number)
-								td Triggered when hovering over a data point
-							tr
-								td zoom-change
-								td (scale: number)
-								td Emitted on chart zoom
-							tr
-								td pan-change
-								td (offset: { x: number, y: number })
-								td Emitted on chart pan
-
-				KPanel
-					template(#header) Slots
-					table.api-table
-						thead
-							tr
-								th Name
-								th Props
-								th Description
-						tbody
-							tr
-								td tooltip
-								td { item, index }
-								td Custom template for the data point tooltip
+	KTabItem(title="API Reference")
+					KGrid(direction="column")
+						KPanel
+							template(#header) Attributes
+							p.api-description Configure the KLineChart component using these attributes.
+							table.api-table
+								thead
+									tr
+										th Name
+										th Type
+										th Default
+										th Description
+								tbody
+									tr
+										td dataProvider
+										td ADataProvider
+										td -
+										td Required. Provides chart dataset
+									tr
+										td xField
+										td string
+										td 'x'
+										td Data property for the X-axis
+									tr
+										td yField
+										td string
+										td 'y'
+										td Data property for the Y-axis
+									tr
+										td seriesField
+										td string
+										td 'series'
+										td Data property to group lines/series
+									tr
+										td animated
+										td boolean
+										td true
+										td Animates chart on load or data change
+									tr
+										td zoomable
+										td boolean
+										td true
+										td Allows Ctrl+Scroll zooming
+									tr
+										td maxZoom
+										td number
+										td 10
+										td Max zoom scale
+									tr
+										td colors
+										td string[]
+										td (palette)
+										td Array of series colors
+									tr
+										td backgroundColor
+										td string
+										td '#ffffff'
+										td Chart canvas background color
+									tr
+										td showLegend
+										td boolean
+										td true
+										td Shows series legend
+									tr
+										td xAxisTitle
+										td string
+										td ''
+										td Title label for X axis
+									tr
+										td yAxisTitle
+										td string
+										td ''
+										td Title label for Y axis
+		
+						KPanel
+							template(#header) Events
+							table.api-table
+								thead
+									tr
+										th Name
+										th Payload
+										th Description
+								tbody
+									tr
+										td click-point
+										td (item: any, index: number)
+										td Triggered when a data point is clicked
+									tr
+										td hover-point
+										td (item: any, index: number)
+										td Triggered when hovering over a data point
+									tr
+										td zoom-change
+										td (scale: number)
+										td Emitted on chart zoom
+									tr
+										td pan-change
+										td (offset: { x: number, y: number })
+										td Emitted on chart pan
+		
+						KPanel
+							template(#header) Slots
+							table.api-table
+								thead
+									tr
+										th Name
+										th Props
+										th Description
+								tbody
+									tr
+										td tooltip
+										td { item, index }
+										td Custom template for the data point tooltip
 </template>
 
 <script lang="ts" setup>

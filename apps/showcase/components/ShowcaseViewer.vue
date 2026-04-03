@@ -7,40 +7,16 @@
 		KTabItem(title="Code Usage")
 			.code-content
 				slot(name="code")
-		KTabItem(title="API")
-			.api-content
-				slot(name="api")
 </template>
 
 <script setup lang="ts">
 </script>
 
-<style lang="scss">
-.api-table {
-	width: 100%;
-	border-collapse: collapse;
-	th, td {
-		padding: 0.75rem;
-		border-bottom: 1px solid var(--k-color-gray-200, #eee);
-		text-align: left;
-	}
-	th {
-		font-weight: bold;
-		background-color: var(--k-color-gray-100, #f5f5f5);
-	}
-}
-
-.api-description {
-	margin-bottom: 1rem;
-	color: var(--k-color-gray-600);
-}
-</style>
-
 <style lang="scss" scoped>
 .showcase-viewer {
 	margin-bottom: 2rem;
 	
-	.showcase-content, .api-content {
+	.showcase-content {
 		padding: 1rem;
 	}
 	

@@ -2,54 +2,56 @@
 h1 Tree
 p.api-description Use the KTree component to display hierarchical data in a collapsible tree structure.
 
-ShowcaseViewer
-	template(#showcase)
-		KGrid(direction="column")
-			//- Example 1: Client-side Tree
-			KPanel
-				template(#header) Client-side Tree (CTreeClientDataProvider)
-				p.description Simple collapsible tree with client-side data.
-				KTree(
-					:dataProvider="_cTreeClientProvider"
-					labelField="name"
-				)
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KGrid(direction="column")
+					//- Example 1: Client-side Tree
+					KPanel
+						template(#header) Client-side Tree (CTreeClientDataProvider)
+						p.description Simple collapsible tree with client-side data.
+						KTree(
+							:dataProvider="_cTreeClientProvider"
+							labelField="name"
+						)
 
-			//- Example 2: Server-side Tree
-			KPanel
-				template(#header) Server-side Tree (CAPITreeServerDataProvider)
-				p.description Tree that fetches children on expand from server.
-				KTree(
-					:dataProvider="_apiTreeServerProvider"
-					labelField="name"
-				)
-					template(#item="{ node, data }")
-						.custom-node
-							KIcon(v-if="data.type === 'folder'" iconname="folder" width="16" height="16")
-							KIcon(v-else-if="data.type === 'file'" iconname="file" width="16" height="16")
-							span.node-text {{ data.name }} 
-							small.node-id (ID: {{ node.id }})
+					//- Example 2: Server-side Tree
+					KPanel
+						template(#header) Server-side Tree (CAPITreeServerDataProvider)
+						p.description Tree that fetches children on expand from server.
+						KTree(
+							:dataProvider="_apiTreeServerProvider"
+							labelField="name"
+						)
+							template(#item="{ node, data }")
+								.custom-node
+									KIcon(v-if="data.type === 'folder'" iconname="folder" width="16" height="16")
+									KIcon(v-else-if="data.type === 'file'" iconname="file" width="16" height="16")
+									span.node-text {{ data.name }} 
+									small.node-id (ID: {{ node.id }})
 
-			//- Example 3: Selectable Tree
-			KPanel
-				template(#header) Selectable Tree (Selectable Mode)
-				p.description Tree with selection enabled (checkboxes).
-				KTree(
-					:dataProvider="_cTreeClientProvider"
-					labelField="name"
-					:selectable="true"
-					:isNodeSelected="isNodeSelected"
-					@select="toggleSelection"
-				)
-	template(#code)
-		CodeBlock
-			pre.
-				// 1. Setup Data Provider
-				const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
-				treeProvider.setData([...data])
-				
-				// 2. Use Component
-				KTree(:dataProvider="treeProvider" labelField="name")
-	template(#api)
+					//- Example 3: Selectable Tree
+					KPanel
+						template(#header) Selectable Tree (Selectable Mode)
+						p.description Tree with selection enabled (checkboxes).
+						KTree(
+							:dataProvider="_cTreeClientProvider"
+							labelField="name"
+							:selectable="true"
+							:isNodeSelected="isNodeSelected"
+							@select="toggleSelection"
+						)
+			template(#code)
+				CodeBlock
+					pre.
+						// 1. Setup Data Provider
+						const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setData([...data])
+
+						// 2. Use Component
+						KTree(:dataProvider="treeProvider" labelField="name")
+	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
 				template(#header) Attributes
@@ -67,7 +69,7 @@ ShowcaseViewer
 							td 
 								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
 							td -
-							td Required. The provider that supplies the hierarchal data
+							td Required. The provider that supplies the hierarchical data
 						tr
 							td labelField
 							td string
@@ -87,7 +89,7 @@ ShowcaseViewer
 							td selectable
 							td boolean
 							td false
-							td Enables row selection (checkboxes)
+							td Enables node selection (checkboxes)
 						tr
 							td multiSelect
 							td boolean
@@ -98,6 +100,38 @@ ShowcaseViewer
 							td string
 							td ''
 							td Text to filter/search nodes
+						tr
+							td isNodeSelected
+							td (node: any) => boolean
+							td () => false
+							td Custom predicate to determine if a node should appear selected
+			KPanel
+				template(#header) Slots
+				p.api-description Customize the content of tree nodes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td item
+							td Custom render slot for nodes (Props: node, data)
+						tr
+							td default
+							td Fallback slot for node content (Props: node, data)
+			KPanel
+				template(#header) Events
+				p.api-description Listen to node interactions.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td @select
+							td Fired when a node or its checkbox is clicked (Payload: row)
 </template>
 
 <script lang="ts" setup>
