@@ -8,15 +8,15 @@ ShowcaseViewer
 			template(#header) CApplicationCache Example
 			p Application Cache is ideal for storing data generated during SSR that needs to be shared across multiple requests in the server environment.
 	template(#code)
-		pre
-			code
-				| import { CApplicationCache } from '@katlux/providers/cache'
-				| 
-				| const appCache = CApplicationCache.getInstance()
-				| 
-				| // Only runs in the server environment
-				| await appCache.set('server-key', { config: true }, 3600000)
-				| const data = await appCache.get('server-key')
+		CodeBlock
+			pre.
+				import { CApplicationCache } from '@katlux/providers/cache'
+				
+				const appCache = CApplicationCache.getInstance()
+				
+				// Only runs in the server environment
+				await appCache.set('server-key', { config: true }, 3600000)
+				const data = await appCache.get('server-key')
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -69,7 +69,7 @@ ShowcaseViewer
 						tr
 							td getKeyList
 							td nuxtApp?: any
-							td Promise&lt;Array&lt;string&gt;&gt;
+							td Promise<Array&lt;string&gt;>
 							td Returns a list of all active cache keys
 						tr
 							td getRemainingTime

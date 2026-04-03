@@ -12,40 +12,40 @@ ShowcaseViewer
 				| Inherited by 
 				NuxtLink(to="/providers/data/flat-api-server-side") Flat API ServerSide DataProvider
 	template(#code)
-		pre
-			code
-				| import { CFlatServerDataProvider } from '@katlux/providers/data'
-				| import { RequestProvider } from '@katlux/providers/request'
-				| 
-				| const requestProvider = new RequestProvider()
-				| 
-				| // Extend to build custom Server APIs
-				| class CustomServerProvider extends CFlatServerDataProvider {
-				|     async refreshData() {
-				|         this.loading.value = true
-				|         try {
-				|             // Construct strict URL queries from internal state
-				|             // Outgoing format constructed: ?pageNumber=1&pageSize=10&sortList=[...]
-				|             const query = new URLSearchParams({
-				|                 pageNumber: String(this.page.value),
-				|                 pageSize: String(this.pageSize.value),
-				|                 sortList: JSON.stringify(this.sortList.value)
-				|             })
-				|             
-				|             const result = await requestProvider.registerRequest(`/api/my-data?${query}`)
-				|             
-				|             // Reconcile response correctly
-				|             // Expected HTTP JSON response format arriving: { rows: Array&lt;any&gt;, rowCount: number }
-				|             this.setData(result.rows)
-				|             this.totalRecords.value = result.rowCount
-				|         } finally {
-				|             this.loading.value = false
-				|         }
-				|     }
-				| }
-				| 
-				| const provider = new CustomServerProvider()
-				| await provider.refreshData()
+		CodeBlock
+			pre.
+				import { CFlatServerDataProvider } from '@katlux/providers/data'
+				import { RequestProvider } from '@katlux/providers/request'
+				
+				const requestProvider = new RequestProvider()
+				
+				// Extend to build custom Server APIs
+				class CustomServerProvider extends CFlatServerDataProvider {
+				    async refreshData() {
+				        this.loading.value = true
+				        try {
+				            // Construct strict URL queries from internal state
+				            // Outgoing format constructed: ?pageNumber=1&pageSize=10&sortList=[...]
+				            const query = new URLSearchParams({
+				                pageNumber: String(this.page.value),
+				                pageSize: String(this.pageSize.value),
+				                sortList: JSON.stringify(this.sortList.value)
+				            })
+				            
+				            const result = await requestProvider.registerRequest(`/api/my-data?${query}`)
+				            
+				            // Reconcile response correctly
+				            // Expected HTTP JSON response format arriving: { rows: Array&lt;any&gt;, rowCount: number }
+				            this.setData(result.rows)
+				            this.totalRecords.value = result.rowCount
+				        } finally {
+				            this.loading.value = false
+				        }
+				    }
+				}
+				
+				const provider = new CustomServerProvider()
+				await provider.refreshData()
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -98,7 +98,7 @@ ShowcaseViewer
 							td Total records reported by the server
 						tr
 							td refreshData
-							td () =&gt; Promise&lt;void&gt;
+							td () => Promise&lt;void&gt;
 							td Virtual method to trigger server re-fetch
 </template>
 

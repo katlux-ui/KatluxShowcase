@@ -25,13 +25,13 @@ ShowcaseViewer
 				KSlider(v-model:value="slider4Value" disabled)
 				.values Disabled
 	template(#code)
-		pre
-			code
-				| // Basic usage
-				| KSlider(v-model:value="myValue")
-				| 
-				| // With configuration
-				| KSlider(v-model:value="myValue" :min="0" :max="10" :step="0.5")
+		CodeBlock
+			pre.
+				// Basic usage
+				KSlider(v-model:value="myValue")
+				
+				// With configuration
+				KSlider(v-model:value="myValue" :min="0" :max="10" :step="0.5")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

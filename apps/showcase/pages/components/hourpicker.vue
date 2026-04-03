@@ -41,13 +41,13 @@ ShowcaseViewer
 				template(#header) Disabled State
 				KHourPicker(v-model="_time5" disabled placeholder="Disabled picker")
 	template(#code)
-		pre
-			code
-				| // Default
-				| KHourPicker(v-model="time" placeholder="Select time")
-				| 
-				| // Custom usage
-				| KHourPicker(v-model="time" :step="15" format="hh:mm A" startHour="09:00" endHour="18:00")
+		CodeBlock
+			pre.
+				// Default
+				KHourPicker(v-model="time" placeholder="Select time")
+				
+				// Custom usage
+				KHourPicker(v-model="time" :step="15" format="hh:mm A" startHour="09:00" endHour="18:00")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

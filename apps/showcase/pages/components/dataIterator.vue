@@ -21,19 +21,19 @@ ShowcaseViewer
 										KButton(size="small" @click="editRecord(row)") Edit
 										KButton(size="small" type="danger" @click="deleteRecord(row)") Delete
 	template(#code)
-		pre(v-pre)
-			code
-				| // 1. Setup Data Provider
-				| const dataProvider = new CAPIFlatServerDataProvider({ pageSize: 10 })
-				| dataProvider.setAPIUrl('/api/exampleDataList')
-				| 
-				| // 2. Use Component
-				| KDataIterator(:dataProvider="dataProvider")
-				|   template(#row="{ row }")
-				|     //- Your custom card layout for each element
-				|     .my-card
-				|       h2 {{ row.title }}
-				|       p {{ row.description }}
+		CodeBlock
+			pre.
+				// 1. Setup Data Provider
+				const dataProvider = new CAPIFlatServerDataProvider({ pageSize: 10 })
+				dataProvider.setAPIUrl('/api/exampleDataList')
+
+				// 2. Use Component
+				KDataIterator(:dataProvider="dataProvider")
+				  template(#row="{ row }")
+				    //- Your custom card layout for each element
+				    .my-card
+				      h2 {{ row.title }}
+				      p {{ row.description }}
 	template(#api)
 		KGrid(direction="column")
 			KPanel

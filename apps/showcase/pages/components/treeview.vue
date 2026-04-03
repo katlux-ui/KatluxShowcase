@@ -114,25 +114,25 @@
 						:rowActions="_rowActions3"
 					)
 		template(#code)
-			pre
-				code
-					| // 1. Set up columns
-					| const columns = [
-					|   { field: 'type', header: 'Type', width: '80px' },
-					|   { field: 'name', header: 'Name', width: '300px' },
-					|   { field: 'size', header: 'Size', width: '100px' },
-					| ]
-					| 
-					| // 2. Configure Tree Provider
-					| const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
-					| treeProvider.setData([...])
-					| 
-					| // 3. Use Component
-					| KTreeView(
-					|   :dataProvider="treeProvider"
-					|   :columns="columns"
-					|   :treeColumnIndex="1"
-					| )
+			CodeBlock
+				pre.
+					// 1. Set up columns
+					const columns = [
+					  { field: 'type', header: 'Type', width: '80px' },
+					  { field: 'name', header: 'Name', width: '300px' },
+					  { field: 'size', header: 'Size', width: '100px' },
+					]
+					
+					// 2. Configure Tree Provider
+					const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+					treeProvider.setData([...])
+					
+					// 3. Use Component
+					KTreeView(
+					  :dataProvider="treeProvider"
+					  :columns="columns"
+					  :treeColumnIndex="1"
+					)
 		template(#api)
 			KGrid(direction="column")
 				KPanel

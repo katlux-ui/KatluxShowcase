@@ -30,15 +30,15 @@ ShowcaseViewer
 					p Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
 
 	template(#code)
-		pre
-			code
-				| KAccordion
-				|   KAccordionItem(title="Section 1" :isOpen="true")
-				|     p This is the first accordion section content.
-				|   KAccordionItem(title="Section 2")
-				|     p This is the second accordion section.
-				|   KAccordionItem(title="Section 3")
-				|     KButton(type="primary") Action Button
+		CodeBlock
+			pre.
+				KAccordion
+				  KAccordionItem(title="Section 1" :isOpen="true")
+				    p This is the first accordion section content.
+				  KAccordionItem(title="Section 2")
+				    p This is the second accordion section.
+				  KAccordionItem(title="Section 3")
+				    KButton(type="primary") Action Button
 
 	template(#api)
 		KGrid(direction="column")

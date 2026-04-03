@@ -14,52 +14,52 @@ ShowcaseViewer
 				b Uses: 
 				NuxtLink(to="/providers/request/request-provider") RequestProvider
 	template(#code)
-		pre
-			code
-				| // --- Client Side (Vue) ---
-				| import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
-				| 
-				| const provider = new CAPIFlatServerDataProvider({
-				|     cacheStrategy: 'Memory',
-				|     cacheLifetime: 30000
-				| })
-				| 
-				| await provider.setAPIUrl('/api/v1/users/search')
-				| // Automatically initiates: GET /api/v1/users/search?pageNumber=1&pageSize=10
-				| 
-				| // Sending data to the server
-				| await provider.create({ name: 'John Smith', role: 'Admin' })
-				| 
-				| // --- Server Side (Nuxt Nitro) ---
-				| // server/api/v1/users/search.get.ts
-				| export default defineEventHandler(async (event) => {
-				|     const query = getQuery(event)
-				|     
-				|     // API ServerSide automatically sends these serialized variables as URL Strings:
-				|     // Format arriving: ?pageNumber=1&pageSize=10&sortList=[{"field":"id","direction":"asc"}]&filter={"active":true, "field":...}
-				|     const pageNumber = parseInt(query.pageNumber as string) || 1
-				|     const pageSize = parseInt(query.pageSize as string) || 10
-				|     const sortList = query.sortList ? JSON.parse(query.sortList as string) : []
-				|     const filter = query.filter ? JSON.parse(query.filter as string) : null
-				|     
-				|     // Apply query mapping directly to your Database / ORM layer
-				|     const { rows, count } = await fetchDatabaseUsers(pageNumber, pageSize, sortList, filter)
-				|     
-				|     // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
-				|     return {
-				|         rows: rows,
-				|         rowCount: count
-				|     }
-				| })
-				| 
-				| // server/api/v1/users/search.post.ts
-				| export default defineEventHandler(async (event) => {
-				|     // Capturing client `create` payload exactly as constructed
-				|     const payload = await readBody(event) // Format: { name: 'John Smith', role: 'Admin' }
-				|     const result = await insertDatabaseUser(payload)
-				|     // Expected returning structure format: { id: 2, name: 'John Smith', role: 'Admin' }
-				|     return result
-				| })
+		CodeBlock
+			pre.
+				// --- Client Side (Vue) ---
+				import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
+				
+				const provider = new CAPIFlatServerDataProvider({
+				    cacheStrategy: 'Memory',
+				    cacheLifetime: 30000
+				})
+				
+				await provider.setAPIUrl('/api/v1/users/search')
+				// Automatically initiates: GET /api/v1/users/search?pageNumber=1&pageSize=10
+				
+				// Sending data to the server
+				await provider.create({ name: 'John Smith', role: 'Admin' })
+				
+				// --- Server Side (Nuxt Nitro) ---
+				// server/api/v1/users/search.get.ts
+				export default defineEventHandler(async (event) => {
+				    const query = getQuery(event)
+				    
+				    // API ServerSide automatically sends these serialized variables as URL Strings:
+				    // Format arriving: ?pageNumber=1&pageSize=10&sortList=[{"field":"id","direction":"asc"}]&filter={"active":true, "field":...}
+				    const pageNumber = parseInt(query.pageNumber as string) || 1
+				    const pageSize = parseInt(query.pageSize as string) || 10
+				    const sortList = query.sortList ? JSON.parse(query.sortList as string) : []
+				    const filter = query.filter ? JSON.parse(query.filter as string) : null
+				    
+				    // Apply query mapping directly to your Database / ORM layer
+				    const { rows, count } = await fetchDatabaseUsers(pageNumber, pageSize, sortList, filter)
+				    
+				    // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
+				    return {
+				        rows: rows,
+				        rowCount: count
+				    }
+				})
+				
+				// server/api/v1/users/search.post.ts
+				export default defineEventHandler(async (event) => {
+				    // Capturing client `create` payload exactly as constructed
+				    const payload = await readBody(event) // Format: { name: 'John Smith', role: 'Admin' }
+				    const result = await insertDatabaseUser(payload)
+				    // Expected returning structure format: { id: 2, name: 'John Smith', role: 'Admin' }
+				    return result
+				})
 	template(#api)
 		KGrid(direction="column")
 			KPanel

@@ -29,19 +29,19 @@ ShowcaseViewer
 						div(v-else)
 							div(v-for="item in selectedNode" :key="item.id") {{ item.name }}
 	template(#code)
-		pre
-			code
-				| // 1. Setup Tree Data Provider
-				| const provider = new CAPITreeClientDataProvider()
-				| provider.setData([...])
-				| 
-				| // 2. Use Component
-				| KTreePicker(
-				|   v-model="selected"
-				|   :dataProvider="provider"
-				|   labelField="name"
-				|   placeholder="Select..."
-				| )
+		CodeBlock
+			pre.
+				// 1. Setup Tree Data Provider
+				const provider = new CAPITreeClientDataProvider()
+				provider.setData([...])
+				
+				// 2. Use Component
+				KTreePicker(
+				  v-model="selected"
+				  :dataProvider="provider"
+				  labelField="name"
+				  placeholder="Select..."
+				)
 	template(#api)
 		KGrid(direction="column")
 			KPanel

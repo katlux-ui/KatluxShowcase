@@ -32,26 +32,26 @@
 					)
 
 		template(#code)
-			pre(v-pre)
-				code
-					| // 1. Setup Data Provider
-					| const clientProvider = new CFlatClientDataProvider()
-					| clientProvider.setData([
-					|   { x: 12, y: 34, size: 5, series: 'Alpha', label: 'Point A' },
-					|   { x: 45, y: 78, size: 10, series: 'Beta', label: 'Point B' }
-					| ])
-					| 
-					| // 2. Component Usage
-					| KScatterChart(
-					|   :data-provider="clientProvider"
-					|   x-field="x"
-					|   y-field="y"
-					|   series-field="series"
-					|   size-field="size"
-					|   label-field="label"
-					|   :animated="true"
-					|   @click-point="onPointClick"
-					| )
+			CodeBlock
+				pre.
+					  // 1. Setup Data Provider
+					  const clientProvider = new CFlatClientDataProvider()
+					  clientProvider.setData([
+					    { x: 12, y: 34, size: 5, series: 'Alpha', label: 'Point A' },
+					    { x: 45, y: 78, size: 10, series: 'Beta', label: 'Point B' }
+					  ])
+					  
+					  // 2. Component Usage
+					  KScatterChart(
+					    :data-provider="clientProvider"
+					    x-field="x"
+					    y-field="y"
+					    series-field="series"
+					    size-field="size"
+					    label-field="label"
+					    :animated="true"
+					    @click-point="onPointClick"
+					  )
 
 		template(#api)
 			KGrid(direction="column")

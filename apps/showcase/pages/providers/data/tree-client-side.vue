@@ -12,29 +12,29 @@ ShowcaseViewer
 				| Inherited by 
 				NuxtLink(to="/providers/data/tree-api-client-side") Tree API ClientSide DataProvider
 	template(#code)
-		pre
-			code
-				| import { CTreeClientDataProvider } from '@katlux/providers/data'
-				| import { RequestProvider } from '@katlux/providers/request'
-				| 
-				| const requestProvider = new RequestProvider()
-				| const provider = new CTreeClientDataProvider()
-				| 
-				| // Manual Data Fetching Integration
-				| async function loadTreeData() {
-				|     provider.loading.value = true
-				|     try {
-				|         // RequestProvider handles caching and deduping automatically
-				|         const result = await requestProvider.registerRequest('/api/taxonomy')
-				|         // Expected HTTP JSON response format arriving: Array of node objects
-				|         // Example: [{ id: 1, name: 'Root', parentId: null }, { id: 2, name: 'Leaf', parentId: 1 }]
-				|         provider.setData(result)
-				|     } finally {
-				|         provider.loading.value = false
-				|     }
-				| }
-				| 
-				| await loadTreeData()
+		CodeBlock
+			pre.
+				import { CTreeClientDataProvider } from '@katlux/providers/data'
+				import { RequestProvider } from '@katlux/providers/request'
+				
+				const requestProvider = new RequestProvider()
+				const provider = new CTreeClientDataProvider()
+				
+				// Manual Data Fetching Integration
+				async function loadTreeData() {
+				    provider.loading.value = true
+				    try {
+				        // RequestProvider handles caching and deduping automatically
+				        const result = await requestProvider.registerRequest('/api/taxonomy')
+				        // Expected HTTP JSON response format arriving: Array of node objects
+				        // Example: [{ id: 1, name: 'Root', parentId: null }, { id: 2, name: 'Leaf', parentId: 1 }]
+				        provider.setData(result)
+				    } finally {
+				        provider.loading.value = false
+				    }
+				}
+				
+				await loadTreeData()
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -79,11 +79,11 @@ ShowcaseViewer
 							td Contains the internal reactive state of the root nodes
 						tr
 							td setData
-							td (data: any[]) =&gt; void
+							td (data: any[]) => void
 							td Replaces the local array of tree nodes
 						tr
 							td refreshData
-							td (options?) =&gt; Promise&lt;void&gt;
+							td (options?) => Promise&lt;void&gt;
 							td Virtual method to refresh data
 </template>
 

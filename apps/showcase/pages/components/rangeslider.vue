@@ -25,9 +25,9 @@ ShowcaseViewer
 				KRangeSlider(v-model:minValue="range4Min" v-model:maxValue="range4Max" disabled)
 				.values Disabled
 	template(#code)
-		pre
-			code
-				| KRangeSlider(v-model:minValue="minVal" v-model:maxValue="maxVal" :min="0" :max="100" :step="5")
+		CodeBlock
+			pre.
+				KRangeSlider(v-model:minValue="minVal" v-model:maxValue="maxVal" :min="0" :max="100" :step="5")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

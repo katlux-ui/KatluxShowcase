@@ -33,9 +33,9 @@ ShowcaseViewer
 					strong Selected: 
 					span {{ _time4 || 'None' }}
 	template(#code)
-		pre
-			code
-				| KHourSelect(v-model="time" :step="15" format="hh:mm A" startHour="09:00" endHour="17:00")
+		CodeBlock
+			pre.
+				KHourSelect(v-model="time" :step="15" format="hh:mm A" startHour="09:00" endHour="17:00")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

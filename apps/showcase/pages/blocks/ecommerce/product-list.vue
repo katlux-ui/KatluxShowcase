@@ -46,26 +46,26 @@
 									KButton(color="success" @click="buy(item)") Buy Now
 
 		template(#code)
-			pre(v-pre)
-				code
-					| // 1. Setup Data Provider
-					| const productDP = new CFlatClientDataProvider({ pageSize: 5, currentPage: 1 })
-					| productDP.setData(productsData)
-					| 
-					| // 2. Default List Component
-					| KProductList(
-					|   :data-provider="productDP"
-					|   layout="grid"
-					|   grid-columns="3"
-					|   :row-actions="myRowActions"
-					| )
-					| 
-					| // 3. With Custom Slot Element
-					| KProductList(:data-provider="productDP" layout="list")
-					|   template(#default="{ item }")
-					|     .my-card
-					|       h2 {{ item.title }}
-					|       p {{ item.price }}
+			CodeBlock
+				pre.
+					  // 1. Setup Data Provider
+					  const productDP = new CFlatClientDataProvider({ pageSize: 5, currentPage: 1 })
+					  productDP.setData(productsData)
+					  
+					  // 2. Default List Component
+					  KProductList(
+					    :data-provider="productDP"
+					    layout="grid"
+					    grid-columns="3"
+					    :row-actions="myRowActions"
+					  )
+					  
+					  // 3. With Custom Slot Element
+					  KProductList(:data-provider="productDP" layout="list")
+					    template(#default="{ item }")
+					      .my-card
+					        h2 {{ item.title }}
+					        p {{ item.price }}
 
 		template(#api)
 			KGrid(direction="column")

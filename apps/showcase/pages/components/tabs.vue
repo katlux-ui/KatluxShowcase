@@ -17,13 +17,13 @@ ShowcaseViewer
 				p This is an advanced section.
 				KButton(type="danger") Delete Account
 	template(#code)
-		pre
-			code
-				| KTabs
-				|   KTabItem(title="Profile" :isOpen="true")
-				|     p Profile content
-				|   KTabItem(title="Settings")
-				|     p Settings content
+		CodeBlock
+			pre.
+				KTabs
+				  KTabItem(title="Profile" :isOpen="true")
+				    p Profile content
+				  KTabItem(title="Settings")
+				    p Settings content
 	template(#api)
 		KGrid(direction="column")
 			KPanel

@@ -10,10 +10,10 @@ ShowcaseViewer
 				KCheckbox(v-model="checkbox1Checked") Checkbox1({{checkbox1Checked}})
 				KCheckbox(disabled) Checkbox1
 	template(#code)
-		pre
-			code
-				| KCheckbox(v-model="checkbox1Checked") Checkbox1
-				| KCheckbox(disabled) Checkbox disabled
+		CodeBlock
+			pre.
+				KCheckbox(v-model="checkbox1Checked") Checkbox1
+				KCheckbox(disabled) Checkbox disabled
 	template(#api)
 		KGrid(direction="column")
 			KPanel

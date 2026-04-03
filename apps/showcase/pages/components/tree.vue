@@ -41,14 +41,14 @@ ShowcaseViewer
 					@select="toggleSelection"
 				)
 	template(#code)
-		pre
-			code
-				| // 1. Setup Data Provider
-				| const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
-				| treeProvider.setData([...data])
-				| 
-				| // 2. Use Component
-				| KTree(:dataProvider="treeProvider" labelField="name")
+		CodeBlock
+			pre.
+				// 1. Setup Data Provider
+				const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+				treeProvider.setData([...data])
+				
+				// 2. Use Component
+				KTree(:dataProvider="treeProvider" labelField="name")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

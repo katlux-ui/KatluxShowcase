@@ -12,39 +12,39 @@ ShowcaseViewer
 				| Inherited by 
 				NuxtLink(to="/providers/data/tree-api-server-side") Tree API ServerSide DataProvider
 	template(#code)
-		pre
-			code
-				| import { CTreeServerDataProvider } from '@katlux/providers/data'
-				| import { RequestProvider } from '@katlux/providers/request'
-				| 
-				| const requestProvider = new RequestProvider()
-				| 
-				| // Extend to build custom Server Tree APIs
-				| class CustomServerTreeProvider extends CTreeServerDataProvider {
-				|     async refreshData() {
-				|         this.loading.value = true
-				|         try {
-				|             // Add taxonomy queries
-				|             // Outgoing format constructed: ?sortList=[...]&expandedNodes=[1,5,6]
-				|             const query = new URLSearchParams({
-				|                 sortList: JSON.stringify(this.sortList.value),
-				|                 expandedNodes: JSON.stringify(Array.from(this.expandedNodes.value))
-				|             })
-				|             
-				|             const result = await requestProvider.registerRequest(`/api/taxonomy?${query}`)
-				|             
-				|             // Reconcile response
-				|             // Expected HTTP JSON response format arriving: { rows: Array&lt;any&gt;, rowCount: number }
-				|             this.setData(result.rows)
-				|             this.totalRecords.value = result.rowCount
-				|         } finally {
-				|             this.loading.value = false
-				|         }
-				|     }
-				| }
-				| 
-				| const provider = new CustomServerTreeProvider()
-				| await provider.refreshData()
+		CodeBlock
+			pre.
+				import { CTreeServerDataProvider } from '@katlux/providers/data'
+				import { RequestProvider } from '@katlux/providers/request'
+				
+				const requestProvider = new RequestProvider()
+				
+				// Extend to build custom Server Tree APIs
+				class CustomServerTreeProvider extends CTreeServerDataProvider {
+				    async refreshData() {
+				        this.loading.value = true
+				        try {
+				            // Add taxonomy queries
+				            // Outgoing format constructed: ?sortList=[...]&expandedNodes=[1,5,6]
+				            const query = new URLSearchParams({
+				                sortList: JSON.stringify(this.sortList.value),
+				                expandedNodes: JSON.stringify(Array.from(this.expandedNodes.value))
+				            })
+				            
+				            const result = await requestProvider.registerRequest(`/api/taxonomy?${query}`)
+				            
+				            // Reconcile response
+				            // Expected HTTP JSON response format arriving: { rows: Array&lt;any&gt;, rowCount: number }
+				            this.setData(result.rows)
+				            this.totalRecords.value = result.rowCount
+				        } finally {
+				            this.loading.value = false
+				        }
+				    }
+				}
+				
+				const provider = new CustomServerTreeProvider()
+				await provider.refreshData()
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -90,7 +90,7 @@ ShowcaseViewer
 							td The current server-side sort configuration
 						tr
 							td refreshData
-							td () =&gt; Promise&lt;void&gt;
+							td () => Promise&lt;void&gt;
 							td Virtual method to trigger tree re-fetch
 </template>
 

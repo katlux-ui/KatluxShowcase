@@ -75,16 +75,16 @@ ShowcaseViewer
 					span.label Raw value:
 					span.value {{ _mixed }}
 	template(#code)
-		pre
-			code
-				| // Phone formatting
-				| KMaskTextbox(v-model="phone" mask="(999) 999-9999" placeholder="Phone number" showClear)
-				| 
-				| // Date formatting
-				| KMaskTextbox(v-model="date" mask="DD/MM/YYYY" placeholder="DD/MM/YYYY")
-				| 
-				| // Credit Card
-				| KMaskTextbox(v-model="creditCard" mask="9999 9999 9999 9999" placeholder="Credit Card")
+		CodeBlock
+			pre.
+				// Phone formatting
+				KMaskTextbox(v-model="phone" mask="(999) 999-9999" placeholder="Phone number" showClear)
+				
+				// Date formatting
+				KMaskTextbox(v-model="date" mask="DD/MM/YYYY" placeholder="DD/MM/YYYY")
+				
+				// Credit Card
+				KMaskTextbox(v-model="creditCard" mask="9999 9999 9999 9999" placeholder="Credit Card")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

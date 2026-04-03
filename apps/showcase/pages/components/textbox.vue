@@ -15,13 +15,13 @@ ShowcaseViewer
 				KTextbox(v-model="text2" placeholder="Has a clear button" showClear)
 				.values Value: {{ text2 }}
 	template(#code)
-		pre
-			code
-				| // Basic usage
-				| KTextbox(v-model="text" placeholder="Enter name")
-				| 
-				| // With clear icon
-				| KTextbox(v-model="text" showClear)
+		CodeBlock
+			pre.
+				// Basic usage
+				KTextbox(v-model="text" placeholder="Enter name")
+				
+				// With clear icon
+				KTextbox(v-model="text" showClear)
 	template(#api)
 		KGrid(direction="column")
 			KPanel

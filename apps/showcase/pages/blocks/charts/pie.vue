@@ -32,24 +32,24 @@
 					p(v-if="lastClicked" style="margin-top: 1rem; color: var(--color-primary, #6366f1)") Last clicked: {{ lastClicked }}
 
 		template(#code)
-			pre(v-pre)
-				code
-					| // 1. Setup Data Provider
-					| const clientProvider = new CFlatClientDataProvider()
-					| clientProvider.setData([
-					|   { category: 'Chrome', value: 65 },
-					|   { category: 'Safari', value: 19 }
-					| ])
-					| 
-					| // 2. Component Usage
-					| KPieChart(
-					|   :data-provider="clientProvider"
-					|   label-field="category"
-					|   value-field="value"
-					|   :donut="true"
-					|   :animated="true"
-					|   @click-point="onSliceClick"
-					| )
+			CodeBlock
+				pre.
+					  // 1. Setup Data Provider
+					  const clientProvider = new CFlatClientDataProvider()
+					  clientProvider.setData([
+					    { category: 'Chrome', value: 65 },
+					    { category: 'Safari', value: 19 }
+					  ])
+					  
+					  // 2. Component Usage
+					  KPieChart(
+					    :data-provider="clientProvider"
+					    label-field="category"
+					    value-field="value"
+					    :donut="true"
+					    :animated="true"
+					    @click-point="onSliceClick"
+					  )
 
 		template(#api)
 			KGrid(direction="column")

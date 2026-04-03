@@ -8,15 +8,15 @@ ShowcaseViewer
 			template(#header) CLocalStorageCache Example
 			p Data stored in LocalStorage persists across browser sessions. Be mindful of the 5MB domain limit.
 	template(#code)
-		pre
-			code
-				| import { CLocalStorageCache } from '@katlux/providers/cache'
-				| 
-				| const lsCache = CLocalStorageCache.getInstance()
-				| 
-				| // Only runs in the browser environment
-				| await lsCache.set('user-settings', { theme: 'dark' }, 31536000000) // 1 year
-				| const data = await lsCache.get('user-settings')
+		CodeBlock
+			pre.
+				import { CLocalStorageCache } from '@katlux/providers/cache'
+				
+				const lsCache = CLocalStorageCache.getInstance()
+				
+				// Only runs in the browser environment
+				await lsCache.set('user-settings', { theme: 'dark' }, 31536000000) // 1 year
+				const data = await lsCache.get('user-settings')
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -69,7 +69,7 @@ ShowcaseViewer
 						tr
 							td getKeyList
 							td nuxtApp?: any
-							td Promise&lt;Array&lt;string&gt;&gt;
+							td Promise<Array&lt;string&gt;>
 							td Returns a list of all active cache keys
 						tr
 							td getRemainingTime

@@ -27,24 +27,24 @@
 					)
 
 		template(#code)
-			pre(v-pre)
-				code
-					| // 1. Setup Data Provider
-					| const clientProvider = new CFlatClientDataProvider()
-					| clientProvider.setData([
-					|   { date: 1, series: 'Revenue', value: 45 },
-					|   { date: 2, series: 'Revenue', value: 65 }
-					| ])
-					| 
-					| // 2. Component Usage
-					| KAreaChart(
-					|   :data-provider="clientProvider"
-					|   x-field="date"
-					|   y-field="value"
-					|   series-field="series"
-					|   :animated="true"
-					|   @click-point="onPointClick"
-					| )
+			CodeBlock
+				pre.
+					  // 1. Setup Data Provider
+					  const clientProvider = new CFlatClientDataProvider()
+					  clientProvider.setData([
+					    { date: 1, series: 'Revenue', value: 45 },
+					    { date: 2, series: 'Revenue', value: 65 }
+					  ])
+					  
+					  // 2. Component Usage
+					  KAreaChart(
+					    :data-provider="clientProvider"
+					    x-field="date"
+					    y-field="value"
+					    series-field="series"
+					    :animated="true"
+					    @click-point="onPointClick"
+					  )
 
 		template(#api)
 			KGrid(direction="column")

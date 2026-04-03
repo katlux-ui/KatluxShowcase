@@ -13,19 +13,19 @@ ShowcaseViewer
 				|  and 
 				NuxtLink(to="/providers/data/api-server-side") API ServerSide DataProvider
 	template(#code)
-		pre
-			code
-				| import { RequestProvider } from '@katlux/providers/request'
-				| 
-				| const requestProvider = new RequestProvider()
-				| requestProvider.setCacheProvider('Memory')
-				| requestProvider.setCacheLifetime(60000)
-				| 
-				| // Registers a request. Automatically deduplicates and caches the result.
-				| const result = await requestProvider.registerRequest('/api/v1/resource', {
-				|     method: 'GET',
-				|     deduplicate: true
-				| })
+		CodeBlock
+			pre.
+				import { RequestProvider } from '@katlux/providers/request'
+				
+				const requestProvider = new RequestProvider()
+				requestProvider.setCacheProvider('Memory')
+				requestProvider.setCacheLifetime(60000)
+				
+				// Registers a request. Automatically deduplicates and caches the result.
+				const result = await requestProvider.registerRequest('/api/v1/resource', {
+				    method: 'GET',
+				    deduplicate: true
+				})
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -87,7 +87,7 @@ ShowcaseViewer
 							td Executes the request. Returns cached data if available, or dedupes the request if already in progress.
 						tr
 							td clearCache
-							td () =&gt; Promise&lt;void&gt;
+							td () => Promise&lt;void&gt;
 							td Promise&lt;void&gt;
 							td Erases the cache entries specific to this RequestProvider instance
 </template>

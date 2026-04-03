@@ -14,48 +14,48 @@ ShowcaseViewer
 				b Uses: 
 				NuxtLink(to="/providers/request/request-provider") RequestProvider
 	template(#code)
-		pre
-			code
-				| // --- Client Side (Vue) ---
-				| import { CAPIFlatClientDataProvider } from '@katlux/providers/data'
-				| 
-				| const provider = new CAPIFlatClientDataProvider({
-				|     cacheStrategy: 'Memory',
-				|     cacheLifetime: 60000,
-				|     refreshOnMutation: true
-				| })
-				| 
-				| await provider.setAPIUrl('/api/v1/users') // Automatically fetches all data
-				| 
-				| // Performs POST /api/v1/users and refreshes list if refreshOnMutation is true
-				| await provider.create({ name: 'Jane Doe' })
-				| 
-				| // --- Server Side (Nuxt Nitro) ---
-				| // server/api/v1/users.get.ts
-				| export default defineEventHandler(async (event) => {
-				|     // ClientSide providers fetch the entire dataset directly
-				|     // Pagination and filtering occurs locally in the browser.
-				|     const allData = await fetchDatabaseUsers()
-				|     
-				|     // Expected structure by the Datatable and Katlux toolkit: { rows: Array&lt;any&gt;, rowCount: number }
-				|     // rows: Must be a flat array of objects, e.g. [{id: 1, name: 'A'}, {id: 2, name: 'B'}]
-				|     return {
-				|         rows: allData,
-				|         rowCount: allData.length
-				|     }
-				| })
-				| 
-				| // server/api/v1/users.post.ts
-				| export default defineEventHandler(async (event) => {
-				|     // Data arrives exactly as sent by the client `provider.create({ name: 'Jane Doe' })`
-				|     const body = await readBody(event) // Format: { name: 'Jane Doe' }
-				|     
-				|     const newUser = await insertDatabaseUser(body)
-				|     
-				|     // Returning the inserted object integrates it back into the local cached DataProvider structure
-				|     // Expected returned format: { id: 1, name: 'Jane Doe' }
-				|     return newUser
-				| })
+		CodeBlock
+			pre.
+				// --- Client Side (Vue) ---
+				import { CAPIFlatClientDataProvider } from '@katlux/providers/data'
+				
+				const provider = new CAPIFlatClientDataProvider({
+				    cacheStrategy: 'Memory',
+				    cacheLifetime: 60000,
+				    refreshOnMutation: true
+				})
+				
+				await provider.setAPIUrl('/api/v1/users') // Automatically fetches all data
+				
+				// Performs POST /api/v1/users and refreshes list if refreshOnMutation is true
+				await provider.create({ name: 'Jane Doe' })
+				
+				// --- Server Side (Nuxt Nitro) ---
+				// server/api/v1/users.get.ts
+				export default defineEventHandler(async (event) => {
+				    // ClientSide providers fetch the entire dataset directly
+				    // Pagination and filtering occurs locally in the browser.
+				    const allData = await fetchDatabaseUsers()
+				    
+				    // Expected structure by the Datatable and Katlux toolkit: { rows: Array&lt;any&gt;, rowCount: number }
+				    // rows: Must be a flat array of objects, e.g. [{id: 1, name: 'A'}, {id: 2, name: 'B'}]
+				    return {
+				        rows: allData,
+				        rowCount: allData.length
+				    }
+				})
+				
+				// server/api/v1/users.post.ts
+				export default defineEventHandler(async (event) => {
+				    // Data arrives exactly as sent by the client `provider.create({ name: 'Jane Doe' })`
+				    const body = await readBody(event) // Format: { name: 'Jane Doe' }
+				    
+				    const newUser = await insertDatabaseUser(body)
+				    
+				    // Returning the inserted object integrates it back into the local cached DataProvider structure
+				    // Expected returned format: { id: 1, name: 'Jane Doe' }
+				    return newUser
+				})
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -98,23 +98,23 @@ ShowcaseViewer
 							td The endpoint used by RequestProvider
 						tr
 							td setAPIUrl
-							td (url: string) =&gt; Promise&lt;void&gt;
+							td (url: string) => Promise&lt;void&gt;
 							td Sets the URL and immediately fetches data, populating allData
 						tr
 							td refreshData
-							td () =&gt; Promise&lt;void&gt;
+							td () => Promise&lt;void&gt;
 							td Fetches data via RequestProvider, respecting SSR and deduplication
 						tr
 							td create
-							td (item: any) =&gt; Promise&lt;void&gt;
+							td (item: any) => Promise&lt;void&gt;
 							td Sends a POST request to the API
 						tr
 							td update
-							td (item: any) =&gt; Promise&lt;void&gt;
+							td (item: any) => Promise&lt;void&gt;
 							td Sends a PUT request to the API
 						tr
 							td delete
-							td (items: any[]) =&gt; Promise&lt;void&gt;
+							td (items: any[]) => Promise&lt;void&gt;
 							td Sends a DELETE request to the API
 </template>
 

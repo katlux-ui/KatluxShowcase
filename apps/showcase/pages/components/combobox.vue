@@ -15,20 +15,20 @@ ShowcaseViewer
 				template(#header) Multi Select with Search
 				KCombobox.multi-select(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
 	template(#code)
-		pre
-			code
-				| // 1. Setup Data Provider
-				| const provider = new CFlatClientDataProvider()
-				| provider.setData([
-				|   { label: 'Apple' },
-				|   { label: 'Banana' }
-				| ])
-				| 
-				| // 2. Single Select
-				| KCombobox(:dataProvider="provider" labelField="label" v-model="selected" closeOnSelect placeholder="Select")
-				| 
-				| // 3. Multi Select
-				| KCombobox(:dataProvider="provider" labelField="label" v-model="selectedMultiple" multiSelect searchbox maxSelectedDisplay="3")
+		CodeBlock
+			pre.
+				// 1. Setup Data Provider
+				const provider = new CFlatClientDataProvider()
+				provider.setData([
+				  { label: 'Apple' },
+				  { label: 'Banana' }
+				])
+				
+				// 2. Single Select
+				KCombobox(:dataProvider="provider" labelField="label" v-model="selected" closeOnSelect placeholder="Select")
+				
+				// 3. Multi Select
+				KCombobox(:dataProvider="provider" labelField="label" v-model="selectedMultiple" multiSelect searchbox maxSelectedDisplay="3")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

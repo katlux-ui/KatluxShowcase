@@ -7,11 +7,11 @@ ShowcaseViewer
 		KButton(type="primary" @click="openDropdown") Open Dropdown
 		KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
 	template(#code)
-		pre
-			code
-				| KButton(@click="isOpen = !isOpen") Open Dropdown
-				| KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event")
-				|   | Dropdown Content here
+		CodeBlock
+			pre.
+				KButton(@click="isOpen = !isOpen") Open Dropdown
+				KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event")
+				  | Dropdown Content here
 	template(#api)
 		KGrid(direction="column")
 			KPanel

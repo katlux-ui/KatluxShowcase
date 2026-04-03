@@ -7,11 +7,11 @@ ShowcaseViewer
 		KGrid(justify="center" style="padding: 2rem;")
 			KButton(type="primary") Hover Me (Tooltip Demo)
 	template(#code)
-		pre
-			code
-				| // Note: KTooltip implementation details
-				| KTooltip(text="Helpful information")
-				|   KButton Hover Me
+		CodeBlock
+			pre.
+				// Note: KTooltip implementation details
+				KTooltip(text="Helpful information")
+				  KButton Hover Me
 	template(#api)
 		KGrid(direction="column")
 			KPanel

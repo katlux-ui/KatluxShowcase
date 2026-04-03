@@ -12,29 +12,29 @@ ShowcaseViewer
 				| Inherited by 
 				NuxtLink(to="/providers/data/flat-api-client-side") Flat API ClientSide DataProvider
 	template(#code)
-		pre
-			code
-				| import { CFlatClientDataProvider } from '@katlux/providers/data'
-				| import { RequestProvider } from '@katlux/providers/request'
-				| 
-				| const requestProvider = new RequestProvider()
-				| const provider = new CFlatClientDataProvider()
-				| 
-				| // Manual Data Fetching Integration
-				| async function loadData() {
-				|     provider.loading.value = true
-				|     try {
-				|         // RequestProvider handles caching and deduping automatically
-				|         const result = await requestProvider.registerRequest('/api/my-data')
-				|         // Expected HTTP JSON response format arriving: Array of objects
-				|         // Example: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }]
-				|         provider.setData(result)
-				|     } finally {
-				|         provider.loading.value = false
-				|     }
-				| }
-				| 
-				| await loadData()
+		CodeBlock
+			pre.
+				import { CFlatClientDataProvider } from '@katlux/providers/data'
+				import { RequestProvider } from '@katlux/providers/request'
+				
+				const requestProvider = new RequestProvider()
+				const provider = new CFlatClientDataProvider()
+				
+				// Manual Data Fetching Integration
+				async function loadData() {
+				    provider.loading.value = true
+				    try {
+				        // RequestProvider handles caching and deduping automatically
+				        const result = await requestProvider.registerRequest('/api/my-data')
+				        // Expected HTTP JSON response format arriving: Array of objects
+				        // Example: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }]
+				        provider.setData(result)
+				    } finally {
+				        provider.loading.value = false
+				    }
+				}
+				
+				await loadData()
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -86,19 +86,19 @@ ShowcaseViewer
 							td Determines if Server Side Rendering handling is active
 						tr
 							td getItems
-							td () =&gt; Array&lt;any&gt;
+							td () => Array&lt;any&gt;
 							td Returns the flat array items for rendering
 						tr
 							td setData
-							td (data: any[]) =&gt; void
+							td (data: any[]) => void
 							td Replaces the local array of items
 						tr
 							td refreshData
-							td (options?) =&gt; Promise&lt;void&gt;
+							td (options?) => Promise&lt;void&gt;
 							td Virtual method to refresh data
 						tr
 							td create / update / delete
-							td (item: any) =&gt; Promise&lt;void&gt;
+							td (item: any) => Promise&lt;void&gt;
 							td Virtual methods for CRUD operations
 </template>
 

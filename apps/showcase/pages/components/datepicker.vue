@@ -8,9 +8,9 @@ ShowcaseViewer
 			template(#header) KDatePicker
 			KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
 	template(#code)
-		pre
-			code
-				| KDatePicker(:calendarDefinedDays="definedDays" format="MM-DD-YYYY")
+		CodeBlock
+			pre.
+				KDatePicker(:calendarDefinedDays="definedDays" format="MM-DD-YYYY")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

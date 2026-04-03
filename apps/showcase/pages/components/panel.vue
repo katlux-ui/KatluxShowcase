@@ -15,16 +15,16 @@ ShowcaseViewer
 				| This panel uses "flexContent" so its body behaves like a flex container.
 				| The elements inside will flow according to your styles.
 	template(#code)
-		pre
-			code
-				| // Using Title Prop
-				| KPanel(title="General Information")
-				|   | Panel content here
-				| 
-				| // Using Header Slot
-				| KPanel
-				|   template(#header) Advanced Options
-				|   | Panel content here
+		CodeBlock
+			pre.
+				// Using Title Prop
+				KPanel(title="General Information")
+				  | Panel content here
+				
+				// Using Header Slot
+				KPanel
+				  template(#header) Advanced Options
+				  | Panel content here
 	template(#api)
 		KGrid(direction="column")
 			KPanel

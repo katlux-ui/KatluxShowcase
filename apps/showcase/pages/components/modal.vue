@@ -15,16 +15,16 @@ ShowcaseViewer
 					KButton(type="success") Confirm
 					KButton(type="danger" @click="cancel") Cancel
 	template(#code)
-		pre
-			code
-				| KButton(@click="openModal") Open Modal
-				| 
-				| KModal(ref="modalRef")
-				|   preset(#header) Modal Title
-				|   preset(#content)
-				|     p Your main content
-				|   preset(#footer)
-				|     KButton(@click="modalRef.closeModal()") Close
+		CodeBlock
+			pre.
+				KButton(@click="openModal") Open Modal
+				
+				KModal(ref="modalRef")
+				  preset(#header) Modal Title
+				  preset(#content)
+				    p Your main content
+				  preset(#footer)
+				    KButton(@click="modalRef.closeModal()") Close
 	template(#api)
 		KGrid(direction="column")
 			KPanel

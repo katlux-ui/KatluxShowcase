@@ -8,15 +8,15 @@ ShowcaseViewer
 			template(#header) CSessionCache Example
 			p SessionCache ensures that sensitive or temporary flow data doesn't leak or persist beyond the user's current session.
 	template(#code)
-		pre
-			code
-				| import { CSessionCache } from '@katlux/providers/cache'
-				| 
-				| const sessionCache = CSessionCache.getInstance()
-				| 
-				| // Only runs in the server session environment
-				| await sessionCache.set('temp-wizard-data', { step: 2 }, 3600000)
-				| const data = await sessionCache.get('temp-wizard-data')
+		CodeBlock
+			pre.
+				import { CSessionCache } from '@katlux/providers/cache'
+				
+				const sessionCache = CSessionCache.getInstance()
+				
+				// Only runs in the server session environment
+				await sessionCache.set('temp-wizard-data', { step: 2 }, 3600000)
+				const data = await sessionCache.get('temp-wizard-data')
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -69,7 +69,7 @@ ShowcaseViewer
 						tr
 							td getKeyList
 							td nuxtApp?: any
-							td Promise&lt;Array&lt;string&gt;&gt;
+							td Promise<Array&lt;string&gt;>
 							td Returns a list of all active cache keys
 						tr
 							td getRemainingTime

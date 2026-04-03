@@ -14,40 +14,40 @@ ShowcaseViewer
 				b Uses: 
 				NuxtLink(to="/providers/request/request-provider") RequestProvider
 	template(#code)
-		pre
-			code
-				| // --- Client Side (Vue) ---
-				| import { CAPITreeClientDataProvider } from '@katlux/providers/data'
-				| 
-				| const provider = new CAPITreeClientDataProvider({
-				|     cacheStrategy: 'Memory',
-				|     cacheLifetime: 60000
-				| })
-				| 
-				| await provider.setAPIUrl('/api/v1/categories') // Automatically fetches all nodes
-				| 
-				| // --- Server Side (Nuxt Nitro) ---
-				| // server/api/v1/categories.get.ts
-				| export default defineEventHandler(async (event) => {
-				|     // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
-				|     // rows: Must be a flat array of dataset nodes possessing unique `id` and valid `parentId` mapping identifiers
-				|     return {
-				|         rows: allData,
-				|         rowCount: allData.length
-				|     }
-				| })
-				| 
-				| // server/api/v1/categories.post.ts
-				| export default defineEventHandler(async (event) => {
-				|     // Data arrives exactly as sent by the client `provider.create({ name: 'New Node', parentId: 1 })`
-				|     const body = await readBody(event) // Expected Format: { name: 'New Node', parentId: 1 }
-				|     
-				|     const newNode = await insertDatabaseTaxonomy(body)
-				|     
-				|     // Returning the inserted object integrates it back into the local cached hierarchy automatically by `parentId`
-				|     // Expected returned format: { id: 25, parentId: 1, name: 'New Node' }
-				|     return newNode
-				| })
+		CodeBlock
+			pre.
+				// --- Client Side (Vue) ---
+				import { CAPITreeClientDataProvider } from '@katlux/providers/data'
+				
+				const provider = new CAPITreeClientDataProvider({
+				    cacheStrategy: 'Memory',
+				    cacheLifetime: 60000
+				})
+				
+				await provider.setAPIUrl('/api/v1/categories') // Automatically fetches all nodes
+				
+				// --- Server Side (Nuxt Nitro) ---
+				// server/api/v1/categories.get.ts
+				export default defineEventHandler(async (event) => {
+				    // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
+				    // rows: Must be a flat array of dataset nodes possessing unique `id` and valid `parentId` mapping identifiers
+				    return {
+				        rows: allData,
+				        rowCount: allData.length
+				    }
+				})
+				
+				// server/api/v1/categories.post.ts
+				export default defineEventHandler(async (event) => {
+				    // Data arrives exactly as sent by the client `provider.create({ name: 'New Node', parentId: 1 })`
+				    const body = await readBody(event) // Expected Format: { name: 'New Node', parentId: 1 }
+				    
+				    const newNode = await insertDatabaseTaxonomy(body)
+				    
+				    // Returning the inserted object integrates it back into the local cached hierarchy automatically by `parentId`
+				    // Expected returned format: { id: 25, parentId: 1, name: 'New Node' }
+				    return newNode
+				})
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -94,11 +94,11 @@ ShowcaseViewer
 							td The endpoint used by RequestProvider
 						tr
 							td setAPIUrl
-							td (url: string) =&gt; Promise&lt;void&gt;
+							td (url: string) => Promise&lt;void&gt;
 							td Sets the URL and immediately fetches data, populating hierarchical allData
 						tr
 							td refreshData
-							td () =&gt; Promise&lt;void&gt;
+							td () => Promise&lt;void&gt;
 							td Fetches data via RequestProvider, respecting SSR and deduplication
 </template>
 

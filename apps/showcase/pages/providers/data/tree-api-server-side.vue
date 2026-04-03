@@ -14,51 +14,51 @@ ShowcaseViewer
 				b Uses: 
 				NuxtLink(to="/providers/request/request-provider") RequestProvider
 	template(#code)
-		pre
-			code
-				| // --- Client Side (Vue) ---
-				| import { CAPITreeServerDataProvider } from '@katlux/providers/data'
-				| 
-				| const provider = new CAPITreeServerDataProvider({
-				|     cacheStrategy: 'Memory',
-				|     cacheLifetime: 30000
-				| })
-				| 
-				| await provider.setAPIUrl('/api/v1/taxonomy')
-				| 
-				| // Sending data to the server
-				| await provider.create({ name: 'New SubFolder', parentId: 4 })
-				| 
-				| // --- Server Side (Nuxt Nitro) ---
-				| // server/api/v1/taxonomy.get.ts
-				| export default defineEventHandler(async (event) => {
-				|     const query = getQuery(event)
-				|     
-				|     // API ServerSide automatically sends these serialized variables as URL Strings:
-				|     // Format arriving: ?expandedNodes=[1,4,15]&pageNumber=1&pageSize=10
-				|     const expandedNodes = query.expandedNodes ? JSON.parse(query.expandedNodes as string) : []
-				|     const pageNumber = parseInt(query.pageNumber as string) || 1
-				|     const pageSize = parseInt(query.pageSize as string) || 10
-				|     
-				|     // Only fetch root nodes plus nested children matching `expandedNodes` tracking
-				|     const { rows, count } = await fetchNestedTaxonomy(expandedNodes, pageNumber, pageSize)
-				|     
-				|     // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
-				|     // rows: A flat array representing only root nodes and currently expanded node children.
-				|     return {
-				|         rows: rows,
-				|         rowCount: count
-				|     }
-				| })
-				| 
-				| // server/api/v1/taxonomy.post.ts
-				| export default defineEventHandler(async (event) => {
-				|     // Capturing client `create` payload exactly as constructed
-				|     const payload = await readBody(event) // Format: { name: 'New SubFolder', parentId: 4 }
-				|     const result = await insertNestedTaxonomy(payload)
-				|     // Expected returning structure format: { id: 45, parentId: 4, name: 'New SubFolder' }
-				|     return result
-				| })
+		CodeBlock
+			pre.
+				// --- Client Side (Vue) ---
+				import { CAPITreeServerDataProvider } from '@katlux/providers/data'
+				
+				const provider = new CAPITreeServerDataProvider({
+				    cacheStrategy: 'Memory',
+				    cacheLifetime: 30000
+				})
+				
+				await provider.setAPIUrl('/api/v1/taxonomy')
+				
+				// Sending data to the server
+				await provider.create({ name: 'New SubFolder', parentId: 4 })
+				
+				// --- Server Side (Nuxt Nitro) ---
+				// server/api/v1/taxonomy.get.ts
+				export default defineEventHandler(async (event) => {
+				    const query = getQuery(event)
+				    
+				    // API ServerSide automatically sends these serialized variables as URL Strings:
+				    // Format arriving: ?expandedNodes=[1,4,15]&pageNumber=1&pageSize=10
+				    const expandedNodes = query.expandedNodes ? JSON.parse(query.expandedNodes as string) : []
+				    const pageNumber = parseInt(query.pageNumber as string) || 1
+				    const pageSize = parseInt(query.pageSize as string) || 10
+				    
+				    // Only fetch root nodes plus nested children matching `expandedNodes` tracking
+				    const { rows, count } = await fetchNestedTaxonomy(expandedNodes, pageNumber, pageSize)
+				    
+				    // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
+				    // rows: A flat array representing only root nodes and currently expanded node children.
+				    return {
+				        rows: rows,
+				        rowCount: count
+				    }
+				})
+				
+				// server/api/v1/taxonomy.post.ts
+				export default defineEventHandler(async (event) => {
+				    // Capturing client `create` payload exactly as constructed
+				    const payload = await readBody(event) // Format: { name: 'New SubFolder', parentId: 4 }
+				    const result = await insertNestedTaxonomy(payload)
+				    // Expected returning structure format: { id: 45, parentId: 4, name: 'New SubFolder' }
+				    return result
+				})
 	template(#api)
 		KGrid(direction="column")
 			KPanel

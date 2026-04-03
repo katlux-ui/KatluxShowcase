@@ -17,16 +17,16 @@ ShowcaseViewer
 				template(#header) 12-hour format
 				KDateTimePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
 	template(#code)
-		pre
-			code
-				| // Default usage
-				| KDateTimePicker
-				| 
-				| // 15 minute intervals
-				| KDateTimePicker(:timeStep="15")
-				| 
-				| // 12-hour format
-				| KDateTimePicker(format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
+		CodeBlock
+			pre.
+				// Default usage
+				KDateTimePicker
+				
+				// 15 minute intervals
+				KDateTimePicker(:timeStep="15")
+				
+				// 12-hour format
+				KDateTimePicker(format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

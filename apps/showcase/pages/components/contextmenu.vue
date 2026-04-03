@@ -6,9 +6,9 @@ ShowcaseViewer
 	template(#showcase)
 		button(type="primary") Button Click
 	template(#code)
-		pre
-			code
-				| button(type="primary") Button Click
+		CodeBlock
+			pre.
+				button(type="primary") Button Click
 	template(#api)
 		KGrid(direction="column")
 			KPanel

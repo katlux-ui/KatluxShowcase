@@ -13,13 +13,13 @@ ShowcaseViewer
 				template(#header) Custom Rows (8 rows)
 				KTextarea(v-model="text2" :rows="8" placeholder="A taller text area...")
 	template(#code)
-		pre
-			code
-				| // Basic usage
-				| KTextarea(v-model="text" placeholder="Enter comments")
-				| 
-				| // With custom height
-				| KTextarea(v-model="text" :rows="8")
+		CodeBlock
+			pre.
+				// Basic usage
+				KTextarea(v-model="text" placeholder="Enter comments")
+				
+				// With custom height
+				KTextarea(v-model="text" :rows="8")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

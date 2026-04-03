@@ -29,12 +29,12 @@ ShowcaseViewer
 				KButton Button1
 
 	template(#code)
-		pre
-			code
-				| KGrid(:flex-child="true" align="stretch" justify="space-between")
-				|   KPanel Item 1
-				|   KPanel Item 2
-				|   KPanel Item 3
+		CodeBlock
+			pre.
+				KGrid(:flex-child="true" align="stretch" justify="space-between")
+				  KPanel Item 1
+				  KPanel Item 2
+				  KPanel Item 3
 	template(#api)
 		KGrid(direction="column")
 			KPanel

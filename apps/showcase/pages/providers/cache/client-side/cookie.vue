@@ -8,15 +8,15 @@ ShowcaseViewer
 			template(#header) CCookieCache Example
 			p The Cookie Cache Provider is useful when you need cache data to be readily available on both the client side and the server side without a separate payload sync.
 	template(#code)
-		pre
-			code
-				| import { CCookieCache } from '@katlux/providers/cache'
-				| 
-				| const cookieCache = CCookieCache.getInstance()
-				| 
-				| // Note: Cookies have size constraints (usually 4KB)
-				| await cookieCache.set('cookie-key', 'value', 86400000)
-				| const value = await cookieCache.get('cookie-key')
+		CodeBlock
+			pre.
+				import { CCookieCache } from '@katlux/providers/cache'
+				
+				const cookieCache = CCookieCache.getInstance()
+				
+				// Note: Cookies have size constraints (usually 4KB)
+				await cookieCache.set('cookie-key', 'value', 86400000)
+				const value = await cookieCache.get('cookie-key')
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -69,7 +69,7 @@ ShowcaseViewer
 						tr
 							td getKeyList
 							td nuxtApp?: any
-							td Promise&lt;Array&lt;string&gt;&gt;
+							td Promise<Array&lt;string&gt;>
 							td Returns a list of all active cache keys
 						tr
 							td getRemainingTime

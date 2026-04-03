@@ -9,39 +9,39 @@ ShowcaseViewer
 				template(#header) Calendar with Marked Days
 				KCalendar(view="month" :viewCount="1" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
 	template(#code)
-		pre
-			code
-				| // 1. Define custom styled recurring days (e.g. Weekends)
-				| const definedDays = [
-				|   {
-				|     date: {
-				|       startDate: '2025-01-01',
-				|       endDate: '2025-12-31',
-				|       recurringRules: [{ unit: 'month', daysOfWeek: ['Sat', 'Sun'], unitOccuranceStartIndex: 0 }]
-				|     },
-				|     dayStyle: { isOffday: true, isUnderlined: true, isDisabled: true }
-				|   }
-				| ]
-				| 
-				| // 2. Highlight specific events or dates
-				| const markedDays = ref([
-				|   {
-				|     date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] },
-				|     type: 'error',
-				|     label: 'My Birthday',
-				|     description: 'This is my birthday'
-				|   }
-				| ])
-				| 
-				| // 3. Use Component
-				| KCalendar(
-				|   view="month"
-				|   day="2025-06-13"
-				|   selectedDay="2025-06-13"
-				|   :definedDays="definedDays"
-				|   :markedDays="markedDays"
-				|   @dayClicked="dayClicked"
-				| )
+		CodeBlock
+			pre.
+				// 1. Define custom styled recurring days (e.g. Weekends)
+				const definedDays: IDefinedDay[] = [
+				  {
+				    date: {
+				      startDate: '2025-01-01',
+				      endDate: '2025-12-31',
+				      recurringRules: [{ unit: 'month', daysOfWeek: ['Sat', 'Sun'], unitOccuranceStartIndex: 0 }]
+				    },
+				    dayStyle: { isOffday: true, isUnderlined: true, isDisabled: true }
+				  }
+				]
+
+				// 2. Highlight specific events or dates
+				const markedDays = ref&lt;IMarkedDay[]&gt;([
+				  {
+				    date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] },
+				    type: 'error',
+				    label: 'My Birthday',
+				    description: 'This is my birthday'
+				  }
+				])
+
+				// 3. Use Component
+				KCalendar(
+				  view="month"
+				  day="2025-06-13"
+				  selectedDay="2025-06-13"
+				  :definedDays="definedDays"
+				  :markedDays="markedDays"
+				  @dayClicked="dayClicked"
+				)
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -110,6 +110,7 @@ ShowcaseViewer
 		IDefinedDay,
 		IRecurringDate,
 	} from '@katlux/toolkit/components/KCalendar/types.ts'
+
 
 	const recurringDateWeekend: IRecurringDate = {
 		startDate: '2025-01-01',

@@ -34,25 +34,25 @@
 					)
 
 		template(#code)
-			pre(v-pre)
-				code
-					| // 1. Setup Data Provider
-					| const clientProvider = new CFlatClientDataProvider()
-					| clientProvider.setData([
-					|   { category: 'Jan', group: 'A', value: 45 },
-					|   { category: 'Jan', group: 'B', value: 65 }
-					| ])
-					| 
-					| // 2. Component Usage
-					| KBarChart(
-					|   :data-provider="clientProvider"
-					|   category-field="category"
-					|   value-field="value"
-					|   group-field="group"
-					|   mode="clustered"
-					|   :animated="true"
-					|   @click-point="onPointClick"
-					| )
+			CodeBlock
+				pre.
+					  // 1. Setup Data Provider
+					  const clientProvider = new CFlatClientDataProvider()
+					  clientProvider.setData([
+					    { category: 'Jan', group: 'A', value: 45 },
+					    { category: 'Jan', group: 'B', value: 65 }
+					  ])
+					  
+					  // 2. Component Usage
+					  KBarChart(
+					    :data-provider="clientProvider"
+					    category-field="category"
+					    value-field="value"
+					    group-field="group"
+					    mode="clustered"
+					    :animated="true"
+					    @click-point="onPointClick"
+					  )
 
 		template(#api)
 			KGrid(direction="column")

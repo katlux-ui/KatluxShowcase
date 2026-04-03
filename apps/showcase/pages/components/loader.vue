@@ -29,15 +29,15 @@ ShowcaseViewer
 					KLoader(loading size="medium")
 					KLoader(loading size="small")
 	template(#code)
-		pre
-			code
-				| // Overlay usage (covers parent container which should have position: relative)
-				| .loader-container
-				|   KLoader(:loading="isLoading" overlay)
-				|   p Content inside container
-				| 
-				| // Inline usage
-				| KLoader(loading size="small")
+		CodeBlock
+			pre.
+				// Overlay usage (covers parent container which should have position: relative)
+				.loader-container
+				  KLoader(:loading="isLoading" overlay)
+				  p Content inside container
+				
+				// Inline usage
+				KLoader(loading size="small")
 	template(#api)
 		KGrid(direction="column")
 			KPanel

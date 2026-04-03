@@ -61,35 +61,35 @@ ShowcaseViewer
 					KButton(type="light" loading) light
 					KButton(type="dark" loading) dark
 	template(#code)
-		pre
-			code
-				| // Large Buttons
-				| KButton(size="large") default
-				| KButton(type="primary" size="large") primary
-				| KButton(type="danger" size="large") danger
-				| ...
-				| 
-				| // Medium Buttons (Default)
-				| KButton() default
-				| KButton(type="primary") primary
-				| KButton(type="danger") danger
-				| ...
-				| 
-				| // Small Buttons
-				| KButton(size="small") default
-				| KButton(type="primary" size="small") primary
-				| KButton(type="danger" size="small") danger
-				| ...
-				| 
-				| // Disabled Buttons
-				| KButton(disabled) default
-				| KButton(type="primary" disabled) primary
-				| ...
-				| 
-				| // Loading Buttons
-				| KButton(loading) default
-				| KButton(type="primary" loading) primary
-				| ...
+		CodeBlock
+			pre.
+				// Large Buttons
+				KButton(size="large") default
+				KButton(type="primary" size="large") primary
+				KButton(type="danger" size="large") danger
+				...
+				
+				// Medium Buttons (Default)
+				KButton() default
+				KButton(type="primary") primary
+				KButton(type="danger") danger
+				...
+				
+				// Small Buttons
+				KButton(size="small") default
+				KButton(type="primary" size="small") primary
+				KButton(type="danger" size="small") danger
+				...
+				
+				// Disabled Buttons
+				KButton(disabled) default
+				KButton(type="primary" disabled) primary
+				...
+				
+				// Loading Buttons
+				KButton(loading) default
+				KButton(type="primary" loading) primary
+				...
 	template(#api)
 		KGrid(direction="column")
 			KPanel

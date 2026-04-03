@@ -6,9 +6,9 @@ ShowcaseViewer
 	template(#showcase)
 		KAlert(type="info") This is an alert
 	template(#code)
-		pre
-			code
-				| KAlert(type="info") This is an alert
+		CodeBlock
+			pre.
+				KAlert(type="info") This is an alert
 	template(#api)
 		KGrid(direction="column")
 			KPanel

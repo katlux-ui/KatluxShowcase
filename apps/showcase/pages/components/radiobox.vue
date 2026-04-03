@@ -18,11 +18,11 @@ ShowcaseViewer
 					KRadiobox(v-model="radioModel2" value="radio4") Active Option
 					KRadiobox(v-model="radioModel2" value="radio5" disabled) Disabled Option
 	template(#code)
-		pre
-			code
-				| KRadiobox(v-model="selected" value="opt1") Option 1
-				| KRadiobox(v-model="selected" value="opt2") Option 2
-				| KRadiobox(v-model="selected" value="opt3" disabled) Option 3
+		CodeBlock
+			pre.
+				KRadiobox(v-model="selected" value="opt1") Option 1
+				KRadiobox(v-model="selected" value="opt2") Option 2
+				KRadiobox(v-model="selected" value="opt3" disabled) Option 3
 	template(#api)
 		KGrid(direction="column")
 			KPanel

@@ -8,15 +8,15 @@ ShowcaseViewer
 			template(#header) CIndexedDBCache Example
 			p Ideal for large, robust, and permanent data storage on the client client-side without bogging down the main thread or hitting storage limits typical of LocalStorage.
 	template(#code)
-		pre
-			code
-				| import { CIndexedDBCache } from '@katlux/providers/cache'
-				| 
-				| const idbCache = CIndexedDBCache.getInstance()
-				| 
-				| // Only runs in the browser environment
-				| await idbCache.set('large-data', { items: [...] }, 86400000)
-				| const data = await idbCache.get('large-data')
+		CodeBlock
+			pre.
+				import { CIndexedDBCache } from '@katlux/providers/cache'
+				
+				const idbCache = CIndexedDBCache.getInstance()
+				
+				// Only runs in the browser environment
+				await idbCache.set('large-data', { items: [...] }, 86400000)
+				const data = await idbCache.get('large-data')
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -69,7 +69,7 @@ ShowcaseViewer
 						tr
 							td getKeyList
 							td nuxtApp?: any
-							td Promise&lt;Array&lt;string&gt;&gt;
+							td Promise<Array&lt;string&gt;>
 							td Returns a list of all active cache keys
 						tr
 							td getRemainingTime

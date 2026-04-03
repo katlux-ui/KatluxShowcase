@@ -41,26 +41,26 @@ ShowcaseViewer
 						a.email-link(:href="`mailto:${value}`") {{ value }}
 
 	template(#code)
-		pre
-			code
-				| // 1. Setup Data Provider
-				| const provider = new CAPIFlatServerDataProvider({
-				|   SSR: true,
-				|   pageSize: 10,
-				|   cacheStrategy: ECacheStrategy.IndexedDB
-				| })
-				| provider.setAPIUrl('/api/exampleDataList')
-				| 
-				| // 2. Datatable Usage
-				| KDatatable(
-				|   :dataProvider="provider"
-				|   :visibleFields="['id', 'name', 'email']"
-				|   :rowActions="myRowActions"
-				|   :bulkActions="myBulkActions"
-				| )
-				|   // 3. Custom Cell Slots
-				|   template(#cell-name="{ value }")
-				|     strong {{ value }}
+		CodeBlock
+			pre.
+				// 1. Setup Data Provider
+				const provider = new CAPIFlatServerDataProvider({
+				  SSR: true,
+				  pageSize: 10,
+				  cacheStrategy: ECacheStrategy.IndexedDB
+				})
+				provider.setAPIUrl('/api/exampleDataList')
+				
+				// 2. Datatable Usage
+				KDatatable(
+				  :dataProvider="provider"
+				  :visibleFields="['id', 'name', 'email']"
+				  :rowActions="myRowActions"
+				  :bulkActions="myBulkActions"
+				)
+				  // 3. Custom Cell Slots
+				  template(#cell-name="{ value }")
+				    strong {{ value }}
 
 	template(#api)
 		KGrid(direction="column")

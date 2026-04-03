@@ -29,25 +29,25 @@
 					)
 
 		template(#code)
-			pre(v-pre)
-				code
-					| // 1. Setup Data Provider
-					| const clientProvider = new CFlatClientDataProvider()
-					| clientProvider.setData([
-					|   { row: 'Mon', column: '09:00', value: 45 },
-					|   { row: 'Tue', column: '09:00', value: 65 }
-					| ])
-					| 
-					| // 2. Component Usage
-					| KHeatMap(
-					|   :data-provider="clientProvider"
-					|   row-field="row"
-					|   column-field="column"
-					|   value-field="value"
-					|   color-low="#1e1e2e"
-					|   color-high="#6366f1"
-					|   @click-point="onPointClick"
-					| )
+			CodeBlock
+				pre.
+					  // 1. Setup Data Provider
+					  const clientProvider = new CFlatClientDataProvider()
+					  clientProvider.setData([
+					    { row: 'Mon', column: '09:00', value: 45 },
+					    { row: 'Tue', column: '09:00', value: 65 }
+					  ])
+					  
+					  // 2. Component Usage
+					  KHeatMap(
+					    :data-provider="clientProvider"
+					    row-field="row"
+					    column-field="column"
+					    value-field="value"
+					    color-low="#1e1e2e"
+					    color-high="#6366f1"
+					    @click-point="onPointClick"
+					  )
 
 		template(#api)
 			KGrid(direction="column")

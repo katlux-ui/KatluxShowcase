@@ -11,13 +11,13 @@ ShowcaseViewer
 			KIcon(iconname="chevron" width="30" height="30" rotate="45")
 			KIcon(iconname="calendar" width="32" height="32").calendar-blue-pink
 	template(#code)
-		pre
-			code
-				| // Regular Icon
-				| KIcon(iconname="close" width="30" height="30")
-				| 
-				| // Icon with styling and rotation
-				| KIcon(iconname="chevron" width="30" height="30" rotate="45").calendar-blue-pink
+		CodeBlock
+			pre.
+				// Regular Icon
+				KIcon(iconname="close" width="30" height="30")
+				
+				// Icon with styling and rotation
+				KIcon(iconname="chevron" width="30" height="30" rotate="45").calendar-blue-pink
 	template(#api)
 		KGrid(direction="column")
 			KPanel

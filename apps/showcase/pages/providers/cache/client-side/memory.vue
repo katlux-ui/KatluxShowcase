@@ -8,20 +8,20 @@ ShowcaseViewer
 			template(#header) CMemoryCache Example
 			p The Memory Cache provider is useful for non-persistent, fast-access storage during an application session.
 	template(#code)
-		pre
-			code
-				| import { CMemoryCache } from '@katlux/providers/cache'
-				| 
-				| const memoryCache = CMemoryCache.getInstance()
-				| 
-				| // Set value with 60s lifetime
-				| await memoryCache.set('my-key', { hello: 'world' }, 60000)
-				| 
-				| // Retrieve value
-				| const value = await memoryCache.get('my-key')
-				| 
-				| // Remove value
-				| await memoryCache.remove('my-key')
+		CodeBlock
+			pre.
+				import { CMemoryCache } from '@katlux/providers/cache'
+				
+				const memoryCache = CMemoryCache.getInstance()
+				
+				// Set value with 60s lifetime
+				await memoryCache.set('my-key', { hello: 'world' }, 60000)
+				
+				// Retrieve value
+				const value = await memoryCache.get('my-key')
+				
+				// Remove value
+				await memoryCache.remove('my-key')
 	template(#api)
 		KGrid(direction="column")
 			KPanel
@@ -74,7 +74,7 @@ ShowcaseViewer
 						tr
 							td getKeyList
 							td nuxtApp?: any
-							td Promise&lt;Array&lt;string&gt;&gt;
+							td Promise<Array&lt;string&gt;>
 							td Returns a list of all active cache keys
 						tr
 							td getRemainingTime

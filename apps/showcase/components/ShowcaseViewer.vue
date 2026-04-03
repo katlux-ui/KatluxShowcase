@@ -46,16 +46,6 @@
 	
 	.code-content {
 		padding: 1rem;
-		background-color: var(--k-color-gray-900, #1e1e1e);
-		color: var(--k-color-gray-100, #f8f8f2);
-		border-radius: 4px;
-		overflow-x: auto;
-		
-		pre {
-			margin: 0;
-			font-family: monospace;
-			font-size: 0.9rem;
-		}
 	}
 }
 </style>

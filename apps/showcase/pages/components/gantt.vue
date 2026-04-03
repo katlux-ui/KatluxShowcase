@@ -37,25 +37,25 @@
 				@update:task="onUpdateTask"
 			)
 		template(#code)
-			pre
-				code
-					| // 1. Setup Tree Data Provider
-					| const ganttProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
-					| ganttProvider.setData([...tasksData])
-					| 
-					| // 2. Setup Columns for Resource List
-					| const columns = [{ field: 'resource', header: 'Resource' }]
-					| 
-					| // 3. Component Usage
-					| KGantt(
-					|   :dataProvider="ganttProvider"
-					|   :columns="columns"
-					|   v-model:startingPoint="startingPoint"
-					|   v-model:endingPoint="endingPoint"
-					|   mode="date"
-					|   editable
-					|   snapTo="hour"
-					| )
+			CodeBlock
+				pre.
+					// 1. Setup Tree Data Provider
+					const ganttProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+					ganttProvider.setData([...tasksData])
+					
+					// 2. Setup Columns for Resource List
+					const columns = [{ field: 'resource', header: 'Resource' }]
+					
+					// 3. Component Usage
+					KGantt(
+					  :dataProvider="ganttProvider"
+					  :columns="columns"
+					  v-model:startingPoint="startingPoint"
+					  v-model:endingPoint="endingPoint"
+					  mode="date"
+					  editable
+					  snapTo="hour"
+					)
 		template(#api)
 			KGrid(direction="column")
 				KPanel
