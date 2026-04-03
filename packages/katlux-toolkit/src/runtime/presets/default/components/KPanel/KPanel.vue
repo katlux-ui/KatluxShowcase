@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<{
 	border-radius: var(--border-radius-lg);
 	border: 1px solid var(--neutral-200);
 	box-shadow: var(--shadow-md);
-	background-color: color-mix(in srgb, var(--yellow-300), transparent 95%);
+	background-color: color-mix(in srgb, var(--yellow-300), transparent 99%);
 	backdrop-filter: blur(8px);
 	width: 100%;
 	display: flex;

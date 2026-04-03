@@ -106,6 +106,7 @@ const isLoading = computed(() => {
 		border: 1px solid #cccccc;
 		thead {
 			tr {
+				background-color: color-mix(in srgb, var(--yellow-500), transparent 92%);
 				height: var(--page-height);
 				th {
 					border-bottom: 1px solid #cccccc;
