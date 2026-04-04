@@ -24,6 +24,7 @@ hljs.registerLanguage('html', xml)
 hljs.registerLanguage('xml', xml)
 hljs.registerLanguage('bash', bash)
 hljs.registerLanguage('pug', javascript) // fallback
+hljs.registerLanguage('vue', xml) // Vue SFCs highlight well as XML
 
 const props = withDefaults(defineProps<{
   lang?: string
@@ -89,20 +90,28 @@ const DOCS_MAP: Record<string, string> = {
 
 const highlighted = computed(() => {
   if (!rawCode.value) return ''
-  const res = hljs.highlight(rawCode.value, { language: props.lang })
-  let html = res.value
+  
+  try {
+    // Check if the language is registered, otherwise fallback to plain text or a sensible default
+    const lang = hljs.getLanguage(props.lang) ? props.lang : 'typescript'
+    const res = hljs.highlight(rawCode.value, { language: lang })
+    let html = res.value
 
-  // Post-process to add interactive links
-  // We look for words that match our DOCS_MAP keys
-  // We use a regex that avoids matching inside existing tags or partial words
-  Object.entries(DOCS_MAP).forEach(([key, url]) => {
-    // Regex matches the word 'key' if it's not preceded or followed by alphanumeric chars
-    // and is NOT inside an opening tag (to avoid breaking <span class="...">)
-    const regex = new RegExp(`(?<![\\w-])${key}(?![\\w-])(?![^<]*>)`, 'g')
-    html = html.replace(regex, `<a href="${url}" target="_blank" rel="noopener noreferrer" class="docs-link">${key}</a>`)
-  })
+    // Post-process to add interactive links
+    // We look for words that match our DOCS_MAP keys
+    // We use a regex that avoids matching inside existing tags or partial words
+    Object.entries(DOCS_MAP).forEach(([key, url]) => {
+      // Regex matches the word 'key' if it's not preceded or followed by alphanumeric chars
+      // and is NOT inside an opening tag (to avoid breaking <span class="...">)
+      const regex = new RegExp(`(?<![\\w-])${key}(?![\\w-])(?![^<]*>)`, 'g')
+      html = html.replace(regex, `<a href="${url}" target="_blank" rel="noopener noreferrer" class="docs-link">${key}</a>`)
+    })
 
-  return html
+    return html
+  } catch (e) {
+    console.error('Highlight.js error:', e)
+    return rawCode.value // Fallback to raw code
+  }
 })
 
 /** Strip common leading whitespace from all non-empty lines */
@@ -142,6 +151,7 @@ const displayLang = computed(() => {
     xml: 'XML',
     bash: 'Bash',
     pug: 'Pug',
+    vue: 'Vue',
   }
   return map[props.lang] ?? props.lang.toUpperCase()
 })
