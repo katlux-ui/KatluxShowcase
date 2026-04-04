@@ -177,7 +177,7 @@ async function copyCode() {
 <style lang="scss" scoped>
 .code-block {
   background-color: #282c34;
-  border-radius: 8px;
+  border-radius: var(--gap-md);
   overflow: hidden;
   font-size: 0.875rem;
 

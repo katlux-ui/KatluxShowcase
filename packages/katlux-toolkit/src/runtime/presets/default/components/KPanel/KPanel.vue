@@ -1,5 +1,5 @@
 <template lang="pug">
-.KPanel(:class="[`color-${color}`]")
+.KPanel(:class="[`type-${type}`]")
 	KGrid(direction="column" align="strech" :no-gap="noGap" wrap="nowrap").full-height
 		.KPanel--header(v-if="$slots.header || title")
 			slot(name="header") {{ title }}
@@ -14,13 +14,13 @@ const props = withDefaults(defineProps<{
 	noGap?: boolean
 	flexContent?: boolean
 	scrollable?: boolean
-	color?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info'
+	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info'
 	title?: string
 }>(), {
 	scrollable: false,
 	noGap: true,
 	flexContent: false,
-	color: 'default'
+	type: 'default'
 })
 </script>
 
@@ -41,27 +41,27 @@ const props = withDefaults(defineProps<{
 	overflow: hidden;
 	transition: transform var(--transition-normal), box-shadow var(--transition-normal);
 
-	&.color-primary {
+	&.type-primary {
 		--current-panel-bg: var(--panel-bg-primary);
 		--current-panel-header-bg: var(--panel-header-bg-primary);
 		--current-panel-footer-bg: var(--panel-footer-bg-primary);
 	}
-	&.color-success {
+	&.type-success {
 		--current-panel-bg: var(--panel-bg-success);
 		--current-panel-header-bg: var(--panel-header-bg-success);
 		--current-panel-footer-bg: var(--panel-footer-bg-success);
 	}
-	&.color-warning {
+	&.type-warning {
 		--current-panel-bg: var(--panel-bg-warning);
 		--current-panel-header-bg: var(--panel-header-bg-warning);
 		--current-panel-footer-bg: var(--panel-footer-bg-warning);
 	}
-	&.color-danger {
+	&.type-danger {
 		--current-panel-bg: var(--panel-bg-danger);
 		--current-panel-header-bg: var(--panel-header-bg-danger);
 		--current-panel-footer-bg: var(--panel-footer-bg-danger);
 	}
-	&.color-info {
+	&.type-info {
 		--current-panel-bg: var(--panel-bg-info);
 		--current-panel-header-bg: var(--panel-header-bg-info);
 		--current-panel-footer-bg: var(--panel-footer-bg-info);

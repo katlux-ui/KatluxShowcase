@@ -3,7 +3,7 @@ export interface KPanelProps {
 	noGap?: boolean
 	flexContent?: boolean
 	scrollable?: boolean
-	color?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info'
+	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info'
 }
 
 export const KPanelDefaultProps = {
@@ -23,7 +23,7 @@ export const KPanelDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
-	color: {
+	type: {
 		type: String,
 		default: 'default',
 	},
