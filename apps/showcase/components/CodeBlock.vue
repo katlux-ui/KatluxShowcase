@@ -176,7 +176,7 @@ async function copyCode() {
 
 <style lang="scss" scoped>
 .code-block {
-  background-color: #282c34;
+  background-color: #fafafa;
   border-radius: var(--gap-md);
   overflow: hidden;
   font-size: 0.875rem;
@@ -223,6 +223,9 @@ async function copyCode() {
     margin: 0;
     padding: 1.25rem 1.5rem;
     overflow-x: auto;
+    background-color: #fafafa; // Explicit light background for the content area
+    border-bottom-left-radius: var(--gap-md);
+    border-bottom-right-radius: var(--gap-md);
 
     code {
       font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
@@ -230,6 +233,7 @@ async function copyCode() {
       line-height: 1.6;
       tab-size: 2;
       white-space: pre;
+      background: transparent !important; // Ensure hljs doesn't override with its own bg
     }
   }
 }
