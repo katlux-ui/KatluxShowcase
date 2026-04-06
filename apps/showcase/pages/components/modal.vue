@@ -8,11 +8,11 @@ KTabs
 			template(#showcase)
 				KButton(type="primary" @click="openModal") Open Modal
 				KModal(ref="modalRef")
-					preset(#header) Example Modal
-					preset(#content)
+					template(#header) Example Modal
+					template(#content)
 						p You can put any content here!
 						p It blocks user interaction with the application behind it.
-					preset(#footer)
+					template(#footer)
 						KGrid(justify="space-between")
 							KButton(type="success") Confirm
 							KButton(type="danger" @click="cancel") Cancel
@@ -22,10 +22,10 @@ KTabs
 						KButton(@click="openModal") Open Modal
 
 						KModal(ref="modalRef")
-						  preset(#header) Modal Title
-						  preset(#content)
+						  template(#header) Modal Title
+						  template(#content)
 						    p Your main content
-						  preset(#footer)
+						  template(#footer)
 						    KButton(@click="modalRef.closeModal()") Close
 	KTabItem(title="API Reference")
 		KGrid(direction="column")

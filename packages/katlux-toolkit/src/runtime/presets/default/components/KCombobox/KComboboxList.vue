@@ -10,7 +10,7 @@
 			@click.stop="selectItem(option)"
 		)
 			KGrid(align="center" justify="space-between" wrap="nowrap")
-				span {{ option[labelField] }}
+				span.KCombobox__options-list-item__text {{ option[labelField] }}
 				KIcon(iconname="check" width="12" height="12" :class="{'visible': isSelected(option)}")
 </template>
 
@@ -58,6 +58,11 @@ const searchtextModel = computed({
 			}
 			&:last-child {
 				border-bottom: none;
+			}
+			&__text {
+				text-overflow: ellipsis;
+				overflow: hidden;
+				white-space: nowrap;	
 			}
 		}
 

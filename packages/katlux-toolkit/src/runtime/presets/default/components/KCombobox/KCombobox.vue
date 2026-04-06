@@ -56,7 +56,6 @@ const searchtextModel = computed({
 <style lang="scss" scoped>
 .KCombobox {
 	box-sizing: border-box;
-	width: 200px;
 	border: var(--input-border);
 	border-radius: var(--input-border-radius);
 	padding: 0px var(--component-gap);
