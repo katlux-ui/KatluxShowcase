@@ -123,6 +123,7 @@ export default defineNuxtConfig({
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `v-model` | `string` | `''` | Input binding |
+| `type` | `string` | `'text'` | Input type (`text`, `password`, `email`, etc.) |
 | `placeholder` | `string` | `''` | Ghost text |
 | `showClear` | `boolean` | `false` | (**Textbox only**) Show clear icon |
 | `rows` | `number` | `4` | (**Textarea only**) Initial height |
@@ -135,6 +136,7 @@ export default defineNuxtConfig({
 | `label` | `string` | `''` | Label text |
 | `value` | `any` | `undefined` | Value when selected |
 | `disabled` | `boolean` | `false` | Disable input |
+- **Slots**: `default` (Text label, alternative to `label` prop).
 
 #### `KSlider` / `KRangeSlider`
 - **Props**:
@@ -195,6 +197,8 @@ export default defineNuxtConfig({
 | `visibleFields` | `string[]` | `null` | Array of keys to show (null = all) |
 | `columnHeaders` | `Record<string, string>` | `{}` | Maps field keys to human-readable labels |
 | `columnWidths` | `Record<string, string>` | `{}` | Maps field keys to CSS widths (e.g. { name: '200px' }) |
+| `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -223,9 +227,24 @@ export default defineNuxtConfig({
 | `taskMapping` | `object` | See logic | Mapping for task fields |
 | `mode` | `string` | `'date'` | `'date'` or `'numeric'` |
 | `snapTo` | `string` | `'day'` | Drag snapping |
+| `rowActions` | `IRowAction[]` | `[]` | Per-row action buttons |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 
 #### `KPagination`
 - **Props**: `dataProvider` (Required). Synchronizes with the provider's `currentPage` and `pageSize`.
+
+#### `KDataIterator`
+- **Purpose**: Flexible list iterator with support for custom row templates, pagination, and bulk actions.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Reactive data engine |
+| `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#row` | `{ row: any, rowActions: any[] }` | Custom template for each data item |
 
 ---
 
@@ -241,6 +260,7 @@ export default defineNuxtConfig({
 | `idKey` | `string` | `'id'` | Unique ID field |
 | `parentKey` | `string` | `'parentId'` | Parent reference field |
 | `rowActions` | `IRowAction[]` | `[]` | Per-row action menu |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 
 #### `KTree`
 - **Purpose**: Hierarchical data display with toggle support.
@@ -264,9 +284,20 @@ export default defineNuxtConfig({
 
 ### 2.5. Feedback & Utilities
 
-- **`KIcon`**: `iconname` (Required), `width`, `height`, `rotate`.
-- **`KAlert`**: Simple notification banner.
-- **`KBulkActions`**: Props: `bulkActions`, `selectedRows`, `selectAll`. Handles mass operations.
+#### `KIcon`
+- **Props**: `iconname` (Required), `width`, `height`, `rotate`.
+
+#### `KAlert`
+- **Purpose**: Simple notification banner.
+
+#### `KBulkActions`
+- **Purpose**: Container for performing operations on multiple selected rows.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `bulkActions` | `IKDatatableAction[]` | **Required** | Defined actions |
+| `selectedRows` | `any[]` | **Required** | Current selection array |
+| `selectAll` | `boolean` | `false` | Global selection state |
 
 ---
 
@@ -308,6 +339,8 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
 | `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie` |
 | `IDataProviderOptions` | Constructor configuration | `filter`, `sortList`, `pageSize`, `currentPage`, `SSR`, `urlPageParam`, `cacheStrategy`, `cacheLifetime` |
+| `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function }` |
+| `IRowAction` | Action with icon support | `{ label: string, action: Function, icon?: string }` |
 
 ---
 
@@ -387,27 +420,55 @@ Handle full API integration with automatic query generation.
 ### 3.5. Infrastructure Providers
 
 #### `RequestProvider`
-The core engine for all HTTP communication.
-- **`registerRequest<T>(url, options)`**: Queues and executes a request with deduplication.
-- **Constructor / Config**:
-| Prop / Method | Type | Description |
-| --- | --- | --- |
-| `setCacheProvider` | `ECacheStrategy` | Configures global caching strategy |
-| `setCacheLifetime` | `number` | Sets default global expiration (ms) |
-| `setDeduplicate` | `boolean` | Toggle request deduplication |
-| `IRequestOptions` | `interface` | `{ method, body, query, headers, deduplicate, disableCache, key }` |
-
-#### `CacheProvider` (Interface: `ACacheProvider`)
-Standard interface for persistence strategies.
-- **Supported Strategies**: `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application`.
+The core engine for all HTTP communication, supporting queuing, deduplication, and caching.
 - **Methods**:
 | Method | Params | Description |
 | --- | --- | --- |
+| `registerRequest<T>(url, opts)` | `string, IRequestOptions` | Queues and executes a request with deduplication |
+| `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
+| `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
+| `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
+
+- **`IRequestOptions` Properties**:
+| Property | Type | Description |
+| --- | --- | --- |
+| `method` | `string` | HTTP method (`'GET'`, `'POST'`, etc. Default: `'GET'`) |
+| `body` | `any` | Request body data |
+| `query` | `Record<string, any>` | URL query parameters |
+| `headers` | `Record<string, string>` | Custom HTTP headers |
+| `cacheStrategy` | `ECacheStrategy` | Override global strategy for this request |
+| `lifetime` | `number` | Override global expiration for this request |
+| `key` | `string` | Custom unique key for caching/deduplication |
+| `deduplicate` | `boolean` | Override global deduplication setting |
+| `disableCache` | `boolean` | Explicitly bypass cache |
+
+#### `CacheProvider` (Interface: `ACacheProvider`)
+Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
+
+- **`CacheProviderFactory`**: The primary way to obtain a cache provider instance.
+  - `CacheProviderFactory.getProvider(strategy: ECacheStrategy)`: Returns the singleton instance for the specified strategy.
+- **Direct Access**: Individual providers (e.g., `CMemoryCache`, `CLocalStorageCache`) can also be accessed via their static `getInstance()` method.
+
+> [!NOTE]
+> All `CacheProvider` methods are asynchronous and return a **Promise**. This is required to support non-blocking storage engines like **IndexedDB**.
+
+- **Supported Strategies**: 
+  - `Memory`: In-memory storage (cleared on page reload).
+  - `Session`: `sessionStorage` (persistent for current tab).
+  - `LocalStorage`: `localStorage` (persistent across sessions).
+  - `IndexedDB`: `indexedDB` (large-scale client-side storage).
+  - `Cookie`: Browser cookies (useful for server-side access).
+  - `Application`: Shared Nuxt-level state.
+- **Methods (All return `Promise`)**:
+| Method | Params | Description |
+| --- | --- | --- |
 | `get<T>(key)` | `string` | Retrieves cached value |
-| `set<T>(key, val, life)`| `string, any, number`| Persists value with lifetime |
+| `set<T>(key, val, life)`| `string, any, number`| Persists value with lifetime (ms) |
 | `remove(key)` | `string` | Evicts specific entry |
 | `removeByPrefix(pre)`| `string` | Bulk eviction (e.g., by resource URL) |
+| `getRemainingTime(key)`| `string` | Returns remaining TTL in ms |
 | `cleanupExpired()` | None | Purges stale entries |
+| `getKeyList()` | None | Returns all active cache keys |
 
 ---
 

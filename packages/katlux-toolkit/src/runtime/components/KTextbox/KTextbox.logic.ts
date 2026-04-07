@@ -4,6 +4,7 @@ export interface KTextboxProps {
 	modelValue: string
 	placeholder: string
 	showClear?: boolean
+	type?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
 }
 
 export interface KTextboxEmits {
@@ -50,4 +51,11 @@ export const KTextboxDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
+	type: {
+		type: String as import('vue').PropType<KTextboxProps['type']>,
+		default: 'text',
+		validator: (value: string) => {
+			return ['text', 'password', 'email', 'url', 'tel', 'search', 'number'].includes(value)
+		}
+	}
 }

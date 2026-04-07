@@ -1,6 +1,6 @@
 <template lang="pug">
 KGrid(align="center" noGap).KTextbox
-	input(type="text" v-model="text" :placeholder="placeholder")
+	input(:type="props.type" v-model="text" :placeholder="placeholder")
 	KIcon(v-if="showClearIcon" @click="clear" iconname="close" width="12" height="12").closeIcon
 </template>
 
@@ -12,6 +12,7 @@ const props = defineProps<{
 	showClearIcon: boolean
 	clear: () => void
 	placeholder: string
+	type: string
 }>()
 
 const emit = defineEmits<{

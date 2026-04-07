@@ -1,17 +1,19 @@
 <template lang="pug">
 .KTextbox.modern-textbox
-	input(type="text" v-model="text" :placeholder="placeholder")
+	input(:type="props.type" v-model="text" :placeholder="placeholder")
 	.clear-button(v-if="showClearIcon" @click="clear")
 		KIcon(iconname="close" width="16" height="16")
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 // Modern template for KTextbox
 const props = defineProps<{
 	text: string
 	showClearIcon: boolean
 	clear: () => void
 	placeholder: string
+	type: string
 }>()
 
 const emit = defineEmits<{
