@@ -8,7 +8,7 @@ KTabs
 			template(#showcase)
 				KPanel
 					template(#header) CSessionCache Example
-					p SessionCache ensures that sensitive or temporary flow data doesn't leak or persist beyond the user's current session.
+					p SessionCache ensures that temporary flow data doesn't leak beyond the user's current session. <br> <br> <b>Security Note:</b> Because Nuxt hydrates state from server to client, if the session strategy is used, data is shared and stored in the browser's <code>sessionStorage</code>. Therefore, if session strategy is used on the client side, it behaves as a <b>client-side session</b> and is not a secure server-only storage mechanism.
 			template(#code)
 				CodeBlock
 					pre.

@@ -1,4 +1,4 @@
-import { defineNuxtModule, addComponentsDir, createResolver, installModule } from '@nuxt/kit'
+import { defineNuxtModule, addComponentsDir, createResolver, installModule, addPlugin } from '@nuxt/kit'
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 
@@ -14,9 +14,13 @@ export default defineNuxtModule({
 		// 0. Auto-install the base toolkit dependency!
 		await installModule('@katlux/toolkit')
 
-		// 1. Auto-import components
+		// 1. Register local components via Nuxt Plugin (prevents tree-shaking and dynamically integrates with toolkit)
+		addPlugin(resolve('./runtime/plugin'))
+
+		// 2. Keep Auto-import for standard Nuxt discovery
 		addComponentsDir({
 			path: resolve('./runtime/components'),
+			prefix: 'PresetModern',
 			pathPrefix: false,
 			extensions: ['vue'],
 			global: true

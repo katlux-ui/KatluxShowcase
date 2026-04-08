@@ -454,7 +454,7 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 
 - **Supported Strategies**: 
   - `Memory`: In-memory storage (cleared on page reload).
-  - `Session`: `sessionStorage` (persistent for current tab).
+  - `Session`: `sessionStorage` (persistent for current tab). **Note:** Due to Nuxt hydration, if the session strategy is used on the client side, it becomes a **client-side session** and is not securely confined to the server.
   - `LocalStorage`: `localStorage` (persistent across sessions).
   - `IndexedDB`: `indexedDB` (large-scale client-side storage).
   - `Cookie`: Browser cookies (useful for server-side access).
