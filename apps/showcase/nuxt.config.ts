@@ -16,7 +16,9 @@ export default defineNuxtConfig({
 			global: true
 		},
 	],
-
+	devServer: {
+		host: '0.0.0.0'
+	},
 	devtools: { enabled: true },
 	modules: [
 		'@katlux/toolkit',
