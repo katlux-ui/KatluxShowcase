@@ -16,6 +16,11 @@ KTabs
 						template(#header) With Clear Button
 						KTextbox(v-model="text2" placeholder="Has a clear button" showClear)
 						.values Value: {{ text2 }}
+
+					KPanel
+						template(#header) Password Input
+						KTextbox(v-model="password" type="password" placeholder="Enter password")
+						.values Value: {{ password }}
 			template(#code)
 				CodeBlock
 					pre(v-pre).
@@ -24,6 +29,9 @@ KTabs
 
 						// With clear icon
 						KTextbox(v-model="text" showClear)
+
+						// Password type
+						KTextbox(v-model="password" type="password")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -52,6 +60,11 @@ KTabs
 									td boolean
 									td false
 									td Displays an 'x' icon to clear the input when it has a value
+								tr
+									td type
+									td string
+									td 'text'
+									td HTML input type ('text', 'password', 'email', 'url', 'tel', 'search', 'number')
 </template>
 
 <script lang="ts" setup>
@@ -59,6 +72,7 @@ import { ref } from 'vue'
 
 const text1 = ref('')
 const text2 = ref('Clear me!')
+const password = ref('')
 </script>
 
 <style lang="scss" scoped>

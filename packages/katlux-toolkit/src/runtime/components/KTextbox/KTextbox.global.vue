@@ -19,6 +19,7 @@ const templateProps = computed(() => ({
 	showClearIcon: showClearIcon.value,
 	clear,
 	placeholder: props.placeholder,
+	type: props.type,
 }))
 </script>
 
