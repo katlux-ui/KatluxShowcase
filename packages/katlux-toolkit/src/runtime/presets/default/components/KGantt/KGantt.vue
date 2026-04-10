@@ -24,7 +24,7 @@
 						KButton(
 							v-for="rowAction in rowActions" 
 							:key="rowAction.label" 
-							:type="rowAction.type || 'secondary'"
+							:type="rowAction.type || 'default'"
 							size="small" 
 							@click="rowAction.action(row)"
 						) {{ rowAction.label }}
