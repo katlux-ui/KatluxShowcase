@@ -177,13 +177,15 @@ export default defineNuxtConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `v-model` | `string` | `''` | Binded value |
+| `v-model` / `v-model:day` | `Date \| string` | `undefined` | Selected date binding |
+| `v-model:isOpen` | `boolean` | `false` | Calendar visibility binding |
 | `format` | `string` | `'MM-DD-YYYY'` | Date display format |
 | `timeFormat` | `string` | `'HH:mm'` | Time display format |
 | `step` | `number` | `30` | Minute interval for pickers |
 | `startHour` | `string` | `'00:00'` | Earliest selectable time |
 | `endHour` | `string` | `undefined` | Latest selectable time |
 | `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Dots on calendar |
+| `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
 
 ---
 

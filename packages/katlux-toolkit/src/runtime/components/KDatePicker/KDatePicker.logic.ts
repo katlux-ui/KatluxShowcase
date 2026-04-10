@@ -7,6 +7,8 @@ import type {
 export interface KDatePickerProps {
 	format: string
 	day?: Date | string
+	modelValue?: Date | string
+	isOpen?: boolean
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
 }
@@ -19,6 +21,14 @@ export const KDatePickerDefaultProps = {
 	day: {
 		type: [Date, String],
 		default: undefined,
+	},
+	modelValue: {
+		type: [Date, String],
+		default: undefined,
+	},
+	isOpen: {
+		type: Boolean,
+		default: false,
 	},
 	calendarDefinedDays: {
 		type: Array as PropType<IDefinedDay[]>,
@@ -64,13 +74,57 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 	}
 
 	onMounted(() => {
-		maskedModel.value = _date.value.toString()
+		if (props.modelValue) {
+			_date.value = props.modelValue
+		} else if (props.day) {
+			_date.value = props.day
+		}
+
+		if (props.isOpen) {
+			calendarShow.value = props.isOpen
+		}
+		// Initialize maskedModel with formatted _date if it exists
+		if (_date.value) {
+			const initialDate = _date.value instanceof Date ? _date.value : new Date(_date.value)
+			if (!isNaN(initialDate.getTime())) {
+				maskedModel.value = formatDate(initialDate)
+			}
+		}
 	})
+
+	// Watch for external changes to day prop
+	watch(() => props.day, (newDay) => {
+		if (newDay) {
+			_date.value = newDay
+			syncMaskedModel(newDay)
+		}
+	})
+
+	// Watch for external changes to modelValue prop
+	watch(() => props.modelValue, (newVal) => {
+		if (newVal) {
+			_date.value = newVal
+			syncMaskedModel(newVal)
+		}
+	})
+
+	// Watch for external changes to isOpen prop
+	watch(() => props.isOpen, (newVal) => {
+		calendarShow.value = !!newVal
+	})
+
+	const syncMaskedModel = (val: Date | string) => {
+		const d = val instanceof Date ? val : new Date(val)
+		if (!isNaN(d.getTime())) {
+			maskedModel.value = formatDate(d)
+		}
+	}
 
 	// Compute calendar day - use prop if provided, otherwise use current date
 	const calendarDay = computed(() => {
-		if (props.day) {
-			return props.day
+		const val = props.modelValue || props.day
+		if (val) {
+			return val
 		}
 		// Default to current date
 		return new Date()

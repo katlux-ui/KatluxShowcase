@@ -6,11 +6,16 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Basic DatePicker")
 			template(#showcase)
-				KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+				KGrid(direction="column" gap="1rem")
+					KGrid(align="center" gap="1rem")
+						KDatePicker(v-model="_date" v-model:isOpen="_isCalendarOpen" :calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+						KButton(@click="_isCalendarOpen = true") Open via Prop
+					p Selected Date: {{ _date }}
+					p Calendar Open: {{ _isCalendarOpen }}
 			template(#code)
 				CodeBlock
 					pre.
-						KDatePicker(:calendarDefinedDays="definedDays" format="MM-DD-YYYY")
+						KDatePicker(v-model="date" v-model:isOpen="isOpen" :calendarDefinedDays="definedDays" format="MM-DD-YYYY")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -33,7 +38,7 @@ KTabs
 									td day
 									td Date | string
 									td undefined
-									td The initial or selected date
+									td The initial or selected date (supports v-model:day)
 								tr
 									td calendarDefinedDays
 									td 
@@ -49,13 +54,24 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-	import { ref } from 'vue'
+	import { ref, watch } from 'vue'
 	import type {
 		IDefinedDay,
 		IRecurringDate,
 	} from '@katlux/toolkit/components/KCalendar/types.ts'
 
-	const _date = ref('')
+	const _date = ref<Date | string>('2025-04-11')
+	const _isCalendarOpen = ref(false)
+
+	// Watch the date change
+	watch(_date, (newDate) => {
+		console.log('Date changed to:', newDate)
+	})
+
+	// Watch calendar visibility
+	watch(_isCalendarOpen, (isOpen) => {
+		console.log('Calendar visibility:', isOpen)
+	})
 
 	const recurringDateWeekend: IRecurringDate = {
 		startDate: '2025-01-01',
