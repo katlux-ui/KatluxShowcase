@@ -1,8 +1,8 @@
 import { computed } from 'vue'
 
 export interface KTextboxProps {
-	modelValue: string
-	placeholder: string
+	modelValue?: string
+	placeholder?: string
 	showClear?: boolean
 	type?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
 }
@@ -16,7 +16,7 @@ export interface KTextboxEmits {
  */
 export function useKTextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 	const text = computed({
-		get: () => props.modelValue,
+		get: () => props.modelValue ?? '',
 		set: (value) => emit('update:modelValue', value),
 	})
 
@@ -41,7 +41,7 @@ export function useKTextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 export const KTextboxDefaultProps = {
 	modelValue: {
 		type: String,
-		required: true,
+		default: '',
 	},
 	placeholder: {
 		type: String,
