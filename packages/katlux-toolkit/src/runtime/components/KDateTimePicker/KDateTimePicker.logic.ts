@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, watch, onMounted, computed, type PropType } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,
@@ -58,6 +58,7 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	const timeSelected = (time: string) => {
 		_time.value = time
 		updateMaskedModel()
+		calendarShow.value = false
 	}
 
 	const updateMaskedModel = () => {
@@ -90,6 +91,17 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 		return new Date()
 	})
 
+	onMounted(() => {
+		if (props.day) {
+			_date.value = props.day
+			if (typeof _date.value === 'string' && _date.value.includes(':')) {
+				const parts = _date.value.split(' ')
+				_time.value = parts[1] || ''
+			}
+			updateMaskedModel()
+		}
+	})
+
 	return {
 		_date,
 		_time,
@@ -101,3 +113,4 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 		timeSelected,
 	}
 }
+

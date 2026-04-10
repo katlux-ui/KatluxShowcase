@@ -46,7 +46,7 @@ const updateCalendarShow = (val: boolean) => { calendarShow.value = val }
 <template lang="pug">
 component(
 	:is="presetComponent" 
-	v-bind="templateProps"
+	v-bind="{ ...templateProps, ...$attrs }"
 	@update:maskedModel="updateMaskedModel" 
 	@update:calendarShow="updateCalendarShow"
 )

@@ -25,7 +25,7 @@ const templateProps = computed(() => ({
 <template lang="pug">
 component(
 	:is="presetComponent" 
-	v-bind="templateProps" 
+	v-bind="{ ...templateProps, ...$attrs }" 
 	@update:maskedValue="maskedValue = $event"
 	@clear="handleClear"
 )

@@ -6,7 +6,7 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KGrid(direction="column")
+				KGrid(direction="row" :noGap="false" align="start")
 					KPanel
 						template(#header) Default (MM-DD-YYYY HH:mm)
 						KDateTimePicker(:calendarDefinedDays="_definedDays")

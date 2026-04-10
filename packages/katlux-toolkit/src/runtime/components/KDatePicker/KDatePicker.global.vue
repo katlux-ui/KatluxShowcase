@@ -45,7 +45,7 @@ const handleDateSelected = (date: Date) => {
 <template lang="pug">
 component(
 	:is="presetComponent" 
-	v-bind="templateProps"
+	v-bind="{ ...templateProps, ...$attrs }"
 	@update:maskedModel="updateMaskedModel" 
 	@update:calendarShow="updateCalendarShow"
 )

@@ -1,5 +1,6 @@
 <template lang="pug">
 KCombobox(
+	:dataProvider="dataProvider"
 	:disabled="disabled"
 	:isOptionsOpen="isOptionsOpen"
 	:labelField="labelField"

@@ -1,38 +1,41 @@
 <template lang="pug">
-.KDropdown(v-if="open" v-click-outside="clickoutside")
-	KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}")
-		slot
+Teleport(to="body")
+	.KDropdown(v-if="open" v-click-outside="clickoutside" :style="dialogStyle")
+		KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}")
+			slot
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
+
 const props = defineProps<{
 	open: boolean
 	fullWidth: boolean
+	anchorEl?: HTMLElement
+	dropdownRect: { top: number, left: number, width: number }
 	clickoutside: () => void
 }>()
+
+const dialogStyle = computed(() => ({
+	position: 'absolute',
+	top: `${props.dropdownRect.top}px`,
+	left: `${props.dropdownRect.left}px`,
+	width: props.fullWidth ? `${props.dropdownRect.width}px` : 'fit-content',
+	zIndex: 1000
+}))
 </script>
 
 <style lang="scss" scoped>
 .KDropdown {
-	position: relative;
 	.KPanel {
-		position: absolute;
-		max-width: 100%;
-		left: 0px;
-		top: var(--component-gap);
-		
-		z-index: 2;
-		&.fullWidth {
-			//width: 100%;
-			width: unset;
-			max-width: unset;
-		}
+		width: auto !important;
+		max-width: 100vw;
+		box-shadow: var(--shadow-xl);
 		:deep {
 			.KPanel--content {
 				padding: var(--component-gap);
 			}
 		}
-
 	}
 }
 </style>

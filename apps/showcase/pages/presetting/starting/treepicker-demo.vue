@@ -38,10 +38,8 @@ KPanel(padding="20px")
 import { ref, onMounted } from 'vue'
 import { CAPITreeClientDataProvider } from '@katlux/providers'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import KTreePicker from '@katlux/toolkit/presets/default/components/KTreePicker/KTreePicker.vue'
-import KCombobox from '@katlux/toolkit/presets/default/components/KCombobox/KCombobox.vue'
-import KPanel from '@katlux/toolkit/presets/default/components/KPanel/KPanel.vue'
-import KGrid from '@katlux/toolkit/presets/default/components/KGrid/KGrid.vue'
+// Global components are registered automatically in Nuxt
+// We only import what we need (providers, etc.)
 
 // Tree Picker Data
 const selectedNode = ref(null)

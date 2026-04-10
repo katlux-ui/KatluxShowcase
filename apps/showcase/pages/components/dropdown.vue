@@ -6,8 +6,9 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Basic Dropdown")
 			template(#showcase)
-				KButton(type="primary" @click="openDropdown") Open Dropdown
-				KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
+				div(ref="activatorContainer" @click.stop="openDropdown")
+					KButton(type="primary") Open Dropdown
+				KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event" :anchorEl="activatorContainer") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
 			template(#code)
 				CodeBlock
 					pre.
@@ -37,6 +38,11 @@ KTabs
 									td boolean
 									td false
 									td Makes the dropdown span the full width of its reference target
+								tr
+									td anchorEl
+									td HTMLElement
+									td undefined
+									td The element the dropdown should be anchored to
 					KPanel
 						template(#header) Events
 						p.api-description Listen to these events emitted by the KDropdown component.
@@ -56,6 +62,7 @@ KTabs
 <script lang="ts" setup>
 	import { ref } from 'vue'
 	const isOpen = ref(false)
+	const activatorContainer = ref(null)
 	function openDropdown() {
 		isOpen.value = !isOpen.value
 	}

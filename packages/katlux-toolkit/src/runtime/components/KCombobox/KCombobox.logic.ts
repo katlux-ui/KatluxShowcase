@@ -4,7 +4,7 @@ import {
 	type IDataFilter,
 	type TDataRow,
 } from '@katlux/providers'
-import { ref, watch, computed, onMounted } from 'vue'
+import { ref, watch, computed, onMounted, type PropType } from 'vue'
 
 export type ComboboxItem = TDataRow
 
@@ -142,6 +142,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	watch(
 		() => searchtext.value,
 		(newText) => {
+			if (!props.dataProvider) return
 			const filter: IDataFilter = {
 				operator: EDataFilterOperator.In,
 				field: { [props.labelField]: newText.trim().toLowerCase() },
@@ -152,7 +153,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	)
 
 	const filteredOptions = computed(() => {
-		return props.dataProvider.pageData.value
+		return props.dataProvider?.pageData.value || []
 	})
 
 	onMounted(() => {
@@ -163,7 +164,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 				: null
 
 		// Initialize with empty filter to load all data
-		if (props.searchbox) {
+		if (props.searchbox && props.dataProvider) {
 			props.dataProvider.filter.value = null
 		}
 	})
@@ -189,6 +190,6 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		toggleDropdown,
 		closeDropdown,
 		filteredOptions,
-		loading: props.dataProvider.loading,
+		loading: computed(() => props.dataProvider?.loading.value ?? false),
 	}
 }

@@ -1,6 +1,6 @@
 <template lang="pug">
-.KCombobox(v-click-outside="closeDropdown" :class="{ disabled: disabled, open: isOptionsOpen }")
-	KGrid(@click.stop="toggleDropdown"  align="center" justify="space-between").KCombobox__selected-content-container
+.KCombobox(ref="activatorRef" v-click-outside="closeDropdown" :class="{ disabled: disabled, open: isOptionsOpen }")
+	KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
 		KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
 			.KCombobox__selected-content-item(
 				v-if="getSelectedContent().length>0"
@@ -9,7 +9,7 @@
 			) {{ item[labelField] }}
 			.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
 		KIcon(iconname="chevron" width="12" height="12").chevron
-	KDropdown(:isOpen="isOptionsOpen" fullWidth).KCombobox__options
+	KDropdown(:isOpen="isOptionsOpen" :anchorEl="activatorRef" fullWidth).KCombobox__options
 		slot
 			KComboboxList(
 				:searchbox="searchbox"
@@ -23,7 +23,8 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+const activatorRef = ref<HTMLElement | null>(null)
 import KComboboxList from './KComboboxList.vue'
 import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
 

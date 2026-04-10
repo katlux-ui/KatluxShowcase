@@ -47,5 +47,5 @@ function updateSearchText(val: string) {
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps" @update:searchtext="updateSearchText")
+component(:is="presetComponent" v-bind="{...templateProps, ...$attrs}" @update:searchtext="updateSearchText")
 </template>

@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, computed } from 'vue'
+import { ref, watch, onMounted, computed, type PropType } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,

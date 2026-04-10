@@ -1,19 +1,19 @@
 <template lang="pug">
-.KHourPicker
+.KHourPicker(ref="activatorRef" v-click-outside="closeDropdown")
 	KTextbox(
 		:modelValue="modelValue"
 		:placeholder="placeholder"
 		:disabled="disabled"
 		readonly
-		@click="toggleDropdown"
+		@click.stop="toggleDropdown"
 	)
 		template(#append)
-			KIcon(iconname="clock" clickable @click="toggleDropdown")
+			KIcon(iconname="clock" clickable @click.stop="toggleDropdown")
 
 	KDropdown(
 		:isOpen="isOpen" 
 		@update:isOpen="$emit('update:isOpen', $event)" 
-		fullWidth
+		:anchorEl="activatorRef"
 	)
 		KHourSelect(
 			:modelValue="modelValue"
@@ -26,6 +26,8 @@
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue'
+const activatorRef = ref<HTMLElement | null>(null)
 import KHourSelect from '../../../../components/KHourSelect/KHourSelect.global.vue'
 
 defineProps<{
