@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, onUnmounted, nextTick, type PropType, inject, computed } from 'vue'
+import { ref, watch, onMounted, onUnmounted, nextTick, type PropType, inject, computed, type Ref } from 'vue'
 import { KMODAL_PORTAL_ID_KEY } from '../KModal/KModal.logic'
 
 export interface KDropdownProps {
@@ -32,11 +32,19 @@ export const KDropdownDefaultProps = {
 }
 
 export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
-	const modalPortalId = inject<string | null>(KMODAL_PORTAL_ID_KEY, null)
-	const isInModal = computed(() => !!modalPortalId)
+	const modalPortalId = inject<Ref<string | null> | null>(KMODAL_PORTAL_ID_KEY, null)
+	const isInModal = computed(() => !!modalPortalId?.value)
 	const teleportTarget = computed(() => {
 		if (props.teleportTo) return props.teleportTo
-		if (isInModal.value) return `#${modalPortalId}`
+		if (isInModal.value && modalPortalId?.value) {
+			const targetId = `#${modalPortalId.value}`
+			// Safety: if the injected ID is not in the DOM but another modal portal is, use that
+			if (typeof document !== 'undefined' && !document.querySelector(targetId)) {
+				const activePortal = document.querySelector('.modal-portal')
+				if (activePortal && activePortal.id) return `#${activePortal.id}`
+			}
+			return targetId
+		}
 		return 'body'
 	})
 
@@ -93,6 +101,8 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 		(newValue) => {
 			if (newValue) {
 				updatePosition()
+				// Use nextTick to ensure the opening click event is completely finished
+				// before mounting the dropdown and its click-outside directive
 				nextTick(() => {
 					open.value = true
 				})
@@ -113,12 +123,7 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	)
 
 	onMounted(() => {
-		if (props.isOpen) {
-			updatePosition()
-			nextTick(() => {
-				open.value = true
-			})
-		}
+		// Just attach listeners. Initial 'open' state is handled by the immediate watch above.
 		window.addEventListener('scroll', onScrollResize, true)
 		window.addEventListener('resize', onScrollResize)
 	})
@@ -133,6 +138,7 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 		dropdownRect,
 		clickoutside,
 		teleportTarget,
-		isInModal
+		isInModal,
+		updatePosition
 	}
 }

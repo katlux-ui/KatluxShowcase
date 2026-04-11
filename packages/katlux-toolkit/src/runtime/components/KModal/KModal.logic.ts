@@ -1,4 +1,4 @@
-import { ref, provide } from 'vue'
+import { ref, provide, computed } from 'vue'
 
 export const KMODAL_PORTAL_ID_KEY = 'KMODAL_PORTAL_ID'
 
@@ -6,7 +6,7 @@ export interface KModalProps { }
 export const KModalDefaultProps = {}
 
 export function useKModalLogic(props: KModalProps, stableId: string) {
-	const modalId = stableId
+	const modalId = computed(() => stableId)
 	provide(KMODAL_PORTAL_ID_KEY, modalId)
 
 	const opened = ref(false)

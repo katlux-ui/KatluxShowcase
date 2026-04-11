@@ -1,15 +1,21 @@
 <script lang="ts" setup>
 import { useKDropdownLogic, KDropdownDefaultProps, type KDropdownProps, type KDropdownEmits } from './KDropdown.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import KDropdownDefault from '../../presets/default/components/KDropdown/KDropdown.vue'
 
 const props = defineProps(KDropdownDefaultProps)
 const emit = defineEmits<KDropdownEmits>()
 
-const { open, dropdownRect, clickoutside, teleportTarget, isInModal } = useKDropdownLogic(props as KDropdownProps, emit)
+const { open, dropdownRect, clickoutside, teleportTarget, isInModal, updatePosition } = useKDropdownLogic(props as KDropdownProps, emit)
 
 const presetComponent = usePresetComponent('KDropdown', KDropdownDefault)
+
+watch(presetComponent, () => {
+	if (open.value) {
+		updatePosition()
+	}
+})
 
 const templateProps = computed(() => ({
 	open: open.value,

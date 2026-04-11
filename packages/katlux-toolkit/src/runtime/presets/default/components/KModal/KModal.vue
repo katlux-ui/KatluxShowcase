@@ -1,6 +1,6 @@
 <template lang="pug">
 dialog.k-dialog(ref="dialogRef" @close="closeModal" @click="handleBackdropClick")
-	.modal-portal(:id="modalId" style="position: absolute; top: 0; left: 0;")
+	.modal-portal(:id="modalId" style="position: absolute; top: 0; left: 0; z-index: 2000;")
 	KPanel(no-gap flex-content scrollable).modal-container
 		template(#header)
 			slot(name="header")
@@ -57,6 +57,7 @@ const handleBackdropClick = (event: MouseEvent) => {
 	
 	&::backdrop {
 		background-color: var(--modal-overlay-bg);
+		backdrop-filter: blur(var(--modal-backdrop-blur));
 	}
 
 	.modal-container {

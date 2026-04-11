@@ -33,8 +33,8 @@ const props = withDefaults(defineProps<{
 	border-radius: var(--border-radius-lg);
 	border: 1px solid var(--neutral-200);
 	box-shadow: var(--shadow-md);
-	background-color: color-mix(in srgb, var(--current-panel-bg), transparent 99%);
-	backdrop-filter: blur(8px);
+	background-color: color-mix(in srgb, var(--current-panel-bg), transparent calc((1 - var(--panel-bg-opacity)) * 100%));
+	backdrop-filter: blur(var(--panel-blur));
 	width: 100%;
 	display: flex;
 	flex-direction: column;

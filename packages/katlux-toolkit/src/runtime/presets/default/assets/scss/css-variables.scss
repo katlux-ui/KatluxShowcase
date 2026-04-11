@@ -178,9 +178,11 @@
 	--button-hover-bg-dark: var(--neutral-700);
 
 	// Panel Colors - Default
-	--panel-bg-default: var(--yellow-300);
-	--panel-header-bg-default: var(--yellow-500);
-	--panel-footer-bg-default: var(--blue-100);
+	--panel-bg-opacity: 1;
+	--panel-blur: 0px;
+	--panel-bg-default: var(--neutral-50);
+	--panel-header-bg-default: var(--neutral-100);
+	--panel-footer-bg-default: var(--neutral-100);
 
 	// Panel Colors - Primary
 	--panel-bg-primary: var(--blue-300);
@@ -236,6 +238,7 @@
 	--component-gap: var(--gap-sm);
 	--layover: var(--neutral-600);
 	--modal-overlay-bg: rgba(0, 0, 0, 0.5);
+	--modal-backdrop-blur: 0px;
 
 	// Layout Variables
 	--layout-header-height: 60px;

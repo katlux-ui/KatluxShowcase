@@ -8,7 +8,9 @@ const props = defineProps(KModalDefaultProps)
 
 // useId is provided by Nuxt 3.10+ or Vue 3.5+. 
 // If not available, we use a random ID as fallback (less safe for hydration but prevents crash).
-const stableId = (globalThis as any).useId ? (globalThis as any).useId() : `k-modal-${Math.random().toString(36).slice(2, 9)}`
+// @ts-ignore
+const useId = (globalThis as any).useId || (() => `k-modal-${Math.random().toString(36).slice(2, 9)}`)
+const stableId = useId()
 const { modalId, opened, openModal, closeModal } = useKModalLogic(props as KModalProps, stableId)
 
 defineExpose({
@@ -19,7 +21,7 @@ defineExpose({
 const presetComponent = usePresetComponent('KModal', KModalDefault)
 
 const templateProps = computed(() => ({
-	modalId: modalId,
+	modalId: modalId.value,
 	opened: opened.value,
 	closeModal
 }))
