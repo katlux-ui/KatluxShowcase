@@ -34,6 +34,7 @@ const templateProps = computed(() => ({
 	_date: _date.value,
 	calendarDay: calendarDay.value,
 	format: props.format,
+	showClear: props.showClear,
 	calendarDefinedDays: props.calendarDefinedDays,
 	calendarMarkedDays: props.calendarMarkedDays,
 	textboxClicked,

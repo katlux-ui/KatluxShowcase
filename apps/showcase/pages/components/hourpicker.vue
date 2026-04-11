@@ -40,6 +40,19 @@ KTabs
 							span {{ _time4 || 'None' }}
 
 					KPanel
+						template(#header) Clearable & External Control
+						p.description showClear enabled, controlled via isOpen prop
+						KGrid(align="center" gap="1rem")
+							KHourPicker(v-model="_time6" v-model:isOpen="_isOpen1" showClear placeholder="Clear me or open me")
+							KButton(@click="_isOpen1 = !_isOpen1") Toggle Dropdown
+						.selected-value
+							strong Selected: 
+							span {{ _time6 || 'None' }}
+							br
+							strong Is Open: 
+							span {{ _isOpen1 }}
+
+					KPanel
 						template(#header) Disabled State
 						KHourPicker(v-model="_time5" disabled placeholder="Disabled picker")
 			template(#code)
@@ -48,8 +61,8 @@ KTabs
 						// Default
 						KHourPicker(v-model="time" placeholder="Select time")
 
-						// Custom usage
-						KHourPicker(v-model="time" :step="15" format="hh:mm A" startHour="09:00" endHour="18:00")
+						// With clear and manual open
+						KHourPicker(v-model="time" v-model:isOpen="isOpen" showClear)
 	KTabItem(title="API Reference")
 				KGrid(direction="column")
 					KPanel
@@ -84,10 +97,20 @@ KTabs
 									td undefined
 									td The ending time in HH:mm format
 								tr
-									td modelValue (v-model)
+									td v-model
 									td string
 									td ''
-									td Binding value for the selected time
+									td Binding value for the selected time (HH:mm format)
+								tr
+									td v-model:isOpen
+									td boolean
+									td false
+									td Control whether the dropdown is open
+								tr
+									td showClear
+									td boolean
+									td false
+									td Show an icon to clear the selected time
 								tr
 									td placeholder
 									td string
@@ -108,6 +131,8 @@ const _time2 = ref('')
 const _time3 = ref('')
 const _time4 = ref('')
 const _time5 = ref('12:00')
+const _time6 = ref('')
+const _isOpen1 = ref(false)
 </script>
 
 <style lang="scss" scoped>

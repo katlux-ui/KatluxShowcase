@@ -8,6 +8,9 @@ export interface KDateTimePickerProps {
 	format?: string
 	timeFormat?: string
 	day?: Date | string
+	modelValue?: Date | string
+	isOpen?: boolean
+	showClear?: boolean
 	timeStep?: number
 	calendarDefinedDays?: IDefinedDay[]
 	calendarMarkedDays?: IMarkedDay[]
@@ -25,6 +28,18 @@ export const KDateTimePickerDefaultProps = {
 	day: {
 		type: [Date, String],
 		default: undefined,
+	},
+	modelValue: {
+		type: [Date, String],
+		default: undefined,
+	},
+	isOpen: {
+		type: Boolean,
+		default: false,
+	},
+	showClear: {
+		type: Boolean,
+		default: false,
 	},
 	timeStep: {
 		type: Number,
@@ -46,25 +61,94 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	const maskedModel = ref<string>('')
 	const calendarShow = ref(false)
 
+	// Watch maskedModel to sync back when user types
+	watch(maskedModel, (newVal) => {
+		if (newVal === '') {
+			_date.value = ''
+			_time.value = ''
+			return
+		}
+
+		// Try to parse the raw value based on the format
+		// e.g. "MM-DD-YYYY HH:mm"
+		const format = props.format || 'MM-DD-YYYY HH:mm'
+		let day = '', month = '', year = '', hours = '', minutes = ''
+
+		let rawIdx = 0
+		for (let i = 0; i < format.length; i++) {
+			const char = format[i]
+			if (char === 'M') {
+				month += newVal[rawIdx] || ''
+				rawIdx++
+			} else if (char === 'D') {
+				day += newVal[rawIdx] || ''
+				rawIdx++
+			} else if (char === 'Y') {
+				year += newVal[rawIdx] || ''
+				rawIdx++
+			} else if (char === 'H') {
+				hours += newVal[rawIdx] || ''
+				rawIdx++
+			} else if (char === 'm') {
+				minutes += newVal[rawIdx] || ''
+				rawIdx++
+			}
+		}
+
+		if (month.length === 2 && day.length === 2 && year.length === 4) {
+			const d = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
+			if (hours.length === 2 && minutes.length === 2) {
+				d.setHours(parseInt(hours))
+				d.setMinutes(parseInt(minutes))
+				_time.value = `${hours}:${minutes}`
+			}
+			if (!isNaN(d.getTime())) {
+				_date.value = d
+			}
+		}
+	})
+
 	const textboxClicked = () => {
 		calendarShow.value = true
 	}
 
 	const dateSelected = (date: Date) => {
-		_date.value = date
+		const newDate = new Date(date)
+		if (_time.value) {
+			const [h, m] = _time.value.split(':').map(Number)
+			newDate.setHours(h)
+			newDate.setMinutes(m)
+		} else {
+			_time.value = '00:00'
+			newDate.setHours(0)
+			newDate.setMinutes(0)
+		}
+		_date.value = newDate
 		updateMaskedModel()
 	}
 
 	const timeSelected = (time: string) => {
 		_time.value = time
+		if (_date.value) {
+			const current = _date.value instanceof Date ? _date.value : new Date(_date.value)
+			const newDate = new Date(current)
+			const [h, m] = time.split(':').map(Number)
+			newDate.setHours(h)
+			newDate.setMinutes(m)
+			_date.value = newDate
+		}
 		updateMaskedModel()
 		calendarShow.value = false
 	}
 
 	const updateMaskedModel = () => {
-		if (_date.value && _time.value) {
-			const dateStr = formatDate(_date.value as Date)
-			maskedModel.value = `${dateStr} ${_time.value}`
+		if (_date.value) {
+			const d = _date.value instanceof Date ? _date.value : new Date(_date.value)
+			if (!isNaN(d.getTime())) {
+				const dateStr = formatDate(d)
+				const timeStr = _time.value || '00:00'
+				maskedModel.value = `${dateStr} ${timeStr}`
+			}
 		}
 	}
 
@@ -85,21 +169,52 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 
 	// Compute calendar day - use prop if provided, otherwise use current date
 	const calendarDay = computed(() => {
-		if (props.day) {
-			return props.day
+		const val = props.modelValue || props.day
+		if (val) {
+			return val
 		}
 		return new Date()
 	})
 
 	onMounted(() => {
-		if (props.day) {
-			_date.value = props.day
-			if (typeof _date.value === 'string' && _date.value.includes(':')) {
-				const parts = _date.value.split(' ')
-				_time.value = parts[1] || ''
-			}
-			updateMaskedModel()
+		syncValue(props.modelValue || props.day)
+		if (props.isOpen) {
+			calendarShow.value = props.isOpen
 		}
+	})
+
+	const syncValue = (val: Date | string | undefined) => {
+		if (!val) return
+
+		if (val instanceof Date) {
+			_date.value = val
+			const h = val.getHours().toString().padStart(2, '0')
+			const m = val.getMinutes().toString().padStart(2, '0')
+			_time.value = `${h}:${m}`
+		} else if (typeof val === 'string') {
+			if (val.includes(' ')) {
+				const parts = val.split(' ')
+				_date.value = parts[0]
+				_time.value = parts[1]
+			} else if (val.includes(':')) {
+				_time.value = val
+			} else {
+				_date.value = val
+			}
+		}
+		updateMaskedModel()
+	}
+
+	watch(() => props.modelValue, (newVal) => {
+		syncValue(newVal)
+	})
+
+	watch(() => props.day, (newDay) => {
+		syncValue(newDay)
+	})
+
+	watch(() => props.isOpen, (newVal) => {
+		calendarShow.value = !!newVal
 	})
 
 	return {

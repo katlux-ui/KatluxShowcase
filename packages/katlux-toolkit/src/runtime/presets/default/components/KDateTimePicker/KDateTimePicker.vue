@@ -1,6 +1,6 @@
 <template lang="pug">
 .KDateTimePicker(ref="activatorRef" @click.stop="textboxClicked")
-	KMaskTextbox(v-model="maskedModel" :key="maskedModel" :mask="format" :placeholder="format" showClear)
+	KMaskTextbox(v-model="maskedModel" :key="maskedModel" :mask="format" :placeholder="format" :showClear="showClear" @clear="onClear")
 	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef")
 		KGrid(direction="row" align="start" :noGap="false" wrap="nowrap").datetime-picker-grid
 			.calendar-section
@@ -28,7 +28,9 @@ const props = defineProps<{
 	timeStep: number
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
+	showClear: boolean
 	textboxClicked: () => void
+	onClear: () => void
 	dateSelected: (date: Date) => void
 	timeSelected: (time: string) => void
 }>()

@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 export interface KHourSelectProps {
 	step?: number
@@ -83,6 +83,10 @@ export function useKHourSelectLogic(props: KHourSelectProps) {
 	const selectTime = (time: string) => {
 		selectedTime.value = time
 	}
+
+	watch(() => props.modelValue, (val) => {
+		selectedTime.value = val || ''
+	})
 
 	return {
 		timeSlots,

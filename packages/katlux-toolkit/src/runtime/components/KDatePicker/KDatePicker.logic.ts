@@ -9,6 +9,7 @@ export interface KDatePickerProps {
 	day?: Date | string
 	modelValue?: Date | string
 	isOpen?: boolean
+	showClear?: boolean
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
 }
@@ -30,6 +31,10 @@ export const KDatePickerDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
+	showClear: {
+		type: Boolean,
+		default: false,
+	},
 	calendarDefinedDays: {
 		type: Array as PropType<IDefinedDay[]>,
 		default: () => [],
@@ -44,6 +49,41 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 	const _date = ref<Date | string>('')
 	const maskedModel = ref<string>('')
 	const calendarShow = ref(false)
+
+	// Watch maskedModel to sync back to _date when user types
+	watch(maskedModel, (newVal) => {
+		if (newVal === '') {
+			_date.value = ''
+			return
+		}
+
+		// Try to parse the raw value based on the format
+		// MM-DD-YYYY -> MM at 0, DD at 2, YYYY at 4 in raw
+		const format = props.format
+		let day = '', month = '', year = ''
+
+		let rawIdx = 0
+		for (let i = 0; i < format.length; i++) {
+			const char = format[i]
+			if (char === 'M') {
+				month += newVal[rawIdx] || ''
+				rawIdx++
+			} else if (char === 'D') {
+				day += newVal[rawIdx] || ''
+				rawIdx++
+			} else if (char === 'Y') {
+				year += newVal[rawIdx] || ''
+				rawIdx++
+			}
+		}
+
+		if (month.length === 2 && day.length === 2 && year.length === 4) {
+			const d = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
+			if (!isNaN(d.getTime())) {
+				_date.value = d
+			}
+		}
+	})
 
 	const textboxClicked = () => {
 		calendarShow.value = true

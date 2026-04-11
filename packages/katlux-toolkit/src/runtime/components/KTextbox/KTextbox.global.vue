@@ -8,7 +8,7 @@ const props = defineProps(KTextboxDefaultProps)
 const emit = defineEmits<KTextboxEmits>()
 
 // Use the logic composable
-const { text, showClearIcon, clear } = useKTextboxLogic(props as KTextboxProps, emit)
+const { text, showClear, clear } = useKTextboxLogic(props as KTextboxProps, emit)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KTextbox', KTextboxDefault)
@@ -16,7 +16,7 @@ const presetComponent = usePresetComponent('KTextbox', KTextboxDefault)
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
 	text: text.value,
-	showClearIcon: showClearIcon.value,
+	showClear: showClear.value,
 	clear,
 	placeholder: props.placeholder,
 	type: props.type,

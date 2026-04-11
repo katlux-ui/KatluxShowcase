@@ -1,9 +1,10 @@
 <template lang="pug">
-.KMaskTextbox
+.KMaskTextbox(@click.stop)
 	KTextbox(
 		:modelValue="maskedValue"
 		:placeholder="placeholder"
 		:showClear="showClear"
+		:clear="handleClear"
 		:maxlength="mask.length"
 		@update:modelValue="handleUpdate"
 		@beforeinput="handleBeforeInput"
@@ -117,6 +118,10 @@ const handleBeforeInput = (event: InputEvent) => {
 
 const handleUpdate = (value: string) => {
 	emit('update:maskedValue', value)
+}
+
+const handleClear = () => {
+	emit('clear')
 }
 </script>
 

@@ -1,10 +1,17 @@
 <script lang="ts" setup>
 import { useKDateTimePickerLogic, KDateTimePickerDefaultProps, type KDateTimePickerProps } from './KDateTimePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import KDateTimePickerDefault from '../../presets/default/components/KDateTimePicker/KDateTimePicker.vue'
 
 const props = defineProps(KDateTimePickerDefaultProps)
+
+const emit = defineEmits<{
+	(e: 'update:maskedModel', value: string): void
+	(e: 'update:calendarShow', value: boolean): void
+	(e: 'update:modelValue', value: Date | string): void
+	(e: 'update:isOpen', value: boolean): void
+}>()
 
 // Use the logic composable
 const {
@@ -33,6 +40,7 @@ const templateProps = computed(() => ({
 	timeStep: props.timeStep,
 	calendarDefinedDays: props.calendarDefinedDays,
 	calendarMarkedDays: props.calendarMarkedDays,
+	showClear: props.showClear,
 	textboxClicked,
 	dateSelected,
 	timeSelected,
@@ -40,6 +48,16 @@ const templateProps = computed(() => ({
 
 const updateMaskedModel = (val: string) => { maskedModel.value = val }
 const updateCalendarShow = (val: boolean) => { calendarShow.value = val }
+
+// Watch internal _date and emit update:modelValue
+watch(_date, (newDate) => {
+	emit('update:modelValue', newDate)
+})
+
+// Watch internal calendarShow and emit update:isOpen
+watch(calendarShow, (newVal) => {
+	emit('update:isOpen', newVal)
+})
 
 </script>
 

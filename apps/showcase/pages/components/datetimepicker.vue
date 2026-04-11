@@ -18,17 +18,24 @@ KTabs
 					KPanel
 						template(#header) 12-hour format
 						KDateTimePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
+
+					KPanel
+						template(#header) v-model & showClear
+						p.description Reactive binding and clearing support
+						KGrid(direction="column" gap="0.5rem")
+							KDateTimePicker(v-model="_dateTimeValue" :calendarDefinedDays="_definedDays" showClear)
+							p Selected: {{ _dateTimeValue || 'None' }}
 			template(#code)
 				CodeBlock
 					pre.
 						// Default usage
-						KDateTimePicker
+						KDateTimePicker(v-model="val" showClear)
 
 						// 15 minute intervals
-						KDateTimePicker(:timeStep="15")
+						KDateTimePicker(v-model="val" :timeStep="15")
 
 						// 12-hour format
-						KDateTimePicker(format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
+						KDateTimePicker(v-model="val" format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
 	KTabItem(title="API Reference")
 				KGrid(direction="column")
 					KPanel
@@ -53,10 +60,20 @@ KTabs
 									td 'HH:mm'
 									td The format string for the time portion
 								tr
-									td day
+									td v-model
 									td Date | string
 									td undefined
-									td The initial or selected date
+									td Selected date and time binding
+								tr
+									td v-model:isOpen
+									td boolean
+									td false
+									td Control the dropdown visibility
+								tr
+									td showClear
+									td boolean
+									td false
+									td Show an icon to clear the selected date and time
 								tr
 									td timeStep
 									td number
@@ -77,10 +94,13 @@ KTabs
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue'
 import type {
 	IDefinedDay,
 	IRecurringDate,
 } from '@katlux/toolkit/components/KCalendar/types.ts'
+
+const _dateTimeValue = ref('2025-04-11 14:30')
 
 const recurringDateWeekend: IRecurringDate = {
 	startDate: '2025-01-01',

@@ -173,19 +173,29 @@ export default defineNuxtConfig({
 #### `KDropdown`
 - **Props**: `v-model:isOpen` (boolean), `fullWidth` (boolean).
 
-#### `KDatePicker` / `KHourPicker` / `KHourSelect` / `KDateTimePicker`
-- **Props**:
+#### `KDatePicker` / `KHourPicker` / `KDateTimePicker`
+- **Common Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `v-model` / `v-model:day` | `Date \| string` | `undefined` | Selected date binding |
-| `v-model:isOpen` | `boolean` | `false` | Calendar visibility binding |
-| `format` | `string` | `'MM-DD-YYYY'` | Date display format |
-| `timeFormat` | `string` | `'HH:mm'` | Time display format |
-| `step` | `number` | `30` | Minute interval for pickers |
-| `startHour` | `string` | `'00:00'` | Earliest selectable time |
-| `endHour` | `string` | `undefined` | Latest selectable time |
-| `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Dots on calendar |
-| `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
+| `v-model` | `any` | `undefined` | Primary value binding (Date, Date/Time, or Time string) |
+| `v-model:isOpen` | `boolean` | `false` | Controls dropdown visibility |
+| `showClear` | `boolean` | `false` | Show clear icon in the textbox |
+| `placeholder` | `string` | `''` | Placeholder text |
+| `disabled` | `boolean` | `false` | Disable interactions |
+
+- **Component Specific Props**:
+| Component | Prop | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `KDatePicker` | `format` | `string` | `'MM-DD-YYYY'` | Display and mask format |
+| `KHourPicker` | `format` | `string` | `'HH:mm'` | Display and mask format |
+| `KHourPicker` | `step` | `number` | `30` | Minute selection interval |
+| `KHourPicker` | `startHour` | `string` | `'00:00'` | Earliest selectable time |
+| `KHourPicker` | `endHour` | `string` | `undefined` | Latest selectable time |
+| `KDateTimePicker` | `format` | `string` | `'MM-DD-YYYY HH:mm'`| Display and mask format |
+| `KDateTimePicker` | `timeFormat` | `string` | `'HH:mm'` | Internal time list format |
+| `KDateTimePicker` | `timeStep` | `number` | `30` | Minute selection interval |
+| `KDatePicker/Time` | `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
+| `KDatePicker/Time` | `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
 
 ---
 

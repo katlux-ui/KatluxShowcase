@@ -20,7 +20,7 @@ export function useKTextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 		set: (value) => emit('update:modelValue', value),
 	})
 
-	const showClearIcon = computed(() => {
+	const showClear = computed(() => {
 		return props.showClear && text.value !== ''
 	})
 
@@ -30,7 +30,7 @@ export function useKTextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 
 	return {
 		text,
-		showClearIcon,
+		showClear,
 		clear,
 	}
 }

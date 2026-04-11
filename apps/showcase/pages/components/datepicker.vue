@@ -8,7 +8,7 @@ KTabs
 			template(#showcase)
 				KGrid(direction="column" gap="1rem")
 					KGrid(align="center" gap="1rem")
-						KDatePicker(v-model="_date" v-model:isOpen="_isCalendarOpen" :calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+						KDatePicker(v-model="_date" v-model:isOpen="_isCalendarOpen" showClear :calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
 						KButton(@click="_isCalendarOpen = true") Open via Prop
 					p Selected Date: {{ _date }}
 					p Calendar Open: {{ _isCalendarOpen }}
@@ -33,18 +33,33 @@ KTabs
 									td format
 									td string
 									td 'MM-DD-YYYY'
-									td The date format string (e.g. DD-MM-YYYY)
+									td The date format string used for display and masking
 								tr
-									td day
+									td v-model
 									td Date | string
 									td undefined
-									td The initial or selected date (supports v-model:day)
+									td Primary date binding (recommended)
+								tr
+									td v-model:day
+									td Date | string
+									td undefined
+									td Alternative date binding
+								tr
+									td v-model:isOpen
+									td boolean
+									td false
+									td Control the calendar visibility
+								tr
+									td showClear
+									td boolean
+									td false
+									td Show an icon to clear the selected date
 								tr
 									td calendarDefinedDays
 									td 
 										NuxtLink(to="/components/interfaces/IDefinedDay") IDefinedDay[]
 									td []
-									td Array of defined days with custom styles or behaviors (like weekends)
+									td Array of defined days with custom styles or behaviors
 								tr
 									td calendarMarkedDays
 									td 

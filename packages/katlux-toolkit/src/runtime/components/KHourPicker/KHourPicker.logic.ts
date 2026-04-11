@@ -8,6 +8,8 @@ export interface KHourPickerProps {
 	modelValue?: string
 	placeholder?: string
 	disabled?: boolean
+	isOpen?: boolean
+	showClear?: boolean
 }
 
 export const KHourPickerDefaultProps = {
@@ -39,13 +41,21 @@ export const KHourPickerDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
+	isOpen: {
+		type: Boolean,
+		default: false,
+	},
+	showClear: {
+		type: Boolean,
+		default: false,
+	},
 }
 
-export function useKHourPickerLogic(props: KHourPickerProps, emit: (event: string, ...args: any[]) => void) {
-	const isOpen = ref(false)
-	const inputValue = ref(props.modelValue || '')
+export function useKHourPickerLogic(props: KHourPickerProps) {
+	const isOpen = ref(props.isOpen || false)
+	const maskedModel = ref(props.modelValue || '')
 
-	const toggleDropdown = () => {
+	const textboxClicked = () => {
 		if (props.disabled) return
 		isOpen.value = !isOpen.value
 	}
@@ -55,20 +65,31 @@ export function useKHourPickerLogic(props: KHourPickerProps, emit: (event: strin
 	}
 
 	const onTimeSelect = (time: string) => {
-		inputValue.value = time
-		emit('update:modelValue', time)
+		maskedModel.value = time
 		closeDropdown()
 	}
 
+	const clear = () => {
+		maskedModel.value = ''
+		closeDropdown()
+	}
+
+	// Watch for external changes to modelValue prop
 	watch(() => props.modelValue, (val) => {
-		inputValue.value = val || ''
+		maskedModel.value = val || ''
+	})
+
+	// Watch for external changes to isOpen prop
+	watch(() => props.isOpen, (val) => {
+		isOpen.value = !!val
 	})
 
 	return {
 		isOpen,
-		inputValue,
-		toggleDropdown,
+		maskedModel,
+		textboxClicked,
 		closeDropdown,
 		onTimeSelect,
+		clear,
 	}
 }
