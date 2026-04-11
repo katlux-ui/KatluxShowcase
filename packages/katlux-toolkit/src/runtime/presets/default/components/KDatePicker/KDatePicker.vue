@@ -23,7 +23,7 @@ const props = defineProps<{
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
 	textboxClicked: () => void
-	onClear: () => void
+	onClear?: () => void
 	dateSelected: (date: Date) => void
 }>()
 

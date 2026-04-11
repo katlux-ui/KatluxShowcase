@@ -42,16 +42,37 @@ const templateProps = computed(() => ({
 	calendarMarkedDays: props.calendarMarkedDays,
 	showClear: props.showClear,
 	textboxClicked,
+	onClear: handleClear,
 	dateSelected,
 	timeSelected,
 }))
+
+const handleClear = () => {
+	_date.value = ''
+	_time.value = ''
+	maskedModel.value = ''
+}
 
 const updateMaskedModel = (val: string) => { maskedModel.value = val }
 const updateCalendarShow = (val: boolean) => { calendarShow.value = val }
 
 // Watch internal _date and emit update:modelValue
 watch(_date, (newDate) => {
-	emit('update:modelValue', newDate)
+	if (!newDate) {
+		if (props.modelValue || props.day) {
+			emit('update:modelValue', '')
+		}
+		return
+	}
+
+	// Value comparison guard to avoid loops
+	const d1 = newDate instanceof Date ? newDate.getTime() : new Date(newDate).getTime()
+	const d2 = props.modelValue instanceof Date ? props.modelValue.getTime() : new Date(props.modelValue || '').getTime()
+	const d3 = props.day instanceof Date ? props.day.getTime() : new Date(props.day || '').getTime()
+	
+	if (d1 !== d2 && d1 !== d3) {
+		emit('update:modelValue', newDate)
+	}
 })
 
 // Watch internal calendarShow and emit update:isOpen

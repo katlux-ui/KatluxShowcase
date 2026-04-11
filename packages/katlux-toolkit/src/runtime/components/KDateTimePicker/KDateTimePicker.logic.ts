@@ -2,7 +2,7 @@ import { ref, watch, onMounted, computed, type PropType } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '@katlux/toolkit/components/KCalendar/types.ts'
+} from '../KCalendar/types'
 
 export interface KDateTimePickerProps {
 	format?: string
@@ -64,8 +64,10 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	// Watch maskedModel to sync back when user types
 	watch(maskedModel, (newVal) => {
 		if (newVal === '') {
-			_date.value = ''
-			_time.value = ''
+			if (_date.value !== '') {
+				_date.value = ''
+				_time.value = ''
+			}
 			return
 		}
 
@@ -100,10 +102,16 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 			if (hours.length === 2 && minutes.length === 2) {
 				d.setHours(parseInt(hours))
 				d.setMinutes(parseInt(minutes))
-				_time.value = `${hours}:${minutes}`
 			}
 			if (!isNaN(d.getTime())) {
-				_date.value = d
+				// Comparison guard
+				const oldTime = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+				if (d.getTime() !== oldTime) {
+					_date.value = d
+					if (hours.length === 2 && minutes.length === 2) {
+						_time.value = `${hours}:${minutes}`
+					}
+				}
 			}
 		}
 	})
@@ -206,11 +214,25 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	}
 
 	watch(() => props.modelValue, (newVal) => {
-		syncValue(newVal)
+		if (newVal) {
+			const d1 = newVal instanceof Date ? newVal.getTime() : new Date(newVal).getTime()
+			const d2 = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+
+			if (d1 !== d2) {
+				syncValue(newVal)
+			}
+		}
 	})
 
 	watch(() => props.day, (newDay) => {
-		syncValue(newDay)
+		if (newDay) {
+			const d1 = newDay instanceof Date ? newDay.getTime() : new Date(newDay).getTime()
+			const d2 = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+
+			if (d1 !== d2) {
+				syncValue(newDay)
+			}
+		}
 	})
 
 	watch(() => props.isOpen, (newVal) => {

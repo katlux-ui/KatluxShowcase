@@ -31,6 +31,8 @@ export default defineNuxtConfig({
 | `align` | `string` | `'start'` | `'start'`, `'center'`, `'end'`, `'stretch'`, `'baseline'` | Align items |
 | `justify` | `string` | `'start'` | `'start'`, `'center'`, `'end'`, `'space-between'`, `'around'`, `'evenly'` | Justify content |
 | `noGap` | `boolean` | `false` | `true`, `false` | Remove default grid gaps |
+| `gap` | `string` | `'1rem'` | Any CSS gap value | Custom gap between items |
+| `columns` | `number \| string` | `undefined` | e.g. `4` or `'repeat(12, 1fr)'` | Grid columns layout |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -46,6 +48,8 @@ export default defineNuxtConfig({
 | `noGap` | `boolean` | `true` | `true`, `false` | Remove internal padding |
 | `flexContent` | `boolean` | `false` | `true`, `false` | Make content area flex column |
 | `scrollable` | `boolean` | `false` | `true`, `false` | Enable internal scrolling |
+| `noBorder` | `boolean` | `false` | `true`, `false` | Hide panel border |
+| `height` | `string` | `undefined` | Any CSS height | Fixed panel height |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -126,6 +130,9 @@ export default defineNuxtConfig({
 | `type` | `string` | `'text'` | Input type (`text`, `password`, `email`, etc.) |
 | `placeholder` | `string` | `''` | Ghost text |
 | `showClear` | `boolean` | `false` | (**Textbox only**) Show clear icon |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `readonly` | `boolean` | `false` | Make input read-only |
+| `maxlength` | `number` | `undefined` | Character count limit |
 | `rows` | `number` | `4` | (**Textarea only**) Initial height |
 
 #### `KCheckbox` / `KRadiobox`
@@ -155,7 +162,10 @@ export default defineNuxtConfig({
 | --- | --- | --- | --- |
 | `v-model` | `string` | `''` | Note: v-model emits the **RAW** (unmasked) value |
 | `mask` | `string` | **Required** | Pattern (e.g., `'99/99/9999'`) |
+| `placeholder` | `string` | `''` | Ghost text |
 | `showClear` | `boolean` | `false` | Toggle clear icon |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `readonly` | `boolean` | `false` | Make input read-only |
 - **Mask Tokens**: `9` (Digit), `A` (Alpha Upper), `a` (Alpha Lower), `L` (Alpha), `*` (Alphanumeric).
 
 #### `KCombobox`
@@ -168,7 +178,10 @@ export default defineNuxtConfig({
 | `multiSelect` | `boolean` | `false` | Allow multiple selections |
 | `searchbox` | `boolean` | `false` | Enable live search |
 | `closeOnSelect` | `boolean` | `false` | Auto-close dropdown |
-| `maxSelectedDisplay`| `number` | `false` | Max items to show in chip format |
+| `maxSelectedDisplay`| `number \| string \| boolean` | `false` | Max items to show in chip format |
+| `disabled` | `boolean` | `false` | Disable interaction |
+| `placeholder` | `string` | `'select'` | Ghost text |
+| `visibleFields` | `string[]` | `null` | Fields to display in dropdown |
 
 #### `KDropdown`
 - **Props**: `v-model:isOpen` (boolean), `fullWidth` (boolean).
@@ -177,25 +190,30 @@ export default defineNuxtConfig({
 - **Common Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `v-model` | `any` | `undefined` | Primary value binding (Date, Date/Time, or Time string) |
+| `v-model` | `any` | `undefined` | Primary value binding |
+| `v-model:day` | `any` | `undefined` | Alias for `v-model` (Date/Time) |
 | `v-model:isOpen` | `boolean` | `false` | Controls dropdown visibility |
+| `format` | `string` | *Varies* | Display and mask format |
 | `showClear` | `boolean` | `false` | Show clear icon in the textbox |
 | `placeholder` | `string` | `''` | Placeholder text |
 | `disabled` | `boolean` | `false` | Disable interactions |
+| `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
+| `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
 
 - **Component Specific Props**:
 | Component | Prop | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `KDatePicker` | `format` | `string` | `'MM-DD-YYYY'` | Display and mask format |
-| `KHourPicker` | `format` | `string` | `'HH:mm'` | Display and mask format |
+| `KDatePicker` | `v-model:day` | `any` | `undefined` | Alias for `v-model` |
 | `KHourPicker` | `step` | `number` | `30` | Minute selection interval |
 | `KHourPicker` | `startHour` | `string` | `'00:00'` | Earliest selectable time |
 | `KHourPicker` | `endHour` | `string` | `undefined` | Latest selectable time |
-| `KDateTimePicker` | `format` | `string` | `'MM-DD-YYYY HH:mm'`| Display and mask format |
 | `KDateTimePicker` | `timeFormat` | `string` | `'HH:mm'` | Internal time list format |
 | `KDateTimePicker` | `timeStep` | `number` | `30` | Minute selection interval |
-| `KDatePicker/Time` | `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
-| `KDatePicker/Time` | `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
+
+#### 2.2.1 Calendar Customization (Shared)
+`KDatePicker`, `KDateTimePicker`, and `KCalendar` all support advanced customization via these props:
+- **`calendarMarkedDays`**: Highlighting specific dates with dots.
+- **`calendarDefinedDays`**: Applying custom styles (e.g., coloring weekends) or disabling specific days.
 
 ---
 
@@ -208,9 +226,14 @@ export default defineNuxtConfig({
 | `dataProvider` | `ADataProvider` | **Required** | Reactive data engine |
 | `visibleFields` | `string[]` | `null` | Array of keys to show (null = all) |
 | `columnHeaders` | `Record<string, string>` | `{}` | Maps field keys to human-readable labels |
-| `columnWidths` | `Record<string, string>` | `{}` | Maps field keys to CSS widths (e.g. { name: '200px' }) |
+| `columnWidths` | `Record<string, string>` | `{}` | Maps field keys to CSS widths |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `multiSelect` | `boolean` | `false` | Enable row checkboxes |
+| `selectable` | `boolean` | `false` | Enable row clicking for selection |
+| `idKey` | `string` | `'id'` | Unique identifier field |
+| `noDataText` | `string` | `'No data found'` | Message when dataset is empty |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -236,11 +259,12 @@ export default defineNuxtConfig({
 | `columns` | `ITreeViewColumn[]`| **Required** | Left-side resource columns |
 | `startDate` | `Date \| string` | Now - 15d | Timeline start |
 | `endDate` | `Date \| string` | Now + 45d | Timeline end |
-| `taskMapping` | `object` | See logic | Mapping for task fields |
 | `mode` | `string` | `'date'` | `'date'` or `'numeric'` |
 | `snapTo` | `string` | `'day'` | Drag snapping |
 | `rowActions` | `IRowAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `idKey` | `string` | `'id'` | Unique identifier field |
 
 #### `KPagination`
 - **Props**: `dataProvider` (Required). Synchronizes with the provider's `currentPage` and `pageSize`.
@@ -273,6 +297,10 @@ export default defineNuxtConfig({
 | `parentKey` | `string` | `'parentId'` | Parent reference field |
 | `rowActions` | `IRowAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `multiSelect` | `boolean` | `false` | Enable node checkboxes |
+| `selectable` | `boolean` | `false` | Enable node clicking for selection |
+| `searchtext` | `string` | `''` | Live filtering text |
 
 #### `KTree`
 - **Purpose**: Hierarchical data display with toggle support.

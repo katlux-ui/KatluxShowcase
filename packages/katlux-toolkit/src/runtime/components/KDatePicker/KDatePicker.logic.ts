@@ -2,7 +2,7 @@ import { ref, watch, onMounted, computed, type PropType } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '@katlux/toolkit/components/KCalendar/types.ts'
+} from '../KCalendar/types'
 
 export interface KDatePickerProps {
 	format: string
@@ -53,7 +53,9 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 	// Watch maskedModel to sync back to _date when user types
 	watch(maskedModel, (newVal) => {
 		if (newVal === '') {
-			_date.value = ''
+			if (_date.value !== '') {
+				_date.value = ''
+			}
 			return
 		}
 
@@ -80,7 +82,11 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		if (month.length === 2 && day.length === 2 && year.length === 4) {
 			const d = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
 			if (!isNaN(d.getTime())) {
-				_date.value = d
+				// Comparison guard
+				const oldTime = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+				if (d.getTime() !== oldTime) {
+					_date.value = d
+				}
 			}
 		}
 	})
@@ -135,16 +141,26 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 	// Watch for external changes to day prop
 	watch(() => props.day, (newDay) => {
 		if (newDay) {
-			_date.value = newDay
-			syncMaskedModel(newDay)
+			const d1 = newDay instanceof Date ? newDay.getTime() : new Date(newDay).getTime()
+			const d2 = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+
+			if (d1 !== d2) {
+				_date.value = newDay
+				syncMaskedModel(newDay)
+			}
 		}
 	})
 
 	// Watch for external changes to modelValue prop
 	watch(() => props.modelValue, (newVal) => {
 		if (newVal) {
-			_date.value = newVal
-			syncMaskedModel(newVal)
+			const d1 = newVal instanceof Date ? newVal.getTime() : new Date(newVal).getTime()
+			const d2 = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+
+			if (d1 !== d2) {
+				_date.value = newVal
+				syncMaskedModel(newVal)
+			}
 		}
 	})
 

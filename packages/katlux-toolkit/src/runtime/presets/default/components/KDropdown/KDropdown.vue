@@ -1,12 +1,16 @@
 <template lang="pug">
 Teleport(to="body")
-	.KDropdown(v-if="open" v-click-outside="clickoutside" :style="dialogStyle")
+	.KDropdown(v-if="open" v-click-outside="clickoutside" :style="dialogStyle" v-bind="$attrs")
 		KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}")
 			slot
 </template>
 
 <script lang="ts" setup>
 import { computed } from 'vue'
+
+defineOptions({
+	inheritAttrs: false
+})
 
 const props = defineProps<{
 	open: boolean
