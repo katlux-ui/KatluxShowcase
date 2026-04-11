@@ -1,12 +1,14 @@
 <template lang="pug">
-Teleport(to="body")
-	.KDropdown(v-if="open" v-click-outside="clickoutside" :style="dialogStyle" v-bind="$attrs")
-		KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}")
-			slot
+.KDropdown-source
+	Teleport(v-if="isMounted && open && teleportTarget" :to="teleportTarget")
+		.KDropdown-teleported
+			.KDropdown(v-click-outside="clickoutside" :style="dialogStyle" v-bind="$attrs")
+				KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}")
+					slot
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 
 defineOptions({
 	inheritAttrs: false
@@ -18,14 +20,21 @@ const props = defineProps<{
 	anchorEl?: HTMLElement
 	dropdownRect: { top: number, left: number, width: number }
 	clickoutside: () => void
+	teleportTarget: string | null
+	isInModal: boolean
 }>()
+
+const isMounted = ref(false)
+onMounted(() => {
+	isMounted.value = true
+})
 
 const dialogStyle = computed(() => ({
 	position: 'absolute',
 	top: `${props.dropdownRect.top}px`,
 	left: `${props.dropdownRect.left}px`,
 	width: props.fullWidth ? `${props.dropdownRect.width}px` : 'fit-content',
-	zIndex: 1000
+	zIndex: 2000
 }))
 </script>
 

@@ -12,6 +12,7 @@ export interface KDatePickerProps {
 	showClear?: boolean
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
+	teleportTo?: string
 }
 
 export const KDatePickerDefaultProps = {
@@ -42,6 +43,10 @@ export const KDatePickerDefaultProps = {
 	calendarMarkedDays: {
 		type: Array as PropType<IMarkedDay[]>,
 		default: () => [],
+	},
+	teleportTo: {
+		type: String as PropType<string>,
+		default: undefined,
 	},
 }
 

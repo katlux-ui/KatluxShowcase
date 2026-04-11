@@ -14,6 +14,7 @@ export interface KDateTimePickerProps {
 	timeStep?: number
 	calendarDefinedDays?: IDefinedDay[]
 	calendarMarkedDays?: IMarkedDay[]
+	teleportTo?: string
 }
 
 export const KDateTimePickerDefaultProps = {
@@ -52,6 +53,10 @@ export const KDateTimePickerDefaultProps = {
 	calendarMarkedDays: {
 		type: Array as PropType<IMarkedDay[]>,
 		default: () => [],
+	},
+	teleportTo: {
+		type: String as PropType<string>,
+		default: undefined,
 	},
 }
 

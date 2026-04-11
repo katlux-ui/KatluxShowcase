@@ -9,12 +9,26 @@ KTabs
 				div(ref="activatorContainer" @click.stop="openDropdown")
 					KButton(type="primary") Open Dropdown
 				KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event" :anchorEl="activatorContainer") Lorem ipsum dolor sit amet, consectetur adipiscing elit sed.
+		ShowcaseViewer(title="Dropdown inside Modal")
+			template(#showcase)
+				div
+					KButton(type="primary" @click="isModalOpen = true") Open Modal with Dropdown
+					KModal(:opened="isModalOpen" @update:opened="isModalOpen = $event")
+						template(#header)
+							h2 Dropdown inside Modal
+						template(#content)
+							KGrid(direction="column" gap="1rem")
+								p This DatePicker uses a dropdown that is automatically teleported into the modal's Top Layer context.
+								KDatePicker(label="Select Date")
+						template(#footer)
+							KButton(@click="isModalOpen = false") Close
 			template(#code)
 				CodeBlock
 					pre.
-						KButton(@click="isOpen = !isOpen") Open Dropdown
-						KDropdown(:isOpen="isOpen" @update:isOpen="isOpen = $event")
-						  | Dropdown Content here
+						KButton(@click="isModalOpen = true") Open Modal
+						KModal(:opened="isModalOpen")
+						  template(#content)
+						    KDatePicker(label="Select Date")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -62,6 +76,7 @@ KTabs
 <script lang="ts" setup>
 	import { ref } from 'vue'
 	const isOpen = ref(false)
+	const isModalOpen = ref(false)
 	const activatorContainer = ref(null)
 	function openDropdown() {
 		isOpen.value = !isOpen.value

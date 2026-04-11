@@ -38,7 +38,8 @@ const templateProps = computed(() => ({
 	closeDropdown,
 	selectItem,
 	isSelected,
-	loading: loading.value
+	loading: loading.value,
+	teleportTo: props.teleportTo
 }))
 
 function updateSearchText(val: string) {

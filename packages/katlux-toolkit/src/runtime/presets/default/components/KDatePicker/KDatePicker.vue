@@ -1,7 +1,7 @@
 <template lang="pug">
 .KDatePicker(ref="activatorRef")
 	KMaskTextbox(v-model="maskedModel" :key="maskedModel" :mask="format" :placeholder="format" @click.stop="textboxClicked" :showClear="showClear" @clear="onClear")
-	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef")
+	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef" :teleportTo="teleportTo")
 		KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
 </template>
 
@@ -25,6 +25,7 @@ const props = defineProps<{
 	textboxClicked: () => void
 	onClear?: () => void
 	dateSelected: (date: Date) => void
+	teleportTo?: string
 }>()
 
 const emit = defineEmits<{

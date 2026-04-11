@@ -19,6 +19,7 @@ export interface KComboboxProps {
 	visibleFields?: Array<String> | null
 	labelField: string
 	modelValue?: ComboboxItem | ComboboxItem[] | null
+	teleportTo?: string
 }
 
 export interface KComboboxEmits {
@@ -65,6 +66,10 @@ export const KComboboxDefaultProps = {
 	modelValue: {
 		type: [Object, Array] as PropType<ComboboxItem | ComboboxItem[] | null>,
 		default: null,
+	},
+	teleportTo: {
+		type: String as PropType<string>,
+		default: undefined,
 	},
 }
 

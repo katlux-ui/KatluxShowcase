@@ -39,7 +39,8 @@ const templateProps = computed(() => ({
 	calendarMarkedDays: props.calendarMarkedDays,
 	textboxClicked,
 	onClear: handleClear,
-	dateSelected: handleDateSelected
+	dateSelected: handleDateSelected,
+	teleportTo: props.teleportTo
 }))
 
 const handleClear = () => {

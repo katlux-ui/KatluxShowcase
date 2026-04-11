@@ -7,7 +7,7 @@ import KDropdownDefault from '../../presets/default/components/KDropdown/KDropdo
 const props = defineProps(KDropdownDefaultProps)
 const emit = defineEmits<KDropdownEmits>()
 
-const { open, dropdownRect, clickoutside } = useKDropdownLogic(props as KDropdownProps, emit)
+const { open, dropdownRect, clickoutside, teleportTarget, isInModal } = useKDropdownLogic(props as KDropdownProps, emit)
 
 const presetComponent = usePresetComponent('KDropdown', KDropdownDefault)
 
@@ -16,12 +16,14 @@ const templateProps = computed(() => ({
 	fullWidth: props.fullWidth,
 	anchorEl: props.anchorEl,
 	dropdownRect: dropdownRect.value,
-	clickoutside
+	clickoutside,
+	teleportTarget: teleportTarget.value,
+	isInModal: isInModal.value
 }))
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="{ ...templateProps, ...$attrs }")
+component(:is="presetComponent" v-bind="{ ...templateProps, ...$attrs }" @update:isOpen="emit('update:isOpen', $event)")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

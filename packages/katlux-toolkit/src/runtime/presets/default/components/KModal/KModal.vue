@@ -1,5 +1,6 @@
 <template lang="pug">
 dialog.k-dialog(ref="dialogRef" @close="closeModal" @click="handleBackdropClick")
+	.modal-portal(:id="modalId" style="position: absolute; top: 0; left: 0;")
 	KPanel(no-gap flex-content scrollable).modal-container
 		template(#header)
 			slot(name="header")
@@ -12,6 +13,7 @@ dialog.k-dialog(ref="dialogRef" @close="closeModal" @click="handleBackdropClick"
 import { ref, watch, onMounted } from 'vue'
 
 const props = defineProps<{
+	modalId: string
 	opened: boolean
 	closeModal: () => void
 }>()

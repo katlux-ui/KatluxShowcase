@@ -1,9 +1,11 @@
-import { ref, watch, onMounted, onUnmounted, nextTick, type PropType } from 'vue'
+import { ref, watch, onMounted, onUnmounted, nextTick, type PropType, inject, computed } from 'vue'
+import { KMODAL_PORTAL_ID_KEY } from '../KModal/KModal.logic'
 
 export interface KDropdownProps {
 	isOpen: boolean
 	fullWidth: boolean
 	anchorEl?: HTMLElement
+	teleportTo?: string
 }
 
 export interface KDropdownEmits {
@@ -22,10 +24,22 @@ export const KDropdownDefaultProps = {
 	anchorEl: {
 		type: Object as PropType<HTMLElement>,
 		default: undefined
+	},
+	teleportTo: {
+		type: String as PropType<string>,
+		default: undefined
 	}
 }
 
 export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
+	const modalPortalId = inject<string | null>(KMODAL_PORTAL_ID_KEY, null)
+	const isInModal = computed(() => !!modalPortalId)
+	const teleportTarget = computed(() => {
+		if (props.teleportTo) return props.teleportTo
+		if (isInModal.value) return `#${modalPortalId}`
+		return 'body'
+	})
+
 	const open = ref(false)
 	const dropdownRect = ref({ top: 0, left: 0, width: 0 })
 
@@ -34,15 +48,36 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 		emit('update:isOpen', open.value)
 	}
 
-	const updatePosition = async () => {
-		await nextTick()
-		if (props.anchorEl) {
-			const rect = props.anchorEl.getBoundingClientRect()
-			dropdownRect.value = {
-				top: rect.bottom + window.scrollY,
-				left: rect.left + window.scrollX,
-				width: rect.width
+	const updatePosition = () => {
+		try {
+			if (props.anchorEl) {
+				const el = (props.anchorEl as any).$el || props.anchorEl
+				if (el && typeof el.getBoundingClientRect === 'function') {
+					const rect = el.getBoundingClientRect()
+
+					if (teleportTarget.value === 'body' || teleportTarget.value === undefined) {
+						dropdownRect.value = {
+							top: rect.bottom + window.scrollY,
+							left: rect.left + window.scrollX,
+							width: rect.width
+						}
+					} else {
+						// Inside a modal or custom portal. We MUST subtract the portal's own offset 
+						// from the viewport-relative coordinates because the portal itself 
+						// is usually fixed or relative in the top layer.
+						const portalEl = document.querySelector(teleportTarget.value)
+						const portalRect = portalEl ? portalEl.getBoundingClientRect() : { top: 0, left: 0 }
+
+						dropdownRect.value = {
+							top: rect.bottom - portalRect.top,
+							left: rect.left - portalRect.left,
+							width: rect.width
+						}
+					}
+				}
 			}
+		} catch (e) {
+			console.error('[KDropdown] Failed to update position', e)
 		}
 	}
 
@@ -56,11 +91,16 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	watch(
 		() => props.isOpen,
 		(newValue) => {
-			open.value = newValue
 			if (newValue) {
 				updatePosition()
+				nextTick(() => {
+					open.value = true
+				})
+			} else {
+				open.value = false
 			}
-		}
+		},
+		{ immediate: true }
 	)
 
 	watch(
@@ -73,9 +113,11 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	)
 
 	onMounted(() => {
-		open.value = props.isOpen
-		if (open.value) {
+		if (props.isOpen) {
 			updatePosition()
+			nextTick(() => {
+				open.value = true
+			})
 		}
 		window.addEventListener('scroll', onScrollResize, true)
 		window.addEventListener('resize', onScrollResize)
@@ -90,5 +132,7 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 		open,
 		dropdownRect,
 		clickoutside,
+		teleportTarget,
+		isInModal
 	}
 }
