@@ -1,4 +1,4 @@
-import { watch, ref, computed, onMounted } from 'vue'
+import { watch, ref, computed, onMounted, type PropType } from 'vue'
 import type { IMarkedDay, IDefinedDay } from './types'
 import { expandAllRecurringDaysForRange } from './recurringUtils'
 
@@ -52,18 +52,38 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 
 	const currentView = computed(() => props.view ?? 'month')
 
+	function initViewFromDate(dateInput: Date | String | undefined | null) {
+		if (!dateInput) return false
+		const date: Date = typeof dateInput === 'string' ? new Date(dateInput as string) : dateInput as Date
+		if (!isNaN(date.getTime())) {
+			actualMonth.value = date.getMonth() + 1
+			actualYear.value = date.getFullYear()
+			return true
+		}
+		return false
+	}
+
 	watch(
 		() => props.day,
 		(newVal) => {
 			if (!newVal) return
-			const date = typeof newVal === 'string' ? new Date(newVal) : newVal
-			if (!isNaN(date.getTime())) {
-				actualMonth.value = date.getMonth() + 1
-				actualYear.value = date.getFullYear()
+			initViewFromDate(newVal)
+		},
+		{ immediate: true }
+	)
+
+	watch(
+		() => props.selectedDay,
+		(newValue) => {
+			monthSelectedDay.value = newValue ?? ''
+			// If the calendar view hasn't been set yet (no day prop), sync view to selectedDay
+			if (!props.day && actualYear.value === undefined) {
+				initViewFromDate(newValue)
 			}
 		},
 		{ immediate: true }
 	)
+
 	watch(
 		() => monthSelectedDay.value,
 		(newValue) => {
@@ -71,14 +91,15 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 				emit('update:selectedDay', newValue)
 		}
 	)
-	watch(
-		() => props.selectedDay,
-		(newValue) => {
-			monthSelectedDay.value = newValue
-		}
-	)
+
 	onMounted(() => {
 		monthSelectedDay.value = props.selectedDay || ''
+		// Final fallback: ensure year/month are always valid
+		if (actualYear.value === undefined) {
+			const now = new Date()
+			actualMonth.value = now.getMonth() + 1
+			actualYear.value = now.getFullYear()
+		}
 	})
 
 	const months = [

@@ -69,19 +69,16 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		const format = props.format
 		let day = '', month = '', year = ''
 
-		let rawIdx = 0
 		for (let i = 0; i < format.length; i++) {
 			const char = format[i]
 			if (char === 'M') {
-				month += newVal[rawIdx] || ''
-				rawIdx++
+				month += newVal[i] || ''
 			} else if (char === 'D') {
-				day += newVal[rawIdx] || ''
-				rawIdx++
+				day += newVal[i] || ''
 			} else if (char === 'Y') {
-				year += newVal[rawIdx] || ''
-				rawIdx++
+				year += newVal[i] || ''
 			}
+			// separators: no appending, but position i already aligns with newVal[i]
 		}
 
 		if (month.length === 2 && day.length === 2 && year.length === 4) {
