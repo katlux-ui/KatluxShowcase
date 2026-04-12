@@ -77,7 +77,6 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 		}
 
 		// Try to parse the raw value based on the format
-		// e.g. "MM-DD-YYYY HH:mm"
 		const format = props.format || 'MM-DD-YYYY HH:mm'
 		let day = '', month = '', year = '', hours = '', minutes = ''
 
@@ -109,7 +108,6 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 				d.setMinutes(parseInt(minutes))
 			}
 			if (!isNaN(d.getTime())) {
-				// Comparison guard
 				const oldTime = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
 				if (d.getTime() !== oldTime) {
 					_date.value = d
@@ -162,6 +160,8 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 				const timeStr = _time.value || '00:00'
 				maskedModel.value = `${dateStr} ${timeStr}`
 			}
+		} else {
+			maskedModel.value = ''
 		}
 	}
 
@@ -170,7 +170,6 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 		const month = (date.getMonth() + 1).toString().padStart(2, '0')
 		const year = date.getFullYear()
 
-		// Extract date part from format (before time part)
 		const dateFormat = props.format?.split(' ')[0] || 'MM-DD-YYYY'
 		let formattedDate = dateFormat
 		formattedDate = formattedDate.replace('DD', day)
@@ -180,7 +179,6 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 		return formattedDate
 	}
 
-	// Compute calendar day - use prop if provided, otherwise use current date
 	const calendarDay = computed(() => {
 		const val = props.modelValue || props.day
 		if (val) {
@@ -197,7 +195,12 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	})
 
 	const syncValue = (val: Date | string | undefined) => {
-		if (!val) return
+		if (val === undefined || val === null || val === '') {
+			_date.value = ''
+			_time.value = ''
+			maskedModel.value = ''
+			return
+		}
 
 		if (val instanceof Date) {
 			_date.value = val
@@ -219,22 +222,26 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	}
 
 	watch(() => props.modelValue, (newVal) => {
-		if (newVal) {
-			const d1 = newVal instanceof Date ? newVal.getTime() : new Date(newVal).getTime()
-			const d2 = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+		if (newVal !== undefined) {
+			const d1 = (newVal && (newVal instanceof Date || typeof newVal === 'string'))
+				? (newVal instanceof Date ? newVal.getTime() : new Date(newVal).getTime())
+				: 0
+			const d2 = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value || '').getTime()
 
-			if (d1 !== d2) {
+			if (d1 !== d2 || (!newVal && _date.value)) {
 				syncValue(newVal)
 			}
 		}
 	})
 
 	watch(() => props.day, (newDay) => {
-		if (newDay) {
-			const d1 = newDay instanceof Date ? newDay.getTime() : new Date(newDay).getTime()
-			const d2 = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+		if (newDay !== undefined) {
+			const d1 = (newDay && (newDay instanceof Date || typeof newDay === 'string'))
+				? (newDay instanceof Date ? newDay.getTime() : new Date(newDay).getTime())
+				: 0
+			const d2 = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value || '').getTime()
 
-			if (d1 !== d2) {
+			if (d1 !== d2 || (!newDay && _date.value)) {
 				syncValue(newDay)
 			}
 		}
@@ -255,4 +262,3 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 		timeSelected,
 	}
 }
-

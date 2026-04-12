@@ -45,8 +45,12 @@ const templateProps = computed(() => ({
 function updateSearchText(val: string) {
 	searchtext.value = val
 }
+
+function updateIsOptionsOpen(val: boolean) {
+	isOptionsOpen.value = val
+}
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="{...templateProps, ...$attrs}" @update:searchtext="updateSearchText")
+component(:is="presetComponent" v-bind="{...templateProps, ...$attrs}" @update:searchtext="updateSearchText" @update:isOptionsOpen="updateIsOptionsOpen")
 </template>

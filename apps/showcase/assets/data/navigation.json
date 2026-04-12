@@ -70,6 +70,10 @@
 					"path": "/components/datetimepicker"
 				},
 				{
+					"label": "CompositeInput",
+					"path": "/components/composite-input"
+				},
+				{
 					"label": "HourSelect",
 					"path": "/components/hourselect"
 				},

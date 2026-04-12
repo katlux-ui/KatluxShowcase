@@ -1,5 +1,5 @@
 <template lang="pug">
-.KCombobox(ref="activatorRef" v-click-outside="closeDropdown" :class="{ disabled: disabled, open: isOptionsOpen }")
+.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen }")
 	KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
 		KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
 			.KCombobox__selected-content-item(
@@ -8,8 +8,8 @@
 				:key="item.value || item.id || index"
 			) {{ item[labelField] }}
 			.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
-		KIcon(iconname="chevron" width="12" height="12").chevron
-	KDropdown(:isOpen="isOptionsOpen" :anchorEl="activatorRef" fullWidth :teleportTo="teleportTo").KCombobox__options
+		KIcon(iconname="chevron" width="20" height="20").chevron
+	KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" fullWidth :teleportTo="teleportTo").KCombobox__options
 		slot
 			KComboboxList(
 				:searchbox="searchbox"
@@ -47,11 +47,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:searchtext', value: string): void
+	(e: 'update:isOptionsOpen', value: boolean): void
 }>()
 
 const searchtextModel = computed({
 	get: () => props.searchtext,
 	set: (value) => emit('update:searchtext', value)
+})
+
+const isOptionsOpenModel = computed({
+	get: () => props.isOptionsOpen,
+	set: (value) => emit('update:isOptionsOpen', value)
 })
 </script>
 
@@ -74,6 +80,8 @@ const searchtextModel = computed({
 	.chevron {
 		transform: rotate(90deg);
 		transition: transform 0.3s ease-in-out;
+		flex-shrink: 0;
+		min-width: 20px;
 	}
 	&.open {
 		.chevron {

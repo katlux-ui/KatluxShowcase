@@ -1,7 +1,7 @@
 <template lang="pug">
-KGrid(align="center" noGap).KTextbox
+KGrid(align="center" noGap wrap="nowrap").KTextbox
 	input(:type="props.type" v-model="text" :placeholder="placeholder")
-	KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="12" height="12").closeIcon
+	KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10").closeIcon
 </template>
 
 <script lang="ts" setup>
@@ -37,6 +37,7 @@ const text = computed({
 		background-color: var(--neutral-50);
 		box-sizing: border-box;
 		flex-grow: 1;
+		min-width: 0;
 		padding: var(--component-gap);
 		border: none;
 		outline: none;
@@ -46,6 +47,8 @@ const text = computed({
 		padding-right: var(--component-gap);
 		color: var(--icon-color-medium);
 		cursor: pointer;
+		flex-shrink: 0;
+		min-width: 10px;
 		
 		&:hover {
 			color: var(--icon-color-dark);

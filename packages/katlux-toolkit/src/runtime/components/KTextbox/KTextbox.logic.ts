@@ -21,7 +21,7 @@ export function useKTextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 	})
 
 	const showClear = computed(() => {
-		return props.showClear && text.value !== ''
+		return !!props.showClear && text.value !== ''
 	})
 
 	const clear = () => {

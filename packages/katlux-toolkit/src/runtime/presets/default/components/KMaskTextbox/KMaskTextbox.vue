@@ -1,5 +1,5 @@
 <template lang="pug">
-.KMaskTextbox(@click.stop)
+.KMaskTextbox
 	KTextbox(
 		:modelValue="maskedValue"
 		:placeholder="placeholder"

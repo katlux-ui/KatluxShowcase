@@ -39,18 +39,20 @@ export function useKIconLogic(props: KIconProps) {
 		}
 	}
 
-	const widthPx = computed(() =>
-		typeof props.width === 'number' || typeof props.width === 'string'
-			? `${props.width}px`
-			: props.width
-	)
-	const heightPx = computed(() =>
-		typeof props.height === 'number' || typeof props.height === 'string'
-			? `${props.height}px`
-			: props.height
-				? props.height
-				: '12px'
-	)
+	const formatSize = (val: number | string | undefined) => {
+		if (val === undefined || val === null || val === '') return undefined
+		if (typeof val === 'number') return `${val}px`
+		if (typeof val === 'string') {
+			// If it's a pure number string, append px
+			if (/^\d+$/.test(val)) return `${val}px`
+			// Otherwise assume it already has units or is a CSS variable
+			return val
+		}
+		return val
+	}
+
+	const widthPx = computed(() => formatSize(props.width))
+	const heightPx = computed(() => formatSize(props.height) || '12px')
 
 	const iconComponent = computed(() => iconMap[props.iconname] || null)
 

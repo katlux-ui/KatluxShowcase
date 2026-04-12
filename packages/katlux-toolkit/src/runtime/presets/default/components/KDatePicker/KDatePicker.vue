@@ -45,7 +45,6 @@ const calendarShow = computed({
 
 // Debug: watch prop changes
 watch(() => props.maskedModel, (newVal) => {
-	console.log('Template component received new maskedModel prop:', newVal)
 })
 </script>
 

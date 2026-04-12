@@ -59,20 +59,19 @@ const updateCalendarShow = (val: boolean) => { calendarShow.value = val }
 
 // Watch internal _date and emit update:modelValue
 watch(_date, (newDate) => {
-	if (!newDate) {
-		if (props.modelValue || props.day) {
-			emit('update:modelValue', '')
-		}
-		return
-	}
-
 	// Value comparison guard to avoid loops
-	const d1 = newDate instanceof Date ? newDate.getTime() : new Date(newDate).getTime()
-	const d2 = props.modelValue instanceof Date ? props.modelValue.getTime() : new Date(props.modelValue || '').getTime()
-	const d3 = props.day instanceof Date ? props.day.getTime() : new Date(props.day || '').getTime()
+	const d1 = (newDate && (newDate instanceof Date || typeof newDate === 'string')) 
+		? (newDate instanceof Date ? newDate.getTime() : new Date(newDate).getTime()) 
+		: 0
+	const d2 = (props.modelValue && (props.modelValue instanceof Date || typeof props.modelValue === 'string')) 
+		? (props.modelValue instanceof Date ? props.modelValue.getTime() : new Date(props.modelValue).getTime()) 
+		: 0
+	const d3 = (props.day && (props.day instanceof Date || typeof props.day === 'string')) 
+		? (props.day instanceof Date ? props.day.getTime() : new Date(props.day).getTime()) 
+		: 0
 	
 	if (d1 !== d2 && d1 !== d3) {
-		emit('update:modelValue', newDate)
+		emit('update:modelValue', newDate || '')
 	}
 })
 

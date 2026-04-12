@@ -183,6 +183,33 @@ export default defineNuxtConfig({
 | `placeholder` | `string` | `'select'` | Ghost text |
 | `visibleFields` | `string[]` | `null` | Fields to display in dropdown |
 
+#### `KCompositeInput`
+- **Purpose**: Combines a selection `KCombobox` with a secondary input element (textbox, area, etc.).
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `selectionValue` | `any` | `null` | Current selection (e.g., language code) |
+| `inputValue` | `any` | `''` | Input value for the active selection |
+| `modelValue` | `ICompositeItem[]` | `[]` | Collection of active selection-value pairs |
+| `items` | `any[] \| ADataProvider`| **Required** | Items for the selection combobox |
+| `type` | `string` | `'textbox'` | Input type: `'textbox'`, `'textarea'`, `'maskedtextbox'`, `'combobox'`, `'datepicker'`, `'datetimepicker'`, `'hourpicker'` |
+| `selectionSide` | `string` | `'left'` | `'left'` or `'right'` |
+| `inputType` | `string` | `'text'` | HTML input type (for `textbox` only) |
+| `mask` | `string` | `''` | Mask pattern (for `maskedtextbox` only) |
+| `labelField` | `string` | `'label'` | Combobox label field |
+| `valueField` | `string` | `'value'` | Combobox value field |
+| `placeholder` | `string` | `'Select...'` | Combobox placeholder |
+| `inputPlaceholder`| `string` | `''` | Main input placeholder |
+| `searchbox` | `boolean` | `false` | Enable searchbox for the selection combobox |
+| `showClear` | `boolean` | `false` | Show clear icon for the main input |
+| `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+- **Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `update:selectionValue`| `any` | Fired when the active selection changes |
+| `update:inputValue` | `any` | Fired when the active input value changes |
+| `update:modelValue` | `ICompositeItem[]` | Fired when the multi-value collection updates |
+
 #### `KDropdown`
 - **Props**: `v-model:isOpen` (boolean), `fullWidth` (boolean).
 

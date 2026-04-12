@@ -1,6 +1,6 @@
 <template lang="pug">
 .KCombobox__options-content
-	KTextbox(v-if="searchbox" v-model="searchtextModel" placeholder="Search..." showClear)
+	KTextbox(v-if="searchbox" v-model="searchtextModel" placeholder="Search..." :showClear="true")
 	.KCombobox__loading(v-if="loading")
 		.KCombobox__loading-spinner
 	ul.KCombobox__options-list(v-else)

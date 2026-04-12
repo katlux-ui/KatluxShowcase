@@ -147,7 +147,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	watch(
 		() => searchtext.value,
 		(newText) => {
-			if (!props.dataProvider) return
+			if (!props.dataProvider?.filter) return
 			const filter: IDataFilter = {
 				operator: EDataFilterOperator.In,
 				field: { [props.labelField]: newText.trim().toLowerCase() },
@@ -169,7 +169,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 				: null
 
 		// Initialize with empty filter to load all data
-		if (props.searchbox && props.dataProvider) {
+		if (props.searchbox && props.dataProvider?.filter) {
 			props.dataProvider.filter.value = null
 		}
 	})
