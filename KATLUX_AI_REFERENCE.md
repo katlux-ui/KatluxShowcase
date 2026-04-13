@@ -408,6 +408,7 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `IDataProviderOptions` | Constructor configuration | `filter`, `sortList`, `pageSize`, `currentPage`, `SSR`, `urlPageParam`, `cacheStrategy`, `cacheLifetime` |
 | `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function }` |
 | `IRowAction` | Action with icon support | `{ label: string, action: Function, icon?: string }` |
+| `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
 
 ---
 
@@ -452,7 +453,21 @@ Builds and manages reactive trees from flat arrays.
 | `parentKey` | `string` | `'parentId'`| Parent reference field |
 | `expandedByDefault`| `boolean` | `false` | Initial node state |
 | `paginateBy` | `string` | `'all'` | `'all'` (flat) or `'root'` (hierarchical) |
+
+#### `CAPIFlatClientDataProvider` / `CAPITreeClientDataProvider`
+Specialized versions that fetch a dataset **once** from an API and then manage it locally as flat or tree data.
+- **Purpose**: Ideal for small-to-medium datasets that need local filtering/sorting after an initial fetch.
 - **Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
+| `refreshData()` | None | Manually refetch the entire dataset |
+| `create(item)` | `any` | POST to API and update local state |
+| `update(item)` | `any` | PUT to API and update local item |
+| `delete(items)` | `any[]` | DELETE from API and remove locally |
+
+#### Tree-Specific methods (Client Providers)
+Available on `CTreeClientDataProvider` and `CAPITreeClientDataProvider`:
 | Method | Params | Description |
 | --- | --- | --- |
 | `toggleNode(id)` | `string\|number` | Toggles node expansion |
@@ -460,16 +475,18 @@ Builds and manages reactive trees from flat arrays.
 | `collapseAll()` | None | Collapses the entire tree |
 | `getNode(id)` | `string\|number` | Returns `ITreeNode` wrapper |
 | `getChildren(id)`| `string\|number` | Returns child `ITreeNode` array |
+| `isExpanded(id)` | `string\|number` | Returns current expansion state |
 
 ---
 
 ### 3.4. Server-Side Data Providers (API)
 
 #### `CAPIFlatServerDataProvider` / `CAPITreeServerDataProvider`
-Handle full API integration with automatic query generation.
+Handle full API integration with automatic query generation. Pagination, filtering, and sorting are executed on the server via query parameters.
 
 - **`setAPIUrl(url: string)`**: Sets the endpoint and triggers initial load.
 - **`apiUrl`**: `Ref<string>` - The active API endpoint.
+
 | Provider Option | Type | Description |
 | --- | --- | --- |
 | `cacheStrategy` | `ECacheStrategy`| Persistence engine for this provider |
@@ -480,7 +497,16 @@ Handle full API integration with automatic query generation.
 | Method | Params | Description |
 | --- | --- | --- |
 | `refreshData()` | None | Manual trigger for cache-bypass reload |
-| `delete(items: any[])`| `any[]` | Async batch deletion via endpoint |
+| `create(item)` | `any` | Async POST request to creation endpoint |
+| `update(item)` | `any` | Async PUT request to update endpoint |
+| `delete(items)` | `any[]` | Async batch deletion via endpoint |
+
+#### `CFlatServerDataProvider` / `CTreeServerDataProvider`
+Handler-based providers that delegate data fetching to a custom function.
+- **Purpose**: Use when API requests need custom logic, non-standard formats, or multiple-source aggregation.
+- **`setPageDataHandler(handler)`**: Sets the async function responsible for returning data.
+- **Handler Signature**: `(page, size, filter, sort[, treeParams]) => Promise<IDataResult>`
+- **Tree Persistence**: `CTreeServerDataProvider` automatically syncs `expandedNodes` with the server via the handler.
 
 ---
 
