@@ -68,6 +68,10 @@ function onChange(val: any) {
 function updateSearchText(val: string) {
 	searchtext.value = val
 }
+
+function updateIsOptionsOpen(val: boolean) {
+	isOptionsOpen.value = val
+}
 </script>
 
 <template lang="pug">
@@ -77,6 +81,7 @@ component(
 	@update:modelValue="onUpdateModelValue"
 	@change="onChange"
 	@update:searchtext="updateSearchText"
+	@update:isOptionsOpen="updateIsOptionsOpen"
 )
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { useKComboboxLogic, KComboboxDefaultProps, type KComboboxProps, type KComboboxEmits } from './KCombobox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import KComboboxDefault from '../../presets/default/components/KCombobox/KCombobox.vue'
 
 const props = defineProps(KComboboxDefaultProps)
@@ -20,6 +20,10 @@ const {
 	filteredOptions,
 	loading
 } = useKComboboxLogic(props as KComboboxProps, emit)
+
+watch(isOptionsOpen, (newVal) => {
+	emit('update:isOptionsOpen', newVal)
+})
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KCombobox', KComboboxDefault)

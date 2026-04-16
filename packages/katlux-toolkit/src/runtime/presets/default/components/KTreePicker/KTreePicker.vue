@@ -2,7 +2,7 @@
 KCombobox(
 	:dataProvider="dataProvider"
 	:disabled="disabled"
-	:isOptionsOpen="isOptionsOpen"
+	v-model:isOptionsOpen="isOptionsOpenModel"
 	:labelField="labelField"
 	:placeholder="placeholder"
 	:searchbox="searchbox"
@@ -72,11 +72,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:searchtext', value: string): void
+	(e: 'update:isOptionsOpen', value: boolean): void
 }>()
 
 const searchtextModel = computed({
 	get: () => props.searchtext,
 	set: (value) => emit('update:searchtext', value)
+})
+
+const isOptionsOpenModel = computed({
+	get: () => props.isOptionsOpen,
+	set: (value) => emit('update:isOptionsOpen', value)
 })
 
 function onTreeSelect(node: any) {

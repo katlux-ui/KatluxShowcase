@@ -21,12 +21,14 @@ export interface KComboboxProps {
 	valueField?: string
 	modelValue?: any // changed from ComboboxItem | ComboboxItem[] | null to any
 	teleportTo?: string
+	isOptionsOpen?: boolean
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 }
 
 export interface KComboboxEmits {
 	(e: 'update:modelValue', value: any): void
+	(e: 'update:isOptionsOpen', value: boolean): void
 }
 
 export const KComboboxDefaultProps = {
@@ -86,6 +88,10 @@ export const KComboboxDefaultProps = {
 	validationText: {
 		type: String,
 		default: ''
+	},
+	isOptionsOpen: {
+		type: Boolean,
+		default: undefined
 	}
 }
 
@@ -93,6 +99,12 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
 	const searchtext = ref('')
+
+	watch(() => props.isOptionsOpen, (newVal) => {
+		if (newVal !== undefined && newVal !== isOptionsOpen.value) {
+			isOptionsOpen.value = newVal
+		}
+	})
 
 	function selectItem(option: ComboboxItem) {
 		if (props.multiSelect) {
