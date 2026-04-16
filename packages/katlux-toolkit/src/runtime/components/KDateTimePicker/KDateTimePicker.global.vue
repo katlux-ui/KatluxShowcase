@@ -45,7 +45,9 @@ const templateProps = computed(() => ({
 	onClear: handleClear,
 	dateSelected,
 	timeSelected,
-	teleportTo: props.teleportTo
+	teleportTo: props.teleportTo,
+	validation: props.validation,
+	validationText: props.validationText,
 }))
 
 const handleClear = () => {

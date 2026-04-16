@@ -2,6 +2,8 @@ export interface KRadioboxProps {
 	label?: string
 	value?: string
 	disabled?: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export const KRadioboxDefaultProps = {
@@ -15,6 +17,15 @@ export const KRadioboxDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
+	validation: {
+		type: String as import('vue').PropType<KRadioboxProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }
 
 export function useKRadioboxLogic(props: KRadioboxProps, model: any) {

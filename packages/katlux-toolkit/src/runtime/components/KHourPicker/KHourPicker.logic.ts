@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, computed } from 'vue'
+import { ref, watch, onMounted, computed, type PropType } from 'vue'
 
 export interface KHourPickerProps {
 	step?: number
@@ -10,6 +10,8 @@ export interface KHourPickerProps {
 	disabled?: boolean
 	isOpen?: boolean
 	showClear?: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export const KHourPickerDefaultProps = {
@@ -49,6 +51,15 @@ export const KHourPickerDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
+	validation: {
+		type: String as PropType<KHourPickerProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }
 
 export function useKHourPickerLogic(props: KHourPickerProps) {

@@ -36,7 +36,9 @@ const templateProps = computed(() => ({
 	textboxClicked,
 	closeDropdown,
 	onTimeSelect,
-	clear
+	clear,
+	validation: props.validation,
+	validationText: props.validationText,
 }))
 
 const updateIsOpen = (val: boolean) => {

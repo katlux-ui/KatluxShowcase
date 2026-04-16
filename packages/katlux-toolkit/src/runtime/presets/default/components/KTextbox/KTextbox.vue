@@ -1,7 +1,9 @@
 <template lang="pug">
-KGrid(align="center" noGap wrap="nowrap").KTextbox
-	input(:type="props.type" v-model="text" :placeholder="placeholder")
-	KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10").closeIcon
+.KTextbox-wrapper
+	KGrid(align="center" noGap wrap="nowrap" :class="validation ? `is-${validation}` : ''").KTextbox
+		input(:type="props.type" v-model="text" :placeholder="placeholder")
+		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10").closeIcon
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
@@ -13,6 +15,8 @@ const props = defineProps<{
 	clear: () => void
 	placeholder: string
 	type: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{

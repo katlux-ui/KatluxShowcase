@@ -10,3 +10,33 @@ body {
 	font-family: var(--font-family);
 	color: var(--font-color-primary);
 }
+
+.validation-text {
+	font-size: var(--font-size-xs);
+	margin-top: 4px;
+	display: block;
+
+	&.is-success {
+		color: var(--success-color);
+	}
+
+	&.is-warning {
+		color: var(--warning-color);
+	}
+
+	&.is-error {
+		color: var(--error-color);
+	}
+}
+
+.is-success {
+	border-color: var(--success-color) !important;
+}
+
+.is-warning {
+	border-color: var(--warning-color) !important;
+}
+
+.is-error {
+	border-color: var(--error-color) !important;
+}

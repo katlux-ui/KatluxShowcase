@@ -14,6 +14,8 @@ KCombobox(
 	:selectItem="selectItem"
 	:isSelected="isSelected"
 	:loading="loading"
+	:validation="validation"
+	:validationText="validationText"
 )
 	template(#default)
 		.KTreePicker__tree-container
@@ -64,6 +66,8 @@ const props = defineProps<{
 	isSelected: (option: any) => boolean
 	loading: boolean
 	closeOnSelect: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{

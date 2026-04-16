@@ -21,6 +21,18 @@ KTabs
 						template(#header) Password Input
 						KTextbox(v-model="password" type="password" placeholder="Enter password")
 						.values Value: {{ password }}
+
+					KPanel
+						template(#header) Validation States
+						KGrid(direction="column")
+							.showcase-validation-controls
+								.control-field.state-selector
+									label State
+									KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+								.control-field.message-input
+									label message
+									KTextbox(v-model="validText" placeholder="Enter validation message")
+							KTextbox(v-model="text3" :validation="validState" :validationText="validText" placeholder="Validation feedback will appear here")
 			template(#code)
 				CodeBlock
 					pre(v-pre).
@@ -61,18 +73,39 @@ KTabs
 									td false
 									td Displays an 'x' icon to clear the input when it has a value
 								tr
-									td type
-									td string
 									td 'text'
 									td HTML input type ('text', 'password', 'email', 'url', 'tel', 'search', 'number')
+								tr
+									td validation
+									td 'success' | 'warning' | 'error' | null
+									td null
+									td Semantic validation state. Changes border color and enables validation message display.
+								tr
+									td validationText
+									td string
+									td ''
+									td message to display below the input when a validation state is active.
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const text1 = ref('')
 const text2 = ref('Clear me!')
 const password = ref('')
+
+const validState = ref<any>(null)
+const validText = ref('This field is required')
+const text3 = ref('')
+
+const validationStatesProvider = new CFlatClientDataProvider()
+validationStatesProvider.setData([
+	{ label: 'None', value: null },
+	{ label: 'Success', value: 'success' },
+	{ label: 'Warning', value: 'warning' },
+	{ label: 'Error', value: 'error' }
+])
 </script>
 
 <style lang="scss" scoped>

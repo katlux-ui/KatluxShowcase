@@ -1,5 +1,7 @@
 <template lang="pug">
-textarea.KTextarea(v-model="text" :placeholder="placeholder" :rows="rows")
+.KTextarea-wrapper
+	textarea.KTextarea(v-model="text" :placeholder="placeholder" :rows="rows" :class="validation ? `is-${validation}` : ''")
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
@@ -9,6 +11,8 @@ const text = defineModel<string>('text')
 defineProps<{
 	placeholder: string
 	rows: number
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 </script>
 

@@ -19,6 +19,20 @@ KTabs
 						KGrid(direction="column")
 							KRadiobox(v-model="radioModel2" value="radio4") Active Option
 							KRadiobox(v-model="radioModel2" value="radio5" disabled) Disabled Option
+
+		ShowcaseViewer(title="Validation States")
+			template(#showcase)
+				KGrid(direction="column")
+					.showcase-validation-controls
+						.control-field.state-selector
+							label State
+							KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+						.control-field.message-input
+							label message
+							KTextbox(v-model="validText" placeholder="Enter validation message")
+					KGrid(direction="column")
+						KRadiobox(v-model="validRadio" value="r1" :validation="validState" :validationText="validText") Option with validation text
+						KRadiobox(v-model="validRadio" value="r2" :validation="validState") Another option sharing the state
 			template(#code)
 				CodeBlock
 					pre(v-pre).
@@ -54,17 +68,38 @@ KTabs
 									td -
 									td Optional label text (can also use default slot)
 								tr
-									td disabled
-									td boolean
 									td false
 									td Disables the radiobox
+								tr
+									td validation
+									td 'success' | 'warning' | 'error' | null
+									td null
+									td Semantic validation state.
+								tr
+									td validationText
+									td string
+									td ''
+									td message to display below the radiobox.
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const radioModel = ref('radio1')
 const radioModel2 = ref('radio4')
+
+const validState = ref<any>(null)
+const validText = ref('Please select an option')
+const validRadio = ref('r1')
+
+const validationStatesProvider = new CFlatClientDataProvider()
+validationStatesProvider.setData([
+	{ label: 'None', value: null },
+	{ label: 'Success', value: 'success' },
+	{ label: 'Warning', value: 'warning' },
+	{ label: 'Error', value: 'error' }
+])
 </script>
 
 <style lang="scss" scoped>

@@ -1,25 +1,27 @@
 <template lang="pug">
-.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen }")
-	KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
-		KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
-			.KCombobox__selected-content-item(
-				v-if="getSelectedContent().length>0"
-				v-for="(item, index) in getSelectedContent()"
-				:key="item.value || item.id || index"
-			) {{ item[labelField] }}
-			.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
-		KIcon(iconname="chevron" width="20" height="20").chevron
-	KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" fullWidth :teleportTo="teleportTo").KCombobox__options
-		slot
-			KComboboxList(
-				:searchbox="searchbox"
-				v-model:searchtext="searchtextModel"
-				:loading="loading"
-				:filteredOptions="filteredOptions"
-				:labelField="labelField"
-				:selectItem="selectItem"
-				:isSelected="isSelected"
-			)
+.KCombobox-wrapper
+	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
+		KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
+			KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
+				.KCombobox__selected-content-item(
+					v-if="getSelectedContent().length>0"
+					v-for="(item, index) in getSelectedContent()"
+					:key="item.value || item.id || index"
+				) {{ item[labelField] }}
+				.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
+			KIcon(iconname="chevron" width="20" height="20").chevron
+		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" fullWidth :teleportTo="teleportTo").KCombobox__options
+			slot
+				KComboboxList(
+					:searchbox="searchbox"
+					v-model:searchtext="searchtextModel"
+					:loading="loading"
+					:filteredOptions="filteredOptions"
+					:labelField="labelField"
+					:selectItem="selectItem"
+					:isSelected="isSelected"
+				)
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
@@ -43,6 +45,8 @@ const props = defineProps<{
 	isSelected: (option: ComboboxItem) => boolean
 	loading: boolean
 	teleportTo?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{

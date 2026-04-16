@@ -134,6 +134,8 @@ export default defineNuxtConfig({
 | `readonly` | `boolean` | `false` | Make input read-only |
 | `maxlength` | `number` | `undefined` | Character count limit |
 | `rows` | `number` | `4` | (**Textarea only**) Initial height |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below input |
 
 #### `KCheckbox` / `KRadiobox`
 - **Props**:
@@ -143,6 +145,8 @@ export default defineNuxtConfig({
 | `label` | `string` | `''` | Label text |
 | `value` | `any` | `undefined` | Value when selected |
 | `disabled` | `boolean` | `false` | Disable input |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below input |
 - **Slots**: `default` (Text label, alternative to `label` prop).
 
 #### `KSlider` / `KRangeSlider`
@@ -183,6 +187,8 @@ export default defineNuxtConfig({
 | `disabled` | `boolean` | `false` | Disable interaction |
 | `placeholder` | `string` | `'select'` | Ghost text |
 | `visibleFields` | `string[]` | `null` | Fields to display in dropdown |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below input |
 
 #### `KCompositeInput`
 - **Purpose**: Combines a selection `KCombobox` with a secondary input element (textbox, area, etc.).
@@ -192,7 +198,7 @@ export default defineNuxtConfig({
 | `selectionValue` | `any` | `null` | Current selection (e.g., language code) |
 | `inputValue` | `any` | `''` | Input value for the active selection |
 | `modelValue` | `ICompositeItem[]` | `[]` | Collection of active selection-value pairs |
-| `items` | `any[] \| ADataProvider`| **Required** | Items for the selection combobox |
+| `dataProvider` | `ADataProvider` | **Required** | Data source for the selection combobox |
 | `type` | `string` | `'textbox'` | Input type: `'textbox'`, `'textarea'`, `'maskedtextbox'`, `'combobox'`, `'datepicker'`, `'datetimepicker'`, `'hourpicker'` |
 | `selectionSide` | `string` | `'left'` | `'left'` or `'right'` |
 | `inputType` | `string` | `'text'` | HTML input type (for `textbox` only) |
@@ -204,6 +210,8 @@ export default defineNuxtConfig({
 | `searchbox` | `boolean` | `false` | Enable searchbox for the selection combobox |
 | `showClear` | `boolean` | `false` | Show clear icon for the main input |
 | `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message (displays below entire component) |
 - **Events**:
 | Event | Payload | Description |
 | --- | --- | --- |
@@ -227,6 +235,8 @@ export default defineNuxtConfig({
 | `disabled` | `boolean` | `false` | Disable interactions |
 | `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
 | `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below input |
 
 - **Component Specific Props**:
 | Component | Prop | Type | Default | Description |

@@ -20,6 +20,8 @@ export interface KTreePickerProps {
 	loading?: boolean
 	multiSelect?: boolean
 	searchbox?: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export const KTreePickerDefaultProps = {
@@ -74,6 +76,15 @@ export const KTreePickerDefaultProps = {
 	searchbox: {
 		type: Boolean,
 		default: false
+	},
+	validation: {
+		type: String as PropType<KTreePickerProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
 	}
 }
 

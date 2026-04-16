@@ -1,10 +1,12 @@
 <template lang="pug">
-label.KCheckbox
-	input(type="checkbox" v-model="internalModel" :value="checkboxValue" :disabled="isDisabled")
-	.icon-container
-		KIcon.icon(iconname="check")
-	span
-		slot
+.KCheckbox-wrapper
+	label.KCheckbox
+		input(type="checkbox" v-model="internalModel" :value="checkboxValue" :disabled="isDisabled")
+		.icon-container(:class="validation ? `is-${validation}` : ''")
+			KIcon.icon(iconname="check")
+		span
+			slot
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
@@ -15,6 +17,8 @@ const props = defineProps<{
 	model: any
 	checkboxValue: any
 	isDisabled: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{

@@ -18,6 +18,8 @@ const templateProps = computed(() => ({
 	text: text.value,
 	placeholder: props.placeholder,
 	rows: props.rows,
+	validation: props.validation,
+	validationText: props.validationText,
 }))
 </script>
 

@@ -25,6 +25,18 @@ KTabs
 						KGrid(direction="column" gap="0.5rem")
 							KDateTimePicker(v-model="_dateTimeValue" :calendarDefinedDays="_definedDays" showClear)
 							p Selected: {{ _dateTimeValue || 'None' }}
+
+					KPanel
+						template(#header) Validation States
+						KGrid(direction="column")
+							.showcase-validation-controls
+								.control-field.state-selector
+									label State
+									KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+								.control-field.message-input
+									label message
+									KTextbox(v-model="validText" placeholder="Enter validation message")
+							KDateTimePicker(v-model="validDate" :validation="validState" :validationText="validText" placeholder="Validation feedback on datetime picker")
 			template(#code)
 				CodeBlock
 					pre.
@@ -86,21 +98,41 @@ KTabs
 									td []
 									td Array of defined days with custom styles or behaviors (like weekends)
 								tr
-									td calendarMarkedDays
-									td 
-										NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
 									td []
 									td Array of marked days to indicate specific events
+								tr
+									td validation
+									td 'success' | 'warning' | 'error' | null
+									td null
+									td Semantic validation state.
+								tr
+									td validationText
+									td string
+									td ''
+									td message to display below the picker.
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 import type {
 	IDefinedDay,
 	IRecurringDate,
 } from '@katlux/toolkit/components/KCalendar/types.ts'
 
 const _dateTimeValue = ref('2025-04-11 14:30')
+
+const validState = ref<any>(null)
+const validText = ref('Appointment time not available')
+const validDate = ref('')
+
+const validationStatesProvider = new CFlatClientDataProvider()
+validationStatesProvider.setData([
+	{ label: 'None', value: null },
+	{ label: 'Success', value: 'success' },
+	{ label: 'Warning', value: 'warning' },
+	{ label: 'Error', value: 'error' }
+])
 
 const recurringDateWeekend: IRecurringDate = {
 	startDate: '2025-01-01',

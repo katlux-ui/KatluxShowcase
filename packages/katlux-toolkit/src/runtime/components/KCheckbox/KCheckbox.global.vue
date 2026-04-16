@@ -18,6 +18,8 @@ const templateProps = computed(() => ({
 	model: model.value,
 	checkboxValue: checkboxValue.value,
 	isDisabled: isDisabled.value,
+	validation: props.validation,
+	validationText: props.validationText,
 }))
 </script>
 

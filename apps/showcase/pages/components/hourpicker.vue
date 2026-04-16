@@ -55,6 +55,18 @@ KTabs
 					KPanel
 						template(#header) Disabled State
 						KHourPicker(v-model="_time5" disabled placeholder="Disabled picker")
+
+					KPanel
+						template(#header) Validation States
+						KGrid(direction="column")
+							.showcase-validation-controls
+								.control-field.state-selector
+									label State
+									KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+								.control-field.message-input
+									label message
+									KTextbox(v-model="validText" placeholder="Enter validation message")
+							KHourPicker(v-model="validTime" :validation="validState" :validationText="validText" placeholder="Validation feedback on hour picker")
 			template(#code)
 				CodeBlock
 					pre.
@@ -117,14 +129,23 @@ KTabs
 									td ''
 									td Placeholder text when no value is selected
 								tr
-									td disabled
-									td boolean
 									td false
 									td Disables the picker
+								tr
+									td validation
+									td 'success' | 'warning' | 'error' | null
+									td null
+									td Semantic validation state.
+								tr
+									td validationText
+									td string
+									td ''
+									td message to display below the picker.
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const _time1 = ref('')
 const _time2 = ref('')
@@ -133,6 +154,18 @@ const _time4 = ref('')
 const _time5 = ref('12:00')
 const _time6 = ref('')
 const _isOpen1 = ref(false)
+
+const validState = ref<any>(null)
+const validText = ref('Selected time is outside working hours')
+const validTime = ref('')
+
+const validationStatesProvider = new CFlatClientDataProvider()
+validationStatesProvider.setData([
+	{ label: 'None', value: null },
+	{ label: 'Success', value: 'success' },
+	{ label: 'Warning', value: 'warning' },
+	{ label: 'Error', value: 'error' }
+])
 </script>
 
 <style lang="scss" scoped>

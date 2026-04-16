@@ -7,6 +7,8 @@
 		:showClear="showClear"
 		@click.stop="textboxClicked"
 		@clear="clear"
+		:validation="validation"
+		:validationText="validationText"
 	)
 		template(#append)
 			KIcon(iconname="clock" clickable @click.stop="textboxClicked")
@@ -46,6 +48,8 @@ const props = defineProps<{
 	closeDropdown: () => void
 	onTimeSelect: (time: string) => void
 	clear: () => void
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{

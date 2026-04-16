@@ -19,6 +19,8 @@ const templateProps = computed(() => ({
 	label: props.label,
 	value: props.value,
 	disabled: props.disabled,
+	validation: props.validation,
+	validationText: props.validationText,
 }))
 </script>
 

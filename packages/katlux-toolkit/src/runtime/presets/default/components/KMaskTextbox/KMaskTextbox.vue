@@ -6,6 +6,8 @@
 		:showClear="showClear"
 		:clear="handleClear"
 		:maxlength="mask.length"
+		:validation="validation"
+		:validationText="validationText"
 		@update:modelValue="handleUpdate"
 		@beforeinput="handleBeforeInput"
 	)
@@ -19,6 +21,8 @@ const props = defineProps<{
 	placeholder: string
 	showClear: boolean
 	mask: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{

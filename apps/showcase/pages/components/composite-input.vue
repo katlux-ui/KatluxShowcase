@@ -16,7 +16,7 @@ KTabs
 							v-model:selectionValue="multiLangSelection"
 							v-model:inputValue="multiLangInput"
 							v-model:modelValue="multiLangData"
-							:items="languages"
+							:dataProvider="languagesProvider"
 							labelField="label"
 							valueField="code"
 							inputPlaceholder="Enter name in selected language..."
@@ -45,7 +45,7 @@ KTabs
 							v-model:selectionValue="fruitSelection"
 							v-model:inputValue="fruitInput"
 							v-model:modelValue="fruitData"
-							:items="fruits"
+							:dataProvider="fruitsProvider"
 							labelField="name"
 							valueField="id"
 							placeholder="Fruit"
@@ -71,7 +71,8 @@ KTabs
 							KCompositeInput(
 								v-model:selectionValue="rightSelection"
 								v-model:inputValue="rightInput"
-								:items="languages"
+								v-model:modelValue="rightData"
+								:dataProvider="languagesProvider"
 								selectionSide="right"
 								labelField="label"
 								valueField="code"
@@ -82,7 +83,8 @@ KTabs
 							KCompositeInput(
 								v-model:selectionValue="dateSelection"
 								v-model:inputValue="dateInput"
-								:items="languages"
+								v-model:modelValue="dateData"
+								:dataProvider="languagesProvider"
 								type="datepicker"
 								labelField="label"
 								valueField="code"
@@ -93,10 +95,59 @@ KTabs
 							KCompositeInput(
 								v-model:selectionValue="areaSelection"
 								v-model:inputValue="areaInput"
-								:items="languages"
+								v-model:modelValue="areaData"
+								:dataProvider="languagesProvider"
 								type="textarea"
 								labelField="label"
 								valueField="code"
+							)
+				template(#code)
+					CodeBlock
+						pre(v-pre).
+							// Textarea variant with state persistence
+							KCompositeInput(
+								v-model:selectionValue="selection"
+								v-model:inputValue="val"
+								v-model:modelValue="results"
+								:items="languages"
+								type="textarea"
+							)
+
+							// Right-side selection
+							KCompositeInput(
+								selectionSide="right"
+								:items="languages"
+							)
+
+			//- Validation
+			ShowcaseViewer(title="Validation Support")
+				template(#showcase)
+					KGrid(direction="column")
+						.showcase-validation-controls
+							.control-field.state-selector
+								label State
+								KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+							.control-field.message-input
+								label message
+								KTextbox(v-model="validText" placeholder="Enter validation message")
+						KCompositeInput(
+							v-model:selectionValue="validSelection"
+							v-model:inputValue="validInput"
+							v-model:modelValue="validData"
+							:dataProvider="languagesProvider"
+							labelField="label"
+							valueField="code"
+							:validation="validState"
+							:validationText="validText"
+							showClear
+						)
+				template(#code)
+					CodeBlock
+						pre(v-pre).
+							KCompositeInput(
+								:validation="state"
+								:validationText="message"
+								:items="languages"
 							)
 
 	KTabItem(title="API Reference")
@@ -187,6 +238,16 @@ KTabs
 							td string
 							td -
 							td Target element for dropdown teleportation
+						tr
+							td validation
+							td 'success' | 'warning' | 'error' | null
+							td null
+							td Semantic validation state.
+						tr
+							td validationText
+							td string
+							td ''
+							td message to display below the component.
 				h4.mt-6.mb-2 Events
 				table.api-table
 					thead
@@ -211,6 +272,7 @@ KTabs
 
 <script lang="ts" setup>
 import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const languages = [
 	{ label: 'EN', code: 'en' },
@@ -237,6 +299,12 @@ const fruits = [
 	{ name: 'Quince', id: 15 }
 ]
 
+const languagesProvider = new CFlatClientDataProvider()
+languagesProvider.setData(languages)
+
+const fruitsProvider = new CFlatClientDataProvider()
+fruitsProvider.setData(fruits)
+
 // States
 const multiLangSelection = ref(languages[0])
 const multiLangInput = ref('Hello World')
@@ -248,10 +316,24 @@ const fruitData = ref([])
 
 const rightSelection = ref(languages[1])
 const rightInput = ref('')
+const rightData = ref([])
 
 const areaSelection = ref(languages[0])
 const areaInput = ref('')
+const areaData = ref([])
 
 const dateSelection = ref(languages[0])
 const dateInput = ref(null)
+const dateData = ref([])
+
+const validState = ref<any>(null)
+const validText = ref('Input is too short')
+
+const validationStatesProvider = new CFlatClientDataProvider()
+validationStatesProvider.setData([
+	{ label: 'None', value: null },
+	{ label: 'Success', value: 'success' },
+	{ label: 'Warning', value: 'warning' },
+	{ label: 'Error', value: 'error' }
+])
 </script>

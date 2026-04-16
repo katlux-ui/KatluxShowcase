@@ -52,7 +52,9 @@ const templateProps = computed(() => ({
 	isSelected,
 	loading: loading.value || props.loading,
 	closeOnSelect: props.closeOnSelect,
-	valueField: props.valueField || props.idKey
+	valueField: props.valueField || props.idKey,
+	validation: props.validation,
+	validationText: props.validationText,
 }))
 
 function onUpdateModelValue(val: any) {

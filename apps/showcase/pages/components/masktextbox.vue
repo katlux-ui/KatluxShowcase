@@ -76,6 +76,18 @@ KTabs
 						.values
 							span.label Raw value:
 							span.value {{ _mixed }}
+
+					KPanel
+						template(#header) Validation States
+						KGrid(direction="column")
+							.showcase-validation-controls
+								.control-field.state-selector
+									label State
+									KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+								.control-field.message-input
+									label message
+									KTextbox(v-model="validText" placeholder="Enter validation message")
+							KMaskTextbox(v-model="validVal" mask="(999) 999-9999" :validation="validState" :validationText="validText" placeholder="Validation feedback on masked input")
 			template(#code)
 				CodeBlock
 					pre.
@@ -116,10 +128,18 @@ KTabs
 									td ''
 									td Input placeholder text
 								tr
-									td showClear
-									td boolean
 									td false
 									td Displays a clear button when input has value
+								tr
+									td validation
+									td 'success' | 'warning' | 'error' | null
+									td null
+									td Semantic validation state.
+								tr
+									td validationText
+									td string
+									td ''
+									td message to display below the input.
 					KPanel
 						template(#header) Mask Patterns
 						p.api-description The following characters are supported in the mask string.
@@ -151,6 +171,7 @@ KTabs
 
 <script lang="ts" setup>
 import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const _phone = ref('')
 const _date = ref('')
@@ -163,6 +184,18 @@ const _lower = ref('')
 const _license = ref('')
 const _postal = ref('')
 const _mixed = ref('')
+
+const validState = ref<any>(null)
+const validText = ref('Invalid phone number format')
+const validVal = ref('')
+
+const validationStatesProvider = new CFlatClientDataProvider()
+validationStatesProvider.setData([
+	{ label: 'None', value: null },
+	{ label: 'Success', value: 'success' },
+	{ label: 'Warning', value: 'warning' },
+	{ label: 'Error', value: 'error' }
+])
 </script>
 
 <style lang="scss" scoped>

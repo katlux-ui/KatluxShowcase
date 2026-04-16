@@ -37,6 +37,18 @@ KTabs
 				CodeBlock
 					pre.
 						KCombobox(:dataProvider="provider" labelField="label" valueField="id" v-model="selectedId" closeOnSelect)
+
+		ShowcaseViewer(title="Validation States")
+			template(#showcase)
+				KGrid(direction="column")
+					.showcase-validation-controls
+						.control-field.state-selector
+							label State
+							KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+						.control-field.message-input
+							label message
+							KTextbox(v-model="validText" placeholder="Enter validation message")
+					KCombobox(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedVal" :validation="validState" :validationText="validText" placeholder="Validation feedback on combobox")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -97,10 +109,19 @@ KTabs
 									td 'select'
 									td Placeholder text when no item is selected
 								tr
-									td searchbox
 									td boolean
 									td false
 									td Enables a search input to filter options
+								tr
+									td validation
+									td 'success' | 'warning' | 'error' | null
+									td null
+									td Semantic validation state.
+								tr
+									td validationText
+									td string
+									td ''
+									td message to display below the combobox.
 								tr
 									td visibleFields
 									td Array&lt;String&gt; | null
@@ -142,6 +163,18 @@ KTabs
 
 	const selectedItem = ref(items[2])
 	const selectedId = ref('Cherry')
+
+	const validState = ref<any>(null)
+	const validText = ref('Please select an item')
+	const selectedVal = ref(null)
+
+	const validationStatesProvider = new CFlatClientDataProvider()
+	validationStatesProvider.setData([
+		{ label: 'None', value: null },
+		{ label: 'Success', value: 'success' },
+		{ label: 'Warning', value: 'warning' },
+		{ label: 'Error', value: 'error' }
+	])
 </script>
 
 <style lang="scss">

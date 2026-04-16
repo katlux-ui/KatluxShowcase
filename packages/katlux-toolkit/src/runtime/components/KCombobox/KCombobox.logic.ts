@@ -21,6 +21,8 @@ export interface KComboboxProps {
 	valueField?: string
 	modelValue?: any // changed from ComboboxItem | ComboboxItem[] | null to any
 	teleportTo?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export interface KComboboxEmits {
@@ -76,6 +78,15 @@ export const KComboboxDefaultProps = {
 		type: String as PropType<string>,
 		default: undefined,
 	},
+	validation: {
+		type: String as PropType<KComboboxProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }
 
 export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {

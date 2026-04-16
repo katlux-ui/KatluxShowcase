@@ -3,6 +3,8 @@ import { computed, type PropType } from 'vue'
 export interface KCheckboxProps {
 	disabled?: boolean
 	value?: any
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 /**
@@ -33,4 +35,13 @@ export const KCheckboxDefaultProps = {
 		type: [String, Number, Boolean, Object] as PropType<any>,
 		default: undefined,
 	},
+	validation: {
+		type: String as PropType<KCheckboxProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }

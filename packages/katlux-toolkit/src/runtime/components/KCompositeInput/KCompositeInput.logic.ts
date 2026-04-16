@@ -13,7 +13,7 @@ export interface KCompositeInputProps {
 	selectionValue: any
 	inputValue: any
 	modelValue?: ICompositeItem[]
-	items: any[] | ADataProvider
+	dataProvider: ADataProvider
 	type?: CompositeInputType
 	selectionSide?: SelectionSide
 	inputType?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
@@ -25,6 +25,8 @@ export interface KCompositeInputProps {
 	searchbox?: boolean
 	showClear?: boolean
 	teleportTo?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export interface KCompositeInputEmits {
@@ -46,8 +48,8 @@ export const KCompositeInputDefaultProps = {
 		type: Array as PropType<ICompositeItem[]>,
 		default: () => [],
 	},
-	items: {
-		type: [Array, Object] as PropType<any[] | ADataProvider>,
+	dataProvider: {
+		type: Object as PropType<ADataProvider>,
 		required: true,
 	},
 	type: {
@@ -94,6 +96,15 @@ export const KCompositeInputDefaultProps = {
 		type: String,
 		default: undefined,
 	},
+	validation: {
+		type: String as PropType<KCompositeInputProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }
 
 export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KCompositeInputEmits) {
@@ -109,11 +120,9 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 		if (props.selectionValue === null || props.selectionValue === undefined) return null
 		if (typeof props.selectionValue === 'object') return props.selectionValue
 
-		if (Array.isArray(props.items)) {
-			return props.items.find(item => getSelectionKey(item) === props.selectionValue) || props.selectionValue
-		} else if (props.items && typeof props.items === 'object') {
+		if (props.dataProvider && typeof props.dataProvider === 'object') {
 			// Handle ADataProvider
-			const provider = props.items as any
+			const provider = props.dataProvider as any
 			const data = provider.allData?.value || provider.pageData?.value || []
 			return data.find((item: any) => getSelectionKey(item) === props.selectionValue) || props.selectionValue
 		}
@@ -177,7 +186,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 	const selectionProps = computed(() => ({
 		modelValue: internalSelectionValue.value,
 		'onUpdate:modelValue': (val: any) => internalSelectionValue.value = val,
-		items: props.items,
+		dataProvider: props.dataProvider,
 		labelField: props.labelField,
 		valueField: props.valueField,
 		placeholder: props.placeholder,

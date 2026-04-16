@@ -5,6 +5,8 @@ export interface KMaskTextboxProps {
 	placeholder?: string
 	showClear?: boolean
 	mask: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export interface KMaskTextboxEmits {
@@ -28,6 +30,15 @@ export const KMaskTextboxDefaultProps = {
 		type: String,
 		required: true,
 	},
+	validation: {
+		type: String as import('vue').PropType<KMaskTextboxProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }
 
 /**

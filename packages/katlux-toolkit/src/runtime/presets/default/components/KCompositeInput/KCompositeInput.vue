@@ -1,69 +1,79 @@
 <template lang="pug">
-.KCompositeInput(:class="{'selection-right': selectionSide === 'right'}")
-	KGrid(gap="0" align="stretch")
-		//- Selection Combobox
-		.KCompositeInput-selection(:style="selectionStyle")
-			KCombobox(
-				v-model="selectionValue"
-				:dataProvider="dataProvider"
-				:labelField="labelField"
-				:valueField="valueField"
-				:placeholder="placeholder"
-				:searchbox="searchbox"
-				closeOnSelect
-				:teleportTo="teleportTo"
-			)
-		
-		//- Secondary Input
-		.KCompositeInput-main
-			template(v-if="type === 'textbox'")
-				KTextbox(
-					v-model="inputValue"
-					:type="inputType"
-					:placeholder="inputPlaceholder"
-					:showClear="showClear"
-				)
-			template(v-else-if="type === 'textarea'")
-				KTextarea(
-					v-model="inputValue"
-					:placeholder="inputPlaceholder"
-				)
-			template(v-else-if="type === 'maskedtextbox'")
-				KMaskTextbox(
-					v-model="inputValue"
-					:mask="mask"
-					:placeholder="inputPlaceholder"
-					:showClear="showClear"
-				)
-			template(v-else-if="type === 'combobox'")
-				//- For internal combobox, we assume same items for now or specific logic could be added
+.KCompositeInput-wrapper
+	.KCompositeInput(:class="{'selection-right': selectionSide === 'right'}")
+		KGrid(gap="0" align="stretch" :class="validation ? `is-${validation}` : ''")
+			//- Selection Combobox
+			.KCompositeInput-selection(:style="selectionStyle")
 				KCombobox(
-					v-model="inputValue"
+					v-model="selectionValue"
 					:dataProvider="dataProvider"
 					:labelField="labelField"
 					:valueField="valueField"
-					:placeholder="inputPlaceholder"
+					:placeholder="placeholder"
 					:searchbox="searchbox"
+					closeOnSelect
 					:teleportTo="teleportTo"
+					:validation="validation"
 				)
-			template(v-else-if="type === 'datepicker'")
-				KDatePicker(
-					v-model="inputValue"
-					:placeholder="inputPlaceholder"
-					:showClear="showClear"
-				)
-			template(v-else-if="type === 'datetimepicker'")
-				KDateTimePicker(
-					v-model="inputValue"
-					:placeholder="inputPlaceholder"
-					:showClear="showClear"
-				)
-			template(v-else-if="type === 'hourpicker'")
-				KHourPicker(
-					v-model="inputValue"
-					:placeholder="inputPlaceholder"
-					:showClear="showClear"
-				)
+			
+			//- Secondary Input
+			.KCompositeInput-main
+				template(v-if="type === 'textbox'")
+					KTextbox(
+						v-model="inputValue"
+						:type="inputType"
+						:placeholder="inputPlaceholder"
+						:showClear="showClear"
+						:validation="validation"
+					)
+				template(v-else-if="type === 'textarea'")
+					KTextarea(
+						v-model="inputValue"
+						:placeholder="inputPlaceholder"
+						:validation="validation"
+					)
+				template(v-else-if="type === 'maskedtextbox'")
+					KMaskTextbox(
+						v-model="inputValue"
+						:mask="mask"
+						:placeholder="inputPlaceholder"
+						:showClear="showClear"
+						:validation="validation"
+					)
+				template(v-else-if="type === 'combobox'")
+					//- For internal combobox, we assume same items for now or specific logic could be added
+					KCombobox(
+						v-model="inputValue"
+						:dataProvider="dataProvider"
+						:labelField="labelField"
+						:valueField="valueField"
+						:placeholder="inputPlaceholder"
+						:searchbox="searchbox"
+						:teleportTo="teleportTo"
+						:validation="validation"
+					)
+				template(v-else-if="type === 'datepicker'")
+					KDatePicker(
+						v-model="inputValue"
+						:placeholder="inputPlaceholder"
+						:showClear="showClear"
+						:validation="validation"
+					)
+				template(v-else-if="type === 'datetimepicker'")
+					KDateTimePicker(
+						v-model="inputValue"
+						:placeholder="inputPlaceholder"
+						:showClear="showClear"
+						:validation="validation"
+					)
+				template(v-else-if="type === 'hourpicker'")
+					KHourPicker(
+						v-model="inputValue"
+						:placeholder="inputPlaceholder"
+						:showClear="showClear"
+						:validation="validation"
+					)
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
@@ -86,6 +96,8 @@ const props = defineProps<{
 	searchbox: boolean
 	showClear: boolean
 	teleportTo?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{
@@ -128,13 +140,15 @@ const selectionStyle = computed(() => ({
 	&-selection {
 		border-right: 1px solid var(--neutral-200);
 		
+		:deep(.KGrid).is-error & { border-right-color: var(--error-500); }
+		:deep(.KGrid).is-warning & { border-right-color: var(--warning-500); }
+		:deep(.KGrid).is-success & { border-right-color: var(--success-500); }
+
 		:deep(.KCombobox) {
-			.KCombobox-trigger {
-				border: none !important;
-				border-radius: 0 !important;
-				background: var(--neutral-100) !important;
-				height: 100%;
-			}
+			border: none !important;
+			background: transparent !important;
+			box-shadow: none !important;
+			padding: 0 !important;
 		}
 	}
 
@@ -150,8 +164,16 @@ const selectionStyle = computed(() => ({
 			border: none !important;
 			background: transparent !important;
 			box-shadow: none !important;
+			padding: 0 !important;
 
-			// Target inputs and triggers
+			// Ensure they don't have their own internal grids with borders
+			.KTextbox, .KGrid, .KCombobox, .KDatePicker, .KDateTimePicker, .KHourPicker {
+				border: none !important;
+				background: transparent !important;
+				box-shadow: none !important;
+				padding: 0 !important;
+			}
+
 			input, textarea, .KCombobox-trigger {
 				border: none !important;
 				border-radius: 0 !important;
@@ -159,20 +181,6 @@ const selectionStyle = computed(() => ({
 				box-shadow: none !important;
 				outline: none !important;
 				padding: 0 12px !important;
-			}
-			
-			// Ensure secondary inputs (like in MaskTextbox) are also borderless
-			:deep(.KTextbox), :deep(.KMaskTextbox) {
-				border: none !important;
-				background: transparent !important;
-				box-shadow: none !important;
-				width: 100%;
-			}
-
-			// Do NOT force height on icons, let flexbox handle it
-			.closeIcon, .KIcon {
-				margin: 0 8px !important;
-				flex-shrink: 0;
 			}
 		}
 	}
@@ -184,6 +192,10 @@ const selectionStyle = computed(() => ({
 		.KCompositeInput-selection {
 			border-right: none;
 			border-left: 1px solid var(--neutral-200);
+
+			:deep(.KGrid).is-error & { border-left-color: var(--error-500); }
+			:deep(.KGrid).is-warning & { border-left-color: var(--warning-500); }
+			:deep(.KGrid).is-success & { border-left-color: var(--success-500); }
 		}
 	}
 }

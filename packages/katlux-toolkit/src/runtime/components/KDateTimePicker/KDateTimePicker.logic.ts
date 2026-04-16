@@ -15,6 +15,8 @@ export interface KDateTimePickerProps {
 	calendarDefinedDays?: IDefinedDay[]
 	calendarMarkedDays?: IMarkedDay[]
 	teleportTo?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export const KDateTimePickerDefaultProps = {
@@ -58,6 +60,15 @@ export const KDateTimePickerDefaultProps = {
 		type: String as PropType<string>,
 		default: undefined,
 	},
+	validation: {
+		type: String as PropType<KDateTimePickerProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }
 
 export function useKDateTimePickerLogic(props: KDateTimePickerProps) {

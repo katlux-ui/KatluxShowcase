@@ -30,6 +30,27 @@ KTabs
 								span(v-if="!isMultiSelect") {{ selectedNode ? selectedNode.name : 'None' }}
 								div(v-else)
 									div(v-for="item in selectedNode" :key="item.id") {{ item.name }}
+
+					KPanel
+						template(#header) Validation States
+						KGrid(direction="column")
+							.showcase-validation-controls
+								.control-field.state-selector
+									label State
+									KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+								.control-field.message-input
+									label message
+									KTextbox(v-model="validText" placeholder="Enter validation message")
+							KTreePicker(
+								v-model="validSelected"
+								:dataProvider="treeDataProvider"
+								idKey="id"
+								parentKey="parentId"
+								labelField="name"
+								placeholder="Validation feedback on tree picker"
+								:validation="validState"
+								:validationText="validText"
+							)
 			template(#code)
 				CodeBlock
 					pre.
@@ -89,19 +110,41 @@ KTabs
 									td false
 									td Shows a search input inside the dropdown
 								tr
-									td closeOnSelect
 									td boolean
 									td true
 									td Closes the dropdown automatically when a selection is made
+								tr
+									td validation
+									td 'success' | 'warning' | 'error' | null
+									td null
+									td Semantic validation state.
+								tr
+									td validationText
+									td string
+									td ''
+									td message to display below the picker.
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 import { CAPITreeClientDataProvider } from '@katlux/providers'
 
 const isMultiSelect = ref(false)
 const hasSearch = ref(false)
 const selectedNode = ref(null)
+
+const validState = ref<any>(null)
+const validText = ref('Please select a valid node')
+const validSelected = ref(null)
+
+const validationStatesProvider = new CFlatClientDataProvider()
+validationStatesProvider.setData([
+	{ label: 'None', value: null },
+	{ label: 'Success', value: 'success' },
+	{ label: 'Warning', value: 'warning' },
+	{ label: 'Error', value: 'error' }
+])
 const treeDataProvider = new CAPITreeClientDataProvider()
 
 const treeData = [
