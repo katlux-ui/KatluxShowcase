@@ -458,7 +458,7 @@ All providers inherit these reactive properties and standard methods.
 - **`setSortList(sort: IDataSort[])`**: Updates sorting and resets to page 1.
 - **`setCurrentPage(page: number)`**: Direct page navigation.
 - **`setPageSize(size: number)`**: Updates items per page; resets to page 1.
-- **`loadPageData()`**: (Abstract) Core logic for data retrieval.
+- **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` in most implementations to force a fresh fetch.
 
 ---
 
@@ -521,7 +521,7 @@ Handle full API integration with automatic query generation. Pagination, filteri
 - **Methods**:
 | Method | Params | Description |
 | --- | --- | --- |
-| `refreshData()` | None | Manual trigger for cache-bypass reload |
+| `loadPageData(opts)` | `{ disableCache?: boolean }` | Manual trigger for cache-bypass reload |
 | `create(item)` | `any` | Async POST request to creation endpoint |
 | `update(item)` | `any` | Async PUT request to update endpoint |
 | `delete(items)` | `any[]` | Async batch deletion via endpoint |
