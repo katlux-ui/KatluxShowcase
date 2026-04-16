@@ -51,7 +51,8 @@ const templateProps = computed(() => ({
 	selectItem,
 	isSelected,
 	loading: loading.value || props.loading,
-	closeOnSelect: props.closeOnSelect
+	closeOnSelect: props.closeOnSelect,
+	valueField: props.valueField || props.idKey
 }))
 
 function onUpdateModelValue(val: any) {

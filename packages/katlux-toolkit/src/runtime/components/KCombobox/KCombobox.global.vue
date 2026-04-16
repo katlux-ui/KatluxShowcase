@@ -39,7 +39,8 @@ const templateProps = computed(() => ({
 	selectItem,
 	isSelected,
 	loading: loading.value,
-	teleportTo: props.teleportTo
+	teleportTo: props.teleportTo,
+	valueField: props.valueField
 }))
 
 function updateSearchText(val: string) {

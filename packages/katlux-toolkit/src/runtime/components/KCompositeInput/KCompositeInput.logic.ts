@@ -111,6 +111,11 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 
 		if (Array.isArray(props.items)) {
 			return props.items.find(item => getSelectionKey(item) === props.selectionValue) || props.selectionValue
+		} else if (props.items && typeof props.items === 'object') {
+			// Handle ADataProvider
+			const provider = props.items as any
+			const data = provider.allData?.value || provider.pageData?.value || []
+			return data.find((item: any) => getSelectionKey(item) === props.selectionValue) || props.selectionValue
 		}
 		return props.selectionValue
 	})

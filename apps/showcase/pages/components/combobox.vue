@@ -27,6 +27,16 @@ KTabs
 				CodeBlock
 					pre.
 						KCombobox(:dataProvider="provider" labelField="label" v-model="selectedMultiple" multiSelect searchbox maxSelectedDisplay="3")
+
+		ShowcaseViewer(title="Value Field (Primitive ID Binding)")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					KCombobox(:dataProvider="clientSideDataProvider" labelField="label" valueField="label" v-model="selectedId" closeOnSelect :placeholder="'Select an item'")
+					p Selected ID: {{ selectedId }}
+			template(#code)
+				CodeBlock
+					pre.
+						KCombobox(:dataProvider="provider" labelField="label" valueField="id" v-model="selectedId" closeOnSelect)
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -53,9 +63,14 @@ KTabs
 									td Required. The field name to use for displaying the option label
 								tr
 									td modelValue (v-model)
-									td ComboboxItem | ComboboxItem[] | null
+									td any
 									td null
-									td Binding value for the selected item(s)
+									td Binding value for the selected item(s). Can be a primitive if valueField is set.
+								tr
+									td valueField
+									td string
+									td null
+									td Optional. If set, v-model will bind to this field instead of the whole object.
 								tr
 									td closeOnSelect
 									td boolean
@@ -126,6 +141,7 @@ KTabs
 	clientSideDataProvider.setData(items)
 
 	const selectedItem = ref(items[2])
+	const selectedId = ref('Cherry')
 </script>
 
 <style lang="scss">

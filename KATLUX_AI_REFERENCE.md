@@ -174,7 +174,8 @@ export default defineNuxtConfig({
 | --- | --- | --- | --- |
 | `dataProvider` | `ADataProvider` | **Required** | Data source |
 | `labelField` | `string` | **Required** | Field to display as label |
-| `v-model` | `object \| array` | `null` | Selected item(s) |
+| `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive) |
+| `v-model` | `any` | `null` | Selected item(s) (Object or Primitive if valueField is set) |
 | `multiSelect` | `boolean` | `false` | Allow multiple selections |
 | `searchbox` | `boolean` | `false` | Enable live search |
 | `closeOnSelect` | `boolean` | `false` | Auto-close dropdown |
@@ -409,6 +410,7 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function }` |
 | `IRowAction` | Action with icon support | `{ label: string, action: Function, icon?: string }` |
 | `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
+| `ICompositeItem`| Composite input pair | `{ selection: any, value: any }` (e.g. `{ selection: 'en', value: 'Hello' }`) |
 
 ---
 

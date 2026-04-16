@@ -18,12 +18,13 @@ export interface KComboboxProps {
 	searchbox?: boolean
 	visibleFields?: Array<String> | null
 	labelField: string
-	modelValue?: ComboboxItem | ComboboxItem[] | null
+	valueField?: string
+	modelValue?: any // changed from ComboboxItem | ComboboxItem[] | null to any
 	teleportTo?: string
 }
 
 export interface KComboboxEmits {
-	(e: 'update:modelValue', value: ComboboxItem | ComboboxItem[] | null): void
+	(e: 'update:modelValue', value: any): void
 }
 
 export const KComboboxDefaultProps = {
@@ -63,8 +64,12 @@ export const KComboboxDefaultProps = {
 		type: String,
 		required: true,
 	},
+	valueField: {
+		type: String,
+		default: null,
+	},
 	modelValue: {
-		type: [Object, Array] as PropType<ComboboxItem | ComboboxItem[] | null>,
+		type: [Object, Array, String, Number] as PropType<any>,
 		default: null,
 	},
 	teleportTo: {
@@ -95,13 +100,22 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		isOptionsOpen.value = !props.closeOnSelect
 
 		if (props.multiSelect) {
-			emit('update:modelValue', selectedItems.value)
+			const value = props.valueField
+				? selectedItems.value?.map(item => item[props.valueField!])
+				: selectedItems.value
+			emit('update:modelValue', value)
 		} else {
-			emit('update:modelValue', selectedItems.value?.[0] || null)
+			const value = props.valueField
+				? selectedItems.value?.[0]?.[props.valueField]
+				: selectedItems.value?.[0]
+			emit('update:modelValue', value || null)
 		}
 	}
 
 	function isSelected(option: ComboboxItem) {
+		if (props.valueField) {
+			return selectedItems.value?.some((item) => item[props.valueField!] === option[props.valueField!])
+		}
 		return selectedItems.value?.some((item) => item[props.labelField] === option[props.labelField])
 	}
 
@@ -161,12 +175,36 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		return props.dataProvider?.pageData.value || []
 	})
 
+	function resolveSelectedFromValue() {
+		if (!props.modelValue) {
+			selectedItems.value = null
+			return
+		}
+
+		if (!props.valueField) {
+			selectedItems.value = Array.isArray(props.modelValue)
+				? props.modelValue
+				: [props.modelValue]
+			return
+		}
+
+		const provider = props.dataProvider as any
+		const data = provider?.allData?.value || provider?.pageData?.value || []
+		if (data.length === 0) return // Wait for data to load
+
+		const values = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]
+		const matchedItems = data.filter((item: any) => values.includes(item[props.valueField!]))
+
+		if (matchedItems.length > 0) {
+			selectedItems.value = matchedItems
+		} else if (typeof props.modelValue === 'object') {
+			// Fallback if modelValue is already an object but data hasn't matched yet
+			selectedItems.value = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]
+		}
+	}
+
 	onMounted(() => {
-		selectedItems.value = Array.isArray(props.modelValue)
-			? props.modelValue
-			: props.modelValue
-				? [props.modelValue]
-				: null
+		resolveSelectedFromValue()
 
 		// Initialize with empty filter to load all data
 		if (props.searchbox && props.dataProvider?.filter) {
@@ -176,12 +214,18 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 	watch(
 		() => props.modelValue,
-		(newSelected) => {
-			selectedItems.value = Array.isArray(newSelected)
-				? newSelected
-				: newSelected
-					? [newSelected]
-					: null
+		() => {
+			resolveSelectedFromValue()
+		}
+	)
+
+	// Watch for data loading to resolve initial values
+	watch(
+		() => (props.dataProvider as any)?.allData?.value || props.dataProvider?.pageData?.value,
+		(newData) => {
+			if (newData && newData.length > 0 && props.modelValue && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0][props.labelField])) {
+				resolveSelectedFromValue()
+			}
 		}
 	)
 

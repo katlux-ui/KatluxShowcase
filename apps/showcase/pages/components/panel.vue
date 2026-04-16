@@ -120,6 +120,9 @@ KTabs
 						tr
 							td header
 							td Custom header content (overrides the 'title' prop)
+						tr
+							td footer
+							td Bottom action/info area
 </template>
 
 <script lang="ts" setup></script>
