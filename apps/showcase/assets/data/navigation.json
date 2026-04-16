@@ -156,6 +156,10 @@
 					"path": "/components/icon"
 				},
 				{
+					"label": "Toast",
+					"path": "/components/toast"
+				},
+				{
 					"label": "Tooltip",
 					"path": "/components/tooltip"
 				}
