@@ -91,17 +91,17 @@ export const KTreePickerDefaultProps = {
 import { useKComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
 
 export function useKTreePickerLogic(props: KTreePickerProps, emit: any) {
-	// Reuse KCombobox logic for dropdown state and selection management
-	// We cast props because KTreePickerProps is a superset of KComboboxProps (mostly)
-	// or compatible enough for the logic we need.
+	// Use a Proxy to forward all property accesses to the original reactive props object.
+	// This keeps watchers in useKComboboxLogic live and reactive, while intercepting
+	// 'valueField' to apply the idKey fallback without breaking reactivity.
+	const effectiveProps = new Proxy(props, {
+		get(target, key) {
+			if (key === 'valueField') return target.valueField || target.idKey
+			return (target as any)[key]
+		}
+	})
 
-	// If valueField is not explicitly provided, we use idKey as fallback for picker
-	const logicProps = {
-		...props,
-		valueField: props.valueField || props.idKey
-	}
-
-	const comboboxLogic = useKComboboxLogic(logicProps as unknown as KComboboxProps, emit)
+	const comboboxLogic = useKComboboxLogic(effectiveProps as unknown as KComboboxProps, emit)
 
 	return {
 		...comboboxLogic
