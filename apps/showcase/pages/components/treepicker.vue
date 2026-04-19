@@ -110,9 +110,15 @@ KTabs
 									td false
 									td Shows a search input inside the dropdown
 								tr
+									td closeOnSelect
 									td boolean
 									td true
 									td Closes the dropdown automatically when a selection is made
+								tr
+									td isOptionsOpen (v-model)
+									td boolean
+									td false
+									td Controls the visibility of the dropdown
 								tr
 									td validation
 									td 'success' | 'warning' | 'error' | null

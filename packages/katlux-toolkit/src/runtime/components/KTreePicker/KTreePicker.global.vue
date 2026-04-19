@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { KTreePickerDefaultProps, type KTreePickerProps, useKTreePickerLogic } from './KTreePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTreePicker.vue'
 
 const props = defineProps(KTreePickerDefaultProps)
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: any): void
 	(e: 'change', value: any): void
+	(e: 'update:isOptionsOpen', value: boolean): void
 }>()
 
 // Use the logic composable
@@ -23,6 +24,10 @@ const {
 	filteredOptions, 
 	loading
 } = useKTreePickerLogic(props as KTreePickerProps, emit)
+
+watch(isOptionsOpen, (newVal) => {
+	emit('update:isOptionsOpen', newVal)
+})
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KTreePicker', KTreePickerDefault)

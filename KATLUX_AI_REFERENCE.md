@@ -351,7 +351,21 @@ export default defineNuxtConfig({
 
 #### `KTreePicker`
 - **Purpose**: Dropdown component containing a searchable `KTree`.
-- **Props**: `v-model`, `dataProvider`, `labelField`, `idKey`, `parentKey`, `multiSelect`, `searchbox`, `loading`, `closeOnSelect`.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `any` | `null` | Selected node(s) |
+| `v-model:isOptionsOpen` | `boolean` | `false` | Controls the visibility of the dropdown |
+| `dataProvider` | `ADataProvider` | **Required** | Tree data provider |
+| `labelField` | `string` | **Required** | Field to display as label |
+| `idKey` | `string` | `'id'` | Unique ID field |
+| `parentKey` | `string` | `'parentId'` | Parent reference field |
+| `multiSelect` | `boolean` | `false` | Enable node checkboxes |
+| `searchbox` | `boolean` | `false` | Enable live search |
+| `closeOnSelect` | `boolean` | `true` | Auto-close dropdown |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below the picker |
 - **Slots**: Forwards all slots to its internal `KTree` (e.g., `#item`, `#default`).
 
 #### `KContextMenu`
