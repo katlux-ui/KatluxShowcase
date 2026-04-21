@@ -15,6 +15,7 @@ export interface KDatePickerProps {
 	teleportTo?: string
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
+	align?: 'left' | 'right'
 }
 
 export const KDatePickerDefaultProps = {
@@ -58,6 +59,10 @@ export const KDatePickerDefaultProps = {
 	validationText: {
 		type: String,
 		default: ''
+	},
+	align: {
+		type: String as PropType<KDatePickerProps['align']>,
+		default: 'left'
 	}
 }
 

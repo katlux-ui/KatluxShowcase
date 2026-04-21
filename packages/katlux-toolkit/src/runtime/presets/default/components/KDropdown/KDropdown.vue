@@ -18,10 +18,11 @@ const props = defineProps<{
 	open: boolean
 	fullWidth: boolean
 	anchorEl?: HTMLElement
-	dropdownRect: { top: number, left: number, width: number }
+	dropdownRect: { top: number, left: number, right: number, width: number }
 	clickoutside: () => void
 	teleportTarget: string | null
 	isInModal: boolean
+	align?: 'left' | 'right'
 }>()
 
 const isMounted = ref(false)
@@ -29,13 +30,22 @@ onMounted(() => {
 	isMounted.value = true
 })
 
-const dialogStyle = computed(() => ({
-	position: 'absolute',
-	top: `${props.dropdownRect.top}px`,
-	left: `${props.dropdownRect.left}px`,
-	width: props.fullWidth ? `${props.dropdownRect.width}px` : 'fit-content',
-	zIndex: 2000
-}))
+const dialogStyle = computed(() => {
+	const style: any = {
+		position: 'absolute',
+		top: `${props.dropdownRect.top}px`,
+		width: props.fullWidth ? `${props.dropdownRect.width}px` : 'fit-content',
+		zIndex: 2000
+	}
+
+	if (props.align === 'right') {
+		style.right = `${props.dropdownRect.right}px`
+	} else {
+		style.left = `${props.dropdownRect.left}px`
+	}
+
+	return style
+})
 </script>
 
 <style lang="scss" scoped>

@@ -11,7 +11,7 @@
 		:validation="validation"
 		:validationText="validationText"
 	)
-	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef" :teleportTo="teleportTo")
+	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef" :teleportTo="teleportTo" :align="align")
 		KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
 </template>
 
@@ -38,6 +38,7 @@ const props = defineProps<{
 	teleportTo?: string
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
+	align?: 'left' | 'right'
 }>()
 
 const emit = defineEmits<{

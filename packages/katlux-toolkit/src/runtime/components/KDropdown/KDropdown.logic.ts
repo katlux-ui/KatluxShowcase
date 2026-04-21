@@ -6,6 +6,7 @@ export interface KDropdownProps {
 	fullWidth: boolean
 	anchorEl?: HTMLElement
 	teleportTo?: string
+	align?: 'left' | 'right'
 }
 
 export interface KDropdownEmits {
@@ -28,6 +29,10 @@ export const KDropdownDefaultProps = {
 	teleportTo: {
 		type: String as PropType<string>,
 		default: undefined
+	},
+	align: {
+		type: String as PropType<'left' | 'right'>,
+		default: 'left'
 	}
 }
 
@@ -49,7 +54,7 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	})
 
 	const open = ref(false)
-	const dropdownRect = ref({ top: 0, left: 0, width: 0 })
+	const dropdownRect = ref({ top: 0, left: 0, right: 0, width: 0 })
 
 	const clickoutside = () => {
 		open.value = false
@@ -67,6 +72,7 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 						dropdownRect.value = {
 							top: rect.bottom + window.scrollY,
 							left: rect.left + window.scrollX,
+							right: document.documentElement.clientWidth - rect.right + window.scrollX,
 							width: rect.width
 						}
 					} else {
@@ -75,10 +81,12 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 						// is usually fixed or relative in the top layer.
 						const portalEl = document.querySelector(teleportTarget.value)
 						const portalRect = portalEl ? portalEl.getBoundingClientRect() : { top: 0, left: 0 }
+						const portalWidth = portalEl ? portalEl.clientWidth : document.documentElement.clientWidth
 
 						dropdownRect.value = {
 							top: rect.bottom - portalRect.top,
 							left: rect.left - portalRect.left,
+							right: portalWidth - (rect.right - portalRect.left),
 							width: rect.width
 						}
 					}
