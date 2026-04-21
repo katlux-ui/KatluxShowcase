@@ -24,7 +24,8 @@ const templateProps = computed(() => ({
 	dropdownRect: dropdownRect.value,
 	clickoutside,
 	teleportTarget: teleportTarget.value,
-	isInModal: isInModal.value
+	isInModal: isInModal.value,
+	align: props.align
 }))
 </script>
 

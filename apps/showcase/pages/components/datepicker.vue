@@ -24,6 +24,18 @@ KTabs
 							label message
 							KTextbox(v-model="validText" placeholder="Enter validation message")
 					KDatePicker(v-model="validDate" :validation="validState" :validationText="validText" placeholder="Validation feedback on date picker")
+		
+		ShowcaseViewer(title="Alignment")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					p Use the #[code align] prop to control the calendar dropdown alignment. This is particularly useful when the picker is placed near the edge of the screen.
+					KGrid(direction="row" justify="space-between")
+						KGrid(direction="column" gap="0.5rem")
+							span Left Aligned (Default)
+							KDatePicker(v-model="alignLeftDate" align="left")
+						KGrid(direction="column" gap="0.5rem")
+							span Right Aligned
+							KDatePicker(v-model="alignRightDate" align="right")
 			template(#code)
 				CodeBlock
 					pre.
@@ -85,6 +97,11 @@ KTabs
 									td string
 									td ''
 									td message to display below the picker.
+								tr
+									td align
+									td 'left' | 'right'
+									td 'left'
+									td Alignment of the calendar dropdown relative to the input field.
 </template>
 
 <script lang="ts" setup>
@@ -101,6 +118,9 @@ KTabs
 	const validState = ref<any>(null)
 	const validText = ref('Date must be in the future')
 	const validDate = ref('')
+
+	const alignLeftDate = ref('')
+	const alignRightDate = ref('')
 
 	const validationStatesProvider = new CFlatClientDataProvider()
 	validationStatesProvider.setData([
