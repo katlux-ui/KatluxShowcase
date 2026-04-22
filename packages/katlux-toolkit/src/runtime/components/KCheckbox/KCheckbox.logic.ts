@@ -5,6 +5,7 @@ export interface KCheckboxProps {
 	value?: any
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
+	label?: string
 }
 
 /**
@@ -15,11 +16,13 @@ export interface KCheckboxProps {
 export function useKCheckboxLogic(props: KCheckboxProps, model: any) {
 	const isDisabled = computed(() => props.disabled)
 	const checkboxValue = computed(() => props.value)
+	const label = computed(() => props.label)
 
 	return {
 		isDisabled,
 		checkboxValue,
 		model,
+		label,
 	}
 }
 
@@ -41,6 +44,10 @@ export const KCheckboxDefaultProps = {
 		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
 	},
 	validationText: {
+		type: String,
+		default: ''
+	},
+	label: {
 		type: String,
 		default: ''
 	}

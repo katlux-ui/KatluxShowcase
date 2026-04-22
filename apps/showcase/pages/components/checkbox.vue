@@ -6,9 +6,18 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Basic Checkboxes")
 			template(#showcase)
-				KGrid(direction="column")
-					KCheckbox(v-model="checkbox1Checked") Checkbox1({{checkbox1Checked}})
-					KCheckbox(disabled) Checkbox1
+				KGrid(direction="column" gap="1rem")
+					div
+						h3 Label Prop
+						KCheckbox(v-model="checkbox1Checked" label="Standard Checkbox")
+					div
+						h3 Label Slot
+						KCheckbox(v-model="checkbox2Checked")
+							template(#label)
+								span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+					div
+						h3 Disabled State
+						KCheckbox(disabled label="Checkbox disabled")
 
 		ShowcaseViewer(title="Validation States")
 			template(#showcase)
@@ -24,8 +33,16 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre(v-pre).
-						KCheckbox(v-model="checkbox1Checked") Checkbox1
-						KCheckbox(disabled) Checkbox disabled
+						// Using Label Prop
+						KCheckbox(v-model="checkbox1Checked" label="Standard Checkbox")
+
+						// Using Label Slot
+						KCheckbox(v-model="checkbox2Checked")
+						  template(#label)
+						    span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+
+						// Disabled State
+						KCheckbox(disabled label="Checkbox disabled")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -50,8 +67,10 @@ KTabs
 							td undefined
 							td The value to be used when the checkbox is checked in a group
 						tr
-							td false
-							td Binding value for the checkbox
+							td label
+							td string
+							td ''
+							td The text to display next to the checkbox
 						tr
 							td validation
 							td 'success' | 'warning' | 'error' | null
@@ -62,12 +81,28 @@ KTabs
 							td string
 							td ''
 							td message to display below the checkbox.
+					KPanel
+						template(#header) Slots
+						p.api-description Use these slots to customize the KCheckbox content.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Description
+							tbody
+								tr
+									td label
+									td Custom content for the checkbox label (overrides the label prop)
+								tr
+									td default
+									td Fallback content for the label area
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 const checkbox1Checked = ref(false)
+const checkbox2Checked = ref(false)
 
 const validState = ref<any>(null)
 const validText = ref('You must agree to continue')

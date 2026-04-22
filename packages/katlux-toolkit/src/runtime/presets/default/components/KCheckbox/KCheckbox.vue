@@ -5,7 +5,9 @@
 		.icon-container(:class="validation ? `is-${validation}` : ''")
 			KIcon.icon(iconname="check")
 		span
-			slot
+			slot(name="label")
+				slot
+					| {{ label }}
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
@@ -17,6 +19,7 @@ const props = defineProps<{
 	model: any
 	checkboxValue: any
 	isDisabled: boolean
+	label?: string
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 }>()

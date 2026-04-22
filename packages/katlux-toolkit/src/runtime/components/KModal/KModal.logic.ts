@@ -2,8 +2,15 @@ import { ref, provide, computed } from 'vue'
 
 export const KMODAL_PORTAL_ID_KEY = 'KMODAL_PORTAL_ID'
 
-export interface KModalProps { }
-export const KModalDefaultProps = {}
+export interface KModalProps {
+	closeOnOutsideClick?: boolean
+}
+export const KModalDefaultProps = {
+	closeOnOutsideClick: {
+		type: Boolean,
+		default: true
+	}
+}
 
 export function useKModalLogic(props: KModalProps, stableId: string) {
 	const modalId = computed(() => stableId)

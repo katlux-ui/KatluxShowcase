@@ -23,6 +23,7 @@ const presetComponent = usePresetComponent('KModal', KModalDefault)
 const templateProps = computed(() => ({
 	modalId: modalId.value,
 	opened: opened.value,
+	closeOnOutsideClick: props.closeOnOutsideClick,
 	closeModal
 }))
 </script>

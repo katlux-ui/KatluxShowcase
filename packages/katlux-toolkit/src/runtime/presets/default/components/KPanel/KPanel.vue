@@ -74,6 +74,7 @@ const props = withDefaults(defineProps<{
 
 	.full-height {
 		height: 100%;
+		min-height: 0;
 	}
 
 	&--header {
@@ -88,6 +89,7 @@ const props = withDefaults(defineProps<{
 	&--content {
 		padding: var(--gap-md);
 		flex: 1;
+		min-height: 0;
 		
 		&.scrollable {
 			overflow-y: auto;

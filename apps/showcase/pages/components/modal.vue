@@ -6,12 +6,22 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Critical Information Overlays")
 			template(#showcase)
-				KButton(type="primary" @click="openModal") Open Modal
-				KModal(ref="modalRef")
+				KGrid(direction="column" gap="1rem")
+					KCheckbox(v-model="closeOnOutsideClick")
+						template(#label) Close on Outside Click
+					KCheckbox(v-model="useLongContent")
+						template(#label) Use Long Content
+					KButton(type="primary" @click="openModal") Open Modal
+				KModal(ref="modalRef" :closeOnOutsideClick="closeOnOutsideClick")
 					template(#header) Example Modal
 					template(#content)
-						p You can put any content here!
-						p It blocks user interaction with the application behind it.
+						div(v-if="!useLongContent")
+							p You can put any content here!
+							p Try selecting this text and dragging the mouse outside before releasing.
+							p It should NOT close the modal when dragging out, even if "Close on Outside Click" is enabled.
+						div(v-else)
+							p(v-for="i in 50" :key="i") This is line {{ i }} of the long content to test scrolling.
+						p(v-if="useLongContent") Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
 					template(#footer)
 						KGrid(justify="space-between")
 							KButton(type="success") Confirm
@@ -19,14 +29,16 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
+						KCheckbox(v-model="closeOnOutsideClick")
+						template(#label) Close on Outside Click
 						KButton(@click="openModal") Open Modal
 
-						KModal(ref="modalRef")
-						  template(#header) Modal Title
-						  template(#content)
-						    p Your main content
-						  template(#footer)
-						    KButton(@click="modalRef.closeModal()") Close
+						KModal(ref="modalRef" :closeOnOutsideClick="closeOnOutsideClick")
+						template(#header) Modal Title
+						template(#content)
+							p Your main content
+						template(#footer)
+							KButton(@click="modalRef.closeModal()") Close
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -41,7 +53,10 @@ KTabs
 									th Description
 							tbody
 								tr
-									td(colspan="4") No attributes currently defined
+									td closeOnOutsideClick
+									td Boolean
+									td true
+									td Whether the modal should close when clicking the backdrop
 					KPanel
 						template(#header) Methods
 						p.api-description Use template refs to call these methods on the KModal instance.
@@ -63,6 +78,8 @@ KTabs
 	import { ref } from 'vue'
 
 	const modalRef = ref()
+	const closeOnOutsideClick = ref(true)
+	const useLongContent = ref(false)
 
 	function openModal() {
 		modalRef.value?.openModal()

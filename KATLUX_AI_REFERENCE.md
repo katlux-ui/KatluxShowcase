@@ -82,6 +82,10 @@ export default defineNuxtConfig({
 
 #### `KModal`
 - **Purpose**: Centered overlay dialog managed via template refs.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `closeOnOutsideClick` | `boolean` | `true` | Whether to close when clicking the backdrop |
 - **Usage**: Define a `ref` on the component to call its methods.
 - **Methods (Exposed via `ref`)**:
 | Method | Params | Description |
@@ -147,7 +151,11 @@ export default defineNuxtConfig({
 | `disabled` | `boolean` | `false` | Disable input |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below input |
-- **Slots**: `default` (Text label, alternative to `label` prop).
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `label` | None | Custom content for the checkbox label (overrides the `label` prop) |
+| `default` | None | Fallback for the label area |
 
 #### `KSlider` / `KRangeSlider`
 - **Props**:

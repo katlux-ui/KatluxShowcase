@@ -1,5 +1,5 @@
 <template lang="pug">
-dialog.k-dialog(ref="dialogRef" @close="closeModal" @click="handleBackdropClick")
+dialog.k-modal(ref="dialogRef" @close="closeModal" @click="handleBackdropClick" @mousedown="handleMouseDown")
 	.modal-portal(:id="modalId" style="position: absolute; top: 0; left: 0; z-index: 2000;")
 	KPanel(no-gap flex-content scrollable).modal-container
 		template(#header)
@@ -15,10 +15,12 @@ import { ref, watch, onMounted } from 'vue'
 const props = defineProps<{
 	modalId: string
 	opened: boolean
+	closeOnOutsideClick: boolean
 	closeModal: () => void
 }>()
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
+let isMouseDownOnBackdrop = false
 
 // When your prop changes, trigger the native browser methods to enter/exit the Top Layer
 watch(() => props.opened, (isOpen) => {
@@ -37,23 +39,39 @@ onMounted(() => {
 	}
 })
 
+const handleMouseDown = (event: MouseEvent) => {
+	isMouseDownOnBackdrop = event.target === dialogRef.value
+}
+
 // Native dialogs require a script trick to close when clicking the ::backdrop pseudo-element
 const handleBackdropClick = (event: MouseEvent) => {
-	if (event.target === dialogRef.value) {
+	if (props.closeOnOutsideClick && isMouseDownOnBackdrop && event.target === dialogRef.value) {
 		props.closeModal()
 	}
+	isMouseDownOnBackdrop = false
 }
 </script>
 
 <style lang="scss" scoped>
-.k-dialog {
+.k-modal {
 	border: none;
 	background: transparent;
 	padding: 0;
 	/* margin: auto applied natively by browsers for showModal */
-	overflow: visible;
-	max-width: 100vw;
-	max-height: 100vh;
+	overflow: hidden;
+	max-width: 95vw;
+	max-height: 95vh;
+	width: fit-content;
+	height: fit-content;
+	
+	&:not([open]) {
+		display: none;
+	}
+
+	&[open] {
+		display: flex;
+		flex-direction: column;
+	}
 	
 	&::backdrop {
 		background-color: var(--modal-overlay-bg);
@@ -61,10 +79,13 @@ const handleBackdropClick = (event: MouseEvent) => {
 	}
 
 	.modal-container {
-		max-height: 600px;
-		height: 80vh;
-		max-width: 700px;
-		min-width: 500px;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		max-height: 100%;
+		width: 100%;
+		min-width: 400px;
 	}
 }
 </style>
