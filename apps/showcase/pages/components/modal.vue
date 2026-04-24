@@ -39,6 +39,28 @@ KTabs
 							p Your main content
 						template(#footer)
 							KButton(@click="modalRef.closeModal()") Close
+
+		ShowcaseViewer(title="Modal with Combobox" subtitle="Demonstrates KCombobox inside a KModal")
+			template(#showcase)
+				KButton(type="primary" @click="comboboxModalRef.openModal()") Open Modal with Combobox
+				KModal(ref="comboboxModalRef")
+					template(#header) Modal with Combobox
+					template(#content)
+						p Choose an item from the list:
+						KCombobox(:dataProvider="comboboxDataProvider" labelField="label" v-model="selectedComboboxItem" closeOnSelect placeholder="Select an item")
+						p(v-if="selectedComboboxItem") Selected: {{ selectedComboboxItem.label }}
+					template(#footer)
+						KButton(type="primary" @click="comboboxModalRef.closeModal()") Close
+			template(#code)
+				CodeBlock
+					pre.
+						KButton(type="primary" @click="modalRef.openModal()") Open Modal
+						KModal(ref="modalRef")
+							template(#header) Title
+							template(#content)
+								KCombobox(:dataProvider="provider" labelField="label" v-model="selected")
+							template(#footer)
+								KButton(@click="modalRef.closeModal()") Close
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -76,10 +98,17 @@ KTabs
 
 <script lang="ts" setup>
 	import { ref } from 'vue'
+	import { CFlatClientDataProvider } from '@katlux/providers'
 
 	const modalRef = ref()
 	const closeOnOutsideClick = ref(true)
 	const useLongContent = ref(false)
+
+	const items = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, label: `Item ${i + 1}` }))
+	const comboboxDataProvider = new CFlatClientDataProvider()
+	comboboxDataProvider.setData(items)
+	const selectedComboboxItem = ref(null)
+	const comboboxModalRef = ref()
 
 	function openModal() {
 		modalRef.value?.openModal()

@@ -58,7 +58,7 @@ const handleBackdropClick = (event: MouseEvent) => {
 	background: transparent;
 	padding: 0;
 	/* margin: auto applied natively by browsers for showModal */
-	overflow: hidden;
+	overflow: visible;
 	max-width: 95vw;
 	max-height: 95vh;
 	width: fit-content;
