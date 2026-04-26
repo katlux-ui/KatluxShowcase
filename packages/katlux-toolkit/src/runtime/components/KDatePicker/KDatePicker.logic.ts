@@ -13,6 +13,7 @@ export interface KDatePickerProps {
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
 	teleportTo?: string
+	placeholder?: string
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 	align?: 'left' | 'right'
@@ -49,6 +50,10 @@ export const KDatePickerDefaultProps = {
 	},
 	teleportTo: {
 		type: String as PropType<string>,
+		default: undefined,
+	},
+	placeholder: {
+		type: String,
 		default: undefined,
 	},
 	validation: {

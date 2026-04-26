@@ -44,6 +44,7 @@ const templateProps = computed(() => ({
 	validation: props.validation,
 	validationText: props.validationText,
 	align: props.align,
+	placeholder: props.placeholder,
 }))
 
 const handleClear = () => {

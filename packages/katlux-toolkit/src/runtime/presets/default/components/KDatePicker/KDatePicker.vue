@@ -4,7 +4,7 @@
 		v-model="maskedModel" 
 		:key="maskedModel" 
 		:mask="format" 
-		:placeholder="format" 
+		:placeholder="placeholder || format" 
 		@click.stop="textboxClicked" 
 		:showClear="showClear" 
 		@clear="onClear"
@@ -36,6 +36,7 @@ const props = defineProps<{
 	onClear?: () => void
 	dateSelected: (date: Date) => void
 	teleportTo?: string
+	placeholder?: string
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 	align?: 'left' | 'right'
