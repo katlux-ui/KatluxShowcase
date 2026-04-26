@@ -23,6 +23,7 @@ export interface KTreePickerProps {
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 	isOptionsOpen?: boolean
+	fullWidth?: boolean
 }
 
 export const KTreePickerDefaultProps = {
@@ -90,6 +91,10 @@ export const KTreePickerDefaultProps = {
 	isOptionsOpen: {
 		type: Boolean,
 		default: undefined
+	},
+	fullWidth: {
+		type: Boolean,
+		default: true
 	}
 }
 

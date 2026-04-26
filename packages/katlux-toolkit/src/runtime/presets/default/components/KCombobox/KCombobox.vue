@@ -10,23 +10,26 @@
 				) {{ item[labelField] }}
 				.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
 			KIcon(iconname="chevron" width="20" height="20").chevron
-		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" fullWidth :teleportTo="teleportTo").KCombobox__options
-			slot
-				KComboboxList(
-					:searchbox="searchbox"
-					v-model:searchtext="searchtextModel"
-					:loading="loading"
-					:filteredOptions="filteredOptions"
-					:labelField="labelField"
-					:selectItem="selectItem"
-					:isSelected="isSelected"
-				)
+		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo").KCombobox__options
+			template(v-if="slots.default")
+				slot(name="default")
+			KComboboxList(
+				v-else
+				:searchbox="searchbox"
+				v-model:searchtext="searchtextModel"
+				:loading="loading"
+				:filteredOptions="filteredOptions"
+				:labelField="labelField"
+				:selectItem="selectItem"
+				:isSelected="isSelected"
+			)
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
+import { computed, ref, useSlots } from 'vue'
 const activatorRef = ref<HTMLElement | null>(null)
+const slots = useSlots()
 import KComboboxList from './KComboboxList.vue'
 import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
 
@@ -45,6 +48,7 @@ const props = defineProps<{
 	isSelected: (option: ComboboxItem) => boolean
 	loading: boolean
 	teleportTo?: string
+	fullWidth: boolean
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 }>()

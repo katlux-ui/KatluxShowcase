@@ -60,6 +60,7 @@ const templateProps = computed(() => ({
 	valueField: props.valueField || props.idKey,
 	validation: props.validation,
 	validationText: props.validationText,
+	fullWidth: props.fullWidth,
 }))
 
 function onUpdateModelValue(val: any) {

@@ -47,6 +47,7 @@ const templateProps = computed(() => ({
 	valueField: props.valueField,
 	validation: props.validation,
 	validationText: props.validationText,
+	fullWidth: props.fullWidth,
 }))
 
 function updateSearchText(val: string) {
@@ -60,4 +61,6 @@ function updateIsOptionsOpen(val: boolean) {
 
 <template lang="pug">
 component(:is="presetComponent" v-bind="{...templateProps, ...$attrs}" @update:searchtext="updateSearchText" @update:isOptionsOpen="updateIsOptionsOpen")
+	template(v-for="(_, slot) in $slots" #[slot]="scope")
+		slot(:name="slot" v-bind="scope")
 </template>

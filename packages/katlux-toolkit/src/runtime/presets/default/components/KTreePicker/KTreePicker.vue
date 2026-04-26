@@ -14,30 +14,30 @@ KCombobox(
 	:selectItem="selectItem"
 	:isSelected="isSelected"
 	:loading="loading"
+	:fullWidth="fullWidth"
 	:validation="validation"
 	:validationText="validationText"
 )
-	template(#default)
-		.KTreePicker__tree-container
-			.KTreePicker__search(v-if="searchbox" style="margin-bottom: 10px")
-				KTextbox(
-					v-model="searchtextModel"
-					placeholder="Search..."
-					showClear
-				)
-			KTree(
-				:dataProvider="dataProvider"
-				:idKey="idKey"
-				:parentKey="parentKey"
-				:labelField="labelField"
-				:iconField="iconField"
-				:loading="loading"
-				:multiSelect="multiSelect"
-				:isNodeSelected="isSelected"
-				:searchtext="searchtext"
-				:selectable="true"
-				@select="onTreeSelect"
+	.KTreePicker__tree-container
+		.KTreePicker__search(v-if="searchbox")
+			KTextbox(
+				v-model="searchtextModel"
+				placeholder="Search..."
+				showClear
 			)
+		KTree(
+			:dataProvider="dataProvider"
+			:idKey="idKey"
+			:parentKey="parentKey"
+			:labelField="labelField"
+			:iconField="iconField"
+			:loading="loading"
+			:multiSelect="multiSelect"
+			:isNodeSelected="isSelected"
+			:searchtext="searchtext"
+			:selectable="true"
+			@select="onTreeSelect"
+		)
 </template>
 
 <script lang="ts" setup>
@@ -66,6 +66,7 @@ const props = defineProps<{
 	isSelected: (option: any) => boolean
 	loading: boolean
 	closeOnSelect: boolean
+	fullWidth: boolean
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 }>()

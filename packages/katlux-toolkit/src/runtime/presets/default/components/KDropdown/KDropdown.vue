@@ -34,7 +34,8 @@ const dialogStyle = computed(() => {
 	const style: any = {
 		position: 'absolute',
 		top: `${props.dropdownRect.top}px`,
-		width: props.fullWidth ? `${props.dropdownRect.width}px` : 'fit-content',
+		width: props.fullWidth ? 'fit-content' : 'fit-content',
+		minWidth: props.fullWidth ? `${props.dropdownRect.width}px` : 'auto',
 		zIndex: 2000
 	}
 

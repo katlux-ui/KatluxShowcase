@@ -22,6 +22,7 @@ export interface KComboboxProps {
 	modelValue?: any // changed from ComboboxItem | ComboboxItem[] | null to any
 	teleportTo?: string
 	isOptionsOpen?: boolean
+	fullWidth?: boolean
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 }
@@ -92,6 +93,10 @@ export const KComboboxDefaultProps = {
 	isOptionsOpen: {
 		type: Boolean,
 		default: undefined
+	},
+	fullWidth: {
+		type: Boolean,
+		default: true
 	}
 }
 

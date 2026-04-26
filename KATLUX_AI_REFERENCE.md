@@ -218,6 +218,7 @@ export default defineNuxtConfig({
 | `searchbox` | `boolean` | `false` | Enable searchbox for the selection combobox |
 | `showClear` | `boolean` | `false` | Show clear icon for the main input |
 | `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+| `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message (displays below entire component) |
 - **Events**:
@@ -350,12 +351,22 @@ export default defineNuxtConfig({
 
 #### `KTree`
 - **Purpose**: Hierarchical data display with toggle support.
-- **Props**: `dataProvider`, `labelField`, `idKey`, `parentKey`, `multiSelect`, `selectable`, `searchtext`.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Must be a tree-capable provider |
+| `labelField` | `string` | `'name'` | Field to display as label |
+| `iconField` | `string` | `'icon'` | Field for node icon name |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `multiSelect` | `boolean` | `false` | Enable node checkboxes |
+| `isNodeSelected`| `Function` | `() => false` | Custom selection logic handler |
+| `selectable` | `boolean` | `false` | Enable node clicking for selection |
+| `searchtext` | `string` | `''` | Live filtering text |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
-| `#item` | `{ node: ITreeNode, data: TDataRow }` | Custom content for EACH node |
-| `#default` | `{ node: ITreeNode, data: TDataRow }` | Fallback for `#item` slot |
+| `#item` | `{ node: ITreeNode, data: any }` | Custom content for EACH node |
+| `#default` | `{ node: ITreeNode, data: any }` | Fallback for `#item` slot |
 
 #### `KTreePicker`
 - **Purpose**: Dropdown component containing a searchable `KTree`.
@@ -366,11 +377,16 @@ export default defineNuxtConfig({
 | `v-model:isOptionsOpen` | `boolean` | `false` | Controls the visibility of the dropdown |
 | `dataProvider` | `ADataProvider` | **Required** | Tree data provider |
 | `labelField` | `string` | **Required** | Field to display as label |
+| `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive). Falls back to `idKey`. |
+| `placeholder` | `string` | `'Select...'` | Input placeholder text |
+| `disabled` | `boolean` | `false` | Disable interactions |
 | `idKey` | `string` | `'id'` | Unique ID field |
 | `parentKey` | `string` | `'parentId'` | Parent reference field |
+| `iconField` | `string` | `undefined` | Field for node icon name |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
 | `searchbox` | `boolean` | `false` | Enable live search |
 | `closeOnSelect` | `boolean` | `true` | Auto-close dropdown |
+| `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below the picker |

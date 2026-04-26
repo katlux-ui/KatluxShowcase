@@ -95,6 +95,26 @@ KTabs
 									td -
 									td Required. Property from data object to use as the label
 								tr
+									td valueField
+									td string
+									td null
+									td Optional. Property used for v-model binding (falls back to idKey)
+								tr
+									td idKey
+									td string
+									td 'id'
+									td Unique identifier field for tree nodes
+								tr
+									td parentKey
+									td string
+									td 'parentId'
+									td Field used to identify the parent of a node
+								tr
+									td iconField
+									td string
+									td -
+									td Optional. Field used to display an icon next to the node label
+								tr
 									td placeholder
 									td string
 									td 'Select...'
@@ -120,6 +140,16 @@ KTabs
 									td false
 									td Controls the visibility of the dropdown
 								tr
+									td disabled
+									td boolean
+									td false
+									td Disables user interaction
+								tr
+									td loading
+									td boolean
+									td false
+									td Triggers a loading state overlay
+								tr
 									td validation
 									td 'success' | 'warning' | 'error' | null
 									td null
@@ -134,7 +164,7 @@ KTabs
 <script lang="ts" setup>
 import { ref } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import { CAPITreeClientDataProvider } from '@katlux/providers'
+import { CTreeClientDataProvider } from '@katlux/providers'
 
 const isMultiSelect = ref(false)
 const hasSearch = ref(false)
@@ -151,7 +181,11 @@ validationStatesProvider.setData([
 	{ label: 'Warning', value: 'warning' },
 	{ label: 'Error', value: 'error' }
 ])
-const treeDataProvider = new CAPITreeClientDataProvider()
+const treeDataProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	expandedByDefault: true
+})
 
 const treeData = [
 	{ id: 1, parentId: null, name: 'Root 1', icon: 'folder' },
