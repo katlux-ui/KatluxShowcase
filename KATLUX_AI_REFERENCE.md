@@ -385,6 +385,7 @@ export default defineNuxtConfig({
 | `iconField` | `string` | `undefined` | Field for node icon name |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
 | `searchbox` | `boolean` | `false` | Enable live search |
+| `searchPlaceholder` | `string` | `'Search...'` | Placeholder for the search input |
 | `closeOnSelect` | `boolean` | `true` | Auto-close dropdown |
 | `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
 | `loading` | `boolean` | `false` | Manual loading state toggle |

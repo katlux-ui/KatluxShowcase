@@ -120,6 +120,11 @@ KTabs
 									td 'Select...'
 									td Input placeholder text
 								tr
+									td searchPlaceholder
+									td string
+									td 'Search...'
+									td Search input placeholder text
+								tr
 									td multiSelect
 									td boolean
 									td false

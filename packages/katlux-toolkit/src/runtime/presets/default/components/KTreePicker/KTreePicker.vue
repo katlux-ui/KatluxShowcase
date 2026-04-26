@@ -22,7 +22,7 @@ KCombobox(
 		.KTreePicker__search(v-if="searchbox")
 			KTextbox(
 				v-model="searchtextModel"
-				placeholder="Search..."
+				:placeholder="searchPlaceholder"
 				showClear
 			)
 		KTree(
@@ -56,6 +56,7 @@ const props = defineProps<{
 	labelField: string
 	placeholder: string
 	searchbox: boolean
+	searchPlaceholder: string
 	multiSelect: boolean
 	searchtext: string
 	filteredOptions: any[]

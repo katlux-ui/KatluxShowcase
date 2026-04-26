@@ -109,9 +109,25 @@ KTabs
 									td 'select'
 									td Placeholder text when no item is selected
 								tr
+									td searchbox
 									td boolean
 									td false
 									td Enables a search input to filter options
+								tr
+									td searchPlaceholder
+									td string
+									td 'Search...'
+									td Placeholder for the search input
+								tr
+									td fullWidth
+									td boolean
+									td true
+									td Whether the dropdown should match at least the anchor width
+								tr
+									td teleportTo
+									td string
+									td undefined
+									td Target element for dropdown teleportation
 								tr
 									td validation
 									td 'success' | 'warning' | 'error' | null

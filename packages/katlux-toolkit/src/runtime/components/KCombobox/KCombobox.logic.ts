@@ -16,6 +16,7 @@ export interface KComboboxProps {
 	maxSelectedDisplay?: number | string | false
 	placeholder?: string
 	searchbox?: boolean
+	searchPlaceholder?: string
 	visibleFields?: Array<String> | null
 	labelField: string
 	valueField?: string
@@ -60,6 +61,10 @@ export const KComboboxDefaultProps = {
 	searchbox: {
 		type: Boolean,
 		default: false,
+	},
+	searchPlaceholder: {
+		type: String,
+		default: 'Search...',
 	},
 	visibleFields: {
 		type: Array as PropType<Array<String>>,

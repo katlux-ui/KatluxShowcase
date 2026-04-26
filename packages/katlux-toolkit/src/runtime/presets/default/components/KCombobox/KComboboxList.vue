@@ -1,6 +1,6 @@
 <template lang="pug">
 .KCombobox__options-content
-	KTextbox(v-if="searchbox" v-model="searchtextModel" placeholder="Search..." :showClear="true")
+	KTextbox(v-if="searchbox" v-model="searchtextModel" :placeholder="searchPlaceholder" :showClear="true")
 	.KCombobox__loading(v-if="loading")
 		.KCombobox__loading-spinner
 	ul.KCombobox__options-list(v-else)
@@ -21,6 +21,7 @@ import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.lo
 const props = defineProps<{
 	searchbox: boolean
 	searchtext: string
+	searchPlaceholder: string
 	loading: boolean
 	filteredOptions: any[]
 	labelField: string

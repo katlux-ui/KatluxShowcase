@@ -16,6 +16,7 @@
 			KComboboxList(
 				v-else
 				:searchbox="searchbox"
+				:searchPlaceholder="searchPlaceholder"
 				v-model:searchtext="searchtextModel"
 				:loading="loading"
 				:filteredOptions="filteredOptions"
@@ -39,6 +40,7 @@ const props = defineProps<{
 	labelField: string
 	placeholder: string
 	searchbox: boolean
+	searchPlaceholder: string
 	searchtext: string
 	filteredOptions: any[]
 	getSelectedContent: () => any[]

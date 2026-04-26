@@ -47,6 +47,7 @@ const templateProps = computed(() => ({
 	labelField: props.labelField,
 	placeholder: props.placeholder,
 	searchbox: props.searchbox, 
+	searchPlaceholder: props.searchPlaceholder,
 	searchtext: searchtext.value,
 	multiSelect: props.multiSelect,
 	filteredOptions: filteredOptions.value,
