@@ -23,8 +23,17 @@ KTabs
 						.values Value: {{ password }}
 
 					KPanel
-						template(#header) Number Input (with min/max)
-						KTextbox(v-model="numberVal" type="number" min="0" max="100" step="5" placeholder="0-100")
+						template(#header) Number Input (with min/max validation)
+						KTextbox(
+							v-model="numberVal" 
+							type="number" 
+							min="0" 
+							max="100" 
+							step="5" 
+							placeholder="0-100"
+							:validation="numberValidation"
+							:validationText="numberValidationText"
+						)
 						.values Value: {{ numberVal }} (Min: 0, Max: 100, Step: 5)
 
 					KPanel
@@ -93,13 +102,28 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 const text1 = ref('')
 const text2 = ref('Clear me!')
 const password = ref('')
 const numberVal = ref('50')
+
+const numberValidation = computed(() => {
+	const val = parseFloat(numberVal.value)
+	if (isNaN(val)) return null
+	if (val > 100 || val < 0) return 'error'
+	return 'success'
+})
+
+const numberValidationText = computed(() => {
+	const val = parseFloat(numberVal.value)
+	if (isNaN(val)) return ''
+	if (val > 100) return 'Value cannot be greater than 100'
+	if (val < 0) return 'Value cannot be less than 0'
+	return 'Value is within range'
+})
 
 const validState = ref<any>(null)
 const validText = ref('This field is required')
