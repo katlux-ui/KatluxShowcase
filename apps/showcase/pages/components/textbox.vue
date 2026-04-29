@@ -23,6 +23,11 @@ KTabs
 						.values Value: {{ password }}
 
 					KPanel
+						template(#header) Number Input (with min/max)
+						KTextbox(v-model="numberVal" type="number" min="0" max="100" step="5" placeholder="0-100")
+						.values Value: {{ numberVal }} (Min: 0, Max: 100, Step: 5)
+
+					KPanel
 						template(#header) Validation States
 						KGrid(direction="column")
 							.showcase-validation-controls
@@ -94,6 +99,7 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 const text1 = ref('')
 const text2 = ref('Clear me!')
 const password = ref('')
+const numberVal = ref('50')
 
 const validState = ref<any>(null)
 const validText = ref('This field is required')

@@ -1,13 +1,18 @@
 <template lang="pug">
-.KTextbox-wrapper
+.KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
 	KGrid(align="center" noGap wrap="nowrap" :class="validation ? `is-${validation}` : ''").KTextbox
-		input(:type="props.type" v-model="text" :placeholder="placeholder")
+		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
 		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10").closeIcon
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, useAttrs } from 'vue'
+
+defineOptions({
+	inheritAttrs: false
+})
+
 // Default template for KTextbox
 const props = defineProps<{
 	text: string
@@ -27,6 +32,12 @@ const text = computed({
 	get: () => props.text,
 	set: (value) => emit('update:text', value)
 })
+
+const attrs = useAttrs()
+const inputAttrs = computed(() => {
+	const { class: _, style: __, ...rest } = attrs
+	return rest
+})
 </script>
 
 <style lang="scss" scoped>
@@ -45,6 +56,18 @@ const text = computed({
 		padding: var(--component-gap);
 		border: none;
 		outline: none;
+
+		/* Hide arrows in Chrome, Safari, Edge, Opera */
+		&::-webkit-outer-spin-button,
+		&::-webkit-inner-spin-button {
+			-webkit-appearance: none;
+			margin: 0;
+		}
+
+		/* Hide arrows in Firefox */
+		&[type=number] {
+			-moz-appearance: textfield;
+		}
 	}
 	
 	.closeIcon {
