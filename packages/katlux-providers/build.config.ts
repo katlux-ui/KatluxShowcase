@@ -1,4 +1,12 @@
-export default {
+import { defineBuildConfig } from 'unbuild'
+
+export default defineBuildConfig({
 	failOnWarn: false,
-	externals: ['#app']
-}
+	externals: [
+		'vue',
+		'@vue/reactivity',
+		'@vue/runtime-core',
+		'@vue/shared',
+		'#app'
+	]
+})
