@@ -71,7 +71,7 @@ KTabs
 								tr
 									td getKeyList
 									td nuxtApp?: any
-									td Promise<Array&lt;string&gt;>
+									td Promise&lt;Array&lt;string&gt;&gt;
 									td Returns a list of all active cache keys
 								tr
 									td getRemainingTime

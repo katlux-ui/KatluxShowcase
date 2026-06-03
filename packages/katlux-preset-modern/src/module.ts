@@ -58,7 +58,9 @@ export default defineNuxtModule({
 
 		// Register the preset's main CSS globally (so variables and styles exist once)
 		const presetScssPath = resolve('./runtime/assets/scss/index.scss')
-		nuxt.options.css.push(presetScssPath)
+		const presetCssPath = resolve('./runtime/assets/scss/index.css')
+		const actualPresetPath = existsSync(presetScssPath) ? presetScssPath : presetCssPath
+		nuxt.options.css.push(actualPresetPath)
 
 		// Inject only the toolkit mixins into every SCSS file
 		nuxt.options.vite.css.preprocessorOptions.scss.additionalData = `${toolkitScss}\n${currentAdditionalData}`
