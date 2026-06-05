@@ -5,7 +5,8 @@ import path from 'node:path'
 export default defineBuildConfig({
 	entries: [
 		'src/index',
-		{ input: 'services/nuxtAppCompat', name: 'nuxtAppCompat' }
+		{ input: 'services/nuxtAppCompat', name: 'nuxtAppCompat' },
+		{ input: 'services/nuxtAppCompat.server', name: 'nuxtAppCompat.server' }
 	],
 	failOnWarn: false,
 	declaration: true,
