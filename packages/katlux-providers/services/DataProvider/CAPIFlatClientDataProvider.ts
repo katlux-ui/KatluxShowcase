@@ -3,7 +3,7 @@ import type { IDataResult, IDataProviderOptions, ECacheStrategy } from '../types
 import { CFlatClientDataProvider } from './CFlatClientDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { getNuxtData, getAsyncData, clearNuxtDataKey } from '../nuxtAppCompat'
+import { getNuxtData, getAsyncData, clearNuxtDataKey } from '@katlux/providers/nuxtAppCompat'
 
 
 export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implements AAPIDataProvider {

@@ -20,7 +20,8 @@ export default defineBuildConfig({
 		'@vue/shared',
 		'#app',
 		'h3',
-		'ofetch'
+		'ofetch',
+		'@katlux/providers/nuxtAppCompat'
 	],
 	hooks: {
 		'build:done'(ctx) {

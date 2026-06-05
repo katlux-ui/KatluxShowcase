@@ -7,7 +7,7 @@ import type {
 	ITreeDataProviderOptions,
 	TreePaginationMode
 } from '../types'
-import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '../nuxtAppCompat'
+import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '@katlux/providers/nuxtAppCompat'
 
 /**
  * Tree-specific page data handler that includes tree parameters

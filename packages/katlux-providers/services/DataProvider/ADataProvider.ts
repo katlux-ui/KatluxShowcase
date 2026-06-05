@@ -1,7 +1,7 @@
 import { ref, type Ref, watch } from 'vue'
 import type { TDataRow, IDataFilter, IDataSort, IDataResult, IKDatatableAction, IDataProviderOptions } from '../types'
 import { useDebounce } from '@katlux/toolkit/composables/useDebounce'
-import { getNuxtApp, getRoute, getRouter } from '../nuxtAppCompat'
+import { getNuxtApp, getRoute, getRouter } from '@katlux/providers/nuxtAppCompat'
 
 // DataProvider abstract class
 export abstract class ADataProvider {

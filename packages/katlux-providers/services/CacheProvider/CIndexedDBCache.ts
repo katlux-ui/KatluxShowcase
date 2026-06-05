@@ -1,6 +1,6 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { getNuxtApp } from '../nuxtAppCompat'
+import { getNuxtApp } from '@katlux/providers/nuxtAppCompat'
 
 
 export class CIndexedDBCache extends ACacheProvider {

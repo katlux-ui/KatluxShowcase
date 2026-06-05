@@ -3,7 +3,7 @@ import type { IDataResult, ITreeDataProviderOptions, ECacheStrategy } from '../t
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
-import { getNuxtData, getAsyncData, clearNuxtDataKey } from '../nuxtAppCompat'
+import { getNuxtData, getAsyncData, clearNuxtDataKey } from '@katlux/providers/nuxtAppCompat'
 
 
 export class CAPITreeClientDataProvider extends CTreeClientDataProvider implements AAPIDataProvider {

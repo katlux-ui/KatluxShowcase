@@ -45,6 +45,7 @@ export default defineNuxtConfig({
 	},
 	// Top-level alias is respected by both Vite (client) and Nitro (server)
 	alias: process.env.NODE_ENV === 'production' ? {} : {
+		'@katlux/providers/nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.ts', import.meta.url)),
 		'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url)),
 		'@katlux/toolkit/utils/PresetResolver': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils/PresetResolver.ts', import.meta.url)),
 		'@katlux/toolkit/composables/useFilterLogic': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useFilterLogic.ts', import.meta.url)),
@@ -62,10 +63,7 @@ export default defineNuxtConfig({
 		// This prevents the '#app' static import in nuxtAppCompat.ts from
 		// reaching the server build. The client Vite build uses the real file.
 		alias: {
-			'../nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
-			'./nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
-			'./nuxtAppCompat.mjs': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
-			'./nuxtAppCompat.cjs': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
+			'@katlux/providers/nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
 		},
 		watchOptions: {
 			ignored: [

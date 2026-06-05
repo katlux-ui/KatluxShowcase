@@ -19,6 +19,17 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.mjs",
 			"require": "./dist/index.cjs"
+		},
+		"./nuxtAppCompat": {
+			"types": "./dist/nuxtAppCompat.d.ts",
+			"node": {
+				"import": "./dist/nuxtAppCompat.server.mjs",
+				"require": "./dist/nuxtAppCompat.server.cjs"
+			},
+			"default": {
+				"import": "./dist/nuxtAppCompat.mjs",
+				"require": "./dist/nuxtAppCompat.cjs"
+			}
 		}
 	},
 	"dependencies": {},

@@ -43,21 +43,7 @@ export default defineNuxtModule({
 		watchOptions.interval = 1000
 		watchOptions.ignored = sharedIgnored
 
-		// Auto-alias @katlux/providers' nuxtAppCompat for the Nitro (server) bundle.
-		// The client-side nuxtAppCompat.mjs imports from '#app' (Nuxt composables),
-		// which Nitro's impound plugin rightfully blocks in server runtime.
-		// We swap it with the server stub (no-op functions) automatically.
-		try {
-			const _require = createRequire(import.meta.url)
-			const clientPath = _require.resolve('@katlux/providers/dist/nuxtAppCompat.mjs')
-			const serverPath = clientPath.replace('nuxtAppCompat.mjs', 'nuxtAppCompat.server.mjs')
-			if (existsSync(serverPath)) {
-				const nitroAlias = nuxt.options.nitro.alias = nuxt.options.nitro.alias || {}
-				nitroAlias[clientPath] = serverPath
-			}
-		} catch {
-			// @katlux/providers not installed — skip
-		}
+
 
 		// Ensure Vite can access assets from the toolkit's runtime directory (important for linked packages)
 		// and exclude node_modules from being watched to prevent ENOSPC errors

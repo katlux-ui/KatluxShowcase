@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
-import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '../nuxtAppCompat'
+import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '@katlux/providers/nuxtAppCompat'
 
 export class CFlatServerDataProvider extends ADataProvider {
 
