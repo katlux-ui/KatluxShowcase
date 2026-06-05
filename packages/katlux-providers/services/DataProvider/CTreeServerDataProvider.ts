@@ -7,6 +7,7 @@ import type {
 	ITreeDataProviderOptions,
 	TreePaginationMode
 } from '../types'
+import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '../nuxtAppCompat'
 
 /**
  * Tree-specific page data handler that includes tree parameters
@@ -113,7 +114,7 @@ export class CTreeServerDataProvider extends ADataProvider {
 		// Check for existing data from SSR payload first
 		// Skip if disableCache is true
 		if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
-			const { data } = useNuxtData(key)
+			const { data } = getNuxtData(key, this.nuxtApp)
 			if (data.value) {
 				const result = data.value as IDataResult
 				this.pageData.value = result.rows
@@ -124,19 +125,10 @@ export class CTreeServerDataProvider extends ADataProvider {
 			}
 		}
 
-		// SSR: use useAsyncData
+		// SSR: use getAsyncData
 		if (this.SSR.value && this.contextKey.value) {
 			this.loading.value = true
-
-			// If cache is disabled, we bypass useAsyncData's automatic caching if possible, 
-			// but useAsyncData is primary for hydration. 
-			// For specific disableCache request in SSR mode, we might want to just fetch directly 
-			// OR rely on the fact that the underlying handler will disable cache.
-			// However, useAsyncData itself caches based on key. 
-			// If disableCache is true, we should probably append a random key or manage it otherwise?
-			// Actually, if disableCache is true, we likely shouldn't use useAsyncData at all if we want to force refresh?
-			// But sticking to standard pattern:
-			const { data } = await useAsyncData(key, fetcher)
+			const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
 			if (data.value) {
 				const result = data.value as IDataResult
 				this.pageData.value = result.rows
@@ -149,7 +141,7 @@ export class CTreeServerDataProvider extends ADataProvider {
 
 		// Non-SSR client-side
 		if (!this.SSR.value) {
-			onNuxtReady(() => {
+			onNuxtReadyCallback(() => {
 				this.loading.value = true
 				fetcher().then((returnedData) => {
 					this.pageData.value = returnedData.rows

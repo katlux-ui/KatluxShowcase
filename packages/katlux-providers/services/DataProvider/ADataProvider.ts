@@ -1,11 +1,8 @@
-import { ref, type Ref } from 'vue'
+import { ref, type Ref, watch } from 'vue'
 import type { TDataRow, IDataFilter, IDataSort, IDataResult, IKDatatableAction, IDataProviderOptions } from '../types'
 import { useDebounce } from '@katlux/toolkit/composables/useDebounce'
+import { getNuxtApp, getRoute, getRouter } from '../nuxtAppCompat'
 
-// Note: In an isomorphic package, we must handle Nuxt auto-imports carefully. 
-// Standard Vue ref and watch are explicitly imported.
-import { watch } from 'vue'
-const APP_MODULE = '#app';
 // DataProvider abstract class
 export abstract class ADataProvider {
 	filter: Ref<IDataFilter | null> = ref(null)
@@ -25,12 +22,10 @@ export abstract class ADataProvider {
 	constructor(options?: IDataProviderOptions) {
 		if (options?.nuxtApp) {
 			this.nuxtApp = options.nuxtApp
-		} else if (import.meta.server) {
+		} else if (import.meta.client) {
 			try {
-				import(/* @vite-ignore */ APP_MODULE).then(appModule => {
-					this.nuxtApp = appModule.useNuxtApp()
-				}).catch(() => { })
-			} catch (e) {
+				this.nuxtApp = getNuxtApp()
+			} catch {
 				// Outside nuxt context
 			}
 		}
@@ -57,19 +52,21 @@ export abstract class ADataProvider {
 		// URL-based pagination: read initial page from URL
 		if (options?.urlPageParam) {
 			this.urlPageParam.value = options.urlPageParam
-			try {
-				import(/* @vite-ignore */ APP_MODULE).then(appModule => {
-					const route = appModule.useRoute()
-					const pageFromUrl = route.query[options.urlPageParam!]
-					if (pageFromUrl) {
-						const parsedPage = parseInt(pageFromUrl as string, 10)
-						if (!isNaN(parsedPage) && parsedPage > 0) {
-							this.currentPage.value = parsedPage
+			if (import.meta.client) {
+				try {
+					const route = getRoute()
+					if (route) {
+						const pageFromUrl = route.query[options.urlPageParam!]
+						if (pageFromUrl) {
+							const parsedPage = parseInt(pageFromUrl as string, 10)
+							if (!isNaN(parsedPage) && parsedPage > 0) {
+								this.currentPage.value = parsedPage
+							}
 						}
 					}
-				}).catch(() => { })
-			} catch (e) {
-				// useRoute not available (outside Vue context)
+				} catch (e) {
+					// Route not available
+				}
 			}
 		}
 
@@ -80,8 +77,8 @@ export abstract class ADataProvider {
 			// URL-based pagination: update URL when page changes (client-side only)
 			if (import.meta.client && this.urlPageParam.value) {
 				try {
-					import(/* @vite-ignore */ APP_MODULE).then(appModule => {
-						const router = appModule.useRouter()
+					const router = getRouter()
+					if (router) {
 						const currentQuery = { ...router.currentRoute.value.query }
 						if (newPage === 1) {
 							delete currentQuery[this.urlPageParam.value]
@@ -89,9 +86,9 @@ export abstract class ADataProvider {
 							currentQuery[this.urlPageParam.value] = String(newPage)
 						}
 						router.replace({ query: currentQuery })
-					}).catch(() => { })
+					}
 				} catch (e) {
-					// useRouter not available
+					// Router not available
 				}
 			}
 		})

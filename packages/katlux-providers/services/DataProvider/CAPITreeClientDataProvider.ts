@@ -3,6 +3,7 @@ import type { IDataResult, ITreeDataProviderOptions, ECacheStrategy } from '../t
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
+import { getNuxtData, getAsyncData, clearNuxtDataKey } from '../nuxtAppCompat'
 
 
 export class CAPITreeClientDataProvider extends CTreeClientDataProvider implements AAPIDataProvider {
@@ -45,13 +46,13 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 				return await promise
 			}
 
-			// For non-SSR, return promise - useAsyncData will handle it
+			// For non-SSR, return promise - getAsyncData will handle it
 			return promise
 		}
 		const key = `${this.contextKey.value}`
 
 		if (this.contextKey.value && this.initialLoad.value) {
-			const { data } = useNuxtData(key)
+			const { data } = getNuxtData(key, this.nuxtApp)
 			if (data.value) {
 				const result = data.value as IDataResult
 				this.setData(result.rows)
@@ -61,7 +62,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 			}
 		}
 		if (import.meta.server && this.contextKey.value) {
-			const { data } = await useAsyncData(key, fetcher)
+			const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
 			if (data.value) {
 				const result = data.value as IDataResult
 				this.setData(result.rows)
@@ -131,7 +132,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
 			}
 			if (this.contextKey.value) {
-				clearNuxtData(this.contextKey.value)
+				clearNuxtDataKey(this.contextKey.value, this.nuxtApp)
 			}
 		}
 	}
@@ -166,7 +167,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
 			}
 			if (this.contextKey.value) {
-				clearNuxtData(this.contextKey.value)
+				clearNuxtDataKey(this.contextKey.value, this.nuxtApp)
 			}
 		}
 	}
@@ -190,7 +191,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		} else {
 			// Optimization: Remove deleted items locally instead of refetching
 			const idsToDelete = new Set(ids)
-			this.allData.value = this.allData.value.filter(row => !idsToDelete.has(row[this.idKey])) // Use this.idKey
+			this.allData.value = this.allData.value.filter(row => !idsToDelete.has(row[this.idKey]))
 
 			// Clear the cache for this provider to prevent stale data on reload
 			if (this.requestProvider.cacheProvider) {
@@ -198,7 +199,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 			}
 			// Also clear Nuxt's internal cache for this key
 			if (this.contextKey.value) {
-				clearNuxtData(this.contextKey.value)
+				clearNuxtDataKey(this.contextKey.value, this.nuxtApp)
 			}
 		}
 	}

@@ -2,15 +2,36 @@
 
 This document is the authoritative reference for AI assistants building applications with the Katlux Toolkit. It covers configuration, components, data management, and development standards.
 
-## 1. Project Configuration (`nuxt.config.ts`)
+## 1. Project Configuration
 
+### `nuxt.config.ts`
 ```typescript
 export default defineNuxtConfig({
 	modules: ['@katlux/toolkit'],
+	runtimeConfig: {
+		public: {
+			katluxToolkit: {
+				template: 'default', // Active template name
+				templatesDir: '~/templates', // Path to custom template overrides
+			},
+		},
+	},
+})
+```
+
+> [!NOTE]
+> The `@katlux/toolkit` module automatically configures watchers (polling, ignored paths) and Vite SSR settings. You do **not** need to add `nitro.watchOptions` or `watchers.chokidar` manually.
+
+### `app.config.ts`
+```typescript
+export default defineAppConfig({
 	katluxToolkit: {
-		preset: 'modern', // 'default' or 'modern'
-		activePreset: 'modern'
-	}
+		presetList: [
+			{ name: 'Default', value: 'default' },
+			{ name: 'Modern', value: 'modern' }
+		],
+		activePreset: 'default', // 'default' or 'modern'
+	},
 })
 ```
 
@@ -188,13 +209,17 @@ export default defineNuxtConfig({
 | `labelField` | `string` | **Required** | Field to display as label |
 | `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive) |
 | `v-model` | `any` | `null` | Selected item(s) (Object or Primitive if valueField is set) |
+| `v-model:isOptionsOpen` | `boolean` | `undefined` | Controls dropdown visibility externally |
 | `multiSelect` | `boolean` | `false` | Allow multiple selections |
 | `searchbox` | `boolean` | `false` | Enable live search |
-| `closeOnSelect` | `boolean` | `false` | Auto-close dropdown |
+| `searchPlaceholder` | `string` | `'Search...'` | Placeholder for the search input |
+| `closeOnSelect` | `boolean` | `false` | Auto-close dropdown on selection |
 | `maxSelectedDisplay`| `number \| string \| boolean` | `false` | Max items to show in chip format |
 | `disabled` | `boolean` | `false` | Disable interaction |
 | `placeholder` | `string` | `'select'` | Ghost text |
 | `visibleFields` | `string[]` | `null` | Fields to display in dropdown |
+| `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+| `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below input |
 
@@ -324,6 +349,11 @@ export default defineNuxtConfig({
 | `dataProvider` | `ADataProvider` | **Required** | Reactive data engine |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `visibleFields` | `string[]` | `null` | Array of keys to expose |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `search` | `string` | `''` | Search string (maps to provider filter in consumer) |
+| `itemsPerPage` | `number` | `10` | Items per page |
+| `page` | `number` | `1` | Current page |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -392,6 +422,23 @@ export default defineNuxtConfig({
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below the picker |
 - **Slots**: Forwards all slots to its internal `KTree` (e.g., `#item`, `#default`).
+
+#### `KHourSelect`
+- **Purpose**: Scrollable time-slot picker (non-dropdown, inline list).
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `string` | `''` | Selected time value |
+| `step` | `number` | `30` | Minute interval between time slots |
+| `format` | `string` | `'HH:mm'` | Display format. Tokens: `HH` (24h), `hh` (12h), `mm` (minutes), `A` (AM/PM), `a` (am/pm) |
+| `startHour` | `string` | `'00:00'` | Earliest time slot |
+| `endHour` | `string` | `undefined` | Latest time slot (defaults to one step before midnight) |
+
+#### `KSearchTree`
+- **Purpose**: Preset-resolved searchable tree component. Props and slots are forwarded to the active preset's `KSearchTree` implementation.
+
+#### `KSearchTreeDropdown`
+- **Purpose**: Dropdown wrapper around `KSearchTree`. Props and slots are forwarded to the active preset's `KSearchTreeDropdown` implementation.
 
 #### `KContextMenu`
 - **Purpose**: Right-click popup actions.
@@ -463,12 +510,12 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 
 | Interface / Enum | Purpose | Key Properties / Values |
 | --- | --- | --- |
-| `EDataFilterOperator` | Available filter operators | `Equal`, `NotEqual`, `GreaterThan`, `LessThan`, `In`, `And`, `Or`, etc. |
+| `EDataFilterOperator` | Available filter operators | `Equal` (`==`), `NotEqual` (`!=`), `GreaterThan` (`>`), `LessThan` (`<`), `GreaterThanOrEqual` (`>=`), `LessThanOrEqual` (`<=`), `In`, `NotIn`, `And`, `Or`, `Nand`, `Nor` |
 | `IDataFilter` | Structured filter query | `{ operator: EDataFilterOperator, field: string \| IDataFilter[], active: boolean }` |
 | `IDataSort` | Sorting configuration | `{ field: string, direction: 'asc' \| 'desc' }` |
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
-| `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie` |
-| `IDataProviderOptions` | Constructor configuration | `filter`, `sortList`, `pageSize`, `currentPage`, `SSR`, `urlPageParam`, `cacheStrategy`, `cacheLifetime` |
+| `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
+| `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
 | `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function }` |
 | `IRowAction` | Action with icon support | `{ label: string, action: Function, icon?: string }` |
 | `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
@@ -478,6 +525,21 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 
 ### 3.2. Base Class: `ADataProvider`
 All providers inherit these reactive properties and standard methods.
+
+#### Constructor Options (`IDataProviderOptions`)
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `filter` | `IDataFilter` | `null` | Initial filter configuration |
+| `sortList` | `IDataSort[]` | `[]` | Initial sort configuration |
+| `pageSize` | `number` | `10` | Items per page |
+| `currentPage` | `number` | `1` | Starting page |
+| `SSR` | `boolean` | `false` | Server-side rendering flag |
+| `urlPageParam` | `string` | `undefined` | URL query key for page sync (e.g. `'p'`) |
+| `cacheStrategy` | `ECacheStrategy` | `undefined` | Persistence engine |
+| `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
+| `deduplicate` | `boolean` | `true` | Deduplicate in-flight requests |
+| `nuxtApp` | `any` | `undefined` | Nuxt app instance for SSR cookie forwarding |
+| `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
 
 #### Reactive Properties (Refs)
 - **`pageData`**: `Ref<any[]>` - Current visible slice of data.
@@ -586,18 +648,25 @@ The core engine for all HTTP communication, supporting queuing, deduplication, a
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
 
+- **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?)`
+  - `provider`: `ACacheProvider | ECacheStrategy` — optional default cache backend
+  - `lifetime`: `number` — optional default cache lifetime in ms
+  - `deduplicate`: `boolean` — optional deduplication toggle (default `true`)
+
 - **`IRequestOptions` Properties**:
 | Property | Type | Description |
 | --- | --- | --- |
-| `method` | `string` | HTTP method (`'GET'`, `'POST'`, etc. Default: `'GET'`) |
+| `method` | `string` | HTTP method (`'GET'`, `'POST'`, `'PUT'`, `'DELETE'`, `'PATCH'`. Default: `'GET'`) |
 | `body` | `any` | Request body data |
 | `query` | `Record<string, any>` | URL query parameters |
 | `headers` | `Record<string, string>` | Custom HTTP headers |
 | `cacheStrategy` | `ECacheStrategy` | Override global strategy for this request |
 | `lifetime` | `number` | Override global expiration for this request |
 | `key` | `string` | Custom unique key for caching/deduplication |
+| `cacheKey` | `string` | Namespace/context key for shared cache storage |
 | `deduplicate` | `boolean` | Override global deduplication setting |
-| `disableCache` | `boolean` | Explicitly bypass cache |
+| `disableCache` | `boolean` | Explicitly bypass cache for this request |
+| `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
 
 #### `CacheProvider` (Interface: `ACacheProvider`)
 Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
@@ -629,7 +698,55 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 
 ---
 
-### 3.6. API Communication Protocol (Server-Side)
+### 3.7. Auto-Imported Composables
+
+These composables are globally available in any Nuxt app that installs `@katlux/toolkit`. No import needed.
+
+#### `useFilterLogic()`
+The same filter engine used internally by client-side data providers. Useful for custom filtering logic.
+```typescript
+const { evaluateFilter, filterData, filterTreeData } = useFilterLogic()
+
+// Filter a flat array
+const { results } = filterData(myArray, myFilter)
+
+// Filter a flat array representing a tree
+const { results, expandedNodes } = filterData(myArray, myFilter, {
+  treeOptions: { idKey: 'id', parentKey: 'parentId' }
+})
+```
+
+#### `useSortLogic()`
+The same stable merge-sort engine used internally by client-side providers.
+```typescript
+const { sortData } = useSortLogic()
+const sorted = sortData([{ field: 'name', direction: 'asc' }], myArray)
+```
+
+#### `useDebounce(callback, delay)`
+Returns a debounced version of any function.
+```typescript
+const debouncedSearch = useDebounce((text: string) => { /* ... */ }, 300)
+```
+
+#### `useRemainingTime()`
+Returns remaining TTL for a cache key. See `ACacheProvider.getRemainingTime(key)`.
+
+#### `useTemplate(options)`
+Reactive template resolution for components.
+```typescript
+const { metadata, isCustomTemplate, templateName, refreshTemplate } = useTemplate({
+  componentName: 'KButton',
+  fallbackToDefault: true
+})
+```
+
+#### `usePresetComponent(name, defaultComponent)`
+Resolves which preset component implementation to render for a given component name. Used internally by all global components.
+
+---
+
+### 3.8. API Communication Protocol (Server-Side)
 When using `CAPIFlatServerDataProvider` or `CAPITreeServerDataProvider`, the requested URL will include the following query string parameters.
 
 #### Standard Parameters (Flat & Tree)
@@ -678,3 +795,37 @@ When using `CAPIFlatServerDataProvider` or `CAPITreeServerDataProvider`, the req
 2. **Indentation**: Use **Tabs**.
 3. **Pug Tip**: Use `v-pre` on code blocks: `pre(v-pre) code {{ content }}`.
 4. **Binding**: Bind DataProviders: `KDatatable(:dataProvider="myProvider")`.
+
+### Monorepo Development Workflow
+
+The project is a monorepo with apps under `apps/` and packages under `packages/`.
+
+```bash
+# Start the showcase dev server
+cd apps/showcase && npm run dev
+# OR from root (if workspace script is configured)
+npm run dev
+```
+
+In dev mode, the showcase's `nuxt.config.ts` aliases `@katlux/*` package imports directly to their source `src/` directories (bypassing `dist/`). These aliases are **only active in development** (`process.env.NODE_ENV !== 'production'`) and should never appear in a consuming app's config.
+
+```bash
+# Build an individual package before publishing
+cd packages/katlux-toolkit && npm run build
+cd packages/katlux-providers && npm run build
+```
+
+```bash
+# Publish packages to the beta npm tag
+node publish-beta.mjs
+```
+
+### Preset System
+
+Katlux uses a **preset** system to allow full visual customization without forking components. Each component has a `*.global.vue` wrapper that delegates rendering to a preset-specific implementation.
+
+- Active preset is set via `app.config.ts` → `katluxToolkit.activePreset`.
+- Preset implementations live in `packages/katlux-toolkit/src/runtime/presets/<preset-name>/components/`.
+- Custom template overrides can be placed in the app's `~/templates/` directory and resolved via `runtimeConfig.public.katluxToolkit.templatesDir`.
+
+See `packages/katlux-toolkit/PRESET_SYSTEM.md` and `ARCHITECTURE.md` for deeper documentation.

@@ -1,5 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
@@ -55,7 +56,16 @@ export default defineNuxtConfig({
 	nitro: {
 		compressPublicAssets: {
 			gzip: true,
-			brotli: true, // Also enable Brotli for even better compression
+			brotli: true,
+		},
+		// Alias nuxtAppCompat to its server stub in the Nitro (server) bundle.
+		// This prevents the '#app' static import in nuxtAppCompat.ts from
+		// reaching the server build. The client Vite build uses the real file.
+		alias: {
+			'../nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
+			'./nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
+			'./nuxtAppCompat.mjs': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
+			'./nuxtAppCompat.cjs': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
 		},
 		watchOptions: {
 			ignored: [

@@ -1,5 +1,7 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
+import { getNuxtApp } from '../nuxtAppCompat'
+
 
 export class CMemoryCache extends ACacheProvider {
 	private static instance: CMemoryCache | null = null
@@ -24,9 +26,9 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
-	private _hydrateFromPayload() {
+	private async _hydrateFromPayload() {
 		try {
-			const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
+			const nuxtApp = await getNuxtApp()
 			const payloadData = nuxtApp?.payload?.data || (globalThis as any).__NUXT__?.payload?.data
 			if (!payloadData) return
 
