@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/providers",
-	"version": "0.1.0-beta.65",
+	"version": "0.1.0-beta.66",
 	"description": "Core data calculation and caching providers for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "MIT",
@@ -22,6 +22,14 @@
 		},
 		"./nuxtAppCompat": {
 			"types": "./dist/nuxtAppCompat.d.ts",
+			"worker": {
+				"import": "./dist/nuxtAppCompat.server.mjs",
+				"require": "./dist/nuxtAppCompat.server.cjs"
+			},
+			"workerd": {
+				"import": "./dist/nuxtAppCompat.server.mjs",
+				"require": "./dist/nuxtAppCompat.server.cjs"
+			},
 			"node": {
 				"import": "./dist/nuxtAppCompat.server.mjs",
 				"require": "./dist/nuxtAppCompat.server.cjs"
