@@ -11,10 +11,6 @@
 		{
 			"label": "Getting Started",
 			"path": "/home/getting-started"
-		},
-		{
-			"label": "Example",
-			"path": "/home/example"
 		}
 	],
 	"components": [
