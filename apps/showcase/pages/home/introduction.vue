@@ -83,7 +83,7 @@
 								})
 
 					KAccordionItem(title="🔄 How Data Providers Bind to Components")
-						p Any component that consumes data (like a table, calendar, or tree picker) takes a unified #[code :dataProvider] prop of class #[code ADataProvider]. This means you can swap a local client data source for a remote server API without writing custom rendering adapters.
+						p Any component that consumes data (like a datatable, tree, or tree picker) takes a unified #[code :dataProvider] prop of class #[code ADataProvider]. This means you can swap a local client data source for a remote server API without writing custom rendering adapters.
 						CodeBlock(lang="vue")
 							pre(v-pre).
 								&lt;template lang="pug"&gt;
