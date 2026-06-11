@@ -317,19 +317,6 @@
 			]
 		},
 		{
-			"title": "Existing Template",
-			"items": [
-				{
-					"label": "Copy code",
-					"path": "/presetting/existing/copy"
-				},
-				{
-					"label": "Install",
-					"path": "/presetting/existing/install"
-				}
-			]
-		},
-		{
 			"title": "Styling",
 			"items": [
 				{
