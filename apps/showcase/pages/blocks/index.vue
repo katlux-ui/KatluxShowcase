@@ -1,12 +1,101 @@
 <template lang="pug">
-	div
-		h1 Blocks
-		p Documentation for Katlux blocks will be available here soon.
+.blocks-landing
+	h1 Blocks
+	p.api-description Katlux Blocks are high-level, production-ready UI compositions that combine multiple Katlux components into complete, domain-specific features. Each block is distributed as its own optional package and registers globally in your Nuxt application — no manual imports required.
+
+	KGrid(direction="column" gap="lg")
+		section
+			h2.section-title Description
+			KGrid(gap="lg")
+				KPanel
+					template(#header) 📈 Charts (#[code @katlux/block-charts])
+					p Interactive data visualization blocks powered by D3. Includes Line, Area, Bar, Pie, Scatter and Heatmap charts — all accepting an #[code ADataProvider] for live data feeds.
+				KPanel
+					template(#header) 🛒 E-Commerce (#[code @katlux/block-ecommerce])
+					p Ready-made storefront UI blocks including product lists, filters and cart flows. Designed to integrate directly with server-side data providers for real-time inventory.
+
+		KPanel
+			template(#header) Installation
+			p Install the block packages you need alongside the core toolkit:
+			CodeBlock(lang="bash")
+				pre.
+					# Charts block
+					npm install @katlux/toolkit @katlux/block-charts
+
+					# E-Commerce block
+					npm install @katlux/toolkit @katlux/block-ecommerce
+
+					# Or install both
+					npm install @katlux/toolkit @katlux/block-charts @katlux/block-ecommerce
+			p.api-description Block packages are Nuxt modules — register them in #[code nuxt.config.ts] to auto-install all components globally:
+			CodeBlock(lang="typescript")
+				pre.
+					// nuxt.config.ts
+					export default defineNuxtConfig({
+					    modules: [
+					        '@katlux/toolkit',
+					        '@katlux/block-charts',
+					        '@katlux/block-ecommerce'
+					    ]
+					})
+
+		KPanel
+			template(#header) Usage — Charts Block
+			p Once installed, chart components are available globally. Pair them with any #[code ADataProvider] for reactive data:
+			CodeBlock(lang="typescript")
+				pre.
+					import { CFlatClientDataProvider } from '@katlux/providers/data'
+
+					const provider = new CFlatClientDataProvider()
+					provider.setData([
+					    { month: 'Jan', revenue: 12000 },
+					    { month: 'Feb', revenue: 18500 },
+					    { month: 'Mar', revenue: 14200 }
+					])
+			CodeBlock(lang="vue")
+				pre(v-pre).
+					&lt;template lang="pug"&gt;
+					KLineChart(
+					    :dataProvider="provider"
+					    xField="month"
+					    yField="revenue"
+					)
+					&lt;/template&gt;
+
+		KPanel
+			template(#header) Usage — E-Commerce Block
+			p Product list blocks connect to your API via a server-side data provider for real-time pagination and filtering:
+			CodeBlock(lang="typescript")
+				pre.
+					import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
+
+					const provider = new CAPIFlatServerDataProvider({ pageSize: 24 })
+					await provider.setAPIUrl('/api/v1/products')
+			CodeBlock(lang="vue")
+				pre(v-pre).
+					&lt;template lang="pug"&gt;
+					KProductList(:dataProvider="provider")
+					&lt;/template&gt;
 </template>
 
 <script lang="ts" setup>
-// Landing page for blocks section
+// Blocks section landing page
 </script>
 
 <style lang="scss" scoped>
+.blocks-landing {
+	padding-bottom: var(--gap-lg, 2rem);
+
+	.section-title {
+		font-size: 1.25rem;
+		font-weight: 700;
+		margin-bottom: 1rem;
+		color: var(--font-color-heading, #111827);
+	}
+
+	p {
+		margin-bottom: 1rem;
+		line-height: 1.6;
+	}
+}
 </style>
