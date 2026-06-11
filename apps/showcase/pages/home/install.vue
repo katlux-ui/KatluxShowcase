@@ -125,6 +125,15 @@
 									activePreset: 'modern'
 								}
 							})
+
+	KPanel(style="margin-top: 2rem;")
+		template(#header) 🤖 AI Assistant Integration (Optional)
+		p If you use AI coding assistants (like Cursor, GitHub Copilot, ChatGPT, or Gemini) to build your application, you can include the #[code KATLUX_AI_REFERENCE.md] file in your project root directory.
+		p This document contains the authoritative reference rules, component APIs, data provider configurations, and development standards (like using Pug and custom templates). Providing this context to your AI assistant will ensure it writes correct, high-fidelity Katlux implementations out of the box.
+		CodeBlock(lang="bash")
+			pre.
+				# Download the AI Reference file to your repository root:
+				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/KATLUX_AI_REFERENCE.md" -o KATLUX_AI_REFERENCE.md
 </template>
 
 <script lang="ts" setup>
