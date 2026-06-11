@@ -11,10 +11,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 const props = defineProps<{
-	bulkActions: IUIDatatableAction[]
+	bulkActions: IKDatatableAction[]
 	selectedRows: any[]
 	selectAll: boolean
 	selected: any

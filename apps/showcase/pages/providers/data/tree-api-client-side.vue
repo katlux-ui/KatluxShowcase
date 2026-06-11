@@ -1,0 +1,177 @@
+<template lang="pug">
+h1 Tree API ClientSide DataProvider
+p.api-description The CAPITreeClientDataProvider extends the standard Tree ClientSide provider to interact directly with internal or external APIs via the RequestProvider to manage hierarchical data structures.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Tree API ClientSide Details
+					p This provider manages data fetching, caching strategies, and deduplication for API requests, automatically updating the local UI hierarchical state.
+					p 
+						b Extends: 
+						NuxtLink(to="/providers/data/tree-client-side") Tree ClientSide DataProvider
+						br
+						b Uses: 
+						NuxtLink(to="/providers/request/request-provider") RequestProvider
+			template(#code)
+				CodeBlock
+					pre.
+						// --- Client Side (Vue) ---
+						import { CAPITreeClientDataProvider } from '@katlux/providers/data'
+
+						const provider = new CAPITreeClientDataProvider({
+						    cacheStrategy: 'Memory',
+						    cacheLifetime: 60000
+						})
+
+						await provider.setAPIUrl('/api/v1/categories') // Automatically fetches all nodes
+
+						// --- Server Side (Nuxt Nitro) ---
+						// server/api/v1/categories.get.ts
+						export default defineEventHandler(async (event) => {
+						    // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
+						    // rows: Must be a flat array of dataset nodes possessing unique `id` and valid `parentId` mapping identifiers
+						    return {
+						        rows: allData,
+						        rowCount: allData.length
+						    }
+						})
+
+						// server/api/v1/categories.post.ts
+						export default defineEventHandler(async (event) => {
+						    // Data arrives exactly as sent by the client `provider.create({ name: 'New Node', parentId: 1 })`
+						    const body = await readBody(event) // Expected Format: { name: 'New Node', parentId: 1 }
+
+						    const newNode = await insertDatabaseTaxonomy(body)
+
+						    // Returning the inserted object integrates it back into the local cached hierarchy automatically by `parentId`
+						    // Expected returned format: { id: 25, parentId: 1, name: 'New Node' }
+						    return newNode
+						})
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				p.api-description Configuration options for hierarchical API data providers.
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td idKey
+							td string
+							td 'id'
+							td The unique identifier field for each node
+						tr
+							td parentKey
+							td string
+							td 'parentId'
+							td The field used to establish parent-child relationships
+						tr
+							td expandedByDefault
+							td boolean
+							td false
+							td Whether to show all nodes as expanded on initial load
+						tr
+							td paginateBy
+							td 'all' | 'root'
+							td 'all'
+							td Determines if pageSize limits total visible nodes or just top-level roots
+						tr
+							td pageSize
+							td number
+							td 10
+							td Number of visible nodes (or roots) to display per page
+						tr
+							td currentPage
+							td number
+							td 1
+							td Initial page index
+						tr
+							td SSR
+							td boolean
+							td false
+							td Enables Server Side Rendering support via useAsyncData
+						tr
+							td cacheStrategy
+							td 
+								NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+							td null
+							td Strategy for caching API responses
+						tr
+							td deduplicate
+							td boolean
+							td true
+							td Prevents duplicate concurrent API requests
+			KPanel
+				template(#header) Methods & Reactive Properties
+				p.api-description Control methods for hierarchy and data flow.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Description
+					tbody
+						tr
+							td toggleNode
+							td (id: string | number) => void
+							td Expands or collapses a specific node locally
+						tr
+							td expandAll / collapseAll
+							td () => void
+							td Bulk controls for all parent nodes in the dataset
+						tr
+							td rowCount
+							td Ref&lt;number&gt;
+							td Total visible nodes (after filtering and expansion rules)
+						tr
+							td pageData
+							td Ref&lt;any[]&gt;
+							td The currently visible slice of the hierarchy for the active page
+						tr
+							td apiUrl
+							td Ref&lt;string&gt;
+							td Reactive API endpoint
+						tr
+							td setAPIUrl
+							td (url: string) => Promise&lt;void&gt;
+							td Sets URL and immediately fetches the full dataset
+						tr
+							td refreshData
+							td (opts?: { disableCache? }) => Promise&lt;void&gt;
+							td Re-fetches the dataset from the API
+						tr
+							td create / update / delete
+							td (item: any) => Promise&lt;void&gt;
+							td API mutations that maintain hierarchy markers
+			KPanel
+				template(#header) Expected Row Structure
+				p.api-description The API must return a flat array of plain objects. The provider builds the tree hierarchy on the client using #[code id] and #[code parentId] fields. Root nodes must have #[code null] (or an absent value) for their parent field.
+				CodeBlock(lang="typescript")
+					pre.
+						// Server response shape (fetched once at setAPIUrl)
+						{
+						    rowCount: 5,
+						    rows: [
+						        { id: 1, parentId: null, name: 'Root Category' },
+						        { id: 2, parentId: 1,    name: 'Sub Category A' },
+						        { id: 3, parentId: 1,    name: 'Sub Category B' },
+						        { id: 4, parentId: 2,    name: 'Leaf Node' },
+						        { id: 5, parentId: null, name: 'Another Root' }
+						    ]
+						}
+				p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
+</template>
+
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
+<style lang="sass"></style>

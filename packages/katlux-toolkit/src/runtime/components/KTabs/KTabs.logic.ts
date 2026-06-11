@@ -3,7 +3,7 @@ import { ref, provide, useSlots, computed, Fragment, isVNode, type VNode, watch 
 export interface KTabsProps { }
 export const KTabsDefaultProps = {}
 
-export function useUITabsLogic() {
+export function useKTabsLogic() {
 	// Track open indexes (array for multi, single value for single)
 	const openIndexes = ref<number[]>([])
 	const slots = useSlots()

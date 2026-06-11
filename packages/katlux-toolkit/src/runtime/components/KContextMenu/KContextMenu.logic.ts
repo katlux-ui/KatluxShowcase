@@ -1,3 +1,3 @@
 export interface KContextMenuProps { }
 export const KContextMenuDefaultProps = {}
-export function useUIContextMenuLogic() { return {} }
+export function useKContextMenuLogic() { return {} }

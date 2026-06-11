@@ -13,7 +13,7 @@ export interface KSliderProps {
  * 
  * Contains all business logic for the KSlider component
  */
-export function useUISliderLogic(props: KSliderProps, valueModel: any) {
+export function useKSliderLogic(props: KSliderProps, valueModel: any) {
 	// Computed properties for range bounds
 	const rangeMin = computed(() => props.min ?? 0)
 	const rangeMax = computed(() => props.max ?? 100)

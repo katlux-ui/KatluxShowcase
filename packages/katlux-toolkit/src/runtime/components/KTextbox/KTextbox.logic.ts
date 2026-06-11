@@ -1,9 +1,12 @@
 import { computed } from 'vue'
 
 export interface KTextboxProps {
-	modelValue: string
-	placeholder: string
+	modelValue?: string
+	placeholder?: string
 	showClear?: boolean
+	type?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export interface KTextboxEmits {
@@ -13,14 +16,14 @@ export interface KTextboxEmits {
 /**
  * KTextbox Logic Composable
  */
-export function useUITextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
+export function useKTextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 	const text = computed({
-		get: () => props.modelValue,
+		get: () => props.modelValue ?? '',
 		set: (value) => emit('update:modelValue', value),
 	})
 
-	const showClearIcon = computed(() => {
-		return props.showClear && text.value !== ''
+	const showClear = computed(() => {
+		return !!props.showClear && text.value !== ''
 	})
 
 	const clear = () => {
@@ -29,7 +32,7 @@ export function useUITextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 
 	return {
 		text,
-		showClearIcon,
+		showClear,
 		clear,
 	}
 }
@@ -40,7 +43,7 @@ export function useUITextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
 export const KTextboxDefaultProps = {
 	modelValue: {
 		type: String,
-		required: true,
+		default: '',
 	},
 	placeholder: {
 		type: String,
@@ -50,4 +53,20 @@ export const KTextboxDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
+	type: {
+		type: String as import('vue').PropType<KTextboxProps['type']>,
+		default: 'text',
+		validator: (value: string) => {
+			return ['text', 'password', 'email', 'url', 'tel', 'search', 'number'].includes(value)
+		}
+	},
+	validation: {
+		type: String as import('vue').PropType<KTextboxProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }

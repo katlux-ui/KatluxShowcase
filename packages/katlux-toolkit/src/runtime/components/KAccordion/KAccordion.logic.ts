@@ -10,7 +10,7 @@ export const KAccordionDefaultProps = {
 	},
 }
 
-export function useUIAccordionLogic(props: KAccordionProps) {
+export function useKAccordionLogic(props: KAccordionProps) {
 	const openIds = ref<string[]>([])
 	const items = ref<Map<string, any>>(new Map())
 

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useUIPaginationLogic, KPaginationDefaultProps, type KPaginationProps } from './KPagination.logic'
+import { useKPaginationLogic, KPaginationDefaultProps, type KPaginationProps } from './KPagination.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPaginationDefault from '../../presets/default/components/KPagination/KPagination.vue'
@@ -24,7 +24,7 @@ const {
 	goToNext,
 	goToFirst,
 	goToLast
-} = useUIPaginationLogic(props as KPaginationProps)
+} = useKPaginationLogic(props as KPaginationProps)
 
 const presetComponent = usePresetComponent('KPagination', KPaginationDefault)
 

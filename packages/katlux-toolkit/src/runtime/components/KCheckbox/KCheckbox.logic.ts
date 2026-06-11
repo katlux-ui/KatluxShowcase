@@ -3,6 +3,9 @@ import { computed, type PropType } from 'vue'
 export interface KCheckboxProps {
 	disabled?: boolean
 	value?: any
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
+	label?: string
 }
 
 /**
@@ -10,14 +13,16 @@ export interface KCheckboxProps {
  * 
  * Contains all business logic for the KCheckbox component
  */
-export function useUICheckboxLogic(props: KCheckboxProps, model: any) {
+export function useKCheckboxLogic(props: KCheckboxProps, model: any) {
 	const isDisabled = computed(() => props.disabled)
 	const checkboxValue = computed(() => props.value)
+	const label = computed(() => props.label)
 
 	return {
 		isDisabled,
 		checkboxValue,
 		model,
+		label,
 	}
 }
 
@@ -33,4 +38,17 @@ export const KCheckboxDefaultProps = {
 		type: [String, Number, Boolean, Object] as PropType<any>,
 		default: undefined,
 	},
+	validation: {
+		type: String as PropType<KCheckboxProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	},
+	label: {
+		type: String,
+		default: ''
+	}
 }

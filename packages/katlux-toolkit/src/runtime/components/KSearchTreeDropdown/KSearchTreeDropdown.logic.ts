@@ -1,3 +1,3 @@
 export interface KSearchTreeDropdownProps { }
 export const KSearchTreeDropdownDefaultProps = {}
-export function useUISearchTreeDropdownLogic() { return {} }
+export function useKSearchTreeDropdownLogic() { return {} }

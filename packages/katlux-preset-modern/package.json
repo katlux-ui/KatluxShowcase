@@ -1,11 +1,17 @@
 {
 	"name": "@katlux/preset-modern",
-	"version": "0.1.0",
+	"version": "0.1.0-beta.59",
+	"description": "Modern default design preset and styling variables for Katlux components",
+	"author": "Katlux",
 	"license": "MIT",
+	"publishConfig": {
+		"access": "public"
+	},
 	"main": "./dist/module.mjs",
 	"scripts": {
 		"build": "nuxt-module-build build",
-		"dev": "nuxt-module-build build --stub"
+		"dev": "nuxt-module-build build --stub",
+		"prepublishOnly": "npm run build"
 	},
 	"exports": {
 		".": {
@@ -15,6 +21,9 @@
 	},
 	"dependencies": {
 		"@katlux/toolkit": "*",
-		"@nuxt/kit": "^3.20.1"
-	}
+		"@nuxt/kit": "^3.12.0"
+	},
+	"files": [
+		"dist"
+	]
 }

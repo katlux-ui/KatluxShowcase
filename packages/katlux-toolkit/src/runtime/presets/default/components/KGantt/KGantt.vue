@@ -11,7 +11,7 @@
 				:columns="ganttColumns"
 				:treeColumnIndex="treeColumnIndex ?? 0"
 				:bulkActions="bulkActions ?? []"
-				:rowActions="rowActions ?? []"
+				:rowActions="[]"
 				:cellSlots="cellSlots"
 				:headerSlots="headerSlots"
 				:selectedRows="selectedRows"
@@ -19,6 +19,15 @@
 				@update:selectedRows="$emit('update:selectedRows', $event)"
 				@update:selectAll="$emit('update:selectAll', $event)"
 			)
+				template(#cell-_ganttActions="{ row }")
+					.gantt-actions
+						KButton(
+							v-for="rowAction in rowActions" 
+							:key="rowAction.label" 
+							:type="rowAction.type || 'default'"
+							size="small" 
+							@click="rowAction.action(row)"
+						) {{ rowAction.label }}
 				template(#header-ganttTimeline)
 					KGanttRuler(
 						:startMs="globalDateRange.start"
@@ -49,7 +58,7 @@ import { computed, ref } from 'vue'
 import KGanttRuler from './KGanttRuler.vue'
 import KGanttTimeline from './KGanttTimeline.vue'
 import type { ITreeViewColumn, IRowAction } from '#toolkit/components/KTreeView/KTreeView.logic'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 import type { IGanttTask } from '#toolkit/components/KGantt/KGantt.logic'
 import { getSnapMs, isTaskOverlapping, calculateGanttMinWidth } from '#toolkit/components/KGantt/KGantt.logic'
 
@@ -57,7 +66,7 @@ const props = defineProps<{
 	dataProvider: any 
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
-	bulkActions?: IUIDatatableAction[]
+	bulkActions?: IKDatatableAction[]
 	rowActions?: IRowAction[]
 	
 	globalDateRange: { start: number, end: number }
@@ -117,6 +126,9 @@ const onMouseDown = (e: MouseEvent) => {
 	if (e.button !== 0) return
 	const target = e.target as HTMLElement
 	if (target.closest('.gantt-bar')) return
+
+	// MUST be inside the timeline cell to start panning
+	if (!target.closest('[data-field="ganttTimeline"]')) return
 
 	isDraggingGantt.value = true
 	ganttDragStartX = e.clientX
@@ -327,14 +339,25 @@ const onMouseUp = () => {
 }
 
 // User columns shrink to content; timeline fills remaining space
-const ganttColumns = computed(() => [
-	...props.columns.map(col => ({ ...col, width: col.width ?? '1%' })),
-	{ 
+const ganttColumns = computed(() => {
+	const cols = props.columns.map(col => ({ ...col, width: col.width ?? '1%' }))
+	
+	cols.push({ 
 		field: 'ganttTimeline', 
 		header: 'Timeline',
 		width: calculateGanttMinWidth(props.globalDateRange.start, props.globalDateRange.end, 80, props.mode)
+	})
+	
+	if (props.rowActions && props.rowActions.length > 0) {
+		cols.push({
+			field: '_ganttActions',
+			header: 'Actions',
+			width: '1%'
+		})
 	}
-])
+	
+	return cols
+})
 
 </script>
 
@@ -365,6 +388,13 @@ const ganttColumns = computed(() => [
 	:deep(th[data-field="ganttTimeline"]),
 	:deep(td[data-field="ganttTimeline"]) {
 		padding: 0;
+	}
+
+	.gantt-actions {
+		display: flex;
+		gap: 8px;
+		justify-content: flex-end;
+		white-space: nowrap;
 	}
 }
 </style>

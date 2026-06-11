@@ -1,47 +1,130 @@
 <template lang="pug">
 .product-list-page
-	h1 Product List Component
-	p Demonstrates KProductList and KProductListItem with various layouts and actions.
+	h1 Product List
+	p.api-description Use the KProductList component to display e-commerce items gracefully in either a grid or list layout.
 
-	KPanel(title="Controls" class="mb-lg")
-		KGrid(:no-gap="false" align="center" gap="1rem")
-			KButton(
-				:class="layout === 'grid' ? 'primary' : 'default'" 
-				@click="layout = 'grid'"
-			) Grid Layout
-			KButton(
-				:class="layout === 'list' ? 'primary' : 'default'" 
-				@click="layout = 'list'"
-			) List Layout
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+			ShowcaseViewer
+				template(#showcase)
+					KGrid(direction="column")
+						KPanel.mb-lg
+							template(#header) Controls
+							KGrid(:no-gap="false" align="center" gap="1rem")
+								KButton(
+									:class="layout === 'grid' ? 'primary' : 'default'" 
+									@click="layout = 'grid'"
+								) Grid Layout
+								KButton(
+									:class="layout === 'list' ? 'primary' : 'default'" 
+									@click="layout = 'list'"
+								) List Layout
 
-	KPanel(title="Default Items" class="mb-lg")
-		KProductList(
-			:data-provider="productDP"
-			:layout="layout"
-			grid-columns="3"
-			:row-actions="rowActions"
-		)
+						KPanel.mb-lg
+							template(#header) Default Items
+							KProductList(
+								:data-provider="productDP"
+								:layout="layout"
+								grid-columns="3"
+								:row-actions="rowActions"
+							)
 
-	KPanel(title="Custom Item Template (Slot)" class="mb-lg")
-		KProductList(
-			:data-provider="productDP"
-			:layout="layout"
-			grid-columns="2"
-		)
-			template(#default="{ item }")
-				.custom-product-card
-					.card-header
-						strong {{ item.title }}
-						span.badge New
-					.card-body
-						p {{ item.description }}
-					.card-footer
-						span.price {{ new Intl.NumberFormat('en-US', { style: 'currency', currency: item.currency || 'USD' }).format(item.price) }}
-						KButton(color="success" @click="buy(item)") Buy Now
+						KPanel.mb-lg
+							template(#header) Custom Item Template (Slot)
+							KProductList(
+								:data-provider="productDP"
+								:layout="layout"
+								grid-columns="2"
+							)
+								template(#default="{ item }")
+									.custom-product-card
+										.card-header
+											strong {{ item.title }}
+											span.badge New
+										.card-body
+											p {{ item.description }}
+										.card-footer
+											span.price {{ new Intl.NumberFormat('en-US', { style: 'currency', currency: item.currency || 'USD' }).format(item.price) }}
+											KButton(color="success" @click="buy(item)") Buy Now
+
+				template(#code)
+					CodeBlock
+						pre.
+							  // 1. Setup Data Provider
+							  const productDP = new CFlatClientDataProvider({ pageSize: 5, currentPage: 1 })
+							  productDP.setData(productsData)
+
+							  // 2. Default List Component
+							  KProductList(
+							    :data-provider="productDP"
+							    layout="grid"
+							    grid-columns="3"
+							    :row-actions="myRowActions"
+							  )
+
+							  // 3. With Custom Slot Element
+							  KProductList(:data-provider="productDP" layout="list")
+							    template(#default="{ item }")
+							      .my-card
+							        h2 {{ item.title }}
+							        p {{ item.price }}
+
+	KTabItem(title="API Reference")
+					KGrid(direction="column")
+						KPanel
+							template(#header) Attributes
+							p.api-description Configure the KProductList component using these attributes.
+							table.api-table
+								thead
+									tr
+										th Name
+										th Type
+										th Default
+										th Description
+								tbody
+									tr
+										td dataProvider
+										td ADataProvider
+										td -
+										td Required. Data provider supplying the product items
+									tr
+										td layout
+										td 'grid' | 'list'
+										td 'grid'
+										td The layout mode of the products container
+									tr
+										td rowActions
+										td KProductRowAction[]
+										td []
+										td Action buttons (e.g. Add to Cart, View) for each product
+									tr
+										td gridColumns
+										td number | string
+										td 4
+										td Number of columns to show when in grid layout mode
+									tr
+										td gap
+										td string
+										td '1rem'
+										td Gap size between product cards
+		
+						KPanel
+							template(#header) Slots
+							table.api-table
+								thead
+									tr
+										th Name
+										th Props
+										th Description
+								tbody
+									tr
+										td default
+										td { item }
+										td Custom template for displaying a product item card
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 const layout = ref<'grid' | 'list'>('grid')
@@ -237,17 +320,10 @@ const buy = (item: any) => {
 
 <style lang="scss" scoped>
 .product-list-page {
-	padding: 2rem;
-	max-width: 1200px;
-	margin: 0 auto;
+
 
 	h1 {
 		margin-bottom: 0.5rem;
-	}
-
-	p {
-		color: var(--text-color-secondary, #6c757d);
-		margin-bottom: 2rem;
 	}
 
 	.mb-lg {
@@ -262,6 +338,7 @@ const buy = (item: any) => {
 		display: flex;
 		flex-direction: column;
 		height: 100%;
+		box-sizing: border-box;
 
 		.card-header {
 			display: flex;

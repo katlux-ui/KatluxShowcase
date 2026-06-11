@@ -1,18 +1,18 @@
 <script lang="ts" setup>
-import { useUIBulkActionsLogic, KBulkActionsDefaultProps, type KBulkActionsProps } from './KBulkActions.logic'
+import { useKBulkActionsLogic, KBulkActionsDefaultProps, type KBulkActionsProps } from './KBulkActions.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KBulkActionsDefault from '../../presets/default/components/KBulkActions/KBulkActions.vue'
-import type { IUIDatatableAction, TDataRow } from '@katlux/providers'
+import type { IKDatatableAction, TDataRow } from '@katlux/providers'
 
 interface Props {
-	bulkActions: IUIDatatableAction[]
+	bulkActions: IKDatatableAction[]
 	selectedRows: TDataRow[]
 	selectAll: boolean
 }
 const props = withDefaults(defineProps<Props>(), {})
 
-const { selected, dp, doAction } = useUIBulkActionsLogic(props as KBulkActionsProps)
+const { selected, dp, doAction } = useKBulkActionsLogic(props as KBulkActionsProps)
 
 const presetComponent = usePresetComponent('KBulkActions', KBulkActionsDefault)
 

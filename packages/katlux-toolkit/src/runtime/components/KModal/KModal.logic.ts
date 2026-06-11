@@ -1,9 +1,21 @@
-import { ref } from 'vue'
+import { ref, provide, computed } from 'vue'
 
-export interface KModalProps { }
-export const KModalDefaultProps = {}
+export const KMODAL_PORTAL_ID_KEY = 'KMODAL_PORTAL_ID'
 
-export function useUIModalLogic(props: KModalProps) {
+export interface KModalProps {
+	closeOnOutsideClick?: boolean
+}
+export const KModalDefaultProps = {
+	closeOnOutsideClick: {
+		type: Boolean,
+		default: true
+	}
+}
+
+export function useKModalLogic(props: KModalProps, stableId: string) {
+	const modalId = computed(() => stableId)
+	provide(KMODAL_PORTAL_ID_KEY, modalId)
+
 	const opened = ref(false)
 	function openModal() {
 		opened.value = true
@@ -13,6 +25,7 @@ export function useUIModalLogic(props: KModalProps) {
 	}
 
 	return {
+		modalId,
 		opened,
 		openModal,
 		closeModal

@@ -1,0 +1,831 @@
+# Katlux Toolkit: AI Implementation & Reference Guide
+
+This document is the authoritative reference for AI assistants building applications with the Katlux Toolkit. It covers configuration, components, data management, and development standards.
+
+## 1. Project Configuration
+
+### `nuxt.config.ts`
+```typescript
+export default defineNuxtConfig({
+	modules: ['@katlux/toolkit'],
+	runtimeConfig: {
+		public: {
+			katluxToolkit: {
+				template: 'default', // Active template name
+				templatesDir: '~/templates', // Path to custom template overrides
+			},
+		},
+	},
+})
+```
+
+> [!NOTE]
+> The `@katlux/toolkit` module automatically configures watchers (polling, ignored paths) and Vite SSR settings. You do **not** need to add `nitro.watchOptions` or `watchers.chokidar` manually.
+
+### `app.config.ts`
+```typescript
+export default defineAppConfig({
+	katluxToolkit: {
+		presetList: [
+			{ name: 'Default', value: 'default' },
+			{ name: 'Modern', value: 'modern' }
+		],
+		activePreset: 'default', // 'default' or 'modern'
+	},
+})
+```
+
+---
+
+## 2. Component Reference
+
+### 2.1. Layout & Containers
+
+#### `KGrid`
+- **Purpose**: Flexbox-based layout container.
+- **Props**:
+| Prop | Type | Default | Accepted Values | Description |
+| --- | --- | --- | --- | --- |
+| `direction` | `string` | `'row'` | `'row'`, `'column'` | Flex direction |
+| `wrap` | `string` | `'wrap'` | `'wrap'`, `'nowrap'` | Flex wrap |
+| `flexChild` | `boolean` | `false` | `true`, `false` | Apply flex: 1 to child |
+| `align` | `string` | `'start'` | `'start'`, `'center'`, `'end'`, `'stretch'`, `'baseline'` | Align items |
+| `justify` | `string` | `'start'` | `'start'`, `'center'`, `'end'`, `'space-between'`, `'around'`, `'evenly'` | Justify content |
+| `noGap` | `boolean` | `false` | `true`, `false` | Remove default grid gaps |
+| `gap` | `string` | `'1rem'` | Any CSS gap value | Custom gap between items |
+| `columns` | `number \| string` | `undefined` | e.g. `4` or `'repeat(12, 1fr)'` | Grid columns layout |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `default` | None | Primary content grid items |
+
+#### `KPanel`
+- **Purpose**: Content container with structured regions.
+- **Props**:
+| Prop | Type | Default | Accepted Values | Description |
+| --- | --- | --- | --- | --- |
+| `title` | `string` | `''` | Any string | Header title text |
+| `type` | `string` | `'default'` | `'default'`, `'primary'`, `'danger'`, `'success'`, `'warning'`, `'info'` | Semantic color theme |
+| `noGap` | `boolean` | `true` | `true`, `false` | Remove internal padding |
+| `flexContent` | `boolean` | `false` | `true`, `false` | Make content area flex column |
+| `scrollable` | `boolean` | `false` | `true`, `false` | Enable internal scrolling |
+| `noBorder` | `boolean` | `false` | `true`, `false` | Hide panel border |
+| `height` | `string` | `undefined` | Any CSS height | Fixed panel height |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `header` | None | Replaces title in header |
+| `default` | None | Main body content |
+| `footer` | None | Bottom action/info area |
+
+#### `KAccordion` / `KAccordionItem`
+- **Purpose**: Collapsible content sections.
+- **KAccordion Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `multiOpen` | `boolean` | `false` | Allow multiple items open simultaneously |
+- **KAccordionItem Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | **Required** | Header text |
+| `isOpen` | `boolean` | `false` | Initial expansion state |
+- **Slots**: `default` (Content inside the item).
+
+#### `KTabs` / `KTabItem`
+- **Purpose**: Tabbed navigation container.
+- **KTabs**: Automatically processes `KTabItem` children.
+- **KTabItem Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | **Required** | Tab button label |
+| `isOpen` | `boolean` | `false` | If true, this tab is active by default |
+- **Slots**: `default` (Content shown when tab is active).
+
+#### `KModal`
+- **Purpose**: Centered overlay dialog managed via template refs.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `closeOnOutsideClick` | `boolean` | `true` | Whether to close when clicking the backdrop |
+- **Usage**: Define a `ref` on the component to call its methods.
+- **Methods (Exposed via `ref`)**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `openModal()` | None | Sets `opened` to true |
+| `closeModal()` | None | Sets `opened` to false |
+- **Slots**:
+| Slot | Description |
+| --- | --- |
+| `#header` | Title or custom header content |
+| `#content` | Main body content |
+| `#footer` | Action buttons (Confirm, Cancel, etc.) |
+
+#### `KLoader`
+- **Props**:
+| Prop | Type | Default | Accepted Values | Description |
+| --- | --- | --- | --- | --- |
+| `loading` | `boolean` | `false` | `true`, `false` | Toggle visibility |
+| `overlay` | `boolean` | `false` | `true`, `false` | Cover parent container |
+| `size` | `string` | `'medium'` | `'small'`, `'medium'`, `'large'` | Spinner dimensions |
+
+#### `KTooltip`
+- **Purpose**: Hover-activated informational overlay.
+- **Slots**: `default` (Trigger element), `content` (Tooltip text/markup).
+
+---
+
+### 2.2. Form & Input Components
+
+#### `KButton`
+- **Props**:
+| Prop | Type | Default | Accepted Values |
+| --- | --- | --- | --- |
+| `type` | `string` | `'default'` | `'default'`, `'primary'`, `'danger'`, `'success'`, `'warning'`, `'info'`, `'light'`, `'dark'` |
+| `size` | `string` | `'medium'` | `'small'`, `'medium'`, `'large'` |
+| `disabled` | `boolean` | `false` | Disables interaction |
+| `loading` | `boolean` | `false` | Shows spinner and disables |
+| `href` | `string` | `undefined` | Renders as `<a>` tag if provided |
+- **Events**: `@click`
+
+#### `KTextbox` / `KTextarea`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `string` | `''` | Input binding |
+| `type` | `string` | `'text'` | Input type (`text`, `password`, `email`, etc.) |
+| `placeholder` | `string` | `''` | Ghost text |
+| `showClear` | `boolean` | `false` | (**Textbox only**) Show clear icon |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `readonly` | `boolean` | `false` | Make input read-only |
+| `maxlength` | `number` | `undefined` | Character count limit |
+| `rows` | `number` | `4` | (**Textarea only**) Initial height |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below input |
+
+#### `KCheckbox` / `KRadiobox`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `any` | `null` | Binding state |
+| `label` | `string` | `''` | Label text |
+| `value` | `any` | `undefined` | Value when selected |
+| `disabled` | `boolean` | `false` | Disable input |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below input |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `label` | None | Custom content for the checkbox label (overrides the `label` prop) |
+| `default` | None | Fallback for the label area |
+
+#### `KSlider` / `KRangeSlider`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `number` | `0` | (**Slider**) Current value |
+| `v-model:minValue` | `number` | `0` | (**Range**) Min bound |
+| `v-model:maxValue` | `number` | `100` | (**Range**) Max bound |
+| `min` | `number` | `0` | Minimum possible value |
+| `max` | `number` | `100` | Maximum possible value |
+| `step` | `number` | `1` | Increment step |
+
+#### `KMaskTextbox`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `string` | `''` | Note: v-model emits the **RAW** (unmasked) value |
+| `mask` | `string` | **Required** | Pattern (e.g., `'99/99/9999'`) |
+| `placeholder` | `string` | `''` | Ghost text |
+| `showClear` | `boolean` | `false` | Toggle clear icon |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `readonly` | `boolean` | `false` | Make input read-only |
+- **Mask Tokens**: `9` (Digit), `A` (Alpha Upper), `a` (Alpha Lower), `L` (Alpha), `*` (Alphanumeric).
+
+#### `KCombobox`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Data source |
+| `labelField` | `string` | **Required** | Field to display as label |
+| `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive) |
+| `v-model` | `any` | `null` | Selected item(s) (Object or Primitive if valueField is set) |
+| `v-model:isOptionsOpen` | `boolean` | `undefined` | Controls dropdown visibility externally |
+| `multiSelect` | `boolean` | `false` | Allow multiple selections |
+| `searchbox` | `boolean` | `false` | Enable live search |
+| `searchPlaceholder` | `string` | `'Search...'` | Placeholder for the search input |
+| `closeOnSelect` | `boolean` | `false` | Auto-close dropdown on selection |
+| `maxSelectedDisplay`| `number \| string \| boolean` | `false` | Max items to show in chip format |
+| `disabled` | `boolean` | `false` | Disable interaction |
+| `placeholder` | `string` | `'select'` | Ghost text |
+| `visibleFields` | `string[]` | `null` | Fields to display in dropdown |
+| `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+| `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below input |
+
+#### `KCompositeInput`
+- **Purpose**: Combines a selection `KCombobox` with a secondary input element (textbox, area, etc.).
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `selectionValue` | `any` | `null` | Current selection (e.g., language code) |
+| `inputValue` | `any` | `''` | Input value for the active selection |
+| `modelValue` | `ICompositeItem[]` | `[]` | Collection of active selection-value pairs |
+| `dataProvider` | `ADataProvider` | **Required** | Data source for the selection combobox |
+| `type` | `string` | `'textbox'` | Input type: `'textbox'`, `'textarea'`, `'maskedtextbox'`, `'combobox'`, `'datepicker'`, `'datetimepicker'`, `'hourpicker'` |
+| `selectionSide` | `string` | `'left'` | `'left'` or `'right'` |
+| `inputType` | `string` | `'text'` | HTML input type (for `textbox` only) |
+| `mask` | `string` | `''` | Mask pattern (for `maskedtextbox` only) |
+| `labelField` | `string` | `'label'` | Combobox label field |
+| `valueField` | `string` | `'value'` | Combobox value field |
+| `placeholder` | `string` | `'Select...'` | Combobox placeholder |
+| `inputPlaceholder`| `string` | `''` | Main input placeholder |
+| `searchbox` | `boolean` | `false` | Enable searchbox for the selection combobox |
+| `showClear` | `boolean` | `false` | Show clear icon for the main input |
+| `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+| `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message (displays below entire component) |
+- **Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `update:selectionValue`| `any` | Fired when the active selection changes |
+| `update:inputValue` | `any` | Fired when the active input value changes |
+| `update:modelValue` | `ICompositeItem[]` | Fired when the multi-value collection updates |
+
+#### `KDropdown`
+- **Props**: `v-model:isOpen` (boolean), `fullWidth` (boolean).
+
+#### `KDatePicker` / `KHourPicker` / `KDateTimePicker`
+- **Common Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `any` | `undefined` | Primary value binding |
+| `v-model:day` | `any` | `undefined` | Alias for `v-model` (Date/Time) |
+| `v-model:isOpen` | `boolean` | `false` | Controls dropdown visibility |
+| `format` | `string` | *Varies* | Display and mask format |
+| `showClear` | `boolean` | `false` | Show clear icon in the textbox |
+| `placeholder` | `string` | `''` | Placeholder text |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
+| `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below input |
+
+- **Component Specific Props**:
+| Component | Prop | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `KDatePicker` | `v-model:day` | `any` | `undefined` | Alias for `v-model` |
+| `KHourPicker` | `step` | `number` | `30` | Minute selection interval |
+| `KHourPicker` | `startHour` | `string` | `'00:00'` | Earliest selectable time |
+| `KHourPicker` | `endHour` | `string` | `undefined` | Latest selectable time |
+| `KDateTimePicker` | `timeFormat` | `string` | `'HH:mm'` | Internal time list format |
+| `KDateTimePicker` | `timeStep` | `number` | `30` | Minute selection interval |
+
+#### 2.2.1 Calendar Customization (Shared)
+`KDatePicker`, `KDateTimePicker`, and `KCalendar` all support advanced customization via these props:
+- **`calendarMarkedDays`**: Highlighting specific dates with dots.
+- **`calendarDefinedDays`**: Applying custom styles (e.g., coloring weekends) or disabling specific days.
+
+---
+
+### 2.3. Data & Advanced Display
+
+#### `KDatatable`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Reactive data engine |
+| `visibleFields` | `string[]` | `null` | Array of keys to show (null = all) |
+| `columnHeaders` | `Record<string, string>` | `{}` | Maps field keys to human-readable labels |
+| `columnWidths` | `Record<string, string>` | `{}` | Maps field keys to CSS widths |
+| `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `multiSelect` | `boolean` | `false` | Enable row checkboxes |
+| `selectable` | `boolean` | `false` | Enable row clicking for selection |
+| `idKey` | `string` | `'id'` | Unique identifier field |
+| `noDataText` | `string` | `'No data found'` | Message when dataset is empty |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#cell-[field]` | `{ row: any, value: any }` | Custom cell renderer |
+| `#header-[field]`| `{ field: string }` | Custom header renderer |
+
+#### `KCalendar`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `view` | `string` | `'month'` | `'month'` or `'week'` |
+| `viewCount` | `number` | `1` | Number of months/weeks shown |
+| `day` | `Date \| string`| `new Date()` | Active focus date |
+| `markedDays` | `IMarkedDay[]` | `[]` | Events/Dots config |
+| `definedDays` | `IDefinedDay[]` | `[]` | Styling for specific days |
+- **Events**: `@dayClicked(date: Date, marked: IMarkedDay[])`
+
+#### `KGantt`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Resource data source |
+| `columns` | `ITreeViewColumn[]`| **Required** | Left-side resource columns |
+| `startDate` | `Date \| string` | Now - 15d | Timeline start |
+| `endDate` | `Date \| string` | Now + 45d | Timeline end |
+| `mode` | `string` | `'date'` | `'date'` or `'numeric'` |
+| `snapTo` | `string` | `'day'` | Drag snapping |
+| `rowActions` | `IRowAction[]` | `[]` | Per-row action buttons |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `idKey` | `string` | `'id'` | Unique identifier field |
+
+#### `KPagination`
+- **Props**: `dataProvider` (Required). Synchronizes with the provider's `currentPage` and `pageSize`.
+
+#### `KDataIterator`
+- **Purpose**: Flexible list iterator with support for custom row templates, pagination, and bulk actions.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Reactive data engine |
+| `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `visibleFields` | `string[]` | `null` | Array of keys to expose |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `search` | `string` | `''` | Search string (maps to provider filter in consumer) |
+| `itemsPerPage` | `number` | `10` | Items per page |
+| `page` | `number` | `1` | Current page |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#row` | `{ row: any, rowActions: any[] }` | Custom template for each data item |
+
+---
+
+### 2.4. Trees & Navigation
+
+#### `KTreeView`
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Must be a Tree provider |
+| `columns` | `ITreeViewColumn[]`| **Required** | Column definitions |
+| `treeColumnIndex` | `number` | `0` | Which column gets the expander |
+| `idKey` | `string` | `'id'` | Unique ID field |
+| `parentKey` | `string` | `'parentId'` | Parent reference field |
+| `rowActions` | `IRowAction[]` | `[]` | Per-row action menu |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `multiSelect` | `boolean` | `false` | Enable node checkboxes |
+| `selectable` | `boolean` | `false` | Enable node clicking for selection |
+| `searchtext` | `string` | `''` | Live filtering text |
+
+#### `KTree`
+- **Purpose**: Hierarchical data display with toggle support.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Must be a tree-capable provider |
+| `labelField` | `string` | `'name'` | Field to display as label |
+| `iconField` | `string` | `'icon'` | Field for node icon name |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `multiSelect` | `boolean` | `false` | Enable node checkboxes |
+| `isNodeSelected`| `Function` | `() => false` | Custom selection logic handler |
+| `selectable` | `boolean` | `false` | Enable node clicking for selection |
+| `searchtext` | `string` | `''` | Live filtering text |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#item` | `{ node: ITreeNode, data: any }` | Custom content for EACH node |
+| `#default` | `{ node: ITreeNode, data: any }` | Fallback for `#item` slot |
+
+#### `KTreePicker`
+- **Purpose**: Dropdown component containing a searchable `KTree`.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `any` | `null` | Selected node(s) |
+| `v-model:isOptionsOpen` | `boolean` | `false` | Controls the visibility of the dropdown |
+| `dataProvider` | `ADataProvider` | **Required** | Tree data provider |
+| `labelField` | `string` | **Required** | Field to display as label |
+| `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive). Falls back to `idKey`. |
+| `placeholder` | `string` | `'Select...'` | Input placeholder text |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `idKey` | `string` | `'id'` | Unique ID field |
+| `parentKey` | `string` | `'parentId'` | Parent reference field |
+| `iconField` | `string` | `undefined` | Field for node icon name |
+| `multiSelect` | `boolean` | `false` | Enable node checkboxes |
+| `searchbox` | `boolean` | `false` | Enable live search |
+| `searchPlaceholder` | `string` | `'Search...'` | Placeholder for the search input |
+| `closeOnSelect` | `boolean` | `true` | Auto-close dropdown |
+| `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
+| `validationText`| `string` | `''` | message to display below the picker |
+- **Slots**: Forwards all slots to its internal `KTree` (e.g., `#item`, `#default`).
+
+#### `KHourSelect`
+- **Purpose**: Scrollable time-slot picker (non-dropdown, inline list).
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `string` | `''` | Selected time value |
+| `step` | `number` | `30` | Minute interval between time slots |
+| `format` | `string` | `'HH:mm'` | Display format. Tokens: `HH` (24h), `hh` (12h), `mm` (minutes), `A` (AM/PM), `a` (am/pm) |
+| `startHour` | `string` | `'00:00'` | Earliest time slot |
+| `endHour` | `string` | `undefined` | Latest time slot (defaults to one step before midnight) |
+
+#### `KSearchTree`
+- **Purpose**: Preset-resolved searchable tree component. Props and slots are forwarded to the active preset's `KSearchTree` implementation.
+
+#### `KSearchTreeDropdown`
+- **Purpose**: Dropdown wrapper around `KSearchTree`. Props and slots are forwarded to the active preset's `KSearchTreeDropdown` implementation.
+
+#### `KContextMenu`
+- **Purpose**: Right-click popup actions.
+- **Slots**: `default` (Target area), `menu` (List of actions).
+
+---
+
+### 2.5. Feedback & Utilities
+
+#### `KIcon`
+- **Props**: `iconname` (Required), `width`, `height`, `rotate`.
+
+#### `KAlert`
+- **Purpose**: Simple notification banner.
+
+#### `KToast`
+- **Purpose**: Temporary notification or informative message that can auto-hide.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `boolean` | `false` | Controls visibility |
+| `text` | `string` | `''` | Message content |
+| `timeout` | `number` | `3000` | Auto-hide delay (ms). 0 to disable. |
+| `teleport` | `boolean` | `false` | Teleport to body (fixed top-right) |
+| `type` | `string` | `'info'` | `'primary'`, `'success'`, `'warning'`, `'danger'`, `'info'`, `'error'`, `'default'` |
+- **Slots**: `default` (overrides `text` prop).
+- **Events**: `@close`, `@update:modelValue`.
+
+#### `KBulkActions`
+- **Purpose**: Container for performing operations on multiple selected rows.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `bulkActions` | `IKDatatableAction[]` | **Required** | Defined actions |
+| `selectedRows` | `any[]` | **Required** | Current selection array |
+| `selectAll` | `boolean` | `false` | Global selection state |
+
+---
+
+### 2.6. Customizing with Scoped Slots (Pug Examples)
+Many components expose data to their slots using scoped variables.
+
+#### `KTree` Item Customization
+```pug
+KTree(:dataProvider="myProvider")
+  template(#item="{ data, node }")
+    KGrid(align="center")
+      KIcon(:iconname="data.type === 'folder' ? 'folder' : 'file'")
+      span {{ data.name }}
+      span.badge(v-if="node.hasChildren") {{ node.depth }}
+```
+
+#### `KDatatable` Cell Customization
+```pug
+KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
+  template(#cell-id="{ value }")
+    span(style="color: red") # {{ value }}
+  
+  template(#cell-status="{ row, value }")
+    KIcon(:iconname="value === 'success' ? 'check' : 'close'")
+    span {{ value }}
+```
+
+---
+
+## 3. Data Management Architecture (@katlux/providers)
+
+### 3.1. Core Types & Key Interfaces
+
+| Interface / Enum | Purpose | Key Properties / Values |
+| --- | --- | --- |
+| `EDataFilterOperator` | Available filter operators | `Equal` (`==`), `NotEqual` (`!=`), `GreaterThan` (`>`), `LessThan` (`<`), `GreaterThanOrEqual` (`>=`), `LessThanOrEqual` (`<=`), `In`, `NotIn`, `And`, `Or`, `Nand`, `Nor` |
+| `IDataFilter` | Structured filter query | `{ operator: EDataFilterOperator, field: string \| IDataFilter[], active: boolean }` |
+| `IDataSort` | Sorting configuration | `{ field: string, direction: 'asc' \| 'desc' }` |
+| `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
+| `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
+| `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
+| `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function }` |
+| `IRowAction` | Action with icon support | `{ label: string, action: Function, icon?: string }` |
+| `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
+| `ICompositeItem`| Composite input pair | `{ selection: any, value: any }` (e.g. `{ selection: 'en', value: 'Hello' }`) |
+
+---
+
+### 3.2. Base Class: `ADataProvider`
+All providers inherit these reactive properties and standard methods.
+
+#### Constructor Options (`IDataProviderOptions`)
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `filter` | `IDataFilter` | `null` | Initial filter configuration |
+| `sortList` | `IDataSort[]` | `[]` | Initial sort configuration |
+| `pageSize` | `number` | `10` | Items per page |
+| `currentPage` | `number` | `1` | Starting page |
+| `SSR` | `boolean` | `false` | Server-side rendering flag |
+| `urlPageParam` | `string` | `undefined` | URL query key for page sync (e.g. `'p'`) |
+| `cacheStrategy` | `ECacheStrategy` | `undefined` | Persistence engine |
+| `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
+| `deduplicate` | `boolean` | `true` | Deduplicate in-flight requests |
+| `nuxtApp` | `any` | `undefined` | Nuxt app instance for SSR cookie forwarding |
+| `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
+
+#### Reactive Properties (Refs)
+- **`pageData`**: `Ref<any[]>` - Current visible slice of data.
+- **`rowCount`**: `Ref<number>` - Total results (filtered count or server total).
+- **`loading`**: `Ref<boolean>` - Active data operation status.
+- **`currentPage`**: `Ref<number>` - Active page index (1-based).
+- **`pageSize`**: `Ref<number>` - Items per page.
+- **`filter`**: `Ref<IDataFilter | null>` - Active filter configuration.
+- **`sortList`**: `Ref<IDataSort[]>` - Active multi-column sort array.
+- **`selectedRows`**: `Ref<any[]>` - Array of currently selected items.
+- **`selectAll`**: `Ref<boolean>` - Global selection toggle state.
+- **`urlPageParam`**: `Ref<string>` - URL query key for pagination (e.g., `'p'`).
+- **`SSR`**: `Ref<boolean>` - Server-side rendering flag.
+
+#### Methods
+- **`setFilter(filter: IDataFilter | null)`**: Updates filter and resets to page 1.
+- **`setSortList(sort: IDataSort[])`**: Updates sorting and resets to page 1.
+- **`setCurrentPage(page: number)`**: Direct page navigation.
+- **`setPageSize(size: number)`**: Updates items per page; resets to page 1.
+- **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` in most implementations to force a fresh fetch.
+
+---
+
+### 3.3. Client-Side Data Providers
+
+#### `CFlatClientDataProvider`
+Manages local arrays with client-side logic.
+- **`setData(data: any[])`**: Loads the raw dataset into the provider.
+- **`allData`**: `Ref<any[]>` - The complete, unfiltered source dataset.
+
+#### `CTreeClientDataProvider`
+Builds and manages reactive trees from flat arrays.
+- **Constructor Options (`ITreeDataProviderOptions`)**:
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `idKey` | `string` | `'id'` | Unique identifier field |
+| `parentKey` | `string` | `'parentId'`| Parent reference field |
+| `expandedByDefault`| `boolean` | `false` | Initial node state |
+| `paginateBy` | `string` | `'all'` | `'all'` (flat) or `'root'` (hierarchical) |
+
+#### `CAPIFlatClientDataProvider` / `CAPITreeClientDataProvider`
+Specialized versions that fetch a dataset **once** from an API and then manage it locally as flat or tree data.
+- **Purpose**: Ideal for small-to-medium datasets that need local filtering/sorting after an initial fetch.
+- **Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
+| `refreshData()` | None | Manually refetch the entire dataset |
+| `create(item)` | `any` | POST to API and update local state |
+| `update(item)` | `any` | PUT to API and update local item |
+| `delete(items)` | `any[]` | DELETE from API and remove locally |
+
+#### Tree-Specific methods (Client Providers)
+Available on `CTreeClientDataProvider` and `CAPITreeClientDataProvider`:
+| Method | Params | Description |
+| --- | --- | --- |
+| `toggleNode(id)` | `string\|number` | Toggles node expansion |
+| `expandAll()` | None | Expands all branch nodes |
+| `collapseAll()` | None | Collapses the entire tree |
+| `getNode(id)` | `string\|number` | Returns `ITreeNode` wrapper |
+| `getChildren(id)`| `string\|number` | Returns child `ITreeNode` array |
+| `isExpanded(id)` | `string\|number` | Returns current expansion state |
+
+---
+
+### 3.4. Server-Side Data Providers (API)
+
+#### `CAPIFlatServerDataProvider` / `CAPITreeServerDataProvider`
+Handle full API integration with automatic query generation. Pagination, filtering, and sorting are executed on the server via query parameters.
+
+- **`setAPIUrl(url: string)`**: Sets the endpoint and triggers initial load.
+- **`apiUrl`**: `Ref<string>` - The active API endpoint.
+
+| Provider Option | Type | Description |
+| --- | --- | --- |
+| `cacheStrategy` | `ECacheStrategy`| Persistence engine for this provider |
+| `cacheLifetime` | `number` | Expiration in milliseconds |
+| `refreshOnMutation`| `boolean` | Reload data after `delete`/`update` (Default: true) |
+
+- **Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `loadPageData(opts)` | `{ disableCache?: boolean }` | Manual trigger for cache-bypass reload |
+| `create(item)` | `any` | Async POST request to creation endpoint |
+| `update(item)` | `any` | Async PUT request to update endpoint |
+| `delete(items)` | `any[]` | Async batch deletion via endpoint |
+
+#### `CFlatServerDataProvider` / `CTreeServerDataProvider`
+Handler-based providers that delegate data fetching to a custom function.
+- **Purpose**: Use when API requests need custom logic, non-standard formats, or multiple-source aggregation.
+- **`setPageDataHandler(handler)`**: Sets the async function responsible for returning data.
+- **Handler Signature**: `(page, size, filter, sort[, treeParams]) => Promise<IDataResult>`
+- **Tree Persistence**: `CTreeServerDataProvider` automatically syncs `expandedNodes` with the server via the handler.
+
+---
+
+### 3.5. Infrastructure Providers
+
+#### `RequestProvider`
+The core engine for all HTTP communication, supporting queuing, deduplication, and caching.
+- **Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `registerRequest<T>(url, opts)` | `string, IRequestOptions` | Queues and executes a request with deduplication |
+| `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
+| `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
+| `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
+
+- **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?)`
+  - `provider`: `ACacheProvider | ECacheStrategy` — optional default cache backend
+  - `lifetime`: `number` — optional default cache lifetime in ms
+  - `deduplicate`: `boolean` — optional deduplication toggle (default `true`)
+
+- **`IRequestOptions` Properties**:
+| Property | Type | Description |
+| --- | --- | --- |
+| `method` | `string` | HTTP method (`'GET'`, `'POST'`, `'PUT'`, `'DELETE'`, `'PATCH'`. Default: `'GET'`) |
+| `body` | `any` | Request body data |
+| `query` | `Record<string, any>` | URL query parameters |
+| `headers` | `Record<string, string>` | Custom HTTP headers |
+| `cacheStrategy` | `ECacheStrategy` | Override global strategy for this request |
+| `lifetime` | `number` | Override global expiration for this request |
+| `key` | `string` | Custom unique key for caching/deduplication |
+| `cacheKey` | `string` | Namespace/context key for shared cache storage |
+| `deduplicate` | `boolean` | Override global deduplication setting |
+| `disableCache` | `boolean` | Explicitly bypass cache for this request |
+| `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
+
+#### `CacheProvider` (Interface: `ACacheProvider`)
+Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
+
+- **`CacheProviderFactory`**: The primary way to obtain a cache provider instance.
+  - `CacheProviderFactory.getProvider(strategy: ECacheStrategy)`: Returns the singleton instance for the specified strategy.
+- **Direct Access**: Individual providers (e.g., `CMemoryCache`, `CLocalStorageCache`) can also be accessed via their static `getInstance()` method.
+
+> [!NOTE]
+> All `CacheProvider` methods are asynchronous and return a **Promise**. This is required to support non-blocking storage engines like **IndexedDB**.
+
+- **Supported Strategies**: 
+  - `Memory`: In-memory storage (cleared on page reload).
+  - `Session`: `sessionStorage` (persistent for current tab). **Note:** Due to Nuxt hydration, if the session strategy is used on the client side, it becomes a **client-side session** and is not securely confined to the server.
+  - `LocalStorage`: `localStorage` (persistent across sessions).
+  - `IndexedDB`: `indexedDB` (large-scale client-side storage).
+  - `Cookie`: Browser cookies (useful for server-side access).
+  - `Application`: Shared Nuxt-level state.
+- **Methods (All return `Promise`)**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `get<T>(key)` | `string` | Retrieves cached value |
+| `set<T>(key, val, life)`| `string, any, number`| Persists value with lifetime (ms) |
+| `remove(key)` | `string` | Evicts specific entry |
+| `removeByPrefix(pre)`| `string` | Bulk eviction (e.g., by resource URL) |
+| `getRemainingTime(key)`| `string` | Returns remaining TTL in ms |
+| `cleanupExpired()` | None | Purges stale entries |
+| `getKeyList()` | None | Returns all active cache keys |
+
+---
+
+### 3.7. Auto-Imported Composables
+
+These composables are globally available in any Nuxt app that installs `@katlux/toolkit`. No import needed.
+
+#### `useFilterLogic()`
+The same filter engine used internally by client-side data providers. Useful for custom filtering logic.
+```typescript
+const { evaluateFilter, filterData, filterTreeData } = useFilterLogic()
+
+// Filter a flat array
+const { results } = filterData(myArray, myFilter)
+
+// Filter a flat array representing a tree
+const { results, expandedNodes } = filterData(myArray, myFilter, {
+  treeOptions: { idKey: 'id', parentKey: 'parentId' }
+})
+```
+
+#### `useSortLogic()`
+The same stable merge-sort engine used internally by client-side providers.
+```typescript
+const { sortData } = useSortLogic()
+const sorted = sortData([{ field: 'name', direction: 'asc' }], myArray)
+```
+
+#### `useDebounce(callback, delay)`
+Returns a debounced version of any function.
+```typescript
+const debouncedSearch = useDebounce((text: string) => { /* ... */ }, 300)
+```
+
+#### `useRemainingTime()`
+Returns remaining TTL for a cache key. See `ACacheProvider.getRemainingTime(key)`.
+
+#### `useTemplate(options)`
+Reactive template resolution for components.
+```typescript
+const { metadata, isCustomTemplate, templateName, refreshTemplate } = useTemplate({
+  componentName: 'KButton',
+  fallbackToDefault: true
+})
+```
+
+#### `usePresetComponent(name, defaultComponent)`
+Resolves which preset component implementation to render for a given component name. Used internally by all global components.
+
+---
+
+### 3.8. API Communication Protocol (Server-Side)
+When using `CAPIFlatServerDataProvider` or `CAPITreeServerDataProvider`, the requested URL will include the following query string parameters.
+
+#### Standard Parameters (Flat & Tree)
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `pageNumber` | `number` | Current 1-based page index |
+| `pageSize` | `number` | Items per page (0 = no pagination) |
+| `filter` | `JSON` | Serialized `IDataFilter` object |
+| `sortList` | `JSON` | Serialized `IDataSort[]` array |
+
+#### Tree-Specific Parameters
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `expandedNodes` | `JSON` | Stringified array of expanded node IDs |
+| `parentKey` | `string` | Field key for ancestor reference |
+| `idKey` | `string` | Field key for unique identifier |
+| `paginateBy` | `string` | `'all'` or `'root'` |
+| `expandedByDefault`| `boolean` | Initial expansion state |
+
+#### Filter JSON Structure Example
+```json
+{
+  "operator": "in",
+  "field": { "product_name": "mont" },
+  "active": true
+}
+```
+
+#### Complex Filter (OR) Example
+```json
+{
+  "operator": "or",
+  "field": [
+    { "operator": "==", "field": { "status": "active" }, "active": true },
+    { "operator": "==", "field": { "priority": "high" }, "active": true }
+  ],
+  "active": true
+}
+```
+
+---
+
+## 4. Development Standards
+
+1. **Template**: Always use **Pug** (`lang="pug"`).
+2. **Indentation**: Use **Tabs**.
+3. **Pug Tip**: Use `v-pre` on code blocks: `pre(v-pre) code {{ content }}`.
+4. **Binding**: Bind DataProviders: `KDatatable(:dataProvider="myProvider")`.
+
+### Monorepo Development Workflow
+
+The project is a monorepo with apps under `apps/` and packages under `packages/`.
+
+```bash
+# Start the showcase dev server
+cd apps/showcase && npm run dev
+# OR from root (if workspace script is configured)
+npm run dev
+```
+
+In dev mode, the showcase's `nuxt.config.ts` aliases `@katlux/*` package imports directly to their source `src/` directories (bypassing `dist/`). These aliases are **only active in development** (`process.env.NODE_ENV !== 'production'`) and should never appear in a consuming app's config.
+
+```bash
+# Build an individual package before publishing
+cd packages/katlux-toolkit && npm run build
+cd packages/katlux-providers && npm run build
+```
+
+```bash
+# Publish packages to the beta npm tag
+node publish-beta.mjs
+```
+
+### Preset System
+
+Katlux uses a **preset** system to allow full visual customization without forking components. Each component has a `*.global.vue` wrapper that delegates rendering to a preset-specific implementation.
+
+- Active preset is set via `app.config.ts` → `katluxToolkit.activePreset`.
+- Preset implementations live in `packages/katlux-toolkit/src/runtime/presets/<preset-name>/components/`.
+- Custom template overrides can be placed in the app's `~/templates/` directory and resolved via `runtimeConfig.public.katluxToolkit.templatesDir`.
+
+See `packages/katlux-toolkit/PRESET_SYSTEM.md` and `ARCHITECTURE.md` for deeper documentation.

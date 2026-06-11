@@ -1,268 +1,61 @@
 <template lang="pug">
-	KModal(ref="editModalRef")
-		preset(#header) Edit Data
-		preset(#content)
-			KGrid(direction="column" align="stretch")
-				KTextbox(v-model="form.name" placeholder="Name")
-				KTextbox(v-model="form.email" placeholder="Email")
-		preset(#footer)
-			KGrid(justify="space-between")
-				KButton(type="secondary" @click="editModalRef.closeModal()") Cancel
-				KButton(type="primary" @click="save(form)") Save
-				
-	KGrid(direction="column" align="stretch")
-		KTabs
-			KTabItem(title="Datatable" :isOpen="true")
-				KDatatable(
-					:dataProvider="serverSideDataProvider"
-					:visibleFields="visibleFields"
-					:rowActions="rowActions"
-					:bulkActions="bulkActions")
-				
-			KTabItem(title="Filter")
-				KGrid(align="center")
-					KTextbox(v-model="filterForm.name" placeholder="Name search..." showClear)
-					KTextbox(v-model="filterForm.email" placeholder="Email search..." showClear)
-					KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
-			KTabItem(title="Create")
-				KGrid(direction="column" align="stretch")
-					KTextbox(v-model="form.name" placeholder="Name")
-					KTextbox(v-model="form.email" placeholder="Email")
-					KButton(@click="save(form)") Save
-			KTabItem(title="Section 4")
-				p This is a longer section with more detailed content.
-				p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-				p Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
-	
-	</template>
+h1 Tabs
+p.api-description Use the KTabs component to organize content into separate views where only one view can be visible at a time.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer(title="Tabbed Content Navigation")
+			template(#showcase)
+				KTabs
+					KTabItem(title="Profile" :isOpen="true")
+						p This is the Profile tab content.
+						p You can place any components or text inside a tab.
+					KTabItem(title="Settings")
+						p This is the Settings tab content.
+						KGrid(direction="column")
+							KRadiobox(v-model="setting" value="on") On
+							KRadiobox(v-model="setting" value="off") Off
+					KTabItem(title="Advanced")
+						p This is an advanced section.
+						KButton(type="danger") Delete Account
+			template(#code)
+				CodeBlock
+					pre.
+						KTabs
+						  KTabItem(title="Profile" :isOpen="true")
+						    p Profile content
+						  KTabItem(title="Settings")
+						    p Settings content
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+					KPanel
+						template(#header) KTabItem Attributes
+						p.api-description Configure individual tabs using these attributes on the KTabItem component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Type
+									th Default
+									th Description
+							tbody
+								tr
+									td title
+									td string
+									td -
+									td Required. The text displayed on the tab button
+								tr
+									td isOpen
+									td boolean
+									td false
+									td Whether this tab is opened by default
+</template>
 
 <script lang="ts" setup>
-	import { CAPIFlatServerDataProvider } from '@katlux/providers'
-	import type {
-		TDataRow,
-		IDataFilter,
-		IDataSort,
-	} from '@katlux/providers'
-	import { EDataFilterOperator } from '@katlux/providers'
+import { ref } from 'vue'
 
-	interface IForm {
-		id: string
-		name: string
-		email: string
-	}
-
-	const form = ref<IForm>({
-		id: '',
-		name: '',
-		email: '',
-	})
-	const filterForm = ref<IForm>({
-		id: '',
-		name: '',
-		email: '',
-	})
-	const save = async (formData: IForm) => {
-		try {
-			if (formData.id) {
-				const result = await $fetch('/api/exampleDataList', {
-					method: 'PUT',
-					body: {
-						id: formData.id,
-						name: formData.name,
-						email: formData.email,
-					},
-				})
-				editModalRef.value?.closeModal()
-			} else {
-				const result = await $fetch('/api/exampleDataList', {
-					method: 'POST',
-					body: {
-						name: formData.name,
-						email: formData.email,
-					},
-				})
-			}
-			form.value = {
-				id: '',
-				name: '',
-				email: '',
-			}
-			refreshData()
-		} catch (e) {
-			console.error('Saving failed:', e)
-		}
-	}
-
-
-	const name = ref('')
-	const email = ref('')
-	const selectedItem = ref()
-	const visibleFields = ref(['id', 'name', 'email'])
-
-	const editModalRef = ref()
-
-
-	const rowActions = [
-		{
-			label: 'Edit',
-			action: (selectedRow: TDataRow) => {
-				form.value = {
-					id: selectedRow.id,
-					name: selectedRow.name,
-					email: selectedRow.email,
-				}
-				editModalRef.value?.openModal()
-			},
-		},
-		{
-			label: 'Delete',
-			action: async (selectedRow: TDataRow) => {
-				try {
-					await $fetch('/api/exampleDataList', {
-						method: 'DELETE',
-						body: {
-							id: selectedRow.id
-						},
-					})
-					refreshData()
-				} catch (e) {
-					console.error('Delete failed:', e)
-				}
-			},
-		},
-	]
-
-	const bulkActions = [
-		{
-			label: 'Delete',
-			action: async (selectedRows: TDataRow[], selectAll: boolean) => {
-				try {
-					await $fetch('/api/exampleDataList', {
-						method: 'DELETE',
-						body: {
-							id: selectedRows.map((row: TDataRow) => row.id),
-						},
-					})
-					refreshData()
-				} catch (e) {
-					console.error('Delete failed:', e)
-				}
-			},
-		},
-		{
-			label: 'Edit',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('edit', selectedRows, selectAll)
-			},
-		},
-		{
-			label: 'More',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('more', selectedRows, selectAll)
-			},
-		},
-		{
-			label: 'Even More',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('even more', selectedRows, selectAll)
-			},
-		},
-		{
-			label: 'More More',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('even more', selectedRows, selectAll)
-			},
-		},
-	]
-	const sortList: IDataSort[] = [
-		{
-			field: 'name',
-			direction: 'desc',
-		},
-		{
-			field: 'id',
-			direction: 'asc',
-		},
-	]
-
-
-
-	watch(
-		() => [filterForm.value.name, filterForm.value.email, selectedItem.value],
-		([nameValue, emailValue, selectedValue]) => {
-			const filters: IDataFilter[] = []
-
-			const nameText = String(nameValue || '')
-				.trim()
-				.toLowerCase()
-			const emailText = String(emailValue || '')
-				.trim()
-				.toLowerCase()
-
-			if (nameText) {
-				filters.push({
-					operator: EDataFilterOperator.In,
-					field: { name: nameText },
-					active: true,
-				})
-			}
-
-			if (emailText) {
-				filters.push({
-					operator: EDataFilterOperator.In,
-					field: { email: emailText },
-					active: true,
-				})
-			}
-
-			if (selectedValue) {
-				if (Array.isArray(selectedValue) && selectedValue.length > 0) {
-					const orFilters: IDataFilter[] = selectedValue
-						.filter((it) => it && it.email)
-						.map((it) => ({
-							operator: EDataFilterOperator.Equal,
-							field: { email: it.email },
-							active: true,
-						}))
-					if (orFilters.length > 0) {
-						filters.push({
-							operator: EDataFilterOperator.Or,
-							field: orFilters,
-							active: true,
-						})
-					}
-				} else if (
-					(selectedValue as { email?: string } | null)?.email
-				) {
-					filters.push({
-						operator: EDataFilterOperator.Equal,
-						field: {
-							email: (selectedValue as { email: string }).email,
-						},
-						active: true,
-					})
-				}
-			}
-
-			const filter: IDataFilter = {
-				operator: EDataFilterOperator.And,
-				field: filters,
-				active: filters.length > 0,
-			}
-			serverSideDataProvider.setFilter(filter)
-		}
-	)
-	const comboboxDataProvider = new CAPIFlatServerDataProvider()
-	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
-
-	const serverSideDataProvider = new CAPIFlatServerDataProvider()
-	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
-	function refreshData() {
-		serverSideDataProvider.loadPageData()
-	}
-
-
+const setting = ref('on')
 </script>
 
-<style lang="sass"></style>
-```
+<style lang="scss" scoped>
+</style>

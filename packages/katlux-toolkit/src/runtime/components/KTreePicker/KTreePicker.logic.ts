@@ -1,4 +1,5 @@
 import type { ADataProvider } from '@katlux/providers'
+import { type PropType } from 'vue'
 
 // Reuse the type if imported from KCombobox or define here.
 // Since KCombobox types are not exported conveniently or might change, redefining for clarity.
@@ -7,6 +8,7 @@ export interface KTreePickerProps {
 	modelValue?: any
 	dataProvider: ADataProvider
 	labelField: string
+	valueField?: string
 	placeholder?: string
 	disabled?: boolean
 	closeOnSelect?: boolean
@@ -18,6 +20,11 @@ export interface KTreePickerProps {
 	loading?: boolean
 	multiSelect?: boolean
 	searchbox?: boolean
+	searchPlaceholder?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
+	isOptionsOpen?: boolean
+	fullWidth?: boolean
 }
 
 export const KTreePickerDefaultProps = {
@@ -32,6 +39,10 @@ export const KTreePickerDefaultProps = {
 	labelField: {
 		type: String,
 		required: true
+	},
+	valueField: {
+		type: String,
+		default: null
 	},
 	placeholder: {
 		type: String,
@@ -68,16 +79,44 @@ export const KTreePickerDefaultProps = {
 	searchbox: {
 		type: Boolean,
 		default: false
+	},
+	searchPlaceholder: {
+		type: String,
+		default: 'Search...'
+	},
+	validation: {
+		type: String as PropType<KTreePickerProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	},
+	isOptionsOpen: {
+		type: Boolean,
+		default: undefined
+	},
+	fullWidth: {
+		type: Boolean,
+		default: true
 	}
 }
 
 import { useKComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
 
-export function useUITreePickerLogic(props: KTreePickerProps, emit: any) {
-	// Reuse KCombobox logic for dropdown state and selection management
-	// We cast props because KTreePickerProps is a superset of KComboboxProps (mostly)
-	// or compatible enough for the logic we need.
-	const comboboxLogic = useKComboboxLogic(props as unknown as KComboboxProps, emit)
+export function useKTreePickerLogic(props: KTreePickerProps, emit: any) {
+	// Use a Proxy to forward all property accesses to the original reactive props object.
+	// This keeps watchers in useKComboboxLogic live and reactive, while intercepting
+	// 'valueField' to apply the idKey fallback without breaking reactivity.
+	const effectiveProps = new Proxy(props, {
+		get(target, key) {
+			if (key === 'valueField') return target.valueField || target.idKey
+			return (target as any)[key]
+		}
+	})
+
+	const comboboxLogic = useKComboboxLogic(effectiveProps as unknown as KComboboxProps, emit)
 
 	return {
 		...comboboxLogic

@@ -1,6 +1,6 @@
 <template lang="pug">
 .k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
-	KGrid(:flex-child="true")
+	KGrid(:flex-child="true" align="stretch" direction="column")
 		.datatable-container
 			KLoader(:loading="isLoading" overlay)
 			table
@@ -40,13 +40,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 const props = defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
-	rowActions: Array<IUIDatatableAction>
-	bulkActions: Array<IUIDatatableAction>
+	rowActions: Array<IKDatatableAction>
+	bulkActions: Array<IKDatatableAction>
 	selectedRows: any[]
 	selectAll: boolean
 	cellSlots?: Record<string, any>
@@ -106,6 +106,7 @@ const isLoading = computed(() => {
 		border: 1px solid #cccccc;
 		thead {
 			tr {
+				background-color: color-mix(in srgb, var(--yellow-500), transparent 92%);
 				height: var(--page-height);
 				th {
 					border-bottom: 1px solid #cccccc;

@@ -1,6 +1,6 @@
 <template lang="pug">
 .KCombobox__options-content
-	KTextbox(v-if="searchbox" v-model="searchtextModel" placeholder="Search..." showClear)
+	KTextbox(v-if="searchbox" v-model="searchtextModel" :placeholder="searchPlaceholder" :showClear="true")
 	.KCombobox__loading(v-if="loading")
 		.KCombobox__loading-spinner
 	ul.KCombobox__options-list(v-else)
@@ -10,16 +10,18 @@
 			@click.stop="selectItem(option)"
 		)
 			KGrid(align="center" justify="space-between" wrap="nowrap")
-				span {{ option[labelField] }}
+				span.KCombobox__options-list-item__text {{ option[labelField] }}
 				KIcon(iconname="check" width="12" height="12" :class="{'visible': isSelected(option)}")
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
 
 const props = defineProps<{
 	searchbox: boolean
 	searchtext: string
+	searchPlaceholder: string
 	loading: boolean
 	filteredOptions: any[]
 	labelField: string
@@ -57,6 +59,11 @@ const searchtextModel = computed({
 			}
 			&:last-child {
 				border-bottom: none;
+			}
+			&__text {
+				text-overflow: ellipsis;
+				overflow: hidden;
+				white-space: nowrap;	
 			}
 		}
 

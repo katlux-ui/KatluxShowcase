@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import { useUIDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps } from './KDataIterator.logic'
+import { useKDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps } from './KDataIterator.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 interface Props {
 	dataProvider: ADataProvider
 	visibleFields?: Array<string> | null
-	rowActions?: IUIDatatableAction[]
-	bulkActions?: IUIDatatableAction[]
+	rowActions?: IKDatatableAction[]
+	bulkActions?: IKDatatableAction[]
 	loading?: boolean
 	search?: string
 	itemsPerPage?: number
@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<Props>(), {
 	page: 1
 })
 
-const { selectedRows, selectAll } = useUIDataIteratorLogic(props as KDataIteratorProps)
+const { selectedRows, selectAll } = useKDataIteratorLogic(props as KDataIteratorProps)
 
 const slots = useSlots()
 const mergedSlots = computed(() => ({

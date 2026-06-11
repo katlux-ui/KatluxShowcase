@@ -9,6 +9,7 @@ label.KCheckbox.modern-checkbox
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 // Modern template for KCheckbox
 const props = defineProps<{
 	model: any

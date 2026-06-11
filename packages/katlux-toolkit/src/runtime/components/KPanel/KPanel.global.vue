@@ -1,17 +1,25 @@
 <script lang="ts" setup>
-import { useUIPanelLogic, KPanelDefaultProps, type KPanelProps } from './KPanel.logic'
+import { useKPanelLogic, type KPanelProps } from './KPanel.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPanelDefault from '../../presets/default/components/KPanel/KPanel.vue'
 
-const props = defineProps(KPanelDefaultProps)
-useUIPanelLogic(props as KPanelProps)
+const props = withDefaults(defineProps<KPanelProps>(), {
+	title: '',
+	noGap: true,
+	flexContent: false,
+	scrollable: false,
+	type: 'default'
+})
 
 const presetComponent = usePresetComponent('KPanel', KPanelDefault)
 
 const templateProps = computed(() => ({
+	title: props.title,
 	noGap: props.noGap,
-	flexContent: props.flexContent
+	flexContent: props.flexContent,
+	scrollable: props.scrollable,
+	type: props.type
 }))
 </script>
 

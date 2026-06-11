@@ -30,7 +30,7 @@ const props = defineProps<{
 
 	&.flex-child > * {
 		flex-grow: 1;
-		width: 100%; 
+		width: auto; 
 	}
 	&.flex-align-start {
 		align-items: flex-start;

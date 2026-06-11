@@ -1,5 +1,7 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
+import { getNuxtApp } from '@katlux/providers/nuxtAppCompat'
+
 
 export class CLocalStorageCache extends ACacheProvider {
 	private static instance: CLocalStorageCache | null = null
@@ -20,9 +22,9 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	private _hydrateFromPayload() {
+	private async _hydrateFromPayload() {
 		try {
-			const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
+			const nuxtApp = await getNuxtApp()
 			const payloadData = nuxtApp?.payload?.data || (window as any).__NUXT__?.payload?.data
 			if (!payloadData) return
 

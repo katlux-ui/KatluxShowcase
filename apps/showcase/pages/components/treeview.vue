@@ -1,53 +1,137 @@
 <template lang="pug">
-KGrid(:flex-child="true")
-	//- Example 1: API Tree Client Provider
-	KPanel
-		preset(#header) 1. CAPITreeClientDataProvider (Client-side Tree)
-		p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
-		KGrid.search-container(align="center")
-			KTextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
-			KTextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
-			KCombobox.search-combobox(
-				:dataProvider="_searchProvider1"
-				labelField="name"
-				v-model="selectedNode1"
-				placeholder="Search Node..."
-				searchbox
-				clearable
-				multiSelect
-				maxSelectedDisplay="3"
-			)
-			KButton(@click="openCreateModal" variant="primary") Create
-		KTreeView(
-			:dataProvider="_apiTreeClientProvider"
-			:columns="_columns"
-			:treeColumnIndex="1"
-			:bulkActions="_bulkActions1"
-			:rowActions="_rowActions1"
-		)
+.page-container
+	h1 TreeView
+	p.api-description Use the KTreeView component to display hierarchical data in a rich, multi-column grid layout with filtering, sorting, and row/bulk actions.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer(title="1. CAPITreeClientDataProvider (Client-side Tree)")
+			template(#showcase)
+				p.description Fetches all data from API, builds tree and paginates client-side. Best for small-medium datasets.
+				KGrid.search-container(align="center")
+					KTextbox(v-model="nameFilter1" placeholder="Filter by Name..." showClear)
+					KTextbox(v-model="typeFilter1" placeholder="Filter by Type..." showClear)
+					KCombobox.search-combobox(
+						:dataProvider="_searchProvider1"
+						labelField="name"
+						v-model="selectedNode1"
+						placeholder="Search Node..."
+						searchbox
+						clearable
+						multiSelect
+						maxSelectedDisplay="3"
+					)
+					KButton(@click="openCreateModal" type="primary") Create
+				KTreeView(
+					:dataProvider="_apiTreeClientProvider"
+					:columns="_columns"
+					:treeColumnIndex="1"
+					:bulkActions="_bulkActions1"
+					:rowActions="_rowActions1"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CAPITreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setAPIUrl('/api/treeDataList')
+
+						KTreeView(
+						  :dataProvider="treeProvider"
+						  :columns="columns"
+						  :treeColumnIndex="1"
+						)
+
+		ShowcaseViewer(title="2. CTreeClientDataProvider (Static Data)")
+			template(#showcase)
+				p.description Uses static data passed via setData(). Purely client-side tree processing.
+				KGrid.search-container(align="center")
+					KTextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
+					KTextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
+					KCombobox.search-combobox(
+						:dataProvider="_searchProvider"
+						labelField="name"
+						v-model="selectedNode"
+						placeholder="Search Node..."
+						searchbox
+						clearable
+						multiSelect
+						maxSelectedDisplay="3"
+					)
+				KTreeView(
+					:dataProvider="_treeClientProvider"
+					:columns="_columns"
+					:treeColumnIndex="1"
+					:rowActions="_rowActions2"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setData([...staticData])
+
+						KTreeView(
+						  :dataProvider="treeProvider"
+						  :columns="columns"
+						  :treeColumnIndex="1"
+						)
+
+		ShowcaseViewer(title="3. CAPITreeServerDataProvider (Server-side Tree)")
+			template(#showcase)
+				p.description Server handles tree building, visibility, and pagination. Best for large datasets.
+				KGrid.search-container(align="center")
+					KTextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
+					KTextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
+					KCombobox.search-combobox(
+						:dataProvider="_searchProvider3"
+						labelField="name"
+						v-model="selectedNode3"
+						placeholder="Search Node..."
+						searchbox
+						clearable
+						multiSelect
+						maxSelectedDisplay="3"
+					)
+				KTreeView(
+					:dataProvider="_apiTreeServerProvider"
+					:columns="_columns"
+					:treeColumnIndex="1"
+					:bulkActions="_bulkActions3"
+					:rowActions="_rowActions3"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CAPITreeServerDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setAPIUrl('/api/treeDataList')
+
+						KTreeView(
+						  :dataProvider="treeProvider"
+						  :columns="columns"
+						  :treeColumnIndex="1"
+						)
 
 		//- Shared Create/Edit Modal
-		KModal(:opened="modalOpen" @close="closeModal")
-			preset(#header)
+		KModal(ref="modalRef")
+			template(#header)
 				div(v-if="modalMode === 'create'") Create Item
 				div(v-else) Edit Item
-			preset(#content)
+			template(#content)
 				KGrid(direction="column")
-					KTextbox(v-model="formData.name" label="Name" placeholder="Item Name")
+					KTextbox(v-model="formData.name" placeholder="Item Name")
 					KGrid(style="--grid-gap: 10px")
 						KRadiobox(v-model="formData.type" value="folder") Folder
 						KRadiobox(v-model="formData.type" value="file") File
 						KRadiobox(v-model="formData.type" value="image") Image
-			preset(#footer)
-				KGrid(columns="2" gap="10px")
-					KButton(@click="closeModal" variant="secondary") Cancel
-					KButton(@click="saveItem" variant="primary") Save
+			template(#footer)
+				KGrid(columns="2" justify="space-between")
+					KButton(@click="closeModal" type="secondary") Cancel
+					KButton(@click="saveItem" type="primary") Save
 
 		//- Move Item Modal
-		KModal(:opened="moveModalOpen" @close="closeMoveModal")
-			preset(#header) Move Item
-			preset(#content)
-				KGrid(direction="column" gap="10px")
+		KModal(ref="moveModalRef")
+			template(#header) Move Item
+			template(#content)
+				KGrid(direction="column" style="gap:10px")
 					p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
 					KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
 					KTreeView(
@@ -56,57 +140,120 @@ KGrid(:flex-child="true")
 						:treeColumnIndex="0"
 						:rowActions="_moveRowActions"
 					)
-			preset(#footer)
+			template(#footer)
 				KGrid(columns="1")
-					KButton(@click="closeMoveModal" variant="secondary") Cancel
-
-	KPanel
-		preset(#header) 2. CTreeClientDataProvider (Static Data)
-		p.description Uses static data passed via setData(). Purely client-side tree processing.
-		KGrid.search-container(align="center")
-			KTextbox(v-model="nameFilter" placeholder="Filter by Name..." showClear)
-			KTextbox(v-model="typeFilter" placeholder="Filter by Type..." showClear)
-			KCombobox.search-combobox(
-				:dataProvider="_searchProvider"
-				labelField="name"
-				v-model="selectedNode"
-				placeholder="Search Node..."
-				searchbox
-				clearable
-				multiSelect
-				maxSelectedDisplay="3"
-			)
-		KTreeView(
-			:dataProvider="_treeClientProvider"
-			:columns="_columns"
-			:treeColumnIndex="1"
-			:rowActions="_rowActions2"
-		)
-
-	//- Example 3: API Tree Server Provider
-	KPanel
-		preset(#header) 3. CAPITreeServerDataProvider (Server-side Tree)
-		p.description Server handles tree building, visibility, and pagination. Best for large datasets. Pagination: {{ _apiTreeServerProvider.paginateBy }}
-		KGrid.search-container(align="center")
-			KTextbox(v-model="nameFilter3" placeholder="Filter by Name..." showClear)
-			KTextbox(v-model="typeFilter3" placeholder="Filter by Type..." showClear)
-			KCombobox.search-combobox(
-				:dataProvider="_searchProvider3"
-				labelField="name"
-				v-model="selectedNode3"
-				placeholder="Search Node..."
-				searchbox
-				clearable
-				multiSelect
-				maxSelectedDisplay="3"
-			)
-		KTreeView(
-			:dataProvider="_apiTreeServerProvider"
-			:columns="_columns"
-			:treeColumnIndex="1"
-			:bulkActions="_bulkActions3"
-			:rowActions="_rowActions3"
-		)
+					KButton(@click="closeMoveModal" type="secondary") Cancel
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KTreeView component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td dataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
+							td -
+							td Required. Manages nested tree logic and pagination
+						tr
+							td columns
+							td 
+								NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
+							td -
+							td Required. The column definitions for the grid
+						tr
+							td treeColumnIndex
+							td number
+							td 0
+							td Which column should render the arrow expansion icons
+						tr
+							td idKey
+							td string
+							td 'id'
+							td Object property containing the unique row ID
+						tr
+							td parentKey
+							td string
+							td 'parentId'
+							td Object property indicating the parent row ID
+						tr
+							td rowActions
+							td 
+								NuxtLink(to="/components/interfaces/IRowAction") IRowAction[]
+							td []
+							td Action buttons aligned at the end of each row
+						tr
+							td bulkActions
+							td 
+								NuxtLink(to="/providers/interfaces/IKDatatableAction") IKDatatableAction[]
+							td []
+							td Appears when checkboxes select multiple rows
+						tr
+							td expandedByDefault
+							td boolean
+							td false
+							td Whether nodes start off expanded
+						tr
+							td headerSlots
+							td Record&lt;string, any&gt;
+							td null
+							td Manual mapping of header slots (internal/advanced)
+						tr
+							td cellSlots
+							td Record&lt;string, any&gt;
+							td {}
+							td Manual mapping of cell slots (internal/advanced)
+			KPanel
+				template(#header) Slots
+				p.api-description Customize individual columns and headers.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td cell-[fieldName]
+							td Custom render slot for a specific column field (Props: row, field, value)
+						tr
+							td header-[fieldName]
+							td Custom render slot for a specific column header (Props: field)
+			KPanel
+				template(#header) [Interface] ITreeViewColumn
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Description
+					tbody
+						tr
+							td field
+							td string
+							td The data property to display in this column
+						tr
+							td header
+							td string
+							td The label shown in the header row
+						tr
+							td width
+							td string
+							td CSS width for the column (e.g. '100px', '20%')
+						tr
+							td component
+							td string
+							td Optional Vue component name for custom rendering
+						tr
+							td componentProps
+							td any
+							td Optional props passed to the custom component
 </template>
 
 <script lang="ts" setup>
@@ -117,7 +264,7 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 import { CAPIFlatClientDataProvider } from '@katlux/providers'
 import { CAPIFlatServerDataProvider } from '@katlux/providers'
 import { ECacheStrategy, EDataFilterOperator } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 import { ref, reactive, watch } from 'vue'
 
 // Static tree data for CTreeClientDataProvider
@@ -201,7 +348,9 @@ const _columns = [
 // --------------------------------------------------------
 // MODAL STATE & LOGIC
 // --------------------------------------------------------
-const modalOpen = ref(false)
+const modalRef = ref()
+const moveModalRef = ref()
+
 const modalMode = ref<'create' | 'edit'>('create')
 const formData = reactive({
 	id: null as number | null,
@@ -216,7 +365,7 @@ const openCreateModal = () => {
 	formData.parentId = null // Default to root or selected logic if implemented
 	formData.name = ''
 	formData.type = 'folder'
-	modalOpen.value = true
+	modalRef.value?.openModal()
 }
 
 const openEditModal = (row: any) => {
@@ -225,11 +374,11 @@ const openEditModal = (row: any) => {
 	formData.parentId = row.parentId
 	formData.name = row.name
 	formData.type = row.type
-	modalOpen.value = true
+	modalRef.value?.openModal()
 }
 
 const closeModal = () => {
-	modalOpen.value = false
+	modalRef.value?.closeModal()
 }
 
 const saveItem = async () => {
@@ -251,7 +400,6 @@ const saveItem = async () => {
 // --------------------------------------------------------
 // MOVE MODAL STATE & LOGIC
 // --------------------------------------------------------
-const moveModalOpen = ref(false)
 const sourceMoveNode = ref<any>(null)
 const moveSearchFilter = ref('')
 
@@ -284,14 +432,14 @@ watch(moveSearchFilter, (val) => {
 const openMoveModal = (row: any) => {
 	sourceMoveNode.value = row
 	moveSearchFilter.value = ''
-	moveModalOpen.value = true
+	moveModalRef.value?.openModal()
 	// Refresh provider to ensure fresh state
 	_moveTreeProvider.currentPage.value = 1
 	_moveTreeProvider.loadPageData()
 }
 
 const closeMoveModal = () => {
-	moveModalOpen.value = false
+	moveModalRef.value?.closeModal()
 	sourceMoveNode.value = null
 }
 
@@ -333,7 +481,7 @@ const handleMoveSelection = async (targetRow: any) => {
 	}
 }
 
-const _moveRowActions: IUIDatatableAction[] = [
+const _moveRowActions: IKDatatableAction[] = [
 	{
 		label: 'Select',
 		action: (row: any) => handleMoveSelection(row)
@@ -343,7 +491,7 @@ const _moveRowActions: IUIDatatableAction[] = [
 // --------------------------------------------------------
 // Example 1 ACTIONS (API Client)
 // --------------------------------------------------------
-const _rowActions1: IUIDatatableAction[] = [
+const _rowActions1: IKDatatableAction[] = [
 	{
 		label: 'Edit',
 		action: (row: any) => openEditModal(row)
@@ -366,7 +514,7 @@ const _rowActions1: IUIDatatableAction[] = [
 		}
 	}
 ]
-const _bulkActions1: IUIDatatableAction[] = [
+const _bulkActions1: IKDatatableAction[] = [
 	{
 		label: 'Delete',
 		action: async (rows: any[]) => {
@@ -385,7 +533,7 @@ const _bulkActions1: IUIDatatableAction[] = [
 // --------------------------------------------------------
 // Example 2 ACTIONS (Static)
 // --------------------------------------------------------
-const _rowActions2: IUIDatatableAction[] = [
+const _rowActions2: IKDatatableAction[] = [
 	{
 		label: 'Delete',
 		action: (row: any) => {
@@ -411,7 +559,7 @@ const _bulkActions2 = undefined
 // --------------------------------------------------------
 // Example 3 ACTIONS (API Server)
 // --------------------------------------------------------
-const _rowActions3: IUIDatatableAction[] = [
+const _rowActions3: IKDatatableAction[] = [
 	{
 		label: 'Move',
 		action: (row: any) => openMoveModal(row)
@@ -430,7 +578,7 @@ const _rowActions3: IUIDatatableAction[] = [
 		}
 	}
 ]
-const _bulkActions3: IUIDatatableAction[] = [
+const _bulkActions3: IKDatatableAction[] = [
 	{
 		label: 'Delete',
 		action: async (rows: any[]) => {

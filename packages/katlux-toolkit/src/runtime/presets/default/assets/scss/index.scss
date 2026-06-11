@@ -2,3 +2,41 @@
 @use "css-variables";
 @use "docs";
 @forward "mixins";
+
+body {
+	margin: 0;
+	padding: 0;
+	background-color: var(--layout-content-bg);
+	font-family: var(--font-family);
+	color: var(--font-color-primary);
+}
+
+.validation-text {
+	font-size: var(--font-size-xs);
+	margin-top: 4px;
+	display: block;
+
+	&.is-success {
+		color: var(--success-color);
+	}
+
+	&.is-warning {
+		color: var(--warning-color);
+	}
+
+	&.is-error {
+		color: var(--error-color);
+	}
+}
+
+.is-success {
+	border-color: var(--success-color) !important;
+}
+
+.is-warning {
+	border-color: var(--warning-color) !important;
+}
+
+.is-error {
+	border-color: var(--error-color) !important;
+}

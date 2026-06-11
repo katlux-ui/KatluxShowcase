@@ -13,14 +13,16 @@
 				tr
 					th.check-cell(v-if="bulkActions && bulkActions.length > 0")
 						KCheckbox(v-model="selectAll")
-					th(v-for="field in visibleFields || dataProvider.fields" :key="field") {{ field }}
+					th(v-for="field in visibleFields || dataProvider.fields" :key="field" :data-field="field" :style="getColumnStyle(field)")
+						component(v-if="getHeaderSlot(field)" :is="getHeaderSlot(field)" :field="field")
+						span(v-else) {{ columnHeaders?.[field] ?? field }}
 					th.actions-cell(v-if="rowActions && rowActions.length > 0") Actions
 			
 			tbody
 				tr(v-for="(row, index) in dataProvider.pageData.value" :key="index" :class="{ 'selected': selectedRows.includes(row) }")
 					td.check-cell(v-if="bulkActions && bulkActions.length > 0")
 						KCheckbox(:value="row" v-model="selectedRows")
-					td(v-for="visibleField in visibleFields || dataProvider.fields" :key="visibleField")
+					td(v-for="visibleField in visibleFields || dataProvider.fields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
 						component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 						span(v-else) {{ row[visibleField] }}
 					td.actions-cell(v-if="rowActions && rowActions.length > 0")
@@ -39,7 +41,7 @@
 
 <script setup lang="ts">
 import { ADataProvider } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 // Define models using Vue 3.5 defineModel
 const selectedRows = defineModel<any[]>('selectedRows', { default: [] })
@@ -48,14 +50,28 @@ const selectAll = defineModel<boolean>('selectAll', { default: false })
 const props = defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
-	rowActions: Array<IUIDatatableAction>
-	bulkActions: Array<IUIDatatableAction>
+	rowActions: Array<IKDatatableAction>
+	bulkActions: Array<IKDatatableAction>
 	cellSlots?: Record<string, any>
+	headerSlots?: Record<string, any>
+	columnHeaders?: Record<string, string>
+	columnWidths?: Record<string, string>
 }>()
 
 const getCellSlot = (fieldName: string) => {
 	const slotName = 'cell-' + fieldName
 	return props.cellSlots?.[slotName]
+}
+
+const getHeaderSlot = (fieldName: string) => {
+	const slotName = 'header-' + fieldName
+	return props.headerSlots?.[slotName] || props.cellSlots?.[slotName]
+}
+
+const getColumnStyle = (field: string) => {
+	const w = props.columnWidths?.[field]
+	if (!w) return undefined
+	return { width: w, whiteSpace: 'nowrap' as const }
 }
 </script>
 

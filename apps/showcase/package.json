@@ -1,5 +1,6 @@
 {
 	"name": "@katlux/showcase",
+	"version": "0.0.0",
 	"private": true,
 	"license": "MIT",
 	"type": "module",
@@ -10,10 +11,11 @@
 		"preview": "nuxt preview"
 	},
 	"dependencies": {
-		"@katlux/providers": "*",
+		"@katlux/block-charts": "*",
+		"@katlux/block-ecommerce": "*",
 		"@katlux/preset-modern": "*",
+		"@katlux/providers": "*",
 		"@katlux/toolkit": "*",
-		"@katlux/ecommerce-blocks": "*",
 		"@nuxt/eslint": "^1.4.1",
 		"@nuxt/fonts": "^0.11.4",
 		"@nuxt/icon": "^1.13.0",
@@ -21,6 +23,7 @@
 		"@pinia/nuxt": "^0.11.3",
 		"eslint": "^9.27.0",
 		"h3-compression": "^0.3.2",
+		"highlight.js": "^11.11.1",
 		"nuxt": "^3.17.4",
 		"pinia": "^3.0.4",
 		"pug": "^3.0.3",
@@ -28,7 +31,6 @@
 		"vue-router": "^4.5.1"
 	},
 	"devDependencies": {
-		"sass-embedded": "^1.89.0",
-		"vite-svg-loader": "^5.1.0"
+		"sass-embedded": "^1.89.0"
 	}
 }

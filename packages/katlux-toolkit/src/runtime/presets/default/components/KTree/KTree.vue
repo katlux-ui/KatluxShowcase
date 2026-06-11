@@ -142,6 +142,7 @@ const isLoading = computed(() => props.dataProvider?.loading?.value || props.dat
 			display: flex;
 			align-items: center;
 			gap: 6px;
+			cursor: pointer;
 		}
 	}
 }

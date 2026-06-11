@@ -1,12 +1,23 @@
 <template lang="pug">
-.KDatePicker
-	KMaskTextbox(v-model="maskedModel" :key="maskedModel" :mask="format" :placeholder="format" @click="textboxClicked" showClear)
-	KDropdown(v-model:isOpen="calendarShow" fullWidth)
+.KDatePicker(ref="activatorRef")
+	KMaskTextbox(
+		v-model="maskedModel" 
+		:key="maskedModel" 
+		:mask="format" 
+		:placeholder="placeholder || format" 
+		@click.stop="textboxClicked" 
+		:showClear="showClear" 
+		@clear="onClear"
+		:validation="validation"
+		:validationText="validationText"
+	)
+	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef" :teleportTo="teleportTo" :align="align")
 		KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue'
+import { computed, watch, ref } from 'vue'
+const activatorRef = ref<HTMLElement | null>(null)
 import type {
 	IMarkedDay,
 	IDefinedDay,
@@ -18,10 +29,17 @@ const props = defineProps<{
 	_date: any
 	calendarDay: Date | string
 	format: string
+	showClear: boolean
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
 	textboxClicked: () => void
+	onClear?: () => void
 	dateSelected: (date: Date) => void
+	teleportTo?: string
+	placeholder?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
+	align?: 'left' | 'right'
 }>()
 
 const emit = defineEmits<{
@@ -41,7 +59,6 @@ const calendarShow = computed({
 
 // Debug: watch prop changes
 watch(() => props.maskedModel, (newVal) => {
-	console.log('Template component received new maskedModel prop:', newVal)
 })
 </script>
 

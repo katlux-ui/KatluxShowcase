@@ -1,15 +1,26 @@
 <template lang="pug">
-.KLoader(:class="loaderClasses")
+.KLoader(:class="computedClasses")
 	.KLoader__spinner
+	slot
 </template>
 
 <script lang="ts" setup>
-defineProps<{
+import { computed } from 'vue'
+const props = defineProps<{
 	loading: boolean
 	overlay?: boolean
 	size?: 'small' | 'medium' | 'large'
 	loaderClasses?: any
 }>()
+
+const computedClasses = computed(() => {
+	return {
+		'is-loading': props.loading,
+		'is-overlay': props.overlay,
+		[`is-${props.size || 'medium'}`]: true,
+		...props.loaderClasses
+	}
+})
 </script>
 
 <style lang="scss" scoped>

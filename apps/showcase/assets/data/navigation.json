@@ -11,10 +11,6 @@
 		{
 			"label": "Getting Started",
 			"path": "/home/getting-started"
-		},
-		{
-			"label": "Example",
-			"path": "/home/example"
 		}
 	],
 	"components": [
@@ -68,6 +64,10 @@
 				{
 					"label": "DateTimePicker",
 					"path": "/components/datetimepicker"
+				},
+				{
+					"label": "CompositeInput",
+					"path": "/components/composite-input"
 				},
 				{
 					"label": "HourSelect",
@@ -152,6 +152,10 @@
 					"path": "/components/icon"
 				},
 				{
+					"label": "Toast",
+					"path": "/components/toast"
+				},
+				{
 					"label": "Tooltip",
 					"path": "/components/tooltip"
 				}
@@ -216,28 +220,38 @@
 			"title": "Cache Providers",
 			"items": [
 				{
-					"label": "Application Cache",
-					"path": "/providers/cache/application"
+					"title": "Server Cache Providers",
+					"items": [
+						{
+							"label": "Application Cache",
+							"path": "/providers/cache/server-side/application"
+						},
+						{
+							"label": "Session Cache",
+							"path": "/providers/cache/server-side/session"
+						}
+					]
 				},
 				{
-					"label": "Session Cache",
-					"path": "/providers/cache/session"
-				},
-				{
-					"label": "Memory Cache",
-					"path": "/providers/cache/memory"
-				},
-				{
-					"label": "LocalStorage Cache",
-					"path": "/providers/cache/localstorage"
-				},
-				{
-					"label": "IndexedDB Cache",
-					"path": "/providers/cache/indexeddb"
-				},
-				{
-					"label": "Cookie Cache",
-					"path": "/providers/cache/cookie"
+					"title": "Client Cache Providers",
+					"items": [
+						{
+							"label": "Cookie Cache",
+							"path": "/providers/cache/client-side/cookie"
+						},
+						{
+							"label": "IndexedDB Cache",
+							"path": "/providers/cache/client-side/indexeddb"
+						},
+						{
+							"label": "LocalStorage Cache",
+							"path": "/providers/cache/client-side/localstorage"
+						},
+						{
+							"label": "Memory Cache",
+							"path": "/providers/cache/client-side/memory"
+						}
+					]
 				}
 			]
 		},
@@ -245,20 +259,36 @@
 			"title": "Data Providers",
 			"items": [
 				{
-					"label": "API ClientSide DataProvider",
-					"path": "/providers/data/api-client-side"
+					"label": "Flat API ClientSide DataProvider",
+					"path": "/providers/data/flat-api-client-side"
 				},
 				{
-					"label": "API ServerSide DataProvider",
-					"path": "/providers/data/api-server-side"
+					"label": "Flat API ServerSide DataProvider",
+					"path": "/providers/data/flat-api-server-side"
 				},
 				{
-					"label": "ClientSide DataProvider",
-					"path": "/providers/data/client-side"
+					"label": "Flat ClientSide DataProvider",
+					"path": "/providers/data/flat-client-side"
 				},
 				{
-					"label": "ServerSide DataProvider",
-					"path": "/providers/data/server-side"
+					"label": "Flat ServerSide DataProvider",
+					"path": "/providers/data/flat-server-side"
+				},
+				{
+					"label": "Tree API ClientSide DataProvider",
+					"path": "/providers/data/tree-api-client-side"
+				},
+				{
+					"label": "Tree API ServerSide DataProvider",
+					"path": "/providers/data/tree-api-server-side"
+				},
+				{
+					"label": "Tree ClientSide DataProvider",
+					"path": "/providers/data/tree-client-side"
+				},
+				{
+					"label": "Tree ServerSide DataProvider",
+					"path": "/providers/data/tree-server-side"
 				}
 			]
 		},
@@ -283,19 +313,6 @@
 				{
 					"label": "Adding components",
 					"path": "/presetting/starting/components"
-				}
-			]
-		},
-		{
-			"title": "Existing Template",
-			"items": [
-				{
-					"label": "Copy code",
-					"path": "/presetting/existing/copy"
-				},
-				{
-					"label": "Install",
-					"path": "/presetting/existing/install"
 				}
 			]
 		},

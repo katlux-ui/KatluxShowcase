@@ -1,4 +1,4 @@
-import { defineProps } from 'vue'
+import { defineProps, computed, type PropType } from 'vue'
 
 export interface KLoaderProps {
 	loading?: boolean
@@ -21,7 +21,7 @@ export const KLoaderDefaultProps = {
 	}
 }
 
-export function useUILoaderLogic(props: KLoaderProps) {
+export function useKLoaderLogic(props: KLoaderProps) {
 	const loaderClasses = computed(() => [
 		{ 'is-overlay': props.overlay },
 		{ 'is-loading': props.loading },

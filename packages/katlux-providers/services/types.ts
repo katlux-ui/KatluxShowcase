@@ -1,6 +1,25 @@
 import type { Ref } from 'vue'
 
 // ============================================================================
+// Filter Operator Enum (source of truth - toolkit imports this from providers)
+// ============================================================================
+
+export enum EDataFilterOperator {
+	Equal = "==",
+	NotEqual = "!=",
+	GreaterThan = ">",
+	LessThan = "<",
+	GreaterThanOrEqual = ">=",
+	LessThanOrEqual = "<=",
+	In = "in",
+	NotIn = "nin",
+	And = "and",
+	Or = "or",
+	Nand = "nand",
+	Nor = "nor"
+}
+
+// ============================================================================
 // Cache-related Types
 // ============================================================================
 
@@ -41,7 +60,7 @@ export interface IRequestOptions {
 // Data Provider Types
 // ============================================================================
 
-export interface IUIDatatableAction {
+export interface IKDatatableAction {
 	action: Function
 	label: string
 }
@@ -49,20 +68,6 @@ export interface IUIDatatableAction {
 // DataRow is a map for a data row
 export type TDataRow = { [key: string]: any }
 
-export enum EDataFilterOperator {
-	Equal = "==",
-	NotEqual = "!=",
-	GreaterThan = ">",
-	LessThan = "<",
-	GreaterThanOrEqual = ">=",
-	LessThanOrEqual = "<=",
-	In = "in",
-	NotIn = "nin",
-	And = "and",
-	Or = "or",
-	Nand = "nand",
-	Nor = "nor"
-}
 
 // DataFilter interface for filtering data
 export interface IDataFilter {

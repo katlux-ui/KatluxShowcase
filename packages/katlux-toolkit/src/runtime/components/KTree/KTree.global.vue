@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useUITreeLogic, KTreeDefaultProps, type KTreeProps } from './KTree.logic'
+import { useKTreeLogic, KTreeDefaultProps, type KTreeProps } from './KTree.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import KTreeDefault from '../../presets/default/components/KTree/KTree.vue'
 
@@ -10,7 +10,7 @@ const {
 	visibleRows,
 	expandedNodes,
 	toggleNode
-} = useUITreeLogic(props as KTreeProps)
+} = useKTreeLogic(props as KTreeProps)
 
 const presetComponent = usePresetComponent('KTree', KTreeDefault)
 

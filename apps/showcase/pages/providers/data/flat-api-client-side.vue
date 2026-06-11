@@ -1,0 +1,203 @@
+<template lang="pug">
+h1 Flat API ClientSide DataProvider
+p.api-description The CAPIFlatClientDataProvider extends the standard ClientSide provider to interact directly with internal or external APIs via the RequestProvider to manage flat data structures.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Flat API ClientSide Details
+					p This provider manages data fetching, caching strategies, and deduplication for API requests, updating the local UI state dynamically.
+					p 
+						b Extends: 
+						NuxtLink(to="/providers/data/flat-client-side") Flat ClientSide DataProvider
+						br
+						b Uses: 
+						NuxtLink(to="/providers/request/request-provider") RequestProvider
+			template(#code)
+				CodeBlock
+					pre.
+						// --- Client Side (Vue) ---
+						import { CAPIFlatClientDataProvider } from '@katlux/providers/data'
+
+						const provider = new CAPIFlatClientDataProvider({
+						    cacheStrategy: 'Memory',
+						    cacheLifetime: 60000,
+						    refreshOnMutation: true
+						})
+
+						await provider.setAPIUrl('/api/v1/users') // Automatically fetches all data
+
+						// Performs POST /api/v1/users and refreshes list if refreshOnMutation is true
+						await provider.create({ name: 'Jane Doe' })
+
+						// --- Server Side (Nuxt Nitro) ---
+						// server/api/v1/users.get.ts
+						export default defineEventHandler(async (event) => {
+						    // ClientSide providers fetch the entire dataset directly
+						    // Pagination and filtering occurs locally in the browser.
+						    const allData = await fetchDatabaseUsers()
+
+						    // Expected structure by the Datatable and Katlux toolkit: { rows: Array&lt;any&gt;, rowCount: number }
+						    // rows: Must be a flat array of objects, e.g. [{id: 1, name: 'A'}, {id: 2, name: 'B'}]
+						    return {
+						        rows: allData,
+						        rowCount: allData.length
+						    }
+						})
+
+						// server/api/v1/users.post.ts
+						export default defineEventHandler(async (event) => {
+						    // Data arrives exactly as sent by the client `provider.create({ name: 'Jane Doe' })`
+						    const body = await readBody(event) // Format: { name: 'Jane Doe' }
+
+						    const newUser = await insertDatabaseUser(body)
+
+						    // Returning the inserted object integrates it back into the local cached DataProvider structure
+						    // Expected returned format: { id: 1, name: 'Jane Doe' }
+						    return newUser
+						})
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Constructor Properties (IDataProviderOptions)
+				p.api-description Configuration options passed when initializing the API provider.
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td pageSize
+							td number
+							td 10
+							td Number of items to display per page
+						tr
+							td currentPage
+							td number
+							td 1
+							td Initial page to display
+						tr
+							td filter
+							td IDataFilter
+							td null
+							td Initial filter configuration
+						tr
+							td sortList
+							td IDataSort[]
+							td []
+							td Initial sorting configuration
+						tr
+							td SSR
+							td boolean
+							td false
+							td Indicates if Server Side Rendering requests are executed
+						tr
+							td cacheStrategy
+							td 
+								NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+							td null
+							td Defines the caching behavior for the RequestProvider integration
+						tr
+							td cacheLifetime
+							td number
+							td 0
+							td Cache TTL in milliseconds
+						tr
+							td deduplicate
+							td boolean
+							td true
+							td Whether to deduplicate identical concurrent requests
+						tr
+							td refreshOnMutation
+							td boolean
+							td false
+							td Re-fetches the entire list globally via API if create/update/delete are successfully resolved
+						tr
+							td urlPageParam
+							td string
+							td ''
+							td URL query parameter key for two-way page synchronization (e.g., 'page')
+			KPanel
+				template(#header) Methods & Reactive Properties
+				p.api-description Provides full control over data fetching, pagination, and state.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Description
+					tbody
+						tr
+							td pageSize
+							td Ref&lt;number&gt;
+							td Current items per page (writable)
+						tr
+							td currentPage
+							td Ref&lt;number&gt;
+							td Current active page (writable)
+						tr
+							td rowCount
+							td Ref&lt;number&gt;
+							td Total number of items after filtering
+						tr
+							td loading
+							td Ref&lt;boolean&gt;
+							td Reactive loading state
+						tr
+							td pageData
+							td Ref&lt;any[]&gt;
+							td Array of items for the currently active page
+						tr
+							td apiUrl
+							td Ref&lt;string&gt;
+							td The endpoint used by RequestProvider
+						tr
+							td setAPIUrl
+							td (url: string) => Promise&lt;void&gt;
+							td Sets the URL and immediately fetches data
+						tr
+							td refreshData
+							td (opts?: { disableCache? }) => Promise&lt;void&gt;
+							td Re-fetches data from source
+						tr
+							td setFilter
+							td (filter: IDataFilter | null) => void
+							td Updates the active filter and resets pagination
+						tr
+							td setSortList
+							td (sort: IDataSort[]) => void
+							td Updates the active sorting and resets pagination
+						tr
+							td create / update
+							td (item: any) => Promise&lt;void&gt;
+							td Performs API mutations (POST/PUT)
+						tr
+							td delete
+							td (items: any[]) => Promise&lt;void&gt;
+							td Performs API deletion (DELETE)
+		KPanel
+			template(#header) Expected Row Structure
+			p.api-description Each row returned by the API must be a plain object with a unique identifier field (default: #[code id]). The full dataset is fetched once and managed locally — filtering and sorting happen on the client.
+			CodeBlock(lang="typescript")
+				pre.
+					// Server response shape (fetched once at setAPIUrl)
+					{
+					    rowCount: 42,
+					    rows: [
+					        { id: 1, name: 'Alice', role: 'Admin' },
+					        { id: 2, name: 'Bob',   role: 'User'  }
+					    ]
+					}
+			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
+</template>
+
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
+<style lang="sass"></style>

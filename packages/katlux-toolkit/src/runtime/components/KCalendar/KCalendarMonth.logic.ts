@@ -51,7 +51,7 @@ export const KCalendarMonthDefaultProps = {
 	},
 }
 
-export function useUICalendarMonthLogic(props: KCalendarMonthProps, emit: KCalendarMonthEmits) {
+export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalendarMonthEmits) {
 	const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 	const weekdays = computed(() => {
 		const startIndex = days.findIndex(

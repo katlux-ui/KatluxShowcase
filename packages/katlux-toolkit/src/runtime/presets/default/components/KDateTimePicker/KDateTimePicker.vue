@@ -1,8 +1,18 @@
 <template lang="pug">
-.KDateTimePicker
-	KMaskTextbox(v-model="maskedModel" :key="maskedModel" :mask="format" :placeholder="format" @click="textboxClicked" showClear)
-	KDropdown(v-model:isOpen="calendarShow" fullWidth)
-		.datetime-picker-content
+.KDateTimePicker(ref="activatorRef" @click.stop="textboxClicked")
+	KMaskTextbox(
+		v-model="maskedModel" 
+		:key="maskedModel" 
+		:mask="format" 
+		:placeholder="placeholder || (format || 'MM-DD-YYYY HH:mm')" 
+		@click.stop="textboxClicked" 
+		:showClear="showClear" 
+		@clear="onClear"
+		:validation="validation"
+		:validationText="validationText"
+	)
+	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef" :teleportTo="teleportTo")
+		KGrid(direction="row" align="start" :noGap="false" wrap="nowrap").datetime-picker-grid
 			.calendar-section
 				KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
 			.time-section
@@ -10,7 +20,8 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, watch, ref } from 'vue'
+const activatorRef = ref<HTMLElement | null>(null)
 import type {
 	IMarkedDay,
 	IDefinedDay,
@@ -27,9 +38,15 @@ const props = defineProps<{
 	timeStep: number
 	calendarDefinedDays: IDefinedDay[]
 	calendarMarkedDays: IMarkedDay[]
+	showClear: boolean
 	textboxClicked: () => void
+	onClear?: () => void
 	dateSelected: (date: Date) => void
 	timeSelected: (time: string) => void
+	teleportTo?: string
+	placeholder?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{
@@ -55,26 +72,20 @@ const _time = computed({
 
 <style lang="scss" scoped>
 .KDateTimePicker {
-	.datetime-picker-content {
-		display: flex;
-		gap: 16px;
+	position: relative;
+	.datetime-picker-grid {
+		width: max-content;
 		padding: 8px;
 		
 		.calendar-section {
-			flex: 1;
 		}
 		
 		.time-section {
 			min-width: 120px;
-			display: flex;
-			flex-direction: column;
 			
 			:deep(.KHourSelect) {
-				display: flex;
-				flex-direction: column;
-				
 				.time-list {
-					max-height: 280px;
+					max-height: 310px;
 					overflow-y: auto;
 				}
 			}

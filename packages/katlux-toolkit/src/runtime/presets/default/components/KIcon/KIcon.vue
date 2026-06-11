@@ -1,19 +1,26 @@
 <template lang="pug">
-span.KIcon(:style="{ width: widthPx, height: heightPx }")
-	component(
-		v-if="iconComponent"
-		:is="iconComponent"
-		:style="{ transform: rotate ? `rotate(${rotate}deg)` : undefined }"
-	)
+span.KIcon(
+	v-if="iconComponent"
+	:style="iconStyle"
+	v-html="iconComponent"
+)
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
+
 const props = defineProps<{
 	widthPx?: string
 	heightPx?: string
-	iconComponent: any
+	iconComponent: string
 	rotate: number | string
 }>()
+
+const iconStyle = computed(() => ({
+	width: props.widthPx,
+	height: props.heightPx,
+	transform: props.rotate ? `rotate(${props.rotate}deg)` : undefined
+}))
 </script>
 
 <style lang="scss" scoped>
@@ -23,7 +30,9 @@ const props = defineProps<{
 	justify-content: center;
 	line-height: 0;
 	vertical-align: middle;
-	svg {
+	
+	:deep(svg) {
+		width: 100%;
 		height: 100%;
 	}
 }

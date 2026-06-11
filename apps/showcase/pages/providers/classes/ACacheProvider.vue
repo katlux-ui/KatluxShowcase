@@ -1,0 +1,64 @@
+<template lang="pug">
+h1 ACacheProvider Abstract Class
+p.api-description The foundational abstract system mapping caching functions universally shared by Client-Side and Server-Side instances.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Constructor Constraints
+					p 
+						| Inherited directly by singletons like 
+						NuxtLink(to="/providers/cache/client-side/cookie") Cookie Cache Provider
+						|  and strictly requires explicit override integration methods managing standard caching lifecycles automatically mapping lifetimes and `nuxtApp` environment bindings safely.
+	KTabItem(title="API Reference")
+				KGrid(direction="column")
+					KPanel
+						template(#header) Abstract Definition structure
+						p.api-description Implemented by Katlux Katlux providers locally. All methods accept an optional `nuxtApp` payload binding context.
+						table.api-table
+							thead
+								tr
+									th Method Signature
+							tbody
+								tr
+									td
+										pre
+											code
+												| abstract getKeyList(nuxtApp?: any): Array&lt;string&gt; | Promise&lt;Array&lt;string&gt;&gt;
+								tr
+									td
+										pre
+											code
+												| abstract get&lt;T&gt;(key: string, nuxtApp?: any): Promise&lt;T | null&gt;
+								tr
+									td
+										pre
+											code
+												| abstract set&lt;T&gt;(key: string, data: T, lifetime: number, nuxtApp?: any): Promise&lt;void&gt;
+								tr
+									td
+										pre
+											code
+												| abstract remove(key: string, nuxtApp?: any): Promise&lt;void&gt;
+								tr
+									td
+										pre
+											code
+												| abstract removeByPrefix(prefix: string, nuxtApp?: any): Promise&lt;void&gt;
+								tr
+									td
+										pre
+											code
+												| abstract getRemainingTime(key: string, nuxtApp?: any): Promise&lt;number | null&gt;
+								tr
+									td
+										pre
+											code
+												| abstract cleanupExpired(): Promise&lt;void&gt;
+</template>
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+<style lang="sass"></style>

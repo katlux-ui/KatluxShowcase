@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useUISliderLogic, KSliderDefaultProps, type KSliderProps } from './KSlider.logic'
+import { useKSliderLogic, KSliderDefaultProps, type KSliderProps } from './KSlider.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KSliderDefault from '../../presets/default/components/KSlider/KSlider.vue'
@@ -15,7 +15,7 @@ const {
 	isDisabled, 
 	currentValue, 
 	valuePercent 
-} = useUISliderLogic(props as KSliderProps, valueModel)
+} = useKSliderLogic(props as KSliderProps, valueModel)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KSlider', KSliderDefault)

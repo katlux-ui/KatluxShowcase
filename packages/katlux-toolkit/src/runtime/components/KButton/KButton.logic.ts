@@ -22,7 +22,7 @@ export interface KButtonEmits {
  * @param emit - Component emits
  * @returns Button logic and state
  */
-export function useUIButtonLogic(props: KButtonProps, emit: KButtonEmits) {
+export function useKButtonLogic(props: KButtonProps, emit: KButtonEmits) {
 	// Computed properties
 	const isLink = computed(() => !!props.href)
 	const isDisabled = computed(() => props.disabled || props.loading)

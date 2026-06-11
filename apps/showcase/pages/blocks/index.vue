@@ -1,83 +1,101 @@
 <template lang="pug">
 .blocks-landing
 	h1 Blocks
-	p Select a block category to view complete, ready-to-use compositions.
+	p.api-description Katlux Blocks are high-level, production-ready UI compositions that combine multiple Katlux components into complete, domain-specific features. Each block is distributed as its own optional package and registers globally in your Nuxt application — no manual imports required.
 
-	.category-grid
-		nuxt-link.category-card(to="/blocks/charts")
-			.card-icon 📈
-			.card-content
-				h3 Charts
-				p Line, Bar, Pie, Heatmap and Scatter components with advanced interactions.
-		nuxt-link.category-card(to="/blocks/ecommerce")
-			.card-icon 🛒
-			.card-content
-				h3 E-commerce
-				p Product lists, carts, filters and checkout flows.
+	KGrid(direction="column" gap="lg")
+		section
+			h2.section-title Description
+			KGrid(gap="lg")
+				KPanel
+					template(#header) 📈 Charts (#[code @katlux/block-charts])
+					p Interactive data visualization blocks powered by D3. Includes Line, Area, Bar, Pie, Scatter and Heatmap charts — all accepting an #[code ADataProvider] for live data feeds.
+				KPanel
+					template(#header) 🛒 E-Commerce (#[code @katlux/block-ecommerce])
+					p Ready-made storefront UI blocks including product lists, filters and cart flows. Designed to integrate directly with server-side data providers for real-time inventory.
+
+		KPanel
+			template(#header) Installation
+			p Install the block packages you need alongside the core toolkit:
+			CodeBlock(lang="bash")
+				pre.
+					# Charts block
+					npm install @katlux/toolkit @katlux/block-charts
+
+					# E-Commerce block
+					npm install @katlux/toolkit @katlux/block-ecommerce
+
+					# Or install both
+					npm install @katlux/toolkit @katlux/block-charts @katlux/block-ecommerce
+			p.api-description Block packages are Nuxt modules — register them in #[code nuxt.config.ts] to auto-install all components globally:
+			CodeBlock(lang="typescript")
+				pre.
+					// nuxt.config.ts
+					export default defineNuxtConfig({
+					    modules: [
+					        '@katlux/toolkit',
+					        '@katlux/block-charts',
+					        '@katlux/block-ecommerce'
+					    ]
+					})
+
+		KPanel
+			template(#header) Usage — Charts Block
+			p Once installed, chart components are available globally. Pair them with any #[code ADataProvider] for reactive data:
+			CodeBlock(lang="typescript")
+				pre.
+					import { CFlatClientDataProvider } from '@katlux/providers/data'
+
+					const provider = new CFlatClientDataProvider()
+					provider.setData([
+					    { month: 'Jan', revenue: 12000 },
+					    { month: 'Feb', revenue: 18500 },
+					    { month: 'Mar', revenue: 14200 }
+					])
+			CodeBlock(lang="vue")
+				pre(v-pre).
+					&lt;template lang="pug"&gt;
+					KLineChart(
+					    :dataProvider="provider"
+					    xField="month"
+					    yField="revenue"
+					)
+					&lt;/template&gt;
+
+		KPanel
+			template(#header) Usage — E-Commerce Block
+			p Product list blocks connect to your API via a server-side data provider for real-time pagination and filtering:
+			CodeBlock(lang="typescript")
+				pre.
+					import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
+
+					const provider = new CAPIFlatServerDataProvider({ pageSize: 24 })
+					await provider.setAPIUrl('/api/v1/products')
+			CodeBlock(lang="vue")
+				pre(v-pre).
+					&lt;template lang="pug"&gt;
+					KProductList(:dataProvider="provider")
+					&lt;/template&gt;
 </template>
 
 <script lang="ts" setup>
-// Landing page for blocks section
+// Blocks section landing page
 </script>
 
 <style lang="scss" scoped>
 .blocks-landing {
-	padding: 2rem;
-	max-width: 900px;
-	margin: 0 auto;
+	padding-bottom: var(--gap-lg, 2rem);
 
-	h1 { margin-bottom: 0.5rem; }
-	p { color: var(--text-color-secondary, #6c757d); margin-bottom: 2.5rem; }
-
-	.category-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-		gap: 2rem;
+	.section-title {
+		font-size: 1.25rem;
+		font-weight: 700;
+		margin-bottom: 1rem;
+		color: var(--font-color-heading, #111827);
 	}
 
-	.category-card {
-		display: flex;
-		gap: 1.5rem;
-		background: var(--bg-color-elevated, #fff);
-		border: 1px solid var(--border-color-light, #e5e7eb);
-		border-radius: 16px;
-		padding: 2rem;
-		text-decoration: none;
-		color: inherit;
-		transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-
-		&:hover {
-			transform: translateY(-4px);
-			border-color: var(--color-primary-light, #a5b4fc);
-			box-shadow: 0 12px 32px rgba(99, 102, 241, 0.08);
-
-			.card-icon {
-				background: var(--color-primary-light, #e0e7ff);
-				transform: scale(1.1);
-			}
-		}
-
-		.card-icon {
-			font-size: 2.5rem;
-			width: 72px;
-			height: 72px;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			background: var(--bg-color-hover, #f3f4f6);
-			border-radius: 14px;
-			transition: all 0.3s ease;
-		}
-
-		.card-content {
-			display: flex;
-			flex-direction: column;
-			justify-content: center;
-			gap: 0.5rem;
-
-			h3 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-color-primary, #111827); }
-			p { margin: 0; font-size: 0.95rem; line-height: 1.5; color: var(--text-secondary, #4b5563); }
-		}
+	p {
+		margin-bottom: 1rem;
+		line-height: 1.6;
 	}
 }
 </style>

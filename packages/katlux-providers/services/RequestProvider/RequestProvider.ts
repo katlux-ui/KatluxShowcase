@@ -1,6 +1,7 @@
 import { ECacheStrategy, type IRequestOptions } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
+import { $fetch } from 'ofetch'
 
 interface IQueuedRequest {
 	url: string
@@ -121,9 +122,14 @@ export class RequestProvider {
 		let serverHeaders = {}
 
 		if (nuxtApp && import.meta.server) {
-			const req = (nuxtApp as any).node?.req || (nuxtApp as any).ssrContext?.event?.node?.req
-			if (req?.headers?.cookie) {
-				serverHeaders = { cookie: req.headers.cookie }
+			// Use h3's getRequestHeader — works on Node, Cloudflare Workers, Bun, Deno
+			const event = (nuxtApp as any).ssrContext?.event
+			if (event) {
+				const { getRequestHeader } = await import('h3')
+				const cookieHeader = getRequestHeader(event, 'cookie')
+				if (cookieHeader) {
+					serverHeaders = { cookie: cookieHeader }
+				}
 			}
 		}
 
@@ -154,7 +160,7 @@ export class RequestProvider {
 		}
 
 		// $fetch is universal in Nuxt 3
-		const responseData = await ($fetch as any)(url, fetchOptions) as T
+		const responseData = await $fetch<T>(url, fetchOptions)
 
 		// 3. Save to Cache (Only for GET requests)
 		if (provider && cacheLifetime && responseData && isGetRequest) {

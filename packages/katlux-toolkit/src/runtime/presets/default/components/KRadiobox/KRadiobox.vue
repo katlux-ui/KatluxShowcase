@@ -1,10 +1,12 @@
 <template lang="pug">
-label.KRadiobox
-	input(type="radio" v-model="model" :disabled="disabled" :value="value")
-	.icon-container
-		KIcon.icon(iconname="check")
-	span
-		slot
+.KRadiobox-wrapper
+	label.KRadiobox
+		input(type="radio" v-model="model" :disabled="disabled" :value="value")
+		.icon-container(:class="validation ? `is-${validation}` : ''")
+			KIcon.icon(iconname="check")
+		span
+			slot
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
@@ -13,6 +15,8 @@ defineProps<{
 	label?: string
 	value?: string
 	disabled?: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const model = defineModel()

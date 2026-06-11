@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { KTreePickerDefaultProps, type KTreePickerProps, useUITreePickerLogic } from './KTreePicker.logic'
+import { KTreePickerDefaultProps, type KTreePickerProps, useKTreePickerLogic } from './KTreePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTreePicker.vue'
 
 const props = defineProps(KTreePickerDefaultProps)
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: any): void
 	(e: 'change', value: any): void
+	(e: 'update:isOptionsOpen', value: boolean): void
 }>()
 
 // Use the logic composable
@@ -22,7 +23,11 @@ const {
 	closeDropdown,
 	filteredOptions, 
 	loading
-} = useUITreePickerLogic(props as KTreePickerProps, emit)
+} = useKTreePickerLogic(props as KTreePickerProps, emit)
+
+watch(isOptionsOpen, (newVal) => {
+	emit('update:isOptionsOpen', newVal)
+})
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KTreePicker', KTreePickerDefault)
@@ -42,6 +47,7 @@ const templateProps = computed(() => ({
 	labelField: props.labelField,
 	placeholder: props.placeholder,
 	searchbox: props.searchbox, 
+	searchPlaceholder: props.searchPlaceholder,
 	searchtext: searchtext.value,
 	multiSelect: props.multiSelect,
 	filteredOptions: filteredOptions.value,
@@ -51,7 +57,11 @@ const templateProps = computed(() => ({
 	selectItem,
 	isSelected,
 	loading: loading.value || props.loading,
-	closeOnSelect: props.closeOnSelect
+	closeOnSelect: props.closeOnSelect,
+	valueField: props.valueField || props.idKey,
+	validation: props.validation,
+	validationText: props.validationText,
+	fullWidth: props.fullWidth,
 }))
 
 function onUpdateModelValue(val: any) {
@@ -65,6 +75,10 @@ function onChange(val: any) {
 function updateSearchText(val: string) {
 	searchtext.value = val
 }
+
+function updateIsOptionsOpen(val: boolean) {
+	isOptionsOpen.value = val
+}
 </script>
 
 <template lang="pug">
@@ -74,6 +88,7 @@ component(
 	@update:modelValue="onUpdateModelValue"
 	@change="onChange"
 	@update:searchtext="updateSearchText"
+	@update:isOptionsOpen="updateIsOptionsOpen"
 )
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")

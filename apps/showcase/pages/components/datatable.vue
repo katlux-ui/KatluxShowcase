@@ -1,42 +1,166 @@
 <template lang="pug">
-KGrid(:flex-child="true")
-	KGrid(align="center")
-		KTextbox(v-model="name" placeholder="Name search..." showClear)
-		KTextbox(v-model="email" placeholder="Email search..." showClear)
-		KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
-		span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
-	KPanel
-		template(#header)
-			h3 Datatable with client side data provider and name&email filter
-		KDatatable(
-			:dataProvider="clientSideDataProvider"
-			:visibleFields="visibleFields"
-			:rowActions="rowActions"
-			:bulkActions="bulkActions"
-		)
-	KPanel
-		template(#header)
-			h3 Datatable with server side data provider without bulkActions nor rowActions
-		KDatatable(
-			:dataProvider="serverSideDataProvider"
-			:visibleFields="visibleFields"
-		)
-	KPanel
-		template(#header)
-			h3 Datatable with Custom Cell Slots
-		p.description You can customize individual cells using named slots: #[code #cell-fieldName]
-		KDatatable(
-			:dataProvider="clientSideDataProvider"
-			:visibleFields="visibleFields"
-		)
-			template(#cell-id="{ value }")
-				span.id-cell \#{{ value }}
-			template(#cell-name="{ value }")
-				.name-cell
-					KIcon(iconname="user" :width="16" :height="16")
-					strong {{ value }}
-			template(#cell-email="{ value, row }")
-				a.email-link(:href="`mailto:${value}`") {{ value }}
+h1 Datatable
+p.api-description Use the KDatatable component to display tabulated data from a DataProvider, with support for filtering, sorting, bulk actions, and row actions.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer(title="Datatable with client side data provider and name&email filter")
+			template(#showcase)
+				KGrid(direction="column")
+					KGrid(align="center")
+						KTextbox(v-model="name" placeholder="Name search..." showClear)
+						KTextbox(v-model="email" placeholder="Email search..." showClear)
+						KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+						span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
+					KDatatable(
+						:dataProvider="clientSideDataProvider"
+						:visibleFields="visibleFields"
+						:rowActions="rowActions"
+						:bulkActions="bulkActions"
+					)
+			template(#code)
+				CodeBlock
+					pre.
+						const provider = new CAPIFlatClientDataProvider({
+						  pageSize: 10,
+						  cacheStrategy: ECacheStrategy.Session
+						})
+						provider.setAPIUrl('/api/exampleDataList')
+
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email']"
+						  :rowActions="rowActions"
+						  :bulkActions="bulkActions"
+						)
+
+		ShowcaseViewer(title="Datatable with server side data provider without bulkActions nor rowActions")
+			template(#showcase)
+				KDatatable(
+					:dataProvider="serverSideDataProvider"
+					:visibleFields="visibleFields"
+				)
+			template(#code)
+				CodeBlock
+					pre.
+						const provider = new CAPIFlatServerDataProvider({
+						  pageSize: 10,
+						  cacheStrategy: ECacheStrategy.IndexedDB
+						})
+						provider.setAPIUrl('/api/exampleDataList')
+
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email']"
+						)
+
+		ShowcaseViewer(title="Datatable with Custom Cell Slots")
+			template(#showcase)
+				p.description You can customize individual cells using named slots: #[code #cell-fieldName]
+				KDatatable(
+					:dataProvider="clientSideDataProvider"
+					:visibleFields="visibleFields"
+				)
+					template(#cell-id="{ value }")
+						span.id-cell \#{{ value }}
+					template(#cell-name="{ value }")
+						.name-cell
+							KIcon(iconname="user" :width="16" :height="16")
+							strong {{ value }}
+					template(#cell-email="{ value, row }")
+						a.email-link(:href="`mailto:${value}`") {{ value }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email']"
+						)
+						  template(#cell-id="{ value }")
+						    span.id-cell \#{{ value }}
+
+						  template(#cell-name="{ value }")
+						    .name-cell
+						      KIcon(iconname="user" :width="16" :height="16")
+						      strong {{ value }}
+
+						  template(#cell-email="{ value, row }")
+						    a.email-link(:href="`mailto:${value}`") {{ value }}
+
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KDatatable component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td dataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
+							td -
+							td Required. The data provider instance to fetch tabulated data
+						tr
+							td visibleFields
+							td Array&lt;string&gt; | null
+							td null
+							td Array of field keys to display as columns (e.g. ['id', 'name'])
+						tr
+							td columnHeaders
+							td Record&lt;string, string&gt;
+							td {}
+							td Maps field keys to human-readable labels for the header row
+						tr
+							td columnWidths
+							td Record&lt;string, string&gt;
+							td {}
+							td Maps field keys to CSS widths (e.g. { name: '200px' })
+						tr
+							td rowActions
+							td Array&lt;IKDatatableAction&gt;
+							td []
+							td Array of action definitions { label, action(row) } for each row
+						tr
+							td bulkActions
+							td Array&lt;IKDatatableAction&gt;
+							td []
+							td Array of bulk action definitions { label, action(selectedRows, selectAll) }
+			KPanel
+				template(#header) Slots
+				p.api-description Customize the look and feel of headers and cells.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td cell-[fieldName]
+							td Custom render slot for a specific column field (Props: row, field, value)
+						tr
+							td header-[fieldName]
+							td Custom render slot for a specific column header (Props: field)
+			KPanel
+				template(#header) Events
+				p.api-description Listen to component state changes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td @update:selectedRows
+							td Triggered when the selection of rows changes (Array&lt;any&gt;)
+						tr
+							td @update:selectAll
+							td Triggered when the "Select All" state changes (boolean)
 </template>
 
 <script lang="ts" setup>
@@ -48,9 +172,7 @@ KGrid(:flex-child="true")
 		IDataSort,
 	} from '@katlux/providers'
 	import {EDataFilterOperator} from '@katlux/providers'
-	import {} from '@katlux/providers'
 	import { ECacheStrategy } from '@katlux/providers'
-	import { CacheProviderFactory } from '@katlux/providers'
 
 	const name = ref('')
 	const email = ref('')

@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, computed } from 'vue'
+import { ref, watch, onMounted, computed, type PropType } from 'vue'
 
 export interface KHourPickerProps {
 	step?: number
@@ -8,6 +8,10 @@ export interface KHourPickerProps {
 	modelValue?: string
 	placeholder?: string
 	disabled?: boolean
+	isOpen?: boolean
+	showClear?: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export const KHourPickerDefaultProps = {
@@ -39,13 +43,30 @@ export const KHourPickerDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
+	isOpen: {
+		type: Boolean,
+		default: false,
+	},
+	showClear: {
+		type: Boolean,
+		default: false,
+	},
+	validation: {
+		type: String as PropType<KHourPickerProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }
 
-export function useUIHourPickerLogic(props: KHourPickerProps, emit: (event: string, ...args: any[]) => void) {
-	const isOpen = ref(false)
-	const inputValue = ref(props.modelValue || '')
+export function useKHourPickerLogic(props: KHourPickerProps) {
+	const isOpen = ref(props.isOpen || false)
+	const maskedModel = ref(props.modelValue || '')
 
-	const toggleDropdown = () => {
+	const textboxClicked = () => {
 		if (props.disabled) return
 		isOpen.value = !isOpen.value
 	}
@@ -55,20 +76,31 @@ export function useUIHourPickerLogic(props: KHourPickerProps, emit: (event: stri
 	}
 
 	const onTimeSelect = (time: string) => {
-		inputValue.value = time
-		emit('update:modelValue', time)
+		maskedModel.value = time
 		closeDropdown()
 	}
 
+	const clear = () => {
+		maskedModel.value = ''
+		closeDropdown()
+	}
+
+	// Watch for external changes to modelValue prop
 	watch(() => props.modelValue, (val) => {
-		inputValue.value = val || ''
+		maskedModel.value = val || ''
+	})
+
+	// Watch for external changes to isOpen prop
+	watch(() => props.isOpen, (val) => {
+		isOpen.value = !!val
 	})
 
 	return {
 		isOpen,
-		inputValue,
-		toggleDropdown,
+		maskedModel,
+		textboxClicked,
 		closeDropdown,
 		onTimeSelect,
+		clear,
 	}
 }

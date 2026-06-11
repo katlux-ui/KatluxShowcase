@@ -1,12 +1,10 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-import svgLoader from 'vite-svg-loader'
 import { fileURLToPath } from 'node:url'
-
+import { resolve } from 'node:path'
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
 	components: [
-
 		{
 			path: '~/templates',
 			pathPrefix: false,
@@ -19,13 +17,15 @@ export default defineNuxtConfig({
 			global: true
 		},
 	],
-
+	devServer: {
+		host: '0.0.0.0'
+	},
 	devtools: { enabled: true },
 	modules: [
 		'@katlux/toolkit',
 		'@katlux/preset-modern',
-		'@katlux/ecommerce-blocks',
-		'@katlux/charts',
+		'@katlux/block-ecommerce',
+		'@katlux/block-charts',
 		'@nuxt/eslint',
 		'@nuxt/fonts',
 		'@nuxt/icon',
@@ -41,14 +41,15 @@ export default defineNuxtConfig({
 		transpile: ['@katlux/providers']
 	},
 	vite: {
-		plugins: [svgLoader()]
+		plugins: []
 	},
 	// Top-level alias is respected by both Vite (client) and Nitro (server)
 	alias: process.env.NODE_ENV === 'production' ? {} : {
+		'@katlux/providers/nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.ts', import.meta.url)),
 		'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url)),
 		'@katlux/toolkit/utils/PresetResolver': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils/PresetResolver.ts', import.meta.url)),
-		'@katlux/toolkit/composables/useFilterLogic.js': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useFilterLogic.ts', import.meta.url)),
-		'@katlux/toolkit/composables/useSortLogic.js': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useSortLogic.ts', import.meta.url)),
+		'@katlux/toolkit/composables/useFilterLogic': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useFilterLogic.ts', import.meta.url)),
+		'@katlux/toolkit/composables/useSortLogic': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useSortLogic.ts', import.meta.url)),
 		'@katlux/toolkit/components': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/components', import.meta.url)),
 		'@katlux/toolkit/composables': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables', import.meta.url)),
 		'@katlux/toolkit/utils': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils', import.meta.url)),
@@ -56,8 +57,27 @@ export default defineNuxtConfig({
 	nitro: {
 		compressPublicAssets: {
 			gzip: true,
-			brotli: true, // Also enable Brotli for even better compression
+			brotli: true,
 		},
+		// Alias nuxtAppCompat to its server stub in the Nitro (server) bundle.
+		// This prevents the '#app' static import in nuxtAppCompat.ts from
+		// reaching the server build. The client Vite build uses the real file.
+		alias: {
+			'@katlux/providers/nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
+		},
+		watchOptions: {
+			ignored: [
+				'**/node_modules/**',
+				'**/.nuxt/**',
+				'**/.output/**',
+				'**/dist/**',
+				'**/.git/**',
+				'**/tmp/**',
+				'**/.firebase/**'
+			],
+			usePolling: true,
+			interval: 1000
+		}
 	},
 	runtimeConfig: {
 		public: {
@@ -67,4 +87,19 @@ export default defineNuxtConfig({
 			},
 		},
 	},
+	watchers: {
+		chokidar: {
+			ignored: [
+				'**/node_modules/**',
+				'**/.nuxt/**',
+				'**/.output/**',
+				'**/dist/**',
+				'**/.git/**',
+				'**/tmp/**',
+				'**/.firebase/**'
+			],
+			usePolling: true,
+			interval: 1000
+		}
+	}
 })

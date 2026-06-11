@@ -4,6 +4,8 @@ export interface KTextareaProps {
 	modelValue: string
 	placeholder?: string
 	rows?: number
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }
 
 export interface KTextareaEmits {
@@ -13,7 +15,7 @@ export interface KTextareaEmits {
 /**
  * KTextarea Logic Composable
  */
-export function useUITextareaLogic(props: KTextareaProps, emit: KTextareaEmits) {
+export function useKTextareaLogic(props: KTextareaProps, emit: KTextareaEmits) {
 	const text = computed({
 		get: () => props.modelValue,
 		set: (value) => emit('update:modelValue', value),
@@ -40,4 +42,13 @@ export const KTextareaDefaultProps = {
 		type: Number,
 		default: 4,
 	},
+	validation: {
+		type: String as import('vue').PropType<KTextareaProps['validation']>,
+		default: null,
+		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
+	},
+	validationText: {
+		type: String,
+		default: ''
+	}
 }

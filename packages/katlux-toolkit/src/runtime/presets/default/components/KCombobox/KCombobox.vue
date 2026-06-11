@@ -1,18 +1,22 @@
 <template lang="pug">
-.KCombobox(v-click-outside="closeDropdown" :class="{ disabled: disabled, open: isOptionsOpen }")
-	KGrid(@click.stop="toggleDropdown"  align="center" justify="space-between").KCombobox__selected-content-container
-		KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
-			.KCombobox__selected-content-item(
-				v-if="getSelectedContent().length>0"
-				v-for="(item, index) in getSelectedContent()"
-				:key="item.value || item.id || index"
-			) {{ item[labelField] }}
-			.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
-		KIcon(iconname="chevron" width="12" height="12").chevron
-	KDropdown(:isOpen="isOptionsOpen" fullWidth).KCombobox__options
-		slot
+.KCombobox-wrapper
+	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
+		KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
+			KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
+				.KCombobox__selected-content-item(
+					v-if="getSelectedContent().length>0"
+					v-for="(item, index) in getSelectedContent()"
+					:key="item.value || item.id || index"
+				) {{ item[labelField] }}
+				.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
+			KIcon(iconname="chevron" width="20" height="20").chevron
+		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo").KCombobox__options
+			template(v-if="slots.default")
+				slot(name="default")
 			KComboboxList(
+				v-else
 				:searchbox="searchbox"
+				:searchPlaceholder="searchPlaceholder"
 				v-model:searchtext="searchtextModel"
 				:loading="loading"
 				:filteredOptions="filteredOptions"
@@ -20,9 +24,13 @@
 				:selectItem="selectItem"
 				:isSelected="isSelected"
 			)
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
+import { computed, ref, useSlots } from 'vue'
+const activatorRef = ref<HTMLElement | null>(null)
+const slots = useSlots()
 import KComboboxList from './KComboboxList.vue'
 import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
 
@@ -32,6 +40,7 @@ const props = defineProps<{
 	labelField: string
 	placeholder: string
 	searchbox: boolean
+	searchPlaceholder: string
 	searchtext: string
 	filteredOptions: any[]
 	getSelectedContent: () => any[]
@@ -40,22 +49,31 @@ const props = defineProps<{
 	selectItem: (option: ComboboxItem) => void
 	isSelected: (option: ComboboxItem) => boolean
 	loading: boolean
+	teleportTo?: string
+	fullWidth: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{
 	(e: 'update:searchtext', value: string): void
+	(e: 'update:isOptionsOpen', value: boolean): void
 }>()
 
 const searchtextModel = computed({
 	get: () => props.searchtext,
 	set: (value) => emit('update:searchtext', value)
 })
+
+const isOptionsOpenModel = computed({
+	get: () => props.isOptionsOpen,
+	set: (value) => emit('update:isOptionsOpen', value)
+})
 </script>
 
 <style lang="scss" scoped>
 .KCombobox {
 	box-sizing: border-box;
-	width: 200px;
 	border: var(--input-border);
 	border-radius: var(--input-border-radius);
 	padding: 0px var(--component-gap);
@@ -72,6 +90,8 @@ const searchtextModel = computed({
 	.chevron {
 		transform: rotate(90deg);
 		transition: transform 0.3s ease-in-out;
+		flex-shrink: 0;
+		min-width: 20px;
 	}
 	&.open {
 		.chevron {

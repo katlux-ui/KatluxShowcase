@@ -1,22 +1,25 @@
 <template lang="pug">
-.KHourPicker
-	KTextbox(
-		:modelValue="modelValue"
+.KHourPicker(ref="activatorRef")
+	KMaskTextbox(
+		v-model:maskedValue="maskedModel"
+		:mask="format"
 		:placeholder="placeholder"
-		:disabled="disabled"
-		readonly
-		@click="toggleDropdown"
+		:showClear="showClear"
+		@click.stop="textboxClicked"
+		@clear="clear"
+		:validation="validation"
+		:validationText="validationText"
 	)
 		template(#append)
-			KIcon(iconname="clock" clickable @click="toggleDropdown")
+			KIcon(iconname="clock" clickable @click.stop="textboxClicked")
 
 	KDropdown(
 		:isOpen="isOpen" 
 		@update:isOpen="$emit('update:isOpen', $event)" 
-		fullWidth
+		:anchorEl="activatorRef"
 	)
 		KHourSelect(
-			:modelValue="modelValue"
+			:modelValue="maskedModel"
 			:step="step"
 			:format="format"
 			:startHour="startHour"
@@ -26,10 +29,13 @@
 </template>
 
 <script lang="ts" setup>
+import { ref, computed } from 'vue'
+const activatorRef = ref<HTMLElement | null>(null)
 import KHourSelect from '../../../../components/KHourSelect/KHourSelect.global.vue'
+import KMaskTextbox from '../../../../components/KMaskTextbox/KMaskTextbox.global.vue'
 
-defineProps<{
-	modelValue: string
+const props = defineProps<{
+	maskedModel: string
 	isOpen: boolean
 	step: number
 	format: string
@@ -37,14 +43,24 @@ defineProps<{
 	endHour?: string
 	placeholder: string
 	disabled: boolean
-	toggleDropdown: () => void
+	showClear: boolean
+	textboxClicked: () => void
 	closeDropdown: () => void
 	onTimeSelect: (time: string) => void
+	clear: () => void
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
 	(e: 'update:isOpen', value: boolean): void
+	(e: 'update:maskedModel', value: string): void
 }>()
+
+const maskedModel = computed({
+	get: () => props.maskedModel,
+	set: (value) => emit('update:maskedModel', value)
+})
 </script>
 
 <style lang="scss" scoped>

@@ -1,0 +1,145 @@
+<template lang="pug">
+h1 Tree ClientSide DataProvider
+p.api-description The CTreeClientDataProvider manages hierarchical data on the client side, providing reactivity and basic CRUD abstractions for nested node structures.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Tree ClientSide DataProvider Details
+					p ClientSide Tree DataProviders manage a local array of hierarchical items, supporting nested formatting and node tracking.
+					p 
+						b Dependent Providers: 
+						| Inherited by 
+						NuxtLink(to="/providers/data/tree-api-client-side") Tree API ClientSide DataProvider
+			template(#code)
+				CodeBlock
+					pre.
+						import { CTreeClientDataProvider } from '@katlux/providers/data'
+						import { RequestProvider } from '@katlux/providers/request'
+
+						const requestProvider = new RequestProvider()
+						const provider = new CTreeClientDataProvider()
+
+						// Manual Data Fetching Integration
+						async function loadTreeData() {
+						    provider.loading.value = true
+						    try {
+						        // RequestProvider handles caching and deduping automatically
+						        const result = await requestProvider.registerRequest('/api/taxonomy')
+						        // Expected HTTP JSON response format arriving: Array of node objects
+						        // Example: [{ id: 1, name: 'Root', parentId: null }, { id: 2, name: 'Leaf', parentId: 1 }]
+						        provider.setData(result)
+						    } finally {
+						        provider.loading.value = false
+						    }
+						}
+
+						await loadTreeData()
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				p.api-description Configuration for local hierarchical data management.
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td idKey
+							td string
+							td 'id'
+							td The unique identifier field for each node
+						tr
+							td parentKey
+							td string
+							td 'parentId'
+							td The field used to establish parent-child relationships
+						tr
+							td expandedByDefault
+							td boolean
+							td false
+							td Whether to show all nodes as expanded on initial load
+						tr
+							td paginateBy
+							td 'all' | 'root'
+							td 'all'
+							td Determines if pageSize limits total visible nodes or just top-level roots
+						tr
+							td pageSize
+							td number
+							td 10
+							td Number of visible nodes (or roots) to display per page
+						tr
+							td currentPage
+							td number
+							td 1
+							td Initial page index
+						tr
+							td SSR
+							td boolean
+							td false
+							td Controls useAsyncData integration
+			KPanel
+				template(#header) Methods & Reactive Properties
+				p.api-description Control methods for local hierarchy and state.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Description
+					tbody
+						tr
+							td expandedNodes
+							td Ref&lt;Set&gt;
+							td Reactive set containing the IDs of expanded nodes
+						tr
+							td toggleNode
+							td (id: string | number) => void
+							td Expands or collapses a specific node locally
+						tr
+							td expandAll / collapseAll
+							td () => void
+							td Bulk controls for all parent nodes in the local dataset
+						tr
+							td rowCount
+							td Ref&lt;number&gt;
+							td Total visible nodes (after filtering and expansion rules)
+						tr
+							td pageData
+							td Ref&lt;any[]&gt;
+							td Currently visible slice of the hierarchy for the active page
+						tr
+							td setData
+							td (data: any[]) => void
+							td Sets the source data and triggers hierarchical rebuilding
+						tr
+							td getNode / getChildren
+							td (id: string | number) => ITreeNode
+							td Helper methods to traverse the processed hierarchy
+			KPanel
+				template(#header) Expected Row Structure
+				p.api-description Each row passed to #[code setData()] must be a plain, flat object. The provider builds the tree hierarchy locally from #[code id] and #[code parentId] fields. Root nodes must have #[code null] (or an absent value) for their parent field.
+				CodeBlock(lang="typescript")
+					pre.
+						// Load a flat array — the tree is built automatically
+						provider.setData([
+						    { id: 1, parentId: null, name: 'Root Category' },
+						    { id: 2, parentId: 1,    name: 'Sub Category A' },
+						    { id: 3, parentId: 1,    name: 'Sub Category B' },
+						    { id: 4, parentId: 2,    name: 'Leaf Node' }
+						])
+				p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
+</template>
+
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
+<style lang="sass"></style>

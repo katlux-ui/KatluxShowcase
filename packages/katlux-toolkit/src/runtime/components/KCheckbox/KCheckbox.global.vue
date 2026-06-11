@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useUICheckboxLogic, KCheckboxDefaultProps, type KCheckboxProps } from './KCheckbox.logic'
+import { useKCheckboxLogic, KCheckboxDefaultProps, type KCheckboxProps } from './KCheckbox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KCheckboxDefault from '../../presets/default/components/KCheckbox/KCheckbox.vue'
@@ -8,7 +8,7 @@ const props = defineProps(KCheckboxDefaultProps)
 const model = defineModel()
 
 // Use the logic composable
-const { isDisabled, checkboxValue } = useUICheckboxLogic(props as KCheckboxProps, model)
+const { isDisabled, checkboxValue } = useKCheckboxLogic(props as KCheckboxProps, model)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KCheckbox', KCheckboxDefault)
@@ -18,6 +18,9 @@ const templateProps = computed(() => ({
 	model: model.value,
 	checkboxValue: checkboxValue.value,
 	isDisabled: isDisabled.value,
+	validation: props.validation,
+	validationText: props.validationText,
+	label: props.label,
 }))
 </script>
 

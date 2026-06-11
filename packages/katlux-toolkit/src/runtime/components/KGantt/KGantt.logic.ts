@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 import type { ITreeViewColumn, IRowAction } from '../KTreeView/KTreeView.logic'
 
 /**
@@ -49,7 +49,7 @@ export interface KGanttProps {
 	dataProvider: any
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
-	bulkActions?: IUIDatatableAction[]
+	bulkActions?: IKDatatableAction[]
 	rowActions?: IRowAction[]
 
 	// Date range for the visible timeline. If not provided, defaults to ±15/+45 days
@@ -151,7 +151,7 @@ export const KGanttDefaultProps = {
 	}
 }
 
-export function useUIGanttLogic(props: KGanttProps) {
+export function useKGanttLogic(props: KGanttProps) {
 	const globalDateRange = computed(() => {
 		const now = Date.now()
 		const msInDay = 24 * 60 * 60 * 1000

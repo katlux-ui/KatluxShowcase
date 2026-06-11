@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import { useUIDatatableLogic, KDatatableDefaultProps, type KDatatableProps } from './KDatatable.logic'
+import { useKDatatableLogic, KDatatableDefaultProps, type KDatatableProps } from './KDatatable.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import DatatableDefault from '../../presets/default/components/KDatatable/KDatatable.vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 interface Props {
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
-	rowActions?: Array<IUIDatatableAction>
-	bulkActions?: Array<IUIDatatableAction>
+	rowActions?: Array<IKDatatableAction>
+	bulkActions?: Array<IKDatatableAction>
 	cellSlots?: Record<string, any>
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>
@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<Props>(), {
 	columnWidths: undefined
 })
 
-const { selectedRows, selectAll } = useUIDatatableLogic(props as KDatatableProps)
+const { selectedRows, selectAll } = useKDatatableLogic(props as KDatatableProps)
 
 const presetComponent = usePresetComponent('KDatatable', DatatableDefault)
 

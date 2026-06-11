@@ -1,7 +1,8 @@
 <template lang="pug">
 KCombobox(
+	:dataProvider="dataProvider"
 	:disabled="disabled"
-	:isOptionsOpen="isOptionsOpen"
+	v-model:isOptionsOpen="isOptionsOpenModel"
 	:labelField="labelField"
 	:placeholder="placeholder"
 	:searchbox="searchbox"
@@ -13,28 +14,30 @@ KCombobox(
 	:selectItem="selectItem"
 	:isSelected="isSelected"
 	:loading="loading"
+	:fullWidth="fullWidth"
+	:validation="validation"
+	:validationText="validationText"
 )
-	template(#default)
-		.KTreePicker__tree-container
-			.KTreePicker__search(v-if="searchbox" style="margin-bottom: 10px")
-				KTextbox(
-					v-model="searchtextModel"
-					placeholder="Search..."
-					showClear
-				)
-			KTree(
-				:dataProvider="dataProvider"
-				:idKey="idKey"
-				:parentKey="parentKey"
-				:labelField="labelField"
-				:iconField="iconField"
-				:loading="loading"
-				:multiSelect="multiSelect"
-				:isNodeSelected="isSelected"
-				:searchtext="searchtext"
-				:selectable="true"
-				@select="onTreeSelect"
+	.KTreePicker__tree-container
+		.KTreePicker__search(v-if="searchbox")
+			KTextbox(
+				v-model="searchtextModel"
+				:placeholder="searchPlaceholder"
+				showClear
 			)
+		KTree(
+			:dataProvider="dataProvider"
+			:idKey="idKey"
+			:parentKey="parentKey"
+			:labelField="labelField"
+			:iconField="iconField"
+			:loading="loading"
+			:multiSelect="multiSelect"
+			:isNodeSelected="isSelected"
+			:searchtext="searchtext"
+			:selectable="true"
+			@select="onTreeSelect"
+		)
 </template>
 
 <script lang="ts" setup>
@@ -53,6 +56,7 @@ const props = defineProps<{
 	labelField: string
 	placeholder: string
 	searchbox: boolean
+	searchPlaceholder: string
 	multiSelect: boolean
 	searchtext: string
 	filteredOptions: any[]
@@ -63,15 +67,24 @@ const props = defineProps<{
 	isSelected: (option: any) => boolean
 	loading: boolean
 	closeOnSelect: boolean
+	fullWidth: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{
 	(e: 'update:searchtext', value: string): void
+	(e: 'update:isOptionsOpen', value: boolean): void
 }>()
 
 const searchtextModel = computed({
 	get: () => props.searchtext,
 	set: (value) => emit('update:searchtext', value)
+})
+
+const isOptionsOpenModel = computed({
+	get: () => props.isOptionsOpen,
+	set: (value) => emit('update:isOptionsOpen', value)
 })
 
 function onTreeSelect(node: any) {

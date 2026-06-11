@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IUIDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 import KBulkActions from '../KBulkActions/KBulkActions.vue'
 import KPagination from '../KPagination/KPagination.vue'
 import KLoader from '../../../../components/KLoader/KLoader.global.vue'
@@ -28,8 +28,8 @@ import KLoader from '../../../../components/KLoader/KLoader.global.vue'
 const props = defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
-	rowActions: Array<IUIDatatableAction>
-	bulkActions: Array<IUIDatatableAction>
+	rowActions: Array<IKDatatableAction>
+	bulkActions: Array<IKDatatableAction>
 	selectedRows: any[]
 	selectAll: boolean
 	loading?: boolean

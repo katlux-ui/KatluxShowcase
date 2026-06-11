@@ -1,16 +1,144 @@
 <template lang="pug">
-	KPanel
-		preset(#header) KDatePicker
-		KDatePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+h1 DatePicker
+p.api-description Use the KDatePicker component to allow users to navigate through a calendar and select a specific date.
 
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer(title="Basic DatePicker")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					KGrid(align="center" gap="1rem")
+						KDatePicker(v-model="_date" v-model:isOpen="_isCalendarOpen" showClear :calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+						KButton(@click="_isCalendarOpen = true") Open via Prop
+					p Selected Date: {{ _date }}
+					p Calendar Open: {{ _isCalendarOpen }}
+
+		ShowcaseViewer(title="Validation States")
+			template(#showcase)
+				KGrid(direction="column")
+					.showcase-validation-controls
+						.control-field.state-selector
+							label State
+							KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+						.control-field.message-input
+							label message
+							KTextbox(v-model="validText" placeholder="Enter validation message")
+					KDatePicker(v-model="validDate" :validation="validState" :validationText="validText" placeholder="Validation feedback on date picker")
+		
+		ShowcaseViewer(title="Alignment")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					p Use the #[code align] prop to control the calendar dropdown alignment. This is particularly useful when the picker is placed near the edge of the screen.
+					KGrid(direction="row" justify="space-between")
+						KGrid(direction="column" gap="0.5rem")
+							span Left Aligned (Default)
+							KDatePicker(v-model="alignLeftDate" align="left")
+						KGrid(direction="column" gap="0.5rem")
+							span Right Aligned
+							KDatePicker(v-model="alignRightDate" align="right")
+			template(#code)
+				CodeBlock
+					pre.
+						KDatePicker(v-model="date" v-model:isOpen="isOpen" :calendarDefinedDays="definedDays" format="MM-DD-YYYY")
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+					KPanel
+						template(#header) Attributes
+						p.api-description Configure the KDatePicker component using these attributes.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Type
+									th Default
+									th Description
+							tbody
+								tr
+									td format
+									td string
+									td 'MM-DD-YYYY'
+									td The date format string used for display and masking
+								tr
+									td v-model
+									td Date | string
+									td undefined
+									td Primary date binding (recommended)
+								tr
+									td v-model:day
+									td Date | string
+									td undefined
+									td Alternative date binding
+								tr
+									td v-model:isOpen
+									td boolean
+									td false
+									td Control the calendar visibility
+								tr
+									td showClear
+									td boolean
+									td false
+									td Show an icon to clear the selected date
+								tr
+									td calendarDefinedDays
+									td 
+										NuxtLink(to="/components/interfaces/IDefinedDay") IDefinedDay[]
+									td []
+									td Array of defined days with custom styles or behaviors
+								tr
+									td []
+									td Array of marked days to indicate specific events
+								tr
+									td validation
+									td 'success' | 'warning' | 'error' | null
+									td null
+									td Semantic validation state.
+								tr
+									td validationText
+									td string
+									td ''
+									td message to display below the picker.
+								tr
+									td align
+									td 'left' | 'right'
+									td 'left'
+									td Alignment of the calendar dropdown relative to the input field.
 </template>
 
 <script lang="ts" setup>
+	import { ref, watch } from 'vue'
+	import { CFlatClientDataProvider } from '@katlux/providers'
 	import type {
 		IDefinedDay,
 		IRecurringDate,
 	} from '@katlux/toolkit/components/KCalendar/types.ts'
-	const _date = ref('')
+
+	const _date = ref<Date | string>('2025-04-11')
+	const _isCalendarOpen = ref(false)
+
+	const validState = ref<any>(null)
+	const validText = ref('Date must be in the future')
+	const validDate = ref('')
+
+	const alignLeftDate = ref('')
+	const alignRightDate = ref('')
+
+	const validationStatesProvider = new CFlatClientDataProvider()
+	validationStatesProvider.setData([
+		{ label: 'None', value: null },
+		{ label: 'Success', value: 'success' },
+		{ label: 'Warning', value: 'warning' },
+		{ label: 'Error', value: 'error' }
+	])
+
+	// Watch the date change
+	watch(_date, (newDate) => {
+		console.log('Date changed to:', newDate)
+	})
+
+	// Watch calendar visibility
+	watch(_isCalendarOpen, (isOpen) => {
+		console.log('Calendar visibility:', isOpen)
+	})
 
 	const recurringDateWeekend: IRecurringDate = {
 		startDate: '2025-01-01',
@@ -18,8 +146,8 @@
 		recurringRules: [
 			{
 				unit: 'month',
-				daysOfWeek: ['Sat', 'Sun'], // weekend
-				unitOccuranceStartIndex: 0, // from first
+				daysOfWeek: ['Sat', 'Sun'],
+				unitOccuranceStartIndex: 0,
 			},
 		],
 	}

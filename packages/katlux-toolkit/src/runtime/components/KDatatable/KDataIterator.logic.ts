@@ -18,7 +18,7 @@ export const KDataIteratorDefaultProps = {
 	page: 1
 }
 
-export function useUIDataIteratorLogic(props: KDataIteratorProps) {
+export function useKDataIteratorLogic(props: KDataIteratorProps) {
 	const selectedRows = props.dataProvider.selectedRows
 	const selectAll = props.dataProvider.selectAll
 
