@@ -151,6 +151,23 @@ KTabs
 							td create / update / delete
 							td (item: any) => Promise&lt;void&gt;
 							td API mutations that maintain hierarchy markers
+			KPanel
+				template(#header) Expected Row Structure
+				p.api-description The API must return a flat array of plain objects. The provider builds the tree hierarchy on the client using #[code id] and #[code parentId] fields. Root nodes must have #[code null] (or an absent value) for their parent field.
+				CodeBlock(lang="typescript")
+					pre.
+						// Server response shape (fetched once at setAPIUrl)
+						{
+						    rowCount: 5,
+						    rows: [
+						        { id: 1, parentId: null, name: 'Root Category' },
+						        { id: 2, parentId: 1,    name: 'Sub Category A' },
+						        { id: 3, parentId: 1,    name: 'Sub Category B' },
+						        { id: 4, parentId: 2,    name: 'Leaf Node' },
+						        { id: 5, parentId: null, name: 'Another Root' }
+						    ]
+						}
+				p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
 </template>
 
 <script lang="ts" setup>

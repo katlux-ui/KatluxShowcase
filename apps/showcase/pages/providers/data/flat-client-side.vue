@@ -130,6 +130,17 @@ KTabs
 							td loadPageData
 							td () => void
 							td Internal method that applies filtering/sorting/pagination
+		KPanel
+			template(#header) Expected Row Structure
+			p.api-description Each row is a plain object passed directly to #[code setData()]. The only requirement is a unique identifier field (default: #[code id]). Filtering and sorting are performed entirely on the client.
+			CodeBlock(lang="typescript")
+				pre.
+					// Load data into the provider
+					provider.setData([
+					    { id: 1, name: 'Alice', role: 'Admin' },
+					    { id: 2, name: 'Bob',   role: 'User'  }
+					])
+			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
 </template>
 
 <script lang="ts" setup>

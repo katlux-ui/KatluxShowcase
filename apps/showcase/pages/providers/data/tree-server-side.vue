@@ -137,6 +137,22 @@ KTabs
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;
 							td Recovers current expansion and pagination state from handler
+		KPanel
+			template(#header) Expected Row Structure
+			p.api-description Your #[code setPageDataHandler] must return a flat array of plain objects. The provider builds the tree on the server side — your handler receives the current #[code expandedNodes] set and returns only the visible nodes (roots + children of expanded nodes).
+			CodeBlock(lang="typescript")
+				pre.
+					// Handler return shape
+					// Return only the currently visible nodes, not the full tree
+					return {
+					    rowCount: 5,             // total visible node count
+					    rows: [                  // only roots + expanded children
+					        { id: 1, parentId: null, name: 'Root Category' },
+					        { id: 2, parentId: 1,    name: 'Sub Category A' },  // visible: id=1 is expanded
+					        { id: 5, parentId: null, name: 'Another Root' }
+					    ]
+					}
+			p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
 </template>
 
 <script lang="ts" setup>

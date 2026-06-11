@@ -180,6 +180,20 @@ KTabs
 							td delete
 							td (items: any[]) => Promise&lt;void&gt;
 							td Performs API deletion (DELETE)
+		KPanel
+			template(#header) Expected Row Structure
+			p.api-description Each row returned by the API must be a plain object with a unique identifier field (default: #[code id]). The full dataset is fetched once and managed locally — filtering and sorting happen on the client.
+			CodeBlock(lang="typescript")
+				pre.
+					// Server response shape (fetched once at setAPIUrl)
+					{
+					    rowCount: 42,
+					    rows: [
+					        { id: 1, name: 'Alice', role: 'Admin' },
+					        { id: 2, name: 'Bob',   role: 'User'  }
+					    ]
+					}
+			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
 </template>
 
 <script lang="ts" setup>

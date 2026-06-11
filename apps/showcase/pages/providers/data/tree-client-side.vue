@@ -123,6 +123,19 @@ KTabs
 							td getNode / getChildren
 							td (id: string | number) => ITreeNode
 							td Helper methods to traverse the processed hierarchy
+			KPanel
+				template(#header) Expected Row Structure
+				p.api-description Each row passed to #[code setData()] must be a plain, flat object. The provider builds the tree hierarchy locally from #[code id] and #[code parentId] fields. Root nodes must have #[code null] (or an absent value) for their parent field.
+				CodeBlock(lang="typescript")
+					pre.
+						// Load a flat array — the tree is built automatically
+						provider.setData([
+						    { id: 1, parentId: null, name: 'Root Category' },
+						    { id: 2, parentId: 1,    name: 'Sub Category A' },
+						    { id: 3, parentId: 1,    name: 'Sub Category B' },
+						    { id: 4, parentId: 2,    name: 'Leaf Node' }
+						])
+				p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
 </template>
 
 <script lang="ts" setup>

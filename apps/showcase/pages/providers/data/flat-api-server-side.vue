@@ -29,9 +29,6 @@ KTabs
 						await provider.setAPIUrl('/api/v1/users/search')
 						// Automatically initiates: GET /api/v1/users/search?pageNumber=1&pageSize=10
 
-						// Sending data to the server
-						await provider.create({ name: 'John Smith', role: 'Admin' })
-
 						// --- Server Side (Nuxt Nitro) ---
 						// server/api/v1/users/search.get.ts
 						export default defineEventHandler(async (event) => {
@@ -52,15 +49,6 @@ KTabs
 						        rows: rows,
 						        rowCount: count
 						    }
-						})
-
-						// server/api/v1/users/search.post.ts
-						export default defineEventHandler(async (event) => {
-						    // Capturing client `create` payload exactly as constructed
-						    const payload = await readBody(event) // Format: { name: 'John Smith', role: 'Admin' }
-						    const result = await insertDatabaseUser(payload)
-						    // Expected returning structure format: { id: 2, name: 'John Smith', role: 'Admin' }
-						    return result
 						})
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
@@ -120,7 +108,7 @@ KTabs
 							td refreshOnMutation
 							td boolean
 							td true
-							td Re-runs loadPageData automatically on create/update/delete
+							td Re-runs loadPageData automatically on delete
 						tr
 							td urlPageParam
 							td string
@@ -176,6 +164,23 @@ KTabs
 							td setSortList
 							td (sort: IDataSort[]) => void
 							td Updates sorting and resets to page 1
+			KPanel
+				template(#header) Expected Row Structure
+				p.api-description Each row returned by the API must be a plain object. The only hard requirement is a unique identifier field (default: #[code id]). All other fields are up to your data model.
+				CodeBlock(lang="typescript")
+					pre.
+						// Minimal row — just needs a unique key
+						{ id: 1, name: 'Alice', role: 'Admin' }
+
+						// Server response shape
+						{
+						    rowCount: 42,          // total records (used for pagination)
+						    rows: [                 // current page slice
+						        { id: 1, name: 'Alice', role: 'Admin' },
+						        { id: 2, name: 'Bob',   role: 'User'  }
+						    ]
+						}
+				p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
 </template>
 
 <script lang="ts" setup>

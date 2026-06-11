@@ -146,6 +146,20 @@ KTabs
 							td setContextKey
 							td (key: string) => void
 							td Sets a stable key for Nuxt hydration and caching
+		KPanel
+			template(#header) Expected Row Structure
+			p.api-description Each row returned by your #[code setPageDataHandler] must be a plain object with a unique identifier field (default: #[code id]). Your handler is responsible for pagination, filtering, and sorting — the provider only forwards the current state parameters.
+			CodeBlock(lang="typescript")
+				pre.
+					// Handler return shape
+					return {
+					    rowCount: 42,          // total matching records
+					    rows: [                 // current page slice only
+					        { id: 1, name: 'Alice', role: 'Admin' },
+					        { id: 2, name: 'Bob',   role: 'User'  }
+					    ]
+					}
+			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
 </template>
 
 <script lang="ts" setup>

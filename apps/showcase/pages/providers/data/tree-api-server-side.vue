@@ -28,9 +28,6 @@ KTabs
 
 						await provider.setAPIUrl('/api/v1/taxonomy')
 
-						// Sending data to the server
-						await provider.create({ name: 'New SubFolder', parentId: 4 })
-
 						// --- Server Side (Nuxt Nitro) ---
 						// server/api/v1/taxonomy.get.ts
 						export default defineEventHandler(async (event) => {
@@ -51,15 +48,6 @@ KTabs
 						        rows: rows,
 						        rowCount: count
 						    }
-						})
-
-						// server/api/v1/taxonomy.post.ts
-						export default defineEventHandler(async (event) => {
-						    // Capturing client `create` payload exactly as constructed
-						    const payload = await readBody(event) // Format: { name: 'New SubFolder', parentId: 4 }
-						    const result = await insertNestedTaxonomy(payload)
-						    // Expected returning structure format: { id: 45, parentId: 4, name: 'New SubFolder' }
-						    return result
 						})
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
@@ -153,9 +141,26 @@ KTabs
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;
 							td Re-runs the request with current expandedNodes set
 						tr
-							td create / update / delete
-							td (item: any) => Promise&lt;void&gt;
-							td API mutations that correctly invalidate tree caches
+							td delete
+							td (items: any[]) => Promise&lt;void&gt;
+							td Sends a DELETE request and invalidates the tree cache on success
+			KPanel
+				template(#header) Expected Row Structure
+				p.api-description Each row returned by the API must be a plain, flat object. Tree hierarchy is built from two fields: a unique node identifier and a parent reference. Root nodes must have #[code null] (or an absent value) for their parent field.
+				CodeBlock(lang="typescript")
+					pre.
+						// Flat array returned by the server — hierarchy is derived from id/parentId
+						{
+						    rowCount: 5,
+						    rows: [
+						        { id: 1, parentId: null, name: 'Root Category' },
+						        { id: 2, parentId: 1,    name: 'Sub Category A' },
+						        { id: 3, parentId: 1,    name: 'Sub Category B' },
+						        { id: 4, parentId: 2,    name: 'Leaf Node' },
+						        { id: 5, parentId: null, name: 'Another Root' }
+						    ]
+						}
+				p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
 </template>
 
 <script lang="ts" setup>
