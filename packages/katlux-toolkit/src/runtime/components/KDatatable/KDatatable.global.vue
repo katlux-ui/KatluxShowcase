@@ -15,6 +15,8 @@ interface Props {
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
+	emptyStateText?: string
+	emptyFilterStateText?: string
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -23,7 +25,9 @@ const props = withDefaults(defineProps<Props>(), {
 	cellSlots: undefined,
 	headerSlots: undefined,
 	columnHeaders: undefined,
-	columnWidths: undefined
+	columnWidths: undefined,
+	emptyStateText: 'no result',
+	emptyFilterStateText: 'no result found for filter'
 })
 
 const { selectedRows, selectAll } = useKDatatableLogic(props as KDatatableProps)
@@ -48,7 +52,9 @@ const templateProps = computed(() => ({
 	cellSlots: mergedCellSlots.value,
 	headerSlots: props.headerSlots,
 	columnHeaders: props.columnHeaders,
-	columnWidths: props.columnWidths
+	columnWidths: props.columnWidths,
+	emptyStateText: props.emptyStateText,
+	emptyFilterStateText: props.emptyFilterStateText
 }))
 
 const updateSelectedRows = (val: any[]) => { selectedRows.value = val }

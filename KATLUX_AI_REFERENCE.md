@@ -306,6 +306,8 @@ export default defineAppConfig({
 | `selectable` | `boolean` | `false` | Enable row clicking for selection |
 | `idKey` | `string` | `'id'` | Unique identifier field |
 | `noDataText` | `string` | `'No data found'` | Message when dataset is empty |
+| `emptyStateText` | `string` | `'no result'` | Message when dataset is empty |
+| `emptyFilterStateText`| `string` | `'no result found for filter'` | Message when filtered dataset is empty |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |

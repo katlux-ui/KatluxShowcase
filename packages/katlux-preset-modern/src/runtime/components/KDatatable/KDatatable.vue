@@ -21,8 +21,8 @@
 			tbody
 				tr.empty-row(v-if="!dataProvider.loading.value && (!dataProvider.pageData.value || dataProvider.pageData.value.length === 0)")
 					td.empty-state(:colspan="(visibleFields || dataProvider.fields || []).length + (bulkActions && bulkActions.length > 0 ? 1 : 0) + (rowActions && rowActions.length > 0 ? 1 : 0)")
-						span(v-if="dataProvider.filter.value?.active") no result found for filter
-						span(v-else) no result
+						span(v-if="dataProvider.filter.value?.active") {{ emptyFilterStateText || 'no result found for filter' }}
+						span(v-else) {{ emptyStateText || 'no result' }}
 				tr(v-for="(row, index) in dataProvider.pageData.value" :key="index" :class="{ 'selected': selectedRows.includes(row) }")
 					td.check-cell(v-if="bulkActions && bulkActions.length > 0")
 						KCheckbox(:value="row" v-model="selectedRows")
@@ -60,6 +60,8 @@ const props = defineProps<{
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
+	emptyStateText?: string
+	emptyFilterStateText?: string
 }>()
 
 const getCellSlot = (fieldName: string) => {
