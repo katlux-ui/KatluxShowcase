@@ -6,19 +6,32 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Mutually Exclusive Options")
 			template(#showcase)
-				KGrid(direction="column")
-					KPanel
-						template(#header) Basic Radiobox Group
-						KGrid(direction="column")
-							KRadiobox(v-model="radioModel" value="radio1") Option 1
-							KRadiobox(v-model="radioModel" value="radio2") Option 2
-							KRadiobox(v-model="radioModel" value="radio3") Option 3
-						p.mt-2 Selected: {{ radioModel || 'None' }}
-					KPanel
-						template(#header) Disabled State
-						KGrid(direction="column")
-							KRadiobox(v-model="radioModel2" value="radio4") Active Option
-							KRadiobox(v-model="radioModel2" value="radio5" disabled) Disabled Option
+				KGrid(direction="column" gap="1rem")
+					div
+						h3 Label Prop
+						KRadiobox(v-model="radioModel" value="radio1" label="Standard Radiobox")
+					div
+						h3 Label Slot
+						KRadiobox(v-model="radioModel" value="radio2")
+							template(#label)
+								span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+					div
+						h3 Disabled State
+						KRadiobox(disabled value="radio3" label="Radiobox disabled")
+					p.mt-2 Selected: {{ radioModel || 'None' }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// Using Label Prop
+						KRadiobox(v-model="radioModel" value="radio1" label="Standard Radiobox")
+
+						// Using Label Slot
+						KRadiobox(v-model="radioModel" value="radio2")
+						  template(#label)
+						    span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+
+						// Disabled State
+						KRadiobox(disabled value="radio3" label="Radiobox disabled")
 
 		ShowcaseViewer(title="Validation States")
 			template(#showcase)
@@ -36,9 +49,8 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre(v-pre).
-						KRadiobox(v-model="selected" value="opt1") Option 1
-						KRadiobox(v-model="selected" value="opt2") Option 2
-						KRadiobox(v-model="selected" value="opt3" disabled) Option 3
+						KRadiobox(v-model="validRadio" value="r1" :validation="validState" :validationText="validText") Option with validation text
+						KRadiobox(v-model="validRadio" value="r2" :validation="validState") Another option sharing the state
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
