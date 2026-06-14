@@ -19,6 +19,10 @@
 					th.actions-cell(v-if="rowActions && rowActions.length > 0") Actions
 			
 			tbody
+				tr.empty-row(v-if="!dataProvider.loading.value && (!dataProvider.pageData.value || dataProvider.pageData.value.length === 0)")
+					td.empty-state(:colspan="(visibleFields || dataProvider.fields || []).length + (bulkActions && bulkActions.length > 0 ? 1 : 0) + (rowActions && rowActions.length > 0 ? 1 : 0)")
+						span(v-if="dataProvider.filter.value?.active") no result found for filter
+						span(v-else) no result
 				tr(v-for="(row, index) in dataProvider.pageData.value" :key="index" :class="{ 'selected': selectedRows.includes(row) }")
 					td.check-cell(v-if="bulkActions && bulkActions.length > 0")
 						KCheckbox(:value="row" v-model="selectedRows")
@@ -168,6 +172,12 @@ const getColumnStyle = (field: string) => {
 
 					&.actions-cell {
 						text-align: right;
+					}
+
+					&.empty-state {
+						text-align: center;
+						padding: var(--gap-xl, 24px);
+						color: var(--font-color-secondary, #666);
 					}
 				}
 
