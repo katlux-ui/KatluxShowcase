@@ -38,7 +38,7 @@ const model = defineModel()
 		height: var(--box-padding);
 		text-align: center;
 		line-height: var(--box-padding);
-		border-radius: var(--input-border-radius);
+		border-radius: var(--checkbox-border-radius, var(--input-border-radius));
 		background-color: var(--checkbox-bg);
 		display: flex;
 		align-items: center;

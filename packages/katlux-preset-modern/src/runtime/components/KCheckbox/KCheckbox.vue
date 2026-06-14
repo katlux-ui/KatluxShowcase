@@ -59,7 +59,7 @@ const formattedModel = computed({
 		width: 22px;
 		height: 22px;
 		border: 2px solid var(--neutral-400);
-		border-radius: var(--border-radius-sm);
+		border-radius: var(--checkbox-border-radius, 4px);
 		background: var(--background-color);
 		transition: all var(--transition-bounce);
 		display: flex;
