@@ -52,7 +52,7 @@
 							h3.pillar-title Layout Blocks
 					p.pillar-desc Blocks are ready-made, pre-composed sections engineered for common business routines. Copy-paste pre-built charts or e-commerce lists to build functional layouts in seconds.
 					ul.features-list
-						li Interactive Chart blocks (D3-based)
+						li Interactive Chart blocks
 						li E-Commerce Product list compositions
 						li Scalable & responsive dashboard components
 					template(#footer)
