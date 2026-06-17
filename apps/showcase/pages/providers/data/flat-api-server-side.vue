@@ -34,17 +34,20 @@ KTabs
 						export default defineEventHandler(async (event) => {
 						    const query = getQuery(event)
 
-						    // API ServerSide automatically sends these serialized variables as URL Strings:
-						    // Format arriving: ?pageNumber=1&pageSize=10&sortList=[{"field":"id","direction":"asc"}]&filter={"active":true, "field":...}
+						    // The provider automatically sends these 4 parameters as URL query strings:
+						    //   pageNumber  — number string — current page (e.g. "1"), parse with parseInt
+						    //   pageSize    — number string — items per page (e.g. "10"), parse with parseInt
+						    //   sortList    — IDataSort[] serialized as JSON string — deserialize with JSON.parse
+						    //   filter      — IDataFilter serialized as JSON string — deserialize with JSON.parse
 						    const pageNumber = parseInt(query.pageNumber as string) || 1
-						    const pageSize = parseInt(query.pageSize as string) || 10
-						    const sortList = query.sortList ? JSON.parse(query.sortList as string) : []
-						    const filter = query.filter ? JSON.parse(query.filter as string) : null
+						    const pageSize   = parseInt(query.pageSize   as string) || 10
+						    const sortList   = query.sortList ? JSON.parse(query.sortList as string) : []
+						    const filter     = query.filter    ? JSON.parse(query.filter    as string) : null
 
-						    // Apply query mapping directly to your Database / ORM layer
+						    // Apply the parameters to your database / ORM layer
 						    const { rows, count } = await fetchDatabaseUsers(pageNumber, pageSize, sortList, filter)
 
-						    // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
+						    // Return shape must be: { rows: Array&lt;any&gt;, rowCount: number }
 						    return {
 						        rows: rows,
 						        rowCount: count
@@ -153,6 +156,13 @@ KTabs
 							td (url: string) => Promise&lt;void&gt;
 							td Sets URL and initializes the page handler
 						tr
+							td setPageDataHandler
+							td
+								| (handler: 
+								NuxtLink(to="/providers/types/TPageDataHandler") TPageDataHandler
+								| ) => void
+							td Overrides the default HTTP API fetch handler with custom data loading logic.
+						tr
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;
 							td Triggers a fresh API fetch via useAsyncData
@@ -164,6 +174,53 @@ KTabs
 							td setSortList
 							td (sort: IDataSort[]) => void
 							td Updates sorting and resets to page 1
+			KPanel
+				template(#header) Expected API Parameters
+				p.api-description The provider automatically appends these four query parameters to every GET request it makes to your API endpoint. All values are serialized as URL query strings.
+				CodeBlock(lang="typescript")
+					pre.
+						// Full URL example:
+						// GET /api/v1/users/search?pageNumber=2&pageSize=10&sortList=[...]&filter={...}
+				table.api-table
+					thead
+						tr
+							th Parameter
+							th Type (after parsing)
+							th Example value
+							th Description
+					tbody
+						tr
+							td pageNumber
+							td number
+							td 1
+							td Current page index, starting at 1. Parse with #[code parseInt].
+						tr
+							td pageSize
+							td number
+							td 10
+							td Number of records to return for the page. Parse with #[code parseInt].
+						tr
+							td sortList
+							td IDataSort[] (JSON string)
+							td [{"field":"name","direction":"asc"}]
+							td JSON-serialized sort descriptors. Deserialize with #[code JSON.parse]. Empty array #[code []] when no sort is applied.
+						tr
+							td filter
+							td IDataFilter (JSON string)
+							td {"active":true}
+							td JSON-serialized filter object. Deserialize with #[code JSON.parse]. #[code null] when no filter is active.
+				CodeBlock(lang="typescript")
+					pre.
+						// IDataSort shape
+						interface IDataSort {
+						    field: string       // column / field name to sort by
+						    direction: 'asc' | 'desc'
+						}
+
+						// IDataFilter shape
+						interface IDataFilter {
+						    [key: string]: any  // key-value pairs matching your data model fields
+						}
 			KPanel
 				template(#header) Expected Row Structure
 				p.api-description Each row returned by the API must be a plain object. The only hard requirement is a unique identifier field (default: #[code id]). All other fields are up to your data model.

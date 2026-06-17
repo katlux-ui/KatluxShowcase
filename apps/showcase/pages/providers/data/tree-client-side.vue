@@ -40,7 +40,10 @@ KTabs
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/ITreeDataProviderOptions") ITreeDataProviderOptions
+					| )
 				p.api-description Configuration for local hierarchical data management.
 				table.api-table
 					thead
@@ -67,7 +70,8 @@ KTabs
 							td Whether to show all nodes as expanded on initial load
 						tr
 							td paginateBy
-							td 'all' | 'root'
+							td
+								NuxtLink(to="/providers/types/TreePaginationMode") TreePaginationMode
 							td 'all'
 							td Determines if pageSize limits total visible nodes or just top-level roots
 						tr
@@ -121,9 +125,16 @@ KTabs
 							td Sets the source data and triggers hierarchical rebuilding
 						tr
 							td getNode / getChildren
-							td (id: string | number) => ITreeNode
+							td
+								| (id: string | number) => 
+								NuxtLink(to="/providers/types/ITreeNode") ITreeNode
 							td Helper methods to traverse the processed hierarchy
-			KPanel
+		p.api-description
+			b Note: 
+			| Unlike server-side tree providers, client-side tree providers do not use a 
+			NuxtLink(to="/providers/types/TTreePageDataHandler") TTreePageDataHandler
+			| . Tree rebuilding, expansion, sorting, and pagination are performed entirely in-memory on the client on the data array passed to #[code setData()].
+		KPanel
 				template(#header) Expected Row Structure
 				p.api-description Each row passed to #[code setData()] must be a plain, flat object. The provider builds the tree hierarchy locally from #[code id] and #[code parentId] fields. Root nodes must have #[code null] (or an absent value) for their parent field.
 				CodeBlock(lang="typescript")

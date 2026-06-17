@@ -50,7 +50,10 @@ KTabs
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/ITreeDataProviderOptions") ITreeDataProviderOptions
+					| )
 				p.api-description Configuration for custom server-side hierarchical data management.
 				table.api-table
 					thead
@@ -77,7 +80,8 @@ KTabs
 							td Whether nodes are expanded by default on the server
 						tr
 							td paginateBy
-							td 'all' | 'root'
+							td
+								NuxtLink(to="/providers/types/TreePaginationMode") TreePaginationMode
 							td 'all'
 							td Mode for server-side pagination (all visible nodes vs only roots)
 						tr
@@ -131,7 +135,10 @@ KTabs
 							td Array of already-processed hierarchical records for current page
 						tr
 							td setPageDataHandler
-							td (handler: TTreePageDataHandler) => void
+							td
+								| (handler: 
+								NuxtLink(to="/providers/types/TTreePageDataHandler") TTreePageDataHandler
+								| ) => void
 							td Sets the core function for custom server-side logic
 						tr
 							td loadPageData

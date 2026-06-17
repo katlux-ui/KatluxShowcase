@@ -61,7 +61,10 @@ KTabs
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties (IDataProviderOptions)
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/IDataProviderOptions") IDataProviderOptions
+					| )
 				p.api-description Configuration options passed when initializing the API provider.
 				table.api-table
 					thead
@@ -83,12 +86,15 @@ KTabs
 							td Initial page to display
 						tr
 							td filter
-							td IDataFilter
+							td
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
 							td null
 							td Initial filter configuration
 						tr
 							td sortList
-							td IDataSort[]
+							td
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []
 							td []
 							td Initial sorting configuration
 						tr
@@ -166,11 +172,17 @@ KTabs
 							td Re-fetches data from source
 						tr
 							td setFilter
-							td (filter: IDataFilter | null) => void
+							td
+								| (filter: 
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
+								|  | null) => void
 							td Updates the active filter and resets pagination
 						tr
 							td setSortList
-							td (sort: IDataSort[]) => void
+							td
+								| (sort: 
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []) => void
 							td Updates the active sorting and resets pagination
 						tr
 							td create / update
@@ -180,6 +192,11 @@ KTabs
 							td delete
 							td (items: any[]) => Promise&lt;void&gt;
 							td Performs API deletion (DELETE)
+		p.api-description
+			b Note: 
+			| Unlike server-side providers, client-side API providers do not use a 
+			NuxtLink(to="/providers/types/TPageDataHandler") TPageDataHandler
+			| . The entire dataset is loaded once into the client browser via the API endpoint, and pagination/filtering/sorting are managed locally.
 		KPanel
 			template(#header) Expected Row Structure
 			p.api-description Each row returned by the API must be a plain object with a unique identifier field (default: #[code id]). The full dataset is fetched once and managed locally — filtering and sorting happen on the client.

@@ -1,0 +1,99 @@
+<template lang="pug">
+h1 IDataProviderOptions Interface
+p.api-description The constructor options bag shared by all flat data providers. Every property is optional — pass only what you need to override the defaults.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Usage Example
+					p Pass an options object to any flat data provider constructor.
+			template(#code)
+				CodeBlock(lang="typescript")
+					pre.
+						import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
+
+						const provider = new CAPIFlatServerDataProvider({
+						    pageSize: 25,
+						    currentPage: 1,
+						    SSR: true,
+						    cacheStrategy: 'Memory',
+						    cacheLifetime: 60000,    // 1 minute TTL
+						    deduplicate: true,
+						    urlPageParam: 'page',    // syncs ?page= in browser URL
+						    refreshOnMutation: true
+						})
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Properties
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td filter
+							td
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
+								|  | null
+							td null
+							td Initial filter applied before the first fetch.
+						tr
+							td sortList
+							td
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []
+							td []
+							td Initial sort list applied before the first fetch.
+						tr
+							td pageSize
+							td number
+							td 10
+							td Number of records to request per page.
+						tr
+							td currentPage
+							td number
+							td 1
+							td Starting page index.
+						tr
+							td SSR
+							td boolean
+							td false
+							td Enables Nuxt #[code useAsyncData] integration for SSR hydration and SEO.
+						tr
+							td cacheStrategy
+							td
+								NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+								|  | null
+							td null
+							td Cache backend to use for API responses via RequestProvider.
+						tr
+							td cacheLifetime
+							td number
+							td 0
+							td Time-to-live for cached responses in milliseconds.
+						tr
+							td deduplicate
+							td boolean
+							td true
+							td Prevents duplicate concurrent requests with the same key.
+						tr
+							td urlPageParam
+							td string
+							td ''
+							td When set, syncs #[code currentPage] with a browser URL query param (e.g. #[code 'page'] → #[code ?page=2]).
+						tr
+							td refreshOnMutation
+							td boolean
+							td true
+							td Automatically re-fetches after a #[code delete] call.
+</template>
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+<style lang="sass"></style>

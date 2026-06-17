@@ -33,17 +33,31 @@ KTabs
 						export default defineEventHandler(async (event) => {
 						    const query = getQuery(event)
 
-						    // API ServerSide automatically sends these serialized variables as URL Strings:
-						    // Format arriving: ?expandedNodes=[1,4,15]&pageNumber=1&pageSize=10
-						    const expandedNodes = query.expandedNodes ? JSON.parse(query.expandedNodes as string) : []
-						    const pageNumber = parseInt(query.pageNumber as string) || 1
-						    const pageSize = parseInt(query.pageSize as string) || 10
+						    // The provider automatically sends these parameters as URL query strings:
+						    //   pageNumber       — number string — current page (e.g. "1"), parse with parseInt
+						    //   pageSize         — number string — items per page (e.g. "10"), parse with parseInt
+						    //   sortList         — IDataSort[] serialized as JSON string — deserialize with JSON.parse
+						    //   filter           — IDataFilter serialized as JSON string — deserialize with JSON.parse
+						    //   expandedNodes    — (string | number)[] serialized as JSON string — deserialize with JSON.parse
+						    //   parentKey        — string — field name for parent reference (e.g. "parentId")
+						    //   idKey            — string — field name for unique node ID (e.g. "id")
+						    //   paginateBy       — TreePaginationMode string — "all" or "root"
+						    //   expandedByDefault — boolean string — "true" or "false", compare with === 'true'
+						    const pageNumber        = parseInt(query.pageNumber as string) || 1
+						    const pageSize          = parseInt(query.pageSize   as string) || 10
+						    const sortList          = query.sortList       ? JSON.parse(query.sortList       as string) : []
+						    const filter            = query.filter         ? JSON.parse(query.filter         as string) : null
+						    const expandedNodes     = query.expandedNodes  ? JSON.parse(query.expandedNodes  as string) : []
+						    const parentKey         = (query.parentKey     as string) ?? 'parentId'
+						    const idKey             = (query.idKey         as string) ?? 'id'
+						    const paginateBy        = (query.paginateBy    as string) ?? 'all'
+						    const expandedByDefault = query.expandedByDefault === 'true'
 
-						    // Only fetch root nodes plus nested children matching `expandedNodes` tracking
+						    // Apply the parameters to your database / ORM layer
 						    const { rows, count } = await fetchNestedTaxonomy(expandedNodes, pageNumber, pageSize)
 
-						    // Expected returning structure format: { rows: Array&lt;any&gt;, rowCount: number }
-						    // rows: A flat array representing only root nodes and currently expanded node children.
+						    // Return shape must be: { rows: Array&lt;any&gt;, rowCount: number }
+						    // rows: flat array of root nodes + children of expanded nodes only
 						    return {
 						        rows: rows,
 						        rowCount: count
@@ -52,7 +66,10 @@ KTabs
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/ITreeDataProviderOptions") ITreeDataProviderOptions
+					| )
 				p.api-description Configuration for server-side hierarchical data management.
 				table.api-table
 					thead
@@ -137,6 +154,13 @@ KTabs
 							td (url: string) => Promise&lt;void&gt;
 							td Sets URL and initializes server-side pagination handler
 						tr
+							td setPageDataHandler
+							td
+								| (handler: 
+								NuxtLink(to="/providers/types/TTreePageDataHandler") TTreePageDataHandler
+								| ) => void
+							td Overrides the default HTTP API fetch handler with custom tree loading logic.
+						tr
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;
 							td Re-runs the request with current expandedNodes set
@@ -145,7 +169,79 @@ KTabs
 							td (items: any[]) => Promise&lt;void&gt;
 							td Sends a DELETE request and invalidates the tree cache on success
 			KPanel
-				template(#header) Expected Row Structure
+				template(#header) Expected API Parameters
+				p.api-description The provider automatically appends these parameters to every GET request. The first four are shared with flat providers; the remaining five are tree-specific and control server-side hierarchy expansion.
+				CodeBlock(lang="typescript")
+					pre.
+						// Full URL example:
+						// GET /api/v1/taxonomy?pageNumber=1&pageSize=10&sortList=[...]&filter={...}&expandedNodes=[1,4]&parentKey=parentId&idKey=id&paginateBy=all&expandedByDefault=false
+				table.api-table
+					thead
+						tr
+							th Parameter
+							th Type (after parsing)
+							th Example value
+							th Description
+					tbody
+						tr
+							td pageNumber
+							td number
+							td 1
+							td Current page index, starting at 1. Parse with #[code parseInt].
+						tr
+							td pageSize
+							td number
+							td 10
+							td Number of records to return for the page. Parse with #[code parseInt].
+						tr
+							td sortList
+							td IDataSort[] (JSON string)
+							td [{"field":"name","direction":"asc"}]
+							td JSON-serialized sort descriptors. Deserialize with #[code JSON.parse]. Empty array #[code []] when no sort is applied.
+						tr
+							td filter
+							td IDataFilter (JSON string)
+							td {"active":true}
+							td JSON-serialized filter object. Deserialize with #[code JSON.parse]. #[code null] when no filter is active.
+						tr
+							td expandedNodes
+							td (string | number)[] (JSON string)
+							td [1, 4, 15]
+							td JSON array of node IDs currently expanded by the user. Use this to fetch and return only root nodes plus children of these IDs.
+						tr
+							td parentKey
+							td string
+							td "parentId"
+							td The field name used for parent references in the row objects. Configurable via constructor.
+						tr
+							td idKey
+							td string
+							td "id"
+							td The field name used as the unique node identifier. Configurable via constructor.
+						tr
+							td paginateBy
+							td 'all' | 'root'
+							td "all"
+							td Pagination mode. #[code 'all'] counts all visible nodes; #[code 'root'] counts only root-level nodes.
+						tr
+							td expandedByDefault
+							td boolean (string)
+							td "false"
+							td Whether all nodes should be treated as expanded. Compare with #[code === 'true'] after parsing.
+				CodeBlock(lang="typescript")
+					pre.
+						// IDataSort shape
+						interface IDataSort {
+						    field: string
+						    direction: 'asc' | 'desc'
+						}
+
+						// IDataFilter shape
+						interface IDataFilter {
+						    [key: string]: any
+						}
+				KPanel
+					template(#header) Expected Row Structure
 				p.api-description Each row returned by the API must be a plain, flat object. Tree hierarchy is built from two fields: a unique node identifier and a parent reference. Root nodes must have #[code null] (or an absent value) for their parent field.
 				CodeBlock(lang="typescript")
 					pre.

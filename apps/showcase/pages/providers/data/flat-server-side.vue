@@ -51,7 +51,10 @@ KTabs
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties (IDataProviderOptions)
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/IDataProviderOptions") IDataProviderOptions
+					| )
 				p.api-description Configuration options passed upon initialization.
 				table.api-table
 					thead
@@ -73,12 +76,15 @@ KTabs
 							td Initial page index
 						tr
 							td filter
-							td IDataFilter
+							td
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
 							td null
 							td Initial filter configuration
 						tr
 							td sortList
-							td IDataSort[]
+							td
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []
 							td []
 							td Initial sorting configuration
 						tr
@@ -128,7 +134,10 @@ KTabs
 							td Current page results
 						tr
 							td setPageDataHandler
-							td (handler: TPageDataHandler) => void
+							td
+								| (handler: 
+								NuxtLink(to="/providers/types/TPageDataHandler") TPageDataHandler
+								| ) => void
 							td Sets the core function that fetches data from the server
 						tr
 							td loadPageData
@@ -136,11 +145,17 @@ KTabs
 							td Triggers the data handler to fetch a new page
 						tr
 							td setFilter
-							td (filter: IDataFilter | null) => void
+							td
+								| (filter: 
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
+								|  | null) => void
 							td Updates filter and resets pagination
 						tr
 							td setSortList
-							td (sort: IDataSort[]) => void
+							td
+								| (sort: 
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []) => void
 							td Updates sorting and resets pagination
 						tr
 							td setContextKey

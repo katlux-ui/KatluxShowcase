@@ -40,7 +40,10 @@ KTabs
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties (IDataProviderOptions)
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/IDataProviderOptions") IDataProviderOptions
+					| )
 				p.api-description Configuration options passed when initializing the provider.
 				table.api-table
 					thead
@@ -62,12 +65,15 @@ KTabs
 							td Initial page index
 						tr
 							td filter
-							td IDataFilter
+							td
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
 							td null
 							td Local filtering logic configuration
 						tr
 							td sortList
-							td IDataSort[]
+							td
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []
 							td []
 							td Local sorting logic configuration
 						tr
@@ -120,16 +126,27 @@ KTabs
 							td Sets the source data and triggers re-processing
 						tr
 							td setFilter
-							td (filter: IDataFilter | null) => void
+							td
+								| (filter: 
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
+								|  | null) => void
 							td Updates the active local filter
 						tr
 							td setSortList
-							td (sort: IDataSort[]) => void
+							td
+								| (sort: 
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []) => void
 							td Updates the active local sorting
 						tr
 							td loadPageData
 							td () => void
 							td Internal method that applies filtering/sorting/pagination
+		p.api-description
+			b Note: 
+			| Unlike server-side providers, client-side providers do not use a 
+			NuxtLink(to="/providers/types/TPageDataHandler") TPageDataHandler
+			| . All pagination, sorting, and filtering are computed in-memory on the client on the data array passed to #[code setData()].
 		KPanel
 			template(#header) Expected Row Structure
 			p.api-description Each row is a plain object passed directly to #[code setData()]. The only requirement is a unique identifier field (default: #[code id]). Filtering and sorting are performed entirely on the client.

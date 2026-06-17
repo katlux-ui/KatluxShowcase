@@ -2,7 +2,7 @@
 	"home": [
 		{
 			"label": "Introduction",
-			"path": "/home/introduction"
+			"path": "/"
 		},
 		{
 			"label": "Install",
@@ -298,6 +298,108 @@
 				{
 					"label": "Request Provider",
 					"path": "/providers/request/request-provider"
+				}
+			]
+		},
+		{
+			"title": "Types & Interfaces",
+			"items": [
+				{
+					"title": "Enums",
+					"items": [
+						{
+							"label": "ECacheStrategy",
+							"path": "/providers/types/ECacheStrategy"
+						},
+						{
+							"label": "EDataFilterOperator",
+							"path": "/providers/types/EDataFilterOperator"
+						}
+					]
+				},
+				{
+					"title": "Data Provider Types",
+					"items": [
+						{
+							"label": "TDataRow",
+							"path": "/providers/types/TDataRow"
+						},
+						{
+							"label": "IDataFilter",
+							"path": "/providers/interfaces/IDataFilter"
+						},
+						{
+							"label": "IDataSort",
+							"path": "/providers/interfaces/IDataSort"
+						},
+						{
+							"label": "IDataResult",
+							"path": "/providers/types/IDataResult"
+						},
+						{
+							"label": "IDataProviderOptions",
+							"path": "/providers/types/IDataProviderOptions"
+						},
+						{
+							"label": "TPageDataHandler",
+							"path": "/providers/types/TPageDataHandler"
+						},
+						{
+							"label": "IKDatatableAction",
+							"path": "/providers/interfaces/IKDatatableAction"
+						}
+					]
+				},
+				{
+					"title": "Tree Provider Types",
+					"items": [
+						{
+							"label": "ITreeNode",
+							"path": "/providers/types/ITreeNode"
+						},
+						{
+							"label": "ITreeNodeStatic",
+							"path": "/providers/types/ITreeNodeStatic"
+						},
+						{
+							"label": "TreePaginationMode",
+							"path": "/providers/types/TreePaginationMode"
+						},
+						{
+							"label": "ITreeDataProviderOptions",
+							"path": "/providers/types/ITreeDataProviderOptions"
+						},
+						{
+							"label": "TTreePageDataHandler",
+							"path": "/providers/types/TTreePageDataHandler"
+						}
+					]
+				},
+				{
+					"title": "Cache Types",
+					"items": [
+						{
+							"label": "ICacheEntry",
+							"path": "/providers/types/ICacheEntry"
+						},
+						{
+							"label": "IRequestOptions",
+							"path": "/providers/interfaces/IRequestOptions"
+						}
+					]
+				},
+				{
+					"title": "Product Types",
+					"items": [
+						{
+							"label": "KProductItemData",
+							"path": "/providers/types/KProductItemData"
+						},
+						{
+							"label": "KProductRowAction",
+							"path": "/providers/types/KProductRowAction"
+						}
+					]
 				}
 			]
 		}
