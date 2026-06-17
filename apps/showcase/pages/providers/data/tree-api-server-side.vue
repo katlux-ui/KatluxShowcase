@@ -34,15 +34,15 @@ KTabs
 						    const query = getQuery(event)
 
 						    // The provider automatically sends these parameters as URL query strings:
-						    //   pageNumber       — number  — current page (e.g. 1)
-						    //   pageSize         — number  — items per page (e.g. 10)
-						    //   sortList         — string  — JSON array  e.g. [{"field":"name","direction":"asc"}]
-						    //   filter           — string  — JSON object e.g. {"active":true}
-						    //   expandedNodes    — string  — JSON array of expanded node IDs e.g. [1,4,15]
-						    //   parentKey        — string  — field name for parent reference (e.g. "parentId")
-						    //   idKey            — string  — field name for unique node ID (e.g. "id")
-						    //   paginateBy       — string  — pagination mode: "all" or "root"
-						    //   expandedByDefault — string — "true" or "false"
+						    //   pageNumber       — number string — current page (e.g. "1"), parse with parseInt
+						    //   pageSize         — number string — items per page (e.g. "10"), parse with parseInt
+						    //   sortList         — IDataSort[] serialized as JSON string — deserialize with JSON.parse
+						    //   filter           — IDataFilter serialized as JSON string — deserialize with JSON.parse
+						    //   expandedNodes    — (string | number)[] serialized as JSON string — deserialize with JSON.parse
+						    //   parentKey        — string — field name for parent reference (e.g. "parentId")
+						    //   idKey            — string — field name for unique node ID (e.g. "id")
+						    //   paginateBy       — TreePaginationMode string — "all" or "root"
+						    //   expandedByDefault — boolean string — "true" or "false", compare with === 'true'
 						    const pageNumber        = parseInt(query.pageNumber as string) || 1
 						    const pageSize          = parseInt(query.pageSize   as string) || 10
 						    const sortList          = query.sortList       ? JSON.parse(query.sortList       as string) : []
@@ -66,7 +66,10 @@ KTabs
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/ITreeDataProviderOptions") ITreeDataProviderOptions
+					| )
 				p.api-description Configuration for server-side hierarchical data management.
 				table.api-table
 					thead
@@ -150,6 +153,13 @@ KTabs
 							td setAPIUrl
 							td (url: string) => Promise&lt;void&gt;
 							td Sets URL and initializes server-side pagination handler
+						tr
+							td setPageDataHandler
+							td
+								| (handler: 
+								NuxtLink(to="/providers/types/TTreePageDataHandler") TTreePageDataHandler
+								| ) => void
+							td Overrides the default HTTP API fetch handler with custom tree loading logic.
 						tr
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;

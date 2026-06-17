@@ -53,7 +53,10 @@ KTabs
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Constructor Properties (ITreeDataProviderOptions)
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/ITreeDataProviderOptions") ITreeDataProviderOptions
+					| )
 				p.api-description Configuration options for hierarchical API data providers.
 				table.api-table
 					thead
@@ -80,7 +83,8 @@ KTabs
 							td Whether to show all nodes as expanded on initial load
 						tr
 							td paginateBy
-							td 'all' | 'root'
+							td
+								NuxtLink(to="/providers/types/TreePaginationMode") TreePaginationMode
 							td 'all'
 							td Determines if pageSize limits total visible nodes or just top-level roots
 						tr
@@ -151,6 +155,11 @@ KTabs
 							td create / update / delete
 							td (item: any) => Promise&lt;void&gt;
 							td API mutations that maintain hierarchy markers
+			p.api-description
+				b Note: 
+				| Unlike server-side tree providers, client-side API tree providers do not use a 
+				NuxtLink(to="/providers/types/TTreePageDataHandler") TTreePageDataHandler
+				| . The entire dataset is loaded once from the API URL, and tree rebuilding, expansion, sorting, and pagination are performed entirely in-memory on the client.
 			KPanel
 				template(#header) Expected Row Structure
 				p.api-description The API must return a flat array of plain objects. The provider builds the tree hierarchy on the client using #[code id] and #[code parentId] fields. Root nodes must have #[code null] (or an absent value) for their parent field.

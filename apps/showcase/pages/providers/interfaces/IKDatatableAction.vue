@@ -1,34 +1,72 @@
 <template lang="pug">
 h1 IKDatatableAction Interface
-p.api-description Baseline structural component tracking internal executable behaviors mapped inside explicit tables locally gracefully properly directly.
+p.api-description Defines a single row-level action button displayed inside a KDatatable. Pass an array of these to the datatable's #[code :actions] prop to add contextual controls such as Edit, Delete, or View to each row.
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
 				KPanel
-					template(#header) Interaction Property
-					p Mapped directly onto generic grid mechanisms binding external functions securely inside dynamically generated loops explicitly properly inherently efficiently.
+					template(#header) Usage Example
+					p Define an actions array and bind it to a #[code KDatatable] component.
+			template(#code)
+				CodeBlock(lang="vue")
+					pre(v-pre).
+						&lt;template lang="pug"&gt;
+						KDatatable(
+						    :dataProvider="provider"
+						    :columns="columns"
+						    :actions="tableActions"
+						)
+						&lt;/template&gt;
+
+						&lt;script lang="ts" setup&gt;
+						import type { IKDatatableAction } from '@katlux/providers'
+
+						const tableActions: IKDatatableAction[] = [
+						    {
+						        label: 'Edit',
+						        action: (row) => {
+						            router.push(`/users/${row.id}/edit`)
+						        }
+						    },
+						    {
+						        label: 'Delete',
+						        action: async (row) => {
+						            await provider.delete([row])
+						        }
+						    },
+						    {
+						        label: 'View Details',
+						        action: (row) => {
+						            selectedUser.value = row
+						            modalOpen.value = true
+						        }
+						    }
+						]
+						&lt;/script&gt;
 	KTabItem(title="API Reference")
-				KGrid(direction="column")
-					KPanel
-						template(#header) Properties
-						p.api-description Explicitly parsed structure globally naturally natively gracefully seamlessly natively dynamically implicitly explicitly
-						table.api-table
-							thead
-								tr
-									th Property
-									th Type
-									th Description
-							tbody
-								tr
-									td action
-									td Function
-									td Global functional reference recursively executing deeply explicitly locally natively implicitly stably organically correctly dynamically properly stably locally securely organically.
-								tr
-									td label
-									td string
-									td Basic text indication inherently dynamically
+		KGrid(direction="column")
+			KPanel
+				template(#header) Properties
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Required
+							th Description
+					tbody
+						tr
+							td label
+							td string
+							td ✓
+							td The button label displayed in the action column for each row.
+						tr
+							td action
+							td (row: any) => void
+							td ✓
+							td Callback invoked when the action button is clicked. Receives the full row object.
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

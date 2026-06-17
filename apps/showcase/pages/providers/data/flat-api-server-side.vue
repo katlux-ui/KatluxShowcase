@@ -35,10 +35,10 @@ KTabs
 						    const query = getQuery(event)
 
 						    // The provider automatically sends these 4 parameters as URL query strings:
-						    //   pageNumber  — number  — current page (e.g. 1)
-						    //   pageSize    — number  — items per page (e.g. 10)
-						    //   sortList    — string  — JSON array  e.g. [{"field":"name","direction":"asc"}]
-						    //   filter      — string  — JSON object e.g. {"active":true}
+						    //   pageNumber  — number string — current page (e.g. "1"), parse with parseInt
+						    //   pageSize    — number string — items per page (e.g. "10"), parse with parseInt
+						    //   sortList    — IDataSort[] serialized as JSON string — deserialize with JSON.parse
+						    //   filter      — IDataFilter serialized as JSON string — deserialize with JSON.parse
 						    const pageNumber = parseInt(query.pageNumber as string) || 1
 						    const pageSize   = parseInt(query.pageSize   as string) || 10
 						    const sortList   = query.sortList ? JSON.parse(query.sortList as string) : []
@@ -155,6 +155,13 @@ KTabs
 							td setAPIUrl
 							td (url: string) => Promise&lt;void&gt;
 							td Sets URL and initializes the page handler
+						tr
+							td setPageDataHandler
+							td
+								| (handler: 
+								NuxtLink(to="/providers/types/TPageDataHandler") TPageDataHandler
+								| ) => void
+							td Overrides the default HTTP API fetch handler with custom data loading logic.
 						tr
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;
