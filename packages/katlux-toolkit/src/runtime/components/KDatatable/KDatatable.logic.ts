@@ -4,10 +4,14 @@ import { ADataProvider } from '@katlux/providers'
 export interface KDatatableProps {
 	dataProvider: ADataProvider
 	visibleFields?: Array<string> | null
+	emptyStateText?: string
+	emptyFilterStateText?: string
 }
 
 export const KDatatableDefaultProps = {
 	visibleFields: null,
+	emptyStateText: 'no result',
+	emptyFilterStateText: 'no result found for filter',
 }
 
 export function useKDatatableLogic(props: KDatatableProps) {

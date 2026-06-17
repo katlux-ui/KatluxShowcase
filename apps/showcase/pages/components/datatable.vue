@@ -131,6 +131,16 @@ KTabs
 							td Array&lt;IKDatatableAction&gt;
 							td []
 							td Array of bulk action definitions { label, action(selectedRows, selectAll) }
+						tr
+							td emptyStateText
+							td string
+							td 'no result'
+							td Text to display when dataset is empty
+						tr
+							td emptyFilterStateText
+							td string
+							td 'no result found for filter'
+							td Text to display when filtered dataset is empty
 			KPanel
 				template(#header) Slots
 				p.api-description Customize the look and feel of headers and cells.

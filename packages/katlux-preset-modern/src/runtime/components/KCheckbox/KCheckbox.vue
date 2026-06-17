@@ -1,11 +1,15 @@
 <template lang="pug">
-label.KCheckbox.modern-checkbox
-	input(type="checkbox" v-model="formattedModel" :value="checkboxValue" :disabled="isDisabled")
-	.checkbox-box
-		.checkbox-checkmark
-			KIcon.icon(iconname="check")
-	.checkbox-label
-		slot
+.KCheckbox-wrapper
+	label.KCheckbox.modern-checkbox
+		input(type="checkbox" v-model="formattedModel" :value="checkboxValue" :disabled="isDisabled")
+		.checkbox-box(:class="validation ? `is-${validation}` : ''")
+			.checkbox-checkmark
+				KIcon.icon(iconname="check")
+		.checkbox-label(v-if="$slots.label || $slots.default || label")
+			slot(name="label")
+				slot
+					| {{ label }}
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
@@ -15,6 +19,9 @@ const props = defineProps<{
 	model: any
 	checkboxValue: any
 	isDisabled: boolean
+	label?: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{
@@ -52,7 +59,7 @@ const formattedModel = computed({
 		width: 22px;
 		height: 22px;
 		border: 2px solid var(--neutral-400);
-		border-radius: var(--border-radius-sm);
+		border-radius: var(--checkbox-border-radius, 4px);
 		background: var(--background-color);
 		transition: all var(--transition-bounce);
 		display: flex;

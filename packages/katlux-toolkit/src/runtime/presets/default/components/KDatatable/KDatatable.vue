@@ -19,6 +19,10 @@
 						th(v-if="props.rowActions && props.rowActions.length>0")
 
 				tbody
+					tr.empty-row(v-if="!isLoading && (!props.dataProvider.pageData.value || props.dataProvider.pageData.value.length === 0)")
+						td.empty-state(:colspan="(visibleFields || props.dataProvider.fields || []).length + (props.bulkActions && props.bulkActions.length > 0 ? 1 : 0) + (props.rowActions && props.rowActions.length > 0 ? 1 : 0)")
+							span(v-if="props.dataProvider.filter.value?.active") {{ props.emptyFilterStateText || 'no result found for filter' }}
+							span(v-else) {{ props.emptyStateText || 'no result' }}
 					tr(v-for="(row, index) in props.dataProvider.pageData.value" :key="index")
 						td.check(v-if="props.bulkActions && props.bulkActions.length>0")
 							KCheckbox(:value="row" v-model="selectedRows")
@@ -53,6 +57,8 @@ const props = defineProps<{
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
+	emptyStateText?: string
+	emptyFilterStateText?: string
 }>()
 
 const emit = defineEmits<{
@@ -130,6 +136,11 @@ const isLoading = computed(() => {
 				}
 				td {
 					padding: 5px;
+				}
+				td.empty-state {
+					text-align: center;
+					padding: 20px;
+					color: #666;
 				}
 			}
 		}
