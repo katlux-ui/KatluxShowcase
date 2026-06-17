@@ -1,6 +1,276 @@
 <template lang="pug">
-	h1 KatluxShowcase
+.page-home-introduction
+	.hero-banner
+		h1.hero-title Katlux Toolkit
+		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3. Accelerate your enterprise Vue workflows using declarative component presetting, standard data providers, and production-ready blocks.
+		KGrid(gap="1.5rem" justify="center" align="center")
+			KButton(type="primary" href="/home/install" size="large") Get Started
+			KButton(type="light" href="/home/getting-started" size="large") View Guide
 
+	KGrid(direction="column" gap="2.5rem")
+		//- Core Pillars Section
+		section.pillars-section
+			h2.section-heading The Three Core Pillars
+			p.section-subheading Katlux decouples visual styling, data handling, and page building into three distinct layers.
+
+			KGrid(columns="repeat(auto-fit, minmax(280px, 1fr))" gap="2rem" align="stretch")
+				//- Pillar 1: Presetting
+				KPanel.pillar-card(:noGap="false")
+					template(#header)
+						.pillar-header
+							.pillar-icon.theme-bg-presetting 🎨
+							h3.pillar-title Component Presets
+					p.pillar-desc Presetting separates the visual design layer of a component from its markup and controller code. Define global styles, custom template overrides, and design tokens to restyle components at runtime.
+					ul.features-list
+						li CSS Custom Properties (Design Tokens)
+						li Multi-theme presets (e.g. Modern vs Default)
+						li Dynamic template resolution
+					template(#footer)
+						KGrid(justify="end")
+							KButton(type="primary" href="/presetting" size="medium") Explore Presets
+
+				//- Pillar 2: Providers
+				KPanel.pillar-card(:noGap="false")
+					template(#header)
+						.pillar-header
+							.pillar-icon.theme-bg-providers 🔄
+							h3.pillar-title Data & Cache Providers
+					p.pillar-desc Providers manage network operations, server-side pagination, querying, filtering, and cross-tab/indexedDB state. Hook standard client or server data providers into components.
+					ul.features-list
+						li Flat & Tree API DataProviders
+						li Caching with 6 customizable strategies
+						li Automated query generation & deduplication
+					template(#footer)
+						KGrid(justify="end")
+							KButton(type="success" href="/providers" size="medium") Explore Providers
+
+				//- Pillar 3: Blocks
+				KPanel.pillar-card(:noGap="false")
+					template(#header)
+						.pillar-header
+							.pillar-icon.theme-bg-blocks 🧱
+							h3.pillar-title Layout Blocks
+					p.pillar-desc Blocks are ready-made, pre-composed sections engineered for common business routines. Copy-paste pre-built charts or e-commerce lists to build functional layouts in seconds.
+					ul.features-list
+						li Interactive Chart blocks (D3-based)
+						li E-Commerce Product list compositions
+						li Scalable & responsive dashboard components
+					template(#footer)
+						KGrid(justify="end")
+							KButton(type="info" href="/blocks" size="medium") Explore Blocks
+
+		//- Architecture Details
+		section.architecture-section
+			KPanel(title="Architecture Overview" :noGap="false")
+				template(#header)
+					.section-header-wrap
+						h2.inner-panel-title Ecosystem Architecture
+						p.inner-panel-sub How Presets, Providers, and Blocks fit together in a Katlux app.
+				KAccordion(:multiOpen="false")
+					KAccordionItem(title="🎨 How Component Presetting Works" :isOpen="true")
+						p Katlux components are built templates that look for active presets. Instead of overriding CSS globally with #[code !important], you specify an active preset (like #[code modern] or #[code default]) in #[code app.config.ts]. The components dynamically load the custom styles and HTML templates associated with the preset.
+						CodeBlock(lang="typescript")
+							pre(v-pre).
+								// app.config.ts
+								export default defineAppConfig({
+									katluxToolkit: {
+										presetList: [
+											{ name: 'Default', value: 'default' },
+											{ name: 'Modern', value: 'modern' }
+										],
+										activePreset: 'modern'
+									}
+								})
+
+					KAccordionItem(title="🔄 How Data Providers Bind to Components")
+						p Any component that consumes data (like a datatable, tree, or tree picker) takes a unified #[code :dataProvider] prop of class #[code ADataProvider]. This means you can swap a local client data source for a remote server API without writing custom rendering adapters.
+						CodeBlock(lang="vue")
+							pre(v-pre).
+								&lt;template lang="pug"&gt;
+								// Binds a reactive tree structure with server filtering and caching
+								KTreeView(
+									:dataProvider="myTreeDataProvider"
+									:columns="treeColumns"
+									multiSelect
+								)
+								&lt;/template&gt;
+
+					KAccordionItem(title="🧱 Building with Blocks")
+						p Blocks assemble data providers, layout elements (#[code KGrid], #[code KPanel]), and controls to deliver full features. For example, a dashboard block might initialize multiple providers for sales and user metrics, then bind them to layout panels and charts.
+						CodeBlock(lang="vue")
+							pre(v-pre).
+								&lt;template lang="pug"&gt;
+								KGrid(columns=2 gap="lg")
+									KPanel(title="Monthly revenue")
+										KLineChart(:dataProvider="revenueProvider")
+									KPanel(title="Top Products")
+										KEcommerceProductList(:dataProvider="productsProvider")
+								&lt;/template&gt;
 </template>
-<script lang="ts" setup></script>
-<style lang="scss"></style>
+
+<script lang="ts" setup>
+// Introduction page for Katlux Showcase
+</script>
+
+<style lang="scss" scoped>
+.page-home-introduction {
+	padding-bottom: var(--gap-xl, 3rem);
+	max-width: 1200px;
+	margin: 0 auto;
+
+	.hero-banner {
+		text-align: center;
+		padding: 4rem 2rem;
+		background: radial-gradient(circle at top right, var(--color-primary-light, #f0f4ff), transparent 60%);
+		border-radius: var(--border-radius-lg, 16px);
+		margin-bottom: 3.5rem;
+		border: 1px solid var(--border-color-light, rgba(229, 231, 235, 0.5));
+		box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
+
+		.hero-title {
+			font-size: 3.2rem;
+			font-weight: 800;
+			background: linear-gradient(135deg, var(--color-primary-600, #4f46e5) 0%, var(--primary-700, #7c3aed) 100%);
+			-webkit-background-clip: text;
+			-webkit-text-fill-color: transparent;
+			margin-bottom: 1rem;
+			letter-spacing: -0.025em;
+		}
+
+		.hero-subtitle {
+			font-size: 1.25rem;
+			line-height: 1.6;
+			color: var(--font-color-secondary, #4b5563);
+			max-width: 800px;
+			margin: 0 auto 2.5rem auto;
+		}
+	}
+
+	.section-heading {
+		font-size: 2rem;
+		font-weight: 700;
+		color: var(--font-color-heading, #111827);
+		margin-bottom: 0.5rem;
+		text-align: center;
+	}
+
+	.section-subheading {
+		font-size: 1.05rem;
+		color: var(--font-color-secondary, #6b7280);
+		margin-bottom: 2.5rem;
+		text-align: center;
+		max-width: 600px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	.pillar-card {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+		border: 1px solid var(--border-color-light, #e5e7eb);
+		border-radius: var(--border-radius-lg, 16px);
+		background-color: var(--background-color, #fff);
+
+		&:hover {
+			transform: translateY(-5px);
+			box-shadow: var(--shadow-xl, 0 20px 25px -5px rgba(0, 0, 0, 0.1));
+			border-color: var(--primary-300, #c4b5fd);
+		}
+
+		.pillar-header {
+			display: flex;
+			align-items: center;
+			gap: 1rem;
+		}
+
+		.pillar-icon {
+			font-size: 1.75rem;
+			width: 48px;
+			height: 48px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			border-radius: 12px;
+
+			&.theme-bg-presetting {
+				background-color: #f3e8ff;
+				color: #9333ea;
+			}
+			&.theme-bg-providers {
+				background-color: #dcfce7;
+				color: #16a34a;
+			}
+			&.theme-bg-blocks {
+				background-color: #e0f2fe;
+				color: #0284c7;
+			}
+		}
+
+		.pillar-title {
+			margin: 0;
+			font-size: 1.35rem;
+			font-weight: 700;
+			color: var(--font-color-heading, #111827);
+		}
+
+		.pillar-desc {
+			font-size: 0.95rem;
+			line-height: 1.6;
+			color: var(--font-color-primary, #374151);
+			margin-bottom: 1.25rem;
+			flex: 1;
+		}
+
+		.features-list {
+			list-style-type: none;
+			padding: 0;
+			margin: 0 0 1.5rem 0;
+
+			li {
+				position: relative;
+				padding-left: 1.5rem;
+				margin-bottom: 0.5rem;
+				font-size: 0.9rem;
+				color: var(--font-color-secondary, #4b5563);
+
+				&::before {
+					content: "✓";
+					position: absolute;
+					left: 0;
+					color: var(--success-color, #10b981);
+					font-weight: bold;
+				}
+			}
+		}
+	}
+
+	.architecture-section {
+		margin-top: 4rem;
+
+		.section-header-wrap {
+			margin-bottom: 0.5rem;
+
+			.inner-panel-title {
+				margin: 0 0 0.25rem 0;
+				font-size: 1.5rem;
+				font-weight: 700;
+				color: var(--font-color-heading, #111827);
+			}
+
+			.inner-panel-sub {
+				margin: 0;
+				font-size: 0.95rem;
+				color: var(--font-color-secondary, #6b7280);
+			}
+		}
+
+		p {
+			line-height: 1.6;
+			color: var(--font-color-primary, #374151);
+			margin-bottom: 1.5rem;
+		}
+	}
+}
+</style>
