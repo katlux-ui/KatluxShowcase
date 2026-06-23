@@ -214,7 +214,7 @@ export default defineAppConfig({
 | `searchbox` | `boolean` | `false` | Enable live search |
 | `searchPlaceholder` | `string` | `'Search...'` | Placeholder for the search input |
 | `closeOnSelect` | `boolean` | `false` | Auto-close dropdown on selection |
-| `maxSelectedDisplay`| `number \| string \| boolean` | `false` | Max items to show in chip format |
+| `maxSelectedDisplay`| `number \| string \| boolean` | `false` | Max items to show in chip format (useful in `multiSelect` to limit chip layout growth and prevent UI overflow; displays `+N` for overflow items) |
 | `disabled` | `boolean` | `false` | Disable interaction |
 | `placeholder` | `string` | `'select'` | Ghost text |
 | `visibleFields` | `string[]` | `null` | Fields to display in dropdown |
