@@ -3,7 +3,7 @@
 	Teleport(v-if="isMounted && open && teleportTarget" :to="teleportTarget")
 		.KDropdown-teleported
 			.KDropdown(v-click-outside="{ handler: clickoutside, extraInside: anchorEl }" :style="dialogStyle" v-bind="$attrs")
-				KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}")
+				KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}" :style="contentStyle")
 					slot
 </template>
 
@@ -18,11 +18,22 @@ const props = defineProps<{
 	open: boolean
 	fullWidth: boolean
 	anchorEl?: HTMLElement
-	dropdownRect: { top: number, left: number, right: number, width: number }
+	dropdownRect: {
+		top: number
+		left: number
+		right: number
+		bottom: number
+		width: number
+		height: number
+		maxHeight: number
+		resolvedDirection: 'top' | 'bottom' | 'left' | 'right'
+		resolvedAlign: 'left' | 'right' | 'top' | 'bottom'
+	}
 	clickoutside: () => void
 	teleportTarget: string | null
 	isInModal: boolean
-	align?: 'left' | 'right'
+	align?: string
+	direction?: string
 }>()
 
 const isMounted = ref(false)
@@ -31,22 +42,52 @@ onMounted(() => {
 })
 
 const dialogStyle = computed(() => {
-	const style: any = {
-		position: 'absolute',
-		top: `${props.dropdownRect.top}px`,
-		width: props.fullWidth ? 'fit-content' : 'fit-content',
-		minWidth: props.fullWidth ? `${props.dropdownRect.width}px` : 'auto',
-		zIndex: 2000
+	const { top, left, right, bottom, width, resolvedDirection, resolvedAlign } = props.dropdownRect
+	const style: Record<string, string> = {
+		position: 'fixed',
+		zIndex: '2000',
+		width: 'fit-content',
+		minWidth: props.fullWidth ? `${width}px` : 'auto',
 	}
 
-	if (props.align === 'right') {
-		style.right = `${props.dropdownRect.right}px`
-	} else {
-		style.left = `${props.dropdownRect.left}px`
+	if (resolvedDirection === 'bottom') {
+		style.top = `${top}px`
+		if (resolvedAlign === 'right') {
+			style.right = `${right}px`
+		} else {
+			style.left = `${left}px`
+		}
+	} else if (resolvedDirection === 'top') {
+		style.bottom = `${bottom}px`
+		if (resolvedAlign === 'right') {
+			style.right = `${right}px`
+		} else {
+			style.left = `${left}px`
+		}
+	} else if (resolvedDirection === 'right') {
+		style.left = `${left + width}px`
+		if (resolvedAlign === 'bottom') {
+			style.bottom = `${bottom}px`
+		} else {
+			style.top = `${top - props.dropdownRect.height}px`
+		}
+	} else if (resolvedDirection === 'left') {
+		style.right = `${right + width}px`
+		if (resolvedAlign === 'bottom') {
+			style.bottom = `${bottom}px`
+		} else {
+			style.top = `${top - props.dropdownRect.height}px`
+		}
 	}
 
 	return style
 })
+
+// Applied to the KPanel content so the dropdown list can scroll inside
+const contentStyle = computed(() => ({
+	maxHeight: `${props.dropdownRect.maxHeight}px`,
+	overflowY: 'auto',
+}))
 </script>
 
 <style lang="scss" scoped>
@@ -55,9 +96,11 @@ const dialogStyle = computed(() => {
 		width: auto !important;
 		max-width: 100vw;
 		box-shadow: var(--shadow-xl);
+		overflow: hidden;
 		:deep {
 			.KPanel--content {
 				padding: var(--component-gap);
+				overflow-y: auto;
 			}
 		}
 	}
