@@ -45,7 +45,6 @@ const searchtextModel = computed({
 		margin: -var(--grid-gap);
 	}
 	&-list {
-		max-height: 500px;
 		overflow-y: auto;
 		&-item {
 			cursor: pointer;

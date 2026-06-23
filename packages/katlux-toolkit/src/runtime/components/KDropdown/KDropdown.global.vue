@@ -25,7 +25,8 @@ const templateProps = computed(() => ({
 	clickoutside,
 	teleportTarget: teleportTarget.value,
 	isInModal: isInModal.value,
-	align: props.align
+	align: props.align,
+	direction: props.direction,
 }))
 </script>
 
