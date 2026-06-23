@@ -167,45 +167,24 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 						(props.align ?? 'left') as KDropdownAlign
 					)
 
-					// Use viewport-relative coords (no scrollX/scrollY) since the preset uses position:fixed.
-					// maxHeight: capped at 300px, using actual available space in the resolved direction.
+					// position:fixed always positions relative to the VIEWPORT.
+					// getBoundingClientRect() returns viewport-relative values directly,
+					// so we never subtract portal/parent offsets — regardless of teleport target.
 					const spaceBelow = viewportHeight - rect.bottom
 					const spaceAbove = rect.top
 					const rawSpace = resolvedDir === 'top' ? spaceAbove : spaceBelow
 					const maxHeight = Math.min(300, rawSpace - 8)
 
-					if (teleportTarget.value === 'body' || teleportTarget.value === undefined) {
-						dropdownRect.value = {
-							top: rect.bottom,
-							left: rect.left,
-							right: document.documentElement.clientWidth - rect.right,
-							bottom: document.documentElement.clientHeight - rect.top,
-							width: rect.width,
-							height: rect.height,
-							maxHeight,
-							resolvedDirection: resolvedDir,
-							resolvedAlign: resolvedAl,
-						}
-					} else {
-						// Inside a modal or custom portal. We MUST subtract the portal's own offset 
-						// from the viewport-relative coordinates because the portal itself 
-						// is usually fixed or relative in the top layer.
-						const portalEl = document.querySelector(teleportTarget.value)
-						const portalRect = portalEl ? portalEl.getBoundingClientRect() : { top: 0, left: 0, bottom: 0, right: 0 }
-						const portalWidth = portalEl ? portalEl.clientWidth : viewportWidth
-						const portalHeight = portalEl ? portalEl.clientHeight : viewportHeight
-
-						dropdownRect.value = {
-							top: rect.bottom - portalRect.top,
-							left: rect.left - portalRect.left,
-							right: portalWidth - (rect.right - portalRect.left),
-							bottom: portalHeight - (rect.top - portalRect.top),
-							width: rect.width,
-							height: rect.height,
-							maxHeight,
-							resolvedDirection: resolvedDir,
-							resolvedAlign: resolvedAl,
-						}
+					dropdownRect.value = {
+						top: rect.bottom,
+						left: rect.left,
+						right: viewportWidth - rect.right,
+						bottom: viewportHeight - rect.top,
+						width: rect.width,
+						height: rect.height,
+						maxHeight,
+						resolvedDirection: resolvedDir,
+						resolvedAlign: resolvedAl,
 					}
 				}
 			}
