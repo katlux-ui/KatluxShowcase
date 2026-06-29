@@ -1,6 +1,6 @@
 <template lang="pug">
 .KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
-	KGrid(align="center" noGap wrap="nowrap" :class="validation ? `is-${validation}` : ''").KTextbox
+	.KTextbox(:class="validation ? `is-${validation}` : ''")
 		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
 		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10").closeIcon
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
@@ -41,21 +41,44 @@ const inputAttrs = computed(() => {
 </script>
 
 <style lang="scss" scoped>
+.KTextbox-wrapper {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
 .KTextbox {
+	position: relative;
+	display: flex;
+	align-items: center;
 	border: var(--input-border);
 	border-radius: var(--input-border-radius);
 	overflow: hidden;
-	background-color: var(--neutral-50);
-	height: 40px;
+	background-color: var(--input-bg);
+	height: var(--input-height);
+	box-sizing: border-box;
+	transition: all var(--transition-fast, 0.2s ease);
+
+	&:focus-within {
+		border-color: var(--input-focus-border-color);
+		box-shadow: var(--input-focus-shadow);
+	}
+
+	&:hover {
+		border-color: var(--input-hover-border-color);
+	}
 	
 	input {
-		background-color: var(--neutral-50);
-		box-sizing: border-box;
-		flex-grow: 1;
+		flex: 1;
 		min-width: 0;
-		padding: var(--component-gap);
+		background-color: var(--input-bg);
+		box-sizing: border-box;
+		padding: 0 var(--component-gap);
 		border: none;
 		outline: none;
+		height: 100%;
+		width: 100%;
 
 		/* Hide arrows in Chrome, Safari, Edge, Opera */
 		&::-webkit-outer-spin-button,
@@ -71,7 +94,10 @@ const inputAttrs = computed(() => {
 	}
 	
 	.closeIcon {
-		padding-right: var(--component-gap);
+		position: absolute;
+		right: var(--component-gap);
+		top: 50%;
+		transform: translateY(-50%);
 		color: var(--icon-color-medium);
 		cursor: pointer;
 		flex-shrink: 0;

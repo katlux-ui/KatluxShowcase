@@ -126,7 +126,7 @@ const selectionStyle = computed(() => ({
 	width: 100%;
 	
 	:deep(.KGrid) {
-		border: 1px solid var(--neutral-200);
+		/*border: 1px solid var(--neutral-200);
 		border-radius: var(--radius-md);
 		overflow: hidden;
 		background: var(--neutral-50);
@@ -134,11 +134,11 @@ const selectionStyle = computed(() => ({
 		&:focus-within {
 			border-color: var(--primary-500);
 			box-shadow: 0 0 0 2px var(--primary-100);
-		}
+		}*/
 	}
 
 	&-selection {
-		border-right: 1px solid var(--neutral-200);
+		/*border-right: 1px solid var(--neutral-200);
 		
 		:deep(.KGrid).is-error & { border-right-color: var(--error-500); }
 		:deep(.KGrid).is-warning & { border-right-color: var(--warning-500); }
@@ -149,7 +149,7 @@ const selectionStyle = computed(() => ({
 			background: transparent !important;
 			box-shadow: none !important;
 			padding: 0 !important;
-		}
+		}*/
 	}
 
 	&-main {
@@ -160,7 +160,7 @@ const selectionStyle = computed(() => ({
 		
 		:deep(.KTextbox), :deep(.KTextarea), :deep(.KMaskTextbox), :deep(.KCombobox),
 		:deep(.KDatePicker), :deep(.KDateTimePicker), :deep(.KHourPicker) {
-			width: 100%;
+			/*width: 100%;
 			border: none !important;
 			background: transparent !important;
 			box-shadow: none !important;
@@ -181,7 +181,7 @@ const selectionStyle = computed(() => ({
 				box-shadow: none !important;
 				outline: none !important;
 				padding: 0 12px !important;
-			}
+			}*/
 		}
 	}
 
@@ -190,12 +190,12 @@ const selectionStyle = computed(() => ({
 			flex-direction: row-reverse;
 		}
 		.KCompositeInput-selection {
-			border-right: none;
+			/*border-right: none;
 			border-left: 1px solid var(--neutral-200);
 
 			:deep(.KGrid).is-error & { border-left-color: var(--error-500); }
 			:deep(.KGrid).is-warning & { border-left-color: var(--warning-500); }
-			:deep(.KGrid).is-success & { border-left-color: var(--success-500); }
+			:deep(.KGrid).is-success & { border-left-color: var(--success-500); }*/
 		}
 	}
 }

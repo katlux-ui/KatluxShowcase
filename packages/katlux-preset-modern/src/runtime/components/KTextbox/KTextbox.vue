@@ -1,19 +1,28 @@
 <template lang="pug">
-.KTextbox.modern-textbox
-	input(:type="props.type" v-model="text" :placeholder="placeholder")
-	.clear-button(v-if="showClearIcon" @click="clear")
-		KIcon(iconname="close" width="16" height="16")
+.KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
+	.KTextbox.modern-textbox(:class="validation ? `is-${validation}` : ''")
+		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
+		.clear-button(v-if="showClear" @click.stop="clear" @mousedown.stop)
+			KIcon(iconname="close" width="16" height="16")
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, useAttrs } from 'vue'
+
+defineOptions({
+	inheritAttrs: false
+})
+
 // Modern template for KTextbox
 const props = defineProps<{
 	text: string
-	showClearIcon: boolean
+	showClear: boolean
 	clear: () => void
 	placeholder: string
 	type: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{
@@ -24,38 +33,55 @@ const text = computed({
 	get: () => props.text,
 	set: (value) => emit('update:text', value)
 })
+
+const attrs = useAttrs()
+const inputAttrs = computed(() => {
+	const { class: _, style: __, ...rest } = attrs
+	return rest
+})
 </script>
 
 <style lang="scss" scoped>
+.KTextbox-wrapper {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
 .KTextbox.modern-textbox {
+	position: relative;
 	display: flex;
 	align-items: center;
-	gap: var(--gap-sm);
-	border: 2px solid var(--border-color-medium);
+	border: var(--input-border);
 	border-radius: var(--border-radius-sm);
-	background: var(--background-color);
-	height: 48px;
-	padding: 0 var(--gap-md);
+	background: var(--input-bg);
+	height: var(--input-height);
+	box-sizing: border-box;
 	transition: all var(--transition-bounce);
 	box-shadow: var(--shadow-sm);
 
 	&:focus-within {
-		border-color: var(--primary-500);
+		border-color: var(--input-focus-border-color);
 		box-shadow: var(--input-focus-shadow), var(--shadow-sm);
 	}
 
 	&:hover {
-		border-color: var(--neutral-400);
+		border-color: var(--input-hover-border-color);
 	}
 	
 	input {
 		flex: 1;
+		min-width: 0;
 		background: transparent;
 		border: none;
 		outline: none;
 		font-size: 15px;
 		color: var(--font-color-primary);
-		padding: 0;
+		box-sizing: border-box;
+		padding: 0 var(--component-gap);
+		height: 100%;
+		width: 100%;
 
 		&::placeholder {
 			color: var(--neutral-400);
@@ -63,26 +89,25 @@ const text = computed({
 	}
 	
 	.clear-button {
+		position: absolute;
+		right: var(--component-gap);
+		top: 50%;
+		transform: translateY(-50%);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		width: 24px;
 		height: 24px;
-		border-radius: 50%;
-		background: var(--neutral-200);
 		color: var(--neutral-500);
 		cursor: pointer;
 		transition: all var(--transition-fast);
-		flex-shrink: 0;
 
 		&:hover {
-			background: var(--neutral-300);
 			color: var(--neutral-700);
-			transform: scale(1.1);
 		}
 
 		&:active {
-			transform: scale(0.95);
+			transform: translateY(-50%) scale(0.95);
 		}
 	}
 }

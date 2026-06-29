@@ -16,7 +16,7 @@ defineProps<{
 .KTextarea.modern-textarea {
 	border: 2px solid var(--border-color-medium);
 	border-radius: var(--border-radius-sm);
-	background: var(--background-color);
+	background: var(--input-bg);
 	padding: var(--gap-sm) var(--gap-md);
 	font-family: var(--font-family);
 	font-size: var(--font-size-md);

@@ -32,7 +32,7 @@ const textareaAttrs = computed(() => {
 .KTextarea {
 	border: var(--input-border);
 	border-radius: var(--input-border-radius);
-	background-color: var(--neutral-50);
+	background-color: var(--input-bg);
 	padding: var(--component-gap);
 	font-family: inherit;
 	font-size: 14px;

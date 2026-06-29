@@ -34,7 +34,7 @@ KTabs
 							:validation="numberValidation"
 							:validationText="numberValidationText"
 						)
-						.values Value: {{ numberVal }} (Min: 0, Max: 100, Step: 5)
+						.values Value: {{ numberVal }} (Min: 20, Max: 80, Step: 5)
 
 					KPanel
 						template(#header) Validation States
@@ -113,7 +113,7 @@ const numberVal = ref('50')
 const numberValidation = computed(() => {
 	const val = parseFloat(numberVal.value)
 	if (isNaN(val)) return null
-	if (val > 100 || val < 0) return 'error'
+	if (val > 80 || val < 20) return 'error'
 	return 'success'
 })
 

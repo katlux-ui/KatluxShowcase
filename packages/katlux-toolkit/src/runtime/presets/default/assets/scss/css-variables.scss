@@ -210,10 +210,13 @@
 	--panel-footer-bg-info: var(--cyan-100);
 
 	// Input
+	--input-bg: var(--neutral-50);
 	--input-border-radius: var(--border-radius-sm);
 	--input-border-color: var(--border-color-medium);
+	--input-hover-border-color: var(--neutral-400);
 	--input-focus-border-color: var(--primary-500);
 	--input-focus-shadow: 0 0 0 3px rgba(33, 150, 243, 0.2);
+	--input-height: 40px;
 
 	// Table
 	--table-header-bg: var(--neutral-100);

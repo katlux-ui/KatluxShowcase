@@ -10,7 +10,7 @@ header.app-header
 			NuxtLink.header-link(to="/internationalization" :class="{ active: isCurrentSection('internationalization') }") Internationalization
 			NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
 			NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
-		KCombobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
+		KCombobox.preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
 </template>
 
 <script lang="ts" setup>
@@ -96,6 +96,11 @@ function isCurrentSection(section: string) {
 					font-weight: 600;
 				}
 			}
+		}
+
+		.preset-combobox {
+			min-width: 200px;
+			flex: 0;
 		}
 
 		> * {
