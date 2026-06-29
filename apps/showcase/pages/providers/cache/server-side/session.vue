@@ -2,6 +2,8 @@
 h1 Session Cache Provider
 p.api-description The CSessionCache provider stores data on the server side, persisting data for the duration of a user session.
 
+p.api-alert #[b Note:] Server-side caches use the memory of the server they are running on. They may not work as expected in a stateless environment.
+
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
