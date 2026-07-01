@@ -59,6 +59,8 @@ KTabs
 							labelField="label"
 							valueField="code"
 							placeholder="Type"
+							:validation="contactValidation"
+							:validationText="contactValidationText"
 							showClear
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
@@ -76,6 +78,23 @@ KTabs
 							const contactTypesProvider = new CFlatClientDataProvider()
 							contactTypesProvider.setData(contactTypes)
 
+							const contactValidation = computed(() => {
+								if (contactType.value === 'email' && contactValue.value) {
+									const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+									return emailRegex.test(contactValue.value) ? 'success' : 'error'
+								}
+								if (contactType.value === 'phone' && !contactValue.value) {
+									return 'warning'
+								}
+								return null
+							})
+
+							const contactValidationText = computed(() => {
+								if (contactValidation.value === 'error') return 'Invalid email format'
+								if (contactValidation.value === 'warning') return 'Phone number recommended'
+								return ''
+							})
+
 							KCompositeInput(
 								v-model:selectionValue="contactType"
 								v-model:inputValue="contactValue"
@@ -84,6 +103,8 @@ KTabs
 								labelField="label"
 								valueField="code"
 								placeholder="Type"
+								:validation="contactValidation"
+								:validationText="contactValidationText"
 							)
 
 			//- Cascading Combobox (Country → City)
@@ -476,7 +497,7 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 // ---- Languages (existing) ----
@@ -537,7 +558,7 @@ const contactTypes = [
 		inputConfig: { 
 			type: 'maskedtextbox', 
 			mask: '+99 (999) 999-9999', 
-			placeholder: '+1 (555) 000-0000' 
+			placeholder: '+1 (555) 000-0000'
 		}
 	},
 	{ 
@@ -617,6 +638,23 @@ const multiLangData = ref([{ selection: languages[0].code, value: 'Hello World' 
 const contactSelection = ref(contactTypes[0].code)
 const contactInput = ref('')
 const contactData = ref<any[]>([])
+
+const contactValidation = computed(() => {
+	if (contactSelection.value === 'email' && contactInput.value) {
+		const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+		return emailRegex.test(contactInput.value) ? 'success' : 'error'
+	}
+	if (contactSelection.value === 'phone' && !contactInput.value) {
+		return 'warning'
+	}
+	return null
+})
+
+const contactValidationText = computed(() => {
+	if (contactValidation.value === 'error') return 'Invalid email address format'
+	if (contactValidation.value === 'warning') return 'Phone number is recommended'
+	return ''
+})
 
 // Cascading
 const countrySelection = ref(countries[0].code)
