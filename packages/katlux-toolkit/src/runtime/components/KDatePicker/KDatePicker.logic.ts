@@ -191,6 +191,16 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		calendarShow.value = !!newVal
 	})
 
+	// Watch for format changes
+	watch(() => props.format, () => {
+		if (_date.value && _date.value !== '') {
+			const d = _date.value instanceof Date ? _date.value : new Date(_date.value)
+			if (!isNaN(d.getTime())) {
+				maskedModel.value = formatDate(d)
+			}
+		}
+	})
+
 	const calendarDay = computed(() => {
 		const val = props.modelValue || props.day
 		if (val) {

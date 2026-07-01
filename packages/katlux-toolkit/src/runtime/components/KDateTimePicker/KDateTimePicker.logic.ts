@@ -267,6 +267,11 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 		calendarShow.value = !!newVal
 	})
 
+	// Watch for format changes
+	watch(() => props.format, () => {
+		updateMaskedModel()
+	})
+
 	return {
 		_date,
 		_time,
