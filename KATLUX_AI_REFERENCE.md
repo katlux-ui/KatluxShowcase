@@ -151,6 +151,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `string` | `''` | Input binding |
 | `type` | `string` | `'text'` | Input type (`text`, `password`, `email`, etc.) |
 | `placeholder` | `string` | `''` | Ghost text |
@@ -182,6 +183,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `number` | `0` | (**Slider**) Current value |
 | `v-model:minValue` | `number` | `0` | (**Range**) Min bound |
 | `v-model:maxValue` | `number` | `100` | (**Range**) Max bound |
@@ -193,6 +195,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `string` | `''` | Note: v-model emits the **RAW** (unmasked) value |
 | `mask` | `string` | **Required** | Pattern (e.g., `'99/99/9999'`) |
 | `placeholder` | `string` | `''` | Ghost text |
@@ -205,6 +208,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `dataProvider` | `ADataProvider` | **Required** | Data source |
 | `labelField` | `string` | **Required** | Field to display as label |
 | `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive) |
@@ -228,6 +232,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `selectionValue` | `any` | `null` | Current selection (e.g., language code) |
 | `inputValue` | `any` | `''` | Input value for the active selection |
 | `modelValue` | `ICompositeItem[]` | `[]` | Collection of active selection-value pairs |
@@ -313,6 +318,7 @@ const countries = [
 - **Common Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `any` | `undefined` | Primary value binding |
 | `v-model:day` | `any` | `undefined` | Alias for `v-model` (Date/Time) |
 | `v-model:isOpen` | `boolean` | `false` | Controls dropdown visibility |
@@ -458,6 +464,7 @@ const countries = [
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `any` | `null` | Selected node(s) |
 | `v-model:isOptionsOpen` | `boolean` | `false` | Controls the visibility of the dropdown |
 | `dataProvider` | `ADataProvider` | **Required** | Tree data provider |
@@ -483,6 +490,7 @@ const countries = [
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `string` | `''` | Selected time value |
 | `step` | `number` | `30` | Minute interval between time slots |
 | `format` | `string` | `'HH:mm'` | Display format. Tokens: `HH` (24h), `hh` (12h), `mm` (minutes), `A` (AM/PM), `a` (am/pm) |

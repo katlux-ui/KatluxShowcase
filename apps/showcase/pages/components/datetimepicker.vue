@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="row" :noGap="false" align="start")
 					KPanel
 						template(#header) Default (MM-DD-YYYY HH:mm)
-						KDateTimePicker(:calendarDefinedDays="_definedDays")
+						KDateTimePicker(label="Example Label" :calendarDefinedDays="_definedDays")
 
 					KPanel
 						template(#header) 15 min intervals
@@ -61,6 +61,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td format
 									td string

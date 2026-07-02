@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column")
 					KPanel
 						template(#header) Basic Textbox
-						KTextbox(v-model="text1" placeholder="Type something...")
+						KTextbox(label="Example Label" v-model="text1" placeholder="Type something...")
 						.values Value: {{ text1 }}
 
 					KPanel
@@ -51,7 +51,7 @@ KTabs
 				CodeBlock
 					pre(v-pre).
 						// Basic usage
-						KTextbox(v-model="text" placeholder="Enter name")
+						KTextbox(label="Example Label" v-model="text" placeholder="Enter name")
 
 						// With clear icon
 						KTextbox(v-model="text" showClear)
@@ -71,6 +71,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td modelValue (v-model)
 									td string

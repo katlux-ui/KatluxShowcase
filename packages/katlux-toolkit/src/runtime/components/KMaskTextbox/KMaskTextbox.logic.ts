@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 
 
 export interface KMaskTextboxProps {
+	label?: string
 	modelValue?: string
 	placeholder?: string
 	showClear?: boolean
@@ -15,6 +16,10 @@ export interface KMaskTextboxEmits {
 }
 
 export const KMaskTextboxDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	modelValue: {
 		type: String,
 		default: '',

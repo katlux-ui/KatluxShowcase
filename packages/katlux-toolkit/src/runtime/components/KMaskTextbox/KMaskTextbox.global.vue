@@ -15,6 +15,7 @@ const presetComponent = usePresetComponent('KMaskTextbox', KMaskTextboxDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	maskedValue: maskedValue.value,
 	placeholder: placeholder.value,
 	showClear: showClear.value,

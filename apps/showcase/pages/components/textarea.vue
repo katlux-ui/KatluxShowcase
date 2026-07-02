@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column")
 					KPanel
 						template(#header) Basic Textarea
-						KTextarea(v-model="text1" placeholder="Type something here...")
+						KTextarea(label="Example Label" v-model="text1" placeholder="Type something here...")
 
 					KPanel
 						template(#header) Custom Rows (8 rows)
@@ -47,6 +47,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td modelValue (v-model)
 									td string

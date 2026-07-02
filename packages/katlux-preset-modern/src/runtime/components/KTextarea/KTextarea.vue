@@ -1,5 +1,7 @@
 <template lang="pug">
-textarea.KTextarea.modern-textarea(v-model="text" :placeholder="placeholder" :rows="rows")
+.KTextarea-wrapper
+	label.k-input-label(v-if="label") {{ label }}
+	textarea.KTextarea.modern-textarea(v-model="text" :placeholder="placeholder" :rows="rows")
 </template>
 
 <script lang="ts" setup>
@@ -9,10 +11,17 @@ const text = defineModel<string>('text')
 defineProps<{
 	placeholder: string
 	rows: number
+	label?: string
 }>()
 </script>
 
 <style lang="scss" scoped>
+.KTextarea-wrapper {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+}
+
 .KTextarea.modern-textarea {
 	border: 2px solid var(--border-color-medium);
 	border-radius: var(--border-radius-sm);

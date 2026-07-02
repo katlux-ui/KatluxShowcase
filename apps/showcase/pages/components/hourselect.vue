@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column")
 					KPanel
 						template(#header) Default (30 min steps)
-						KHourSelect(v-model="_time1")
+						KHourSelect(label="Example Label" v-model="_time1")
 						.selected-value
 							strong Selected: 
 							span {{ _time1 || 'None' }}
@@ -51,6 +51,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td step
 									td number

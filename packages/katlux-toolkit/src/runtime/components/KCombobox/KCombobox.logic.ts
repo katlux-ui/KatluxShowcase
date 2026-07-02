@@ -9,6 +9,7 @@ import { ref, watch, computed, onMounted, unref, type PropType } from 'vue'
 export type ComboboxItem = TDataRow
 
 export interface KComboboxProps {
+	label?: string
 	dataProvider: ADataProvider
 	closeOnSelect?: boolean
 	disabled?: boolean
@@ -34,6 +35,10 @@ export interface KComboboxEmits {
 }
 
 export const KComboboxDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	dataProvider: {
 		type: Object as PropType<ADataProvider>,
 		required: true,

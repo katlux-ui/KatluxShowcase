@@ -30,6 +30,7 @@ const {
 const presetComponent = usePresetComponent('KCompositeInput', KCompositeInputDefault)
 
 const templateProps = computed(() => ({
+	label: props.label,
 	...props,
 	selectionValue: internalSelectionValue.value,
 	inputValue: internalInputValue.value,

@@ -15,6 +15,7 @@ const presetComponent = usePresetComponent('KTextarea', KTextareaDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	text: text.value,
 	placeholder: props.placeholder,
 	rows: props.rows,

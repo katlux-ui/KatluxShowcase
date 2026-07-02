@@ -24,6 +24,7 @@ const presetComponent = usePresetComponent('KHourPicker', KHourPickerDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	maskedModel: maskedModel.value,
 	isOpen: isOpen.value,
 	step: props.step,

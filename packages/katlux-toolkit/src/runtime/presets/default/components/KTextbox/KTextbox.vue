@@ -1,5 +1,6 @@
 <template lang="pug">
 .KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
+	label.k-input-label(v-if="label") {{ label }}
 	.KTextbox(:class="validation ? `is-${validation}` : ''")
 		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
 		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10").closeIcon
@@ -15,6 +16,7 @@ defineOptions({
 
 // Default template for KTextbox
 const props = defineProps<{
+	label?: string
 	text: string
 	showClear: boolean
 	clear: () => void

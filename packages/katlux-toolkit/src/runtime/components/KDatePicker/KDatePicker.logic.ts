@@ -5,6 +5,7 @@ import type {
 } from '../KCalendar/types'
 
 export interface KDatePickerProps {
+	label?: string
 	format: string
 	day?: Date | string
 	modelValue?: Date | string
@@ -20,6 +21,10 @@ export interface KDatePickerProps {
 }
 
 export const KDatePickerDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	format: {
 		type: String,
 		default: 'MM-DD-YYYY',

@@ -13,7 +13,7 @@ KTabs
 								KCheckbox(v-model="isMultiSelect") Multi-select
 								KCheckbox(v-model="hasSearch") Search
 
-							KTreePicker(
+							KTreePicker(label="Example Label" 
 								v-model="selectedNode"
 								:dataProvider="treeDataProvider"
 								idKey="id"
@@ -78,6 +78,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td dataProvider
 									td 

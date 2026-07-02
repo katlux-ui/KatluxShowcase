@@ -1,5 +1,6 @@
 <template lang="pug">
 KCombobox(
+	:label="label"
 	:dataProvider="dataProvider"
 	:disabled="disabled"
 	v-model:isOptionsOpen="isOptionsOpenModel"
@@ -44,6 +45,7 @@ KCombobox(
 import { computed } from 'vue'
 // Props passed from global component (which handles the logic)
 const props = defineProps<{
+	label?: string
 	// Tree specific
 	dataProvider: any 
 	idKey?: string

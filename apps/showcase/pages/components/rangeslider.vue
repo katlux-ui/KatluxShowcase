@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column")
 					KPanel
 						template(#header) Basic Range Slider
-						KRangeSlider(v-model:minValue="range1Min" v-model:maxValue="range1Max")
+						KRangeSlider(label="Example Label" v-model:minValue="range1Min" v-model:maxValue="range1Max")
 						.values Min: {{range1Min}} | Max: {{range1Max}}
 
 					KPanel
@@ -43,6 +43,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td minValue (v-model)
 									td number

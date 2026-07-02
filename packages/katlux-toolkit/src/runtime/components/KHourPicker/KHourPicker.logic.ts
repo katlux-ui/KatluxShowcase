@@ -1,6 +1,7 @@
 import { ref, watch, onMounted, computed, type PropType } from 'vue'
 
 export interface KHourPickerProps {
+	label?: string
 	step?: number
 	format?: string
 	startHour?: string
@@ -15,6 +16,10 @@ export interface KHourPickerProps {
 }
 
 export const KHourPickerDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	step: {
 		type: Number,
 		default: 30, // minutes

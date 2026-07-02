@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column")
 					KPanel
 						template(#header) Basic Slider
-						KSlider(v-model:value="slider1Value")
+						KSlider(label="Example Label" v-model:value="slider1Value")
 						.values Value: {{slider1Value}}
 
 					KPanel
@@ -47,6 +47,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td value (v-model)
 									td number

@@ -1,5 +1,6 @@
 <template lang="pug">
 .KMaskTextbox
+	label.k-input-label(v-if="label") {{ label }}
 	KTextbox(
 		:modelValue="maskedValue"
 		:placeholder="placeholder"
@@ -17,6 +18,7 @@
 import { getMaskPatternDef } from '../../../../components/KMaskTextbox/KMaskTextbox.logic'
 
 const props = defineProps<{
+	label?: string
 	maskedValue: string
 	placeholder: string
 	showClear: boolean

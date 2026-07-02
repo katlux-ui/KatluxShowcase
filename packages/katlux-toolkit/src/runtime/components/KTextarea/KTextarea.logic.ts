@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 
 export interface KTextareaProps {
+	label?: string
 	modelValue: string
 	placeholder?: string
 	rows?: number
@@ -30,6 +31,10 @@ export function useKTextareaLogic(props: KTextareaProps, emit: KTextareaEmits) {
  * Default props for KTextarea
  */
 export const KTextareaDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	modelValue: {
 		type: String,
 		required: true,

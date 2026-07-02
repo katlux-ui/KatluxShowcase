@@ -1,5 +1,6 @@
 <template lang="pug">
 .KCompositeInput-wrapper
+	label.k-input-label(v-if="label") {{ label }}
 	.KCompositeInput(:class="{'selection-right': selectionSide === 'right', 'layout-column': activeType === 'textarea'}")
 		KGrid(:direction="activeType === 'textarea' ? 'column' : 'row'" gap="0" align="stretch" :class="activeValidation ? `is-${activeValidation}` : ''")
 			//- Selection Combobox
@@ -85,6 +86,7 @@ import type { ADataProvider } from '@katlux/providers'
 import type { ICompositeInputConfig } from '../../../../components/KCompositeInput/KCompositeInput.logic'
 
 const props = defineProps<{
+	label?: string
 	selectionValue: any
 	inputValue: any
 	modelValue: any[]

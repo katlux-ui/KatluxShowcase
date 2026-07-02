@@ -22,6 +22,7 @@ const presetComponent = usePresetComponent('KSlider', KSliderDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	rangeMin: rangeMin.value,
 	rangeMax: rangeMax.value,
 	rangeStep: rangeStep.value,

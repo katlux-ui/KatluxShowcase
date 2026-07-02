@@ -8,7 +8,7 @@ KTabs
 			template(#showcase)
 				KGrid(direction="column" gap="1rem")
 					KGrid(align="center" gap="1rem")
-						KDatePicker(v-model="_date" v-model:isOpen="_isCalendarOpen" showClear :calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+						KDatePicker(label="Example Label" v-model="_date" v-model:isOpen="_isCalendarOpen" showClear :calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
 						KButton(@click="_isCalendarOpen = true") Open via Prop
 					p Selected Date: {{ _date }}
 					p Calendar Open: {{ _isCalendarOpen }}
@@ -53,6 +53,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td format
 									td string

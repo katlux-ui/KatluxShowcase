@@ -1,5 +1,6 @@
 <template lang="pug">
 .KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
+	label.k-input-label(v-if="label") {{ label }}
 	.KTextbox.modern-textbox(:class="validation ? `is-${validation}` : ''")
 		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
 		.clear-button(v-if="showClear" @click.stop="clear" @mousedown.stop)
@@ -16,6 +17,7 @@ defineOptions({
 
 // Modern template for KTextbox
 const props = defineProps<{
+	label?: string
 	text: string
 	showClear: boolean
 	clear: () => void

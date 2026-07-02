@@ -12,7 +12,7 @@ KTabs
 					KGrid(direction="column")
 						p.mb-2.text-sm.text-neutral-600 
 							| Independent values for each selection. Switch between EN/TR/DE to see persistence.
-						KCompositeInput(
+						KCompositeInput(label="Example Label" 
 							v-model:selectionValue="multiLangSelection"
 							v-model:inputValue="multiLangInput"
 							v-model:modelValue="multiLangData"
@@ -37,7 +37,7 @@ KTabs
 							const languagesProvider = new CFlatClientDataProvider()
 							languagesProvider.setData(languages)
 
-							KCompositeInput(
+							KCompositeInput(label="Example Label" 
 								v-model:selectionValue="lang"
 								v-model:modelValue="data"
 								:dataProvider="languagesProvider"
@@ -324,6 +324,11 @@ KTabs
 							th Default
 							th Description
 					tbody
+						tr
+							td label
+							td string
+							td ''
+							td There will be a label.
 						tr
 							td selectionValue
 							td any

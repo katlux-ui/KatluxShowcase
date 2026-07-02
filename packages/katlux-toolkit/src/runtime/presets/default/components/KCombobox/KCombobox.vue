@@ -1,5 +1,6 @@
 <template lang="pug">
 .KCombobox-wrapper
+	label.k-input-label(v-if="label") {{ label }}
 	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
 		KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
 			KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
@@ -35,6 +36,7 @@ import KComboboxList from './KComboboxList.vue'
 import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
 
 const props = defineProps<{
+	label?: string
 	disabled: boolean
 	isOptionsOpen: boolean
 	labelField: string

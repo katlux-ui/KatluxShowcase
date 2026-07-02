@@ -43,6 +43,7 @@ export interface ICompositeInputConfig {
 }
 
 export interface KCompositeInputProps {
+	label?: string
 	selectionValue: any
 	inputValue: any
 	modelValue?: ICompositeItem[]
@@ -73,6 +74,10 @@ export interface KCompositeInputEmits {
 }
 
 export const KCompositeInputDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	selectionValue: {
 		type: [String, Number, Object, Array],
 		default: null,

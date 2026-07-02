@@ -34,6 +34,7 @@ const presetComponent = usePresetComponent('KTreePicker', KTreePickerDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	// KTreePicker specific
 	modelValue: props.modelValue,
 	dataProvider: props.dataProvider,

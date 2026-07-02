@@ -29,6 +29,7 @@ const presetComponent = usePresetComponent('KDatePicker', KDatePickerDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	maskedModel: maskedModel.value,
 	calendarShow: calendarShow.value,
 	_date: _date.value,
