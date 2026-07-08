@@ -21,6 +21,10 @@ export class RequestProvider {
 	private static executing: boolean = false
 	private static requestsInFlight: Map<string, Promise<any>> = new Map()
 
+	private lastUrl?: string;
+	private lastOptions?: IRequestOptions;
+	private dataReceivedCallback?: (data: any) => void;
+
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
 		if (provider) this.setCacheProvider(provider)
 		if (lifetime) this.setCacheLifetime(lifetime)
@@ -42,6 +46,28 @@ export class RequestProvider {
 
 	setDeduplicate(deduplicate: boolean): void {
 		this.deduplicate = deduplicate
+	}
+
+	onDataReceived(callback: (data: any) => void): void {
+		this.dataReceivedCallback = callback;
+	}
+
+	async refresh(hardRefresh: boolean = false): Promise<any> {
+		if (!this.dataReceivedCallback) {
+			return null;
+		}
+
+		if (!this.lastUrl) {
+			console.warn("[RequestProvider] refresh called before any request was made.");
+			return null;
+		}
+
+		const options: IRequestOptions = { ...this.lastOptions };
+		if (hardRefresh) {
+			options.disableCache = true;
+		}
+
+		return this.request(this.lastUrl, options);
 	}
 
 	private getUniqueKey(url: string, options?: IRequestOptions): string {
@@ -166,6 +192,14 @@ export class RequestProvider {
 		if (provider && cacheLifetime && responseData && isGetRequest) {
 			await provider.set(uniqueKey, responseData, cacheLifetime, nuxtApp)
 		}
+
+		this.lastUrl = url;
+		this.lastOptions = options;
+
+		if (this.dataReceivedCallback) {
+			this.dataReceivedCallback(responseData);
+		}
+
 		return responseData
 	}
 }

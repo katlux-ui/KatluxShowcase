@@ -710,6 +710,8 @@ The core engine for all HTTP communication, supporting queuing, deduplication, a
 | `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
+| `onDataReceived(cb)` | `(data: any) => void` | Registers a callback triggered when data is successfully received |
+| `refresh(hardRefresh)` | `boolean` | Re-runs the last request. If `true`, bypasses the cache entirely. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?)`
   - `provider`: `ACacheProvider | ECacheStrategy` — optional default cache backend
