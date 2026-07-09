@@ -46,7 +46,7 @@ KTabs
 						    console.log('Received data:', data)
 						})
 						
-						// Later, trigger a hard refresh bypassing cache
+						// Later, trigger a hard refresh overriding cache
 						await requestProvider.refresh(true)
 	KTabItem(title="API Reference")
 				KGrid(direction="column")
@@ -116,7 +116,7 @@ KTabs
 									td refresh
 									td (hardRefresh: boolean = false)
 									td Promise&lt;any&gt;
-									td Re-runs the last registered request. If true, bypasses the cache entirely.
+									td Re-runs the last registered request. Cache will only be overridden if hardRefresh is true.
 								tr
 									td onDataReceived
 									td (callback: Function)

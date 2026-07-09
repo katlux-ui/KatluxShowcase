@@ -120,4 +120,7 @@ export abstract class ADataProvider {
 		this.pageSize.value = pageSize
 	}
 	abstract loadPageData(): void
+	async refresh(hardRefresh: boolean = false): Promise<void> {
+		this.loadPageData();
+	}
 }

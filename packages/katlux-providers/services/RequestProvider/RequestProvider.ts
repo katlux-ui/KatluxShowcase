@@ -52,6 +52,10 @@ export class RequestProvider {
 		this.dataReceivedCallback = callback;
 	}
 
+	hasLastUrl(): boolean {
+		return !!this.lastUrl
+	}
+
 	async refresh(hardRefresh: boolean = false): Promise<any> {
 		if (!this.dataReceivedCallback) {
 			return null;
@@ -91,7 +95,15 @@ export class RequestProvider {
 		const shouldDeduplicate = options?.deduplicate ?? this.deduplicate
 
 		if (shouldDeduplicate && RequestProvider.requestsInFlight.has(uniqueKey)) {
-			return RequestProvider.requestsInFlight.get(uniqueKey) as Promise<T>
+			const inflightPromise = RequestProvider.requestsInFlight.get(uniqueKey) as Promise<T>
+			return inflightPromise.then((result) => {
+				this.lastUrl = url;
+				this.lastOptions = options;
+				if (this.dataReceivedCallback) {
+					this.dataReceivedCallback(result);
+				}
+				return result;
+			})
 		}
 
 		// Context is optional here, we'll try to get it during execution if needed
@@ -171,6 +183,14 @@ export class RequestProvider {
 			const cached = await provider.get<T>(uniqueKey, nuxtApp)
 			if (cached) {
 				console.log(`[RequestProvider] CACHE HIT: ${url}`)
+				
+				this.lastUrl = url;
+				this.lastOptions = options;
+				
+				if (this.dataReceivedCallback) {
+					this.dataReceivedCallback(cached);
+				}
+				
 				return cached
 			}
 			console.log(`[RequestProvider] CACHE MISS: ${url}`)

@@ -11,6 +11,7 @@ KTabs
 						KTextbox(v-model="name" placeholder="Name search..." showClear)
 						KTextbox(v-model="email" placeholder="Email search..." showClear)
 						KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+						KButton(@click="clientSideDataProvider.refresh(true)") Hard Refresh (Bust Cache)
 						span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
 					KDatatable(
 						:dataProvider="clientSideDataProvider"
@@ -36,10 +37,14 @@ KTabs
 
 		ShowcaseViewer(title="Datatable with server side data provider without bulkActions nor rowActions")
 			template(#showcase)
-				KDatatable(
-					:dataProvider="serverSideDataProvider"
-					:visibleFields="visibleFields"
-				)
+				KGrid(direction="column")
+					KGrid(align="center")
+						KButton(@click="serverSideDataProvider.refresh(true)") Hard Refresh (Bust Cache)
+						KButton(@click="serverSideDataProvider.refresh()") Soft Refresh
+					KDatatable(
+						:dataProvider="serverSideDataProvider"
+						:visibleFields="visibleFields"
+					)
 			template(#code)
 				CodeBlock
 					pre.

@@ -125,8 +125,9 @@ export class CTreeServerDataProvider extends ADataProvider {
 			}
 		}
 
-		// SSR: use getAsyncData
-		if (this.SSR.value && this.contextKey.value) {
+		// SSR: use getAsyncData for SSR hydration ONLY
+		// If disableCache is true, or if we're re-fetching on the client, skip getAsyncData entirely
+		if (this.SSR.value && this.contextKey.value && !options?.disableCache && (import.meta.server || this.initialLoad.value)) {
 			this.loading.value = true
 			const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
 			if (data.value) {
@@ -163,6 +164,10 @@ export class CTreeServerDataProvider extends ADataProvider {
 		this.rowCount.value = returnedData.rowCount
 		this.initialLoad.value = false
 		this.loading.value = false
+	}
+
+	override async refresh(hardRefresh: boolean = false): Promise<void> {
+		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
 
 	// ============================================

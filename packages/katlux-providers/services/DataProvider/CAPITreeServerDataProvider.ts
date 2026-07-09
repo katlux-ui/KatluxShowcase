@@ -26,6 +26,31 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation.value = options.refreshOnMutation
+
+		this.requestProvider.onDataReceived((data: any) => {
+			if (data) {
+				this.pageData.value = data.rows || data;
+				if (data.rowCount !== undefined) {
+					this.rowCount.value = data.rowCount;
+				}
+			}
+		})
+	}
+
+	override async refresh(hardRefresh: boolean = false): Promise<void> {
+		if (hardRefresh && this.requestProvider.cacheProvider) {
+			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+		}
+		this.loading.value = true
+		try {
+			await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
+		} finally {
+			this.loading.value = false
+		}
+	}
+
+	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
+		await this.refresh(options?.disableCache ?? false)
 	}
 
 	async setAPIUrl(url: string) {
@@ -92,7 +117,7 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 
 			// Trigger reload which calls the setPageDataHandler defined above
 			// Disable cache to ensure fresh data
-			this.loadPageData({ disableCache: true })
+			await this.refresh(true)
 		}
 	}
 }

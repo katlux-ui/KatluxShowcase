@@ -21,6 +21,12 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation.value = options.refreshOnMutation
+
+		this.requestProvider.onDataReceived((data: any) => {
+			if (data) {
+				this.setData(data.rows || data)
+			}
+		})
 	}
 	setContextKey(key: string) {
 		this.contextKey.value = key
@@ -28,28 +34,41 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value)
 		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
 	}
+	override async refresh(hardRefresh: boolean = false): Promise<void> {
+		await this.refreshData({ disableCache: hardRefresh })
+	}
+
 	override async refreshData(options?: { disableCache?: boolean }): Promise<void> {
-		if (!this.SSR.value && import.meta.server) return;
+		// If no lastUrl yet (initial load), run the full SSR-aware fetch path
+		if (!this.requestProvider.hasLastUrl()) {
+			await this._initialFetch(options?.disableCache ?? false)
+			return
+		}
+		// Subsequent refreshes: delegate to RequestProvider
+		this.loading.value = true
+		try {
+			await this.requestProvider.refresh(options?.disableCache ?? false)
+		} finally {
+			this.loading.value = false
+		}
+	}
+
+	private async _initialFetch(disableCache: boolean = false): Promise<void> {
+		if (!this.SSR.value && import.meta.server) return
 
 		const fetcher = async (): Promise<IDataResult> => {
-			// Register request - execution happens automatically
 			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
 				deduplicate: this.deduplicate.value as boolean,
 				nuxtApp: this.nuxtApp,
-				disableCache: options?.disableCache
+				disableCache
 			})
-
-			// If SSR is enabled and we're on server, await to ensure content is ready for rendering
-			if (this.SSR.value && import.meta.server) {
-				return await promise
-			}
-
-			// For non-SSR, return promise - getAsyncData will handle it
+			if (this.SSR.value && import.meta.server) return await promise
 			return promise
 		}
 		const key = `${this.contextKey.value}`
 
-		if (this.contextKey.value && this.initialLoad.value) {
+		// 1. Hydration: use already-fetched SSR data on client
+		if (this.contextKey.value && this.initialLoad.value && !disableCache) {
 			const { data } = getNuxtData(key, this.nuxtApp)
 			if (data.value) {
 				const result = data.value as IDataResult
@@ -59,7 +78,12 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 				return
 			}
 		}
+
+		// 2. Server-side: use useAsyncData for Nuxt hydration serialization
 		if (import.meta.server && this.contextKey.value) {
+			if (disableCache) {
+				clearNuxtDataKey(key, this.nuxtApp)
+			}
 			const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
 			if (data.value) {
 				const result = data.value as IDataResult
@@ -70,18 +94,16 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 			}
 		}
 
-		// For non-SSR client-side, register and handle asynchronously
+		// 3. Non-SSR client: fire-and-forget, onDataReceived handles delivery
 		if (!this.SSR.value) {
 			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
 				deduplicate: this.deduplicate.value as boolean,
 				nuxtApp: this.nuxtApp,
-				disableCache: options?.disableCache
+				disableCache
 			})
-			// Don't await - deliver when finished
-			promise.then((returnedData) => {
+			promise.then(() => {
 				this.initialLoad.value = false
 				this.loading.value = false
-				this.setData(returnedData.rows)
 			}).catch(() => {
 				this.initialLoad.value = false
 				this.loading.value = false
@@ -89,12 +111,12 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 			return
 		}
 
-		// SSR client-side or fallback: await the request
-		const returnedData: IDataResult = await fetcher()
+		// 4. SSR client-side fallback: await the request
+		await fetcher()
 		this.initialLoad.value = false
 		this.loading.value = false
-		this.setData(returnedData.rows)
 	}
+
 	async setAPIUrl(url: string) {
 		this.loading.value = true
 		this.apiUrl.value = url
@@ -113,13 +135,13 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		})
 
 		if (this.refreshOnMutation.value) {
-			await this.refreshData({ disableCache: true })
+			await this.refresh(true)
 		} else {
 			if (result && (result as any).item) {
 				this.allData.value.push((result as any).item)
 				this.loadPageData() // Refresh view
-			} else {
-				await this.refreshData({ disableCache: true })
+				// Fallback if no item returned
+				await this.refresh(true)
 			}
 
 			if (this.requestProvider.cacheProvider) {
@@ -141,7 +163,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		})
 
 		if (this.refreshOnMutation.value) {
-			await this.refreshData({ disableCache: true })
+			await this.refresh(true)
 		} else {
 			const index = this.allData.value.findIndex(row => row['id'] === item['id'])
 			if (index !== -1) {
@@ -177,7 +199,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 
 		if (this.refreshOnMutation.value) {
 			// Refresh data from server with cache disabled
-			await this.refreshData({ disableCache: true })
+			await this.refresh(true)
 		} else {
 			// Optimization: Remove deleted items locally instead of refetching
 			const idsToDelete = new Set(ids)

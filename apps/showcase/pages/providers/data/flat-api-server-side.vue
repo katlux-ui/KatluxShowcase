@@ -111,7 +111,7 @@ KTabs
 							td refreshOnMutation
 							td boolean
 							td true
-							td Re-runs loadPageData automatically on delete
+							td Re-runs refresh automatically on delete
 						tr
 							td urlPageParam
 							td string
@@ -162,6 +162,10 @@ KTabs
 								NuxtLink(to="/providers/types/TPageDataHandler") TPageDataHandler
 								| ) => void
 							td Overrides the default HTTP API fetch handler with custom data loading logic.
+						tr
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-runs data request. Cache will only be overridden if hardRefresh is true.
 						tr
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;

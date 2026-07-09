@@ -623,6 +623,7 @@ All providers inherit these reactive properties and standard methods.
 - **`setCurrentPage(page: number)`**: Direct page navigation.
 - **`setPageSize(size: number)`**: Updates items per page; resets to page 1.
 - **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` in most implementations to force a fresh fetch.
+- **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` parameter is true.
 
 ---
 
@@ -650,7 +651,7 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
 | Method | Params | Description |
 | --- | --- | --- |
 | `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
-| `refreshData()` | None | Manually refetch the entire dataset |
+| `refresh(hardRefresh?)`| `boolean` | Manually refetch the entire dataset. Cache will only be overridden if `hardRefresh` parameter is true. |
 | `create(item)` | `any` | POST to API and update local state |
 | `update(item)` | `any` | PUT to API and update local item |
 | `delete(items)` | `any[]` | DELETE from API and remove locally |
@@ -685,7 +686,8 @@ Handle full API integration with automatic query generation. Pagination, filteri
 - **Methods**:
 | Method | Params | Description |
 | --- | --- | --- |
-| `loadPageData(opts)` | `{ disableCache?: boolean }` | Manual trigger for cache-bypass reload |
+| `refresh(hardRefresh?)`| `boolean` | Manual trigger for reload. Cache will only be overridden if `hardRefresh` parameter is true. |
+| `loadPageData(opts)` | `{ disableCache?: boolean }` | Core logic for data retrieval |
 | `create(item)` | `any` | Async POST request to creation endpoint |
 | `update(item)` | `any` | Async PUT request to update endpoint |
 | `delete(items)` | `any[]` | Async batch deletion via endpoint |
@@ -711,7 +713,7 @@ The core engine for all HTTP communication, supporting queuing, deduplication, a
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
 | `onDataReceived(cb)` | `(data: any) => void` | Registers a callback triggered when data is successfully received |
-| `refresh(hardRefresh)` | `boolean` | Re-runs the last request. If `true`, bypasses the cache entirely. |
+| `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?)`
   - `provider`: `ACacheProvider | ECacheStrategy` — optional default cache backend
@@ -730,7 +732,7 @@ The core engine for all HTTP communication, supporting queuing, deduplication, a
 | `key` | `string` | Custom unique key for caching/deduplication |
 | `cacheKey` | `string` | Namespace/context key for shared cache storage |
 | `deduplicate` | `boolean` | Override global deduplication setting |
-| `disableCache` | `boolean` | Explicitly bypass cache for this request |
+| `disableCache` | `boolean` | Explicitly override cache for this request |
 | `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
 
 #### `CacheProvider` (Interface: `ACacheProvider`)

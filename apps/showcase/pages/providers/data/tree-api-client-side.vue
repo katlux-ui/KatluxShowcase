@@ -148,9 +148,9 @@ KTabs
 							td (url: string) => Promise&lt;void&gt;
 							td Sets URL and immediately fetches the full dataset
 						tr
-							td refreshData
-							td (opts?: { disableCache? }) => Promise&lt;void&gt;
-							td Re-fetches the dataset from the API
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-fetches the dataset from the API. Cache will only be overridden if hardRefresh is true.
 						tr
 							td create / update / delete
 							td (item: any) => Promise&lt;void&gt;

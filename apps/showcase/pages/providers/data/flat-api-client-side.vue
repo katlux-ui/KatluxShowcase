@@ -167,9 +167,9 @@ KTabs
 							td (url: string) => Promise&lt;void&gt;
 							td Sets the URL and immediately fetches data
 						tr
-							td refreshData
-							td (opts?: { disableCache? }) => Promise&lt;void&gt;
-							td Re-fetches data from source
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-fetches data from source. Cache will only be overridden if hardRefresh is true.
 						tr
 							td setFilter
 							td
