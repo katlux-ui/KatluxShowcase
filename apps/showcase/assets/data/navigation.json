@@ -103,6 +103,10 @@
 					"path": "/components/tabs"
 				},
 				{
+					"label": "MultiTabs",
+					"path": "/components/multitabs"
+				},
+				{
 					"label": "Panel",
 					"path": "/components/panel"
 				},
