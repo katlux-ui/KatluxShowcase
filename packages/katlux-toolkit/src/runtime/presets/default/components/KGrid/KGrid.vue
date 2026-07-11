@@ -14,6 +14,7 @@ const props = defineProps<{
 	display: flex;
 	gap: var(--grid-gap);
 	box-sizing: border-box;
+	min-width: 0;
 
 	&.direction-row {
 		flex-direction: row;
