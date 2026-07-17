@@ -130,7 +130,13 @@ export default defineAppConfig({
 
 #### `KTooltip`
 - **Purpose**: Hover-activated informational overlay.
-- **Slots**: `default` (Trigger element), `content` (Tooltip text/markup).
+- **Props**:
+| Prop | Type | Default | Accepted Values | Description |
+| --- | --- | --- | --- | --- |
+| `text` | `string` | `''` | Any string | Plain text contents of the tooltip |
+| `position` | `string` | `'top'` | `'top'`, `'bottom'`, `'left'`, `'right'` | Tooltip placement relative to the trigger element |
+| `disabled` | `boolean` | `false` | `true`, `false` | Disable tooltip trigger |
+- **Slots**: `default` (Trigger element), `content` (Optional custom tooltip text/markup).
 
 ---
 

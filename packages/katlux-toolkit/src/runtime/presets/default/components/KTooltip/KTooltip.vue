@@ -1,5 +1,72 @@
 <template lang="pug">
-.KTooltip
-	// Impl
+.KTooltip-wrapper(
+	ref="internalWrapperRef"
+	@mouseenter="showTooltip"
+	@mouseleave="hideTooltip"
+)
+	slot
+	Teleport(v-if="isMounted && visible" to="body")
+		.KTooltip(
+			:style="tooltipStyle"
+			:class="[position]"
+		)
+			slot(name="content")
+				span {{ text }}
 </template>
-<script lang="ts" setup></script>
+
+<script lang="ts" setup>
+import { ref, onMounted, watch } from 'vue'
+
+const props = defineProps<{
+	visible: boolean
+	tooltipStyle: Record<string, string>
+	showTooltip: () => void
+	hideTooltip: () => void
+	text: string
+	position: 'top' | 'bottom' | 'left' | 'right'
+	disabled: boolean
+}>()
+
+const emit = defineEmits(['registerWrapperRef'])
+
+const internalWrapperRef = ref<HTMLElement | null>(null)
+const isMounted = ref(false)
+
+onMounted(() => {
+	isMounted.value = true
+})
+
+watch(internalWrapperRef, (newVal) => {
+	emit('registerWrapperRef', newVal)
+}, { immediate: true })
+</script>
+
+<style lang="scss" scoped>
+.KTooltip-wrapper {
+	display: inline-block;
+}
+
+.KTooltip {
+	background-color: var(--neutral-800, #1f2937);
+	color: var(--font-color-light, #ffffff);
+	padding: 6px 10px;
+	border-radius: var(--border-radius-sm, 4px);
+	font-size: 11px;
+	line-height: 1.4;
+	white-space: nowrap;
+	box-shadow: var(--shadow-md, 0 4px 6px -1px rgba(0, 0, 0, 0.1));
+	max-width: 250px;
+	pointer-events: none;
+	opacity: 0;
+	animation: tooltip-fade-in 0.15s ease-out forwards;
+
+	@keyframes tooltip-fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+}
+</style>
