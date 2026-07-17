@@ -12,7 +12,7 @@ import { computed } from 'vue'
 const props = defineProps<{
 	widthPx?: string
 	heightPx?: string
-	iconComponent: string
+	iconComponent: string | null
 	rotate: number | string
 }>()
 

@@ -504,8 +504,15 @@ const countries = [
 - **Purpose**: Dropdown wrapper around `KSearchTree`. Props and slots are forwarded to the active preset's `KSearchTreeDropdown` implementation.
 
 #### `KContextMenu`
-- **Purpose**: Right-click popup actions.
-- **Slots**: `default` (Target area), `menu` (List of actions).
+- **Purpose**: Right-click popup actions positioned at specific coordinates. Teleports its content to avoid overflow issues.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model:isOpen` | `boolean` | `false` | Controls the visibility of the context menu |
+| `x` | `number` | `0` | The horizontal coordinate (clientX) where the menu should open |
+| `y` | `number` | `0` | The vertical coordinate (clientY) where the menu should open |
+| `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+- **Slots**: `default` (List of actions or content to display).
 
 ---
 
