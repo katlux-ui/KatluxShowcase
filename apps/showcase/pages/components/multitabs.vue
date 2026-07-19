@@ -51,7 +51,8 @@ KTabs
 					tbody
 						tr
 							td modelValue
-							td MultiTabsGroup[]
+							td
+								NuxtLink(to="/components/interfaces/MultiTabsGroup") MultiTabsGroup[]
 							td -
 							td Provides the active groupings of tabs. Each group represents a vertical pane.
 			
@@ -67,11 +68,17 @@ KTabs
 					tbody
 						tr
 							td addTab
-							td (tab: MultiTabsTab, groupId?: string)
+							td
+								| (tab: 
+								NuxtLink(to="/components/interfaces/MultiTabsTab") MultiTabsTab
+								| , groupId?: string)
 							td Opens a new tab within the specified group (or defaults to the first group).
 						tr
 							td splitScreen
-							td (initialTab?: MultiTabsTab)
+							td
+								| (initialTab?: 
+								NuxtLink(to="/components/interfaces/MultiTabsTab") MultiTabsTab
+								| )
 							td Creates a new vertical pane to the right, optionally initializing it with a tab.
 						tr
 							td closeSplit
