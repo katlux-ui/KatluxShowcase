@@ -30,6 +30,7 @@ const presetComponent = usePresetComponent('KCombobox', KComboboxDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	disabled: props.disabled,
 	isOptionsOpen: isOptionsOpen.value,
 	labelField: props.labelField,

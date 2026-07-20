@@ -1,5 +1,6 @@
 <template lang="pug">
 .KCombobox-wrapper
+	label.k-input-label(v-if="label") {{ label }}
 	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
 		KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
 			KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
@@ -35,6 +36,7 @@ import KComboboxList from './KComboboxList.vue'
 import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
 
 const props = defineProps<{
+	label?: string
 	disabled: boolean
 	isOptionsOpen: boolean
 	labelField: string
@@ -72,15 +74,33 @@ const isOptionsOpenModel = computed({
 </script>
 
 <style lang="scss" scoped>
+.KCombobox-wrapper {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
 .KCombobox {
 	box-sizing: border-box;
 	border: var(--input-border);
 	border-radius: var(--input-border-radius);
 	padding: 0px var(--component-gap);
 
-	background-color: var(--neutral-50);
-	height: 40px;
+	background-color: var(--input-bg);
+	height: var(--input-height);
 	position: relative;
+	transition: all var(--transition-fast, 0.2s ease);
+
+	&:focus-within, &.open {
+		border-color: var(--input-focus-border-color);
+		box-shadow: var(--input-focus-shadow);
+	}
+
+	&:hover:not(.open) {
+		border-color: var(--input-hover-border-color);
+	}
+	
 	&__selected-content-container {
 		cursor: pointer;
 

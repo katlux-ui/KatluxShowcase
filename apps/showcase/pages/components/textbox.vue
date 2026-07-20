@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column")
 					KPanel
 						template(#header) Basic Textbox
-						KTextbox(v-model="text1" placeholder="Type something...")
+						KTextbox(label="Example Label" v-model="text1" placeholder="Type something...")
 						.values Value: {{ text1 }}
 
 					KPanel
@@ -34,7 +34,7 @@ KTabs
 							:validation="numberValidation"
 							:validationText="numberValidationText"
 						)
-						.values Value: {{ numberVal }} (Min: 0, Max: 100, Step: 5)
+						.values Value: {{ numberVal }} (Min: 20, Max: 80, Step: 5)
 
 					KPanel
 						template(#header) Validation States
@@ -51,7 +51,7 @@ KTabs
 				CodeBlock
 					pre(v-pre).
 						// Basic usage
-						KTextbox(v-model="text" placeholder="Enter name")
+						KTextbox(label="Example Label" v-model="text" placeholder="Enter name")
 
 						// With clear icon
 						KTextbox(v-model="text" showClear)
@@ -71,6 +71,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td modelValue (v-model)
 									td string
@@ -113,7 +118,7 @@ const numberVal = ref('50')
 const numberValidation = computed(() => {
 	const val = parseFloat(numberVal.value)
 	if (isNaN(val)) return null
-	if (val > 100 || val < 0) return 'error'
+	if (val > 80 || val < 20) return 'error'
 	return 'success'
 })
 

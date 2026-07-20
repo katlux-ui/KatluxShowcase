@@ -101,6 +101,27 @@ export default defineAppConfig({
 | `isOpen` | `boolean` | `false` | If true, this tab is active by default |
 - **Slots**: `default` (Content shown when tab is active).
 
+#### `MultiTabs`
+- **Purpose**: Manage complex layouts involving multiple tabs and vertical split screens dynamically.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` | `MultiTabsGroup[]` | **Required** | The active groupings of tabs. Each group represents a vertical split pane. |
+- **Methods (Exposed via `ref`)**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `addTab(tab, groupId?)` | `(tab: MultiTabsTab, groupId?: string)` | Opens a new tab within the specified group (or defaults to the first group). |
+| `splitScreen(initialTab?)` | `(initialTab?: MultiTabsTab)` | Creates a new vertical pane to the right, optionally initializing it with a tab. |
+| `closeSplit(groupId)` | `(groupId: string)` | Closes the specified split screen pane. |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#tab-[id]` | `{ tab: MultiTabsTab }` | Render custom content for a specific tab by its ID. |
+| `#empty` | None | Fallback content shown in a pane when it contains no tabs. |
+- **Associated Types**:
+  - **`MultiTabsGroup`**: `{ id: string, tabs: MultiTabsTab[] }`
+  - **`MultiTabsTab`**: `{ id: string, title: string, isOpen: boolean }`
+
 #### `KModal`
 - **Purpose**: Centered overlay dialog managed via template refs.
 - **Props**:
@@ -130,7 +151,13 @@ export default defineAppConfig({
 
 #### `KTooltip`
 - **Purpose**: Hover-activated informational overlay.
-- **Slots**: `default` (Trigger element), `content` (Tooltip text/markup).
+- **Props**:
+| Prop | Type | Default | Accepted Values | Description |
+| --- | --- | --- | --- | --- |
+| `text` | `string` | `''` | Any string | Plain text contents of the tooltip |
+| `position` | `string` | `'top'` | `'top'`, `'bottom'`, `'left'`, `'right'` | Tooltip placement relative to the trigger element |
+| `disabled` | `boolean` | `false` | `true`, `false` | Disable tooltip trigger |
+- **Slots**: `default` (Trigger element), `content` (Optional custom tooltip text/markup).
 
 ---
 
@@ -151,6 +178,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `string` | `''` | Input binding |
 | `type` | `string` | `'text'` | Input type (`text`, `password`, `email`, etc.) |
 | `placeholder` | `string` | `''` | Ghost text |
@@ -182,6 +210,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `number` | `0` | (**Slider**) Current value |
 | `v-model:minValue` | `number` | `0` | (**Range**) Min bound |
 | `v-model:maxValue` | `number` | `100` | (**Range**) Max bound |
@@ -193,6 +222,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `string` | `''` | Note: v-model emits the **RAW** (unmasked) value |
 | `mask` | `string` | **Required** | Pattern (e.g., `'99/99/9999'`) |
 | `placeholder` | `string` | `''` | Ghost text |
@@ -205,6 +235,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `dataProvider` | `ADataProvider` | **Required** | Data source |
 | `labelField` | `string` | **Required** | Field to display as label |
 | `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive) |
@@ -224,34 +255,72 @@ export default defineAppConfig({
 | `validationText`| `string` | `''` | message to display below input |
 
 #### `KCompositeInput`
-- **Purpose**: Combines a selection `KCombobox` with a secondary input element (textbox, area, etc.).
+- **Purpose**: Combines a selection `KCombobox` with a secondary input element. Each selection item can define its own input component type and configuration via `inputConfig`, enabling use cases like contact type selectors, cascading comboboxes, and per-language inputs.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `selectionValue` | `any` | `null` | Current selection (e.g., language code) |
 | `inputValue` | `any` | `''` | Input value for the active selection |
 | `modelValue` | `ICompositeItem[]` | `[]` | Collection of active selection-value pairs |
 | `dataProvider` | `ADataProvider` | **Required** | Data source for the selection combobox |
-| `type` | `string` | `'textbox'` | Input type: `'textbox'`, `'textarea'`, `'maskedtextbox'`, `'combobox'`, `'datepicker'`, `'datetimepicker'`, `'hourpicker'` |
+| `type` | `string` | `'textbox'` | Default input type: `'textbox'`, `'textarea'`, `'maskedtextbox'`, `'combobox'`, `'datepicker'`, `'datetimepicker'`, `'hourpicker'`. Can be overridden per-selection via `inputConfig`. |
 | `selectionSide` | `string` | `'left'` | `'left'` or `'right'` |
-| `inputType` | `string` | `'text'` | HTML input type (for `textbox` only) |
-| `mask` | `string` | `''` | Mask pattern (for `maskedtextbox` only) |
+| `inputType` | `string` | `'text'` | Default HTML input type (for `textbox` only). Per-selection `inputConfig.inputType` takes priority. |
+| `mask` | `string` | `''` | Default mask pattern (for `maskedtextbox` only). Per-selection `inputConfig.mask` takes priority. |
 | `labelField` | `string` | `'label'` | Combobox label field |
 | `valueField` | `string` | `'value'` | Combobox value field |
 | `placeholder` | `string` | `'Select...'` | Combobox placeholder |
-| `inputPlaceholder`| `string` | `''` | Main input placeholder |
+| `inputPlaceholder`| `string` | `''` | Default main input placeholder. Per-selection `inputConfig.placeholder` takes priority. |
 | `searchbox` | `boolean` | `false` | Enable searchbox for the selection combobox |
-| `showClear` | `boolean` | `false` | Show clear icon for the main input |
+| `inputFormat` | `string` | `undefined` | Default format for date/time pickers. Per-selection `inputConfig.inputFormat` takes priority. |
+| `showClear` | `boolean` | `false` | Default show clear icon. Per-selection `inputConfig.showClear` takes priority. |
 | `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
 | `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
-| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
-| `validationText`| `string` | `''` | message (displays below entire component) |
+| `inputConfigField`| `string` | `'inputConfig'` | Field name on selection items that contains `ICompositeInputConfig` |
+| `validateAll` | `boolean` | `false` | When false, only the active selection's input is validated. When true, all items are validated. |
+| `singleValue` | `boolean` | `false` | When true, the component maintains a single unified input value instead of managing independent values per selection item. |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Global validation state. Per-selection `inputConfig.validation` takes priority. |
+| `validationText`| `string` | `''` | Global validation message. Per-selection `inputConfig.validationText` takes priority. |
+
+- **Per-Selection Config (`ICompositeInputConfig`)**: Each item in the `dataProvider` can include an `inputConfig` field (configurable via `inputConfigField` prop) with these properties:
+| Property | Type | Description |
+| --- | --- | --- |
+| `type` | `CompositeInputType` | Input component to render (`'textbox'`, `'combobox'`, `'maskedtextbox'`, etc.) |
+| `inputType` | `string` | HTML input type for textbox (`'email'`, `'tel'`, `'number'`, etc.) |
+| `mask` | `string` | Mask pattern for maskedtextbox |
+| `placeholder` | `string` | Input placeholder text |
+| `showClear` | `boolean` | Show clear button |
+| `inputDataProvider` | `ADataProvider` | For combobox type: separate data source for the secondary input |
+| `inputLabelField` | `string` | For combobox type: label field for the secondary combobox |
+| `inputValueField` | `string` | For combobox type: value field for the secondary combobox |
+| `inputSearchbox` | `boolean` | For combobox type: enable searchbox |
+| `inputFormat` | `string` | For date/time pickers: date or time format pattern |
+| `validation` | `string` | Per-selection validation state |
+| `validationText` | `string` | Per-selection validation message |
+
+- **Config Resolution**: Per-item `inputConfig` → component-level props → defaults.
 - **Events**:
 | Event | Payload | Description |
 | --- | --- | --- |
 | `update:selectionValue`| `any` | Fired when the active selection changes |
 | `update:inputValue` | `any` | Fired when the active input value changes |
 | `update:modelValue` | `ICompositeItem[]` | Fired when the multi-value collection updates |
+
+- **Usage Examples**:
+```typescript
+// Contact types with per-selection input config
+const contactTypes = [
+  { label: 'Email', code: 'email', inputConfig: { type: 'textbox', inputType: 'email', placeholder: 'user@example.com' } },
+  { label: 'Phone', code: 'phone', inputConfig: { type: 'maskedtextbox', mask: '+99 (999) 999-9999' } },
+]
+
+// Cascading combobox (Country → City)
+const countries = [
+  { label: 'Turkey', code: 'tr', inputConfig: { type: 'combobox', inputDataProvider: turkishCitiesDP, inputLabelField: 'name' } },
+  { label: 'Germany', code: 'de', inputConfig: { type: 'combobox', inputDataProvider: germanCitiesDP, inputLabelField: 'name' } },
+]
+```
 
 #### `KDropdown`
 - **Purpose**: Floating dropdown panel with smart viewport-aware positioning. Teleports its content to the target portal to escape overflow-hidden ancestors.
@@ -276,6 +345,7 @@ export default defineAppConfig({
 - **Common Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `any` | `undefined` | Primary value binding |
 | `v-model:day` | `any` | `undefined` | Alias for `v-model` (Date/Time) |
 | `v-model:isOpen` | `boolean` | `false` | Controls dropdown visibility |
@@ -421,6 +491,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `any` | `null` | Selected node(s) |
 | `v-model:isOptionsOpen` | `boolean` | `false` | Controls the visibility of the dropdown |
 | `dataProvider` | `ADataProvider` | **Required** | Tree data provider |
@@ -446,6 +517,7 @@ export default defineAppConfig({
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `string` | `''` | Selected time value |
 | `step` | `number` | `30` | Minute interval between time slots |
 | `format` | `string` | `'HH:mm'` | Display format. Tokens: `HH` (24h), `hh` (12h), `mm` (minutes), `A` (AM/PM), `a` (am/pm) |
@@ -459,8 +531,15 @@ export default defineAppConfig({
 - **Purpose**: Dropdown wrapper around `KSearchTree`. Props and slots are forwarded to the active preset's `KSearchTreeDropdown` implementation.
 
 #### `KContextMenu`
-- **Purpose**: Right-click popup actions.
-- **Slots**: `default` (Target area), `menu` (List of actions).
+- **Purpose**: Right-click popup actions positioned at specific coordinates. Teleports its content to avoid overflow issues.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model:isOpen` | `boolean` | `false` | Controls the visibility of the context menu |
+| `x` | `number` | `0` | The horizontal coordinate (clientX) where the menu should open |
+| `y` | `number` | `0` | The vertical coordinate (clientY) where the menu should open |
+| `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+- **Slots**: `default` (List of actions or content to display).
 
 ---
 
@@ -578,6 +657,7 @@ All providers inherit these reactive properties and standard methods.
 - **`setCurrentPage(page: number)`**: Direct page navigation.
 - **`setPageSize(size: number)`**: Updates items per page; resets to page 1.
 - **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` in most implementations to force a fresh fetch.
+- **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` parameter is true.
 
 ---
 
@@ -605,7 +685,7 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
 | Method | Params | Description |
 | --- | --- | --- |
 | `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
-| `refreshData()` | None | Manually refetch the entire dataset |
+| `refresh(hardRefresh?)`| `boolean` | Manually refetch the entire dataset. Cache will only be overridden if `hardRefresh` parameter is true. |
 | `create(item)` | `any` | POST to API and update local state |
 | `update(item)` | `any` | PUT to API and update local item |
 | `delete(items)` | `any[]` | DELETE from API and remove locally |
@@ -640,7 +720,8 @@ Handle full API integration with automatic query generation. Pagination, filteri
 - **Methods**:
 | Method | Params | Description |
 | --- | --- | --- |
-| `loadPageData(opts)` | `{ disableCache?: boolean }` | Manual trigger for cache-bypass reload |
+| `refresh(hardRefresh?)`| `boolean` | Manual trigger for reload. Cache will only be overridden if `hardRefresh` parameter is true. |
+| `loadPageData(opts)` | `{ disableCache?: boolean }` | Core logic for data retrieval |
 | `create(item)` | `any` | Async POST request to creation endpoint |
 | `update(item)` | `any` | Async PUT request to update endpoint |
 | `delete(items)` | `any[]` | Async batch deletion via endpoint |
@@ -665,6 +746,8 @@ The core engine for all HTTP communication, supporting queuing, deduplication, a
 | `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
+| `onDataReceived(cb)` | `(data: any) => void` | Registers a callback triggered when data is successfully received |
+| `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?)`
   - `provider`: `ACacheProvider | ECacheStrategy` — optional default cache backend
@@ -683,7 +766,7 @@ The core engine for all HTTP communication, supporting queuing, deduplication, a
 | `key` | `string` | Custom unique key for caching/deduplication |
 | `cacheKey` | `string` | Namespace/context key for shared cache storage |
 | `deduplicate` | `boolean` | Override global deduplication setting |
-| `disableCache` | `boolean` | Explicitly bypass cache for this request |
+| `disableCache` | `boolean` | Explicitly override cache for this request |
 | `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
 
 #### `CacheProvider` (Interface: `ACacheProvider`)

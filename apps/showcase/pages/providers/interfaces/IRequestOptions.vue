@@ -41,7 +41,7 @@ KTabs
 						    deduplicate: true       // ignore concurrent duplicate calls
 						})
 
-						// 5. Force fresh data, bypassing cache
+						// 5. Force fresh data, overriding cache
 						const fresh = await rp.registerRequest('/api/config', {
 						    disableCache: true
 						})

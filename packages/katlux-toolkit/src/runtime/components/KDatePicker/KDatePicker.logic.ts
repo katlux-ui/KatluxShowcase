@@ -5,6 +5,7 @@ import type {
 } from '../KCalendar/types'
 
 export interface KDatePickerProps {
+	label?: string
 	format: string
 	day?: Date | string
 	modelValue?: Date | string
@@ -20,6 +21,10 @@ export interface KDatePickerProps {
 }
 
 export const KDatePickerDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	format: {
 		type: String,
 		default: 'MM-DD-YYYY',
@@ -189,6 +194,16 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 
 	watch(() => props.isOpen, (newVal) => {
 		calendarShow.value = !!newVal
+	})
+
+	// Watch for format changes
+	watch(() => props.format, () => {
+		if (_date.value && _date.value !== '') {
+			const d = _date.value instanceof Date ? _date.value : new Date(_date.value)
+			if (!isNaN(d.getTime())) {
+				maskedModel.value = formatDate(d)
+			}
+		}
 	})
 
 	const calendarDay = computed(() => {

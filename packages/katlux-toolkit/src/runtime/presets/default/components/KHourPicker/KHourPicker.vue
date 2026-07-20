@@ -1,5 +1,6 @@
 <template lang="pug">
 .KHourPicker(ref="activatorRef")
+	label.k-input-label(v-if="label") {{ label }}
 	KMaskTextbox(
 		v-model:maskedValue="maskedModel"
 		:mask="format"
@@ -35,6 +36,7 @@ import KHourSelect from '../../../../components/KHourSelect/KHourSelect.global.v
 import KMaskTextbox from '../../../../components/KMaskTextbox/KMaskTextbox.global.vue'
 
 const props = defineProps<{
+	label?: string
 	maskedModel: string
 	isOpen: boolean
 	step: number

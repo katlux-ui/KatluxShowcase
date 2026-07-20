@@ -1,3 +1,8 @@
-export interface KSearchTreeDropdownProps { }
-export const KSearchTreeDropdownDefaultProps = {}
+export interface KSearchTreeDropdownProps {
+	label?: string }
+export const KSearchTreeDropdownDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},}
 export function useKSearchTreeDropdownLogic() { return {} }

@@ -139,6 +139,10 @@ KTabs
 								| []) => void
 							td Updates the active local sorting
 						tr
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-applies internal data mechanisms
+						tr
 							td loadPageData
 							td () => void
 							td Internal method that applies filtering/sorting/pagination

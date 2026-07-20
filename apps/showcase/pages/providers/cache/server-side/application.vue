@@ -2,6 +2,8 @@
 h1 Application Cache Provider
 p.api-description The CApplicationCache provider stores data on the server side using the memory space of the Node application/Nitro server. It is exclusively for server-side operations and persists until the server restarts.
 
+p.api-alert #[b Note:] Server-side caches use the memory of the server they are running on. They may not work as expected in a stateless environment.
+
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer

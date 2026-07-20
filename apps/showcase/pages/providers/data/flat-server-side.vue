@@ -23,7 +23,7 @@ KTabs
 
 						// Extend to build custom Server APIs
 						class CustomServerProvider extends CFlatServerDataProvider {
-						    async refreshData() {
+						    async refresh(hardRefresh: boolean = false) {
 						        this.loading.value = true
 						        try {
 						            // Construct strict URL queries from internal state
@@ -47,7 +47,7 @@ KTabs
 						}
 
 						const provider = new CustomServerProvider()
-						await provider.refreshData()
+						await provider.refresh(true)
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -140,9 +140,13 @@ KTabs
 								| ) => void
 							td Sets the core function that fetches data from the server
 						tr
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-runs data request. Cache will only be overridden if hardRefresh is true.
+						tr
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;
-							td Triggers the data handler to fetch a new page
+							td Core method that triggers the data handler
 						tr
 							td setFilter
 							td

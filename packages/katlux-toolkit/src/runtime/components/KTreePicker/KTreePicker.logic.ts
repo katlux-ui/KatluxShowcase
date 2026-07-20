@@ -4,6 +4,7 @@ import { type PropType } from 'vue'
 // Reuse the type if imported from KCombobox or define here.
 // Since KCombobox types are not exported conveniently or might change, redefining for clarity.
 export interface KTreePickerProps {
+	label?: string
 	// KCombobox props
 	modelValue?: any
 	dataProvider: ADataProvider
@@ -28,6 +29,10 @@ export interface KTreePickerProps {
 }
 
 export const KTreePickerDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	modelValue: {
 		type: [Object, Array, Number, String] as PropType<any>,
 		default: null

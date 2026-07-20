@@ -10,7 +10,7 @@ KTabs
 					KPanel
 						template(#header) Default Hour Picker
 						p.description 30 minute steps, HH:mm format, full day range
-						KHourPicker(v-model="_time1" placeholder="Select time...")
+						KHourPicker(label="Example Label" v-model="_time1" placeholder="Select time...")
 						.selected-value
 							strong Selected: 
 							span {{ _time1 || 'None' }}
@@ -88,6 +88,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td step
 									td number

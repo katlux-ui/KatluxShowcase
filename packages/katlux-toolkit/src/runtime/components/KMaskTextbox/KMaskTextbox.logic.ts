@@ -1,6 +1,8 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+
 
 export interface KMaskTextboxProps {
+	label?: string
 	modelValue?: string
 	placeholder?: string
 	showClear?: boolean
@@ -14,6 +16,10 @@ export interface KMaskTextboxEmits {
 }
 
 export const KMaskTextboxDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	modelValue: {
 		type: String,
 		default: '',
@@ -263,12 +269,18 @@ export function handleMaskInput(newValue: string, mask: string, currentValue: st
 }
 
 export function useKMaskTextboxLogic(props: KMaskTextboxProps, emit: KMaskTextboxEmits) {
-	const internalValue = ref(props.modelValue || '')
+	const internalValue = ref('')
 
-	// Apply mask to initial value if provided
-	if (props.modelValue) {
-		internalValue.value = applyMask(props.modelValue, props.mask)
-	}
+	// Sync internalValue when modelValue or mask props change
+	watch(() => [props.modelValue, props.mask], () => {
+		const raw = extractRawValue(internalValue.value, props.mask)
+		if (raw !== props.modelValue || internalValue.value === '') {
+			internalValue.value = applyMask(props.modelValue || '', props.mask)
+		} else {
+			// If only the mask changed, re-mask the current value
+			internalValue.value = applyMask(raw, props.mask)
+		}
+	}, { immediate: true })
 
 	const maskedValue = computed({
 		get: () => internalValue.value,

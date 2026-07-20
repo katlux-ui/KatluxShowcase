@@ -36,10 +36,12 @@ const props = withDefaults(defineProps<{
 	background-color: color-mix(in srgb, var(--current-panel-bg), transparent calc((1 - var(--panel-bg-opacity)) * 100%));
 	backdrop-filter: blur(var(--panel-blur));
 	width: 100%;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
 	transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+	box-sizing: border-box;
 
 	&.type-primary {
 		--current-panel-bg: var(--panel-bg-primary);
@@ -68,7 +70,7 @@ const props = withDefaults(defineProps<{
 	}
 
 	&:hover {
-		transform: translateY(-2px);
+		//transform: translateY(-2px);
 		box-shadow: var(--shadow-lg);
 	}
 

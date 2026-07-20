@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 
 export interface KTextboxProps {
+	label?: string
 	modelValue?: string
 	placeholder?: string
 	showClear?: boolean
@@ -41,6 +42,10 @@ export function useKTextboxLogic(props: KTextboxProps, emit: KTextboxEmits) {
  * Default props for KTextbox
  */
 export const KTextboxDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	modelValue: {
 		type: String,
 		default: '',

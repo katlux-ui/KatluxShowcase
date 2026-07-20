@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column")
 					KPanel
 						template(#header) Phone Number
-						KMaskTextbox(v-model="_phone" mask="(999) 999-9999" placeholder="Phone number" showClear)
+						KMaskTextbox(label="Example Label" v-model="_phone" mask="(999) 999-9999" placeholder="Phone number" showClear)
 						.values
 							span.label Raw value:
 							span.value {{ _phone }}
@@ -112,6 +112,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td mask
 									td string

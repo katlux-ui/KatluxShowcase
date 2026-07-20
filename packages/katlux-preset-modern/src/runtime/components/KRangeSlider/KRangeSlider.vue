@@ -1,5 +1,6 @@
 <template lang="pug">
 .KRangeSlider(:class="{ disabled: isDisabled }")
+	label.k-input-label(v-if="label") {{ label }}
 	.slider-container(@click="handleTrackClick")
 		.slider-track
 		.slider-range(:style="{ left: minPercent + '%', width: (maxPercent - minPercent) + '%' }")
@@ -28,6 +29,7 @@ import { computed } from 'vue'
 
 // Modern template for KRangeSlider
 const props = defineProps<{
+	label?: string
 	rangeMin: number
 	rangeMax: number
 	rangeStep: number

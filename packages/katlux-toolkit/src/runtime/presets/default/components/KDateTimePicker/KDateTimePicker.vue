@@ -1,5 +1,6 @@
 <template lang="pug">
 .KDateTimePicker(ref="activatorRef" @click.stop="textboxClicked")
+	label.k-input-label(v-if="label") {{ label }}
 	KMaskTextbox(
 		v-model="maskedModel" 
 		:key="maskedModel" 
@@ -28,6 +29,7 @@ import type {
 } from '../../../../components/KCalendar/types'
 
 const props = defineProps<{
+	label?: string
 	maskedModel: string
 	calendarShow: boolean
 	_date: any

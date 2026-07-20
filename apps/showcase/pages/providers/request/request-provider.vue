@@ -6,14 +6,26 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) Request Provider Architecture
-					p Instead of calling `$fetch` directly everywhere, Katlux uses the RequestProvider. It ensures that identical requests running simultaneously do not trigger multiple network calls (deduplication) and automatically proxies data into configured Cache Providers.
-					p 
-						b Commonly used by: 
-						NuxtLink(to="/providers/data/api-client-side") API ClientSide DataProvider
-						|  and 
-						NuxtLink(to="/providers/data/api-server-side") API ServerSide DataProvider
+				KGrid(direction="column")
+					KPanel
+						template(#header) Request Provider Architecture
+						p Instead of calling `$fetch` directly everywhere, Katlux uses the RequestProvider. It ensures that identical requests running simultaneously do not trigger multiple network calls (deduplication) and automatically proxies data into configured Cache Providers.
+						p 
+							b Commonly used by: 
+							NuxtLink(to="/providers/data/api-client-side") API ClientSide DataProvider
+							|  and 
+							NuxtLink(to="/providers/data/api-server-side") API ServerSide DataProvider
+					KPanel
+						template(#header) Interactive Example
+						KGrid(align="center")
+							KButton(@click="fetchData") Fetch Data
+							KButton(@click="refreshData") Refresh (Hard)
+						KGrid(v-if="loading" align="center")
+							KLoader(:loading="true" size="small")
+							span Loading...
+						KGrid(direction="column" v-if="receivedData")
+							p Data received via #[code onDataReceived]:
+							pre {{ JSON.stringify(receivedData, null, 2) }}
 			template(#code)
 				CodeBlock
 					pre.
@@ -28,6 +40,14 @@ KTabs
 						    method: 'GET',
 						    deduplicate: true
 						})
+						
+						// Setup callback for when data is received
+						requestProvider.onDataReceived((data) => {
+						    console.log('Received data:', data)
+						})
+						
+						// Later, trigger a hard refresh overriding cache
+						await requestProvider.refresh(true)
 	KTabItem(title="API Reference")
 				KGrid(direction="column")
 					KPanel
@@ -92,9 +112,46 @@ KTabs
 									td () => Promise&lt;void&gt;
 									td Promise&lt;void&gt;
 									td Erases the cache entries specific to this RequestProvider instance
+								tr
+									td refresh
+									td (hardRefresh: boolean = false)
+									td Promise&lt;any&gt;
+									td Re-runs the last registered request. Cache will only be overridden if hardRefresh is true.
+								tr
+									td onDataReceived
+									td (callback: Function)
+									td void
+									td Registers a callback to be triggered when data is successfully received by this provider.
 </template>
 
 <script lang="ts" setup>
+	import { ref } from 'vue'
+	import { RequestProvider } from '@katlux/providers'
+
+	const requestProvider = new RequestProvider()
+	requestProvider.setCacheProvider('Memory')
+	requestProvider.setCacheLifetime(60000)
+
+	const loading = ref(false)
+	const receivedData = ref<any>(null)
+
+	requestProvider.onDataReceived((data) => {
+		// Just take the first few items to not overflow the screen
+		receivedData.value = Array.isArray(data?.rows) ? data.rows.slice(0, 3) : data
+	})
+
+	const fetchData = async () => {
+		loading.value = true
+		await requestProvider.registerRequest('/api/exampleDataList', { method: 'GET' })
+		loading.value = false
+	}
+
+	const refreshData = async () => {
+		loading.value = true
+		await requestProvider.refresh(true)
+		loading.value = false
+	}
+
 	definePageMeta({})
 </script>
 

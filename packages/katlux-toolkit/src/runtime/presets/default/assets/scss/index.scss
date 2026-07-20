@@ -40,3 +40,10 @@ body {
 .is-error {
 	border-color: var(--error-color) !important;
 }
+.k-input-label {
+	font-size: var(--font-size-xs);
+	color: var(--neutral-500);
+	margin-bottom: calc(var(--gap-sm) / 2);
+	display: block;
+	font-weight: 500;
+}

@@ -23,7 +23,7 @@ KTabs
 
 						// Extend to build custom Server Tree APIs
 						class CustomServerTreeProvider extends CTreeServerDataProvider {
-						    async refreshData() {
+						    async refresh(hardRefresh: boolean = false) {
 						        this.loading.value = true
 						        try {
 						            // Add taxonomy queries
@@ -46,7 +46,7 @@ KTabs
 						}
 
 						const provider = new CustomServerTreeProvider()
-						await provider.refreshData()
+						await provider.refresh(true)
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -140,6 +140,10 @@ KTabs
 								NuxtLink(to="/providers/types/TTreePageDataHandler") TTreePageDataHandler
 								| ) => void
 							td Sets the core function for custom server-side logic
+						tr
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-runs data request. Cache will only be overridden if hardRefresh is true.
 						tr
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;

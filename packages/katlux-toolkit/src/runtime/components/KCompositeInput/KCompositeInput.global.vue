@@ -21,18 +21,27 @@ const {
 	internalInputValue,
 	selectionProps,
 	inputProps,
+	resolvedInputConfig,
+	resolvedValidation,
+	resolvedValidationText,
 } = useKCompositeInputLogic(props as KCompositeInputProps, emit)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KCompositeInput', KCompositeInputDefault)
 
 const templateProps = computed(() => ({
+	label: props.label,
 	...props,
 	selectionValue: internalSelectionValue.value,
 	inputValue: internalInputValue.value,
 	modelValue: props.modelValue,
 	// Determine if searchbox is needed
 	searchbox: props.searchbox,
+	// Pass resolved input config for per-selection rendering
+	resolvedInputConfig: resolvedInputConfig.value,
+	// Pass resolved validation based on active vs validate-all logic
+	validation: resolvedValidation.value,
+	validationText: resolvedValidationText.value,
 }))
 
 function updateSelection(val: any) {

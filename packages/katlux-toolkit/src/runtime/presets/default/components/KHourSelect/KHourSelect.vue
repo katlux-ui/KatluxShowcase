@@ -1,5 +1,6 @@
 <template lang="pug">
 .KHourSelect
+	label.k-input-label(v-if="label") {{ label }}
 	.time-list
 		.time-item(
 			v-for="time in timeSlots" 
@@ -11,6 +12,7 @@
 
 <script lang="ts" setup>
 const props = defineProps<{
+	label?: string
 	timeSlots: string[]
 	selectedTime: string
 	selectTime: (time: string) => void

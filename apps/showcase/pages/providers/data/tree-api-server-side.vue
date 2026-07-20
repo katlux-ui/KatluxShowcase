@@ -161,6 +161,10 @@ KTabs
 								| ) => void
 							td Overrides the default HTTP API fetch handler with custom tree loading logic.
 						tr
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-runs data request. Cache will only be overridden if hardRefresh is true.
+						tr
 							td loadPageData
 							td (opts?: { disableCache? }) => Promise&lt;void&gt;
 							td Re-runs the request with current expandedNodes set

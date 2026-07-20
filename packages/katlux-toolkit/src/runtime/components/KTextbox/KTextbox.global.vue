@@ -15,6 +15,7 @@ const presetComponent = usePresetComponent('KTextbox', KTextboxDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	text: text.value,
 	showClear: showClear.value,
 	clear,

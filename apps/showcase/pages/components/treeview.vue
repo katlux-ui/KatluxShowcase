@@ -57,6 +57,7 @@ KTabs
 						multiSelect
 						maxSelectedDisplay="3"
 					)
+					KButton(@click="_treeClientProvider.refresh()") Refresh
 				KTreeView(
 					:dataProvider="_treeClientProvider"
 					:columns="_columns"

@@ -21,6 +21,7 @@ const presetComponent = usePresetComponent('KHourSelect', KHourSelectDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
+	label: props.label,
 	timeSlots: timeSlots.value,
 	selectedTime: selectedTime.value,
 	selectTime: handleSelectTime,

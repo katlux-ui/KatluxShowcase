@@ -148,10 +148,14 @@
 	--button-hover-bg-dark: var(--button-gradient-dark);
 
 	// Input
+	--input-bg: var(--background-color);
 	--input-border-radius: var(--border-radius-sm);
 	--input-border-color: var(--border-color-medium);
+	--input-border: 2px solid var(--input-border-color);
+	--input-hover-border-color: var(--neutral-400);
 	--input-focus-border-color: var(--primary-500);
 	--input-focus-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+	--input-height: 48px;
 
 	// Table
 	--table-header-bg: var(--neutral-100);

@@ -1,19 +1,25 @@
 <template lang="pug">
 .showcase-viewer
 	h2(v-if="title").showcase-title {{ title }}
-	KTabs
+	KTabs(v-if="slots.code")
 		KTabItem(title="Showcase" :isOpen="true")
 			.showcase-content
 				slot(name="showcase")
-		KTabItem(title="Code Usage")
+		KTabItem(title="Code Usage" v-if="slots.code")
 			.code-content
 				slot(name="code")
+	slot(v-else name="showcase")
+	
 </template>
 
 <script setup lang="ts">
+import { useSlots } from 'vue'
+
 defineProps<{
 	title?: string
 }>()
+
+const slots = useSlots()
 </script>
 
 <style lang="scss" scoped>

@@ -1,5 +1,6 @@
 <template lang="pug">
 .KSlider(:class="{ disabled: isDisabled }")
+	label.k-input-label(v-if="label") {{ label }}
 	.slider-container(@click="handleTrackClick")
 		.slider-track
 		.slider-fill(:style="{ width: valuePercent + '%' }")
@@ -19,6 +20,7 @@ import { computed } from 'vue'
 
 // Default template for KSlider
 const props = defineProps<{
+	label?: string
 	rangeMin: number
 	rangeMax: number
 	rangeStep: number

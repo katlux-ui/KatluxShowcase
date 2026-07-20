@@ -45,8 +45,4 @@ export class CFlatClientDataProvider extends ADataProvider {
 		}
 	}
 
-	refreshData(): void {
-
-	}
-
 }

@@ -128,12 +128,47 @@
 
 	KPanel(style="margin-top: 2rem;")
 		template(#header) 🤖 AI Assistant Integration (Optional)
-		p If you use AI coding assistants (like Cursor, GitHub Copilot, ChatGPT, or Gemini) to build your application, you can include the #[code KATLUX_AI_REFERENCE.md] file in your project root directory.
-		p This document contains the authoritative reference rules, component APIs, data provider configurations, and development standards (like using Pug and custom templates). Providing this context to your AI assistant will ensure it writes correct, high-fidelity Katlux implementations out of the box.
+		p If you use AI coding assistants to build your application, you can initialize the recommended AI agent context files in your project root.
+		p This setup provides your AI with authoritative reference rules, component APIs, data provider configurations, and development standards (like using Pug and custom templates). Providing this context will ensure your AI assistant writes correct, high-fidelity Katlux implementations.
 		CodeBlock(lang="bash")
 			pre.
-				# Download the AI Reference file to your repository root:
-				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/KATLUX_AI_REFERENCE.md" -o KATLUX_AI_REFERENCE.md
+				# Download the AI Agent Context files to your repository:
+				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/AGENTS.md" -o AGENTS.md
+				mkdir -p .agents/skills .agents/rules
+				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/.agents/skills/KATLUX_AI_REFERENCE.md" -o .agents/skills/KATLUX_AI_REFERENCE.md
+				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/.agents/rules/rules.md" -o .agents/rules/rules.md
+
+		.info-banner(style="margin-top: 1.5rem;")
+			p #[strong IDE Configuration:] After downloading the files, you must configure your specific AI assistant to read them.
+
+		KTabs(style="margin-top: 1rem;")
+			KTabItem(title="Antigravity" :isOpen="true")
+				p Add the following snippet to your User Rules so Antigravity automatically parses the agent context on every interaction:
+				CodeBlock(lang="markdown")
+					pre.
+						&lt;RULE[AGENTS.md]&gt;
+						# Agent Context and Guidelines
+						
+						This file serves as the main entry point for AI agents to understand the workspace structure and guidelines. 
+						All AI interactions should automatically parse and adhere to the following references:
+						
+						- [Antigravity Agent Rules](.agents/rules/rules.md)
+						- [KATLUX AI REFERENCE](.agents/skills/KATLUX_AI_REFERENCE.md)
+						&lt;/RULE[AGENTS.md]&gt;
+
+			KTabItem(title="Cursor")
+				p Create a #[code .cursorrules] file in your project root with the following instruction:
+				CodeBlock(lang="markdown")
+					pre.
+						# Katlux Toolkit Reference
+						Always read and adhere to the guidelines defined in `AGENTS.md` and `.agents/skills/KATLUX_AI_REFERENCE.md` before making code changes.
+
+			KTabItem(title="GitHub Copilot")
+				p Create a #[code .github/copilot-instructions.md] file in your project root to provide context:
+				CodeBlock(lang="markdown")
+					pre.
+						# Katlux UI Guidelines
+						Please refer to `AGENTS.md` and `.agents/skills/KATLUX_AI_REFERENCE.md` for Katlux component APIs, styling guidelines, and best practices.
 </template>
 
 <script lang="ts" setup>

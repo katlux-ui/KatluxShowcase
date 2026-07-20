@@ -1,6 +1,7 @@
 import { computed, type PropType } from 'vue'
 
 export interface KSliderProps {
+	label?: string
 	min?: number
 	max?: number
 	step?: number
@@ -46,6 +47,10 @@ export function useKSliderLogic(props: KSliderProps, valueModel: any) {
  * Default props for KSlider
  */
 export const KSliderDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	min: {
 		type: Number,
 		default: 0,

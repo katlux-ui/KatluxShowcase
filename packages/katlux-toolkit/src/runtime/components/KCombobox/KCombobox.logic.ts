@@ -4,11 +4,12 @@ import {
 	type IDataFilter,
 	type TDataRow,
 } from '@katlux/providers'
-import { ref, watch, computed, onMounted, type PropType } from 'vue'
+import { ref, watch, computed, onMounted, unref, type PropType } from 'vue'
 
 export type ComboboxItem = TDataRow
 
 export interface KComboboxProps {
+	label?: string
 	dataProvider: ADataProvider
 	closeOnSelect?: boolean
 	disabled?: boolean
@@ -34,6 +35,10 @@ export interface KComboboxEmits {
 }
 
 export const KComboboxDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	dataProvider: {
 		type: Object as PropType<ADataProvider>,
 		required: true,
@@ -200,12 +205,12 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 				field: { [props.labelField]: newText.trim().toLowerCase() },
 				active: newText.trim().toLowerCase() != '',
 			}
-			props.dataProvider.filter.value = filter
+			props.dataProvider.setFilter(filter)
 		}
 	)
 
 	const filteredOptions = computed(() => {
-		return props.dataProvider?.pageData.value || []
+		return unref(props.dataProvider?.pageData) || []
 	})
 
 	function resolveSelectedFromValue() {
@@ -222,7 +227,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		}
 
 		const provider = props.dataProvider as any
-		const data = provider?.allData?.value || provider?.pageData?.value || []
+		const data = unref(provider?.allData) || unref(provider?.pageData) || []
 		if (data.length === 0) return // Wait for data to load
 
 		const values = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]
@@ -241,7 +246,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 		// Initialize with empty filter to load all data
 		if (props.searchbox && props.dataProvider?.filter) {
-			props.dataProvider.filter.value = null
+			props.dataProvider.setFilter(null)
 		}
 	})
 
@@ -254,7 +259,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 	// Watch for data loading to resolve initial values
 	watch(
-		() => (props.dataProvider as any)?.allData?.value || props.dataProvider?.pageData?.value,
+		() => unref((props.dataProvider as any)?.allData) || unref(props.dataProvider?.pageData),
 		(newData) => {
 			if (newData && newData.length > 0 && props.modelValue && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0][props.labelField])) {
 				resolveSelectedFromValue()
@@ -272,6 +277,6 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		toggleDropdown,
 		closeDropdown,
 		filteredOptions,
-		loading: computed(() => props.dataProvider?.loading.value ?? false),
+		loading: computed(() => unref(props.dataProvider?.loading) ?? false),
 	}
 }

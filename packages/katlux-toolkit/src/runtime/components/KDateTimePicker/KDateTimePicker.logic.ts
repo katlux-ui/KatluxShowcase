@@ -5,6 +5,7 @@ import type {
 } from '../KCalendar/types'
 
 export interface KDateTimePickerProps {
+	label?: string
 	format?: string
 	timeFormat?: string
 	day?: Date | string
@@ -21,6 +22,10 @@ export interface KDateTimePickerProps {
 }
 
 export const KDateTimePickerDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	format: {
 		type: String,
 		default: 'MM-DD-YYYY HH:mm',
@@ -265,6 +270,11 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 
 	watch(() => props.isOpen, (newVal) => {
 		calendarShow.value = !!newVal
+	})
+
+	// Watch for format changes
+	watch(() => props.format, () => {
+		updateMaskedModel()
 	})
 
 	return {

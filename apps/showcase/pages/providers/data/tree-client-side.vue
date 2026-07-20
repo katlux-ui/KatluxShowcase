@@ -120,6 +120,10 @@ KTabs
 							td Ref&lt;any[]&gt;
 							td Currently visible slice of the hierarchy for the active page
 						tr
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-applies internal data mechanisms
+						tr
 							td setData
 							td (data: any[]) => void
 							td Sets the source data and triggers hierarchical rebuilding

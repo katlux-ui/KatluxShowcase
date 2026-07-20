@@ -6,11 +6,11 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Single Select")
 			template(#showcase)
-				KCombobox.single-select(:dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" closeOnSelect :placeholder="'Select an item'")
+				KCombobox.single-select(label="Example Label" :dataProvider="clientSideDataProvider" labelField="label" v-model="selectedItem" closeOnSelect :placeholder="'Select an item'")
 			template(#code)
 				CodeBlock
 					pre.
-						KCombobox(:dataProvider="provider" labelField="label" v-model="selected" closeOnSelect placeholder="Select")
+						KCombobox(label="Example Label" :dataProvider="provider" labelField="label" v-model="selected" closeOnSelect placeholder="Select")
 
 		ShowcaseViewer(title="Disabled")
 			template(#showcase)
@@ -62,6 +62,11 @@ KTabs
 									th Default
 									th Description
 							tbody
+								tr
+									td label
+									td string
+									td ''
+									td There will be a label.
 								tr
 									td dataProvider
 									td 

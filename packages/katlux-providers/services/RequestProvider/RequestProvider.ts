@@ -21,6 +21,10 @@ export class RequestProvider {
 	private static executing: boolean = false
 	private static requestsInFlight: Map<string, Promise<any>> = new Map()
 
+	private lastUrl?: string;
+	private lastOptions?: IRequestOptions;
+	private dataReceivedCallback?: (data: any) => void;
+
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
 		if (provider) this.setCacheProvider(provider)
 		if (lifetime) this.setCacheLifetime(lifetime)
@@ -44,6 +48,32 @@ export class RequestProvider {
 		this.deduplicate = deduplicate
 	}
 
+	onDataReceived(callback: (data: any) => void): void {
+		this.dataReceivedCallback = callback;
+	}
+
+	hasLastUrl(): boolean {
+		return !!this.lastUrl
+	}
+
+	async refresh(hardRefresh: boolean = false): Promise<any> {
+		if (!this.dataReceivedCallback) {
+			return null;
+		}
+
+		if (!this.lastUrl) {
+			console.warn("[RequestProvider] refresh called before any request was made.");
+			return null;
+		}
+
+		const options: IRequestOptions = { ...this.lastOptions };
+		if (hardRefresh) {
+			options.disableCache = true;
+		}
+
+		return this.request(this.lastUrl, options);
+	}
+
 	private getUniqueKey(url: string, options?: IRequestOptions): string {
 		if (options?.key) return options.key
 		const { query, body, headers, method } = options || {}
@@ -65,7 +95,15 @@ export class RequestProvider {
 		const shouldDeduplicate = options?.deduplicate ?? this.deduplicate
 
 		if (shouldDeduplicate && RequestProvider.requestsInFlight.has(uniqueKey)) {
-			return RequestProvider.requestsInFlight.get(uniqueKey) as Promise<T>
+			const inflightPromise = RequestProvider.requestsInFlight.get(uniqueKey) as Promise<T>
+			return inflightPromise.then((result) => {
+				this.lastUrl = url;
+				this.lastOptions = options;
+				if (this.dataReceivedCallback) {
+					this.dataReceivedCallback(result);
+				}
+				return result;
+			})
 		}
 
 		// Context is optional here, we'll try to get it during execution if needed
@@ -145,6 +183,14 @@ export class RequestProvider {
 			const cached = await provider.get<T>(uniqueKey, nuxtApp)
 			if (cached) {
 				console.log(`[RequestProvider] CACHE HIT: ${url}`)
+				
+				this.lastUrl = url;
+				this.lastOptions = options;
+				
+				if (this.dataReceivedCallback) {
+					this.dataReceivedCallback(cached);
+				}
+				
 				return cached
 			}
 			console.log(`[RequestProvider] CACHE MISS: ${url}`)
@@ -166,6 +212,14 @@ export class RequestProvider {
 		if (provider && cacheLifetime && responseData && isGetRequest) {
 			await provider.set(uniqueKey, responseData, cacheLifetime, nuxtApp)
 		}
+
+		this.lastUrl = url;
+		this.lastOptions = options;
+
+		if (this.dataReceivedCallback) {
+			this.dataReceivedCallback(responseData);
+		}
+
 		return responseData
 	}
 }

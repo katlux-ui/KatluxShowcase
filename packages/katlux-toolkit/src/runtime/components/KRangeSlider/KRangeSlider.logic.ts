@@ -1,6 +1,7 @@
 import { computed, type PropType } from 'vue'
 
 export interface KRangeSliderProps {
+	label?: string
 	min?: number
 	max?: number
 	step?: number
@@ -67,6 +68,10 @@ export function useKRangeSliderLogic(props: KRangeSliderProps, minModel: any, ma
  * Default props for KRangeSlider
  */
 export const KRangeSliderDefaultProps = {
+	label: {
+		type: String,
+		default: '',
+	},
 	min: {
 		type: Number,
 		default: 0,
