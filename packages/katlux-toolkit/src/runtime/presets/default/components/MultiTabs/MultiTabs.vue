@@ -48,8 +48,14 @@ const props = defineProps<{
   }
 }
 .multi-tabs-tab-content {
-  padding: 1rem;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: auto;
+
+  > * {
+    flex: 1 1 auto;
+    height: 100%;
+  }
 }
 </style>
