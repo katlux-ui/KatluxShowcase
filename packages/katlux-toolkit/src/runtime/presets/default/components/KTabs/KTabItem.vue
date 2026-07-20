@@ -1,5 +1,5 @@
 <template lang="pug">
-.KTab-item(v-if="isOpen")
+.KTab-item(v-show="isOpen")
 	slot
 </template>
 
