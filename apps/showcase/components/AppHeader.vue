@@ -98,8 +98,9 @@ function isCurrentSection(section: string) {
 		}
 
 		.preset-combobox {
+			width: 200px;
 			min-width: 200px;
-			flex: 0;
+			flex: 0 0 auto !important;
 		}
 
 		> * {
