@@ -218,33 +218,28 @@ function paginateTreeNodes(
 
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
-	const cacheProvider = CSessionCache.getInstance()
 	const cacheKey = '/api/treeDataList' + JSON.stringify(query)
 
 	let resultData: any = null
 
-	if (cacheProvider) {
-		const cacheData = await cacheProvider.get(cacheKey, event)
-		if (cacheData) {
-			// console.log(`[API] treeDataList.get - Returning cached data`)
-			resultData = cacheData
+	try {
+		const cacheProvider = CSessionCache.getInstance()
+		if (cacheProvider) {
+			const cacheData = await cacheProvider.get(cacheKey, event)
+			if (cacheData) {
+				resultData = cacheData
+			}
 		}
+	} catch (e) {
+		console.warn('[API] treeDataList.get - Cache lookup skipped:', e)
 	}
 
 	if (!resultData) {
-		// Small delay for demo purposes (remove in production)
-		const delay = 500
-		await new Promise(resolve => setTimeout(resolve, delay))
-		console.log(`[API] treeDataList.get - Processing request after ${delay}ms delay`)
+		if (!globalStorage.treeData || globalStorage.treeData.length === 0) {
+			globalStorage.treeData = _generateTreeData()
+		}
 
 		const allData = globalStorage.treeData
-
-		if (!allData) {
-			throw createError({
-				statusCode: 500,
-				statusMessage: 'Failed to fetch tree data'
-			})
-		}
 
 		// Check if tree parameters are provided (server-side pagination mode)
 		const expandedNodes = query.expandedNodes
