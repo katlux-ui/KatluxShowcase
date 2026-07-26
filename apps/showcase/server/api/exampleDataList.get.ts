@@ -236,23 +236,28 @@ globalStorage.datatable = _generateRows(1000);
 
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
-	const cacheProvider = CSessionCache.getInstance()
 	const cacheKey = '/api/exampleDataList' + JSON.stringify(query)
 
 	let resultData: any = null
 
-	if (cacheProvider) {
-		const cacheData = await cacheProvider.get(cacheKey, event)
-		if (cacheData) {
-			console.log(`[API] exampleDataList.get - Returning cached data`)
-			resultData = cacheData
+	// Safe cache lookup (compatible with Cloudflare stateless environments)
+	try {
+		const cacheProvider = CSessionCache.getInstance()
+		if (cacheProvider) {
+			const cacheData = await cacheProvider.get(cacheKey, event)
+			if (cacheData) {
+				resultData = cacheData
+			}
 		}
+	} catch (e) {
+		console.warn('[API] exampleDataList.get - Cache lookup skipped:', e)
 	}
 
 	if (!resultData) {
-		const delay = 4000
-		await new Promise(resolve => setTimeout(resolve, delay))
-		console.log(`[API] exampleDataList.get - Processing request after ${delay}ms delay`)
+		// Ensure data exists (lazy initialization for stateless/serverless Cloudflare workers)
+		if (!globalStorage.datatable || globalStorage.datatable.length === 0) {
+			globalStorage.datatable = _generateRows(1000)
+		}
 
 		// Parse optional parameters safely
 		const pageNumber = query.pageNumber
@@ -293,13 +298,6 @@ export default defineEventHandler(async (event) => {
 
 		const allData = globalStorage.datatable
 
-		if (!allData) {
-			throw createError({
-				statusCode: 500,
-				statusMessage: 'Failed to fetch data'
-			})
-		}
-
 		// Apply filter
 		let filteredData: TDataRow[]
 		if (filter === undefined) filteredData = allData
@@ -328,8 +326,13 @@ export default defineEventHandler(async (event) => {
 			} as IDataResult
 		}
 
-		if (cacheProvider) {
-			await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		try {
+			const cacheProvider = CSessionCache.getInstance()
+			if (cacheProvider) {
+				await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+			}
+		} catch (e) {
+			console.warn('[API] exampleDataList.get - Cache set skipped:', e)
 		}
 	}
 
