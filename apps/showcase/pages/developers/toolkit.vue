@@ -4,48 +4,32 @@
 		h1 Katlux Toolkit Development
 		p.lead Core UI component library and Nuxt 3 module powering Katlux UI.
 
-	.github-banner
+	.package-banner
 		.banner-item
-			strong Repository:
-			a(href="https://github.com/katlux-ui/KatluxShowcase" target="_blank" rel="noopener") https://github.com/katlux-ui/KatluxShowcase
+			strong Package:
+			code @katlux/toolkit
 		.banner-item
-			strong Monorepo Path:
+			strong Target Path:
 			code packages/katlux-toolkit
 		.banner-item
-			strong Package Name:
-			code @katlux/toolkit
+			strong Type:
+			span Nuxt 3 Module & Component Library
 
 	KTabs
-		KTabItem(title="Setup & Development" :isOpen="true")
+		KTabItem(title="Overview & Usage" :isOpen="true")
 			KGrid(direction="column" gap="lg")
 				KPanel
-					template(#header) 1. Clone Monorepo
-					p Clone the KatluxShowcase monorepo repository:
-					CodeBlock(lang="bash")
-						pre.
-							git clone https://github.com/katlux-ui/KatluxShowcase.git
-							cd KatluxShowcase
+					template(#header) Module Description
+					p The #[code @katlux/toolkit] package provides essential UI components (#[code KButton], #[code KGrid], #[code KPanel], #[code KTabs], #[code KCombobox], etc.), custom Vue directives, and utility hooks.
+					.info-banner
+						p For full monorepo environment setup and local dev commands, visit the #[NuxtLink(to="/developers/showcase") Katlux Showcase Development] guide.
 
 				KPanel
-					template(#header) 2. Install Dependencies
-					p Install workspace dependencies:
+					template(#header) Build & Package Output
+					p Build the toolkit distribution output:
 					CodeBlock(lang="bash")
 						pre.
-							npm install
-
-				KPanel
-					template(#header) 3. Local Development Mode
-					p Start the development server to develop components with hot-reloading:
-					CodeBlock(lang="bash")
-						pre.
-							npm run dev
-
-				KPanel
-					template(#header) 4. Build Package
-					p Build the toolkit package distribution output:
-					CodeBlock(lang="bash")
-						pre.
-							cd packages/katlux-toolkit
+							# Run inside packages/katlux-toolkit:
 							npm run build
 
 		KTabItem(title="Architecture Guidelines")
@@ -71,10 +55,10 @@
 						li Interactive elements must have unique, descriptive IDs or standard prop configurations.
 						li Auto-imports are configured via the Nuxt module definition in #[code module.ts].
 
-		KTabItem(title="Testing & Build")
+		KTabItem(title="Testing")
 			KGrid(direction="column" gap="lg")
 				KPanel
-					template(#header) Running Tests
+					template(#header) Component & Unit Testing
 					p Execute unit and component tests:
 					CodeBlock(lang="bash")
 						pre.
@@ -106,11 +90,11 @@
 		}
 	}
 
-	.github-banner {
-		background-color: var(--info-color-light, #eff6ff);
-		border: 1px solid var(--border-color-medium, #dbeafe);
-		border-left: 4px solid var(--info-color, #3b82f6);
-		padding: 1.25rem 1.5rem;
+	.package-banner {
+		background-color: var(--background-color-medium, #f8fafc);
+		border: 1px solid var(--border-color-medium, #e2e8f0);
+		border-left: 4px solid var(--color-primary-500, #3b82f6);
+		padding: 1rem 1.25rem;
 		border-radius: var(--border-radius-md, 8px);
 		display: flex;
 		flex-wrap: wrap;
@@ -126,22 +110,31 @@
 				color: var(--font-color-heading, #1e293b);
 			}
 
-			a {
-				color: var(--color-primary-600, #2563eb);
-				text-decoration: none;
-				font-weight: 500;
-
-				&:hover {
-					text-decoration: underline;
-				}
-			}
-
 			code {
 				background-color: #ffffff;
 				padding: 0.2rem 0.5rem;
 				border-radius: 4px;
 				font-family: var(--font-family-mono, monospace);
 				color: #1e40af;
+			}
+		}
+	}
+
+	.info-banner {
+		background-color: var(--info-color-light, #eff6ff);
+		border-left: 4px solid var(--info-color, #3b82f6);
+		padding: 1rem 1.25rem;
+		border-radius: var(--border-radius-md, 8px);
+		margin-top: 1rem;
+		font-size: 0.95rem;
+
+		a {
+			color: var(--color-primary-600, #2563eb);
+			font-weight: 600;
+			text-decoration: none;
+
+			&:hover {
+				text-decoration: underline;
 			}
 		}
 	}

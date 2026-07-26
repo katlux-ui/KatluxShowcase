@@ -4,38 +4,19 @@
 		h1 Katlux Presets Development
 		p.lead Theme architecture, design tokens, and CSS/SCSS styling presets for Katlux UI applications.
 
-	.github-banner
+	.package-banner
 		.banner-item
-			strong Repository:
-			a(href="https://github.com/katlux-ui/KatluxShowcase" target="_blank" rel="noopener") https://github.com/katlux-ui/KatluxShowcase
+			strong Package:
+			code @katlux/preset-modern
 		.banner-item
-			strong Monorepo Path:
+			strong Target Path:
 			code packages/katlux-preset-modern
 		.banner-item
-			strong Package Name:
-			code @katlux/preset-modern
+			strong Type:
+			span SCSS & Theme Engine
 
 	KTabs
-		KTabItem(title="Setup & Compilation" :isOpen="true")
-			KGrid(direction="column" gap="lg")
-				KPanel
-					template(#header) 1. Clone Monorepo
-					p Clone the KatluxShowcase monorepo repository:
-					CodeBlock(lang="bash")
-						pre.
-							git clone https://github.com/katlux-ui/KatluxShowcase.git
-							cd KatluxShowcase
-
-				KPanel
-					template(#header) 2. Install & Build Preset SCSS
-					p Install workspace dependencies and compile preset SCSS into distribution CSS:
-					CodeBlock(lang="bash")
-						pre.
-							npm install
-							cd packages/katlux-preset-modern
-							npm run build
-
-		KTabItem(title="Preset Tokens & Structure")
+		KTabItem(title="Tokens & Architecture" :isOpen="true")
 			KGrid(direction="column" gap="lg")
 				KPanel
 					template(#header) Design Token Architecture
@@ -45,6 +26,8 @@
 						li #[strong Typography:] Font families, font sizes, line heights, and font weights.
 						li #[strong Spacing & Layout:] Padding, margin, gap utilities, and header/sidebar dimensions.
 						li #[strong Radii & Shadows:] Border radius variants (sm, md, lg, xl, full) and elevation shadow scales.
+					.info-banner
+						p For full monorepo environment setup and local dev commands, visit the #[NuxtLink(to="/developers/showcase") Katlux Showcase Development] guide.
 
 				KPanel
 					template(#header) Package Directory Structure
@@ -61,8 +44,16 @@
 							├── package.json
 							└── tsconfig.json
 
-		KTabItem(title="Creating a Custom Preset")
+		KTabItem(title="Compilation & Custom Presets")
 			KGrid(direction="column" gap="lg")
+				KPanel
+					template(#header) SCSS Compilation
+					p Compile SCSS files into pre-built CSS distribution bundles:
+					CodeBlock(lang="bash")
+						pre.
+							# Run inside packages/katlux-preset-modern:
+							npm run build
+
 				KPanel
 					template(#header) 1. Define Design Token Overrides
 					p Create a custom SCSS preset entrypoint overriding root CSS variables:
@@ -114,11 +105,11 @@
 		}
 	}
 
-	.github-banner {
-		background-color: var(--info-color-light, #eff6ff);
-		border: 1px solid var(--border-color-medium, #dbeafe);
-		border-left: 4px solid var(--info-color, #3b82f6);
-		padding: 1.25rem 1.5rem;
+	.package-banner {
+		background-color: var(--background-color-medium, #f8fafc);
+		border: 1px solid var(--border-color-medium, #e2e8f0);
+		border-left: 4px solid var(--color-primary-500, #3b82f6);
+		padding: 1rem 1.25rem;
 		border-radius: var(--border-radius-md, 8px);
 		display: flex;
 		flex-wrap: wrap;
@@ -134,22 +125,31 @@
 				color: var(--font-color-heading, #1e293b);
 			}
 
-			a {
-				color: var(--color-primary-600, #2563eb);
-				text-decoration: none;
-				font-weight: 500;
-
-				&:hover {
-					text-decoration: underline;
-				}
-			}
-
 			code {
 				background-color: #ffffff;
 				padding: 0.2rem 0.5rem;
 				border-radius: 4px;
 				font-family: var(--font-family-mono, monospace);
 				color: #1e40af;
+			}
+		}
+	}
+
+	.info-banner {
+		background-color: var(--info-color-light, #eff6ff);
+		border-left: 4px solid var(--info-color, #3b82f6);
+		padding: 1rem 1.25rem;
+		border-radius: var(--border-radius-md, 8px);
+		margin-top: 1rem;
+		font-size: 0.95rem;
+
+		a {
+			color: var(--color-primary-600, #2563eb);
+			font-weight: 600;
+			text-decoration: none;
+
+			&:hover {
+				text-decoration: underline;
 			}
 		}
 	}
