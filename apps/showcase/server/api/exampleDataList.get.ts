@@ -254,27 +254,42 @@ export default defineEventHandler(async (event) => {
 		await new Promise(resolve => setTimeout(resolve, delay))
 		console.log(`[API] exampleDataList.get - Processing request after ${delay}ms delay`)
 
-		// Parse optional parameters
+		// Parse optional parameters safely
 		const pageNumber = query.pageNumber
 			? parseInt(query.pageNumber as string, 10)
 			: undefined
 		const pageSize = query.pageSize
 			? parseInt(query.pageSize as string, 10)
 			: undefined
-		const filter = query.filter
-			? JSON.parse(query.filter as string) as IDataFilter
-			: undefined
-		const sortList = query.sortList
-			? (typeof query.sortList === 'string'
-				? [JSON.parse(query.sortList)].flat() as IDataSort[]
-				: Array.isArray(query.sortList)
-					? query.sortList.map((item) =>
-						typeof item === 'string'
-							? JSON.parse(item) as IDataSort
-							: item as IDataSort
-					)
-					: undefined)
-			: undefined
+
+		let filter: IDataFilter | undefined = undefined
+		if (query.filter && typeof query.filter === 'string' && query.filter.trim() !== '') {
+			try {
+				filter = JSON.parse(query.filter) as IDataFilter
+			} catch (e) {
+				console.warn('[API] exampleDataList.get - Failed to parse filter:', e)
+			}
+		}
+
+		let sortList: IDataSort[] | undefined = undefined
+		if (query.sortList) {
+			try {
+				const rawSort = Array.isArray(query.sortList) ? query.sortList : [query.sortList]
+				const parsedSort: IDataSort[] = []
+				for (const item of rawSort) {
+					if (typeof item === 'string' && item.trim() !== '') {
+						parsedSort.push(JSON.parse(item) as IDataSort)
+					} else if (typeof item === 'object' && item !== null) {
+						parsedSort.push(item as IDataSort)
+					}
+				}
+				if (parsedSort.length > 0) {
+					sortList = parsedSort
+				}
+			} catch (e) {
+				console.warn('[API] exampleDataList.get - Failed to parse sortList:', e)
+			}
+		}
 
 		const allData = globalStorage.datatable
 
