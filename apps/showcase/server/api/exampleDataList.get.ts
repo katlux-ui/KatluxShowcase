@@ -2,7 +2,7 @@ import { ECacheStrategy, EDataFilterOperator, type IDataFilter, type IDataResult
 import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
 import { useSortLogic } from '@katlux/toolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
-import { createHash } from 'node:crypto'
+import { generateETag } from '~/server/utils/hash';
 
 const { evaluateFilter, filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
@@ -338,7 +338,7 @@ export default defineEventHandler(async (event) => {
 
 	// 304 Logic
 	// Generate ETag by hashing the result data
-	const etag = createHash('md5').update(JSON.stringify(resultData)).digest('hex')
+	const etag = generateETag(resultData)
 
 	setResponseHeader(event, 'ETag', etag)
 	setResponseHeader(event, 'Cache-Control', 'no-cache')

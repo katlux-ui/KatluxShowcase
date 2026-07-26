@@ -1,39 +1,39 @@
-import { ECacheStrategy, type IDataResult, CSessionCache } from '@katlux/providers'
-import { createHash } from 'node:crypto'
+import { type IDataResult, CSessionCache } from '@katlux/providers'
+import { generateETag } from '~/server/utils/hash'
 
-// Timeseries data: { id, date, series, value }
-const SERIES_SMALL = ['Revenue', 'Users', 'Sessions']
-const SERIES_LARGE = ['Revenue', 'Users', 'Sessions', 'Conversions', 'Bounce', 'Pages', 'Signups', 'Cancels', 'Upgrades', 'Referrals']
-
-function generateTimeseries(days: number, seriesList: string[]) {
+function generateTimeseries(count: number) {
 	const rows: any[] = []
-	let id = 1
-	const base = new Date('2025-01-01')
-	for (const series of seriesList) {
-		let prev = 50 + Math.random() * 100
-		for (let d = 0; d < days; d++) {
-			const date = new Date(base)
-			date.setDate(base.getDate() + d)
-			prev = Math.max(0, prev + (Math.random() - 0.48) * 20)
-			rows.push({ id: id++, date: date.toISOString().split('T')[0], series, value: Math.round(prev * 10) / 10 })
-		}
+	const now = new Date('2026-01-01T00:00:00Z')
+	let valA = 100
+	let valB = 50
+
+	for (let i = 1; i <= count; i++) {
+		const d = new Date(now.getTime() + (i - 1) * 3600 * 1000)
+		valA += Math.round((Math.random() - 0.48) * 10)
+		valB += Math.round((Math.random() - 0.48) * 8)
+		rows.push({
+			id: i,
+			timestamp: d.toISOString(),
+			valueA: valA,
+			valueB: valB
+		})
 	}
 	return rows
 }
 
-const SMALL_DATA = generateTimeseries(12, SERIES_SMALL)  // 36 rows
-const LARGE_DATA = generateTimeseries(365, SERIES_LARGE) // 3650 rows
+const SMALL_DATA = generateTimeseries(24)     // 24 hours
+const LARGE_DATA = generateTimeseries(1000)   // 1000 hours
 
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
 	const size = query.size === 'large' ? 'large' : 'small'
 	const cacheKey = `/api/charts/timeseries?size=${size}`
-	const cacheProvider = CSessionCache.getInstance()
-
 	let resultData: IDataResult | null = null
-	if (cacheProvider) {
-		resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
-	}
+
+	try {
+		const cacheProvider = CSessionCache.getInstance()
+		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
+	} catch (e) {}
 
 	if (!resultData) {
 		const allData = size === 'large' ? LARGE_DATA : SMALL_DATA
@@ -46,11 +46,13 @@ export default defineEventHandler(async (event) => {
 		} else {
 			resultData = { rows: allData, rowCount: allData.length }
 		}
-
-		if (cacheProvider) await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		try {
+			const cacheProvider = CSessionCache.getInstance()
+			if (cacheProvider) await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		} catch (e) {}
 	}
 
-	const etag = createHash('md5').update(JSON.stringify(resultData)).digest('hex')
+	const etag = generateETag(resultData)
 	setResponseHeader(event, 'ETag', etag)
 	setResponseHeader(event, 'Cache-Control', 'no-cache')
 	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
