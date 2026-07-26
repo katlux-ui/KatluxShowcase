@@ -1,5 +1,5 @@
 import { type IDataResult, CSessionCache } from '@katlux/providers'
-import { createHash } from 'node:crypto'
+import { generateETag } from '~/server/utils/hash'
 
 // Categories data: { id, category, group, value }
 const GROUPS = ['Group A', 'Group B', 'Group C']
@@ -24,10 +24,14 @@ export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
 	const size = query.size === 'large' ? 'large' : 'small'
 	const cacheKey = `/api/charts/categories?size=${size}`
-	const cacheProvider = CSessionCache.getInstance()
-
 	let resultData: IDataResult | null = null
-	if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
+
+	try {
+		const cacheProvider = CSessionCache.getInstance()
+		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
+	} catch (e) {
+		console.warn('[API] categories.get - Cache error:', e)
+	}
 
 	if (!resultData) {
 		const allData = size === 'large' ? LARGE_DATA : SMALL_DATA
@@ -40,10 +44,13 @@ export default defineEventHandler(async (event) => {
 		} else {
 			resultData = { rows: allData, rowCount: allData.length }
 		}
-		if (cacheProvider) await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		try {
+			const cacheProvider = CSessionCache.getInstance()
+			if (cacheProvider) await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		} catch (e) {}
 	}
 
-	const etag = createHash('md5').update(JSON.stringify(resultData)).digest('hex')
+	const etag = generateETag(resultData)
 	setResponseHeader(event, 'ETag', etag)
 	setResponseHeader(event, 'Cache-Control', 'no-cache')
 	const ifNoneMatch = getRequestHeader(event, 'if-none-match')

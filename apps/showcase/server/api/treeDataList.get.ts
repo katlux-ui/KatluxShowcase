@@ -1,6 +1,6 @@
 import { ECacheStrategy, type IDataResult, CSessionCache } from '@katlux/providers'
 import { globalStorage } from '~/server/utils/memoryStorage';
-import { createHash } from 'node:crypto'
+import { generateETag } from '~/server/utils/hash'
 import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
 import type { IDataFilter } from '@katlux/providers'
 
@@ -339,7 +339,7 @@ export default defineEventHandler(async (event) => {
 
 	// 304 Logic
 	// Generate ETag by hashing the result data
-	const etag = createHash('md5').update(JSON.stringify(resultData)).digest('hex')
+	const etag = generateETag(resultData)
 
 	setResponseHeader(event, 'ETag', etag)
 	setResponseHeader(event, 'Cache-Control', 'no-cache')
