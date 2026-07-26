@@ -438,6 +438,10 @@
 	],
 	"developers": [
 		{
+			"label": "Katlux Showcase",
+			"path": "/developers/showcase"
+		},
+		{
 			"label": "Katlux Toolkit",
 			"path": "/developers/toolkit"
 		},
@@ -448,10 +452,6 @@
 		{
 			"label": "Katlux Presets",
 			"path": "/developers/presets"
-		},
-		{
-			"label": "Cache Viewer",
-			"path": "/developers/cacheviewer"
 		}
 	]
 }

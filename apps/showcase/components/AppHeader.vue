@@ -7,7 +7,6 @@ header.app-header
 			NuxtLink.header-link(to="/blocks" :class="{ active: isCurrentSection('blocks') }") Blocks
 			NuxtLink.header-link(to="/presetting" :class="{ active: isCurrentSection('presetting') }") Presetting
 			NuxtLink.header-link(to="/providers" :class="{ active: isCurrentSection('providers') }") Providers
-			NuxtLink.header-link(to="/internationalization" :class="{ active: isCurrentSection('internationalization') }") Internationalization
 			NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
 			NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
 		KCombobox.preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
