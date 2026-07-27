@@ -19,7 +19,7 @@
 					p Install the core Katlux package:
 					CodeBlock(lang="bash")
 						pre.
-							npm install @katlux/toolkit
+							npm install @katlux/toolkit@beta
 
 				KPanel
 					template(#header) 3. Configure Nuxt Module
@@ -51,7 +51,7 @@
 					p Install the toolkit, providers, presets, and any block collections you need:
 					CodeBlock(lang="bash")
 						pre.
-							npm install @katlux/toolkit @katlux/providers @katlux/preset-modern @katlux/block-ecommerce @katlux/block-charts
+							npm install @katlux/toolkit@beta @katlux/providers@beta @katlux/preset-modern@beta @katlux/block-ecommerce@beta @katlux/block-charts@beta
 
 				KPanel
 					template(#header) 2. Configure nuxt.config.ts
