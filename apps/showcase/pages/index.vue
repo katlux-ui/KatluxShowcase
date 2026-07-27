@@ -4,8 +4,8 @@
 		h1.hero-title Katlux Toolkit
 		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3. Accelerate your enterprise Vue workflows using declarative component presetting, standard data providers, and production-ready blocks.
 		KGrid(gap="1.5rem" justify="center" align="center")
-			KButton(type="primary" href="/home/install" size="large") Get Started
-			KButton(type="light" href="/home/getting-started" size="large") View Guide
+			KButton(type="primary" href="/home/install" size="large") Install
+			KButton(type="light" href="/home/getting-started" size="large") Getting Started
 
 	KGrid(direction="column" gap="2.5rem")
 		//- Core Pillars Section
