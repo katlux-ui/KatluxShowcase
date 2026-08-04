@@ -17,9 +17,6 @@ KTabs
 						KIcon(iconname="chevron" width="30" height="30")
 						span.icon-name chevron
 					KGrid(direction="column" align="center")
-						KIcon(iconname="chevron" width="30" height="30" rotate="45")
-						span.icon-name chevron (45°)
-					KGrid(direction="column" align="center")
 						KIcon(iconname="calendar" width="32" height="32").calendar-blue-pink
 						span.icon-name calendar
 					KGrid(direction="column" align="center")
@@ -112,14 +109,56 @@ KTabs
 					KGrid(direction="column" align="center")
 						KIcon(iconname="folder" width="30" height="30")
 						span.icon-name folder
+					KGrid(direction="column" align="center")
+						KIcon(iconname="bell" width="30" height="30")
+						span.icon-name bell
+					KGrid(direction="column" align="center")
+						KIcon(iconname="phone" width="30" height="30")
+						span.icon-name phone
+					KGrid(direction="column" align="center")
+						KIcon(iconname="message-square" width="30" height="30")
+						span.icon-name message-square
+					KGrid(direction="column" align="center")
+						KIcon(iconname="star" width="30" height="30")
+						span.icon-name star
+					KGrid(direction="column" align="center")
+						KIcon(iconname="heart" width="30" height="30")
+						span.icon-name heart
+					KGrid(direction="column" align="center")
+						KIcon(iconname="shopping-bag" width="30" height="30")
+						span.icon-name shopping-bag
+					KGrid(direction="column" align="center")
+						KIcon(iconname="share" width="30" height="30")
+						span.icon-name share
+					KGrid(direction="column" align="center")
+						KIcon(iconname="lock" width="30" height="30")
+						span.icon-name lock
+					KGrid(direction="column" align="center")
+						KIcon(iconname="map-pin" width="30" height="30")
+						span.icon-name map-pin
+					KGrid(direction="column" align="center")
+						KIcon(iconname="copy" width="30" height="30")
+						span.icon-name copy
+					KGrid(direction="column" align="center")
+						KIcon(iconname="external-link" width="30" height="30")
+						span.icon-name external-link
+					KGrid(direction="column" align="center")
+						KIcon(iconname="clock" width="30" height="30")
+						span.icon-name clock
+					KGrid(direction="column" align="center")
+						KIcon(iconname="camera" width="30" height="30")
+						span.icon-name camera
+					KGrid(direction="column" align="center")
+						KIcon(iconname="image" width="30" height="30")
+						span.icon-name image
 			template(#code)
 				CodeBlock
 					pre.
 						// Regular Icon
 						KIcon(iconname="close" width="30" height="30")
 
-						// Icon with custom main color (inherited via currentColor)
-						KIcon(iconname="search" width="30" height="30" style="color: var(--primary-300)")
+						// Icon with hover effect
+						KIcon(iconname="search" width="30" height="30").hover
 
 						// Icon with rotation
 						KIcon(iconname="chevron" width="30" height="30" rotate="45")
@@ -128,6 +167,14 @@ KTabs
 						KIcon(iconname="calendar" width="32" height="32").calendar-blue-pink
 
 						&lt;style&gt;
+						.hover {
+							cursor: pointer;
+							color: var(--primary-300);
+						}
+						.hover:hover {
+							color: var(--primary-700);
+						}
+						
 						.calendar-blue-pink {
 							color: var(--primary-700); /* Main color */
 							--icon-secondary: var(--primary-900); /* Secondary layer color */
