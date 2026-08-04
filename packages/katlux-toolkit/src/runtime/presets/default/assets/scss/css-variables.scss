@@ -125,6 +125,32 @@
 	--font-weight-bold: 700;
 	--font-family: Roboto, sans-serif;
 
+	// Text Element Styles
+	--text-color: var(--font-color-primary);
+	--text-font-family: var(--font-family);
+	--text-font-size: var(--font-size-md);
+	--text-font-weight: var(--font-weight-normal);
+
+	// Header Styles
+	--header-color: var(--font-color-heading);
+	--header-font-family: var(--font-family);
+	--header-font-weight: var(--font-weight-bold);
+	--header-margin-top: 0;
+	--header-margin-bottom: 0.5em;
+	--h1-font-size: 2.5rem;
+	--h2-font-size: 2rem;
+	--h3-font-size: 1.75rem;
+	--h4-font-size: 1.5rem;
+	--h5-font-size: 1.25rem;
+	--h6-font-size: 1rem;
+
+	// Link Styles
+	--link-color: var(--primary-500);
+	--link-hover-color: var(--primary-700);
+	--link-font-weight: var(--font-weight-medium);
+	--link-text-decoration: none;
+	--link-hover-text-decoration: underline;
+
 	// Transitions
 	--transition-fast: 0.15s ease;
 	--transition-normal: 0.3s ease;
@@ -249,6 +275,8 @@
 	--layout-sidebar-width: 200px;
 	--layout-sidebar-bg: var(--background-color);
 	--layout-content-bg: var(--background-color-light);
+	--layout-margin: 0;
+	--layout-padding: 0;
 
 	// Missing Icon Variables
 	--icon-color-light: var(--neutral-200);

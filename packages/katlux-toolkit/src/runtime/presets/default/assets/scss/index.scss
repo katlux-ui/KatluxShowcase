@@ -4,11 +4,39 @@
 @forward "mixins";
 
 body {
-	margin: 0;
-	padding: 0;
+	margin: var(--layout-margin);
+	padding: var(--layout-padding);
 	background-color: var(--layout-content-bg);
-	font-family: var(--font-family);
-	color: var(--font-color-primary);
+	font-family: var(--text-font-family);
+	color: var(--text-color);
+	font-size: var(--text-font-size);
+	font-weight: var(--text-font-weight);
+}
+
+h1, h2, h3, h4, h5, h6 {
+	color: var(--header-color);
+	font-family: var(--header-font-family);
+	font-weight: var(--header-font-weight);
+	margin-top: var(--header-margin-top);
+	margin-bottom: var(--header-margin-bottom);
+}
+
+h1 { font-size: var(--h1-font-size); }
+h2 { font-size: var(--h2-font-size); }
+h3 { font-size: var(--h3-font-size); }
+h4 { font-size: var(--h4-font-size); }
+h5 { font-size: var(--h5-font-size); }
+h6 { font-size: var(--h6-font-size); }
+
+a {
+	color: var(--link-color);
+	font-weight: var(--link-font-weight);
+	text-decoration: var(--link-text-decoration);
+
+	&:hover {
+		color: var(--link-hover-color);
+		text-decoration: var(--link-hover-text-decoration);
+	}
 }
 
 .validation-text {
