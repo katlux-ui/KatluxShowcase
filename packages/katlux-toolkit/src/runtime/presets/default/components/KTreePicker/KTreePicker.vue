@@ -108,7 +108,9 @@ function onTreeSelect(node: any) {
 	padding: 10px;
 	max-height: 400px;
 	overflow-y: auto;
-	min-width: 250px; // Ensure tree has some width
+	min-width: 250px;
+	background-color: var(--panel-bg-default);
+	color: var(--font-color-primary);
 }
 
 

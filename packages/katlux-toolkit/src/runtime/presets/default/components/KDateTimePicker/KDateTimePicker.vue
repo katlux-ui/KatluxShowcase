@@ -78,6 +78,8 @@ const _time = computed({
 	.datetime-picker-grid {
 		width: max-content;
 		padding: 8px;
+		background-color: var(--panel-bg-default);
+		color: var(--font-color-primary);
 		
 		.calendar-section {
 		}

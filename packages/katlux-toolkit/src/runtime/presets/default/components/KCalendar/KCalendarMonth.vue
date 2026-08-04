@@ -50,6 +50,9 @@ const props = defineProps<{
 
 		.weekday {
 			text-align: center;
+			color: var(--font-color-secondary);
+			font-size: var(--font-size-sm);
+			font-weight: var(--font-weight-medium);
 		}
 	}
 	.calendar-days {
@@ -64,6 +67,7 @@ const props = defineProps<{
 			transition: all 0.2s ease;
 			width: 28px;
 			height: 28px;
+			color: var(--font-color-primary);
 
 			display: flex;
 			flex-direction: row;
@@ -71,7 +75,7 @@ const props = defineProps<{
 			justify-content: center;
 
 			&:hover {
-				background-color: rgba(0, 0, 0, 0.05);
+				background-color: var(--border-color-light);
 			}
 
 			&.marked {
@@ -141,7 +145,7 @@ const props = defineProps<{
 
 			&.offday {
 				font-style: italic;
-				color: var(--neutral-500);
+				color: var(--font-color-secondary);
 			}
 			&.bold {
 				font-weight: bold;
@@ -150,30 +154,32 @@ const props = defineProps<{
 				text-decoration: underline;
 			}
 			&.disabled {
-				color: var(--neutral-400);
+				color: var(--neutral-500);
 				pointer-events: none;
-				background: var(--neutral-100);
-				opacity: 0.6;
+				background: transparent;
+				opacity: 0.5;
 			}
 			&.circled {
 				.day-number {
-					display: inline-block;
+					display: flex;
+					align-items: center;
+					justify-content: center;
 					border: 2px solid var(--primary-500);
 					border-radius: 50%;
 					box-sizing: border-box;
-					background: var(--background-color-light);
+					width: 24px;
+					height: 24px;
 				}
 			}
 			&.selected {
-				background-color: var(--primary-100);
-				color: var(--primary-700);
+				background-color: var(--primary-500);
+				color: #ffffff;
 				.day-number {
-					display: inline-block;
-					border: 2px solid var(--primary-900);
-					border-radius: 50%;
-					box-sizing: border-box;
-					background: var(--background-color-light);
-					width: 23px;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+					width: 24px;
+					height: 24px;
 				}
 			}
 			.marked-indicators-row {

@@ -41,7 +41,7 @@ const markers = computed(() => getGanttMarkers(props.startMs, props.endMs, props
 	&__label {
 		font-size: 0.68rem;
 		font-weight: 600;
-		color: var(--text-color-secondary, #64748b);
+		color: var(--font-color-secondary);
 		padding: 4px 4px 0;
 		white-space: nowrap;
 		line-height: 1;
@@ -50,7 +50,7 @@ const markers = computed(() => getGanttMarkers(props.startMs, props.endMs, props
 	&__line {
 		flex: 1;
 		width: 1px;
-		background: var(--border-color, #cbd5e1);
+		background: var(--border-color-light);
 	}
 }
 </style>

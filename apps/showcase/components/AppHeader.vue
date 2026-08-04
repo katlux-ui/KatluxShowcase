@@ -91,7 +91,7 @@ function isCurrentSection(section: string) {
 				}
 
 				&.active {
-					color: var(--color-primary-500);
+					color: var(--primary-500);
 					font-weight: 600;
 				}
 			}

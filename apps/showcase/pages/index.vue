@@ -121,18 +121,16 @@
 	.hero-banner {
 		text-align: center;
 		padding: 4rem 2rem;
-		background: radial-gradient(circle at top right, var(--color-primary-light, #f0f4ff), transparent 60%);
+		background-color: var(--panel-bg-default);
 		border-radius: var(--border-radius-lg, 16px);
 		margin-bottom: 3.5rem;
-		border: 1px solid var(--border-color-light, rgba(229, 231, 235, 0.5));
-		box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
+		border: 1px solid var(--border-color-light);
+		box-shadow: var(--shadow-sm);
 
 		.hero-title {
 			font-size: 3.2rem;
 			font-weight: 800;
-			background: linear-gradient(135deg, var(--color-primary-600, #4f46e5) 0%, var(--primary-700, #7c3aed) 100%);
-			-webkit-background-clip: text;
-			-webkit-text-fill-color: transparent;
+			color: var(--primary-500);
 			margin-bottom: 1rem;
 			letter-spacing: -0.025em;
 		}

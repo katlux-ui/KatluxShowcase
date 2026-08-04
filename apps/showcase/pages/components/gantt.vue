@@ -591,13 +591,13 @@ const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 	padding: 2rem;
 	display: flex;
 	flex-direction: column;
-	height: 100vh;
-	background: white;
+	background: var(--background-color-base);
+	color: var(--font-color-primary);
 
 	h1 {
 		margin-bottom: 2rem;
 		font-weight: 700;
-		color: #1e293b;
+		color: var(--font-color-heading);
 	}
 }
 
@@ -605,10 +605,10 @@ const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 	margin-bottom: 1.5rem;
 	display: flex;
 	gap: 2rem;
-	background: #f8fafc;
+	background: var(--neutral-200);
 	padding: 1.25rem;
-	border-radius: 12px;
-	border: 1px solid #e2e8f0;
+	border-radius: var(--border-radius-md);
+	border: 1px solid var(--border-color-light);
 	align-items: center;
 
 	.button-group {
@@ -619,7 +619,7 @@ const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 		label {
 			font-weight: 600;
 			font-size: 0.875rem;
-			color: #64748b;
+			color: var(--font-color-secondary);
 			white-space: nowrap;
 		}
 

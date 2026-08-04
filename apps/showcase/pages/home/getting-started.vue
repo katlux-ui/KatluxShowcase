@@ -206,8 +206,9 @@
 		color: var(--font-color-heading);
 	}
 
-	code {
-		background-color: var(--color-bg-secondary);
+	:not(pre) > code {
+		background-color: var(--neutral-200);
+		color: var(--font-color-primary);
 		padding: 0.2rem 0.4rem;
 		border-radius: 4px;
 		font-family: monospace;

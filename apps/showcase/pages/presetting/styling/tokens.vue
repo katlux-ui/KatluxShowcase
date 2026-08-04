@@ -144,9 +144,9 @@ const tokenSections = [
 	
 	.token-info {
 		flex: 1;
-		code {
+		:not(pre) > code {
 			font-size: 13px;
-			color: var(--primary-700);
+			color: var(--primary-500);
 		}
 		.token-description {
 			margin: 5px 0 0 0;

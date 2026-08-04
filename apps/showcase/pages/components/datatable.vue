@@ -367,18 +367,19 @@ KTabs
 	}
 	.description {
 		margin-bottom: 12px;
-		color: #666;
+		color: var(--font-color-secondary);
 		code {
-			background: #f0f0f0;
+			background: var(--neutral-200);
+			color: var(--font-color-primary);
 			padding: 2px 6px;
 			border-radius: 4px;
 			font-family: monospace;
 		}
 	}
 	.id-cell {
-		color: #888;
+		color: var(--font-color-secondary);
 		font-family: monospace;
-		background: #f5f5f5;
+		background: var(--neutral-200);
 		padding: 2px 8px;
 		border-radius: 4px;
 	}

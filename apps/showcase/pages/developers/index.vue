@@ -99,9 +99,9 @@
 			border-radius: 6px;
 			font-size: 0.85rem;
 
-			code {
+			:not(pre) > code {
 				font-family: var(--font-family-mono, monospace);
-				color: var(--color-primary-700, #1d4ed8);
+				color: var(--primary-500);
 			}
 		}
 	}

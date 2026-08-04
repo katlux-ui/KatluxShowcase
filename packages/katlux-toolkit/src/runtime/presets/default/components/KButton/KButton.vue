@@ -41,9 +41,9 @@ defineProps<{
 	}
 
 	&.default {
-		background: var(--neutral-900);
-		border-color: var(--neutral-900);
-		color: var(--font-color-light);
+		background: var(--button-bg-default);
+		border-color: var(--button-bg-default);
+		color: var(--button-text-default);
 		.loading {
 			@include mixins.loading-animation($size: 10px, $color: light);
 		}
@@ -106,9 +106,9 @@ defineProps<{
 	}
 	&:hover {
 		&.default {
-			background: var(--neutral-700);
-			border-color: var(--neutral-700);
-			color: var(--font-color-light);
+			background: var(--button-hover-bg-default);
+			border-color: var(--button-hover-bg-default);
+			color: var(--button-hover-text-default);
 		}
 		&.primary {
 			background: var(--button-hover-bg-primary);

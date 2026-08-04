@@ -24,6 +24,7 @@ export default defineNuxtConfig({
 	modules: [
 		'@katlux/toolkit',
 		'@katlux/preset-modern',
+		fileURLToPath(new URL('../../packages/katlux-preset-dark/src/module.ts', import.meta.url)),
 		'@katlux/block-ecommerce',
 		'@katlux/block-charts',
 		'@nuxt/eslint',
@@ -47,6 +48,7 @@ export default defineNuxtConfig({
 	alias: process.env.NODE_ENV === 'production' ? {} : {
 		'@katlux/providers/nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.ts', import.meta.url)),
 		'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url)),
+		'@katlux/preset-dark': fileURLToPath(new URL('../../packages/katlux-preset-dark/src/module.ts', import.meta.url)),
 		'@katlux/toolkit/utils/PresetResolver': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils/PresetResolver.ts', import.meta.url)),
 		'@katlux/toolkit/composables/useFilterLogic': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useFilterLogic.ts', import.meta.url)),
 		'@katlux/toolkit/composables/useSortLogic': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/composables/useSortLogic.ts', import.meta.url)),

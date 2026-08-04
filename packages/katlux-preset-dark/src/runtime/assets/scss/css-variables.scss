@@ -1,0 +1,225 @@
+// Dark Mode Template - CSS Custom Properties
+// High-contrast, sleek dark mode aesthetic
+// Applied when data-preset="dark" is set on the root element
+
+[data-preset="dark"] {
+	// Primary Colors - Vibrant Indigo/Violet
+	--primary-100: #312e81;
+	--primary-300: #4338ca;
+	--primary-500: #6366f1;
+	--primary-700: #818cf8;
+	--primary-900: #c7d2fe;
+
+	// Accent Colors - Neon Cyan/Teal
+	--accent-100: #164e63;
+	--accent-300: #0e7490;
+	--accent-500: #06b6d4;
+	--accent-700: #22d3ee;
+	--accent-900: #a5f3fc;
+
+	// Neutral Colors - Slate/Zinc Dark Tones
+	--neutral-50: #090d16;
+	--neutral-100: #0f172a;
+	--neutral-200: #1e293b;
+	--neutral-300: #334155;
+	--neutral-400: #475569;
+	--neutral-500: #64748b;
+	--neutral-600: #94a3b8;
+	--neutral-700: #cbd5e1;
+	--neutral-800: #e2e8f0;
+	--neutral-900: #f8fafc;
+
+	// New Color Palettes (Dark Mode adjusted)
+	--yellow-100: #422006;
+	--yellow-300: #854d0e;
+	--yellow-500: #eab308;
+	--yellow-700: #fde047;
+	--yellow-900: #fef9c3;
+
+	--red-100: #450a0a;
+	--red-300: #991b1b;
+	--red-500: #f43f5e;
+	--red-700: #fb7185;
+	--red-900: #ffe4e6;
+
+	--blue-100: #172554;
+	--blue-300: #1e40af;
+	--blue-500: #3b82f6;
+	--blue-700: #60a5fa;
+	--blue-900: #dbeafe;
+
+	--pink-100: #500724;
+	--pink-300: #9f1239;
+	--pink-500: #ec4899;
+	--pink-700: #f472b6;
+	--pink-900: #fce7f3;
+
+	--cyan-100: #083344;
+	--cyan-300: #155e75;
+	--cyan-500: #06b6d4;
+	--cyan-700: #38bdf8;
+	--cyan-900: #cffafe;
+
+	--green-100: #052e16;
+	--green-300: #166534;
+	--green-500: #10b981;
+	--green-700: #34d399;
+	--green-900: #dcfce7;
+
+	// Semantic Colors
+	--success-color: #10b981;
+	--success-color-light: #064e3b;
+	--warning-color: #f59e0b;
+	--warning-color-light: #78350f;
+	--error-color: #f43f5e;
+	--error-color-light: #881337;
+	--info-color: #0ea5e9;
+	--info-color-light: #075985;
+
+	// Font Colors
+	--font-color-primary: #f8fafc;
+	--font-color-secondary: #94a3b8;
+	--font-color-heading: #ffffff;
+	--font-color-light: #ffffff;
+
+	// Background Colors
+	--background-color: #0b0f19;
+	--background-color-light: #0f172a;
+	--background-color-medium: #1e293b;
+	--background-color-dark: #020617;
+
+	// Border Colors
+	--border-color-light: #1e293b;
+	--border-color-medium: #334155;
+	--border-color-dark: #475569;
+
+	// Spacing
+	--gap-sm: 8px;
+	--gap-md: 16px;
+	--gap-lg: 24px;
+	--gap-xl: 32px;
+
+	// Border Radius
+	--border-radius-sm: 6px;
+	--border-radius-md: 10px;
+	--border-radius-lg: 14px;
+	--border-radius-xl: 20px;
+	--border-radius-full: 9999px;
+
+	// Shadows (Dark Mode glows & deep shadows)
+	--shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+	--shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
+	--shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -2px rgba(0, 0, 0, 0.4);
+	--shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.7), 0 10px 10px -5px rgba(0, 0, 0, 0.5);
+
+	// Typography
+	--font-size-xs: 12px;
+	--font-size-sm: 14px;
+	--font-size-md: 16px;
+	--font-size-lg: 18px;
+	--font-size-xl: 20px;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+	--font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	--font-family-mono: 'Fira Code', monospace;
+
+	// Text & Link Styles
+	--text-color: var(--font-color-primary);
+	--header-color: var(--font-color-heading);
+	--link-color: var(--primary-700);
+	--link-hover-color: var(--primary-900);
+
+	// Transitions
+	--transition-fast: 0.15s ease;
+	--transition-normal: 0.3s ease;
+	--transition-slow: 0.5s ease;
+	--transition-bounce: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+	// Button-specific
+	--button-border-radius: var(--border-radius-md);
+	--button-font-size-sm: var(--font-size-sm);
+	--button-font-size-md: var(--font-size-md);
+	--button-font-size-lg: var(--font-size-lg);
+
+	// Button Colors (Solid Dark Mode)
+	--button-bg-default: #334155;
+	--button-text-default: #ffffff;
+	--button-hover-bg-default: #475569;
+	--button-hover-text-default: #ffffff;
+
+	--button-bg-primary: #6366f1;
+	--button-text-primary: #ffffff;
+	--button-hover-bg-primary: #4f46e5;
+	--button-hover-text-primary: #ffffff;
+
+	--button-bg-success: #10b981;
+	--button-text-success: #ffffff;
+	--button-hover-bg-success: #059669;
+	--button-hover-text-success: #ffffff;
+
+	--button-bg-warning: #f59e0b;
+	--button-text-warning: #0f172a;
+	--button-hover-bg-warning: #d97706;
+	--button-hover-text-warning: #0f172a;
+
+	--button-bg-danger: #f43f5e;
+	--button-text-danger: #ffffff;
+	--button-hover-bg-danger: #e11d48;
+	--button-hover-text-danger: #ffffff;
+
+	--button-bg-info: #0ea5e9;
+	--button-text-info: #ffffff;
+	--button-hover-bg-info: #0284c7;
+	--button-hover-text-info: #ffffff;
+
+	--button-bg-light: #1e293b;
+	--button-text-light: #f8fafc;
+	--button-hover-bg-light: #334155;
+	--button-hover-text-light: #ffffff;
+
+	--button-bg-dark: #0f172a;
+	--button-text-dark: #ffffff;
+	--button-hover-bg-dark: #1e293b;
+	--button-hover-text-dark: #ffffff;
+
+	// Input
+	--input-bg: #0f172a;
+	--input-border-radius: var(--border-radius-sm);
+	--input-border-color: #334155;
+	--input-border: 1px solid var(--input-border-color);
+	--input-hover-border-color: #475569;
+	--input-focus-border-color: #6366f1;
+	--input-focus-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+	--input-height: 44px;
+
+	// Table (Dark Mode)
+	--table-border-color: #334155;
+	--table-header-bg: #1e293b;
+	--table-header-color: #f8fafc;
+	--table-row-bg: #0b0f19;
+	--table-row-alt-bg: #0f172a;
+	--table-row-hover-bg: #1e293b;
+	--table-row-selected-bg: #312e81;
+	--table-row-text-color: #f8fafc;
+
+	// Panel & Modals
+	--panel-bg-opacity: 0.9;
+	--panel-blur: 16px;
+	--panel-bg-default: #0f172a;
+	--panel-header-bg-default: #1e293b;
+	--panel-footer-bg-default: #0f172a;
+
+	// Checkbox
+	--checkbox-bg: #0f172a;
+	--checkbox-checked-bg: #6366f1;
+	--checkbox-border-color: #475569;
+
+	// Layout Variables
+	--layout-header-height: 60px;
+	--layout-header-bg: #0f172a;
+	--layout-sidebar-width: 240px;
+	--layout-sidebar-bg: #090d16;
+	--layout-content-bg: #0b0f19;
+}

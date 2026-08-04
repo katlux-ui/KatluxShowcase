@@ -97,10 +97,14 @@ const contentStyle = computed(() => ({
 		max-width: 100vw;
 		box-shadow: var(--shadow-xl);
 		overflow: hidden;
+		background-color: var(--panel-bg-default);
+		color: var(--font-color-primary);
 		:deep {
 			.KPanel--content {
 				padding: var(--component-gap);
 				overflow-y: auto;
+				background-color: var(--panel-bg-default);
+				color: var(--font-color-primary);
 			}
 		}
 	}

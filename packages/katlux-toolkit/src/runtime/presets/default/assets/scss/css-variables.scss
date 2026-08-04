@@ -245,11 +245,14 @@
 	--input-height: 40px;
 
 	// Table
-	--table-header-bg: var(--neutral-100);
-	--table-header-color: var(--neutral-700);
 	--table-border-color: var(--neutral-300);
-	--table-row-hover: var(--neutral-100);
-	--table-row-selected: var(--blue-100);
+	--table-header-bg: var(--neutral-200);
+	--table-header-color: var(--neutral-900);
+	--table-row-bg: var(--neutral-50);
+	--table-row-alt-bg: var(--neutral-100);
+	--table-row-hover-bg: var(--neutral-200);
+	--table-row-selected-bg: var(--primary-100);
+	--table-row-text-color: var(--font-color-primary);
 
 	// Checkbox
 	--checkbox-bg: var(--neutral-50);

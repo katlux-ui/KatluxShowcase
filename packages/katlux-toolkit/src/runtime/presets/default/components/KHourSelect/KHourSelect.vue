@@ -21,29 +21,32 @@ const props = defineProps<{
 
 <style lang="scss" scoped>
 .KHourSelect {
+	color: var(--font-color-primary);
 	.time-list {
 		max-height: 200px;
 		overflow-y: auto;
-		border: 1px solid var(--border-color, #ccc);
-		border-radius: 4px;
+		border: 1px solid var(--border-color-light);
+		border-radius: var(--border-radius-sm);
+		background-color: var(--panel-bg-default);
 		
 		.time-item {
 			padding: 8px 12px;
 			cursor: pointer;
 			transition: background-color 0.2s;
+			color: var(--font-color-primary);
 			
 			&:hover {
-				background-color: var(--hover-bg, #f0f0f0);
+				background-color: var(--border-color-light);
 			}
 			
 			&.selected {
-				background-color: var(--primary-color, #007bff);
-				color: var(--primary-text, white);
+				background-color: var(--primary-500);
+				color: #ffffff;
 				font-weight: 500;
 			}
 			
 			&:not(:last-child) {
-				border-bottom: 1px solid var(--border-light, #e0e0e0);
+				border-bottom: 1px solid var(--border-color-light);
 			}
 		}
 	}
