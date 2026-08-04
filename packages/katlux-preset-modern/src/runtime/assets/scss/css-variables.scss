@@ -2,7 +2,7 @@
 // Vibrant gradients and modern aesthetics
 // Applied when data-template="modern" is set on the root element
 
-[data-template="modern"] {
+[data-preset="modern"] {
 	// Primary Colors - Purple-blue gradient palette
 	--primary-100: #ede9fe;
 	--primary-300: #c4b5fd;
@@ -105,47 +105,38 @@
 	--button-font-size-md: var(--font-size-md);
 	--button-font-size-lg: var(--font-size-lg);
 
-	// Button Gradients
-	--button-gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-	--button-gradient-danger: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-	--button-gradient-success: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-	--button-gradient-warning: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
-	--button-gradient-info: linear-gradient(135deg, #30cfd0 0%, #330867 100%);
-	--button-gradient-light: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
-	--button-gradient-dark: linear-gradient(135deg, #434343 0%, #000000 100%);
-
-	// Button Colors (using gradients as backgrounds)
-	--button-bg-default: var(--button-gradient-primary);
+	// Button Colors (Solid, using semantic CSS variables)
+	--button-bg-default: var(--neutral-900);
 	--button-text-default: var(--font-color-light);
-	--button-hover-bg-default: var(--button-gradient-primary);
+	--button-hover-bg-default: var(--neutral-800);
 
-	--button-bg-primary: var(--button-gradient-primary);
+	--button-bg-primary: var(--primary-500);
 	--button-text-primary: var(--font-color-light);
-	--button-hover-bg-primary: var(--button-gradient-primary);
+	--button-hover-bg-primary: var(--primary-700);
 
-	--button-bg-success: var(--button-gradient-success);
+	--button-bg-success: var(--success-color);
 	--button-text-success: var(--font-color-light);
-	--button-hover-bg-success: var(--button-gradient-success);
+	--button-hover-bg-success: #059669;
 
-	--button-bg-warning: var(--button-gradient-warning);
-	--button-text-warning: var(--neutral-800);
-	--button-hover-bg-warning: var(--button-gradient-warning);
+	--button-bg-warning: var(--warning-color);
+	--button-text-warning: var(--neutral-900);
+	--button-hover-bg-warning: #d97706;
 
-	--button-bg-danger: var(--button-gradient-danger);
+	--button-bg-danger: var(--error-color);
 	--button-text-danger: var(--font-color-light);
-	--button-hover-bg-danger: var(--button-gradient-danger);
+	--button-hover-bg-danger: #dc2626;
 
-	--button-bg-info: var(--button-gradient-info);
+	--button-bg-info: var(--info-color);
 	--button-text-info: var(--font-color-light);
-	--button-hover-bg-info: var(--button-gradient-info);
+	--button-hover-bg-info: #2563eb;
 
-	--button-bg-light: var(--button-gradient-light);
+	--button-bg-light: var(--neutral-100);
 	--button-text-light: var(--neutral-800);
-	--button-hover-bg-light: var(--button-gradient-light);
+	--button-hover-bg-light: var(--neutral-200);
 
-	--button-bg-dark: var(--button-gradient-dark);
+	--button-bg-dark: var(--neutral-900);
 	--button-text-dark: var(--font-color-light);
-	--button-hover-bg-dark: var(--button-gradient-dark);
+	--button-hover-bg-dark: var(--neutral-800);
 
 	// Input
 	--input-bg: var(--background-color);
