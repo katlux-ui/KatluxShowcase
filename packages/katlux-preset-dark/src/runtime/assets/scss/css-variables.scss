@@ -2,7 +2,7 @@
 // High-contrast, sleek dark mode aesthetic
 // Applied when data-preset="dark" is set on the root element
 
-[data-preset="dark"] {
+[data-preset~="dark"] {
 	// Primary Colors - Vibrant Indigo/Violet
 	--primary-100: #312e81;
 	--primary-300: #4338ca;
@@ -204,9 +204,7 @@
 	--table-row-selected-bg: #312e81;
 	--table-row-text-color: #f8fafc;
 
-	// Panel & Modals
-	--panel-bg-opacity: 0.9;
-	--panel-blur: 16px;
+	// Panel & Modals (Inherits --panel-bg-opacity and --panel-blur from underlying preset, e.g. modern)
 	--panel-bg-default: #0f172a;
 	--panel-header-bg-default: #1e293b;
 	--panel-footer-bg-default: #0f172a;

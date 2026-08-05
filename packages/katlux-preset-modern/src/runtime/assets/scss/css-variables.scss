@@ -2,7 +2,7 @@
 // Vibrant gradients and modern aesthetics
 // Applied when data-template="modern" is set on the root element
 
-[data-preset="modern"] {
+[data-preset~="modern"] {
 	// Primary Colors - Purple-blue gradient palette
 	--primary-100: #ede9fe;
 	--primary-300: #c4b5fd;
@@ -156,8 +156,8 @@
 	--table-row-selected: #eff6ff;
 
 	// Panel & Glass Effects
-	--panel-bg-opacity: 0.4;
-	--panel-blur: 12px;
+	--panel-bg-opacity: 0.5;
+	--panel-blur: 16px;
 	--panel-bg-default: var(--neutral-100);
 	--panel-header-bg-default: var(--neutral-200);
 	--panel-footer-bg-default: var(--neutral-100);

@@ -15,7 +15,7 @@ export function registerPresetComponents(presetName: string, loaders: Record<str
 }
 
 /**
- * Composable for dynamically loading preset components
+ * Composable for dynamically loading preset components across a cascade of active presets
  * 
  * @param componentBaseName - Base name of the component (e.g., 'KButton')
  * @param defaultComponent - The default preset component to fall back to
@@ -26,48 +26,51 @@ export function usePresetComponent(
 	defaultComponent: Component
 ) {
 	const appConfig = useAppConfig()
-	const activePreset = computed(() => appConfig.katluxToolkit?.activePreset || 'default')
+
+	const presetStack = computed(() => {
+		const raw = appConfig.katluxToolkit?.activePreset
+		const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
+		return [...list.filter((p: string) => p && p !== 'default'), 'default']
+	})
 
 	return computed(() => {
-		if (activePreset.value === 'default') {
-			return defaultComponent
-		}
-
 		let loader: (() => Promise<any>) | undefined
 
-		const externalLoaders = presetLoadersRegistry.get(activePreset.value)
-		if (externalLoaders) {
-			// External presets are expected to be keyed relative to their components directory
-			const key = `./components/${componentBaseName}/${componentBaseName}.vue`
-			loader = externalLoaders[key]
-		}
+		for (const presetName of presetStack.value) {
+			if (presetName === 'default') break
 
-		// Fallback for internal toolkit presets if not found
-		if (!loader) {
-			const internalLoaders = import.meta.glob([
-				'../presets/**/*.vue',
-				'../../runtime/presets/**/*.vue'
-			])
-			const internalKey = `../presets/${activePreset.value}/components/${componentBaseName}/${componentBaseName}.vue`
-			loader = internalLoaders[internalKey] as (() => Promise<any>)
+			const externalLoaders = presetLoadersRegistry.get(presetName)
+			if (externalLoaders) {
+				const key = `./components/${componentBaseName}/${componentBaseName}.vue`
+				loader = externalLoaders[key]
+			}
 
 			if (!loader) {
-				const altKey = `../../runtime/presets/${activePreset.value}/components/${componentBaseName}/${componentBaseName}.vue`
-				loader = internalLoaders[altKey] as (() => Promise<any>)
+				const internalLoaders = import.meta.glob([
+					'../presets/**/*.vue',
+					'../../runtime/presets/**/*.vue'
+				])
+				const internalKey = `../presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
+				loader = internalLoaders[internalKey] as (() => Promise<any>)
+
+				if (!loader) {
+					const altKey = `../../runtime/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
+					loader = internalLoaders[altKey] as (() => Promise<any>)
+				}
+			}
+
+			if (loader) {
+				break
 			}
 		}
 
 		if (!loader) {
-			console.warn(`[${componentBaseName}] Preset "${activePreset.value}" not found, falling back to default`)
 			return defaultComponent
 		}
 
-		// Because defineAsyncComponent evaluates immediately when returned, Nuxt handles the chunking beautifully natively
 		return defineAsyncComponent({
 			loader: loader,
 			errorComponent: defaultComponent as any
 		})
 	})
 }
-
-

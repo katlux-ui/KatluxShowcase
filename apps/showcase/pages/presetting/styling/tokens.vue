@@ -66,11 +66,23 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 
 const appConfig = useAppConfig()
 
-const activePresetKey = computed(() => appConfig.katluxToolkit?.activePreset || 'default')
+const activePresetKey = computed(() => {
+	const raw = appConfig.katluxToolkit?.activePreset
+	return Array.isArray(raw) ? raw.join(' -> ') : (raw || 'default')
+})
+
 const activePresetName = computed(() => {
+	const raw = appConfig.katluxToolkit?.activePreset
 	const list = appConfig.katluxToolkit?.presetList || []
-	const found = list.find((p: any) => p.value === activePresetKey.value)
-	return found ? found.name : activePresetKey.value.toUpperCase()
+	const found = list.find((p: any) => JSON.stringify(p.value) === JSON.stringify(raw))
+	if (found) return found.name
+	if (Array.isArray(raw)) {
+		return raw.map(k => {
+			const item = list.find((p: any) => p.value === k)
+			return item ? item.name : k
+		}).join(' over ')
+	}
+	return String(raw).toUpperCase()
 })
 
 const computedValues = ref<Record<string, string>>({})

@@ -13,45 +13,41 @@ header.app-header
 </template>
 
 <script lang="ts" setup>
+import { ref, watch } from 'vue'
 import { usePresetResolver } from '@katlux/toolkit/utils/PresetResolver'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 const appConfig = useAppConfig()
 const presetList = appConfig.katluxToolkit.presetList
 
-// Initialize as an object to match DataProvider items
-const activePreset = ref(presetList.find(t => t.value === appConfig.katluxToolkit.activePreset))
+const activePreset = ref(
+	presetList.find(t => JSON.stringify(t.value) === JSON.stringify(appConfig.katluxToolkit.activePreset)) || presetList[0]
+)
 
 const presetDP = new CFlatClientDataProvider()
 presetDP.setData(presetList)
 
 const resolver = usePresetResolver()
 
-// Use cookie for persistence (SSR compatible)
-// This works on both server and client, preventing hydration mismatch
 const presetCookie = useCookie('katlux-active-preset', {
-	maxAge: 60 * 60 * 24 * 365, // 1 year
+	maxAge: 60 * 60 * 24 * 365,
 	path: '/'
 })
 
-// Sync cookie with active preset state
 watch(activePreset, (newVal) => {
 	if (newVal && typeof newVal === 'object') {
-		const presetName = newVal.value as string
-		// Only update if it's actually different to avoid redundant triggers
-		if (appConfig.katluxToolkit.activePreset !== presetName) {
-			appConfig.katluxToolkit.activePreset = presetName
-			resolver.setActivePreset(presetName)
-			presetCookie.value = presetName
+		const val = newVal.value
+		if (JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(val)) {
+			appConfig.katluxToolkit.activePreset = val
+			if (resolver && typeof resolver.setActivePreset === 'function') {
+				resolver.setActivePreset(val)
+			}
+			presetCookie.value = typeof val === 'string' ? val : JSON.stringify(val)
 		}
 	}
 })
 
 const route = useRoute()
-
-function navigateToPath(path: string) {
-	navigateTo(path)
-}
 
 function isCurrentSection(section: string) {
 	if (section === 'home') {
@@ -70,7 +66,6 @@ function isCurrentSection(section: string) {
 		background-color: var(--layout-header-bg);
 		padding: 0 20px;
 		box-sizing: border-box;
-		height: var(--layout-header-height);
 		border-bottom: 1px solid var(--border-color-medium);
 
 		.header-navigation {

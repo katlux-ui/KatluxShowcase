@@ -3,7 +3,7 @@ import type { Component } from 'vue'
 
 export interface PresetMetadata {
 	componentName: string
-	presetName: string
+	presetName: string | string[]
 	hasCustomPreset: boolean
 	hasCustomStyles: boolean
 	presetPath?: string
@@ -17,15 +17,15 @@ export interface PresetCache {
 /**
  * PresetResolver - Manages preset resolution and discovery for Katlux components
  * 
- * This utility class handles:
+ * Handles:
  * - Discovering custom presets in the user's project
- * - Resolving preset paths based on component name and active preset
+ * - Resolving preset paths based on component name and active preset stack
  * - Falling back to default presets when custom ones don't exist
  * - Caching preset resolution for performance
  */
 export class PresetResolver {
 	private cache: PresetCache = {}
-	private activePreset: string = 'default'
+	private activePreset: string | string[] = 'default'
 	private presetsDir: string = '~/presets'
 
 	constructor() {
@@ -40,23 +40,24 @@ export class PresetResolver {
 			const appConfig = useAppConfig()
 			const runtimeConfig = useRuntimeConfig()
 
-			// Check cookie first for user preference (SSR compatible)
 			const presetCookie = useCookie('katlux-active-preset')
 			if (presetCookie.value) {
-				this.activePreset = presetCookie.value as string
-			}
-			// Fallback to app config if no cookie
-			else if (appConfig.katluxToolkit?.activePreset) {
-				this.activePreset = appConfig.katluxToolkit.activePreset as string
+				try {
+					const val = presetCookie.value as string
+					const parsed = (val.startsWith('[') || val.startsWith('{')) ? JSON.parse(val) : val
+					this.activePreset = parsed
+				} catch {
+					this.activePreset = presetCookie.value as string
+				}
+			} else if (appConfig.katluxToolkit?.activePreset) {
+				this.activePreset = appConfig.katluxToolkit.activePreset as any
 			}
 
-			// Get presets directory from runtime config
 			const publicConfig = runtimeConfig.public as any
 			if (publicConfig?.katluxToolkit?.presetsDir) {
 				this.presetsDir = publicConfig.katluxToolkit.presetsDir as string
 			}
 		} catch (error) {
-			// If config is not available (e.g., during build), use defaults
 			console.warn('PresetResolver: Could not load configuration, using defaults', error)
 		}
 	}
@@ -67,14 +68,13 @@ export class PresetResolver {
 	 * @returns Preset metadata including paths and availability
 	 */
 	public resolvePreset(componentName: string): PresetMetadata {
-		const cacheKey = `${this.activePreset}:${componentName}`
+		const keyStr = Array.isArray(this.activePreset) ? this.activePreset.join(',') : this.activePreset
+		const cacheKey = `${keyStr}:${componentName}`
 
-		// Return cached result if available
 		if (this.cache[cacheKey]) {
 			return this.cache[cacheKey]
 		}
 
-		// Build metadata
 		const metadata: PresetMetadata = {
 			componentName,
 			presetName: this.activePreset,
@@ -82,44 +82,37 @@ export class PresetResolver {
 			hasCustomStyles: false,
 		}
 
-		// Check for custom preset files
-		if (this.activePreset !== 'default') {
-			const customPresetPath = `${this.presetsDir}/${this.activePreset}/${componentName}.pug`
-			const customStylesPath = `${this.presetsDir}/${this.activePreset}/${componentName}.scss`
-
-			// Note: In a real implementation, we would check if these files exist
-			// For now, we'll assume they might exist and let the component handle loading
-			metadata.presetPath = customPresetPath
-			metadata.stylesPath = customStylesPath
+		const firstPreset = Array.isArray(this.activePreset) ? this.activePreset[0] : this.activePreset
+		if (firstPreset && firstPreset !== 'default') {
+			metadata.presetPath = `${this.presetsDir}/${firstPreset}/${componentName}.pug`
+			metadata.stylesPath = `${this.presetsDir}/${firstPreset}/${componentName}.scss`
 			metadata.hasCustomPreset = true
 			metadata.hasCustomStyles = true
 		}
 
-		// Cache the result
 		this.cache[cacheKey] = metadata
 
 		return metadata
 	}
 
 	/**
-	 * Get the active preset name
+	 * Get the active preset name or array
 	 */
-	public getActivePreset(): string {
+	public getActivePreset(): string | string[] {
 		return this.activePreset
 	}
 
 	/**
-	 * Set the active preset (useful for runtime switching)
-	 * @param presetName - Name of the preset to activate
+	 * Set the active preset (supports string or string[] array for preset stacks)
+	 * @param presetName - Name or array of names of the presets to activate
 	 */
-	public setActivePreset(presetName: string): void {
-		if (this.activePreset !== presetName) {
+	public setActivePreset(presetName: string | string[]): void {
+		if (JSON.stringify(this.activePreset) !== JSON.stringify(presetName)) {
 			this.activePreset = presetName
 			this.clearCache()
 
-			// Update cookie
 			const presetCookie = useCookie('katlux-active-preset')
-			presetCookie.value = presetName
+			presetCookie.value = typeof presetName === 'string' ? presetName : JSON.stringify(presetName)
 		}
 	}
 
@@ -150,7 +143,6 @@ export class PresetResolver {
 
 /**
  * Factory function to get the PresetResolver instance
- * This is the recommended way to access the resolver in composables
  */
 export function usePresetResolver(): PresetResolver {
 	const nuxtApp = useNuxtApp()

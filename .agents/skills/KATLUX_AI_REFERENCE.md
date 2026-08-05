@@ -28,9 +28,13 @@ export default defineAppConfig({
 	katluxToolkit: {
 		presetList: [
 			{ name: 'Default', value: 'default' },
-			{ name: 'Modern', value: 'modern' }
+			{ name: 'Modern', value: 'modern' },
+			{ name: 'Dark Mode', value: 'dark' },
+			{ name: 'Dark over Modern', value: ['dark', 'modern'] } // Multi-preset inheritance stack
 		],
-		activePreset: 'default', // 'default' or 'modern'
+		// Accepts a single preset string (e.g., 'modern') or a priority array (e.g., ['dark', 'modern'])
+		// Priority order: Dark overrides Modern, which overrides Default fallback
+		activePreset: ['dark', 'modern'],
 	},
 })
 ```
