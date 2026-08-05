@@ -39,6 +39,22 @@ export default defineAppConfig({
 })
 ```
 
+### Installable Katlux Packages
+
+The following table lists all official Katlux packages, their current versions, descriptions, and NPM install commands:
+
+| Package Name | Current Version | Description | Installation Command |
+| --- | --- | --- | --- |
+| `@katlux/toolkit` | `0.1.0-beta.80` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@beta` |
+| `@katlux/providers` | `0.1.0-beta.76` | Core data providers, client caching, and state structures | `npm install @katlux/providers@beta` |
+| `@katlux/preset-modern` | `0.1.0-beta.69` | Modern design preset and styling variables | `npm install @katlux/preset-modern@beta` |
+| `@katlux/preset-dark` | `0.1.0-beta.1` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@beta` |
+| `@katlux/block-charts` | `0.1.0-beta.69` | Pre-built charting block components | `npm install @katlux/block-charts@beta` |
+| `@katlux/block-ecommerce` | `0.1.0-beta.69` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@beta` |
+
+> [!NOTE]
+> Katlux packages are currently published under the `@beta` tag on NPM. Always append `@beta` or the specific version tag when adding dependencies.
+
 ---
 
 ## 2. Component Reference
