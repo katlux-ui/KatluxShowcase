@@ -976,3 +976,32 @@ Katlux Toolkit uses CSS Custom Properties (`var(--variable-name)`) scoped to `[d
 | **Form Inputs** | `--input-bg`, `--input-border-color`, `--input-hover-border-color`, `--input-focus-border-color`, `--input-height`, `--input-button-bg`, `--checkbox-bg`, `--checkbox-checked-bg`, `--checkbox-border-color` | Textboxes, textareas, comboboxes, and checkboxes |
 | **Datatables** | `--table-border-color`, `--table-header-bg`, `--table-header-color`, `--table-row-bg`, `--table-row-alt-bg`, `--table-row-hover-bg`, `--table-row-selected-bg`, `--table-row-text-color` | Datatable headers, rows, alternating row colors, and selections |
 
+### 5.4. Overriding Design Tokens
+
+You can override design tokens globally within a preset or locally for specific component instances.
+
+#### Global Preset Override
+Redefine variables under the `[data-preset="preset-name"]` selector in your preset's `assets/scss/css-variables.scss`:
+
+```scss
+/* presets/modern/assets/scss/css-variables.scss */
+[data-preset="modern"] {
+  --primary-500: #8b5cf6;       // Custom primary brand color
+  --border-radius-md: 12px;     // Custom card corner rounding
+  --input-bg: #f1f5f9;         // Custom form field background
+}
+```
+
+#### Component-Level Override
+Apply scoped variable overrides directly to a CSS class or component container:
+
+```scss
+/* Scoped component override */
+.custom-hero-card {
+  --panel-bg-default: #1e293b;
+  --font-color-primary: #ffffff;
+  --button-bg-primary: #ec4899;
+}
+```
+
+
