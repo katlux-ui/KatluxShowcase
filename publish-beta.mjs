@@ -10,6 +10,7 @@ const packages = [
 	'katlux-toolkit',
 	'katlux-providers',
 	'katlux-preset-modern',
+	'katlux-preset-dark',
 	'katlux-block-ecommerce',
 	'katlux-block-charts'
 ]
