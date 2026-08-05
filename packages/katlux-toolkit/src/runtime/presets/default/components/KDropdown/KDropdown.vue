@@ -1,7 +1,7 @@
 <template lang="pug">
 .KDropdown-source
 	Teleport(v-if="isMounted && open && teleportTarget" :to="teleportTarget")
-		.KDropdown-teleported
+		.KDropdown-teleported(style="pointer-events: auto;")
 			.KDropdown(v-click-outside="{ handler: clickoutside, extraInside: anchorEl }" :style="dialogStyle" v-bind="$attrs")
 				KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}" :style="contentStyle")
 					slot

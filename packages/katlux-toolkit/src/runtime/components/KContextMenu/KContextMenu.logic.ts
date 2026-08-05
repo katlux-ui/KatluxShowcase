@@ -83,7 +83,6 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 				if (left + rect.width > viewportWidth) left = viewportWidth - rect.width - 8
 				if (top + rect.height > viewportHeight) top = viewportHeight - rect.height - 8
 				
-				// Ensure it doesn't go off the top/left edges
 				left = Math.max(8, left)
 				top = Math.max(8, top)
 			}

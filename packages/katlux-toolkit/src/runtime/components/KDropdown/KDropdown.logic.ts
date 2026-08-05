@@ -167,9 +167,6 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 						(props.align ?? 'left') as KDropdownAlign
 					)
 
-					// position:fixed always positions relative to the VIEWPORT.
-					// getBoundingClientRect() returns viewport-relative values directly,
-					// so we never subtract portal/parent offsets — regardless of teleport target.
 					const spaceBelow = viewportHeight - rect.bottom
 					const spaceAbove = rect.top
 					const rawSpace = resolvedDir === 'top' ? spaceAbove : spaceBelow
