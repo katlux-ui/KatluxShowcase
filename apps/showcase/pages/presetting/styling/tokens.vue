@@ -8,6 +8,32 @@
 
 	h1 Design Tokens
 
+	.override-guide
+		h2 How to Override CSS Variables
+		p You can override any Katlux UI design token globally within a preset, or locally for a specific component instance.
+
+		h3 1. Global Preset Override
+		p Redefine variables under the `[data-preset="preset-name"]` selector in your preset's `assets/scss/css-variables.scss`:
+		CodeBlock(lang="scss")
+			pre.
+				/* presets/modern/assets/scss/css-variables.scss */
+				[data-preset="modern"] {
+				  --primary-500: #8b5cf6;       // Custom primary brand color
+				  --border-radius-md: 12px;     // Custom card corner rounding
+				  --input-bg: #f1f5f9;         // Custom form field background
+				}
+
+		h3 2. Component-Level Override
+		p Scoped overrides can be applied directly to a CSS selector or component wrapper:
+		CodeBlock(lang="scss")
+			pre.
+				/* Scoped component override */
+				.custom-hero-card {
+				  --panel-bg-default: #1e293b;
+				  --font-color-primary: #ffffff;
+				  --button-bg-primary: #ec4899;
+				}
+
 	.token-section(v-for="section in tokenSections" :key="section.title")
 		h2 {{ section.title }}
 		.token-grid
@@ -396,6 +422,33 @@ const tokenSections = [
 			color: var(--font-color-primary);
 			font-size: 1.1rem;
 		}
+	}
+}
+
+.override-guide {
+	margin-bottom: 3rem;
+	background-color: var(--panel-bg-default);
+	border: 1px solid var(--border-color-light);
+	padding: 1.5rem;
+	border-radius: var(--border-radius-md);
+
+	h2 {
+		margin-top: 0;
+		color: var(--font-color-heading);
+		font-size: 1.4rem;
+	}
+
+	h3 {
+		color: var(--font-color-heading);
+		font-size: 1.1rem;
+		margin-top: 1.5rem;
+		margin-bottom: 0.5rem;
+	}
+
+	p {
+		color: var(--font-color-secondary);
+		font-size: 0.95rem;
+		margin-bottom: 0.75rem;
 	}
 }
 
