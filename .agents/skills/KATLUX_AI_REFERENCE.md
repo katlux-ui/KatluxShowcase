@@ -191,6 +191,7 @@ The following table lists all official Katlux packages, their current versions, 
 | `size` | `string` | `'medium'` | `'small'`, `'medium'`, `'large'` |
 | `disabled` | `boolean` | `false` | Disables interaction |
 | `loading` | `boolean` | `false` | Shows spinner and disables |
+| `iconOnly` | `boolean` | `false` | Renders square 1:1 aspect-ratio icon button |
 | `href` | `string` | `undefined` | Renders as `<a>` tag if provided |
 - **Events**: `@click`
 
@@ -635,7 +636,7 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
 | `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
 | `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
-| `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function }` |
+| `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function, icon?: string, iconOnly?: boolean, type?: string }` |
 | `IRowAction` | Action with icon support | `{ label: string, action: Function, icon?: string }` |
 | `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
 | `ICompositeItem`| Composite input pair | `{ selection: any, value: any }` (e.g. `{ selection: 'en', value: 'Hello' }`) |

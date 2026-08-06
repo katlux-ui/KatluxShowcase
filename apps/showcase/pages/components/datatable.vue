@@ -185,6 +185,7 @@ KTabs
 		TDataRow,
 		IDataFilter,
 		IDataSort,
+		IKDatatableAction,
 	} from '@katlux/providers'
 	import {EDataFilterOperator} from '@katlux/providers'
 	import { ECacheStrategy } from '@katlux/providers'
@@ -195,50 +196,53 @@ KTabs
 
 	const visibleFields = ref(['id', 'name', 'email'])
 
-	const rowActions = [
+	const rowActions: IKDatatableAction[] = [
 		{
 			label: 'Edit',
+			icon: 'edit',
+			type: 'primary',
+			iconOnly: true,
 			action: (selectedRow: TDataRow) => {
 				console.log('edit', selectedRow)
 			},
 		},
 		{
 			label: 'Delete',
+			icon: 'trash',
+			type: 'danger',
+			iconOnly: true,
 			action: (selectedRow: TDataRow) => {
 				console.log('delete', selectedRow)
 			},
 		},
 	]
 
-	const bulkActions = [
+	const bulkActions: IKDatatableAction[] = [
 		{
-			label: 'Delete',
+			label: 'Delete Selected',
+			icon: 'trash',
+			type: 'danger',
+			iconOnly: true,
 			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('delete', selectedRows, selectAll)
 			},
 		},
 		{
-			label: 'Edit',
+			label: 'Edit Selected',
+			icon: 'edit',
+			type: 'primary',
+			iconOnly: true,
 			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('edit', selectedRows, selectAll)
 			},
 		},
 		{
-			label: 'More',
+			label: 'More Actions',
+			icon: 'more-vertical',
+			type: 'default',
+			iconOnly: true,
 			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('more', selectedRows, selectAll)
-			},
-		},
-		{
-			label: 'Even More',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('even more', selectedRows, selectAll)
-			},
-		},
-		{
-			label: 'More More',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('even more', selectedRows, selectAll)
 			},
 		},
 	]

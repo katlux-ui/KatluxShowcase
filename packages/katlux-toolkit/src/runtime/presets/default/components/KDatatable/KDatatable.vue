@@ -35,7 +35,21 @@
 							component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 							span(v-else) {{ row[visibleField] }}
 						td.rowAction(v-if="props.rowActions && props.rowActions.length>0") 
-							KButton(v-for="rowAction in props.rowActions" :key="rowAction.label" size="small" @click="rowAction.action(row)") {{rowAction.label}} 
+							KTooltip(
+								v-for="rowAction in props.rowActions" 
+								:key="rowAction.label"
+								:text="rowAction.label"
+								:disabled="!(rowAction.iconOnly || !!rowAction.icon)"
+							)
+								KButton(
+									size="small" 
+									:type="rowAction.type || 'default'"
+									:iconOnly="rowAction.iconOnly || !!rowAction.icon"
+									@click="rowAction.action(row)"
+								)
+									template(#icon v-if="rowAction.icon")
+										KIcon(:iconname="rowAction.icon" :width="16" :height="16")
+									template(#default v-if="!rowAction.iconOnly && !rowAction.icon") {{rowAction.label}} 
 		.footer
 			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length>0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
 			KPagination.pagination(:dataProvider="props.dataProvider") 

@@ -62,6 +62,17 @@ KTabs
 							KButton(type="info" loading) info
 							KButton(type="light" loading) light
 							KButton(type="dark" loading) dark
+					KPanel
+						template(#header) Icon Buttons (iconOnly)
+						KGrid
+							KButton(type="primary" iconOnly size="small")
+								template(#icon)
+									KIcon(iconname="edit" :width="14" :height="14")
+							KButton(type="danger" iconOnly size="medium")
+								KIcon(iconname="trash" :width="16" :height="16")
+							KButton(type="success" iconOnly size="large")
+								template(#icon)
+									KIcon(iconname="check" :width="20" :height="20")
 			template(#code)
 				CodeBlock
 					pre.
@@ -125,6 +136,11 @@ KTabs
 									td boolean
 									td false
 									td Shows a loading state
+								tr
+									td iconOnly
+									td boolean
+									td false
+									td Renders a square icon-only button without text margins
 								tr
 									td href
 									td string

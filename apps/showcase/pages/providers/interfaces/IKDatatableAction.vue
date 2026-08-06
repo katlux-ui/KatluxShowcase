@@ -61,12 +61,27 @@ KTabs
 							td label
 							td string
 							td ✓
-							td The button label displayed in the action column for each row.
+							td The button label displayed in the action column or bulk actions menu.
 						tr
 							td action
-							td (row: any) => void
+							td (rows: any, selectAll?: boolean) => void
 							td ✓
-							td Callback invoked when the action button is clicked. Receives the full row object.
+							td Callback invoked when the action button is clicked.
+						tr
+							td icon
+							td string
+							td
+							td Optional name of the icon (e.g., 'edit', 'trash', 'settings') to display inside the button.
+						tr
+							td iconOnly
+							td boolean
+							td
+							td When true, renders a square icon-only button without text padding.
+						tr
+							td type
+							td 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
+							td
+							td Optional visual color variant for the action button.
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

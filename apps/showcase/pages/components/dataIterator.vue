@@ -17,8 +17,14 @@ KTabs
 										span.data-id ID: {{ row.id }}
 										span.data-email ✉️ {{ row.email }}
 									KGrid(gap="10px")
-										KButton(size="small" @click="editRecord(row)") Edit
-										KButton(size="small" type="danger" @click="deleteRecord(row)") Delete
+										KTooltip(text="Edit")
+											KButton(size="small" iconOnly type="primary" @click="editRecord(row)")
+												template(#icon)
+													KIcon(iconname="edit" :width="14" :height="14")
+										KTooltip(text="Delete")
+											KButton(size="small" iconOnly type="danger" @click="deleteRecord(row)")
+												template(#icon)
+													KIcon(iconname="trash" :width="14" :height="14")
 			template(#code)
 				CodeBlock
 					pre(v-pre).
@@ -26,13 +32,15 @@ KTabs
 						const dataProvider = new CAPIFlatServerDataProvider({ pageSize: 10 })
 						dataProvider.setAPIUrl('/api/exampleDataList')
 
-						// 2. Use Component
-						KDataIterator(:dataProvider="dataProvider")
+						// 2. Use Component with Icon Buttons
+						KDataIterator(:dataProvider="dataProvider" :bulkActions="bulkActions")
 						  template(#row="{ row }")
-						    //- Your custom card layout for each element
 						    .my-card
-						      h2 {{ row.title }}
-						      p {{ row.description }}
+						      span {{ row.name }}
+						      KTooltip(text="Edit")
+						        KButton(iconOnly type="primary" @click="editRecord(row)")
+						          template(#icon)
+						            KIcon(iconname="edit" :width="14" :height="14")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -52,6 +60,11 @@ KTabs
 										NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
 									td -
 									td Required. Provides data and handles pagination/filtering logic
+								tr
+									td bulkActions
+									td Array&lt;IKDatatableAction&gt;
+									td []
+									td Array of bulk action objects
 								tr
 									td search
 									td string
@@ -94,7 +107,7 @@ KTabs
 <script lang="ts" setup>
 import { ref, watch } from 'vue'
 import { CAPIFlatServerDataProvider } from '@katlux/providers'
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@katlux/providers'
+import { EDataFilterOperator, type IDataFilter, type TDataRow, type IKDatatableAction } from '@katlux/providers'
 
 const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 10,
@@ -122,8 +135,39 @@ watch(search, () => {
 	})
 })
 
-const rowActions = []
-const bulkActions = []
+const rowActions: IKDatatableAction[] = [
+	{
+		label: 'Edit',
+		icon: 'edit',
+		iconOnly: true,
+		type: 'primary',
+		action: (row: TDataRow) => editRecord(row)
+	},
+	{
+		label: 'Delete',
+		icon: 'trash',
+		iconOnly: true,
+		type: 'danger',
+		action: (row: TDataRow) => deleteRecord(row)
+	}
+]
+
+const bulkActions: IKDatatableAction[] = [
+	{
+		label: 'Delete Selected',
+		icon: 'trash',
+		iconOnly: true,
+		type: 'danger',
+		action: (selectedRows: TDataRow[]) => console.log('Bulk delete:', selectedRows)
+	},
+	{
+		label: 'Edit Selected',
+		icon: 'edit',
+		iconOnly: true,
+		type: 'primary',
+		action: (selectedRows: TDataRow[]) => console.log('Bulk edit:', selectedRows)
+	}
+]
 
 function editRecord(row: TDataRow){
 	console.log('Edit clicked', row)

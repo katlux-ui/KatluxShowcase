@@ -1,10 +1,14 @@
 <template lang="pug">
 NuxtLink.KButton(v-if="isLink" :to="href" @click.prevent="onClick" :class="buttonClasses")
-	span
+	span.button-icon(v-if="$slots.icon")
+		slot(name="icon")
+	span.button-text(v-if="$slots.default")
 		slot
 	span.loading(v-if="loading")
 button.KButton(v-else @click="onClick" :class="buttonClasses" :disabled="isDisabled")
-	span
+	span.button-icon(v-if="$slots.icon")
+		slot(name="icon")
+	span.button-text(v-if="$slots.default")
 		slot
 	span.loading(v-if="loading")
 </template>
@@ -158,6 +162,29 @@ defineProps<{
 	&.small {
 		font-size: var(--button-font-size-md);
 		padding: 5px 10px;
+	}
+
+	&.icon-only {
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 1 / 1;
+
+		&.large {
+			width: 44px;
+			height: 44px;
+		}
+
+		&.medium {
+			width: 36px;
+			height: 36px;
+		}
+
+		&.small {
+			width: 28px;
+			height: 28px;
+		}
 	}
 }
 </style>
