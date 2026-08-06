@@ -47,14 +47,15 @@ watch(internalWrapperRef, (newVal) => {
 }
 
 .KTooltip {
-	background-color: var(--neutral-800, #1f2937);
-	color: var(--font-color-light, #ffffff);
+	background-color: var(--tooltip-bg, var(--button-bg-dark, #1f2937));
+	color: var(--tooltip-color, var(--button-text-dark, #ffffff));
 	padding: 6px 10px;
-	border-radius: var(--border-radius-sm, 4px);
-	font-size: 11px;
+	border-radius: var(--tooltip-border-radius, var(--border-radius-sm, 4px));
+	font-family: var(--tooltip-font-family, var(--font-family, sans-serif));
+	font-size: var(--tooltip-font-size, var(--font-size-xs, 12px));
 	line-height: 1.4;
 	white-space: nowrap;
-	box-shadow: var(--shadow-md, 0 4px 6px -1px rgba(0, 0, 0, 0.1));
+	box-shadow: var(--tooltip-shadow, var(--shadow-md, 0 4px 6px -1px rgba(0, 0, 0, 0.1)));
 	max-width: 250px;
 	pointer-events: none;
 	opacity: 0;
