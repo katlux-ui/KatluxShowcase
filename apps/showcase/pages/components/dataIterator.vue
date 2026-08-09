@@ -61,8 +61,15 @@ KTabs
 									td -
 									td Required. Provides data and handles pagination/filtering logic
 								tr
+									td rowActions
+									td 
+										NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
+									td []
+									td Array of per-item action definitions passed to row slot
+								tr
 									td bulkActions
-									td Array&lt;IKDatatableAction&gt;
+									td 
+										NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 									td []
 									td Array of bulk action objects
 								tr

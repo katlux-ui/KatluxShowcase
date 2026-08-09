@@ -341,12 +341,14 @@ KTabs
 							td Current value of the active selection's input
 						tr
 							td modelValue (v-model)
-							td ICompositeItem[]
+							td 
+								NuxtLink(to="/components/interfaces/ICompositeItem") ICompositeItem[]
 							td []
 							td The full collection of all entered values per selection
 						tr
 							td dataProvider
-							td ADataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
 							td -
 							td Data source for the selection combobox
 						tr
@@ -408,7 +410,7 @@ KTabs
 							td inputConfigField
 							td string
 							td 'inputConfig'
-							td Field name on selection items that contains the per-item ICompositeInputConfig object
+							td Field name on selection items that contains the per-item #[NuxtLink(to="/components/interfaces/ICompositeInputConfig") ICompositeInputConfig] object
 						tr
 							td validateAll
 							td boolean
@@ -425,7 +427,8 @@ KTabs
 							td ''
 							td Global validation message. Per-selection inputConfig.validationText takes priority.
 
-				h4.mt-6.mb-2 ICompositeInputConfig (Per-Selection)
+				h4.mt-6.mb-2 
+					NuxtLink(to="/components/interfaces/ICompositeInputConfig") ICompositeInputConfig (Per-Selection)
 				p.api-description Each item in the selection dataProvider can optionally include an inputConfig field to customize the input component rendered when that item is selected.
 				table.api-table
 					thead

@@ -82,6 +82,11 @@ KTabs
 							td 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
 							td
 							td Optional visual color variant for the action button.
+						tr
+							td visible
+							td (rowOrSelectedRows: any, selectAll?: boolean) => boolean
+							td
+							td Optional visibility callback. Row Action: `(row) => boolean`. Bulk Action: `(selectedRows, selectAll) => boolean`.
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

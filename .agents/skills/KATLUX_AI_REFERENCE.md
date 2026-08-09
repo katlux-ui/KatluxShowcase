@@ -45,12 +45,12 @@ The following table lists all official Katlux packages, their current versions, 
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.0-beta.83` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@beta` |
-| `@katlux/providers` | `0.1.0-beta.79` | Core data providers, client caching, and state structures | `npm install @katlux/providers@beta` |
-| `@katlux/preset-modern` | `0.1.0-beta.72` | Modern design preset and styling variables | `npm install @katlux/preset-modern@beta` |
-| `@katlux/preset-dark` | `0.1.0-beta.3` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@beta` |
-| `@katlux/block-charts` | `0.1.0-beta.72` | Pre-built charting block components | `npm install @katlux/block-charts@beta` |
-| `@katlux/block-ecommerce` | `0.1.0-beta.72` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@beta` |
+| `@katlux/toolkit` | `0.1.0-beta.84` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@beta` |
+| `@katlux/providers` | `0.1.0-beta.80` | Core data providers, client caching, and state structures | `npm install @katlux/providers@beta` |
+| `@katlux/preset-modern` | `0.1.0-beta.73` | Modern design preset and styling variables | `npm install @katlux/preset-modern@beta` |
+| `@katlux/preset-dark` | `0.1.0-beta.4` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@beta` |
+| `@katlux/block-charts` | `0.1.0-beta.73` | Pre-built charting block components | `npm install @katlux/block-charts@beta` |
+| `@katlux/block-ecommerce` | `0.1.0-beta.73` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@beta` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@beta` tag on NPM. Always append `@beta` or the specific version tag when adding dependencies.
@@ -481,6 +481,7 @@ const countries = [
 | `treeColumnIndex` | `number` | `0` | Which column gets the expander |
 | `idKey` | `string` | `'id'` | Unique ID field |
 | `parentKey` | `string` | `'parentId'` | Parent reference field |
+| `expandedByDefault`| `boolean` | `false` | Whether branch nodes are expanded by default |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `loading` | `boolean` | `false` | Manual loading state toggle |

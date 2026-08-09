@@ -138,6 +138,18 @@
 									NuxtLink(to="/components/interfaces/IGanttTaskMapping") IGanttTaskMapping
 								td (default)
 								td Override property fields (startDate, endDate, title, color, appearance)
+							tr
+								td rowActions
+								td 
+									NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
+								td []
+								td Per-resource row action buttons
+							tr
+								td bulkActions
+								td 
+									NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
+								td []
+								td Global bulk actions for selected resource rows
 				KPanel
 					template(#header) Slots
 					p.api-description Customize task bars and timeline headers.
