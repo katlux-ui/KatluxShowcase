@@ -690,6 +690,8 @@ All providers inherit these reactive properties and standard methods.
 Manages local arrays with client-side logic.
 - **`setData(data: any[])`**: Loads the raw dataset into the provider.
 - **`allData`**: `Ref<any[]>` - The complete, unfiltered source dataset.
+- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter to the local dataset. Filtering is executed client-side using `useFilterLogic()`. Resets to page 1.
+- **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### `CTreeClientDataProvider`
 Builds and manages reactive trees from flat arrays.
@@ -700,6 +702,8 @@ Builds and manages reactive trees from flat arrays.
 | `parentKey` | `string` | `'parentId'`| Parent reference field |
 | `expandedByDefault`| `boolean` | `false` | Initial node state |
 | `paginateBy` | `string` | `'all'` | `'all'` (flat) or `'root'` (hierarchical) |
+- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter across the tree nodes client-side. Matching child nodes automatically expand their parent ancestors. Resets to page 1.
+- **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### `CAPIFlatClientDataProvider` / `CAPITreeClientDataProvider`
 Specialized versions that fetch a dataset **once** from an API and then manage it locally as flat or tree data.
@@ -709,9 +713,11 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
 | --- | --- | --- |
 | `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
 | `refresh(hardRefresh?)`| `boolean` | Manually refetch the entire dataset. Cache will only be overridden if `hardRefresh` parameter is true. |
+| `setFilter(filter)` | `IDataFilter \| null` | Applies a structured filter to the locally cached dataset. Filtering runs client-side via `useFilterLogic()`. Resets to page 1. |
 | `create(item)` | `any` | POST to API and update local state |
 | `update(item)` | `any` | PUT to API and update local item |
 | `delete(items)` | `any[]` | DELETE from API and remove locally |
+- **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### Tree-Specific methods (Client Providers)
 Available on `CTreeClientDataProvider` and `CAPITreeClientDataProvider`:

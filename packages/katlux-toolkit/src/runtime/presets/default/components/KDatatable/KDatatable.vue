@@ -170,11 +170,18 @@ const isLoading = computed(() => {
 		width: 30px;
 	}
 	.rowAction {
-		width: 30px;
-	}
-	.rowAction {
-		display: flex;
-		gap: 10px;
+		width: 1%;
+		white-space: nowrap;
+		
+		& > * {
+			display: inline-block;
+			margin-right: 10px;
+			vertical-align: middle;
+		}
+		
+		& > *:last-child {
+			margin-right: 0;
+		}
 	}
 	.footer {
 		display: flex;
