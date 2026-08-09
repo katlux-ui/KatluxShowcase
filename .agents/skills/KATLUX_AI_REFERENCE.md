@@ -442,7 +442,7 @@ const countries = [
 | `endDate` | `Date \| string` | Now + 45d | Timeline end |
 | `mode` | `string` | `'date'` | `'date'` or `'numeric'` |
 | `snapTo` | `string` | `'day'` | Drag snapping |
-| `rowActions` | `IRowAction[]` | `[]` | Per-row action buttons |
+| `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `idKey` | `string` | `'id'` | Unique identifier field |
@@ -481,7 +481,7 @@ const countries = [
 | `treeColumnIndex` | `number` | `0` | Which column gets the expander |
 | `idKey` | `string` | `'id'` | Unique ID field |
 | `parentKey` | `string` | `'parentId'` | Parent reference field |
-| `rowActions` | `IRowAction[]` | `[]` | Per-row action menu |
+| `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
@@ -636,8 +636,7 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
 | `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
 | `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
-| `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function, icon?: string, iconOnly?: boolean, type?: string }` |
-| `IRowAction` | Action with icon support | `{ label: string, action: Function, icon?: string }` |
+| `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function, icon?: string, iconOnly?: boolean, type?: string, visible?: Function }` |
 | `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
 | `ICompositeItem`| Composite input pair | `{ selection: any, value: any }` (e.g. `{ selection: 'en', value: 'Hello' }`) |
 

@@ -85,7 +85,7 @@ const DOCS_MAP: Record<string, string> = {
   EDataFilterOperator: '/providers/types/EDataFilterOperator',
   IMarkedDay: '/components/interfaces/IMarkedDay',
   IDefinedDay: '/components/interfaces/IDefinedDay',
-  IRowAction: '/components/interfaces/IRowAction',
+  IKDatatableAction: '/components/interfaces/IKDatatableAction',
 }
 
 const highlighted = computed(() => {

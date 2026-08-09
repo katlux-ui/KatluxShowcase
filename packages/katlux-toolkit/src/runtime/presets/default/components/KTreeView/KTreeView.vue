@@ -24,7 +24,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import KTreeCell from './KTreeCell.vue'
-import type { ITreeViewColumn, IRowAction } from '../../../../components/KTreeView/KTreeView.logic'
+import type { ITreeViewColumn } from '../../../../components/KTreeView/KTreeView.logic'
 import type { IKDatatableAction } from '@katlux/providers'
 
 const props = defineProps<{
@@ -32,7 +32,7 @@ const props = defineProps<{
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
 	bulkActions?: IKDatatableAction[]
-	rowActions?: IRowAction[]
+	rowActions?: IKDatatableAction[]
 	showCheckboxes: boolean
 	selectedRows: any[]
 	selectAll: boolean

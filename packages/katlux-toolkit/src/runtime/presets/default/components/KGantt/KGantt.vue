@@ -21,13 +21,13 @@
 			)
 				template(#cell-_ganttActions="{ row }")
 					.gantt-actions
-						KButton(
-							v-for="rowAction in rowActions" 
-							:key="rowAction.label" 
-							:type="rowAction.type || 'default'"
-							size="small" 
-							@click="rowAction.action(row)"
-						) {{ rowAction.label }}
+						template(v-for="rowAction in rowActions" :key="rowAction.label")
+							KButton(
+								v-if="!rowAction.visible || rowAction.visible(row)"
+								:type="rowAction.type || 'default'"
+								size="small" 
+								@click="rowAction.action(row)"
+							) {{ rowAction.label }}
 				template(#header-ganttTimeline)
 					KGanttRuler(
 						:startMs="globalDateRange.start"
@@ -57,7 +57,7 @@
 import { computed, ref } from 'vue'
 import KGanttRuler from './KGanttRuler.vue'
 import KGanttTimeline from './KGanttTimeline.vue'
-import type { ITreeViewColumn, IRowAction } from '#toolkit/components/KTreeView/KTreeView.logic'
+import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
 import type { IKDatatableAction } from '@katlux/providers'
 import type { IGanttTask } from '#toolkit/components/KGantt/KGantt.logic'
 import { getSnapMs, isTaskOverlapping, calculateGanttMinWidth } from '#toolkit/components/KGantt/KGantt.logic'
@@ -67,7 +67,7 @@ const props = defineProps<{
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
 	bulkActions?: IKDatatableAction[]
-	rowActions?: IRowAction[]
+	rowActions?: IKDatatableAction[]
 	
 	globalDateRange: { start: number, end: number }
 	totalDuration: number

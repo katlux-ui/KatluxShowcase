@@ -128,12 +128,14 @@ KTabs
 							td Maps field keys to CSS widths (e.g. { name: '200px' })
 						tr
 							td rowActions
-							td Array&lt;IKDatatableAction&gt;
+							td 
+								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 							td []
 							td Array of action definitions { label, action(row) } for each row
 						tr
 							td bulkActions
-							td Array&lt;IKDatatableAction&gt;
+							td 
+								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 							td []
 							td Array of bulk action definitions { label, action(selectedRows, selectAll) }
 						tr
@@ -211,6 +213,7 @@ KTabs
 			icon: 'trash',
 			type: 'danger',
 			iconOnly: true,
+			visible: (row: TDataRow) => row.id % 2 === 0, // Example: Only show for even IDs
 			action: (selectedRow: TDataRow) => {
 				console.log('delete', selectedRow)
 			},
@@ -223,6 +226,7 @@ KTabs
 			icon: 'trash',
 			type: 'danger',
 			iconOnly: true,
+			visible: (rows: TDataRow[]) => rows.every(r => r.id % 2 === 0), // Example: Only if all selected are even
 			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('delete', selectedRows, selectAll)
 			},

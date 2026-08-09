@@ -187,7 +187,7 @@ KTabs
 						tr
 							td rowActions
 							td 
-								NuxtLink(to="/components/interfaces/IRowAction") IRowAction[]
+								NuxtLink(to="/components/interfaces/IKDatatableAction") IKDatatableAction[]
 							td []
 							td Action buttons aligned at the end of each row
 						tr

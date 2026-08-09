@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import type { IKDatatableAction } from '@katlux/providers'
-import type { ITreeViewColumn, IRowAction } from '../KTreeView/KTreeView.logic'
+import type { ITreeViewColumn } from '../KTreeView/KTreeView.logic'
 
 /**
  * A single task (time block) assigned to a resource.
@@ -50,7 +50,7 @@ export interface KGanttProps {
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
 	bulkActions?: IKDatatableAction[]
-	rowActions?: IRowAction[]
+	rowActions?: IKDatatableAction[]
 
 	// Date range for the visible timeline. If not provided, defaults to ±15/+45 days
 	startDate?: Date | string | number

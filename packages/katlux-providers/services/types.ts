@@ -66,6 +66,7 @@ export interface IKDatatableAction {
 	icon?: string
 	iconOnly?: boolean
 	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
+	visible?: Function
 }
 
 // DataRow is a map for a data row
