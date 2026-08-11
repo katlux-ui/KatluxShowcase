@@ -86,7 +86,9 @@ const dialogStyle = computed(() => {
 // Applied to the KPanel content so the dropdown list can scroll inside
 const contentStyle = computed(() => ({
 	maxHeight: `${props.dropdownRect.maxHeight}px`,
-	overflowY: 'auto',
+	overflow: 'hidden',
+	display: 'flex',
+	flexDirection: 'column',
 }))
 </script>
 
@@ -102,9 +104,12 @@ const contentStyle = computed(() => ({
 		:deep {
 			.KPanel--content {
 				padding: var(--component-gap);
-				overflow-y: auto;
 				background-color: var(--panel-bg-default);
 				color: var(--font-color-primary);
+				display: flex;
+				flex-direction: column;
+				min-height: 0;
+				flex: 1;
 			}
 		}
 	}

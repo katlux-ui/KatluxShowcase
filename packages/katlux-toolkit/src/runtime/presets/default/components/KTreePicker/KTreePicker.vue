@@ -106,7 +106,11 @@ function onTreeSelect(node: any) {
 <style lang="scss" scoped>
 .KTreePicker__tree-container {
 	padding: 10px;
-	max-height: 400px;
+	margin: -var(--grid-gap);
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
 	min-width: 250px;
 	background-color: var(--panel-bg-default);

@@ -43,9 +43,16 @@ const searchtextModel = computed({
 .KCombobox__options {
 	&-content {
 		margin: -var(--grid-gap);
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		flex: 1;
+		overflow: hidden;
 	}
 	&-list {
 		overflow-y: auto;
+		flex: 1;
+		min-height: 0;
 		&-item {
 			cursor: pointer;
 			height: 40px;
