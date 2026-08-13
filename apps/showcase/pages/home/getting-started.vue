@@ -176,8 +176,10 @@
 					&lt;/script&gt;
 
 		section
-			h2.section-title Summary
+			h2.section-title Summary & Developer Guide
 			p The TaskRecorder demonstrates how quickly you can build a functional, beautiful application by combining Katlux components. It leverages Nuxt 3's powerful features along with Katlux's design system to provide a premium user experience with minimal effort.
+			p
+				NuxtLink.dev-link(to="/developers") 📖 View Developer Guide
 </template>
 
 <script lang="ts" setup></script>
@@ -189,6 +191,16 @@
 	p {
 		margin-bottom: 1rem;
 		line-height: 1.6;
+	}
+
+	.dev-link {
+		color: var(--color-primary-600, #2563eb);
+		font-weight: 500;
+		text-decoration: none;
+
+		&:hover {
+			text-decoration: underline;
+		}
 	}
 
 	.component-list {
