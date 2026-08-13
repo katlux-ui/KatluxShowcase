@@ -75,12 +75,18 @@ const inputAttrs = computed(() => {
 		flex: 1;
 		min-width: 0;
 		background-color: var(--input-bg);
+		color: var(--font-color-primary);
 		box-sizing: border-box;
 		padding: 0 var(--component-gap);
 		border: none;
 		outline: none;
 		height: 100%;
 		width: 100%;
+
+		&::placeholder {
+			color: var(--font-color-secondary);
+			opacity: 0.7;
+		}
 
 		/* Hide arrows in Chrome, Safari, Edge, Opera */
 		&::-webkit-outer-spin-button,

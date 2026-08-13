@@ -42,11 +42,20 @@ const props = defineProps<{
 <style lang="scss" scoped>
 .KCalendar {
 	width: fit-content;
+	color: var(--font-color-primary);
 	.view-header {
 		display: flex;
 		flex-direction: row;
 		flex-wrap: nowrap;
 		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 8px;
+
+		.year {
+			color: var(--font-color-heading);
+			font-weight: var(--font-weight-semibold);
+		}
+
 		.prev,
 		.next {
 			cursor: pointer;
@@ -57,8 +66,10 @@ const props = defineProps<{
 			justify-content: center;
 			align-items: center;
 			border-radius: 4px;
+			color: var(--font-color-primary);
+
 			&:hover {
-				background-color: rgba(0, 0, 0, 0.05);
+				background-color: var(--border-color-light);
 			}
 		}
 	}
@@ -70,13 +81,14 @@ const props = defineProps<{
 		max-width: 790px;
 		width: fit-content;
 		.month {
-			//flex: 0 0 calc(33.333% - (2 * var(--grid-gap)) / 3);
 			max-width: 250px;
 			min-width: 250px;
-			//max-width: calc(33% - var(--grid-gap));
 
 			.month-name {
 				text-align: center;
+				color: var(--font-color-heading);
+				font-weight: var(--font-weight-semibold);
+				margin-bottom: 4px;
 			}
 		}
 	}

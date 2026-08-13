@@ -214,6 +214,33 @@ defineProps<{
 		}
 	}
 
+	&.icon-only {
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 1 / 1;
+
+		.button-text {
+			display: none;
+		}
+
+		&.large {
+			width: 44px;
+			height: 44px;
+		}
+
+		&.medium {
+			width: 36px;
+			height: 36px;
+		}
+
+		&.small {
+			width: 28px;
+			height: 28px;
+		}
+	}
+
 	&:active {
 		transform: translateY(0);
 	}

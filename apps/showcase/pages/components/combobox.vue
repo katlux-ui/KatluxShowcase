@@ -134,6 +134,11 @@ KTabs
 									td undefined
 									td Target element for dropdown teleportation
 								tr
+									td isOptionsOpen (v-model:isOptionsOpen)
+									td boolean
+									td undefined
+									td Controls dropdown visibility externally
+								tr
 									td validation
 									td 'success' | 'warning' | 'error' | null
 									td null
@@ -162,6 +167,10 @@ KTabs
 									td update:modelValue
 									td ComboboxItem | ComboboxItem[] | null
 									td Fired when an item is selected or deselected
+								tr
+									td update:isOptionsOpen
+									td boolean
+									td Fired when the options dropdown opens or closes
 </template>
 
 <script lang="ts" setup>

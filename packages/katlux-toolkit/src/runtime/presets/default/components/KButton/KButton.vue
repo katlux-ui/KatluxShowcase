@@ -1,10 +1,14 @@
 <template lang="pug">
 NuxtLink.KButton(v-if="isLink" :to="href" @click.prevent="onClick" :class="buttonClasses")
-	span
+	span.button-icon(v-if="$slots.icon")
+		slot(name="icon")
+	span.button-text(v-if="$slots.default")
 		slot
 	span.loading(v-if="loading")
 button.KButton(v-else @click="onClick" :class="buttonClasses" :disabled="isDisabled")
-	span
+	span.button-icon(v-if="$slots.icon")
+		slot(name="icon")
+	span.button-text(v-if="$slots.default")
 		slot
 	span.loading(v-if="loading")
 </template>
@@ -41,15 +45,15 @@ defineProps<{
 	}
 
 	&.default {
-		background-color: var(--neutral-900);
-		border-color: var(--neutral-900);
-		color: var(--font-color-light);
+		background: var(--button-bg-default);
+		border-color: var(--button-bg-default);
+		color: var(--button-text-default);
 		.loading {
 			@include mixins.loading-animation($size: 10px, $color: light);
 		}
 	}
 	&.primary {
-		background-color: var(--button-bg-primary);
+		background: var(--button-bg-primary);
 		border-color: var(--button-bg-primary);
 		color: var(--button-text-primary);
 		.loading {
@@ -57,7 +61,7 @@ defineProps<{
 		}
 	}
 	&.danger {
-		background-color: var(--button-bg-danger);
+		background: var(--button-bg-danger);
 		border-color: var(--button-bg-danger);
 		color: var(--button-text-danger);
 		.loading {
@@ -65,7 +69,7 @@ defineProps<{
 		}
 	}
 	&.success {
-		background-color: var(--button-bg-success);
+		background: var(--button-bg-success);
 		border-color: var(--button-bg-success);
 		color: var(--button-text-success);
 		.loading {
@@ -73,7 +77,7 @@ defineProps<{
 		}
 	}
 	&.warning {
-		background-color: var(--button-bg-warning);
+		background: var(--button-bg-warning);
 		border-color: var(--button-bg-warning);
 		color: var(--button-text-warning);
 		.loading {
@@ -81,7 +85,7 @@ defineProps<{
 		}
 	}
 	&.info {
-		background-color: var(--button-bg-info);
+		background: var(--button-bg-info);
 		border-color: var(--button-bg-info);
 		color: var(--button-text-info);
 		.loading {
@@ -89,7 +93,7 @@ defineProps<{
 		}
 	}
 	&.light {
-		background-color: var(--button-bg-light);
+		background: var(--button-bg-light);
 		border-color: var(--button-bg-light);
 		color: var(--button-text-light);
 		.loading {
@@ -97,7 +101,7 @@ defineProps<{
 		}
 	}
 	&.dark {
-		background-color: var(--button-bg-dark);
+		background: var(--button-bg-dark);
 		border-color: var(--button-bg-dark);
 		color: var(--button-text-dark);
 		.loading {
@@ -106,42 +110,42 @@ defineProps<{
 	}
 	&:hover {
 		&.default {
-			background-color: var(--neutral-700);
-			border-color: var(--neutral-700);
-			color: var(--font-color-light);
+			background: var(--button-hover-bg-default);
+			border-color: var(--button-hover-bg-default);
+			color: var(--button-hover-text-default);
 		}
 		&.primary {
-			background-color: var(--button-hover-bg-primary);
+			background: var(--button-hover-bg-primary);
 			border-color: var(--button-hover-bg-primary);
 			color: var(--button-hover-text-primary);
 		}
 		&.danger {
-			background-color: var(--button-hover-bg-danger);
+			background: var(--button-hover-bg-danger);
 			border-color: var(--button-hover-bg-danger);
 			color: var(--button-hover-text-danger);
 		}
 		&.success {
-			background-color: var(--button-hover-bg-success);
+			background: var(--button-hover-bg-success);
 			border-color: var(--button-hover-bg-success);
 			color: var(--button-hover-text-success);
 		}
 		&.warning {
-			background-color: var(--button-hover-bg-warning);
+			background: var(--button-hover-bg-warning);
 			border-color: var(--button-hover-bg-warning);
 			color: var(--button-hover-text-warning);
 		}
 		&.info {
-			background-color: var(--button-hover-bg-info);
+			background: var(--button-hover-bg-info);
 			border-color: var(--button-hover-bg-info);
 			color: var(--button-hover-text-info);
 		}
 		&.light {
-			background-color: var(--button-hover-bg-light);
+			background: var(--button-hover-bg-light);
 			border-color: var(--button-hover-bg-light);
 			color: var(--button-hover-text-light);
 		}
 		&.dark {
-			background-color: var(--button-hover-bg-dark);
+			background: var(--button-hover-bg-dark);
 			border-color: var(--button-hover-bg-dark);
 			color: var(--button-hover-text-dark);
 		}
@@ -158,6 +162,29 @@ defineProps<{
 	&.small {
 		font-size: var(--button-font-size-md);
 		padding: 5px 10px;
+	}
+
+	&.icon-only {
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 1 / 1;
+
+		&.large {
+			width: 44px;
+			height: 44px;
+		}
+
+		&.medium {
+			width: 36px;
+			height: 36px;
+		}
+
+		&.small {
+			width: 28px;
+			height: 28px;
+		}
 	}
 }
 </style>

@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { ref, watch, computed } from 'vue'
 import type { IKDatatableAction, TDataRow } from '@katlux/providers'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
@@ -14,7 +14,14 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 	const selected = ref<IKDatatableAction | null>(null)
 	const dp = new CFlatClientDataProvider()
 
-	watch(() => props.bulkActions, (actions) => {
+	const visibleBulkActions = computed(() => {
+		return props.bulkActions.filter(action => {
+			if (!action.visible) return true
+			return action.visible(props.selectedRows, props.selectAll)
+		})
+	})
+
+	watch(visibleBulkActions, (actions) => {
 		dp.setData(actions.map((row) => ({
 			label: row.label,
 			action: row.action
@@ -31,6 +38,7 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 	return {
 		selected,
 		dp,
-		doAction
+		doAction,
+		visibleBulkActions
 	}
 }

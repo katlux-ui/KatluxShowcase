@@ -92,7 +92,7 @@ const isLoading = computed(() => props.dataProvider?.loading?.value || props.dat
 		transition: background-color 0.2s;
 		
 		&:hover {
-			background-color: var(--hover-bg, #f5f5f5);
+			background-color: var(--border-color-light);
 		}
 		
 		.node-content {
@@ -113,7 +113,7 @@ const isLoading = computed(() => props.dataProvider?.loading?.value || props.dat
 			flex-shrink: 0;
 			
 			&:hover {
-				background-color: var(--hover-light, #e0e0e0);
+				background-color: var(--neutral-300);
 			}
 		}
 		

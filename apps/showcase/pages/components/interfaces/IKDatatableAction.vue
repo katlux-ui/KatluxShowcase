@@ -1,0 +1,52 @@
+<template lang="pug">
+h1 IKDatatableAction Interface
+p.api-description Defines a standardized action button or menu item used across datatables, iterators, tree views, and gantt charts.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Action Configuration
+					p Actions can be configured as text buttons or icon-only buttons with specific semantic colors.
+	KTabItem(title="API Reference")
+				KGrid(direction="column")
+					KPanel
+						template(#header) Properties
+						p.api-description Properties available on IKDatatableAction.
+						table.api-table
+							thead
+								tr
+									th Property
+									th Type
+									th Description
+							tbody
+								tr
+									td label
+									td string
+									td Textual description binding automatically locally
+								tr
+									td action
+									td Function
+									td Functional callback inherently passing local state targets natively
+								tr
+									td icon?
+									td string
+									td Optional embedded SVG icon representation identifier gracefully
+								tr
+									td iconOnly?
+									td boolean
+									td When true, hides the label text and displays only the icon, wrapped in a tooltip containing the label.
+								tr
+									td type?
+									td 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
+									td Semantic style variant applied to the underlying button.
+								tr
+									td visible?
+									td Function
+									td Controls visibility. Row Action: `(row) => boolean`. Bulk Action: `(selectedRows, selectAll) => boolean`.
+</template>
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+<style lang="sass"></style>

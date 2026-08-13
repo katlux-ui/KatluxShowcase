@@ -47,7 +47,7 @@ KTabs
 					template(#header) Modal with Combobox
 					template(#content)
 						p Choose an item from the list:
-						KCombobox(:dataProvider="comboboxDataProvider" labelField="label" v-model="selectedComboboxItem" closeOnSelect placeholder="Select an item")
+						KCombobox(:dataProvider="comboboxDataProvider" labelField="label" v-model="selectedComboboxItem" closeOnSelect placeholder="Select an item" searchbox)
 						p(v-if="selectedComboboxItem") Selected: {{ selectedComboboxItem.label }}
 					template(#footer)
 						KButton(type="primary" @click="comboboxModalRef.closeModal()") Close

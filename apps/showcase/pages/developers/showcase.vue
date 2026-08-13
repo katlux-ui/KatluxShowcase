@@ -145,12 +145,12 @@
 				}
 			}
 
-			code {
-				background-color: #ffffff;
+			:not(pre) > code {
+				background-color: var(--neutral-200);
+				color: var(--font-color-primary);
 				padding: 0.2rem 0.5rem;
 				border-radius: 4px;
 				font-family: var(--font-family-mono, monospace);
-				color: #1e40af;
 			}
 		}
 	}

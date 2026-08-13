@@ -150,6 +150,11 @@ KTabs
 									td false
 									td Controls the visibility of the dropdown
 								tr
+									td fullWidth
+									td boolean
+									td true
+									td Whether the dropdown should match at least the anchor width
+								tr
 									td disabled
 									td boolean
 									td false

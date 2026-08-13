@@ -128,12 +128,14 @@ KTabs
 							td Maps field keys to CSS widths (e.g. { name: '200px' })
 						tr
 							td rowActions
-							td Array&lt;IKDatatableAction&gt;
+							td 
+								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 							td []
 							td Array of action definitions { label, action(row) } for each row
 						tr
 							td bulkActions
-							td Array&lt;IKDatatableAction&gt;
+							td 
+								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 							td []
 							td Array of bulk action definitions { label, action(selectedRows, selectAll) }
 						tr
@@ -185,6 +187,7 @@ KTabs
 		TDataRow,
 		IDataFilter,
 		IDataSort,
+		IKDatatableAction,
 	} from '@katlux/providers'
 	import {EDataFilterOperator} from '@katlux/providers'
 	import { ECacheStrategy } from '@katlux/providers'
@@ -195,50 +198,55 @@ KTabs
 
 	const visibleFields = ref(['id', 'name', 'email'])
 
-	const rowActions = [
+	const rowActions: IKDatatableAction[] = [
 		{
 			label: 'Edit',
+			icon: 'edit',
+			type: 'primary',
+			iconOnly: true,
 			action: (selectedRow: TDataRow) => {
 				console.log('edit', selectedRow)
 			},
 		},
 		{
 			label: 'Delete',
+			icon: 'trash',
+			type: 'danger',
+			iconOnly: true,
+			visible: (row: TDataRow) => row.id % 2 === 0, // Example: Only show for even IDs
 			action: (selectedRow: TDataRow) => {
 				console.log('delete', selectedRow)
 			},
 		},
 	]
 
-	const bulkActions = [
+	const bulkActions: IKDatatableAction[] = [
 		{
-			label: 'Delete',
+			label: 'Delete Selected',
+			icon: 'trash',
+			type: 'danger',
+			iconOnly: true,
+			visible: (rows: TDataRow[]) => rows.every(r => r.id % 2 === 0), // Example: Only if all selected are even
 			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('delete', selectedRows, selectAll)
 			},
 		},
 		{
-			label: 'Edit',
+			label: 'Edit Selected',
+			icon: 'edit',
+			type: 'primary',
+			iconOnly: true,
 			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('edit', selectedRows, selectAll)
 			},
 		},
 		{
-			label: 'More',
+			label: 'More Actions',
+			icon: 'more-vertical',
+			type: 'default',
+			iconOnly: true,
 			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('more', selectedRows, selectAll)
-			},
-		},
-		{
-			label: 'Even More',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('even more', selectedRows, selectAll)
-			},
-		},
-		{
-			label: 'More More',
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('even more', selectedRows, selectAll)
 			},
 		},
 	]
@@ -367,18 +375,19 @@ KTabs
 	}
 	.description {
 		margin-bottom: 12px;
-		color: #666;
+		color: var(--font-color-secondary);
 		code {
-			background: #f0f0f0;
+			background: var(--neutral-200);
+			color: var(--font-color-primary);
 			padding: 2px 6px;
 			border-radius: 4px;
 			font-family: monospace;
 		}
 	}
 	.id-cell {
-		color: #888;
+		color: var(--font-color-secondary);
 		font-family: monospace;
-		background: #f5f5f5;
+		background: var(--neutral-200);
 		padding: 2px 8px;
 		border-radius: 4px;
 	}

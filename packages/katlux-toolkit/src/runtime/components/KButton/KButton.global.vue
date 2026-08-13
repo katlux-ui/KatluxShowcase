@@ -27,6 +27,7 @@ const templateProps = computed(() => ({
 	onClick,
 	href: props.href,
 	loading: props.loading,
+	iconOnly: props.iconOnly,
 }))
 </script>
 

@@ -5,6 +5,7 @@ export interface KButtonProps {
 	size?: 'large' | 'medium' | 'small'
 	disabled?: boolean
 	loading?: boolean
+	iconOnly?: boolean
 	href?: string
 }
 
@@ -31,7 +32,7 @@ export function useKButtonLogic(props: KButtonProps, emit: KButtonEmits) {
 	const buttonClasses = computed(() => [
 		props.type || 'default',
 		props.size || 'medium',
-		{ disabled: isDisabled.value },
+		{ disabled: isDisabled.value, 'icon-only': props.iconOnly },
 	])
 
 	// Event handlers
@@ -65,6 +66,10 @@ export const KButtonDefaultProps = {
 		default: false,
 	},
 	loading: {
+		type: Boolean,
+		default: false,
+	},
+	iconOnly: {
 		type: Boolean,
 		default: false,
 	},

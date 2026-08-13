@@ -12,12 +12,12 @@ interface Props {
 }
 const props = withDefaults(defineProps<Props>(), {})
 
-const { selected, dp, doAction } = useKBulkActionsLogic(props as KBulkActionsProps)
+const { selected, dp, doAction, visibleBulkActions } = useKBulkActionsLogic(props as KBulkActionsProps)
 
 const presetComponent = usePresetComponent('KBulkActions', KBulkActionsDefault)
 
 const templateProps = computed(() => ({
-	bulkActions: props.bulkActions,
+	bulkActions: visibleBulkActions.value,
 	selectedRows: props.selectedRows,
 	selectAll: props.selectAll,
 	selected: selected.value,

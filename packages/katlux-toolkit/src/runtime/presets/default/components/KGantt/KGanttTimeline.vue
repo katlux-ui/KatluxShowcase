@@ -112,7 +112,7 @@ const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs, p
 	width: 100%;
 	height: 28px;
 	border-radius: 4px;
-	background-color: var(--surface-ground, #f1f5f9);
+	background-color: var(--neutral-200);
 }
 
 .gantt-grid-line {
@@ -120,7 +120,7 @@ const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs, p
 	top: 0;
 	bottom: 0;
 	width: 1px;
-	background: var(--border-color, #e2e8f0);
+	background: var(--border-color-light);
 	z-index: 0;
 }
 
@@ -146,15 +146,15 @@ const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs, p
 	}
 
 	&--bordered {
-		background-color: #fff;
+		background-color: var(--panel-bg-default);
 		border: 1px solid var(--task-color);
-		.gantt-title { color: #000; }
+		.gantt-title { color: var(--font-color-primary); }
 	}
 
 	&--dashed {
-		background-color: #fff;
+		background-color: var(--panel-bg-default);
 		border: 1px dashed var(--task-color);
-		.gantt-title { color: #000; }
+		.gantt-title { color: var(--font-color-primary); }
 	}
 
 	&--shaded {
@@ -162,13 +162,13 @@ const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs, p
 			45deg,
 			color-mix(in srgb, var(--task-color), transparent 80%),
 			color-mix(in srgb, var(--task-color), transparent 80%) 8px,
-			#fff 8px,
-			#fff 16px
+			var(--panel-bg-default) 8px,
+			var(--panel-bg-default) 16px
 		);
 		border: 1px solid var(--task-color);
 		.gantt-title { 
-			color: #000; 
-			background: rgba(255, 255, 255, 0.6);
+			color: var(--font-color-primary); 
+			background: var(--panel-bg-default);
 			border-radius: 2px;
 		}
 	}

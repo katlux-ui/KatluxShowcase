@@ -184,8 +184,9 @@
 		line-height: 1.6;
 	}
 
-	code {
-		background-color: var(--background-color-medium, #f3f4f6);
+	:not(pre) > code {
+		background-color: var(--neutral-200);
+		color: var(--font-color-primary);
 		padding: 0.2rem 0.4rem;
 		border-radius: var(--border-radius-sm, 4px);
 		font-family: var(--font-family-mono, monospace);

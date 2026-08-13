@@ -39,7 +39,7 @@ const computedClasses = computed(() => {
 		left: 0;
 		width: 100%;
 		height: 100%;
-		background-color: rgba(255, 255, 255, 0.7);
+		background-color: var(--modal-overlay-bg);
 		z-index: 10;
 	}
 

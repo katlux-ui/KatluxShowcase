@@ -140,7 +140,8 @@ const isOptionsOpenModel = computed({
 		}
 	}
 	&__selected-content-placeholder {
-		color: var(--neutral-400);
+		color: var(--font-color-secondary);
+		opacity: 0.8;
 	}
 }
 </style>

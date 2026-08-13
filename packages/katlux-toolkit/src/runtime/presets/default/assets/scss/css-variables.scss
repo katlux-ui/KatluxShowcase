@@ -3,7 +3,7 @@
 // or when data-template="default" is set
 
 :root,
-[data-template="default"] {
+[data-preset~="default"] {
 	// Primary Colors
 	--primary-100: #e0f2f7;
 	--primary-300: #a7d9ed;
@@ -125,6 +125,32 @@
 	--font-weight-bold: 700;
 	--font-family: Roboto, sans-serif;
 
+	// Text Element Styles
+	--text-color: var(--font-color-primary);
+	--text-font-family: var(--font-family);
+	--text-font-size: var(--font-size-md);
+	--text-font-weight: var(--font-weight-normal);
+
+	// Header Styles
+	--header-color: var(--font-color-heading);
+	--header-font-family: var(--font-family);
+	--header-font-weight: var(--font-weight-bold);
+	--header-margin-top: 0;
+	--header-margin-bottom: 0.5em;
+	--h1-font-size: 2.5rem;
+	--h2-font-size: 2rem;
+	--h3-font-size: 1.75rem;
+	--h4-font-size: 1.5rem;
+	--h5-font-size: 1.25rem;
+	--h6-font-size: 1rem;
+
+	// Link Styles
+	--link-color: var(--primary-500);
+	--link-hover-color: var(--primary-700);
+	--link-font-weight: var(--font-weight-medium);
+	--link-text-decoration: none;
+	--link-hover-text-decoration: underline;
+
 	// Transitions
 	--transition-fast: 0.15s ease;
 	--transition-normal: 0.3s ease;
@@ -219,11 +245,14 @@
 	--input-height: 40px;
 
 	// Table
-	--table-header-bg: var(--neutral-100);
-	--table-header-color: var(--neutral-700);
 	--table-border-color: var(--neutral-300);
-	--table-row-hover: var(--neutral-100);
-	--table-row-selected: var(--blue-100);
+	--table-header-bg: var(--neutral-200);
+	--table-header-color: var(--neutral-900);
+	--table-row-bg: var(--neutral-50);
+	--table-row-alt-bg: var(--neutral-100);
+	--table-row-hover-bg: var(--neutral-200);
+	--table-row-selected-bg: var(--primary-100);
+	--table-row-text-color: var(--font-color-primary);
 
 	// Checkbox
 	--checkbox-bg: var(--neutral-50);
@@ -249,6 +278,8 @@
 	--layout-sidebar-width: 200px;
 	--layout-sidebar-bg: var(--background-color);
 	--layout-content-bg: var(--background-color-light);
+	--layout-margin: 0;
+	--layout-padding: 0;
 
 	// Missing Icon Variables
 	--icon-color-light: var(--neutral-200);

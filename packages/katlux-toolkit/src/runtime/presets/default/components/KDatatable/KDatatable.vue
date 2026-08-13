@@ -35,7 +35,21 @@
 							component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 							span(v-else) {{ row[visibleField] }}
 						td.rowAction(v-if="props.rowActions && props.rowActions.length>0") 
-							KButton(v-for="rowAction in props.rowActions" :key="rowAction.label" size="small" @click="rowAction.action(row)") {{rowAction.label}} 
+							template(v-for="rowAction in props.rowActions" :key="rowAction.label")
+								KTooltip(
+									v-if="!rowAction.visible || rowAction.visible(row)"
+									:text="rowAction.label"
+									:disabled="!(rowAction.iconOnly || !!rowAction.icon)"
+								)
+									KButton(
+										size="small" 
+										:type="rowAction.type || 'default'"
+										:iconOnly="rowAction.iconOnly || !!rowAction.icon"
+										@click="rowAction.action(row)"
+									)
+										template(#icon v-if="rowAction.icon")
+											KIcon(:iconname="rowAction.icon" :width="16" :height="16")
+										template(#default v-if="!rowAction.iconOnly && !rowAction.icon") {{rowAction.label}} 
 		.footer
 			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length>0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
 			KPagination.pagination(:dataProvider="props.dataProvider") 
@@ -109,14 +123,15 @@ const isLoading = computed(() => {
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		border: 1px solid #cccccc;
+		border: 1px solid var(--table-border-color);
 		thead {
 			tr {
-				background-color: color-mix(in srgb, var(--yellow-500), transparent 92%);
+				background-color: var(--table-header-bg);
 				height: var(--page-height);
 				th {
-					border-bottom: 1px solid #cccccc;
-					border-left: 1px solid #cccccc;
+					color: var(--table-header-color);
+					border-bottom: 1px solid var(--table-border-color);
+					border-left: 1px solid var(--table-border-color);
 					padding: 5px;
 					&:first-child {
 						border-left: none;
@@ -127,20 +142,26 @@ const isLoading = computed(() => {
 		tbody {
 			tr {
 				height: 40px;
-				background-color: #faf8f8;
+				background-color: var(--table-row-bg);
+				color: var(--table-row-text-color);
 				&:nth-child(2n + 1) {
-					background-color: #ede9e9;
+					background-color: var(--table-row-alt-bg);
 				}
 				&:hover {
-					background-color: #f5e2e2;
+					background-color: var(--table-row-hover-bg);
 				}
 				td {
 					padding: 5px;
+					border-bottom: 1px solid var(--table-border-color);
+					border-left: 1px solid var(--table-border-color);
+					&:first-child {
+						border-left: none;
+					}
 				}
 				td.empty-state {
 					text-align: center;
 					padding: 20px;
-					color: #666;
+					color: var(--font-color-secondary);
 				}
 			}
 		}
@@ -149,11 +170,18 @@ const isLoading = computed(() => {
 		width: 30px;
 	}
 	.rowAction {
-		width: 30px;
-	}
-	.rowAction {
-		display: flex;
-		gap: 10px;
+		width: 1%;
+		white-space: nowrap;
+		
+		& > * {
+			display: inline-block;
+			margin-right: 10px;
+			vertical-align: middle;
+		}
+		
+		& > *:last-child {
+			margin-right: 0;
+		}
 	}
 	.footer {
 		display: flex;

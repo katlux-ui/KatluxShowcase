@@ -12,12 +12,6 @@ export interface ITreeViewColumn {
 
 
 
-export interface IRowAction {
-	label: string
-	action: (row: any) => void
-	icon?: string
-}
-
 export interface KTreeViewProps {
 	dataProvider: ADataProvider
 	columns: ITreeViewColumn[]
@@ -25,7 +19,7 @@ export interface KTreeViewProps {
 	parentKey: string
 	idKey: string
 	bulkActions?: IKDatatableAction[]
-	rowActions?: IRowAction[]
+	rowActions?: IKDatatableAction[]
 	expandedByDefault?: boolean
 	headerSlots?: Record<string, any>
 	cellSlots?: Record<string, any>
@@ -61,7 +55,7 @@ export const KTreeViewDefaultProps = {
 		default: () => [],
 	},
 	rowActions: {
-		type: Array as PropType<IRowAction[]>,
+		type: Array as PropType<IKDatatableAction[]>,
 		default: () => [],
 	},
 	headerSlots: {

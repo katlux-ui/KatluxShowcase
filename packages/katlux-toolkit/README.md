@@ -33,6 +33,10 @@ That's it! Katlux will now automatically:
 - Inject necessary SCSS variables
 - Configure TypeScript properly so your IDE understands the components
 
+## Attributions
+
+This project includes SVG icons from [Lucide](https://lucide.dev/), which are licensed under the ISC License. See the `NOTICE` file for more details.
+
 ## Trademark Policy
 
 The code in this repository is completely free and open-source under the Apache 2.0 License. 

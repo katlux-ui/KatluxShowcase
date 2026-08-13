@@ -178,7 +178,7 @@ watch(() => route.path, () => {
 			padding: 6px 4px;
 			cursor: pointer;
 			user-select: none;
-			&:hover { background-color: var(--hover-bg, #f5f5f5); border-radius: 4px; }
+			&:hover { background-color: var(--border-color-light); border-radius: 4px; }
 
 			.tree-toggle {
 				display: inline-flex;
@@ -205,8 +205,8 @@ watch(() => route.path, () => {
 			padding: 5px 8px 5px 26px;
 			border-radius: 4px;
 			font-size: 0.9rem;
-			&:hover { color: var(--color-primary-600); background-color: var(--hover-bg, #f5f5f5); }
-			&.active { color: var(--color-primary-600); font-weight: 500; background-color: var(--hover-bg, #f0f7ff); }
+			&:hover { color: var(--primary-500); background-color: var(--border-color-light); }
+			&.active { color: var(--primary-500); font-weight: 500; background-color: var(--neutral-200); }
 		}
 
 		.tree-root-link {

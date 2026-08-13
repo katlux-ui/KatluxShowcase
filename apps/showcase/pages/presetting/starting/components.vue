@@ -5,21 +5,21 @@
 
 	h2 1. Preset Structure Checklist
 	p Before adding components, ensure your preset follows the standard structure:
-	pre
-		code
-			| presets/modern/
-			| ├── assets/             # Global assets (css, images)
-			| └── components/         # Component overrides (Place them here!)
-			|     └── KButton/
-			|         └── KButton.vue
+	CodeBlock(lang="text")
+		pre.
+			presets/modern/
+			├── assets/             # Global assets (css, images)
+			└── components/         # Component overrides (Place them here!)
+			    └── KButton/
+			        └── KButton.vue
 
 	h2 2. How to Add a Component
 	p To add a component (e.g., `KButton`) to your custom preset, simply create its folder and file implementation inside the `components/` sub-directory:
-	pre
-		code
-			| presets/modern/components/
-			| └── KButton/
-			|     └── KButton.vue
+	CodeBlock(lang="text")
+		pre.
+			presets/modern/components/
+			└── KButton/
+			    └── KButton.vue
 
 	h2 3. The Fallback Mechanism
 	p One of the most powerful features of KatluxToolkit is the fallback mechanism. You don't need to implement every single component for every preset.
@@ -53,57 +53,57 @@
 	h3 Advanced Example: Modern Datatable
 	p For complex components like `KDatatable`, you often need to handle selection states and large data objects. 
 	p In `presets/modern/components/KDatatable/KDatatable.vue`:
-	pre
-		code.language-vue
-			| &lt;script setup lang="ts"&gt;
-			| // 1. Define models for two-way binding (e.g., selection)
-			| const selectedRows = defineModel&lt;any[]&gt;('selectedRows', { default: [] })
-			| const selectAll = defineModel&lt;boolean&gt;('selectAll', { default: false })
-			|
-			| // 2. Define props for data and actions
-			| defineProps&lt;{
-			|   dataProvider: any
-			|   visibleFields: Array&lt;string&gt; | null
-			|   rowActions: Array&lt;any&gt;
-			|   bulkActions: Array&lt;any&gt;
-			| }&gt;()
-			| &lt;/script&gt;
-			|
-			| &lt;preset lang="pug"&gt;
-			| .modern-datatable
-			|   table
-			|     thead
-			|       tr
-			|         th: KCheckbox(v-model="selectAll")
-			|         th(v-for="field in visibleFields") &#123;&#123; field &#125;&#125;
-			|     tbody
-			|       tr(v-for="row in dataProvider.pageData.value")
-			|         td: KCheckbox(:value="row" v-model="selectedRows")
-			|         td(v-for="field in visibleFields") &#123;&#123; row[field] &#125;&#125;
-			| &lt;/preset&gt;
+	CodeBlock(lang="vue")
+		pre.
+			&lt;script setup lang="ts"&gt;
+			// 1. Define models for two-way binding (e.g., selection)
+			const selectedRows = defineModel&lt;any[]&gt;('selectedRows', { default: [] })
+			const selectAll = defineModel&lt;boolean&gt;('selectAll', { default: false })
+
+			// 2. Define props for data and actions
+			defineProps&lt;{
+			  dataProvider: any
+			  visibleFields: Array&lt;string&gt; | null
+			  rowActions: Array&lt;any&gt;
+			  bulkActions: Array&lt;any&gt;
+			}&gt;()
+			&lt;/script&gt;
+
+			&lt;template lang="pug"&gt;
+			.modern-datatable
+			  table
+			    thead
+			      tr
+			        th: KCheckbox(v-model="selectAll")
+			        th(v-for="field in visibleFields") &#123;&#123; field &#125;&#125;
+			    tbody
+			      tr(v-for="row in dataProvider.pageData.value")
+			        td: KCheckbox(:value="row" v-model="selectedRows")
+			        td(v-for="field in visibleFields") &#123;&#123; row[field] &#125;&#125;
+			&lt;/template&gt;
 
 	h3 Simplest Example: Modern Button
 	p In `presets/modern/components/KButton/KButton.vue`:
-	pre
-		code.language-vue
-			| &lt;preset lang="pug"&gt;
-			| button.KButton.modern-style(
-			|   @click="onClick" 
-			|   :class="buttonClasses"
-			| )
-			|   slot
-			| &lt;/preset&gt;
-			|
-			| &lt;script setup lang="ts"&gt;
-			| defineProps(['buttonClasses', 'onClick'])
-			| &lt;/script&gt;
-			|
-			| &lt;style scoped&gt;
-			| .modern-style {
-			|   border-radius: var(--border-radius-xl);
-			|   transition: transform 0.2s;
-			| }
-			| &lt;/style&gt;
+	CodeBlock(lang="vue")
+		pre.
+			&lt;template lang="pug"&gt;
+			button.KButton.modern-style(
+			  @click="onClick" 
+			  :class="buttonClasses"
+			)
+			  slot
+			&lt;/template&gt;
+
+			&lt;script setup lang="ts"&gt;
+			defineProps(['buttonClasses', 'onClick'])
+			&lt;/script&gt;
+
+			&lt;style scoped&gt;
+			.modern-style {
+			  border-radius: var(--border-radius-xl);
+			  transition: transform 0.2s;
+			}
+			&lt;/style&gt;
 </template>
 
 <script lang="ts" setup>

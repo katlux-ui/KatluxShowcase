@@ -20,12 +20,20 @@
 			) Go
 			
 		template(v-else v-for="action in bulkActions" :key="action.label")
-			KButton(
-				@click="doAction(action)" 
-				size="small" 
-				variant="outline"
-				class="action-btn"
-			) {{ action.label }}
+			KTooltip(
+				:text="action.label"
+				:disabled="!(action.iconOnly || !!action.icon)"
+			)
+				KButton(
+					@click="doAction(action)" 
+					size="small" 
+					:type="action.type || 'default'"
+					:iconOnly="action.iconOnly || !!action.icon"
+					class="action-btn"
+				)
+					template(#icon v-if="action.icon")
+						KIcon(:iconname="action.icon" :width="16" :height="16")
+					template(#default v-if="!action.iconOnly && !action.icon") {{ action.label }}
 </template>
 
 <script setup lang="ts">

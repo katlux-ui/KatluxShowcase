@@ -31,7 +31,7 @@ const props = withDefaults(defineProps<{
 	--current-panel-footer-bg: var(--panel-footer-bg-default);
 
 	border-radius: var(--border-radius-lg);
-	border: 1px solid var(--neutral-200);
+	border: 1px solid var(--border-color-light);
 	box-shadow: var(--shadow-md);
 	background-color: color-mix(in srgb, var(--current-panel-bg), transparent calc((1 - var(--panel-bg-opacity)) * 100%));
 	backdrop-filter: blur(var(--panel-blur));
@@ -82,7 +82,7 @@ const props = withDefaults(defineProps<{
 	&--header {
 		padding: var(--gap-md);
 		background-color: color-mix(in srgb, var(--current-panel-header-bg), transparent 92%);
-		border-bottom: 1px solid var(--neutral-200);
+		border-bottom: 1px solid var(--border-color-light);
 		font-weight: var(--font-weight-semibold);
 		color: var(--font-color-heading);
 		font-size: var(--font-size-lg);
@@ -92,6 +92,7 @@ const props = withDefaults(defineProps<{
 		padding: var(--gap-md);
 		flex: 1;
 		min-height: 0;
+		color: var(--font-color-primary);
 		
 		&.scrollable {
 			overflow-y: auto;
@@ -106,7 +107,7 @@ const props = withDefaults(defineProps<{
 	&--footer {
 		padding: var(--gap-md);
 		background-color: color-mix(in srgb, var(--current-panel-footer-bg), transparent 92%);
-		border-top: 1px solid var(--neutral-200);
+		border-top: 1px solid var(--border-color-light);
 	}
 }
 </style>

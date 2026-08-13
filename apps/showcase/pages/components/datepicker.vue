@@ -90,6 +90,9 @@ KTabs
 									td []
 									td Array of defined days with custom styles or behaviors
 								tr
+									td calendarMarkedDays
+									td 
+										NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
 									td []
 									td Array of marked days to indicate specific events
 								tr

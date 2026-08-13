@@ -1,7 +1,7 @@
 <template lang="pug">
 .KDropdown-source
 	Teleport(v-if="isMounted && open && teleportTarget" :to="teleportTarget")
-		.KDropdown-teleported
+		.KDropdown-teleported(style="pointer-events: auto;")
 			.KDropdown(v-click-outside="{ handler: clickoutside, extraInside: anchorEl }" :style="dialogStyle" v-bind="$attrs")
 				KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}" :style="contentStyle")
 					slot
@@ -86,7 +86,9 @@ const dialogStyle = computed(() => {
 // Applied to the KPanel content so the dropdown list can scroll inside
 const contentStyle = computed(() => ({
 	maxHeight: `${props.dropdownRect.maxHeight}px`,
-	overflowY: 'auto',
+	overflow: 'hidden',
+	display: 'flex',
+	flexDirection: 'column',
 }))
 </script>
 
@@ -97,10 +99,17 @@ const contentStyle = computed(() => ({
 		max-width: 100vw;
 		box-shadow: var(--shadow-xl);
 		overflow: hidden;
+		background-color: var(--panel-bg-default);
+		color: var(--font-color-primary);
 		:deep {
 			.KPanel--content {
 				padding: var(--component-gap);
-				overflow-y: auto;
+				background-color: var(--panel-bg-default);
+				color: var(--font-color-primary);
+				display: flex;
+				flex-direction: column;
+				min-height: 0;
+				flex: 1;
 			}
 		}
 	}

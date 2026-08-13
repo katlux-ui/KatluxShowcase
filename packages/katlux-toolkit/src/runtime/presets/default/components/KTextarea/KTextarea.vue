@@ -35,6 +35,7 @@ const textareaAttrs = computed(() => {
 	border: var(--input-border);
 	border-radius: var(--input-border-radius);
 	background-color: var(--input-bg);
+	color: var(--font-color-primary);
 	padding: var(--component-gap);
 	font-family: inherit;
 	font-size: 14px;
@@ -42,6 +43,11 @@ const textareaAttrs = computed(() => {
 	outline: none;
 	width: 100%;
 	box-sizing: border-box;
+
+	&::placeholder {
+		color: var(--font-color-secondary);
+		opacity: 0.7;
+	}
 
 	&:focus {
 		border-color: var(--input-focus-border-color);

@@ -31,13 +31,21 @@
 						span(v-else) {{ row[visibleField] }}
 					td.actions-cell(v-if="rowActions && rowActions.length > 0")
 						.action-buttons
-							KButton.action-btn(
+							KTooltip(
 								v-for="rowAction in rowActions" 
 								:key="rowAction.label" 
-								:type="rowAction.type || 'secondary'"
-								size="small" 
-								@click="rowAction.action(row)"
-							) {{ rowAction.label }}
+								:text="rowAction.label"
+								:disabled="!(rowAction.iconOnly || !!rowAction.icon)"
+							)
+								KButton.action-btn(
+									:type="rowAction.type || 'default'"
+									:iconOnly="rowAction.iconOnly || !!rowAction.icon"
+									size="small" 
+									@click="rowAction.action(row)"
+								)
+									template(#icon v-if="rowAction.icon")
+										KIcon(:iconname="rowAction.icon" :width="16" :height="16")
+									template(#default v-if="!rowAction.iconOnly && !rowAction.icon") {{ rowAction.label }}
 
 	.footer
 		KPagination.pagination(:dataProvider="dataProvider")

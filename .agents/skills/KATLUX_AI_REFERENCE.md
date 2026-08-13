@@ -28,12 +28,32 @@ export default defineAppConfig({
 	katluxToolkit: {
 		presetList: [
 			{ name: 'Default', value: 'default' },
-			{ name: 'Modern', value: 'modern' }
+			{ name: 'Modern', value: 'modern' },
+			{ name: 'Dark Mode', value: 'dark' },
+			{ name: 'Dark over Modern', value: ['dark', 'modern'] } // Multi-preset inheritance stack
 		],
-		activePreset: 'default', // 'default' or 'modern'
+		// Accepts a single preset string (e.g., 'modern') or a priority array (e.g., ['dark', 'modern'])
+		// Priority order: Dark overrides Modern, which overrides Default fallback
+		activePreset: ['dark', 'modern'],
 	},
 })
 ```
+
+### Installable Katlux Packages
+
+The following table lists all official Katlux packages, their current versions, descriptions, and NPM install commands:
+
+| Package Name | Current Version | Description | Installation Command |
+| --- | --- | --- | --- |
+| `@katlux/toolkit` | `0.1.0-beta.84` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@beta` |
+| `@katlux/providers` | `0.1.0-beta.80` | Core data providers, client caching, and state structures | `npm install @katlux/providers@beta` |
+| `@katlux/preset-modern` | `0.1.0-beta.73` | Modern design preset and styling variables | `npm install @katlux/preset-modern@beta` |
+| `@katlux/preset-dark` | `0.1.0-beta.4` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@beta` |
+| `@katlux/block-charts` | `0.1.0-beta.73` | Pre-built charting block components | `npm install @katlux/block-charts@beta` |
+| `@katlux/block-ecommerce` | `0.1.0-beta.73` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@beta` |
+
+> [!NOTE]
+> Katlux packages are currently published under the `@beta` tag on NPM. Always append `@beta` or the specific version tag when adding dependencies.
 
 ---
 
@@ -171,6 +191,7 @@ export default defineAppConfig({
 | `size` | `string` | `'medium'` | `'small'`, `'medium'`, `'large'` |
 | `disabled` | `boolean` | `false` | Disables interaction |
 | `loading` | `boolean` | `false` | Shows spinner and disables |
+| `iconOnly` | `boolean` | `false` | Renders square 1:1 aspect-ratio icon button |
 | `href` | `string` | `undefined` | Renders as `<a>` tag if provided |
 - **Events**: `@click`
 
@@ -421,7 +442,7 @@ const countries = [
 | `endDate` | `Date \| string` | Now + 45d | Timeline end |
 | `mode` | `string` | `'date'` | `'date'` or `'numeric'` |
 | `snapTo` | `string` | `'day'` | Drag snapping |
-| `rowActions` | `IRowAction[]` | `[]` | Per-row action buttons |
+| `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `idKey` | `string` | `'id'` | Unique identifier field |
@@ -460,7 +481,8 @@ const countries = [
 | `treeColumnIndex` | `number` | `0` | Which column gets the expander |
 | `idKey` | `string` | `'id'` | Unique ID field |
 | `parentKey` | `string` | `'parentId'` | Parent reference field |
-| `rowActions` | `IRowAction[]` | `[]` | Per-row action menu |
+| `expandedByDefault`| `boolean` | `false` | Whether branch nodes are expanded by default |
+| `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
@@ -547,6 +569,8 @@ const countries = [
 
 #### `KIcon`
 - **Props**: `iconname` (Required), `width`, `height`, `rotate`.
+- **Available Icons**: `'close'`, `'search'`, `'chevron'`, `'calendar'`, `'folder'`, `'file'`, `'home'`, `'arrow-left'`, `'arrow-right'`, `'arrow-up'`, `'arrow-down'`, `'plus'`, `'minus'`, `'multiply'`, `'divide'`, `'info'`, `'mail'`, `'type'`, `'hash'`, `'user'`, `'check'`, `'settings'`, `'trash'`, `'edit'`, `'menu'`, `'more-vertical'`, `'warning'`, `'eye'`, `'eye-off'`, `'logout'`, `'refresh'`, `'download'`, `'upload'`, `'link'`, `'bell'`, `'phone'`, `'message-square'`, `'star'`, `'heart'`, `'shopping-bag'`, `'share'`, `'lock'`, `'map-pin'`, `'copy'`, `'external-link'`, `'clock'`, `'camera'`, `'image'`.
+- **Styling**: Icons inherit their primary color from `currentColor` (set via CSS `color`). For complex icons with secondary layers (e.g. `calendar`), define the `--icon-secondary` CSS variable (e.g., `--icon-secondary: var(--primary-900);`).
 
 #### `KAlert`
 - **Purpose**: Simple notification banner.
@@ -613,8 +637,7 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
 | `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
 | `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
-| `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function }` |
-| `IRowAction` | Action with icon support | `{ label: string, action: Function, icon?: string }` |
+| `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function, icon?: string, iconOnly?: boolean, type?: string, visible?: Function }` |
 | `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
 | `ICompositeItem`| Composite input pair | `{ selection: any, value: any }` (e.g. `{ selection: 'en', value: 'Hello' }`) |
 
@@ -667,6 +690,8 @@ All providers inherit these reactive properties and standard methods.
 Manages local arrays with client-side logic.
 - **`setData(data: any[])`**: Loads the raw dataset into the provider.
 - **`allData`**: `Ref<any[]>` - The complete, unfiltered source dataset.
+- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter to the local dataset. Filtering is executed client-side using `useFilterLogic()`. Resets to page 1.
+- **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### `CTreeClientDataProvider`
 Builds and manages reactive trees from flat arrays.
@@ -677,6 +702,8 @@ Builds and manages reactive trees from flat arrays.
 | `parentKey` | `string` | `'parentId'`| Parent reference field |
 | `expandedByDefault`| `boolean` | `false` | Initial node state |
 | `paginateBy` | `string` | `'all'` | `'all'` (flat) or `'root'` (hierarchical) |
+- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter across the tree nodes client-side. Matching child nodes automatically expand their parent ancestors. Resets to page 1.
+- **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### `CAPIFlatClientDataProvider` / `CAPITreeClientDataProvider`
 Specialized versions that fetch a dataset **once** from an API and then manage it locally as flat or tree data.
@@ -686,9 +713,11 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
 | --- | --- | --- |
 | `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
 | `refresh(hardRefresh?)`| `boolean` | Manually refetch the entire dataset. Cache will only be overridden if `hardRefresh` parameter is true. |
+| `setFilter(filter)` | `IDataFilter \| null` | Applies a structured filter to the locally cached dataset. Filtering runs client-side via `useFilterLogic()`. Resets to page 1. |
 | `create(item)` | `any` | POST to API and update local state |
 | `update(item)` | `any` | PUT to API and update local item |
 | `delete(items)` | `any[]` | DELETE from API and remove locally |
+- **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### Tree-Specific methods (Client Providers)
 Available on `CTreeClientDataProvider` and `CAPITreeClientDataProvider`:
@@ -930,3 +959,76 @@ Katlux uses a **preset** system to allow full visual customization without forki
 - Custom template overrides can be placed in the app's `~/templates/` directory and resolved via `runtimeConfig.public.katluxToolkit.templatesDir`.
 
 See `packages/katlux-toolkit/PRESET_SYSTEM.md` and `ARCHITECTURE.md` for deeper documentation.
+
+---
+
+## 5. CSS Custom Properties / Design Tokens Reference
+
+Katlux Toolkit uses CSS Custom Properties (`var(--variable-name)`) scoped to `[data-preset]` root selectors for dynamic, runtime theming. **Never use hardcoded hex colors or arbitrary px values in components; always use these semantic tokens.**
+
+### 5.1. Color Tokens
+
+| Category | Variable Name | Description |
+| --- | --- | --- |
+| **Primary** | `--primary-100`, `--primary-300`, `--primary-500`, `--primary-700`, `--primary-900` | Lightest to darkest primary brand shades |
+| **Accent** | `--accent-100`, `--accent-300`, `--accent-500`, `--accent-700`, `--accent-900` | Lightest to darkest accent shades |
+| **Neutral Scale** | `--neutral-50`, `--neutral-100`, `--neutral-200`, `--neutral-300`, `--neutral-400`, `--neutral-500`, `--neutral-600`, `--neutral-700`, `--neutral-800`, `--neutral-900` | Neutral surface, border, and text shades |
+| **Yellow Palette** | `--yellow-100`, `--yellow-300`, `--yellow-500`, `--yellow-700`, `--yellow-900` | Extended yellow color ramp |
+| **Red Palette** | `--red-100`, `--red-300`, `--red-500`, `--red-700`, `--red-900` | Extended red color ramp |
+| **Blue Palette** | `--blue-100`, `--blue-300`, `--blue-500`, `--blue-700`, `--blue-900` | Extended blue color ramp |
+| **Pink Palette** | `--pink-100`, `--pink-300`, `--pink-500`, `--pink-700`, `--pink-900` | Extended pink color ramp |
+| **Cyan Palette** | `--cyan-100`, `--cyan-300`, `--cyan-500`, `--cyan-700`, `--cyan-900` | Extended cyan color ramp |
+| **Green Palette** | `--green-100`, `--green-300`, `--green-500`, `--green-700`, `--green-900` | Extended green color ramp |
+| **Semantic Status** | `--success-color`, `--success-color-light`, `--warning-color`, `--warning-color-light`, `--error-color`, `--error-color-light`, `--info-color`, `--info-color-light` | Feedback and status indicator colors |
+| **Font Colors** | `--font-color-primary`, `--font-color-secondary`, `--font-color-heading`, `--font-color-light` | Theme-aware text colors |
+| **Surface & Borders**| `--background-color`, `--background-color-light`, `--background-color-medium`, `--background-color-dark`, `--border-color-light`, `--border-color-medium`, `--border-color-dark` | Surface backgrounds and structural border dividers |
+
+### 5.2. Typography, Spacing & Layout Tokens
+
+| Category | Variable Name | Description |
+| --- | --- | --- |
+| **Typography** | `--font-family`, `--font-family-mono` | Main and monospace font stacks |
+| **Font Sizes** | `--font-size-xs`, `--font-size-sm`, `--font-size-md`, `--font-size-lg`, `--font-size-xl` | Text sizes (`10px` / `12px` / `14px` / `16px` / `18px` default) |
+| **Font Weights** | `--font-weight-normal`, `--font-weight-medium`, `--font-weight-semibold`, `--font-weight-bold` | Font weights (`400` / `500` / `600` / `700`) |
+| **Gaps & Spacing** | `--gap-sm`, `--gap-md`, `--gap-lg`, `--gap-xl`, `--grid-gap`, `--component-gap` | Uniform layout and component spacing |
+| **Layout** | `--layout-header-height`, `--layout-header-bg`, `--layout-sidebar-width`, `--layout-sidebar-bg`, `--layout-content-bg` | Core layout container geometry and backgrounds |
+
+### 5.3. Component-Specific Tokens
+
+| Category | Variable Name | Description |
+| --- | --- | --- |
+| **Radii & Shadows** | `--border-radius-sm`, `--border-radius-md`, `--border-radius-lg`, `--border-radius-xl`, `--border-radius-full`, `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--shadow-xl` | Border rounding and depth elevation shadows |
+| **Buttons** | `--button-bg-default`, `--button-text-default`, `--button-hover-bg-default`, `--button-bg-primary`, `--button-text-primary`, `--button-hover-bg-primary`, `--button-bg-success`, `--button-bg-warning`, `--button-bg-danger`, `--button-bg-info`, `--button-bg-light`, `--button-bg-dark` (and corresponding `--button-text-*`, `--button-hover-bg-*`) | Button variants and states |
+| **Panels & Modals** | `--panel-bg-default`, `--panel-header-bg-default`, `--panel-footer-bg-default`, `--panel-bg-primary`, `--panel-bg-success`, `--panel-bg-warning`, `--panel-bg-danger`, `--panel-bg-info`, `--modal-overlay-bg` | Panel headers, footers, and modal backdrops |
+| **Form Inputs** | `--input-bg`, `--input-border-color`, `--input-hover-border-color`, `--input-focus-border-color`, `--input-height`, `--input-button-bg`, `--checkbox-bg`, `--checkbox-checked-bg`, `--checkbox-border-color` | Textboxes, textareas, comboboxes, and checkboxes |
+| **Datatables** | `--table-border-color`, `--table-header-bg`, `--table-header-color`, `--table-row-bg`, `--table-row-alt-bg`, `--table-row-hover-bg`, `--table-row-selected-bg`, `--table-row-text-color` | Datatable headers, rows, alternating row colors, and selections |
+
+### 5.4. Overriding Design Tokens
+
+You can override design tokens globally within a preset or locally for specific component instances.
+
+#### Global Preset Override
+Redefine variables under the `[data-preset="preset-name"]` selector in your preset's `assets/scss/css-variables.scss`:
+
+```scss
+/* presets/modern/assets/scss/css-variables.scss */
+[data-preset="modern"] {
+  --primary-500: #8b5cf6;       // Custom primary brand color
+  --border-radius-md: 12px;     // Custom card corner rounding
+  --input-bg: #f1f5f9;         // Custom form field background
+}
+```
+
+#### Component-Level Override
+Apply scoped variable overrides directly to a CSS class or component container:
+
+```scss
+/* Scoped component override */
+.custom-hero-card {
+  --panel-bg-default: #1e293b;
+  --font-color-primary: #ffffff;
+  --button-bg-primary: #ec4899;
+}
+```
+
+
