@@ -1,82 +1,40 @@
-# Nuxt Minimal Starter
+# Katlux UI Showcase & Monorepo
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applications.
 
-## Setup
+## Packages
 
-Make sure to install dependencies:
+| Package | Version | Description | Install Command |
+| --- | --- | --- | --- |
+| `@katlux/toolkit` | `0.1.0-alpha.85` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.0-alpha.81` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.0-alpha.74` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.0-alpha.5` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.0-alpha.74` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.0-alpha.74` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
-```bash
-# npm
-npm install
+## Quick Start
 
-# pnpm
-pnpm install
+1. Install the core toolkit:
+   ```bash
+   npm install @katlux/toolkit@alpha
+   ```
 
-# yarn
-yarn install
+2. Register the module in `nuxt.config.ts`:
+   ```ts
+   export default defineNuxtConfig({
+     modules: ['@katlux/toolkit']
+   })
+   ```
 
-# bun
-bun install
-```
+## Developer Guide & Repository
 
-## Development Server
+For in-depth monorepo setup, contributing, and local development guides, visit the official Developer's Guide:
+- **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
-Start the development server on `http://localhost:3000`:
+## License & Trademark Policy
 
-```bash
-# npm
-npm run dev
+The code in this repository is completely free and open-source under the **Apache 2.0 License**. 
+However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project.
 
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
-```
-
-## Production
-
-Build the application for production:
-
-```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
-```
-
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
-
-## Trademark Policy
-
-The code in this repository is completely free and open-source under the Apache 2.0 License. 
-However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project. 
-
-To protect our users from fraud, you may not use the "Katlux" name or logo to brand your own modified forks, derivative works, or malicious distributions without explicit permission. You are, however, completely free to state "Built with Katlux" in your projects!

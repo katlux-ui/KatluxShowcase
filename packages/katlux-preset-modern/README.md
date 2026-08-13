@@ -94,14 +94,14 @@ Katlux is a zero-configuration Nuxt module. When you install this preset, the co
 
 ### Option 1: Using Nuxt CLI (Recommended)
 ```bash
-npx nuxi module add @katlux/preset-modern
+npx nuxi module add @katlux/preset-modern@alpha
 ```
 This single command installs the package and adds it to your `nuxt.config.ts`.
 
 ### Option 2: Manual Installation
 1. Install via NPM:
 ```bash
-npm install @katlux/preset-modern
+npm install @katlux/preset-modern@alpha
 ```
 
 2. Register the module in `nuxt.config.ts`:
@@ -115,6 +115,11 @@ export default defineNuxtConfig({
 
 That's all! Start using Katlux components like `<KButton>` in your Vue files immediately. No imports required.
 
+## Developer Guide
+
+For full documentation and repository access:
+- **Developer Guide & Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+
 ## Next Components
 
 Coming soon:
@@ -125,7 +130,7 @@ Coming soon:
 - KPanel
 - And more...
 
-## Trademark Policy
+## License & Trademark Policy
 
 The code in this repository is completely free and open-source under the Apache 2.0 License. 
 However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project. 

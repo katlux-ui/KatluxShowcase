@@ -9,15 +9,15 @@ Katlux is built to be a zero-configuration UI toolkit for Nuxt 3. You only need 
 ### Option 1: Automatic Installation (Recommended)
 Use the Nuxt CLI to automatically install the preset and add it to your `nuxt.config.ts` in one atomic step:
 ```bash
-npx nuxi module add @katlux/preset-modern
+npx nuxi module add @katlux/preset-modern@alpha
 ```
 
 ### Option 2: Manual Installation
 1. Install the preset package via your favorite package manager:
 ```bash
-npm install @katlux/preset-modern
+npm install @katlux/preset-modern@alpha
 ```
-*(This automatically installs `@katlux/toolkit` and data providers under the hood)*
+*(This automatically installs `@katlux/toolkit@alpha` and data providers under the hood)*
 
 2. Add the module to your `nuxt.config.ts`:
 ```ts
@@ -33,11 +33,16 @@ That's it! Katlux will now automatically:
 - Inject necessary SCSS variables
 - Configure TypeScript properly so your IDE understands the components
 
+## Developer Guide
+
+For full documentation and repository access:
+- **Developer Guide & Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+
 ## Attributions
 
 This project includes SVG icons from [Lucide](https://lucide.dev/), which are licensed under the ISC License. See the `NOTICE` file for more details.
 
-## Trademark Policy
+## License & Trademark Policy
 
 The code in this repository is completely free and open-source under the Apache 2.0 License. 
 However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project. 

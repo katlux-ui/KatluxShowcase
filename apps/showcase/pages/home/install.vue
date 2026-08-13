@@ -126,7 +126,7 @@
 								}
 							})
 
-	KPanel(style="margin-top: 2rem;")
+	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration (Optional)
 		p If you use AI coding assistants to build your application, you can initialize the recommended AI agent context files in your project root.
 		p This setup provides your AI with authoritative reference rules, component APIs, data provider configurations, and development standards (like using Pug and custom templates). Providing this context will ensure your AI assistant writes correct, high-fidelity Katlux implementations.
@@ -138,10 +138,10 @@
 				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/.agents/skills/KATLUX_AI_REFERENCE.md" -o .agents/skills/KATLUX_AI_REFERENCE.md
 				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/.agents/rules/rules.md" -o .agents/rules/rules.md
 
-		.info-banner(style="margin-top: 1.5rem;")
+		.info-banner.sub-section
 			p #[strong IDE Configuration:] After downloading the files, you must configure your specific AI assistant to read them.
 
-		KTabs(style="margin-top: 1rem;")
+		KTabs.sub-tabs
 			KTabItem(title="Antigravity" :isOpen="true")
 				p Add the following snippet to your User Rules so Antigravity automatically parses the agent context on every interaction:
 				CodeBlock(lang="markdown")
@@ -169,6 +169,12 @@
 					pre.
 						# Katlux UI Guidelines
 						Please refer to `AGENTS.md` and `.agents/skills/KATLUX_AI_REFERENCE.md` for Katlux component APIs, styling guidelines, and best practices.
+
+	KPanel.section-panel
+		template(#header) 🛠️ Developer Guide & Contributing
+		p For advanced monorepo development, creating custom presets, or contributing to Katlux:
+		p
+			NuxtLink.dev-link(to="/developers") 📖 View Developer Guide
 </template>
 
 <script lang="ts" setup>
@@ -191,6 +197,28 @@
 		border-radius: var(--border-radius-sm, 4px);
 		font-family: var(--font-family-mono, monospace);
 		font-size: 0.9em;
+	}
+
+	.section-panel {
+		margin-top: 2rem;
+	}
+
+	.sub-section {
+		margin-top: 1.5rem;
+	}
+
+	.sub-tabs {
+		margin-top: 1rem;
+	}
+
+	.dev-link {
+		color: var(--color-primary-600, #2563eb);
+		font-weight: 500;
+		text-decoration: none;
+
+		&:hover {
+			text-decoration: underline;
+		}
 	}
 
 	.info-banner {
