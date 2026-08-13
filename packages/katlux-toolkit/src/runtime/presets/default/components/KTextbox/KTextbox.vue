@@ -1,0 +1,119 @@
+<template lang="pug">
+.KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
+	label.k-input-label(v-if="label") {{ label }}
+	.KTextbox(:class="validation ? `is-${validation}` : ''")
+		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
+		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10").closeIcon
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
+</template>
+
+<script lang="ts" setup>
+import { computed, useAttrs } from 'vue'
+
+defineOptions({
+	inheritAttrs: false
+})
+
+// Default template for KTextbox
+const props = defineProps<{
+	label?: string
+	text: string
+	showClear: boolean
+	clear: () => void
+	placeholder: string
+	type: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
+}>()
+
+const emit = defineEmits<{
+	(e: 'update:text', value: string): void
+}>()
+
+const text = computed({
+	get: () => props.text,
+	set: (value) => emit('update:text', value)
+})
+
+const attrs = useAttrs()
+const inputAttrs = computed(() => {
+	const { class: _, style: __, ...rest } = attrs
+	return rest
+})
+</script>
+
+<style lang="scss" scoped>
+.KTextbox-wrapper {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
+.KTextbox {
+	position: relative;
+	display: flex;
+	align-items: center;
+	border: var(--input-border);
+	border-radius: var(--input-border-radius);
+	overflow: hidden;
+	background-color: var(--input-bg);
+	height: var(--input-height);
+	box-sizing: border-box;
+	transition: all var(--transition-fast, 0.2s ease);
+
+	&:focus-within {
+		border-color: var(--input-focus-border-color);
+		box-shadow: var(--input-focus-shadow);
+	}
+
+	&:hover {
+		border-color: var(--input-hover-border-color);
+	}
+	
+	input {
+		flex: 1;
+		min-width: 0;
+		background-color: var(--input-bg);
+		color: var(--font-color-primary);
+		box-sizing: border-box;
+		padding: 0 var(--component-gap);
+		border: none;
+		outline: none;
+		height: 100%;
+		width: 100%;
+
+		&::placeholder {
+			color: var(--font-color-secondary);
+			opacity: 0.7;
+		}
+
+		/* Hide arrows in Chrome, Safari, Edge, Opera */
+		&::-webkit-outer-spin-button,
+		&::-webkit-inner-spin-button {
+			-webkit-appearance: none;
+			margin: 0;
+		}
+
+		/* Hide arrows in Firefox */
+		&[type=number] {
+			-moz-appearance: textfield;
+		}
+	}
+	
+	.closeIcon {
+		position: absolute;
+		right: var(--component-gap);
+		top: 50%;
+		transform: translateY(-50%);
+		color: var(--icon-color-medium);
+		cursor: pointer;
+		flex-shrink: 0;
+		min-width: 10px;
+		
+		&:hover {
+			color: var(--icon-color-dark);
+		}
+	}
+}
+</style>

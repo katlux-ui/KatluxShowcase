@@ -1,0 +1,171 @@
+<template lang="pug">
+h1 Flat ClientSide DataProvider
+p.api-description The CFlatClientDataProvider manages data on the client side, providing reactivity and basic CRUD abstractions for a local, flat array of items.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Flat ClientSide DataProvider Details
+					p ClientSide DataProviders do not make API calls on their own. They manage a local array of items and handle client-side sorting, formatting, filtering, and pagination if implemented.
+					p 
+						b Dependent Providers: 
+						| Inherited by 
+						NuxtLink(to="/providers/data/flat-api-client-side") Flat API ClientSide DataProvider
+			template(#code)
+				CodeBlock
+					pre.
+						import { CFlatClientDataProvider } from '@katlux/providers/data'
+						import { RequestProvider } from '@katlux/providers/request'
+
+						const requestProvider = new RequestProvider()
+						const provider = new CFlatClientDataProvider()
+
+						// Manual Data Fetching Integration
+						async function loadData() {
+						    provider.loading.value = true
+						    try {
+						        // RequestProvider handles caching and deduping automatically
+						        const result = await requestProvider.registerRequest('/api/my-data')
+						        // Expected HTTP JSON response format arriving: Array of objects
+						        // Example: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }]
+						        provider.setData(result)
+						    } finally {
+						        provider.loading.value = false
+						    }
+						}
+
+						await loadData()
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header)
+					| Constructor Properties (
+					NuxtLink(to="/providers/types/IDataProviderOptions") IDataProviderOptions
+					| )
+				p.api-description Configuration options passed when initializing the provider.
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td pageSize
+							td number
+							td 10
+							td Number of items per page for client-side slicing
+						tr
+							td currentPage
+							td number
+							td 1
+							td Initial page index
+						tr
+							td filter
+							td
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
+							td null
+							td Local filtering logic configuration
+						tr
+							td sortList
+							td
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []
+							td []
+							td Local sorting logic configuration
+						tr
+							td SSR
+							td boolean
+							td false
+							td Controls useAsyncData integration (rarely used for local data)
+						tr
+							td urlPageParam
+							td string
+							td ''
+							td Syncs pagination state with a URL query parameter
+			KPanel
+				template(#header) Methods & Reactive Properties
+				p.api-description Reactive state and methods for local data management.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Description
+					tbody
+						tr
+							td allData
+							td Ref&lt;any[]&gt;
+							td The complete, unfiltered dataset
+						tr
+							td filteredData
+							td Ref&lt;any[]&gt;
+							td Data after filters and sorting are applied
+						tr
+							td pageData
+							td Ref&lt;any[]&gt;
+							td The final slice of data for the current page
+						tr
+							td pageSize
+							td Ref&lt;number&gt;
+							td Reactive page size (updates trigger re-slicing)
+						tr
+							td currentPage
+							td Ref&lt;number&gt;
+							td Reactive current page (updates trigger re-slicing)
+						tr
+							td rowCount
+							td Ref&lt;number&gt;
+							td Total items in `filteredData`
+						tr
+							td setData
+							td (data: any[]) => void
+							td Sets the source data and triggers re-processing
+						tr
+							td setFilter
+							td
+								| (filter: 
+								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
+								|  | null) => void
+							td Updates the active local filter
+						tr
+							td setSortList
+							td
+								| (sort: 
+								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
+								| []) => void
+							td Updates the active local sorting
+						tr
+							td refresh
+							td (hardRefresh?: boolean) => Promise&lt;void&gt;
+							td Re-applies internal data mechanisms
+						tr
+							td loadPageData
+							td () => void
+							td Internal method that applies filtering/sorting/pagination
+		p.api-description
+			b Note: 
+			| Unlike server-side providers, client-side providers do not use a 
+			NuxtLink(to="/providers/types/TPageDataHandler") TPageDataHandler
+			| . All pagination, sorting, and filtering are computed in-memory on the client on the data array passed to #[code setData()].
+		KPanel
+			template(#header) Expected Row Structure
+			p.api-description Each row is a plain object passed directly to #[code setData()]. The only requirement is a unique identifier field (default: #[code id]). Filtering and sorting are performed entirely on the client.
+			CodeBlock(lang="typescript")
+				pre.
+					// Load data into the provider
+					provider.setData([
+					    { id: 1, name: 'Alice', role: 'Admin' },
+					    { id: 2, name: 'Bob',   role: 'User'  }
+					])
+			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
+</template>
+
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
+<style lang="sass"></style>

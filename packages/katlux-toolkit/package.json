@@ -1,0 +1,46 @@
+{
+	"name": "@katlux/toolkit",
+	"version": "0.1.0-beta.84",
+	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
+	"author": "Katlux",
+	"license": "Apache-2.0",
+	"publishConfig": {
+		"access": "public"
+	},
+	"main": "./dist/module.mjs",
+	"scripts": {
+		"build": "nuxt-module-build build && unbuild && mkdir -p dist/runtime && cp -r src/runtime/presets dist/runtime/",
+		"dev": "nuxt-module-build build --stub",
+		"prepare": "nuxi prepare",
+		"prepublishOnly": "npm run build"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/types.d.mts",
+			"import": "./dist/module.mjs",
+			"require": "./dist/module.mjs"
+		},
+		"./package.json": "./package.json",
+		"./components/*": "./dist/runtime/components/*",
+		"./composables/*": {
+			"types": "./dist/runtime/composables/*.d.ts",
+			"default": "./dist/compiled/composables/*.mjs"
+		},
+		"./plugins/*": "./dist/runtime/plugins/*",
+		"./utils/*": {
+			"types": "./dist/runtime/utils/*.d.ts",
+			"default": "./dist/compiled/utils/*.mjs"
+		},
+		"./presets/*": "./dist/runtime/presets/*",
+		"./dist/runtime/presets/*": "./dist/runtime/presets/*"
+	},
+	"dependencies": {
+		"@katlux/providers": "*",
+		"@nuxt/kit": "^3.12.0",
+		"pug": "^3.0.0",
+		"sass": "^1.80.0"
+	},
+	"files": [
+		"dist"
+	]
+}

@@ -1,0 +1,457 @@
+{
+	"home": [
+		{
+			"label": "Introduction",
+			"path": "/"
+		},
+		{
+			"label": "Install",
+			"path": "/home/install"
+		},
+		{
+			"label": "Getting Started",
+			"path": "/home/getting-started"
+		}
+	],
+	"components": [
+		{
+			"title": "Form Elements",
+			"items": [
+				{
+					"label": "Button",
+					"path": "/components/button"
+				},
+				{
+					"label": "Checkbox",
+					"path": "/components/checkbox"
+				},
+				{
+					"label": "Radiobox",
+					"path": "/components/radiobox"
+				},
+				{
+					"label": "Textbox",
+					"path": "/components/textbox"
+				},
+				{
+					"label": "Textarea",
+					"path": "/components/textarea"
+				},
+				{
+					"label": "Combobox",
+					"path": "/components/combobox"
+				},
+				{
+					"label": "RangeSlider",
+					"path": "/components/rangeslider"
+				},
+				{
+					"label": "Slider",
+					"path": "/components/slider"
+				},
+				{
+					"label": "MaskTextbox",
+					"path": "/components/masktextbox"
+				},
+				{
+					"label": "TreePicker",
+					"path": "/components/treepicker"
+				},
+				{
+					"label": "DatePicker",
+					"path": "/components/datepicker"
+				},
+				{
+					"label": "DateTimePicker",
+					"path": "/components/datetimepicker"
+				},
+				{
+					"label": "CompositeInput",
+					"path": "/components/composite-input"
+				},
+				{
+					"label": "HourSelect",
+					"path": "/components/hourselect"
+				},
+				{
+					"label": "HourPicker",
+					"path": "/components/hourpicker"
+				}
+			]
+		},
+		{
+			"title": "Presentation",
+			"items": [
+				{
+					"label": "Calendar",
+					"path": "/components/calendar"
+				},
+				{
+					"label": "Modal",
+					"path": "/components/modal"
+				},
+				{
+					"label": "Datatable",
+					"path": "/components/datatable"
+				},
+				{
+					"label": "DataIterator",
+					"path": "/components/dataIterator"
+				},
+				{
+					"label": "Tabs",
+					"path": "/components/tabs"
+				},
+				{
+					"label": "MultiTabs",
+					"path": "/components/multitabs"
+				},
+				{
+					"label": "Panel",
+					"path": "/components/panel"
+				},
+				{
+					"label": "Dropdown",
+					"path": "/components/dropdown"
+				},
+				{
+					"label": "Loader",
+					"path": "/components/loader"
+				},
+				{
+					"label": "Grid",
+					"path": "/components/grid"
+				},
+				{
+					"label": "Accordion",
+					"path": "/components/accordion"
+				},
+				{
+					"label": "Alert",
+					"path": "/components/alert"
+				},
+				{
+					"label": "TreeView",
+					"path": "/components/treeview"
+				},
+				{
+					"label": "Tree",
+					"path": "/components/tree"
+				},
+				{
+					"label": "Gantt",
+					"path": "/components/gantt"
+				}
+			]
+		},
+		{
+			"title": "Others",
+			"items": [
+				{
+					"label": "ContextMenu",
+					"path": "/components/contextmenu"
+				},
+				{
+					"label": "Icon",
+					"path": "/components/icon"
+				},
+				{
+					"label": "Toast",
+					"path": "/components/toast"
+				},
+				{
+					"label": "Tooltip",
+					"path": "/components/tooltip"
+				}
+			]
+		},
+		{
+			"title": "Directives",
+			"items": [
+				{
+					"label": "Validation",
+					"path": "/directives/validation"
+				},
+				{
+					"label": "Click Outside",
+					"path": "/directives/click-outside"
+				}
+			]
+		}
+	],
+	"blocks": [
+		{
+			"title": "E-Commerce",
+			"items": [
+				{
+					"label": "Product List",
+					"path": "/blocks/ecommerce/product-list"
+				}
+			]
+		},
+		{
+			"title": "Charts",
+			"items": [
+				{
+					"label": "Line Chart",
+					"path": "/blocks/charts/line"
+				},
+				{
+					"label": "Area Chart",
+					"path": "/blocks/charts/area"
+				},
+				{
+					"label": "Bar Chart",
+					"path": "/blocks/charts/bar"
+				},
+				{
+					"label": "Pie Chart",
+					"path": "/blocks/charts/pie"
+				},
+				{
+					"label": "Scatter Chart",
+					"path": "/blocks/charts/scatter"
+				},
+				{
+					"label": "Heat Map",
+					"path": "/blocks/charts/heatmap"
+				}
+			]
+		}
+	],
+	"providers": [
+		{
+			"title": "Cache Providers",
+			"items": [
+				{
+					"title": "Server Cache Providers",
+					"items": [
+						{
+							"label": "Application Cache",
+							"path": "/providers/cache/server-side/application"
+						},
+						{
+							"label": "Session Cache",
+							"path": "/providers/cache/server-side/session"
+						}
+					]
+				},
+				{
+					"title": "Client Cache Providers",
+					"items": [
+						{
+							"label": "Cookie Cache",
+							"path": "/providers/cache/client-side/cookie"
+						},
+						{
+							"label": "IndexedDB Cache",
+							"path": "/providers/cache/client-side/indexeddb"
+						},
+						{
+							"label": "LocalStorage Cache",
+							"path": "/providers/cache/client-side/localstorage"
+						},
+						{
+							"label": "Memory Cache",
+							"path": "/providers/cache/client-side/memory"
+						}
+					]
+				}
+			]
+		},
+		{
+			"title": "Data Providers",
+			"items": [
+				{
+					"label": "Flat API ClientSide DataProvider",
+					"path": "/providers/data/flat-api-client-side"
+				},
+				{
+					"label": "Flat API ServerSide DataProvider",
+					"path": "/providers/data/flat-api-server-side"
+				},
+				{
+					"label": "Flat ClientSide DataProvider",
+					"path": "/providers/data/flat-client-side"
+				},
+				{
+					"label": "Flat ServerSide DataProvider",
+					"path": "/providers/data/flat-server-side"
+				},
+				{
+					"label": "Tree API ClientSide DataProvider",
+					"path": "/providers/data/tree-api-client-side"
+				},
+				{
+					"label": "Tree API ServerSide DataProvider",
+					"path": "/providers/data/tree-api-server-side"
+				},
+				{
+					"label": "Tree ClientSide DataProvider",
+					"path": "/providers/data/tree-client-side"
+				},
+				{
+					"label": "Tree ServerSide DataProvider",
+					"path": "/providers/data/tree-server-side"
+				}
+			]
+		},
+		{
+			"title": "Request Providers",
+			"items": [
+				{
+					"label": "Request Provider",
+					"path": "/providers/request/request-provider"
+				}
+			]
+		},
+		{
+			"title": "Types & Interfaces",
+			"items": [
+				{
+					"title": "Enums",
+					"items": [
+						{
+							"label": "ECacheStrategy",
+							"path": "/providers/types/ECacheStrategy"
+						},
+						{
+							"label": "EDataFilterOperator",
+							"path": "/providers/types/EDataFilterOperator"
+						}
+					]
+				},
+				{
+					"title": "Data Provider Types",
+					"items": [
+						{
+							"label": "TDataRow",
+							"path": "/providers/types/TDataRow"
+						},
+						{
+							"label": "IDataFilter",
+							"path": "/providers/interfaces/IDataFilter"
+						},
+						{
+							"label": "IDataSort",
+							"path": "/providers/interfaces/IDataSort"
+						},
+						{
+							"label": "IDataResult",
+							"path": "/providers/types/IDataResult"
+						},
+						{
+							"label": "IDataProviderOptions",
+							"path": "/providers/types/IDataProviderOptions"
+						},
+						{
+							"label": "TPageDataHandler",
+							"path": "/providers/types/TPageDataHandler"
+						},
+						{
+							"label": "IKDatatableAction",
+							"path": "/providers/interfaces/IKDatatableAction"
+						}
+					]
+				},
+				{
+					"title": "Tree Provider Types",
+					"items": [
+						{
+							"label": "ITreeNode",
+							"path": "/providers/types/ITreeNode"
+						},
+						{
+							"label": "ITreeNodeStatic",
+							"path": "/providers/types/ITreeNodeStatic"
+						},
+						{
+							"label": "TreePaginationMode",
+							"path": "/providers/types/TreePaginationMode"
+						},
+						{
+							"label": "ITreeDataProviderOptions",
+							"path": "/providers/types/ITreeDataProviderOptions"
+						},
+						{
+							"label": "TTreePageDataHandler",
+							"path": "/providers/types/TTreePageDataHandler"
+						}
+					]
+				},
+				{
+					"title": "Cache Types",
+					"items": [
+						{
+							"label": "ICacheEntry",
+							"path": "/providers/types/ICacheEntry"
+						},
+						{
+							"label": "IRequestOptions",
+							"path": "/providers/interfaces/IRequestOptions"
+						}
+					]
+				},
+				{
+					"title": "Product Types",
+					"items": [
+						{
+							"label": "KProductItemData",
+							"path": "/providers/types/KProductItemData"
+						},
+						{
+							"label": "KProductRowAction",
+							"path": "/providers/types/KProductRowAction"
+						}
+					]
+				}
+			]
+		}
+	],
+	"presetting": [
+		{
+			"title": "Starting Template",
+			"items": [
+				{
+					"label": "Creating one",
+					"path": "/presetting/starting/creating"
+				},
+				{
+					"label": "Adding components",
+					"path": "/presetting/starting/components"
+				}
+			]
+		},
+		{
+			"title": "Styling",
+			"items": [
+				{
+					"label": "Variables",
+					"path": "/presetting/styling"
+				},
+				{
+					"label": "Design Tokens",
+					"path": "/presetting/styling/tokens"
+				}
+			]
+		}
+	],
+	"developers": [
+		{
+			"label": "Katlux Showcase",
+			"path": "/developers/showcase"
+		},
+		{
+			"label": "Katlux Toolkit",
+			"path": "/developers/toolkit"
+		},
+		{
+			"label": "Katlux Providers",
+			"path": "/developers/providers"
+		},
+		{
+			"label": "Katlux Presets",
+			"path": "/developers/presets"
+		}
+	]
+}

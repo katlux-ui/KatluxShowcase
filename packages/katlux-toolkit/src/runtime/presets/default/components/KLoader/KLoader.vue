@@ -1,0 +1,77 @@
+<template lang="pug">
+.KLoader(:class="computedClasses")
+	.KLoader__spinner
+	slot
+</template>
+
+<script lang="ts" setup>
+import { computed } from 'vue'
+const props = defineProps<{
+	loading: boolean
+	overlay?: boolean
+	size?: 'small' | 'medium' | 'large'
+	loaderClasses?: any
+}>()
+
+const computedClasses = computed(() => {
+	return {
+		'is-loading': props.loading,
+		'is-overlay': props.overlay,
+		[`is-${props.size || 'medium'}`]: true,
+		...props.loaderClasses
+	}
+})
+</script>
+
+<style lang="scss" scoped>
+.KLoader {
+	display: none;
+	
+	&.is-loading {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+	}
+
+	&.is-overlay {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		background-color: var(--modal-overlay-bg);
+		z-index: 10;
+	}
+
+	&__spinner {
+		border: 3px solid var(--border-color-light);
+		border-top-color: var(--primary-500);
+		border-radius: 50%;
+		animation: spin 0.8s linear infinite;
+	}
+
+	&.is-small .KLoader__spinner {
+		width: var(--gap-md);
+		height: var(--gap-md);
+		border-width: 2px;
+	}
+
+	&.is-medium .KLoader__spinner {
+		width: var(--gap-lg);
+		height: var(--gap-lg);
+		border-width: 3px;
+	}
+
+	&.is-large .KLoader__spinner {
+		width: var(--gap-xl);
+		height: var(--gap-xl);
+		border-width: 4px;
+	}
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+</style>

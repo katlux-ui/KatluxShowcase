@@ -1,0 +1,58 @@
+<template lang="pug">
+.k-bulk-actions
+	template(v-if="props.bulkActions.length>3")
+		KCombobox(:dataProvider="dp" v-model="internalSelected" labelField="label" closeOnSelect :disabled="props.selectedRows.length === 0" placeholder="Select an action")
+		KButton(@click="doAction(internalSelected)" size="small" :disabled="props.selectedRows.length === 0 || internalSelected == undefined") Do
+	template(v-else-if="props.bulkActions.length<=3" v-for="(action, index) in props.bulkActions")
+		KTooltip(
+			:text="action.label"
+			:disabled="!(action.iconOnly || !!action.icon)"
+		)
+			KButton(
+				@click="doAction(action)" 
+				size="small" 
+				:type="action.type || 'default'" 
+				:iconOnly="action.iconOnly || !!action.icon"
+				:disabled="props.selectedRows.length === 0"
+			)
+				template(#icon v-if="action.icon")
+					KIcon(:iconname="action.icon" :width="16" :height="16")
+				template(#default v-if="!action.iconOnly && !action.icon") {{action.label}}
+	.info Selected {{props.selectedRows.length}} items
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
+
+const props = defineProps<{
+	bulkActions: IKDatatableAction[]
+	selectedRows: any[]
+	selectAll: boolean
+	selected: any
+	dp: CFlatClientDataProvider
+	doAction: (action: any) => void
+}>()
+
+const emit = defineEmits<{
+	(e: 'update:selected', value: any): void
+}>()
+
+const internalSelected = computed({
+	get: () => props.selected,
+	set: (val) => emit('update:selected', val)
+})
+
+</script>
+
+<style lang="scss" scoped>
+.k-bulk-actions {
+	display: flex;
+	gap: 10px;
+	.info {
+		display: flex;
+		align-items: center;
+	}
+}
+</style>

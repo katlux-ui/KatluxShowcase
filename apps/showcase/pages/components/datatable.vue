@@ -1,0 +1,406 @@
+<template lang="pug">
+h1 Datatable
+p.api-description Use the KDatatable component to display tabulated data from a DataProvider, with support for filtering, sorting, bulk actions, and row actions.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer(title="Datatable with client side data provider and name&email filter")
+			template(#showcase)
+				KGrid(direction="column")
+					KGrid(align="center")
+						KTextbox(v-model="name" placeholder="Name search..." showClear)
+						KTextbox(v-model="email" placeholder="Email search..." showClear)
+						KCombobox.combobox-filter(:dataProvider="comboboxDataProvider" :labelField="'email'" v-model="selectedItem" maxSelectedDisplay="3" multiSelect searchbox :placeholder="'Select an item'")
+						KButton(@click="clientSideDataProvider.refresh(true)") Hard Refresh (Bust Cache)
+						span Filtered: {{ filteredCount }} / Total: {{ totalCount }}
+					KDatatable(
+						:dataProvider="clientSideDataProvider"
+						:visibleFields="visibleFields"
+						:rowActions="rowActions"
+						:bulkActions="bulkActions"
+					)
+			template(#code)
+				CodeBlock
+					pre.
+						const provider = new CAPIFlatClientDataProvider({
+						  pageSize: 10,
+						  cacheStrategy: ECacheStrategy.Session
+						})
+						provider.setAPIUrl('/api/exampleDataList')
+
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email']"
+						  :rowActions="rowActions"
+						  :bulkActions="bulkActions"
+						)
+
+		ShowcaseViewer(title="Datatable with server side data provider without bulkActions nor rowActions")
+			template(#showcase)
+				KGrid(direction="column")
+					KGrid(align="center")
+						KButton(@click="serverSideDataProvider.refresh(true)") Hard Refresh (Bust Cache)
+						KButton(@click="serverSideDataProvider.refresh()") Soft Refresh
+					KDatatable(
+						:dataProvider="serverSideDataProvider"
+						:visibleFields="visibleFields"
+					)
+			template(#code)
+				CodeBlock
+					pre.
+						const provider = new CAPIFlatServerDataProvider({
+						  pageSize: 10,
+						  cacheStrategy: ECacheStrategy.IndexedDB
+						})
+						provider.setAPIUrl('/api/exampleDataList')
+
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email']"
+						)
+
+		ShowcaseViewer(title="Datatable with Custom Cell Slots")
+			template(#showcase)
+				p.description You can customize individual cells using named slots: #[code #cell-fieldName]
+				KDatatable(
+					:dataProvider="clientSideDataProvider"
+					:visibleFields="visibleFields"
+				)
+					template(#cell-id="{ value }")
+						span.id-cell \#{{ value }}
+					template(#cell-name="{ value }")
+						.name-cell
+							KIcon(iconname="user" :width="16" :height="16")
+							strong {{ value }}
+					template(#cell-email="{ value, row }")
+						a.email-link(:href="`mailto:${value}`") {{ value }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email']"
+						)
+						  template(#cell-id="{ value }")
+						    span.id-cell \#{{ value }}
+
+						  template(#cell-name="{ value }")
+						    .name-cell
+						      KIcon(iconname="user" :width="16" :height="16")
+						      strong {{ value }}
+
+						  template(#cell-email="{ value, row }")
+						    a.email-link(:href="`mailto:${value}`") {{ value }}
+
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KDatatable component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td dataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
+							td -
+							td Required. The data provider instance to fetch tabulated data
+						tr
+							td visibleFields
+							td Array&lt;string&gt; | null
+							td null
+							td Array of field keys to display as columns (e.g. ['id', 'name'])
+						tr
+							td columnHeaders
+							td Record&lt;string, string&gt;
+							td {}
+							td Maps field keys to human-readable labels for the header row
+						tr
+							td columnWidths
+							td Record&lt;string, string&gt;
+							td {}
+							td Maps field keys to CSS widths (e.g. { name: '200px' })
+						tr
+							td rowActions
+							td 
+								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
+							td []
+							td Array of action definitions { label, action(row) } for each row
+						tr
+							td bulkActions
+							td 
+								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
+							td []
+							td Array of bulk action definitions { label, action(selectedRows, selectAll) }
+						tr
+							td emptyStateText
+							td string
+							td 'no result'
+							td Text to display when dataset is empty
+						tr
+							td emptyFilterStateText
+							td string
+							td 'no result found for filter'
+							td Text to display when filtered dataset is empty
+			KPanel
+				template(#header) Slots
+				p.api-description Customize the look and feel of headers and cells.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td cell-[fieldName]
+							td Custom render slot for a specific column field (Props: row, field, value)
+						tr
+							td header-[fieldName]
+							td Custom render slot for a specific column header (Props: field)
+			KPanel
+				template(#header) Events
+				p.api-description Listen to component state changes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td @update:selectedRows
+							td Triggered when the selection of rows changes (Array&lt;any&gt;)
+						tr
+							td @update:selectAll
+							td Triggered when the "Select All" state changes (boolean)
+</template>
+
+<script lang="ts" setup>
+	import { CAPIFlatClientDataProvider } from '@katlux/providers'
+	import { CAPIFlatServerDataProvider } from '@katlux/providers'
+	import type {
+		TDataRow,
+		IDataFilter,
+		IDataSort,
+		IKDatatableAction,
+	} from '@katlux/providers'
+	import {EDataFilterOperator} from '@katlux/providers'
+	import { ECacheStrategy } from '@katlux/providers'
+
+	const name = ref('')
+	const email = ref('')
+	const selectedItem = ref()
+
+	const visibleFields = ref(['id', 'name', 'email'])
+
+	const rowActions: IKDatatableAction[] = [
+		{
+			label: 'Edit',
+			icon: 'edit',
+			type: 'primary',
+			iconOnly: true,
+			action: (selectedRow: TDataRow) => {
+				console.log('edit', selectedRow)
+			},
+		},
+		{
+			label: 'Delete',
+			icon: 'trash',
+			type: 'danger',
+			iconOnly: true,
+			visible: (row: TDataRow) => row.id % 2 === 0, // Example: Only show for even IDs
+			action: (selectedRow: TDataRow) => {
+				console.log('delete', selectedRow)
+			},
+		},
+	]
+
+	const bulkActions: IKDatatableAction[] = [
+		{
+			label: 'Delete Selected',
+			icon: 'trash',
+			type: 'danger',
+			iconOnly: true,
+			visible: (rows: TDataRow[]) => rows.every(r => r.id % 2 === 0), // Example: Only if all selected are even
+			action: (selectedRows: TDataRow[], selectAll: boolean) => {
+				console.log('delete', selectedRows, selectAll)
+			},
+		},
+		{
+			label: 'Edit Selected',
+			icon: 'edit',
+			type: 'primary',
+			iconOnly: true,
+			action: (selectedRows: TDataRow[], selectAll: boolean) => {
+				console.log('edit', selectedRows, selectAll)
+			},
+		},
+		{
+			label: 'More Actions',
+			icon: 'more-vertical',
+			type: 'default',
+			iconOnly: true,
+			action: (selectedRows: TDataRow[], selectAll: boolean) => {
+				console.log('more', selectedRows, selectAll)
+			},
+		},
+	]
+	const sortList: IDataSort[] = [
+		{
+			field: 'name',
+			direction: 'asc',
+		},
+		{
+			field: 'id',
+			direction: 'asc',
+		},
+	]
+
+	const filteredCount = computed(
+		() => clientSideDataProvider.filteredData.value.length
+	)
+	const totalCount = computed(
+		() => clientSideDataProvider.allData.value.length
+	)
+
+	watch(
+		() => [name.value, email.value, selectedItem.value],
+		([nameValue, emailValue, selectedValue]) => {
+			const filters: IDataFilter[] = []
+
+			const nameText = String(nameValue || '')
+				.trim()
+				.toLowerCase()
+			const emailText = String(emailValue || '')
+				.trim()
+				.toLowerCase()
+
+			if (nameText) {
+				filters.push({
+					operator: EDataFilterOperator.In,
+					field: { name: nameText },
+					active: true,
+				})
+			}
+
+			if (emailText) {
+				filters.push({
+					operator: EDataFilterOperator.In,
+					field: { email: emailText },
+					active: true,
+				})
+			}
+
+			if (selectedValue) {
+				if (Array.isArray(selectedValue) && selectedValue.length > 0) {
+					const orFilters: IDataFilter[] = selectedValue
+						.filter((it) => it && it.email)
+						.map((it) => ({
+							operator: EDataFilterOperator.Equal,
+							field: { email: it.email },
+							active: true,
+						}))
+					if (orFilters.length > 0) {
+						filters.push({
+							operator: EDataFilterOperator.Or,
+							field: orFilters,
+							active: true,
+						})
+					}
+				} else if (
+					(selectedValue as { email?: string } | null)?.email
+				) {
+					filters.push({
+						operator: EDataFilterOperator.Equal,
+						field: {
+							email: (selectedValue as { email: string }).email,
+						},
+						active: true,
+					})
+				}
+			}
+
+			const filter: IDataFilter = {
+				operator: EDataFilterOperator.And,
+				field: filters,
+				active: filters.length > 0,
+			}
+			clientSideDataProvider.setFilter(filter)
+			serverSideDataProvider.setFilter(filter)
+		}
+	)
+	const clientSideDataProvider = new CAPIFlatClientDataProvider({
+		sortList: sortList,
+		SSR: true,
+		cacheStrategy: ECacheStrategy.Session,
+		cacheLifetime: 60 * 60 * 1000,
+		urlPageParam: 'page2',
+	})
+	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
+	const comboboxDataProvider = new CAPIFlatServerDataProvider({
+		SSR: true,
+		pageSize: 10,
+		sortList: sortList,
+		cacheStrategy: ECacheStrategy.IndexedDB,
+		cacheLifetime: 60 * 60 * 1000,
+		deduplicate: true
+	})
+	comboboxDataProvider.setAPIUrl('/api/exampleDataList')
+
+	const serverSideDataProvider = new CAPIFlatServerDataProvider({
+		sortList: sortList,
+		SSR: true,
+		cacheStrategy: ECacheStrategy.IndexedDB,
+		cacheLifetime: 60 * 60 * 1000,
+		deduplicate: false,
+		pageSize: 10,
+		urlPageParam: 'page',
+	})
+	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
+	void visibleFields.value
+	void filteredCount.value
+	void totalCount.value
+	void selectedItem.value
+	void comboboxDataProvider
+</script>
+
+<style lang="scss" scoped>
+	.combobox-filter {
+		width: 500px;
+	}
+	.description {
+		margin-bottom: 12px;
+		color: var(--font-color-secondary);
+		code {
+			background: var(--neutral-200);
+			color: var(--font-color-primary);
+			padding: 2px 6px;
+			border-radius: 4px;
+			font-family: monospace;
+		}
+	}
+	.id-cell {
+		color: var(--font-color-secondary);
+		font-family: monospace;
+		background: var(--neutral-200);
+		padding: 2px 8px;
+		border-radius: 4px;
+	}
+	.name-cell {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.email-link {
+		color: #007bff;
+		text-decoration: none;
+		&:hover {
+			text-decoration: underline;
+		}
+	}
+</style>

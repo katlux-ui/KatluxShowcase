@@ -1,0 +1,59 @@
+import { type IDataResult, CSessionCache } from '@katlux/providers'
+import { generateETag } from '~/server/utils/hash'
+
+const GROUPS = ['Group A', 'Group B', 'Group C']
+
+function generateScatter(count: number) {
+	const rows: any[] = []
+	for (let i = 1; i <= count; i++) {
+		const group = GROUPS[(i - 1) % GROUPS.length]
+		rows.push({
+			id: i,
+			group,
+			x: Math.round(Math.random() * 500),
+			y: Math.round(Math.random() * 500),
+			size: Math.round(5 + Math.random() * 45)
+		})
+	}
+	return rows
+}
+
+const SMALL_DATA = generateScatter(30)
+const LARGE_DATA = generateScatter(500)
+
+export default defineEventHandler(async (event) => {
+	const query = getQuery(event)
+	const size = query.size === 'large' ? 'large' : 'small'
+	const cacheKey = `/api/charts/scatter?size=${size}`
+	let resultData: IDataResult | null = null
+
+	try {
+		const cacheProvider = CSessionCache.getInstance()
+		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
+	} catch (e) {}
+
+	if (!resultData) {
+		const allData = size === 'large' ? LARGE_DATA : SMALL_DATA
+		const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string) : undefined
+		const pageSize = query.pageSize ? parseInt(query.pageSize as string) : undefined
+
+		if (pageNumber !== undefined && pageSize !== undefined) {
+			const start = (pageNumber - 1) * pageSize
+			resultData = { rows: allData.slice(start, start + pageSize), rowCount: allData.length }
+		} else {
+			resultData = { rows: allData, rowCount: allData.length }
+		}
+		try {
+			const cacheProvider = CSessionCache.getInstance()
+			if (cacheProvider) await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		} catch (e) {}
+	}
+
+	const etag = generateETag(resultData)
+	setResponseHeader(event, 'ETag', etag)
+	setResponseHeader(event, 'Cache-Control', 'no-cache')
+	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
+	if (ifNoneMatch === etag) { setResponseStatus(event, 304); return '' }
+
+	return resultData
+})

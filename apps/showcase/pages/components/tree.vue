@@ -1,0 +1,208 @@
+<template lang="pug">
+h1 Tree
+p.api-description Use the KTree component to display hierarchical data in a collapsible tree structure.
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer(title="Client-side Tree (CTreeClientDataProvider)")
+			template(#showcase)
+				p.description Simple collapsible tree with client-side data.
+				KTree(
+					:dataProvider="_cTreeClientProvider"
+					labelField="name"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setData([...data])
+						KTree(:dataProvider="treeProvider" labelField="name")
+
+		ShowcaseViewer(title="Server-side Tree (CAPITreeServerDataProvider)")
+			template(#showcase)
+				p.description Tree that fetches children on expand from server.
+				KTree(
+					:dataProvider="_apiTreeServerProvider"
+					labelField="name"
+				)
+					template(#item="{ node, data }")
+						.custom-node
+							KIcon(v-if="data.type === 'folder'" iconname="folder" width="16" height="16")
+							KIcon(v-else-if="data.type === 'file'" iconname="file" width="16" height="16")
+							span.node-text {{ data.name }} 
+							small.node-id (ID: {{ node.id }})
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CAPITreeServerDataProvider({ idKey: 'id', parentKey: 'parentId' })
+						treeProvider.setAPIUrl('/api/treeDataList')
+						KTree(:dataProvider="treeProvider" labelField="name")
+
+		ShowcaseViewer(title="Selectable Tree (Selectable Mode)")
+			template(#showcase)
+				p.description Tree with selection enabled (checkboxes).
+				KTree(
+					:dataProvider="_cTreeClientProvider"
+					labelField="name"
+					:selectable="true"
+					:isNodeSelected="isNodeSelected"
+					@select="toggleSelection"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						KTree(
+						  :dataProvider="treeProvider"
+						  :selectable="true"
+						  :isNodeSelected="isNodeSelected"
+						  @select="toggleSelection"
+						)
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Attributes
+				p.api-description Configure the KTree component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td dataProvider
+							td 
+								NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
+							td -
+							td Required. The provider that supplies the hierarchical data
+						tr
+							td labelField
+							td string
+							td 'name'
+							td The data object property to display as the node label
+						tr
+							td iconField
+							td string
+							td 'icon'
+							td The data object property to use for displaying icons
+						tr
+							td disabled
+							td boolean
+							td false
+							td Disables tree interactions
+						tr
+							td selectable
+							td boolean
+							td false
+							td Enables node selection (checkboxes)
+						tr
+							td multiSelect
+							td boolean
+							td false
+							td Controls if multiple nodes can be selected
+						tr
+							td searchtext
+							td string
+							td ''
+							td Text to filter/search nodes
+						tr
+							td isNodeSelected
+							td (node: any) => boolean
+							td () => false
+							td Custom predicate to determine if a node should appear selected
+			KPanel
+				template(#header) Slots
+				p.api-description Customize the content of tree nodes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td item
+							td Custom render slot for nodes (Props: node, data)
+						tr
+							td default
+							td Fallback slot for node content (Props: node, data)
+			KPanel
+				template(#header) Events
+				p.api-description Listen to node interactions.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td @select
+							td Fired when a node or its checkbox is clicked (Payload: row)
+</template>
+
+<script lang="ts" setup>
+import { CTreeClientDataProvider } from '@katlux/providers'
+import { CAPITreeServerDataProvider } from '@katlux/providers'
+import { ECacheStrategy } from '@katlux/providers'
+import { ref } from 'vue'
+
+const _staticTreeData = [
+	{ id: 1, parentId: null, name: 'Root Folder', type: 'folder' },
+	{ id: 2, parentId: 1, name: 'Documents', type: 'folder' },
+	{ id: 3, parentId: 2, name: 'Report.pdf', type: 'file' },
+	{ id: 4, parentId: 1, name: 'Images', type: 'folder' },
+	{ id: 5, parentId: 4, name: 'Logo.png', type: 'file' },
+	{ id: 6, parentId: null, name: 'Secondary Root', type: 'folder' },
+	{ id: 7, parentId: 6, name: 'Notes.txt', type: 'file' },
+]
+
+const _cTreeClientProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+})
+_cTreeClientProvider.setData(_staticTreeData)
+
+const _apiTreeServerProvider = new CAPITreeServerDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	paginateBy: 'root',
+	pageSize: 20
+})
+_apiTreeServerProvider.setAPIUrl('/api/treeDataList')
+
+const selectedIds = ref<Set<number>>(new Set())
+
+function isNodeSelected(node: any) {
+	return selectedIds.value.has(node.id)
+}
+
+function toggleSelection(node: any) {
+	if (selectedIds.value.has(node.id)) {
+		selectedIds.value.delete(node.id)
+	} else {
+		selectedIds.value.add(node.id)
+	}
+}
+</script>
+
+<style lang="scss" scoped>
+.custom-node {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	
+	.node-text {
+		font-weight: 500;
+	}
+	
+	.node-id {
+		color: #888;
+		margin-left: 4px;
+	}
+}
+.description {
+	color: #666;
+	font-size: 14px;
+	margin-bottom: 12px;
+}
+</style>

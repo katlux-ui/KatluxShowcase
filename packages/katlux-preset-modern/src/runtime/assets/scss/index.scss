@@ -1,0 +1,10 @@
+@use "css-variables";
+// Documentation styles are globally included via default template for now
+// but using common theme variables
+.k-input-label {
+	font-size: var(--font-size-xs);
+	color: var(--font-color-secondary);
+	margin-bottom: calc(var(--gap-sm) / 2);
+	display: block;
+	font-weight: 500;
+}

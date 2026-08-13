@@ -1,0 +1,62 @@
+import { type IDataResult, CSessionCache } from '@katlux/providers'
+import { generateETag } from '~/server/utils/hash'
+
+function generateTimeseries(count: number) {
+	const rows: any[] = []
+	const now = new Date('2026-01-01T00:00:00Z')
+	let valA = 100
+	let valB = 50
+
+	for (let i = 1; i <= count; i++) {
+		const d = new Date(now.getTime() + (i - 1) * 3600 * 1000)
+		valA += Math.round((Math.random() - 0.48) * 10)
+		valB += Math.round((Math.random() - 0.48) * 8)
+		rows.push({
+			id: i,
+			timestamp: d.toISOString(),
+			valueA: valA,
+			valueB: valB
+		})
+	}
+	return rows
+}
+
+const SMALL_DATA = generateTimeseries(24)     // 24 hours
+const LARGE_DATA = generateTimeseries(1000)   // 1000 hours
+
+export default defineEventHandler(async (event) => {
+	const query = getQuery(event)
+	const size = query.size === 'large' ? 'large' : 'small'
+	const cacheKey = `/api/charts/timeseries?size=${size}`
+	let resultData: IDataResult | null = null
+
+	try {
+		const cacheProvider = CSessionCache.getInstance()
+		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
+	} catch (e) {}
+
+	if (!resultData) {
+		const allData = size === 'large' ? LARGE_DATA : SMALL_DATA
+		const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string) : undefined
+		const pageSize = query.pageSize ? parseInt(query.pageSize as string) : undefined
+
+		if (pageNumber !== undefined && pageSize !== undefined) {
+			const start = (pageNumber - 1) * pageSize
+			resultData = { rows: allData.slice(start, start + pageSize), rowCount: allData.length }
+		} else {
+			resultData = { rows: allData, rowCount: allData.length }
+		}
+		try {
+			const cacheProvider = CSessionCache.getInstance()
+			if (cacheProvider) await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		} catch (e) {}
+	}
+
+	const etag = generateETag(resultData)
+	setResponseHeader(event, 'ETag', etag)
+	setResponseHeader(event, 'Cache-Control', 'no-cache')
+	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
+	if (ifNoneMatch === etag) { setResponseStatus(event, 304); return '' }
+
+	return resultData
+})

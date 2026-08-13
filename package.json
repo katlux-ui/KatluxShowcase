@@ -1,0 +1,26 @@
+{
+	"name": "KatluxShowcase",
+	"private": true,
+	"license": "Apache-2.0",
+	"type": "module",
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
+	"scripts": {
+		"dev": "npm run dev:packages && npm run dev --workspace=@katlux/showcase",
+		"dev:packages": "npm run dev -w @katlux/toolkit && npm run dev -w @katlux/providers && npm run dev -w @katlux/preset-modern && npm run dev -w @katlux/preset-dark && npm run dev -w @katlux/block-ecommerce && npm run dev -w @katlux/block-charts",
+		"build": "npm run build:packages && npm run build:showcase",
+		"build:showcase": "npm run build --workspace=@katlux/showcase",
+		"build:packages": "npm run build -w @katlux/toolkit && npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/preset-dark && npm run build -w @katlux/block-ecommerce && npm run build -w @katlux/block-charts",
+		"generate": "npm run generate --workspace=@katlux/showcase",
+		"preview": "npm run preview --workspace=@katlux/showcase",
+		"publish-beta": "npm run build:packages && npm publish -w @katlux/toolkit -w @katlux/providers -w @katlux/preset-modern -w @katlux/preset-dark -w @katlux/block-ecommerce -w @katlux/block-charts --tag beta"
+	},
+	"devDependencies": {
+		"@nuxt/module-builder": "^1.0.2",
+		"sass": "^1.80.0",
+		"unbuild": "^3.3.1",
+		"vue-tsc": "^3.2.5"
+	}
+}

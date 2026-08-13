@@ -1,0 +1,113 @@
+<template lang="pug">
+.KTab
+	KPanel
+		template(#header)
+			.k-tabs-nav
+				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(-1)" size="small") &lt;
+				.k-tabs-scroll-area(ref="scrollArea")
+					KGrid(direction="row" wrap="nowrap")
+						KButton.k-tab-btn(
+							v-for="(item, index) of items"
+							:key="index"
+							@click="toggleItem(index)"
+							size="small"
+							:disabled="isOpen(index)"
+						) {{item.title}}
+				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(1)" size="small") &gt;
+		slot
+</template>
+
+<script lang="ts" setup>
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+
+const props = defineProps<{
+	items: any[]
+	toggleItem: (index: number) => void
+	isOpen: (index: number) => boolean
+}>()
+
+const scrollArea = ref<HTMLElement | null>(null)
+const hasOverflow = ref(false)
+let resizeObserver: ResizeObserver | null = null
+
+const checkOverflow = () => {
+	if (!scrollArea.value) return
+	const el = scrollArea.value
+	// Compare the inner KGrid's natural width vs the scroll area's offset width.
+	// Using offsetWidth (not clientWidth) avoids being affected by the scroll area itself.
+	const inner = el.firstElementChild as HTMLElement | null
+	if (inner) {
+		hasOverflow.value = inner.scrollWidth > el.offsetWidth + 1
+	}
+}
+
+onMounted(() => {
+	nextTick(() => checkOverflow())
+	resizeObserver = new ResizeObserver(() => checkOverflow())
+	if (scrollArea.value) {
+		// Only observe the scroll area container — NOT the inner KGrid.
+		// Observing the inner KGrid would cause a feedback loop when nav buttons
+		// appear/disappear, since that changes the scroll area's clientWidth,
+		// which triggers another resize event, which flips hasOverflow again.
+		resizeObserver.observe(scrollArea.value)
+	}
+})
+
+onUnmounted(() => {
+	resizeObserver?.disconnect()
+})
+
+watch(() => props.items.length, async () => {
+	await nextTick()
+	checkOverflow()
+})
+
+const scroll = (direction: number) => {
+	scrollArea.value?.scrollBy({ left: 200 * direction, behavior: 'smooth' })
+}
+</script>
+
+<style lang="scss" scoped>
+.KTab {
+	max-width: 100%;
+	min-width: 0;
+}
+
+:deep(.KPanel--header) {
+	overflow: hidden;
+	min-width: 0;
+}
+
+.k-tabs-nav {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.k-tabs-scroll-area {
+	flex: 1 1 0px;
+	overflow-x: auto;
+	min-width: 0;
+	max-width: 100%;
+	scroll-snap-type: x mandatory;
+	scroll-behavior: smooth;
+
+	/* Hide scrollbar */
+	-ms-overflow-style: none;
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.k-tab-btn {
+	scroll-snap-align: center;
+	flex-shrink: 0;
+}
+
+.k-tabs-nav-btn {
+	flex-shrink: 0;
+	margin: 0 8px;
+}
+</style>

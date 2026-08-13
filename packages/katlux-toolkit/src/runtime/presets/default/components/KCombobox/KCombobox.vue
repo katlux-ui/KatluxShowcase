@@ -1,0 +1,147 @@
+<template lang="pug">
+.KCombobox-wrapper
+	label.k-input-label(v-if="label") {{ label }}
+	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
+		KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
+			KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
+				.KCombobox__selected-content-item(
+					v-if="getSelectedContent().length>0"
+					v-for="(item, index) in getSelectedContent()"
+					:key="item.value || item.id || index"
+				) {{ item[labelField] }}
+				.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
+			KIcon(iconname="chevron" width="20" height="20").chevron
+		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo").KCombobox__options
+			template(v-if="slots.default")
+				slot(name="default")
+			KComboboxList(
+				v-else
+				:searchbox="searchbox"
+				:searchPlaceholder="searchPlaceholder"
+				v-model:searchtext="searchtextModel"
+				:loading="loading"
+				:filteredOptions="filteredOptions"
+				:labelField="labelField"
+				:selectItem="selectItem"
+				:isSelected="isSelected"
+			)
+	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
+</template>
+
+<script lang="ts" setup>
+import { computed, ref, useSlots } from 'vue'
+const activatorRef = ref<HTMLElement | null>(null)
+const slots = useSlots()
+import KComboboxList from './KComboboxList.vue'
+import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
+
+const props = defineProps<{
+	label?: string
+	disabled: boolean
+	isOptionsOpen: boolean
+	labelField: string
+	placeholder: string
+	searchbox: boolean
+	searchPlaceholder: string
+	searchtext: string
+	filteredOptions: any[]
+	getSelectedContent: () => any[]
+	toggleDropdown: () => void
+	closeDropdown: () => void
+	selectItem: (option: ComboboxItem) => void
+	isSelected: (option: ComboboxItem) => boolean
+	loading: boolean
+	teleportTo?: string
+	fullWidth: boolean
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
+}>()
+
+const emit = defineEmits<{
+	(e: 'update:searchtext', value: string): void
+	(e: 'update:isOptionsOpen', value: boolean): void
+}>()
+
+const searchtextModel = computed({
+	get: () => props.searchtext,
+	set: (value) => emit('update:searchtext', value)
+})
+
+const isOptionsOpenModel = computed({
+	get: () => props.isOptionsOpen,
+	set: (value) => emit('update:isOptionsOpen', value)
+})
+</script>
+
+<style lang="scss" scoped>
+.KCombobox-wrapper {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
+.KCombobox {
+	box-sizing: border-box;
+	border: var(--input-border);
+	border-radius: var(--input-border-radius);
+	padding: 0px var(--component-gap);
+
+	background-color: var(--input-bg);
+	height: var(--input-height);
+	position: relative;
+	transition: all var(--transition-fast, 0.2s ease);
+
+	&:focus-within, &.open {
+		border-color: var(--input-focus-border-color);
+		box-shadow: var(--input-focus-shadow);
+	}
+
+	&:hover:not(.open) {
+		border-color: var(--input-hover-border-color);
+	}
+	
+	&__selected-content-container {
+		cursor: pointer;
+
+		box-sizing: border-box;
+		height: 100%;
+	}
+	.chevron {
+		transform: rotate(90deg);
+		transition: transform 0.3s ease-in-out;
+		flex-shrink: 0;
+		min-width: 20px;
+	}
+	&.open {
+		.chevron {
+			transform: rotate(270deg);
+		}
+	}
+	&.disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	&__selected-content {
+		height: 100%;
+		max-width: calc(100% - 40px);
+		text-overflow: ellipsis;
+		overflow: hidden;
+		white-space: nowrap;
+		gap: var(--component-gap);
+		&-item {
+			padding: calc(var(--component-gap) / 2);
+			border: var(--input-border);
+			border-radius: var(--input-border-radius);
+			background-color: var(--input-button-bg);
+			&:hover {
+				background-color: var(--input-button-hover-bg);
+			}
+		}
+	}
+	&__selected-content-placeholder {
+		color: var(--font-color-secondary);
+		opacity: 0.8;
+	}
+}
+</style>

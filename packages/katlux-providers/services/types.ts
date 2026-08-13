@@ -1,0 +1,181 @@
+import type { Ref } from 'vue'
+
+// ============================================================================
+// Filter Operator Enum (source of truth - toolkit imports this from providers)
+// ============================================================================
+
+export enum EDataFilterOperator {
+	Equal = "==",
+	NotEqual = "!=",
+	GreaterThan = ">",
+	LessThan = "<",
+	GreaterThanOrEqual = ">=",
+	LessThanOrEqual = "<=",
+	In = "in",
+	NotIn = "nin",
+	And = "and",
+	Or = "or",
+	Nand = "nand",
+	Nor = "nor"
+}
+
+// ============================================================================
+// Cache-related Types
+// ============================================================================
+
+export enum ECacheStrategy {
+	Application = 'Application',
+	Session = 'Session',
+	Memory = 'Memory',
+	LocalStorage = 'LocalStorage',
+	IndexedDB = 'IndexedDB',
+	Cookie = 'Cookie'
+}
+
+export interface ICacheEntry<T> {
+	data: T
+	timestamp: number
+	lifetime: number
+}
+
+// ============================================================================
+// Request Provider Types
+// ============================================================================
+
+export interface IRequestOptions {
+	method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
+	body?: any
+	headers?: Record<string, string>
+	cacheStrategy?: ECacheStrategy
+	lifetime?: number // milliseconds
+	key?: string // Unique key for caching, required if cacheStrategy is used
+	cacheKey?: string // context/namespace key for shared cache storage
+	query?: Record<string, any>
+	deduplicate?: boolean
+	nuxtApp?: any
+	disableCache?: boolean
+}
+
+// ============================================================================
+// Data Provider Types
+// ============================================================================
+
+export interface IKDatatableAction {
+	action: Function
+	label: string
+	icon?: string
+	iconOnly?: boolean
+	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
+	visible?: Function
+}
+
+// DataRow is a map for a data row
+export type TDataRow = { [key: string]: any }
+
+
+// DataFilter interface for filtering data
+export interface IDataFilter {
+	operator: EDataFilterOperator
+	field: TDataRow | IDataFilter[]
+	active: Boolean
+}
+
+// DataSort interface for sorting data
+export interface IDataSort {
+	field: string
+	direction: 'asc' | 'desc'
+}
+
+// DataResult interface for the result
+export interface IDataResult {
+	rowCount: number
+	rows: TDataRow[]
+}
+
+// Function type for getting a page of data
+export type TPageDataHandler = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[], options?: { disableCache?: boolean }) => IDataResult | Promise<IDataResult>;
+
+export interface IDataProviderOptions {
+	filter?: IDataFilter
+	sortList?: IDataSort[]
+	pageSize?: number
+	currentPage?: number
+	SSR?: boolean
+	cacheStrategy?: ECacheStrategy
+	cacheLifetime?: number
+	deduplicate?: boolean
+	nuxtApp?: any
+	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
+	refreshOnMutation?: boolean
+}
+
+// ============================================================================
+// Tree Data Provider Types
+// ============================================================================
+
+export interface ITreeNode {
+	data: TDataRow
+	id: string | number
+	parentId: string | number | null
+	depth: number
+	hasChildren: boolean
+	isExpanded: boolean
+}
+
+// Internal node without expansion state (static structure)
+export interface ITreeNodeStatic {
+	data: TDataRow
+	id: string | number
+	parentId: string | number | null
+	depth: number
+	hasChildren: boolean
+}
+
+export type TreePaginationMode = 'all' | 'root'
+
+export interface ITreeDataProviderOptions extends IDataProviderOptions {
+	parentKey?: string
+	idKey?: string
+	expandedByDefault?: boolean
+	paginateBy?: TreePaginationMode
+}
+
+/**
+ * Tree-specific page data handler that includes tree parameters
+ * Server handles tree building, visibility, and pagination
+ */
+export type TTreePageDataHandler = (
+	currentPage: number,
+	pageSize: number,
+	filter: IDataFilter,
+	sortList: IDataSort[],
+	treeParams: {
+		expandedNodes: (string | number)[],
+		parentKey: string,
+		idKey: string,
+		paginateBy: TreePaginationMode,
+		expandedByDefault: boolean
+	},
+	options?: { disableCache?: boolean }
+) => IDataResult | Promise<IDataResult>;
+
+// ============================================================================
+// Product Types
+// ============================================================================
+
+export interface KProductItemData {
+	id: string | number
+	title: string
+	image?: string
+	price?: number
+	currency?: string
+	description?: string
+	[key: string]: any
+}
+
+export interface KProductRowAction {
+	label: string
+	icon?: string
+	action: (item: KProductItemData) => void
+	color?: 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark' | 'default'
+}

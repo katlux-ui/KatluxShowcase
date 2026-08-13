@@ -1,0 +1,76 @@
+import { computed, defineAsyncComponent, type Component } from 'vue'
+import { useAppConfig } from '#app'
+
+/**
+ * Registry mapping preset names to their respective module loaders (via import.meta.glob).
+ * Preset modules must inject their components here via a Nuxt Plugin.
+ */
+export const presetLoadersRegistry = new Map<string, Record<string, () => Promise<any>>>()
+
+/**
+ * API for Nuxt modules to dynamically map their generated components
+ */
+export function registerPresetComponents(presetName: string, loaders: Record<string, () => Promise<any>>) {
+	presetLoadersRegistry.set(presetName, loaders)
+}
+
+/**
+ * Composable for dynamically loading preset components across a cascade of active presets
+ * 
+ * @param componentBaseName - Base name of the component (e.g., 'KButton')
+ * @param defaultComponent - The default preset component to fall back to
+ * @returns The resolved Async Component
+ */
+export function usePresetComponent(
+	componentBaseName: string,
+	defaultComponent: Component
+) {
+	const appConfig = useAppConfig()
+
+	const presetStack = computed(() => {
+		const raw = appConfig.katluxToolkit?.activePreset
+		const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
+		return [...list.filter((p: string) => p && p !== 'default'), 'default']
+	})
+
+	return computed(() => {
+		let loader: (() => Promise<any>) | undefined
+
+		for (const presetName of presetStack.value) {
+			if (presetName === 'default') break
+
+			const externalLoaders = presetLoadersRegistry.get(presetName)
+			if (externalLoaders) {
+				const key = `./components/${componentBaseName}/${componentBaseName}.vue`
+				loader = externalLoaders[key]
+			}
+
+			if (!loader) {
+				const internalLoaders = import.meta.glob([
+					'../presets/**/*.vue',
+					'../../runtime/presets/**/*.vue'
+				])
+				const internalKey = `../presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
+				loader = internalLoaders[internalKey] as (() => Promise<any>)
+
+				if (!loader) {
+					const altKey = `../../runtime/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
+					loader = internalLoaders[altKey] as (() => Promise<any>)
+				}
+			}
+
+			if (loader) {
+				break
+			}
+		}
+
+		if (!loader) {
+			return defaultComponent
+		}
+
+		return defineAsyncComponent({
+			loader: loader,
+			errorComponent: defaultComponent as any
+		})
+	})
+}

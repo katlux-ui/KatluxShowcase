@@ -1,0 +1,320 @@
+// Default Template - CSS Custom Properties
+// These are the base styles that apply when no specific template is selected
+// or when data-template="default" is set
+
+:root,
+[data-preset~="default"] {
+	// Primary Colors
+	--primary-100: #e0f2f7;
+	--primary-300: #a7d9ed;
+	--primary-500: #2196f3;
+	--primary-700: #1976d2;
+	--primary-900: #0d47a1;
+
+	// Accent Colors
+	--accent-100: #e8f5e9;
+	--accent-300: #c8e6c9;
+	--accent-500: #4caf50;
+	--accent-700: #388e3c;
+	--accent-900: #1b5e20;
+
+	// Neutral Colors
+	--neutral-50: #fafafa;
+	--neutral-100: #f5f5f5;
+	--neutral-200: #eeeeee;
+	--neutral-300: #e0e0e0;
+	--neutral-400: #bdbdbd;
+	--neutral-500: #9e9e9e;
+	--neutral-600: #757575;
+	--neutral-700: #616161;
+	--neutral-800: #424242;
+	--neutral-900: #212121;
+
+	// New Color Palettes
+	--yellow-100: #fef9c3;
+	--yellow-300: #fde047;
+	--yellow-500: #eab308;
+	--yellow-700: #a16207;
+	--yellow-900: #713f12;
+
+	--red-100: #fee2e2;
+	--red-300: #fca5a5;
+	--red-500: #ef4444;
+	--red-700: #b91c1c;
+	--red-900: #7f1d1d;
+
+	--blue-100: #dbeafe;
+	--blue-300: #93c5fd;
+	--blue-500: #3b82f6;
+	--blue-700: #1d4ed8;
+	--blue-900: #1e3a8a;
+
+	--pink-100: #fce7f3;
+	--pink-300: #f9a8d4;
+	--pink-500: #ec4899;
+	--pink-700: #be185d;
+	--pink-900: #831843;
+
+	--cyan-100: #cffafe;
+	--cyan-300: #67e8f9;
+	--cyan-500: #06b6d4;
+	--cyan-700: #0e7490;
+	--cyan-900: #164e63;
+
+	--green-100: #dcfce7;
+	--green-300: #86efac;
+	--green-500: #22c55e;
+	--green-700: #15803d;
+	--green-900: #14532d;
+
+	// Semantic Colors
+	--success-color: var(--accent-500);
+	--success-color-light: var(--accent-100);
+	--warning-color: var(--yellow-500);
+	--warning-color-light: var(--yellow-100);
+	--error-color: var(--red-500);
+	--error-color-light: var(--red-100);
+	--info-color: var(--cyan-500);
+	--info-color-light: var(--cyan-100);
+
+	// Font Colors
+	--font-color-primary: var(--neutral-800);
+	--font-color-secondary: var(--neutral-600);
+	--font-color-heading: var(--neutral-900);
+	--font-color-light: var(--neutral-50);
+
+	// Background Colors
+	--background-color: var(--neutral-50);
+	--background-color-light: var(--neutral-50);
+	--background-color-medium: var(--neutral-400);
+	--background-color-dark: var(--neutral-800);
+
+	// Border Colors
+	--border-color-light: var(--neutral-200);
+	--border-color-medium: var(--neutral-400);
+	--border-color-dark: var(--neutral-600);
+
+	// Spacing
+	--gap-sm: 10px;
+	--gap-md: 20px;
+	--gap-lg: 30px;
+	--gap-xl: 40px;
+
+	// Border Radius
+	--border-radius-sm: 4px;
+	--border-radius-md: 8px;
+	--border-radius-lg: 16px;
+	--border-radius-xl: 32px;
+	--border-radius-full: 9999px;
+
+	// Shadows
+	--shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+	--shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+	--shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+	--shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+	// Typography
+	--font-size-xs: 10px;
+	--font-size-sm: 12px;
+	--font-size-md: 14px;
+	--font-size-lg: 16px;
+	--font-size-xl: 18px;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+	--font-family: Roboto, sans-serif;
+
+	// Text Element Styles
+	--text-color: var(--font-color-primary);
+	--text-font-family: var(--font-family);
+	--text-font-size: var(--font-size-md);
+	--text-font-weight: var(--font-weight-normal);
+
+	// Header Styles
+	--header-color: var(--font-color-heading);
+	--header-font-family: var(--font-family);
+	--header-font-weight: var(--font-weight-bold);
+	--header-margin-top: 0;
+	--header-margin-bottom: 0.5em;
+	--h1-font-size: 2.5rem;
+	--h2-font-size: 2rem;
+	--h3-font-size: 1.75rem;
+	--h4-font-size: 1.5rem;
+	--h5-font-size: 1.25rem;
+	--h6-font-size: 1rem;
+
+	// Link Styles
+	--link-color: var(--primary-500);
+	--link-hover-color: var(--primary-700);
+	--link-font-weight: var(--font-weight-medium);
+	--link-text-decoration: none;
+	--link-hover-text-decoration: underline;
+
+	// Transitions
+	--transition-fast: 0.15s ease;
+	--transition-normal: 0.3s ease;
+	--transition-slow: 0.5s ease;
+	--transition-bounce: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+	// Button-specific
+	--button-border-radius: var(--border-radius-sm);
+	--button-font-size-sm: var(--font-size-sm);
+	--button-font-size-md: var(--font-size-md);
+	--button-font-size-lg: var(--font-size-lg);
+
+	// Button Colors - Default
+	--button-bg-default: var(--neutral-900);
+	--button-text-default: var(--font-color-light);
+	--button-hover-bg-default: var(--neutral-700);
+
+	// Button Colors - Primary
+	--button-bg-primary: var(--primary-500);
+	--button-text-primary: var(--font-color-light);
+	--button-hover-bg-primary: var(--primary-700);
+
+	// Button Colors - Success
+	--button-bg-success: var(--success-color);
+	--button-text-success: var(--font-color-light);
+	--button-hover-bg-success: var(--accent-700);
+
+	// Button Colors - Warning
+	--button-bg-warning: var(--warning-color);
+	--button-text-warning: var(--neutral-900);
+	--button-hover-bg-warning: var(--yellow-700);
+
+	// Button Colors - Danger/Error
+	--button-bg-danger: var(--error-color);
+	--button-text-danger: var(--font-color-light);
+	--button-hover-bg-danger: var(--red-700);
+
+	// Button Colors - Info
+	--button-bg-info: var(--info-color);
+	--button-text-info: var(--font-color-light);
+	--button-hover-bg-info: var(--cyan-700);
+
+	// Button Colors - Light
+	--button-bg-light: var(--neutral-50);
+	--button-text-light: var(--neutral-900);
+	--button-hover-bg-light: var(--neutral-200);
+
+	// Button Colors - Dark
+	--button-bg-dark: var(--neutral-900);
+	--button-text-dark: var(--font-color-light);
+	--button-hover-bg-dark: var(--neutral-700);
+
+	// Panel Colors - Default
+	--panel-bg-opacity: 1;
+	--panel-blur: 0px;
+	--panel-bg-default: var(--neutral-50);
+	--panel-header-bg-default: var(--neutral-100);
+	--panel-footer-bg-default: var(--neutral-100);
+
+	// Panel Colors - Primary
+	--panel-bg-primary: var(--blue-300);
+	--panel-header-bg-primary: var(--blue-500);
+	--panel-footer-bg-primary: var(--blue-100);
+
+	// Panel Colors - Success
+	--panel-bg-success: var(--green-300);
+	--panel-header-bg-success: var(--green-500);
+	--panel-footer-bg-success: var(--green-100);
+
+	// Panel Colors - Warning
+	--panel-bg-warning: var(--yellow-300);
+	--panel-header-bg-warning: var(--yellow-500);
+	--panel-footer-bg-warning: var(--yellow-100);
+
+	// Panel Colors - Danger/Error
+	--panel-bg-danger: var(--red-300);
+	--panel-header-bg-danger: var(--red-500);
+	--panel-footer-bg-danger: var(--red-100);
+
+	// Panel Colors - Info
+	--panel-bg-info: var(--cyan-300);
+	--panel-header-bg-info: var(--cyan-500);
+	--panel-footer-bg-info: var(--cyan-100);
+
+	// Input
+	--input-bg: var(--neutral-50);
+	--input-border-radius: var(--border-radius-sm);
+	--input-border-color: var(--border-color-medium);
+	--input-hover-border-color: var(--neutral-400);
+	--input-focus-border-color: var(--primary-500);
+	--input-focus-shadow: 0 0 0 3px rgba(33, 150, 243, 0.2);
+	--input-height: 40px;
+
+	// Table
+	--table-border-color: var(--neutral-300);
+	--table-header-bg: var(--neutral-200);
+	--table-header-color: var(--neutral-900);
+	--table-row-bg: var(--neutral-50);
+	--table-row-alt-bg: var(--neutral-100);
+	--table-row-hover-bg: var(--neutral-200);
+	--table-row-selected-bg: var(--primary-100);
+	--table-row-text-color: var(--font-color-primary);
+
+	// Checkbox
+	--checkbox-bg: var(--neutral-50);
+	--checkbox-checked-bg: var(--primary-500);
+	--checkbox-border-color: var(--border-color-medium);
+
+	// Missing Box Variables
+	--box-border-radius: var(--border-radius-md);
+	--box-border: 1px solid var(--border-color-medium);
+	--box-shadow: var(--shadow-md);
+	--box-padding: var(--gap-md);
+
+	// Missing Layout Variables
+	--grid-gap: var(--gap-md);
+	--component-gap: var(--gap-sm);
+	--layover: var(--neutral-600);
+	--modal-overlay-bg: rgba(0, 0, 0, 0.5);
+	--modal-backdrop-blur: 0px;
+
+	// Layout Variables
+	--layout-header-height: 60px;
+	--layout-header-bg: var(--background-color);
+	--layout-sidebar-width: 200px;
+	--layout-sidebar-bg: var(--background-color);
+	--layout-content-bg: var(--background-color-light);
+	--layout-margin: 0;
+	--layout-padding: 0;
+
+	// Missing Icon Variables
+	--icon-color-light: var(--neutral-200);
+	--icon-color-medium: var(--neutral-400);
+	--icon-color-dark: var(--neutral-600);
+
+	// Missing Input Variables
+	--input-border: 1px solid var(--border-color-medium);
+	--input-button-bg: var(--neutral-300);
+	--input-button-hover-bg: var(--neutral-400);
+	--input-button-font-color: var(--font-color-primary);
+	--input-focus-border-color: var(--primary-500);
+
+	// Button Hover Specifics
+	--button-hover-bg-danger: var(--red-700);
+	--button-hover-bg-info: var(--cyan-700);
+	--button-hover-bg-light: var(--neutral-200);
+	--button-hover-bg-primary: var(--primary-700);
+	--button-hover-bg-success: var(--accent-700);
+	--button-hover-bg-warning: var(--yellow-700);
+	--button-hover-bg-dark: var(--neutral-700);
+
+	--button-text-danger: var(--font-color-light);
+	--button-text-primary: var(--font-color-light);
+	--button-text-success: var(--font-color-light);
+	--button-text-warning: var(--neutral-900);
+	--button-text-info: var(--font-color-light);
+	--button-text-light: var(--neutral-900);
+	--button-text-dark: var(--font-color-light);
+
+	--button-hover-text-danger: var(--button-text-danger);
+	--button-hover-text-primary: var(--button-text-primary);
+	--button-hover-text-success: var(--button-text-success);
+	--button-hover-text-warning: var(--button-text-warning);
+	--button-hover-text-info: var(--button-text-info);
+	--button-hover-text-light: var(--button-text-light);
+	--button-hover-text-dark: var(--button-text-dark);
+}

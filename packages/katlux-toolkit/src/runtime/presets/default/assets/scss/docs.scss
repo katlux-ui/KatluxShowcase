@@ -1,0 +1,52 @@
+// Documentation Styles using Existing Template Variables
+.content {
+	h2 {
+		margin-top: 2rem;
+		border-bottom: 1px solid var(--border-color-light);
+		padding-bottom: 0.5rem;
+		color: var(--font-color-heading);
+	}
+
+	pre {
+		background: var(--neutral-100);
+		color: var(--font-color-primary);
+		padding: 1rem;
+		border-radius: var(--border-radius-md);
+		overflow-x: auto;
+		margin: 0;
+		font-family: var(--font-family-mono, monospace);
+
+		code {
+			background: transparent;
+			padding: 0;
+			color: inherit;
+		}
+	}
+
+	.note {
+		background: var(--info-color-light);
+		border-left: 4px solid var(--info-color);
+		padding: 1rem;
+		margin-top: 2rem;
+		border-radius: 0 var(--border-radius-sm) var(--border-radius-sm) 0;
+		color: var(--font-color-primary);
+
+		p {
+			margin: 0;
+		}
+	}
+
+	.important {
+		background: var(--warning-color-light);
+		border-left: 4px solid var(--warning-color);
+		padding: 1rem;
+		margin: 1rem 0;
+		border-radius: 0 var(--border-radius-sm) var(--border-radius-sm) 0;
+		color: var(--font-color-primary);
+
+		p {
+			margin: 0;
+		}
+	}
+
+}

@@ -1,0 +1,35 @@
+{
+	"name": "@katlux/block-ecommerce",
+	"version": "0.1.0-beta.73",
+	"description": "Pre-built eCommerce block components for Katlux toolkit",
+	"author": "Katlux",
+	"license": "Apache-2.0",
+	"publishConfig": {
+		"access": "public"
+	},
+	"main": "./dist/module.mjs",
+	"scripts": {
+		"build": "nuxt-module-build build",
+		"dev": "nuxt-module-build build --stub",
+		"prepublishOnly": "npm run build"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/types.d.mts",
+			"import": "./dist/module.mjs",
+			"require": "./dist/module.mjs"
+		},
+		"./package.json": "./package.json",
+		"./components/*": "./dist/runtime/components/*"
+	},
+	"dependencies": {
+		"@katlux/providers": "*",
+		"@katlux/toolkit": "*",
+		"@nuxt/kit": "^3.12.0",
+		"pug": "^3.0.0",
+		"sass": "^1.80.0"
+	},
+	"files": [
+		"dist"
+	]
+}

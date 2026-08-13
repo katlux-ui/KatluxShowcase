@@ -1,0 +1,62 @@
+<template lang="pug">
+.KTreeView
+	KDatatable(
+		:dataProvider="dataProvider"
+		:visibleFields="visibleFields"
+		:bulkActions="bulkActions"
+		:rowActions="rowActions"
+		:cellSlots="cellSlots"
+		:headerSlots="headerSlots"
+		:columnHeaders="columnHeaders"
+		:columnWidths="columnWidths"
+	)
+		//- Tree column cell: rendered natively via dynamic slot name — no h() needed
+		template(v-if="treeColumnField" v-slot:[treeCellSlotName]="slotProps")
+			KTreeCell(
+				:value="slotProps.value"
+				:depth="slotProps.row.__treeNode?.depth ?? 0"
+				:hasChildren="slotProps.row.__treeNode?.hasChildren ?? false"
+				:isExpanded="slotProps.row.__treeNode?.isExpanded ?? false"
+				:toggle="() => toggleNode(slotProps.row.__treeNode?.id)"
+			)
+</template>
+
+<script lang="ts" setup>
+import { computed } from 'vue'
+import KTreeCell from './KTreeCell.vue'
+import type { ITreeViewColumn } from '../../../../components/KTreeView/KTreeView.logic'
+import type { IKDatatableAction } from '@katlux/providers'
+
+const props = defineProps<{
+	dataProvider: any
+	columns: ITreeViewColumn[]
+	treeColumnIndex?: number
+	bulkActions?: IKDatatableAction[]
+	rowActions?: IKDatatableAction[]
+	showCheckboxes: boolean
+	selectedRows: any[]
+	selectAll: boolean
+	expandedNodes: Set<string | number>
+	toggleNode: (id: string | number) => void
+	toggleRowSelection: (row: any) => void
+	toggleSelectAll: () => void
+	isRowSelected: (row: any) => boolean
+	// Merged cell slots from global (external slots like gantt timeline)
+	cellSlots?: Record<string, any>
+	headerSlots?: Record<string, any>
+	columnHeaders?: Record<string, string>
+	columnWidths?: Record<string, string>
+}>()
+
+const visibleFields = computed(() => (props.columns as ITreeViewColumn[]).map(col => col.field))
+
+// Compute the tree column field and the dynamic slot name
+const treeColumnField = computed(() => (props.columns as ITreeViewColumn[])[props.treeColumnIndex ?? 0]?.field)
+const treeCellSlotName = computed(() => treeColumnField.value ? `cell-${treeColumnField.value}` : null)
+</script>
+
+<style lang="scss" scoped>
+.KTreeView {
+	width: 100%;
+}
+</style>

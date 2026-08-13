@@ -1,0 +1,37 @@
+{
+	"name": "@katlux/showcase",
+	"version": "0.0.0",
+	"private": true,
+	"license": "Apache-2.0",
+	"type": "module",
+	"scripts": {
+		"build": "nuxt build",
+		"dev": "nuxt dev",
+		"generate": "nuxt generate",
+		"preview": "nuxt preview"
+	},
+	"dependencies": {
+		"@katlux/block-charts": "*",
+		"@katlux/block-ecommerce": "*",
+		"@katlux/preset-modern": "*",
+		"@katlux/preset-dark": "*",
+		"@katlux/providers": "*",
+		"@katlux/toolkit": "*",
+		"@nuxt/eslint": "^1.4.1",
+		"@nuxt/fonts": "^0.11.4",
+		"@nuxt/icon": "^1.13.0",
+		"@nuxtjs/google-fonts": "^3.2.0",
+		"@pinia/nuxt": "^0.11.3",
+		"eslint": "^9.27.0",
+		"h3-compression": "^0.3.2",
+		"highlight.js": "^11.11.1",
+		"nuxt": "^3.17.4",
+		"pinia": "^3.0.4",
+		"pug": "^3.0.3",
+		"vue": "^3.5.14",
+		"vue-router": "^4.5.1"
+	},
+	"devDependencies": {
+		"sass-embedded": "^1.89.0"
+	}
+}
