@@ -31,7 +31,7 @@ packages.forEach(pkg => {
 	if (fs.existsSync(pkgJsonPath)) {
 		const data = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8'))
 
-		data.version = '0.1.0-beta.0'
+		data.version = '0.1.0-alpha.0'
 		data.description = pkg.desc
 		data.author = 'Katlux'
 		data.publishConfig = { access: 'public' }

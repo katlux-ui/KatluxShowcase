@@ -40,7 +40,7 @@ KTabs
 							  const clientProvider = new CFlatClientDataProvider()
 							  clientProvider.setData([
 							    { x: 12, y: 34, size: 5, series: 'Alpha', label: 'Point A' },
-							    { x: 45, y: 78, size: 10, series: 'Beta', label: 'Point B' }
+							    { x: 45, y: 78, size: 10, series: 'Alpha', label: 'Point B' }
 							  ])
 
 							  // 2. Component Usage
@@ -192,7 +192,7 @@ const clientItems = ref(Array.from({ length: 50 }, (_, i) => ({
 	x: Math.round(Math.random() * 100 * 10) / 10,
 	y: Math.round(Math.random() * 100 * 10) / 10,
 	size: Math.round(1 + Math.random() * 30),
-	series: i < 25 ? 'Alpha' : 'Beta',
+	series: i < 25 ? 'Alpha' : 'Alpha',
 	label: `Point ${i + 1}`
 })))
 const clientProvider = new CFlatClientDataProvider({})
