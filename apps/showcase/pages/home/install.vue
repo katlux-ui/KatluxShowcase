@@ -212,12 +212,13 @@
 	}
 
 	.dev-link {
-		color: var(--color-primary-600, #2563eb);
+		color: var(--link-color, var(--primary-500, #2563eb));
 		font-weight: 500;
 		text-decoration: none;
 
 		&:hover {
 			text-decoration: underline;
+			color: var(--link-hover-color, var(--primary-700, #1d4ed8));
 		}
 	}
 
