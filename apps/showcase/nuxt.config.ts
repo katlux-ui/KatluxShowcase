@@ -61,6 +61,14 @@ export default defineNuxtConfig({
 			gzip: true,
 			brotli: true,
 		},
+		// Bundle the AI reference guide into the server output so it's accessible
+		// in production deployments via useStorage('assets:ai-reference')
+		serverAssets: [
+			{
+				baseName: 'ai-reference',
+				dir: fileURLToPath(new URL('../../.agents/skills', import.meta.url)),
+			},
+		],
 		// Alias nuxtAppCompat to its server stub in the Nitro (server) bundle.
 		// This prevents the '#app' static import in nuxtAppCompat.ts from
 		// reaching the server build. The client Vite build uses the real file.

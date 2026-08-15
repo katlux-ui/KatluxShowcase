@@ -15,17 +15,59 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
 
 ## Quick Start
 
-1. Install the core toolkit:
+1. Install the core toolkit and any presets you need:
    ```bash
    npm install @katlux/toolkit@alpha
+   npm install @katlux/preset-modern@alpha   # optional
+   npm install @katlux/preset-dark@alpha     # optional
    ```
 
 2. Register the module in `nuxt.config.ts`:
    ```ts
    export default defineNuxtConfig({
-     modules: ['@katlux/toolkit']
+     modules: ['@katlux/toolkit'],
+     runtimeConfig: {
+       public: {
+         katluxToolkit: {
+           templatesDir: '~/templates', // optional: path for custom preset overrides
+         },
+       },
+     },
    })
    ```
+
+3. Configure your active preset in `app.config.ts`:
+   ```ts
+   export default defineAppConfig({
+     katluxToolkit: {
+       presetList: [
+         { name: 'Default', value: 'default' },
+         { name: 'Modern', value: 'modern' },
+         { name: 'Dark', value: 'dark' },
+         { name: 'Dark over Modern', value: ['dark', 'modern'] },
+       ],
+       // Single preset or priority stack — leftmost has highest priority
+       activePreset: ['dark', 'modern'],
+     },
+   })
+   ```
+
+## AI Reference Guide
+
+Katlux ships a comprehensive AI reference guide (`KATLUX_AI_REFERENCE.md`) that documents every component API, data provider, design token, and preset configuration. This file is designed to be added to your project so that AI coding assistants (such as Cursor, GitHub Copilot, or Antigravity) can understand the full Katlux API without hallucinating.
+
+**Add the reference guide to your project with a single command:**
+
+```bash
+npx @katlux/toolkit katlux-add-ref
+```
+
+This will create (or update) the file at:
+```
+.agents/skills/KATLUX_AI_REFERENCE.md
+```
+
+Re-run the command at any time to pull the latest version of the guide from the installed package.
 
 ## Developer Guide & Repository
 
