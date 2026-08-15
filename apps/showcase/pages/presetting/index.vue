@@ -25,34 +25,15 @@
 			p To use a built-in preset such as #[code modern], install the preset package alongside the toolkit:
 			CodeBlock(lang="bash")
 				pre.
-					npm install @katlux/toolkit @katlux/preset-modern
-			p.api-description Then register both as Nuxt modules and add the style alias so Vite resolves precompiled CSS:
+					npm install @katlux/preset-modern@alpha
+			p.api-description Then register the preset in #[code nuxt.config.ts] (it will automatically install and register #[code @katlux/toolkit]):
 			CodeBlock(lang="typescript")
 				pre.
 					// nuxt.config.ts
 					export default defineNuxtConfig({
 					    modules: [
-					        '@katlux/toolkit',
-					        '@katlux/preset-modern',
-					        // Remap SCSS imports to the compiled CSS counterpart
-					        (_, nuxt) => {
-					            nuxt.hook('app:resolve', () => {
-					                nuxt.options.css = nuxt.options.css.map(path =>
-					                    path.includes('@katlux/preset-modern')
-					                        ? path.replace('.scss', '.css')
-					                        : path
-					                )
-					            })
-					        }
-					    ],
-					    vite: {
-					        resolve: {
-					            alias: {
-					                '@katlux/preset-modern/dist/runtime/assets/scss/index.scss':
-					                    '@katlux/preset-modern/dist/runtime/assets/scss/index.css'
-					            }
-					        }
-					    }
+					        '@katlux/preset-modern'
+					    ]
 					})
 
 		KPanel
