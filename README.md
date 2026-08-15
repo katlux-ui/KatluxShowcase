@@ -25,14 +25,7 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
 2. Register the module in `nuxt.config.ts`:
    ```ts
    export default defineNuxtConfig({
-     modules: ['@katlux/toolkit'],
-     runtimeConfig: {
-       public: {
-         katluxToolkit: {
-           templatesDir: '~/templates', // optional: path for custom preset overrides
-         },
-       },
-     },
+     modules: ['@katlux/toolkit']
    })
    ```
 
