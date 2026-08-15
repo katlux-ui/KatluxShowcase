@@ -99,7 +99,50 @@ export default defineNuxtModule({
 		// 4. Add aliases for easier internal imports
 		nuxt.options.alias['#toolkit'] = resolve('./runtime')
 
-		// 5. Inject TypeScript compilerOptions into the generated tsconfig.json 
+		// 5. User Preset Auto-Discovery & Auto-Registration
+		// Automatically scan for custom user presets in presets/ directory (e.g. app/presets/* or presets/*)
+		const userSrcDir = nuxt.options.srcDir || nuxt.options.rootDir
+		const possiblePresetsDirs = [
+			resolve(userSrcDir, 'presets'),
+			resolve(nuxt.options.rootDir, 'presets')
+		]
+
+		let foundPresetsDir: string | null = null
+		for (const pDir of possiblePresetsDirs) {
+			if (existsSync(pDir)) {
+				foundPresetsDir = pDir
+				break
+			}
+		}
+
+		if (foundPresetsDir) {
+			// Auto-inject CSS variables for any user preset (e.g. presets/<preset-name>/assets/css-variables.css or scss)
+			const fs = createRequire(import.meta.url)('fs')
+			try {
+				const presets = fs.readdirSync(foundPresetsDir, { withFileTypes: true })
+				for (const presetItem of presets) {
+					if (presetItem.isDirectory()) {
+						const presetName = presetItem.name
+						const cssCandidates = [
+							resolve(foundPresetsDir, presetName, 'assets/css-variables.css'),
+							resolve(foundPresetsDir, presetName, 'assets/css-variables.scss'),
+							resolve(foundPresetsDir, presetName, 'assets/scss/index.scss'),
+							resolve(foundPresetsDir, presetName, 'assets/scss/index.css')
+						]
+						for (const candidate of cssCandidates) {
+							if (existsSync(candidate) && !nuxt.options.css.includes(candidate)) {
+								nuxt.options.css.push(candidate)
+								break
+							}
+						}
+					}
+				}
+			} catch (e) {
+				console.warn('[Katlux] Failed to auto-scan user presets directory:', e)
+			}
+		}
+
+		// 6. Inject TypeScript compilerOptions into the generated tsconfig.json 
 		// so users don't have to manually configure 'allowArbitraryExtensions'
 		nuxt.hook('prepare:types', (options) => {
 			options.tsConfig.compilerOptions = options.tsConfig.compilerOptions || {}
