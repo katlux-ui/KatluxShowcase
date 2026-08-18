@@ -15,6 +15,10 @@
 		{
 			"label": "Example: TaskRecorder",
 			"path": "/home/taskrecorder"
+		},
+		{
+			"label": "Integration & FAQ",
+			"path": "/home/integration-faq"
 		}
 	],
 	"components": [
