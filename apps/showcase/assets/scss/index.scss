@@ -2,6 +2,16 @@
 // by the Nuxt modules via vite.css.preprocessorOptions.scss.additionalData.
 // No manual @forward needed here.
 
+// Prevent any global horizontal overflow
+*, *::before, *::after {
+	box-sizing: border-box;
+}
+
+html, body {
+	overflow-x: hidden;
+	max-width: 100%;
+}
+
 .api-table {
 	width: 100%;
 	border-collapse: collapse;
