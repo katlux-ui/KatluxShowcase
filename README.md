@@ -6,7 +6,6 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
 
 > ⚠️ **Katlux is currently in alpha.** APIs and features may change between releases. We welcome feedback and contributions from the community!
 
-
 ## Packages
 
 | Package | Version | Description | Install Command |
