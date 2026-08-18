@@ -17,6 +17,10 @@ const props = defineProps<{
 
 <style lang="scss" scoped>
 .accordion-item {
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+	overflow: hidden;
 	&__header {
 		padding: var(--component-gap);
 		background-color: var(--background-color-medium);
@@ -42,6 +46,9 @@ const props = defineProps<{
 		display: none;
 		padding-top: var(--box-padding);
 		padding-bottom: var(--box-padding);
+		width: 100%;
+		box-sizing: border-box;
+		overflow: hidden;
 		&.open {
 			border-bottom: var(--box-border);
 		}

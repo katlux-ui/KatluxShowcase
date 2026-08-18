@@ -3,7 +3,14 @@
 	AppHeader
 	.content-wrapper
 		aside(v-if="currentMenu")
-			nav.tree-nav
+			.sidebar-mobile-bar(@click="isSidebarMobileOpen = !isSidebarMobileOpen")
+				.sidebar-mobile-info
+					span.sidebar-icon 📄
+					span.sidebar-title Section Menu: {{ activeNodeLabel || 'Navigation' }}
+				.sidebar-mobile-chevron
+					KIcon(iconname="chevron" :width="12" :height="12" :rotate="isSidebarMobileOpen ? '90' : '0'")
+
+			nav.tree-nav(:class="{ 'mobile-collapsed': !isSidebarMobileOpen }")
 				template(v-for="node in treeNodes" :key="node.id")
 					// Group header (has children, no path)
 					.tree-group(
@@ -23,6 +30,7 @@
 						:to="node.path"
 						:class="{ active: isCurrentRoute(node.path) }"
 						:style="{ paddingLeft: `${(node.depth * 16) + 26}px` }"
+						@click="isSidebarMobileOpen = false"
 					) {{ node.label }}
 
 					// Root-level link (no parent group)
@@ -31,6 +39,7 @@
 						v-show="isVisible(node)"
 						:to="node.path"
 						:class="{ active: isCurrentRoute(node.path) }"
+						@click="isSidebarMobileOpen = false"
 					) {{ node.label }}
 
 		main.content
@@ -42,6 +51,7 @@
 import navigation from '@/assets/data/navigation.json'
 
 const route = useRoute()
+const isSidebarMobileOpen = ref(false)
 
 const currentSection = computed(() => {
 	if (route.path === '/' || route.path.startsWith('/home')) return 'home'
@@ -60,6 +70,11 @@ const currentMenu = computed(() => {
 // Plain reactive tree state — no class-based provider needed for the sidebar
 const treeNodes = ref<any[]>([])
 const expandedNodes = ref<Set<string>>(new Set())
+
+const activeNodeLabel = computed(() => {
+	const active = treeNodes.value.find(n => n.path && isCurrentRoute(n.path))
+	return active ? active.label : null
+})
 
 function transformMenuToTree(menuItems: any[]) {
 	const nodes: any[] = []
@@ -136,6 +151,7 @@ watch(currentMenu, (newMenu) => {
 
 watch(() => route.path, () => {
 	autoExpandActive(treeNodes.value)
+	isSidebarMobileOpen.value = false
 })
 </script>
 
@@ -145,12 +161,15 @@ watch(() => route.path, () => {
 	display: flex;
 	flex-direction: column;
 	min-height: 100vh;
+	max-width: 100vw;
+	overflow-x: hidden;
 
 	.content-wrapper {
 		display: flex;
 		flex: 1;
 		flex-direction: row;
 		position: relative;
+		min-width: 0;
 	}
 	
 	aside {
@@ -164,6 +183,33 @@ watch(() => route.path, () => {
 		max-height: calc(100vh - var(--layout-header-height)); // Subtract header height
 		position: sticky;
 		top: var(--layout-header-height);
+
+		.sidebar-mobile-bar {
+			display: none;
+			align-items: center;
+			justify-content: space-between;
+			padding: 8px 12px;
+			background-color: var(--background-color-medium, #1e293b);
+			border: 1px solid var(--border-color-medium, #334155);
+			border-radius: 8px;
+			cursor: pointer;
+			user-select: none;
+
+			.sidebar-mobile-info {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				font-size: 0.85rem;
+				font-weight: 600;
+				color: var(--font-color-heading);
+			}
+
+			.sidebar-mobile-chevron {
+				display: inline-flex;
+				align-items: center;
+				transition: transform 0.2s ease;
+			}
+		}
 
 		.tree-nav {
 			display: flex;
@@ -216,11 +262,11 @@ watch(() => route.path, () => {
 
 	main {
 		flex: 1;
+		min-width: 0; // prevent flex overflow
 		padding: 40px;
-		margin: 0 auto;
 		box-sizing: border-box;
 		background-color: var(--layout-content-bg);
-		width: 100%;
+		overflow-x: hidden;
 		
 		h1 {
 			margin-top: 0;
@@ -241,11 +287,23 @@ watch(() => route.path, () => {
 			top: 0;
 			border-right: none;
 			border-bottom: 1px solid var(--border-color-light);
-			padding: 12px 16px;
+			padding: 10px 16px;
+
+			.sidebar-mobile-bar {
+				display: flex;
+			}
+
+			.tree-nav.mobile-collapsed {
+				display: none;
+			}
+
+			.tree-nav {
+				margin-top: 10px;
+			}
 		}
 
 		main {
-			padding: 24px 16px;
+			padding: 20px 16px;
 		}
 	}
 }

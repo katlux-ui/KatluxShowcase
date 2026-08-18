@@ -13,7 +13,7 @@
 			h2.section-heading The Three Core Pillars
 			p.section-subheading Katlux decouples visual styling, data handling, and page building into three distinct layers.
 
-			KGrid(columns="repeat(auto-fit, minmax(280px, 1fr))" gap="2rem" align="stretch")
+			.pillars-grid
 				//- Pillar 1: Presetting
 				KPanel.pillar-card(:noGap="false")
 					template(#header)
@@ -116,7 +116,11 @@
 .page-home-introduction {
 	padding-bottom: var(--gap-xl, 3rem);
 	max-width: 1200px;
+	width: 100%;
 	margin: 0 auto;
+	box-sizing: border-box;
+	overflow-x: hidden;
+	min-width: 0;
 
 	.hero-banner {
 		text-align: center;
@@ -142,6 +146,20 @@
 			max-width: 800px;
 			margin: 0 auto 2.5rem auto;
 		}
+
+		@media (max-width: 768px) {
+			padding: 2rem 1rem;
+			margin-bottom: 2rem;
+
+			.hero-title {
+				font-size: 2rem;
+			}
+
+			.hero-subtitle {
+				font-size: 1rem;
+				margin-bottom: 1.5rem;
+			}
+		}
 	}
 
 	.section-heading {
@@ -150,6 +168,10 @@
 		color: var(--font-color-heading, #111827);
 		margin-bottom: 0.5rem;
 		text-align: center;
+
+		@media (max-width: 768px) {
+			font-size: 1.4rem;
+		}
 	}
 
 	.section-subheading {
@@ -160,12 +182,39 @@
 		max-width: 600px;
 		margin-left: auto;
 		margin-right: auto;
+
+		@media (max-width: 768px) {
+			font-size: 0.95rem;
+			margin-bottom: 1.5rem;
+		}
+	}
+
+	.pillars-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+		gap: 2rem;
+		width: 100%;
+		box-sizing: border-box;
+		min-width: 0;
+
+		> * {
+			min-width: 0; // prevent grid cell overflow
+			overflow: hidden;
+		}
+
+		@media (max-width: 768px) {
+			grid-template-columns: 1fr;
+			gap: 1.25rem;
+		}
 	}
 
 	.pillar-card {
 		display: flex;
 		flex-direction: column;
 		height: 100%;
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
 		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 		border: 1px solid var(--border-color-light, #e5e7eb);
 		border-radius: var(--border-radius-lg, 16px);
@@ -246,6 +295,10 @@
 
 	.architecture-section {
 		margin-top: 4rem;
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+		overflow: hidden;
 
 		.section-header-wrap {
 			margin-bottom: 0.5rem;

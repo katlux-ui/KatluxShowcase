@@ -191,6 +191,10 @@ async function copyCode() {
   overflow: hidden;
   font-size: 0.875rem;
   border: 1px solid var(--border-color-light);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
 
   .code-header {
     display: flex;
@@ -234,6 +238,8 @@ async function copyCode() {
     margin: 0;
     padding: 1.25rem 1.5rem;
     overflow-x: auto;
+    width: 100%;
+    box-sizing: border-box;
     background-color: #282c34;
     border-bottom-left-radius: var(--gap-md);
     border-bottom-right-radius: var(--gap-md);
