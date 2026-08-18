@@ -6,12 +6,12 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
 
 | Package | Version | Description | Install Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.0-alpha.85` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.0-alpha.81` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.0-alpha.74` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.0-alpha.5` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.0-alpha.74` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.0-alpha.74` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.88` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.84` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.77` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.8` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.77` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.77` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
 ## Quick Start
 
