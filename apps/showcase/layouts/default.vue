@@ -220,11 +220,32 @@ watch(() => route.path, () => {
 		margin: 0 auto;
 		box-sizing: border-box;
 		background-color: var(--layout-content-bg);
+		width: 100%;
 		
 		h1 {
 			margin-top: 0;
 			color: var(--font-color-heading);
 			font-size: var(--font-size-xl);
+		}
+	}
+
+	@media (max-width: 900px) {
+		.content-wrapper {
+			flex-direction: column;
+		}
+
+		aside {
+			width: 100%;
+			max-height: none;
+			position: relative;
+			top: 0;
+			border-right: none;
+			border-bottom: 1px solid var(--border-color-light);
+			padding: 12px 16px;
+		}
+
+		main {
+			padding: 24px 16px;
 		}
 	}
 }
