@@ -4,6 +4,14 @@
 		h1 Katlux Developer Hub
 		p.lead Central developer documentation for Katlux UI packages, showcase application, and development resources.
 
+	.github-banner
+		.banner-item
+			strong GitHub Repository:
+			a(href="https://github.com/katlux-ui/KatluxShowcase" target="_blank" rel="noopener") https://github.com/katlux-ui/KatluxShowcase
+		.banner-item
+			strong Monorepo:
+			code KatluxShowcase
+
 	KGrid(direction="column" gap="lg")
 		.section-title Developer Documentation & Packages
 
@@ -54,7 +62,7 @@
 	padding-bottom: var(--gap-lg, 2rem);
 
 	.hero-banner {
-		margin-bottom: 2rem;
+		margin-bottom: 1.5rem;
 
 		h1 {
 			font-size: 2.2rem;
@@ -67,6 +75,47 @@
 			font-size: 1.1rem;
 			color: var(--font-color-secondary, #4b5563);
 			line-height: 1.6;
+		}
+	}
+
+	.github-banner {
+		background-color: var(--info-color-light, #eff6ff);
+		border: 1px solid var(--border-color-medium, #dbeafe);
+		border-left: 4px solid var(--info-color, #3b82f6);
+		padding: 1rem 1.25rem;
+		border-radius: var(--border-radius-md, 8px);
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1.5rem;
+		align-items: center;
+		margin-bottom: 1.5rem;
+
+		.banner-item {
+			font-size: 0.95rem;
+
+			strong {
+				margin-right: 0.5rem;
+				color: var(--font-color-heading, #1e293b);
+			}
+
+			a {
+				color: var(--link-color, var(--primary-500, #2563eb));
+				text-decoration: none;
+				font-weight: 500;
+
+				&:hover {
+					text-decoration: underline;
+					color: var(--link-hover-color, var(--primary-700, #1d4ed8));
+				}
+			}
+
+			:not(pre) > code {
+				background-color: var(--neutral-200);
+				color: var(--font-color-primary);
+				padding: 0.2rem 0.5rem;
+				border-radius: 4px;
+				font-family: var(--font-family-mono, monospace);
+			}
 		}
 	}
 

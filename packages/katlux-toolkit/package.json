@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/toolkit",
-	"version": "0.1.0-alpha.84",
+	"version": "0.1.1-alpha.91",
 	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -8,6 +8,9 @@
 		"access": "public"
 	},
 	"main": "./dist/module.mjs",
+	"bin": {
+		"katlux-add-ref": "./bin/add-ai-reference.mjs"
+	},
 	"scripts": {
 		"build": "nuxt-module-build build && unbuild && mkdir -p dist/runtime && cp -r src/runtime/presets dist/runtime/",
 		"dev": "nuxt-module-build build --stub",
@@ -41,6 +44,7 @@
 		"sass": "^1.80.0"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"bin"
 	]
 }

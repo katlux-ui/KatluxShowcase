@@ -48,14 +48,25 @@ export function usePresetComponent(
 			if (!loader) {
 				const internalLoaders = import.meta.glob([
 					'../presets/**/*.vue',
-					'../../runtime/presets/**/*.vue'
+					'../../runtime/presets/**/*.vue',
+					'~/presets/**/*.vue',
+					'@/presets/**/*.vue'
 				])
-				const internalKey = `../presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
-				loader = internalLoaders[internalKey] as (() => Promise<any>)
+				const candidateKeys = [
+					`../presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`,
+					`../../runtime/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`,
+					`/app/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`,
+					`/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
+				]
 
-				if (!loader) {
-					const altKey = `../../runtime/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
-					loader = internalLoaders[altKey] as (() => Promise<any>)
+				for (const [key, importFn] of Object.entries(internalLoaders)) {
+					for (const candidate of candidateKeys) {
+						if (key.endsWith(candidate)) {
+							loader = importFn as (() => Promise<any>)
+							break
+						}
+					}
+					if (loader) break
 				}
 			}
 

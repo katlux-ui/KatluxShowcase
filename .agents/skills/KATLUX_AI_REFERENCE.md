@@ -2,6 +2,13 @@
 
 This document is the authoritative reference for AI assistants building applications with the Katlux Toolkit. It covers configuration, components, data management, and development standards.
 
+> [!TIP]
+> **Adding this guide to a project**: Run the following command inside any Katlux-powered project to install this reference file at `.agents/skills/KATLUX_AI_REFERENCE.md`:
+> ```bash
+> npx @katlux/toolkit katlux-add-ref
+> ```
+> Re-run at any time to update to the latest version.
+
 ## 1. Project Configuration
 
 ### `nuxt.config.ts`
@@ -45,12 +52,12 @@ The following table lists all official Katlux packages, their current versions, 
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.0-alpha.84` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.0-alpha.80` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.0-alpha.73` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.0-alpha.4` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.0-alpha.73` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.0-alpha.73` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.88` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.84` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.77` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.8` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.77` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.77` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
@@ -952,13 +959,161 @@ node publish-beta.mjs
 
 ### Preset System
 
-Katlux uses a **preset** system to allow full visual customization without forking components. Each component has a `*.global.vue` wrapper that delegates rendering to a preset-specific implementation.
+Katlux uses a **preset** system to allow full visual customization without forking components. Each component has a `*.global.vue` wrapper that delegates rendering to a preset-specific implementation via `usePresetComponent()`.
 
-- Active preset is set via `app.config.ts` → `katluxToolkit.activePreset`.
-- Preset implementations live in `packages/katlux-toolkit/src/runtime/presets/<preset-name>/components/`.
-- Custom template overrides can be placed in the app's `~/templates/` directory and resolved via `runtimeConfig.public.katluxToolkit.templatesDir`.
+#### How Presets Are Activated
 
-See `packages/katlux-toolkit/PRESET_SYSTEM.md` and `ARCHITECTURE.md` for deeper documentation.
+Set the active preset in `app.config.ts`:
+
+```typescript
+export default defineAppConfig({
+	katluxToolkit: {
+		// Single preset (string)
+		activePreset: 'modern',
+
+		// OR: Multi-preset stack (priority array — leftmost wins)
+		activePreset: ['dark', 'modern'],
+	},
+})
+```
+
+#### Override Priority Stack
+
+When `activePreset` is an **array**, presets are applied as a **priority stack** — the **leftmost entry has the highest priority** and can override any component from the presets to its right.
+
+```
+activePreset: ['dark', 'modern']
+```
+
+For each component, the resolution order is:
+1. **`dark`** preset — if it defines the component, use it. Done.
+2. **`modern`** preset — if `dark` did not define the component, check here.
+3. **`default`** preset — built-in fallback, always available.
+
+This means: if `dark` only overrides `KButton` and `KPanel`, then `KCombobox` will transparently come from `modern`, and any component not in `modern` falls back to `default`. No configuration is needed for this behavior — it is automatic.
+
+**Visual representation**:
+```
+┌────────────────────────────────────────────────────────┐
+│  activePreset: ['my-brand', 'dark', 'modern']          │
+├──────────────┬──────────────┬──────────────┬───────────┤
+│  my-brand    │  dark        │  modern      │  default  │
+│  (highest)   │              │              │ (lowest)  │
+├──────────────┴──────────────┴──────────────┴───────────┤
+│  KButton resolved from:                                │
+│   my-brand has it? → YES → use my-brand's KButton      │
+│   dark has it?     → fallback skipped                  │
+│                                                        │
+│  KCombobox resolved from:                              │
+│   my-brand has it? → NO                                │
+│   dark has it?     → YES → use dark's KCombobox        │
+│                                                        │
+│  KCalendar resolved from:                              │
+│   my-brand → NO, dark → NO, modern → YES               │
+│   → use modern's KCalendar                             │
+└────────────────────────────────────────────────────────┘
+```
+
+#### Creating a Custom Preset (Partial Override)
+
+A custom preset does **not** need to implement every component. It only needs to include the components you want to customize. All other components will fall through to the next preset in the stack.
+
+**Step 1 — Create the preset directory** inside the project's `presets/` folder (or `app/presets/`):
+
+```
+presets/
+└── my-brand/
+    ├── assets/
+    │   └── css-variables.css    ← (Optional) Theme CSS variables / tokens
+    └── components/
+        ├── KButton/
+        │   └── KButton.vue       ← Component override
+        └── KPanel/
+            └── KPanel.vue
+```
+
+> [!NOTE]
+> **Static CSS Variables File (`assets/css-variables.css`)**:
+> If your custom preset defines custom CSS variables or color themes (e.g. `--primary-500`, `--font-color-primary`), place them in `presets/<preset-name>/assets/css-variables.css` (or `.scss`).
+> `@katlux/toolkit` **automatically discovers and injects** this stylesheet into the application — no manual `nuxt.config.ts` setup required!
+
+**Step 2 — Activate your custom preset** in `app.config.ts`:
+
+```typescript
+// app.config.ts
+export default defineAppConfig({
+	katluxToolkit: {
+		presetList: [
+			{ name: 'Default', value: 'default' },
+			{ name: 'Modern', value: 'modern' },
+			{ name: 'Dark', value: 'dark' },
+			{ name: 'My Brand (Dark base)', value: ['my-brand', 'dark'] },
+		],
+		// 'my-brand' overrides KButton & KPanel;
+		// everything else falls back to 'dark', then 'default'
+		activePreset: ['my-brand', 'dark'],
+	},
+})
+```
+
+#### Custom Preset Component File Format
+
+Each component override is a standard Vue 3 SFC located at `presets/<preset-name>/components/<ComponentName>/<ComponentName>.vue`. It receives all the same props as the built-in component and must implement the same public contract (props, slots, emits):
+
+```vue
+<!-- presets/my-brand/components/KButton/KButton.vue -->
+<template lang="pug">
+button.KButton.my-brand(:class="buttonClasses" @click="onClick")
+  slot
+</template>
+
+<script lang="ts" setup>
+defineProps<{
+  buttonClasses: any
+  onClick: (e: MouseEvent) => void
+  // ... same props as the default KButton template
+}>()
+</script>
+
+<style lang="scss" scoped>
+.KButton.my-brand {
+  background: var(--button-bg-primary);
+  border-radius: var(--border-radius-md);
+  padding: var(--gap-sm) var(--gap-md);
+}
+</style>
+```
+
+> [!NOTE]
+> Custom preset component files are **case-sensitive**. The folder name and file name must exactly match the component name (e.g., `KButton/KButton.vue`). Component-level props come from the internal logic layer — inspect the built-in default preset for the canonical prop list.
+
+#### Switching Presets at Runtime
+
+Presets can be switched programmatically without a page reload (though some visual updates may require a refresh):
+
+```typescript
+const appConfig = useAppConfig()
+
+// Switch to a single preset
+appConfig.katluxToolkit.activePreset = 'modern'
+
+// Switch to a preset stack
+appConfig.katluxToolkit.activePreset = ['dark', 'modern']
+```
+
+#### Built-in Preset Packages
+
+| Preset Value | Package | Description |
+| --- | --- | --- |
+| `'default'` | _(built into `@katlux/toolkit`)_ | The baseline preset; always available as a final fallback |
+| `'modern'` | `@katlux/preset-modern` | Clean modern design with gradients and smooth animations |
+| `'dark'` | `@katlux/preset-dark` | Sleek dark mode styling |
+
+Install preset packages as needed:
+```bash
+npm install @katlux/preset-modern@alpha
+npm install @katlux/preset-dark@alpha
+```
 
 ---
 

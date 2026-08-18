@@ -1,27 +1,24 @@
 <template lang="pug">
 .preset-docs
 	h1 Creating a New Preset
-	p KatluxToolkit's templating system allows you to create completely different visual styles for your components while maintaining the same logic. 
+	p KatluxToolkit's preset system allows you to create completely different visual styles for your components while maintaining the same logic. 
 
 	h2 1. Create Your Preset Directory
-	p To create a new preset (e.g., `modern`), create a subfolder in the root `presets/` directory of your project:
+	p To create a new custom local preset (e.g., `my-brand`), create a subfolder in `presets/` (or `app/presets/`) at the root of your project. `@katlux/toolkit` automatically discovers custom presets in these directories.
 	CodeBlock(lang="text")
 		pre.
 			/ (root)
 			└── presets/
-			    └── modern/
+			    └── my-brand/
 
 	h2 2. Preset Folder Structure
-	p A KatluxToolkit preset must follow a specific subfolder structure to be correctly recognized by the system and to maintain modularity:
+	p A Katlux custom preset can define token variables and optional component overrides:
 	CodeBlock(lang="text")
 		pre.
-			presets/modern/
-			├── assets/             # Global preset styles and themes
-			│   └── scss/
-			│       ├── css-variables.scss  # Your design tokens (colors, gaps, etc)
-			│       ├── index.scss          # Main entry point (includes all assets)
-			│       └── ...
-			└── components/         # Custom component implementations
+			presets/my-brand/
+			├── assets/                     # Global preset styles and themes
+			│   └── css-variables.css       # Automatically discovered & injected CSS design tokens
+			└── components/                 # Custom component overrides
 			    ├── KButton/
 			    │   └── KButton.vue
 			    ├── KTextbox/
@@ -42,21 +39,33 @@
 			  },
 			})
 
-	h2 4. Component Structure
-	p Each component in your custom preset must be placed inside the `components/` subfolder:
-	CodeBlock(lang="text")
-		pre.
-			presets/modern/components/
-			└── KButton/
-			    └── KButton.vue
+	h2 4. CSS Variables & Design Tokens
+	p Custom presets rely on CSS Custom Properties to provide theme colors, typography, gaps, and component styling. Define your design tokens in `presets/{presetName}/assets/css-variables.css` under the `[data-template="{presetName}"]` root selector.
+	p
+		| To explore the full list of supported design tokens and how to override them, visit the 
+		NuxtLink(to="/presetting/styling/tokens") Full CSS Variable & Design Tokens Documentation
+		| .
 
-	h2 5. Example Implementation
-	p Here is a simplified example of what a custom component (`KButton.vue`) looks like. It receives pre-calculated logic from the global component.
+	CodeBlock(lang="css")
+		pre.
+			/* presets/my-brand/assets/css-variables.css */
+			[data-template="my-brand"] {
+			  --primary-500: #6366f1;
+			  --background-color: #0f172a;
+			  --font-color-primary: #f8fafc;
+			  --border-radius-md: 8px;
+			}
+
+	h2 5. Creating Custom Preset Components
+	p To override a component in your preset, create a Vue 3 SFC at `presets/{presetName}/components/{ComponentName}/{ComponentName}.vue`. 
+
+	h3 Basic Example: KButton
+	p A basic component receives props from the logic layer and renders styled markup with slots:
 
 	CodeBlock(lang="vue")
-		pre.
+		pre(v-pre).
 			&lt;template lang="pug"&gt;
-			button.KButton.modern-button(
+			button.KButton.my-brand-button(
 			  @click="onClick" 
 			  :class="buttonClasses" 
 			  :disabled="isDisabled"
@@ -66,29 +75,87 @@
 
 			&lt;script lang="ts" setup&gt;
 			defineProps&lt;{
-			  isDisabled: boolean
-			  buttonClasses: any
-			  onClick: () => void
+			  isDisabled?: boolean
+			  buttonClasses?: any
+			  onClick?: (e: MouseEvent) =&gt; void
 			}&gt;()
 			&lt;/script&gt;
 
-			&lt;style scoped&gt;
-			.modern-button {
+			&lt;style lang="scss" scoped&gt;
+			.my-brand-button {
 			  border-radius: var(--border-radius-md);
-			  padding: 12px 24px;
-			  background: var(--button-gradient-primary);
-			  color: var(--font-color-light);
+			  padding: var(--gap-sm) var(--gap-md);
+			  background: var(--primary-500);
+			  color: var(--font-color-primary);
 			  border: none;
+			  transition: transform 0.2s ease;
 			}
 			&lt;/style&gt;
 
-	.note
-		p
-			strong Tip: 
-			| When starting a new preset, you can copy component folders from the default toolkit into your `presets/your-theme/components/` folder and start customizing.
+	h3 Advanced Example: KDatatable
+	p Advanced components handle complex data structures, two-way model bindings (`defineModel`), dynamic slot forwarding, and internal actions:
+
+	CodeBlock(lang="vue")
+		pre(v-pre).
+			&lt;template lang="pug"&gt;
+			.my-brand-datatable
+			  table
+			    thead
+			      tr
+			        th(v-if="multiSelect")
+			          KCheckbox(v-model="selectAll")
+			        th(v-for="field in activeFields" :key="field")
+			          slot(:name="`header-\${field}`" :field="field")
+			            | &#123;&#123; columnHeaders?.[field] || field &#125;&#125;
+			    tbody
+			      tr(v-for="row in dataProvider?.pageData?.value" :key="row[idKey]")
+			        td(v-if="multiSelect")
+			          KCheckbox(:value="row" v-model="selectedRows")
+			        td(v-for="field in activeFields" :key="field")
+			          slot(:name="`cell-\${field}`" :row="row" :value="row[field]")
+			            | &#123;&#123; row[field] &#125;&#125;
+			&lt;/template&gt;
+
+			&lt;script lang="ts" setup&gt;
+			import { computed } from 'vue'
+
+			const selectedRows = defineModel&lt;any[]&gt;('selectedRows', { default: () =&gt; [] })
+			const selectAll = defineModel&lt;boolean&gt;('selectAll', { default: false })
+
+			const props = withDefaults(defineProps&lt;{
+			  dataProvider: any
+			  visibleFields?: string[] | null
+			  columnHeaders?: Record&lt;string, string&gt;
+			  multiSelect?: boolean
+			  idKey?: string
+			}&gt;(), {
+			  visibleFields: null,
+			  columnHeaders: () =&gt; ({}),
+			  multiSelect: false,
+			  idKey: 'id'
+			})
+
+			const activeFields = computed(() =&gt; {
+			  if (props.visibleFields) return props.visibleFields
+			  const firstRow = props.dataProvider?.pageData?.value?.[0]
+			  return firstRow ? Object.keys(firstRow) : []
+			})
+			&lt;/script&gt;
+
+			&lt;style lang="scss" scoped&gt;
+			.my-brand-datatable {
+			  table {
+			    width: 100%;
+			    border-collapse: collapse;
+			    th, td {
+			      padding: var(--gap-sm) var(--gap-md);
+			      border-bottom: 1px solid var(--border-color-light);
+			    }
+			  }
+			}
+			&lt;/style&gt;
 </template>
 
 <script lang="ts" setup>
-	definePageMeta({
-	})
+definePageMeta({})
 </script>

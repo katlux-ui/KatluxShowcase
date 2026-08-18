@@ -11,53 +11,42 @@
 					template(#header) 🎨 What is a Preset?
 					p A preset is a named visual configuration that controls the CSS Custom Properties, typography, spacing, and border-radius tokens for every Katlux component. Switching presets at runtime re-themes the entire application instantly.
 				KPanel
-					template(#header) 📦 Built-in Presets
-					p Katlux ships with two ready-to-use presets:
+					template(#header) 📦 Available Presets
+					p Katlux has the following ready-to-use presets:
 					ul
-						li #[code default] — A clean, neutral design system.
-						li #[code modern] — A polished, opinionated theme from the #[code @katlux/preset-modern] package.
+						li #[code default] — A clean, neutral design system built into the toolkit.
+						li #[code modern] — A polished, opinionated theme installable via npm (#[code @katlux/preset-modern]).
+						li #[code dark] — A sleek, dark mode theme installable via npm (#[code @katlux/preset-dark]).
 				KPanel
 					template(#header) 🛠 Custom Presets
-					p You can create your own preset by defining a folder of SCSS files following the Katlux preset contract, registering it in #[code nuxt.config.ts], and listing it in #[code app.config.ts].
+					p A developer may install existing preset packages, but they also can build their own custom presets directly within their application or publish them on npm to use across multiple projects.
+				KPanel
+					template(#header) 💡 Use Cases
+					p Presets are extremely powerful for:
+					ul
+						li #[strong SaaS Branding:] Programmatically swap presets per-tenant to match their brand colors and typography.
+						li #[strong White Label Applications:] Create generic applications that can be instantly re-themed for different clients without duplicating the codebase.
 
 		KPanel
 			template(#header) Installation
 			p To use a built-in preset such as #[code modern], install the preset package alongside the toolkit:
 			CodeBlock(lang="bash")
 				pre.
-					npm install @katlux/toolkit @katlux/preset-modern
-			p.api-description Then register both as Nuxt modules and add the style alias so Vite resolves precompiled CSS:
+					npm install @katlux/preset-modern@alpha
+			p.api-description Then register the preset in #[code nuxt.config.ts] (it will automatically install and register #[code @katlux/toolkit]):
 			CodeBlock(lang="typescript")
 				pre.
 					// nuxt.config.ts
 					export default defineNuxtConfig({
 					    modules: [
-					        '@katlux/toolkit',
-					        '@katlux/preset-modern',
-					        // Remap SCSS imports to the compiled CSS counterpart
-					        (_, nuxt) => {
-					            nuxt.hook('app:resolve', () => {
-					                nuxt.options.css = nuxt.options.css.map(path =>
-					                    path.includes('@katlux/preset-modern')
-					                        ? path.replace('.scss', '.css')
-					                        : path
-					                )
-					            })
-					        }
-					    ],
-					    vite: {
-					        resolve: {
-					            alias: {
-					                '@katlux/preset-modern/dist/runtime/assets/scss/index.scss':
-					                    '@katlux/preset-modern/dist/runtime/assets/scss/index.css'
-					            }
-					        }
-					    }
+					        '@katlux/preset-modern'
+					    ]
 					})
 
 		KPanel
 			template(#header) Usage — Activating a Preset
-			p Declare the list of available presets and set the active one in #[code app.config.ts]:
+			p Declare the list of available presets and set the active one in #[code app.config.ts]. You can set #[code activePreset] as a single string or an array of strings to enable multiple presets simultaneously.
+			p.api-description When passing an array, presets cascade from left to right. The rightmost preset overrides the previous ones, and any missing component styles will gracefully fall back to earlier presets in the chain.
 			CodeBlock(lang="typescript")
 				pre.
 					// app.config.ts
@@ -65,12 +54,15 @@
 					    katluxToolkit: {
 					        presetList: [
 					            { name: 'Default', value: 'default' },
-					            { name: 'Modern',  value: 'modern'  }
+					            { name: 'Modern',  value: 'modern'  },
+					            { name: 'Dark',    value: 'dark'    },
+					            { name: 'Custom',  value: 'custom-preset' }
 					        ],
-					        activePreset: 'modern'
+					        // Presets cascade: custom-preset overrides dark, which overrides modern
+					        activePreset: ['modern', 'dark', 'custom-preset']
 					    }
 					})
-			p.api-description All #[code K*] components automatically pick up the active preset. You can switch presets at runtime using the #[code useTemplate()] composable or by mutating the app config.
+			p.api-description All #[code K*] components automatically pick up the active preset(s). You can switch presets at runtime using the #[code useTemplate()] composable or by mutating the app config.
 </template>
 
 <script lang="ts" setup>

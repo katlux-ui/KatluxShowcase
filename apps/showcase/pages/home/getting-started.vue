@@ -8,15 +8,6 @@
 			h2.section-title The TaskRecorder Application
 			p The #[strong TaskRecorder] is a basic application that allows users to pick a date, add tasks with titles and descriptions, and visualize them on a calendar. It demonstrates the seamless integration of form elements, layout components, and data visualization.
 			
-			h3 Download & Run
-			p You can clone the official repository and run it locally to see it in action:
-			CodeBlock(lang="bash")
-				pre.
-					git clone git@github.com:katlux-ui/TaskRecorder.git
-					cd TaskRecorder
-					npm install
-					npm run dev
-
 		section
 			h2.section-title Core Components Used
 			p The application is built using the following Katlux components:
@@ -176,8 +167,10 @@
 					&lt;/script&gt;
 
 		section
-			h2.section-title Summary
+			h2.section-title Summary & Developer Guide
 			p The TaskRecorder demonstrates how quickly you can build a functional, beautiful application by combining Katlux components. It leverages Nuxt 3's powerful features along with Katlux's design system to provide a premium user experience with minimal effort.
+			p
+				NuxtLink.dev-link(to="/developers") 📖 View Developer Guide
 </template>
 
 <script lang="ts" setup></script>
@@ -189,6 +182,17 @@
 	p {
 		margin-bottom: 1rem;
 		line-height: 1.6;
+	}
+
+	.dev-link {
+		color: var(--link-color, var(--primary-500, #2563eb));
+		font-weight: 500;
+		text-decoration: none;
+
+		&:hover {
+			text-decoration: underline;
+			color: var(--link-hover-color, var(--primary-700, #1d4ed8));
+		}
 	}
 
 	.component-list {

@@ -126,22 +126,24 @@
 								}
 							})
 
-	KPanel(style="margin-top: 2rem;")
+	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration (Optional)
-		p If you use AI coding assistants to build your application, you can initialize the recommended AI agent context files in your project root.
-		p This setup provides your AI with authoritative reference rules, component APIs, data provider configurations, and development standards (like using Pug and custom templates). Providing this context will ensure your AI assistant writes correct, high-fidelity Katlux implementations.
+		p If you use AI coding assistants to build your application, you can install the Katlux AI Reference Guide directly into your project with a single command.
+		p This guide gives your AI assistant authoritative knowledge of every component API, data provider, design token, and preset — so it writes correct Katlux code without hallucinating.
+
 		CodeBlock(lang="bash")
 			pre.
-				# Download the AI Agent Context files to your repository:
-				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/AGENTS.md" -o AGENTS.md
-				mkdir -p .agents/skills .agents/rules
-				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/.agents/skills/KATLUX_AI_REFERENCE.md" -o .agents/skills/KATLUX_AI_REFERENCE.md
-				curl -sS "https://raw.githubusercontent.com/katlux-ui/KatluxShowcase/refs/heads/master/.agents/rules/rules.md" -o .agents/rules/rules.md
+				npx @katlux/toolkit katlux-add-ref
 
-		.info-banner(style="margin-top: 1.5rem;")
-			p #[strong IDE Configuration:] After downloading the files, you must configure your specific AI assistant to read them.
+		p This installs the reference guide at #[code .agents/skills/KATLUX_AI_REFERENCE.md] in your project. Re-run at any time to pull the latest version from the showcase.
 
-		KTabs(style="margin-top: 1rem;")
+		.info-banner.sub-section
+			p #[strong Always up-to-date:] The reference guide is served directly from the Katlux Showcase, so you always get the latest version matching the currently deployed toolkit — not a snapshot frozen at install time.
+
+		.info-banner.sub-section
+			p #[strong IDE Configuration:] After installing the reference, configure your AI assistant to read it automatically on every interaction.
+
+		KTabs.sub-tabs
 			KTabItem(title="Antigravity" :isOpen="true")
 				p Add the following snippet to your User Rules so Antigravity automatically parses the agent context on every interaction:
 				CodeBlock(lang="markdown")
@@ -169,6 +171,12 @@
 					pre.
 						# Katlux UI Guidelines
 						Please refer to `AGENTS.md` and `.agents/skills/KATLUX_AI_REFERENCE.md` for Katlux component APIs, styling guidelines, and best practices.
+
+	KPanel.section-panel
+		template(#header) 🛠️ Developer Guide & Contributing
+		p For advanced monorepo development, creating custom presets, or contributing to Katlux:
+		p
+			NuxtLink.dev-link(to="/developers") 📖 View Developer Guide
 </template>
 
 <script lang="ts" setup>
@@ -191,6 +199,29 @@
 		border-radius: var(--border-radius-sm, 4px);
 		font-family: var(--font-family-mono, monospace);
 		font-size: 0.9em;
+	}
+
+	.section-panel {
+		margin-top: 2rem;
+	}
+
+	.sub-section {
+		margin-top: 1.5rem;
+	}
+
+	.sub-tabs {
+		margin-top: 1rem;
+	}
+
+	.dev-link {
+		color: var(--link-color, var(--primary-500, #2563eb));
+		font-weight: 500;
+		text-decoration: none;
+
+		&:hover {
+			text-decoration: underline;
+			color: var(--link-hover-color, var(--primary-700, #1d4ed8));
+		}
 	}
 
 	.info-banner {

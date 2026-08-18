@@ -1,82 +1,75 @@
-# Nuxt Minimal Starter
+# Katlux UI Showcase & Monorepo
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applications.
 
-## Setup
+## Packages
 
-Make sure to install dependencies:
+| Package | Version | Description | Install Command |
+| --- | --- | --- | --- |
+| `@katlux/toolkit` | `0.1.1-alpha.88` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.84` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.77` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.8` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.77` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.77` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
-```bash
-# npm
-npm install
+## Quick Start
 
-# pnpm
-pnpm install
+1. Install the core toolkit and any presets you need:
+   ```bash
+   npm install @katlux/toolkit@alpha
+   npm install @katlux/preset-modern@alpha   # optional
+   npm install @katlux/preset-dark@alpha     # optional
+   ```
 
-# yarn
-yarn install
+2. Register the module in `nuxt.config.ts`:
+   ```ts
+   export default defineNuxtConfig({
+     modules: ['@katlux/toolkit']
+   })
+   ```
 
-# bun
-bun install
-```
+3. Configure your active preset in `app.config.ts`:
+   ```ts
+   export default defineAppConfig({
+     katluxToolkit: {
+       presetList: [
+         { name: 'Default', value: 'default' },
+         { name: 'Modern', value: 'modern' },
+         { name: 'Dark', value: 'dark' },
+         { name: 'Dark over Modern', value: ['dark', 'modern'] },
+       ],
+       // Single preset or priority stack — leftmost has highest priority
+       activePreset: ['dark', 'modern'],
+     },
+   })
+   ```
 
-## Development Server
+## AI Reference Guide
 
-Start the development server on `http://localhost:3000`:
+Katlux ships a comprehensive AI reference guide (`KATLUX_AI_REFERENCE.md`) that documents every component API, data provider, design token, and preset configuration. This file is designed to be added to your project so that AI coding assistants (such as Cursor, GitHub Copilot, or Antigravity) can understand the full Katlux API without hallucinating.
 
-```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
-```
-
-## Production
-
-Build the application for production:
-
-```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
-```
-
-Locally preview production build:
+**Add the reference guide to your project with a single command:**
 
 ```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
+npx @katlux/toolkit katlux-add-ref
 ```
 
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+This will create (or update) the file at:
+```
+.agents/skills/KATLUX_AI_REFERENCE.md
+```
 
-## Trademark Policy
+Re-run the command at any time to pull the latest version of the guide from the installed package.
 
-The code in this repository is completely free and open-source under the Apache 2.0 License. 
-However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project. 
+## Developer Guide & Repository
 
-To protect our users from fraud, you may not use the "Katlux" name or logo to brand your own modified forks, derivative works, or malicious distributions without explicit permission. You are, however, completely free to state "Built with Katlux" in your projects!
+For in-depth monorepo setup, contributing, and local development guides, visit the official Developer's Guide:
+- **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
+
+## License & Trademark Policy
+
+The code in this repository is completely free and open-source under the **Apache 2.0 License**. 
+However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project.
+

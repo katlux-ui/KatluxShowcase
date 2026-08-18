@@ -5,10 +5,15 @@ Core providers and services for the Katlux UI framework.
 ## Installation
 
 ```bash
-npm install @katlux/providers
+npm install @katlux/providers@alpha
 ```
 
-## Trademark Policy
+## Developer Guide
+
+For complete documentation and monorepo source code:
+- **Developer Guide & Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+
+## License & Trademark Policy
 
 The code in this repository is completely free and open-source under the Apache 2.0 License. 
 However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project. 
