@@ -11,6 +11,10 @@
 		{
 			"label": "Getting Started",
 			"path": "/home/getting-started"
+		},
+		{
+			"label": "Example: TaskRecorder",
+			"path": "/home/taskrecorder"
 		}
 	],
 	"components": [
@@ -410,7 +414,7 @@
 	],
 	"presetting": [
 		{
-			"title": "Starting Template",
+			"title": "Starting Preset",
 			"items": [
 				{
 					"label": "Creating one",

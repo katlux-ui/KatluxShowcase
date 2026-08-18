@@ -8,15 +8,6 @@
 			h2.section-title The TaskRecorder Application
 			p The #[strong TaskRecorder] is a basic application that allows users to pick a date, add tasks with titles and descriptions, and visualize them on a calendar. It demonstrates the seamless integration of form elements, layout components, and data visualization.
 			
-			h3 Download & Run
-			p You can clone the official repository and run it locally to see it in action:
-			CodeBlock(lang="bash")
-				pre.
-					git clone git@github.com:katlux-ui/TaskRecorder.git
-					cd TaskRecorder
-					npm install
-					npm run dev
-
 		section
 			h2.section-title Core Components Used
 			p The application is built using the following Katlux components:

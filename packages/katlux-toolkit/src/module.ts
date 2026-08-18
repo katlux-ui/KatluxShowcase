@@ -1,4 +1,4 @@
-import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, createResolver } from '@nuxt/kit'
+import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, addPluginTemplate, createResolver } from '@nuxt/kit'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
@@ -42,8 +42,6 @@ export default defineNuxtModule({
 		watchOptions.usePolling = true
 		watchOptions.interval = 1000
 		watchOptions.ignored = sharedIgnored
-
-
 
 		// Ensure Vite can access assets from the toolkit's runtime directory (important for linked packages)
 		// and exclude node_modules from being watched to prevent ENOSPC errors
@@ -140,6 +138,38 @@ export default defineNuxtModule({
 			} catch (e) {
 				console.warn('[Katlux] Failed to auto-scan user presets directory:', e)
 			}
+
+			// Automatically register user preset components via dynamic plugin template
+			addPluginTemplate({
+				filename: 'katlux-user-presets-plugin.mjs',
+				getContents() {
+					return `
+import { defineNuxtPlugin } from '#app'
+import { registerPresetComponents } from '#imports'
+
+export default defineNuxtPlugin(() => {
+  const userPresetLoaders = import.meta.glob([
+    '~/presets/**/components/*/*.vue',
+    '~/app/presets/**/components/*/*.vue'
+  ])
+
+  const loadersByPreset = {}
+  for (const [path, loader] of Object.entries(userPresetLoaders)) {
+    const match = path.match(/presets\\/([^/]+)\\/components\\/([^/]+)\\/([^/]+)\\.vue$/)
+    if (match) {
+      const [, presetName, componentDir, componentFile] = match
+      if (!loadersByPreset[presetName]) loadersByPreset[presetName] = {}
+      loadersByPreset[presetName][\`./components/\${componentDir}/\${componentFile}.vue\`] = loader
+    }
+  }
+
+  for (const [presetName, loaders] of Object.entries(loadersByPreset)) {
+    registerPresetComponents(presetName, loaders)
+  }
+})
+`
+				}
+			})
 		}
 
 		// 6. Inject TypeScript compilerOptions into the generated tsconfig.json 
