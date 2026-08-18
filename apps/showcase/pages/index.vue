@@ -68,7 +68,7 @@
 						p.inner-panel-sub How Presets, Providers, and Blocks fit together in a Katlux app.
 				KAccordion(:multiOpen="false")
 					KAccordionItem(title="🎨 How Component Presetting Works" :isOpen="true")
-						p Katlux components are built templates that look for active presets. Instead of overriding CSS globally with #[code !important], you specify an active preset (like #[code modern] or #[code default]) in #[code app.config.ts]. The components dynamically load the custom styles and HTML templates associated with the preset.
+						p Katlux components look for the active preset specified in #[code app.config.ts] or injected at runtime. Styling is driven by dynamic CSS Custom Properties (Design Tokens) structured as HSL values. This allows developers to adjust global colors, borders, typography, and component sizes without touching CSS files.
 						CodeBlock(lang="typescript")
 							pre(v-pre).
 								// app.config.ts
@@ -81,19 +81,46 @@
 										activePreset: 'modern'
 									}
 								})
-
-					KAccordionItem(title="🔄 How Data Providers Bind to Components")
-						p Any component that consumes data (like a datatable, tree, or tree picker) takes a unified #[code :dataProvider] prop of class #[code ADataProvider]. This means you can swap a local client data source for a remote server API without writing custom rendering adapters.
-						CodeBlock(lang="vue")
+						p Under the hood, presets define variables mapped to root styles:
+						CodeBlock(lang="scss")
 							pre(v-pre).
-								&lt;template lang="pug"&gt;
-								// Binds a reactive tree structure with server filtering and caching
-								KTreeView(
-									:dataProvider="myTreeDataProvider"
-									:columns="treeColumns"
-									multiSelect
-								)
-								&lt;/template&gt;
+								:root {
+									--color-primary: hsl(var(--primary-h), var(--primary-s), var(--primary-l));
+									--border-radius-md: var(--radius-base, 8px);
+								}
+
+					KAccordionItem(title="🏢 Multi-Tenant & White-Labeling Strategy")
+						p Katlux's presetting is ideal for multi-tenant SaaS. A preset can swap not just CSS rules, but the #[strong entire template markup] dynamically. You can change presets programmatically by setting the #[code katlux-active-preset] cookie or mutating the active preset in #[code useAppConfig()].
+						CodeBlock(lang="typescript")
+							pre(v-pre).
+								// Switching preset dynamically for a specific tenant
+								import { useAppConfig } from '#imports'
+								
+								function switchTenantPreset(presetName: string) {
+									const appConfig = useAppConfig()
+									appConfig.katluxToolkit.activePreset = presetName
+									
+									// Persist via cookie so it loads before hydration
+									const cookie = useCookie('katlux-active-preset')
+									cookie.value = presetName
+								}
+
+					KAccordionItem(title="🔄 How Data Providers Bind & Cache")
+						p Katlux uses the #[code ADataProvider] abstraction to manage data logic. Any data-consuming component (like a tree, combobox, or table) is bound to a provider, making it backend-agnostic. Providers automatically handle:
+						ul(style="margin-bottom: 1rem; padding-left: 1.5rem")
+							li #[strong Filtering & Sorting]: Real-time search debouncing and multiple sort directions.
+							li #[strong Isomorphic Pagination]: Synchronizes current page parameters with URL search params.
+							li #[strong 6 Caching Strategies]: Application, Session, Memory, LocalStorage, IndexedDB, and Cookie.
+						CodeBlock(lang="typescript")
+							pre(v-pre).
+								import { CFlatClientDataProvider, ECacheStrategy } from '@katlux/providers'
+								
+								const userListProvider = new CFlatClientDataProvider({
+									items: [],
+									cacheStrategy: ECacheStrategy.IndexedDB, // Persists query results locally
+									cacheLifetime: 300000,                 // 5 minutes cache lifetime
+									urlPageParam: 'page'                   // Syncs ?page=X to browser history
+								})
 
 					KAccordionItem(title="🧱 Building with Blocks")
 						p Blocks assemble data providers, layout elements (#[code KGrid], #[code KPanel]), and controls to deliver full features. For example, a dashboard block might initialize multiple providers for sales and user metrics, then bind them to layout panels and charts.
