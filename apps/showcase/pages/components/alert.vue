@@ -1,36 +1,114 @@
 <template lang="pug">
 h1 Alert
-p.api-description Use the KAlert component to display important messages, alerts, and notifications to the user.
+p.api-description Use the #[code KAlert] component to display contextual feedback messages. Alerts come in four types (#[code info], #[code success], #[code warning], #[code danger]) and support optional titles, rich slot content, and smooth dismiss animations.
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer(title="Basic Alert")
-			template(#showcase)
-				KAlert(type="info") This is an alert
-			template(#code)
-				CodeBlock
-					pre(v-pre).
-						KAlert(type="info") This is an alert
+		KGrid(direction="column" gap="lg")
+			ShowcaseViewer(title="Alert Types")
+				template(#showcase)
+					KGrid(direction="column" gap="sm")
+						KAlert(type="info") This is an informational message.
+						KAlert(type="success") Your changes have been saved successfully.
+						KAlert(type="warning") Please review the following before continuing.
+						KAlert(type="danger") An error occurred. Please try again.
+				template(#code)
+					CodeBlock(lang="pug")
+						pre(v-pre).
+							KAlert(type="info") This is an informational message.
+							KAlert(type="success") Your changes have been saved successfully.
+							KAlert(type="warning") Please review the following before continuing.
+							KAlert(type="danger") An error occurred. Please try again.
+
+			ShowcaseViewer(title="With Title")
+				template(#showcase)
+					KGrid(direction="column" gap="sm")
+						KAlert(type="info" title="Note") Files are processed asynchronously and may take a moment.
+						KAlert(type="success" title="Done!") The import completed with no errors.
+						KAlert(type="warning" title="Action Required") Your session will expire in 5 minutes.
+						KAlert(type="danger" title="Oops!") We could not connect to the server. Check your network connection.
+				template(#code)
+					CodeBlock(lang="pug")
+						pre(v-pre).
+							KAlert(type="info" title="Note") Files are processed asynchronously.
+							KAlert(type="success" title="Done!") The import completed with no errors.
+							KAlert(type="warning" title="Action Required") Your session will expire in 5 minutes.
+							KAlert(type="danger" title="Oops!") We could not connect to the server.
+
+			ShowcaseViewer(title="Dismissible")
+				template(#showcase)
+					KGrid(direction="column" gap="sm")
+						KAlert(type="info" title="Dismissible" :dismissible="true") Click the × button to dismiss this alert. It fades out with a smooth transition.
+						KAlert(type="success" :dismissible="true") Task completed. This notification will disappear when dismissed.
+				template(#code)
+					CodeBlock(lang="pug")
+						pre(v-pre).
+							KAlert(type="info" title="Dismissible" :dismissible="true")
+								| Click × to dismiss this alert.
+							KAlert(type="success" :dismissible="true")
+								| Task completed.
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
-				template(#header) Attributes
-						p.api-description Configure the KAlert component using these attributes.
-						table.api-table
-							thead
-								tr
-									th Name
-									th Type
-									th Default
-									th Description
-							tbody
-								tr
-									td type
-									td string
-									td undefined
-									td The type of the alert (e.g., info, success, warning, danger)
+				template(#header) Props
+				p.api-description Configure the #[code KAlert] component using these props.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td type
+							td #[code 'info' | 'success' | 'warning' | 'danger']
+							td #[code 'info']
+							td Sets the visual style and semantic context of the alert.
+						tr
+							td title
+							td #[code string]
+							td #[code undefined]
+							td Optional bold heading displayed above the alert body content.
+						tr
+							td dismissible
+							td #[code boolean]
+							td #[code false]
+							td When true, displays an × button. Clicking it hides the alert with a fade-out transition.
+
+			KPanel
+				template(#header) Events
+				table.api-table
+					thead
+						tr
+							th Name
+							th Payload
+							th Description
+					tbody
+						tr
+							td dismiss
+							td #[code void]
+							td Emitted after the user clicks the × dismiss button and the alert is hidden.
+
+			KPanel
+				template(#header) Slots
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td default
+							td The main body content of the alert. Can contain plain text or any HTML/Vue elements.
 </template>
 
 <script lang="ts" setup></script>
 
-<style lang="sass"></style>
+<style lang="scss" scoped>
+.api-description {
+	margin-bottom: 1rem;
+	line-height: 1.6;
+}
+</style>
