@@ -11,6 +11,10 @@
 		{
 			"label": "Getting Started",
 			"path": "/home/getting-started"
+		},
+		{
+			"label": "Example: TaskRecorder",
+			"path": "/home/taskrecorder"
 		}
 	],
 	"components": [
