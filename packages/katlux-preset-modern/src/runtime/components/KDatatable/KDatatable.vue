@@ -1,7 +1,7 @@
 <template lang="pug">
 .k-datatable.modern-datatable(:style="{ '--page-size': dataProvider?.pageSize?.value || 10 }" role="region" :aria-label="t('Data Table')")
 	.header(v-if="bulkActions && bulkActions.length > 0 && selectedRows.length > 0")
-		.selected-count {{ selectedRows.length }} items selected
+		.selected-count {{ t('{count} items selected').replace('{count}', selectedRows.length.toString()) }}
 		KBulkActions.bulk-actions(:bulkActions="bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
 	
 	.k-datatable-wrapper
@@ -16,13 +16,13 @@
 					th(v-for="field in visibleFields || dataProvider.fields" :key="field" :data-field="field" :style="getColumnStyle(field)")
 						component(v-if="getHeaderSlot(field)" :is="getHeaderSlot(field)" :field="field")
 						span(v-else) {{ columnHeaders?.[field] ?? field }}
-					th.actions-cell(v-if="rowActions && rowActions.length > 0") Actions
+					th.actions-cell(v-if="rowActions && rowActions.length > 0") {{ t('Actions') }}
 			
 			tbody
 				tr.empty-row(v-if="!dataProvider.loading.value && (!dataProvider.pageData.value || dataProvider.pageData.value.length === 0)")
 					td.empty-state(:colspan="(visibleFields || dataProvider.fields || []).length + (bulkActions && bulkActions.length > 0 ? 1 : 0) + (rowActions && rowActions.length > 0 ? 1 : 0)")
-						span(v-if="dataProvider.filter.value?.active") {{ emptyFilterStateText || 'no result found for filter' }}
-						span(v-else) {{ emptyStateText || 'no result' }}
+						span(v-if="dataProvider.filter.value?.active") {{ emptyFilterStateText || t('No result found for filter') }}
+						span(v-else) {{ emptyStateText || t('No result') }}
 				tr(v-for="(row, index) in dataProvider.pageData.value" :key="index" :class="{ 'selected': selectedRows.includes(row) }")
 					td.check-cell(v-if="bulkActions && bulkActions.length > 0")
 						KCheckbox(:value="row" v-model="selectedRows")

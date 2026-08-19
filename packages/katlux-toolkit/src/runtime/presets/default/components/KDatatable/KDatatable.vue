@@ -21,8 +21,8 @@
 				tbody
 					tr.empty-row(v-if="!isLoading && (!props.dataProvider.pageData.value || props.dataProvider.pageData.value.length === 0)")
 						td.empty-state(:colspan="(visibleFields || props.dataProvider.fields || []).length + (props.bulkActions && props.bulkActions.length > 0 ? 1 : 0) + (props.rowActions && props.rowActions.length > 0 ? 1 : 0)")
-							span(v-if="props.dataProvider.filter.value?.active") {{ props.emptyFilterStateText || 'no result found for filter' }}
-							span(v-else) {{ props.emptyStateText || 'no result' }}
+							span(v-if="props.dataProvider.filter.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
+							span(v-else) {{ props.emptyStateText || t('No result') }}
 					tr(v-for="(row, index) in props.dataProvider.pageData.value" :key="index")
 						td.check(v-if="props.bulkActions && props.bulkActions.length>0")
 							KCheckbox(:value="row" v-model="selectedRows")

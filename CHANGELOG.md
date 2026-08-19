@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.1-alpha] - 2026-08-19
 
 ### Added
-- **Internationalization (i18n) ARIA Labels**: Integrated dynamic translation helper `t()` across all core components in `@katlux/toolkit` (`KAlert`, `KTabs`, `KPagination`, `KTree`, `KDatatable`, `KModal`) and `@katlux/preset-modern` (`KPagination`, `KTextbox`) for seamless global localization.
+- **Global Internationalization (i18n) & Translation Hardening**: Standardized all user-facing UI text, `aria-label`s, button actions, empty states, and JavaScript logic strings (`KBulkActions`, `KDatatable`, `KAlert`, `KTabs`, `KPagination`, `KTree`, `KModal`, `KTextbox`) to use dynamic `t()` lookups without static fallbacks.
 - **WAI-ARIA Accessibility Hardening**: Enhanced component landmarks, ARIA roles (`role="dialog"`, `role="grid"`, `role="region"`, `role="tablist"`), keyboard traps, and keyboard navigation (`Enter`, `Space`, `Escape`).
 - **Accessible Form Input Clips**: Refactored checkbox and radio inputs to use accessible clip positioning (`clip: rect(...)`) instead of `display: none` to preserve screen reader accessibility.
 - **Component Development Rules**: Updated workspace rules in `.agents/rules/rules.md` and `.agents/skills/KATLUX_AI_REFERENCE.md` enforcing mandatory unit tests, WAI-ARIA standards, translation-first labels without prop bloat, and CSS variable styling across all components, presets, and blocks.

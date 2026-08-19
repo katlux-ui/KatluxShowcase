@@ -9,8 +9,8 @@
 2. **Strict Accessibility (A11y) & WAI-ARIA**:
    - Every component must adhere to WAI-ARIA guidelines: correct ARIA roles (`role="dialog"`, `role="tablist"`, `role="grid"`, etc.), focus traps, keyboard navigation (`Enter`, `Space`, `Escape`), and accessible input clip states (never `display: none` for interactive form elements).
 3. **Translation-First Labels & Clean Props Interface**:
-   - All user-facing UI text, `aria-label`s, and screen reader labels MUST use internationalization translation functions (`:aria-label="t('...')"`).
-   - Do NOT use hardcoded English strings or static fallbacks (`|| ''`).
+   - All user-facing UI text, `aria-label`s, placeholders, empty state messages, button labels, and JavaScript/TypeScript strings MUST use internationalization translation functions (`t('...')` / `:aria-label="t('...')"`).
+   - Strictly prohibit hardcoded English strings or static fallbacks (`|| ''`).
    - Do NOT bloat component props with extra label properties (e.g. `ariaLabel`, `prevAriaLabel`). Keep component API surfaces clean and unburdened.
 4. **Strict CSS Variables Usage for Styling**:
    - Styling properties (colors, fonts, sizes, borders, border-radii, shadows, gaps, margins, paddings, transitions) MUST use CSS variables (e.g. `var(--primary-500)`, `var(--border-radius-md)`, `var(--component-gap)`).
