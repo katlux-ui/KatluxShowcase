@@ -3,9 +3,20 @@
 **Core Identity**: 
 - **This is a UI toolkit.** All code written should be generic, reusable, and structured for a UI component library.
 
-**Styling Rules**:
-- **Strict CSS Variables Usage**: Whenever styling properties are defined or needed, fonts, colors, sizes, borders, border-radius/rounds, shadows, margins, paddings, etc. MUST come from CSS variables (e.g. `var(--primary-500)`, `var(--border-radius-md)`, `var(--gap-sm)`). Never hardcode static values for design tokens.
-- **No Inline Styling**: Do NOT use inline styling (`style="..."` attributes) in template components. All styling MUST be implemented within scoped CSS/SCSS blocks (`<style lang="scss" scoped>`) using semantic class names.
+**Component Development Standards (Toolkit, Presets, Blocks)**:
+1. **Mandatory Unit & Edge-Case Testing**:
+   - Whenever any component is added, refactored, or modified (whether in `@katlux/toolkit`, presets, or blocks), you MUST create or update corresponding unit/edge-case tests to maintain 100% test coverage and ensure zero regressions.
+2. **Strict Accessibility (A11y) & WAI-ARIA**:
+   - Every component must adhere to WAI-ARIA guidelines: correct ARIA roles (`role="dialog"`, `role="tablist"`, `role="grid"`, etc.), focus traps, keyboard navigation (`Enter`, `Space`, `Escape`), and accessible input clip states (never `display: none` for interactive form elements).
+3. **Translation-First Labels & Clean Props Interface**:
+   - All user-facing UI text, `aria-label`s, and screen reader labels MUST use internationalization translation functions (`:aria-label="t('...')"`).
+   - Do NOT use hardcoded English strings or static fallbacks (`|| ''`).
+   - Do NOT bloat component props with extra label properties (e.g. `ariaLabel`, `prevAriaLabel`). Keep component API surfaces clean and unburdened.
+4. **Strict CSS Variables Usage for Styling**:
+   - Styling properties (colors, fonts, sizes, borders, border-radii, shadows, gaps, margins, paddings, transitions) MUST use CSS variables (e.g. `var(--primary-500)`, `var(--border-radius-md)`, `var(--component-gap)`).
+   - Never hardcode static values for design tokens.
+5. **No Inline Styling**:
+   - Do NOT use inline styling (`style="..."` attributes) in template components. All styling MUST be implemented within scoped CSS/SCSS blocks (`<style lang="scss" scoped>`) using semantic class names.
 
 **Documentation & Synchronization Rules**:
 - **Continuous Reference Sync**: Whenever the project is updated, a component/preset/block is added, core logic is refactored, or NPM packages are published/bumped, you MUST immediately update the reference documentation in [KATLUX AI REFERENCE](../skills/KATLUX_AI_REFERENCE.md) to keep all package versions, component APIs, design tokens, and instructions completely accurate and up-to-date.
