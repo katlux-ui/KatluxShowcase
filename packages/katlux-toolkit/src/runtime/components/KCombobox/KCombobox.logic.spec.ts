@@ -61,4 +61,41 @@ describe('useKComboboxLogic Unit Tests', () => {
 		expect(selectedItems.value?.length).toBe(1)
 		expect(emit).toHaveBeenLastCalledWith('update:modelValue', [2])
 	})
+
+	it('limits max displayed items and appends count overflow indicator tag', () => {
+		const emit = vi.fn()
+		const mockProvider = createMockProvider()
+		const { selectItem, getSelectedContent } = useKComboboxLogic(
+			{ dataProvider: mockProvider, labelField: 'name', multiSelect: true, maxSelectedDisplay: 2 },
+			emit
+		)
+
+		selectItem({ id: 1, name: 'A' })
+		selectItem({ id: 2, name: 'B' })
+		selectItem({ id: 3, name: 'C' })
+		selectItem({ id: 4, name: 'D' })
+
+		const content = getSelectedContent()
+		expect(content.length).toBe(3) // 2 displayed + 1 "+2" tag
+		expect(content[2].name).toBe('+2')
+	})
+
+	it('triggers dataProvider.setFilter when searchtext changes', async () => {
+		const emit = vi.fn()
+		const mockProvider = createMockProvider([{ id: 1, name: 'Apple' }])
+		const { searchtext } = useKComboboxLogic(
+			{ dataProvider: mockProvider, labelField: 'name', searchbox: true },
+			emit
+		)
+
+		searchtext.value = 'app'
+		// Wait for Vue watcher
+		await new Promise(r => setTimeout(r, 10))
+
+		expect(mockProvider.setFilter).toHaveBeenCalledWith({
+			operator: 'in',
+			field: { name: 'app' },
+			active: true,
+		})
+	})
 })
