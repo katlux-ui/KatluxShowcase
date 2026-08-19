@@ -1,7 +1,13 @@
 <template lang="pug">
 .KCheckbox-wrapper
-	label.KCheckbox
-		input(type="checkbox" v-model="internalModel" :value="checkboxValue" :disabled="isDisabled")
+	label.KCheckbox(
+		role="checkbox"
+		:aria-checked="!!internalModel"
+		:aria-disabled="isDisabled"
+		tabindex="0"
+		@keydown.space.prevent="internalModel = !internalModel"
+	)
+		input(type="checkbox" v-model="internalModel" :value="checkboxValue" :disabled="isDisabled" tabindex="-1")
 		.icon-container(:class="validation ? `is-${validation}` : ''")
 			KIcon.icon(iconname="check")
 		span

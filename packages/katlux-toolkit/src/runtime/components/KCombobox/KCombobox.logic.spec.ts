@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
 import { useKComboboxLogic } from './KCombobox.logic'
 
-describe('useKComboboxLogic Unit Tests', () => {
+describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 	const createMockProvider = (data: any[] = []) => ({
 		pageData: ref(data),
 		allData: ref(data),
@@ -97,5 +97,20 @@ describe('useKComboboxLogic Unit Tests', () => {
 			field: { name: 'app' },
 			active: true,
 		})
+	})
+
+	it('a11y: closes dropdown on closeDropdown() invocation (e.g. Escape keydown)', () => {
+		const emit = vi.fn()
+		const mockProvider = createMockProvider()
+		const { isOptionsOpen, toggleDropdown, closeDropdown } = useKComboboxLogic(
+			{ dataProvider: mockProvider, labelField: 'title' },
+			emit
+		)
+
+		toggleDropdown()
+		expect(isOptionsOpen.value).toBe(true)
+
+		closeDropdown()
+		expect(isOptionsOpen.value).toBe(false)
 	})
 })

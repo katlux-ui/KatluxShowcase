@@ -1,7 +1,13 @@
 <template lang="pug">
 .KRadiobox-wrapper
-	label.KRadiobox
-		input(type="radio" v-model="model" :disabled="disabled" :value="value")
+	label.KRadiobox(
+		role="radio"
+		:aria-checked="model === value"
+		:aria-disabled="disabled"
+		tabindex="0"
+		@keydown.space.prevent="model = value"
+	)
+		input(type="radio" v-model="model" :disabled="disabled" :value="value" tabindex="-1")
 		.icon-container(:class="validation ? `is-${validation}` : ''")
 			KIcon.icon(iconname="check")
 		span(v-if="$slots.label || $slots.default || label")
