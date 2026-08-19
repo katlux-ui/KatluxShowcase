@@ -1,5 +1,5 @@
 <template lang="pug">
-.KTree
+.KTree(role="tree" aria-label="Hierarchical Tree")
 	KLoader(:loading="isLoading" overlay)
 	.tree-list
 		.tree-node(
@@ -7,6 +7,12 @@
 			:key="row[idKey] || row.id"
 			:class="{ 'has-children': row.__treeNode?.hasChildren }"
 			:style="{ paddingLeft: ((row.__treeNode?.depth || 0) * 20) + 'px' }"
+			role="treeitem"
+			:aria-expanded="row.__treeNode?.hasChildren ? row.__treeNode?.isExpanded : undefined"
+			:aria-level="(row.__treeNode?.depth || 0) + 1"
+			tabindex="0"
+			@keydown.enter.prevent="onNodeClick(row)"
+			@keydown.space.prevent="row.__treeNode?.hasChildren ? toggleNode(row.__treeNode?.id) : onNodeClick(row)"
 		)
 			.node-content
 				// Toggle
@@ -14,6 +20,9 @@
 					v-if="row.__treeNode?.hasChildren" 
 					@click="toggleNode(row.__treeNode?.id)"
 					:class="{ expanded: row.__treeNode?.isExpanded }"
+					role="button"
+					aria-label="Toggle node"
+					tabindex="-1"
 				)
 					KIcon(iconname="chevron" :width="12" :height="12" :rotate="row.__treeNode?.isExpanded ? '90' : '0'")
 				
