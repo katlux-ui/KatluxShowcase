@@ -6,7 +6,7 @@
                 :onClick="goToPrev"
                 :isDisabled="!showPrevButton"
                 :buttonClasses="['light', 'small']"
-                aria-label="Previous page"
+                :aria-label="t('Previous page')"
             ) ‹
 
         li(v-if="showFirstEllipsis")
@@ -44,12 +44,15 @@
                 :onClick="goToNext"
                 :isDisabled="!showNextButton"
                 :buttonClasses="['light', 'small']"
-                aria-label="Next page"
+                :aria-label="t('Next page')"
             ) ›
 </template>
 
 <script setup lang="ts">
 // Modern Pagination Template
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+
 defineProps<{
     dp: any
     totalPages: number

@@ -1,6 +1,16 @@
 <template lang="pug">
 .accordion-item(:class="{'isOpen': isOpen}")
-	KGrid.accordion-item__header(align="center" justify="space-between" noGap @click="toggleAccordion")
+	KGrid.accordion-item__header(
+		align="center"
+		justify="space-between"
+		noGap
+		@click="toggleAccordion"
+		@keydown.enter.prevent="toggleAccordion"
+		@keydown.space.prevent="toggleAccordion"
+		role="button"
+		:aria-expanded="isOpen"
+		tabindex="0"
+	)
 		.accordion-item__title {{title}}
 		KIcon.accordion-item__chevron(iconname="chevron", :class="{'open': isOpen}")
 	.accordion-item__content(:class="{'open': isOpen}")

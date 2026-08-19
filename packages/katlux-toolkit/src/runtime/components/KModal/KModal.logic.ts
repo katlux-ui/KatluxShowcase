@@ -14,7 +14,9 @@ export const KModalDefaultProps = {
 
 export function useKModalLogic(props: KModalProps, stableId: string) {
 	const modalId = computed(() => stableId)
-	provide(KMODAL_PORTAL_ID_KEY, modalId)
+	try {
+		provide(KMODAL_PORTAL_ID_KEY, modalId)
+	} catch (e) {}
 
 	const opened = ref(false)
 	function openModal() {

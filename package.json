@@ -15,12 +15,16 @@
 		"build:packages": "npm run build -w @katlux/toolkit && npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/preset-dark && npm run build -w @katlux/block-ecommerce && npm run build -w @katlux/block-charts",
 		"generate": "npm run generate --workspace=@katlux/showcase",
 		"preview": "npm run preview --workspace=@katlux/showcase",
-		"publish-alpha": "npm run build:packages && npm publish -w @katlux/toolkit -w @katlux/providers -w @katlux/preset-modern -w @katlux/preset-dark -w @katlux/block-ecommerce -w @katlux/block-charts --tag alpha"
+		"publish-alpha": "npm run build:packages && npm publish -w @katlux/toolkit -w @katlux/providers -w @katlux/preset-modern -w @katlux/preset-dark -w @katlux/block-ecommerce -w @katlux/block-charts --tag alpha",
+		"test": "vitest run",
+		"test:watch": "vitest"
 	},
 	"devDependencies": {
 		"@nuxt/module-builder": "^1.0.2",
+		"happy-dom": "^20.11.2",
 		"sass": "^1.80.0",
 		"unbuild": "^3.3.1",
+		"vitest": "^4.1.11",
 		"vue-tsc": "^3.2.5"
 	}
 }
