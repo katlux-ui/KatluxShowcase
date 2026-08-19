@@ -2,8 +2,8 @@
 .KTab
 	KPanel
 		template(#header)
-			.k-tabs-nav
-				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(-1)" size="small") &lt;
+			.k-tabs-nav(role="tablist" aria-label="Tab Navigation")
+				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(-1)" size="small" aria-label="Scroll left") &lt;
 				.k-tabs-scroll-area(ref="scrollArea")
 					KGrid(direction="row" wrap="nowrap")
 						KButton.k-tab-btn(
@@ -12,8 +12,11 @@
 							@click="toggleItem(index)"
 							size="small"
 							:disabled="isOpen(index)"
+							role="tab"
+							:aria-selected="isOpen(index)"
+							:tabindex="isOpen(index) ? 0 : -1"
 						) {{item.title}}
-				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(1)" size="small") &gt;
+				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(1)" size="small" aria-label="Scroll right") &gt;
 		slot
 </template>
 

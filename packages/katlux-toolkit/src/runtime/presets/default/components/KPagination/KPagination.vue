@@ -1,26 +1,33 @@
 <template lang="pug">
-.k-pagination(v-if="totalPages > 1")
+nav.k-pagination(v-if="totalPages > 1" aria-label="Pagination Navigation")
 	ul
 		li(v-if="showPrevButton")
-			KButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline") ‹
+			KButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline" aria-label="Previous Page") ‹
 		
 		li(v-if="showFirstEllipsis")
-			KButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline") 1
+			KButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline" aria-label="Go to Page 1") 1
 		
 		li(v-if="showFirstEllipsis")
 			span.ellipsis ...
 		
 		li(v-for="item in visiblePages" :key="item")
-			KButton(@click="pageClicked(item)" :href="getPageHref(item)" :class="{'light': item==dp.currentPage.value}" size="small") {{item}}
+			KButton(
+				@click="pageClicked(item)"
+				:href="getPageHref(item)"
+				:class="{'light': item==dp.currentPage.value}"
+				size="small"
+				:aria-current="item === dp.currentPage.value ? 'page' : undefined"
+				:aria-label="`Page ${item}`"
+			) {{item}}
 		
 		li(v-if="showLastEllipsis")
 			span.ellipsis ...
 		
 		li(v-if="showLastEllipsis")
-			KButton(@click="goToLast" :href="getPageHref(totalPages)" size="small" variant="outline") {{totalPages}}
+			KButton(@click="goToLast" :href="getPageHref(totalPages)" size="small" variant="outline" :aria-label="`Go to Page ${totalPages}`") {{totalPages}}
 		
 		li(v-if="showNextButton")
-			KButton(@click="goToNext" :href="getPageHref(dp.currentPage.value + 1)" size="small" variant="outline") ›
+			KButton(@click="goToNext" :href="getPageHref(dp.currentPage.value + 1)" size="small" variant="outline" aria-label="Next Page") ›
 </template>
 
 <script setup lang="ts">
