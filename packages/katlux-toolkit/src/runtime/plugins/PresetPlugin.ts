@@ -1,5 +1,5 @@
 import { defineNuxtPlugin, useHead, useAppConfig, useState } from '#app'
-import { watch } from 'vue'
+import { ref, watch } from 'vue'
 import { PresetResolver } from '../utils/PresetResolver'
 
 /**
@@ -13,29 +13,28 @@ import { PresetResolver } from '../utils/PresetResolver'
 export default defineNuxtPlugin((nuxtApp) => {
 	// Initialize the preset resolver (per request for SSR safety)
 	const resolver = new PresetResolver()
+	const appConfig = useAppConfig()
 	const activePresetState = useState<string | string[]>('katlux-active-preset-state', () => resolver.getActivePreset())
 
-	// Sync the resolved preset (from cookie) with request state
-	const activePreset = activePresetState.value
+	// Derive the active preset string (take first item if array)
+	const resolvePresetString = (val: string | string[]): string =>
+		Array.isArray(val) ? (val[0] ?? 'default') : val
 
-	// Update the root attribute for CSS variable scoping
-	// Use useHead for SSR compatibility and automatic cleanup
-	const updateRootAttribute = (preset: string) => {
-		useHead({
-			htmlAttrs: {
-				'data-template': preset
-			}
-		})
-	}
+	// Reactive data-template value — updated imperatively to avoid calling useHead in callbacks
+	const currentPreset = ref(resolvePresetString(activePresetState.value))
 
-	// Set initial attribute
-	updateRootAttribute(activePreset)
+	// Call useHead once in the synchronous plugin scope with a reactive ref
+	useHead({
+		htmlAttrs: {
+			'data-template': currentPreset
+		}
+	})
 
 	// Watch for changes at runtime (e.g. from a theme/preset switcher)
 	if (appConfig.katluxToolkit) {
-		watch(() => appConfig.katluxToolkit?.activePreset, (newPreset) => {
+		watch(() => (appConfig.katluxToolkit as any)?.activePreset, (newPreset) => {
 			if (newPreset) {
-				updateRootAttribute(newPreset)
+				currentPreset.value = resolvePresetString(newPreset)
 				resolver.setActivePreset(newPreset)
 			}
 		})

@@ -1,39 +1,41 @@
-import { computed, defineAsyncComponent, type Component } from 'vue'
-import { useAppConfig, useState } from '#app'
+import { computed, defineAsyncComponent, shallowReactive, type Component } from 'vue'
+import { useAppConfig } from '#app'
 
 /**
- * Registry mapping preset names to their respective module loaders (via import.meta.glob).
- * Preset modules inject their components via a Nuxt Plugin.
- * Uses Nuxt useState to prevent cross-request SSR state leakage.
+ * Module-level registry mapping preset names to their respective module loaders.
+ *
+ * IMPORTANT: We intentionally use a module-level shallowReactive instead of Nuxt's
+ * useState here. useState pushes its value into Nuxt's SSR payload which is
+ * serialized via `devalue`. Loader functions (`() => import(…)`) are not
+ * serializable and cause "Cannot stringify a function" crashes at render time.
+ *
+ * Loader functions are determined at build time and are identical for every SSR
+ * request, so a module-level store is safe — there is no per-request data here.
  */
-export function usePresetLoadersRegistry() {
-	return useState<Record<string, Record<string, () => Promise<any>>>>('katlux-preset-loaders-registry', () => ({}))
-}
+const _loadersRegistry = shallowReactive<Record<string, Record<string, () => Promise<any>>>>({})
 
 /**
- * API for Nuxt modules to dynamically map their generated components
+ * API for Nuxt preset plugins to register their component loaders.
  */
 export function registerPresetComponents(presetName: string, loaders: Record<string, () => Promise<any>>) {
-	const registry = usePresetLoadersRegistry()
-	registry.value[presetName] = loaders
+	_loadersRegistry[presetName] = loaders
 }
 
 /**
- * Composable for dynamically loading preset components across a cascade of active presets
- * 
+ * Composable for dynamically loading preset components across a cascade of active presets.
+ *
  * @param componentBaseName - Base name of the component (e.g., 'KButton')
  * @param defaultComponent - The default preset component to fall back to
- * @returns The resolved Async Component
+ * @returns A computed ref resolving to the correct Component for the active preset stack
  */
 export function usePresetComponent(
 	componentBaseName: string,
 	defaultComponent: Component
 ) {
 	const appConfig = useAppConfig()
-	const registry = usePresetLoadersRegistry()
 
 	const presetStack = computed(() => {
-		const raw = appConfig.katluxToolkit?.activePreset
+		const raw = (appConfig as any).katluxToolkit?.activePreset
 		const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
 		return [...list.filter((p: string) => p && p !== 'default'), 'default']
 	})
@@ -44,12 +46,14 @@ export function usePresetComponent(
 		for (const presetName of presetStack.value) {
 			if (presetName === 'default') break
 
-			const externalLoaders = registry.value[presetName]
+			// 1. Check external preset loaders registered via registerPresetComponents()
+			const externalLoaders = _loadersRegistry[presetName]
 			if (externalLoaders) {
 				const key = `./components/${componentBaseName}/${componentBaseName}.vue`
 				loader = externalLoaders[key]
 			}
 
+			// 2. Fall back to scanning internal preset files via import.meta.glob
 			if (!loader) {
 				const internalLoaders = import.meta.glob([
 					'../presets/**/*.vue',
@@ -75,9 +79,7 @@ export function usePresetComponent(
 				}
 			}
 
-			if (loader) {
-				break
-			}
+			if (loader) break
 		}
 
 		if (!loader) {
