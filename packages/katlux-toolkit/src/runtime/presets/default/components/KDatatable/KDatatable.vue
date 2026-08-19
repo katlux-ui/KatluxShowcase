@@ -1,5 +1,5 @@
 <template lang="pug">
-.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }" role="region" aria-label="Data Table")
+.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }" role="region" :aria-label="ariaLabel || 'Data Table'")
 	KGrid(:flex-child="true" align="stretch" direction="column")
 		.datatable-container
 			KLoader(:loading="isLoading" overlay)
@@ -73,6 +73,7 @@ const props = defineProps<{
 	columnWidths?: Record<string, string>
 	emptyStateText?: string
 	emptyFilterStateText?: string
+	ariaLabel?: string
 }>()
 
 const emit = defineEmits<{

@@ -2,7 +2,7 @@
 header.app-header
 	.header-container
 		.header-left
-			button.hamburger-btn(@click="toggleMobileMenu" aria-label="Toggle navigation" :class="{ active: isMobileOpen }")
+			button.hamburger-btn(@click="toggleMobileMenu" :aria-label="navAriaLabel || 'Toggle navigation'" :class="{ active: isMobileOpen }")
 				span.hamburger-bar
 				span.hamburger-bar
 				span.hamburger-bar
@@ -37,6 +37,10 @@ header.app-header
 import { ref, watch } from 'vue'
 import { usePresetResolver } from '@katlux/toolkit/utils/PresetResolver'
 import { CFlatClientDataProvider } from '@katlux/providers'
+
+defineProps<{
+	navAriaLabel?: string
+}>()
 
 const appConfig = useAppConfig()
 const presetList = appConfig.katluxToolkit.presetList

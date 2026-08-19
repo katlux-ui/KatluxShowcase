@@ -6,7 +6,7 @@ Transition(name="k-alert-fade")
 			.alert-title(v-if="props.title") {{ props.title }}
 			.alert-content
 				slot
-		button.alert-dismiss(v-if="props.dismissible" @click="dismiss" aria-label="Dismiss")
+		button.alert-dismiss(v-if="props.dismissible" @click="dismiss" :aria-label="props.dismissAriaLabel || 'Dismiss'")
 			| ×
 </template>
 

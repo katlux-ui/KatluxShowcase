@@ -1,11 +1,11 @@
 <template lang="pug">
-nav.k-pagination(v-if="totalPages > 1" aria-label="Pagination Navigation")
+nav.k-pagination(v-if="totalPages > 1" :aria-label="navAriaLabel || 'Pagination Navigation'")
 	ul
 		li(v-if="showPrevButton")
-			KButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline" aria-label="Previous Page") ‹
+			KButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline" :aria-label="prevAriaLabel || 'Previous Page'") ‹
 		
 		li(v-if="showFirstEllipsis")
-			KButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline" aria-label="Go to Page 1") 1
+			KButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline" :aria-label="firstPageAriaLabel || 'Go to Page 1'") 1
 		
 		li(v-if="showFirstEllipsis")
 			span.ellipsis ...
@@ -27,7 +27,7 @@ nav.k-pagination(v-if="totalPages > 1" aria-label="Pagination Navigation")
 			KButton(@click="goToLast" :href="getPageHref(totalPages)" size="small" variant="outline" :aria-label="`Go to Page ${totalPages}`") {{totalPages}}
 		
 		li(v-if="showNextButton")
-			KButton(@click="goToNext" :href="getPageHref(dp.currentPage.value + 1)" size="small" variant="outline" aria-label="Next Page") ›
+			KButton(@click="goToNext" :href="getPageHref(dp.currentPage.value + 1)" size="small" variant="outline" :aria-label="nextAriaLabel || 'Next Page'") ›
 </template>
 
 <script setup lang="ts">
@@ -47,6 +47,10 @@ const props = defineProps<{
 	goToNext: () => void
 	goToFirst: () => void
 	goToLast: () => void
+	navAriaLabel?: string
+	prevAriaLabel?: string
+	nextAriaLabel?: string
+	firstPageAriaLabel?: string
 }>()
 </script>
 

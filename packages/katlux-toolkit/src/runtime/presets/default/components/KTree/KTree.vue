@@ -1,5 +1,5 @@
 <template lang="pug">
-.KTree(role="tree" aria-label="Hierarchical Tree")
+.KTree(role="tree" :aria-label="ariaLabel || 'Hierarchical Tree'")
 	KLoader(:loading="isLoading" overlay)
 	.tree-list
 		.tree-node(
@@ -21,7 +21,7 @@
 					@click="toggleNode(row.__treeNode?.id)"
 					:class="{ expanded: row.__treeNode?.isExpanded }"
 					role="button"
-					aria-label="Toggle node"
+					:aria-label="toggleAriaLabel || 'Toggle node'"
 					tabindex="-1"
 				)
 					KIcon(iconname="chevron" :width="12" :height="12" :rotate="row.__treeNode?.isExpanded ? '90' : '0'")
@@ -61,6 +61,8 @@ const props = defineProps<{
 	isNodeSelected: (node: any) => boolean
 	toggleNode: (id: string | number) => void
 	selectable: boolean
+	ariaLabel?: string
+	toggleAriaLabel?: string
 	dataProvider?: {
 		loading: Ref<boolean>
 		initialLoad?: Ref<boolean>
