@@ -1,6 +1,19 @@
 <template lang="pug">
 .KCalendar
-	.month-view(v-if="view=='month'")
+	.week-view(v-if="view=='week'")
+		.view-header
+			.prev(@click="goToPrev")
+				KIcon(iconname="chevron" width=10 height=10 rotate="180")
+			.year {{ getMonthName(1) }} {{ actualYear }}
+			.next(@click="goToNext")
+				KIcon(iconname="chevron" width=10 height=10)
+		KCalendarWeek(
+			:currentDate="activeDate"
+			:selectedDay="monthSelectedDay"
+			:markedDays="rawMarkedDays && rawMarkedDays.length > 0 ? rawMarkedDays : getExpandedMarkedDays(1)"
+			:dayClicked="dayClicked"
+		)
+	.month-view(v-else)
 		.view-header
 			.prev(@click="goToPrev")
 				KIcon(iconname="chevron" width=10 height=10 rotate="180")
@@ -27,7 +40,10 @@ const props = defineProps<{
 	view: string
 	viewCount: number
 	actualYear: any
+	actualMonth: any
+	activeDate: Date
 	monthSelectedDay: any
+	rawMarkedDays?: IMarkedDay[]
 	goToPrev: () => void
 	goToNext: () => void
 	getMonthName: (i: number) => string

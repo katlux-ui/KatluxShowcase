@@ -9,7 +9,7 @@
 				labelField="label" 
 				closeOnSelect 
 				:disabled="selectedRows.length === 0" 
-				placeholder="Select Action"
+				:placeholder="t('Select an action')"
 				class="action-select"
 			)
 			KButton(
@@ -17,7 +17,7 @@
 				size="small" 
 				:disabled="selectedRows.length === 0 || selected == undefined"
 				class="execute-btn"
-			) Go
+			) {{ t('Apply') }}
 			
 		template(v-else v-for="action in bulkActions" :key="action.label")
 			KTooltip(
@@ -39,6 +39,9 @@
 <script setup lang="ts">
 import { CFlatClientDataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
+
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
 
 // Use defineModel for simpler two-way binding
 const selected = defineModel<any>('selected')

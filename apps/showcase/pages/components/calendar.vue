@@ -4,43 +4,48 @@ p.api-description Use the KCalendar component to display dates, view events, and
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
-		ShowcaseViewer(title="Calendar with Marked Days")
-			template(#showcase)
-				KCalendar(view="month" :viewCount="1" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
-			template(#code)
-				CodeBlock
-					pre.
-						// 1. Define custom styled recurring days (e.g. Weekends)
-						const definedDays: IDefinedDay[] = [
-						  {
-						    date: {
-						      startDate: '2025-01-01',
-						      endDate: '2025-12-31',
-						      recurringRules: [{ unit: 'month', daysOfWeek: ['Sat', 'Sun'], unitOccuranceStartIndex: 0 }]
-						    },
-						    dayStyle: { isOffday: true, isUnderlined: true, isDisabled: true }
-						  }
-						]
+		KGrid(direction="column" gap="lg")
+			ShowcaseViewer(title="Calendar with Marked Days (Single Month)")
+				template(#showcase)
+					KCalendar(view="month" :viewCount="1" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
+				template(#code)
+					CodeBlock
+						pre(v-pre).
+							KCalendar(
+							  view="month"
+							  :viewCount="1"
+							  day="2025-06-13"
+							  selectedDay="2025-06-13"
+							  :definedDays="definedDays"
+							  :markedDays="markedDays"
+							  @dayClicked="dayClicked"
+							)
 
-						// 2. Highlight specific events or dates
-						const markedDays = ref&lt;IMarkedDay[]&gt;([
-						  {
-						    date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] },
-						    type: 'error',
-						    label: 'My Birthday',
-						    description: 'This is my birthday'
-						  }
-						])
+			ShowcaseViewer(title="Multiple Months View (3 Months)")
+				template(#showcase)
+					KCalendar(view="month" :viewCount="3" day="2025-06-13" selectedDay="2025-06-13" :definedDays="_definedDays" :markedDays="_markedDays" @dayClicked="dayClicked")
+				template(#code)
+					CodeBlock
+						pre(v-pre).
+							KCalendar(
+							  view="month"
+							  :viewCount="3"
+							  day="2025-06-13"
+							  selectedDay="2025-06-13"
+							  @dayClicked="dayClicked"
+							)
 
-						// 3. Use Component
-						KCalendar(
-						  view="month"
-						  day="2025-06-13"
-						  selectedDay="2025-06-13"
-						  :definedDays="definedDays"
-						  :markedDays="markedDays"
-						  @dayClicked="dayClicked"
-						)
+			ShowcaseViewer(title="Week View (24-Hour Schedule with Events)")
+				template(#showcase)
+					KCalendar(view="week" :markedDays="_markedDays" @dayClicked="dayClicked")
+				template(#code)
+					CodeBlock
+						pre(v-pre).
+							KCalendar(
+							  view="week"
+							  :markedDays="markedDays"
+							  @dayClicked="dayClicked"
+							)
 
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
@@ -109,13 +114,21 @@ KTabs
 
 <script lang="ts" setup>
 	import { ref } from 'vue'
-
+	import { CAPIFlatServerDataProvider, ECacheStrategy } from '@katlux/providers'
 	import type {
 		IMarkedDay,
 		IDefinedDay,
 		IRecurringDate,
 	} from '@katlux/toolkit/components/KCalendar/types.ts'
 
+	// DataProvider instance for Calendar events
+	const calendarDataProvider = new CAPIFlatServerDataProvider({
+		SSR: true,
+		pageSize: 20,
+		cacheStrategy: ECacheStrategy.IndexedDB,
+		cacheLifetime: 60 * 60 * 1000,
+	})
+	calendarDataProvider.setAPIUrl('/api/exampleDataList')
 
 	const recurringDateWeekend: IRecurringDate = {
 		startDate: '2025-01-01',
@@ -149,6 +162,14 @@ KTabs
 			dayStyle: { isOffday: true, isUnderlined: true, isDisabled: true },
 		},
 	]
+	const today = new Date()
+	const formatIsoSlot = (dayOffset: number, hour: number) => {
+		const d = new Date(today)
+		d.setDate(d.getDate() + dayOffset)
+		d.setHours(hour, 0, 0, 0)
+		return d
+	}
+
 	const _markedDays = ref<IMarkedDay[]>([
 		{
 			date: lastWorkingDayOfMonth,
@@ -169,10 +190,29 @@ KTabs
 			label: 'My Birthday',
 			description: 'This is my birthday',
 		},
+		{
+			date: formatIsoSlot(0, 9) as any,
+			type: 'primary',
+			label: 'Team Sync',
+			description: 'Weekly sprint planning',
+		},
+		{
+			date: formatIsoSlot(1, 14) as any,
+			type: 'success',
+			label: 'Client Demo',
+			description: 'Present Katlux Showcase',
+		},
+		{
+			date: formatIsoSlot(2, 11) as any,
+			type: 'warning',
+			label: 'Code Review',
+			description: 'PR Walkthrough',
+		},
 	])
 	const dayClicked = (date: Date, markedDays: IMarkedDay[]) => {
 		console.log(date, markedDays)
 	}
+	void calendarDataProvider
 </script>
 
 <style lang="scss"></style>

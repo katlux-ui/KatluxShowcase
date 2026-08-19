@@ -1,9 +1,9 @@
 <template lang="pug">
-.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
+.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }" role="region" :aria-label="t('Data Table')")
 	KGrid(:flex-child="true" align="stretch" direction="column")
 		.datatable-container
 			KLoader(:loading="isLoading" overlay)
-			table
+			table(role="grid" :aria-busy="isLoading")
 				thead
 					tr
 						th.check(v-if="props.bulkActions && props.bulkActions.length>0")
@@ -21,8 +21,8 @@
 				tbody
 					tr.empty-row(v-if="!isLoading && (!props.dataProvider.pageData.value || props.dataProvider.pageData.value.length === 0)")
 						td.empty-state(:colspan="(visibleFields || props.dataProvider.fields || []).length + (props.bulkActions && props.bulkActions.length > 0 ? 1 : 0) + (props.rowActions && props.rowActions.length > 0 ? 1 : 0)")
-							span(v-if="props.dataProvider.filter.value?.active") {{ props.emptyFilterStateText || 'no result found for filter' }}
-							span(v-else) {{ props.emptyStateText || 'no result' }}
+							span(v-if="props.dataProvider.filter.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
+							span(v-else) {{ props.emptyStateText || t('No result') }}
 					tr(v-for="(row, index) in props.dataProvider.pageData.value" :key="index")
 						td.check(v-if="props.bulkActions && props.bulkActions.length>0")
 							KCheckbox(:value="row" v-model="selectedRows")
@@ -59,6 +59,9 @@
 import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
+
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
 
 const props = defineProps<{
 	dataProvider: ADataProvider

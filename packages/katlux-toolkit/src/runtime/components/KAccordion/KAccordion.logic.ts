@@ -41,9 +41,15 @@ export function useKAccordionLogic(props: KAccordionProps) {
 		return openIds.value.includes(id)
 	}
 
-	provide('accordionRegister', registerItem)
-	provide('accordionToggle', toggleItem)
-	provide('accordionIsOpen', isOpen)
+	try {
+		provide('accordionRegister', registerItem)
+		provide('accordionToggle', toggleItem)
+		provide('accordionIsOpen', isOpen)
+	} catch (e) {}
 
-	return {}
+	return {
+		openIds,
+		toggleItem,
+		isOpen,
+	}
 }

@@ -2,7 +2,18 @@
 .KCombobox-wrapper
 	label.k-input-label(v-if="label") {{ label }}
 	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
-		KGrid(@click.stop="toggleDropdown" align="center" justify="space-between").KCombobox__selected-content-container
+		KGrid(
+			@click.stop="toggleDropdown"
+			@keydown.enter.prevent="toggleDropdown"
+			@keydown.space.prevent="toggleDropdown"
+			@keydown.escape.prevent="closeDropdown"
+			role="combobox"
+			:aria-expanded="isOptionsOpen"
+			aria-haspopup="listbox"
+			tabindex="0"
+			align="center"
+			justify="space-between"
+		).KCombobox__selected-content-container
 			KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
 				.KCombobox__selected-content-item(
 					v-if="getSelectedContent().length>0"
