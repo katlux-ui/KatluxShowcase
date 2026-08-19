@@ -1,9 +1,9 @@
 <template lang="pug">
-.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }")
+.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }" role="region" aria-label="Data Table")
 	KGrid(:flex-child="true" align="stretch" direction="column")
 		.datatable-container
 			KLoader(:loading="isLoading" overlay)
-			table
+			table(role="grid" :aria-busy="isLoading")
 				thead
 					tr
 						th.check(v-if="props.bulkActions && props.bulkActions.length>0")
