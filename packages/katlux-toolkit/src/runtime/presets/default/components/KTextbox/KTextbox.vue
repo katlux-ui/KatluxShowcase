@@ -3,12 +3,15 @@
 	label.k-input-label(v-if="label") {{ label }}
 	.KTextbox(:class="validation ? `is-${validation}` : ''")
 		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
-		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10").closeIcon
+		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10" role="button" :aria-label="t('Clear input')").closeIcon
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
 import { computed, useAttrs } from 'vue'
+
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
 
 defineOptions({
 	inheritAttrs: false

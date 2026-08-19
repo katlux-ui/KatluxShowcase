@@ -52,12 +52,15 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 
 	const currentView = computed(() => props.view ?? 'month')
 
+	const activeDate = ref<Date>(new Date())
+
 	function initViewFromDate(dateInput: Date | String | undefined | null) {
 		if (!dateInput) return false
 		const date: Date = typeof dateInput === 'string' ? new Date(dateInput as string) : dateInput as Date
 		if (!isNaN(date.getTime())) {
 			actualMonth.value = date.getMonth() + 1
 			actualYear.value = date.getFullYear()
+			activeDate.value = new Date(date)
 			return true
 		}
 		return false
@@ -99,6 +102,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 			const now = new Date()
 			actualMonth.value = now.getMonth() + 1
 			actualYear.value = now.getFullYear()
+			activeDate.value = now
 		}
 	})
 
@@ -108,8 +112,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	]
 
 	function showingMonth(monthIndex: number) {
-		let month =
-			actualMonth.value + monthIndex - Math.round((props.viewCount || 1) / 2)
+		let month = actualMonth.value + (monthIndex - 1)
 		if (month > 12) {
 			month = ((month - 1) % 12) + 1
 		} else if (month < 1) {
@@ -120,8 +123,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 
 	function showingYear(monthIndex: number) {
 		let year = actualYear.value
-		let month =
-			actualMonth.value + monthIndex - Math.round((props.viewCount || 1) / 2)
+		let month = actualMonth.value + (monthIndex - 1)
 
 		if (month > 12) {
 			year += Math.floor((month - 1) / 12)
@@ -178,19 +180,43 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	}
 
 	function goToPrev() {
-		actualMonth.value -= (props.viewCount || 1)
-		if (actualMonth.value <= 1) {
-			actualMonth.value = actualMonth.value + 12
-			actualYear.value--
+		if (props.view === 'week') {
+			const d = new Date(activeDate.value)
+			d.setDate(d.getDate() - 7)
+			activeDate.value = d
+			actualMonth.value = d.getMonth() + 1
+			actualYear.value = d.getFullYear()
+			return
 		}
+
+		let newMonth = actualMonth.value - (props.viewCount || 1)
+		let newYear = actualYear.value
+		while (newMonth < 1) {
+			newMonth += 12
+			newYear--
+		}
+		actualMonth.value = newMonth
+		actualYear.value = newYear
 	}
 
 	function goToNext() {
-		actualMonth.value += (props.viewCount || 1)
-		if (actualMonth.value >= 12) {
-			actualMonth.value = actualMonth.value - 12
-			actualYear.value++
+		if (props.view === 'week') {
+			const d = new Date(activeDate.value)
+			d.setDate(d.getDate() + 7)
+			activeDate.value = d
+			actualMonth.value = d.getMonth() + 1
+			actualYear.value = d.getFullYear()
+			return
 		}
+
+		let newMonth = actualMonth.value + (props.viewCount || 1)
+		let newYear = actualYear.value
+		while (newMonth > 12) {
+			newMonth -= 12
+			newYear++
+		}
+		actualMonth.value = newMonth
+		actualYear.value = newYear
 	}
 
 	function getMonthName(monthIndex: number) {
@@ -206,6 +232,8 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	return {
 		monthSelectedDay,
 		actualYear,
+		actualMonth,
+		activeDate,
 		goToPrev,
 		goToNext,
 		getMonthName,

@@ -188,6 +188,10 @@
 			"title": "E-Commerce",
 			"items": [
 				{
+					"label": "Overview",
+					"path": "/blocks/ecommerce"
+				},
+				{
 					"label": "Product List",
 					"path": "/blocks/ecommerce/product-list"
 				}
