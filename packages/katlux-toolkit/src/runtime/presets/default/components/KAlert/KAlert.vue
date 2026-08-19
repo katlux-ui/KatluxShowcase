@@ -6,7 +6,7 @@ Transition(name="k-alert-fade")
 			.alert-title(v-if="props.title") {{ props.title }}
 			.alert-content
 				slot
-		button.alert-dismiss(v-if="props.dismissible" @click="dismiss" :aria-label="props.dismissAriaLabel || 'Dismiss'")
+		button.alert-dismiss(v-if="props.dismissible" @click="dismiss" :aria-label="t('Dismiss')")
 			| ×
 </template>
 
@@ -17,6 +17,9 @@ import { useKAlertLogic } from '../../../../components/KAlert/KAlert.logic'
 const props = defineProps<KAlertProps>()
 const emit = defineEmits<{ dismiss: [] }>()
 const { visible, dismiss, icon } = useKAlertLogic(props, () => emit('dismiss'))
+
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
 </script>
 
 <style lang="scss" scoped>

@@ -1,5 +1,5 @@
 <template lang="pug">
-.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }" role="region" :aria-label="ariaLabel || 'Data Table'")
+.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }" role="region" :aria-label="t('Data Table')")
 	KGrid(:flex-child="true" align="stretch" direction="column")
 		.datatable-container
 			KLoader(:loading="isLoading" overlay)
@@ -60,6 +60,9 @@ import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+
 const props = defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
@@ -73,7 +76,6 @@ const props = defineProps<{
 	columnWidths?: Record<string, string>
 	emptyStateText?: string
 	emptyFilterStateText?: string
-	ariaLabel?: string
 }>()
 
 const emit = defineEmits<{

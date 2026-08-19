@@ -1,5 +1,5 @@
 <template lang="pug">
-dialog.k-modal(ref="dialogRef" @close="closeModal" @click="handleBackdropClick" @mousedown="handleMouseDown" role="dialog" aria-modal="true")
+dialog.k-modal(ref="dialogRef" @close="closeModal" @click="handleBackdropClick" @mousedown="handleMouseDown" role="dialog" aria-modal="true" :aria-label="t('Dialog Window')")
 	.modal-portal(:id="modalId" style="position: absolute; top: 0; left: 0; z-index: 9999; pointer-events: none;")
 	KPanel(no-gap flex-content scrollable).modal-container
 		template(#header)
@@ -11,6 +11,9 @@ dialog.k-modal(ref="dialogRef" @close="closeModal" @click="handleBackdropClick" 
 
 <script lang="ts" setup>
 import { ref, watch, onMounted } from 'vue'
+
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
 
 const props = defineProps<{
 	modalId: string

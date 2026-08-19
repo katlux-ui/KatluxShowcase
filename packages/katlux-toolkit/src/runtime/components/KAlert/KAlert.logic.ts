@@ -4,7 +4,6 @@ export interface KAlertProps {
 	type?: KAlertType
 	title?: string
 	dismissible?: boolean
-	dismissAriaLabel?: string
 }
 
 export const KAlertDefaultProps: KAlertProps = {

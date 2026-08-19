@@ -1,5 +1,5 @@
 <template lang="pug">
-.k-datatable.modern-datatable(:style="{ '--page-size': dataProvider?.pageSize?.value || 10 }")
+.k-datatable.modern-datatable(:style="{ '--page-size': dataProvider?.pageSize?.value || 10 }" role="region" :aria-label="t('Data Table')")
 	.header(v-if="bulkActions && bulkActions.length > 0 && selectedRows.length > 0")
 		.selected-count {{ selectedRows.length }} items selected
 		KBulkActions.bulk-actions(:bulkActions="bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
@@ -8,7 +8,7 @@
 		.loading-overlay(v-if="dataProvider.loading.value")
 			.spinner
 		
-		table
+		table(role="grid" :aria-busy="dataProvider.loading.value")
 			thead
 				tr
 					th.check-cell(v-if="bulkActions && bulkActions.length > 0")
@@ -54,6 +54,9 @@
 <script setup lang="ts">
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
+
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
 
 // Define models using Vue 3.5 defineModel
 const selectedRows = defineModel<any[]>('selectedRows', { default: [] })

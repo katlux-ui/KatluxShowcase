@@ -1,11 +1,11 @@
 <template lang="pug">
-nav.k-pagination(v-if="totalPages > 1" :aria-label="navAriaLabel || 'Pagination Navigation'")
+nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 	ul
 		li(v-if="showPrevButton")
-			KButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline" :aria-label="prevAriaLabel || 'Previous Page'") ‹
+			KButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline" :aria-label="t('Previous Page')") ‹
 		
 		li(v-if="showFirstEllipsis")
-			KButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline" :aria-label="firstPageAriaLabel || 'Go to Page 1'") 1
+			KButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline" :aria-label="t('Go to Page 1')") 1
 		
 		li(v-if="showFirstEllipsis")
 			span.ellipsis ...
@@ -17,21 +17,24 @@ nav.k-pagination(v-if="totalPages > 1" :aria-label="navAriaLabel || 'Pagination 
 				:class="{'light': item==dp.currentPage.value}"
 				size="small"
 				:aria-current="item === dp.currentPage.value ? 'page' : undefined"
-				:aria-label="`Page ${item}`"
+				:aria-label="t('Page') + ' ' + item"
 			) {{item}}
 		
 		li(v-if="showLastEllipsis")
 			span.ellipsis ...
 		
 		li(v-if="showLastEllipsis")
-			KButton(@click="goToLast" :href="getPageHref(totalPages)" size="small" variant="outline" :aria-label="`Go to Page ${totalPages}`") {{totalPages}}
+			KButton(@click="goToLast" :href="getPageHref(totalPages)" size="small" variant="outline" :aria-label="t('Go to Page') + ' ' + totalPages") {{totalPages}}
 		
 		li(v-if="showNextButton")
-			KButton(@click="goToNext" :href="getPageHref(dp.currentPage.value + 1)" size="small" variant="outline" :aria-label="nextAriaLabel || 'Next Page'") ›
+			KButton(@click="goToNext" :href="getPageHref(dp.currentPage.value + 1)" size="small" variant="outline" :aria-label="t('Next Page')") ›
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
 
 const props = defineProps<{
 	dp: any
@@ -47,10 +50,6 @@ const props = defineProps<{
 	goToNext: () => void
 	goToFirst: () => void
 	goToLast: () => void
-	navAriaLabel?: string
-	prevAriaLabel?: string
-	nextAriaLabel?: string
-	firstPageAriaLabel?: string
 }>()
 </script>
 

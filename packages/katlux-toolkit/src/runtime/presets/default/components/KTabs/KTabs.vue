@@ -2,8 +2,8 @@
 .KTab
 	KPanel
 		template(#header)
-			.k-tabs-nav(role="tablist" :aria-label="ariaLabel || 'Tab Navigation'")
-				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(-1)" size="small" :aria-label="scrollLeftAriaLabel || 'Scroll left'") &lt;
+			.k-tabs-nav(role="tablist" :aria-label="t('Tab Navigation')")
+				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(-1)" size="small" :aria-label="t('Scroll left')") &lt;
 				.k-tabs-scroll-area(ref="scrollArea")
 					KGrid(direction="row" wrap="nowrap")
 						KButton.k-tab-btn(
@@ -16,20 +16,20 @@
 							:aria-selected="isOpen(index)"
 							:tabindex="isOpen(index) ? 0 : -1"
 						) {{item.title}}
-				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(1)" size="small" :aria-label="scrollRightAriaLabel || 'Scroll right'") &gt;
+				KButton.k-tabs-nav-btn(v-if="hasOverflow" @click="scroll(1)" size="small" :aria-label="t('Scroll right')") &gt;
 		slot
 </template>
 
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 
+const nuxtApp = useNuxtApp?.()
+const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+
 const props = defineProps<{
 	items: any[]
 	toggleItem: (index: number) => void
 	isOpen: (index: number) => boolean
-	ariaLabel?: string
-	scrollLeftAriaLabel?: string
-	scrollRightAriaLabel?: string
 }>()
 
 const scrollArea = ref<HTMLElement | null>(null)
