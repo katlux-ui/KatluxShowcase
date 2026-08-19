@@ -1,4 +1,4 @@
-import { defineNuxtPlugin, useHead, useAppConfig } from '#app'
+import { defineNuxtPlugin, useHead, useAppConfig, useState } from '#app'
 import { watch } from 'vue'
 import { PresetResolver } from '../utils/PresetResolver'
 
@@ -6,22 +6,17 @@ import { PresetResolver } from '../utils/PresetResolver'
  * Katlux Preset Plugin
  * 
  * This plugin initializes the preset system on app startup:
- * - Creates the PresetResolver singleton
+ * - Creates the PresetResolver singleton per-request
  * - Discovers available presets
- * - Sets up preset watchers in dev mode
- * - Provides global preset utilities
+ * - Provides global preset utilities with SSR request isolation
  */
 export default defineNuxtPlugin((nuxtApp) => {
 	// Initialize the preset resolver (per request for SSR safety)
 	const resolver = new PresetResolver()
+	const activePresetState = useState<string | string[]>('katlux-active-preset-state', () => resolver.getActivePreset())
 
-	// Sync the resolved preset (from cookie) with appConfig immediately
-	// This ensures useAppConfig() returns the correct preset during SSR
-	const activePreset = resolver.getActivePreset()
-	const appConfig = useAppConfig()
-	if (activePreset && appConfig.katluxToolkit) {
-		appConfig.katluxToolkit.activePreset = activePreset
-	}
+	// Sync the resolved preset (from cookie) with request state
+	const activePreset = activePresetState.value
 
 	// Update the root attribute for CSS variable scoping
 	// Use useHead for SSR compatibility and automatic cleanup

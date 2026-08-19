@@ -1,17 +1,21 @@
 import { computed, defineAsyncComponent, type Component } from 'vue'
-import { useAppConfig } from '#app'
+import { useAppConfig, useState } from '#app'
 
 /**
  * Registry mapping preset names to their respective module loaders (via import.meta.glob).
- * Preset modules must inject their components here via a Nuxt Plugin.
+ * Preset modules inject their components via a Nuxt Plugin.
+ * Uses Nuxt useState to prevent cross-request SSR state leakage.
  */
-export const presetLoadersRegistry = new Map<string, Record<string, () => Promise<any>>>()
+export function usePresetLoadersRegistry() {
+	return useState<Record<string, Record<string, () => Promise<any>>>>('katlux-preset-loaders-registry', () => ({}))
+}
 
 /**
  * API for Nuxt modules to dynamically map their generated components
  */
 export function registerPresetComponents(presetName: string, loaders: Record<string, () => Promise<any>>) {
-	presetLoadersRegistry.set(presetName, loaders)
+	const registry = usePresetLoadersRegistry()
+	registry.value[presetName] = loaders
 }
 
 /**
@@ -26,6 +30,7 @@ export function usePresetComponent(
 	defaultComponent: Component
 ) {
 	const appConfig = useAppConfig()
+	const registry = usePresetLoadersRegistry()
 
 	const presetStack = computed(() => {
 		const raw = appConfig.katluxToolkit?.activePreset
@@ -39,7 +44,7 @@ export function usePresetComponent(
 		for (const presetName of presetStack.value) {
 			if (presetName === 'default') break
 
-			const externalLoaders = presetLoadersRegistry.get(presetName)
+			const externalLoaders = registry.value[presetName]
 			if (externalLoaders) {
 				const key = `./components/${componentBaseName}/${componentBaseName}.vue`
 				loader = externalLoaders[key]
