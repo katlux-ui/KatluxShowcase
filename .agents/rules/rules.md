@@ -17,6 +17,8 @@
    - Never hardcode static values for design tokens.
 5. **No Inline Styling**:
    - Do NOT use inline styling (`style="..."` attributes) in template components. All styling MUST be implemented within scoped CSS/SCSS blocks (`<style lang="scss" scoped>`) using semantic class names.
+6. **No Deep Relative Imports (Use Defined Aliases)**:
+   - Do NOT use deep relative imports (e.g., `../../../../composables/...`). Always use defined framework or workspace module aliases (such as `#toolkit/composables/...`, `#toolkit/components/...`, etc.) for robust, clean import paths.
 
 **Documentation & Synchronization Rules**:
 - **Continuous Reference Sync**: Whenever the project is updated, a component/preset/block is added, core logic is refactored, or NPM packages are published/bumped, you MUST immediately update the reference documentation in [KATLUX AI REFERENCE](../skills/KATLUX_AI_REFERENCE.md) to keep all package versions, component APIs, design tokens, and instructions completely accurate and up-to-date.
