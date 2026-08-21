@@ -211,6 +211,7 @@ The following table lists all official Katlux packages, their current versions, 
 | `iconOnly` | `boolean` | `false` | Renders square 1:1 aspect-ratio icon button |
 | `href` | `string` | `undefined` | Renders as `<a>` tag if provided |
 - **Events**: `@click`
+- **Slots**: `default` (Button label/content), `icon` (Optional custom icon slot, positioned inside the button or as icon-only content)
 
 #### `KTextbox` / `KTextarea`
 - **Props**:
