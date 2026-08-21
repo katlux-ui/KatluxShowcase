@@ -1,4 +1,5 @@
 import { ref, watch, onMounted, isRef, type Ref } from 'vue'
+import type { ADataProvider } from '@katlux/providers'
 
 export interface IChartDataContext<T = any> {
 	items: Ref<T[]>
@@ -8,72 +9,99 @@ export interface IChartDataContext<T = any> {
 }
 
 /**
- * Robust data fetcher for charts. Supports:
- * 1. Plain arrays
- * 2. Katlux DataProviders (with .pageData ref)
- * 3. Legacy fetchable providers (with .fetch() method)
+ * Extracts item rows from a Katlux DataProvider instance.
+ * Consumes data strictly through the standard `pageData` ref of `ADataProvider`.
+ */
+export function extractProviderItems<T = any>(
+	provider?: ADataProvider | any
+): T[] {
+	if (!provider) return []
+
+	const instance = isRef(provider) ? provider.value : provider
+	if (!instance) return []
+
+	let raw = instance.pageData
+	if (isRef(raw)) {
+		raw = raw.value
+	}
+
+	if (!raw) return []
+
+	if (Array.isArray(raw)) {
+		return raw as T[]
+	}
+
+	if (Array.isArray(raw.rows)) {
+		return raw.rows as T[]
+	}
+
+	return []
+}
+
+/**
+ * Provider-agnostic data watcher for Katlux chart components.
+ * Consumes data exclusively through Katlux DataProvider instances (Server-side or Client-side),
+ * automatically enforcing unpaginated mode (`pageSize = -1`) so all rows are loaded into `pageData`.
  */
 export function useChartData<T = any>(
-	providerOrData: Ref<any>
+	dataProvider: Ref<ADataProvider | null | undefined> | ADataProvider | null | undefined
 ): IChartDataContext<T> {
 	const items = ref<T[]>([]) as Ref<T[]>
 	const loading = ref(false)
 	const error = ref<string | null>(null)
 
-	const load = async () => {
-		const source = providerOrData.value
-		if (!source) {
-			items.value = []
-			return
+	const ensureUnpaginated = (provider: any) => {
+		if (provider && provider.pageSize && provider.pageSize.value > 0) {
+			provider.pageSize.value = -1
 		}
+	}
+
+	const updateItems = () => {
+		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+		ensureUnpaginated(provider)
+		items.value = extractProviderItems<T>(provider)
+	}
+
+	// Reactively watch provider instance and its internal pageData ref
+	watch(
+		() => {
+			const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+			if (!provider) return null
+
+			ensureUnpaginated(provider)
+
+			const pd = isRef(provider.pageData) ? provider.pageData.value : provider.pageData
+			return { provider, pd }
+		},
+		() => {
+			updateItems()
+		},
+		{ immediate: true, deep: true }
+	)
+
+	const reload = async () => {
+		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+		if (!provider) return
 
 		loading.value = true
 		error.value = null
 
 		try {
-			// 1. Plain array
-			if (Array.isArray(source)) {
-				items.value = source as T[]
-				return
+			ensureUnpaginated(provider)
+			if (provider.refresh) {
+				await provider.refresh()
+			} else if (provider.loadPageData) {
+				await provider.loadPageData()
 			}
-
-			// 2. Katlux DataProvider (has pageData ref)
-			if (source.pageData) {
-				items.value = (isRef(source.pageData) ? source.pageData.value : source.pageData) as T[]
-				return
-			}
-
-			// 3. Legacy fetchable provider
-			if (typeof source.fetch === 'function') {
-				const result = await source.fetch()
-				items.value = (result?.rows ?? result ?? []) as T[]
-				return
-			}
-
-			// 4. Object with rows
-			if (source.rows) {
-				items.value = source.rows as T[]
-				return
-			}
+			updateItems()
 		} catch (e: any) {
-			error.value = e?.message ?? 'Failed to load chart data'
+			error.value = e?.message ?? 'Failed to reload chart provider'
 		} finally {
 			loading.value = false
 		}
 	}
 
-	const reload = load
-
-	onMounted(load)
-
-	// Watch the provider instance itself
-	watch(providerOrData, load)
-
-	// High priority: watch the pageData of the current provider (if it exists)
-	// This ensures that when a provider finishes an async load, the chart re-renders.
-	watch(() => providerOrData.value?.pageData?.value, (newRows) => {
-		if (newRows) items.value = newRows as T[]
-	}, { deep: true })
+	onMounted(updateItems)
 
 	return { items, loading, error, reload }
 }

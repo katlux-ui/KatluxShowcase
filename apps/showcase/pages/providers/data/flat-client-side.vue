@@ -122,8 +122,8 @@ KTabs
 							td Total items in `filteredData`
 						tr
 							td setData
-							td (data: any[]) => void
-							td Sets the source data and triggers re-processing
+							td (data: TDataRow[]) => void
+							td Sets the source data array and triggers re-processing
 						tr
 							td setFilter
 							td
@@ -153,10 +153,10 @@ KTabs
 			| . All pagination, sorting, and filtering are computed in-memory on the client on the data array passed to #[code setData()].
 		KPanel
 			template(#header) Expected Row Structure
-			p.api-description Each row is a plain object passed directly to #[code setData()]. The only requirement is a unique identifier field (default: #[code id]). Filtering and sorting are performed entirely on the client.
+			p.api-description Each row is a plain object passed directly in the array to #[code setData()]. The only requirement is a unique identifier field (default: #[code id]). Filtering and sorting are performed entirely on the client.
 			CodeBlock(lang="typescript")
 				pre.
-					// Load data into the provider
+					// Load data array into the provider
 					provider.setData([
 					    { id: 1, name: 'Alice', role: 'Admin' },
 					    { id: 2, name: 'Bob',   role: 'User'  }
