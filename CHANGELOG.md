@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.1.1-alpha.94] - 2026-08-20
+
+### Fixed
+- **`@katlux/toolkit`**: Auto-install `@nuxtjs/i18n` transparently via Nuxt Kit's `installModule` when the consumer has not already added it. This resolves the `$setup.t is not a function` runtime regression introduced in alpha.88+ where Katlux preset components began relying on `nuxtApp.$t` (provided by `@nuxtjs/i18n`) for translations. Consumers no longer need to manually add `@nuxtjs/i18n` to their project. Projects that already have `@nuxtjs/i18n` configured are unaffected — the toolkit checks `hasNuxtModule('@nuxtjs/i18n')` first and skips installation.
+
+---
+
 ## [0.1.1-alpha] - 2026-08-19
 
 ### Added

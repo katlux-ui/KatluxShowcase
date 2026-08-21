@@ -32,9 +32,9 @@ nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
-const nuxtApp = useNuxtApp?.()
-const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+const { t } = useKatluxI18n()
 
 const props = defineProps<{
 	dp: any

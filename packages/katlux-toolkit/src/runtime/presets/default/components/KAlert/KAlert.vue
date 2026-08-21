@@ -12,14 +12,13 @@ Transition(name="k-alert-fade")
 
 <script lang="ts" setup>
 import type { KAlertProps } from '../../../../components/KAlert/KAlert.logic'
-import { useKAlertLogic } from '../../../../components/KAlert/KAlert.logic'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const props = defineProps<KAlertProps>()
 const emit = defineEmits<{ dismiss: [] }>()
 const { visible, dismiss, icon } = useKAlertLogic(props, () => emit('dismiss'))
 
-const nuxtApp = useNuxtApp?.()
-const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+const { t } = useKatluxI18n()
 </script>
 
 <style lang="scss" scoped>

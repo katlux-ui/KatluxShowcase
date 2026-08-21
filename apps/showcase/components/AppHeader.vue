@@ -38,14 +38,14 @@ import { ref, watch } from 'vue'
 import { usePresetResolver } from '@katlux/toolkit/utils/PresetResolver'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
-const nuxtApp = useNuxtApp?.()
-const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
+const t = (key: string) => (nuxtApp as any)?.$t ? (nuxtApp as any).$t(key) : key
 
-const appConfig = useAppConfig()
-const presetList = appConfig.katluxToolkit.presetList
+const appConfig = useAppConfig() as any
+const presetList = appConfig?.katluxToolkit?.presetList || []
 
 const activePreset = ref(
-	presetList.find(t => JSON.stringify(t.value) === JSON.stringify(appConfig.katluxToolkit.activePreset)) || presetList[0]
+	presetList.find((item: any) => JSON.stringify(item.value) === JSON.stringify(appConfig?.katluxToolkit?.activePreset)) || presetList[0]
 )
 
 const presetDP = new CFlatClientDataProvider()
@@ -59,7 +59,7 @@ const presetCookie = useCookie('katlux-active-preset', {
 })
 
 watch(activePreset, (newVal) => {
-	if (newVal && typeof newVal === 'object') {
+	if (newVal && typeof newVal === 'object' && appConfig?.katluxToolkit) {
 		const val = newVal.value
 		if (JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(val)) {
 			appConfig.katluxToolkit.activePreset = val

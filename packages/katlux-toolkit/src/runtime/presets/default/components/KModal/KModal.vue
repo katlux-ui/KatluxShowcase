@@ -11,9 +11,9 @@ dialog.k-modal(ref="dialogRef" @close="closeModal" @click="handleBackdropClick" 
 
 <script lang="ts" setup>
 import { ref, watch, onMounted } from 'vue'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
-const nuxtApp = useNuxtApp?.()
-const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+const { t } = useKatluxI18n()
 
 const props = defineProps<{
 	modalId: string

@@ -1,4 +1,4 @@
-import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, addPluginTemplate, createResolver } from '@nuxt/kit'
+import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, addPluginTemplate, createResolver, hasNuxtModule, installModule } from '@nuxt/kit'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
@@ -7,7 +7,7 @@ export default defineNuxtModule({
 		name: '@katlux/toolkit',
 		configKey: 'katluxToolkit'
 	},
-	setup(options, nuxt) {
+	async setup(options, nuxt) {
 		const { resolve } = createResolver(import.meta.url)
 		const runtimePath = resolve('./runtime')
 		nuxt.options.build.transpile.push(runtimePath)
@@ -96,6 +96,9 @@ export default defineNuxtModule({
 
 		// 4. Add aliases for easier internal imports
 		nuxt.options.alias['#toolkit'] = resolve('./runtime')
+		nuxt.options.alias['#toolkit/*'] = resolve('./runtime/*')
+
+
 
 		// 5. User Preset Auto-Discovery & Auto-Registration
 		// Automatically scan for custom user presets in presets/ directory (e.g. app/presets/* or presets/*)

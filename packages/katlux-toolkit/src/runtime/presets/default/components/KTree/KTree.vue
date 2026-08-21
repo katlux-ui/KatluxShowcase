@@ -50,9 +50,9 @@
 
 <script lang="ts" setup>
 import { computed, type Ref } from 'vue'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
-const nuxtApp = useNuxtApp?.()
-const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+const { t } = useKatluxI18n()
 
 const props = defineProps<{
 	visibleRows: any[] // Rows with __treeNode attached
