@@ -11,6 +11,7 @@ export default defineNuxtPlugin(() => {
 		'./components/KDatatable/KDatatable.vue': () => import('./components/KDatatable/KDatatable.vue'),
 		'./components/KMaskTextbox/KMaskTextbox.vue': () => import('./components/KMaskTextbox/KMaskTextbox.vue'),
 		'./components/KPagination/KPagination.vue': () => import('./components/KPagination/KPagination.vue'),
+		'./components/KRadiobox/KRadiobox.vue': () => import('./components/KRadiobox/KRadiobox.vue'),
 		'./components/KRangeSlider/KRangeSlider.vue': () => import('./components/KRangeSlider/KRangeSlider.vue'),
 		'./components/KSlider/KSlider.vue': () => import('./components/KSlider/KSlider.vue'),
 		'./components/KTextarea/KTextarea.vue': () => import('./components/KTextarea/KTextarea.vue'),
