@@ -51,6 +51,15 @@
 				.action-row
 					NuxtLink(to="/developers/presets")
 						KButton(type="primary" size="small") View Presets Guide
+
+			KPanel
+				template(#header) 🌐 i18n & Localization
+				p.repo-desc Zero-dependency built-in fallback translations, multi-language dictionary overrides, and @nuxtjs/i18n integration.
+				.repo-meta
+					span.badge Feature: #[code useKatluxI18n]
+				.action-row
+					NuxtLink(to="/developers/i18n")
+						KButton(type="primary" size="small") View i18n Guide
 </template>
 
 <script lang="ts" setup>

@@ -40,7 +40,7 @@
 			})
 
 	h2 4. CSS Variables & Design Tokens
-	p Custom presets rely on CSS Custom Properties to provide theme colors, typography, gaps, and component styling. Define your design tokens in `presets/{presetName}/assets/css-variables.css` under the `[data-template="{presetName}"]` root selector.
+	p Custom presets rely on CSS Custom Properties to provide theme colors, typography, gaps, and component styling. Define your design tokens in `presets/{presetName}/assets/css-variables.css` under the `[data-preset~="{presetName}"]` root selector.
 	p
 		| To explore the full list of supported design tokens and how to override them, visit the 
 		NuxtLink(to="/presetting/styling/tokens") Full CSS Variable & Design Tokens Documentation
@@ -49,12 +49,16 @@
 	CodeBlock(lang="css")
 		pre.
 			/* presets/my-brand/assets/css-variables.css */
-			[data-template="my-brand"] {
+			[data-preset~="my-brand"] {
 			  --primary-500: #6366f1;
 			  --background-color: #0f172a;
 			  --font-color-primary: #f8fafc;
 			  --border-radius-md: 8px;
 			}
+
+	blockquote.note
+		strong Best Practice:
+		| Always use space-separated attribute selectors (e.g. #[code [data-preset~="my-brand"]]) rather than substring matching (#[code *=]). Avoid applying #[code !important] to theme rules, as it prevents smooth dynamic switching between multiple active presets.
 
 	h2 5. Creating Custom Preset Components
 	p To override a component in your preset, create a Vue 3 SFC at `presets/{presetName}/components/{ComponentName}/{ComponentName}.vue`. 
