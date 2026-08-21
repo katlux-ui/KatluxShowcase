@@ -59,9 +59,9 @@
 import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
-const nuxtApp = useNuxtApp?.()
-const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+const { t } = useKatluxI18n()
 
 const props = defineProps<{
 	dataProvider: ADataProvider

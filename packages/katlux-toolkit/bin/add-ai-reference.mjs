@@ -12,8 +12,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'fs'
 import { resolve, join } from 'path'
 
 // Official showcase endpoint — always serves the latest reference guide.
-// ⚠️  Update this URL to your actual deployed showcase domain before publishing.
-const REFERENCE_URL = 'https://alpha.katlux.dev/ai-reference.md'
+const REFERENCE_URL = 'https://katlux.dev/ai-reference.md'
 
 // Target: project root / .agents/skills/KATLUX_AI_REFERENCE.md
 const targetDir = resolve(process.cwd(), '.agents', 'skills')

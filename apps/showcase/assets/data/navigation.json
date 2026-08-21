@@ -460,6 +460,10 @@
 		{
 			"label": "Katlux Presets",
 			"path": "/developers/presets"
+		},
+		{
+			"label": "Katlux i18n & Localization",
+			"path": "/developers/i18n"
 		}
 	]
 }

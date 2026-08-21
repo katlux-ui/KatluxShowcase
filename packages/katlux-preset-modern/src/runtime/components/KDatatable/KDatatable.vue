@@ -204,9 +204,11 @@ const getColumnStyle = (field: string) => {
 
 				&.selected {
 					background-color: var(--table-row-selected);
+					color: var(--table-row-selected-text, inherit);
 					
 					td {
-						border-bottom-color: #dbeafe;
+						border-bottom-color: rgba(255, 255, 255, 0.1);
+						color: var(--table-row-selected-text, inherit);
 					}
 				}
 			}

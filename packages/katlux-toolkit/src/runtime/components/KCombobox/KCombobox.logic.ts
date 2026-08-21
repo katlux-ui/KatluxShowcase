@@ -241,9 +241,10 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		}
 	}
 
-	onMounted(() => {
-		resolveSelectedFromValue()
+	// Synchronously resolve initial selected value during setup for SSR compatibility
+	resolveSelectedFromValue()
 
+	onMounted(() => {
 		// Initialize with empty filter to load all data
 		if (props.searchbox && props.dataProvider?.filter) {
 			props.dataProvider.setFilter(null)
