@@ -12,11 +12,11 @@ This document is the authoritative reference for AI assistants building applicat
 ## 1. Project Configuration & Development Standards
 
 ### Development Standards (Toolkit, Presets, Blocks)
-1. **Mandatory Testing**: Every component (whether in `@katlux/toolkit`, presets, or blocks) MUST have unit and edge-case test coverage to guarantee 100% functionality and prevent regressions.
-2. **Accessibility & WAI-ARIA**: All components MUST implement appropriate WAI-ARIA roles (`role="dialog"`, `role="tablist"`, `role="grid"`, etc.), focus traps, keyboard navigation (`Enter`, `Space`, `Escape`), and accessible input clips (never `display: none` on interactive inputs).
-3. **Translation-First Labels & Clean Props**: All user-facing UI text, `aria-label`s, placeholders, empty state messages, button labels, and JS/TS strings MUST use internationalization translation functions (`t('...')` / `:aria-label="t('...')"`). Strictly prohibit hardcoded English strings, static fallbacks (`|| ''`), or bloating props with extra label fields.
-4. **Strict CSS Variables Usage**: Styling properties (colors, fonts, sizes, borders, border-radii, shadows, gaps, margins, paddings, transitions) MUST use CSS variables (e.g. `var(--primary-500)`, `var(--border-radius-md)`, `var(--component-gap)`).
-5. **No Deep Relative Imports**: Never use deep relative imports (e.g. `../../../../composables/...`). Always use workspace or framework module aliases (such as `#toolkit/composables/...`, `#toolkit/components/...`, etc.) for robust, clean import paths.
+1. **Mandatory Testing**: Every component (whether in `@katlux/toolkit`, presets, or blocks) requires unit and edge-case test coverage to guarantee full functionality and prevent regressions.
+2. **Accessibility & WAI-ARIA**: All components implement appropriate WAI-ARIA roles (`role="dialog"`, `role="tablist"`, `role="grid"`, etc.), focus traps, keyboard navigation (`Enter`, `Space`, `Escape`), and accessible input clips (never `display: none` on interactive inputs).
+3. **Translation-First Labels & Clean Props**: User-facing UI text, `aria-label`s, placeholders, empty state messages, button labels, and JS/TS strings use internationalization translation functions (`t('...')` / `:aria-label="t('...')"`). Avoid hardcoded English strings, static fallbacks (`|| ''`), or bloating props with extra label fields.
+4. **CSS Variables Usage & Preset Selectors**: Styling properties (colors, fonts, sizes, borders, border-radii, shadows, gaps, margins, paddings, transitions) use CSS variables (e.g. `var(--primary-500)`, `var(--border-radius-md)`, `var(--component-gap)`). Preset root selectors use space-separated attribute selectors (`[data-preset~="preset-name"]`) rather than substring matching (`*=`). Avoid `!important` on preset theme rules to enable dynamic preset switching.
+5. **No Deep Relative Imports**: Avoid deep relative imports (e.g. `../../../../composables/...`). Always use workspace or framework module aliases (such as `#toolkit/composables/...`, `#toolkit/components/...`, etc.) for clean, maintainable import paths.
 
 ### `nuxt.config.ts`
 ```typescript
