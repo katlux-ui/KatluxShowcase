@@ -20,13 +20,13 @@ export default defineNuxtPlugin((nuxtApp) => {
 	const resolvePresetString = (val: string | string[]): string =>
 		Array.isArray(val) ? (val[0] ?? 'default') : val
 
-	// Reactive data-template value — updated imperatively to avoid calling useHead in callbacks
+	// Reactive data-preset value — updated imperatively to avoid calling useHead in callbacks
 	const currentPreset = ref(resolvePresetString(activePresetState.value))
 
 	// Call useHead once in the synchronous plugin scope with a reactive ref
 	useHead({
 		htmlAttrs: {
-			'data-template': currentPreset
+			'data-preset': currentPreset
 		}
 	})
 

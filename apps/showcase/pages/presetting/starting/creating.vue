@@ -40,7 +40,7 @@
 			})
 
 	h2 4. CSS Variables & Design Tokens
-	p Custom presets rely on CSS Custom Properties to provide theme colors, typography, gaps, and component styling. Define your design tokens in `presets/{presetName}/assets/css-variables.css` under the `[data-template="{presetName}"]` root selector.
+	p Custom presets rely on CSS Custom Properties to provide theme colors, typography, gaps, and component styling. Define your design tokens in `presets/{presetName}/assets/css-variables.css` under the `[data-preset="{presetName}"]` root selector.
 	p
 		| To explore the full list of supported design tokens and how to override them, visit the 
 		NuxtLink(to="/presetting/styling/tokens") Full CSS Variable & Design Tokens Documentation
