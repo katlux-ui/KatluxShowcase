@@ -9,8 +9,7 @@ export interface IChartDataContext<T = any> {
 }
 
 /**
- * Extracts item rows from a Katlux DataProvider instance.
- * Consumes data strictly through the standard `pageData` ref of `ADataProvider`.
+ * Extracts item rows strictly from a Katlux DataProvider instance's `pageData` property.
  */
 export function extractProviderItems<T = any>(
 	provider?: ADataProvider | any
@@ -41,7 +40,7 @@ export function extractProviderItems<T = any>(
 /**
  * Provider-agnostic data watcher for Katlux chart components.
  * Consumes data exclusively through Katlux DataProvider instances (Server-side or Client-side),
- * automatically enforcing unpaginated mode (`pageSize = -1`) so all rows are loaded into `pageData`.
+ * using strictly the `pageData` property.
  */
 export function useChartData<T = any>(
 	dataProvider: Ref<ADataProvider | null | undefined> | ADataProvider | null | undefined
@@ -51,15 +50,19 @@ export function useChartData<T = any>(
 	const error = ref<string | null>(null)
 
 	const ensureUnpaginated = (provider: any) => {
-		if (provider && provider.pageSize && provider.pageSize.value > 0) {
+		if (provider && provider.pageSize && isRef(provider.pageSize) && provider.pageSize.value !== -1) {
 			provider.pageSize.value = -1
 		}
 	}
 
 	const updateItems = () => {
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
-		ensureUnpaginated(provider)
-		items.value = extractProviderItems<T>(provider)
+		if (provider) {
+			ensureUnpaginated(provider)
+			items.value = extractProviderItems<T>(provider)
+		} else {
+			items.value = []
+		}
 	}
 
 	// Reactively watch provider instance and its internal pageData ref
@@ -67,13 +70,13 @@ export function useChartData<T = any>(
 		() => {
 			const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 			if (!provider) return null
-
-			ensureUnpaginated(provider)
-
 			const pd = isRef(provider.pageData) ? provider.pageData.value : provider.pageData
 			return { provider, pd }
 		},
-		() => {
+		(newVal) => {
+			if (newVal?.provider) {
+				ensureUnpaginated(newVal.provider)
+			}
 			updateItems()
 		},
 		{ immediate: true, deep: true }
