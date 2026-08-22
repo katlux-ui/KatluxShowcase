@@ -30,17 +30,18 @@ export interface IChartAxesContext {
 
 /**
  * Robustly parses a value into a number.
- * Handles: numbers, numeric strings, and ISO date strings.
+ * Handles: numbers, numeric strings, ISO date strings, and falls back to array index for unparseable category strings.
  */
-export function parseValue(val: any): number {
-	if (val === null || val === undefined) return 0
+export function parseValue(val: any, fallbackIndex?: number): number {
+	if (val === null || val === undefined) return fallbackIndex ?? 0
+	if (typeof val === 'number') return isNaN(val) ? (fallbackIndex ?? 0) : val
 	const n = Number(val)
 	if (!isNaN(n)) return n
 	if (typeof val === 'string') {
 		const d = Date.parse(val)
 		if (!isNaN(d)) return d
 	}
-	return 0
+	return fallbackIndex ?? 0
 }
 
 export function useChartAxes(opts: IChartAxesOptions): IChartAxesContext {
@@ -54,19 +55,19 @@ export function useChartAxes(opts: IChartAxesOptions): IChartAxesContext {
 
 	// Domain extents from data
 	const rawXMin = computed(() => {
-		const vals = opts.items.value.map(r => parseValue(r[opts.xField.value]))
+		const vals = opts.items.value.map((r, i) => parseValue(r[opts.xField.value], i))
 		return vals.length ? Math.min(...vals) : 0
 	})
 	const rawXMax = computed(() => {
-		const vals = opts.items.value.map(r => parseValue(r[opts.xField.value]))
+		const vals = opts.items.value.map((r, i) => parseValue(r[opts.xField.value], i))
 		return vals.length ? Math.max(...vals) : 1
 	})
 	const yMin = computed(() => {
-		const vals = opts.items.value.map(r => parseValue(r[opts.yField.value]))
+		const vals = opts.items.value.map((r, i) => parseValue(r[opts.yField.value], i))
 		return vals.length ? Math.min(...vals) : 0
 	})
 	const yMax = computed(() => {
-		const vals = opts.items.value.map(r => parseValue(r[opts.yField.value]))
+		const vals = opts.items.value.map((r, i) => parseValue(r[opts.yField.value], i))
 		return vals.length ? Math.max(...vals) : 1
 	})
 

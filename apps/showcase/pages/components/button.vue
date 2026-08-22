@@ -103,6 +103,16 @@ KTabs
 						KButton(loading) default
 						KButton(type="primary" loading) primary
 						...
+
+						// Icon Buttons (iconOnly)
+						KButton(type="primary" iconOnly size="small")
+							template(#icon)
+								KIcon(iconname="edit" :width="14" :height="14")
+						KButton(type="danger" iconOnly size="medium")
+							KIcon(iconname="trash" :width="16" :height="16")
+						KButton(type="success" iconOnly size="large")
+							template(#icon)
+								KIcon(iconname="check" :width="20" :height="20")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -172,6 +182,9 @@ KTabs
 								tr
 									td default
 									td Button content
+								tr
+									td icon
+									td Custom icon content rendered inside the button
 </template>
 
 <script lang="ts" setup></script>

@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted, type Ref } from 'vue'
+import { ref, onUnmounted, type Ref } from 'vue'
 
 export interface IChartCanvasContext {
 	canvas: Ref<HTMLCanvasElement | null>
@@ -6,6 +6,7 @@ export interface IChartCanvasContext {
 	width: Ref<number>
 	height: Ref<number>
 	dpr: Ref<number>
+	resizeTick: Ref<number>
 	clear: (color?: string) => void
 	setupCanvas: (el: HTMLCanvasElement) => void
 }
@@ -15,18 +16,32 @@ export function useChartCanvas(): IChartCanvasContext {
 	const ctx = ref<CanvasRenderingContext2D | null>(null)
 	const width = ref(0)
 	const height = ref(0)
-	const dpr = ref(window?.devicePixelRatio ?? 1)
+	const dpr = ref(typeof window !== 'undefined' ? (window.devicePixelRatio ?? 1) : 1)
+	const resizeTick = ref(0)
 
 	let resizeObserver: ResizeObserver | null = null
 
 	const applySize = (el: HTMLCanvasElement, w: number, h: number) => {
-		const ratio = window.devicePixelRatio ?? 1
+		const ratio = typeof window !== 'undefined' ? (window.devicePixelRatio ?? 1) : 1
+		const newPixelW = Math.round(w * ratio)
+		const newPixelH = Math.round(h * ratio)
+
 		dpr.value = ratio
-		el.width = w * ratio
-		el.height = h * ratio
-		ctx.value?.scale(ratio, ratio)
-		width.value = w
-		height.value = h
+
+		let sizeChanged = false
+		if (el.width !== newPixelW || el.height !== newPixelH) {
+			el.width = newPixelW
+			el.height = newPixelH
+			ctx.value = el.getContext('2d')
+			ctx.value?.scale(ratio, ratio)
+			sizeChanged = true
+		}
+
+		if (width.value !== w || height.value !== h || sizeChanged) {
+			width.value = w
+			height.value = h
+			resizeTick.value++
+		}
 	}
 
 	const setupCanvas = (el: HTMLCanvasElement) => {
@@ -34,19 +49,22 @@ export function useChartCanvas(): IChartCanvasContext {
 		ctx.value = el.getContext('2d')
 
 		const rect = el.getBoundingClientRect()
-		applySize(el, rect.width, rect.height)
+		const initialW = rect.width || el.clientWidth || 400
+		const initialH = rect.height || el.clientHeight || 400
+		applySize(el, initialW, initialH)
 
-		resizeObserver = new ResizeObserver((entries) => {
-			for (const entry of entries) {
-				const { width: w, height: h } = entry.contentRect
-				if (canvas.value && ctx.value) {
-					// Re-get context after resize to reset transform
-					ctx.value = canvas.value.getContext('2d')
-					applySize(canvas.value, w, h)
+		if (typeof ResizeObserver !== 'undefined') {
+			resizeObserver?.disconnect()
+			resizeObserver = new ResizeObserver((entries) => {
+				for (const entry of entries) {
+					const { width: w, height: h } = entry.contentRect
+					if (canvas.value && w > 0 && h > 0) {
+						applySize(canvas.value, w, h)
+					}
 				}
-			}
-		})
-		resizeObserver.observe(el)
+			})
+			resizeObserver.observe(el)
+		}
 	}
 
 	const clear = (color?: string) => {
@@ -63,5 +81,5 @@ export function useChartCanvas(): IChartCanvasContext {
 		resizeObserver?.disconnect()
 	})
 
-	return { canvas, ctx, width, height, dpr, clear, setupCanvas }
+	return { canvas, ctx, width, height, dpr, resizeTick, clear, setupCanvas }
 }

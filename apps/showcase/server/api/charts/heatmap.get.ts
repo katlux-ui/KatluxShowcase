@@ -9,7 +9,7 @@ function generateHeatmap(days: string[], hoursCount: number) {
 	for (const day of days) {
 		for (let h = 0; h < hoursCount; h++) {
 			const hourStr = `${String(h).padStart(2, '0')}:00`
-			rows.push({ id: id++, day, hour: hourStr, value: Math.round(Math.random() * 100) })
+			rows.push({ id: id++, row: day, column: hourStr, value: Math.round(Math.random() * 100) })
 		}
 	}
 	return rows
