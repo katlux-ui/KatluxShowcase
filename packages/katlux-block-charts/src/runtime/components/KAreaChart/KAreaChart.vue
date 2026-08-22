@@ -30,7 +30,6 @@
 						:height="axes.plotHeight.value"
 					)
 			g.k-chart-hits
-				// No more rect v-for here.
 			
 			// Dynamic Interaction Layer
 			g.k-chart-interaction(v-if="hoveredIndex !== -1" clip-path="url(#plot-clip)")
@@ -140,6 +139,38 @@ const {
 const xFieldRef = computed(() => props.xField)
 const yFieldRef = computed(() => props.yField)
 
+// Detect x-axis mode
+const xAxisType = computed<'numeric' | 'datetime' | 'category'>(() => {
+	if (!items.value.length) return 'numeric'
+	const sample = items.value[0][props.xField]
+	if (typeof sample === 'number') return 'numeric'
+	if (typeof sample === 'string') {
+		const ts = Date.parse(sample)
+		if (!isNaN(ts) && isNaN(Number(sample))) return 'datetime'
+		return 'category'
+	}
+	return 'numeric'
+})
+
+// Build ordered category list for category axis
+const categoryList = computed(() => {
+	if (xAxisType.value !== 'category') return []
+	return [...new Set(items.value.map(r => String(r[props.xField])))]
+})
+
+const categoryIndexMap = computed(() => {
+	const map: Record<string, number> = {}
+	categoryList.value.forEach((cat, i) => { map[cat] = i })
+	return map
+})
+
+const resolveX = (item: any, index: number = 0): number => {
+	if (!item) return index
+	const raw = item[props.xField]
+	if (xAxisType.value === 'category') return categoryIndexMap.value[String(raw)] ?? index
+	return parseValue(raw, index)
+}
+
 const seriesMap = computed(() => {
 	const map = new Map<string, any[]>()
 	for (const item of items.value) {
@@ -150,9 +181,17 @@ const seriesMap = computed(() => {
 	return map
 })
 
-const axes = useChartAxes({ items, xField: xFieldRef, yField: yFieldRef, width, height, scale, panOffset, padding: { top: 20, right: 20, bottom: 40, left: 55 } })
-
-// hitPoints removed to save memory and avoid DOM nodes
+const axes = useChartAxes({
+	items,
+	xField: xFieldRef,
+	yField: yFieldRef,
+	width,
+	height,
+	scale,
+	panOffset,
+	padding: { top: 20, right: 20, bottom: 40, left: 55 },
+	xValueGetter: (r, i) => resolveX(r, i)
+})
 
 const draw = () => {
 	if (!ctx.value) return
@@ -189,13 +228,39 @@ const draw = () => {
 		const val = axes.yMin.value + (axes.yMax.value - axes.yMin.value) * (i / 5)
 		c.fillText(val.toFixed(1), axes.plotLeft - 8, axes.toY(val) + 4)
 	}
+	
 	c.textAlign = 'center'
-	for (let i = 0; i <= 5; i++) {
-		const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
-		const x = axes.toX(val)
-		let label = val.toFixed(1)
-		if (val > 1000000000000) label = new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-		c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+	if (xAxisType.value === 'category') {
+		const count = categoryList.value.length
+		if (count > 0) {
+			const xSteps = Math.min(10, count - 1)
+			const stepSize = xSteps > 0 ? (count - 1) / xSteps : 1
+			for (let i = 0; i <= xSteps; i++) {
+				const idx = Math.round(i * stepSize)
+				const x = axes.toX(idx)
+				const label = categoryList.value[idx] ?? ''
+				c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+			}
+		}
+	} else {
+		for (let i = 0; i <= 5; i++) {
+			const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
+			const x = axes.toX(val)
+			let label: string
+			if (xAxisType.value === 'datetime') {
+				const allMidnight = items.value.every(r => {
+					const ts = parseValue(r[props.xField])
+					const d = new Date(ts)
+					return d.getHours() === 0 && d.getMinutes() === 0
+				})
+				label = allMidnight
+					? new Date(val).toLocaleDateString([], { month: 'short', day: 'numeric' })
+					: new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+			} else {
+				label = val.toFixed(1)
+			}
+			c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+		}
 	}
 
 	c.beginPath()
@@ -228,9 +293,9 @@ const draw = () => {
 
 	// Draw filled areas per series
 	let seriesIdx = 0
-	for (const [key, seriesItems] of seriesMap.value) {
+	for (const [, seriesItems] of seriesMap.value) {
 		const color = props.colors[seriesIdx % props.colors.length]
-		const sorted = [...seriesItems].sort((a, b) => parseValue(a[props.xField]) - parseValue(b[props.xField]))
+		const sorted = [...seriesItems].sort((a, b) => resolveX(a) - resolveX(b))
 		const drawCount = Math.max(1, Math.floor(sorted.length * p))
 		const pts = sorted.slice(0, drawCount)
 
@@ -238,15 +303,15 @@ const draw = () => {
 		// Fill
 		c.beginPath()
 		pts.forEach((item, i) => {
-			const x = axes.toX(parseValue(item[props.xField]))
+			const x = axes.toX(resolveX(item, i))
 			const y = axes.toY(parseValue(item[props.yField]))
 			if (i === 0) c.moveTo(x, y)
 			else c.lineTo(x, y)
 		})
 		// Close to baseline
 		if (pts.length > 0) {
-			const lastX = axes.toX(parseValue(pts[pts.length - 1][props.xField]))
-			const firstX = axes.toX(parseValue(pts[0][props.xField]))
+			const lastX = axes.toX(resolveX(pts[pts.length - 1], pts.length - 1))
+			const firstX = axes.toX(resolveX(pts[0], 0))
 			const baselineY = axes.plotTop + axes.plotHeight.value
 			c.lineTo(lastX, baselineY)
 			c.lineTo(firstX, baselineY)
@@ -258,7 +323,7 @@ const draw = () => {
 		// Line stroke
 		c.beginPath()
 		pts.forEach((item, i) => {
-			const x = axes.toX(parseValue(item[props.xField]))
+			const x = axes.toX(resolveX(item, i))
 			const y = axes.toY(parseValue(item[props.yField]))
 			if (i === 0) c.moveTo(x, y)
 			else c.lineTo(x, y)
@@ -310,13 +375,13 @@ watch(panOffset, v => emit('pan-change', v), { deep: true })
 const hoveredPoints = computed(() => {
 	if (hoveredIndex.value === -1) return []
 	const item = items.value[hoveredIndex.value]
-	const xVal = parseValue(item[props.xField])
+	const xVal = resolveX(item)
 	const xPx = axes.toX(xVal)
 	
 	const pts: any[] = []
 	let seriesIdx = 0
-	for (const [key, seriesItems] of seriesMap.value) {
-		const seriesItem = seriesItems.find(it => parseValue(it[props.xField]) === xVal)
+	for (const [, seriesItems] of seriesMap.value) {
+		const seriesItem = seriesItems.find(it => resolveX(it) === xVal)
 		if (seriesItem) {
 			pts.push({
 				x: xPx,
@@ -352,7 +417,7 @@ const onMouseMove = (e: MouseEvent) => {
 	if (!rect) return
 	const mouseX = e.clientX - rect.left
 	const mouseY = e.clientY - rect.top
-	const nearest = findNearestX(items.value, mouseX, props.xField, axes)
+	const nearest = findNearestX(items.value, mouseX, props.xField, axes, (r, i) => resolveX(r, i))
 	if (nearest) {
 		setHovered(nearest.index)
 		showTooltip(mouseX + 10, mouseY - 20, `${nearest.item[props.xField]}: ${nearest.item[props.yField]}`, nearest.item, nearest.index)

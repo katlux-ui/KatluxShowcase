@@ -12,6 +12,7 @@ export interface IChartAxesOptions {
 	panOffset: Ref<{ x: number; y: number }>
 	padding?: { top: number; right: number; bottom: number; left: number }
 	scaleMode?: TScaleMode
+	xValueGetter?: (item: any, index: number) => number
 }
 
 export interface IChartAxesContext {
@@ -53,13 +54,18 @@ export function useChartAxes(opts: IChartAxesOptions): IChartAxesContext {
 	const plotWidth = computed(() => Math.max(0, opts.width.value - pad.left - pad.right))
 	const plotHeight = computed(() => Math.max(0, opts.height.value - pad.top - pad.bottom))
 
+	const getXVal = (r: any, i: number) => {
+		if (opts.xValueGetter) return opts.xValueGetter(r, i)
+		return parseValue(r[opts.xField.value], i)
+	}
+
 	// Domain extents from data
 	const rawXMin = computed(() => {
-		const vals = opts.items.value.map((r, i) => parseValue(r[opts.xField.value], i))
+		const vals = opts.items.value.map((r, i) => getXVal(r, i))
 		return vals.length ? Math.min(...vals) : 0
 	})
 	const rawXMax = computed(() => {
-		const vals = opts.items.value.map((r, i) => parseValue(r[opts.xField.value], i))
+		const vals = opts.items.value.map((r, i) => getXVal(r, i))
 		return vals.length ? Math.max(...vals) : 1
 	})
 	const yMin = computed(() => {

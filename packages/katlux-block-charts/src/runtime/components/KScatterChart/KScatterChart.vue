@@ -25,10 +25,9 @@
 						:height="axes.plotHeight.value"
 					)
 			g.k-chart-hits
-				// No circles here! Distance-based hit testing now.
 			
 			// Dynamic Interaction Layer
-			g.k-chart-interaction(v-if="hoveredIndex !== -1 && !isLoading" clip-path="url(#plot-clip)")
+			g.k-chart-interaction(v-if="hoveredIndex !== -1 && !isLoading && hoveredPoint" clip-path="url(#plot-clip)")
 				circle.k-chart-hit-proxy(
 					:cx="hoveredPoint.x"
 					:cy="hoveredPoint.y"
@@ -56,7 +55,7 @@ import { ref, watch, computed, onMounted, nextTick } from 'vue'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
-import { useChartAxes } from '../../composables/useChartAxes'
+import { useChartAxes, parseValue } from '../../composables/useChartAxes'
 import { useChartViewport } from '../../composables/useChartViewport'
 import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
@@ -129,9 +128,49 @@ const {
 
 const xFieldRef = computed(() => props.xField)
 const yFieldRef = computed(() => props.yField)
-const axes = useChartAxes({ items, xField: xFieldRef, yField: yFieldRef, width, height, scale, panOffset, padding: { top: 20, right: 20, bottom: 40, left: 55 } })
 
-// hitPoints removed to save memory and DOM nodes
+// Detect x-axis mode
+const xAxisType = computed<'numeric' | 'datetime' | 'category'>(() => {
+	if (!items.value.length) return 'numeric'
+	const sample = items.value[0][props.xField]
+	if (typeof sample === 'number') return 'numeric'
+	if (typeof sample === 'string') {
+		const ts = Date.parse(sample)
+		if (!isNaN(ts) && isNaN(Number(sample))) return 'datetime'
+		return 'category'
+	}
+	return 'numeric'
+})
+
+const categoryList = computed(() => {
+	if (xAxisType.value !== 'category') return []
+	return [...new Set(items.value.map(r => String(r[props.xField])))]
+})
+
+const categoryIndexMap = computed(() => {
+	const map: Record<string, number> = {}
+	categoryList.value.forEach((cat, i) => { map[cat] = i })
+	return map
+})
+
+const resolveX = (item: any, index: number = 0): number => {
+	if (!item) return index
+	const raw = item[props.xField]
+	if (xAxisType.value === 'category') return categoryIndexMap.value[String(raw)] ?? index
+	return parseValue(raw, index)
+}
+
+const axes = useChartAxes({
+	items,
+	xField: xFieldRef,
+	yField: yFieldRef,
+	width,
+	height,
+	scale,
+	panOffset,
+	padding: { top: 20, right: 20, bottom: 40, left: 55 },
+	xValueGetter: (r, i) => resolveX(r, i)
+})
 
 const maxSize = computed(() => Math.max(...items.value.map(r => Number(r[props.sizeField] ?? 1)), 1))
 
@@ -149,6 +188,7 @@ const seriesMap = computed(() => {
 const hoveredPoint = computed(() => {
 	if (hoveredIndex.value === -1) return null
 	const item = items.value[hoveredIndex.value]
+	if (!item) return null
 	const sizeRaw = Number(item[props.sizeField] ?? 1)
 	const r = 4 + (sizeRaw / maxSize.value) * 16
 
@@ -159,8 +199,8 @@ const hoveredPoint = computed(() => {
 	const color = props.colors[seriesIdx % props.colors.length]
 
 	return {
-		x: axes.toX(Number(item[props.xField])),
-		y: axes.toY(Number(item[props.yField])),
+		x: axes.toX(resolveX(item, hoveredIndex.value)),
+		y: axes.toY(parseValue(item[props.yField])),
 		r,
 		color,
 		item,
@@ -203,9 +243,37 @@ const draw = () => {
 	
 	// X labels
 	c.textAlign = 'center'
-	for (let i = 0; i <= 5; i++) {
-		const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
-		c.fillText(val.toFixed(1), axes.toX(val), axes.plotTop + axes.plotHeight.value + 16)
+	if (xAxisType.value === 'category') {
+		const count = categoryList.value.length
+		if (count > 0) {
+			const xSteps = Math.min(10, count - 1)
+			const stepSize = xSteps > 0 ? (count - 1) / xSteps : 1
+			for (let i = 0; i <= xSteps; i++) {
+				const idx = Math.round(i * stepSize)
+				const x = axes.toX(idx)
+				const label = categoryList.value[idx] ?? ''
+				c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+			}
+		}
+	} else {
+		for (let i = 0; i <= 5; i++) {
+			const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
+			const x = axes.toX(val)
+			let label: string
+			if (xAxisType.value === 'datetime') {
+				const allMidnight = items.value.every(r => {
+					const ts = parseValue(r[props.xField])
+					const d = new Date(ts)
+					return d.getHours() === 0 && d.getMinutes() === 0
+				})
+				label = allMidnight
+					? new Date(val).toLocaleDateString([], { month: 'short', day: 'numeric' })
+					: new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+			} else {
+				label = val.toFixed(1)
+			}
+			c.fillText(label, x, axes.toX(val), axes.plotTop + axes.plotHeight.value + 16)
+		}
 	}
 
 	// Titles
@@ -233,13 +301,11 @@ const draw = () => {
 		const color = props.colors[seriesIdx % props.colors.length]
 		
 		seriesItems.forEach((item) => {
-			const x = axes.toX(Number(item[props.xField]))
-			const y = axes.toY(Number(item[props.yField]))
+			const x = axes.toX(resolveX(item, items.value.indexOf(item)))
+			const y = axes.toY(parseValue(item[props.yField]))
 			const sizeRaw = Number(item[props.sizeField] ?? 1)
 			const r = 4 + (sizeRaw / maxSize.value) * 16
 			
-			// Global index if needed for hover, but findNearestEuclidean uses full items array
-			// We need to know if THIS specific item is the one hovered
 			const isHovered = items.value[hoveredIndex.value] === item
 			const alpha = p
 

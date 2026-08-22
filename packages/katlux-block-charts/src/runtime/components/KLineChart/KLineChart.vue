@@ -142,6 +142,38 @@ const {
 const xFieldRef = computed(() => props.xField)
 const yFieldRef = computed(() => props.yField)
 
+// Detect x-axis mode
+const xAxisType = computed<'numeric' | 'datetime' | 'category'>(() => {
+	if (!items.value.length) return 'numeric'
+	const sample = items.value[0][props.xField]
+	if (typeof sample === 'number') return 'numeric'
+	if (typeof sample === 'string') {
+		const ts = Date.parse(sample)
+		if (!isNaN(ts) && isNaN(Number(sample))) return 'datetime'
+		return 'category'
+	}
+	return 'numeric'
+})
+
+// Build ordered category list for category axis
+const categoryList = computed(() => {
+	if (xAxisType.value !== 'category') return []
+	return [...new Set(items.value.map(r => String(r[props.xField])))]
+})
+
+const categoryIndexMap = computed(() => {
+	const map: Record<string, number> = {}
+	categoryList.value.forEach((cat, i) => { map[cat] = i })
+	return map
+})
+
+const resolveX = (item: any, index: number = 0): number => {
+	if (!item) return index
+	const raw = item[props.xField]
+	if (xAxisType.value === 'category') return categoryIndexMap.value[String(raw)] ?? index
+	return parseValue(raw, index)
+}
+
 // Group items by series
 const seriesMap = computed(() => {
 	const map = new Map<string, any[]>()
@@ -161,11 +193,9 @@ const axes = useChartAxes({
 	height,
 	scale,
 	panOffset,
-	padding: { top: 20, right: 20, bottom: 40, left: 55 }
+	padding: { top: 20, right: 20, bottom: 40, left: 55 },
+	xValueGetter: (r, i) => resolveX(r, i)
 })
-
-// hitPoints is no longer needed for SVG, but we'll keep the logic if needed for something else, 
-// or just remove it to save memory. I'll remove it.
 
 const draw = () => {
 	if (!ctx.value) return
@@ -269,16 +299,40 @@ const drawAxes = (c: CanvasRenderingContext2D) => {
 
 	// X axis labels
 	c.textAlign = 'center'
-	const xSteps = 5
-	for (let i = 0; i <= xSteps; i++) {
-		const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / xSteps)
-		const x = axes.toX(val)
-		
-		let label = val.toFixed(1)
-		// If it's a large number (like a timestamp), format it briefly
-		if (val > 1000000000000) label = new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-		
-		c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+	if (xAxisType.value === 'category') {
+		const count = categoryList.value.length
+		if (count > 0) {
+			const xSteps = Math.min(10, count - 1)
+			const stepSize = xSteps > 0 ? (count - 1) / xSteps : 1
+			for (let i = 0; i <= xSteps; i++) {
+				const idx = Math.round(i * stepSize)
+				const x = axes.toX(idx)
+				const label = categoryList.value[idx] ?? ''
+				c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+			}
+		}
+	} else {
+		const xSteps = 5
+		for (let i = 0; i <= xSteps; i++) {
+			const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / xSteps)
+			const x = axes.toX(val)
+			
+			let label: string
+			if (xAxisType.value === 'datetime') {
+				const allMidnight = items.value.every(r => {
+					const ts = parseValue(r[props.xField])
+					const d = new Date(ts)
+					return d.getHours() === 0 && d.getMinutes() === 0
+				})
+				label = allMidnight
+					? new Date(val).toLocaleDateString([], { month: 'short', day: 'numeric' })
+					: new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+			} else {
+				label = val.toFixed(1)
+			}
+			
+			c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+		}
 	}
 
 	// X axis line
@@ -313,7 +367,7 @@ const drawAxes = (c: CanvasRenderingContext2D) => {
 
 const drawLine = (c: CanvasRenderingContext2D, data: any[], color: string, progress: number) => {
 	if (!data.length) return
-	const sorted = [...data].sort((a, b) => parseValue(a[props.xField]) - parseValue(b[props.xField]))
+	const sorted = [...data].sort((a, b) => resolveX(a) - resolveX(b))
 	const totalPts = sorted.length
 	const drawCount = Math.max(1, Math.floor(totalPts * progress))
 
@@ -324,7 +378,7 @@ const drawLine = (c: CanvasRenderingContext2D, data: any[], color: string, progr
 	c.lineCap = 'round'
 	c.beginPath()
 	sorted.slice(0, drawCount).forEach((item, i) => {
-		const x = axes.toX(parseValue(item[props.xField]))
+		const x = axes.toX(resolveX(item, i))
 		const y = axes.toY(parseValue(item[props.yField]))
 		if (i === 0) c.moveTo(x, y)
 		else c.lineTo(x, y)
@@ -334,7 +388,7 @@ const drawLine = (c: CanvasRenderingContext2D, data: any[], color: string, progr
 	// Draw dots
 	for (let i = 0; i < drawCount; i++) {
 		const item = sorted[i]
-		const x = axes.toX(parseValue(item[props.xField]))
+		const x = axes.toX(resolveX(item, i))
 		const y = axes.toY(parseValue(item[props.yField]))
 		const isHovered = hoveredIndex.value === items.value.indexOf(item)
 		c.beginPath()
@@ -368,13 +422,13 @@ const hoveredPoints = computed(() => {
 	if (hoveredIndex.value === -1) return []
 	
 	const item = items.value[hoveredIndex.value]
-	const xVal = parseValue(item[props.xField])
+	const xVal = resolveX(item)
 	const xPx = axes.toX(xVal)
 	
 	const pts: any[] = []
 	let seriesIdx = 0
 	for (const [key, seriesItems] of seriesMap.value) {
-		const seriesItem = seriesItems.find(it => parseValue(it[props.xField]) === xVal)
+		const seriesItem = seriesItems.find(it => resolveX(it) === xVal)
 		if (seriesItem) {
 			pts.push({
 				x: xPx,
@@ -403,7 +457,7 @@ const onMouseMove = (e: MouseEvent) => {
 
 	const mouseX = e.clientX - rect.left
 	const mouseY = e.clientY - rect.top
-	const nearest = findNearestX(items.value, mouseX, props.xField, axes)
+	const nearest = findNearestX(items.value, mouseX, props.xField, axes, (r, i) => resolveX(r, i))
 	
 	if (nearest) {
 		// Position tooltip near mouse cursor
@@ -445,8 +499,6 @@ defineExpose({
 		display: flex;
 		gap: 4px;
 	}
-
-
 
 	.k-chart-inner {
 		width: 100%;
