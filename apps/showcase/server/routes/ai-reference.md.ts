@@ -10,8 +10,9 @@ export default defineEventHandler(async (event) => {
 	}
 
 	setResponseHeader(event, 'Content-Type', 'text/plain; charset=utf-8')
-	// Allow CDN/browser caching for 1 hour, stale-while-revalidate for 1 day
-	setResponseHeader(event, 'Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400')
+	// Cache at Cloudflare CDN edge for 5 minutes (s-maxage=300) to protect origin,
+	// while keeping client browser cache short (max-age=60) for fast update propagation.
+	setResponseHeader(event, 'Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=60')
 
 	return content
 })
