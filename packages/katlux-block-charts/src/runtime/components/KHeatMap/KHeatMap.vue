@@ -83,7 +83,7 @@ const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const svgRef = ref<SVGSVGElement | null>(null)
 
-const { ctx, width, height, clear, setupCanvas } = useChartCanvas()
+const { ctx, width, height, resizeTick, clear, setupCanvas } = useChartCanvas()
 
 const { hoveredIndex, tooltipState, showTooltip, hideTooltip, setHovered } = useChartSvg()
 const dataRef = computed(() => props.dataProvider)
@@ -169,6 +169,7 @@ const draw = () => {
 	if (props.showLegend) drawLegend(c)
 }
 
+watch([items, renderedCells, hoveredIndex, width, height, resizeTick], draw, { deep: true })
 const drawAxes = (c: CanvasRenderingContext2D) => {
 	c.save()
 	c.fillStyle = 'rgba(120,120,140,0.8)'
@@ -229,7 +230,16 @@ const drawLegend = (c: CanvasRenderingContext2D) => {
 	c.restore()
 }
 
-watch([renderedCells, hoveredIndex, width, height], draw)
+watch(isLoading, (val) => {
+	if (!val) {
+		nextTick(() => {
+			if (canvasRef.value) {
+				setupCanvas(canvasRef.value)
+				draw()
+			}
+		})
+	}
+})
 
 onMounted(async () => {
 	await nextTick()

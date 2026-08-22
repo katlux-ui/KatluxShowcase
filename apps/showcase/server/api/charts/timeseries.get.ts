@@ -11,12 +11,10 @@ function generateTimeseries(count: number) {
 		const d = new Date(now.getTime() + (i - 1) * 3600 * 1000)
 		valA += Math.round((Math.random() - 0.48) * 10)
 		valB += Math.round((Math.random() - 0.48) * 8)
-		rows.push({
-			id: i,
-			timestamp: d.toISOString(),
-			valueA: valA,
-			valueB: valB
-		})
+		rows.push(
+			{ id: (i - 1) * 2 + 1, date: d.toISOString(), series: 'Series A', value: valA },
+			{ id: (i - 1) * 2 + 2, date: d.toISOString(), series: 'Series B', value: valB }
+		)
 	}
 	return rows
 }
