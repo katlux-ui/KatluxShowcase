@@ -280,6 +280,8 @@ const tokenSections = [
 			{ name: '--panel-bg-warning', type: 'color', description: 'Warning panel bg' },
 			{ name: '--panel-bg-danger', type: 'color', description: 'Danger panel bg' },
 			{ name: '--panel-bg-info', type: 'color', description: 'Info panel bg' },
+			{ name: '--component-overlay-bg', type: 'color', description: 'Component-level loading overlay bg' },
+			{ name: '--table-overlay-bg', type: 'color', description: 'Datatable loading overlay bg (defaults to component overlay)' },
 			{ name: '--modal-overlay-bg', type: 'color', description: 'Modal backdrop overlay bg' }
 		]
 	},
