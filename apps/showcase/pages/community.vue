@@ -5,7 +5,9 @@
 	KPanel
 		template(#header) 💬 GitHub Discussions
 		p This is where we have the community. Join us to ask questions, share ideas, and connect with other developers using Katlux.
-		a.dev-link(href="https://github.com/katlux-ui/KatluxShowcase/discussions" target="_blank" rel="noopener") Visit GitHub Discussions
+		.link-row
+			a.dev-link(href="https://github.com/katlux-ui/KatluxShowcase/discussions" target="_blank" rel="noopener") Visit GitHub Discussions
+			span.opensource-note  (We will open source it soon)
 </template>
 
 <script lang="ts" setup>
@@ -25,10 +27,17 @@
 		margin-bottom: 1.5rem; 
 		line-height: 1.6; 
 	}
+
+	.link-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+	}
 	
 	.dev-link {
 		display: inline-block;
-		margin-top: 0.5rem;
 		color: var(--link-color, var(--primary-500, #2563eb));
 		font-weight: 500;
 		text-decoration: none;
@@ -37,6 +46,12 @@
 			text-decoration: underline;
 			color: var(--link-hover-color, var(--primary-700, #1d4ed8));
 		}
+	}
+
+	.opensource-note {
+		font-size: 0.85rem;
+		color: var(--font-color-secondary, #64748b);
+		font-style: italic;
 	}
 }
 </style>

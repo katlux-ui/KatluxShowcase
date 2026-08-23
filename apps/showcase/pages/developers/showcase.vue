@@ -8,6 +8,7 @@
 		.banner-item
 			strong Repository:
 			a(href="https://github.com/katlux-ui/KatluxShowcase" target="_blank" rel="noopener") https://github.com/katlux-ui/KatluxShowcase
+			span.opensource-note  (We will open source it soon)
 		.banner-item
 			strong Monorepo Path:
 			code apps/showcase
@@ -20,7 +21,7 @@
 			KGrid(direction="column" gap="lg")
 				KPanel
 					template(#header) 1. Clone Monorepo & Install
-					p Clone the repository and install dependencies at the root level:
+					p Clone the repository and install dependencies at the root level #[span.opensource-note (We will open source it soon)]:
 					CodeBlock(lang="bash")
 						pre.
 							git clone https://github.com/katlux-ui/KatluxShowcase.git
@@ -153,7 +154,20 @@
 				border-radius: 4px;
 				font-family: var(--font-family-mono, monospace);
 			}
+
+			.opensource-note {
+				font-size: 0.85rem;
+				color: var(--font-color-secondary, #64748b);
+				font-style: italic;
+				margin-left: 0.5rem;
+			}
 		}
+	}
+
+	.opensource-note {
+		font-size: 0.85rem;
+		color: var(--font-color-secondary, #64748b);
+		font-style: italic;
 	}
 }
 </style>

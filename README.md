@@ -2,7 +2,7 @@
 
 Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applications.
 
-🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions)
+🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions) *(We will open source it soon)*
 
 > ⚠️ **Katlux is currently in alpha.** APIs and features may change between releases. We welcome feedback and contributions from the community!
 
@@ -69,7 +69,7 @@ Re-run the command at any time to pull the latest version of the guide from the 
 ## Developer Guide & Repository
 
 For in-depth monorepo setup, contributing, and local development guides, visit the official Developer's Guide:
-- **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase) *(We will open source it soon)*
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
 ## License & Trademark Policy
