@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "baseUrl": ".",
+    "paths": {
+      "~/*": ["./apps/showcase/*"],
+      "@/*": ["./apps/showcase/*"],
+      "#toolkit/*": ["./packages/katlux-toolkit/src/runtime/*"],
+      "#providers": ["./packages/katlux-providers"],
+      "#providers/*": ["./packages/katlux-providers/*"],
+      "#app": ["./tests/mocks/app.ts"]
+    },
+    "types": ["node", "vitest/globals"]
+  },
+  "include": [
+    "tests/**/*.ts",
+    "tests/**/*.d.ts",
+    "apps/showcase/**/*.vue",
+    "apps/showcase/**/*.ts",
+    "packages/**/*.ts"
+  ]
+}
