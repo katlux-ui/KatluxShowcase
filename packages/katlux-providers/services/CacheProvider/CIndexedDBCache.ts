@@ -1,4 +1,5 @@
 import { ACacheProvider } from './ACacheProvider'
+import { KatluxIndexedDB } from './KatluxIndexedDB'
 import type { ICacheEntry } from '../types'
 import { getNuxtApp } from '@katlux/providers/nuxtAppCompat'
 
@@ -13,22 +14,11 @@ export class CIndexedDBCache extends ACacheProvider {
 		return this.instance
 	}
 
-	private dbName = 'KatluxDB'
-	private storeName = 'cache'
-	private version = 2
-	private dbPromise: Promise<IDBDatabase> | null = null
-
-	public setStore(storeName: string = "cache") {
-		this.storeName = storeName || 'cache'
-		if (import.meta.client) {
-			this.dbPromise = this.openDB()
-			this._hydrateFromPayload()
-		}
-	}
-
 	private constructor() {
 		super()
-		this.setStore()
+		if (import.meta.client) {
+			this._hydrateFromPayload()
+		}
 	}
 
 	private async _hydrateFromPayload() {
@@ -43,10 +33,10 @@ export class CIndexedDBCache extends ACacheProvider {
 				if (key.startsWith(prefix)) {
 					const value = payloadData[key]
 					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
-						this.dbPromise?.then(async (db) => {
+						KatluxIndexedDB.open().then(async (db) => {
 							try {
-								const tx = db.transaction(this.storeName, 'readwrite')
-								const store = tx.objectStore(this.storeName)
+								const tx = db.transaction('cache', 'readwrite')
+								const store = tx.objectStore('cache')
 								store.put(value, key)
 								tx.commit?.()
 							} catch (e) {
@@ -63,39 +53,26 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	private openDB(): Promise<IDBDatabase> {
-		return new Promise((resolve, reject) => {
-			const request = indexedDB.open(this.dbName, this.version)
-			request.onerror = () => reject(request.error)
-			request.onsuccess = () => resolve(request.result)
-			request.onupgradeneeded = (event) => {
-				const db = (event.target as IDBOpenDBRequest).result
-				if (!db.objectStoreNames.contains(this.storeName)) {
-					db.createObjectStore(this.storeName)
-				}
-			}
-		})
-	}
-
 	private async getStore(mode: IDBTransactionMode): Promise<IDBObjectStore> {
-		if (!this.dbPromise) return Promise.reject("IndexedDB not initialized")
-		const db = await this.dbPromise
-		return db.transaction(this.storeName, mode).objectStore(this.storeName)
+		return KatluxIndexedDB.getStore('cache', mode)
 	}
 
 	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
-		if (!import.meta.client || !this.dbPromise) return []
-		const db = await this.dbPromise
-		const store = db.transaction(this.storeName, 'readonly').objectStore(this.storeName)
-		const keys = await new Promise<string[]>((resolve, reject) => {
-			const req = store.getAllKeys()
-			req.onsuccess = () => resolve(req.result as string[])
-			req.onerror = () => reject(req.error)
-		})
-		const prefix = 'cache:'
-		return keys
-			.filter(key => key.startsWith(prefix))
-			.map(key => key.substring(prefix.length))
+		if (!import.meta.client) return []
+		try {
+			const store = await this.getStore('readonly')
+			const keys = await new Promise<string[]>((resolve, reject) => {
+				const req = store.getAllKeys()
+				req.onsuccess = () => resolve(req.result as string[])
+				req.onerror = () => reject(req.error)
+			})
+			const prefix = 'cache:'
+			return keys
+				.filter(key => key.startsWith(prefix))
+				.map(key => key.substring(prefix.length))
+		} catch (e) {
+			return []
+		}
 	}
 
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
@@ -272,43 +249,42 @@ export class CIndexedDBCache extends ACacheProvider {
 	}
 
 	async cleanupExpired(): Promise<void> {
-		if (import.meta.client && this.dbPromise) {
-			try {
-				const prefix = 'cache:'
-				const now = Date.now()
-				const keysToDelete: string[] = []
+		if (!import.meta.client) return
+		try {
+			const prefix = 'cache:'
+			const now = Date.now()
+			const keysToDelete: string[] = []
 
-				const store = await this.getStore('readwrite')
-				const allKeys = await new Promise<string[]>((resolve, reject) => {
-					const req = store.getAllKeys()
-					req.onsuccess = () => resolve(req.result as string[])
-					req.onerror = () => reject(req.error)
-				})
+			const store = await this.getStore('readwrite')
+			const allKeys = await new Promise<string[]>((resolve, reject) => {
+				const req = store.getAllKeys()
+				req.onsuccess = () => resolve(req.result as string[])
+				req.onerror = () => reject(req.error)
+			})
 
-				for (const key of allKeys) {
-					if (key.startsWith(prefix)) {
-						const entry = await new Promise<ICacheEntry<any> | undefined>((resolve, reject) => {
-							const req = store.get(key)
-							req.onsuccess = () => resolve(req.result)
-							req.onerror = () => reject(req.error)
-						})
-
-						if (entry && now - entry.timestamp > entry.lifetime) {
-							keysToDelete.push(key)
-						}
-					}
-				}
-
-				for (const key of keysToDelete) {
-					await new Promise<void>((resolve, reject) => {
-						const req = store.delete(key)
-						req.onsuccess = () => resolve()
+			for (const key of allKeys) {
+				if (key.startsWith(prefix)) {
+					const entry = await new Promise<ICacheEntry<any> | undefined>((resolve, reject) => {
+						const req = store.get(key)
+						req.onsuccess = () => resolve(req.result)
 						req.onerror = () => reject(req.error)
 					})
+
+					if (entry && now - entry.timestamp > entry.lifetime) {
+						keysToDelete.push(key)
+					}
 				}
-			} catch (e) {
-				// Silent fail
 			}
+
+			for (const key of keysToDelete) {
+				await new Promise<void>((resolve, reject) => {
+					const req = store.delete(key)
+					req.onsuccess = () => resolve()
+					req.onerror = () => reject(req.error)
+				})
+			}
+		} catch (e) {
+			// Silent fail
 		}
 	}
 }

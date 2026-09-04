@@ -53,6 +53,10 @@ Object.assign(globalThis, {
   // Nuxt useHead macro shim
 }
 
+;(globalThis as any).onNuxtReady = (cb: any) => {
+  if (typeof cb === 'function') cb()
+}
+
 ;(globalThis as any).useRoute = () => ({
   path: '/',
   query: {},
@@ -77,8 +81,20 @@ const globalStateMap = new Map<string, any>()
   // No-op in test environment
 }
 
-// Default server/CI mode: Return synthetic mock response instantly
-RequestProvider.prototype.registerRequest = async function (_url?: any, _options?: any): Promise<any> {
+;(globalThis as any).useNuxtData = (_key: string) => ({ data: ref(null) })
+;(globalThis as any).clearNuxtData = (_key?: string) => {}
+
+const originalRegisterRequest = RequestProvider.prototype.registerRequest
+
+RequestProvider.prototype.registerRequest = async function (url?: any, options?: any): Promise<any> {
+  const method = options?.method || 'GET'
+  const shouldQueue = options?.queue ?? this.queue
+  if (shouldQueue && method !== 'GET') {
+    return originalRegisterRequest.call(this, url, options)
+  }
+  if ((this as any)._useRealRequest) {
+    return originalRegisterRequest.call(this, url, options)
+  }
   return {
     rows: [],
     rowCount: 0,

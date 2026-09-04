@@ -797,21 +797,22 @@ Handler-based providers that delegate data fetching to a custom function.
 ### 3.5. Infrastructure Providers
 
 #### `RequestProvider`
-The core engine for all HTTP communication, supporting queuing, deduplication, and caching.
+The core engine for all HTTP communication, supporting deduplication, tag-based registry auto-refreshes, offline mutation queuing, and caching.
 - **Methods**:
 | Method | Params | Description |
 | --- | --- | --- |
-| `registerRequest<T>(url, opts)` | `string, IRequestOptions` | Queues and executes a request with deduplication |
+| `registerRequest<T>(url, opts)` | `string, IRequestOptions` | Executes a request with deduplication, offline enqueuing (for mutations with `queue: true`), or tag-based registry notifications |
 | `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
 | `onDataReceived(cb)` | `(data: any) => void` | Registers a callback triggered when data is successfully received |
 | `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
 
-- **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?)`
+- **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?, tags?)`
   - `provider`: `ACacheProvider | ECacheStrategy` — optional default cache backend
   - `lifetime`: `number` — optional default cache lifetime in ms
   - `deduplicate`: `boolean` — optional deduplication toggle (default `true`)
+  - `tags`: `string[]` — optional tag array for subscription to `RequestProviderRegistry`
 
 - **`IRequestOptions` Properties**:
 | Property | Type | Description |
@@ -826,7 +827,63 @@ The core engine for all HTTP communication, supporting queuing, deduplication, a
 | `cacheKey` | `string` | Namespace/context key for shared cache storage |
 | `deduplicate` | `boolean` | Override global deduplication setting |
 | `disableCache` | `boolean` | Explicitly override cache for this request |
+| `tags` | `string[]` | Associated tags for invalidation / auto-refresh upon mutation |
+| `queue` | `boolean` | When true (for non-GET requests), enqueues the mutation into `RequestQueue` instead of dispatching immediately |
+| `label` | `string` | Human-readable description for queued mutation display in UI |
 | `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
+
+#### `RequestProviderRegistry`
+Framework-agnostic static registry mapping active `RequestProvider` instances to tag arrays. When mutations complete (or offline queues flush), `RequestProviderRegistry` automatically triggers `refresh(true)` on all matching registered GET providers.
+
+- **Static Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `register(provider, tags)` | `RequestProvider, string[]` | Subscribes a provider instance to the specified tags |
+| `unregister(provider)` | `RequestProvider` | Removes a provider instance from the registry |
+| `notifyMutation(tags)` | `string[]` | Refreshes all GET providers registered under any of the specified tags (deduplicated) |
+| `refreshByTag(tag)` | `string` | Refreshes all GET providers registered under the given tag |
+| `getEntries()` | None | Returns all active `{ provider, tags }` registry entries |
+| `clear()` | None | Clears all registered providers |
+
+#### `RequestQueue` (Offline PWA Queue)
+Static persistent queue manager for queuing mutations offline and flushing them when connectivity is restored.
+
+- **Storage Options (`EQueueStorage`)**: `IndexedDB` (default, stored under `KatluxDB`), `LocalStorage`, `Memory`. Automatically falls back if a backend is unavailable.
+- **Reactive State (`Ref` objects for UI binding)**:
+  - `RequestQueue.queue`: `Ref<IQueuedOperation[]>` — Array of pending queued mutations.
+  - `RequestQueue.deadLetterQueue`: `Ref<IDeadLetterItem[]>` — Array of permanently failed operations (4xx/5xx errors).
+  - `RequestQueue.isFlushing`: `Ref<boolean>` — True while a queue flush operation is active.
+- **Flushing Behavior**:
+  - Processed in **FIFO order** (first in, first out).
+  - **Stop-on-first-error**: Execution halts immediately if an item fails to preserve queue dependency integrity.
+  - **Dead-letter handling**: Server errors (4xx/5xx) move the failed operation to `deadLetterQueue` with `failedAt`, `lastError`, and `httpStatus`.
+  - **Network errors**: If fetch fails due to connectivity (no HTTP response), the item remains in `queue` for subsequent retry.
+  - **Partial refresh**: Successfully processed item tags trigger `RequestProviderRegistry.notifyMutation()` immediately.
+- **Static Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `init()` | None | Initializes queue storage backend and loads persisted state |
+| `setStorageBackend(type)` | `EQueueStorage` | Sets storage backend (`IndexedDB`, `LocalStorage`, `Memory`) |
+| `enqueue(item)` | `IQueuedOperationInput` | Adds a mutation item to the queue |
+| `flushAll(options?)` | `{ tag?: string }` | Flushes queued operations in FIFO order |
+| `flushOne(id)` | `string` | Dispatches a specific queued item by ID |
+| `retryOne(id)` | `string` | Moves a dead-letter item back to the FRONT of the pending queue |
+| `discard(id)` | `string` | Permanently removes an item from `queue` or `deadLetterQueue` |
+| `reorder(ids)` | `string[]` | Reorders pending operations by ID array |
+| `onDeadLetter(cb)` | `(item, err) => void` | Event listener fired when an item enters dead-letter |
+| `onFlushComplete(cb)` | `(succeededTags) => void` | Event listener fired when a flush finishes with successes |
+| `onNetworkError(cb)` | `(err) => void` | Event listener fired when a flush halts due to offline network error |
+
+#### `KatluxIndexedDB`
+Centralized IndexedDB singleton (`DB_NAME = 'KatluxDB'`, `DB_VERSION = 3`) that manages shared object stores (`cache`, `queue`, `dead_letter`). Prevents IndexedDB database versioning conflicts across Katlux modules.
+
+- **Static Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `open()` | None | Opens or retrieves the shared IDBDatabase connection |
+| `getStore(name, mode)`| `'cache'\|'queue'\|'dead_letter', 'readonly'\|'readwrite'` | Returns an IDBObjectStore for reading or writing |
+| `clearStore(name)` | `'cache'\|'queue'\|'dead_letter'` | Clears all records in the specified object store |
+| `close()` | None | Closes the open database connection |
 
 #### `CacheProvider` (Interface: `ACacheProvider`)
 Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
@@ -842,7 +899,7 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
   - `Memory`: In-memory storage (cleared on page reload).
   - `Session`: `sessionStorage` (persistent for current tab). **Note:** Due to Nuxt hydration, if the session strategy is used on the client side, it becomes a **client-side session** and is not securely confined to the server.
   - `LocalStorage`: `localStorage` (persistent across sessions).
-  - `IndexedDB`: `indexedDB` (large-scale client-side storage).
+  - `IndexedDB`: `indexedDB` (large-scale client-side storage, managed via `KatluxIndexedDB`).
   - `Cookie`: Browser cookies (useful for server-side access).
   - `Application`: Shared Nuxt-level state.
 - **Methods (All return `Promise`)**:
@@ -861,6 +918,22 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 ### 3.7. Auto-Imported Composables
 
 These composables are globally available in any Nuxt app that installs `@katlux/toolkit`. No import needed.
+
+#### `useRequestProvider(provider, tags)`
+Vue composable wrapper that registers a `RequestProvider` or `ADataProvider` with `RequestProviderRegistry` under the given tags. Automatically unregisters on component `onUnmounted` to prevent memory leaks in SPAs.
+
+```typescript
+// Registers provider with 'invoices' tag, automatically unregisters on unmount
+const provider = useRequestProvider(myInvoiceProvider, ['invoices'])
+```
+
+#### `useUnregisterProvider(provider)`
+Explicitly unregisters a provider instance from `RequestProviderRegistry`. Useful for mid-lifecycle opt-outs or `<keep-alive>` component deactivation hooks (`onDeactivated`).
+
+```typescript
+onDeactivated(() => useUnregisterProvider(provider))
+onActivated(() => RequestProviderRegistry.register(provider, ['invoices']))
+```
 
 #### `useFilterLogic()`
 The same filter engine used internally by client-side data providers. Useful for custom filtering logic.

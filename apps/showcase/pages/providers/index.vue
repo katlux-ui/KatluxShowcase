@@ -16,6 +16,18 @@
 				KPanel
 					template(#header) 🌐 Request Provider
 					p The underlying HTTP engine powering all API-based data providers. Supports deduplication, queuing, cache-key namespacing, and SSR cookie forwarding.
+					p
+						NuxtLink(to="/providers/request/request-provider") 📖 View RequestProvider Documentation
+				KPanel
+					template(#header) ⚡ Offline Queue (RequestQueue)
+					p Persistent PWA offline mutation queue supporting IndexedDB, LocalStorage, and Memory backends with FIFO flushing and dead-letter error handling.
+					p
+						NuxtLink(to="/providers/request/request-queue") 📖 View RequestQueue Documentation
+				KPanel
+					template(#header) 🏷️ Provider Registry (RequestProviderRegistry)
+					p Framework-agnostic tag registry mapping providers to resource tags. Automatically refreshes GET data upon mutation completion.
+					p
+						NuxtLink(to="/providers/request/request-provider-registry") 📖 View Registry & Composables Documentation
 
 		KPanel
 			template(#header) Installation

@@ -1,6 +1,8 @@
 import { ECacheStrategy, type IRequestOptions } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
+import { RequestQueue } from './RequestQueue'
+import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { $fetch } from 'ofetch'
 
 interface IQueuedRequest {
@@ -17,6 +19,12 @@ export class RequestProvider {
 	cacheLifetime: number | null = 60 * 60 * 1000
 	deduplicate: boolean = true
 	cacheKey: string = ""
+
+	/** Registry tags — set via useRequestProvider() or manually */
+	tags: string[] = []
+	/** If true, non-GET requests are enqueued instead of sent immediately */
+	queue: boolean = false
+
 	private static requestQueue: IQueuedRequest[] = []
 	private static executing: boolean = false
 	private static requestsInFlight: Map<string, Promise<any>> = new Map()
@@ -91,6 +99,22 @@ export class RequestProvider {
 	}
 
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
+		const method = options?.method || 'GET'
+		const shouldQueue = options?.queue ?? this.queue
+		const tags = options?.tags || this.tags
+		const label = options?.label || options?.queueLabel
+
+		// If queue mode is enabled and this is a mutation — enqueue instead of sending
+		if (shouldQueue && method !== 'GET') {
+			return RequestQueue.enqueue({
+				url,
+				method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+				options: options || {},
+				tags,
+				label
+			}) as unknown as Promise<T>
+		}
+
 		const uniqueKey = this.getUniqueKey(url, options)
 		const shouldDeduplicate = options?.deduplicate ?? this.deduplicate
 
@@ -206,7 +230,8 @@ export class RequestProvider {
 		}
 
 		// $fetch is universal in Nuxt 3
-		const responseData = await $fetch<T>(url, fetchOptions)
+		const fetchFn = (globalThis as any).$fetch || $fetch
+		const responseData = await fetchFn(url, fetchOptions)
 
 		// 3. Save to Cache (Only for GET requests)
 		if (provider && cacheLifetime && responseData && isGetRequest) {
@@ -218,6 +243,12 @@ export class RequestProvider {
 
 		if (this.dataReceivedCallback) {
 			this.dataReceivedCallback(responseData);
+		}
+
+		const requestTags = options?.tags || this.tags
+		// Notify registry after a successful non-GET request
+		if (requestTags.length > 0 && requestMethod !== 'GET') {
+			RequestProviderRegistry.notifyMutation(requestTags)
 		}
 
 		return responseData

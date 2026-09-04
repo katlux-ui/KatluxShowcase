@@ -14,3 +14,7 @@ export const useId = () => Math.random().toString(36).substring(2, 9)
 
 export const defineNuxtRouteMiddleware = (fn: any) => fn
 
+export const onNuxtReady = (cb: any) => {
+  if (typeof cb === 'function') cb()
+}
+

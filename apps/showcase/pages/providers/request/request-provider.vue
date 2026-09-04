@@ -72,55 +72,58 @@ KTabs
 									td number
 									td Sets the default tracking TTL assigned to generated cache entries in milliseconds.
 								tr
+									td tags
+									td string[]
+									td Optional list of associated tags for automatic registration with RequestProviderRegistry.
+								tr
 									td deduplicate
 									td boolean
 									td Enables/disables implicit request merging for overlapping API pulls.
 					KPanel
-						template(#header) Methods & Reactive Properties
-						p.api-description Public methods available on the RequestProvider instance
+						template(#header) Methods & Options
+						p.api-description Public methods and options available on the RequestProvider instance
 						table.api-table
 							thead
 								tr
-									th Method
-									th Parameters
-									th Returns
+									th Item
+									th Type / Params
 									th Description
 							tbody
 								tr
 									td setCacheProvider
-									td 
-										| (strategy: 
-										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
-										|  | null)
-									td void
+									td (strategy: ECacheStrategy | null)
 									td Sets the active cache strategy for this provider instance
 								tr
 									td setCacheLifetime
 									td (ms: number)
-									td void
 									td Configures the duration for which successful requests should be cached
 								tr
 									td registerRequest
-									td 
-										| (url: string, options: 
-										NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions
-										| )
-									td Promise&lt;T&gt;
-									td Executes the request. Returns cached data if available, or dedupes the request if already in progress.
+									td (url: string, options: IRequestOptions)
+									td Executes the request. For non-GET with queue:true, enqueues the mutation into RequestQueue.
+								tr
+									td options.tags
+									td string[]
+									td Tag array. When a mutation finishes, RequestProviderRegistry refreshes all GET providers with these tags.
+								tr
+									td options.queue
+									td boolean
+									td When true for non-GET requests, enqueues the operation into RequestQueue for offline/manual flush.
+								tr
+									td options.label
+									td string
+									td Human-readable label for queued mutations displayed in offline queue UI.
 								tr
 									td clearCache
 									td () => Promise&lt;void&gt;
-									td Promise&lt;void&gt;
 									td Erases the cache entries specific to this RequestProvider instance
 								tr
 									td refresh
 									td (hardRefresh: boolean = false)
-									td Promise&lt;any&gt;
 									td Re-runs the last registered request. Cache will only be overridden if hardRefresh is true.
 								tr
 									td onDataReceived
 									td (callback: Function)
-									td void
 									td Registers a callback to be triggered when data is successfully received by this provider.
 </template>
 
