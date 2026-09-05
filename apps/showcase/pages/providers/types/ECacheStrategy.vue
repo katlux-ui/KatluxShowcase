@@ -12,8 +12,8 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
-						import { RequestProvider } from '@katlux/providers/request'
+						import { CAPIFlatServerDataProvider } from '@katlux/providers'
+						import { RequestProvider } from '@katlux/providers'
 						import { ECacheStrategy } from '@katlux/providers'
 
 						// 1. Provider-level caching (applies to all requests made by the provider)

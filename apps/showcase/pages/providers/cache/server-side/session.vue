@@ -14,7 +14,7 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CSessionCache } from '@katlux/providers/cache'
+						import { CSessionCache } from '@katlux/providers'
 
 						const sessionCache = CSessionCache.getInstance()
 

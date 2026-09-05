@@ -60,7 +60,7 @@
 			p Import the provider class you need, call #[code setAPIUrl()] or #[code setData()], and pass the instance directly to any data-consuming component.
 			CodeBlock(lang="typescript")
 				pre.
-					import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
+					import { CAPIFlatServerDataProvider } from '@katlux/providers'
 					import { ECacheStrategy } from '@katlux/providers'
 
 					const provider = new CAPIFlatServerDataProvider({

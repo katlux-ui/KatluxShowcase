@@ -583,9 +583,23 @@ const countries = [
 - **Props**: `iconname` (Required), `width`, `height`, `rotate`.
 - **Available Icons**: `'close'`, `'search'`, `'chevron'`, `'calendar'`, `'folder'`, `'file'`, `'home'`, `'arrow-left'`, `'arrow-right'`, `'arrow-up'`, `'arrow-down'`, `'plus'`, `'minus'`, `'multiply'`, `'divide'`, `'info'`, `'mail'`, `'type'`, `'hash'`, `'user'`, `'check'`, `'settings'`, `'trash'`, `'edit'`, `'menu'`, `'more-vertical'`, `'warning'`, `'eye'`, `'eye-off'`, `'logout'`, `'refresh'`, `'download'`, `'upload'`, `'link'`, `'bell'`, `'phone'`, `'message-square'`, `'star'`, `'heart'`, `'shopping-bag'`, `'share'`, `'lock'`, `'map-pin'`, `'copy'`, `'external-link'`, `'clock'`, `'camera'`, `'image'`.
 - **Styling**: Icons inherit their primary color from `currentColor` (set via CSS `color`). For complex icons with secondary layers (e.g. `calendar`), define the `--icon-secondary` CSS variable (e.g., `--icon-secondary: var(--primary-900);`).
+- **Testing Note**: `KIcon` resolves SVG components at runtime via Vite's `import.meta.glob`. In headless Vitest test environments, `import.meta.glob` is Vite-specific and resolves empty without a running dev server; unit tests (`KIcon.logic.spec.ts`) therefore validate pure sizing, dimension formatting, and default properties. Full SVG rendering is verified in browser E2E tests.
 
 #### `KAlert`
-- **Purpose**: Simple notification banner.
+- **Purpose**: Informational and feedback banner component supporting 4 semantic states and dismissible controls.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `type` | `'info' \| 'success' \| 'warning' \| 'danger'` | `'info'` | Semantic color variant and icon |
+| `title` | `string` | `undefined` | Optional title header |
+| `dismissible` | `boolean` | `false` | When true, renders a dismiss button |
+- **Events**: `@dismiss` (triggered when close button is clicked).
+- **Slots**: `default` (alert body content).
+- **Example**:
+  ```pug
+  KAlert(type="warning" title="Warning" :dismissible="true" @dismiss="onAlertDismiss")
+    span Your session is about to expire.
+  ```
 
 #### `KToast`
 - **Purpose**: Temporary notification or informative message that can auto-hide.
@@ -779,12 +793,73 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `update(item)` | `any` | Async PUT request to update endpoint |
 | `delete(items)` | `any[]` | Async batch deletion via endpoint |
 
-#### `CFlatServerDataProvider` / `CTreeServerDataProvider`
-Handler-based providers that delegate data fetching to a custom function.
-- **Purpose**: Use when API requests need custom logic, non-standard formats, or multiple-source aggregation.
-- **`setPageDataHandler(handler)`**: Sets the async function responsible for returning data.
-- **Handler Signature**: `(page, size, filter, sort[, treeParams]) => Promise<IDataResult>`
-- **Tree Persistence**: `CTreeServerDataProvider` automatically syncs `expandedNodes` with the server via the handler.
+#### `CFlatServerDataProvider`
+Handler-based server-side flat data provider that delegates pagination, filtering, and sorting to a custom async handler function.
+- **Purpose**: Use when API requests require custom logic, GraphQL queries, non-standard endpoints, or multi-source data aggregation where standard REST URL conventions don't apply.
+- **Constructor Options (`IDataProviderOptions`)**:
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `pageSize` | `number` | `10` | Default items per page |
+| `currentPage` | `number` | `1` | Initial page number (1-based) |
+| `filter` | `IDataFilter \| null` | `null` | Initial filter structure |
+| `sortList` | `IDataSort[]` | `[]` | Initial sorting rules |
+| `SSR` | `boolean` | `false` | Enable Nuxt SSR hydration via `getAsyncData` |
+| `urlPageParam` | `string` | `''` | Optional URL query parameter for page syncing |
+| `deduplicate` | `boolean` | `true` | Prevent duplicate concurrent fetches |
+
+- **Reactive Properties**:
+| Property | Type | Description |
+| --- | --- | --- |
+| `pageData` | `Ref<any[]>` | Current page slice of records |
+| `rowCount` | `Ref<number>` | Total matching record count returned by the handler |
+| `loading` | `Ref<boolean>` | Reactive fetching indicator |
+| `currentPage` | `Ref<number>` | Current page index (triggers reload when modified) |
+| `pageSize` | `Ref<number>` | Page size (triggers reload when modified) |
+| `contextKey` | `Ref<string>` | Stable key used for Nuxt SSR hydration caching |
+
+- **Methods**:
+| Method | Parameters | Description |
+| --- | --- | --- |
+| `setContextKey(key)` | `string` | Sets a stable unique key for Nuxt SSR hydration |
+| `setPageDataHandler(handler)` | `TPageDataHandler` | Sets the async fetching function and triggers initial load |
+| `loadPageData(opts?)` | `{ disableCache?: boolean }` | Triggers the registered handler |
+| `refresh(hardRefresh?)` | `boolean` | Re-runs the handler; overrides cache if `hardRefresh = true` |
+| `setFilter(filter)` | `IDataFilter \| null` | Updates active filter criteria and resets to page 1 |
+| `setSortList(sorts)` | `IDataSort[]` | Updates sort order and resets to page 1 |
+
+- **Example Usage**:
+  ```ts
+  import { CFlatServerDataProvider } from '@katlux/providers'
+
+  const userProvider = new CFlatServerDataProvider({
+    pageSize: 15,
+    currentPage: 1,
+    SSR: true
+  })
+
+  // Set unique context key for SSR hydration
+  userProvider.setContextKey('admin-user-list')
+
+  // Register custom async fetcher
+  await userProvider.setPageDataHandler(async (currentPage, pageSize, filter, sortList) => {
+    const data = await $fetch('/api/users', {
+      params: { page: currentPage, limit: pageSize, filter, sort: sortList }
+    })
+    return {
+      rows: data.items,
+      rowCount: data.total
+    }
+  })
+  ```
+
+#### `CTreeServerDataProvider`
+Hierarchical equivalent of `CFlatServerDataProvider`.
+- **Purpose**: Tree-based server-side data provider delegating hierarchical data retrieval to a custom async handler function.
+- **Tree Persistence**: Automatically syncs `expandedNodes` with the server via the handler.
+- **Handler Signature**: `(page, size, filter, sort, treeParams) => Promise<IDataResult>`
+
+#### Provider Testing & `nuxtAppCompat` Isolation
+In unit test environments (Vitest), `@katlux/providers/nuxtAppCompat` is aliased to `nuxtAppCompat.server.ts` (stub implementation). This allows unit tests to run fast, deterministic provider assertions without needing a running Nuxt Nitro engine. SSR payload hydration transfers and full browser lifecycle are verified via integration and Playwright E2E test suites.
 
 ---
 

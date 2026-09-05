@@ -29,7 +29,7 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { RequestProvider } from '@katlux/providers/request'
+						import { RequestProvider } from '@katlux/providers'
 
 						const requestProvider = new RequestProvider()
 						requestProvider.setCacheProvider('Memory')

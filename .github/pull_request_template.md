@@ -1,0 +1,37 @@
+## Description
+
+Please include a summary of the change, motivation, and context.
+List any dependencies that are required for this change.
+
+Closes # (issue)
+
+## Type of Change
+
+Please check the options that apply:
+
+- [ ] Bug fix (non-breaking change which fixes an issue)
+- [ ] New feature (non-breaking change which adds functionality or a new component)
+- [ ] Breaking change (fix or feature that would cause existing functionality to not work as expected)
+- [ ] Documentation update
+- [ ] Performance improvement
+- [ ] Preset / styling update
+
+## Packages Affected
+
+- [ ] `@katlux/toolkit`
+- [ ] `@katlux/providers`
+- [ ] `@katlux/preset-modern`
+- [ ] `@katlux/preset-dark`
+- [ ] `@katlux/block-charts`
+- [ ] `@katlux/block-ecommerce`
+- [ ] Showcase / Documentation
+
+## Checklist
+
+- [ ] My code follows the style guidelines of this project
+- [ ] I have performed a self-review of my own code
+- [ ] I have commented my code, particularly in hard-to-understand areas
+- [ ] I have added unit tests (`*.logic.spec.ts`) for any new or modified component logic
+- [ ] All unit tests pass locally (`npm run test:unit`)
+- [ ] My changes generate no new build errors (`npm run build`)
+- [ ] Documentation has been updated (including `KATLUX_AI_REFERENCE.md` if applicable)
