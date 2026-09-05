@@ -564,12 +564,6 @@ const countries = [
 | `startHour` | `string` | `'00:00'` | Earliest time slot |
 | `endHour` | `string` | `undefined` | Latest time slot (defaults to one step before midnight) |
 
-#### `KSearchTree`
-- **Purpose**: Preset-resolved searchable tree component. Props and slots are forwarded to the active preset's `KSearchTree` implementation.
-
-#### `KSearchTreeDropdown`
-- **Purpose**: Dropdown wrapper around `KSearchTree`. Props and slots are forwarded to the active preset's `KSearchTreeDropdown` implementation.
-
 #### `KContextMenu`
 - **Purpose**: Right-click popup actions positioned at specific coordinates. Teleports its content to avoid overflow issues.
 - **Props**:
