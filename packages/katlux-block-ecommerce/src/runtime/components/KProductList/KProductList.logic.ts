@@ -7,6 +7,7 @@ export interface KProductListProps {
 	rowActions?: KProductRowAction[]
 	gridColumns?: number | string
 	gap?: string
+	locale?: string
 }
 
 export const KProductListDefaultProps = {

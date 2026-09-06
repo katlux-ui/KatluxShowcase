@@ -1,7 +1,6 @@
 <template lang="pug">
 .k-chart-wrapper(
 	:class="{ 'k-chart--grabbing': isDragging, 'k-chart--pannable': canPan }"
-	:style="{ cursor: isDragging ? 'grabbing' : canPan ? 'grab' : 'default' }"
 	@wheel.prevent="onWheel"
 	@mousedown="onMouseDown"
 	@mousemove="onMouseMove"
@@ -33,7 +32,6 @@
 					:cy="hoveredPoint.y"
 					:r="20"
 					fill="transparent"
-					style="cursor: pointer"
 					@click="emit('click-point', hoveredPoint.item, hoveredPoint.index)"
 				)
 				circle(
@@ -45,7 +43,7 @@
 					stroke-width="2"
 					pointer-events="none"
 				)
-		.k-chart-tooltip(v-if="tooltipState.visible && !isLoading" :style="{ left: tooltipState.x + 'px', top: tooltipState.y + 'px' }")
+		.k-chart-tooltip(v-if="tooltipState.visible && !isLoading" :style="tooltipStyle")
 			slot(name="tooltip" :item="tooltipState.item" :index="tooltipState.index")
 				span {{ tooltipState.content }}
 </template>
@@ -60,6 +58,7 @@ import { useChartViewport } from '../../composables/useChartViewport'
 import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { useChartHitTest } from '../../composables/useChartHitTest'
+import { cleanNumber, safeMax } from '../../composables/chartUtils'
 
 const props = withDefaults(defineProps<{
 	dataProvider?: any
@@ -103,7 +102,7 @@ const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const svgRef = ref<SVGSVGElement | null>(null)
 
-const { ctx, width, height, clear, setupCanvas } = useChartCanvas()
+const { ctx, width, height, resizeTick, clear, setupCanvas } = useChartCanvas()
 const { hoveredIndex, tooltipState, showTooltip, hideTooltip, setHovered } = useChartSvg()
 const dataRef = computed(() => props.dataProvider)
 const { items } = useChartData(dataRef)
@@ -113,6 +112,11 @@ const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 const isLoading = computed(() => {
 	return props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
 })
+
+const tooltipStyle = computed(() => ({
+	left: `${tooltipState.value.x}px`,
+	top: `${tooltipState.value.y}px`
+}))
 
 const maxZoomRef = computed(() => props.maxZoom)
 const plotWidthRef = computed(() => Math.max(0, width.value - 75))
@@ -172,7 +176,7 @@ const axes = useChartAxes({
 	xValueGetter: (r, i) => resolveX(r, i)
 })
 
-const maxSize = computed(() => Math.max(...items.value.map(r => Number(r[props.sizeField] ?? 1)), 1))
+const maxSize = computed(() => safeMax(items.value.map(r => cleanNumber(r[props.sizeField] ?? 1, 1)), 1))
 
 // Group items by series
 const seriesMap = computed(() => {
@@ -189,8 +193,8 @@ const hoveredPoint = computed(() => {
 	if (hoveredIndex.value === -1) return null
 	const item = items.value[hoveredIndex.value]
 	if (!item) return null
-	const sizeRaw = Number(item[props.sizeField] ?? 1)
-	const r = 4 + (sizeRaw / maxSize.value) * 16
+	const sizeRaw = cleanNumber(item[props.sizeField] ?? 1, 1)
+	const r = 4 + (sizeRaw / (maxSize.value || 1)) * 16
 
 	// Find color for this item
 	const seriesKey = String(item[props.seriesField] ?? 'default')
@@ -227,58 +231,32 @@ const draw = () => {
 		const x = axes.plotLeft + (axes.plotWidth.value / 6) * i
 		c.beginPath(); c.moveTo(x, axes.plotTop); c.lineTo(x, axes.plotTop + axes.plotHeight.value); c.stroke()
 	}
+	c.restore()
 
-	c.strokeStyle = 'rgba(150,150,170,0.5)'
-	c.beginPath(); c.moveTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value); c.lineTo(axes.plotLeft + axes.plotWidth.value, axes.plotTop + axes.plotHeight.value); c.stroke()
-	c.beginPath(); c.moveTo(axes.plotLeft, axes.plotTop); c.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value); c.stroke()
-
+	// Labels
+	c.save()
 	c.fillStyle = 'rgba(150,150,170,0.8)'; c.font = '11px system-ui, sans-serif'
-	
-	// Y labels
 	c.textAlign = 'right'
 	for (let i = 0; i <= 5; i++) {
 		const val = axes.yMin.value + (axes.yMax.value - axes.yMin.value) * (i / 5)
 		c.fillText(val.toFixed(1), axes.plotLeft - 8, axes.toY(val) + 4)
 	}
-	
-	// X labels
+
 	c.textAlign = 'center'
-	if (xAxisType.value === 'category') {
-		const count = categoryList.value.length
-		if (count > 0) {
-			const xSteps = Math.min(10, count - 1)
-			const stepSize = xSteps > 0 ? (count - 1) / xSteps : 1
-			for (let i = 0; i <= xSteps; i++) {
-				const idx = Math.round(i * stepSize)
-				const x = axes.toX(idx)
-				const label = categoryList.value[idx] ?? ''
-				c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
-			}
-		}
-	} else {
-		for (let i = 0; i <= 5; i++) {
-			const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
-			const x = axes.toX(val)
-			let label: string
-			if (xAxisType.value === 'datetime') {
-				const allMidnight = items.value.every(r => {
-					const ts = parseValue(r[props.xField])
-					const d = new Date(ts)
-					return d.getHours() === 0 && d.getMinutes() === 0
-				})
-				label = allMidnight
-					? new Date(val).toLocaleDateString([], { month: 'short', day: 'numeric' })
-					: new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-			} else {
-				label = val.toFixed(1)
-			}
-			c.fillText(label, x, axes.toX(val), axes.plotTop + axes.plotHeight.value + 16)
-		}
+	for (let i = 0; i <= 5; i++) {
+		const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
+		c.fillText(val.toFixed(1), axes.toX(val), axes.plotTop + axes.plotHeight.value + 16)
 	}
 
-	// Titles
+	// Border
+	c.strokeStyle = 'rgba(150,150,170,0.5)'
+	c.beginPath(); c.moveTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value); c.lineTo(axes.plotLeft + axes.plotWidth.value, axes.plotTop + axes.plotHeight.value); c.stroke()
+	c.beginPath(); c.moveTo(axes.plotLeft, axes.plotTop); c.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value); c.stroke()
+	
+	// Axis Titles
 	c.fillStyle = 'rgba(120,120,140,0.8)'
 	if (props.xAxisTitle) {
+		c.textAlign = 'center'
 		c.fillText(props.xAxisTitle, axes.plotLeft + axes.plotWidth.value / 2, axes.plotTop + axes.plotHeight.value + 34)
 	}
 	if (props.yAxisTitle) {
@@ -289,22 +267,25 @@ const draw = () => {
 		c.fillText(props.yAxisTitle, 0, 0)
 		c.restore()
 	}
+
 	c.restore()
 
+	// Plot area clipping
 	c.save()
 	c.beginPath()
 	c.rect(axes.plotLeft, axes.plotTop, axes.plotWidth.value, axes.plotHeight.value)
 	c.clip()
 
+	// Draw points
 	let seriesIdx = 0
 	for (const [, seriesItems] of seriesMap.value) {
 		const color = props.colors[seriesIdx % props.colors.length]
 		
-		seriesItems.forEach((item) => {
-			const x = axes.toX(resolveX(item, items.value.indexOf(item)))
+		seriesItems.forEach((item, idx) => {
+			const x = axes.toX(resolveX(item, idx))
 			const y = axes.toY(parseValue(item[props.yField]))
-			const sizeRaw = Number(item[props.sizeField] ?? 1)
-			const r = 4 + (sizeRaw / maxSize.value) * 16
+			const sizeRaw = cleanNumber(item[props.sizeField] ?? 1, 1)
+			const r = 4 + (sizeRaw / (maxSize.value || 1)) * 16
 			
 			const isHovered = items.value[hoveredIndex.value] === item
 			const alpha = p
@@ -357,15 +338,21 @@ const drawLegend = (c: CanvasRenderingContext2D) => {
 	c.restore()
 }
 
-watch([items, scale, panOffset, hoveredIndex, progress], draw, { deep: true })
-watch(items, () => { if (props.animated) animate() }, { deep: true })
+// React to animation ticks without deep traversal
+watch(progress, draw)
+// React to viewport, scale, hover, resizeTick
+watch([scale, panOffset, hoveredIndex, resizeTick, width, height], draw)
+// React to data changes
+watch(items, () => {
+	if (props.animated) animate()
+	else draw()
+})
 watch(scale, v => emit('zoom-change', v))
 watch(panOffset, v => emit('pan-change', v), { deep: true })
 
 onMounted(async () => {
 	await nextTick()
 	if (containerRef.value && canvasRef.value) {
-		containerRef.value.style.position = 'relative'
 		setupCanvas(canvasRef.value)
 		if (props.animated) animate(); else draw()
 	}
@@ -404,19 +391,42 @@ const onMouseLeave = (e: MouseEvent) => {
 defineExpose({
 	zoomIn: viewport.zoomIn, zoomOut: viewport.zoomOut, resetZoom: viewport.resetZoom,
 	exportPng: () => canvasRef.value && exportPng(canvasRef.value, 'scatter-chart.png'),
-	exportSvg: () => svgRef.value && exportSvgFile(svgRef.value, 'scatter-chart.svg')
+	exportSvg: () => svgRef.value && exportSvgFile(svgRef.value, 'scatter-chart.svg', canvasRef.value)
 })
 </script>
 
 <style lang="scss" scoped>
 .k-chart-wrapper {
-	position: relative; user-select: none;
-	.k-chart-controls { position: absolute; top: 8px; right: 8px; z-index: 10; display: flex; gap: 4px; }
-	.k-chart-btn { display: none; }
+	position: relative;
+	user-select: none;
+	cursor: default;
+
+	&.k-chart--pannable {
+		cursor: grab;
+	}
+
+	&.k-chart--grabbing {
+		cursor: grabbing;
+	}
+
+	.k-chart-controls {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		z-index: 10;
+		display: flex;
+		gap: 4px;
+	}
+
+	.k-chart-btn {
+		display: none;
+	}
+
 	.k-chart-inner {
 		width: 100%;
 		height: 400px;
 		position: relative;
+
 		canvas, .k-chart-svg {
 			position: absolute;
 			top: 0;
@@ -425,17 +435,33 @@ defineExpose({
 			height: 100%;
 			display: block;
 		}
+
 		.k-chart-svg {
 			overflow: visible;
 		}
 	}
+
 	.k-chart-svg {
 		pointer-events: none;
+
 		.k-chart-hit-proxy {
 			pointer-events: all;
 			cursor: pointer;
 		}
 	}
-	.k-chart-tooltip { position: absolute; background: var(--bg-color-elevated, #1e1e2e); color: var(--text-color-primary, #cdd6f4); border: 1px solid var(--border-color-medium, #45475a); border-radius: 8px; padding: 6px 10px; font-size: 12px; pointer-events: none; z-index: 20; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+
+	.k-chart-tooltip {
+		position: absolute;
+		background: var(--bg-color-elevated, #1e1e2e);
+		color: var(--text-color-primary, #cdd6f4);
+		border: 1px solid var(--border-color-medium, #45475a);
+		border-radius: 8px;
+		padding: 6px 10px;
+		font-size: 12px;
+		pointer-events: none;
+		z-index: 20;
+		white-space: nowrap;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+	}
 }
 </style>
