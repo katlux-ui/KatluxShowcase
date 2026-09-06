@@ -197,7 +197,7 @@ const draw = () => {
 	if (!ctx.value) return
 	clear(props.backgroundColor)
 	const c = ctx.value
-	const p = easeOut(progress.value)
+	const p = props.animated ? easeOut(progress.value) : 1
 
 	// Draw grid
 	c.save()
@@ -374,6 +374,10 @@ watch(panOffset, v => emit('pan-change', v), { deep: true })
 // Points for all series at current X
 const hoveredPoints = computed(() => {
 	if (hoveredIndex.value === -1) return []
+	if (hoveredIndex.value >= items.value.length) {
+		setHovered(-1)
+		return []
+	}
 	const item = items.value[hoveredIndex.value]
 	const xVal = resolveX(item)
 	const xPx = axes.toX(xVal)

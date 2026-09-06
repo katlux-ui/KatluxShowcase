@@ -111,7 +111,7 @@ const draw = () => {
 	if (!ctx.value) return
 	clear(props.backgroundColor)
 	const c = ctx.value
-	const p = easeOut(progress.value)
+	const p = props.animated ? easeOut(progress.value) : 1
 	const segs: ISegment[] = []
 
 	const cx = width.value / 2
