@@ -123,7 +123,7 @@ export class RequestProvider {
 			return inflightPromise.then((result) => {
 				this.lastUrl = url;
 				this.lastOptions = options;
-				if (this.dataReceivedCallback) {
+				if (this.dataReceivedCallback && method === 'GET') {
 					this.dataReceivedCallback(result);
 				}
 				return result;
@@ -241,7 +241,7 @@ export class RequestProvider {
 		this.lastUrl = url;
 		this.lastOptions = options;
 
-		if (this.dataReceivedCallback) {
+		if (this.dataReceivedCallback && isGetRequest) {
 			this.dataReceivedCallback(responseData);
 		}
 

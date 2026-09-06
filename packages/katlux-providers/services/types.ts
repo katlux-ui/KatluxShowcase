@@ -57,6 +57,9 @@ export interface IRequestOptions {
 	// Offline queue options
 	queue?: boolean      // If true, enqueue this request instead of sending immediately
 	queueLabel?: string  // Human-readable label for queue UI: "Saving Invoice #1024"
+	label?: string
+	tags?: string[]
+	signal?: AbortSignal
 }
 
 // ============================================================================

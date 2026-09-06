@@ -1,12 +1,8 @@
 import { ref, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataFilter, IDataProviderOptions } from '../types'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
-import { useSortLogic } from '@katlux/toolkit/composables/useSortLogic'
-
-const { evaluateFilter, filterData } = useFilterLogic()
-const { sortData } = useSortLogic()
-
+import { filterData } from '../utils/filterLogic'
+import { sortData } from '../utils/sortLogic'
 
 export class CFlatClientDataProvider extends ADataProvider {
 	allData: Ref<TDataRow[]> = ref([])
@@ -21,8 +17,15 @@ export class CFlatClientDataProvider extends ADataProvider {
 		this.loadPageData()
 	}
 
-	async loadPageData(): Promise<void> {
+	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
+		await this.loadPageData()
+	}
 
+	override async refresh(hardRefresh: boolean = false): Promise<void> {
+		await this.refreshData({ disableCache: hardRefresh })
+	}
+
+	async loadPageData(): Promise<void> {
 		// Apply filters
 		if (!this.filter.value) {
 			this.filteredData.value = this.allData.value
@@ -44,5 +47,4 @@ export class CFlatClientDataProvider extends ADataProvider {
 			this.pageData.value = this.filteredData.value.slice(startIndex, endIndex)
 		}
 	}
-
 }

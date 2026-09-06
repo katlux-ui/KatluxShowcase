@@ -12,8 +12,7 @@ export class CSessionCache extends ACacheProvider {
 		return this.instance
 	}
 
-	// Use global symbol to share storage across module instances (API vs App)
-	private static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
+	public static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
 		const globalKey = Symbol.for('Katlux_CSessionCache_Storage')
 		const _global = globalThis as any
 		if (!_global[globalKey]) {
@@ -26,14 +25,28 @@ export class CSessionCache extends ACacheProvider {
 		return this.storage
 	}
 
+	private static cleanupTimer: any = null
+	private static initCleanupTimer(): void {
+		if (CSessionCache.cleanupTimer) return
+		if (typeof setInterval !== 'undefined') {
+			CSessionCache.cleanupTimer = setInterval(() => {
+				CSessionCache.getInstance().cleanupExpired().catch(() => {})
+			}, 5 * 60 * 1000)
+			if (CSessionCache.cleanupTimer?.unref) {
+				CSessionCache.cleanupTimer.unref()
+			}
+		}
+	}
+
 	private sessionIdCache: ACacheProvider | null = null
 	private sessionId: string | null = null
 	private readonly SESSION_ID_KEY = '_session_id'
 
-	private constructor() {
+	public constructor() {
 		super()
 		// Use cookie cache for storing sessionId on client via Singleton
 		this.sessionIdCache = CCookieCache.getInstance()
+		CSessionCache.initCleanupTimer()
 	}
 
 	/**
@@ -51,6 +64,11 @@ export class CSessionCache extends ACacheProvider {
 	 * Get or create sessionId
 	 */
 	private async getSessionId(nuxtApp?: any): Promise<string> {
+		const contextSessionId = nuxtApp?.ssrContext?.event?.context?.sessionId
+		if (contextSessionId) {
+			return contextSessionId
+		}
+
 		if (this.sessionId) {
 			return this.sessionId
 		}
@@ -181,7 +199,7 @@ export class CSessionCache extends ACacheProvider {
 		}
 
 		// Server: Store in session storage (Map) AND Payload for hydration
-		if (import.meta.server) {
+		if (import.meta.server || nuxtApp) {
 			try {
 				const sessionId = await this.getSessionId(nuxtApp)
 
@@ -341,7 +359,7 @@ export class CSessionCache extends ACacheProvider {
 			}
 		}
 
-		if (import.meta.server) {
+		if (import.meta.server || CSessionCache.storage.size > 0) {
 			const sessionsToDelete: string[] = []
 
 			// Iterate through all sessions

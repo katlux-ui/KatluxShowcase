@@ -14,73 +14,100 @@ export class CCookieCache extends ACacheProvider {
 
 	public type = 'Cookie'
 
-	private constructor() {
+	// Exposed constructor for testing & instantiation
+	public constructor() {
 		super()
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
-		const prefix = 'cache:'
-		let cookieStr = ''
+	private getCookieKey(key: string): string {
+		return 'cache:' + encodeURIComponent(key)
+	}
 
-		if (import.meta.client) {
-			cookieStr = document.cookie
+	private parseKeyFromCookieName(cookieName: string): string | null {
+		const prefix = 'cache:'
+		const decoded = decodeURIComponent(cookieName)
+		if (decoded.startsWith(prefix)) {
+			return decodeURIComponent(decoded.substring(prefix.length))
+		}
+		return null
+	}
+
+	private isClient(nuxtApp?: any): boolean {
+		return (typeof document !== 'undefined' && !nuxtApp) || !!import.meta.client
+	}
+
+	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+		if (this.isClient(nuxtApp)) {
+			const cookieStr = typeof document !== 'undefined' ? document.cookie : ''
+			if (!cookieStr) return []
+			const keys: string[] = []
+			const cookies = cookieStr.split(';')
+			for (let i = 0; i < cookies.length; i++) {
+				const cookie = cookies[i].trim()
+				const eqPos = cookie.indexOf('=')
+				if (eqPos > 0) {
+					const name = cookie.substring(0, eqPos)
+					const parsedKey = this.parseKeyFromCookieName(name)
+					if (parsedKey) {
+						keys.push(parsedKey)
+					}
+				}
+			}
+			return keys
 		} else if (nuxtApp) {
 			const event = (nuxtApp as any).ssrContext?.event
 			if (event) {
 				const cookies = parseCookies(event)
-				return Object.keys(cookies).filter(k => k.startsWith(prefix)).map(k => k.substring(prefix.length))
-			}
-		}
-
-		if (!cookieStr) return []
-
-		const keys: string[] = []
-		const cookies = cookieStr.split(';')
-		for (let i = 0; i < cookies.length; i++) {
-			const cookie = cookies[i].trim()
-			const eqPos = cookie.indexOf('=')
-			if (eqPos > 0) {
-				const name = decodeURIComponent(cookie.substring(0, eqPos))
-				if (name.startsWith(prefix)) {
-					keys.push(name.substring(prefix.length))
+				const keys: string[] = []
+				for (const k of Object.keys(cookies)) {
+					const parsedKey = this.parseKeyFromCookieName(k)
+					if (parsedKey) keys.push(parsedKey)
 				}
+				return keys
 			}
 		}
-		return keys
+		return []
 	}
 
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
-		const prefixedKey = 'cache:' + key
-		let cookieValue: string | null = null
+		const cookieKey = this.getCookieKey(key)
+		let rawValue: string | null = null
 
-		if (import.meta.client) {
-			const name = prefixedKey + '='
-			const ca = document.cookie.split(';')
-			for (let i = 0; i < ca.length; i++) {
-				let c = ca[i].trim()
-				if (c.indexOf(name) === 0) {
-					cookieValue = c.substring(name.length, c.length)
+		if (this.isClient(nuxtApp)) {
+			const namePrefix = cookieKey + '='
+			const cookies = (typeof document !== 'undefined' ? document.cookie : '').split(';')
+			for (let i = 0; i < cookies.length; i++) {
+				const c = cookies[i].trim()
+				if (c.indexOf(namePrefix) === 0) {
+					rawValue = c.substring(namePrefix.length)
 					break
 				}
 			}
 		} else if (nuxtApp) {
 			const event = (nuxtApp as any).ssrContext?.event
 			if (event) {
-				// getCookie decodes URI-encoding; JSON.parse handles the rest
-				cookieValue = getCookie(event, prefixedKey) ?? null
+				rawValue = getCookie(event, cookieKey) ?? null
 			}
 		}
 
-		if (!cookieValue) return null
+		if (!rawValue) return null
 
 		try {
-			const val = JSON.parse(cookieValue) as ICacheEntry<T>
+			// In client, document.cookie returns URI-encoded string; decode it
+			let decoded = rawValue
+			try {
+				decoded = decodeURIComponent(rawValue)
+			} catch {
+				// Fallback if not encoded
+			}
+
+			const val = JSON.parse(decoded) as ICacheEntry<T>
 			if (val && val.timestamp && val.lifetime) {
 				if (Date.now() - val.timestamp <= val.lifetime) {
 					return val.data
 				} else {
 					// Expired
-					await this.set(key, null as any, 0, nuxtApp)
+					await this.remove(key, nuxtApp)
 				}
 			}
 			return null
@@ -90,24 +117,31 @@ export class CCookieCache extends ACacheProvider {
 	}
 
 	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
-		const prefixedKey = 'cache:' + key
+		const cookieKey = this.getCookieKey(key)
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: Date.now(),
 			lifetime
 		}
 
-		const maxAge = Math.floor(lifetime / 1000)
+		const serialized = JSON.stringify(entry)
+		// Browser limit is 4096 bytes per cookie including name and attributes
+		if (cookieKey.length + serialized.length > 4000) {
+			console.warn(`[CCookieCache] Payload for key "${key}" exceeds cookie size limit. Skipping cookie write.`)
+			return
+		}
 
-		if (import.meta.client) {
-			// Client: build cookie string manually (document.cookie API)
-			const cookieValue = encodeURIComponent(JSON.stringify(entry))
-			document.cookie = `${prefixedKey}=${cookieValue}; Max-Age=${maxAge}; Path=/; SameSite=Lax`
+		const maxAge = Math.floor(lifetime / 1000)
+		const cookieValue = encodeURIComponent(serialized)
+
+		if (this.isClient(nuxtApp)) {
+			if (typeof document !== 'undefined') {
+				document.cookie = `${cookieKey}=${cookieValue}; Max-Age=${maxAge}; Path=/; SameSite=Lax`
+			}
 		} else if (nuxtApp) {
-			// Server: use h3 setCookie — works on Node, Cloudflare Workers, Bun, Deno
 			const event = (nuxtApp as any).ssrContext?.event
 			if (event) {
-				setCookie(event, prefixedKey, JSON.stringify(entry), {
+				setCookie(event, cookieKey, serialized, {
 					maxAge,
 					path: '/',
 					sameSite: 'lax',
@@ -118,43 +152,59 @@ export class CCookieCache extends ACacheProvider {
 	}
 
 	async remove(key: string, nuxtApp?: any): Promise<void> {
-		const prefixedKey = 'cache:' + key
+		const cookieKey = this.getCookieKey(key)
 
-		if (import.meta.client) {
-			document.cookie = `${prefixedKey}=; Max-Age=0; Path=/; SameSite=Lax`
+		if (this.isClient(nuxtApp)) {
+			if (typeof document !== 'undefined') {
+				document.cookie = `${cookieKey}=; Max-Age=0; Path=/; SameSite=Lax`
+			}
 		} else if (nuxtApp) {
 			const event = (nuxtApp as any).ssrContext?.event
 			if (event) {
-				deleteCookie(event, prefixedKey, { path: '/', sameSite: 'lax', httpOnly: true })
+				deleteCookie(event, cookieKey, { path: '/', sameSite: 'lax', httpOnly: true })
+			}
+		}
+	}
+
+	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+		const keys = await this.getKeyList(nuxtApp)
+		for (const k of keys) {
+			if (k.startsWith(prefix)) {
+				await this.remove(k, nuxtApp)
 			}
 		}
 	}
 
 	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
-		const prefixedKey = 'cache:' + key
-		let cookieValue: string | null = null
+		const cookieKey = this.getCookieKey(key)
+		let rawValue: string | null = null
 
-		if (import.meta.client) {
-			const name = prefixedKey + '='
-			const ca = document.cookie.split(';')
-			for (let i = 0; i < ca.length; i++) {
-				let c = ca[i].trim()
-				if (c.indexOf(name) === 0) {
-					cookieValue = c.substring(name.length, c.length)
+		if (this.isClient(nuxtApp)) {
+			const namePrefix = cookieKey + '='
+			const cookies = (typeof document !== 'undefined' ? document.cookie : '').split(';')
+			for (let i = 0; i < cookies.length; i++) {
+				const c = cookies[i].trim()
+				if (c.indexOf(namePrefix) === 0) {
+					rawValue = c.substring(namePrefix.length)
 					break
 				}
 			}
 		} else if (nuxtApp) {
 			const event = (nuxtApp as any).ssrContext?.event
 			if (event) {
-				cookieValue = getCookie(event, prefixedKey) ?? null
+				rawValue = getCookie(event, cookieKey) ?? null
 			}
 		}
 
-		if (!cookieValue) return null
+		if (!rawValue) return null
 
 		try {
-			const val = JSON.parse(cookieValue) as ICacheEntry<any>
+			let decoded = rawValue
+			try {
+				decoded = decodeURIComponent(rawValue)
+			} catch {}
+
+			const val = JSON.parse(decoded) as ICacheEntry<any>
 			if (val && val.timestamp && val.lifetime) {
 				return Math.max(0, (val.timestamp + val.lifetime) - Date.now())
 			}
@@ -165,24 +215,24 @@ export class CCookieCache extends ACacheProvider {
 	}
 
 	async cleanupExpired(): Promise<void> {
-		if (import.meta.client) {
-			const prefix = 'cache:'
+		if (import.meta.client && typeof document !== 'undefined') {
 			const now = Date.now()
 			const cookies = document.cookie.split(';')
 			for (let i = 0; i < cookies.length; i++) {
 				const cookie = cookies[i].trim()
 				const eqPos = cookie.indexOf('=')
 				if (eqPos > 0) {
-					const name = decodeURIComponent(cookie.substring(0, eqPos))
-					if (name.startsWith(prefix)) {
-						const value = decodeURIComponent(cookie.substring(eqPos + 1))
+					const name = cookie.substring(0, eqPos)
+					const parsedKey = this.parseKeyFromCookieName(name)
+					if (parsedKey) {
+						const rawValue = cookie.substring(eqPos + 1)
 						try {
-							const entry: ICacheEntry<any> = JSON.parse(value)
-							if (now - entry.timestamp > entry.lifetime) {
-								document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/`
+							const val: ICacheEntry<any> = JSON.parse(decodeURIComponent(rawValue))
+							if (now - val.timestamp > val.lifetime) {
+								document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`
 							}
-						} catch (e) {
-							document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/`
+						} catch {
+							document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`
 						}
 					}
 				}

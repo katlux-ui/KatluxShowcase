@@ -140,6 +140,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 			if (result && (result as any).item) {
 				this.allData.value.push((result as any).item)
 				this.loadPageData() // Refresh view
+			} else {
 				// Fallback if no item returned
 				await this.refresh(true)
 			}

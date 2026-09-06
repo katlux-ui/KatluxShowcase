@@ -98,4 +98,34 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 			await this.refresh(true)
 		}
 	}
+
+	async create(item: any): Promise<void> {
+		if (!this.apiUrl.value) return
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'POST',
+			body: item,
+			nuxtApp: this.nuxtApp
+		})
+		if (this.refreshOnMutation.value !== false) {
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+			await this.refresh(true)
+		}
+	}
+
+	async update(item: any): Promise<void> {
+		if (!this.apiUrl.value) return
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'PUT',
+			body: item,
+			nuxtApp: this.nuxtApp
+		})
+		if (this.refreshOnMutation.value !== false) {
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+			await this.refresh(true)
+		}
+	}
 }

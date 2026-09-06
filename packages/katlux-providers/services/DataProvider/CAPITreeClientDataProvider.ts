@@ -197,7 +197,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		if (!this.apiUrl.value) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => i.id)
+		const ids = items.map(i => i[this.idKey] ?? i.id)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl.value, {

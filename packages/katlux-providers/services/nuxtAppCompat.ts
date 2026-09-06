@@ -47,9 +47,9 @@ export async function getAsyncData<T>(
 	nuxtApp?: any
 ): Promise<{ data: { value: T | null } }> {
 	if (nuxtApp?.runWithContext) {
-		return nuxtApp.runWithContext(() => useAsyncData<T>(key, fetcher))
+		return (nuxtApp.runWithContext(() => useAsyncData<T>(key, fetcher))) as any
 	}
-	return useAsyncData<T>(key, fetcher)
+	return (useAsyncData<T>(key, fetcher)) as any
 }
 
 /**
