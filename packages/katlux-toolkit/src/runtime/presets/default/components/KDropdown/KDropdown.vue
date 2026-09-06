@@ -1,14 +1,14 @@
 <template lang="pug">
 .KDropdown-source
 	Teleport(v-if="isMounted && open && teleportTarget" :to="teleportTarget")
-		.KDropdown-teleported(style="pointer-events: auto;")
+		.KDropdown-teleported
 			.KDropdown(v-click-outside="{ handler: clickoutside, extraInside: anchorEl }" :style="dialogStyle" v-bind="$attrs")
 				KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}" :style="contentStyle")
 					slot
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 
 defineOptions({
 	inheritAttrs: false
@@ -39,6 +39,28 @@ const props = defineProps<{
 const isMounted = ref(false)
 onMounted(() => {
 	isMounted.value = true
+})
+
+const handleKeydown = (e: KeyboardEvent) => {
+	if (e.key === 'Escape' && props.open) {
+		props.clickoutside()
+	}
+}
+
+watch(() => props.open, (isOpen) => {
+	if (typeof window !== 'undefined') {
+		if (isOpen) {
+			window.addEventListener('keydown', handleKeydown)
+		} else {
+			window.removeEventListener('keydown', handleKeydown)
+		}
+	}
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+	if (typeof window !== 'undefined') {
+		window.removeEventListener('keydown', handleKeydown)
+	}
 })
 
 const dialogStyle = computed(() => {
@@ -93,6 +115,10 @@ const contentStyle = computed(() => ({
 </script>
 
 <style lang="scss" scoped>
+.KDropdown-teleported {
+	pointer-events: auto;
+}
+
 .KDropdown {
 	.KPanel {
 		width: auto !important;

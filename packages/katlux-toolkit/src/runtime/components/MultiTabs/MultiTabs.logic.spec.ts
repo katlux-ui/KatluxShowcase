@@ -85,4 +85,30 @@ describe('MultiTabs Logic', () => {
 		expect(groups.value.length).toBe(1)
 		expect(groups.value[0].id).toBe('default')
 	})
+
+	it('does NOT mutate modelValue in-place when adding or switching tabs (Finding 7 Pinia strict mode)', () => {
+		const emit = vi.fn()
+		// Deeply frozen input simulating Pinia strict mode or Vue readonly prop
+		const initialTab = Object.freeze({ id: 'tab-1', title: 'Dashboard', isOpen: true })
+		const initialGroup = Object.freeze({ id: 'g1', tabs: Object.freeze([initialTab]) as any })
+		const modelValue = Object.freeze([initialGroup])
+
+		const { groups, addTab } = useMultiTabsLogic({ modelValue }, emit)
+
+		// Must not throw "TypeError: Cannot assign to read only property 'isOpen' of object"
+		expect(() => {
+			addTab({ id: 'tab-2', title: 'Analytics' }, 'g1')
+		}).not.toThrow()
+
+		// Original objects remain completely untouched
+		expect(initialTab.isOpen).toBe(true)
+		expect(modelValue[0].tabs.length).toBe(1)
+
+		// Emitted new value reflects new state
+		expect(emit).toHaveBeenCalledWith('update:modelValue', expect.any(Array))
+		const emittedArg = emit.mock.calls[0][1]
+		expect(emittedArg[0].tabs.length).toBe(2)
+		expect(emittedArg[0].tabs[0].isOpen).toBe(false)
+		expect(emittedArg[0].tabs[1].isOpen).toBe(true)
+	})
 })

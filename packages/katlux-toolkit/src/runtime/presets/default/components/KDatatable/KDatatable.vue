@@ -23,7 +23,7 @@
 						td.empty-state(:colspan="(visibleFields || props.dataProvider.fields || []).length + (props.bulkActions && props.bulkActions.length > 0 ? 1 : 0) + (props.rowActions && props.rowActions.length > 0 ? 1 : 0)")
 							span(v-if="props.dataProvider.filter.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 							span(v-else) {{ props.emptyStateText || t('No result') }}
-					tr(v-for="(row, index) in props.dataProvider.pageData.value" :key="index")
+					tr(v-for="(row, index) in props.dataProvider.pageData.value" :key="getRowKey(row, index)")
 						td.check(v-if="props.bulkActions && props.bulkActions.length>0")
 							KCheckbox(:value="row" v-model="selectedRows")
 						td(
@@ -93,6 +93,20 @@ const selectAll = computed({
 	get: () => props.selectAll,
 	set: (val) => emit('update:selectAll', val)
 })
+
+const getRowKey = (row: any, index: number): string | number => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	if (row && row[idKey] !== undefined && row[idKey] !== null) {
+		return row[idKey]
+	}
+	if (row && row.id !== undefined && row.id !== null) {
+		return row.id
+	}
+	if (row && row._id !== undefined && row._id !== null) {
+		return row._id
+	}
+	return index
+}
 
 const getCellSlot = (fieldName: string) => {
 	const slotName = 'cell-' + fieldName

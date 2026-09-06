@@ -157,8 +157,12 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		return classes.join(' ')
 	}
 
-	function selectDay(day: number) {
-		const date = new Date(props.year, props.month - 1, day)
+	function selectDay(day: number | string) {
+		if (!day) return
+		const dayNum = typeof day === 'number' ? day : parseInt(day, 10)
+		if (isNaN(dayNum) || dayNum <= 0) return
+
+		const date = new Date(props.year, props.month - 1, dayNum)
 		emit('update:selectedDay', date)
 		emit('dayClicked', date)
 	}
