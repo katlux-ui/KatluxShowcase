@@ -10,7 +10,7 @@ export interface UseTemplateOptions {
 export interface UseTemplateReturn {
 	metadata: Ref<TemplateMetadata>
 	isCustomTemplate: Ref<boolean>
-	templateName: Ref<string>
+	templateName: Ref<string | string[]>
 	isLoading: Ref<boolean>
 	error: Ref<Error | null>
 	refreshTemplate: () => void

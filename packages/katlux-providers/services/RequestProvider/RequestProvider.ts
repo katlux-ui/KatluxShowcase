@@ -83,19 +83,22 @@ export class RequestProvider {
 	}
 
 	private getUniqueKey(url: string, options?: IRequestOptions): string {
-		if (options?.key) return options.key
+		const namespace = options?.cacheKey || this.cacheKey
+		if (options?.key) return namespace ? `${namespace}:${options.key}` : options.key
 		const { query, body, headers, method } = options || {}
 
 		// Stable stringification: treats undefined as null for consistency
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? null : val)
 
-		return [
+		const baseKey = [
 			url,
 			stableStringify(query || {}),
 			stableStringify(body || null),
 			stableStringify(headers || {}),
 			method || 'GET'
 		].join('|')
+
+		return namespace ? `${namespace}:${baseKey}` : baseKey
 	}
 
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
@@ -206,8 +209,6 @@ export class RequestProvider {
 		if (provider && isGetRequest && !options?.disableCache) {
 			const cached = await provider.get<T>(uniqueKey, nuxtApp)
 			if (cached) {
-				console.log(`[RequestProvider] CACHE HIT: ${url}`)
-				
 				this.lastUrl = url;
 				this.lastOptions = options;
 				
@@ -217,7 +218,6 @@ export class RequestProvider {
 				
 				return cached
 			}
-			console.log(`[RequestProvider] CACHE MISS: ${url}`)
 		}
 
 

@@ -1,17 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import { ref } from 'vue'
+import { computed } from 'vue'
 import { useChartHitTest } from './useChartHitTest'
 
 // Minimal axes mock — matches IChartAxesContext interface used by hit-test
 const makeAxes = (xMin = 0, xMax = 10, yMin = 0, yMax = 100, plotLeft = 0, plotWidth = 500) => ({
-	xMin: ref(xMin),
-	xMax: ref(xMax),
-	yMin: ref(yMin),
-	yMax: ref(yMax),
+	xMin: computed(() => xMin),
+	xMax: computed(() => xMax),
+	yMin: computed(() => yMin),
+	yMax: computed(() => yMax),
 	plotLeft,
 	plotTop: 0,
-	plotWidth: ref(plotWidth),
-	plotHeight: ref(300),
+	plotWidth: computed(() => plotWidth),
+	plotHeight: computed(() => 300),
 	toX: (val: number) => plotLeft + ((val - xMin) / (xMax - xMin)) * plotWidth,
 	toY: (val: number) => 300 - ((val - yMin) / (yMax - yMin)) * 300,
 	fromX: (px: number) => xMin + ((px - plotLeft) / plotWidth) * (xMax - xMin),

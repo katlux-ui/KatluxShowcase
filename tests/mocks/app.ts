@@ -6,7 +6,13 @@ export const useAppConfig = () => ({
   }
 })
 
-export const useRuntimeConfig = () => ({})
+export const defineNuxtPlugin = (plugin: any) => plugin
+export const useHead = (head: any) => head
+export const useState = <T>(key: string, init?: () => T) => ref(init ? init() : undefined)
+
+export const useRuntimeConfig = () => ({
+  public: {}
+})
 
 export const useNuxtApp = () => ({
   $t: (key: string) => key,

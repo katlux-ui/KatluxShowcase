@@ -24,9 +24,9 @@ export const MultiTabsDefaultProps = {
 export function useMultiTabsLogic(props: any, emit: any) {
   const internalGroups = ref<MultiTabsGroup[]>([{ id: 'default', tabs: [] }])
 
-  const groups = computed({
+  const groups = computed<MultiTabsGroup[]>({
     get: () => props.modelValue || internalGroups.value,
-    set: (val) => {
+    set: (val: MultiTabsGroup[]) => {
       emit('update:modelValue', val)
       if (props.modelValue === undefined) {
         internalGroups.value = val

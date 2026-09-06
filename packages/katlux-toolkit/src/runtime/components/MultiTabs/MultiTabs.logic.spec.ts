@@ -75,7 +75,7 @@ describe('MultiTabs Logic', () => {
 		const { groups, splitScreen, closeSplit } = useMultiTabsLogic({}, emit)
 		const newId = splitScreen()
 		closeSplit(newId)
-		expect(groups.value.every(g => g.id !== newId)).toBe(true)
+		expect(groups.value.every((g: any) => g.id !== newId)).toBe(true)
 	})
 
 	it('closeSplit keeps at least one group when all are removed', () => {

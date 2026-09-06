@@ -59,7 +59,7 @@ const nuxtApp = useNuxtApp?.()
 const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
 
 // Define models using Vue 3.5 defineModel
-const selectedRows = defineModel<any[]>('selectedRows', { default: [] })
+const selectedRows = defineModel<any[]>('selectedRows', { default: () => [] })
 const selectAll = defineModel<boolean>('selectAll', { default: false })
 
 const props = defineProps<{

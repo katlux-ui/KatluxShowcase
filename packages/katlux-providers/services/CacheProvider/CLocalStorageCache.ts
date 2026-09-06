@@ -29,23 +29,20 @@ export class CLocalStorageCache extends ACacheProvider {
 			if (!payloadData) return
 
 			const prefix = 'cache:'
-			let count = 0
 			for (const key in payloadData) {
 				if (key.startsWith(prefix)) {
 					const value = payloadData[key]
 					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
 						try {
 							localStorage.setItem(key, JSON.stringify(value))
-							count++
 						} catch (e) {
-							// Ignore quota errors
+							console.warn('[Katlux Cache] LocalStorage quota error during hydration for key: ' + key, e)
 						}
 					}
 				}
 			}
-			if (count > 0) console.log(`[CLocalStorageCache] Hydrated ${count} entries from payload`)
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] LocalStorage payload hydration failed', e)
 		}
 	}
 
@@ -67,17 +64,13 @@ export class CLocalStorageCache extends ACacheProvider {
 				if (stored) {
 					const entry: ICacheEntry<T> = JSON.parse(stored)
 					if (Date.now() - entry.timestamp <= entry.lifetime) {
-						console.log(`[CLocalStorageCache] GET SUCCESS: ${key}`)
 						return entry.data
 					} else {
-						console.log(`[CLocalStorageCache] EXPIRED: ${key}`)
 						localStorage.removeItem(prefixedKey)
 					}
-				} else {
-					console.log(`[CLocalStorageCache] NOT IN STORAGE: ${key}`)
 				}
 			} catch (e) {
-				// Serialisation error
+				console.warn('[Katlux Cache] LocalStorage error parsing cached entry for key: ' + key, e)
 			}
 		}
 
@@ -101,7 +94,7 @@ export class CLocalStorageCache extends ACacheProvider {
 				}
 			}
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] LocalStorage error reading SSR payload for key: ' + key, e)
 		}
 
 		return null
@@ -123,7 +116,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					payload[prefixedKey] = entry
 				}
 			} catch (e) {
-				// Serialisation error
+				console.warn('[Katlux Cache] LocalStorage error writing to SSR payload for key: ' + key, e)
 			}
 		}
 
@@ -131,7 +124,7 @@ export class CLocalStorageCache extends ACacheProvider {
 			try {
 				localStorage.setItem(prefixedKey, JSON.stringify(entry))
 			} catch (e) {
-				// Quota exceeded
+				console.warn('[Katlux Cache] LocalStorage setItem error (possible quota exceeded) for key: ' + key, e)
 			}
 		}
 	}
@@ -148,7 +141,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					delete payload[prefixedKey]
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] LocalStorage error deleting key from SSR payload: ' + key, e)
 			}
 		}
 	}
@@ -178,7 +171,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] LocalStorage error removing prefix from SSR payload: ' + prefix, e)
 			}
 		}
 	}
@@ -193,6 +186,7 @@ export class CLocalStorageCache extends ACacheProvider {
 				const entry: ICacheEntry<any> = JSON.parse(entryStr)
 				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 			} catch (e) {
+				console.warn('[Katlux Cache] LocalStorage error parsing entry in getRemainingTime for key: ' + key, e)
 				return null
 			}
 		}
@@ -227,7 +221,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					localStorage.removeItem(key)
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] LocalStorage error during cleanupExpired', e)
 			}
 		}
 	}

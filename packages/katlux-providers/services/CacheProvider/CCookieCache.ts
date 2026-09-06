@@ -97,8 +97,8 @@ export class CCookieCache extends ACacheProvider {
 			let decoded = rawValue
 			try {
 				decoded = decodeURIComponent(rawValue)
-			} catch {
-				// Fallback if not encoded
+			} catch (err) {
+				console.warn('[Katlux Cache] CCookieCache failed to decodeURIComponent for key: ' + key, err)
 			}
 
 			const val = JSON.parse(decoded) as ICacheEntry<T>
@@ -112,6 +112,7 @@ export class CCookieCache extends ACacheProvider {
 			}
 			return null
 		} catch (e) {
+			console.warn('[Katlux Cache] CCookieCache parse error for key: ' + key, e)
 			return null
 		}
 	}
@@ -202,7 +203,9 @@ export class CCookieCache extends ACacheProvider {
 			let decoded = rawValue
 			try {
 				decoded = decodeURIComponent(rawValue)
-			} catch {}
+			} catch (err) {
+				console.warn('[Katlux Cache] CCookieCache failed to decodeURIComponent in getRemainingTime for key: ' + key, err)
+			}
 
 			const val = JSON.parse(decoded) as ICacheEntry<any>
 			if (val && val.timestamp && val.lifetime) {
@@ -210,6 +213,7 @@ export class CCookieCache extends ACacheProvider {
 			}
 			return null
 		} catch (e) {
+			console.warn('[Katlux Cache] CCookieCache getRemainingTime error for key: ' + key, e)
 			return null
 		}
 	}
@@ -231,7 +235,8 @@ export class CCookieCache extends ACacheProvider {
 							if (now - val.timestamp > val.lifetime) {
 								document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`
 							}
-						} catch {
+						} catch (err) {
+							console.warn('[Katlux Cache] CCookieCache error during cleanupExpired parsing: ' + name, err)
 							document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`
 						}
 					}

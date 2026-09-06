@@ -46,8 +46,12 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		}
 		// Subsequent refreshes: delegate to RequestProvider
 		this.loading.value = true
+		this.error.value = null
 		try {
 			await this.requestProvider.refresh(options?.disableCache ?? false)
+		} catch (err) {
+			this.error.value = err
+			throw err
 		} finally {
 			this.loading.value = false
 		}
@@ -102,9 +106,11 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 				disableCache
 			})
 			promise.then(() => {
+				this.error.value = null
 				this.initialLoad.value = false
 				this.loading.value = false
-			}).catch(() => {
+			}).catch((err) => {
+				this.error.value = err
 				this.initialLoad.value = false
 				this.loading.value = false
 			})
@@ -112,13 +118,19 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		}
 
 		// 4. SSR client-side fallback: await the request
-		await fetcher()
-		this.initialLoad.value = false
-		this.loading.value = false
+		try {
+			await fetcher()
+		} catch (err) {
+			this.error.value = err
+		} finally {
+			this.initialLoad.value = false
+			this.loading.value = false
+		}
 	}
 
 	async setAPIUrl(url: string) {
 		this.loading.value = true
+		this.error.value = null
 		this.apiUrl.value = url
 		this.setContextKey(url)
 		if (this.allData.value.length == 0)
@@ -138,7 +150,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 			await this.refresh(true)
 		} else {
 			if (result && (result as any).item) {
-				this.allData.value.push((result as any).item)
+				this.allData.value = [...this.allData.value, (result as any).item]
 				this.loadPageData() // Refresh view
 			} else {
 				// Fallback if no item returned
@@ -166,7 +178,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		if (this.refreshOnMutation.value) {
 			await this.refresh(true)
 		} else {
-			const index = this.allData.value.findIndex(row => row['id'] === item['id'])
+			const index = this.allData.value.findIndex(row => row[this.idKey] === item[this.idKey])
 			if (index !== -1) {
 				if (result && (result as any).item) {
 					this.allData.value[index] = (result as any).item
@@ -189,7 +201,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		if (!this.apiUrl.value) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => i.id)
+		const ids = items.map(i => i[this.idKey] ?? i.id)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
@@ -204,7 +216,8 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		} else {
 			// Optimization: Remove deleted items locally instead of refetching
 			const idsToDelete = new Set(ids)
-			this.allData.value = this.allData.value.filter(row => !idsToDelete.has(row["id"]))
+			this.allData.value = this.allData.value.filter(row => !idsToDelete.has(row[this.idKey]))
+			this.loadPageData()
 
 			// Clear the cache for this provider to prevent stale data on reload
 			if (this.requestProvider.cacheProvider) {

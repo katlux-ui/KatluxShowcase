@@ -22,7 +22,7 @@ import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '@katlux/provider
 export class CTreeServerDataProvider extends ADataProvider {
 	// Tree configuration (sent to server)
 	parentKey: string = 'parentId'
-	idKey: string = 'id'
+	override idKey: string = 'id'
 	expandedByDefault: boolean = false
 	paginateBy: TreePaginationMode = 'all'
 
@@ -76,6 +76,7 @@ export class CTreeServerDataProvider extends ADataProvider {
 		const requestId = ++this.latestRequestId
 
 		this.loading.value = true
+		this.error.value = null
 
 		const expandedArray = Array.from(this.expandedNodes.value)
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
@@ -142,6 +143,7 @@ export class CTreeServerDataProvider extends ADataProvider {
 		} catch (err: any) {
 			if (err?.name === 'AbortError') return
 			if (requestId === this.latestRequestId) {
+				this.error.value = err
 				this.initialLoad.value = false
 			}
 		} finally {

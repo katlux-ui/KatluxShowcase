@@ -141,6 +141,7 @@ export interface IDataResult {
 export type TPageDataHandler = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[], options?: { disableCache?: boolean }) => IDataResult | Promise<IDataResult>;
 
 export interface IDataProviderOptions {
+	idKey?: string
 	filter?: IDataFilter
 	sortList?: IDataSort[]
 	pageSize?: number

@@ -30,7 +30,9 @@ export class CSessionCache extends ACacheProvider {
 		if (CSessionCache.cleanupTimer) return
 		if (typeof setInterval !== 'undefined') {
 			CSessionCache.cleanupTimer = setInterval(() => {
-				CSessionCache.getInstance().cleanupExpired().catch(() => {})
+				CSessionCache.getInstance().cleanupExpired().catch((err) => {
+					console.warn('[Katlux Cache] CSessionCache background cleanup error', err)
+				})
 			}, 5 * 60 * 1000)
 			if (CSessionCache.cleanupTimer?.unref) {
 				CSessionCache.cleanupTimer.unref()
@@ -134,7 +136,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Serialisation error
+				console.warn('[Katlux Cache] CSessionCache parse error for key: ' + key, e)
 			}
 
 			// Check SSR Payload as fallback/hydration
@@ -149,7 +151,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CSessionCache SSR payload fallback error for key: ' + key, e)
 			}
 
 			return null
@@ -194,7 +196,7 @@ export class CSessionCache extends ACacheProvider {
 			try {
 				sessionStorage.setItem(prefixedKey, JSON.stringify(entry))
 			} catch (e) {
-				// Quota exceeded
+				console.warn('[Katlux Cache] CSessionCache sessionStorage setItem error (possible quota exceeded) for key: ' + key, e)
 			}
 		}
 
@@ -219,7 +221,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CSessionCache server session storage error for key: ' + key, e)
 			}
 		}
 	}
@@ -248,7 +250,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CSessionCache remove error on server for key: ' + key, e)
 			}
 		}
 	}
@@ -300,7 +302,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CSessionCache removeByPrefix error on server for prefix: ' + prefix, e)
 			}
 		}
 	}
@@ -315,6 +317,7 @@ export class CSessionCache extends ACacheProvider {
 				const entry: ICacheEntry<any> = JSON.parse(entryStr)
 				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 			} catch (e) {
+				console.warn('[Katlux Cache] CSessionCache getRemainingTime parse error for key: ' + key, e)
 				return null
 			}
 		}
@@ -349,6 +352,7 @@ export class CSessionCache extends ACacheProvider {
 								keysToDelete.push(key)
 							}
 						} catch (e) {
+							console.warn('[Katlux Cache] CSessionCache cleanupExpired parse error for key: ' + key, e)
 							keysToDelete.push(key)
 						}
 					}

@@ -71,7 +71,7 @@ export function useChartData<T = any>(
 	// Reactively watch provider instance and its internal data refs
 	watch(
 		() => {
-			const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+			const provider: any = isRef(dataProvider) ? dataProvider.value : dataProvider
 			if (!provider) return null
 			const filtered = isRef(provider.filteredData) ? provider.filteredData.value : provider.filteredData
 			const all = isRef(provider.allData) ? provider.allData.value : provider.allData

@@ -316,7 +316,7 @@ const onMouseUp = () => {
 
 	const overlapping = isTaskOverlapping(updatedTask, targetTasks, startField, endField)
 	console.log('[KGantt] overlap check', {
-		updatedTask: { id: updatedTask.id, start: updatedTask[startField], end: updatedTask[endField] },
+		updatedTask: { id: updatedTask.id, start: (updatedTask as any)[startField], end: (updatedTask as any)[endField] },
 		targetTaskCount: targetTasks.length,
 		overlapping
 	})

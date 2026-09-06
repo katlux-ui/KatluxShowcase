@@ -48,7 +48,7 @@ describe('useKCompositeInputLogic Unit Tests', () => {
 
 	it('resolves selection item by primitive key from dataProvider', () => {
 		const dataProvider = createMockDataProvider(sampleData)
-		const props = reactive<KCompositeInputProps>({
+		const props = reactive({
 			dataProvider,
 			selectionValue: 'phone',
 			inputValue: '',
@@ -64,11 +64,11 @@ describe('useKCompositeInputLogic Unit Tests', () => {
 
 	it('resolves per-item inputConfig overriding top-level defaults', () => {
 		const dataProvider = createMockDataProvider(sampleData)
-		const props = reactive<KCompositeInputProps>({
+		const props = reactive({
 			dataProvider,
 			selectionValue: 'phone',
 			inputValue: '',
-			type: 'textbox', // default type
+			type: 'textbox' as const, // default type
 			mask: '',
 			valueField: 'value'
 		})
@@ -83,11 +83,11 @@ describe('useKCompositeInputLogic Unit Tests', () => {
 
 	it('falls back to component-level props when item lacks inputConfig', () => {
 		const dataProvider = createMockDataProvider(sampleData)
-		const props = reactive<KCompositeInputProps>({
+		const props = reactive({
 			dataProvider,
 			selectionValue: 'text',
 			inputValue: '',
-			type: 'textarea',
+			type: 'textarea' as const,
 			inputPlaceholder: 'Global default placeholder',
 			valueField: 'value'
 		})
@@ -101,7 +101,7 @@ describe('useKCompositeInputLogic Unit Tests', () => {
 
 	it('provides selectionProps computed object configured with dataProvider', () => {
 		const dataProvider = createMockDataProvider(sampleData)
-		const props = reactive<KCompositeInputProps>({
+		const props = reactive({
 			dataProvider,
 			selectionValue: 'email',
 			inputValue: '',
@@ -116,7 +116,7 @@ describe('useKCompositeInputLogic Unit Tests', () => {
 
 	it('validates active selection only when validateAll is false', () => {
 		const dataProvider = createMockDataProvider(sampleData)
-		const props = reactive<KCompositeInputProps>({
+		const props = reactive({
 			dataProvider,
 			selectionValue: 'phone', // phone has no validation set
 			inputValue: '',
@@ -132,7 +132,7 @@ describe('useKCompositeInputLogic Unit Tests', () => {
 
 	it('aggregates validation across all items when validateAll is true', () => {
 		const dataProvider = createMockDataProvider(sampleData)
-		const props = reactive<KCompositeInputProps>({
+		const props = reactive({
 			dataProvider,
 			selectionValue: 'phone', // phone has no validation, but 'email' has warning
 			inputValue: '',
@@ -148,7 +148,7 @@ describe('useKCompositeInputLogic Unit Tests', () => {
 
 	it('emits update:selectionValue when internalSelectionValue changes', () => {
 		const dataProvider = createMockDataProvider(sampleData)
-		const props = reactive<KCompositeInputProps>({
+		const props = reactive({
 			dataProvider,
 			selectionValue: 'email',
 			inputValue: '',
@@ -166,7 +166,7 @@ describe('useKCompositeInputLogic Unit Tests', () => {
 		const modelValue: ICompositeItem[] = [
 			{ selection: 'email', value: 'old@example.com' }
 		]
-		const props = reactive<KCompositeInputProps>({
+		const props = reactive({
 			dataProvider,
 			selectionValue: 'email',
 			inputValue: 'old@example.com',

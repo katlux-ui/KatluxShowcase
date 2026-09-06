@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, type PropType } from 'vue'
 import type { IMarkedDay, IDefinedDay } from './types'
 
 export interface KCalendarMonthProps {
@@ -8,12 +8,12 @@ export interface KCalendarMonthProps {
 	startingWeekday?: string
 	definedDays?: IDefinedDay[]
 	markedDays?: IMarkedDay[]
-	selectedDay?: Date | String
+	selectedDay?: Date | string
 }
 
 export interface KCalendarMonthEmits {
-	(e: 'update:selectedDay', value: Date | String): void
-	(e: 'dayClicked', value: Date | String): void
+	(e: 'update:selectedDay', value: Date | string): void
+	(e: 'dayClicked', value: Date | string): void
 }
 
 export const KCalendarMonthDefaultProps = {
@@ -46,7 +46,7 @@ export const KCalendarMonthDefaultProps = {
 		default: () => [],
 	},
 	selectedDay: {
-		type: [Date, String] as PropType<Date | String>,
+		type: [Date, String] as PropType<Date | string>,
 		default: null,
 	},
 }

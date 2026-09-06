@@ -41,6 +41,7 @@ export class CFlatServerDataProvider extends ADataProvider {
 		const requestId = ++this.latestRequestId
 
 		this.loading.value = true
+		this.error.value = null
 
 		// Stable key generation for Nuxt hydration
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
@@ -102,6 +103,7 @@ export class CFlatServerDataProvider extends ADataProvider {
 		} catch (err: any) {
 			if (err?.name === 'AbortError') return
 			if (requestId === this.latestRequestId) {
+				this.error.value = err
 				this.initialLoad.value = false
 			}
 		} finally {

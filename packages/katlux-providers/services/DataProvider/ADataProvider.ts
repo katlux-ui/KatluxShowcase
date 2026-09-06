@@ -5,6 +5,7 @@ import { getNuxtApp, getRoute, getRouter } from '@katlux/providers/nuxtAppCompat
 
 // DataProvider abstract class
 export abstract class ADataProvider {
+	idKey: string = 'id'
 	filter: Ref<IDataFilter | null> = ref(null)
 	sortList: Ref<IDataSort[]> = ref([])
 	currentPage: Ref<number> = ref(1)
@@ -12,6 +13,7 @@ export abstract class ADataProvider {
 	pageData: Ref<TDataRow[]> = ref([])
 	rowCount: Ref<number> = ref(0)
 	loading: Ref<Boolean> = ref(false)
+	error: Ref<any> = ref(null)
 	SSR: Ref<Boolean> = ref(false)
 	deduplicate: Ref<Boolean> = ref(true)
 	nuxtApp: any = null
@@ -20,6 +22,9 @@ export abstract class ADataProvider {
 	selectAll: Ref<boolean> = ref(false)
 
 	constructor(options?: IDataProviderOptions) {
+		if (options?.idKey) {
+			this.idKey = options.idKey
+		}
 		if (options?.nuxtApp) {
 			this.nuxtApp = options.nuxtApp
 		} else if (import.meta.client) {

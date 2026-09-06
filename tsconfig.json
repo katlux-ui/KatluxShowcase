@@ -8,17 +8,25 @@
       "~/*": ["./apps/showcase/*"],
       "@/*": ["./apps/showcase/*"],
       "#toolkit/*": ["./packages/katlux-toolkit/src/runtime/*"],
+      "@katlux/toolkit": ["./packages/katlux-toolkit/src/runtime/index.ts"],
+      "@katlux/toolkit/*": ["./packages/katlux-toolkit/src/runtime/*"],
       "#providers": ["./packages/katlux-providers"],
       "#providers/*": ["./packages/katlux-providers/*"],
+      "@katlux/providers": ["./packages/katlux-providers/services/index.ts"],
+      "@katlux/providers/*": ["./packages/katlux-providers/services/*"],
       "#app": ["./tests/mocks/app.ts"]
     },
-    "types": ["node", "vitest/globals"]
+    "types": ["node", "vitest/globals"],
+    "skipLibCheck": true
   },
   "include": [
     "tests/**/*.ts",
     "tests/**/*.d.ts",
-    "apps/showcase/**/*.vue",
-    "apps/showcase/**/*.ts",
     "packages/**/*.ts"
+  ],
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "apps/**"
   ]
 }

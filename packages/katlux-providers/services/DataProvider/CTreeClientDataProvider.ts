@@ -12,7 +12,7 @@ import type {
 export class CTreeClientDataProvider extends CFlatClientDataProvider {
 	// Tree configuration
 	parentKey: string = 'parentId'
-	idKey: string = 'id'
+	override idKey: string = 'id'
 	expandedByDefault: boolean = false
 	paginateBy: TreePaginationMode = 'all'
 
@@ -293,7 +293,16 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 	}
 
 	override async loadPageData(): Promise<void> {
-		this.updatePageData()
+		this.loading.value = true
+		this.error.value = null
+		try {
+			this.updatePageData()
+		} catch (err) {
+			this.error.value = err
+			console.warn('[Katlux Providers] CTreeClientDataProvider loadPageData error', err)
+		} finally {
+			this.loading.value = false
+		}
 	}
 
 	// Public API

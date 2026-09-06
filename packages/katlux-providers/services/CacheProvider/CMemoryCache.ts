@@ -41,7 +41,7 @@ export class CMemoryCache extends ACacheProvider {
 				}
 			}
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] CMemoryCache payload hydration failed', e)
 		}
 	}
 
@@ -85,7 +85,7 @@ export class CMemoryCache extends ACacheProvider {
 				}
 			}
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] CMemoryCache error reading SSR payload for key: ' + key, e)
 		}
 
 		return null
@@ -106,7 +106,7 @@ export class CMemoryCache extends ACacheProvider {
 					payload[prefixedKey] = entry
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CMemoryCache error writing SSR payload for key: ' + key, e)
 			}
 		}
 
@@ -126,7 +126,7 @@ export class CMemoryCache extends ACacheProvider {
 					delete payload[prefixedKey]
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CMemoryCache error deleting key from SSR payload: ' + key, e)
 			}
 		}
 	}
@@ -155,7 +155,7 @@ export class CMemoryCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CMemoryCache error removing prefix from SSR payload: ' + prefix, e)
 			}
 		}
 	}

@@ -25,21 +25,31 @@ describe('KAlert Logic', () => {
 
 	it('defaults to info icon when type is not specified', () => {
 		const { icon } = useKAlertLogic({}, vi.fn())
-		expect(icon.value).toBe('ℹ️')
+		expect(icon.value).toBe('info')
 	})
 
-	it('success type shows checkmark icon', () => {
+	it('success type shows check icon', () => {
 		const { icon } = useKAlertLogic({ type: 'success' }, vi.fn())
-		expect(icon.value).toBe('✅')
+		expect(icon.value).toBe('check')
 	})
 
 	it('warning type shows warning icon', () => {
 		const { icon } = useKAlertLogic({ type: 'warning' }, vi.fn())
-		expect(icon.value).toBe('⚠️')
+		expect(icon.value).toBe('warning')
 	})
 
-	it('danger type shows error icon', () => {
+	it('danger type shows close icon', () => {
 		const { icon } = useKAlertLogic({ type: 'danger' }, vi.fn())
-		expect(icon.value).toBe('❌')
+		expect(icon.value).toBe('close')
+	})
+
+	it('allows custom icon override via icon prop', () => {
+		const { icon } = useKAlertLogic({ type: 'info', icon: 'bell' }, vi.fn())
+		expect(icon.value).toBe('bell')
+	})
+
+	it('supports hideIcon to suppress icon', () => {
+		const { icon } = useKAlertLogic({ type: 'info', hideIcon: true }, vi.fn())
+		expect(icon.value).toBe('')
 	})
 })

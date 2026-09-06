@@ -48,8 +48,12 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		}
 		// Subsequent refreshes: delegate to RequestProvider
 		this.loading.value = true
+		this.error.value = null
 		try {
 			await this.requestProvider.refresh(options?.disableCache ?? false)
+		} catch (err) {
+			this.error.value = err
+			throw err
 		} finally {
 			this.loading.value = false
 		}
@@ -104,9 +108,11 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 				disableCache
 			})
 			promise.then(() => {
+				this.error.value = null
 				this.initialLoad.value = false
 				this.loading.value = false
-			}).catch(() => {
+			}).catch((err) => {
+				this.error.value = err
 				this.initialLoad.value = false
 				this.loading.value = false
 			})
@@ -114,13 +120,19 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		}
 
 		// 4. SSR client-side fallback: await the request
-		await fetcher()
-		this.initialLoad.value = false
-		this.loading.value = false
+		try {
+			await fetcher()
+		} catch (err) {
+			this.error.value = err
+		} finally {
+			this.initialLoad.value = false
+			this.loading.value = false
+		}
 	}
 
 	async setAPIUrl(url: string) {
 		this.loading.value = true
+		this.error.value = null
 		this.apiUrl.value = url
 		this.setContextKey(url)
 		if (this.allData.value.length == 0)
@@ -142,7 +154,8 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		} else {
 			// Optimistic UI update or fetch fresh data
 			if (result && (result as any).item) {
-				this.allData.value.push((result as any).item)
+				this.allData.value = [...this.allData.value, (result as any).item]
+				this.loadPageData()
 			} else {
 				// Fallback if no item returned
 				await this.refresh(true)
@@ -181,6 +194,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 				}
 				// Trigger reactivity
 				this.allData.value = [...this.allData.value]
+				this.loadPageData()
 			}
 
 			// Clear cache
@@ -213,6 +227,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 			// Optimization: Remove deleted items locally instead of refetching
 			const idsToDelete = new Set(ids)
 			this.allData.value = this.allData.value.filter(row => !idsToDelete.has(row[this.idKey]))
+			this.loadPageData()
 
 			// Clear the cache for this provider to prevent stale data on reload
 			if (this.requestProvider.cacheProvider) {

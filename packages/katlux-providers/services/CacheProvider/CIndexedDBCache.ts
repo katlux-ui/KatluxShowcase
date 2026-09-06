@@ -40,16 +40,16 @@ export class CIndexedDBCache extends ACacheProvider {
 								store.put(value, key)
 								tx.commit?.()
 							} catch (e) {
-								// Silent fail
+								console.warn('[Katlux Cache] IndexedDB error storing hydrated entry for key: ' + key, e)
 							}
+						}).catch((err) => {
+							console.warn('[Katlux Cache] IndexedDB open error during hydration', err)
 						})
-						count++
 					}
 				}
 			}
-			if (count > 0) console.log(`[CIndexedDBCache] Hydrated ${count} entries from payload`)
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] IndexedDB payload hydration failed', e)
 		}
 	}
 
@@ -71,6 +71,7 @@ export class CIndexedDBCache extends ACacheProvider {
 				.filter(key => key.startsWith(prefix))
 				.map(key => key.substring(prefix.length))
 		} catch (e) {
+			console.warn('[Katlux Cache] IndexedDB getKeyList failed', e)
 			return []
 		}
 	}
@@ -89,18 +90,14 @@ export class CIndexedDBCache extends ACacheProvider {
 
 				if (data) {
 					if (Date.now() - data.timestamp <= data.lifetime) {
-						console.log(`[CIndexedDBCache] GET SUCCESS: ${key}`)
 						return data.data
 					} else {
-						console.log(`[CIndexedDBCache] EXPIRED: ${key}`)
 						const writeStore = await this.getStore('readwrite')
 						writeStore.delete(prefixedKey)
 					}
-				} else {
-					console.log(`[CIndexedDBCache] NOT IN DB: ${key}`)
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] IndexedDB error getting key: ' + key, e)
 			}
 		}
 
@@ -123,7 +120,7 @@ export class CIndexedDBCache extends ACacheProvider {
 				}
 			}
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] IndexedDB error reading SSR payload for key: ' + key, e)
 		}
 
 		return null
@@ -144,7 +141,7 @@ export class CIndexedDBCache extends ACacheProvider {
 					payload[prefixedKey] = entry
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] IndexedDB error writing SSR payload for key: ' + key, e)
 			}
 		}
 
@@ -157,7 +154,7 @@ export class CIndexedDBCache extends ACacheProvider {
 					req.onerror = () => reject(req.error)
 				})
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] IndexedDB error writing key: ' + key, e)
 			}
 		}
 	}
@@ -173,7 +170,7 @@ export class CIndexedDBCache extends ACacheProvider {
 					req.onerror = () => reject(req.error)
 				})
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] IndexedDB error deleting key: ' + key, e)
 			}
 		}
 		if (import.meta.server && nuxtApp) {
@@ -183,7 +180,7 @@ export class CIndexedDBCache extends ACacheProvider {
 					delete payload[prefixedKey]
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] IndexedDB error deleting key from SSR payload: ' + key, e)
 			}
 		}
 	}
@@ -209,7 +206,7 @@ export class CIndexedDBCache extends ACacheProvider {
 					})
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] IndexedDB error removing by prefix: ' + prefix, e)
 			}
 		}
 		if (import.meta.server && nuxtApp) {
@@ -223,7 +220,7 @@ export class CIndexedDBCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] IndexedDB error removing prefix from SSR payload: ' + prefix, e)
 			}
 		}
 	}
@@ -242,6 +239,7 @@ export class CIndexedDBCache extends ACacheProvider {
 				if (!entry) return null
 				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 			} catch (e) {
+				console.warn('[Katlux Cache] IndexedDB error in getRemainingTime for key: ' + key, e)
 				return null
 			}
 		}
@@ -284,7 +282,7 @@ export class CIndexedDBCache extends ACacheProvider {
 				})
 			}
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] IndexedDB error during cleanupExpired', e)
 		}
 	}
 }

@@ -29,7 +29,7 @@ export default defineNuxtModule({
 			'**/tmp/**',
 			'**/.firebase/**'
 		]
-		nuxt.options.watchers = nuxt.options.watchers || {}
+		nuxt.options.watchers = (nuxt.options.watchers || {}) as any
 		const chokidar = nuxt.options.watchers.chokidar = nuxt.options.watchers.chokidar || {}
 		const existingIgnored = chokidar.ignored ? (Array.isArray(chokidar.ignored) ? chokidar.ignored : [chokidar.ignored]) : []
 		chokidar.ignored = [...new Set([...existingIgnored, ...sharedIgnored])]

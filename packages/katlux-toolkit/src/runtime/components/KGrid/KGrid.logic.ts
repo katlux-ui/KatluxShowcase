@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, type PropType } from 'vue'
 
 export interface KGridProps {
 	direction?: 'row' | 'column'

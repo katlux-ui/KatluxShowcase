@@ -47,7 +47,7 @@ export default defineNuxtModule({
 		const toolkitScss = `@use "${toolkitMixinsPath}" as *;`
 
 		// Ensure Vite can access toolkit assets when used via this preset
-		nuxt.hook('vite:extendConfig', (config) => {
+		nuxt.hook('vite:extendConfig', (config: any) => {
 			const server = config.server || (config.server = {})
 			const fs = server.fs || (server.fs = {})
 			const allow = fs.allow || (fs.allow = [])

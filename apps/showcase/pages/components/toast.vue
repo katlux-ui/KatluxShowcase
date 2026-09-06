@@ -100,6 +100,7 @@ KTabs
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue'
 const showBasic = ref(false)
 const showTeleport = ref(false)
 const showInfo = ref(false)

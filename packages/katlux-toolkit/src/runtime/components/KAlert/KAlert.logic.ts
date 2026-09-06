@@ -1,14 +1,18 @@
+import { ref, computed } from 'vue'
 export type KAlertType = 'info' | 'success' | 'warning' | 'danger'
 
 export interface KAlertProps {
 	type?: KAlertType
 	title?: string
 	dismissible?: boolean
+	icon?: string
+	hideIcon?: boolean
 }
 
 export const KAlertDefaultProps: KAlertProps = {
 	type: 'info',
-	dismissible: false
+	dismissible: false,
+	hideIcon: false
 }
 
 export function useKAlertLogic(props: KAlertProps, emit: (event: 'dismiss') => void) {
@@ -20,13 +24,17 @@ export function useKAlertLogic(props: KAlertProps, emit: (event: 'dismiss') => v
 	}
 
 	const iconMap: Record<KAlertType, string> = {
-		info: 'ℹ️',
-		success: '✅',
-		warning: '⚠️',
-		danger: '❌'
+		info: 'info',
+		success: 'check',
+		warning: 'warning',
+		danger: 'close'
 	}
 
-	const icon = computed(() => iconMap[props.type ?? 'info'])
+	const icon = computed(() => {
+		if (props.hideIcon) return ''
+		if (props.icon !== undefined) return props.icon
+		return iconMap[props.type ?? 'info']
+	})
 
 	return { visible, dismiss, icon }
 }

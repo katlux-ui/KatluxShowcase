@@ -181,6 +181,7 @@ KTabs
 </template>
 
 <script lang="ts" setup>
+	import { ref, computed, watch } from 'vue'
 	import { CAPIFlatClientDataProvider } from '@katlux/providers'
 	import { CAPIFlatServerDataProvider } from '@katlux/providers'
 	import type {
