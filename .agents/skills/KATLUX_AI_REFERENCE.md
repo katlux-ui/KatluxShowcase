@@ -1053,8 +1053,11 @@ Centralized IndexedDB singleton (`DB_NAME = 'KatluxDB'`, `DB_VERSION = 3`) that 
 #### `CacheProvider` (Interface: `ACacheProvider`)
 Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
 
-- **`CacheProviderFactory`**: The primary way to obtain a cache provider instance.
-  - `CacheProviderFactory.getProvider(strategy: ECacheStrategy)`: Returns the singleton instance for the specified strategy.
+- **`CacheProviderFactory`**: The primary way to obtain a cache provider instance. Unused cache drivers are dynamically loaded and tree-shaken from initial application bundles.
+  - `CacheProviderFactory.getProvider(strategy: ECacheStrategy | string): Promise<ACacheProvider | null>`: Asynchronously loads and returns the singleton instance for the specified strategy.
+  - `CacheProviderFactory.getProviderSync(strategy: ECacheStrategy | string): ACacheProvider | undefined`: Synchronously returns the singleton instance if already loaded.
+  - `CacheProviderFactory.registerDriver(strategy: string, loaderOrClass)`: Registers a custom cache strategy driver or pre-loaded class.
+  - `CacheProviderFactory.clearInstances()`: Clears the singleton cache.
 - **Direct Access**: Individual providers (e.g., `CMemoryCache`, `CLocalStorageCache`) can also be accessed via their static `getInstance()` method.
 
 > [!NOTE]
@@ -1078,7 +1081,121 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 | `cleanupExpired()` | None | Purges stale entries |
 | `getKeyList()` | None | Returns all active cache keys |
 
+#### Registering a Custom Cache Strategy
+
+To create a custom caching backend (e.g. Redis, WebWorker, LRU cache, or multi-tab BroadcastChannel), follow these three steps:
+
+**Step 1 — Subclass `ACacheProvider`**:
+Implement all abstract methods and provide a static `getInstance()` method.
+
+```typescript
+import { ACacheProvider, type ICacheEntry } from '@katlux/providers'
+
+export class CMyCustomCache extends ACacheProvider {
+	private static instance: CMyCustomCache | null = null
+	private storage = new Map<string, ICacheEntry<any>>()
+
+	public static getInstance(): CMyCustomCache {
+		if (!this.instance) {
+			this.instance = new CMyCustomCache()
+		}
+		return this.instance
+	}
+
+	async getKeyList(nuxtApp?: any): Promise<string[]> {
+		return Array.from(this.storage.keys())
+	}
+
+	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+		const entry = this.storage.get(key)
+		if (!entry) return null
+		if (Date.now() > entry.timestamp + entry.lifetime) {
+			this.storage.delete(key)
+			return null
+		}
+		return entry.data as T
+	}
+
+	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+		this.storage.set(key, { data, timestamp: Date.now(), lifetime })
+	}
+
+	async remove(key: string, nuxtApp?: any): Promise<void> {
+		this.storage.delete(key)
+	}
+
+	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+		for (const key of this.storage.keys()) {
+			if (key.startsWith(prefix)) this.storage.delete(key)
+		}
+	}
+
+	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+		const entry = this.storage.get(key)
+		if (!entry) return null
+		const remaining = (entry.timestamp + entry.lifetime) - Date.now()
+		return remaining > 0 ? remaining : null
+	}
+
+	async cleanupExpired(): Promise<void> {
+		const now = Date.now()
+		for (const [key, entry] of this.storage.entries()) {
+			if (now > entry.timestamp + entry.lifetime) {
+				this.storage.delete(key)
+			}
+		}
+	}
+}
+```
+
+**Step 2 — Register with `CacheProviderFactory`**:
+You can register custom drivers at app bootstrap or inside a Nuxt plugin.
+
+- **Option A (Recommended for code-splitting)**: Register an async dynamic loader:
+  ```typescript
+  // plugins/custom-cache.ts
+  import { defineNuxtPlugin } from '#app'
+  import { CacheProviderFactory } from '@katlux/providers'
+
+  export default defineNuxtPlugin(() => {
+  	CacheProviderFactory.registerDriver('MyCustom', async () => {
+  		const { CMyCustomCache } = await import('~/services/cache/CMyCustomCache')
+  		return CMyCustomCache
+  	})
+  })
+  ```
+
+- **Option B (Synchronous pre-loaded driver)**: Register the class directly:
+  ```typescript
+  import { CacheProviderFactory } from '@katlux/providers'
+  import { CMyCustomCache } from '~/services/cache/CMyCustomCache'
+
+  CacheProviderFactory.registerDriver('MyCustom', CMyCustomCache)
+  ```
+
+**Step 3 — Consume the Strategy**:
+Pass the strategy name to any provider or fetch directly via `CacheProviderFactory`:
+
+```typescript
+// 1. With RequestProvider:
+const request = new RequestProvider('MyCustom' as any, 60_000)
+// or dynamically:
+request.setCacheProvider('MyCustom' as any)
+
+// 2. With Data Providers:
+const dataProvider = new CAPIFlatServerDataProvider({
+	pageSize: 20,
+	cacheStrategy: 'MyCustom' as any,
+	cacheLifetime: 300_000
+})
+
+// 3. Directly via CacheProviderFactory:
+const cache = await CacheProviderFactory.getProvider('MyCustom')
+await cache?.set('my-key', { sample: 123 }, 60_000)
+```
+
 ---
+
 
 ### 3.7. Auto-Imported Composables
 
@@ -1140,7 +1257,10 @@ const { metadata, isCustomTemplate, templateName, refreshTemplate } = useTemplat
 ```
 
 #### `usePresetComponent(name, defaultComponent)`
-Resolves which preset component implementation to render for a given component name. Used internally by all global components.
+Resolves which preset component implementation to render for a given component name across the active preset cascade. Used internally by all global components.
+- **Fast-path**: Evaluates `'default'` preset synchronously with zero glob scanning or iterations.
+- **Instance Caching**: Caches `defineAsyncComponent` instances in a module-level `Map` to preserve component identity and avoid re-wrapping across re-renders.
+- **Synchronous & Asynchronous Support**: Accepts both pre-bundled Vue component objects (zero async suspense boundary overhead) and dynamic loader functions registered via `registerPresetComponents`.
 
 ---
 
@@ -1360,6 +1480,39 @@ appConfig.katluxToolkit.activePreset = 'modern'
 
 // Switch to a preset stack
 appConfig.katluxToolkit.activePreset = ['dark', 'modern']
+```
+
+#### Programmatic Preset Registration (`registerPresetComponents`)
+
+For multi-tenant SaaS whitelabeling or runtime-loaded micro-frontends, presets can register their components dynamically without build-time file system coupling:
+
+```typescript
+import { registerPresetComponents } from '@katlux/toolkit'
+import AcmeButton from './AcmeButton.vue'
+
+// 1. Synchronous components (e.g. pre-bundled tenant themes, zero async boundary overhead):
+registerPresetComponents('tenantAcme', {
+  './components/KButton/KButton.vue': AcmeButton
+})
+
+// 2. Dynamic asynchronous loaders (code-split on demand):
+registerPresetComponents('tenantBeta', {
+  './components/KButton/KButton.vue': () => import('./BetaButton.vue')
+})
+```
+
+#### Custom and On-Demand SVG Iconography (`registerSvgIcon`)
+
+Built-in icons are indexed in-memory at module load time. Custom or dynamically loaded icons can be registered with:
+
+```typescript
+import { registerSvgIcon } from '@katlux/toolkit'
+
+// Synchronous custom SVG:
+registerSvgIcon('custom-badge', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>')
+
+// Dynamic asynchronous loader (fetches on-demand when rendered):
+registerSvgIcon('heavy-logo', () => fetch('/icons/logo.svg').then(r => r.text()))
 ```
 
 #### Built-in Preset Packages

@@ -12,9 +12,10 @@ KTabs
 						p Instead of calling `$fetch` directly everywhere, Katlux uses the RequestProvider. It ensures that identical requests running simultaneously do not trigger multiple network calls (deduplication) and automatically proxies data into configured Cache Providers.
 						p 
 							b Commonly used by: 
-							NuxtLink(to="/providers/data/api-client-side") API ClientSide DataProvider
-							|  and 
-							NuxtLink(to="/providers/data/api-server-side") API ServerSide DataProvider
+							NuxtLink(to="/providers/data/flat-api-client-side") Flat API ClientSide DataProvider
+							| , 
+							NuxtLink(to="/providers/data/flat-api-server-side") Flat API ServerSide DataProvider
+							| , and tree API data providers.
 					KPanel
 						template(#header) Interactive Example
 						KGrid(align="center")
@@ -66,7 +67,15 @@ KTabs
 										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
 										|  | 
 										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
-									td Replaces the standard no-cache behavior with a predefined cache strategy.
+										|  | string
+									td
+										| Sets the active persistence strategy using a built-in 
+										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+										| , a 
+										NuxtLink(to="/providers/cache/custom") custom registered strategy name
+										| , or an 
+										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
+										|  singleton instance.
 								tr
 									td lifetime
 									td number
@@ -74,7 +83,10 @@ KTabs
 								tr
 									td tags
 									td string[]
-									td Optional list of associated tags for automatic registration with RequestProviderRegistry.
+									td
+										| Optional list of associated tags for automatic registration with 
+										NuxtLink(to="/providers/request/request-provider-registry") RequestProviderRegistry
+										| .
 								tr
 									td deduplicate
 									td boolean
@@ -91,24 +103,48 @@ KTabs
 							tbody
 								tr
 									td setCacheProvider
-									td (strategy: ECacheStrategy | null)
-									td Sets the active cache strategy for this provider instance
+									td
+										| (strategy: 
+										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+										|  | string | 
+										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
+										|  | null)
+									td
+										| Sets the active cache strategy (built-in 
+										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+										| , 
+										NuxtLink(to="/providers/cache/custom") custom registered strategy name
+										| , or direct 
+										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
+										|  instance)
 								tr
 									td setCacheLifetime
 									td (ms: number)
 									td Configures the duration for which successful requests should be cached
 								tr
 									td registerRequest
-									td (url: string, options: IRequestOptions)
-									td Executes the request. For non-GET with queue:true, enqueues the mutation into RequestQueue.
+									td
+										| (url: string, options: 
+										NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions
+										| )
+									td
+										| Executes the request. For non-GET with queue:true, enqueues the mutation into 
+										NuxtLink(to="/providers/request/request-queue") RequestQueue
+										| .
 								tr
 									td options.tags
 									td string[]
-									td Tag array. When a mutation finishes, RequestProviderRegistry refreshes all GET providers with these tags.
+									td
+										| Tag array. When a mutation finishes, 
+										NuxtLink(to="/providers/request/request-provider-registry") RequestProviderRegistry
+										|  refreshes all GET providers with these tags.
 								tr
 									td options.queue
 									td boolean
-									td When true for non-GET requests, enqueues the operation into RequestQueue for offline/manual flush.
+									td
+										| When true for non-GET requests, enqueues the operation into 
+										NuxtLink(to="/providers/request/request-queue") RequestQueue
+										|  for offline/manual flush.
 								tr
 									td options.label
 									td string

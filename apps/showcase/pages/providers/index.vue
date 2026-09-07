@@ -12,7 +12,9 @@
 					p Manage data fetching, pagination, filtering and sorting across flat and tree structures. Choose from four variants per data type: Client-local, Server-local, API-client, and API-server — all sharing the same reactive interface.
 				KPanel
 					template(#header) 💾 Cache Providers
-					p Plug-in caching backends with a single option. Available strategies: #[code Memory], #[code Session], #[code LocalStorage], #[code IndexedDB], #[code Cookie], and #[code Application] (server-side).
+					p Plug-in caching backends with a single option. Available strategies: #[code Memory], #[code Session], #[code LocalStorage], #[code IndexedDB], #[code Cookie], #[code Application] (server-side), or register your own custom cache strategy.
+					p
+						NuxtLink(to="/providers/cache/custom") 📖 View Custom Cache Strategy Guide
 				KPanel
 					template(#header) 🌐 Request Provider
 					p The underlying HTTP engine powering all API-based data providers. Supports deduplication, queuing, cache-key namespacing, and SSR cookie forwarding.

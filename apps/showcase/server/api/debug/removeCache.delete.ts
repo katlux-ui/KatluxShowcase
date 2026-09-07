@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
 	}
 
 	try {
-		const provider = CacheProviderFactory.getProvider(strategy as ECacheStrategy)
+		const provider = await CacheProviderFactory.getProvider(strategy as ECacheStrategy)
 		if (provider) {
 			await provider.remove(key, event)
 			return { success: true }

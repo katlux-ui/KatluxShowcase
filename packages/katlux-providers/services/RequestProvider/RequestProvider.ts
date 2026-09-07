@@ -16,6 +16,7 @@ interface IQueuedRequest {
 
 export class RequestProvider {
 	cacheProvider: ACacheProvider | null = null
+	cacheStrategy?: ECacheStrategy
 	cacheLifetime: number | null = 60 * 60 * 1000
 	deduplicate: boolean = true
 	cacheKey: string = ""
@@ -42,10 +43,23 @@ export class RequestProvider {
 	setCacheProvider(provider?: ACacheProvider | ECacheStrategy): void {
 		if (!provider) {
 			console.warn("RequestProvider: provider is required")
+			return
 		}
 
-		if (provider instanceof ACacheProvider) this.cacheProvider = provider
-		else this.cacheProvider = CacheProviderFactory.getProvider(provider as ECacheStrategy)
+		if (provider instanceof ACacheProvider) {
+			this.cacheProvider = provider
+			this.cacheStrategy = undefined
+		} else {
+			this.cacheStrategy = provider as ECacheStrategy
+			const sync = CacheProviderFactory.getProviderSync(provider as ECacheStrategy)
+			if (sync) {
+				this.cacheProvider = sync
+			} else {
+				CacheProviderFactory.getProvider(provider as ECacheStrategy).then((p) => {
+					if (p) this.cacheProvider = p
+				})
+			}
+		}
 	}
 
 	setCacheLifetime(lifetime: number): void {
@@ -198,7 +212,9 @@ export class RequestProvider {
 			}
 		}
 
-		const provider = cacheStrategy ? CacheProviderFactory.getProvider(cacheStrategy) : this.cacheProvider
+		const provider = cacheStrategy
+			? await CacheProviderFactory.getProvider(cacheStrategy)
+			: (this.cacheProvider || (this.cacheStrategy ? await CacheProviderFactory.getProvider(this.cacheStrategy) : null))
 		const cacheLifetime = lifetime || this.cacheLifetime
 
 		// Use 'GET' as default if method is undefined

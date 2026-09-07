@@ -2,7 +2,13 @@ import { computed, defineAsyncComponent, shallowReactive, type Component } from 
 import { useAppConfig } from '#app'
 
 /**
- * Module-level registry mapping preset names to their respective module loaders.
+ * Type for preset component entries: either a direct Vue Component object/function,
+ * or a dynamic loader function returning a module with the Component.
+ */
+export type PresetComponentEntry = Component | (() => Promise<{ default?: Component } | Component | any>)
+
+/**
+ * Module-level registry mapping preset names to their respective component loaders or component objects.
  *
  * IMPORTANT: We intentionally use a module-level shallowReactive instead of Nuxt's
  * useState here. useState pushes its value into Nuxt's SSR payload which is
@@ -12,13 +18,55 @@ import { useAppConfig } from '#app'
  * Loader functions are determined at build time and are identical for every SSR
  * request, so a module-level store is safe — there is no per-request data here.
  */
-const _loadersRegistry = shallowReactive<Record<string, Record<string, () => Promise<any>>>>({})
+const _loadersRegistry = shallowReactive<Record<string, Record<string, PresetComponentEntry>>>({})
 
 /**
- * API for Nuxt preset plugins to register their component loaders.
+ * Cache for defined async components: `${presetName}:${componentBaseName}` -> Component
+ * Prevents re-creating defineAsyncComponent wrapper instances across re-renders.
  */
-export function registerPresetComponents(presetName: string, loaders: Record<string, () => Promise<any>>) {
+const _asyncComponentCache = new Map<string, Component>()
+
+/**
+ * Hoisted internal preset loaders.
+ * Using import.meta.glob at module scope so Vite scans the directory tree once at build/bundle time,
+ * NOT inside computed callbacks on every component instance.
+ */
+const _internalPresetLoaders = import.meta.glob([
+	'../presets/**/*.vue',
+	'../../runtime/presets/**/*.vue',
+	'~/presets/**/*.vue',
+	'@/presets/**/*.vue'
+])
+
+/**
+ * API for Nuxt preset plugins or tenant configurations to register their component loaders or components.
+ */
+export function registerPresetComponents(presetName: string, loaders: Record<string, PresetComponentEntry>) {
 	_loadersRegistry[presetName] = loaders
+}
+
+/**
+ * Reset caches (useful for testing or hot reloading)
+ */
+export function clearPresetComponentCache() {
+	_asyncComponentCache.clear()
+	for (const key in _loadersRegistry) {
+		delete _loadersRegistry[key]
+	}
+}
+
+/**
+ * Helper to identify whether an entry is a direct Vue component vs an async loader function.
+ */
+function isDirectComponent(entry: any): boolean {
+	if (!entry) return false
+	// Direct object component: { setup?, render?, template?, ... }
+	if (typeof entry === 'object') return true
+	// Direct functional or class component: has setup, render, __name, or __file
+	if (typeof entry === 'function') {
+		return Boolean(entry.setup || entry.render || (entry as any).__name || (entry as any).__file)
+	}
+	return false
 }
 
 /**
@@ -34,61 +82,68 @@ export function usePresetComponent(
 ) {
 	const appConfig = useAppConfig()
 
-	const presetStack = computed(() => {
-		const raw = (appConfig as any).katluxToolkit?.activePreset
-		const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
-		return [...list.filter((p: string) => p && p !== 'default'), 'default']
-	})
-
 	return computed(() => {
-		let loader: (() => Promise<any>) | undefined
+		const raw = (appConfig as any).katluxToolkit?.activePreset
 
-		for (const presetName of presetStack.value) {
-			if (presetName === 'default') break
-
-			// 1. Check external preset loaders registered via registerPresetComponents()
-			const externalLoaders = _loadersRegistry[presetName]
-			if (externalLoaders) {
-				const key = `./components/${componentBaseName}/${componentBaseName}.vue`
-				loader = externalLoaders[key]
-			}
-
-			// 2. Fall back to scanning internal preset files via import.meta.glob
-			if (!loader) {
-				const internalLoaders = import.meta.glob([
-					'../presets/**/*.vue',
-					'../../runtime/presets/**/*.vue',
-					'~/presets/**/*.vue',
-					'@/presets/**/*.vue'
-				])
-				const candidateKeys = [
-					`../presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`,
-					`../../runtime/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`,
-					`/app/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`,
-					`/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
-				]
-
-				for (const [key, importFn] of Object.entries(internalLoaders)) {
-					for (const candidate of candidateKeys) {
-						if (key.endsWith(candidate)) {
-							loader = importFn as (() => Promise<any>)
-							break
-						}
-					}
-					if (loader) break
-				}
-			}
-
-			if (loader) break
-		}
-
-		if (!loader) {
+		// Fast-path: When activePreset is not set or exclusively 'default',
+		// return defaultComponent synchronously with zero iterations.
+		if (!raw || raw === 'default' || (Array.isArray(raw) && (raw.length === 0 || (raw.length === 1 && raw[0] === 'default')))) {
 			return defaultComponent
 		}
 
-		return defineAsyncComponent({
-			loader: loader,
-			errorComponent: defaultComponent as any
-		})
+		const list = Array.isArray(raw) ? raw : [raw]
+		const activePresets = list.filter((p: string) => p && p !== 'default')
+
+		for (const presetName of activePresets) {
+			const cacheKey = `${presetName}:${componentBaseName}`
+
+			// 1. Check external preset loaders / components registered via registerPresetComponents()
+			const externalLoaders = _loadersRegistry[presetName]
+			if (externalLoaders) {
+				const key = `./components/${componentBaseName}/${componentBaseName}.vue`
+				const candidate = externalLoaders[key]
+				if (candidate) {
+					// If already a direct component (pre-bundled tenant component), return immediately
+					if (isDirectComponent(candidate)) {
+						return candidate as Component
+					}
+					// Otherwise, retrieve or create cached async component wrapper
+					let cached = _asyncComponentCache.get(cacheKey)
+					if (!cached) {
+						cached = defineAsyncComponent({
+							loader: candidate as () => Promise<any>,
+							errorComponent: defaultComponent as any
+						})
+						_asyncComponentCache.set(cacheKey, cached)
+					}
+					return cached
+				}
+			}
+
+			// 2. Check internal presets from hoisted import.meta.glob
+			let internalLoader: (() => Promise<any>) | undefined
+			const targetSuffix = `/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
+
+			for (const [key, importFn] of Object.entries(_internalPresetLoaders)) {
+				if (key.endsWith(targetSuffix)) {
+					internalLoader = importFn as (() => Promise<any>)
+					break
+				}
+			}
+
+			if (internalLoader) {
+				let cached = _asyncComponentCache.get(cacheKey)
+				if (!cached) {
+					cached = defineAsyncComponent({
+						loader: internalLoader,
+						errorComponent: defaultComponent as any
+					})
+					_asyncComponentCache.set(cacheKey, cached)
+				}
+				return cached
+			}
+		}
+
+		return defaultComponent
 	})
 }
