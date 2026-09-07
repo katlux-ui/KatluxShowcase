@@ -140,6 +140,81 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
     expect(wrapper.text()).not.toContain('Alice Smith')
     expect(wrapper.text()).not.toContain('Charlie Brown')
   })
+
+  it('should ensure loading disappears once client-side data provider loads', async () => {
+    const dataProvider = new CFlatClientDataProvider()
+    dataProvider.loading.value = true
+
+    const wrapper = mount(KDatatable, {
+      props: {
+        dataProvider,
+        visibleFields: ['id', 'name']
+      },
+      global: {
+        components: { KPagination, KButton },
+        stubs: {
+          KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
+          KLoader: { template: '<div class="k-loader-stub" :class="{ loading: $attrs.loading }"></div>' },
+          KCheckbox: { template: '<input type="checkbox" />' },
+          KIcon: { template: '<span class="k-icon-stub"></span>' },
+          KTooltip: { template: '<div><slot /></div>' },
+          KBulkActions: { template: '<div></div>' }
+        }
+      }
+    })
+
+    await wrapper.vm.$nextTick()
+    // Loader should be active
+    expect(wrapper.find('.k-loader-stub').classes()).toContain('loading')
+
+    // Data finishes loading
+    dataProvider.setData([{ id: 1, name: 'Loaded Name' }])
+    await wrapper.vm.$nextTick()
+
+    // Loader should disappear
+    expect(wrapper.find('.k-loader-stub').classes()).not.toContain('loading')
+    expect(wrapper.text()).toContain('Loaded Name')
+  })
+
+  it('should render rows for server-side provider when handler returns data', async () => {
+    const { CFlatServerDataProvider } = await import('@katlux/providers')
+    const serverProvider = new CFlatServerDataProvider({ pageSize: 5 })
+
+    const wrapper = mount(KDatatable, {
+      props: {
+        dataProvider: serverProvider,
+        visibleFields: ['id', 'name', 'email']
+      },
+      global: {
+        components: { KPagination, KButton },
+        stubs: {
+          KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
+          KLoader: { template: '<div class="k-loader-stub" :class="{ loading: $attrs.loading }"></div>' },
+          KCheckbox: { template: '<input type="checkbox" />' },
+          KIcon: { template: '<span class="k-icon-stub"></span>' },
+          KTooltip: { template: '<div><slot /></div>' },
+          KBulkActions: { template: '<div></div>' }
+        }
+      }
+    })
+
+    await serverProvider.setPageDataHandler(async () => {
+      return {
+        rows: [
+          { id: 101, name: 'Server Alice', email: 'server.alice@example.com' },
+          { id: 102, name: 'Server Bob', email: 'server.bob@example.com' }
+        ],
+        rowCount: 2
+      }
+    })
+
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('Server Alice')
+    expect(wrapper.text()).toContain('Server Bob')
+    expect(wrapper.text()).not.toContain('no result')
+    expect(wrapper.find('.k-loader-stub').classes()).not.toContain('loading')
+  })
 })
 
 

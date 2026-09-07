@@ -93,6 +93,7 @@ export default defineNuxtModule({
 		// 3. Register plugins
 		addPlugin(resolve('./runtime/plugins/registerDirectives'))
 		addPlugin(resolve('./runtime/plugins/PresetPlugin'))
+		addPlugin(resolve('./runtime/plugins/nuxtCompatPlugin'))
 
 		// 4. Add aliases for easier internal imports
 		nuxt.options.alias['#toolkit'] = resolve('./runtime')

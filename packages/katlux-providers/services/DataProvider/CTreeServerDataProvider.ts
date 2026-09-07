@@ -8,7 +8,7 @@ import type {
 	TreePaginationMode,
 	TTreePageDataHandler
 } from '../types'
-import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '@katlux/providers/nuxtAppCompat'
+import { getSSRData, fetchWithSSR } from '../hydration'
 
 /**
  * Server-side Tree Data Provider
@@ -32,7 +32,6 @@ export class CTreeServerDataProvider extends ADataProvider {
 	// Server-side data handler
 	pageDataHandler: CompatRef<TTreePageDataHandler | null>
 	contextKey: CompatRef<string>
-	initialLoad: CompatRef<boolean>
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -43,11 +42,10 @@ export class CTreeServerDataProvider extends ADataProvider {
 		})
 		this.pageDataHandler = new CompatRef<TTreePageDataHandler | null>(null)
 		this.contextKey = new CompatRef<string>("")
-		this.initialLoad = new CompatRef<boolean>(true)
 
 		if (options?.parentKey) this.parentKey = options.parentKey
 		if (options?.idKey) this.idKey = options.idKey
-		if (options?.expandedByDefault) this.expandedByDefault = options.expandedByDefault
+		if (options?.expandedByDefault !== undefined) this.expandedByDefault = options.expandedByDefault
 		if (options?.paginateBy) this.paginateBy = options.paginateBy
 	}
 
@@ -68,8 +66,9 @@ export class CTreeServerDataProvider extends ADataProvider {
 	 * Server handles tree building, visibility, and pagination
 	 */
 	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
-		if (!this.pageDataHandler.value || (!this.SSR.value && import.meta.server)) return
+		if (!this.pageDataHandler.value || (!this.SSR.value && typeof window === 'undefined' && import.meta.server)) return
 
+		// Abort previous in-flight request
 		if (this.abortController) {
 			this.abortController.abort()
 		}
@@ -80,19 +79,20 @@ export class CTreeServerDataProvider extends ADataProvider {
 		this.loading.value = true
 		this.error.value = null
 
-		const expandedArray = Array.from(this.expandedNodes.value)
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
+		const expandedArray = Array.from(this.expandedNodes.value).sort()
 		const key = [
 			this.contextKey.value,
 			this.currentPage.value,
 			this.pageSize.value,
 			stableStringify(this.filter.value),
 			stableStringify(this.sortList.value),
-			stableStringify(expandedArray)
+			JSON.stringify(expandedArray),
+			this.paginateBy
 		].join('-')
 
 		const treeParams = {
-			expandedNodes: expandedArray,
+			expandedNodes: this.expandedNodes.value,
 			parentKey: this.parentKey,
 			idKey: this.idKey,
 			paginateBy: this.paginateBy,
@@ -111,9 +111,8 @@ export class CTreeServerDataProvider extends ADataProvider {
 
 		try {
 			if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
-				const { data } = getNuxtData(key, this.nuxtApp)
-				if (data.value) {
-					const result = data.value as IDataResult
+				const result = getSSRData<IDataResult>(key, this.context)
+				if (result && result.rows && result.rows.length > 0) {
 					if (requestId !== this.latestRequestId) return
 					this.pageData.value = result.rows || []
 					this.rowCount.value = result.rowCount ?? 0
@@ -123,9 +122,8 @@ export class CTreeServerDataProvider extends ADataProvider {
 			}
 
 			if (this.SSR.value && this.contextKey.value && !options?.disableCache && (import.meta.server || this.initialLoad.value)) {
-				const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
-				if (data.value) {
-					const result = data.value as IDataResult
+				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
+				if (result && result.rows && result.rows.length > 0) {
 					if (requestId !== this.latestRequestId) return
 					this.pageData.value = result.rows || []
 					this.rowCount.value = result.rowCount ?? 0
@@ -151,6 +149,8 @@ export class CTreeServerDataProvider extends ADataProvider {
 		} finally {
 			if (requestId === this.latestRequestId) {
 				this.loading.value = false
+				this.initialLoad.value = false
+				this.notify()
 			}
 		}
 	}

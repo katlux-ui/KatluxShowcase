@@ -1,7 +1,7 @@
 import type { TDataRow, IDataFilter, IDataSort, IDataProviderOptions, TDataProviderListener, TUnsubscribe } from '../types'
 import { CompatRef, CompatArray } from '../utils/compatRef'
 import { useDebounce } from '../utils/debounce'
-import { getNuxtApp, getRoute, getRouter } from '@katlux/providers/nuxtAppCompat'
+import { getPlatformApp, getAppRoute, getAppRouter } from '../hydration'
 
 // DataProvider abstract class
 export abstract class ADataProvider {
@@ -13,10 +13,19 @@ export abstract class ADataProvider {
 	pageData: CompatArray<TDataRow>
 	rowCount: CompatRef<number>
 	loading: CompatRef<boolean>
+	initialLoad: CompatRef<boolean>
 	error: CompatRef<any>
 	SSR: CompatRef<boolean>
 	deduplicate: CompatRef<boolean>
-	nuxtApp: any = null
+	context: any = null
+
+	get nuxtApp(): any {
+		return this.context
+	}
+	set nuxtApp(val: any) {
+		this.context = val
+	}
+
 	urlPageParam: CompatRef<string>
 	selectedRows: CompatRef<any[]>
 	selectAll: CompatRef<boolean>
@@ -36,6 +45,7 @@ export abstract class ADataProvider {
 		this.pageData = new CompatArray<TDataRow>([], () => this.notify())
 		this.rowCount = new CompatRef<number>(0, () => this.notify())
 		this.loading = new CompatRef<boolean>(false, () => this.notify())
+		this.initialLoad = new CompatRef<boolean>(options?.initialLoad !== undefined ? options.initialLoad : true, () => this.notify())
 		this.error = new CompatRef<any>(null, () => this.notify())
 		this.SSR = new CompatRef<boolean>(options?.SSR || false)
 		this.deduplicate = new CompatRef<boolean>(options?.deduplicate !== undefined ? options.deduplicate : true)
@@ -43,20 +53,22 @@ export abstract class ADataProvider {
 		this.selectedRows = new CompatRef<any[]>([], () => this.notify())
 		this.selectAll = new CompatRef<boolean>(false, () => this.notify())
 
-		if (options?.nuxtApp) {
-			this.nuxtApp = options.nuxtApp
-		} else if (typeof window !== 'undefined') {
+		if (options?.context) {
+			this.context = options.context
+		} else if (options?.nuxtApp) {
+			this.context = options.nuxtApp
+		} else {
 			try {
-				this.nuxtApp = getNuxtApp()
+				this.context = getPlatformApp()
 			} catch {
-				// Outside nuxt context
+				// Outside app context
 			}
 		}
 
 		// URL-based pagination: read initial page from URL
 		if (options?.urlPageParam && typeof window !== 'undefined') {
 			try {
-				const route = getRoute()
+				const route = getAppRoute()
 				if (route) {
 					const pageFromUrl = route.query[options.urlPageParam]
 					if (pageFromUrl) {
@@ -78,9 +90,10 @@ export abstract class ADataProvider {
 			// URL-based pagination: update URL when page changes (client-side only)
 			if (typeof window !== 'undefined' && this.urlPageParam.value) {
 				try {
-					const router = getRouter()
+					const router = getAppRouter()
 					if (router) {
-						const currentQuery = { ...router.currentRoute.value.query }
+						const currentRoute = router.currentRoute?.value || getAppRoute()
+						const currentQuery = { ...(currentRoute?.query || {}) }
 						if (newPage === 1) {
 							delete currentQuery[this.urlPageParam.value]
 						} else {
@@ -148,6 +161,7 @@ export abstract class ADataProvider {
 			currentPage: this.currentPage.value,
 			pageSize: this.pageSize.value,
 			loading: this.loading.value,
+			initialLoad: this.initialLoad.value,
 			error: this.error.value,
 			filter: this.filter.value,
 			sortList: [...this.sortList.value],

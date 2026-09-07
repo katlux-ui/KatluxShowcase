@@ -2,7 +2,7 @@ import type { IDataResult, IDataProviderOptions, ECacheStrategy } from '../types
 import { CFlatClientDataProvider } from './CFlatClientDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { getNuxtData, getAsyncData, clearNuxtDataKey } from '@katlux/providers/nuxtAppCompat'
+import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { CompatRef } from '../utils/compatRef'
 
 
@@ -10,7 +10,6 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 
 	apiUrl: CompatRef<string> = new CompatRef<string>("")
 	contextKey: CompatRef<string> = new CompatRef<string>("")
-	initialLoad: CompatRef<boolean> = new CompatRef<boolean>(true)
 	requestProvider: RequestProvider = new RequestProvider()
 	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
 	cacheLifetime: CompatRef<number> = new CompatRef<number>(0)
@@ -63,7 +62,8 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		const fetcher = async (): Promise<IDataResult> => {
 			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
 				deduplicate: this.deduplicate.value as boolean,
-				nuxtApp: this.nuxtApp,
+				nuxtApp: this.context,
+				context: this.context,
 				disableCache
 			})
 			if (this.SSR.value && import.meta.server) return await promise
@@ -73,47 +73,47 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 
 		// 1. Hydration: use already-fetched SSR data on client
 		if (this.contextKey.value && this.initialLoad.value && !disableCache) {
-			const { data } = getNuxtData(key, this.nuxtApp)
-			if (data.value) {
-				const result = data.value as IDataResult
+			const result = getSSRData<IDataResult>(key, this.context)
+			if (result && result.rows) {
 				this.setData(result.rows)
 				this.initialLoad.value = false
 				this.loading.value = false
+				this.notify()
 				return
 			}
 		}
 
-		// 2. Server-side: use useAsyncData for Nuxt hydration serialization
+		// 2. Server-side: use fetchWithSSR for hydration serialization
 		if (import.meta.server && this.contextKey.value) {
 			if (disableCache) {
-				clearNuxtDataKey(key, this.nuxtApp)
+				clearSSRData(key, this.context)
 			}
-			const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
-			if (data.value) {
-				const result = data.value as IDataResult
+			const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
+			if (result && result.rows) {
 				this.setData(result.rows)
 				this.initialLoad.value = false
 				this.loading.value = false
+				this.notify()
 				return
 			}
 		}
 
-		// 3. Non-SSR client: fire-and-forget, onDataReceived handles delivery
+		// 3. Non-SSR client: await request
 		if (!this.SSR.value) {
-			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
-				deduplicate: this.deduplicate.value as boolean,
-				nuxtApp: this.nuxtApp,
-				disableCache
-			})
-			promise.then(() => {
+			try {
+				await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
+					deduplicate: this.deduplicate.value as boolean,
+					nuxtApp: this.nuxtApp,
+					disableCache
+				})
 				this.error.value = null
-				this.initialLoad.value = false
-				this.loading.value = false
-			}).catch((err) => {
+			} catch (err) {
 				this.error.value = err
+			} finally {
 				this.initialLoad.value = false
 				this.loading.value = false
-			})
+				this.notify()
+			}
 			return
 		}
 
@@ -125,14 +125,28 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		} finally {
 			this.initialLoad.value = false
 			this.loading.value = false
+			this.notify()
 		}
 	}
 
 	async setAPIUrl(url: string) {
-		this.loading.value = true
-		this.error.value = null
 		this.apiUrl.value = url
 		this.setContextKey(url)
+
+		// Synchronous SSR hydration check on client
+		if (this.SSR.value && this.initialLoad.value) {
+			const ssrData = getSSRData<IDataResult>(url, this.context)
+			if (ssrData && ssrData.rows) {
+				this.setData(ssrData.rows)
+				this.initialLoad.value = false
+				this.loading.value = false
+				this.notify()
+				return
+			}
+		}
+
+		this.loading.value = true
+		this.error.value = null
 		if (this.allData.value.length == 0)
 			await this.refreshData()
 	}
@@ -161,7 +175,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
 			}
 			if (this.contextKey.value) {
-				clearNuxtDataKey(this.contextKey.value, this.nuxtApp)
+				clearSSRData(this.contextKey.value, this.context)
 			}
 		}
 	}
@@ -172,7 +186,8 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		const result = await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'PUT',
 			body: item,
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 
 		if (this.refreshOnMutation.value) {
@@ -192,7 +207,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
 			}
 			if (this.contextKey.value) {
-				clearNuxtDataKey(this.contextKey.value, this.nuxtApp)
+				clearSSRData(this.contextKey.value, this.context)
 			}
 		}
 	}
@@ -207,7 +222,8 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 
 		if (this.refreshOnMutation.value) {
@@ -223,9 +239,9 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 			if (this.requestProvider.cacheProvider) {
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
 			}
-			// Also clear Nuxt's internal cache for this key
+			// Also clear internal SSR cache for this key
 			if (this.contextKey.value) {
-				clearNuxtDataKey(this.contextKey.value, this.nuxtApp)
+				clearSSRData(this.contextKey.value, this.context)
 			}
 		}
 	}

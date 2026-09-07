@@ -704,8 +704,8 @@ interface IDataResult<T = any> {
 | `urlPageParam` | `string` | `undefined` | URL query key for page sync (e.g. `'p'`) |
 | `cacheStrategy` | `ECacheStrategy` | `undefined` | Persistence engine |
 | `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
-| `deduplicate` | `boolean` | `true` | Deduplicate in-flight requests |
-| `nuxtApp` | `any` | `undefined` | Nuxt app instance for SSR cookie forwarding |
+| `context` | `any` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
+| `nuxtApp` | `any` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
 
 #### State Properties (Accessible directly or via `.value` for backward compatibility)
@@ -771,6 +771,50 @@ const {
 1. **Idiomatic Vue Reactivity**: Directly works with `watch()`, `computed()`, and template auto-unwrapping.
 2. **Lifecycle Safety**: Subscribes to the provider and automatically cleans up via `onScopeDispose()` when the component unmounts. This completely eliminates SSR memory leaks in Nuxt.
 3. **Component Compatibility**: Katlux components like `KDatatable` and `KCombobox` consume `useDataProvider` under the hood when given a provider instance via `:dataProvider="myProvider"`.
+
+---
+
+### 3.2.2. React 18+ Integration: `useSyncExternalStore`
+
+Because `ADataProvider` implements `subscribe(listener)` and `getState()`, it integrates natively with React 18+ without any external dependencies:
+
+```tsx
+import { useSyncExternalStore, useMemo } from 'react'
+import { CFlatServerDataProvider } from '@katlux/providers'
+
+// Generic React hook for any Katlux DataProvider
+export function useDataProvider(provider) {
+  return useSyncExternalStore(
+    (onStoreChange) => provider.subscribe(onStoreChange),
+    () => provider.getState(),
+    () => provider.getState() // SSR snapshot
+  )
+}
+
+// In any React component
+export function UserTable() {
+  const provider = useMemo(() => new CFlatServerDataProvider({
+    pageDataHandler: async (page, pageSize, filter, sort) => {
+      const res = await fetch(`/api/users?page=${page}&pageSize=${pageSize}`)
+      return await res.json()
+    }
+  }), [])
+
+  const { pageData, rowCount, loading, currentPage } = useDataProvider(provider)
+
+  return (
+    <div>
+      {loading && <div>Loading...</div>}
+      <table>
+        <tbody>
+          {pageData.map(row => <tr key={row.id}><td>{row.name}</td></tr>)}
+        </tbody>
+      </table>
+      <button onClick={() => provider.setCurrentPage(currentPage + 1)}>Next</button>
+    </div>
+  )
+}
+```
 
 ---
 

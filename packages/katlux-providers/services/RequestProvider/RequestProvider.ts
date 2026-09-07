@@ -226,23 +226,32 @@ export class RequestProvider {
 			method: requestMethod,
 			body: body,
 			headers: { ...headers, ...serverHeaders },
-			query: query
+			query: query,
+			...(options?.disableCache ? { cache: 'no-store' } : {})
 		}
 
 		// $fetch is universal in Nuxt 3
 		const fetchFn = (globalThis as any).$fetch || $fetch
 		const responseData = await fetchFn(url, fetchOptions)
 
+		let finalData = responseData
+		if (!finalData && provider && isGetRequest) {
+			const cached = await provider.get<T>(uniqueKey, nuxtApp)
+			if (cached) {
+				finalData = cached
+			}
+		}
+
 		// 3. Save to Cache (Only for GET requests)
-		if (provider && cacheLifetime && responseData && isGetRequest) {
-			await provider.set(uniqueKey, responseData, cacheLifetime, nuxtApp)
+		if (provider && cacheLifetime && finalData && isGetRequest) {
+			await provider.set(uniqueKey, finalData, cacheLifetime, nuxtApp)
 		}
 
 		this.lastUrl = url;
 		this.lastOptions = options;
 
-		if (this.dataReceivedCallback && isGetRequest) {
-			this.dataReceivedCallback(responseData);
+		if (this.dataReceivedCallback && isGetRequest && finalData) {
+			this.dataReceivedCallback(finalData);
 		}
 
 		const requestTags = options?.tags || this.tags
@@ -251,6 +260,6 @@ export class RequestProvider {
 			RequestProviderRegistry.notifyMutation(requestTags)
 		}
 
-		return responseData
+		return finalData
 	}
 }

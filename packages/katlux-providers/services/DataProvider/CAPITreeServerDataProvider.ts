@@ -89,7 +89,8 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 						expandedByDefault: treeParams.expandedByDefault
 					},
 					deduplicate: this.deduplicate.value as boolean,
-					nuxtApp: this.nuxtApp,
+					nuxtApp: this.context,
+					context: this.context,
 					disableCache: options?.disableCache
 				})
 			}
@@ -106,7 +107,8 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 
 		if (this.refreshOnMutation.value !== false) {
@@ -126,7 +128,8 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'POST',
 			body: item,
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 		if (this.refreshOnMutation.value !== false) {
 			if (this.requestProvider.cacheProvider) {
@@ -141,7 +144,8 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'PUT',
 			body: item,
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 		if (this.refreshOnMutation.value !== false) {
 			if (this.requestProvider.cacheProvider) {

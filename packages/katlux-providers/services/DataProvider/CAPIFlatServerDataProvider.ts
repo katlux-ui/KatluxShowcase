@@ -60,15 +60,21 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 			): Promise<IDataResult> => {
 				// Register request - execution happens automatically
 				// Always await the promise - loadPageData will decide whether to await the fetcher
+				const queryParams: any = {
+					pageNumber: currentPage,
+					pageSize: pageSize,
+				}
+				if (filter && filter.active) {
+					queryParams.filter = filter
+				}
+				if (sortList && sortList.length > 0) {
+					queryParams.sortList = sortList
+				}
 				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
-					query: {
-						pageNumber: currentPage,
-						pageSize: pageSize,
-						filter: filter,
-						sortList: sortList,
-					},
+					query: queryParams,
 					deduplicate: this.deduplicate.value as boolean,
-					nuxtApp: this.nuxtApp,
+					nuxtApp: this.context,
+					context: this.context,
 					disableCache: options?.disableCache
 				})
 			}
@@ -85,7 +91,8 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 
 		// Refresh data (refetch from server)
@@ -104,7 +111,8 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'POST',
 			body: item,
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 		if (this.refreshOnMutation.value !== false) {
 			if (this.requestProvider.cacheProvider) {
@@ -119,7 +127,8 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'PUT',
 			body: item,
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 		if (this.refreshOnMutation.value !== false) {
 			if (this.requestProvider.cacheProvider) {

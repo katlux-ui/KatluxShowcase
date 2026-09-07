@@ -1,6 +1,6 @@
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
-import { getNuxtData, getAsyncData } from '@katlux/providers/nuxtAppCompat'
+import { getSSRData, fetchWithSSR } from '../hydration'
 import { CompatRef } from '../utils/compatRef'
 
 export class CFlatServerDataProvider extends ADataProvider {
@@ -13,7 +13,6 @@ export class CFlatServerDataProvider extends ADataProvider {
 		}
 	)
 	contextKey: CompatRef<string> = new CompatRef<string>("")
-	initialLoad: CompatRef<boolean> = new CompatRef<boolean>(true)
 
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
@@ -45,7 +44,7 @@ export class CFlatServerDataProvider extends ADataProvider {
 		this.loading.value = true
 		this.error.value = null
 
-		// Stable key generation for Nuxt hydration
+		// Stable key generation for SSR hydration
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
 		const key = [
 			this.contextKey.value,
@@ -67,9 +66,8 @@ export class CFlatServerDataProvider extends ADataProvider {
 		try {
 			// Check existing data from SSR payload first (if SSR enabled)
 			if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
-				const { data } = getNuxtData(key, this.nuxtApp)
-				if (data && (data.value || data)) {
-					const result = (data.value || data) as IDataResult
+				const result = getSSRData<IDataResult>(key, this.context)
+				if (result && result.rows && result.rows.length > 0) {
 					if (requestId !== this.latestRequestId) return
 					this.pageData.value = result.rows || []
 					this.rowCount.value = result.rowCount ?? 0
@@ -80,9 +78,8 @@ export class CFlatServerDataProvider extends ADataProvider {
 
 			// SSR hydration fetch
 			if (this.SSR.value && this.contextKey.value && !options?.disableCache && ((import.meta as any)?.server || this.initialLoad.value)) {
-				const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
-				if (data && (data.value || data)) {
-					const result = (data.value || data) as IDataResult
+				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
+				if (result && result.rows && result.rows.length > 0) {
 					if (requestId !== this.latestRequestId) return
 					this.pageData.value = result.rows || []
 					this.rowCount.value = result.rowCount ?? 0
@@ -111,6 +108,7 @@ export class CFlatServerDataProvider extends ADataProvider {
 		} finally {
 			if (requestId === this.latestRequestId) {
 				this.loading.value = false
+				this.initialLoad.value = false
 				this.notify()
 			}
 		}

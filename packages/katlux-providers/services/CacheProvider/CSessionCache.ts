@@ -28,7 +28,8 @@ export class CSessionCache extends ACacheProvider {
 	private static cleanupTimer: any = null
 	private static initCleanupTimer(): void {
 		if (CSessionCache.cleanupTimer) return
-		if (typeof setInterval !== 'undefined') {
+		// Never run setInterval on server during Nuxt SSR
+		if (typeof window !== 'undefined' && typeof setInterval !== 'undefined') {
 			CSessionCache.cleanupTimer = setInterval(() => {
 				CSessionCache.getInstance().cleanupExpired().catch((err) => {
 					console.warn('[Katlux Cache] CSessionCache background cleanup error', err)

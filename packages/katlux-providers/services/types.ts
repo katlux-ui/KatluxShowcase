@@ -57,6 +57,8 @@ export interface IRequestOptions {
 	cacheKey?: string // context/namespace key for shared cache storage
 	query?: Record<string, any>
 	deduplicate?: boolean
+	context?: any
+	/** @deprecated Use `context` instead */
 	nuxtApp?: any
 	disableCache?: boolean
 	// Offline queue options
@@ -152,13 +154,18 @@ export interface IDataProviderOptions {
 	pageSize?: number
 	currentPage?: number
 	SSR?: boolean
+	initialLoad?: boolean
 	cacheStrategy?: ECacheStrategy
 	cacheLifetime?: number
 	deduplicate?: boolean
+	context?: any
+	/** @deprecated Use `context` instead for framework-agnostic SSR context */
 	nuxtApp?: any
 	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
 	refreshOnMutation?: boolean
 }
+
+export * from './hydration/types'
 
 // ============================================================================
 // Tree Data Provider Types
@@ -201,7 +208,7 @@ export type TTreePageDataHandler = (
 	filter: IDataFilter,
 	sortList: IDataSort[],
 	treeParams: {
-		expandedNodes: (string | number)[],
+		expandedNodes: (string | number)[] | Set<string | number>,
 		parentKey: string,
 		idKey: string,
 		paginateBy: TreePaginationMode,

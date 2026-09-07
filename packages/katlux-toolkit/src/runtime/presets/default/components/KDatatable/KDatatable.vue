@@ -125,11 +125,11 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
-const { pageData, filter: dpFilter, loading: dpLoading } = useDataProvider(props.dataProvider)
+const { pageData, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
 const isLoading = computed(() => {
-	return dpLoading.value || props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
+	return dpLoading.value || dpInitialLoad.value || false
 })
 </script>
 

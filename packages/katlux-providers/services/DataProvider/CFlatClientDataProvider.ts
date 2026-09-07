@@ -56,6 +56,7 @@ export class CFlatClientDataProvider extends ADataProvider {
 			console.warn('[Katlux Providers] CFlatClientDataProvider loadPageData error', err)
 		} finally {
 			this.loading.value = false
+			this.initialLoad.value = false
 			this.notify()
 		}
 	}

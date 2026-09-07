@@ -8,6 +8,7 @@ export interface IUseDataProviderReturn<T = TDataRow> {
 	currentPage: Ref<number>
 	pageSize: Ref<number>
 	loading: Ref<boolean>
+	initialLoad: Ref<boolean>
 	error: Ref<any>
 	filter: Ref<IDataFilter | null>
 	sortList: Ref<IDataSort[]>
@@ -43,6 +44,7 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 			currentPage: ref(1),
 			pageSize: ref(10),
 			loading: ref(false),
+			initialLoad: ref(false),
 			error: ref(null),
 			filter: ref(null),
 			sortList: ref([]),
@@ -76,6 +78,7 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 	const currentPage = ref<number>(extractVal(provider.currentPage, 1))
 	const pageSize = ref<number>(extractVal(provider.pageSize, 10))
 	const loading = ref<boolean>(extractVal(provider.loading, false))
+	const initialLoad = ref<boolean>(extractVal(provider.initialLoad, false))
 	const error = ref<any>(extractVal(provider.error, null))
 	const filter = ref<IDataFilter | null>(extractVal(provider.filter, null))
 	const sortList = ref<IDataSort[]>(extractVal(provider.sortList, []))
@@ -90,6 +93,7 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 		currentPage.value = extractVal(provider.currentPage, 1)
 		pageSize.value = extractVal(provider.pageSize, 10)
 		loading.value = extractVal(provider.loading, false)
+		initialLoad.value = extractVal(provider.initialLoad, false)
 		error.value = extractVal(provider.error, null)
 		filter.value = extractVal(provider.filter, null)
 		sortList.value = extractVal(provider.sortList, [])
@@ -168,6 +172,7 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 		currentPage,
 		pageSize,
 		loading,
+		initialLoad,
 		error,
 		filter,
 		sortList,

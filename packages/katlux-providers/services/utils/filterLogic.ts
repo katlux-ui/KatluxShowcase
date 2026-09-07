@@ -94,6 +94,7 @@ export const applyOperator = (operator: string, rowValue: any, filterValue: any)
 }
 
 export const evaluateFilter = (filter: IDataFilter, row: TDataRow): boolean => {
+	if (!filter || !filter.operator) return true
 	if (
 		filter.operator === EDataFilterOperator.And ||
 		filter.operator === EDataFilterOperator.Or ||
@@ -193,6 +194,10 @@ export const filterData = (
 		}
 	}
 ): { results: any[]; expandedNodes?: Set<string | number> } => {
+	if (!filter || !filter.active) {
+		return { results: [...data] }
+	}
+
 	if (options?.treeOptions) {
 		const { visibleNodes, expandedNodes } = filterTreeData(
 			data,

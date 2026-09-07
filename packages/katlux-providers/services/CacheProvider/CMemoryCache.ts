@@ -1,6 +1,6 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { getNuxtApp } from '@katlux/providers/nuxtAppCompat'
+import { getSSRPayload } from '../hydration'
 
 
 export class CMemoryCache extends ACacheProvider {
@@ -28,8 +28,7 @@ export class CMemoryCache extends ACacheProvider {
 
 	private async _hydrateFromPayload() {
 		try {
-			const nuxtApp = await getNuxtApp()
-			const payloadData = nuxtApp?.payload?.data || (globalThis as any).__NUXT__?.payload?.data
+			const payloadData = getSSRPayload()
 			if (!payloadData) return
 
 			for (const key in payloadData) {
@@ -55,32 +54,23 @@ export class CMemoryCache extends ACacheProvider {
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
-		if (import.meta.client || typeof window === 'undefined') {
-			const entry = CMemoryCache.storage.get(prefixedKey)
-			if (entry) {
-				if (Date.now() - entry.timestamp <= entry.lifetime) {
-					return entry.data as T
-				} else {
-					CMemoryCache.storage.delete(prefixedKey)
-				}
+		const entry = CMemoryCache.storage.get(prefixedKey)
+		if (entry) {
+			if (Date.now() - entry.timestamp <= entry.lifetime) {
+				return entry.data as T
+			} else {
+				CMemoryCache.storage.delete(prefixedKey)
 			}
 		}
 
 		// Check SSR Payload
 		try {
-			let payloadData: any = null
-			if (import.meta.client) {
-				payloadData = (globalThis as any).__NUXT__?.payload?.data
-			} else if (nuxtApp) {
-				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
-			}
+			const payloadData = getSSRPayload(nuxtApp)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
-					if (import.meta.client || typeof window === 'undefined') {
-						CMemoryCache.storage.set(prefixedKey, entry)
-					}
+					CMemoryCache.storage.set(prefixedKey, entry)
 					return entry.data
 				}
 			}
@@ -110,9 +100,7 @@ export class CMemoryCache extends ACacheProvider {
 			}
 		}
 
-		if (import.meta.client || typeof window === 'undefined') {
-			CMemoryCache.storage.set(prefixedKey, entry)
-		}
+		CMemoryCache.storage.set(prefixedKey, entry)
 	}
 
 	async remove(key: string, nuxtApp?: any): Promise<void> {

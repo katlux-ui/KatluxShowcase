@@ -1,6 +1,6 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { getNuxtApp } from '@katlux/providers/nuxtAppCompat'
+import { getSSRPayload } from '../hydration'
 
 
 export class CLocalStorageCache extends ACacheProvider {
@@ -24,8 +24,7 @@ export class CLocalStorageCache extends ACacheProvider {
 
 	private async _hydrateFromPayload() {
 		try {
-			const nuxtApp = await getNuxtApp()
-			const payloadData = nuxtApp?.payload?.data || (window as any).__NUXT__?.payload?.data
+			const payloadData = getSSRPayload()
 			if (!payloadData) return
 
 			const prefix = 'cache:'
@@ -75,14 +74,8 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 
 		// 2. Check SSR Payload (Hydration/Request Scoped Reuse)
-		// On server, payload is in nuxtApp. On client, it's also in nuxtApp if passed, or window.__NUXT__
 		try {
-			let payloadData: any = null
-			if (import.meta.client) {
-				payloadData = (window as any).__NUXT__?.payload?.data
-			} else if (nuxtApp) {
-				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
-			}
+			const payloadData = getSSRPayload(nuxtApp)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>

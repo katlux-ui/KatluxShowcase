@@ -41,10 +41,11 @@ KTabs
 					KGrid(align="center")
 						KButton(@click="serverSideDataProvider.refresh(true)") Hard Refresh (Bust Cache)
 						KButton(@click="serverSideDataProvider.refresh()") Soft Refresh
-					KDatatable(
-						:dataProvider="serverSideDataProvider"
-						:visibleFields="visibleFields"
-					)
+					ClientOnly
+						KDatatable(
+							:dataProvider="serverSideDataProvider"
+							:visibleFields="visibleFields"
+						)
 			template(#code)
 				CodeBlock
 					pre.
@@ -63,7 +64,7 @@ KTabs
 			template(#showcase)
 				p.description You can customize individual cells using named slots: #[code #cell-fieldName]
 				KDatatable(
-					:dataProvider="clientSideDataProvider"
+					:dataProvider="customSlotsDataProvider"
 					:visibleFields="visibleFields"
 				)
 					template(#cell-id="{ value }")
@@ -262,12 +263,34 @@ KTabs
 		},
 	]
 
-	const filteredCount = computed(
-		() => clientSideDataProvider.filteredData.value.length
-	)
-	const totalCount = computed(
-		() => clientSideDataProvider.allData.value.length
-	)
+	const clientSideDataProvider = new CAPIFlatClientDataProvider({
+		sortList: sortList,
+		SSR: true,
+		cacheStrategy: ECacheStrategy.Session,
+		cacheLifetime: 60 * 60 * 1000,
+		urlPageParam: 'page2',
+	})
+	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
+
+	const customSlotsDataProvider = new CAPIFlatClientDataProvider({
+		sortList: sortList,
+		SSR: true,
+		cacheStrategy: ECacheStrategy.Session,
+		cacheLifetime: 60 * 60 * 1000,
+		urlPageParam: 'page3',
+	})
+	customSlotsDataProvider.setAPIUrl('/api/exampleDataList')
+
+	const filteredCount = ref(0)
+	const totalCount = ref(0)
+
+	const updateCounts = () => {
+		filteredCount.value = (clientSideDataProvider as any).filteredData?.value?.length ?? clientSideDataProvider.rowCount.value ?? 0
+		totalCount.value = (clientSideDataProvider as any).allData?.value?.length ?? clientSideDataProvider.rowCount.value ?? 0
+	}
+
+	clientSideDataProvider.subscribe(updateCounts)
+	updateCounts()
 
 	watch(
 		() => [name.value, email.value, selectedItem.value],
@@ -335,14 +358,6 @@ KTabs
 			serverSideDataProvider.setFilter(filter)
 		}
 	)
-	const clientSideDataProvider = new CAPIFlatClientDataProvider({
-		sortList: sortList,
-		SSR: true,
-		cacheStrategy: ECacheStrategy.Session,
-		cacheLifetime: 60 * 60 * 1000,
-		urlPageParam: 'page2',
-	})
-	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
 	const comboboxDataProvider = new CAPIFlatServerDataProvider({
 		SSR: true,
 		pageSize: 10,

@@ -1,7 +1,7 @@
 import { ACacheProvider } from './ACacheProvider'
 import { KatluxIndexedDB } from './KatluxIndexedDB'
 import type { ICacheEntry } from '../types'
-import { getNuxtApp } from '@katlux/providers/nuxtAppCompat'
+import { getSSRPayload } from '../hydration'
 
 
 export class CIndexedDBCache extends ACacheProvider {
@@ -23,8 +23,7 @@ export class CIndexedDBCache extends ACacheProvider {
 
 	private async _hydrateFromPayload() {
 		try {
-			const nuxtApp = await getNuxtApp()
-			const payloadData = nuxtApp?.payload?.data || (globalThis as any).__NUXT__?.payload?.data
+			const payloadData = getSSRPayload()
 			if (!payloadData) return
 
 			const prefix = 'cache:'
@@ -103,12 +102,7 @@ export class CIndexedDBCache extends ACacheProvider {
 
 		// Check SSR Payload
 		try {
-			let payloadData: any = null
-			if (import.meta.client) {
-				payloadData = (globalThis as any).__NUXT__?.payload?.data
-			} else if (nuxtApp) {
-				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
-			}
+			const payloadData = getSSRPayload(nuxtApp)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
