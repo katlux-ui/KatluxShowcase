@@ -1,87 +1,143 @@
 /**
  * nuxtAppCompat.ts
  *
- * Safe wrapper for Nuxt composables used by data providers.
- *
- * Composables like useNuxtData / useAsyncData / clearNuxtData require an active
- * Nuxt instance context. When called from async provider methods they are outside
- * the synchronous Vue setup() context. The fix: accept the nuxtApp instance and
- * use nuxtApp.runWithContext() so Nuxt treats the call as if it's inside setup().
+ * Safe, framework-agnostic wrapper for optional Nuxt composables.
+ * If Nuxt is present in the runtime environment (Nuxt 3 / Vue 3 app), it calls
+ * the appropriate Nuxt APIs with runWithContext safety.
+ * If running in a non-Nuxt environment (pure Node.js, CLI, React, Svelte, Vanilla JS),
+ * it falls back gracefully to standard JS/DOM/timeout implementations with ZERO errors.
  */
-import {
-	useNuxtApp,
-	useNuxtData,
-	useAsyncData,
-	clearNuxtData,
-	onNuxtReady,
-	useRoute,
-	useRouter
-} from '#app'
+
+function getGlobalNuxt(): any {
+	if (typeof (globalThis as any).useNuxtApp === 'function') {
+		try {
+			return (globalThis as any).useNuxtApp()
+		} catch {
+			return null
+		}
+	}
+	return null
+}
 
 export function getNuxtApp(): any {
-	try {
-		return useNuxtApp()
-	} catch {
-		return null
-	}
+	return getGlobalNuxt()
 }
 
 /**
  * Read SSR payload data for a given key.
- * Must be called via runWithContext when outside setup().
+ * Safe in both Nuxt and non-Nuxt environments.
  */
 export function getNuxtData(key: string, nuxtApp?: any): { data: { value: any } } {
-	if (nuxtApp?.runWithContext) {
-		return nuxtApp.runWithContext(() => useNuxtData(key))
+	const app = nuxtApp || getGlobalNuxt()
+	if (app?.runWithContext && typeof (globalThis as any).useNuxtData === 'function') {
+		try {
+			return app.runWithContext(() => (globalThis as any).useNuxtData(key))
+		} catch {}
 	}
-	return useNuxtData(key)
+	if (typeof (globalThis as any).useNuxtData === 'function') {
+		try {
+			return (globalThis as any).useNuxtData(key)
+		} catch {}
+	}
+	const val = app?.payload?.data?.[key] ?? (typeof window !== 'undefined' ? (window as any).__NUXT__?.payload?.data?.[key] : null) ?? null
+	return { data: { value: val } }
 }
 
 /**
- * Fetch or reuse data with Nuxt's caching layer.
- * Must be called via runWithContext when outside setup().
+ * Fetch or reuse data with Nuxt's caching layer if available,
+ * or execute directly in non-Nuxt environments.
  */
 export async function getAsyncData<T>(
 	key: string,
 	fetcher: () => Promise<T>,
 	nuxtApp?: any
 ): Promise<{ data: { value: T | null } }> {
-	if (nuxtApp?.runWithContext) {
-		return (nuxtApp.runWithContext(() => useAsyncData<T>(key, fetcher))) as any
+	const app = nuxtApp || getGlobalNuxt()
+	if (app?.runWithContext && typeof (globalThis as any).useAsyncData === 'function') {
+		try {
+			return (app.runWithContext(() => (globalThis as any).useAsyncData(key, fetcher))) as any
+		} catch {}
 	}
-	return (useAsyncData<T>(key, fetcher)) as any
+	if (typeof (globalThis as any).useAsyncData === 'function') {
+		try {
+			return ((globalThis as any).useAsyncData(key, fetcher)) as any
+		} catch {}
+	}
+	// Standalone fallback:
+	if (app?.payload?.data?.[key] !== undefined) {
+		return { data: { value: app.payload.data[key] } }
+	}
+	try {
+		const res = await fetcher()
+		if (app?.payload?.data) {
+			app.payload.data[key] = res
+		}
+		return { data: { value: res } }
+	} catch {
+		return { data: { value: null } }
+	}
 }
 
 /**
  * Clear Nuxt's internal SSR payload cache for a key.
  */
 export function clearNuxtDataKey(key: string, nuxtApp?: any): void {
-	if (nuxtApp?.runWithContext) {
-		nuxtApp.runWithContext(() => clearNuxtData(key))
-	} else {
-		clearNuxtData(key)
+	const app = nuxtApp || getGlobalNuxt()
+	if (app?.runWithContext && typeof (globalThis as any).clearNuxtData === 'function') {
+		try {
+			app.runWithContext(() => (globalThis as any).clearNuxtData(key))
+			return
+		} catch {}
+	}
+	if (typeof (globalThis as any).clearNuxtData === 'function') {
+		try {
+			(globalThis as any).clearNuxtData(key)
+			return
+		} catch {}
+	}
+	if (app?.payload?.data) {
+		delete app.payload.data[key]
+	}
+	if (typeof window !== 'undefined' && (window as any).__NUXT__?.payload?.data) {
+		delete (window as any).__NUXT__.payload.data[key]
 	}
 }
 
 /**
- * Register a callback to run after Nuxt hydration is complete.
+ * Register a callback to run after Nuxt hydration is complete (or DOMContentLoaded / immediate).
  */
 export function onNuxtReadyCallback(cb: () => void): void {
-	onNuxtReady(cb)
+	if (typeof (globalThis as any).onNuxtReady === 'function') {
+		try {
+			(globalThis as any).onNuxtReady(cb)
+			return
+		} catch {}
+	}
+	if (typeof window !== 'undefined') {
+		if (document.readyState === 'complete') {
+			setTimeout(cb, 0)
+		} else {
+			window.addEventListener('DOMContentLoaded', cb, { once: true })
+		}
+	} else {
+		setTimeout(cb, 0)
+	}
 }
 
 export function getRoute(): any {
-	try {
-		return useRoute()
-	} catch {
-		return null
+	if (typeof (globalThis as any).useRoute === 'function') {
+		try {
+			return (globalThis as any).useRoute()
+		} catch {}
 	}
+	return null
 }
 
 export function getRouter(): any {
-	try {
-		return useRouter()
-	} catch {
-		return null
+	if (typeof (globalThis as any).useRouter === 'function') {
+		try {
+			return (globalThis as any).useRouter()
+		} catch {}
 	}
+	return null
 }

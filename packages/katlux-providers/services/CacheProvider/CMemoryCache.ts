@@ -55,7 +55,7 @@ export class CMemoryCache extends ACacheProvider {
 	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
-		if (import.meta.client) {
+		if (import.meta.client || typeof window === 'undefined') {
 			const entry = CMemoryCache.storage.get(prefixedKey)
 			if (entry) {
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
@@ -78,7 +78,7 @@ export class CMemoryCache extends ACacheProvider {
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
-					if (import.meta.client) {
+					if (import.meta.client || typeof window === 'undefined') {
 						CMemoryCache.storage.set(prefixedKey, entry)
 					}
 					return entry.data
@@ -110,7 +110,7 @@ export class CMemoryCache extends ACacheProvider {
 			}
 		}
 
-		if (import.meta.client) {
+		if (import.meta.client || typeof window === 'undefined') {
 			CMemoryCache.storage.set(prefixedKey, entry)
 		}
 	}
