@@ -30,10 +30,10 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { RequestProvider } from '@katlux/providers'
+						import { RequestProvider, ECacheStrategy } from '@katlux/providers'
 
 						const requestProvider = new RequestProvider()
-						requestProvider.setCacheProvider('Memory')
+						requestProvider.setCacheProvider(ECacheStrategy.Memory)
 						requestProvider.setCacheLifetime(60000)
 
 						// Registers a request. Automatically deduplicates and caches the result.
@@ -165,10 +165,10 @@ KTabs
 
 <script lang="ts" setup>
 	import { ref } from 'vue'
-	import { RequestProvider } from '@katlux/providers'
+	import { RequestProvider, ECacheStrategy } from '@katlux/providers'
 
 	const requestProvider = new RequestProvider()
-	requestProvider.setCacheProvider('Memory')
+	requestProvider.setCacheProvider(ECacheStrategy.Memory)
 	requestProvider.setCacheLifetime(60000)
 
 	const loading = ref(false)
