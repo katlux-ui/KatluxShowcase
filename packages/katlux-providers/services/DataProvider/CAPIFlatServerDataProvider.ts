@@ -1,17 +1,17 @@
-import { ref, type Ref } from 'vue'
 import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheStrategy } from '../types'
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
+import { CompatRef } from '../utils/compatRef';
 
 
 export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implements AAPIDataProvider {
 
-	apiUrl: Ref<string> = ref("")
+	apiUrl: CompatRef<string> = new CompatRef<string>("")
 	requestProvider: RequestProvider = new RequestProvider()
-	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
-	cacheLifetime: Ref<number> = ref(0)
-	refreshOnMutation: Ref<boolean | undefined> = ref(true) // Default true for server
+	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
+	cacheLifetime: CompatRef<number> = new CompatRef<number>(0)
+	refreshOnMutation: CompatRef<boolean | undefined> = new CompatRef<boolean | undefined>(true) // Default true for server
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)

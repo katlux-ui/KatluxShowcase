@@ -1,8 +1,8 @@
-import { ref, type Ref } from 'vue'
 import type { IQueuedOperation, IDeadLetterItem, IFlushOptions, EQueueStorage } from '../types'
 import { QueueStorageFactory, type IQueueStorageAdapter } from './QueueStorageFactory'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { $fetch } from 'ofetch'
+import { CompatRef, CompatArray } from '../utils/compatRef'
 
 function generateId(): string {
 	return Date.now().toString(36) + Math.random().toString(36).slice(2)
@@ -12,7 +12,7 @@ function generateId(): string {
  * RequestQueue
  *
  * Static class that manages the offline mutation queue and dead-letter store.
- * All state is reactive (Vue Ref) so UI components can bind directly.
+ * All state is reactive (CompatRef / CompatArray) so UI components and standalone code can bind directly.
  *
  * Design rules:
  *  - Stop-on-first-failure: flush halts when any item fails
@@ -33,10 +33,10 @@ function generateId(): string {
  *   window.addEventListener('online', () => RequestQueue.flushAll())
  */
 export class RequestQueue {
-	// ── Reactive state ────────────────────────────────────────────────────────
-	static queue: Ref<IQueuedOperation[]>      = ref([])
-	static deadLetterQueue: Ref<IDeadLetterItem[]> = ref([])
-	static isFlushing: Ref<boolean>            = ref(false)
+	// ── Standalone reactive state ──────────────────────────────────────────────
+	static queue: CompatArray<IQueuedOperation>      = new CompatArray([])
+	static deadLetterQueue: CompatArray<IDeadLetterItem> = new CompatArray([])
+	static isFlushing: CompatRef<boolean>            = new CompatRef(false)
 
 	// ── Internal ──────────────────────────────────────────────────────────────
 	private static adapter: IQueueStorageAdapter = QueueStorageFactory.getAdapter('IndexedDB' as EQueueStorage)

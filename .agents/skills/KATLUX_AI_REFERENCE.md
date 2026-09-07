@@ -682,7 +682,16 @@ interface IDataResult<T = any> {
 ---
 
 ### 3.2. Base Class: `ADataProvider`
-All providers inherit these reactive properties and standard methods.
+
+`ADataProvider` is the core foundation for all data providers.
+
+> [!IMPORTANT]
+> **Framework-Agnostic Core**: `@katlux/providers` is a **100% standalone TypeScript library** with zero runtime dependencies on Vue or any framework. It can run in Node.js, CLI utilities, Vanilla JS, React, Svelte, or Vue 3 / Nuxt 3.
+>
+> - **Observer Pattern**: Use `provider.subscribe((state) => { ... })` to listen to updates.
+> - **Auto-Bound Methods**: All provider methods (`setFilter`, `setCurrentPage`, `refresh`, etc.) are auto-bound in the constructor, making them safe to destructure directly.
+> - **Backward Compatibility**: To maintain 100% compatibility with existing projects, properties like `provider.pageData.value`, `provider.loading.value`, and `provider.currentPage.value` are wrapped in zero-dependency `CompatRef` / `CompatArray` helpers. Existing code expecting `.value` works without modifications.
+> - **Vue 3 Integration**: In Vue 3 and Nuxt 3, use the `useDataProvider` composable from `@katlux/toolkit` for idiomatic Vue reactivity and automatic SSR lifecycle cleanup.
 
 #### Constructor Options (`IDataProviderOptions`)
 | Option | Type | Default | Description |
@@ -699,26 +708,69 @@ All providers inherit these reactive properties and standard methods.
 | `nuxtApp` | `any` | `undefined` | Nuxt app instance for SSR cookie forwarding |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
 
-#### Reactive Properties (Refs)
-- **`pageData`**: `Ref<any[]>` - Current visible slice of data.
-- **`rowCount`**: `Ref<number>` - Total results (filtered count or server total).
-- **`loading`**: `Ref<boolean>` - Active data operation status.
-- **`currentPage`**: `Ref<number>` - Active page index (1-based).
-- **`pageSize`**: `Ref<number>` - Items per page.
-- **`filter`**: `Ref<IDataFilter | null>` - Active filter configuration.
-- **`sortList`**: `Ref<IDataSort[]>` - Active multi-column sort array.
-- **`selectedRows`**: `Ref<any[]>` - Array of currently selected items.
-- **`selectAll`**: `Ref<boolean>` - Global selection toggle state.
-- **`urlPageParam`**: `Ref<string>` - URL query key for pagination (e.g., `'p'`).
-- **`SSR`**: `Ref<boolean>` - Server-side rendering flag.
+#### State Properties (Accessible directly or via `.value` for backward compatibility)
+- **`pageData`**: `any[]` (with `.value`) - Current visible slice of data.
+- **`rowCount`**: `number` (with `.value`) - Total results (filtered count or server total).
+- **`loading`**: `boolean` (with `.value`) - Active data operation status.
+- **`error`**: `any` (with `.value`) - Last error encountered during fetch.
+- **`currentPage`**: `number` (with `.value`) - Active page index (1-based).
+- **`pageSize`**: `number` (with `.value`) - Items per page.
+- **`filter`**: `IDataFilter | null` (with `.value`) - Active filter configuration.
+- **`sortList`**: `IDataSort[]` (with `.value`) - Active multi-column sort array.
+- **`selectedRows`**: `any[]` (with `.value`) - Array of currently selected items.
+- **`selectAll`**: `boolean` (with `.value`) - Global selection toggle state.
+- **`urlPageParam`**: `string` (with `.value`) - URL query key for pagination (e.g., `'p'`).
+- **`SSR`**: `boolean` (with `.value`) - Server-side rendering flag.
 
 #### Methods
 - **`setFilter(filter: IDataFilter | null)`**: Updates filter and resets to page 1.
 - **`setSortList(sort: IDataSort[])`**: Updates sorting and resets to page 1.
 - **`setCurrentPage(page: number)`**: Direct page navigation.
 - **`setPageSize(size: number)`**: Updates items per page; resets to page 1.
-- **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` in most implementations to force a fresh fetch.
-- **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` parameter is true.
+- **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` to force a fresh fetch.
+- **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` is true.
+- **`subscribe(listener: (state) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
+- **`notify()`**: Dispatches current state to all active subscribers.
+- **`getState()`**: Returns a snapshot object of the current provider state.
+
+---
+
+### 3.2.1. Vue 3 Integration: `useDataProvider` Composable
+
+For idiomatic Vue 3 / Nuxt 3 applications, `@katlux/toolkit` provides the `useDataProvider` bridge composable:
+
+```typescript
+import { CFlatClientDataProvider } from '@katlux/providers'
+import { useDataProvider } from '#toolkit/composables/useDataProvider'
+
+const provider = new CFlatClientDataProvider({ pageSize: 10 })
+provider.setData(users)
+
+// Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks):
+const {
+    pageData,        // Ref<T[]>
+    rowCount,        // Ref<number>
+    loading,         // Ref<boolean>
+    error,           // Ref<any>
+    currentPage,     // Ref<number>
+    pageSize,        // Ref<number>
+    filter,          // Ref<IDataFilter | null>
+    sortList,        // Ref<IDataSort[]>
+    selectedRows,    // Ref<any[]>
+    selectAll,       // Ref<boolean>
+    setCurrentPage,  // (page: number) => void
+    setPageSize,     // (size: number) => void
+    setFilter,       // (filter: IDataFilter | null) => void
+    setSortList,     // (sortList: IDataSort[]) => void
+    refresh,         // (hardRefresh?: boolean) => Promise<void>
+    loadPageData,    // (options?: { disableCache?: boolean }) => void
+} = useDataProvider(provider)
+```
+
+#### Why use `useDataProvider`?
+1. **Idiomatic Vue Reactivity**: Directly works with `watch()`, `computed()`, and template auto-unwrapping.
+2. **Lifecycle Safety**: Subscribes to the provider and automatically cleans up via `onScopeDispose()` when the component unmounts. This completely eliminates SSR memory leaks in Nuxt.
+3. **Component Compatibility**: Katlux components like `KDatatable` and `KCombobox` consume `useDataProvider` under the hood when given a provider instance via `:dataProvider="myProvider"`.
 
 ---
 

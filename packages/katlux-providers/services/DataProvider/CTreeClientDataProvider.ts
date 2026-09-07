@@ -1,6 +1,6 @@
-import { ref, computed, watch, type Ref, type ComputedRef } from 'vue'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
 import { filterData } from '../utils/filterLogic'
+import { CompatRef, makeCompatArray } from '../utils/compatRef'
 import type {
 	TDataRow,
 	ITreeNode,
@@ -17,38 +17,65 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 	paginateBy: TreePaginationMode = 'all'
 
 	// Tree state: set of currently expanded node IDs
-	expandedNodes: Ref<Set<string | number>> = ref(new Set())
+	expandedNodes: CompatRef<Set<string | number>>
 
 	// Internal: static tree structure (only rebuilds when allData changes)
-	private _staticNodes: ComputedRef<ITreeNodeStatic[]>
-	private _nodeMap: ComputedRef<Map<string | number, ITreeNodeStatic>>
-	private _sortedNodeIds: ComputedRef<(string | number)[]>
+	private _staticNodesCache: (ITreeNodeStatic[] & { value: ITreeNodeStatic[] }) | null = null
+	private _nodeMapCache: { value: Map<string | number, ITreeNodeStatic> } | null = null
+	private _sortedNodeIdsCache: ((string | number)[] & { value: (string | number)[] }) | null = null
+
+	private get _staticNodes() {
+		if (!this._staticNodesCache) {
+			this._staticNodesCache = makeCompatArray(this.buildStaticNodes())
+		}
+		return this._staticNodesCache
+	}
+
+	private get _nodeMap() {
+		if (!this._nodeMapCache) {
+			this._nodeMapCache = { value: new Map(this._staticNodes.map(n => [n.id, n])) }
+		}
+		return this._nodeMapCache
+	}
+
+	private get _sortedNodeIds() {
+		if (!this._sortedNodeIdsCache) {
+			this._sortedNodeIdsCache = makeCompatArray(this.computeSortedIds())
+		}
+		return this._sortedNodeIdsCache
+	}
+
+	private invalidateStaticCache() {
+		this._staticNodesCache = null
+		this._nodeMapCache = null
+		this._sortedNodeIdsCache = null
+	}
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
+		this.allData.setOnChange(() => {
+			this.invalidateStaticCache()
+			this.updatePageData()
+		})
+		this.expandedNodes = new CompatRef<Set<string | number>>(new Set(), () => {
+			this.updatePageData()
+		})
 		if (options?.parentKey) this.parentKey = options.parentKey
 		if (options?.idKey) this.idKey = options.idKey
 		if (options?.expandedByDefault) this.expandedByDefault = options.expandedByDefault
 		if (options?.paginateBy) this.paginateBy = options.paginateBy
 
-		// Static tree structure - only rebuilds when allData changes
-		this._staticNodes = computed(() => this.buildStaticNodes())
-		this._nodeMap = computed(() => new Map(this._staticNodes.value.map(n => [n.id, n])))
-		this._sortedNodeIds = computed(() => this.computeSortedIds())
-
 		// Initialize expansion state if data already present
-		if (this.expandedByDefault && this.allData.value.length > 0) {
-			const parentIds = this._staticNodes.value.filter(n => n.hasChildren).map(n => n.id)
+		if (this.expandedByDefault && this.allData.length > 0) {
+			const parentIds = this._staticNodes.filter(n => n.hasChildren).map(n => n.id)
 			this.expandedNodes.value = new Set(parentIds)
 		}
 
-		// Watch for changes that require pageData update
-		watch([this.expandedNodes, this._staticNodes], () => {
-			this.updatePageData()
-		}, { immediate: true })
+		this.updatePageData()
 	}
 
 	override setData(data: TDataRow[]) {
+		this.invalidateStaticCache()
 		this.allData.value = [...data]
 		if (this.expandedByDefault) {
 			const parentIds = this._staticNodes.value.filter(n => n.hasChildren).map(n => n.id)

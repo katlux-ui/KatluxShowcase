@@ -1,20 +1,20 @@
-import { ref, type Ref } from 'vue'
 import type { IDataResult, ITreeDataProviderOptions, ECacheStrategy } from '../types'
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import { getNuxtData, getAsyncData, clearNuxtDataKey } from '@katlux/providers/nuxtAppCompat'
+import { CompatRef } from '../utils/compatRef'
 
 
 export class CAPITreeClientDataProvider extends CTreeClientDataProvider implements AAPIDataProvider {
 
-	apiUrl: Ref<string> = ref("")
-	contextKey: Ref<string> = ref("")
-	initialLoad: Ref<boolean> = ref(true)
+	apiUrl: CompatRef<string> = new CompatRef<string>("")
+	contextKey: CompatRef<string> = new CompatRef<string>("")
+	initialLoad: CompatRef<boolean> = new CompatRef<boolean>(true)
 	requestProvider: RequestProvider = new RequestProvider()
-	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
-	cacheLifetime: Ref<number> = ref(0)
-	refreshOnMutation: Ref<boolean | undefined> = ref(undefined)
+	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
+	cacheLifetime: CompatRef<number> = new CompatRef<number>(0)
+	refreshOnMutation: CompatRef<boolean | undefined> = new CompatRef<boolean | undefined>(undefined)
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)

@@ -5,6 +5,7 @@ import {
 	type TDataRow,
 } from '@katlux/providers'
 import { ref, watch, computed, onMounted, unref, type PropType } from 'vue'
+import { useDataProvider } from '../../composables/useDataProvider'
 
 export type ComboboxItem = TDataRow
 
@@ -111,6 +112,7 @@ export const KComboboxDefaultProps = {
 }
 
 export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
+	const { pageData: dpPageData, loading: dpLoading } = useDataProvider(props.dataProvider)
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
 	const searchtext = ref('')
@@ -210,7 +212,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	)
 
 	const filteredOptions = computed(() => {
-		return unref(props.dataProvider?.pageData) || []
+		return dpPageData.value || []
 	})
 
 	function resolveSelectedFromValue() {
@@ -227,7 +229,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		}
 
 		const provider = props.dataProvider as any
-		const data = unref(provider?.allData) || unref(provider?.pageData) || []
+		const data = unref(provider?.allData) || dpPageData.value || []
 		if (data.length === 0) return // Wait for data to load
 
 		const values = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]
@@ -271,6 +273,6 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		toggleDropdown,
 		closeDropdown,
 		filteredOptions,
-		loading: computed(() => unref(props.dataProvider?.loading) ?? false),
+		loading: dpLoading,
 	}
 }

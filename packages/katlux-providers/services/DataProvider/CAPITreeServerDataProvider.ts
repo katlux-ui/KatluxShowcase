@@ -1,8 +1,8 @@
-import { ref, type Ref } from 'vue'
 import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, ECacheStrategy, TreePaginationMode } from '../types'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
+import { CompatRef } from '../utils/compatRef';
 
 
 /**
@@ -15,11 +15,11 @@ import { RequestProvider } from '../RequestProvider/RequestProvider';
  */
 export class CAPITreeServerDataProvider extends CTreeServerDataProvider implements AAPIDataProvider {
 
-	apiUrl: Ref<string> = ref("")
+	apiUrl: CompatRef<string> = new CompatRef<string>("")
 	requestProvider: RequestProvider = new RequestProvider()
-	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
-	cacheLifetime: Ref<number> = ref(0)
-	refreshOnMutation: Ref<boolean | undefined> = ref(true) // Default true for server
+	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
+	cacheLifetime: CompatRef<number> = new CompatRef<number>(0)
+	refreshOnMutation: CompatRef<boolean | undefined> = new CompatRef<boolean | undefined>(true) // Default true for server
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)

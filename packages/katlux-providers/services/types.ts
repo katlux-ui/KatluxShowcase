@@ -1,4 +1,9 @@
-import type { Ref } from 'vue'
+// ============================================================================
+// Standalone Provider & Subscriber Types (Zero Framework Dependencies)
+// ============================================================================
+
+export type TDataProviderListener<T = any> = (provider: T) => void
+export type TUnsubscribe = () => void
 
 // ============================================================================
 // Filter Operator Enum (source of truth - toolkit imports this from providers)

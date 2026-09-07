@@ -1,5 +1,5 @@
-import { ref, watch, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
+import { CompatRef } from '../utils/compatRef'
 import type {
 	IDataResult,
 	IDataFilter,
@@ -27,26 +27,28 @@ export class CTreeServerDataProvider extends ADataProvider {
 	paginateBy: TreePaginationMode = 'all'
 
 	// Tree state - toggled nodes (sent to server for visibility calculation)
-	expandedNodes: Ref<Set<string | number>> = ref(new Set())
+	expandedNodes: CompatRef<Set<string | number>>
 
 	// Server-side data handler
-	pageDataHandler: Ref<TTreePageDataHandler | null> = ref(null)
-	contextKey: Ref<string> = ref("")
-	initialLoad: Ref<boolean> = ref(true)
+	pageDataHandler: CompatRef<TTreePageDataHandler | null>
+	contextKey: CompatRef<string>
+	initialLoad: CompatRef<boolean>
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
-		if (options?.parentKey) this.parentKey = options.parentKey
-		if (options?.idKey) this.idKey = options.idKey
-		if (options?.expandedByDefault) this.expandedByDefault = options.expandedByDefault
-		if (options?.paginateBy) this.paginateBy = options.paginateBy
-
-		// Watch for changes that require server refetch
-		watch([this.expandedNodes, this.currentPage, this.pageSize], () => {
+		this.expandedNodes = new CompatRef<Set<string | number>>(new Set(), () => {
 			if (this.pageDataHandler.value && !this.initialLoad.value) {
 				this.loadPageData()
 			}
 		})
+		this.pageDataHandler = new CompatRef<TTreePageDataHandler | null>(null)
+		this.contextKey = new CompatRef<string>("")
+		this.initialLoad = new CompatRef<boolean>(true)
+
+		if (options?.parentKey) this.parentKey = options.parentKey
+		if (options?.idKey) this.idKey = options.idKey
+		if (options?.expandedByDefault) this.expandedByDefault = options.expandedByDefault
+		if (options?.paginateBy) this.paginateBy = options.paginateBy
 	}
 
 	setContextKey(key: string) {

@@ -1,33 +1,51 @@
-import { ref, type Ref, watch } from 'vue'
-import type { TDataRow, IDataFilter, IDataSort, IDataResult, IKDatatableAction, IDataProviderOptions } from '../types'
+import type { TDataRow, IDataFilter, IDataSort, IDataProviderOptions, TDataProviderListener, TUnsubscribe } from '../types'
+import { CompatRef, CompatArray } from '../utils/compatRef'
 import { useDebounce } from '../utils/debounce'
 import { getNuxtApp, getRoute, getRouter } from '@katlux/providers/nuxtAppCompat'
 
 // DataProvider abstract class
 export abstract class ADataProvider {
 	idKey: string = 'id'
-	filter: Ref<IDataFilter | null> = ref(null)
-	sortList: Ref<IDataSort[]> = ref([])
-	currentPage: Ref<number> = ref(1)
-	pageSize: Ref<number> = ref(10)
-	pageData: Ref<TDataRow[]> = ref([])
-	rowCount: Ref<number> = ref(0)
-	loading: Ref<Boolean> = ref(false)
-	error: Ref<any> = ref(null)
-	SSR: Ref<Boolean> = ref(false)
-	deduplicate: Ref<Boolean> = ref(true)
+	filter: CompatRef<IDataFilter | null>
+	sortList: CompatRef<IDataSort[]>
+	currentPage: CompatRef<number>
+	pageSize: CompatRef<number>
+	pageData: CompatArray<TDataRow>
+	rowCount: CompatRef<number>
+	loading: CompatRef<boolean>
+	error: CompatRef<any>
+	SSR: CompatRef<boolean>
+	deduplicate: CompatRef<boolean>
 	nuxtApp: any = null
-	urlPageParam: Ref<string> = ref('')
-	selectedRows: Ref<any[]> = ref([])
-	selectAll: Ref<boolean> = ref(false)
+	urlPageParam: CompatRef<string>
+	selectedRows: CompatRef<any[]>
+	selectAll: CompatRef<boolean>
+
+	private _listeners: Set<TDataProviderListener<this>> = new Set()
 
 	constructor(options?: IDataProviderOptions) {
+		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
 		if (options?.idKey) {
 			this.idKey = options.idKey
 		}
+
+		this.filter = new CompatRef<IDataFilter | null>(options?.filter || null)
+		this.sortList = new CompatRef<IDataSort[]>(options?.sortList || [])
+		this.currentPage = new CompatRef<number>(options?.currentPage || 1)
+		this.pageSize = new CompatRef<number>(options?.pageSize || 10)
+		this.pageData = new CompatArray<TDataRow>([], () => this.notify())
+		this.rowCount = new CompatRef<number>(0, () => this.notify())
+		this.loading = new CompatRef<boolean>(false, () => this.notify())
+		this.error = new CompatRef<any>(null, () => this.notify())
+		this.SSR = new CompatRef<boolean>(options?.SSR || false)
+		this.deduplicate = new CompatRef<boolean>(options?.deduplicate !== undefined ? options.deduplicate : true)
+		this.urlPageParam = new CompatRef<string>(options?.urlPageParam || '')
+		this.selectedRows = new CompatRef<any[]>([], () => this.notify())
+		this.selectAll = new CompatRef<boolean>(false, () => this.notify())
+
 		if (options?.nuxtApp) {
 			this.nuxtApp = options.nuxtApp
-		} else if (import.meta.client) {
+		} else if (typeof window !== 'undefined') {
 			try {
 				this.nuxtApp = getNuxtApp()
 			} catch {
@@ -35,52 +53,30 @@ export abstract class ADataProvider {
 			}
 		}
 
-		if (options?.filter) {
-			this.filter.value = options.filter
-		}
-		if (options?.sortList) {
-			this.sortList.value = options.sortList
-		}
-		if (options?.pageSize) {
-			this.pageSize.value = options.pageSize
-		}
-		if (options?.currentPage) {
-			this.currentPage.value = options.currentPage
-		}
-		if (options?.SSR) {
-			this.SSR.value = options.SSR
-		}
-		if (options?.deduplicate !== undefined) {
-			this.deduplicate.value = options.deduplicate
-		}
-
 		// URL-based pagination: read initial page from URL
-		if (options?.urlPageParam) {
-			this.urlPageParam.value = options.urlPageParam
-			if (import.meta.client) {
-				try {
-					const route = getRoute()
-					if (route) {
-						const pageFromUrl = route.query[options.urlPageParam!]
-						if (pageFromUrl) {
-							const parsedPage = parseInt(pageFromUrl as string, 10)
-							if (!isNaN(parsedPage) && parsedPage > 0) {
-								this.currentPage.value = parsedPage
-							}
+		if (options?.urlPageParam && typeof window !== 'undefined') {
+			try {
+				const route = getRoute()
+				if (route) {
+					const pageFromUrl = route.query[options.urlPageParam]
+					if (pageFromUrl) {
+						const parsedPage = parseInt(pageFromUrl as string, 10)
+						if (!isNaN(parsedPage) && parsedPage > 0) {
+							this.currentPage.value = parsedPage
 						}
 					}
-				} catch (e) {
-					// Route not available
 				}
+			} catch {
+				// Route not available
 			}
 		}
 
-		// Watch for changes in currentPage and pageSize to automatically reload data
-		watch(this.currentPage, (newPage) => {
+		// Setup event-based reactivity triggers without Vue watch
+		this.currentPage.setOnChange((newPage) => {
 			this.loadPageData()
 
 			// URL-based pagination: update URL when page changes (client-side only)
-			if (import.meta.client && this.urlPageParam.value) {
+			if (typeof window !== 'undefined' && this.urlPageParam.value) {
 				try {
 					const router = getRouter()
 					if (router) {
@@ -92,26 +88,74 @@ export abstract class ADataProvider {
 						}
 						router.replace({ query: currentQuery })
 					}
-				} catch (e) {
+				} catch {
 					// Router not available
 				}
 			}
+			this.notify()
 		})
 
-		watch(this.pageSize, () => {
+		this.pageSize.setOnChange(() => {
 			this.currentPage.value = 1
 			this.loadPageData()
+			this.notify()
 		})
 
-		watch(this.filter, useDebounce(() => {
+		const debouncedFilterLoad = useDebounce(() => {
 			this.currentPage.value = 1
 			this.loadPageData()
-		}, 300))
-		watch(this.sortList, () => {
+			this.notify()
+		}, 300)
+		this.filter.setOnChange(() => debouncedFilterLoad())
+
+		this.sortList.setOnChange(() => {
 			this.currentPage.value = 1
 			this.loadPageData()
+			this.notify()
+		})
+
+		// Auto-bind public methods so destructuring never loses 'this'
+		this.setFilter = this.setFilter.bind(this)
+		this.setSortList = this.setSortList.bind(this)
+		this.setCurrentPage = this.setCurrentPage.bind(this)
+		this.setPageSize = this.setPageSize.bind(this)
+		this.loadPageData = this.loadPageData.bind(this)
+		this.refresh = this.refresh.bind(this)
+		this.subscribe = this.subscribe.bind(this)
+		this.notify = this.notify.bind(this)
+		this.getState = this.getState.bind(this)
+	}
+
+	subscribe(listener: TDataProviderListener<this>): TUnsubscribe {
+		this._listeners.add(listener)
+		return () => this._listeners.delete(listener)
+	}
+
+	notify(): void {
+		this._listeners.forEach((listener) => {
+			try {
+				listener(this)
+			} catch (e) {
+				console.error('[Katlux Providers] Listener error:', e)
+			}
 		})
 	}
+
+	getState() {
+		return {
+			pageData: [...this.pageData],
+			rowCount: this.rowCount.value,
+			currentPage: this.currentPage.value,
+			pageSize: this.pageSize.value,
+			loading: this.loading.value,
+			error: this.error.value,
+			filter: this.filter.value,
+			sortList: [...this.sortList.value],
+			selectedRows: [...this.selectedRows.value],
+			selectAll: this.selectAll.value
+		}
+	}
+
 	setFilter(filter: IDataFilter | null) {
 		this.filter.value = filter
 	}
@@ -124,8 +168,8 @@ export abstract class ADataProvider {
 	setPageSize(pageSize: number) {
 		this.pageSize.value = pageSize
 	}
-	abstract loadPageData(): void
+	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>
 	async refresh(hardRefresh: boolean = false): Promise<void> {
-		this.loadPageData();
+		await this.loadPageData({ disableCache: hardRefresh });
 	}
 }

@@ -1,17 +1,19 @@
-import { ref, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
 import { getNuxtData, getAsyncData } from '@katlux/providers/nuxtAppCompat'
+import { CompatRef } from '../utils/compatRef'
 
 export class CFlatServerDataProvider extends ADataProvider {
-	pageDataHandler: Ref<TPageDataHandler> = ref((_currentPage: number, _pageSize: number, _filter: IDataFilter, _sortList: IDataSort[]): IDataResult | Promise<IDataResult> => {
-		return {
-			rows: [],
-			rowCount: 0
+	pageDataHandler: CompatRef<TPageDataHandler> = new CompatRef<TPageDataHandler>(
+		(_currentPage: number, _pageSize: number, _filter: IDataFilter, _sortList: IDataSort[]): IDataResult | Promise<IDataResult> => {
+			return {
+				rows: [],
+				rowCount: 0
+			}
 		}
-	})
-	contextKey: Ref<string> = ref("")
-	initialLoad: Ref<boolean> = ref(true)
+	)
+	contextKey: CompatRef<string> = new CompatRef<string>("")
+	initialLoad: CompatRef<boolean> = new CompatRef<boolean>(true)
 
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
@@ -30,7 +32,7 @@ export class CFlatServerDataProvider extends ADataProvider {
 	}
 
 	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
-		if (!this.pageDataHandler.value || (!this.SSR.value && import.meta.server)) return
+		if (!this.pageDataHandler.value || (!this.SSR.value && typeof window === 'undefined' && (import.meta as any)?.server)) return
 
 		// Abort previous in-flight request
 		if (this.abortController) {
@@ -66,8 +68,8 @@ export class CFlatServerDataProvider extends ADataProvider {
 			// Check existing data from SSR payload first (if SSR enabled)
 			if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
 				const { data } = getNuxtData(key, this.nuxtApp)
-				if (data.value) {
-					const result = data.value as IDataResult
+				if (data && (data.value || data)) {
+					const result = (data.value || data) as IDataResult
 					if (requestId !== this.latestRequestId) return
 					this.pageData.value = result.rows || []
 					this.rowCount.value = result.rowCount ?? 0
@@ -77,10 +79,10 @@ export class CFlatServerDataProvider extends ADataProvider {
 			}
 
 			// SSR hydration fetch
-			if (this.SSR.value && this.contextKey.value && !options?.disableCache && (import.meta.server || this.initialLoad.value)) {
+			if (this.SSR.value && this.contextKey.value && !options?.disableCache && ((import.meta as any)?.server || this.initialLoad.value)) {
 				const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
-				if (data.value) {
-					const result = data.value as IDataResult
+				if (data && (data.value || data)) {
+					const result = (data.value || data) as IDataResult
 					if (requestId !== this.latestRequestId) return
 					this.pageData.value = result.rows || []
 					this.rowCount.value = result.rowCount ?? 0
@@ -109,6 +111,7 @@ export class CFlatServerDataProvider extends ADataProvider {
 		} finally {
 			if (requestId === this.latestRequestId) {
 				this.loading.value = false
+				this.notify()
 			}
 		}
 	}

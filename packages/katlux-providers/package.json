@@ -44,9 +44,6 @@
 		"h3": "^1.15.0",
 		"ofetch": "^1.4.0"
 	},
-	"peerDependencies": {
-		"vue": ">=3.3.0"
-	},
 	"files": [
 		"dist"
 	]
