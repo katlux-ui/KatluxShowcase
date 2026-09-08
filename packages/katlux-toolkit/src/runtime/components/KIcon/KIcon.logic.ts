@@ -1,7 +1,8 @@
 import { computed, ref, watch, shallowRef } from 'vue'
 
 export interface KIconProps {
-	iconname: string
+	iconname?: string
+	name?: string
 	width?: number | string
 	height?: number | string
 	rotate?: number | string
@@ -10,7 +11,11 @@ export interface KIconProps {
 export const KIconDefaultProps = {
 	iconname: {
 		type: String,
-		required: true,
+		default: '',
+	},
+	name: {
+		type: String,
+		default: undefined,
 	},
 	width: {
 		type: [Number, String],
@@ -98,11 +103,12 @@ export function useKIconLogic(props: KIconProps) {
 	const widthPx = computed(() => formatIconSize(props.width))
 	const heightPx = computed(() => formatIconSize(props.height) || '12px')
 
+	const activeIconName = computed(() => props.iconname || props.name || '')
 	const asyncLoadedSvg = shallowRef<string | null>(null)
 
 	// Watch for async icon loader triggers if not immediately cached
 	watch(
-		() => props.iconname,
+		() => activeIconName.value,
 		(name) => {
 			if (!name || name.startsWith('<svg') || _svgCache.has(name)) {
 				asyncLoadedSvg.value = null
@@ -113,7 +119,7 @@ export function useKIconLogic(props: KIconProps) {
 				loader()
 					.then((raw) => {
 						_svgCache.set(name, raw)
-						if (props.iconname === name) {
+						if (activeIconName.value === name) {
 							asyncLoadedSvg.value = raw
 						}
 					})
@@ -129,7 +135,7 @@ export function useKIconLogic(props: KIconProps) {
 	)
 
 	const iconComponent = computed(() => {
-		const name = props.iconname
+		const name = activeIconName.value
 		if (!name) return null
 		// Inline raw SVG support
 		if (name.startsWith('<svg')) return name

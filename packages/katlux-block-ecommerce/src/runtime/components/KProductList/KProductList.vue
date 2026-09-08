@@ -3,7 +3,7 @@
 	<!-- If there's a custom template provided via default slot -->
 	<template v-if="$slots.default">
 		<div class="list-container">
-			<slot v-for="(item, index) in props.dataProvider.pageData.value" :item="item" :index="index"></slot>
+			<slot v-for="(item, index) in pageRows" :item="item" :index="index"></slot>
 		</div>
 	</template>
 
@@ -11,7 +11,7 @@
 	<template v-else>
 		<div class="list-container">
 			<KProductListItem
-				v-for="(item, index) in props.dataProvider.pageData.value" 
+				v-for="(item, index) in pageRows" 
 				:key="item.id || index"
 				:item="item"
 				:row-actions="rowActions"
@@ -51,7 +51,7 @@ const props = withDefaults(defineProps<{
 	locale: undefined
 })
 
-const { isGrid, gridStyles, listStyles } = useKProductListLogic(props as any)
+const { isGrid, gridStyles, listStyles, pageRows, loading } = useKProductListLogic(props as any)
 
 const containerVars = computed(() => ({
 	'--k-product-grid-cols': String(props.gridColumns),

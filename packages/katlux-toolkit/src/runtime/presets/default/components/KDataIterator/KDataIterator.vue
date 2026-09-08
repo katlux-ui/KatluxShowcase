@@ -1,10 +1,11 @@
 <template lang="pug">
-.k-data-iterator
+.k-data-iterator(role="region" :aria-label="t('Data Iterator')")
 	KLoader(:loading="isLoading" overlay)
 	KGrid(v-if="hasData" direction="column" gap="10px" align="stretch")
 		KGrid(direction="column" gap="10px" align="stretch")
-			.k-data-iterator-item(v-for="row in props.dataProvider.pageData.value" :key="row.id")
-				slot(name="row" :row="row" :rowActions="props.rowActions")
+			.k-data-iterator-item(v-for="(row, index) in pageRows" :key="getRowKey(row, index)")
+				slot(name="row" :row="row" :index="index" :rowActions="props.rowActions")
+					slot(:row="row" :index="index" :rowActions="props.rowActions")
 		
 		.footer
 			KBulkActions(
@@ -14,22 +15,23 @@
 				:selectAll="selectAll"
 			)
 			KPagination(:dataProvider="props.dataProvider")
-	span(v-if="showNoRecord") No record
+	span.no-record(v-if="showNoRecord") {{ t('No record') }}
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
-import KBulkActions from '../KBulkActions/KBulkActions.vue'
-import KPagination from '../KPagination/KPagination.vue'
-import KLoader from '../../../../components/KLoader/KLoader.global.vue'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
+import { useDataProvider } from '#toolkit/composables/useDataProvider'
+
+const { t } = useKatluxI18n()
 
 const props = defineProps<{
 	dataProvider: ADataProvider
-	visibleFields: Array<string> | null
-	rowActions: Array<IKDatatableAction>
-	bulkActions: Array<IKDatatableAction>
+	visibleFields?: Array<string> | null
+	rowActions?: Array<IKDatatableAction>
+	bulkActions?: Array<IKDatatableAction>
 	selectedRows: any[]
 	selectAll: boolean
 	loading?: boolean
@@ -54,13 +56,37 @@ const selectAll = computed({
 	set: (val) => emit('update:selectAll', val)
 })
 
-const isLoading = computed(() => props.loading || props.dataProvider.loading?.value || (props.dataProvider as any).initialLoad?.value || false)
-const hasData = computed(() => (props.dataProvider.pageData.value?.length || 0) > 0)
+const { pageData, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+const pageRows = computed(() => pageData.value || [])
+
+const isLoading = computed(() => props.loading || dpLoading.value || dpInitialLoad.value || false)
+const hasData = computed(() => pageRows.value.length > 0)
 const showNoRecord = computed(() => !isLoading.value && !hasData.value)
+
+const getRowKey = (row: any, index: number): string | number => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	if (row && row[idKey] !== undefined && row[idKey] !== null) {
+		return row[idKey]
+	}
+	if (row && row.id !== undefined && row.id !== null) {
+		return row.id
+	}
+	if (row && row._id !== undefined && row._id !== null) {
+		return row._id
+	}
+	return index
+}
 </script>
 
 <style lang="scss" scoped>
 .k-data-iterator {
 	position: relative;
+	width: 100%;
+	.no-record {
+		display: block;
+		padding: 1rem;
+		text-align: center;
+		color: var(--font-color-secondary, #6b7280);
+	}
 }
 </style>
