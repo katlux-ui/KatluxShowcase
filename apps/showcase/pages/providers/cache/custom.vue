@@ -28,7 +28,7 @@ KTabs
 
 						export class CMyCustomCache extends ACacheProvider {
 						    private static instance: CMyCustomCache | null = null
-						    private storage = new Map<string, ICacheEntry<any>>()
+						    private storage = new Map&lt;string, ICacheEntry&lt;any&gt;&gt;()
 
 						    public static getInstance(): CMyCustomCache {
 						        if (!this.instance) {
@@ -37,11 +37,11 @@ KTabs
 						        return this.instance
 						    }
 
-						    async getKeyList(nuxtApp?: any): Promise<string[]> {
+						    async getKeyList(nuxtApp?: any): Promise&lt;string[]&gt; {
 						        return Array.from(this.storage.keys())
 						    }
 
-						    async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+						    async get&lt;T&gt;(key: string, nuxtApp?: any): Promise&lt;T | null&gt; {
 						        const entry = this.storage.get(key)
 						        if (!entry) return null
 						        if (Date.now() > entry.timestamp + entry.lifetime) {
@@ -51,28 +51,28 @@ KTabs
 						        return entry.data as T
 						    }
 
-						    async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+						    async set&lt;T&gt;(key: string, data: T, lifetime: number, nuxtApp?: any): Promise&lt;void&gt; {
 						        this.storage.set(key, { data, timestamp: Date.now(), lifetime })
 						    }
 
-						    async remove(key: string, nuxtApp?: any): Promise<void> {
+						    async remove(key: string, nuxtApp?: any): Promise&lt;void&gt; {
 						        this.storage.delete(key)
 						    }
 
-						    async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+						    async removeByPrefix(prefix: string, nuxtApp?: any): Promise&lt;void&gt; {
 						        for (const key of this.storage.keys()) {
 						            if (key.startsWith(prefix)) this.storage.delete(key)
 						        }
 						    }
 
-						    async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+						    async getRemainingTime(key: string, nuxtApp?: any): Promise&lt;number | null&gt; {
 						        const entry = this.storage.get(key)
 						        if (!entry) return null
 						        const remaining = (entry.timestamp + entry.lifetime) - Date.now()
 						        return remaining > 0 ? remaining : null
 						    }
 
-						    async cleanupExpired(): Promise<void> {
+						    async cleanupExpired(): Promise&lt;void&gt; {
 						        const now = Date.now()
 						        for (const [key, entry] of this.storage.entries()) {
 						            if (now > entry.timestamp + entry.lifetime) {
