@@ -3,7 +3,7 @@
 	.item-image(v-if="item.image")
 		img(:src="item.image" :alt="item.title")
 	.item-image-placeholder(v-else)
-		KIcon(name="tabler:photo" class="placeholder-icon")
+		KIcon(iconname="tabler:photo" class="placeholder-icon")
 	.item-details
 		h3.item-title {{ item.title }}
 		p.item-description(v-if="item.description") {{ item.description }}
@@ -16,7 +16,7 @@
 			@click="action.action(item)"
 		) 
 			template(v-if="action.icon" #icon)
-				KIcon(:name="action.icon")
+				KIcon(:iconname="action.icon")
 			| {{ action.label }}
 </template>
 

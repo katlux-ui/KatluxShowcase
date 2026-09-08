@@ -49,7 +49,7 @@ KTabs
 
 				template(#code)
 					CodeBlock
-						pre.
+						pre(v-pre).
 							  // 1. Setup Data Provider
 							  const productDP = new CFlatClientDataProvider({ pageSize: 5, currentPage: 1 })
 							  productDP.setData(productsData)

@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ADataProvider } from '@katlux/providers'
+import { useDataProvider } from '../../composables/useDataProvider'
 
 export interface KPaginationProps {
 	dataProvider: ADataProvider
@@ -10,17 +11,29 @@ export const KPaginationDefaultProps = {}
 
 export function useKPaginationLogic(props: KPaginationProps) {
 	const dp = props.dataProvider
-	const route = useRoute()
+	const { rowCount: dpRowCount, pageSize: dpPageSize, currentPage: dpCurrentPage } = useDataProvider(props.dataProvider)
+
+	const rowCount = computed(() => dpRowCount.value ?? dp?.rowCount?.value ?? 0)
+	const pageSize = computed(() => dpPageSize.value ?? dp?.pageSize?.value ?? 10)
+	const currentPage = computed(() => dpCurrentPage.value ?? dp?.currentPage?.value ?? 1)
+
+	let route: any
+	try {
+		route = useRoute()
+	} catch {
+		// outside vue-router context
+	}
 
 	const totalPages = computed(() =>
-		Math.ceil(dp.rowCount.value / dp.pageSize.value)
+		Math.ceil(rowCount.value / (pageSize.value || 10))
 	)
 	const maxVisiblePages = 10
 
 	const getPageHref = (page: number): string | undefined => {
-		if (!dp.urlPageParam.value) return undefined
+		const param = (dp as any)?.urlPageParam?.value ?? (dp as any)?.urlPageParam
+		if (!param || !route?.path) return undefined
 
-		const query = { ...route.query, [dp.urlPageParam.value]: page.toString() }
+		const query = { ...(route.query || {}), [param]: page.toString() }
 		const queryString = Object.entries(query)
 			.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value as string)}`)
 			.join('&')
@@ -32,7 +45,7 @@ export function useKPaginationLogic(props: KPaginationProps) {
 			return Array.from({ length: totalPages.value }, (_, i) => i + 1)
 		}
 
-		const current = dp.currentPage.value
+		const current = currentPage.value
 		const total = totalPages.value
 		const half = Math.floor(maxVisiblePages / 2)
 
@@ -46,39 +59,44 @@ export function useKPaginationLogic(props: KPaginationProps) {
 		return Array.from({ length: end - start + 1 }, (_, i) => start + i)
 	})
 
-	const showPrevButton = computed(() => dp.currentPage.value > 1)
+	const showPrevButton = computed(() => currentPage.value > 1)
 	const showNextButton = computed(
-		() => dp.currentPage.value < totalPages.value
+		() => currentPage.value < totalPages.value
 	)
-	const showFirstEllipsis = computed(() => visiblePages.value[0] > 2)
+	const showFirstEllipsis = computed(() => (visiblePages.value[0] || 0) > 2)
 	const showLastEllipsis = computed(
 		() =>
-			visiblePages.value[visiblePages.value.length - 1] <
+			(visiblePages.value[visiblePages.value.length - 1] || 0) <
 			totalPages.value - 1
 	)
 
 	const pageClicked = (item: number) => {
-		dp.currentPage.value = item
+		if (typeof dp?.setCurrentPage === 'function') {
+			dp.setCurrentPage(item)
+		} else if (dp?.currentPage) {
+			dp.currentPage.value = item
+		}
+		dpCurrentPage.value = item
 	}
 
 	const goToPrev = () => {
-		if (dp.currentPage.value > 1) {
-			dp.currentPage.value = dp.currentPage.value - 1
+		if (currentPage.value > 1) {
+			pageClicked(currentPage.value - 1)
 		}
 	}
 
 	const goToNext = () => {
-		if (dp.currentPage.value < totalPages.value) {
-			dp.currentPage.value = dp.currentPage.value + 1
+		if (currentPage.value < totalPages.value) {
+			pageClicked(currentPage.value + 1)
 		}
 	}
 
 	const goToFirst = () => {
-		dp.currentPage.value = 1
+		pageClicked(1)
 	}
 
 	const goToLast = () => {
-		dp.currentPage.value = totalPages.value
+		pageClicked(totalPages.value)
 	}
 
 	return {

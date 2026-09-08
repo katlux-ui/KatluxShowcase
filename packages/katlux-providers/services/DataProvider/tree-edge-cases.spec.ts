@@ -135,5 +135,21 @@ describe('Tree Providers — Edge Cases & Lifecycle (Issues 9 & 10)', () => {
 			expect(provider.visibleRows.length).toBe(2)
 			expect(provider.rowCount.value).toBe(2)
 		})
+		it('resets initialLoad to false after setData and loadPageData', async () => {
+			const provider = new CTreeClientDataProvider()
+			expect(provider.initialLoad.value).toBe(true)
+
+			provider.setData([
+				{ id: 1, parentId: null, name: 'Root' },
+				{ id: 2, parentId: 1, name: 'Child' }
+			])
+
+			expect(provider.initialLoad.value).toBe(false)
+			expect(provider.loading.value).toBe(false)
+
+			await provider.loadPageData()
+			expect(provider.initialLoad.value).toBe(false)
+			expect(provider.loading.value).toBe(false)
+		})
 	})
 })
