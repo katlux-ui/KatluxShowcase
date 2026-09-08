@@ -20,8 +20,30 @@ describe('useKDatatableLogic Unit Tests', () => {
 
 		// Toggle selectAll
 		selectAll.value = true
-		// Trigger watcher execution manually for isolated composable test
-		selectedRows.value = [...pageData.value]
+		await new Promise(r => setTimeout(r, 10))
 		expect(selectedRows.value.length).toBe(2)
+
+		// Page change: new page items are not selected, selectAll must update to false
+		pageData.value = [{ id: 3, name: 'Row 3' }, { id: 4, name: 'Row 4' }]
+		await new Promise(r => setTimeout(r, 10))
+		expect(selectAll.value).toBe(false)
+		// Selected rows from previous page are preserved
+		expect(selectedRows.value.map(r => r.id)).toEqual([1, 2])
+	})
+
+	it('getRowKey extracts id, custom idKey, or fallback index', () => {
+		const mockProvider = {
+			pageData: ref([]),
+			selectedRows: ref([]),
+			selectAll: ref(false),
+			idKey: 'customKey'
+		} as any
+
+		const { getRowKey } = useKDatatableLogic({ dataProvider: mockProvider })
+
+		expect(getRowKey({ customKey: 'ABC' }, 0)).toBe('ABC')
+		expect(getRowKey({ id: 99 }, 1)).toBe(99)
+		expect(getRowKey({ _id: 'mongo123' }, 2)).toBe('mongo123')
+		expect(getRowKey({}, 3)).toBe(3)
 	})
 })

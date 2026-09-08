@@ -75,6 +75,7 @@ const DOCS_MAP: Record<string, string> = {
   CFlatClientDataProvider: '/providers/data/flat-client-side',
   ADataProvider: '/providers/classes/ADataProvider',
   ACacheProvider: '/providers/classes/ACacheProvider',
+  CacheProviderFactory: '/providers/cache/custom',
   RequestProvider: '/providers/request/request-provider',
 
   // Interfaces & Types

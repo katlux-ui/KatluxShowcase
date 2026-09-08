@@ -12,7 +12,7 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CMemoryCache } from '@katlux/providers/cache'
+						import { CMemoryCache } from '@katlux/providers'
 
 						const memoryCache = CMemoryCache.getInstance()
 

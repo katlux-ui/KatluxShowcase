@@ -53,7 +53,7 @@ export class PresetResolver {
 				this.activePreset = appConfig.katluxToolkit.activePreset as any
 			}
 
-			const publicConfig = runtimeConfig.public as any
+			const publicConfig = (runtimeConfig as any)?.public
 			if (publicConfig?.katluxToolkit?.presetsDir) {
 				this.presetsDir = publicConfig.katluxToolkit.presetsDir as string
 			}
@@ -145,6 +145,6 @@ export class PresetResolver {
  * Factory function to get the PresetResolver instance
  */
 export function usePresetResolver(): PresetResolver {
-	const nuxtApp = useNuxtApp()
+	const nuxtApp = useNuxtApp() as any
 	return nuxtApp.$presetResolver as PresetResolver
 }

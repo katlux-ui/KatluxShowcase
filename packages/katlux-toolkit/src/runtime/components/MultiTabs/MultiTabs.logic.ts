@@ -24,9 +24,9 @@ export const MultiTabsDefaultProps = {
 export function useMultiTabsLogic(props: any, emit: any) {
   const internalGroups = ref<MultiTabsGroup[]>([{ id: 'default', tabs: [] }])
 
-  const groups = computed({
+  const groups = computed<MultiTabsGroup[]>({
     get: () => props.modelValue || internalGroups.value,
-    set: (val) => {
+    set: (val: MultiTabsGroup[]) => {
       emit('update:modelValue', val)
       if (props.modelValue === undefined) {
         internalGroups.value = val
@@ -35,36 +35,51 @@ export function useMultiTabsLogic(props: any, emit: any) {
   })
 
   const addTab = (tab: MultiTabsTab, groupId?: string) => {
-    const gs = [...groups.value]
-    const targetGroupId = groupId || gs[0]?.id
-    const group = gs.find(g => g.id === targetGroupId)
-    
-    if (group) {
-      group.tabs.forEach(t => t.isOpen = false)
-      
+    const targetGroupId = groupId || groups.value[0]?.id
+
+    const newGroups = groups.value.map(group => {
+      if (group.id !== targetGroupId) return group
+
       const existingTabIndex = group.tabs.findIndex(t => t.id === tab.id)
+      let newTabs: MultiTabsTab[]
+
       if (existingTabIndex >= 0) {
-        group.tabs[existingTabIndex].isOpen = true
+        newTabs = group.tabs.map((t, idx) => ({
+          ...t,
+          isOpen: idx === existingTabIndex
+        }))
       } else {
-        group.tabs.push({ ...tab, isOpen: true })
+        newTabs = [
+          ...group.tabs.map(t => ({ ...t, isOpen: false })),
+          { ...tab, isOpen: true }
+        ]
       }
-      
-      groups.value = gs
-    }
+
+      return {
+        ...group,
+        tabs: newTabs
+      }
+    })
+
+    groups.value = newGroups
   }
 
   const splitScreen = (initialTab?: MultiTabsTab) => {
-    const gs = [...groups.value]
     const newId = `group-${Date.now()}`
     const tabs = initialTab ? [{ ...initialTab, isOpen: true }] : []
-    gs.push({ id: newId, tabs })
-    groups.value = gs
+    const newGroups = [
+      ...groups.value.map(g => ({ ...g, tabs: [...g.tabs] })),
+      { id: newId, tabs }
+    ]
+    groups.value = newGroups
     return newId
   }
 
   const closeSplit = (groupId: string) => {
-    const gs = groups.value.filter(g => g.id !== groupId)
-    groups.value = gs.length > 0 ? gs : [{ id: 'default', tabs: [] }]
+    const filtered = groups.value
+      .filter(g => g.id !== groupId)
+      .map(g => ({ ...g, tabs: [...g.tabs] }))
+    groups.value = filtered.length > 0 ? filtered : [{ id: 'default', tabs: [] }]
   }
 
   return {

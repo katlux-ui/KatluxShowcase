@@ -1,18 +1,21 @@
-import { ref, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
-import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '@katlux/providers/nuxtAppCompat'
+import { getSSRData, fetchWithSSR } from '../hydration'
+import { CompatRef } from '../utils/compatRef'
 
 export class CFlatServerDataProvider extends ADataProvider {
+	pageDataHandler: CompatRef<TPageDataHandler> = new CompatRef<TPageDataHandler>(
+		(_currentPage: number, _pageSize: number, _filter: IDataFilter, _sortList: IDataSort[]): IDataResult | Promise<IDataResult> => {
+			return {
+				rows: [],
+				rowCount: 0
+			}
+		}
+	)
+	contextKey: CompatRef<string> = new CompatRef<string>("")
 
-	pageDataHandler: Ref<TPageDataHandler> = ref((currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[]): IDataResult | Promise<IDataResult> => {
-		return {
-			rows: [],
-			rowCount: 0
-		};
-	})
-	contextKey: Ref<string> = ref("")
-	initialLoad: Ref<boolean> = ref(true)
+	private latestRequestId = 0
+	private abortController: AbortController | null = null
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
@@ -27,12 +30,21 @@ export class CFlatServerDataProvider extends ADataProvider {
 		await this.loadPageData()
 	}
 
-	async loadPageData(options?: { disableCache?: boolean }): Promise<void> {
+	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
+		if (!this.pageDataHandler.value || (!this.SSR.value && typeof window === 'undefined' && (import.meta as any)?.server)) return
 
+		// Abort previous in-flight request
+		if (this.abortController) {
+			this.abortController.abort()
+		}
+		this.abortController = new AbortController()
+		const currentSignal = this.abortController.signal
+		const requestId = ++this.latestRequestId
 
-		if (!this.pageDataHandler.value || (!this.SSR.value && import.meta.server)) return;
+		this.loading.value = true
+		this.error.value = null
 
-		// Stable key generation for Nuxt hydration
+		// Stable key generation for SSR hydration
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
 		const key = [
 			this.contextKey.value,
@@ -42,68 +54,67 @@ export class CFlatServerDataProvider extends ADataProvider {
 			stableStringify(this.sortList.value)
 		].join('-')
 
-		const fetcher = async () => await this.pageDataHandler.value(this.currentPage.value, this.pageSize.value, this.filter.value as IDataFilter, this.sortList.value as IDataSort[], options)
+		const fetchOptions = { ...options, signal: options?.signal || currentSignal }
+		const fetcher = async () => await this.pageDataHandler.value(
+			this.currentPage.value,
+			this.pageSize.value,
+			this.filter.value as IDataFilter,
+			this.sortList.value as IDataSort[],
+			fetchOptions
+		)
 
+		try {
+			// Check existing data from SSR payload first (if SSR enabled)
+			if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
+				const result = getSSRData<IDataResult>(key, this.context)
+				if (result && result.rows && result.rows.length > 0) {
+					if (requestId !== this.latestRequestId) return
+					this.pageData.value = result.rows || []
+					this.rowCount.value = result.rowCount ?? 0
+					this.initialLoad.value = false
+					return
+				}
+			}
 
-		// Check for existing data from SSR payload first (Only if SSR is enabled)
-		// Skip if disableCache is true
-		if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
-			const { data } = getNuxtData(key, this.nuxtApp)
-			if (data.value) {
-				const result = data.value as IDataResult
-				this.pageData.value = result.rows
-				this.rowCount.value = result.rowCount
+			// SSR hydration fetch
+			if (this.SSR.value && this.contextKey.value && !options?.disableCache && ((import.meta as any)?.server || this.initialLoad.value)) {
+				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
+				if (result && result.rows && result.rows.length > 0) {
+					if (requestId !== this.latestRequestId) return
+					this.pageData.value = result.rows || []
+					this.rowCount.value = result.rowCount ?? 0
+					this.initialLoad.value = false
+					return
+				}
+			}
+
+			// Standard fetch execution
+			const returnedData: IDataResult = await fetcher()
+
+			// Discard stale out-of-order responses
+			if (requestId !== this.latestRequestId) return
+
+			if (returnedData) {
+				this.pageData.value = returnedData.rows || []
+				this.rowCount.value = returnedData.rowCount ?? 0
+			}
+			this.initialLoad.value = false
+		} catch (err: any) {
+			if (err?.name === 'AbortError') return
+			if (requestId === this.latestRequestId) {
+				this.error.value = err
 				this.initialLoad.value = false
+			}
+		} finally {
+			if (requestId === this.latestRequestId) {
 				this.loading.value = false
-				return
+				this.initialLoad.value = false
+				this.notify()
 			}
 		}
-
-		// SSR: use getAsyncData for SSR hydration ONLY
-		// If disableCache is true, or if we're re-fetching on the client, skip getAsyncData entirely
-		if (this.SSR.value && this.contextKey.value && !options?.disableCache && (import.meta.server || this.initialLoad.value)) {
-			this.loading.value = true
-			const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
-			if (data.value) {
-				const result = data.value as IDataResult
-				this.pageData.value = result.rows
-				this.rowCount.value = result.rowCount
-				this.initialLoad.value = false
-				this.loading.value = false
-				return
-			}
-		}
-
-		// For non-SSR client-side, handle asynchronously without blocking
-		// This avoids hydration mismatches on initial load
-		if (!this.SSR.value) {
-			onNuxtReadyCallback(() => {
-				this.loading.value = true
-				fetcher().then((returnedData) => {
-					this.pageData.value = returnedData.rows
-					this.rowCount.value = returnedData.rowCount
-					this.initialLoad.value = false
-					this.loading.value = false
-				}).catch(() => {
-					this.initialLoad.value = false
-					this.loading.value = false
-				})
-			})
-			return
-		}
-
-		// SSR client-side or fallback: await the request
-		this.loading.value = true
-		const returnedData: IDataResult = await fetcher()
-		this.pageData.value = returnedData.rows
-		this.rowCount.value = returnedData.rowCount
-		this.initialLoad.value = false
-		this.loading.value = false
-
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
-
 }

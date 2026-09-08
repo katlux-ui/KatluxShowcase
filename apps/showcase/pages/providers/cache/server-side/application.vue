@@ -14,7 +14,7 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CApplicationCache } from '@katlux/providers/cache'
+						import { CApplicationCache } from '@katlux/providers'
 
 						const appCache = CApplicationCache.getInstance()
 

@@ -1,6 +1,6 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { getNuxtApp } from '@katlux/providers/nuxtAppCompat'
+import { getSSRPayload } from '../hydration'
 
 
 export class CLocalStorageCache extends ACacheProvider {
@@ -24,28 +24,24 @@ export class CLocalStorageCache extends ACacheProvider {
 
 	private async _hydrateFromPayload() {
 		try {
-			const nuxtApp = await getNuxtApp()
-			const payloadData = nuxtApp?.payload?.data || (window as any).__NUXT__?.payload?.data
+			const payloadData = getSSRPayload()
 			if (!payloadData) return
 
 			const prefix = 'cache:'
-			let count = 0
 			for (const key in payloadData) {
 				if (key.startsWith(prefix)) {
 					const value = payloadData[key]
 					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
 						try {
 							localStorage.setItem(key, JSON.stringify(value))
-							count++
 						} catch (e) {
-							// Ignore quota errors
+							console.warn('[Katlux Cache] LocalStorage quota error during hydration for key: ' + key, e)
 						}
 					}
 				}
 			}
-			if (count > 0) console.log(`[CLocalStorageCache] Hydrated ${count} entries from payload`)
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] LocalStorage payload hydration failed', e)
 		}
 	}
 
@@ -67,29 +63,19 @@ export class CLocalStorageCache extends ACacheProvider {
 				if (stored) {
 					const entry: ICacheEntry<T> = JSON.parse(stored)
 					if (Date.now() - entry.timestamp <= entry.lifetime) {
-						console.log(`[CLocalStorageCache] GET SUCCESS: ${key}`)
 						return entry.data
 					} else {
-						console.log(`[CLocalStorageCache] EXPIRED: ${key}`)
 						localStorage.removeItem(prefixedKey)
 					}
-				} else {
-					console.log(`[CLocalStorageCache] NOT IN STORAGE: ${key}`)
 				}
 			} catch (e) {
-				// Serialisation error
+				console.warn('[Katlux Cache] LocalStorage error parsing cached entry for key: ' + key, e)
 			}
 		}
 
 		// 2. Check SSR Payload (Hydration/Request Scoped Reuse)
-		// On server, payload is in nuxtApp. On client, it's also in nuxtApp if passed, or window.__NUXT__
 		try {
-			let payloadData: any = null
-			if (import.meta.client) {
-				payloadData = (window as any).__NUXT__?.payload?.data
-			} else if (nuxtApp) {
-				payloadData = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
-			}
+			const payloadData = getSSRPayload(nuxtApp)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
@@ -101,7 +87,7 @@ export class CLocalStorageCache extends ACacheProvider {
 				}
 			}
 		} catch (e) {
-			// Silent fail
+			console.warn('[Katlux Cache] LocalStorage error reading SSR payload for key: ' + key, e)
 		}
 
 		return null
@@ -123,7 +109,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					payload[prefixedKey] = entry
 				}
 			} catch (e) {
-				// Serialisation error
+				console.warn('[Katlux Cache] LocalStorage error writing to SSR payload for key: ' + key, e)
 			}
 		}
 
@@ -131,7 +117,7 @@ export class CLocalStorageCache extends ACacheProvider {
 			try {
 				localStorage.setItem(prefixedKey, JSON.stringify(entry))
 			} catch (e) {
-				// Quota exceeded
+				console.warn('[Katlux Cache] LocalStorage setItem error (possible quota exceeded) for key: ' + key, e)
 			}
 		}
 	}
@@ -148,7 +134,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					delete payload[prefixedKey]
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] LocalStorage error deleting key from SSR payload: ' + key, e)
 			}
 		}
 	}
@@ -178,7 +164,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] LocalStorage error removing prefix from SSR payload: ' + prefix, e)
 			}
 		}
 	}
@@ -193,6 +179,7 @@ export class CLocalStorageCache extends ACacheProvider {
 				const entry: ICacheEntry<any> = JSON.parse(entryStr)
 				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 			} catch (e) {
+				console.warn('[Katlux Cache] LocalStorage error parsing entry in getRemainingTime for key: ' + key, e)
 				return null
 			}
 		}
@@ -227,7 +214,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					localStorage.removeItem(key)
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] LocalStorage error during cleanupExpired', e)
 			}
 		}
 	}

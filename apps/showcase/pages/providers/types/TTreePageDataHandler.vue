@@ -15,7 +15,7 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import { CTreeServerDataProvider } from '@katlux/providers/data'
+						import { CTreeServerDataProvider } from '@katlux/providers'
 						import type { TTreePageDataHandler, IDataResult, IDataFilter, IDataSort, TreePaginationMode } from '@katlux/providers'
 
 						const provider = new CTreeServerDataProvider()

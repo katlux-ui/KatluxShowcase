@@ -1,32 +1,14 @@
-import { ref, watch, type Ref } from 'vue'
 import { ADataProvider } from './ADataProvider'
+import { CompatRef } from '../utils/compatRef'
 import type {
 	IDataResult,
 	IDataFilter,
 	IDataSort,
 	ITreeDataProviderOptions,
-	TreePaginationMode
+	TreePaginationMode,
+	TTreePageDataHandler
 } from '../types'
-import { getNuxtData, getAsyncData, onNuxtReadyCallback } from '@katlux/providers/nuxtAppCompat'
-
-/**
- * Tree-specific page data handler that includes tree parameters
- * Server handles tree building, visibility, and pagination
- */
-export type TTreePageDataHandler = (
-	currentPage: number,
-	pageSize: number,
-	filter: IDataFilter,
-	sortList: IDataSort[],
-	treeParams: {
-		expandedNodes: (string | number)[],
-		parentKey: string,
-		idKey: string,
-		paginateBy: TreePaginationMode,
-		expandedByDefault: boolean
-	},
-	options?: { disableCache?: boolean }
-) => IDataResult | Promise<IDataResult>;
+import { getSSRData, fetchWithSSR } from '../hydration'
 
 /**
  * Server-side Tree Data Provider
@@ -40,31 +22,31 @@ export type TTreePageDataHandler = (
 export class CTreeServerDataProvider extends ADataProvider {
 	// Tree configuration (sent to server)
 	parentKey: string = 'parentId'
-	idKey: string = 'id'
+	override idKey: string = 'id'
 	expandedByDefault: boolean = false
 	paginateBy: TreePaginationMode = 'all'
 
 	// Tree state - toggled nodes (sent to server for visibility calculation)
-	expandedNodes: Ref<Set<string | number>> = ref(new Set())
+	expandedNodes: CompatRef<Set<string | number>>
 
 	// Server-side data handler
-	pageDataHandler: Ref<TTreePageDataHandler | null> = ref(null)
-	contextKey: Ref<string> = ref("")
-	initialLoad: Ref<boolean> = ref(true)
+	pageDataHandler: CompatRef<TTreePageDataHandler | null>
+	contextKey: CompatRef<string>
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
-		if (options?.parentKey) this.parentKey = options.parentKey
-		if (options?.idKey) this.idKey = options.idKey
-		if (options?.expandedByDefault) this.expandedByDefault = options.expandedByDefault
-		if (options?.paginateBy) this.paginateBy = options.paginateBy
-
-		// Watch for changes that require server refetch
-		watch([this.expandedNodes, this.currentPage, this.pageSize], () => {
+		this.expandedNodes = new CompatRef<Set<string | number>>(new Set(), () => {
 			if (this.pageDataHandler.value && !this.initialLoad.value) {
 				this.loadPageData()
 			}
 		})
+		this.pageDataHandler = new CompatRef<TTreePageDataHandler | null>(null)
+		this.contextKey = new CompatRef<string>("")
+
+		if (options?.parentKey) this.parentKey = options.parentKey
+		if (options?.idKey) this.idKey = options.idKey
+		if (options?.expandedByDefault !== undefined) this.expandedByDefault = options.expandedByDefault
+		if (options?.paginateBy) this.paginateBy = options.paginateBy
 	}
 
 	setContextKey(key: string) {
@@ -76,94 +58,101 @@ export class CTreeServerDataProvider extends ADataProvider {
 		await this.loadPageData()
 	}
 
+	private latestRequestId = 0
+	private abortController: AbortController | null = null
+
 	/**
 	 * Load page data from server
 	 * Server handles tree building, visibility, and pagination
 	 */
-	async loadPageData(options?: { disableCache?: boolean }): Promise<void> {
-		if (!this.pageDataHandler.value || (!this.SSR.value && import.meta.server)) return;
+	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
+		if (!this.pageDataHandler.value || (!this.SSR.value && typeof window === 'undefined' && import.meta.server)) return
 
-		const expandedArray = Array.from(this.expandedNodes.value)
+		// Abort previous in-flight request
+		if (this.abortController) {
+			this.abortController.abort()
+		}
+		this.abortController = new AbortController()
+		const currentSignal = this.abortController.signal
+		const requestId = ++this.latestRequestId
+
+		this.loading.value = true
+		this.error.value = null
+
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
+		const expandedArray = Array.from(this.expandedNodes.value).sort()
 		const key = [
 			this.contextKey.value,
 			this.currentPage.value,
 			this.pageSize.value,
 			stableStringify(this.filter.value),
 			stableStringify(this.sortList.value),
-			stableStringify(expandedArray)
+			JSON.stringify(expandedArray),
+			this.paginateBy
 		].join('-')
 
 		const treeParams = {
-			expandedNodes: expandedArray,
+			expandedNodes: this.expandedNodes.value,
 			parentKey: this.parentKey,
 			idKey: this.idKey,
 			paginateBy: this.paginateBy,
 			expandedByDefault: this.expandedByDefault
 		}
 
+		const fetchOptions = { ...options, signal: options?.signal || currentSignal }
 		const fetcher = async () => await this.pageDataHandler.value!(
 			this.currentPage.value,
 			this.pageSize.value,
 			this.filter.value as IDataFilter,
 			this.sortList.value as IDataSort[],
 			treeParams,
-			options
+			fetchOptions
 		)
 
-		// Check for existing data from SSR payload first
-		// Skip if disableCache is true
-		if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
-			const { data } = getNuxtData(key, this.nuxtApp)
-			if (data.value) {
-				const result = data.value as IDataResult
-				this.pageData.value = result.rows
-				this.rowCount.value = result.rowCount
+		try {
+			if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
+				const result = getSSRData<IDataResult>(key, this.context)
+				if (result && result.rows && result.rows.length > 0) {
+					if (requestId !== this.latestRequestId) return
+					this.pageData.value = result.rows || []
+					this.rowCount.value = result.rowCount ?? 0
+					this.initialLoad.value = false
+					return
+				}
+			}
+
+			if (this.SSR.value && this.contextKey.value && !options?.disableCache && (import.meta.server || this.initialLoad.value)) {
+				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
+				if (result && result.rows && result.rows.length > 0) {
+					if (requestId !== this.latestRequestId) return
+					this.pageData.value = result.rows || []
+					this.rowCount.value = result.rowCount ?? 0
+					this.initialLoad.value = false
+					return
+				}
+			}
+
+			const returnedData: IDataResult = await fetcher()
+			if (requestId !== this.latestRequestId) return
+
+			if (returnedData) {
+				this.pageData.value = returnedData.rows || []
+				this.rowCount.value = returnedData.rowCount ?? 0
+			}
+			this.initialLoad.value = false
+		} catch (err: any) {
+			if (err?.name === 'AbortError') return
+			if (requestId === this.latestRequestId) {
+				this.error.value = err
 				this.initialLoad.value = false
+			}
+		} finally {
+			if (requestId === this.latestRequestId) {
 				this.loading.value = false
-				return
+				this.initialLoad.value = false
+				this.notify()
 			}
 		}
-
-		// SSR: use getAsyncData for SSR hydration ONLY
-		// If disableCache is true, or if we're re-fetching on the client, skip getAsyncData entirely
-		if (this.SSR.value && this.contextKey.value && !options?.disableCache && (import.meta.server || this.initialLoad.value)) {
-			this.loading.value = true
-			const { data } = await getAsyncData<IDataResult>(key, fetcher, this.nuxtApp)
-			if (data.value) {
-				const result = data.value as IDataResult
-				this.pageData.value = result.rows
-				this.rowCount.value = result.rowCount
-				this.initialLoad.value = false
-				this.loading.value = false
-				return
-			}
-		}
-
-		// Non-SSR client-side
-		if (!this.SSR.value) {
-			onNuxtReadyCallback(() => {
-				this.loading.value = true
-				fetcher().then((returnedData) => {
-					this.pageData.value = returnedData.rows
-					this.rowCount.value = returnedData.rowCount
-					this.initialLoad.value = false
-					this.loading.value = false
-				}).catch(() => {
-					this.initialLoad.value = false
-					this.loading.value = false
-				})
-			})
-			return
-		}
-
-		// Fallback
-		this.loading.value = true
-		const returnedData: IDataResult = await fetcher()
-		this.pageData.value = returnedData.rows
-		this.rowCount.value = returnedData.rowCount
-		this.initialLoad.value = false
-		this.loading.value = false
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {

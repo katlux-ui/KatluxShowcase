@@ -12,7 +12,7 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import { RequestProvider } from '@katlux/providers/request'
+						import { RequestProvider } from '@katlux/providers'
 						import type { IRequestOptions } from '@katlux/providers'
 
 						const rp = new RequestProvider()

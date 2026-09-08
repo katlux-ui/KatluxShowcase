@@ -26,6 +26,7 @@ import type { KProductItemData, KProductRowAction } from '@katlux/providers'
 const props = defineProps<{
 	item: KProductItemData
 	rowActions?: KProductRowAction[]
+	locale?: string
 }>()
 
 import { useKProductListItemLogic } from './KProductListItem.logic'

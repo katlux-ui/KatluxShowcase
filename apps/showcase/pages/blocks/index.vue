@@ -44,7 +44,7 @@
 			p Once installed, chart components are available globally. Pair them with any #[code ADataProvider] for reactive data:
 			CodeBlock(lang="typescript")
 				pre.
-					import { CFlatClientDataProvider } from '@katlux/providers/data'
+					import { CFlatClientDataProvider } from '@katlux/providers'
 
 					const provider = new CFlatClientDataProvider()
 					provider.setData([
@@ -67,7 +67,7 @@
 			p Product list blocks connect to your API via a server-side data provider for real-time pagination and filtering:
 			CodeBlock(lang="typescript")
 				pre.
-					import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
+					import { CAPIFlatServerDataProvider } from '@katlux/providers'
 
 					const provider = new CAPIFlatServerDataProvider({ pageSize: 24 })
 					await provider.setAPIUrl('/api/v1/products')

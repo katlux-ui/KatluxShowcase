@@ -269,6 +269,8 @@
 	--grid-gap: var(--gap-md);
 	--component-gap: var(--gap-sm);
 	--layover: var(--neutral-600);
+	--component-overlay-bg: rgba(255, 255, 255, 0.7);
+	--table-overlay-bg: var(--component-overlay-bg);
 	--modal-overlay-bg: rgba(0, 0, 0, 0.5);
 	--modal-backdrop-blur: 0px;
 

@@ -19,11 +19,15 @@
 		KTabItem(title="Provider Architecture" :isOpen="true")
 			KGrid(direction="column" gap="lg")
 				KPanel
-					template(#header) Provider Categories
+					template(#header) Framework-Agnostic Architecture
+					p The #[code @katlux/providers] package is a 100% standalone, zero-framework-dependency TypeScript library. It works seamlessly in Node.js, CLI applications, Vanilla JS, React, Svelte, and Vue 3 / Nuxt 3.
 					ul.guideline-list
-						li #[strong Data Providers:] #[code CFlatClientDataProvider], #[code CFlatServerSideDataProvider], #[code CTreeClientDataProvider], #[code CTreeServerSideDataProvider] - handle client and server side filtering, sorting, pagination, and data structures.
+						li #[strong Data Providers:] #[code CFlatClientDataProvider], #[code CFlatServerDataProvider], #[code CTreeClientDataProvider], #[code CTreeServerDataProvider], #[code CAPIFlatClientDataProvider], #[code CAPIFlatServerDataProvider] - handle client/server filtering, sorting, pagination, and tree hierarchies.
+						li #[strong Observer Pattern:] Standalone event-driven updates via #[code provider.subscribe((state) => ...)] and snapshot retrieval via #[code provider.getState()].
+						li #[strong Vue 3 Bridge:] Use #[code useDataProvider(provider)] from #[code @katlux/toolkit] for idiomatic Vue refs with automatic lifecycle cleanup (#[code onScopeDispose]) and zero SSR memory leaks.
+						li #[strong Backward Compatibility:] Existing code accessing #[code provider.pageData.value], #[code provider.loading.value], or #[code provider.currentPage.value] continues to function seamlessly with zero breaking changes.
 						li #[strong Cache Providers:] Isomorphic caching mechanisms including Cookie, IndexedDB, Memory, LocalStorage, Application Cache, and Session Cache strategies.
-						li #[strong Request Providers:] Encapsulated API fetchers with automatic retry logic, caching strategies (#[code ECacheStrategy]), and error handling.
+						li #[strong Request Providers:] Encapsulated API fetchers with automatic retry logic, caching strategies (#[code ECacheStrategy]), request deduplication, and error handling.
 					.info-banner
 						p For full monorepo environment setup and local dev commands, visit the #[NuxtLink(to="/developers/showcase") Katlux Showcase Development] guide.
 
@@ -32,36 +36,72 @@
 					CodeBlock(lang="text")
 						pre.
 							packages/katlux-providers/
-							├── src/
-							│   ├── data/           # Flat & Tree DataProvider classes
-							│   ├── cache/          # Client & Server Cache implementations
-							│   ├── request/        # RequestProvider & strategy wrappers
-							│   ├── types/          # Interfaces, enums & type definitions
+							├── services/
+							│   ├── DataProvider/   # ADataProvider, AAPIDataProvider, Flat & Tree providers
+							│   ├── CacheProvider/  # CMemoryCache, CIndexedDBCache, CLocalStorageCache, etc.
+							│   ├── RequestProvider/# RequestProvider, RequestQueue, RequestProviderRegistry
+							│   ├── utils/          # filterLogic, sortLogic, debounce, compatRef
+							│   ├── types.ts        # Interfaces, enums & type definitions
 							│   └── index.ts        # Package export barrel
 							├── package.json
 							└── tsconfig.json
 
-		KTabItem(title="Build & Custom Implementation")
+		KTabItem(title="Vue 3 & Custom Implementation")
 			KGrid(direction="column" gap="lg")
 				KPanel
-					template(#header) Build Commands
-					p Build the provider package output:
-					CodeBlock(lang="bash")
+					template(#header) Vue 3 Composable Bridge (useDataProvider)
+					p In Vue 3 and Nuxt 3 components, use #[code useDataProvider] from #[code @katlux/toolkit] to reactively bridge any provider:
+					CodeBlock(lang="typescript")
 						pre.
-							# Run inside packages/katlux-providers:
-							npm run build
+							import { CFlatClientDataProvider } from '@katlux/providers'
+							import { useDataProvider } from '#toolkit/composables/useDataProvider'
+
+							const provider = new CFlatClientDataProvider({ pageSize: 10 })
+							provider.setData(myItems)
+
+							// Reactive Vue 3 refs with auto-cleanup on unmount / scope dispose:
+							const {
+							  pageData,
+							  rowCount,
+							  loading,
+							  currentPage,
+							  pageSize,
+							  setFilter,
+							  setCurrentPage,
+							  refresh
+							} = useDataProvider(provider)
 
 				KPanel
 					template(#header) Implementing Custom Data Providers
-					p Extend the base data provider class #[code CBaseDataProvider] to implement custom backends:
+					p Extend the base data provider class #[code ADataProvider] to implement custom backends:
 					CodeBlock(lang="typescript")
 						pre.
-							import { CBaseDataProvider } from '@katlux/providers'
+							import { ADataProvider, type IDataProviderOptions } from '@katlux/providers'
 
-							export class CustomBackendDataProvider extends CBaseDataProvider {
-								async fetchData(options) {
-									// Implement custom API fetching & mapping
-								}
+							export class CustomBackendDataProvider extends ADataProvider {
+							  constructor(options?: IDataProviderOptions) {
+							    super(options)
+							  }
+
+							  async loadPageData(options?: { disableCache?: boolean }): Promise<void> {
+							    this.loading.value = true
+							    this.error.value = null
+							    try {
+							      const res = await myFetchApi({
+							        page: this.currentPage.value,
+							        size: this.pageSize.value,
+							        filter: this.filter.value,
+							        sort: this.sortList.value,
+							      })
+							      this.pageData.value = res.items
+							      this.rowCount.value = res.total
+							    } catch (err) {
+							      this.error.value = err
+							    } finally {
+							      this.loading.value = false
+							      this.notify()
+							    }
+							  }
 							}
 </template>
 

@@ -26,7 +26,7 @@ KTabs
 						console.log(userRow['role'])   // 'admin'
 
 						// 3. Rows in provider pageData
-						import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
+						import { CAPIFlatServerDataProvider } from '@katlux/providers'
 						const provider = new CAPIFlatServerDataProvider()
 
 						// pageData is Ref&lt;TDataRow[]&gt;

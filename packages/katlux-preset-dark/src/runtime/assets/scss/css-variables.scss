@@ -217,6 +217,11 @@
 	--checkbox-checked-bg: #6366f1;
 	--checkbox-border-color: #475569;
 
+	// Overlays & Backdrops
+	--component-overlay-bg: rgba(11, 15, 25, 0.75);
+	--table-overlay-bg: var(--component-overlay-bg);
+	--modal-overlay-bg: rgba(2, 6, 23, 0.7);
+
 	// Layout Variables
 	--layout-header-height: 60px;
 	--layout-header-bg: #0f172a;

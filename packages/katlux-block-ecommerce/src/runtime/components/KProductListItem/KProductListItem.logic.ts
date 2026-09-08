@@ -1,10 +1,10 @@
 import { computed, type PropType } from 'vue'
 import type { KProductItemData, KProductRowAction } from '@katlux/providers'
 
-
 export interface KProductListItemProps {
 	item: KProductItemData
 	rowActions?: KProductRowAction[]
+	locale?: string
 }
 
 export const KProductListItemDefaultProps = {
@@ -16,17 +16,74 @@ export const KProductListItemDefaultProps = {
 		type: Array as PropType<KProductRowAction[]>,
 		default: () => [],
 	},
+	locale: {
+		type: String as PropType<string>,
+		default: undefined,
+	}
+}
+
+const CURRENCY_MAP: Record<string, string> = {
+	TL: 'TRY',
+	tl: 'TRY',
+	'₺': 'TRY',
+	TRY: 'TRY',
+	USD: 'USD',
+	usd: 'USD',
+	'$': 'USD',
+	EUR: 'EUR',
+	eur: 'EUR',
+	'€': 'EUR',
+	GBP: 'GBP',
+	gbp: 'GBP',
+	'£': 'GBP',
+	JPY: 'JPY',
+	jpy: 'JPY',
+	'¥': 'JPY'
+}
+
+export function formatCurrencyPrice(price: number | undefined | null, rawCurrency?: string, locale?: string): string {
+	if (price === undefined || price === null || typeof price !== 'number' || !Number.isFinite(price)) {
+		return ''
+	}
+
+	const cleanCurr = (rawCurrency || 'USD').trim()
+	const isoCode = CURRENCY_MAP[cleanCurr] || cleanCurr.toUpperCase()
+
+	let activeLocale = locale
+	if (!activeLocale) {
+		if (isoCode === 'TRY') {
+			activeLocale = 'tr-TR'
+		} else if (typeof navigator !== 'undefined' && navigator.language) {
+			activeLocale = navigator.language
+		} else {
+			activeLocale = 'en-US'
+		}
+	}
+
+	try {
+		return new Intl.NumberFormat(activeLocale, {
+			style: 'currency',
+			currency: isoCode
+		}).format(price)
+	} catch {
+		// Fallback for non-ISO currencies or unsupported environments: never throw
+		try {
+			const formattedNumber = new Intl.NumberFormat(activeLocale, {
+				minimumFractionDigits: 2,
+				maximumFractionDigits: 2
+			}).format(price)
+			return `${rawCurrency || ''} ${formattedNumber}`.trim()
+		} catch {
+			return `${rawCurrency || ''} ${price.toFixed(2)}`.trim()
+		}
+	}
 }
 
 export function useKProductListItemLogic(props: KProductListItemProps) {
 	const hasActions = computed(() => props.rowActions && props.rowActions.length > 0)
 
 	const formattedPrice = computed(() => {
-		if (props.item.price === undefined) return ''
-		return new Intl.NumberFormat('en-US', {
-			style: 'currency',
-			currency: props.item.currency || 'USD'
-		}).format(props.item.price)
+		return formatCurrencyPrice(props.item.price, props.item.currency, props.locale)
 	})
 
 	return {

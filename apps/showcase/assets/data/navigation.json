@@ -264,6 +264,15 @@
 							"path": "/providers/cache/client-side/memory"
 						}
 					]
+				},
+				{
+					"title": "Custom Providers",
+					"items": [
+						{
+							"label": "Custom Cache Strategy",
+							"path": "/providers/cache/custom"
+						}
+					]
 				}
 			]
 		},

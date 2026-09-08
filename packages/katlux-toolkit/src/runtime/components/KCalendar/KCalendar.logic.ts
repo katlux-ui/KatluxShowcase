@@ -163,16 +163,26 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	}
 
 	function getDayMark(date: Date): IMarkedDay[] {
-		const markedDaysOfMonth = getExpandedMarkedDays(date.getMonth() + 1)
-		const markedDays = markedDaysOfMonth.filter((markedDay) => {
-			const _date =
-				typeof markedDay.date === 'string'
-					? new Date(markedDay.date)
-					: markedDay.date
-			if (!(date instanceof Date)) return false
-			return _date.toString() == date.toString()
+		if (!(date instanceof Date) || isNaN(date.getTime())) return []
+		const start = new Date(date.getFullYear(), date.getMonth(), 1)
+		const end = new Date(date.getFullYear(), date.getMonth() + 1, 0)
+		const expandedMarked = expandAllRecurringDaysForRange(start, end, props.markedDays || [])
+		const expandedDefined = expandAllRecurringDaysForRange(start, end, props.definedDays || [])
+		const allDays = [...expandedDefined, ...expandedMarked]
+
+		const targetYear = date.getFullYear()
+		const targetMonth = date.getMonth()
+		const targetDay = date.getDate()
+
+		return allDays.filter((markedDay) => {
+			const d = typeof markedDay.date === 'string' ? new Date(markedDay.date) : markedDay.date
+			if (!(d instanceof Date) || isNaN(d.getTime())) return false
+			return (
+				d.getFullYear() === targetYear &&
+				d.getMonth() === targetMonth &&
+				d.getDate() === targetDay
+			)
 		})
-		return markedDays
 	}
 
 	function dayClicked(date: Date) {

@@ -62,4 +62,24 @@ describe('KGantt Logic & Math Unit Tests', () => {
 		expect(overlapping).toBe(true)
 		expect(nonOverlapping).toBe(false)
 	})
+
+	it('moveTime and zoom do not fall back to 1970 epoch when startingPoint is omitted (Finding 6)', () => {
+		const mockProvider = { selectedRows: ref([]), selectAll: ref(false) }
+		const { moveTime, zoom, globalDateRange } = useKGanttLogic({
+			dataProvider: mockProvider,
+			columns: [],
+			mode: 'date'
+		})
+
+		// Move by 1 hour with undefined startingPoint & endingPoint
+		const moved = moveTime(3600000, undefined, undefined)
+		expect(new Date(moved.startingPoint).getFullYear()).toBeGreaterThan(2020)
+		expect(new Date(moved.endingPoint).getFullYear()).toBeGreaterThan(2020)
+
+		// Zoom by 10% with undefined startingPoint & endingPoint
+		const zoomed = zoom(0.1, undefined, undefined)
+		expect(zoomed).not.toBeNull()
+		expect(new Date(zoomed!.startingPoint).getFullYear()).toBeGreaterThan(2020)
+		expect(new Date(zoomed!.endingPoint).getFullYear()).toBeGreaterThan(2020)
+	})
 })

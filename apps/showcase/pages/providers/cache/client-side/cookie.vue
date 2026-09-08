@@ -12,7 +12,7 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CCookieCache } from '@katlux/providers/cache'
+						import { CCookieCache } from '@katlux/providers'
 
 						const cookieCache = CCookieCache.getInstance()
 
