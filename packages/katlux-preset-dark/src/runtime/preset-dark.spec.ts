@@ -1,0 +1,43 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+describe('Katlux Preset Dark Suite (@katlux/preset-dark)', () => {
+	it('defines valid [data-preset~="dark"] selector in css-variables.scss', () => {
+		const scssPath = resolve(__dirname, 'assets/scss/css-variables.scss')
+		expect(existsSync(scssPath)).toBe(true)
+
+		const content = readFileSync(scssPath, 'utf8')
+		expect(content).toContain('[data-preset~="dark"]')
+	})
+
+	it('includes core color tokens and dark palette variables', () => {
+		const scssPath = resolve(__dirname, 'assets/scss/css-variables.scss')
+		const content = readFileSync(scssPath, 'utf8')
+
+		// Semantic colors
+		expect(content).toContain('--primary-500')
+		expect(content).toContain('--accent-500')
+		expect(content).toContain('--background-color')
+		expect(content).toContain('--font-color-primary')
+		expect(content).toContain('--border-color-light')
+		expect(content).toContain('--success-color')
+		expect(content).toContain('--error-color')
+		expect(content).toContain('--warning-color')
+		expect(content).toContain('--info-color')
+
+		// Dark mode specific adjustments
+		expect(content).toContain('--table-header-bg')
+		expect(content).toContain('--table-row-selected')
+		expect(content).toContain('--modal-overlay-bg')
+	})
+
+	it('exports valid CSS build artifact', () => {
+		const distCssPath = resolve(__dirname, '../../dist/runtime/assets/scss/index.css')
+		if (existsSync(distCssPath)) {
+			const css = readFileSync(distCssPath, 'utf8')
+			expect(css).toContain('[data-preset~=dark]')
+			expect(css).toContain('--primary-500')
+		}
+	})
+})
