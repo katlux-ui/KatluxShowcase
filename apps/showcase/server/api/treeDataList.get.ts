@@ -332,8 +332,13 @@ export default defineEventHandler(async (event) => {
 			} as IDataResult
 		}
 
-		if (cacheProvider) {
-			await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		try {
+			const cacheProvider = CSessionCache.getInstance()
+			if (cacheProvider) {
+				await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+			}
+		} catch (e) {
+			console.warn('[API] treeDataList.get - Cache set skipped:', e)
 		}
 	}
 
