@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { ADataProvider } from '@katlux/providers'
+import { useDataProvider } from '../../composables/useDataProvider'
 
 export interface KDatatableProps {
 	dataProvider: ADataProvider
@@ -15,19 +16,68 @@ export const KDatatableDefaultProps = {
 }
 
 export function useKDatatableLogic(props: KDatatableProps) {
-	const selectedRows = props.dataProvider.selectedRows
-	const selectAll = props.dataProvider.selectAll
+	const { pageData, selectedRows: dpSelectedRows, selectAll: dpSelectAll } = useDataProvider(props.dataProvider)
+	const selectedRows = props.dataProvider?.selectedRows || dpSelectedRows
+	const selectAll = props.dataProvider?.selectAll || dpSelectAll
 
-	watch(selectAll, (newVal) => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
+
+	// Function to get unique row key
+	const getRowKey = (row: any, index: number): string | number => {
+		if (row && row[idKey] !== undefined && row[idKey] !== null) {
+			return row[idKey]
+		}
+		if (row && row.id !== undefined && row.id !== null) {
+			return row.id
+		}
+		if (row && row._id !== undefined && row._id !== null) {
+			return row._id
+		}
+		return index
+	}
+
+	let isInternalUpdating = false
+	const getPageRows = () => (props.dataProvider?.pageData?.value ?? props.dataProvider?.pageData ?? pageData.value) || []
+
+	// When selectAll is toggled by user:
+	watch(() => selectAll.value, (newVal) => {
+		if (isInternalUpdating) return
+		const currentRows = getPageRows()
 		if (newVal === false) {
-			selectedRows.value = []
+			// Deselect all items on current page
+			const pageIds = new Set(currentRows.map(getRowId))
+			selectedRows.value = selectedRows.value.filter((r: any) => !pageIds.has(getRowId(r)))
 		} else {
-			selectedRows.value = [...(props.dataProvider.pageData.value || [])]
+			// Select all items on current page without duplicating
+			const currentSelectedIds = new Set(selectedRows.value.map(getRowId))
+			const newSelections = currentRows.filter((r: any) => !currentSelectedIds.has(getRowId(r)))
+			selectedRows.value = [...selectedRows.value, ...newSelections]
 		}
 	})
 
+	// When pageData or selectedRows change, update selectAll to match current page selection state
+	watch([getPageRows, () => selectedRows.value], () => {
+		const currentRows = getPageRows()
+		if (currentRows.length === 0) {
+			isInternalUpdating = true
+			selectAll.value = false
+			isInternalUpdating = false
+			return
+		}
+
+		const selectedIds = new Set(selectedRows.value.map(getRowId))
+		const allCurrentSelected = currentRows.every((r: any) => selectedIds.has(getRowId(r)))
+
+		isInternalUpdating = true
+		selectAll.value = allCurrentSelected
+		isInternalUpdating = false
+	}, { immediate: true })
+
 	return {
 		selectedRows,
-		selectAll
+		selectAll,
+		getRowKey,
+		pageData
 	}
 }

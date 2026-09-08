@@ -12,7 +12,7 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import { CAPIFlatServerDataProvider } from '@katlux/providers/data'
+						import { CAPIFlatServerDataProvider } from '@katlux/providers'
 
 						const provider = new CAPIFlatServerDataProvider({
 						    pageSize: 25,

@@ -1,7 +1,7 @@
 <template lang="pug">
 .page-home-introduction
 	.hero-banner
-		h1.hero-title Katlux Toolkit
+		h1.hero-title Katlux
 		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3. Accelerate your enterprise Vue workflows using declarative component presetting, standard data providers, and production-ready blocks.
 		KGrid(gap="1.5rem" justify="center" align="center")
 			KButton(type="primary" href="/home/install" size="large") Install

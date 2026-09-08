@@ -1,0 +1,206 @@
+# Contributing to Katlux UI
+
+Thank you for your interest in contributing to Katlux UI! 🎉
+
+Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applications. We welcome contributions of all kinds: bug fixes, new features, documentation improvements, component presets, and feedback.
+
+Please take a moment to read this guide before submitting issues or pull requests.
+
+---
+
+## Code of Conduct
+
+All contributors and participants are expected to uphold our [Code of Conduct](./CODE_OF_CONDUCT.md). Please treat everyone with respect, patience, and kindness.
+
+---
+
+## Monorepo Architecture
+
+Katlux is structured as an npm workspaces monorepo:
+
+```
+KatluxShowcase/
+├── apps/
+│   └── showcase/              # Nuxt 3 documentation & demo application
+├── packages/
+│   ├── katlux-toolkit/        # Core Nuxt module, components, presets & composables
+│   ├── katlux-providers/      # Data providers, client caching & state management
+│   ├── katlux-preset-modern/  # Modern design preset overrides & tokens
+│   ├── katlux-preset-dark/    # Dark mode preset overrides & tokens
+│   ├── katlux-block-charts/   # Charting blocks (Line, Bar, Pie, etc.)
+│   └── katlux-block-ecommerce/# eCommerce blocks
+├── tests/                     # Integration and Playwright E2E tests
+└── .agents/skills/            # AI reference documentation (KATLUX_AI_REFERENCE.md)
+```
+
+### Component Architecture
+
+Each component in `@katlux/toolkit` follows a strict three-part architecture:
+
+1. **Global Wrapper (`<ComponentName>.global.vue`)**:
+   - Defines the public prop types and default values.
+   - Resolves the preset template using `usePresetComponent('<ComponentName>', DefaultTemplate)`.
+   - Forwards slots, props, and events.
+
+2. **Logic Composable (`<ComponentName>.logic.ts`)**:
+   - Pure, decoupled business logic and reactive state.
+   - Independent of templates and DOM wherever possible.
+   - Co-located with a unit test (`<ComponentName>.logic.spec.ts`).
+
+3. **Preset Templates (`presets/<presetName>/components/<ComponentName>/<ComponentName>.vue`)**:
+   - Presentation layer written in Pug and SCSS.
+   - Consumes the logic composable (`use<ComponentName>Logic()`).
+   - Uses Katlux CSS design tokens (`var(--katlux-*)`).
+
+---
+
+## Development Setup
+
+### Prerequisites
+
+- **Node.js**: `>= 18.0.0` (LTS recommended)
+- **npm**: `>= 9.0.0`
+- **Git**
+
+### Installation
+
+1. Fork the repository on GitHub and clone your fork:
+   ```bash
+   git clone https://github.com/<your-username>/KatluxShowcase.git
+   cd KatluxShowcase
+   ```
+
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+3. Start the showcase app in development mode:
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+---
+
+## Reporting Bugs & Requesting Features
+
+Bug reports and feature requests are tracked through **GitHub Issues**:
+
+- 🐛 **Bug Reports**: Open an issue using our [Bug Report Template](https://github.com/katlux-ui/KatluxShowcase/issues/new?template=bug_report.md). Include steps to reproduce, package versions, and a minimal reproduction snippet.
+- 💡 **Feature Requests**: Open an issue using our [Feature Request Template](https://github.com/katlux-ui/KatluxShowcase/issues/new?template=feature_request.md). Describe the proposed API, use case, and target package.
+- 💬 **Discussions & Questions**: For open-ended questions, design discussions, and community conversations, please use [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions).
+
+---
+
+## Testing Guidelines
+
+We use **Vitest** for unit and composable testing, and **Playwright** for end-to-end tests.
+
+### Running Unit Tests
+
+Run the full unit test suite:
+```bash
+npm run test:unit
+```
+
+To run tests in watch mode:
+```bash
+npx vitest
+```
+
+To run a specific test file:
+```bash
+npx vitest packages/katlux-toolkit/src/runtime/components/KButton/KButton.logic.spec.ts
+```
+
+### Rules for Unit Tests
+- **Every component must have a unit test**: Whenever you create or modify a component's logic composable, add or update its `<ComponentName>.logic.spec.ts`.
+- **Test reactive state transitions**: Verify computed properties, emit calls, and edge cases (e.g. empty arrays, undefined values, disabled states).
+- **Fast execution**: Keep unit tests fast and isolated. Avoid DOM dependencies unless necessary; use mocks for browser APIs.
+
+### Testing Architecture & Special Considerations
+
+1. **`KIcon` and `import.meta.glob`**:
+   - `KIcon` dynamically discovers SVG icons via Vite's `import.meta.glob`.
+   - In headless unit tests (Vitest + happy-dom), `import.meta.glob` returns empty because no Vite dev server is running.
+   - Therefore, `KIcon.logic.spec.ts` focuses on verifying pure utility logic (`formatSize`, width/height calculations, and defaults). Full SVG visual rendering is verified via Playwright E2E browser tests.
+
+2. **`nuxtAppCompat` Server Stub in Vitest**:
+   - In unit tests, `@katlux/providers/nuxtAppCompat` is aliased to `nuxtAppCompat.server.ts`.
+   - This stub avoids requiring a live Nuxt/Nitro server during fast unit test execution.
+   - Provider business logic, caching strategies (Memory, LocalStorage, IndexedDB), filtering, and sorting are tested against this stub. Full SSR hydration transfers (`getNuxtData` / `useAsyncData`) are tested in integrated Nuxt runtime / E2E suites.
+
+3. **Playwright E2E Testing**:
+   - Playwright is configured in `playwright.config.ts` for browser-level validation (`npm run test:e2e`).
+   - While in alpha, E2E tests focus on showcase smoke tests. Expanding full end-to-end user journey tests across all complex components (Gantt, Datatable pagination, Tree selection) is a key roadmap priority before the 1.0.0 release. Contributors are welcome to contribute new E2E test specs in `tests/e2e/`.
+
+---
+
+## Development Workflow & Guidelines
+
+### Adding a New Component
+
+1. Create a directory in `packages/katlux-toolkit/src/runtime/components/<ComponentName>/`.
+2. Implement:
+   - `<ComponentName>.logic.ts`: State management and exported interfaces.
+   - `<ComponentName>.logic.spec.ts`: Unit tests covering all logic paths.
+   - `<ComponentName>.global.vue`: Global auto-register wrapper using `usePresetComponent`.
+3. Add the default template in `packages/katlux-toolkit/src/runtime/presets/default/components/<ComponentName>/<ComponentName>.vue`.
+4. Document props, events, slots, and examples in:
+   - `.agents/skills/KATLUX_AI_REFERENCE.md`
+   - Showcase app under `apps/showcase/pages/components/`
+
+### Styling & CSS Tokens
+
+- Never hardcode colors or arbitrary spacing. Always use Katlux CSS variables (e.g., `var(--primary-color)`, `var(--surface-ground)`, `var(--border-radius)`).
+- Use SCSS and Pug syntax consistent with existing components.
+
+---
+
+## Git & Commit Guidelines
+
+We follow the [Conventional Commits](https://www.conventionalcommits.org/) specification:
+
+- `feat:` A new feature or component
+- `fix:` A bug fix
+- `docs:` Documentation changes
+- `test:` Adding or refactoring tests
+- `refactor:` Code change that neither fixes a bug nor adds a feature
+- `chore:` Changes to build process, tooling, or dependencies
+
+**Example**:
+```
+feat(toolkit): add dismissible banner support to KAlert
+fix(providers): prevent memory leak in useRequestProvider onUnmounted
+docs(reference): update KCompositeInput props table
+```
+
+---
+
+## Pull Request Process
+
+1. **Branching**: Create a feature branch from `dev`:
+   ```bash
+   git checkout -b feat/my-awesome-feature
+   ```
+2. **Verify locally**:
+   ```bash
+   npm run build
+   npm run test:unit
+   ```
+   Ensure all builds succeed and all tests pass.
+3. **Commit & Push**: Push your branch and open a Pull Request against the `dev` branch.
+4. **Fill in the PR template**: Clearly describe what was changed, motivation, and how it was tested.
+5. **CI checks**: GitHub Actions will automatically verify that the build succeeds and unit tests pass.
+
+---
+
+## Publishing & Releases (Maintainers)
+
+Packages are published to npm using the automation scripts:
+
+- `publish-alpha.mjs`: Publishes alpha releases
+- `publish-beta.mjs`: Publishes beta releases
+
+For local testing of publishing workflows, copy `.npmrc.example` to `.npmrc` and insert your personal access token. **Never commit `.npmrc` to git** (it is ignored by `.gitignore`).

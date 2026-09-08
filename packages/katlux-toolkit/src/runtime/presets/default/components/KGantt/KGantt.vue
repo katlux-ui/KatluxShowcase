@@ -54,7 +54,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onBeforeUnmount } from 'vue'
 import KGanttRuler from './KGanttRuler.vue'
 import KGanttTimeline from './KGanttTimeline.vue'
 import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
@@ -316,7 +316,7 @@ const onMouseUp = () => {
 
 	const overlapping = isTaskOverlapping(updatedTask, targetTasks, startField, endField)
 	console.log('[KGantt] overlap check', {
-		updatedTask: { id: updatedTask.id, start: updatedTask[startField], end: updatedTask[endField] },
+		updatedTask: { id: updatedTask.id, start: (updatedTask as any)[startField], end: (updatedTask as any)[endField] },
 		targetTaskCount: targetTasks.length,
 		overlapping
 	})
@@ -337,6 +337,15 @@ const onMouseUp = () => {
 
 	activeDragState.value = null
 }
+
+onBeforeUnmount(() => {
+	if (typeof window !== 'undefined') {
+		window.removeEventListener('mousemove', onMouseMove)
+		window.removeEventListener('mouseup', onMouseUp)
+		window.removeEventListener('mousemove', onGanttMouseMove)
+		window.removeEventListener('mouseup', onGanttMouseUp)
+	}
+})
 
 // User columns shrink to content; timeline fills remaining space
 const ganttColumns = computed(() => {

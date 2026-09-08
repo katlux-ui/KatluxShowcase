@@ -16,38 +16,37 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CFlatServerDataProvider } from '@katlux/providers/data'
-						import { RequestProvider } from '@katlux/providers/request'
+						import { CFlatServerDataProvider } from '@katlux/providers'
 
-						const requestProvider = new RequestProvider()
+						const provider = new CFlatServerDataProvider({
+						    pageSize: 10,
+						    currentPage: 1,
+						    SSR: true
+						})
 
-						// Extend to build custom Server APIs
-						class CustomServerProvider extends CFlatServerDataProvider {
-						    async refresh(hardRefresh: boolean = false) {
-						        this.loading.value = true
-						        try {
-						            // Construct strict URL queries from internal state
-						            // Outgoing format constructed: ?pageNumber=1&pageSize=10&sortList=[...]
-						            const query = new URLSearchParams({
-						                pageNumber: String(this.page.value),
-						                pageSize: String(this.pageSize.value),
-						                sortList: JSON.stringify(this.sortList.value)
-						            })
+						// Stable context key for Nuxt SSR hydration & cache reuse
+						provider.setContextKey('server-items')
 
-						            const result = await requestProvider.registerRequest(`/api/my-data?${query}`)
-
-						            // Reconcile response correctly
-						            // Expected HTTP JSON response format arriving: { rows: Array&lt;any&gt;, rowCount: number }
-						            this.setData(result.rows)
-						            this.totalRecords.value = result.rowCount
-						        } finally {
-						            this.loading.value = false
+						// Custom handler for server-side fetching, filtering, and pagination
+						await provider.setPageDataHandler(async (currentPage, pageSize, filter, sortList) => {
+						    const response = await $fetch('/api/my-data', {
+						        params: {
+						            page: currentPage,
+						            limit: pageSize,
+						            filter: JSON.stringify(filter),
+						            sort: JSON.stringify(sortList)
 						        }
-						    }
-						}
+						    })
 
-						const provider = new CustomServerProvider()
-						await provider.refresh(true)
+						    // Expected return format: { rows: any[], rowCount: number }
+						    return {
+						        rows: response.rows,
+						        rowCount: response.rowCount
+						    }
+						})
+
+						// Trigger initial load or refresh on demand
+						await provider.refresh()
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel

@@ -1,17 +1,18 @@
 <template lang="pug">
 Transition(name="k-alert-fade")
 	.KAlert(v-if="visible" :class="[props.type]" role="alert")
-		.alert-icon {{ icon }}
+		.alert-icon(v-if="icon")
+			KIcon(:iconname="icon" :width="18" :height="18")
 		.alert-body
 			.alert-title(v-if="props.title") {{ props.title }}
 			.alert-content
 				slot
 		button.alert-dismiss(v-if="props.dismissible" @click="dismiss" :aria-label="t('Dismiss')")
-			| ×
+			KIcon(iconname="close" :width="14" :height="14")
 </template>
 
 <script lang="ts" setup>
-import type { KAlertProps } from '../../../../components/KAlert/KAlert.logic'
+import { useKAlertLogic, type KAlertProps } from '#toolkit/components/KAlert/KAlert.logic'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const props = defineProps<KAlertProps>()
@@ -56,9 +57,11 @@ const { t } = useKatluxI18n()
 	}
 
 	.alert-icon {
-		font-size: 1.1rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		flex-shrink: 0;
-		margin-top: 1px;
+		margin-top: 2px;
 	}
 
 	.alert-body {
@@ -79,16 +82,20 @@ const { t } = useKatluxI18n()
 		background: none;
 		border: none;
 		cursor: pointer;
-		font-size: 1.25rem;
-		line-height: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		opacity: 0.6;
 		color: inherit;
-		padding: 0;
+		padding: 4px;
+		margin: -2px -4px 0 0;
+		border-radius: var(--border-radius-sm, 4px);
 		flex-shrink: 0;
-		transition: opacity var(--transition-fast, 0.15s ease);
+		transition: opacity var(--transition-fast, 0.15s ease), background-color var(--transition-fast, 0.15s ease);
 
 		&:hover {
 			opacity: 1;
+			background-color: rgba(0, 0, 0, 0.05);
 		}
 	}
 }

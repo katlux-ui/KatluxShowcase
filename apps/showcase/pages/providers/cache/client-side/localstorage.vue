@@ -12,7 +12,7 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CLocalStorageCache } from '@katlux/providers/cache'
+						import { CLocalStorageCache } from '@katlux/providers'
 
 						const lsCache = CLocalStorageCache.getInstance()
 

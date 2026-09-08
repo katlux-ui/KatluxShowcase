@@ -2,7 +2,6 @@
 .k-chart-wrapper(
 	ref="wrapperRef"
 	:class="{ 'k-chart--grabbing': isDragging, 'k-chart--pannable': canPan }"
-	:style="{ cursor: isDragging ? 'grabbing' : canPan ? 'grab' : 'default' }"
 	@wheel.prevent="onWheel"
 	@mousedown="onMouseDown"
 	@mousemove="onMouseMove"
@@ -39,7 +38,6 @@
 					:cy="pt.y"
 					:r="10"
 					fill="transparent"
-					style="cursor: pointer"
 					@click="emit('click-point', pt.item, pt.index)"
 				)
 				// Visible indicators
@@ -57,7 +55,7 @@
 		// Tooltip
 		.k-chart-tooltip(
 			v-if="tooltipState.visible && !isLoading"
-			:style="{ left: tooltipState.x + 'px', top: tooltipState.y + 'px' }"
+			:style="tooltipStyle"
 		)
 			slot(name="tooltip" :item="tooltipState.item" :index="tooltipState.index")
 				span {{ tooltipState.content }}
@@ -115,7 +113,7 @@ const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const svgRef = ref<SVGSVGElement | null>(null)
 
-const { ctx, width, height, clear, setupCanvas } = useChartCanvas()
+const { ctx, width, height, resizeTick, clear, setupCanvas } = useChartCanvas()
 const { hoveredIndex, tooltipState, showTooltip, hideTooltip, setHovered } = useChartSvg()
 const dataRef = computed(() => props.dataProvider)
 const { items, loading } = useChartData(dataRef)
@@ -125,6 +123,11 @@ const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 const isLoading = computed(() => {
 	return props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
 })
+
+const tooltipStyle = computed(() => ({
+	left: `${tooltipState.value.x}px`,
+	top: `${tooltipState.value.y}px`
+}))
 
 const maxZoomRef = computed(() => props.maxZoom)
 const plotWidthRef = computed(() => Math.max(0, width.value - 75))
@@ -139,8 +142,47 @@ const {
 	onWheel, onMouseDown, onMouseMove: onViewportMouseMove, onMouseUp, onMouseLeave: onViewportMouseLeave
 } = viewport
 
-const xFieldRef = computed(() => props.xField)
-const yFieldRef = computed(() => props.yField)
+// Determine if X axis represents dates, categories, or continuous numbers
+const xAxisType = computed<'datetime' | 'category' | 'linear'>(() => {
+	if (!items.value.length) return 'linear'
+	const firstVal = items.value[0]?.[props.xField]
+	if (typeof firstVal === 'number') return 'linear'
+	if (typeof firstVal === 'string') {
+		const parsed = Date.parse(firstVal)
+		if (!isNaN(parsed) && !/^\d+$/.test(firstVal.trim())) return 'datetime'
+		const num = Number(firstVal)
+		if (!isNaN(num)) return 'linear'
+		return 'category'
+	}
+	return 'linear'
+})
+
+const categoryList = computed(() => {
+	if (xAxisType.value !== 'category') return []
+	const seen = new Set<string>()
+	const list: string[] = []
+	for (const item of items.value) {
+		const val = String(item[props.xField] ?? '')
+		if (!seen.has(val)) {
+			seen.add(val)
+			list.push(val)
+		}
+	}
+	return list
+})
+
+const categoryIndexMap = computed(() => {
+	const map: Record<string, number> = {}
+	categoryList.value.forEach((cat, i) => { map[cat] = i })
+	return map
+})
+
+const resolveX = (item: any, index: number = 0): number => {
+	if (!item) return index
+	const raw = item[props.xField]
+	if (xAxisType.value === 'category') return categoryIndexMap.value[String(raw)] ?? index
+	return parseValue(raw, index)
+}
 
 // Group items by series
 const seriesMap = computed(() => {
@@ -153,6 +195,28 @@ const seriesMap = computed(() => {
 	return map
 })
 
+// Pre-sorted series with index map for O(1) hover lookup and O(n) per-frame rendering
+const sortedSeriesMap = computed(() => {
+	const map = new Map<string, Array<{ item: any; index: number; xVal: number }>>()
+	const itemIndexMap = new Map<any, number>()
+	for (let i = 0; i < items.value.length; i++) {
+		itemIndexMap.set(items.value[i], i)
+	}
+
+	for (const [key, seriesItems] of seriesMap.value) {
+		const enriched = seriesItems.map((item, idx) => ({
+			item,
+			index: itemIndexMap.get(item) ?? idx,
+			xVal: resolveX(item, idx)
+		})).sort((a, b) => a.xVal - b.xVal)
+		map.set(key, enriched)
+	}
+	return map
+})
+
+const xFieldRef = computed(() => props.xField)
+const yFieldRef = computed(() => props.yField)
+
 const axes = useChartAxes({
 	items,
 	xField: xFieldRef,
@@ -161,17 +225,15 @@ const axes = useChartAxes({
 	height,
 	scale,
 	panOffset,
-	padding: { top: 20, right: 20, bottom: 40, left: 55 }
+	padding: { top: 20, right: 20, bottom: 40, left: 55 },
+	xValueGetter: (r, i) => resolveX(r, i)
 })
-
-// hitPoints is no longer needed for SVG, but we'll keep the logic if needed for something else, 
-// or just remove it to save memory. I'll remove it.
 
 const draw = () => {
 	if (!ctx.value) return
 	clear(props.backgroundColor)
 	const c = ctx.value
-	const p = easeOut(progress.value)
+	const p = props.animated ? easeOut(progress.value) : 1
 
 	drawGrid(c)
 	drawAxes(c)
@@ -183,9 +245,9 @@ const draw = () => {
 	c.clip()
 
 	let seriesIdx = 0
-	for (const [, seriesItems] of seriesMap.value) {
+	for (const [, seriesData] of sortedSeriesMap.value) {
 		const color = props.colors[seriesIdx % props.colors.length]
-		drawLine(c, seriesItems, color, p)
+		drawLine(c, seriesData, color, p)
 		seriesIdx++
 	}
 	c.restore()
@@ -269,16 +331,40 @@ const drawAxes = (c: CanvasRenderingContext2D) => {
 
 	// X axis labels
 	c.textAlign = 'center'
-	const xSteps = 5
-	for (let i = 0; i <= xSteps; i++) {
-		const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / xSteps)
-		const x = axes.toX(val)
-		
-		let label = val.toFixed(1)
-		// If it's a large number (like a timestamp), format it briefly
-		if (val > 1000000000000) label = new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-		
-		c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+	if (xAxisType.value === 'category') {
+		const count = categoryList.value.length
+		if (count > 0) {
+			const xSteps = Math.min(10, count - 1)
+			const stepSize = xSteps > 0 ? (count - 1) / xSteps : 1
+			for (let i = 0; i <= xSteps; i++) {
+				const idx = Math.round(i * stepSize)
+				const x = axes.toX(idx)
+				const label = categoryList.value[idx] ?? ''
+				c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+			}
+		}
+	} else {
+		const xSteps = 5
+		for (let i = 0; i <= xSteps; i++) {
+			const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / xSteps)
+			const x = axes.toX(val)
+			
+			let label: string
+			if (xAxisType.value === 'datetime') {
+				const allMidnight = items.value.every(r => {
+					const ts = parseValue(r[props.xField])
+					const d = new Date(ts)
+					return d.getHours() === 0 && d.getMinutes() === 0
+				})
+				label = allMidnight
+					? new Date(val).toLocaleDateString([], { month: 'short', day: 'numeric' })
+					: new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+			} else {
+				label = val.toFixed(1)
+			}
+			
+			c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
+		}
 	}
 
 	// X axis line
@@ -290,7 +376,7 @@ const drawAxes = (c: CanvasRenderingContext2D) => {
 	// Y axis line
 	c.beginPath()
 	c.moveTo(axes.plotLeft, axes.plotTop)
-	c.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
+	c.lineTo(axes.plotLeft + axes.plotHeight.value)
 	c.stroke()
 	
 	// Axis Titles
@@ -311,10 +397,9 @@ const drawAxes = (c: CanvasRenderingContext2D) => {
 	c.restore()
 }
 
-const drawLine = (c: CanvasRenderingContext2D, data: any[], color: string, progress: number) => {
+const drawLine = (c: CanvasRenderingContext2D, data: Array<{ item: any; index: number; xVal: number }>, color: string, progress: number) => {
 	if (!data.length) return
-	const sorted = [...data].sort((a, b) => parseValue(a[props.xField]) - parseValue(b[props.xField]))
-	const totalPts = sorted.length
+	const totalPts = data.length
 	const drawCount = Math.max(1, Math.floor(totalPts * progress))
 
 	c.save()
@@ -323,20 +408,22 @@ const drawLine = (c: CanvasRenderingContext2D, data: any[], color: string, progr
 	c.lineJoin = 'round'
 	c.lineCap = 'round'
 	c.beginPath()
-	sorted.slice(0, drawCount).forEach((item, i) => {
-		const x = axes.toX(parseValue(item[props.xField]))
-		const y = axes.toY(parseValue(item[props.yField]))
+	for (let i = 0; i < drawCount; i++) {
+		const pt = data[i]
+		const x = axes.toX(pt.xVal)
+		const y = axes.toY(parseValue(pt.item[props.yField]))
 		if (i === 0) c.moveTo(x, y)
 		else c.lineTo(x, y)
-	})
+	}
 	c.stroke()
 
-	// Draw dots
+	// Draw dots with O(1) hover lookup
+	const currentHoveredIdx = hoveredIndex.value
 	for (let i = 0; i < drawCount; i++) {
-		const item = sorted[i]
-		const x = axes.toX(parseValue(item[props.xField]))
-		const y = axes.toY(parseValue(item[props.yField]))
-		const isHovered = hoveredIndex.value === items.value.indexOf(item)
+		const pt = data[i]
+		const x = axes.toX(pt.xVal)
+		const y = axes.toY(parseValue(pt.item[props.yField]))
+		const isHovered = currentHoveredIdx !== -1 && pt.index === currentHoveredIdx
 		c.beginPath()
 		c.arc(x, y, isHovered ? 5 : 3, 0, Math.PI * 2)
 		c.fillStyle = isHovered ? '#fff' : color
@@ -348,9 +435,15 @@ const drawLine = (c: CanvasRenderingContext2D, data: any[], color: string, progr
 	c.restore()
 }
 
-// React to data, pan, scale, hover
-watch([items, scale, panOffset, hoveredIndex, progress], draw, { deep: true })
-watch(items, () => { if (props.animated) animate() }, { deep: true })
+// React to animation ticks without deep traversal
+watch(progress, draw)
+// React to viewport changes and resizeTicks
+watch([scale, panOffset, hoveredIndex, resizeTick, width, height], draw)
+// React to dataset changes
+watch(items, () => {
+	if (props.animated) animate()
+	else draw()
+})
 watch(scale, (v) => emit('zoom-change', v))
 watch(panOffset, (v) => emit('pan-change', v), { deep: true })
 
@@ -366,22 +459,25 @@ onMounted(async () => {
 // Points for all series at the current hovered X
 const hoveredPoints = computed(() => {
 	if (hoveredIndex.value === -1) return []
-	
+	if (hoveredIndex.value >= items.value.length) {
+		setHovered(-1)
+		return []
+	}
 	const item = items.value[hoveredIndex.value]
-	const xVal = parseValue(item[props.xField])
+	const xVal = resolveX(item)
 	const xPx = axes.toX(xVal)
 	
 	const pts: any[] = []
 	let seriesIdx = 0
-	for (const [key, seriesItems] of seriesMap.value) {
-		const seriesItem = seriesItems.find(it => parseValue(it[props.xField]) === xVal)
-		if (seriesItem) {
+	for (const [, seriesList] of sortedSeriesMap.value) {
+		const found = seriesList.find(pt => pt.xVal === xVal)
+		if (found) {
 			pts.push({
 				x: xPx,
-				y: axes.toY(parseValue(seriesItem[props.yField])),
+				y: axes.toY(parseValue(found.item[props.yField])),
 				color: props.colors[seriesIdx % props.colors.length],
-				item: seriesItem,
-				index: items.value.indexOf(seriesItem)
+				item: found.item,
+				index: found.index
 			})
 		}
 		seriesIdx++
@@ -403,13 +499,31 @@ const onMouseMove = (e: MouseEvent) => {
 
 	const mouseX = e.clientX - rect.left
 	const mouseY = e.clientY - rect.top
-	const nearest = findNearestX(items.value, mouseX, props.xField, axes)
-	
+
+	if (
+		mouseX < axes.plotLeft ||
+		mouseX > axes.plotLeft + axes.plotWidth.value ||
+		mouseY < axes.plotTop ||
+		mouseY > axes.plotTop + axes.plotHeight.value
+	) {
+		setHovered(-1)
+		hideTooltip()
+		return
+	}
+
+	const nearest = findNearestX(mouseX, items.value, axes.toX, (r, i) => resolveX(r, i))
 	if (nearest) {
-		// Position tooltip near mouse cursor
 		setHovered(nearest.index)
-		showTooltip(mouseX + 10, mouseY - 20, `${nearest.item[props.xField]}: ${nearest.item[props.yField]}`, nearest.item, nearest.index)
 		emit('hover-point', nearest.item, nearest.index)
+		const xPx = axes.toX(resolveX(nearest.item, nearest.index))
+		const yPx = axes.toY(parseValue(nearest.item[props.yField]))
+		showTooltip(
+			xPx,
+			yPx - 10,
+			`${props.xField}: ${nearest.item[props.xField]} | ${props.yField}: ${nearest.item[props.yField]}`,
+			nearest.item,
+			nearest.index
+		)
 	} else {
 		setHovered(-1)
 		hideTooltip()
@@ -417,7 +531,7 @@ const onMouseMove = (e: MouseEvent) => {
 }
 
 const onMouseLeave = (e: MouseEvent) => {
-	onViewportMouseLeave(e)
+	onViewportMouseLeave()
 	setHovered(-1)
 	hideTooltip()
 }
@@ -428,7 +542,7 @@ defineExpose({
 	zoomOut: viewport.zoomOut,
 	resetZoom: viewport.resetZoom,
 	exportPng: () => canvasRef.value && exportPng(canvasRef.value, 'line-chart.png'),
-	exportSvg: () => svgRef.value && exportSvgFile(svgRef.value, 'line-chart.svg')
+	exportSvg: () => svgRef.value && exportSvgFile(svgRef.value, 'line-chart.svg', canvasRef.value)
 })
 </script>
 
@@ -436,6 +550,15 @@ defineExpose({
 .k-chart-wrapper {
 	position: relative;
 	user-select: none;
+	cursor: default;
+
+	&.k-chart--pannable {
+		cursor: grab;
+	}
+
+	&.k-chart--grabbing {
+		cursor: grabbing;
+	}
 
 	.k-chart-controls {
 		position: absolute;
@@ -445,8 +568,6 @@ defineExpose({
 		display: flex;
 		gap: 4px;
 	}
-
-
 
 	.k-chart-inner {
 		width: 100%;

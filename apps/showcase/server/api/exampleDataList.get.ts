@@ -268,9 +268,12 @@ export default defineEventHandler(async (event) => {
 			: undefined
 
 		let filter: IDataFilter | undefined = undefined
-		if (query.filter && typeof query.filter === 'string' && query.filter.trim() !== '') {
+		if (query.filter && typeof query.filter === 'string' && query.filter.trim() !== '' && query.filter !== 'null' && query.filter !== 'undefined') {
 			try {
-				filter = JSON.parse(query.filter) as IDataFilter
+				const parsed = JSON.parse(query.filter)
+				if (parsed && typeof parsed === 'object' && parsed.operator) {
+					filter = parsed as IDataFilter
+				}
 			} catch (e) {
 				console.warn('[API] exampleDataList.get - Failed to parse filter:', e)
 			}
@@ -300,7 +303,7 @@ export default defineEventHandler(async (event) => {
 
 		// Apply filter
 		let filteredData: TDataRow[]
-		if (filter === undefined) filteredData = allData
+		if (!filter || !filter.active) filteredData = allData
 		else {
 			const { results } = filterData(allData, filter as IDataFilter)
 			filteredData = results
@@ -336,19 +339,11 @@ export default defineEventHandler(async (event) => {
 		}
 	}
 
-	// 304 Logic
 	// Generate ETag by hashing the result data
 	const etag = generateETag(resultData)
 
 	setResponseHeader(event, 'ETag', etag)
 	setResponseHeader(event, 'Cache-Control', 'no-cache')
-
-	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
-	if (ifNoneMatch === etag) {
-		console.log(`[API] exampleDataList.get - Returning 304 Not Modified (ETag: ${etag})`)
-		setResponseStatus(event, 304)
-		return ""
-	}
 
 	return resultData
 })

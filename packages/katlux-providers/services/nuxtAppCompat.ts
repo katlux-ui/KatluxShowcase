@@ -1,87 +1,48 @@
 /**
- * nuxtAppCompat.ts
- *
- * Safe wrapper for Nuxt composables used by data providers.
- *
- * Composables like useNuxtData / useAsyncData / clearNuxtData require an active
- * Nuxt instance context. When called from async provider methods they are outside
- * the synchronous Vue setup() context. The fix: accept the nuxtApp instance and
- * use nuxtApp.runWithContext() so Nuxt treats the call as if it's inside setup().
+ * nuxtAppCompat.ts — Backwards-compatibility wrapper mapping legacy Nuxt-named helpers
+ * to the framework-agnostic hydration bridge.
  */
+
 import {
-	useNuxtApp,
-	useNuxtData,
-	useAsyncData,
-	clearNuxtData,
-	onNuxtReady,
-	useRoute,
-	useRouter
-} from '#app'
+	getSSRData,
+	fetchWithSSR,
+	clearSSRData,
+	getAppRoute,
+	getAppRouter,
+	onPlatformReady,
+	getPlatformApp
+} from './hydration'
 
 export function getNuxtApp(): any {
-	try {
-		return useNuxtApp()
-	} catch {
-		return null
-	}
+	return getPlatformApp()
 }
 
-/**
- * Read SSR payload data for a given key.
- * Must be called via runWithContext when outside setup().
- */
 export function getNuxtData(key: string, nuxtApp?: any): { data: { value: any } } {
-	if (nuxtApp?.runWithContext) {
-		return nuxtApp.runWithContext(() => useNuxtData(key))
-	}
-	return useNuxtData(key)
+	const val = getSSRData(key, nuxtApp)
+	return { data: { value: val } }
 }
 
-/**
- * Fetch or reuse data with Nuxt's caching layer.
- * Must be called via runWithContext when outside setup().
- */
 export async function getAsyncData<T>(
 	key: string,
 	fetcher: () => Promise<T>,
 	nuxtApp?: any
 ): Promise<{ data: { value: T | null } }> {
-	if (nuxtApp?.runWithContext) {
-		return nuxtApp.runWithContext(() => useAsyncData<T>(key, fetcher))
-	}
-	return useAsyncData<T>(key, fetcher)
+	const val = await fetchWithSSR(key, fetcher, nuxtApp)
+	return { data: { value: val } }
 }
 
-/**
- * Clear Nuxt's internal SSR payload cache for a key.
- */
 export function clearNuxtDataKey(key: string, nuxtApp?: any): void {
-	if (nuxtApp?.runWithContext) {
-		nuxtApp.runWithContext(() => clearNuxtData(key))
-	} else {
-		clearNuxtData(key)
-	}
+	clearSSRData(key, nuxtApp)
 }
 
-/**
- * Register a callback to run after Nuxt hydration is complete.
- */
 export function onNuxtReadyCallback(cb: () => void): void {
-	onNuxtReady(cb)
+	onPlatformReady(cb)
 }
 
 export function getRoute(): any {
-	try {
-		return useRoute()
-	} catch {
-		return null
-	}
+	return getAppRoute()
 }
 
 export function getRouter(): any {
-	try {
-		return useRouter()
-	} catch {
-		return null
-	}
+	return getAppRouter()
 }

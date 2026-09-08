@@ -2,7 +2,7 @@
 
 Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applications.
 
-🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions)
+🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions) *(We will open source it soon)*
 
 > ⚠️ **Katlux is currently in alpha.** APIs and features may change between releases. We welcome feedback and contributions from the community!
 
@@ -10,12 +10,12 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
 
 | Package | Version | Description | Install Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.88` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.84` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.77` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.8` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.77` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.77` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.100` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.95` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.88` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.19` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.88` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.88` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
 ## Quick Start
 
@@ -69,7 +69,7 @@ Re-run the command at any time to pull the latest version of the guide from the 
 ## Developer Guide & Repository
 
 For in-depth monorepo setup, contributing, and local development guides, visit the official Developer's Guide:
-- **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase) *(We will open source it soon)*
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
 ## License & Trademark Policy

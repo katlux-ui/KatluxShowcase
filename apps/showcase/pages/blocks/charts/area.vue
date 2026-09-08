@@ -11,7 +11,10 @@ KTabs
 						KPanel.mb-lg
 							template(#header) Data Source Controls
 							.controls
-								KButton(size="small" :type="source === 'client' ? 'primary' : 'light'" @click="source = 'client'") Client (static)
+								label Source:
+								KButton(size="small" :type="source === 'client' ? 'primary' : 'light'" @click="source = 'client'") Numeric (1-12)
+								KButton(size="small" :type="source === 'quarters' ? 'primary' : 'light'" @click="source = 'quarters'") Categories (Q1-Q4)
+								KButton(size="small" :type="source === 'string-dates' ? 'primary' : 'light'" @click="source = 'string-dates'") Date Strings (May 1-5)
 								KButton(size="small" :type="source === 'server-small' ? 'primary' : 'light'" @click="loadServer('small')") Server Small
 								KButton(size="small" :type="source === 'server-large' ? 'primary' : 'light'" @click="loadServer('large')") Server Large
 								KButton.export-btn(size="small" type="light" @click="chartRef?.exportPng()") Export PNG
@@ -31,21 +34,30 @@ KTabs
 				template(#code)
 					CodeBlock
 						pre.
-							  // 1. Setup Data Provider
-							  const clientProvider = new CFlatClientDataProvider()
-							  clientProvider.setData([
-							    { date: 1, series: 'Revenue', value: 45 },
-							    { date: 2, series: 'Revenue', value: 65 }
+							  // 1. Setup Data Provider (Quarterly Categories: Q1-Q4)
+							  const quartersProvider = new CFlatClientDataProvider()
+							  quartersProvider.setData([
+							    { date: 'Q1', series: 'Revenue', value: 120 },
+							    { date: 'Q2', series: 'Revenue', value: 180 },
+							    { date: 'Q3', series: 'Revenue', value: 240 },
+							    { date: 'Q4', series: 'Revenue', value: 310 }
 							  ])
 
-							  // 2. Component Usage
+							  // 2. Setup Data Provider (Date Strings: May 1-5)
+							  const stringDatesProvider = new CFlatClientDataProvider()
+							  stringDatesProvider.setData([
+							    { date: 'May 1', series: 'Sales', value: 32 },
+							    { date: 'May 2', series: 'Sales', value: 48 },
+							    { date: 'May 3', series: 'Sales', value: 65 }
+							  ])
+
+							  // 3. Component Usage
 							  KAreaChart(
-							    :data-provider="clientProvider"
+							    :data-provider="quartersProvider"
 							    x-field="date"
 							    y-field="value"
 							    series-field="series"
 							    :animated="true"
-							    @click-point="onPointClick"
 							  )
 
 	KTabItem(title="API Reference")
@@ -70,7 +82,7 @@ KTabs
 										td xField
 										td string
 										td 'x'
-										td Data property for the X-axis
+										td Data property for the X-axis (supports numbers, ISO dates, and string categories like Q1-Q4 or May 1)
 									tr
 										td yField
 										td string
@@ -100,7 +112,7 @@ KTabs
 										td stacked
 										td boolean
 										td false
-										td Whether areas visually stack (if implemented)
+										td Whether areas visually stack
 									tr
 										td colors
 										td string[]
@@ -172,9 +184,10 @@ KTabs
 import { ref, computed, shallowRef } from 'vue'
 import { CFlatClientDataProvider, CAPIFlatClientDataProvider } from '@katlux/providers'
 
-const source = ref<'client' | 'server-small' | 'server-large'>('client')
+const source = ref<'client' | 'quarters' | 'string-dates' | 'server-small' | 'server-large'>('client')
 const chartRef = ref<any>(null)
 
+// 1. Numeric Items
 const clientItems = ref([
 	...Array.from({ length: 12 }, (_, i) => ({ id: i + 1, date: i + 1, series: 'Revenue', value: 40 + Math.round(Math.random() * 60) })),
 	...Array.from({ length: 12 }, (_, i) => ({ id: i + 13, date: i + 1, series: 'Users', value: 20 + Math.round(Math.random() * 50) })),
@@ -182,8 +195,41 @@ const clientItems = ref([
 const clientProvider = new CFlatClientDataProvider({})
 clientProvider.setData(clientItems.value)
 
+// 2. Quarterly Categories (Q1-Q4)
+const quarterlyProvider = new CFlatClientDataProvider({})
+quarterlyProvider.setData([
+	{ date: 'Q1', series: 'Revenue', value: 120 },
+	{ date: 'Q2', series: 'Revenue', value: 180 },
+	{ date: 'Q3', series: 'Revenue', value: 240 },
+	{ date: 'Q4', series: 'Revenue', value: 310 },
+	{ date: 'Q1', series: 'Profit', value: 45 },
+	{ date: 'Q2', series: 'Profit', value: 75 },
+	{ date: 'Q3', series: 'Profit', value: 110 },
+	{ date: 'Q4', series: 'Profit', value: 160 },
+])
+
+// 3. String Dates (May 1 - May 5)
+const stringDatesProvider = new CFlatClientDataProvider({})
+stringDatesProvider.setData([
+	{ date: 'May 1', series: 'Sales', value: 32 },
+	{ date: 'May 2', series: 'Sales', value: 48 },
+	{ date: 'May 3', series: 'Sales', value: 65 },
+	{ date: 'May 4', series: 'Sales', value: 52 },
+	{ date: 'May 5', series: 'Sales', value: 78 },
+	{ date: 'May 1', series: 'Target', value: 40 },
+	{ date: 'May 2', series: 'Target', value: 45 },
+	{ date: 'May 3', series: 'Target', value: 50 },
+	{ date: 'May 4', series: 'Target', value: 55 },
+	{ date: 'May 5', series: 'Target', value: 60 },
+])
+
 const serverProvider = shallowRef<CAPIFlatClientDataProvider | null>(null)
-const activeProvider = computed(() => source.value === 'client' ? clientProvider : serverProvider.value)
+const activeProvider = computed(() => {
+	if (source.value === 'client') return clientProvider
+	if (source.value === 'quarters') return quarterlyProvider
+	if (source.value === 'string-dates') return stringDatesProvider
+	return serverProvider.value
+})
 
 const loadServer = async (size: 'small' | 'large') => {
 	source.value = size === 'small' ? 'server-small' : 'server-large'

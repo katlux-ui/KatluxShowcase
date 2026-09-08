@@ -5,15 +5,15 @@
 			.KContextMenu(
 				ref="internalMenuRef"
 				v-click-outside="clickoutside"
-				:style="{ top: `${menuRect.top}px`, left: `${menuRect.left}px`, position: 'fixed', zIndex: 2000 }"
+				:style="menuStyle"
 				v-bind="$attrs"
 			)
-				KPanel.KContextMenu-container(:style="{ maxHeight: `${menuRect.maxHeight}px`, overflowY: 'auto' }")
+				KPanel.KContextMenu-container(:style="containerStyle")
 					slot(:close="clickoutside")
 </template>
 
 <script lang="ts" setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import KPanel from '../KPanel/KPanel.vue'
 
 defineOptions({
@@ -33,6 +33,37 @@ const emit = defineEmits(['update:isOpen', 'registerRef', 'registerSourceRef'])
 const internalMenuRef = ref<HTMLElement | null>(null)
 const sourceElementRef = ref<HTMLElement | null>(null)
 
+const menuStyle = computed(() => ({
+	top: `${props.menuRect.top}px`,
+	left: `${props.menuRect.left}px`
+}))
+
+const containerStyle = computed(() => ({
+	maxHeight: `${props.menuRect.maxHeight}px`
+}))
+
+const handleKeydown = (e: KeyboardEvent) => {
+	if (e.key === 'Escape' && props.open) {
+		props.clickoutside()
+	}
+}
+
+watch(() => props.open, (isOpen) => {
+	if (typeof window !== 'undefined') {
+		if (isOpen) {
+			window.addEventListener('keydown', handleKeydown)
+		} else {
+			window.removeEventListener('keydown', handleKeydown)
+		}
+	}
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+	if (typeof window !== 'undefined') {
+		window.removeEventListener('keydown', handleKeydown)
+	}
+})
+
 watch(internalMenuRef, (newVal) => {
 	emit('registerRef', newVal)
 }, { immediate: true })
@@ -43,7 +74,13 @@ watch(sourceElementRef, (newVal) => {
 </script>
 
 <style lang="scss" scoped>
+.KContextMenu-teleported {
+	pointer-events: auto;
+}
+
 .KContextMenu {
+	position: fixed;
+	z-index: 2000;
 	width: fit-content;
 
 	.KPanel {
@@ -59,4 +96,9 @@ watch(sourceElementRef, (newVal) => {
 		}
 	}
 }
+
+.KContextMenu-container {
+	overflow-y: auto;
+}
 </style>
+

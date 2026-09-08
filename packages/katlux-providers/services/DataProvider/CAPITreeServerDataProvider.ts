@@ -1,8 +1,8 @@
-import { ref, type Ref } from 'vue'
 import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, ECacheStrategy, TreePaginationMode } from '../types'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
+import { CompatRef } from '../utils/compatRef';
 
 
 /**
@@ -15,11 +15,11 @@ import { RequestProvider } from '../RequestProvider/RequestProvider';
  */
 export class CAPITreeServerDataProvider extends CTreeServerDataProvider implements AAPIDataProvider {
 
-	apiUrl: Ref<string> = ref("")
+	apiUrl: CompatRef<string> = new CompatRef<string>("")
 	requestProvider: RequestProvider = new RequestProvider()
-	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
-	cacheLifetime: Ref<number> = ref(0)
-	refreshOnMutation: Ref<boolean | undefined> = ref(true) // Default true for server
+	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
+	cacheLifetime: CompatRef<number> = new CompatRef<number>(0)
+	refreshOnMutation: CompatRef<boolean | undefined> = new CompatRef<boolean | undefined>(true) // Default true for server
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -89,7 +89,8 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 						expandedByDefault: treeParams.expandedByDefault
 					},
 					deduplicate: this.deduplicate.value as boolean,
-					nuxtApp: this.nuxtApp,
+					nuxtApp: this.context,
+					context: this.context,
 					disableCache: options?.disableCache
 				})
 			}
@@ -100,13 +101,14 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		if (!this.apiUrl.value) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => i.id)
+		const ids = items.map(i => i[this.idKey] ?? i.id)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 
 		if (this.refreshOnMutation.value !== false) {
@@ -117,6 +119,38 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 
 			// Trigger reload which calls the setPageDataHandler defined above
 			// Disable cache to ensure fresh data
+			await this.refresh(true)
+		}
+	}
+
+	async create(item: any): Promise<void> {
+		if (!this.apiUrl.value) return
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'POST',
+			body: item,
+			nuxtApp: this.context,
+			context: this.context
+		})
+		if (this.refreshOnMutation.value !== false) {
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+			await this.refresh(true)
+		}
+	}
+
+	async update(item: any): Promise<void> {
+		if (!this.apiUrl.value) return
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'PUT',
+			body: item,
+			nuxtApp: this.context,
+			context: this.context
+		})
+		if (this.refreshOnMutation.value !== false) {
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
 			await this.refresh(true)
 		}
 	}

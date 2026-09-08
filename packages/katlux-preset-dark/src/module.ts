@@ -48,7 +48,7 @@ export default defineNuxtModule({
 		const toolkitMixinsPath = existsSync(mixinsScssPath) ? mixinsScssPath : mixinsCssPath
 		const toolkitScss = `@use "${toolkitMixinsPath}" as *;`
 
-		nuxt.hook('vite:extendConfig', (config) => {
+		nuxt.hook('vite:extendConfig', (config: any) => {
 			const server = config.server || (config.server = {})
 			const fs = server.fs || (server.fs = {})
 			const allow = fs.allow || (fs.allow = [])

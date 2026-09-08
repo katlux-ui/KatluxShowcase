@@ -19,7 +19,7 @@ KTabs
 				CodeBlock
 					pre.
 						// --- Client Side (Vue) ---
-						import { CAPITreeServerDataProvider } from '@katlux/providers/data'
+						import { CAPITreeServerDataProvider } from '@katlux/providers'
 
 						const provider = new CAPITreeServerDataProvider({
 						    cacheStrategy: 'Memory',

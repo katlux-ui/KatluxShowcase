@@ -6,19 +6,25 @@ export function useChartHitTest() {
 	 * Finds the nearest item based on X-coordinate.
 	 * Optimized for Line and Area charts where points are usually ordered by X.
 	 */
-	const findNearestX = (items: any[], mouseX: number, xField: string, axes: IChartAxesContext): { item: any; index: number } | null => {
+	const findNearestX = (
+		items: any[],
+		mouseX: number,
+		xField: string,
+		axes: IChartAxesContext,
+		xValueGetter?: (item: any, index?: number) => number
+	): { item: any; index: number } | null => {
 		if (!items.length) return null
 
 		// Convert pixel mouseX to data-space
 		const dataX = axes.fromX(mouseX)
+		const getX = xValueGetter ?? ((item: any, i?: number) => parseValue(item[xField], i))
 
 		let nearestIdx = 0
-		let minDiff = Math.abs(parseValue(items[0][xField]) - dataX)
+		let minDiff = Math.abs(getX(items[0], 0) - dataX)
 
-		// Basic linear search (could be binary search if we guarantee sorting, 
-		// but simple enough for a few thousands)
+		// Basic linear search
 		for (let i = 1; i < items.length; i++) {
-			const val = parseValue(items[i][xField])
+			const val = getX(items[i], i)
 			const diff = Math.abs(val - dataX)
 			if (diff < minDiff) {
 				minDiff = diff

@@ -36,7 +36,7 @@ That's it! Katlux will now automatically:
 ## Developer Guide
 
 For full documentation and repository access:
-- **Developer Guide & Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **Developer Guide & Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase) *(We will open source it soon)*
 
 ## Attributions
 

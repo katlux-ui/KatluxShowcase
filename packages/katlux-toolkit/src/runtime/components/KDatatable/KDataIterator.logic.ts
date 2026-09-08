@@ -22,7 +22,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps) {
 	const selectedRows = props.dataProvider.selectedRows
 	const selectAll = props.dataProvider.selectAll
 
-	watch(selectAll, (newVal) => {
+	watch(() => selectAll.value, (newVal) => {
 		if (newVal === false) {
 			selectedRows.value = []
 		} else {

@@ -29,7 +29,7 @@ export default defineNuxtModule({
 			'**/tmp/**',
 			'**/.firebase/**'
 		]
-		nuxt.options.watchers = nuxt.options.watchers || {}
+		nuxt.options.watchers = (nuxt.options.watchers || {}) as any
 		const chokidar = nuxt.options.watchers.chokidar = nuxt.options.watchers.chokidar || {}
 		const existingIgnored = chokidar.ignored ? (Array.isArray(chokidar.ignored) ? chokidar.ignored : [chokidar.ignored]) : []
 		chokidar.ignored = [...new Set([...existingIgnored, ...sharedIgnored])]
@@ -93,6 +93,7 @@ export default defineNuxtModule({
 		// 3. Register plugins
 		addPlugin(resolve('./runtime/plugins/registerDirectives'))
 		addPlugin(resolve('./runtime/plugins/PresetPlugin'))
+		addPlugin(resolve('./runtime/plugins/nuxtCompatPlugin'))
 
 		// 4. Add aliases for easier internal imports
 		nuxt.options.alias['#toolkit'] = resolve('./runtime')

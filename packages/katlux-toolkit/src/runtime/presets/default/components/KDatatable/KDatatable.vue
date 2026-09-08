@@ -19,11 +19,11 @@
 						th(v-if="props.rowActions && props.rowActions.length>0")
 
 				tbody
-					tr.empty-row(v-if="!isLoading && (!props.dataProvider.pageData.value || props.dataProvider.pageData.value.length === 0)")
+					tr.empty-row(v-if="!isLoading && (!pageRows || pageRows.length === 0)")
 						td.empty-state(:colspan="(visibleFields || props.dataProvider.fields || []).length + (props.bulkActions && props.bulkActions.length > 0 ? 1 : 0) + (props.rowActions && props.rowActions.length > 0 ? 1 : 0)")
-							span(v-if="props.dataProvider.filter.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
+							span(v-if="dpFilter?.active || props.dataProvider.filter?.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 							span(v-else) {{ props.emptyStateText || t('No result') }}
-					tr(v-for="(row, index) in props.dataProvider.pageData.value" :key="index")
+					tr(v-for="(row, index) in pageRows" :key="getRowKey(row, index)")
 						td.check(v-if="props.bulkActions && props.bulkActions.length>0")
 							KCheckbox(:value="row" v-model="selectedRows")
 						td(
@@ -60,6 +60,7 @@ import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
+import { useDataProvider } from '#toolkit/composables/useDataProvider'
 
 const { t } = useKatluxI18n()
 
@@ -94,6 +95,20 @@ const selectAll = computed({
 	set: (val) => emit('update:selectAll', val)
 })
 
+const getRowKey = (row: any, index: number): string | number => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	if (row && row[idKey] !== undefined && row[idKey] !== null) {
+		return row[idKey]
+	}
+	if (row && row.id !== undefined && row.id !== null) {
+		return row.id
+	}
+	if (row && row._id !== undefined && row._id !== null) {
+		return row._id
+	}
+	return index
+}
+
 const getCellSlot = (fieldName: string) => {
 	const slotName = 'cell-' + fieldName
 	return props.cellSlots?.[slotName]
@@ -110,8 +125,11 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
+const { pageData, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+const pageRows = computed(() => pageData.value || [])
+
 const isLoading = computed(() => {
-	return props.dataProvider.loading.value || (props.dataProvider as any).initialLoad?.value || false
+	return dpLoading.value || dpInitialLoad.value || false
 })
 </script>
 

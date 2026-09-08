@@ -16,8 +16,8 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CFlatClientDataProvider } from '@katlux/providers/data'
-						import { RequestProvider } from '@katlux/providers/request'
+						import { CFlatClientDataProvider } from '@katlux/providers'
+						import { RequestProvider } from '@katlux/providers'
 
 						const requestProvider = new RequestProvider()
 						const provider = new CFlatClientDataProvider()

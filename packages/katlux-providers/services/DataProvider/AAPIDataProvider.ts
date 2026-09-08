@@ -1,15 +1,14 @@
-import { ref, type Ref } from 'vue'
 import { ECacheStrategy } from '../types';
 import type { IDataProviderOptions } from '../types';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
+import { CompatRef } from '../utils/compatRef';
 
 export abstract class AAPIDataProvider {
-
-	apiUrl: Ref<string> = ref("")
-	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
-	cacheLifetime: Ref<number> = ref(60 * 1000)
+	apiUrl: CompatRef<string> = new CompatRef<string>("")
+	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
+	cacheLifetime: CompatRef<number> = new CompatRef<number>(60 * 1000)
 	requestProvider: RequestProvider = new RequestProvider()
-	refreshOnMutation: Ref<boolean | undefined> = ref(undefined)
+	refreshOnMutation: CompatRef<boolean | undefined> = new CompatRef<boolean | undefined>(undefined)
 
 	constructor(options?: IDataProviderOptions) {
 		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
@@ -21,4 +20,3 @@ export abstract class AAPIDataProvider {
 	abstract update(item: any): Promise<void>
 	abstract delete(items: any[]): Promise<void>
 }
-

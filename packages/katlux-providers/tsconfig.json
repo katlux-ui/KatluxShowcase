@@ -1,0 +1,21 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"strict": true,
+		"skipLibCheck": true,
+		"baseUrl": ".",
+		"paths": {
+			"@katlux/providers": ["./services/index.ts"],
+			"@katlux/providers/*": ["./services/*"],
+			"#providers": ["./services/index.ts"],
+			"#providers/*": ["./services/*"],
+			"#app": ["../../tests/mocks/app.ts"]
+		},
+		"types": ["node", "vitest/globals"]
+	},
+	"include": [
+		"services/**/*.ts"
+	]
+}

@@ -15,7 +15,7 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import { CAPITreeServerDataProvider } from '@katlux/providers/data'
+						import { CAPITreeServerDataProvider } from '@katlux/providers'
 
 						const provider = new CAPITreeServerDataProvider({
 						    // Inherited from IDataProviderOptions

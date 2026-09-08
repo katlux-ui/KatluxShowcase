@@ -12,7 +12,7 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import { CAPITreeServerDataProvider, CTreeClientDataProvider } from '@katlux/providers/data'
+						import { CAPITreeServerDataProvider, CTreeClientDataProvider } from '@katlux/providers'
 						import type { TreePaginationMode } from '@katlux/providers'
 
 						// --- 'all' mode (default) ---
