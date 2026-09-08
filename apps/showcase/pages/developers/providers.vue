@@ -83,7 +83,7 @@
 							    super(options)
 							  }
 
-							  async loadPageData(options?: { disableCache?: boolean }): Promise<void> {
+							  async loadPageData(options?: { disableCache?: boolean }): Promise&lt;void&gt; {
 							    this.loading.value = true
 							    this.error.value = null
 							    try {
