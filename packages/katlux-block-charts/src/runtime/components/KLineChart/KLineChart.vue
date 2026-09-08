@@ -376,7 +376,7 @@ const drawAxes = (c: CanvasRenderingContext2D) => {
 	// Y axis line
 	c.beginPath()
 	c.moveTo(axes.plotLeft, axes.plotTop)
-	c.lineTo(axes.plotLeft + axes.plotHeight.value)
+	c.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
 	c.stroke()
 	
 	// Axis Titles
