@@ -24,7 +24,7 @@ export default defineNuxtConfig({
 	modules: [
 		'@katlux/toolkit',
 		'@katlux/preset-modern',
-		fileURLToPath(new URL('../../packages/katlux-preset-dark/src/module.ts', import.meta.url)),
+		'@katlux/preset-dark',
 		'@katlux/block-ecommerce',
 		'@katlux/block-charts',
 		'@nuxt/eslint',

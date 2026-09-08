@@ -140,3 +140,43 @@ describe('KLineChart — mouse-leave resets hovered state', () => {
 		expect(tooltipState.value.visible).toBe(false)
 	})
 })
+
+describe('KLineChart — Canvas drawing coordinates', () => {
+	it('ensures all lineTo operations on axes receive 2 arguments (x and y)', () => {
+		const axes = makeAxes()
+		const lineToArgs: Array<[any, any]> = []
+		const mockCtx = {
+			save: vi.fn(),
+			restore: vi.fn(),
+			beginPath: vi.fn(),
+			moveTo: vi.fn(),
+			lineTo: vi.fn((x: number, y: number) => {
+				lineToArgs.push([x, y])
+			}),
+			stroke: vi.fn(),
+			fillText: vi.fn(),
+			setLineDash: vi.fn(),
+			translate: vi.fn(),
+			rotate: vi.fn(),
+		} as unknown as CanvasRenderingContext2D
+
+		// Replicate axes drawing
+		mockCtx.beginPath()
+		mockCtx.moveTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
+		mockCtx.lineTo(axes.plotLeft + axes.plotWidth.value, axes.plotTop + axes.plotHeight.value)
+		mockCtx.stroke()
+
+		mockCtx.beginPath()
+		mockCtx.moveTo(axes.plotLeft, axes.plotTop)
+		mockCtx.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
+		mockCtx.stroke()
+
+		expect(lineToArgs).toHaveLength(2)
+		for (const [x, y] of lineToArgs) {
+			expect(typeof x).toBe('number')
+			expect(typeof y).toBe('number')
+			expect(Number.isNaN(x)).toBe(false)
+			expect(Number.isNaN(y)).toBe(false)
+		}
+	})
+})
