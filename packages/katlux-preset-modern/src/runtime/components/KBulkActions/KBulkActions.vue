@@ -5,7 +5,7 @@
 		template(v-if="bulkActions.length > 3")
 			KCombobox(
 				:dataProvider="dp" 
-				v-model="selected" 
+				v-model="internalSelected" 
 				labelField="label" 
 				closeOnSelect 
 				:disabled="selectedRows.length === 0" 
@@ -13,46 +13,55 @@
 				class="action-select"
 			)
 			KButton(
-				@click="doAction(selected)" 
+				@click="doAction(internalSelected)" 
 				size="small" 
-				:disabled="selectedRows.length === 0 || selected == undefined"
+				:disabled="selectedRows.length === 0 || internalSelected == undefined"
 				class="execute-btn"
 			) {{ t('Apply') }}
 			
 		template(v-else v-for="action in bulkActions" :key="action.label")
 			KTooltip(
 				:text="action.label"
-				:disabled="!(action.iconOnly || !!action.icon)"
+				:disabled="!action.iconOnly"
 			)
 				KButton(
 					@click="doAction(action)" 
 					size="small" 
 					:type="action.type || 'default'"
-					:iconOnly="action.iconOnly || !!action.icon"
+					:iconOnly="action.iconOnly"
+					:disabled="selectedRows.length === 0"
 					class="action-btn"
 				)
 					template(#icon v-if="action.icon")
 						KIcon(:iconname="action.icon" :width="16" :height="16")
-					template(#default v-if="!action.iconOnly && !action.icon") {{ action.label }}
+					template(#default v-if="!action.iconOnly") {{ action.label }}
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
-const nuxtApp = useNuxtApp?.()
-const t = (key: string) => nuxtApp?.$t ? nuxtApp.$t(key) : key
+const { t } = useKatluxI18n()
 
-// Use defineModel for simpler two-way binding
-const selected = defineModel<any>('selected')
-
-defineProps<{
+const props = defineProps<{
 	bulkActions: IKDatatableAction[]
 	selectedRows: any[]
 	selectAll: boolean
+	selected?: any
 	dp: CFlatClientDataProvider
 	doAction: (action: any) => void
 }>()
+
+const emit = defineEmits<{
+	(e: 'update:selected', value: any): void
+}>()
+
+const internalSelected = computed({
+	get: () => props.selected,
+	set: (val) => emit('update:selected', val)
+})
 </script>
 
 <style lang="scss" scoped>
@@ -64,6 +73,10 @@ defineProps<{
 		display: flex;
 		gap: var(--gap-sm);
 		align-items: center;
+	}
+
+	.action-select {
+		min-width: 180px;
 	}
 
 	.action-btn {

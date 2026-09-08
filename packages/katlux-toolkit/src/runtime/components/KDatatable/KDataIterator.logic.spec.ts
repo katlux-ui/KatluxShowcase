@@ -50,7 +50,7 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 			page: 1
 		})
 
-		const { selectedRows, selectAll } = useKDataIteratorLogic(props)
+		const { selectedRows, selectAll } = useKDataIteratorLogic(props as any)
 
 		expect(selectedRows.value.length).toBe(0)
 		expect(selectAll.value).toBe(false)

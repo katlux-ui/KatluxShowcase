@@ -1,7 +1,13 @@
 <template lang="pug">
 .KRadiobox-wrapper
-	label.KRadiobox.modern-radiobox
-		input(type="radio" v-model="internalModel" :value="value" :disabled="disabled")
+	label.KRadiobox.modern-radiobox(
+		role="radio"
+		:aria-checked="internalModel === value"
+		:aria-disabled="disabled"
+		tabindex="0"
+		@keydown.space.prevent="internalModel = value"
+	)
+		input(type="radio" v-model="internalModel" :value="value" :disabled="disabled" tabindex="-1")
 		.radiobox-box(:class="validation ? `is-${validation}` : ''")
 			.radiobox-checkmark
 				KIcon.icon(iconname="check")
