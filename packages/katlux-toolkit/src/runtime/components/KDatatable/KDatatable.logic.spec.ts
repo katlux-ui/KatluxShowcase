@@ -46,4 +46,19 @@ describe('useKDatatableLogic Unit Tests', () => {
 		expect(getRowKey({ _id: 'mongo123' }, 2)).toBe('mongo123')
 		expect(getRowKey({}, 3)).toBe(3)
 	})
+
+	it('tracks reactivity with real CFlatClientDataProvider', async () => {
+		const { CFlatClientDataProvider } = await import('@katlux/providers')
+		const { computed } = await import('vue')
+		const provider = new CFlatClientDataProvider()
+		provider.setData([{ id: 1, name: 'Item 1' }])
+
+		const { selectedRows } = useKDatatableLogic({ dataProvider: provider })
+		const templateProps = computed(() => ({ selectedRows: selectedRows.value }))
+
+		expect(templateProps.value.selectedRows).toEqual([])
+
+		selectedRows.value = [{ id: 1, name: 'Item 1' }]
+		expect(templateProps.value.selectedRows).toEqual([{ id: 1, name: 'Item 1' }])
+	})
 })

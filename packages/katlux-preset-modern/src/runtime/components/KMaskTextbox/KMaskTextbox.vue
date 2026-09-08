@@ -5,7 +5,10 @@
 		:modelValue="maskedValue"
 		:placeholder="placeholder"
 		:showClear="showClear"
+		:clear="handleClear"
 		:maxlength="mask.length"
+		:validation="validation"
+		:validationText="validationText"
 		@update:modelValue="handleUpdate"
 		@beforeinput="handleBeforeInput"
 	)
@@ -13,7 +16,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { getMaskPatternDef } from '@katlux/toolkit/components/KMaskTextbox/KMaskTextbox.logic'
+import { getMaskPatternDef } from '#toolkit/components/KMaskTextbox/KMaskTextbox.logic'
 
 const props = defineProps<{
 	label?: string
@@ -21,6 +24,8 @@ const props = defineProps<{
 	placeholder: string
 	showClear: boolean
 	mask: string
+	validation?: 'success' | 'warning' | 'error' | null
+	validationText?: string
 }>()
 
 const emit = defineEmits<{
@@ -120,6 +125,10 @@ const handleBeforeInput = (event: InputEvent) => {
 
 const handleUpdate = (value: string) => {
 	emit('update:maskedValue', value)
+}
+
+const handleClear = () => {
+	emit('clear')
 }
 </script>
 
