@@ -251,6 +251,9 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 			...node.data,
 			__treeNode: node
 		}))
+		if (this.allData.value.length > 0) {
+			this.initialLoad.value = false
+		}
 	}
 
 	private isNodeVisible(node: ITreeNodeStatic, nodeMap: Map<string | number, ITreeNodeStatic>): boolean {
@@ -329,6 +332,8 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 			console.warn('[Katlux Providers] CTreeClientDataProvider loadPageData error', err)
 		} finally {
 			this.loading.value = false
+			this.initialLoad.value = false
+			this.notify()
 		}
 	}
 
