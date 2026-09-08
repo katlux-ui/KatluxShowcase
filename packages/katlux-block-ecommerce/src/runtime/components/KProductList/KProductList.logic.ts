@@ -1,5 +1,6 @@
 import type { ADataProvider, KProductItemData, KProductRowAction } from '@katlux/providers'
 import { computed, type PropType } from 'vue'
+import { useDataProvider } from '#toolkit/composables/useDataProvider'
 
 export interface KProductListProps {
 	dataProvider: ADataProvider
@@ -35,6 +36,8 @@ export const KProductListDefaultProps = {
 
 export function useKProductListLogic(props: KProductListProps) {
 	const isGrid = computed(() => props.layout !== 'list')
+	const { pageData, loading, initialLoad, rowCount } = useDataProvider(props.dataProvider)
+	const pageRows = computed<KProductItemData[]>(() => (pageData.value as KProductItemData[]) || [])
 
 	const gridStyles = computed(() => {
 		if (!isGrid.value) return {}
@@ -60,6 +63,11 @@ export function useKProductListLogic(props: KProductListProps) {
 	return {
 		isGrid,
 		gridStyles,
-		listStyles
+		listStyles,
+		pageRows,
+		loading,
+		initialLoad,
+		rowCount
 	}
 }
+

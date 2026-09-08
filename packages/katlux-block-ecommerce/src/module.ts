@@ -19,6 +19,8 @@ export default defineNuxtModule<ModuleOptions>({
 			path: resolver.resolve('./runtime/components'),
 			pathPrefix: false,
 			prefix: '',
+			extensions: ['vue'],
+			ignore: ['**/*.spec.*', '**/*.test.*'],
 			global: true
 		})
 	}

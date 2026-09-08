@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { reactive, ref } from 'vue'
+import { reactive, ref, nextTick } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 import { useKDataIteratorLogic } from './KDataIterator.logic'
 
 describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
@@ -34,4 +35,40 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		expect(setPageSizeMock).toHaveBeenCalledWith(25)
 		expect(setCurrentPageMock).toHaveBeenCalledWith(3)
 	})
+
+	it('manages row selection and selectAll toggle with real data provider', async () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 5 })
+		provider.setData([
+			{ id: 1, name: 'Item 1' },
+			{ id: 2, name: 'Item 2' },
+			{ id: 3, name: 'Item 3' }
+		])
+
+		const props = reactive({
+			dataProvider: provider,
+			itemsPerPage: 5,
+			page: 1
+		})
+
+		const { selectedRows, selectAll } = useKDataIteratorLogic(props)
+
+		expect(selectedRows.value.length).toBe(0)
+		expect(selectAll.value).toBe(false)
+
+		// Toggle selectAll to true
+		selectAll.value = true
+		await nextTick()
+
+		expect(selectedRows.value.length).toBe(3)
+		expect(selectedRows.value[0].id).toBe(1)
+		expect(selectedRows.value[1].id).toBe(2)
+		expect(selectedRows.value[2].id).toBe(3)
+
+		// Toggle selectAll to false
+		selectAll.value = false
+		await nextTick()
+
+		expect(selectedRows.value.length).toBe(0)
+	})
 })
+
