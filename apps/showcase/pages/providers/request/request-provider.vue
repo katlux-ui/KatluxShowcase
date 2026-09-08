@@ -12,9 +12,10 @@ KTabs
 						p Instead of calling `$fetch` directly everywhere, Katlux uses the RequestProvider. It ensures that identical requests running simultaneously do not trigger multiple network calls (deduplication) and automatically proxies data into configured Cache Providers.
 						p 
 							b Commonly used by: 
-							NuxtLink(to="/providers/data/api-client-side") API ClientSide DataProvider
-							|  and 
-							NuxtLink(to="/providers/data/api-server-side") API ServerSide DataProvider
+							NuxtLink(to="/providers/data/flat-api-client-side") Flat API ClientSide DataProvider
+							| , 
+							NuxtLink(to="/providers/data/flat-api-server-side") Flat API ServerSide DataProvider
+							| , and tree API data providers.
 					KPanel
 						template(#header) Interactive Example
 						KGrid(align="center")
@@ -29,10 +30,10 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { RequestProvider } from '@katlux/providers/request'
+						import { RequestProvider, ECacheStrategy } from '@katlux/providers'
 
 						const requestProvider = new RequestProvider()
-						requestProvider.setCacheProvider('Memory')
+						requestProvider.setCacheProvider(ECacheStrategy.Memory)
 						requestProvider.setCacheLifetime(60000)
 
 						// Registers a request. Automatically deduplicates and caches the result.
@@ -66,70 +67,108 @@ KTabs
 										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
 										|  | 
 										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
-									td Replaces the standard no-cache behavior with a predefined cache strategy.
+										|  | string
+									td
+										| Sets the active persistence strategy using a built-in 
+										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+										| , a 
+										NuxtLink(to="/providers/cache/custom") custom registered strategy name
+										| , or an 
+										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
+										|  singleton instance.
 								tr
 									td lifetime
 									td number
 									td Sets the default tracking TTL assigned to generated cache entries in milliseconds.
 								tr
+									td tags
+									td string[]
+									td
+										| Optional list of associated tags for automatic registration with 
+										NuxtLink(to="/providers/request/request-provider-registry") RequestProviderRegistry
+										| .
+								tr
 									td deduplicate
 									td boolean
 									td Enables/disables implicit request merging for overlapping API pulls.
 					KPanel
-						template(#header) Methods & Reactive Properties
-						p.api-description Public methods available on the RequestProvider instance
+						template(#header) Methods & Options
+						p.api-description Public methods and options available on the RequestProvider instance
 						table.api-table
 							thead
 								tr
-									th Method
-									th Parameters
-									th Returns
+									th Item
+									th Type / Params
 									th Description
 							tbody
 								tr
 									td setCacheProvider
-									td 
+									td
 										| (strategy: 
 										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+										|  | string | 
+										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
 										|  | null)
-									td void
-									td Sets the active cache strategy for this provider instance
+									td
+										| Sets the active cache strategy (built-in 
+										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+										| , 
+										NuxtLink(to="/providers/cache/custom") custom registered strategy name
+										| , or direct 
+										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
+										|  instance)
 								tr
 									td setCacheLifetime
 									td (ms: number)
-									td void
 									td Configures the duration for which successful requests should be cached
 								tr
 									td registerRequest
-									td 
+									td
 										| (url: string, options: 
 										NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions
 										| )
-									td Promise&lt;T&gt;
-									td Executes the request. Returns cached data if available, or dedupes the request if already in progress.
+									td
+										| Executes the request. For non-GET with queue:true, enqueues the mutation into 
+										NuxtLink(to="/providers/request/request-queue") RequestQueue
+										| .
+								tr
+									td options.tags
+									td string[]
+									td
+										| Tag array. When a mutation finishes, 
+										NuxtLink(to="/providers/request/request-provider-registry") RequestProviderRegistry
+										|  refreshes all GET providers with these tags.
+								tr
+									td options.queue
+									td boolean
+									td
+										| When true for non-GET requests, enqueues the operation into 
+										NuxtLink(to="/providers/request/request-queue") RequestQueue
+										|  for offline/manual flush.
+								tr
+									td options.label
+									td string
+									td Human-readable label for queued mutations displayed in offline queue UI.
 								tr
 									td clearCache
 									td () => Promise&lt;void&gt;
-									td Promise&lt;void&gt;
 									td Erases the cache entries specific to this RequestProvider instance
 								tr
 									td refresh
 									td (hardRefresh: boolean = false)
-									td Promise&lt;any&gt;
 									td Re-runs the last registered request. Cache will only be overridden if hardRefresh is true.
 								tr
 									td onDataReceived
 									td (callback: Function)
-									td void
 									td Registers a callback to be triggered when data is successfully received by this provider.
 </template>
 
 <script lang="ts" setup>
 	import { ref } from 'vue'
-	import { RequestProvider } from '@katlux/providers'
+	import { RequestProvider, ECacheStrategy } from '@katlux/providers'
 
 	const requestProvider = new RequestProvider()
-	requestProvider.setCacheProvider('Memory')
+	requestProvider.setCacheProvider(ECacheStrategy.Memory)
 	requestProvider.setCacheLifetime(60000)
 
 	const loading = ref(false)

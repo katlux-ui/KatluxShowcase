@@ -1,0 +1,8 @@
+# Copy this file to .npmrc and replace the placeholder with your real token.
+# .npmrc is listed in .gitignore and will NOT be committed to the repository.
+#
+# 1. Get your token from: https://www.npmjs.com/settings/<username>/tokens
+# 2. Copy this file:  cp .npmrc.example .npmrc
+# 3. Paste your token below:
+#
+# //registry.npmjs.org/:_authToken=YOUR_NPM_TOKEN_HERE

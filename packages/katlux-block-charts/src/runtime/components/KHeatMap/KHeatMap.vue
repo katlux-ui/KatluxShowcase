@@ -21,7 +21,6 @@
 					:width="hoveredCell.w"
 					:height="hoveredCell.h"
 					fill="transparent"
-					style="cursor: pointer"
 					@click="emit('click-point', hoveredCell.item, hoveredIndex)"
 				)
 				rect(
@@ -37,7 +36,7 @@
 				)
 			
 			// Labels remain in SVG for sharpness and easy styling
-		.k-chart-tooltip(v-if="tooltipState.visible && !isLoading" :style="{ left: tooltipState.x + 'px', top: tooltipState.y + 'px' }")
+		.k-chart-tooltip(v-if="tooltipState.visible && !isLoading" :style="tooltipStyle")
 			slot(name="tooltip" :item="tooltipState.item" :index="tooltipState.index")
 				span {{ tooltipState.content }}
 </template>
@@ -48,6 +47,7 @@ import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartExport } from '../../composables/useChartExport'
+import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
 
 const props = withDefaults(defineProps<{
 	dataProvider?: any
@@ -94,6 +94,11 @@ const isLoading = computed(() => {
 	return props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
 })
 
+const tooltipStyle = computed(() => ({
+	left: `${tooltipState.value.x}px`,
+	top: `${tooltipState.value.y}px`
+}))
+
 const padLeft = 80
 const padTop = 30
 const padRight = 20
@@ -102,17 +107,28 @@ const padBottom = 20
 const rows = computed(() => [...new Set(items.value.map(r => String(r[props.rowField])))])
 const cols = computed(() => [...new Set(items.value.map(r => String(r[props.columnField])))])
 
+const rowIndexMap = computed(() => {
+	const map = new Map<string, number>()
+	rows.value.forEach((r, i) => map.set(r, i))
+	return map
+})
+
+const colIndexMap = computed(() => {
+	const map = new Map<string, number>()
+	cols.value.forEach((c, i) => map.set(c, i))
+	return map
+})
+
 const cellW = computed(() => Math.max(8, (width.value - padLeft - padRight) / (cols.value.length || 1)))
 const cellH = computed(() => Math.max(8, (height.value - padTop - padBottom) / (rows.value.length || 1)))
 
-const maxVal = computed(() => Math.max(...items.value.map(r => Number(r[props.valueField])), 1))
+const maxVal = computed(() => safeMax(items.value.map(r => cleanNumber(r[props.valueField])), 1))
+const minVal = computed(() => safeMin(items.value.map(r => cleanNumber(r[props.valueField])), 0))
 
 const hoveredCell = computed(() => {
 	if (hoveredIndex.value === -1) return null
 	return renderedCells.value[hoveredIndex.value]
 })
-
-const minVal = computed(() => Math.min(...items.value.map(r => Number(r[props.valueField])), 0))
 
 const lerp = (t: number) => {
 	const low = parseInt((props.colorLow || '#1e1e2e').replace('#', ''), 16)
@@ -130,9 +146,10 @@ interface ICell { x: number; y: number; w: number; h: number; color: string; ite
 const renderedCells = computed<ICell[]>(() => {
 	const range = maxVal.value - minVal.value || 1
 	return items.value.map(item => {
-		const ri = rows.value.indexOf(String(item[props.rowField]))
-		const ci = cols.value.indexOf(String(item[props.columnField]))
-		const t = (Number(item[props.valueField]) - minVal.value) / range
+		const ri = rowIndexMap.value.get(String(item[props.rowField])) ?? 0
+		const ci = colIndexMap.value.get(String(item[props.columnField])) ?? 0
+		const val = cleanNumber(item[props.valueField])
+		const t = Math.max(0, Math.min(1, (val - minVal.value) / range))
 		return {
 			x: padLeft + ci * cellW.value,
 			y: padTop + ri * cellH.value,
@@ -140,7 +157,7 @@ const renderedCells = computed<ICell[]>(() => {
 			h: cellH.value - 1,
 			color: lerp(t),
 			item,
-			label: `${item[props.rowField]} × ${item[props.columnField]}: ${item[props.valueField]}`
+			label: `${item[props.rowField]} × ${item[props.columnField]}: ${val}`
 		}
 	})
 })
@@ -153,13 +170,10 @@ const draw = () => {
 	drawAxes(c)
 
 	renderedCells.value.forEach((cell, i) => {
-		const isHovered = hoveredIndex.value === i
 		c.fillStyle = cell.color
-		c.beginPath()
-		c.rect(cell.x, cell.y, cell.w, cell.h)
-		c.fill()
-		
-		if (isHovered) {
+		c.fillRect(cell.x, cell.y, cell.w, cell.h)
+
+		if (hoveredIndex.value === i) {
 			c.strokeStyle = '#fff'
 			c.lineWidth = 2
 			c.strokeRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2)
@@ -169,7 +183,6 @@ const draw = () => {
 	if (props.showLegend) drawLegend(c)
 }
 
-watch([items, renderedCells, hoveredIndex, width, height, resizeTick], draw, { deep: true })
 const drawAxes = (c: CanvasRenderingContext2D) => {
 	c.save()
 	c.fillStyle = 'rgba(120,120,140,0.8)'
@@ -230,6 +243,10 @@ const drawLegend = (c: CanvasRenderingContext2D) => {
 	c.restore()
 }
 
+// React to cell updates, resizeTicks, dimensions, hover (shallow)
+watch([renderedCells, hoveredIndex, width, height, resizeTick], draw)
+watch(items, draw)
+
 watch(isLoading, (val) => {
 	if (!val) {
 		nextTick(() => {
@@ -278,17 +295,20 @@ const onMouseLeave = () => {
 
 defineExpose({
 	exportPng: () => canvasRef.value && exportPng(canvasRef.value, 'heatmap.png'),
-	exportSvg: () => svgRef.value && exportSvgFile(svgRef.value, 'heatmap.svg')
+	exportSvg: () => svgRef.value && exportSvgFile(svgRef.value, 'heatmap.svg', canvasRef.value)
 })
 </script>
 
 <style lang="scss" scoped>
 .k-chart-wrapper {
-	position: relative; user-select: none;
+	position: relative;
+	user-select: none;
+
 	.k-chart-inner {
 		width: 100%;
 		height: 400px;
 		position: relative;
+
 		canvas, .k-chart-svg {
 			position: absolute;
 			top: 0;
@@ -297,15 +317,30 @@ defineExpose({
 			height: 100%;
 			display: block;
 		}
+
 		.k-chart-svg {
 			overflow: visible;
 			pointer-events: none;
+
 			.k-chart-hit-proxy {
 				pointer-events: all;
 				cursor: pointer;
 			}
 		}
 	}
-	.k-chart-tooltip { position: absolute; background: var(--bg-color-elevated, #1e1e2e); color: var(--text-color-primary, #cdd6f4); border: 1px solid var(--border-color-medium, #45475a); border-radius: 8px; padding: 6px 10px; font-size: 12px; pointer-events: none; z-index: 20; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+
+	.k-chart-tooltip {
+		position: absolute;
+		background: var(--bg-color-elevated, #1e1e2e);
+		color: var(--text-color-primary, #cdd6f4);
+		border: 1px solid var(--border-color-medium, #45475a);
+		border-radius: 8px;
+		padding: 6px 10px;
+		font-size: 12px;
+		pointer-events: none;
+		z-index: 20;
+		white-space: nowrap;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+	}
 }
 </style>

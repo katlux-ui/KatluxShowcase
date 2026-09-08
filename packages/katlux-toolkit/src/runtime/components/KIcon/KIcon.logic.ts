@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, ref, watch, shallowRef } from 'vue'
 
 export interface KIconProps {
 	iconname: string
@@ -26,35 +26,119 @@ export const KIconDefaultProps = {
 	},
 }
 
-export function useKIconLogic(props: KIconProps) {
-	// Automatically import all SVGs in the svg folder as RAW strings (Vite native feature)
-	const modules = import.meta.glob('../../presets/default/assets/svg/*.svg', { eager: true, as: 'raw' })
+/**
+ * Global SVG in-memory cache and async loader registry.
+ * Hoisted to module-level scope so Vite processes glob imports ONCE at module load,
+ * rather than rebuilding the regex dictionary on every component mount.
+ */
+const _svgCache = new Map<string, string>()
+const _asyncSvgLoaders = new Map<string, () => Promise<string>>()
 
-	// Build the icon map: { iconname: svgContent }
-	const iconMap: Record<string, string> = {}
-	for (const path in modules) {
+// Hoisted module-level glob for built-in default preset icons
+const _defaultSvgModules = import.meta.glob('../../presets/default/assets/svg/*.svg', {
+	eager: true,
+	query: '?raw',
+	import: 'default'
+})
+
+for (const path in _defaultSvgModules) {
+	const match = path.match(/([^/]+)\.svg$/)
+	if (match) {
+		_svgCache.set(match[1], _defaultSvgModules[path] as string)
+	}
+}
+
+/**
+ * Register a custom SVG icon or dynamic loader.
+ * Allows tenant themes, packages, or apps to register custom iconography.
+ */
+export function registerSvgIcon(name: string, svgOrLoader: string | (() => Promise<string>)): void {
+	if (typeof svgOrLoader === 'string') {
+		_svgCache.set(name, svgOrLoader)
+	} else {
+		_asyncSvgLoaders.set(name, svgOrLoader)
+	}
+}
+
+/**
+ * Get an SVG string directly from the in-memory cache if available.
+ */
+export function getCachedSvgIcon(name: string): string | undefined {
+	return _svgCache.get(name)
+}
+
+/**
+ * Clear the SVG cache (primarily for test environments).
+ */
+export function clearSvgCache(): void {
+	_svgCache.clear()
+	_asyncSvgLoaders.clear()
+	// Re-populate built-in icons
+	for (const path in _defaultSvgModules) {
 		const match = path.match(/([^/]+)\.svg$/)
 		if (match) {
-			iconMap[match[1]] = modules[path] as string
+			_svgCache.set(match[1], _defaultSvgModules[path] as string)
 		}
 	}
+}
 
-	const formatSize = (val: number | string | undefined) => {
-		if (val === undefined || val === null || val === '') return undefined
-		if (typeof val === 'number') return `${val}px`
-		if (typeof val === 'string') {
-			// If it's a pure number string, append px
-			if (/^\d+$/.test(val)) return `${val}px`
-			// Otherwise assume it already has units or is a CSS variable
-			return val
-		}
+export function formatIconSize(val: number | string | undefined): string | undefined {
+	if (val === undefined || val === null || val === '') return undefined
+	if (typeof val === 'number') return `${val}px`
+	if (typeof val === 'string') {
+		// If it's a pure number string, append px
+		if (/^\d+$/.test(val)) return `${val}px`
+		// Otherwise assume it already has units or is a CSS variable
 		return val
 	}
+	return String(val)
+}
 
-	const widthPx = computed(() => formatSize(props.width))
-	const heightPx = computed(() => formatSize(props.height) || '12px')
+export function useKIconLogic(props: KIconProps) {
+	const widthPx = computed(() => formatIconSize(props.width))
+	const heightPx = computed(() => formatIconSize(props.height) || '12px')
 
-	const iconComponent = computed(() => iconMap[props.iconname] || null)
+	const asyncLoadedSvg = shallowRef<string | null>(null)
+
+	// Watch for async icon loader triggers if not immediately cached
+	watch(
+		() => props.iconname,
+		(name) => {
+			if (!name || name.startsWith('<svg') || _svgCache.has(name)) {
+				asyncLoadedSvg.value = null
+				return
+			}
+			const loader = _asyncSvgLoaders.get(name)
+			if (loader) {
+				loader()
+					.then((raw) => {
+						_svgCache.set(name, raw)
+						if (props.iconname === name) {
+							asyncLoadedSvg.value = raw
+						}
+					})
+					.catch((err) => {
+						console.warn(`[KIcon] Failed to load icon: ${name}`, err)
+						asyncLoadedSvg.value = null
+					})
+			} else {
+				asyncLoadedSvg.value = null
+			}
+		},
+		{ immediate: true }
+	)
+
+	const iconComponent = computed(() => {
+		const name = props.iconname
+		if (!name) return null
+		// Inline raw SVG support
+		if (name.startsWith('<svg')) return name
+		// Synchronous fast-path: built-in or cached icon
+		const cached = _svgCache.get(name)
+		if (cached) return cached
+		// Dynamic asynchronously loaded icon
+		return asyncLoadedSvg.value
+	})
 
 	return {
 		widthPx,

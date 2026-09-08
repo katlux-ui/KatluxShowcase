@@ -152,8 +152,11 @@ export const KGanttDefaultProps = {
 }
 
 export function useKGanttLogic(props: KGanttProps) {
+	// Stable reference timestamp initialized once at component setup, avoiding SSR hydration mismatch
+	const baseNow = Date.now()
+
 	const globalDateRange = computed(() => {
-		const now = Date.now()
+		const now = baseNow
 		const msInDay = 24 * 60 * 60 * 1000
 
 		const start = props.startingPoint !== null && props.startingPoint !== undefined ? props.startingPoint : props.startDate
@@ -180,42 +183,25 @@ export function useKGanttLogic(props: KGanttProps) {
 		...(props.taskMapping || {})
 	}))
 
-	/**
-	 * Given a resource row, returns the array of tasks on it.
-	 */
 	const getTasksForRow = (row: any): IGanttTask[] => {
-		const field = resolvedMapping.value.tasksField!
-		return Array.isArray(row[field]) ? row[field] : []
+		if (!row) return []
+		const field = resolvedMapping.value.tasksField || 'tasks'
+		return (row[field] as IGanttTask[]) || []
 	}
 
-	/**
-	 * For a given task, calculates its CSS position/width as a percentage of the timeline.
-	 */
 	const getTaskStyle = (task: any) => {
 		const m = resolvedMapping.value
-		const taskStartVal = task[m.startDate!]
-		const taskEndVal = task[m.endDate!]
+		const isDate = props.mode === 'date'
+		const startMs = isDate ? new Date(task[m.startDate!]).getTime() : Number(task[m.startDate!])
+		const endMs = isDate ? new Date(task[m.endDate!]).getTime() : Number(task[m.endDate!])
 
-		// Use a helper to normalize everything to timestamps, treating numeric mode correctly.
-		const toMs = (val: any) => {
-			if (val === null || val === undefined || val === '') return NaN
-			if (typeof val === 'number') return val
-			if (val instanceof Date) return val.getTime()
-			return new Date(val).getTime()
-		}
+		const rangeStart = globalDateRange.value.start
+		const totalMs = totalDuration.value
 
-		const tStart = toMs(taskStartVal)
-		const tEnd = toMs(taskEndVal)
+		if (totalMs <= 0) return { display: 'none' }
 
-		if (isNaN(tStart) || isNaN(tEnd)) return { display: 'none' }
-
-		const gStart = globalDateRange.value.start
-		const duration = totalDuration.value
-
-		if (duration <= 0) return { display: 'none' }
-
-		let leftPct = ((tStart - gStart) / duration) * 100
-		let widthPct = ((tEnd - tStart) / duration) * 100
+		let leftPct = ((startMs - rangeStart) / totalMs) * 100
+		let widthPct = ((endMs - startMs) / totalMs) * 100
 
 		if (leftPct < 0) { widthPct += leftPct; leftPct = 0 }
 		if (leftPct + widthPct > 100) { widthPct = 100 - leftPct }
@@ -234,13 +220,20 @@ export function useKGanttLogic(props: KGanttProps) {
 	 */
 	const moveTime = (delta: number, startingPoint: any, endingPoint: any) => {
 		const isDate = props.mode === 'date'
+		const currentStart = (startingPoint !== null && startingPoint !== undefined)
+			? (isDate ? new Date(startingPoint).getTime() : Number(startingPoint))
+			: globalDateRange.value.start
+		const currentEnd = (endingPoint !== null && endingPoint !== undefined)
+			? (isDate ? new Date(endingPoint).getTime() : Number(endingPoint))
+			: globalDateRange.value.end
+
 		if (isDate) {
-			const newStart = new Date(new Date(startingPoint).getTime() + delta).toISOString()
-			const newEnd = new Date(new Date(endingPoint).getTime() + delta).toISOString()
+			const newStart = new Date(currentStart + delta).toISOString()
+			const newEnd = new Date(currentEnd + delta).toISOString()
 			return { startingPoint: newStart, endingPoint: newEnd }
 		} else {
-			const newStart = Number(startingPoint) + delta
-			const newEnd = Number(endingPoint) + delta
+			const newStart = currentStart + delta
+			const newEnd = currentEnd + delta
 			return { startingPoint: newStart, endingPoint: newEnd }
 		}
 	}
@@ -250,8 +243,12 @@ export function useKGanttLogic(props: KGanttProps) {
 	 */
 	const zoom = (factor: number, startingPoint: any, endingPoint: any) => {
 		const isDate = props.mode === 'date'
-		const start = isDate ? new Date(startingPoint).getTime() : Number(startingPoint)
-		const end = isDate ? new Date(endingPoint).getTime() : Number(endingPoint)
+		const start = (startingPoint !== null && startingPoint !== undefined)
+			? (isDate ? new Date(startingPoint).getTime() : Number(startingPoint))
+			: globalDateRange.value.start
+		const end = (endingPoint !== null && endingPoint !== undefined)
+			? (isDate ? new Date(endingPoint).getTime() : Number(endingPoint))
+			: globalDateRange.value.end
 		const duration = end - start
 
 		const change = duration * factor

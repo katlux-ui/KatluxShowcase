@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, isRef, type Ref } from 'vue'
+import { ref, watch, onMounted, getCurrentInstance, isRef, type Ref } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
 
 export interface IChartDataContext<T = any> {
@@ -9,7 +9,9 @@ export interface IChartDataContext<T = any> {
 }
 
 /**
- * Extracts item rows strictly from a Katlux DataProvider instance's `pageData` property.
+ * Extracts item rows from a Katlux DataProvider instance.
+ * Prioritizes complete unpaginated datasets (filteredData or allData)
+ * so charts display all data points instead of being truncated to pageData (e.g. pageSize: 10).
  */
 export function extractProviderItems<T = any>(
 	provider?: ADataProvider | any
@@ -19,11 +21,20 @@ export function extractProviderItems<T = any>(
 	const instance = isRef(provider) ? provider.value : provider
 	if (!instance) return []
 
-	let raw = instance.pageData
-	if (isRef(raw)) {
-		raw = raw.value
+	// 1. Check filteredData (highest priority: unpaginated filtered dataset)
+	const filtered = isRef(instance.filteredData) ? instance.filteredData.value : instance.filteredData
+	if (Array.isArray(filtered) && filtered.length > 0) {
+		return filtered as T[]
 	}
 
+	// 2. Check allData (unpaginated full dataset)
+	const all = isRef(instance.allData) ? instance.allData.value : instance.allData
+	if (Array.isArray(all) && all.length > 0) {
+		return all as T[]
+	}
+
+	// 3. Fallback to pageData
+	let raw = isRef(instance.pageData) ? instance.pageData.value : instance.pageData
 	if (!raw) return []
 
 	if (Array.isArray(raw)) {
@@ -39,8 +50,7 @@ export function extractProviderItems<T = any>(
 
 /**
  * Provider-agnostic data watcher for Katlux chart components.
- * Consumes data exclusively through Katlux DataProvider instances (Server-side or Client-side),
- * using strictly the `pageData` property.
+ * Consumes data through Katlux DataProvider instances (Server-side or Client-side).
  */
 export function useChartData<T = any>(
 	dataProvider: Ref<ADataProvider | null | undefined> | ADataProvider | null | undefined
@@ -49,37 +59,29 @@ export function useChartData<T = any>(
 	const loading = ref(false)
 	const error = ref<string | null>(null)
 
-	const ensureUnpaginated = (provider: any) => {
-		if (provider && provider.pageSize && isRef(provider.pageSize) && provider.pageSize.value !== -1) {
-			provider.pageSize.value = -1
-		}
-	}
-
 	const updateItems = () => {
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 		if (provider) {
-			ensureUnpaginated(provider)
 			items.value = extractProviderItems<T>(provider)
 		} else {
 			items.value = []
 		}
 	}
 
-	// Reactively watch provider instance and its internal pageData ref
+	// Reactively watch provider instance and its internal data refs
 	watch(
 		() => {
-			const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+			const provider: any = isRef(dataProvider) ? dataProvider.value : dataProvider
 			if (!provider) return null
+			const filtered = isRef(provider.filteredData) ? provider.filteredData.value : provider.filteredData
+			const all = isRef(provider.allData) ? provider.allData.value : provider.allData
 			const pd = isRef(provider.pageData) ? provider.pageData.value : provider.pageData
-			return { provider, pd }
+			return { provider, filtered, all, pd }
 		},
-		(newVal) => {
-			if (newVal?.provider) {
-				ensureUnpaginated(newVal.provider)
-			}
+		() => {
 			updateItems()
 		},
-		{ immediate: true, deep: true }
+		{ immediate: true, deep: false }
 	)
 
 	const reload = async () => {
@@ -90,7 +92,6 @@ export function useChartData<T = any>(
 		error.value = null
 
 		try {
-			ensureUnpaginated(provider)
 			if (provider.refresh) {
 				await provider.refresh()
 			} else if (provider.loadPageData) {
@@ -104,7 +105,11 @@ export function useChartData<T = any>(
 		}
 	}
 
-	onMounted(updateItems)
+	if (getCurrentInstance()) {
+		onMounted(updateItems)
+	} else {
+		updateItems()
+	}
 
 	return { items, loading, error, reload }
 }

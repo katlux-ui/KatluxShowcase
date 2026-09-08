@@ -12,7 +12,7 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CIndexedDBCache } from '@katlux/providers/cache'
+						import { CIndexedDBCache } from '@katlux/providers'
 
 						const idbCache = CIndexedDBCache.getInstance()
 

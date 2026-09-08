@@ -16,8 +16,8 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { CTreeServerDataProvider } from '@katlux/providers/data'
-						import { RequestProvider } from '@katlux/providers/request'
+						import { CTreeServerDataProvider } from '@katlux/providers'
+						import { RequestProvider } from '@katlux/providers'
 
 						const requestProvider = new RequestProvider()
 

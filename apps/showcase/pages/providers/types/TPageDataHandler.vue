@@ -12,7 +12,7 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import { CFlatClientDataProvider } from '@katlux/providers/data'
+						import { CFlatClientDataProvider } from '@katlux/providers'
 						import type { TPageDataHandler, IDataResult, IDataFilter, IDataSort } from '@katlux/providers'
 
 						const provider = new CFlatClientDataProvider()

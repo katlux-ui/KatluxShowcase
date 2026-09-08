@@ -8,6 +8,7 @@
 		.banner-item
 			strong GitHub Repository:
 			a(href="https://github.com/katlux-ui/KatluxShowcase" target="_blank" rel="noopener") https://github.com/katlux-ui/KatluxShowcase
+			span.opensource-note  (We will open source it soon)
 		.banner-item
 			strong Monorepo:
 			code KatluxShowcase
@@ -124,6 +125,13 @@
 				padding: 0.2rem 0.5rem;
 				border-radius: 4px;
 				font-family: var(--font-family-mono, monospace);
+			}
+
+			.opensource-note {
+				font-size: 0.85rem;
+				color: var(--font-color-secondary, #64748b);
+				font-style: italic;
+				margin-left: 0.5rem;
 			}
 		}
 	}

@@ -20,4 +20,11 @@ describe('useKContextMenuLogic Unit Tests', () => {
 		expect(menuRect.value.left).toBe(250)
 		expect(menuRect.value.top).toBe(400)
 	})
+
+	it('resolves body teleport target by default when outside modal', () => {
+		const emit = vi.fn()
+		const { teleportTarget, isInModal } = useKContextMenuLogic({ isOpen: true }, emit)
+		expect(isInModal.value).toBe(false)
+		expect(teleportTarget.value).toBe('body')
+	})
 })

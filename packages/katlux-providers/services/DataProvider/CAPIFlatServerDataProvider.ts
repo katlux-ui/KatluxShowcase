@@ -1,17 +1,17 @@
-import { ref, type Ref } from 'vue'
 import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheStrategy } from '../types'
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
+import { CompatRef } from '../utils/compatRef';
 
 
 export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implements AAPIDataProvider {
 
-	apiUrl: Ref<string> = ref("")
+	apiUrl: CompatRef<string> = new CompatRef<string>("")
 	requestProvider: RequestProvider = new RequestProvider()
-	cacheStrategy: Ref<ECacheStrategy | null> = ref(null)
-	cacheLifetime: Ref<number> = ref(0)
-	refreshOnMutation: Ref<boolean | undefined> = ref(true) // Default true for server
+	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
+	cacheLifetime: CompatRef<number> = new CompatRef<number>(0)
+	refreshOnMutation: CompatRef<boolean | undefined> = new CompatRef<boolean | undefined>(true) // Default true for server
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
@@ -60,15 +60,21 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 			): Promise<IDataResult> => {
 				// Register request - execution happens automatically
 				// Always await the promise - loadPageData will decide whether to await the fetcher
+				const queryParams: any = {
+					pageNumber: currentPage,
+					pageSize: pageSize,
+				}
+				if (filter && filter.active) {
+					queryParams.filter = filter
+				}
+				if (sortList && sortList.length > 0) {
+					queryParams.sortList = sortList
+				}
 				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
-					query: {
-						pageNumber: currentPage,
-						pageSize: pageSize,
-						filter: filter,
-						sortList: sortList,
-					},
+					query: queryParams,
 					deduplicate: this.deduplicate.value as boolean,
-					nuxtApp: this.nuxtApp,
+					nuxtApp: this.context,
+					context: this.context,
 					disableCache: options?.disableCache
 				})
 			}
@@ -85,7 +91,8 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl.value, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.nuxtApp
+			nuxtApp: this.context,
+			context: this.context
 		})
 
 		// Refresh data (refetch from server)
@@ -95,6 +102,38 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
 			}
 
+			await this.refresh(true)
+		}
+	}
+
+	async create(item: any): Promise<void> {
+		if (!this.apiUrl.value) return
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'POST',
+			body: item,
+			nuxtApp: this.context,
+			context: this.context
+		})
+		if (this.refreshOnMutation.value !== false) {
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
+			await this.refresh(true)
+		}
+	}
+
+	async update(item: any): Promise<void> {
+		if (!this.apiUrl.value) return
+		await this.requestProvider.registerRequest(this.apiUrl.value, {
+			method: 'PUT',
+			body: item,
+			nuxtApp: this.context,
+			context: this.context
+		})
+		if (this.refreshOnMutation.value !== false) {
+			if (this.requestProvider.cacheProvider) {
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			}
 			await this.refresh(true)
 		}
 	}

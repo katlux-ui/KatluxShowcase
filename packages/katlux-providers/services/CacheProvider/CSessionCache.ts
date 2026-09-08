@@ -12,8 +12,7 @@ export class CSessionCache extends ACacheProvider {
 		return this.instance
 	}
 
-	// Use global symbol to share storage across module instances (API vs App)
-	private static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
+	public static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
 		const globalKey = Symbol.for('Katlux_CSessionCache_Storage')
 		const _global = globalThis as any
 		if (!_global[globalKey]) {
@@ -26,14 +25,31 @@ export class CSessionCache extends ACacheProvider {
 		return this.storage
 	}
 
+	private static cleanupTimer: any = null
+	private static initCleanupTimer(): void {
+		if (CSessionCache.cleanupTimer) return
+		// Never run setInterval on server during Nuxt SSR
+		if (typeof window !== 'undefined' && typeof setInterval !== 'undefined') {
+			CSessionCache.cleanupTimer = setInterval(() => {
+				CSessionCache.getInstance().cleanupExpired().catch((err) => {
+					console.warn('[Katlux Cache] CSessionCache background cleanup error', err)
+				})
+			}, 5 * 60 * 1000)
+			if (CSessionCache.cleanupTimer?.unref) {
+				CSessionCache.cleanupTimer.unref()
+			}
+		}
+	}
+
 	private sessionIdCache: ACacheProvider | null = null
 	private sessionId: string | null = null
 	private readonly SESSION_ID_KEY = '_session_id'
 
-	private constructor() {
+	public constructor() {
 		super()
 		// Use cookie cache for storing sessionId on client via Singleton
 		this.sessionIdCache = CCookieCache.getInstance()
+		CSessionCache.initCleanupTimer()
 	}
 
 	/**
@@ -51,6 +67,11 @@ export class CSessionCache extends ACacheProvider {
 	 * Get or create sessionId
 	 */
 	private async getSessionId(nuxtApp?: any): Promise<string> {
+		const contextSessionId = nuxtApp?.ssrContext?.event?.context?.sessionId
+		if (contextSessionId) {
+			return contextSessionId
+		}
+
 		if (this.sessionId) {
 			return this.sessionId
 		}
@@ -116,7 +137,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Serialisation error
+				console.warn('[Katlux Cache] CSessionCache parse error for key: ' + key, e)
 			}
 
 			// Check SSR Payload as fallback/hydration
@@ -131,7 +152,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CSessionCache SSR payload fallback error for key: ' + key, e)
 			}
 
 			return null
@@ -176,12 +197,12 @@ export class CSessionCache extends ACacheProvider {
 			try {
 				sessionStorage.setItem(prefixedKey, JSON.stringify(entry))
 			} catch (e) {
-				// Quota exceeded
+				console.warn('[Katlux Cache] CSessionCache sessionStorage setItem error (possible quota exceeded) for key: ' + key, e)
 			}
 		}
 
 		// Server: Store in session storage (Map) AND Payload for hydration
-		if (import.meta.server) {
+		if (import.meta.server || nuxtApp) {
 			try {
 				const sessionId = await this.getSessionId(nuxtApp)
 
@@ -201,7 +222,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CSessionCache server session storage error for key: ' + key, e)
 			}
 		}
 	}
@@ -230,7 +251,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CSessionCache remove error on server for key: ' + key, e)
 			}
 		}
 	}
@@ -282,7 +303,7 @@ export class CSessionCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				// Silent fail
+				console.warn('[Katlux Cache] CSessionCache removeByPrefix error on server for prefix: ' + prefix, e)
 			}
 		}
 	}
@@ -297,6 +318,7 @@ export class CSessionCache extends ACacheProvider {
 				const entry: ICacheEntry<any> = JSON.parse(entryStr)
 				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 			} catch (e) {
+				console.warn('[Katlux Cache] CSessionCache getRemainingTime parse error for key: ' + key, e)
 				return null
 			}
 		}
@@ -331,6 +353,7 @@ export class CSessionCache extends ACacheProvider {
 								keysToDelete.push(key)
 							}
 						} catch (e) {
+							console.warn('[Katlux Cache] CSessionCache cleanupExpired parse error for key: ' + key, e)
 							keysToDelete.push(key)
 						}
 					}
@@ -341,7 +364,7 @@ export class CSessionCache extends ACacheProvider {
 			}
 		}
 
-		if (import.meta.server) {
+		if (import.meta.server || CSessionCache.storage.size > 0) {
 			const sessionsToDelete: string[] = []
 
 			// Iterate through all sessions

@@ -16,11 +16,20 @@
 		"generate": "npm run generate --workspace=@katlux/showcase",
 		"preview": "npm run preview --workspace=@katlux/showcase",
 		"publish-alpha": "npm run build:packages && npm publish -w @katlux/toolkit -w @katlux/providers -w @katlux/preset-modern -w @katlux/preset-dark -w @katlux/block-ecommerce -w @katlux/block-charts --tag alpha",
-		"test": "vitest run",
-		"test:watch": "vitest"
+		"test": "vitest run --reporter=verbose",
+		"test:unit": "vitest run packages/ --reporter=verbose",
+		"test:pages": "vitest run tests/pages --reporter=verbose",
+		"test:watch": "vitest",
+		"test:ui": "vitest --ui",
+		"test:e2e": "playwright test",
+		"test:e2e:ui": "playwright test --ui",
+		"typecheck": "vue-tsc --noEmit"
 	},
 	"devDependencies": {
 		"@nuxt/module-builder": "^1.0.2",
+		"@playwright/test": "^1.62.1",
+		"@vitejs/plugin-vue": "^6.0.8",
+		"@vue/test-utils": "^2.5.0",
 		"happy-dom": "^20.11.2",
 		"sass": "^1.80.0",
 		"unbuild": "^3.3.1",

@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, type PropType } from 'vue'
 import type { IMarkedDay, IDefinedDay } from './types'
 
 export interface KCalendarMonthProps {
@@ -8,12 +8,12 @@ export interface KCalendarMonthProps {
 	startingWeekday?: string
 	definedDays?: IDefinedDay[]
 	markedDays?: IMarkedDay[]
-	selectedDay?: Date | String
+	selectedDay?: Date | string
 }
 
 export interface KCalendarMonthEmits {
-	(e: 'update:selectedDay', value: Date | String): void
-	(e: 'dayClicked', value: Date | String): void
+	(e: 'update:selectedDay', value: Date | string): void
+	(e: 'dayClicked', value: Date | string): void
 }
 
 export const KCalendarMonthDefaultProps = {
@@ -46,7 +46,7 @@ export const KCalendarMonthDefaultProps = {
 		default: () => [],
 	},
 	selectedDay: {
-		type: [Date, String] as PropType<Date | String>,
+		type: [Date, String] as PropType<Date | string>,
 		default: null,
 	},
 }
@@ -157,8 +157,12 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		return classes.join(' ')
 	}
 
-	function selectDay(day: number) {
-		const date = new Date(props.year, props.month - 1, day)
+	function selectDay(day: number | string) {
+		if (!day) return
+		const dayNum = typeof day === 'number' ? day : parseInt(day, 10)
+		if (isNaN(dayNum) || dayNum <= 0) return
+
+		const date = new Date(props.year, props.month - 1, dayNum)
 		emit('update:selectedDay', date)
 		emit('dayClicked', date)
 	}

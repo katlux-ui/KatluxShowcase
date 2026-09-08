@@ -99,6 +99,28 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 		})
 	})
 
+	it('does NOT wipe out existing dataProvider filter on mount or initialization (Finding 3)', () => {
+		const emit = vi.fn()
+		const existingFilter = {
+			operator: '==' as any,
+			field: { status: 'active' },
+			active: true
+		}
+		const mockProvider = {
+			...createMockProvider([{ id: 1, name: 'Apple', status: 'active' }]),
+			filter: ref(existingFilter)
+		}
+
+		useKComboboxLogic(
+			{ dataProvider: mockProvider, labelField: 'name', searchbox: true },
+			emit
+		)
+
+		// Must not call setFilter(null) and destroy the shared provider's active filter!
+		expect(mockProvider.setFilter).not.toHaveBeenCalledWith(null)
+		expect(mockProvider.filter.value).toEqual(existingFilter)
+	})
+
 	it('a11y: closes dropdown on closeDropdown() invocation (e.g. Escape keydown)', () => {
 		const emit = vi.fn()
 		const mockProvider = createMockProvider()

@@ -7,7 +7,7 @@
 			v-for="(day, index) of calendarDays" 
 			:key="`${year}-${month}-${index}`"
 			:class="[{ marked: isMarked(day), empty: !day, selected: isSelectedDay(day) }, getMarkedDayClass(day)]"
-			@click="selectDay(day)"
+			@click="day ? selectDay(day) : null"
 		) 
 			span.day-number(
 				v-if="day"

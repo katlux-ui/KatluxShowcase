@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
 import { useKCalendarLogic } from './KCalendar.logic'
+import { useKCalendarMonthLogic } from './KCalendarMonth.logic'
 
 describe('useKCalendarLogic Composable Unit Tests', () => {
 	it('initializes month and year correctly from day prop', () => {
@@ -86,5 +87,52 @@ describe('useKCalendarLogic Composable Unit Tests', () => {
 		goToPrev()
 		const returnedTime = activeDate.value.getTime()
 		expect(returnedTime).toBe(initialTime)
+	})
+
+	it('dayClicked emits correct markers for the clicked month without view index offset (Finding 5A)', () => {
+		const june15 = new Date(2026, 5, 15) // June 15, 2026
+		const markedDays = [
+			{ date: new Date(2026, 5, 15), label: 'June Release', type: 'primary' },
+			{ date: new Date(2026, 10, 15), label: 'November Event', type: 'warning' }
+		]
+
+		let clickedDate: Date | null = null
+		let receivedMarks: any[] = []
+		const emit = (event: string, ...args: any[]) => {
+			if (event === 'dayClicked') {
+				clickedDate = args[0]
+				receivedMarks = args[1]
+			}
+		}
+
+		const { dayClicked } = useKCalendarLogic({ markedDays, day: june15 } as any, emit as any)
+
+		dayClicked(june15)
+
+		expect(clickedDate).toEqual(june15)
+		expect(receivedMarks.length).toBe(1)
+		expect(receivedMarks[0].label).toBe('June Release')
+		expect(receivedMarks[0].type).toBe('primary')
+	})
+})
+
+describe('useKCalendarMonthLogic Empty Cell Guard (Finding 5B)', () => {
+	it('ignores click on empty padding cells without selecting previous month last day', () => {
+		const emit = vi.fn()
+		const { selectDay } = useKCalendarMonthLogic(
+			{ month: 6, year: 2026 } as any,
+			emit as any
+		)
+
+		// Click on empty padding cell
+		selectDay('' as any)
+		selectDay(0 as any)
+
+		expect(emit).not.toHaveBeenCalled()
+
+		// Valid day click works
+		selectDay(15)
+		expect(emit).toHaveBeenCalledWith('update:selectedDay', new Date(2026, 5, 15))
+		expect(emit).toHaveBeenCalledWith('dayClicked', new Date(2026, 5, 15))
 	})
 })
