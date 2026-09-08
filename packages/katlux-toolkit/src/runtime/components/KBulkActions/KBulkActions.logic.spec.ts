@@ -44,4 +44,53 @@ describe('KBulkActions Logic', () => {
 		const { doAction } = useKBulkActionsLogic(props)
 		expect(() => doAction({})).not.toThrow()
 	})
+
+	it('visibleBulkActions includes action if at least one selected row satisfies row-level visible predicate', () => {
+		const action = vi.fn()
+		const bulkAction = {
+			label: 'Delete Even Only',
+			action,
+			visible: (row: any) => row.id % 2 === 0
+		}
+		const props = {
+			bulkActions: [bulkAction],
+			selectedRows: [{ id: 1 }, { id: 2 }],
+			selectAll: false
+		}
+		const { visibleBulkActions } = useKBulkActionsLogic(props)
+		expect(visibleBulkActions.value.length).toBe(1)
+	})
+
+	it('visibleBulkActions excludes action if no selected rows satisfy row-level visible predicate', () => {
+		const action = vi.fn()
+		const bulkAction = {
+			label: 'Delete Even Only',
+			action,
+			visible: (row: any) => row.id % 2 === 0
+		}
+		const props = {
+			bulkActions: [bulkAction],
+			selectedRows: [{ id: 1 }, { id: 3 }],
+			selectAll: false
+		}
+		const { visibleBulkActions } = useKBulkActionsLogic(props)
+		expect(visibleBulkActions.value.length).toBe(0)
+	})
+
+	it('doAction only passes visible rows when visible predicate is defined per row', () => {
+		const action = vi.fn()
+		const bulkAction = {
+			label: 'Delete Even Only',
+			action,
+			visible: (row: any) => row.id % 2 === 0
+		}
+		const props = {
+			bulkActions: [bulkAction],
+			selectedRows: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
+			selectAll: false
+		}
+		const { doAction } = useKBulkActionsLogic(props)
+		doAction(bulkAction)
+		expect(action).toHaveBeenCalledWith([{ id: 2 }, { id: 4 }], false)
+	})
 })
