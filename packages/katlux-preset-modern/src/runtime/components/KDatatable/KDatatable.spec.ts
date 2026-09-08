@@ -1,0 +1,271 @@
+import { describe, it, expect, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { ref, h } from 'vue'
+import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
+import KModernDatatable from './KDatatable.vue'
+
+describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', () => {
+	const defaultStubs = {
+		KCheckbox: {
+			props: ['modelValue', 'value'],
+			template: '<input type="checkbox" :checked="modelValue" />'
+		},
+		KPagination: {
+			template: '<div class="k-pagination-stub"></div>'
+		},
+		KButton: {
+			props: ['type', 'iconOnly'],
+			template: '<button class="k-button-stub"><slot name="icon" /><slot /></button>'
+		},
+		KTooltip: {
+			props: ['text', 'disabled'],
+			template: '<div class="k-tooltip-stub" :data-text="text"><slot /></div>'
+		},
+		KIcon: {
+			props: ['iconname'],
+			template: '<span class="k-icon-stub"></span>'
+		},
+		KBulkActions: {
+			props: ['bulkActions', 'selectedRows', 'selectAll'],
+			template: '<div class="k-bulk-actions-stub"></div>'
+		}
+	}
+
+	it('should render table rows correctly with CFlatClientDataProvider', async () => {
+		const sampleData = [
+			{ id: 1, name: 'Alpha Item', email: 'alpha@example.com' },
+			{ id: 2, name: 'Beta Item', email: 'beta@example.com' }
+		]
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData(sampleData)
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name', 'email']
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.find('table[role="grid"]').exists()).toBe(true)
+		expect(wrapper.text()).toContain('Alpha Item')
+		expect(wrapper.text()).toContain('Beta Item')
+		expect(wrapper.text()).toContain('alpha@example.com')
+		expect(wrapper.text()).toContain('beta@example.com')
+	})
+
+	it('should display loading overlay when provider loading or initialLoad is active', async () => {
+		const dataProvider = new CFlatClientDataProvider()
+		dataProvider.loading.value = true
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name']
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+		expect(wrapper.find('.loading-overlay').exists()).toBe(true)
+		expect(wrapper.find('table').attributes('aria-busy')).toBe('true')
+
+		// Data arrives
+		dataProvider.loading.value = false
+		dataProvider.setData([{ id: 1, name: 'Finished Loading' }])
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.find('.loading-overlay').exists()).toBe(false)
+		expect(wrapper.find('table').attributes('aria-busy')).toBe('false')
+		expect(wrapper.text()).toContain('Finished Loading')
+	})
+
+	it('should conditionally render row actions based on rowAction.visible', async () => {
+		const sampleData = [
+			{ id: 1, name: 'Odd Row' },
+			{ id: 2, name: 'Even Row' }
+		]
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData(sampleData)
+
+		const editActionFn = vi.fn()
+		const deleteActionFn = vi.fn()
+
+		const rowActions = [
+			{
+				label: 'Edit',
+				icon: 'edit',
+				action: editActionFn
+			},
+			{
+				label: 'Delete',
+				icon: 'trash',
+				visible: (row: any) => row.id % 2 === 0, // Only visible on even row
+				action: deleteActionFn
+			}
+		]
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name'],
+				rowActions
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		// Row 1 (odd): should have only 1 action (Edit)
+		const rows = wrapper.findAll('tbody tr:not(.empty-row)')
+		expect(rows.length).toBe(2)
+
+		const row1Actions = rows[0].findAll('.k-tooltip-stub')
+		expect(row1Actions.length).toBe(1)
+		expect(row1Actions[0].attributes('data-text')).toBe('Edit')
+
+		// Row 2 (even): should have 2 actions (Edit and Delete)
+		const row2Actions = rows[1].findAll('.k-tooltip-stub')
+		expect(row2Actions.length).toBe(2)
+		expect(row2Actions[0].attributes('data-text')).toBe('Edit')
+		expect(row2Actions[1].attributes('data-text')).toBe('Delete')
+	})
+
+	it('should mark rows as selected matching idKey even if object references differ', async () => {
+		const sampleData = [
+			{ id: 10, name: 'Selected Row' },
+			{ id: 20, name: 'Unselected Row' }
+		]
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData(sampleData)
+
+		// Pass a copy of the object (different reference, same ID)
+		const selectedRows = [{ id: 10, name: 'Selected Row Copy' }]
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name'],
+				selectedRows,
+				bulkActions: [{ label: 'Bulk Delete', action: vi.fn() }]
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		const rows = wrapper.findAll('tbody tr:not(.empty-row)')
+		expect(rows[0].classes()).toContain('selected')
+		expect(rows[1].classes()).not.toContain('selected')
+	})
+
+	it('should render custom column headers, column widths, and slots', async () => {
+		const sampleData = [{ id: 1, name: 'Custom Item' }]
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData(sampleData)
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name'],
+				columnHeaders: { name: 'Full Name' },
+				columnWidths: { name: '250px' },
+				cellSlots: {
+					'cell-name': (props: any) => h('span', { class: 'custom-name-slot' }, `Custom: ${props.value}`)
+				}
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		// Column Header assertion
+		const thName = wrapper.find('th[data-field="name"]')
+		expect(thName.text()).toBe('Full Name')
+		expect(thName.attributes('style')).toContain('width: 250px')
+
+		// Custom slot assertion
+		expect(wrapper.find('.custom-name-slot').text()).toBe('Custom: Custom Item')
+	})
+
+	it('should display emptyStateText and emptyFilterStateText correctly', async () => {
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData([])
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name'],
+				emptyStateText: 'Custom empty data message',
+				emptyFilterStateText: 'Custom filter not found message'
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+		expect(wrapper.find('.empty-state').text()).toContain('Custom empty data message')
+
+		// Active filter with empty results
+		dataProvider.setFilter({
+			operator: EDataFilterOperator.In,
+			field: { name: 'nonexistent' },
+			active: true
+		})
+		dataProvider.loadPageData()
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.find('.empty-state').text()).toContain('Custom filter not found message')
+	})
+
+	it('should toggle bulk actions header when rows are selected', async () => {
+		const sampleData = [
+			{ id: 1, name: 'Item 1' },
+			{ id: 2, name: 'Item 2' }
+		]
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData(sampleData)
+
+		const bulkActions = [
+			{ label: 'Delete Selected', action: vi.fn() }
+		]
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name'],
+				bulkActions,
+				selectedRows: []
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		// When 0 items selected, header should not appear
+		expect(wrapper.find('.header').exists()).toBe(false)
+
+		// When item is selected, header should appear with selected count and bulk actions
+		await wrapper.setProps({ selectedRows: [sampleData[0]] })
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.find('.header').exists()).toBe(true)
+		expect(wrapper.find('.selected-count').text()).toContain('1 items selected')
+		expect(wrapper.find('.k-bulk-actions-stub').exists()).toBe(true)
+	})
+})

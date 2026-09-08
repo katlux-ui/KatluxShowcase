@@ -1,7 +1,13 @@
 <template lang="pug">
 .KCheckbox-wrapper
-	label.KCheckbox.modern-checkbox
-		input(type="checkbox" v-model="formattedModel" :value="checkboxValue" :disabled="isDisabled")
+	label.KCheckbox.modern-checkbox(
+		role="checkbox"
+		:aria-checked="isChecked"
+		:aria-disabled="isDisabled"
+		tabindex="0"
+		@keydown.space.prevent="handleSpace"
+	)
+		input(type="checkbox" v-model="formattedModel" :value="checkboxValue" :disabled="isDisabled" tabindex="-1")
 		.checkbox-box(:class="validation ? `is-${validation}` : ''")
 			.checkbox-checkmark
 				KIcon.icon(iconname="check")
@@ -14,6 +20,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
+
 // Modern template for KCheckbox
 const props = defineProps<{
 	model: any
@@ -32,6 +39,45 @@ const formattedModel = computed({
 	get: () => props.model,
 	set: (value) => emit('update:model', value)
 })
+
+const findModelIndex = (arr: any[], value: any): number => {
+	const refIdx = arr.indexOf(value)
+	if (refIdx > -1) return refIdx
+	if (value && typeof value === 'object') {
+		const valId = value.id ?? value._id ?? value.key ?? value.value
+		if (valId !== undefined && valId !== null) {
+			return arr.findIndex((item: any) => {
+				if (!item || typeof item !== 'object') return false
+				const itemId = item.id ?? item._id ?? item.key ?? item.value
+				return itemId === valId
+			})
+		}
+	}
+	return -1
+}
+
+const isChecked = computed(() => {
+	if (Array.isArray(formattedModel.value)) {
+		return findModelIndex(formattedModel.value, props.checkboxValue) > -1
+	}
+	return !!formattedModel.value
+})
+
+const handleSpace = () => {
+	if (props.isDisabled) return
+	if (Array.isArray(formattedModel.value)) {
+		const idx = findModelIndex(formattedModel.value, props.checkboxValue)
+		if (idx > -1) {
+			const updated = [...formattedModel.value]
+			updated.splice(idx, 1)
+			formattedModel.value = updated
+		} else {
+			formattedModel.value = [...formattedModel.value, props.checkboxValue]
+		}
+	} else {
+		formattedModel.value = !formattedModel.value
+	}
+}
 </script>
 
 <style lang="scss" scoped>

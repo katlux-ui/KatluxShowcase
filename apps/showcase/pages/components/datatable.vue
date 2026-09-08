@@ -228,7 +228,7 @@ KTabs
 			icon: 'trash',
 			type: 'danger',
 			iconOnly: true,
-			visible: (rows: TDataRow[]) => rows.every(r => r.id % 2 === 0), // Example: Only if all selected are even
+			visible: (row: TDataRow) => row.id % 2 === 0, // Example: Only show/apply for even IDs
 			action: (selectedRows: TDataRow[], selectAll: boolean) => {
 				console.log('delete', selectedRows, selectAll)
 			},
