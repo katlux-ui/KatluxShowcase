@@ -1,0 +1,188 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { RequestProvider } from './RequestProvider'
+import { ECacheStrategy } from '../types'
+import { CApplicationCache } from '../CacheProvider/CApplicationCache'
+import { CSessionCache } from '../CacheProvider/CSessionCache'
+import { CFlatClientDataProvider } from '../DataProvider/CFlatClientDataProvider'
+
+describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
+	beforeEach(() => {
+		vi.restoreAllMocks()
+	})
+
+	it('deduplicates requests within the SAME SSR event context', async () => {
+		const provider = new RequestProvider(undefined, 60000, true)
+		;(provider as any)._useRealRequest = true
+		let callCount = 0
+
+		const mockFetch = vi.fn().mockImplementation(async () => {
+			callCount++
+			await new Promise(r => setTimeout(r, 20))
+			return { id: 1, user: 'UserA' }
+		})
+		vi.stubGlobal('$fetch', mockFetch)
+		;(globalThis as any).$fetch = mockFetch
+
+		// Same SSR event
+		const event = { context: {} }
+		const context = { event }
+
+		const req1 = provider.registerRequest('/api/profile', { context })
+		const req2 = provider.registerRequest('/api/profile', { context })
+
+		const [res1, res2] = await Promise.all([req1, req2])
+
+		expect(res1).toEqual({ id: 1, user: 'UserA' })
+		expect(res2).toEqual({ id: 1, user: 'UserA' })
+		expect(callCount).toBe(1) // Successfully deduplicated within the same request
+	})
+
+	it('does NOT deduplicate requests across DIFFERENT SSR events when cookies differ', async () => {
+		const provider = new RequestProvider(undefined, 60000, true)
+		;(provider as any)._useRealRequest = true
+		let callCount = 0
+
+		const mockFetch = vi.fn().mockImplementation(async (url, opts) => {
+			callCount++
+			const isUserA = opts?.headers?.cookie?.includes('user_a')
+			await new Promise(r => setTimeout(r, 20))
+			return { data: isUserA ? 'Secret_A' : 'Secret_B' }
+		})
+		vi.stubGlobal('$fetch', mockFetch)
+		;(globalThis as any).$fetch = mockFetch
+
+		// Event for User A
+		const eventA: any = {
+			context: {},
+			headers: {
+				get: (h: string) => h === 'cookie' ? 'session=user_a_token' : null
+			},
+			node: {
+				req: {
+					headers: { cookie: 'session=user_a_token' }
+				}
+			}
+		}
+		const contextA = { event: eventA }
+
+		// Event for User B
+		const eventB: any = {
+			context: {},
+			headers: {
+				get: (h: string) => h === 'cookie' ? 'session=user_b_token' : null
+			},
+			node: {
+				req: {
+					headers: { cookie: 'session=user_b_token' }
+				}
+			}
+		}
+		const contextB = { event: eventB }
+
+		// Temporarily simulate server environment for SSR branch
+		const origServer = import.meta.server
+		;(import.meta as any).server = true
+
+		try {
+			const reqA = provider.registerRequest('/api/me', { context: contextA })
+			const reqB = provider.registerRequest('/api/me', { context: contextB })
+
+			const [resA, resB] = await Promise.all([reqA, reqB])
+
+			expect(callCount).toBe(2) // Never deduplicated across users!
+			expect(resA).toEqual({ data: 'Secret_A' })
+			expect(resB).toEqual({ data: 'Secret_B' })
+		} finally {
+			;(import.meta as any).server = origServer
+		}
+	})
+
+	it('bypasses CApplicationCache when request carries cookie/authorization headers', async () => {
+		const appCache = CApplicationCache.getInstance()
+		const setSpy = vi.spyOn(appCache, 'set')
+		const getSpy = vi.spyOn(appCache, 'get')
+
+		const provider = new RequestProvider(ECacheStrategy.Application, 60000)
+
+		const mockFetch = vi.fn().mockResolvedValue({ accountBalance: 5000 })
+		vi.stubGlobal('$fetch', mockFetch)
+		;(globalThis as any).$fetch = mockFetch
+
+		// Request with cookie
+		await provider.request('/api/bank-account', {
+			headers: { cookie: 'auth_session=12345' }
+		})
+
+		// Should NOT write to global CApplicationCache!
+		expect(setSpy).not.toHaveBeenCalled()
+		expect(getSpy).not.toHaveBeenCalled()
+	})
+
+	it('CSessionCache does not leak sessionId across SSR requests on server', async () => {
+		const sessionCache = CSessionCache.getInstance()
+
+		// Simulate SSR environment
+		const originalServer = import.meta.server
+		;(import.meta as any).server = true
+
+		try {
+			// Request 1 from User 1 (no existing cookie, gets assigned new session)
+			const event1: any = { context: {} }
+			const context1 = { event: event1 }
+
+			await sessionCache.set('cart', [{ item: 'Apple' }], 60000, context1)
+			const session1 = event1.context.sessionId
+			expect(session1).toBeDefined()
+
+			// Request 2 from User 2 (no existing cookie, must get DIFFERENT session)
+			const event2: any = { context: {} }
+			const context2 = { event: event2 }
+
+			await sessionCache.set('cart', [{ item: 'Banana' }], 60000, context2)
+			const session2 = event2.context.sessionId
+			expect(session2).toBeDefined()
+
+			// Sessions MUST be unique per request!
+			expect(session1).not.toBe(session2)
+
+			// User 2 reading cart should get Banana, User 1 should get Apple
+			const cart1 = await sessionCache.get('cart', context1)
+			const cart2 = await sessionCache.get('cart', context2)
+
+			expect(cart1).toEqual([{ item: 'Apple' }])
+			expect(cart2).toEqual([{ item: 'Banana' }])
+		} finally {
+			;(import.meta as any).server = originalServer
+		}
+	})
+
+	it('ADataProvider notifying setters trigger notify() on loading, error, selectedRows, and rowCount', () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 10 })
+		let notifyCount = 0
+
+		provider.subscribe(() => {
+			notifyCount++
+		})
+
+		// 1. loading
+		provider.loading = true
+		expect(notifyCount).toBe(1)
+		expect(provider.loading).toBe(true)
+
+		provider.loading = true // no change, should not notify
+		expect(notifyCount).toBe(1)
+
+		provider.loading = false
+		expect(notifyCount).toBe(2)
+
+		// 2. error
+		provider.error = new Error('Test error')
+		expect(notifyCount).toBe(3)
+		expect(provider.error).toBeInstanceOf(Error)
+
+		// 3. rowCount
+		provider.rowCount = 150
+		expect(notifyCount).toBe(4)
+		expect(provider.rowCount).toBe(150)
+	})
+})

@@ -1,6 +1,7 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 import { CCookieCache } from './CCookieCache'
+import { getSSRPayload } from '../hydration'
 
 export class CSessionCache extends ACacheProvider {
 	private static instance: CSessionCache | null = null
@@ -28,7 +29,7 @@ export class CSessionCache extends ACacheProvider {
 	private static cleanupTimer: any = null
 	private static initCleanupTimer(): void {
 		if (CSessionCache.cleanupTimer) return
-		// Never run setInterval on server during Nuxt SSR
+		// Never run setInterval on server during SSR
 		if (typeof window !== 'undefined' && typeof setInterval !== 'undefined') {
 			CSessionCache.cleanupTimer = setInterval(() => {
 				CSessionCache.getInstance().cleanupExpired().catch((err) => {
@@ -66,101 +67,102 @@ export class CSessionCache extends ACacheProvider {
 	/**
 	 * Get or create sessionId
 	 */
-	private async getSessionId(nuxtApp?: any): Promise<string> {
-		const contextSessionId = nuxtApp?.ssrContext?.event?.context?.sessionId
+	private async getSessionId(context?: any): Promise<string> {
+		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
+
+		// 1. If context already has sessionId (from middleware or previous call in this event)
+		const contextSessionId = event?.context?.sessionId
 		if (contextSessionId) {
 			return contextSessionId
 		}
 
-		if (this.sessionId) {
+		// 2. On client ONLY, use in-memory this.sessionId
+		if (!isServer && this.sessionId) {
 			return this.sessionId
 		}
 
 		if (!this.sessionIdCache) {
-			return this.generateSessionId()
+			const fallbackId = this.generateSessionId()
+			if (isServer && event) {
+				if (!event.context) event.context = {}
+				event.context.sessionId = fallbackId
+			} else if (!isServer) {
+				this.sessionId = fallbackId
+			}
+			return fallbackId
 		}
 
-		// Try to get existing sessionId from cookie
-		const existingId = await this.sessionIdCache.get<string>(this.SESSION_ID_KEY, nuxtApp)
+		// 3. Try to get existing sessionId from cookie
+		const existingId = await this.sessionIdCache.get<string>(this.SESSION_ID_KEY, context)
 
 		if (existingId) {
-			this.sessionId = existingId
+			if (isServer) {
+				if (event) {
+					if (!event.context) event.context = {}
+					event.context.sessionId = existingId
+				}
+			} else {
+				this.sessionId = existingId
+			}
 			return existingId
 		}
 
-		// Generate new sessionId
+		// 4. Generate new sessionId
 		const newId = this.generateSessionId()
-		this.sessionId = newId
+		if (isServer) {
+			if (event) {
+				if (!event.context) event.context = {}
+				event.context.sessionId = newId
+			}
+		} else {
+			this.sessionId = newId
+		}
 
 		// Store in cookie (1 year lifetime)
 		if (this.sessionIdCache) {
-			await this.sessionIdCache.set(this.SESSION_ID_KEY, newId, 365 * 24 * 60 * 60 * 1000, nuxtApp)
+			await this.sessionIdCache.set(this.SESSION_ID_KEY, newId, 365 * 24 * 60 * 60 * 1000, context)
 		}
 
 		return newId
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+	async getKeyList(context?: any): Promise<Array<string>> {
 		const prefix = 'cache:'
+		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
+
+		// Server: Use session storage (Map)
+		if (isServer) {
+			const sessionId = await this.getSessionId(context)
+			const sessionData = CSessionCache.storage.get(sessionId)
+			if (!sessionData) {
+				return []
+			}
+
+			return Array.from(sessionData.keys())
+				.filter(key => key.startsWith(prefix))
+				.map(key => key.substring(prefix.length))
+		}
 
 		// Client: Use browser sessionStorage
-		if (import.meta.client) {
+		if (import.meta.client && typeof sessionStorage !== 'undefined') {
 			return Object.keys(sessionStorage)
 				.filter(key => key.startsWith(prefix))
 				.map(key => key.substring(prefix.length))
 		}
 
-		// Server: Use session storage (Map)
-		const sessionId = await this.getSessionId(nuxtApp)
-		const sessionData = CSessionCache.storage.get(sessionId)
-		if (!sessionData) {
-			return []
-		}
-
-		return Array.from(sessionData.keys())
-			.filter(key => key.startsWith(prefix))
-			.map(key => key.substring(prefix.length))
+		return []
 	}
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+
+	async get<T>(key: string, context?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
-
-		// Client: Use browser sessionStorage
-		if (import.meta.client) {
-			try {
-				const stored = sessionStorage.getItem(prefixedKey)
-				if (stored) {
-					const entry: ICacheEntry<T> = JSON.parse(stored)
-					if (Date.now() - entry.timestamp <= entry.lifetime) {
-						return entry.data as T
-					} else {
-						sessionStorage.removeItem(prefixedKey)
-					}
-				}
-			} catch (e) {
-				console.warn('[Katlux Cache] CSessionCache parse error for key: ' + key, e)
-			}
-
-			// Check SSR Payload as fallback/hydration
-			try {
-				const payloadData = (window as any).__NUXT__?.payload?.data
-				if (payloadData && payloadData[prefixedKey]) {
-					const entry = payloadData[prefixedKey] as ICacheEntry<T>
-					if (Date.now() - entry.timestamp <= entry.lifetime) {
-						// Hydrate into sessionStorage
-						window.sessionStorage.setItem(prefixedKey, JSON.stringify(entry))
-						return entry.data
-					}
-				}
-			} catch (e) {
-				console.warn('[Katlux Cache] CSessionCache SSR payload fallback error for key: ' + key, e)
-			}
-
-			return null
-		}
+		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
 
 		// Server: Retrieve from session storage (Map)
-		if (import.meta.server) {
-			const sessionId = await this.getSessionId(nuxtApp)
+		if (isServer) {
+			const sessionId = await this.getSessionId(context)
 			const sessionData = CSessionCache.storage.get(sessionId)
 			if (!sessionData) {
 				return null
@@ -181,30 +183,57 @@ export class CSessionCache extends ACacheProvider {
 			}
 		}
 
+		// Client: Use browser sessionStorage
+		if (import.meta.client && typeof sessionStorage !== 'undefined') {
+			try {
+				const stored = sessionStorage.getItem(prefixedKey)
+				if (stored) {
+					const entry: ICacheEntry<T> = JSON.parse(stored)
+					if (Date.now() - entry.timestamp <= entry.lifetime) {
+						return entry.data as T
+					} else {
+						sessionStorage.removeItem(prefixedKey)
+					}
+				}
+			} catch (e) {
+				console.warn('[Katlux Cache] CSessionCache parse error for key: ' + key, e)
+			}
+
+			// Check SSR Payload as fallback/hydration
+			try {
+				const payloadData = getSSRPayload(context)
+				if (payloadData && payloadData[prefixedKey]) {
+					const entry = payloadData[prefixedKey] as ICacheEntry<T>
+					if (Date.now() - entry.timestamp <= entry.lifetime) {
+						// Hydrate into sessionStorage
+						window.sessionStorage.setItem(prefixedKey, JSON.stringify(entry))
+						return entry.data
+					}
+				}
+			} catch (e) {
+				console.warn('[Katlux Cache] CSessionCache SSR payload fallback error for key: ' + key, e)
+			}
+
+			return null
+		}
+
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: Date.now(),
 			lifetime
 		}
-
-		// Client: Store in browser sessionStorage
-		if (import.meta.client) {
-			try {
-				sessionStorage.setItem(prefixedKey, JSON.stringify(entry))
-			} catch (e) {
-				console.warn('[Katlux Cache] CSessionCache sessionStorage setItem error (possible quota exceeded) for key: ' + key, e)
-			}
-		}
+		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
 
 		// Server: Store in session storage (Map) AND Payload for hydration
-		if (import.meta.server || nuxtApp) {
+		if (isServer) {
 			try {
-				const sessionId = await this.getSessionId(nuxtApp)
+				const sessionId = await this.getSessionId(context)
 
 				// 1. Session Storage
 				let sessionData = CSessionCache.storage.get(sessionId)
@@ -214,9 +243,9 @@ export class CSessionCache extends ACacheProvider {
 				}
 				sessionData.set(prefixedKey, entry)
 
-				// 2. Nuxt Payload (for hydration into client's sessionStorage)
-				if (nuxtApp) {
-					const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				// 2. SSR Payload (for hydration into client's sessionStorage)
+				if (context) {
+					const payload = context.payload?.data || context.ssrContext?.payload?.data
 					if (payload) {
 						payload[prefixedKey] = entry
 					}
@@ -224,28 +253,36 @@ export class CSessionCache extends ACacheProvider {
 			} catch (e) {
 				console.warn('[Katlux Cache] CSessionCache server session storage error for key: ' + key, e)
 			}
+			return
+		}
+
+		// Client: Store in browser sessionStorage
+		if (import.meta.client && typeof sessionStorage !== 'undefined') {
+			try {
+				sessionStorage.setItem(prefixedKey, JSON.stringify(entry))
+			} catch (e) {
+				console.warn('[Katlux Cache] CSessionCache sessionStorage setItem error (possible quota exceeded) for key: ' + key, e)
+			}
 		}
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
+		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
 
-		if (import.meta.client) {
-			sessionStorage.removeItem(prefixedKey)
-		}
-
-		if (import.meta.server) {
+		if (isServer) {
 			try {
 				// 1. Session storage
-				const sessionId = await this.getSessionId(nuxtApp)
+				const sessionId = await this.getSessionId(context)
 				const sessionData = CSessionCache.storage.get(sessionId)
 				if (sessionData) {
 					sessionData.delete(prefixedKey)
 				}
 
 				// 2. Payload cleanup
-				if (nuxtApp) {
-					const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (context) {
+					const payload = context.payload?.data || context.ssrContext?.payload?.data
 					if (payload && payload[prefixedKey]) {
 						delete payload[prefixedKey]
 					}
@@ -253,10 +290,15 @@ export class CSessionCache extends ACacheProvider {
 			} catch (e) {
 				console.warn('[Katlux Cache] CSessionCache remove error on server for key: ' + key, e)
 			}
+			return
+		}
+
+		if (import.meta.client && typeof sessionStorage !== 'undefined') {
+			sessionStorage.removeItem(prefixedKey)
 		}
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
 
 		// Client: Iterate sessionStorage
@@ -276,7 +318,7 @@ export class CSessionCache extends ACacheProvider {
 		// Server: Iterate session map
 		if (import.meta.server) {
 			try {
-				const sessionId = await this.getSessionId(nuxtApp)
+				const sessionId = await this.getSessionId(context)
 				const sessionData = CSessionCache.storage.get(sessionId)
 
 				if (sessionData) {
@@ -292,8 +334,8 @@ export class CSessionCache extends ACacheProvider {
 				}
 
 				// Payload cleanup
-				if (nuxtApp) {
-					const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				if (context) {
+					const payload = context.payload?.data || context.ssrContext?.payload?.data
 					if (payload) {
 						for (const key in payload) {
 							if (key.startsWith(fullPrefix)) {
@@ -308,7 +350,7 @@ export class CSessionCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
 
 		if (import.meta.client) {
@@ -324,7 +366,7 @@ export class CSessionCache extends ACacheProvider {
 		}
 
 		if (import.meta.server) {
-			const sessionId = await this.getSessionId(nuxtApp)
+			const sessionId = await this.getSessionId(context)
 			const sessionData = CSessionCache.storage.get(sessionId)
 			if (!sessionData) return null
 

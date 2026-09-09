@@ -114,7 +114,7 @@ export function useKTreeViewLogic(props: KTreeViewProps) {
 	const toggleSelectAll = () => {
 		selectAll.value = !selectAll.value
 		if (selectAll.value) {
-			selectedRows.value = visibleRows.value.map(n => n)
+			selectedRows.value = visibleRows.value.map((n: any) => n)
 		} else {
 			selectedRows.value = []
 		}

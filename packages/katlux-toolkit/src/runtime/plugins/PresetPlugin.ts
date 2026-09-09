@@ -35,7 +35,9 @@ export default defineNuxtPlugin((nuxtApp) => {
 		watch(() => (appConfig.katluxToolkit as any)?.activePreset, (newPreset) => {
 			if (newPreset) {
 				currentPreset.value = resolvePresetString(newPreset)
-				resolver.setActivePreset(newPreset)
+				nuxtApp.runWithContext(() => {
+					resolver.setActivePreset(newPreset)
+				})
 			}
 		})
 	}

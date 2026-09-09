@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.1.1-alpha.111] - 2026-09-09
+
+### Security & SSR Isolation (P0 Fixes)
+- **`@katlux/providers` RequestProvider SSR Dedup Isolation**: In-flight request deduplication (`requestsInFlight`) is now strictly isolated to `event.context.__katluxRequestsInFlight` per HTTP request during SSR. Sunucu tarafındaki eşzamanlı isteklerde farklı kullanıcılara ait yanıtların birbirine karışması ve veri sızıntısı riski tamamen önlendi.
+- **`@katlux/providers` Application Cache Cookie Guard**: `RequestProvider` GET isteklerinde forward edilen çerez (`Cookie`) veya yetkilendirme (`Authorization`) başlığı tespit edildiğinde süreç-global `CApplicationCache`'e yazma ve okuma otomatik olarak devre dışı bırakılır; böylece kullanıcıya özel oturum verilerinin global sunucu önbelleğini zehirlemesi (Cache Poisoning) engellenir.
+- **`@katlux/providers` CSessionCache Oturum İzolasyonu**: Sunucu tarafında singleton instance üzerinde tutulan `this.sessionId` memoizasyonu kaldırıldı. Oturum kimliği her SSR isteğinde izole `event.context.sessionId` üzerinden çözülür.
+- **`@katlux/toolkit` Server Session Middleware**: Tüm Nuxt uygulamalarında her SSR isteği için otomatik olarak `_session_id` çerezini ve `event.context.sessionId`'yi izole eden dahili bir Nitro server middleware'i eklendi.
+
+### Performance & Architecture
+- **Large Dataset & Call Stack Protection**: `CompatRef` ve `CompatArray` (`super.push(...items)`) katmanı kaldırılarak 1.000.000 kayıtta oluşan V8 `RangeError: Maximum call stack size exceeded` hatası çözüldü. 1.000.000 kayıt alımı <50ms seviyesine düşürüldü ve O(1) sayfalama sağlandı (`large-dataset-perf.spec.ts`).
+- **Breaking API Changes**:
+  - `provider.pageData.value` yerine düz `provider.pageData` (`T[]`) kullanıma geçti.
+  - `provider.currentPage.value` yerine düz `provider.currentPage` (`number`) kullanıma geçti.
+  - Vue bileşenleri ve şablonları için `useDataProvider(provider)` köprü composable'ı ve observer deseni (`provider.subscribe()`) standardize edildi.
+- **DataProvider Reaktivite Koruması**: `ADataProvider` üzerindeki `loading`, `error` ve `rowCount` alanlarına otomatik `this.notify()` tetikleyen setter'lar eklendi; böylece unutulan bildirimler nedeniyle oluşan sessiz arayüz güncellenmeme riskleri mimari düzeyde kapatıldı.
+
+### Fixed & Hardened
+- **`@katlux/block-charts` Sınır Korumaları**: `KLineChart` ve `KAreaChart` bileşenlerindeki `hoveredPoints` computed'ı içerisinden reaktif yan etki (`setHovered(-1)`) kaldırıldı; veri küçüldüğünde null ve sınır taşmalarını önleyen `if (!item) return []` korumaları eklendi.
+- **`@katlux/toolkit` Runtime Preset Güvenliği**: `PresetResolver.setActivePreset` içerisindeki `useCookie` çağrısı Nuxt context dışı senaryolara karşı `try/catch` ve `document.cookie` fallback'i ile sarıldı. `PresetPlugin`'de ise watcher çağrıları `nuxtApp.runWithContext` ile korundu.
+- **Paket Bağımlılıkları & Tip Doğrulaması**: `toolkit`, `block-charts` ve `block-ecommerce` paketlerindeki `"@katlux/providers": "*"` bağımlılıkları semver aralıklarına çekildi. `packages/katlux-toolkit` içerisine `env.d.ts` eklenerek paket-düzeyi TypeScript derlemesi (`tsc`) sıfır hataya ulaştırıldı.
+
+---
+
 ## [0.1.1-alpha.94] - 2026-08-20
 
 ### Fixed

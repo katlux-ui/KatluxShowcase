@@ -114,7 +114,7 @@ export function usePresetComponent(
 							loader: candidate as () => Promise<any>,
 							errorComponent: defaultComponent as any
 						})
-						_asyncComponentCache.set(cacheKey, cached)
+						_asyncComponentCache.set(cacheKey, cached!)
 					}
 					return cached
 				}
@@ -138,7 +138,7 @@ export function usePresetComponent(
 						loader: internalLoader,
 						errorComponent: defaultComponent as any
 					})
-					_asyncComponentCache.set(cacheKey, cached)
+					_asyncComponentCache.set(cacheKey, cached!)
 				}
 				return cached
 			}

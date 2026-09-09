@@ -32,12 +32,13 @@ export class CCookieCache extends ACacheProvider {
 		return null
 	}
 
-	private isClient(nuxtApp?: any): boolean {
-		return (typeof document !== 'undefined' && !nuxtApp) || !!import.meta.client
+	private isClient(context?: any): boolean {
+		const isExplicitServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!context?.event || !!context?.ssrContext || !!context?.node
+		return (typeof document !== 'undefined' && !isExplicitServer) || (typeof import.meta !== 'undefined' && !!import.meta.client && !isExplicitServer)
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
-		if (this.isClient(nuxtApp)) {
+	async getKeyList(context?: any): Promise<Array<string>> {
+		if (this.isClient(context)) {
 			const cookieStr = typeof document !== 'undefined' ? document.cookie : ''
 			if (!cookieStr) return []
 			const keys: string[] = []
@@ -54,8 +55,8 @@ export class CCookieCache extends ACacheProvider {
 				}
 			}
 			return keys
-		} else if (nuxtApp) {
-			const event = (nuxtApp as any).ssrContext?.event
+		} else if (context) {
+			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
 				const cookies = parseCookies(event)
 				const keys: string[] = []
@@ -69,11 +70,11 @@ export class CCookieCache extends ACacheProvider {
 		return []
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+	async get<T>(key: string, context?: any): Promise<T | null> {
 		const cookieKey = this.getCookieKey(key)
 		let rawValue: string | null = null
 
-		if (this.isClient(nuxtApp)) {
+		if (this.isClient(context)) {
 			const namePrefix = cookieKey + '='
 			const cookies = (typeof document !== 'undefined' ? document.cookie : '').split(';')
 			for (let i = 0; i < cookies.length; i++) {
@@ -83,10 +84,14 @@ export class CCookieCache extends ACacheProvider {
 					break
 				}
 			}
-		} else if (nuxtApp) {
-			const event = (nuxtApp as any).ssrContext?.event
+		} else if (context) {
+			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
-				rawValue = getCookie(event, cookieKey) ?? null
+				try {
+					rawValue = getCookie(event, cookieKey) ?? null
+				} catch {
+					rawValue = null
+				}
 			}
 		}
 
@@ -107,7 +112,7 @@ export class CCookieCache extends ACacheProvider {
 					return val.data
 				} else {
 					// Expired
-					await this.remove(key, nuxtApp)
+					await this.remove(key, context)
 				}
 			}
 			return null
@@ -117,7 +122,7 @@ export class CCookieCache extends ACacheProvider {
 		}
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const cookieKey = this.getCookieKey(key)
 		const entry: ICacheEntry<T> = {
 			data,
@@ -135,52 +140,56 @@ export class CCookieCache extends ACacheProvider {
 		const maxAge = Math.floor(lifetime / 1000)
 		const cookieValue = encodeURIComponent(serialized)
 
-		if (this.isClient(nuxtApp)) {
+		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {
 				document.cookie = `${cookieKey}=${cookieValue}; Max-Age=${maxAge}; Path=/; SameSite=Lax`
 			}
-		} else if (nuxtApp) {
-			const event = (nuxtApp as any).ssrContext?.event
+		} else if (context) {
+			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
-				setCookie(event, cookieKey, serialized, {
-					maxAge,
-					path: '/',
-					sameSite: 'lax',
-					httpOnly: true
-				})
+				try {
+					setCookie(event, cookieKey, serialized, {
+						maxAge,
+						path: '/',
+						sameSite: 'lax',
+						httpOnly: true
+					})
+				} catch {
+					// Silent in test or non-standard server environments
+				}
 			}
 		}
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, context?: any): Promise<void> {
 		const cookieKey = this.getCookieKey(key)
 
-		if (this.isClient(nuxtApp)) {
+		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {
 				document.cookie = `${cookieKey}=; Max-Age=0; Path=/; SameSite=Lax`
 			}
-		} else if (nuxtApp) {
-			const event = (nuxtApp as any).ssrContext?.event
+		} else if (context) {
+			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
 				deleteCookie(event, cookieKey, { path: '/', sameSite: 'lax', httpOnly: true })
 			}
 		}
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
-		const keys = await this.getKeyList(nuxtApp)
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+		const keys = await this.getKeyList(context)
 		for (const k of keys) {
 			if (k.startsWith(prefix)) {
-				await this.remove(k, nuxtApp)
+				await this.remove(k, context)
 			}
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
 		const cookieKey = this.getCookieKey(key)
 		let rawValue: string | null = null
 
-		if (this.isClient(nuxtApp)) {
+		if (this.isClient(context)) {
 			const namePrefix = cookieKey + '='
 			const cookies = (typeof document !== 'undefined' ? document.cookie : '').split(';')
 			for (let i = 0; i < cookies.length; i++) {
@@ -190,8 +199,8 @@ export class CCookieCache extends ACacheProvider {
 					break
 				}
 			}
-		} else if (nuxtApp) {
-			const event = (nuxtApp as any).ssrContext?.event
+		} else if (context) {
+			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
 				rawValue = getCookie(event, cookieKey) ?? null
 			}

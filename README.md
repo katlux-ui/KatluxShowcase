@@ -72,6 +72,14 @@ For in-depth monorepo setup, contributing, and local development guides, visit t
 - **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase) *(We will open source it soon)*
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
+### Local Development & Fresh Clone Setup
+When cloning this repository fresh, initialize package stubs and Nuxt type definitions before running the full test suite:
+```bash
+npm install
+npm run dev:packages   # Prepares stubbed package builds and .nuxt types
+npm test               # Runs complete unit and page test suites
+```
+
 ## License & Trademark Policy
 
 The code in this repository is completely free and open-source under the **Apache 2.0 License**. 

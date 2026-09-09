@@ -65,7 +65,7 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 				filter: IDataFilter,
 				sortList: IDataSort[],
 				treeParams: {
-					expandedNodes: Set<string | number>,
+					expandedNodes: (string | number)[] | Set<string | number>,
 					parentKey: string,
 					idKey: string,
 					paginateBy: TreePaginationMode,
@@ -88,7 +88,6 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 						expandedByDefault: treeParams.expandedByDefault
 					},
 					deduplicate: this.deduplicate,
-					nuxtApp: this.context,
 					context: this.context,
 					disableCache: options?.disableCache
 				})
@@ -106,7 +105,6 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.context,
 			context: this.context
 		})
 
@@ -127,7 +125,6 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
 			body: item,
-			nuxtApp: this.context,
 			context: this.context
 		})
 		if (this.refreshOnMutation !== false) {
@@ -143,7 +140,6 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
 			body: item,
-			nuxtApp: this.context,
 			context: this.context
 		})
 		if (this.refreshOnMutation !== false) {

@@ -6,23 +6,55 @@ import { getPlatformApp, getAppRoute, getAppRouter } from '../hydration'
 export abstract class ADataProvider {
 	idKey: string = 'id'
 	pageData: TDataRow[] = []
-	rowCount: number = 0
-	loading: boolean = false
+	protected _rowCount: number = 0
+	get rowCount(): number {
+		return this._rowCount
+	}
+	set rowCount(val: number) {
+		if (this._rowCount !== val) {
+			this._rowCount = val
+			this.notify()
+		}
+	}
+
+	protected _loading: boolean = false
+	get loading(): boolean {
+		return this._loading
+	}
+	set loading(val: boolean) {
+		if (this._loading !== val) {
+			this._loading = val
+			this.notify()
+		}
+	}
+
 	initialLoad: boolean = true
-	error: any = null
+
+	protected _error: any = null
+	get error(): any {
+		return this._error
+	}
+	set error(val: any) {
+		if (this._error !== val) {
+			this._error = val
+			this.notify()
+		}
+	}
+
 	SSR: boolean = false
 	deduplicate: boolean = true
 	context: any = null
 
-	get nuxtApp(): any {
-		return this.context
+	urlPageParam: string = ''
+
+	protected _selectedRows: any[] = []
+	get selectedRows(): any[] {
+		return this._selectedRows
 	}
-	set nuxtApp(val: any) {
-		this.context = val
+	set selectedRows(val: any[]) {
+		this._selectedRows = val
 	}
 
-	urlPageParam: string = ''
-	selectedRows: any[] = []
 	selectAll: boolean = false
 
 	protected _currentPage: number = 1
@@ -78,8 +110,6 @@ export abstract class ADataProvider {
 
 		if (options?.context) {
 			this.context = options.context
-		} else if (options?.nuxtApp) {
-			this.context = options.nuxtApp
 		} else {
 			try {
 				this.context = getPlatformApp()

@@ -21,7 +21,6 @@ export default defineConfig({
     alias: {
       '~': path.resolve(__dirname, './apps/showcase'),
       '@': path.resolve(__dirname, './apps/showcase'),
-      '@katlux/providers/nuxtAppCompat': path.resolve(__dirname, './packages/katlux-providers/services/nuxtAppCompat.server.ts'),
       '@katlux/providers': path.resolve(__dirname, './packages/katlux-providers/services/index.ts'),
       '#toolkit': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime'),
       '#providers': path.resolve(__dirname, './packages/katlux-providers/services/index.ts'),

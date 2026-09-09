@@ -1,4 +1,4 @@
-import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, addPluginTemplate, createResolver, hasNuxtModule, installModule } from '@nuxt/kit'
+import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, addPluginTemplate, addServerHandler, createResolver, hasNuxtModule, installModule } from '@nuxt/kit'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
@@ -37,8 +37,8 @@ export default defineNuxtModule({
 		chokidar.interval = 1000
 
 		// Configure Nitro's watcher as well
-		nuxt.options.nitro = nuxt.options.nitro || {}
-		const watchOptions = nuxt.options.nitro.watchOptions = nuxt.options.nitro.watchOptions || {}
+		const nitroOptions = ((nuxt.options as any).nitro = (nuxt.options as any).nitro || {})
+		const watchOptions = (nitroOptions.watchOptions = nitroOptions.watchOptions || {})
 		watchOptions.usePolling = true
 		watchOptions.interval = 1000
 		watchOptions.ignored = sharedIgnored
@@ -94,6 +94,11 @@ export default defineNuxtModule({
 		addPlugin(resolve('./runtime/plugins/registerDirectives'))
 		addPlugin(resolve('./runtime/plugins/PresetPlugin'))
 		addPlugin(resolve('./runtime/plugins/nuxtCompatPlugin'))
+
+		// 3.1 Register SSR session isolation middleware
+		addServerHandler({
+			handler: resolve('./runtime/server/middleware/session')
+		})
 
 		// 4. Add aliases for easier internal imports
 		nuxt.options.alias['#toolkit'] = resolve('./runtime')

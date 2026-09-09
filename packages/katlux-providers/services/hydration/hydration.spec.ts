@@ -85,7 +85,7 @@ describe('Framework-Agnostic Hydration Bridge', () => {
 		unsubscribe()
 	})
 
-	it('CMemoryCache operates standalone without Nuxt globals', async () => {
+	it('CMemoryCache operates standalone without framework globals', async () => {
 		const cache = CMemoryCache.getInstance()
 		await cache.set('test-key', { value: 123 }, 5000)
 

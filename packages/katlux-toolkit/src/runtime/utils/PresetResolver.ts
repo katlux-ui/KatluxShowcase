@@ -111,8 +111,16 @@ export class PresetResolver {
 			this.activePreset = presetName
 			this.clearCache()
 
-			const presetCookie = useCookie('katlux-active-preset')
-			presetCookie.value = typeof presetName === 'string' ? presetName : JSON.stringify(presetName)
+			try {
+				const presetCookie = useCookie('katlux-active-preset')
+				presetCookie.value = typeof presetName === 'string' ? presetName : JSON.stringify(presetName)
+			} catch {
+				// Fallback when called outside active Nuxt context
+				if (typeof document !== 'undefined') {
+					const val = typeof presetName === 'string' ? presetName : JSON.stringify(presetName)
+					document.cookie = `katlux-active-preset=${encodeURIComponent(val)}; path=/; max-age=31536000; SameSite=Lax`
+				}
+			}
 		}
 	}
 

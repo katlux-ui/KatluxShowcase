@@ -23,8 +23,8 @@
 		"./components/*": "./dist/runtime/components/*"
 	},
 	"dependencies": {
-		"@katlux/providers": "*",
-		"@katlux/toolkit": "*",
+		"@katlux/providers": "^0.1.1-alpha.100",
+		"@katlux/toolkit": "^0.1.1-alpha.111",
 		"@nuxt/kit": "^3.12.0",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"

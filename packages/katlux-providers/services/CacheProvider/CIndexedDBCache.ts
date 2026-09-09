@@ -56,7 +56,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		return KatluxIndexedDB.getStore('cache', mode)
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+	async getKeyList(context?: any): Promise<Array<string>> {
 		if (!import.meta.client) return []
 		try {
 			const store = await this.getStore('readonly')
@@ -75,7 +75,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+	async get<T>(key: string, context?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
 		if (import.meta.client) {
@@ -102,13 +102,13 @@ export class CIndexedDBCache extends ACacheProvider {
 
 		// Check SSR Payload
 		try {
-			const payloadData = getSSRPayload(nuxtApp)
+			const payloadData = getSSRPayload(context)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
 					if (import.meta.client) {
-						this.set(key, entry.data, entry.lifetime, nuxtApp)
+						this.set(key, entry.data, entry.lifetime, context)
 					}
 					return entry.data
 				}
@@ -120,7 +120,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
@@ -128,9 +128,9 @@ export class CIndexedDBCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
 					payload[prefixedKey] = entry
 				}
@@ -153,7 +153,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		if (import.meta.client) {
 			try {
@@ -167,9 +167,9 @@ export class CIndexedDBCache extends ACacheProvider {
 				console.warn('[Katlux Cache] IndexedDB error deleting key: ' + key, e)
 			}
 		}
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload && payload[prefixedKey]) {
 					delete payload[prefixedKey]
 				}
@@ -179,7 +179,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
 		if (import.meta.client) {
 			try {
@@ -203,9 +203,9 @@ export class CIndexedDBCache extends ACacheProvider {
 				console.warn('[Katlux Cache] IndexedDB error removing by prefix: ' + prefix, e)
 			}
 		}
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
 					for (const key in payload) {
 						if (key.startsWith(fullPrefix)) {
@@ -219,7 +219,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
 		if (import.meta.client) {
 			try {
 				const prefixedKey = 'cache:' + key

@@ -45,7 +45,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+	async getKeyList(context?: any): Promise<Array<string>> {
 		if (!import.meta.client) return []
 		const prefix = 'cache:'
 		return Object.keys(localStorage)
@@ -53,7 +53,7 @@ export class CLocalStorageCache extends ACacheProvider {
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+	async get<T>(key: string, context?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
 		if (import.meta.client) {
@@ -75,7 +75,7 @@ export class CLocalStorageCache extends ACacheProvider {
 
 		// 2. Check SSR Payload (Hydration/Request Scoped Reuse)
 		try {
-			const payloadData = getSSRPayload(nuxtApp)
+			const payloadData = getSSRPayload(context)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
@@ -93,7 +93,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
@@ -101,10 +101,10 @@ export class CLocalStorageCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			// Write to Payload for hydration
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
 					payload[prefixedKey] = entry
 				}
@@ -122,14 +122,14 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		if (import.meta.client) {
 			localStorage.removeItem(prefixedKey)
 		}
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload && payload[prefixedKey]) {
 					delete payload[prefixedKey]
 				}
@@ -139,7 +139,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
 		if (import.meta.client) {
 			const keysToDelete: string[] = []
@@ -153,9 +153,9 @@ export class CLocalStorageCache extends ACacheProvider {
 				localStorage.removeItem(key)
 			}
 		}
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
 					for (const key in payload) {
 						if (key.startsWith(fullPrefix)) {
@@ -169,7 +169,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
 		if (import.meta.client) {
 			const prefixedKey = 'cache:' + key
 			const entryStr = localStorage.getItem(prefixedKey)

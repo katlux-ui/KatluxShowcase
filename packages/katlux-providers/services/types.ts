@@ -58,8 +58,6 @@ export interface IRequestOptions {
 	query?: Record<string, any>
 	deduplicate?: boolean
 	context?: any
-	/** @deprecated Use `context` instead */
-	nuxtApp?: any
 	disableCache?: boolean
 	// Offline queue options
 	queue?: boolean      // If true, enqueue this request instead of sending immediately
@@ -159,8 +157,6 @@ export interface IDataProviderOptions {
 	cacheLifetime?: number
 	deduplicate?: boolean
 	context?: any
-	/** @deprecated Use `context` instead for framework-agnostic SSR context */
-	nuxtApp?: any
 	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
 	refreshOnMutation?: boolean
 }

@@ -44,14 +44,14 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+	async getKeyList(context?: any): Promise<Array<string>> {
 		const prefix = 'cache:'
 		return Array.from(CMemoryCache.storage.keys())
 			.filter(key => key.startsWith(prefix))
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+	async get<T>(key: string, context?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
 		const entry = CMemoryCache.storage.get(prefixedKey)
@@ -65,7 +65,7 @@ export class CMemoryCache extends ACacheProvider {
 
 		// Check SSR Payload
 		try {
-			const payloadData = getSSRPayload(nuxtApp)
+			const payloadData = getSSRPayload(context)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
@@ -81,7 +81,7 @@ export class CMemoryCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
@@ -89,9 +89,9 @@ export class CMemoryCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
 					payload[prefixedKey] = entry
 				}
@@ -103,13 +103,13 @@ export class CMemoryCache extends ACacheProvider {
 		CMemoryCache.storage.set(prefixedKey, entry)
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		CMemoryCache.storage.delete(prefixedKey)
 
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload && payload[prefixedKey]) {
 					delete payload[prefixedKey]
 				}
@@ -119,7 +119,7 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
 
 		const keysToDelete: string[] = []
@@ -132,9 +132,9 @@ export class CMemoryCache extends ACacheProvider {
 			CMemoryCache.storage.delete(key)
 		}
 
-		if (import.meta.server && nuxtApp) {
+		if (import.meta.server && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
 					for (const key in payload) {
 						if (key.startsWith(fullPrefix)) {
@@ -143,12 +143,12 @@ export class CMemoryCache extends ACacheProvider {
 					}
 				}
 			} catch (e) {
-				console.warn('[Katlux Cache] CMemoryCache error removing prefix from SSR payload: ' + prefix, e)
+				console.warn('[Katlux Cache] CMemoryCache error removing by prefix from SSR payload: ' + prefix, e)
 			}
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
 		const entry = CMemoryCache.storage.get(prefixedKey)
 		if (!entry) return null

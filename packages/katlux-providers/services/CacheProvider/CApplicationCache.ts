@@ -27,7 +27,7 @@ export class CApplicationCache extends ACacheProvider {
 		super()
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+	async getKeyList(context?: any): Promise<Array<string>> {
 		const prefix = 'cache:'
 		const storage = CApplicationCache.storage
 		return Array.from(storage.keys())
@@ -35,7 +35,7 @@ export class CApplicationCache extends ACacheProvider {
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+	async get<T>(key: string, context?: any): Promise<T | null> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
@@ -52,7 +52,7 @@ export class CApplicationCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
@@ -64,14 +64,14 @@ export class CApplicationCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, context?: any): Promise<void> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key
 			CApplicationCache.storage.delete(prefixedKey)
 		}
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
 		if (import.meta.server) {
 			const fullPrefix = 'cache:' + prefix
 			const storage = CApplicationCache.storage
@@ -89,7 +89,7 @@ export class CApplicationCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
 		if (import.meta.server) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage

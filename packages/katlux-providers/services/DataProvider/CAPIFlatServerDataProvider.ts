@@ -71,7 +71,6 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl, {
 					query: queryParams,
 					deduplicate: this.deduplicate,
-					nuxtApp: this.context,
 					context: this.context,
 					disableCache: options?.disableCache
 				})
@@ -89,7 +88,6 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.context,
 			context: this.context
 		})
 
@@ -109,7 +107,6 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
 			body: item,
-			nuxtApp: this.context,
 			context: this.context
 		})
 		if (this.refreshOnMutation !== false) {
@@ -125,7 +122,6 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
 			body: item,
-			nuxtApp: this.context,
 			context: this.context
 		})
 		if (this.refreshOnMutation !== false) {

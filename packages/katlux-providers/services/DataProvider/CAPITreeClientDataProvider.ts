@@ -63,7 +63,6 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		const fetcher = async (): Promise<IDataResult> => {
 			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl, {
 				deduplicate: this.deduplicate,
-				nuxtApp: this.context,
 				context: this.context,
 				disableCache
 			})
@@ -104,7 +103,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 			try {
 				await this.requestProvider.registerRequest<IDataResult>(this.apiUrl, {
 					deduplicate: this.deduplicate,
-					nuxtApp: this.nuxtApp,
+					context: this.context,
 					disableCache
 				})
 				this.error = null
@@ -146,7 +145,7 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		const result = await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
 			body: item,
-			nuxtApp: this.nuxtApp
+			context: this.context
 		})
 
 		if (this.refreshOnMutation) {
@@ -179,7 +178,6 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		const result = await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
 			body: item,
-			nuxtApp: this.context,
 			context: this.context
 		})
 
@@ -218,7 +216,6 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.context,
 			context: this.context
 		})
 

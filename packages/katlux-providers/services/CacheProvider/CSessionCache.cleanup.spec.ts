@@ -14,12 +14,12 @@ describe('CSessionCache Server Cleanup (Issue 5)', () => {
 	it('purges expired entries across all sessions and deletes empty sessions', async () => {
 		const cache = new CSessionCache()
 
-		const nuxtAppSession1 = { ssrContext: { event: { context: { sessionId: 'sess-1' } } } }
-		const nuxtAppSession2 = { ssrContext: { event: { context: { sessionId: 'sess-2' } } } }
+		const contextSession1 = { event: { context: { sessionId: 'sess-1' } } }
+		const contextSession2 = { event: { context: { sessionId: 'sess-2' } } }
 
 		// Set entries with 1000ms lifetime
-		await cache.set('user:1', { name: 'Alice' }, 1000, nuxtAppSession1)
-		await cache.set('user:2', { name: 'Bob' }, 1000, nuxtAppSession2)
+		await cache.set('user:1', { name: 'Alice' }, 1000, contextSession1)
+		await cache.set('user:2', { name: 'Bob' }, 1000, contextSession2)
 
 		expect(CSessionCache.storage.has('sess-1')).toBe(true)
 		expect(CSessionCache.storage.has('sess-2')).toBe(true)
@@ -40,8 +40,8 @@ describe('CSessionCache Server Cleanup (Issue 5)', () => {
 
 		// Simulate 50 transient sessions that expire
 		for (let i = 0; i < 50; i++) {
-			const nuxtApp = { ssrContext: { event: { context: { sessionId: `transient-${i}` } } } }
-			await cache.set(`key-${i}`, { val: i }, 500, nuxtApp)
+			const contextSession = { event: { context: { sessionId: `transient-${i}` } } }
+			await cache.set(`key-${i}`, { val: i }, 500, contextSession)
 		}
 
 		expect(CSessionCache.storage.size).toBe(50)

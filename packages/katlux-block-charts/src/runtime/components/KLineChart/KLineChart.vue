@@ -456,14 +456,17 @@ onMounted(async () => {
 	}
 })
 
+watch(() => items.value.length, (newLen) => {
+	if (hoveredIndex.value >= newLen) {
+		setHovered(-1)
+	}
+})
+
 // Points for all series at the current hovered X
 const hoveredPoints = computed(() => {
-	if (hoveredIndex.value === -1) return []
-	if (hoveredIndex.value >= items.value.length) {
-		setHovered(-1)
-		return []
-	}
+	if (hoveredIndex.value === -1 || hoveredIndex.value >= items.value.length) return []
 	const item = items.value[hoveredIndex.value]
+	if (!item) return []
 	const xVal = resolveX(item)
 	const xPx = axes.toX(xVal)
 	

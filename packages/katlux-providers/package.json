@@ -19,25 +19,6 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.mjs",
 			"require": "./dist/index.cjs"
-		},
-		"./nuxtAppCompat": {
-			"types": "./dist/nuxtAppCompat.d.ts",
-			"worker": {
-				"import": "./dist/nuxtAppCompat.server.mjs",
-				"require": "./dist/nuxtAppCompat.server.cjs"
-			},
-			"workerd": {
-				"import": "./dist/nuxtAppCompat.server.mjs",
-				"require": "./dist/nuxtAppCompat.server.cjs"
-			},
-			"node": {
-				"import": "./dist/nuxtAppCompat.mjs",
-				"require": "./dist/nuxtAppCompat.cjs"
-			},
-			"default": {
-				"import": "./dist/nuxtAppCompat.mjs",
-				"require": "./dist/nuxtAppCompat.cjs"
-			}
 		}
 	},
 	"dependencies": {
