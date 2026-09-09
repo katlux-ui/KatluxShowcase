@@ -1,0 +1,67 @@
+# Katlux Engineering Roadmap
+
+This document outlines the strategic roadmap and milestone releases for the Katlux ecosystem.
+
+---
+
+## Release Milestones Summary
+
+```mermaid
+gantt
+    title Katlux Release Milestones
+    dateFormat  YYYY-MM-DD
+    section Milestones
+    v0.1.1-alpha (Current)          :done, milestone_alpha, 2026-08-01, 2026-09-10
+    v0.2.0-beta (Virtualization & A11y) :active, milestone_beta, 2026-09-11, 2026-11-15
+    v1.0.0-GA (Production Launch)     :milestone_ga, 2026-11-16, 2027-01-30
+```
+
+---
+
+## 🚀 Milestone v0.1.1-alpha (Current - Complete)
+*Goal: Core ecosystem primitives, virtualized combobox, living BDD documentation, and industry-standard task management.*
+
+- [x] **KCombobox Virtual Scrolling & Virtual Pagination**:
+  - Virtual windowing container in KCombobox dropdown rendering only visible slice (~15-20 nodes).
+  - Infinite scroll threshold triggering provider `fetchPage()`.
+  - Strict compliance with `dataProvider.pageSize` (no redundant `pageSize` prop on component).
+  - 100% test suite pass (18/18 combobox unit tests passing).
+- [x] **Living Gherkin BDD Documentation (`docs/`)**:
+  - Full BDD specifications (`.feature` files) mapping all showcase pages.
+  - Form inputs, selection controls, datatables, hierarchical trees, layout containers, blocks, providers, and presets.
+- [x] **Industry-Standard Task Tracking System (`todo/`)**:
+  - Agile Git-based repository task workflow with priority matrix (P0–P3).
+  - Categorized backlog, technical debt tracker, and milestone archives.
+
+---
+
+## 🎯 Milestone v0.2.0-beta (Target: Q4 2026)
+*Goal: Deep virtualization, accessibility compliance, and automated BDD test harness.*
+
+- [ ] **KTreeView Virtual Scrolling (`[TASK-001]`)**:
+  - High-performance virtualized flat-index projection for nested trees with 10,000+ nodes.
+- [ ] **KDatatable Sticky Headers & Virtual Grid Mode (`[TASK-002]`)**:
+  - Virtual row rendering for datatables with dynamic row heights and pinned columns.
+- [ ] **Accessibility (A11y) WCAG 2.1 AA Compliance (`[TASK-003]`)**:
+  - Full WAI-ARIA keyboard navigation (`ArrowUp`, `ArrowDown`, `Home`, `End`, `Escape`, `Enter`) across all inputs, comboboxes, and modals.
+  - Screen reader announcements (`aria-live`, `aria-expanded`, `aria-haspopup`).
+- [ ] **Automated BDD Test Runner**:
+  - Integrate Playwright-BDD or Cucumber to automatically execute all `.feature` specs against the live showcase during CI.
+- [ ] **DatePicker Range Selection Mode (`[TASK-004]`)**:
+  - Dual date picker with range highlighting and preset quick-picks (e.g. "Last 7 days", "This month").
+
+---
+
+## 🌟 Milestone v1.0.0-GA (General Availability - Target: Q1 2027)
+*Goal: Enterprise-ready production release, zero technical debt, comprehensive theming, and official npm distribution.*
+
+- [ ] **Complete Multi-Preset Theme Library**:
+  - Default (Enterprise clean), Modern (SaaS rounded/elevated), Dark, and Cyber-Brand presets.
+  - 100% tokenized CSS Custom Properties with zero style leakage.
+- [ ] **Enterprise Data Provider Extensions**:
+  - GraphQL provider adapter.
+  - WebSocket / Server-Sent Events (SSE) live reactive query synchronization.
+- [ ] **100% Automated Unit & Integration Coverage**:
+  - Comprehensive coverage across `@katlux/toolkit`, `@katlux/providers`, and `@katlux/presets`.
+- [ ] **NPM Publishing CI/CD Pipeline**:
+  - Automated semantic versioning, conventional changelog generation, and provenance attestations.
