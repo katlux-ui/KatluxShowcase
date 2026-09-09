@@ -292,6 +292,12 @@ The following table lists all official Katlux packages, their current versions, 
 | `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below input |
+| `virtualScroll` | `boolean` | `true` | Enables virtual DOM windowing and virtual pagination on scroll |
+| `itemHeight` | `number` | `40` | Fixed height in pixels for each option item during virtual scrolling |
+| `buffer` | `number` | `5` | Number of extra buffered items rendered outside visible viewport |
+
+> [!TIP]
+> **Virtual Scrolling & Virtual Pagination**: `KCombobox` automatically handles pagination when bound to a paginated `ADataProvider` (`pageSize > 0`). As the user scrolls down the dropdown list, nearing the bottom automatically triggers `dataProvider.setCurrentPage(currentPage + 1)` and appends the incoming page to the option list seamlessly. Only visible items (plus buffer) are rendered in the DOM, keeping DOM node count minimal and scrolling at 60fps even with thousands of items. Searching via `searchbox` resets pagination to page 1 automatically.
 
 #### `KCompositeInput`
 - **Purpose**: Combines a selection `KCombobox` with a secondary input element. Each selection item can define its own input component type and configuration via `inputConfig`, enabling use cases like contact type selectors, cascading comboboxes, and per-language inputs.

@@ -41,7 +41,7 @@ export abstract class ADataProvider {
 		this.filter = new CompatRef<IDataFilter | null>(options?.filter || null)
 		this.sortList = new CompatRef<IDataSort[]>(options?.sortList || [])
 		this.currentPage = new CompatRef<number>(options?.currentPage || 1)
-		this.pageSize = new CompatRef<number>(options?.pageSize || 10)
+		this.pageSize = new CompatRef<number>(options?.pageSize !== undefined ? options.pageSize : 10)
 		this.pageData = new CompatArray<TDataRow>([], () => this.notify())
 		this.rowCount = new CompatRef<number>(0, () => this.notify())
 		this.loading = new CompatRef<boolean>(false, () => this.notify())

@@ -18,7 +18,11 @@ const {
 	toggleDropdown,
 	closeDropdown,
 	filteredOptions,
-	loading
+	loading,
+	loadingMore,
+	initialLoading,
+	canLoadMore,
+	loadMore,
 } = useKComboboxLogic(props as KComboboxProps, emit)
 
 watch(isOptionsOpen, (newVal) => {
@@ -45,6 +49,13 @@ const templateProps = computed(() => ({
 	selectItem,
 	isSelected,
 	loading: loading.value,
+	loadingMore: loadingMore.value,
+	initialLoading: initialLoading.value,
+	canLoadMore: canLoadMore.value,
+	loadMore,
+	virtualScroll: props.virtualScroll,
+	itemHeight: props.itemHeight,
+	buffer: props.buffer,
 	teleportTo: props.teleportTo,
 	valueField: props.valueField,
 	validation: props.validation,

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
 import { useKComboboxLogic } from './KCombobox.logic'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 	const createMockProvider = (data: any[] = []) => ({
@@ -134,5 +135,238 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 
 		closeDropdown()
 		expect(isOptionsOpen.value).toBe(false)
+	})
+
+	describe('Virtual Scrolling & Virtual Pagination', () => {
+		const createPaginatedMockProvider = (allRows: any[], pageSize = 10) => {
+			const currentPage = ref(1)
+			const currentSize = ref(pageSize)
+			const rowCount = ref(allRows.length)
+			const loading = ref(false)
+			const filter = ref<any>(null)
+			const listeners = new Set<() => void>()
+			const notify = () => listeners.forEach(fn => fn())
+
+			const getPageSlice = (page: number, size: number) => {
+				if (size <= 0) return [...allRows]
+				const start = (page - 1) * size
+				return allRows.slice(start, start + size)
+			}
+
+			const pageData = ref(getPageSlice(1, pageSize))
+
+			const setCurrentPage = vi.fn((newPage: number) => {
+				currentPage.value = newPage
+				pageData.value = getPageSlice(newPage, currentSize.value)
+				notify()
+			})
+
+			const setFilter = vi.fn((newFilter: any) => {
+				filter.value = newFilter
+				currentPage.value = 1
+				if (newFilter && newFilter.active) {
+					const q = Object.values(newFilter.field)[0] as string
+					const filtered = allRows.filter(r => r.name.toLowerCase().includes(q.toLowerCase()))
+					rowCount.value = filtered.length
+					pageData.value = filtered.slice(0, currentSize.value)
+				} else {
+					rowCount.value = allRows.length
+					pageData.value = getPageSlice(1, currentSize.value)
+				}
+				notify()
+			})
+
+			const subscribe = vi.fn((fn: () => void) => {
+				listeners.add(fn)
+				return () => listeners.delete(fn)
+			})
+
+			return {
+				currentPage,
+				pageSize: currentSize,
+				rowCount,
+				pageData,
+				loading,
+				filter,
+				setCurrentPage,
+				setFilter,
+				subscribe,
+				notify,
+			} as any
+		}
+
+		it('accumulates options when loadMore is called across multiple pages', async () => {
+			const allRows = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}` }))
+			const mockProvider = createPaginatedMockProvider(allRows, 10)
+			const emit = vi.fn()
+
+			const { filteredOptions, canLoadMore, loadMore } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			// Page 1 initial
+			expect(filteredOptions.value.length).toBe(10)
+			expect(canLoadMore.value).toBe(true)
+
+			// Load page 2
+			loadMore()
+			await new Promise(r => setTimeout(r, 10))
+
+			expect(mockProvider.setCurrentPage).toHaveBeenCalledWith(2)
+			expect(filteredOptions.value.length).toBe(20)
+			expect(filteredOptions.value[10].name).toBe('Item 11')
+			expect(canLoadMore.value).toBe(true)
+
+			// Load page 3
+			loadMore()
+			await new Promise(r => setTimeout(r, 10))
+
+			expect(mockProvider.setCurrentPage).toHaveBeenCalledWith(3)
+			expect(filteredOptions.value.length).toBe(25)
+			expect(filteredOptions.value[24].name).toBe('Item 25')
+			// Reached all 25 rows, cannot load more
+			expect(canLoadMore.value).toBe(false)
+		})
+
+		it('deduplicates items when appending overlapping pages', async () => {
+			const allRows = [
+				{ id: 1, name: 'Item 1' },
+				{ id: 2, name: 'Item 2' },
+			]
+			const mockProvider = createPaginatedMockProvider(allRows, 2)
+			const emit = vi.fn()
+
+			const { filteredOptions } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			expect(filteredOptions.value.length).toBe(2)
+
+			// Simulate page 2 returning overlapping item 2 and new item 3
+			mockProvider.currentPage.value = 2
+			mockProvider.pageData.value = [{ id: 2, name: 'Item 2 Duplicate' }, { id: 3, name: 'Item 3' }]
+			mockProvider.notify()
+			await new Promise(r => setTimeout(r, 10))
+
+			expect(filteredOptions.value.length).toBe(3)
+			expect(filteredOptions.value.map((i: any) => i.id)).toEqual([1, 2, 3])
+		})
+
+		it('resets loadedOptions back to page 1 when searchtext changes', async () => {
+			const allRows = [
+				{ id: 1, name: 'Apple' },
+				{ id: 2, name: 'Apricot' },
+				{ id: 3, name: 'Banana' },
+				{ id: 4, name: 'Blueberry' },
+			]
+			const mockProvider = createPaginatedMockProvider(allRows, 2)
+			const emit = vi.fn()
+
+			const { filteredOptions, loadMore, searchtext } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id', searchbox: true },
+				emit
+			)
+
+			// Page 1 has 2 items
+			expect(filteredOptions.value.length).toBe(2)
+
+			// Load page 2 (Banana, Blueberry)
+			loadMore()
+			await new Promise(r => setTimeout(r, 10))
+			expect(filteredOptions.value.length).toBe(4)
+
+			// Filter for 'ban'
+			searchtext.value = 'ban'
+			await new Promise(r => setTimeout(r, 20))
+
+			expect(mockProvider.setFilter).toHaveBeenCalled()
+			// Should reset loadedOptions to filtered page 1 (1 item: Banana)
+			expect(filteredOptions.value.length).toBe(1)
+			expect(filteredOptions.value[0].name).toBe('Banana')
+		})
+
+		it('distinguishes initialLoading from loadingMore', async () => {
+			const mockProvider = createPaginatedMockProvider([], 10)
+			mockProvider.loading.value = true
+			const emit = vi.fn()
+
+			const { initialLoading, loadingMore } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name' },
+				emit
+			)
+
+			// Initially empty and loading
+			expect(initialLoading.value).toBe(true)
+			expect(loadingMore.value).toBe(false)
+
+			// Now populate data and keep loading
+			mockProvider.pageData.value = [{ id: 1, name: 'Option 1' }]
+			mockProvider.notify()
+			await new Promise(r => setTimeout(r, 10))
+
+			expect(initialLoading.value).toBe(false)
+			expect(loadingMore.value).toBe(true)
+		})
+
+		it('resolves modelValue across later loaded pages', async () => {
+			const allRows = [
+				{ id: 1, name: 'First' },
+				{ id: 2, name: 'Second' },
+			]
+			const mockProvider = createPaginatedMockProvider(allRows, 1)
+			const emit = vi.fn()
+
+			// modelValue is ID 2 (which is on page 2)
+			const { selectedItems, loadMore } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id', modelValue: 2 },
+				emit
+			)
+
+			// On page 1, id:2 is not matched yet (selectedItems has null or id only)
+			expect(selectedItems.value?.[0]?.name).toBeUndefined()
+
+			// Load page 2
+			loadMore()
+			await new Promise(r => setTimeout(r, 10))
+
+			// Now id:2 should be resolved with full item details!
+			expect(selectedItems.value?.[0]?.name).toBe('Second')
+		})
+
+		it('integrates seamlessly with actual CFlatClientDataProvider', async () => {
+			const rows = Array.from({ length: 15 }, (_, i) => ({ id: i + 1, name: `Fruit ${i + 1}` }))
+			const dp = new CFlatClientDataProvider({ pageSize: 5 })
+			dp.setData(rows)
+
+			const emit = vi.fn()
+			const { filteredOptions, canLoadMore, loadMore, searchtext } = useKComboboxLogic(
+				{ dataProvider: dp, labelField: 'name', valueField: 'id', searchbox: true },
+				emit
+			)
+
+			// Initial page 1
+			expect(filteredOptions.value.length).toBe(5)
+			expect(canLoadMore.value).toBe(true)
+
+			// Load page 2
+			loadMore()
+			await new Promise(r => setTimeout(r, 20))
+			expect(filteredOptions.value.length).toBe(10)
+			expect(canLoadMore.value).toBe(true)
+
+			// Load page 3
+			loadMore()
+			await new Promise(r => setTimeout(r, 20))
+			expect(filteredOptions.value.length).toBe(15)
+			expect(canLoadMore.value).toBe(false)
+
+			// Search for Fruit 12
+			searchtext.value = 'Fruit 12'
+			await new Promise(r => setTimeout(r, 350)) // debounce
+			expect(filteredOptions.value.length).toBe(1)
+			expect(filteredOptions.value[0].name).toBe('Fruit 12')
+		})
 	})
 })

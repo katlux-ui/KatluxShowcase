@@ -31,6 +31,13 @@
 				:searchPlaceholder="searchPlaceholder"
 				v-model:searchtext="searchtextModel"
 				:loading="loading"
+				:loadingMore="loadingMore"
+				:initialLoading="initialLoading"
+				:canLoadMore="canLoadMore"
+				:loadMore="loadMore"
+				:virtualScroll="virtualScroll"
+				:itemHeight="itemHeight"
+				:buffer="buffer"
 				:filteredOptions="filteredOptions"
 				:labelField="labelField"
 				:selectItem="selectItem"
@@ -46,7 +53,7 @@ const slots = useSlots()
 import KComboboxList from './KComboboxList.vue'
 import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	label?: string
 	disabled: boolean
 	isOptionsOpen: boolean
@@ -62,11 +69,25 @@ const props = defineProps<{
 	selectItem: (option: ComboboxItem) => void
 	isSelected: (option: ComboboxItem) => boolean
 	loading: boolean
+	loadingMore?: boolean
+	initialLoading?: boolean
+	canLoadMore?: boolean
+	loadMore?: () => void
+	virtualScroll?: boolean
+	itemHeight?: number
+	buffer?: number
 	teleportTo?: string
 	fullWidth: boolean
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
-}>()
+}>(), {
+	virtualScroll: true,
+	itemHeight: 40,
+	buffer: 5,
+	loadingMore: false,
+	initialLoading: false,
+	canLoadMore: false,
+})
 
 const emit = defineEmits<{
 	(e: 'update:searchtext', value: string): void
