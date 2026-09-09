@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { ref, watch, computed, isRef, type Ref } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -21,25 +21,46 @@ export const KDataIteratorDefaultProps = {
 
 export function useKDataIteratorLogic(props: KDataIteratorProps) {
 	const { pageData, selectedRows: dpSelectedRows, selectAll: dpSelectAll, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
-	const selectedRows = (props.dataProvider?.selectedRows && !(props.dataProvider?.selectedRows as any)?.__v_skip)
-		? props.dataProvider.selectedRows
+	const selectedRows: Ref<any[]> = isRef(props.dataProvider?.selectedRows)
+		? (props.dataProvider.selectedRows as Ref<any[]>)
 		: dpSelectedRows
-	const selectAll = (props.dataProvider?.selectAll && !(props.dataProvider?.selectAll as any)?.__v_skip)
-		? props.dataProvider.selectAll
+	const selectAll: Ref<boolean> = isRef(props.dataProvider?.selectAll)
+		? (props.dataProvider.selectAll as Ref<boolean>)
 		: dpSelectAll
 
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
 	let isInternalUpdating = false
-	const getPageRows = () => (props.dataProvider?.pageData?.value ?? props.dataProvider?.pageData ?? pageData.value) || []
+	const getPageRows = (): any[] => {
+		const dpData = props.dataProvider?.pageData
+		if (isRef(dpData)) return (dpData as any).value || []
+		if (Array.isArray(dpData)) return dpData
+		return pageData.value || []
+	}
 
 	const syncToProvider = () => {
-		if (props.dataProvider?.selectedRows && props.dataProvider.selectedRows !== selectedRows) {
-			props.dataProvider.selectedRows.value = selectedRows.value
-		}
-		if (props.dataProvider?.selectAll && props.dataProvider.selectAll !== selectAll) {
-			props.dataProvider.selectAll.value = selectAll.value
+		if (props.dataProvider) {
+			isInternalUpdating = true
+			try {
+				if (typeof (props.dataProvider as any).setSelectedRows === 'function') {
+					(props.dataProvider as any).setSelectedRows(selectedRows.value)
+				} else if (isRef(props.dataProvider.selectedRows)) {
+					props.dataProvider.selectedRows.value = selectedRows.value
+				} else {
+					props.dataProvider.selectedRows = selectedRows.value
+				}
+
+				if (typeof (props.dataProvider as any).setSelectAll === 'function') {
+					(props.dataProvider as any).setSelectAll(selectAll.value)
+				} else if (isRef(props.dataProvider.selectAll)) {
+					props.dataProvider.selectAll.value = selectAll.value
+				} else {
+					props.dataProvider.selectAll = selectAll.value
+				}
+			} finally {
+				isInternalUpdating = false
+			}
 		}
 	}
 
@@ -88,21 +109,23 @@ export function useKDataIteratorLogic(props: KDataIteratorProps) {
 	})
 
 	watch(() => props.itemsPerPage, (newVal) => {
-		if (newVal !== undefined && newVal !== props.dataProvider?.pageSize?.value) {
+		const currentSize = (props.dataProvider as any)?.pageSize?.value ?? props.dataProvider?.pageSize
+		if (newVal !== undefined && newVal !== currentSize) {
 			if (typeof props.dataProvider?.setPageSize === 'function') {
 				props.dataProvider.setPageSize(newVal)
-			} else if (props.dataProvider?.pageSize) {
-				props.dataProvider.pageSize.value = newVal
+			} else if (props.dataProvider) {
+				props.dataProvider.pageSize = newVal
 			}
 		}
 	})
 
 	watch(() => props.page, (newVal) => {
-		if (newVal !== undefined && newVal !== props.dataProvider?.currentPage?.value) {
+		const currentPage = (props.dataProvider as any)?.currentPage?.value ?? props.dataProvider?.currentPage
+		if (newVal !== undefined && newVal !== currentPage) {
 			if (typeof props.dataProvider?.setCurrentPage === 'function') {
 				props.dataProvider.setCurrentPage(newVal)
-			} else if (props.dataProvider?.currentPage) {
-				props.dataProvider.currentPage.value = newVal
+			} else if (props.dataProvider) {
+				props.dataProvider.currentPage = newVal
 			}
 		}
 	})

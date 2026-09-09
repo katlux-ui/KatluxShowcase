@@ -143,7 +143,8 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
 
   it('should ensure loading disappears once client-side data provider loads', async () => {
     const dataProvider = new CFlatClientDataProvider()
-    dataProvider.loading.value = true
+    dataProvider.loading = true
+    dataProvider.notify()
 
     const wrapper = mount(KDatatable, {
       props: {

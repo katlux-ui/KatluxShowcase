@@ -21,7 +21,7 @@ describe('KCombobox Edge Cases & Boundary Conditions', () => {
 
 		// Invoking loadMore should be a no-op
 		loadMore()
-		expect(dp.currentPage.value).toBe(1)
+		expect(dp.currentPage).toBe(1)
 	})
 
 	it('handles unpaginated provider (pageSize <= 0) without triggering pagination', () => {
@@ -39,7 +39,7 @@ describe('KCombobox Edge Cases & Boundary Conditions', () => {
 		expect(canLoadMore.value).toBe(false)
 
 		loadMore()
-		expect(dp.currentPage.value).toBe(1)
+		expect(dp.currentPage).toBe(1)
 		expect(filteredOptions.value.length).toBe(50)
 	})
 
@@ -53,7 +53,7 @@ describe('KCombobox Edge Cases & Boundary Conditions', () => {
 			emit
 		)
 
-		expect(dp.pageSize.value).toBe(8)
+		expect(dp.pageSize).toBe(8)
 		expect(filteredOptions.value.length).toBe(8)
 	})
 
@@ -73,7 +73,7 @@ describe('KCombobox Edge Cases & Boundary Conditions', () => {
 
 		loadMore()
 		// currentPage should remain at 1 because loadMore was guarded
-		expect(dp.currentPage.value).toBe(1)
+		expect(dp.currentPage).toBe(1)
 	})
 
 	it('handles clearing search query properly resetting filter and page', async () => {
@@ -98,6 +98,6 @@ describe('KCombobox Edge Cases & Boundary Conditions', () => {
 		searchtext.value = ''
 		await new Promise(r => setTimeout(r, 350))
 		expect(filteredOptions.value.length).toBe(3)
-		expect(dp.currentPage.value).toBe(1)
+		expect(dp.currentPage).toBe(1)
 	})
 })

@@ -282,13 +282,19 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	watch(
 		() => searchtext.value,
 		(newText) => {
-			if (!props.dataProvider?.filter) return
+			if (!props.dataProvider) return
 			const filter: IDataFilter = {
 				operator: EDataFilterOperator.In,
 				field: { [props.labelField]: newText.trim().toLowerCase() },
-				active: newText.trim().toLowerCase() != '',
+				active: newText.trim().toLowerCase() !== '',
 			}
-			props.dataProvider.setFilter(filter)
+			if (typeof props.dataProvider.setFilter === 'function') {
+				props.dataProvider.setFilter(filter)
+			} else if (props.dataProvider.filter && typeof props.dataProvider.filter === 'object' && 'value' in props.dataProvider.filter) {
+				props.dataProvider.filter.value = filter
+			} else {
+				props.dataProvider.filter = filter
+			}
 		}
 	)
 

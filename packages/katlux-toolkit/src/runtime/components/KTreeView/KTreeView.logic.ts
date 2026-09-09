@@ -78,14 +78,18 @@ interface ITreeDataProvider {
 	selectAll?: () => void
 }
 
+import { useDataProvider } from '../../composables/useDataProvider'
+
 export function useKTreeViewLogic(props: KTreeViewProps) {
+	const { pageData } = useDataProvider(props.dataProvider)
 	const selectedRows = ref<any[]>([])
 	const selectAll = ref(false)
 
 	// In the new architecture, the DataProvider manages the tree structure and visibility.
 	// visibleRows is simply the current pageData from the provider.
 	const visibleRows = computed(() => {
-		return props.dataProvider.pageData.value || []
+		const raw = (props.dataProvider as any)?.pageData?.value ?? props.dataProvider?.pageData ?? pageData.value
+		return raw || []
 	})
 
 	// Toggle node expansion via provider

@@ -25,7 +25,11 @@ export default defineConfig({
       '@katlux/providers': path.resolve(__dirname, './packages/katlux-providers/services/index.ts'),
       '#toolkit': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime'),
       '#providers': path.resolve(__dirname, './packages/katlux-providers/services/index.ts'),
-      '#app': path.resolve(__dirname, './tests/mocks/app.ts')
+      '#app': path.resolve(__dirname, './tests/mocks/app.ts'),
+      '@katlux/toolkit/composables': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/composables'),
+      '@katlux/toolkit/utils': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/utils'),
+      '@katlux/toolkit/components': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/components'),
+      '@katlux/toolkit': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime')
     }
   }
 })

@@ -435,7 +435,7 @@ const openMoveModal = (row: any) => {
 	moveSearchFilter.value = ''
 	moveModalRef.value?.openModal()
 	// Refresh provider to ensure fresh state
-	_moveTreeProvider.currentPage.value = 1
+	_moveTreeProvider.setCurrentPage(1)
 	_moveTreeProvider.loadPageData()
 }
 
@@ -469,10 +469,10 @@ const handleMoveSelection = async (targetRow: any) => {
 		alert(`Moved '${sourceMoveNode.value.name}' to '${targetRow.name}'`)
 		
 		// Refresh main providers
-		_apiTreeClientProvider.currentPage.value = 1
+		_apiTreeClientProvider.setCurrentPage(1)
 		_apiTreeClientProvider.loadPageData() // Refresh client provider
 		
-		_apiTreeServerProvider.currentPage.value = 1
+		_apiTreeServerProvider.setCurrentPage(1)
 		_apiTreeServerProvider.loadPageData() // Refresh server provider if needed
 
 		closeMoveModal()

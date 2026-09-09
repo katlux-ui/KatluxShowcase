@@ -1,22 +1,17 @@
 import type { TDataRow, IDataFilter, IDataSort, IDataProviderOptions, TDataProviderListener, TUnsubscribe } from '../types'
-import { CompatRef, CompatArray } from '../utils/compatRef'
 import { useDebounce } from '../utils/debounce'
 import { getPlatformApp, getAppRoute, getAppRouter } from '../hydration'
 
 // DataProvider abstract class
 export abstract class ADataProvider {
 	idKey: string = 'id'
-	filter: CompatRef<IDataFilter | null>
-	sortList: CompatRef<IDataSort[]>
-	currentPage: CompatRef<number>
-	pageSize: CompatRef<number>
-	pageData: CompatArray<TDataRow>
-	rowCount: CompatRef<number>
-	loading: CompatRef<boolean>
-	initialLoad: CompatRef<boolean>
-	error: CompatRef<any>
-	SSR: CompatRef<boolean>
-	deduplicate: CompatRef<boolean>
+	pageData: TDataRow[] = []
+	rowCount: number = 0
+	loading: boolean = false
+	initialLoad: boolean = true
+	error: any = null
+	SSR: boolean = false
+	deduplicate: boolean = true
 	context: any = null
 
 	get nuxtApp(): any {
@@ -26,11 +21,45 @@ export abstract class ADataProvider {
 		this.context = val
 	}
 
-	urlPageParam: CompatRef<string>
-	selectedRows: CompatRef<any[]>
-	selectAll: CompatRef<boolean>
+	urlPageParam: string = ''
+	selectedRows: any[] = []
+	selectAll: boolean = false
+
+	protected _currentPage: number = 1
+	protected _pageSize: number = 10
+	protected _filter: IDataFilter | null = null
+	protected _sortList: IDataSort[] = []
+
+	get currentPage(): number {
+		return this._currentPage
+	}
+	set currentPage(page: number) {
+		this.setCurrentPage(page)
+	}
+
+	get pageSize(): number {
+		return this._pageSize
+	}
+	set pageSize(size: number) {
+		this.setPageSize(size)
+	}
+
+	get filter(): IDataFilter | null {
+		return this._filter
+	}
+	set filter(f: IDataFilter | null) {
+		this.setFilter(f)
+	}
+
+	get sortList(): IDataSort[] {
+		return this._sortList
+	}
+	set sortList(s: IDataSort[]) {
+		this.setSortList(s)
+	}
 
 	private _listeners: Set<TDataProviderListener<this>> = new Set()
+	private _debouncedFilterLoad: () => void
 
 	constructor(options?: IDataProviderOptions) {
 		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
@@ -38,20 +67,14 @@ export abstract class ADataProvider {
 			this.idKey = options.idKey
 		}
 
-		this.filter = new CompatRef<IDataFilter | null>(options?.filter || null)
-		this.sortList = new CompatRef<IDataSort[]>(options?.sortList || [])
-		this.currentPage = new CompatRef<number>(options?.currentPage || 1)
-		this.pageSize = new CompatRef<number>(options?.pageSize !== undefined ? options.pageSize : 10)
-		this.pageData = new CompatArray<TDataRow>([], () => this.notify())
-		this.rowCount = new CompatRef<number>(0, () => this.notify())
-		this.loading = new CompatRef<boolean>(false, () => this.notify())
-		this.initialLoad = new CompatRef<boolean>(options?.initialLoad !== undefined ? options.initialLoad : true, () => this.notify())
-		this.error = new CompatRef<any>(null, () => this.notify())
-		this.SSR = new CompatRef<boolean>(options?.SSR || false)
-		this.deduplicate = new CompatRef<boolean>(options?.deduplicate !== undefined ? options.deduplicate : true)
-		this.urlPageParam = new CompatRef<string>(options?.urlPageParam || '')
-		this.selectedRows = new CompatRef<any[]>([], () => this.notify())
-		this.selectAll = new CompatRef<boolean>(false, () => this.notify())
+		this._filter = options?.filter || null
+		this._sortList = options?.sortList || []
+		this._currentPage = options?.currentPage || 1
+		this._pageSize = options?.pageSize !== undefined ? options.pageSize : 10
+		this.initialLoad = options?.initialLoad !== undefined ? options.initialLoad : true
+		this.SSR = options?.SSR || false
+		this.deduplicate = options?.deduplicate !== undefined ? options.deduplicate : true
+		this.urlPageParam = options?.urlPageParam || ''
 
 		if (options?.context) {
 			this.context = options.context
@@ -74,7 +97,7 @@ export abstract class ADataProvider {
 					if (pageFromUrl) {
 						const parsedPage = parseInt(pageFromUrl as string, 10)
 						if (!isNaN(parsedPage) && parsedPage > 0) {
-							this.currentPage.value = parsedPage
+							this._currentPage = parsedPage
 						}
 					}
 				}
@@ -83,55 +106,19 @@ export abstract class ADataProvider {
 			}
 		}
 
-		// Setup event-based reactivity triggers without Vue watch
-		this.currentPage.setOnChange((newPage) => {
-			this.loadPageData()
-
-			// URL-based pagination: update URL when page changes (client-side only)
-			if (typeof window !== 'undefined' && this.urlPageParam.value) {
-				try {
-					const router = getAppRouter()
-					if (router) {
-						const currentRoute = router.currentRoute?.value || getAppRoute()
-						const currentQuery = { ...(currentRoute?.query || {}) }
-						if (newPage === 1) {
-							delete currentQuery[this.urlPageParam.value]
-						} else {
-							currentQuery[this.urlPageParam.value] = String(newPage)
-						}
-						router.replace({ query: currentQuery })
-					}
-				} catch {
-					// Router not available
-				}
-			}
-			this.notify()
-		})
-
-		this.pageSize.setOnChange(() => {
-			this.currentPage.value = 1
-			this.loadPageData()
-			this.notify()
-		})
-
-		const debouncedFilterLoad = useDebounce(() => {
-			this.currentPage.value = 1
+		this._debouncedFilterLoad = useDebounce(() => {
+			this._currentPage = 1
 			this.loadPageData()
 			this.notify()
 		}, 300)
-		this.filter.setOnChange(() => debouncedFilterLoad())
-
-		this.sortList.setOnChange(() => {
-			this.currentPage.value = 1
-			this.loadPageData()
-			this.notify()
-		})
 
 		// Auto-bind public methods so destructuring never loses 'this'
 		this.setFilter = this.setFilter.bind(this)
 		this.setSortList = this.setSortList.bind(this)
 		this.setCurrentPage = this.setCurrentPage.bind(this)
 		this.setPageSize = this.setPageSize.bind(this)
+		this.setSelectedRows = this.setSelectedRows.bind(this)
+		this.setSelectAll = this.setSelectAll.bind(this)
 		this.loadPageData = this.loadPageData.bind(this)
 		this.refresh = this.refresh.bind(this)
 		this.subscribe = this.subscribe.bind(this)
@@ -156,33 +143,74 @@ export abstract class ADataProvider {
 
 	getState() {
 		return {
-			pageData: [...this.pageData],
-			rowCount: this.rowCount.value,
-			currentPage: this.currentPage.value,
-			pageSize: this.pageSize.value,
-			loading: this.loading.value,
-			initialLoad: this.initialLoad.value,
-			error: this.error.value,
-			filter: this.filter.value,
-			sortList: [...this.sortList.value],
-			selectedRows: [...this.selectedRows.value],
-			selectAll: this.selectAll.value
+			pageData: this.pageData,
+			rowCount: this.rowCount,
+			currentPage: this._currentPage,
+			pageSize: this._pageSize,
+			loading: this.loading,
+			initialLoad: this.initialLoad,
+			error: this.error,
+			filter: this._filter,
+			sortList: this._sortList,
+			selectedRows: this.selectedRows,
+			selectAll: this.selectAll
 		}
 	}
 
 	setFilter(filter: IDataFilter | null) {
-		this.filter.value = filter
+		this._filter = filter
+		this._debouncedFilterLoad()
 	}
+
 	setSortList(sortList: IDataSort[]) {
-		this.sortList.value = sortList
+		this._sortList = sortList
+		this._currentPage = 1
+		this.loadPageData()
+		this.notify()
 	}
+
 	setCurrentPage(currentPage: number) {
-		this.currentPage.value = currentPage
+		this._currentPage = currentPage
+		this.loadPageData()
+
+		// URL-based pagination: update URL when page changes (client-side only)
+		if (typeof window !== 'undefined' && this.urlPageParam) {
+			try {
+				const router = getAppRouter()
+				if (router) {
+					const currentRoute = router.currentRoute?.value || getAppRoute()
+					const currentQuery = { ...(currentRoute?.query || {}) }
+					if (currentPage === 1) {
+						delete currentQuery[this.urlPageParam]
+					} else {
+						currentQuery[this.urlPageParam] = String(currentPage)
+					}
+					router.replace({ query: currentQuery })
+				}
+			} catch {
+				// Router not available
+			}
+		}
+		this.notify()
 	}
+
 	setPageSize(pageSize: number) {
-		this.pageSize.value = pageSize
+		this._pageSize = pageSize
+		this._currentPage = 1
+		this.loadPageData()
+		this.notify()
 	}
+
+	setSelectedRows(rows: any[]) {
+		this.selectedRows = rows
+	}
+
+	setSelectAll(val: boolean) {
+		this.selectAll = val
+	}
+
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>
+
 	async refresh(hardRefresh: boolean = false): Promise<void> {
 		await this.loadPageData({ disableCache: hardRefresh });
 	}

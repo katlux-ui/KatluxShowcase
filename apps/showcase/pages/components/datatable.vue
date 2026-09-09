@@ -285,8 +285,8 @@ KTabs
 	const totalCount = ref(0)
 
 	const updateCounts = () => {
-		filteredCount.value = (clientSideDataProvider as any).filteredData?.value?.length ?? clientSideDataProvider.rowCount.value ?? 0
-		totalCount.value = (clientSideDataProvider as any).allData?.value?.length ?? clientSideDataProvider.rowCount.value ?? 0
+		filteredCount.value = (clientSideDataProvider as any).filteredData?.length ?? (clientSideDataProvider as any).filteredData?.value?.length ?? clientSideDataProvider.rowCount ?? 0
+		totalCount.value = (clientSideDataProvider as any).allData?.length ?? (clientSideDataProvider as any).allData?.value?.length ?? clientSideDataProvider.rowCount ?? 0
 	}
 
 	clientSideDataProvider.subscribe(updateCounts)

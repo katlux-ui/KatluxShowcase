@@ -187,6 +187,7 @@ export interface ITreeNodeStatic {
 	parentId: string | number | null
 	depth: number
 	hasChildren: boolean
+	childIds?: (string | number)[]
 }
 
 export type TreePaginationMode = 'all' | 'root'

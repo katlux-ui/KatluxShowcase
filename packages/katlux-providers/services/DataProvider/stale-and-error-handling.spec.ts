@@ -30,30 +30,30 @@ describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 
 			})
 
 			// Initial load completed (page 1)
-			expect(provider.pageData.value).toEqual([{ id: 1, name: 'Page 1' }])
+			expect(provider.pageData).toEqual([{ id: 1, name: 'Page 1' }])
 
 			// 1. Trigger Page 2 request (in-flight, not resolved yet)
-			provider.currentPage.value = 2
+			provider.currentPage = 2
 			const req2 = provider.loadPageData()
 
 			// 2. Quickly switch to Page 3 before Page 2 resolves
-			provider.currentPage.value = 3
+			provider.currentPage = 3
 			const req3 = provider.loadPageData()
 
 			// 3. Page 3 resolves FIRST (fast server response)
 			resolvePage3!({ rows: [{ id: 3, name: 'Page 3 item' }], rowCount: 30 })
 			await req3
 
-			expect(provider.pageData.value).toEqual([{ id: 3, name: 'Page 3 item' }])
-			expect(provider.rowCount.value).toBe(30)
+			expect(provider.pageData).toEqual([{ id: 3, name: 'Page 3 item' }])
+			expect(provider.rowCount).toBe(30)
 
 			// 4. Page 2 resolves LATER (delayed / slow response)
 			resolvePage2!({ rows: [{ id: 2, name: 'Page 2 item' }], rowCount: 20 })
 			await req2
 
 			// 5. Stale page 2 response must NOT overwrite page 3!
-			expect(provider.pageData.value).toEqual([{ id: 3, name: 'Page 3 item' }])
-			expect(provider.rowCount.value).toBe(30)
+			expect(provider.pageData).toEqual([{ id: 3, name: 'Page 3 item' }])
+			expect(provider.rowCount).toBe(30)
 		})
 
 		it('recovers loading state to false and handles errors without unhandled rejection', async () => {
@@ -67,17 +67,17 @@ describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 
 				return { rows: [{ id: 1 }], rowCount: 1 }
 			})
 
-			expect(provider.loading.value).toBe(false)
-			expect(provider.pageData.value).toEqual([{ id: 1 }])
+			expect(provider.loading).toBe(false)
+			expect(provider.pageData).toEqual([{ id: 1 }])
 
 			// Trigger failing request
 			shouldFail = true
 			await expect(provider.loadPageData()).resolves.not.toThrow()
 
 			// Loading indicator must reset to false, not spin forever
-			expect(provider.loading.value).toBe(false)
+			expect(provider.loading).toBe(false)
 			// Prior data preserved on failure
-			expect(provider.pageData.value).toEqual([{ id: 1 }])
+			expect(provider.pageData).toEqual([{ id: 1 }])
 		})
 
 		it('passes AbortSignal to pageDataHandler and aborts on newer request', async () => {
@@ -92,11 +92,11 @@ describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 
 			})
 
 			// Trigger first request
-			provider.currentPage.value = 2
+			provider.currentPage = 2
 			const req1 = provider.loadPageData()
 
 			// Immediately trigger second request
-			provider.currentPage.value = 3
+			provider.currentPage = 3
 			const req2 = provider.loadPageData()
 
 			await Promise.all([req1, req2])
@@ -126,27 +126,27 @@ describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 
 			})
 
 			// Initial load done
-			expect(provider.pageData.value).toEqual([{ id: 1, name: 'Root' }])
+			expect(provider.pageData).toEqual([{ id: 1, name: 'Root' }])
 
 			// Trigger call 2
-			provider.currentPage.value = 2
+			provider.currentPage = 2
 			const req1 = provider.loadPageData()
 
 			// Trigger call 3
-			provider.currentPage.value = 3
+			provider.currentPage = 3
 			const req2 = provider.loadPageData()
 
 			// Call 3 resolves first
 			resolveReq2!({ rows: [{ id: 3, name: 'New Tree' }], rowCount: 5 })
 			await req2
-			expect(provider.pageData.value).toEqual([{ id: 3, name: 'New Tree' }])
+			expect(provider.pageData).toEqual([{ id: 3, name: 'New Tree' }])
 
 			// Call 2 resolves second
 			resolveReq1!({ rows: [{ id: 2, name: 'Old Tree' }], rowCount: 2 })
 			await req1
 
 			// Stale data must NOT overwrite
-			expect(provider.pageData.value).toEqual([{ id: 3, name: 'New Tree' }])
+			expect(provider.pageData).toEqual([{ id: 3, name: 'New Tree' }])
 		})
 
 		it('recovers loading state on error in tree server provider', async () => {
@@ -160,7 +160,7 @@ describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 
 
 			fail = true
 			await expect(provider.loadPageData()).resolves.not.toThrow()
-			expect(provider.loading.value).toBe(false)
+			expect(provider.loading).toBe(false)
 		})
 	})
 })

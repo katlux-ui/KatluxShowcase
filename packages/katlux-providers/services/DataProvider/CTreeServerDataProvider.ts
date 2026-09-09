@@ -1,5 +1,4 @@
 import { ADataProvider } from './ADataProvider'
-import { CompatRef } from '../utils/compatRef'
 import type {
 	IDataResult,
 	IDataFilter,
@@ -27,21 +26,17 @@ export class CTreeServerDataProvider extends ADataProvider {
 	paginateBy: TreePaginationMode = 'all'
 
 	// Tree state - toggled nodes (sent to server for visibility calculation)
-	expandedNodes: CompatRef<Set<string | number>>
+	expandedNodes: Set<string | number> = new Set()
 
 	// Server-side data handler
-	pageDataHandler: CompatRef<TTreePageDataHandler | null>
-	contextKey: CompatRef<string>
+	pageDataHandler: TTreePageDataHandler | null = null
+	contextKey: string = ""
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
-		this.expandedNodes = new CompatRef<Set<string | number>>(new Set(), () => {
-			if (this.pageDataHandler.value && !this.initialLoad.value) {
-				this.loadPageData()
-			}
-		})
-		this.pageDataHandler = new CompatRef<TTreePageDataHandler | null>(null)
-		this.contextKey = new CompatRef<string>("")
+		this.expandedNodes = new Set()
+		this.pageDataHandler = null
+		this.contextKey = ""
 
 		if (options?.parentKey) this.parentKey = options.parentKey
 		if (options?.idKey) this.idKey = options.idKey
@@ -50,11 +45,11 @@ export class CTreeServerDataProvider extends ADataProvider {
 	}
 
 	setContextKey(key: string) {
-		this.contextKey.value = key
+		this.contextKey = key
 	}
 
 	async setPageDataHandler(handler: TTreePageDataHandler) {
-		this.pageDataHandler.value = handler
+		this.pageDataHandler = handler
 		await this.loadPageData()
 	}
 
@@ -66,7 +61,7 @@ export class CTreeServerDataProvider extends ADataProvider {
 	 * Server handles tree building, visibility, and pagination
 	 */
 	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
-		if (!this.pageDataHandler.value || (!this.SSR.value && typeof window === 'undefined' && import.meta.server)) return
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && import.meta.server)) return
 
 		// Abort previous in-flight request
 		if (this.abortController) {
@@ -76,23 +71,23 @@ export class CTreeServerDataProvider extends ADataProvider {
 		const currentSignal = this.abortController.signal
 		const requestId = ++this.latestRequestId
 
-		this.loading.value = true
-		this.error.value = null
+		this.loading = true
+		this.error = null
 
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
-		const expandedArray = Array.from(this.expandedNodes.value).sort()
+		const expandedArray = Array.from(this.expandedNodes).sort()
 		const key = [
-			this.contextKey.value,
-			this.currentPage.value,
-			this.pageSize.value,
-			stableStringify(this.filter.value),
-			stableStringify(this.sortList.value),
+			this.contextKey,
+			this.currentPage,
+			this.pageSize,
+			stableStringify(this.filter),
+			stableStringify(this.sortList),
 			JSON.stringify(expandedArray),
 			this.paginateBy
 		].join('-')
 
 		const treeParams = {
-			expandedNodes: this.expandedNodes.value,
+			expandedNodes: this.expandedNodes,
 			parentKey: this.parentKey,
 			idKey: this.idKey,
 			paginateBy: this.paginateBy,
@@ -100,34 +95,34 @@ export class CTreeServerDataProvider extends ADataProvider {
 		}
 
 		const fetchOptions = { ...options, signal: options?.signal || currentSignal }
-		const fetcher = async () => await this.pageDataHandler.value!(
-			this.currentPage.value,
-			this.pageSize.value,
-			this.filter.value as IDataFilter,
-			this.sortList.value as IDataSort[],
+		const fetcher = async () => await this.pageDataHandler!(
+			this.currentPage,
+			this.pageSize,
+			this.filter as IDataFilter,
+			this.sortList as IDataSort[],
 			treeParams,
 			fetchOptions
 		)
 
 		try {
-			if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
+			if (!options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
 				const result = getSSRData<IDataResult>(key, this.context)
 				if (result && result.rows && result.rows.length > 0) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData.value = result.rows || []
-					this.rowCount.value = result.rowCount ?? 0
-					this.initialLoad.value = false
+					this.pageData = result.rows || []
+					this.rowCount = result.rowCount ?? 0
+					this.initialLoad = false
 					return
 				}
 			}
 
-			if (this.SSR.value && this.contextKey.value && !options?.disableCache && (import.meta.server || this.initialLoad.value)) {
+			if (this.SSR && this.contextKey && !options?.disableCache && (import.meta.server || this.initialLoad)) {
 				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
 				if (result && result.rows && result.rows.length > 0) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData.value = result.rows || []
-					this.rowCount.value = result.rowCount ?? 0
-					this.initialLoad.value = false
+					this.pageData = result.rows || []
+					this.rowCount = result.rowCount ?? 0
+					this.initialLoad = false
 					return
 				}
 			}
@@ -136,20 +131,20 @@ export class CTreeServerDataProvider extends ADataProvider {
 			if (requestId !== this.latestRequestId) return
 
 			if (returnedData) {
-				this.pageData.value = returnedData.rows || []
-				this.rowCount.value = returnedData.rowCount ?? 0
+				this.pageData = returnedData.rows || []
+				this.rowCount = returnedData.rowCount ?? 0
 			}
-			this.initialLoad.value = false
+			this.initialLoad = false
 		} catch (err: any) {
 			if (err?.name === 'AbortError') return
 			if (requestId === this.latestRequestId) {
-				this.error.value = err
-				this.initialLoad.value = false
+				this.error = err
+				this.initialLoad = false
 			}
 		} finally {
 			if (requestId === this.latestRequestId) {
-				this.loading.value = false
-				this.initialLoad.value = false
+				this.loading = false
+				this.initialLoad = false
 				this.notify()
 			}
 		}
@@ -164,30 +159,47 @@ export class CTreeServerDataProvider extends ADataProvider {
 	// ============================================
 
 	toggleNode(nodeId: string | number): void {
-		if (this.expandedNodes.value.has(nodeId)) {
-			this.expandedNodes.value.delete(nodeId)
+		if (this.expandedNodes.has(nodeId)) {
+			this.expandedNodes.delete(nodeId)
 		} else {
-			this.expandedNodes.value.add(nodeId)
+			this.expandedNodes.add(nodeId)
 		}
-		this.expandedNodes.value = new Set(this.expandedNodes.value)
+		if (this.pageDataHandler && !this.initialLoad) {
+			this.loadPageData()
+		} else {
+			this.notify()
+		}
 	}
 
 	expand(nodeId: string | number): void {
-		this.expandedNodes.value.add(nodeId)
-		this.expandedNodes.value = new Set(this.expandedNodes.value)
+		this.expandedNodes.add(nodeId)
+		if (this.pageDataHandler && !this.initialLoad) {
+			this.loadPageData()
+		} else {
+			this.notify()
+		}
 	}
 
 	collapse(nodeId: string | number): void {
-		this.expandedNodes.value.delete(nodeId)
-		this.expandedNodes.value = new Set(this.expandedNodes.value)
+		this.expandedNodes.delete(nodeId)
+		if (this.pageDataHandler && !this.initialLoad) {
+			this.loadPageData()
+		} else {
+			this.notify()
+		}
 	}
 
 	collapseAll(): void {
-		this.expandedNodes.value = new Set()
+		this.expandedNodes.clear()
+		if (this.pageDataHandler && !this.initialLoad) {
+			this.loadPageData()
+		} else {
+			this.notify()
+		}
 	}
 
 	isExpanded(nodeId: string | number): boolean {
-		const isToggled = this.expandedNodes.value.has(nodeId)
+		const isToggled = this.expandedNodes.has(nodeId)
 		return this.expandedByDefault ? !isToggled : isToggled
 	}
 }

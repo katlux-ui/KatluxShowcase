@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { ref, watch, isRef, type Ref } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -16,19 +16,24 @@ export const KDatatableDefaultProps = {
 }
 
 export function useKDatatableLogic(props: KDatatableProps) {
-	const { pageData, selectedRows: dpSelectedRows, selectAll: dpSelectAll } = useDataProvider(props.dataProvider)
-	const selectedRows = (props.dataProvider?.selectedRows && !(props.dataProvider?.selectedRows as any)?.__v_skip)
-		? props.dataProvider.selectedRows
+	const { pageData, selectedRows: dpSelectedRows, selectAll: dpSelectAll, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+	const selectedRows: Ref<any[]> = isRef(props.dataProvider?.selectedRows)
+		? (props.dataProvider.selectedRows as Ref<any[]>)
 		: dpSelectedRows
-	const selectAll = (props.dataProvider?.selectAll && !(props.dataProvider?.selectAll as any)?.__v_skip)
-		? props.dataProvider.selectAll
+	const selectAll: Ref<boolean> = isRef(props.dataProvider?.selectAll)
+		? (props.dataProvider.selectAll as Ref<boolean>)
 		: dpSelectAll
 
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
 	let isInternalUpdating = false
-	const getPageRows = () => (props.dataProvider?.pageData?.value ?? props.dataProvider?.pageData ?? pageData.value) || []
+	const getPageRows = (): any[] => {
+		const dpData = props.dataProvider?.pageData
+		if (isRef(dpData)) return (dpData as any).value || []
+		if (Array.isArray(dpData)) return dpData
+		return pageData.value || []
+	}
 
 	const getRowKey = (row: any, index: number): string | number => {
 		if (row && row[idKey] !== undefined && row[idKey] !== null) {
@@ -44,11 +49,22 @@ export function useKDatatableLogic(props: KDatatableProps) {
 	}
 
 	const syncToProvider = () => {
-		if (props.dataProvider?.selectedRows && props.dataProvider.selectedRows !== selectedRows) {
-			props.dataProvider.selectedRows.value = selectedRows.value
-		}
-		if (props.dataProvider?.selectAll && props.dataProvider.selectAll !== selectAll) {
-			props.dataProvider.selectAll.value = selectAll.value
+		if (props.dataProvider) {
+			if (typeof (props.dataProvider as any).setSelectedRows === 'function') {
+				(props.dataProvider as any).setSelectedRows(selectedRows.value)
+			} else if (isRef(props.dataProvider.selectedRows)) {
+				props.dataProvider.selectedRows.value = selectedRows.value
+			} else {
+				props.dataProvider.selectedRows = selectedRows.value
+			}
+
+			if (typeof (props.dataProvider as any).setSelectAll === 'function') {
+				(props.dataProvider as any).setSelectAll(selectAll.value)
+			} else if (isRef(props.dataProvider.selectAll)) {
+				props.dataProvider.selectAll.value = selectAll.value
+			} else {
+				props.dataProvider.selectAll = selectAll.value
+			}
 		}
 	}
 

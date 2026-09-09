@@ -56,21 +56,25 @@ interface ITreeDataProvider {
 	expandedNodes: import('vue').Ref<Set<string | number>>
 }
 
+import { useDataProvider } from '../../composables/useDataProvider'
+
 export function useKTreeLogic(props: KTreeProps) {
+	const { pageData, setFilter } = useDataProvider(props.dataProvider)
 
 	const visibleRows = computed(() => {
-		return props.dataProvider.pageData.value || []
+		const raw = (props.dataProvider as any)?.pageData?.value ?? props.dataProvider?.pageData ?? pageData.value
+		return raw || []
 	})
 
 	watch(() => props.searchtext, (newVal) => {
 		if (newVal) {
-			props.dataProvider.filter.value = {
+			setFilter({
 				operator: EDataFilterOperator.In,
 				field: { [props.labelField || 'name']: newVal },
 				active: true
-			}
+			})
 		} else {
-			props.dataProvider.filter.value = null
+			setFilter(null)
 		}
 	})
 

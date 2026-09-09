@@ -13,9 +13,9 @@ export function useKPaginationLogic(props: KPaginationProps) {
 	const dp = props.dataProvider
 	const { rowCount: dpRowCount, pageSize: dpPageSize, currentPage: dpCurrentPage } = useDataProvider(props.dataProvider)
 
-	const rowCount = computed(() => dpRowCount.value ?? dp?.rowCount?.value ?? 0)
-	const pageSize = computed(() => dpPageSize.value ?? dp?.pageSize?.value ?? 10)
-	const currentPage = computed(() => dpCurrentPage.value ?? dp?.currentPage?.value ?? 1)
+	const rowCount = computed(() => dpRowCount.value ?? (dp as any)?.rowCount?.value ?? dp?.rowCount ?? 0)
+	const pageSize = computed(() => dpPageSize.value ?? (dp as any)?.pageSize?.value ?? dp?.pageSize ?? 10)
+	const currentPage = computed(() => dpCurrentPage.value ?? (dp as any)?.currentPage?.value ?? dp?.currentPage ?? 1)
 
 	let route: any
 	try {
@@ -73,8 +73,12 @@ export function useKPaginationLogic(props: KPaginationProps) {
 	const pageClicked = (item: number) => {
 		if (typeof dp?.setCurrentPage === 'function') {
 			dp.setCurrentPage(item)
-		} else if (dp?.currentPage) {
-			dp.currentPage.value = item
+		} else if (dp) {
+			if (typeof (dp.currentPage as any) === 'object' && 'value' in (dp.currentPage as any)) {
+				(dp.currentPage as any).value = item
+			} else {
+				dp.currentPage = item
+			}
 		}
 		dpCurrentPage.value = item
 	}

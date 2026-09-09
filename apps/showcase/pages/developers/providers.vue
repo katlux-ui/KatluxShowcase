@@ -24,8 +24,8 @@
 					ul.guideline-list
 						li #[strong Data Providers:] #[code CFlatClientDataProvider], #[code CFlatServerDataProvider], #[code CTreeClientDataProvider], #[code CTreeServerDataProvider], #[code CAPIFlatClientDataProvider], #[code CAPIFlatServerDataProvider] - handle client/server filtering, sorting, pagination, and tree hierarchies.
 						li #[strong Observer Pattern:] Standalone event-driven updates via #[code provider.subscribe((state) => ...)] and snapshot retrieval via #[code provider.getState()].
+						li #[strong Framework-Agnostic State:] Access native properties directly (#[code provider.pageData], #[code provider.loading], #[code provider.currentPage], #[code provider.rowCount]) with zero framework overhead.
 						li #[strong Vue 3 Bridge:] Use #[code useDataProvider(provider)] from #[code @katlux/toolkit] for idiomatic Vue refs with automatic lifecycle cleanup (#[code onScopeDispose]) and zero SSR memory leaks.
-						li #[strong Backward Compatibility:] Existing code accessing #[code provider.pageData.value], #[code provider.loading.value], or #[code provider.currentPage.value] continues to function seamlessly with zero breaking changes.
 						li #[strong Cache Providers:] Isomorphic caching mechanisms including Cookie, IndexedDB, Memory, LocalStorage, Application Cache, and Session Cache strategies.
 						li #[strong Request Providers:] Encapsulated API fetchers with automatic retry logic, caching strategies (#[code ECacheStrategy]), request deduplication, and error handling.
 					.info-banner
@@ -40,7 +40,7 @@
 							│   ├── DataProvider/   # ADataProvider, AAPIDataProvider, Flat & Tree providers
 							│   ├── CacheProvider/  # CMemoryCache, CIndexedDBCache, CLocalStorageCache, etc.
 							│   ├── RequestProvider/# RequestProvider, RequestQueue, RequestProviderRegistry
-							│   ├── utils/          # filterLogic, sortLogic, debounce, compatRef
+							│   ├── utils/          # filterLogic, sortLogic, debounce
 							│   ├── types.ts        # Interfaces, enums & type definitions
 							│   └── index.ts        # Package export barrel
 							├── package.json
@@ -84,21 +84,21 @@
 							  }
 
 							  async loadPageData(options?: { disableCache?: boolean }): Promise&lt;void&gt; {
-							    this.loading.value = true
-							    this.error.value = null
+							    this.loading = true
+							    this.error = null
 							    try {
 							      const res = await myFetchApi({
-							        page: this.currentPage.value,
-							        size: this.pageSize.value,
-							        filter: this.filter.value,
-							        sort: this.sortList.value,
+							        page: this.currentPage,
+							        size: this.pageSize,
+							        filter: this.filter,
+							        sort: this.sortList,
 							      })
-							      this.pageData.value = res.items
-							      this.rowCount.value = res.total
+							      this.pageData = res.items
+							      this.rowCount = res.total
 							    } catch (err) {
-							      this.error.value = err
+							      this.error = err
 							    } finally {
-							      this.loading.value = false
+							      this.loading = false
 							      this.notify()
 							    }
 							  }

@@ -59,7 +59,7 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 		}
 	}
 
-	// Helper to extract initial value whether it's a CompatRef, Ref, or raw primitive
+	// Helper to extract initial value whether it's a Ref or raw primitive/array
 	const extractVal = (prop: any, fallback: any) => {
 		if (prop === undefined || prop === null) return fallback
 		if (isRef(prop) || (typeof prop === 'object' && 'value' in prop)) {
@@ -70,9 +70,9 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 
 	// Reactive Vue refs
 	const pageData = shallowRef<T[]>(
-		Array.isArray(provider.pageData)
-			? [...provider.pageData]
-			: extractVal(provider.pageData, [])
+		provider.pageData?.value !== undefined
+			? provider.pageData.value
+			: (Array.isArray(provider.pageData) ? provider.pageData : extractVal(provider.pageData, []))
 	)
 	const rowCount = ref<number>(extractVal(provider.rowCount, 0))
 	const currentPage = ref<number>(extractVal(provider.currentPage, 1))
@@ -86,9 +86,9 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 	const selectAll = ref<boolean>(extractVal(provider.selectAll, false))
 
 	const syncFromProvider = () => {
-		pageData.value = Array.isArray(provider.pageData)
-			? [...provider.pageData]
-			: extractVal(provider.pageData, [])
+		pageData.value = provider.pageData?.value !== undefined
+			? provider.pageData.value
+			: (Array.isArray(provider.pageData) ? provider.pageData : extractVal(provider.pageData, []))
 		rowCount.value = extractVal(provider.rowCount, 0)
 		currentPage.value = extractVal(provider.currentPage, 1)
 		pageSize.value = extractVal(provider.pageSize, 10)
@@ -116,8 +116,12 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 	const setCurrentPage = (page: number) => {
 		if (typeof provider.setCurrentPage === 'function') {
 			provider.setCurrentPage(page)
-		} else if (provider.currentPage) {
-			provider.currentPage.value = page
+		} else if ('currentPage' in provider) {
+			if (isRef(provider.currentPage) || (typeof provider.currentPage === 'object' && provider.currentPage !== null && 'value' in provider.currentPage)) {
+				provider.currentPage.value = page
+			} else {
+				provider.currentPage = page
+			}
 		}
 		currentPage.value = page
 	}
@@ -125,8 +129,12 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 	const setPageSize = (size: number) => {
 		if (typeof provider.setPageSize === 'function') {
 			provider.setPageSize(size)
-		} else if (provider.pageSize) {
-			provider.pageSize.value = size
+		} else if ('pageSize' in provider) {
+			if (isRef(provider.pageSize) || (typeof provider.pageSize === 'object' && provider.pageSize !== null && 'value' in provider.pageSize)) {
+				provider.pageSize.value = size
+			} else {
+				provider.pageSize = size
+			}
 		}
 		pageSize.value = size
 	}
@@ -134,8 +142,12 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 	const setFilter = (f: IDataFilter | null) => {
 		if (typeof provider.setFilter === 'function') {
 			provider.setFilter(f)
-		} else if (provider.filter) {
-			provider.filter.value = f
+		} else if ('filter' in provider) {
+			if (isRef(provider.filter) || (typeof provider.filter === 'object' && provider.filter !== null && 'value' in provider.filter)) {
+				provider.filter.value = f
+			} else {
+				provider.filter = f
+			}
 		}
 		filter.value = f
 	}
@@ -143,8 +155,12 @@ export function useDataProvider<T = TDataRow>(provider: any): IUseDataProviderRe
 	const setSortList = (s: IDataSort[]) => {
 		if (typeof provider.setSortList === 'function') {
 			provider.setSortList(s)
-		} else if (provider.sortList) {
-			provider.sortList.value = s
+		} else if ('sortList' in provider) {
+			if (isRef(provider.sortList) || (typeof provider.sortList === 'object' && provider.sortList !== null && 'value' in provider.sortList)) {
+				provider.sortList.value = s
+			} else {
+				provider.sortList = s
+			}
 		}
 		sortList.value = s
 	}

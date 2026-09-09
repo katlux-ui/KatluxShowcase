@@ -2,41 +2,39 @@ import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheS
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { CompatRef } from '../utils/compatRef';
-
 
 export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implements AAPIDataProvider {
-
-	apiUrl: CompatRef<string> = new CompatRef<string>("")
+	apiUrl: string = ""
 	requestProvider: RequestProvider = new RequestProvider()
-	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
-	cacheLifetime: CompatRef<number> = new CompatRef<number>(0)
-	refreshOnMutation: CompatRef<boolean | undefined> = new CompatRef<boolean | undefined>(true) // Default true for server
+	cacheStrategy: ECacheStrategy | null = null
+	cacheLifetime: number = 0
+	refreshOnMutation: boolean | undefined = true // Default true for server
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
-		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
-		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
-		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation.value = options.refreshOnMutation
+		if (options?.cacheStrategy) this.cacheStrategy = options.cacheStrategy
+		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
+		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
 
 		this.requestProvider.onDataReceived((data: any) => {
 			if (data) {
-				this.pageData.value = data.rows || data;
+				this.pageData = data.rows || data;
 				if (data.rowCount !== undefined) {
-					this.rowCount.value = data.rowCount;
+					this.rowCount = data.rowCount;
 				}
 			}
 		})
 	}
+
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		if (hardRefresh && this.requestProvider.cacheProvider) {
-			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 		}
-		this.loading.value = true
+		this.loading = true
 		try {
 			await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 		} finally {
-			this.loading.value = false
+			this.loading = false
 		}
 	}
 
@@ -45,10 +43,10 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 	}
 
 	async setAPIUrl(url: string) {
-		this.apiUrl.value = url
+		this.apiUrl = url
 		this.setContextKey(url)
-		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value)
-		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
+		if (this.cacheStrategy) this.requestProvider.setCacheProvider(this.cacheStrategy)
+		if (this.cacheLifetime) this.requestProvider.setCacheLifetime(this.cacheLifetime)
 
 		await this.setPageDataHandler(
 			async (
@@ -70,9 +68,9 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 				if (sortList && sortList.length > 0) {
 					queryParams.sortList = sortList
 				}
-				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
+				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl, {
 					query: queryParams,
-					deduplicate: this.deduplicate.value as boolean,
+					deduplicate: this.deduplicate,
 					nuxtApp: this.context,
 					context: this.context,
 					disableCache: options?.disableCache
@@ -82,13 +80,13 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 	}
 
 	async delete(items: any[]): Promise<void> {
-		if (!this.apiUrl.value) return
+		if (!this.apiUrl) return
 		if (!items || items.length === 0) return
 
 		const ids = items.map(i => i.id)
 
 		// Use RequestProvider for the delete request
-		await this.requestProvider.registerRequest(this.apiUrl.value, {
+		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'DELETE',
 			body: { id: ids },
 			nuxtApp: this.context,
@@ -96,10 +94,10 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		})
 
 		// Refresh data (refetch from server)
-		if (this.refreshOnMutation.value !== false) {
+		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 			}
 
 			await this.refresh(true)
@@ -107,32 +105,32 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 	}
 
 	async create(item: any): Promise<void> {
-		if (!this.apiUrl.value) return
-		await this.requestProvider.registerRequest(this.apiUrl.value, {
+		if (!this.apiUrl) return
+		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
 			body: item,
 			nuxtApp: this.context,
 			context: this.context
 		})
-		if (this.refreshOnMutation.value !== false) {
+		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 			}
 			await this.refresh(true)
 		}
 	}
 
 	async update(item: any): Promise<void> {
-		if (!this.apiUrl.value) return
-		await this.requestProvider.registerRequest(this.apiUrl.value, {
+		if (!this.apiUrl) return
+		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
 			body: item,
 			nuxtApp: this.context,
 			context: this.context
 		})
-		if (this.refreshOnMutation.value !== false) {
+		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 			}
 			await this.refresh(true)
 		}
