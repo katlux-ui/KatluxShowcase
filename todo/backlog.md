@@ -9,6 +9,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 - [Providers & Caching (@katlux/providers)](#2-providers--caching-katluxproviders)
 - [Theming & Presets (@katlux/presets)](#3-theming--presets-katluxpresets)
 - [Developer Experience & Showcase (@katlux/showcase)](#4-developer-experience--showcase)
+- [Architecture & Framework Independence](#5-architecture--framework-independence)
 
 ---
 
@@ -33,21 +34,31 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
-### [TASK-002] KDatatable Sticky Headers & Virtual Row Scrolling
+### [TASK-002] Virtualization of All Paginated Components & Sticky Headers
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.2.0-beta`
-- **Component / Package**: `@katlux/toolkit` / `KDatatable`
+- **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern`, `@katlux/block-ecommerce` (`KDatatable`, `KDataIterator`, `KProductList`, `KTreeView`)
 - **Assignee**: Unassigned
 - **Description**:
-  Support continuous virtual scrolling in `KDatatable` as an alternative to traditional paginated navigation. When virtual scrolling is enabled, table headers should stick to the top of the scrollable container, and rows should be virtualized dynamically.
+  Implement a unified, parametric virtual scrolling engine across all Katlux components that consume paginated datasets (`KDatatable`, `KDataIterator`, `KProductList`, `KTreeView`). 
+  - **Parametric Opt-in**: Virtualization must be controlled via an explicit prop (`virtualScroll: boolean` / `:virtual-scroll="true"`), defaulting to `false`. When `false`, traditional paginated rendering and pagination controls remain active; when `true`, virtual DOM windowing and continuous/streaming scrolling engage.
+  - **Cross-Preset Parity**: Must be implemented across **all presets with component templates** (`default` preset in `@katlux/toolkit` and `@katlux/preset-modern` with its own `KDatatable.vue`; `@katlux/preset-dark` is a pure CSS token preset and requires no template modifications) ensuring styling and behavior remain uniform across active presets.
+  - For `KDatatable`, table headers stick to the top via CSS `position: sticky` while rows virtualize dynamically with custom row height calculations.
 - **Acceptance Criteria**:
-  - [ ] Add optional `virtualScroll: boolean` prop to `KDatatable`.
-  - [ ] Keep `<thead>` sticky during scroll via CSS `position: sticky`.
-  - [ ] Seamlessly integrate with `dataProvider.fetchPage()` when scroll nears bottom threshold.
-  - [ ] Support custom row height calculations.
+  - [ ] Add `virtualScroll: boolean` prop (default: `false`) to `KDatatable`, `KDataIterator`, `KProductList`, and `KTreeView`.
+  - [ ] When `virtualScroll === false`, render traditional paginated layout with standard controls without virtualization overhead.
+  - [ ] When `virtualScroll === true`, activate virtual windowing composable (`useVirtualScroll`), rendering only items currently within viewport.
+  - [ ] Implement virtualization and sticky styling across presets with component templates (`default` and `@katlux/preset-modern`).
+  - [ ] `KDatatable`: virtual table body with sticky `<thead>`, dynamic row height support, and continuous scroll threshold loading.
+  - [ ] `KDataIterator`: virtualized container for arbitrary custom templates in list or card grid mode.
+  - [ ] `KProductList`: virtualized catalog grid with smooth scrolling and responsive columns.
+  - [ ] `KTreeView`: virtualized flat projection preserving hierarchy, indentation, and expand/collapse state.
+  - [ ] Keyboard accessibility (`ArrowUp`/`ArrowDown`/`PageUp`/`PageDown`) maintained during virtual scrolling.
+  - [ ] Zero inline styles (use CSS custom properties for positions and heights).
 - **Verification**:
-  - Showcase page: `/components/datatable`
+  - Test command: `npm run test:unit`
+  - Showcase pages: `/components/datatable`, `/components/dataiterator`, `/ecommerce/product-list`, `/components/treeview`
 
 ---
 
@@ -173,3 +184,52 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
   - [ ] Run `npm run test:e2e` in CI pipeline.
 - **Verification**:
   - Command: `npx bddgen && npx playwright test`
+
+---
+
+### [TASK-010] Comprehensive Edge-Case & Worst-Case Scenario Test Suite Expansion
+- **Status**: `[ ] TODO`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Component / Package**: All Packages (`@katlux/toolkit`, `@katlux/providers`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/presets`)
+- **Assignee**: Unassigned
+- **Description**:
+  Significantly enhance the automated test coverage across all packages beyond basic "happy path" fixtures. Design and execute dedicated edge-case, boundary-value, and worst-case stress tests covering network interruptions, malformed/poisoned data payloads, asynchronous race conditions, lifecycle unmounts during active promises, extreme inputs, and storage quota overflows.
+- **Acceptance Criteria**:
+  - [ ] **Data Providers & Network Failures**:
+    - Simulate abrupt network disconnects, server timeout errors (500, 502, 504), and unparseable/truncated JSON payloads.
+    - Out-of-order responses and concurrent filter/sort modifications to verify `AbortController` cancellation and sequence guards.
+    - Extreme boundary datasets: empty payloads (0 rows), 1-million row ingestion, single-item edge cases, and missing required record IDs.
+  - [ ] **Cache & Storage Quota Overflows**:
+    - Simulate `QuotaExceededError` in LocalStorage and IndexedDB, verifying automatic graceful fallback to Memory caching without unhandled crashes.
+    - Resilient recovery when cache stores contain corrupt, expired, or tampered serialized state.
+  - [ ] **UI Component & Form Worst Cases**:
+    - Rapid asynchronous toggling and immediate component unmount while async requests or animations are in-flight (ensuring zero memory leaks or dangling event listeners).
+    - Circular/cyclical hierarchical data in `KTree` and `KTreeView` (ensuring DFS traversal terminates safely).
+    - Extreme text inputs: Unicode surrogates, emoji sequences, XSS vector strings, and 100,000+ character strings in `KTextbox`, `KTextarea`, and `KCombobox`.
+    - Invalid, NaN, leap year, and negative timestamp dates in `KDatePicker` and `KCalendar`.
+  - [ ] **Chart Robustness**:
+    - Handle zero-length data arrays, NaN/Infinity/null numeric values, all-negative values, and flat zero-variance datasets without division-by-zero errors.
+    - Handle canvas resizing to 0x0 dimensions (e.g. tabs mounted in hidden containers) and unmounting during `requestAnimationFrame` loops.
+- **Verification**:
+  - Test command: `npm run test:unit`
+
+---
+
+## 5. Architecture & Framework Independence
+
+### [TASK-011] Investigation: Standalone Vue 3 Support Without Nuxt (CSR-Only, No SSR)
+- **Status**: `[ ] TODO`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.3.0`
+- **Component / Package**: `@katlux/toolkit`, `@katlux/presets`, `@katlux/block-*`
+- **Assignee**: Unassigned
+- **Description**:
+  Investigate and document the architectural requirements for enabling Katlux UI components to function in standalone Vue 3 applications (e.g. Vite SPA, CSR-only) without requiring Nuxt 3, `#app` aliases, `#imports`, or Nitro server dependencies. 
+- **Acceptance Criteria**:
+  - [ ] Audit all Nuxt-specific dependencies in `@katlux/toolkit`: `#app` imports (`useNuxtApp`, `useAppConfig`, `useRuntimeConfig`), template/preset resolvers, and auto-imported composables.
+  - [ ] Prototype a lightweight shim / pure Vue plugin for non-Nuxt runtimes to provide preset resolution and configuration without Nuxt container injection.
+  - [ ] Evaluate template compilation: investigate compatibility of Pug templates in standard Vite + `@vitejs/plugin-vue` pipelines.
+  - [ ] Document technical strategy, packaging path (e.g. `@katlux/vue` or dual-entry export), and necessary refactorings in a comprehensive RFC.
+- **Verification**:
+  - Feasibility RFC document in `docs/` and minimal Vite + Vue 3 test fixture.
