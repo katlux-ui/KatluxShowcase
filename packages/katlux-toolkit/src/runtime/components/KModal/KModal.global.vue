@@ -6,10 +6,17 @@ import { computed } from 'vue'
 import KModalDefault from '../../presets/default/components/KModal/KModal.vue'
 
 const props = defineProps(KModalDefaultProps)
+const emit = defineEmits<{
+	(e: 'update:modelValue', value: boolean): void
+}>()
 
 const generatedId = useId()
 const stableId = `k-modal-${generatedId}`
-const { modalId, opened, openModal, closeModal } = useKModalLogic(props as KModalProps, stableId)
+const { modalId, opened, openModal, closeModal } = useKModalLogic(
+	props as KModalProps,
+	stableId,
+	(e, val) => emit(e, val)
+)
 
 defineExpose({
 	openModal,

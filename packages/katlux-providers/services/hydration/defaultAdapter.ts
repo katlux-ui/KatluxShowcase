@@ -38,20 +38,16 @@ export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
 		}
 
 		// 2. Fetch data directly
-		try {
-			const result = await fetcher()
+		const result = await fetcher()
 
-			// Cache in SSR context if present on server
-			if (context?.payload?.data) {
-				context.payload.data[key] = result
-			} else if (context?.ssrContext?.payload?.data) {
-				context.ssrContext.payload.data[key] = result
-			}
-
-			return result
-		} catch {
-			return null
+		// Cache in SSR context if present on server
+		if (context?.payload?.data) {
+			context.payload.data[key] = result
+		} else if (context?.ssrContext?.payload?.data) {
+			context.ssrContext.payload.data[key] = result
 		}
+
+		return result
 	}
 
 	clearSSRData(key: string, context?: any): void {

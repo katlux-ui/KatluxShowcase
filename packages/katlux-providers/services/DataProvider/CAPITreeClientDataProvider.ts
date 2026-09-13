@@ -1,10 +1,11 @@
-import type { IDataResult, ITreeDataProviderOptions, ECacheStrategy } from '../types'
+import type { TDataRow, IDataResult, ITreeDataProviderOptions, ECacheStrategy } from '../types'
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
+import { normalizeDataResult } from '../utils/dataHelper'
 
-export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientDataProvider<TRow> implements AAPIDataProvider {
+export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CTreeClientDataProvider<TRow> implements AAPIDataProvider {
 
 	apiUrl: string = ""
 	contextKey: string = ""
@@ -18,10 +19,12 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 		if (options?.cacheStrategy) this.cacheStrategy = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
+		if (options?.contextKey) this.contextKey = options.contextKey
 
 		this.requestProvider.onDataReceived((data: any) => {
 			if (data) {
-				this.setData(data.rows || data)
+				const normalized = normalizeDataResult(data)
+				this.setData(normalized ? normalized.rows : (data.rows || data))
 			}
 		})
 	}
@@ -58,24 +61,25 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 	}
 
 	private async _initialFetch(disableCache: boolean = false): Promise<void> {
-		if (!this.SSR && import.meta.server) return
+		if (!this.SSR && typeof window === 'undefined') return
 
-		const fetcher = async (): Promise<IDataResult> => {
-			const promise = this.requestProvider.registerRequest<IDataResult>(this.apiUrl, {
+		const fetcher = async (): Promise<any> => {
+			const promise = this.requestProvider.registerRequest<any>(this.apiUrl, {
 				deduplicate: this.deduplicate,
 				context: this.context,
 				disableCache
 			})
-			if (this.SSR && import.meta.server) return await promise
+			if (this.SSR && typeof window === 'undefined') return await promise
 			return promise
 		}
 		const key = `${this.contextKey}`
 
 		// 1. Hydration: use already-fetched SSR data on client
 		if (this.contextKey && this.initialLoad && !disableCache) {
-			const result = getSSRData<IDataResult>(key, this.context)
-			if (result && result.rows) {
-				this.setData(result.rows)
+			const result = getSSRData<any>(key, this.context)
+			const normalized = normalizeDataResult(result)
+			if (normalized) {
+				this.setData(normalized.rows)
 				this.initialLoad = false
 				this.loading = false
 				this.notify()
@@ -84,14 +88,15 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 		}
 
 		// 2. Server-side: use fetchWithSSR for hydration serialization
-		if (import.meta.server && this.contextKey) {
+		if (typeof window === 'undefined' && this.contextKey) {
 			if (disableCache) {
 				clearSSRData(key, this.context)
 			}
 			try {
-				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
-				if (result && result.rows) {
-					this.setData(result.rows)
+				const result = await fetchWithSSR<any>(key, fetcher, this.context)
+				const normalized = normalizeDataResult(result)
+				if (normalized) {
+					this.setData(normalized.rows)
 					return
 				}
 			} finally {
@@ -104,7 +109,7 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 		// 3. Non-SSR client: await request
 		if (!this.SSR) {
 			try {
-				await this.requestProvider.registerRequest<IDataResult>(this.apiUrl, {
+				await this.requestProvider.registerRequest<any>(this.apiUrl, {
 					deduplicate: this.deduplicate,
 					context: this.context,
 					disableCache
@@ -140,9 +145,10 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 
 		// Synchronous SSR hydration check on client
 		if (this.SSR && this.initialLoad) {
-			const ssrData = getSSRData<IDataResult>(this.contextKey, this.context)
-			if (ssrData && ssrData.rows) {
-				this.setData(ssrData.rows)
+			const ssrData = getSSRData<any>(this.contextKey, this.context)
+			const normalized = normalizeDataResult(ssrData)
+			if (normalized) {
+				this.setData(normalized.rows)
 				this.initialLoad = false
 				this.loading = false
 				this.notify()
@@ -150,13 +156,11 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 			}
 		}
 
-		this.loading = true
-		this.error = null
-		try {
-			if (this.allData.length === 0)
-				await this.refreshData()
-		} finally {
+		if (this.allData.length === 0) {
+			await this.refreshData()
+		} else {
 			this.loading = false
+			this.notify()
 		}
 	}
 

@@ -7,18 +7,24 @@ declare module '*.vue' {
 }
 
 declare module '#app' {
-	export const defineNuxtPlugin: (plugin: (nuxtApp: any) => void) => any
-	export const useHead: any
-	export const useAppConfig: any
-	export const useState: <T = any>(key?: string, init?: () => T) => { value: T }
-	export const useCookie: any
-	export const useId: any
-	export const useNuxtApp: any
-	export const useAsyncData: any
-	export const useNuxtData: any
-	export const clearNuxtData: any
-	export const useRoute: any
-	export const useRouter: any
-	export const onNuxtReady: any
-	export const useRuntimeConfig: any
+	import type { Ref } from 'vue'
+	export const defineNuxtPlugin: <T = any>(plugin: (nuxtApp: any) => T) => (nuxtApp: any) => T
+	export const useHead: (input: any) => void
+	export const useAppConfig: () => Record<string, any>
+	export const useState: <T = any>(key?: string, init?: () => T) => Ref<T>
+	export const useCookie: <T = any>(name: string, opts?: any) => Ref<T | null | undefined>
+	export const useId: () => string
+	export const useNuxtApp: () => {
+		runWithContext: <T>(fn: () => T) => T
+		provide: (name: string, value: any) => void
+		payload: { data: Record<string, any> }
+		[key: string]: any
+	}
+	export const useAsyncData: <T = any>(key: string, handler: () => Promise<T>, opts?: any) => Promise<{ data: Ref<T | null> }>
+	export const useNuxtData: <T = any>(key: string) => { data: Ref<T | null> }
+	export const clearNuxtData: (key?: string | string[] | ((key: string) => boolean)) => void
+	export const useRoute: () => any
+	export const useRouter: () => any
+	export const onNuxtReady: (cb: () => void) => void
+	export const useRuntimeConfig: () => Record<string, any>
 }

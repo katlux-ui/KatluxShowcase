@@ -1,6 +1,7 @@
 import type { ISSRHydrationAdapter } from '@katlux/providers'
 import { DefaultHydrationAdapter } from '@katlux/providers'
 import { useNuxtApp, useNuxtData, useAsyncData, clearNuxtData } from '#app'
+import { isRef, unref } from 'vue'
 
 export class NuxtHydrationAdapter implements ISSRHydrationAdapter {
 	private fallback = new DefaultHydrationAdapter()
@@ -15,19 +16,32 @@ export class NuxtHydrationAdapter implements ISSRHydrationAdapter {
 		}
 	}
 
+	private extractVal<T>(res: any): T | null {
+		if (!res) return null
+		if (typeof res === 'object' && 'data' in res) {
+			const dataRef = res.data
+			const val = isRef(dataRef) ? unref(dataRef) : dataRef
+			if (val !== undefined && val !== null) return val as T
+			return null
+		}
+		const val = isRef(res) ? unref(res) : res
+		if (val !== undefined && val !== null) return val as T
+		return null
+	}
+
 	getSSRData<T>(key: string, context?: any): T | null {
 		const app = this.getApp(context)
 		if (app?.runWithContext) {
 			try {
 				const res = app.runWithContext(() => useNuxtData(key))
-				const val = res?.data?.value ?? res?.data ?? res
-				if (val !== undefined && val !== null) return val as T
+				const val = this.extractVal<T>(res)
+				if (val !== null) return val
 			} catch {}
 		} else {
 			try {
 				const res = useNuxtData(key)
-				const val = res?.data?.value ?? res?.data ?? res
-				if (val !== undefined && val !== null) return val as T
+				const val = this.extractVal<T>(res)
+				if (val !== null) return val
 			} catch {}
 		}
 
@@ -36,20 +50,20 @@ export class NuxtHydrationAdapter implements ISSRHydrationAdapter {
 
 	async fetchWithSSR<T>(key: string, fetcher: () => Promise<T>, context?: any): Promise<T | null> {
 		const cached = this.getSSRData<T>(key, context)
-		if (cached) return cached
+		if (cached !== null) return cached
 
 		const app = this.getApp(context)
 		if (app?.runWithContext) {
 			try {
 				const res: any = await app.runWithContext(() => useAsyncData(key, fetcher, { dedupe: 'defer' }))
-				const val = res?.data?.value ?? res?.data ?? res
-				if (val !== undefined && val !== null) return val as T
+				const val = this.extractVal<T>(res)
+				if (val !== null) return val
 			} catch {}
 		} else {
 			try {
 				const res: any = await useAsyncData(key, fetcher, { dedupe: 'defer' })
-				const val = res?.data?.value ?? res?.data ?? res
-				if (val !== undefined && val !== null) return val as T
+				const val = this.extractVal<T>(res)
+				if (val !== null) return val
 			} catch {}
 		}
 

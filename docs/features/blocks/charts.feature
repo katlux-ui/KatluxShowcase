@@ -28,3 +28,16 @@ Feature: Interactive Chart Blocks (/blocks/charts)
     When the user selects the date range filter "Last 30 Days"
     Then the line chart updates its X-axis scale and plots 30 data points
     And smooth transition animations interpolate the curve
+
+  Scenario: Mouse wheel navigation with modifier keys on zoomable charts
+    Given the user is viewing an interactive chart with "wheelNavigation" enabled (default true)
+    When the user scrolls the mouse wheel over the chart without holding any modifier keys
+    Then the browser page scrolls normally without being blocked
+    When the user holds the "Ctrl" key and scrolls the mouse wheel up
+    Then the chart zooms in smoothly around the cursor anchor position
+    When the user holds the "Ctrl" key and scrolls the mouse wheel down
+    Then the chart zooms out smoothly
+    When the user holds the "Shift" key and scrolls the mouse wheel
+    Then the chart pans backward or forward across the data axis
+    When the chart is configured with ":wheelNavigation='false'"
+    Then mouse wheel scrolling over the chart never zooms or pans, preserving standard page scrolling

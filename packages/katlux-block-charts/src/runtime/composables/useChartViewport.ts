@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue'
+import { ref, watch, isRef, type Ref } from 'vue'
 
 export interface IViewportState {
 	scale: Ref<number>
@@ -27,10 +27,24 @@ export function useChartViewport(
 		maxZoom?: Ref<number>
 		plotWidth: Ref<number>
 		plotLeft?: Ref<number>
+		zoomable?: Ref<boolean> | boolean
+		wheelNavigation?: Ref<boolean> | boolean
 	}
 ): IChartViewportContext {
 	const maxZoom = options.maxZoom ?? ref(10)
 	const scale = ref(1)
+
+	const isZoomable = () => {
+		if (options.zoomable === undefined) return true
+		return isRef(options.zoomable) ? options.zoomable.value : options.zoomable
+	}
+
+	const isWheelNavEnabled = () => {
+		if (options.wheelNavigation !== undefined) {
+			return isRef(options.wheelNavigation) ? options.wheelNavigation.value : options.wheelNavigation
+		}
+		return isZoomable()
+	}
 	const panOffset = ref({ x: 0, y: 0 })
 	const isDragging = ref(false)
 	const canPan = ref(false)
@@ -40,8 +54,13 @@ export function useChartViewport(
 	// Clamp panOffset so the viewport doesn't go out of data bounds
 	const clampPan = () => {
 		const maxPanX = plotWidth() * (1 - 1 / scale.value)
-		panOffset.value.x = Math.max(0, Math.min(panOffset.value.x, maxPanX))
-		panOffset.value.y = 0 // Only horizontal pan for now
+		const clampedX = Math.max(0, Math.min(panOffset.value.x, maxPanX))
+		// Only update if values changed to avoid spurious re-renders
+		if (clampedX !== panOffset.value.x) {
+			panOffset.value = { x: clampedX, y: 0 }
+		} else if (panOffset.value.y !== 0) {
+			panOffset.value = { ...panOffset.value, y: 0 }
+		}
 	}
 
 	const plotWidth = () => options.plotWidth.value
@@ -80,7 +99,12 @@ export function useChartViewport(
 
 	// Ctrl + scroll to zoom, Shift + scroll to pan
 	const onWheel = (e: WheelEvent) => {
+		if (!isWheelNavEnabled()) {
+			return
+		}
+
 		if (e.ctrlKey) {
+			if (!isZoomable()) return
 			e.preventDefault()
 
 			const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -90,12 +114,12 @@ export function useChartViewport(
 			const delta = e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP
 			zoomTo(scale.value + delta, anchorX)
 		} else if (e.shiftKey) {
-			e.preventDefault()
 			if (!canPan.value) return
+			e.preventDefault()
 
 			const delta = e.deltaX !== 0 ? e.deltaX : e.deltaY
 			const dx = delta / scale.value
-			panOffset.value.x += dx
+			panOffset.value = { ...panOffset.value, x: panOffset.value.x + dx }
 			clampPan()
 		}
 	}
@@ -111,7 +135,7 @@ export function useChartViewport(
 	const onMouseMove = (e: MouseEvent) => {
 		if (!isDragging.value || !canPan.value) return
 		const dx = -(e.clientX - dragStart.x) / scale.value
-		panOffset.value.x = panStart.x + dx
+		panOffset.value = { ...panOffset.value, x: panStart.x + dx }
 		clampPan()
 	}
 

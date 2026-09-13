@@ -1,5 +1,5 @@
 import { computed, defineAsyncComponent, shallowReactive, type Component } from 'vue'
-import { useAppConfig } from '#app'
+import { useAppConfig, useState } from '#app'
 
 /**
  * Type for preset component entries: either a direct Vue Component object/function,
@@ -80,10 +80,22 @@ export function usePresetComponent(
 	componentBaseName: string,
 	defaultComponent: Component
 ) {
-	const appConfig = useAppConfig()
+	let activePresetState: any = null
+	try {
+		activePresetState = useState<string | string[]>('katlux-active-preset-state')
+	} catch {
+		// Outside Nuxt or isolated unit test context
+	}
+
+	let appConfig: any = null
+	try {
+		appConfig = useAppConfig()
+	} catch {
+		// Outside Nuxt or isolated unit test context
+	}
 
 	return computed(() => {
-		const raw = (appConfig as any).katluxToolkit?.activePreset
+		const raw = activePresetState?.value ?? (appConfig as any)?.katluxToolkit?.activePreset
 
 		// Fast-path: When activePreset is not set or exclusively 'default',
 		// return defaultComponent synchronously with zero iterations.

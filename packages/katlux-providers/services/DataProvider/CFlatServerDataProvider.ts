@@ -1,6 +1,7 @@
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
+import { normalizeDataResult } from '../utils/dataHelper'
 
 export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
 	pageDataHandler: TPageDataHandler<TRow> = (
@@ -68,37 +69,45 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		try {
 			// Check existing data from SSR payload first (if SSR enabled)
 			if (!options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
-				const result = getSSRData<IDataResult>(key, this.context)
-				if (result && result.rows && result.rows.length > 0) {
+				const result = getSSRData<any>(key, this.context)
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData = result.rows || []
-					this.rowCount = result.rowCount ?? 0
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
 					this.initialLoad = false
 					return
 				}
 			}
 
 			// SSR hydration fetch
-			if (this.SSR && this.contextKey && !options?.disableCache && ((import.meta as any)?.server || this.initialLoad)) {
-				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
-				if (result && result.rows && result.rows.length > 0) {
+			if (this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
+				const result = await fetchWithSSR<any>(key, fetcher, this.context)
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData = result.rows || []
-					this.rowCount = result.rowCount ?? 0
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
 					this.initialLoad = false
 					return
 				}
 			}
 
 			// Standard fetch execution
-			const returnedData: IDataResult = await fetcher()
+			const returnedData: any = await fetcher()
 
 			// Discard stale out-of-order responses
 			if (requestId !== this.latestRequestId) return
 
 			if (returnedData) {
-				this.pageData = returnedData.rows || []
-				this.rowCount = returnedData.rowCount ?? 0
+				const normalized = normalizeDataResult<TRow>(returnedData)
+				if (normalized) {
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
+				} else {
+					this.pageData = returnedData.rows || []
+					this.rowCount = returnedData.rowCount ?? 0
+				}
 			}
 			this.initialLoad = false
 		} catch (err: any) {

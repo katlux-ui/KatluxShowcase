@@ -50,7 +50,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useSlots } from 'vue'
+import { computed, ref, useSlots, watch } from 'vue'
 const activatorRef = ref<HTMLElement | null>(null)
 const slots = useSlots()
 import KComboboxList from './KComboboxList.vue'

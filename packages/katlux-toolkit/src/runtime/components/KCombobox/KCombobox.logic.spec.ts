@@ -4,13 +4,12 @@ import { useKComboboxLogic } from './KCombobox.logic'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 describe('useKComboboxLogic Unit & Accessibility Tests', () => {
-	const createMockProvider = (data: any[] = []) => ({
-		pageData: ref(data),
-		allData: ref(data),
-		loading: ref(false),
-		filter: ref(null),
-		setFilter: vi.fn(),
-	} as any)
+	const createMockProvider = (data: any[] = []) => {
+		const dp = new CFlatClientDataProvider()
+		dp.setData(data)
+		vi.spyOn(dp, 'setFilter')
+		return dp
+	}
 
 	it('toggles dropdown visibility correctly', () => {
 		const emit = vi.fn()
@@ -48,37 +47,37 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 			emit
 		)
 
-		const item1 = { id: 1, name: 'Item 1' }
-		const item2 = { id: 2, name: 'Item 2' }
+		const item1 = { id: 101, name: 'Option A' }
+		const item2 = { id: 102, name: 'Option B' }
 
 		selectItem(item1)
+		expect(selectedItems.value.length).toBe(1)
+		expect(emit).toHaveBeenCalledWith('update:modelValue', [101])
+
 		selectItem(item2)
+		expect(selectedItems.value.length).toBe(2)
+		expect(emit).toHaveBeenCalledWith('update:modelValue', [101, 102])
 
-		expect(selectedItems.value?.length).toBe(2)
-		expect(emit).toHaveBeenLastCalledWith('update:modelValue', [1, 2])
-
-		// Deselect item1
 		selectItem(item1)
-		expect(selectedItems.value?.length).toBe(1)
-		expect(emit).toHaveBeenLastCalledWith('update:modelValue', [2])
+		expect(selectedItems.value.length).toBe(1)
+		expect(emit).toHaveBeenCalledWith('update:modelValue', [102])
 	})
 
 	it('limits max displayed items and appends count overflow indicator tag', () => {
 		const emit = vi.fn()
 		const mockProvider = createMockProvider()
 		const { selectItem, getSelectedContent } = useKComboboxLogic(
-			{ dataProvider: mockProvider, labelField: 'name', multiSelect: true, maxSelectedDisplay: 2 },
+			{ dataProvider: mockProvider, labelField: 'name', valueField: 'id', multiSelect: true, maxSelectedDisplay: 2 },
 			emit
 		)
 
 		selectItem({ id: 1, name: 'A' })
 		selectItem({ id: 2, name: 'B' })
 		selectItem({ id: 3, name: 'C' })
-		selectItem({ id: 4, name: 'D' })
 
 		const content = getSelectedContent()
-		expect(content.length).toBe(3) // 2 displayed + 1 "+2" tag
-		expect(content[2].name).toBe('+2')
+		expect(content.length).toBe(3)
+		expect(content[2].name).toBe('+1')
 	})
 
 	it('triggers dataProvider.setFilter when searchtext changes', async () => {
@@ -107,10 +106,8 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 			field: { status: 'active' },
 			active: true
 		}
-		const mockProvider = {
-			...createMockProvider([{ id: 1, name: 'Apple', status: 'active' }]),
-			filter: ref(existingFilter)
-		}
+		const mockProvider = createMockProvider([{ id: 1, name: 'Apple', status: 'active' }])
+		mockProvider.setFilter(existingFilter)
 
 		useKComboboxLogic(
 			{ dataProvider: mockProvider, labelField: 'name', searchbox: true },
@@ -119,7 +116,8 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 
 		// Must not call setFilter(null) and destroy the shared provider's active filter!
 		expect(mockProvider.setFilter).not.toHaveBeenCalledWith(null)
-		expect(mockProvider.filter.value).toEqual(existingFilter)
+		const currentFilter = (mockProvider.filter as any)?.value ?? mockProvider.filter
+		expect(currentFilter).toEqual(existingFilter)
 	})
 
 	it('a11y: closes dropdown on closeDropdown() invocation (e.g. Escape keydown)', () => {
@@ -562,6 +560,42 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 			onKeyDown(createKeydownEvent('ArrowDown'))
 			expect(isOptionsOpen.value).toBe(false)
 			expect(highlightedIndex.value).toBe(-1)
+		})
+
+		it('preserves other field filters on dataProvider when searchtext changes', async () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Alice', role: 'admin' },
+				{ id: 2, name: 'Bob', role: 'user' }
+			])
+			// Set an initial filter on 'role'
+			mockProvider.setFilter({
+				operator: 1 as any,
+				field: { role: 'admin' },
+				active: true
+			})
+
+			const { searchtext } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			// Update search text
+			searchtext.value = 'ali'
+			await new Promise(r => setTimeout(r, 10))
+
+			const currentFilter = mockProvider.filter as any
+			expect(currentFilter).toBeDefined()
+			expect(currentFilter.field.role).toBe('admin')
+			expect(currentFilter.field.name).toBe('ali')
+
+			// Clear search text
+			searchtext.value = ''
+			await new Promise(r => setTimeout(r, 10))
+
+			const clearedFilter = mockProvider.filter as any
+			expect(clearedFilter.field.role).toBe('admin')
+			expect(clearedFilter.field.name).toBeUndefined()
 		})
 	})
 })

@@ -4,7 +4,7 @@ import {
 	type IDataFilter,
 	type TDataRow,
 } from '@katlux/providers'
-import { ref, watch, computed, onMounted, unref, type PropType } from 'vue'
+import { ref, watch, computed, onMounted, unref, isRef, type PropType } from 'vue'
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export type ComboboxItem = TDataRow
@@ -187,8 +187,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		() => dpPageData.value,
 		() => {
 			syncLoadedOptions()
-		},
-		{ deep: true }
+		}
 	)
 
 	watch(
@@ -397,22 +396,89 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		}
 	})
 
-	// Watch searchtext changes and update provider filter
+	// Watch searchtext changes and update provider filter without overwriting other field filters
 	watch(
 		() => searchtext.value,
 		(newText) => {
 			if (!props.dataProvider) return
-			const filter: IDataFilter = {
-				operator: EDataFilterOperator.In,
-				field: { [props.labelField]: newText.trim().toLowerCase() },
-				active: newText.trim().toLowerCase() !== '',
+			const trimmed = newText.trim().toLowerCase()
+			const rawCurrentFilter: IDataFilter | null = (
+				isRef(props.dataProvider.filter)
+					? props.dataProvider.filter.value
+					: (props.dataProvider.filter ?? null)
+			) as IDataFilter | null
+
+			let nextFilter: IDataFilter | null = null
+
+			if (rawCurrentFilter && typeof rawCurrentFilter === 'object') {
+				if (rawCurrentFilter.field && typeof rawCurrentFilter.field === 'object' && !Array.isArray(rawCurrentFilter.field)) {
+					// Field is an object map of field-value criteria
+					const currentFields = rawCurrentFilter.field as Record<string, any>
+					const updatedFields: Record<string, any> = { ...currentFields }
+					if (trimmed !== '') {
+						updatedFields[props.labelField] = trimmed
+						nextFilter = {
+							...rawCurrentFilter,
+							operator: rawCurrentFilter.operator || EDataFilterOperator.In,
+							field: updatedFields,
+							active: true
+						}
+					} else {
+						delete updatedFields[props.labelField]
+						const hasRemaining = Object.keys(updatedFields).length > 0
+						nextFilter = hasRemaining
+							? {
+								...rawCurrentFilter,
+								field: updatedFields,
+								active: rawCurrentFilter.active,
+								operator: rawCurrentFilter.operator || EDataFilterOperator.In
+							}
+							: null
+					}
+				} else if (Array.isArray(rawCurrentFilter.field)) {
+					// Compound filters array
+					const otherSubFilters = (rawCurrentFilter.field as any[]).filter((f: any) => {
+						return !(f.field && typeof f.field === 'object' && props.labelField in f.field)
+					})
+					if (trimmed !== '') {
+						const comboboxSubFilter: IDataFilter = {
+							operator: EDataFilterOperator.In,
+							field: { [props.labelField]: trimmed },
+							active: true
+						}
+						nextFilter = {
+							...rawCurrentFilter,
+							field: [...otherSubFilters, comboboxSubFilter],
+							active: true,
+							operator: rawCurrentFilter.operator || EDataFilterOperator.In
+						}
+					} else {
+						nextFilter = otherSubFilters.length > 0
+							? {
+								...rawCurrentFilter,
+								field: otherSubFilters,
+								active: rawCurrentFilter.active,
+								operator: rawCurrentFilter.operator || EDataFilterOperator.In
+							}
+							: null
+					}
+				}
 			}
+
+			if (!nextFilter && trimmed !== '') {
+				nextFilter = {
+					operator: EDataFilterOperator.In,
+					field: { [props.labelField]: trimmed },
+					active: true
+				}
+			}
+
 			if (typeof props.dataProvider.setFilter === 'function') {
-				props.dataProvider.setFilter(filter)
-			} else if (props.dataProvider.filter && typeof props.dataProvider.filter === 'object' && 'value' in props.dataProvider.filter) {
-				props.dataProvider.filter.value = filter
+				props.dataProvider.setFilter(nextFilter)
+			} else if (isRef(props.dataProvider.filter)) {
+				props.dataProvider.filter.value = nextFilter
 			} else {
-				props.dataProvider.filter = filter
+				props.dataProvider.filter = nextFilter
 			}
 		}
 	)

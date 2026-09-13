@@ -1,10 +1,15 @@
 import { ref } from 'vue'
 
-export const useAppConfig = () => ({
-  katluxToolkit: {
-    activePreset: ['default']
+export const useAppConfig = () => {
+  if (typeof (globalThis as any).useAppConfig === 'function') {
+    return (globalThis as any).useAppConfig()
   }
-})
+  return {
+    katluxToolkit: {
+      activePreset: ['default']
+    }
+  }
+}
 
 export const defineNuxtPlugin = (plugin: any) => plugin
 export const useHead = (head: any) => head
@@ -14,10 +19,15 @@ export const useRuntimeConfig = () => ({
   public: {}
 })
 
-export const useNuxtApp = () => ({
-  $t: (key: string) => key,
-  payload: { data: {} }
-})
+export const useNuxtApp = () => {
+  if (typeof (globalThis as any).useNuxtApp === 'function') {
+    return (globalThis as any).useNuxtApp()
+  }
+  return {
+    $t: (key: string) => key,
+    payload: { data: {} }
+  }
+}
 
 export const useNuxtData = (key: string) => ({
   data: ref(null)

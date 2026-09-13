@@ -31,10 +31,17 @@ export default defineNuxtPlugin((nuxtApp) => {
 	})
 
 	// Watch for changes at runtime (e.g. from a theme/preset switcher)
+	watch(activePresetState, (newPreset) => {
+		if (newPreset) {
+			currentPreset.value = resolvePresetString(newPreset)
+		}
+	})
+
 	if (appConfig.katluxToolkit) {
 		watch(() => (appConfig.katluxToolkit as any)?.activePreset, (newPreset) => {
 			if (newPreset) {
 				currentPreset.value = resolvePresetString(newPreset)
+				activePresetState.value = newPreset
 				nuxtApp.runWithContext(() => {
 					resolver.setActivePreset(newPreset)
 				})

@@ -42,10 +42,30 @@ export function useKTabsLogic() {
 		}
 	}, { immediate: true })
 
-	let registerCount = 0
+	const registeredItems = ref<any[]>([])
+
 	function registerItem(item: any) {
-		return registerCount++
+		registeredItems.value.push(item)
+		return registeredItems.value.length - 1
 	}
+
+	function unregisterItem(item: any) {
+		const idx = registeredItems.value.indexOf(item)
+		if (idx !== -1) {
+			registeredItems.value.splice(idx, 1)
+			openIndexes.value = openIndexes.value
+				.filter(i => i !== idx)
+				.map(i => (i > idx ? i - 1 : i))
+			if (openIndexes.value.length === 0 && registeredItems.value.length > 0) {
+				openIndexes.value = [Math.min(idx, registeredItems.value.length - 1)]
+			}
+		}
+	}
+
+	function getItemIndex(item: any) {
+		return registeredItems.value.indexOf(item)
+	}
+
 	function toggleItem(index: number) {
 		openIndexes.value = [index]
 	}
@@ -55,6 +75,8 @@ export function useKTabsLogic() {
 
 	try {
 		provide('tabRegister', registerItem)
+		provide('tabUnregister', unregisterItem)
+		provide('tabGetIndex', getItemIndex)
 		provide('tabToggle', toggleItem)
 		provide('tabIsOpen', isOpen)
 	} catch (e) {

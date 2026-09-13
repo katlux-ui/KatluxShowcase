@@ -121,42 +121,82 @@ describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
 	it('CSessionCache does not leak sessionId across SSR requests on server', async () => {
 		const sessionCache = CSessionCache.getInstance()
 
-		// Simulate SSR environment
-		const originalServer = import.meta.server
-		;(import.meta as any).server = true
+		// Request 1 from User 1 (no existing cookie, gets assigned new session)
+		const event1: any = { context: {} }
+		const context1 = { event: event1 }
 
-		try {
-			// Request 1 from User 1 (no existing cookie, gets assigned new session)
-			const event1: any = { context: {} }
-			const context1 = { event: event1 }
+		await sessionCache.set('cart', [{ item: 'Apple' }], 60000, context1)
+		const session1 = event1.context.sessionId
+		expect(session1).toBeDefined()
 
-			await sessionCache.set('cart', [{ item: 'Apple' }], 60000, context1)
-			const session1 = event1.context.sessionId
-			expect(session1).toBeDefined()
+		// Request 2 from User 2 (no existing cookie, must get DIFFERENT session)
+		const event2: any = { context: {} }
+		const context2 = { event: event2 }
 
-			// Request 2 from User 2 (no existing cookie, must get DIFFERENT session)
-			const event2: any = { context: {} }
-			const context2 = { event: event2 }
+		await sessionCache.set('cart', [{ item: 'Banana' }], 60000, context2)
+		const session2 = event2.context.sessionId
+		expect(session2).toBeDefined()
 
-			await sessionCache.set('cart', [{ item: 'Banana' }], 60000, context2)
-			const session2 = event2.context.sessionId
-			expect(session2).toBeDefined()
+		// Sessions MUST be unique per request!
+		expect(session1).not.toBe(session2)
 
-			// Sessions MUST be unique per request!
-			expect(session1).not.toBe(session2)
+		// User 2 reading cart should get Banana, User 1 should get Apple
+		const cart1 = await sessionCache.get('cart', context1)
+		const cart2 = await sessionCache.get('cart', context2)
 
-			// User 2 reading cart should get Banana, User 1 should get Apple
-			const cart1 = await sessionCache.get('cart', context1)
-			const cart2 = await sessionCache.get('cart', context2)
-
-			expect(cart1).toEqual([{ item: 'Apple' }])
-			expect(cart2).toEqual([{ item: 'Banana' }])
-		} finally {
-			;(import.meta as any).server = originalServer
-		}
+		expect(cart1).toEqual([{ item: 'Apple' }])
+		expect(cart2).toEqual([{ item: 'Banana' }])
 	})
 
-	it('ADataProvider notifying setters trigger notify() on loading, error, selectedRows, and rowCount', () => {
+	it('does NOT forward cookies to third-party hosts (Finding 7)', async () => {
+		const provider = new RequestProvider()
+		;(provider as any)._useRealRequest = true
+
+		let capturedHeaders: any = null
+		const mockFetch = vi.fn().mockImplementation(async (_url, opts) => {
+			capturedHeaders = opts?.headers
+			return { status: 'ok' }
+		})
+		vi.stubGlobal('$fetch', mockFetch)
+		;(globalThis as any).$fetch = mockFetch
+
+		const event: any = {
+			context: {},
+			node: { req: { headers: { host: 'mysite.com', cookie: 'secret_session=abc123xyz' } } }
+		}
+		const context = { event }
+
+		// 1. Same origin (relative URL) -> cookie should be forwarded
+		await provider.registerRequest('/api/profile', { context })
+		expect(capturedHeaders?.cookie).toBe('secret_session=abc123xyz')
+
+		// 2. Third party URL -> cookie must NOT be forwarded
+		capturedHeaders = null
+		await provider.registerRequest('https://partner-api.com/v1/webhook', { context })
+		expect(capturedHeaders?.cookie).toBeUndefined()
+	})
+
+	it('isolates options.key cache keys across users with different auth credentials (Finding 10)', () => {
+		const provider = new RequestProvider()
+
+		const eventUserA = {
+			context: {},
+			node: { req: { headers: { cookie: 'auth=user_A_token' } } }
+		}
+		const eventUserB = {
+			context: {},
+			node: { req: { headers: { cookie: 'auth=user_B_token' } } }
+		}
+
+		const keyA = (provider as any).getUniqueKey('/api/shared', { key: 'custom_cache_key', context: { event: eventUserA } })
+		const keyB = (provider as any).getUniqueKey('/api/shared', { key: 'custom_cache_key', context: { event: eventUserB } })
+
+		expect(keyA).not.toEqual(keyB)
+		expect(keyA).toContain('custom_cache_key|')
+		expect(keyB).toContain('custom_cache_key|')
+	})
+
+	it('ADataProvider notifying setters trigger notify() on loading, error, selectedRows, and selectAll (Finding 8)', () => {
 		const provider = new CFlatClientDataProvider({ pageSize: 10 })
 		let notifyCount = 0
 
@@ -184,5 +224,15 @@ describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
 		provider.rowCount = 150
 		expect(notifyCount).toBe(4)
 		expect(provider.rowCount).toBe(150)
+
+		// 4. selectedRows
+		provider.selectedRows = [{ id: 1, name: 'Item 1' }]
+		expect(notifyCount).toBe(5)
+		expect(provider.selectedRows.length).toBe(1)
+
+		// 5. selectAll
+		provider.selectAll = true
+		expect(notifyCount).toBe(6)
+		expect(provider.selectAll).toBe(true)
 	})
 })

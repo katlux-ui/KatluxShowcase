@@ -157,6 +157,7 @@ export interface IDataProviderOptions {
 	cacheLifetime?: number
 	deduplicate?: boolean
 	context?: any
+	contextKey?: string
 	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
 	refreshOnMutation?: boolean
 }

@@ -1,4 +1,4 @@
-import { ref, watch, isRef, type Ref } from 'vue'
+import { ref, computed, watch, isRef, type Ref } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -28,12 +28,13 @@ export function useKDatatableLogic(props: KDatatableProps) {
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
 	let isInternalUpdating = false
-	const getPageRows = (): any[] => {
-		const dpData = props.dataProvider?.pageData
-		if (isRef(dpData)) return (dpData as any).value || []
-		if (Array.isArray(dpData)) return dpData
-		return pageData.value || []
-	}
+	// Computed pageRows — reactive through useDataProvider's subscribe() bridge or direct ref fallback.
+	const pageRows = computed<any[]>((): any[] => {
+		if (props.dataProvider?.pageData && isRef(props.dataProvider.pageData)) {
+			return (props.dataProvider.pageData.value as any[]) || []
+		}
+		return (pageData.value as any[]) || []
+	})
 
 	const getRowKey = (row: any, index: number): string | number => {
 		if (row && row[idKey] !== undefined && row[idKey] !== null) {
@@ -50,20 +51,33 @@ export function useKDatatableLogic(props: KDatatableProps) {
 
 	const syncToProvider = () => {
 		if (props.dataProvider) {
-			if (typeof (props.dataProvider as any).setSelectedRows === 'function') {
-				(props.dataProvider as any).setSelectedRows(selectedRows.value)
-			} else if (isRef(props.dataProvider.selectedRows)) {
-				props.dataProvider.selectedRows.value = selectedRows.value
-			} else {
-				props.dataProvider.selectedRows = selectedRows.value
+			isInternalUpdating = true
+			const update = () => {
+				if (typeof (props.dataProvider as any).setSelectAll === 'function') {
+					(props.dataProvider as any).setSelectAll(selectAll.value)
+				} else if (isRef(props.dataProvider.selectAll)) {
+					props.dataProvider.selectAll.value = selectAll.value
+				} else {
+					props.dataProvider.selectAll = selectAll.value
+				}
+
+				if (typeof (props.dataProvider as any).setSelectedRows === 'function') {
+					(props.dataProvider as any).setSelectedRows(selectedRows.value)
+				} else if (isRef(props.dataProvider.selectedRows)) {
+					props.dataProvider.selectedRows.value = selectedRows.value
+				} else {
+					props.dataProvider.selectedRows = selectedRows.value
+				}
 			}
 
-			if (typeof (props.dataProvider as any).setSelectAll === 'function') {
-				(props.dataProvider as any).setSelectAll(selectAll.value)
-			} else if (isRef(props.dataProvider.selectAll)) {
-				props.dataProvider.selectAll.value = selectAll.value
-			} else {
-				props.dataProvider.selectAll = selectAll.value
+			try {
+				if (typeof (props.dataProvider as any).batchUpdates === 'function') {
+					(props.dataProvider as any).batchUpdates(update)
+				} else {
+					update()
+				}
+			} finally {
+				isInternalUpdating = false
 			}
 		}
 	}
@@ -71,7 +85,7 @@ export function useKDatatableLogic(props: KDatatableProps) {
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
 		if (isInternalUpdating) return
-		const currentRows = getPageRows()
+		const currentRows = pageRows.value
 		if (newVal === false) {
 			// Deselect all items on current page
 			const pageIds = new Set(currentRows.map(getRowId))
@@ -86,8 +100,8 @@ export function useKDatatableLogic(props: KDatatableProps) {
 	})
 
 	// When pageData or selectedRows change, update selectAll to match current page selection state
-	watch([getPageRows, () => selectedRows.value], () => {
-		const currentRows = getPageRows()
+	watch([pageRows, () => selectedRows.value], () => {
+		const currentRows = pageRows.value
 		if (currentRows.length === 0) {
 			if (selectAll.value) {
 				isInternalUpdating = true
@@ -118,6 +132,6 @@ export function useKDatatableLogic(props: KDatatableProps) {
 		selectedRows,
 		selectAll,
 		getRowKey,
-		pageData
+		pageData: pageRows
 	}
 }

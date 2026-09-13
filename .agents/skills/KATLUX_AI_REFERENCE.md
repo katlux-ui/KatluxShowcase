@@ -748,6 +748,9 @@ KButton(type="primary" @click="submitForm") Submit
 | `selectedRows` | `any[]` | **Required** | Current selection array |
 | `selectAll` | `boolean` | `false` | Global selection state |
 
+- **Feature — Interchangeable Row & Bulk Actions**:
+  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions. If a developer uses the same action definition with a row-level `visible(row)` predicate, `KBulkActions` evaluates the predicate across selected rows. If at least one selected row satisfies the predicate, the bulk action button becomes active; when clicked, the action callback is executed exclusively with the subset of selected rows that are eligible for that action.
+
 ---
 
 ### 2.6. Customizing with Scoped Slots (Pug Examples)

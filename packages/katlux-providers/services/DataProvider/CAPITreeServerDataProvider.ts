@@ -1,4 +1,4 @@
-import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, ECacheStrategy, TreePaginationMode } from '../types'
+import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, ECacheStrategy, TreePaginationMode, TDataRow } from '../types'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
@@ -18,6 +18,8 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = true // Default true for server
+	/** Incremented on every new request; stale onDataReceived callbacks are discarded. */
+	private _requestGeneration: number = 0
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -25,7 +27,9 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
 
-		this.requestProvider.onDataReceived((data: any) => {
+		this.requestProvider.onDataReceived((data: any, generation?: number) => {
+			// Discard stale responses: a newer request already fired.
+			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
 				this.pageData = data.rows || data
 				if (data.rowCount !== undefined) {
@@ -70,8 +74,9 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 				},
 				options?: { disableCache?: boolean }
 			): Promise<IDataResult<TRow>> => {
+				const generation = ++this._requestGeneration
 				// Send all parameters to server for server-side tree pagination
-				return await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
+				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: {
 						pageNumber: currentPage,
 						pageSize: pageSize,
@@ -88,6 +93,8 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					context: this.context,
 					disableCache: options?.disableCache
 				})
+				if (generation !== this._requestGeneration) return result
+				return result
 			}
 		)
 	}

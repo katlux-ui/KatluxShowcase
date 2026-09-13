@@ -8,7 +8,7 @@ import type {
 	ITreeDataProviderOptions
 } from '../types'
 
-export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataProvider<TRow> {
+export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CFlatClientDataProvider<TRow> {
 	// Tree configuration
 	parentKey: string = 'parentId'
 	override idKey: string = 'id'
@@ -246,7 +246,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		return isVisible
 	}
 
-	private paginateNodes(visible: ITreeNode[]): ITreeNode[] {
+	private paginateNodes(visible: ITreeNode<TRow>[]): ITreeNode<TRow>[] {
 		const pageSize = this.pageSize
 		const currentPage = this.currentPage
 
@@ -264,7 +264,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 			const paginatedRootIds = new Set(paginatedRoots.map(n => n.id))
 
 			const visibleMap = new Map(visible.map(n => [n.id, n]))
-			const getRootId = (node: ITreeNode): string | number => {
+			const getRootId = (node: ITreeNode<TRow>): string | number => {
 				let current = node
 				const seen = new Set<string | number>()
 				while (current.parentId !== null && nodeMap.has(current.parentId)) {
@@ -311,30 +311,34 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 				}
 			})
 
-			// Auto-expand ancestors of matching nodes
+			// Use temporary expansion set so filtering does NOT permanently mutate this.expandedNodes
+			const filterExpanded = new Set<string | number>(this.expandedNodes)
 			visibleIds.forEach(id => {
 				if (nodeMap.get(id)?.hasChildren) {
-					this.expandedNodes.add(id)
+					filterExpanded.add(id)
 				}
 			})
 
-			const filteredNodes: ITreeNode[] = sortedIds
+			const filteredNodes: ITreeNode<TRow>[] = sortedIds
 				.filter(id => visibleIds.has(id))
 				.map(id => {
 					const node = nodeMap.get(id)!
 					return {
 						...node,
-						isExpanded: this.expandedNodes.has(id)
+						isExpanded: filterExpanded.has(id)
 					}
 				})
 
-			this.filteredData = filteredNodes
-			this.pageData = filteredNodes.map(node => ({
+			this.filteredData = filteredNodes as unknown as TRow[]
+			const paginated = this.paginateNodes(filteredNodes)
+			this.pageData = paginated.map(node => ({
 				...node.data,
 				...node,
 				__treeNode: node
-			}))
-			this.rowCount = filteredNodes.length
+			})) as unknown as TRow[]
+			if (this.allData.length > 0) {
+				this.initialLoad = false
+			}
 			return
 		}
 
@@ -344,7 +348,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 			...node.data,
 			...node,
 			__treeNode: node
-		}))
+		})) as unknown as TRow[]
 
 		if (this.allData.length > 0) {
 			this.initialLoad = false
@@ -367,17 +371,17 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 	}
 
 	// Public Tree API
-	get treeNodes(): ITreeNode[] {
+	get treeNodes(): ITreeNode<TRow>[] {
 		return this._staticNodes.map(node => ({
 			...node,
 			isExpanded: this.expandedNodes.has(node.id)
 		}))
 	}
 
-	get visibleRows(): ITreeNode[] {
+	get visibleRows(): ITreeNode<TRow>[] {
 		const nodeMap = this._nodeMap
 		const sortedIds = this._sortedNodeIds
-		const visibleNodes: ITreeNode[] = []
+		const visibleNodes: ITreeNode<TRow>[] = []
 		const visibilityCache = new Map<string | number, boolean>()
 
 		for (const id of sortedIds) {
@@ -395,11 +399,11 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		return this.paginateNodes(visibleNodes)
 	}
 
-	getAllNodes(): ITreeNode[] {
+	getAllNodes(): ITreeNode<TRow>[] {
 		return this.treeNodes
 	}
 
-	getFlatNodes(): ITreeNode[] {
+	getFlatNodes(): ITreeNode<TRow>[] {
 		return this.treeNodes
 	}
 
@@ -446,7 +450,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		this.notify()
 	}
 
-	getNode(nodeId: string | number): ITreeNode | undefined {
+	getNode(nodeId: string | number): ITreeNode<TRow> | undefined {
 		const staticNode = this._nodeMap.get(nodeId)
 		if (!staticNode) return undefined
 		return {
@@ -455,11 +459,11 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		}
 	}
 
-	getChildren(nodeId: string | number): ITreeNode[] {
+	getChildren(nodeId: string | number): ITreeNode<TRow>[] {
 		return this.treeNodes.filter(n => n.parentId === nodeId)
 	}
 
-	getParent(nodeId: string | number): ITreeNode | undefined {
+	getParent(nodeId: string | number): ITreeNode<TRow> | undefined {
 		const node = this.getNode(nodeId)
 		if (!node || node.parentId == null) return undefined
 		return this.getNode(node.parentId)

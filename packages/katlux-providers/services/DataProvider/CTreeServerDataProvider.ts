@@ -5,9 +5,11 @@ import type {
 	IDataSort,
 	ITreeDataProviderOptions,
 	TreePaginationMode,
-	TTreePageDataHandler
+	TTreePageDataHandler,
+	TDataRow
 } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
+import { normalizeDataResult } from '../utils/dataHelper'
 
 /**
  * Server-side Tree Data Provider
@@ -61,7 +63,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * Server handles tree building, visibility, and pagination
 	 */
 	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
-		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && import.meta.server)) return
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return
 
 		// Abort previous in-flight request
 		if (this.abortController) {
@@ -106,33 +108,41 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 		try {
 			if (!options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
-				const result = getSSRData<IDataResult>(key, this.context)
-				if (result && result.rows && result.rows.length > 0) {
+				const result = getSSRData<any>(key, this.context)
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData = result.rows || []
-					this.rowCount = result.rowCount ?? 0
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
 					this.initialLoad = false
 					return
 				}
 			}
 
-			if (this.SSR && this.contextKey && !options?.disableCache && (import.meta.server || this.initialLoad)) {
-				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
-				if (result && result.rows && result.rows.length > 0) {
+			if (this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
+				const result = await fetchWithSSR<any>(key, fetcher, this.context)
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData = result.rows || []
-					this.rowCount = result.rowCount ?? 0
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
 					this.initialLoad = false
 					return
 				}
 			}
 
-			const returnedData: IDataResult = await fetcher()
+			const returnedData: any = await fetcher()
 			if (requestId !== this.latestRequestId) return
 
 			if (returnedData) {
-				this.pageData = returnedData.rows || []
-				this.rowCount = returnedData.rowCount ?? 0
+				const normalized = normalizeDataResult<TRow>(returnedData)
+				if (normalized) {
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
+				} else {
+					this.pageData = returnedData.rows || []
+					this.rowCount = returnedData.rowCount ?? 0
+				}
 			}
 			this.initialLoad = false
 		} catch (err: any) {

@@ -33,8 +33,12 @@ export class RequestProviderRegistry {
 	/**
 	 * Register a provider with one or more tags.
 	 * If the provider is already registered, its tags are updated.
+	 * In SSR (Node.js), registration is skipped to prevent process-global memory leaks
+	 * and cross-user multi-tenant invalidation.
 	 */
 	static register(provider: RequestProvider, tags: string[]): void {
+		if (typeof window === 'undefined') return
+
 		const existing = this.entries.find(e => e.provider === provider)
 		if (existing) {
 			existing.tags = tags
@@ -56,7 +60,7 @@ export class RequestProviderRegistry {
 	 */
 	static async refreshByTag(tag: string, hardRefresh: boolean = true): Promise<void> {
 		const matched = this.entries.filter(e => e.tags.includes(tag))
-		await Promise.all(matched.map(e => e.provider.refresh(hardRefresh)))
+		await Promise.allSettled(matched.map(e => e.provider.refresh(hardRefresh)))
 	}
 
 	/**
@@ -78,7 +82,13 @@ export class RequestProviderRegistry {
 			}
 		}
 
-		await Promise.all([...toRefresh].map(p => p.refresh(true)))
+		// Use allSettled so one failing provider does not bubble unhandled rejections
+		const results = await Promise.allSettled([...toRefresh].map(p => p.refresh(true)))
+		for (const res of results) {
+			if (res.status === 'rejected') {
+				console.warn('[RequestProviderRegistry] Provider refresh failed during mutation notification:', res.reason)
+			}
+		}
 	}
 
 	/**

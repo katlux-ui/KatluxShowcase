@@ -106,6 +106,7 @@ export function useKPaginationLogic(props: KPaginationProps) {
 	return {
 		dp,
 		totalPages,
+		currentPage,
 		getPageHref,
 		visiblePages,
 		showPrevButton,

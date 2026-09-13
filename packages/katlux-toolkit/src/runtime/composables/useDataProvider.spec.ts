@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { effectScope } from 'vue'
+import { effectScope, ref, nextTick } from 'vue'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import { useDataProvider } from './useDataProvider'
 
@@ -102,5 +102,31 @@ describe('useDataProvider Composable Adapter', () => {
 
 		// Further updates to provider should not throw
 		provider!.setData([{ id: 1 }, { id: 2 }])
+	})
+
+	it('should reactively switch providers when passed a getter function', async () => {
+		const providerA = new CFlatClientDataProvider()
+		providerA.setData([{ id: 1, title: 'Old 1' }, { id: 2, title: 'Old 2' }])
+
+		const providerB = new CFlatClientDataProvider()
+		providerB.setData([{ id: 10, title: 'New 1' }, { id: 20, title: 'New 2' }, { id: 30, title: 'New 3' }])
+
+		const active = ref(providerA)
+
+		const scope = effectScope()
+		await scope.run(async () => {
+			const { pageData, rowCount } = useDataProvider(() => active.value)
+			expect(pageData.value.length).toBe(2)
+			expect(rowCount.value).toBe(2)
+
+			// Swap provider
+			active.value = providerB
+			await nextTick()
+
+			expect(pageData.value.length).toBe(3)
+			expect(rowCount.value).toBe(3)
+			expect(pageData.value[0].id).toBe(10)
+		})
+		scope.stop()
 	})
 })

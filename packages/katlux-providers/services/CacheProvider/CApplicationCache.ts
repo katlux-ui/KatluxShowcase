@@ -36,7 +36,7 @@ export class CApplicationCache extends ACacheProvider {
 	}
 
 	async get<T>(key: string, context?: any): Promise<T | null> {
-		if (import.meta.server) {
+		if ((typeof window === 'undefined')) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
 			const entry = storage.get(prefixedKey)
@@ -53,7 +53,7 @@ export class CApplicationCache extends ACacheProvider {
 	}
 
 	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
-		if (import.meta.server) {
+		if ((typeof window === 'undefined')) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
 			storage.set(prefixedKey, {
@@ -65,14 +65,14 @@ export class CApplicationCache extends ACacheProvider {
 	}
 
 	async remove(key: string, context?: any): Promise<void> {
-		if (import.meta.server) {
+		if ((typeof window === 'undefined')) {
 			const prefixedKey = 'cache:' + key
 			CApplicationCache.storage.delete(prefixedKey)
 		}
 	}
 
 	async removeByPrefix(prefix: string, context?: any): Promise<void> {
-		if (import.meta.server) {
+		if ((typeof window === 'undefined')) {
 			const fullPrefix = 'cache:' + prefix
 			const storage = CApplicationCache.storage
 			const keysToDelete: string[] = []
@@ -90,7 +90,7 @@ export class CApplicationCache extends ACacheProvider {
 	}
 
 	async getRemainingTime(key: string, context?: any): Promise<number | null> {
-		if (import.meta.server) {
+		if ((typeof window === 'undefined')) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
 			const entry = storage.get(prefixedKey)
@@ -101,7 +101,7 @@ export class CApplicationCache extends ACacheProvider {
 	}
 
 	async cleanupExpired(): Promise<void> {
-		if (import.meta.server) {
+		if ((typeof window === 'undefined')) {
 			const prefix = 'cache:'
 			const now = Date.now()
 			const storage = CApplicationCache.storage

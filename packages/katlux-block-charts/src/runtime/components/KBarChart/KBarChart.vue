@@ -1,7 +1,7 @@
 <template lang="pug">
 .k-chart-wrapper(
 	:class="{ 'k-chart--grabbing': isDragging, 'k-chart--pannable': canPan }"
-	@wheel.prevent="onWheel"
+	@wheel="onWheel"
 	@mousedown="onMouseDown"
 	@mousemove="onMouseMove"
 	@mouseup="onMouseUp"
@@ -16,7 +16,7 @@
 		canvas(ref="canvasRef" v-show="!isLoading")
 		svg.k-chart-svg(v-show="!isLoading" ref="svgRef" :width="width" :height="height")
 			defs
-				clipPath(id="plot-clip")
+				clipPath(:id="'plot-clip-' + clipId")
 					rect(
 						:x="plotLeft"
 						:y="plotTop"
@@ -27,7 +27,7 @@
 				// Hit detection is handled by calculation in onMouseMove
 			
 			// Dynamic Interaction Layer
-			g.k-chart-interaction(v-if="hoveredIndex !== -1 && hoveredBar" clip-path="url(#plot-clip)")
+			g.k-chart-interaction(v-if="hoveredIndex !== -1 && hoveredBar" :clip-path="'url(#plot-clip-' + clipId + ')'")
 				rect.k-chart-hit-proxy(
 					:x="hoveredBar.x"
 					:y="hoveredBar.y"
@@ -44,7 +44,7 @@
 					fill="transparent"
 					stroke="#fff"
 					stroke-width="2"
-					rx="2"
+					stroke-dasharray="4,2"
 					pointer-events="none"
 				)
 		.k-chart-tooltip(v-if="tooltipState.visible && !isLoading" :style="tooltipStyle")
@@ -53,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, nextTick } from 'vue'
+import { ref, watch, computed, onMounted, nextTick, useId, isRef } from 'vue'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
@@ -61,6 +61,8 @@ import { useChartViewport } from '../../composables/useChartViewport'
 import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber, safeMax } from '../../composables/chartUtils'
+
+const clipId = useId()
 
 const props = withDefaults(defineProps<{
 	dataProvider?: any
@@ -71,6 +73,7 @@ const props = withDefaults(defineProps<{
 	mode?: 'simple' | 'clustered' | 'stacked'
 	animated?: boolean
 	zoomable?: boolean
+	wheelNavigation?: boolean
 	maxZoom?: number
 	colors?: string[]
 	backgroundColor?: string
@@ -85,6 +88,7 @@ const props = withDefaults(defineProps<{
 	mode: 'clustered',
 	animated: true,
 	zoomable: true,
+	wheelNavigation: true,
 	maxZoom: 8,
 	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7'],
 	backgroundColor: '#ffffff',
@@ -107,12 +111,16 @@ const svgRef = ref<SVGSVGElement | null>(null)
 const { ctx, width, height, resizeTick, clear, setupCanvas } = useChartCanvas()
 const { hoveredIndex, tooltipState, showTooltip, hideTooltip, setHovered } = useChartSvg()
 const dataRef = computed(() => props.dataProvider)
-const { items } = useChartData(dataRef)
+const { items, loading: dataLoading } = useChartData(dataRef)
 const { progress, animate } = useChartAnimation()
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
 const isLoading = computed(() => {
-	return props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
+	const dp = props.dataProvider as any
+	if (!dp) return dataLoading.value
+	const rawLoading = dp.loading !== undefined ? (isRef(dp.loading) ? dp.loading.value : (dp.loading?.value ?? dp.loading)) : false
+	const rawInitial = dp.initialLoad !== undefined ? (isRef(dp.initialLoad) ? dp.initialLoad.value : (dp.initialLoad?.value ?? dp.initialLoad)) : false
+	return Boolean(dataLoading.value || rawLoading || rawInitial)
 })
 
 const tooltipStyle = computed(() => ({
@@ -123,7 +131,15 @@ const tooltipStyle = computed(() => ({
 const maxZoomRef = computed(() => props.maxZoom)
 const plotWidthRef = computed(() => Math.max(0, width.value - 75))
 const plotLeftRef = computed(() => 55)
-const viewport = useChartViewport({ maxZoom: maxZoomRef, plotWidth: plotWidthRef, plotLeft: plotLeftRef })
+const zoomableRef = computed(() => props.zoomable)
+const wheelNavRef = computed(() => props.wheelNavigation)
+const viewport = useChartViewport({
+	maxZoom: maxZoomRef,
+	plotWidth: plotWidthRef,
+	plotLeft: plotLeftRef,
+	zoomable: zoomableRef,
+	wheelNavigation: wheelNavRef
+})
 const {
 	scale, panOffset, isDragging, canPan,
 	zoomIn, zoomOut, resetZoom,
@@ -141,6 +157,12 @@ const plotHeight = computed(() => Math.max(0, height.value - PAD.top - PAD.botto
 const categories = computed(() => [...new Set(items.value.map(r => String(r[props.categoryField])))])
 const groups = computed(() => [...new Set(items.value.map(r => String(r[props.groupField] ?? 'default')))])
 
+const minValue = computed(() => {
+	const vals = items.value.map(r => cleanNumber(r[props.valueField]))
+	const min = Math.min(0, ...vals)
+	return isFinite(min) ? min : 0
+})
+
 const maxValue = computed(() => {
 	if (props.mode === 'stacked') {
 		const sums = categories.value.map(cat =>
@@ -150,7 +172,12 @@ const maxValue = computed(() => {
 		return safeMax(sums, 10)
 	}
 	const vals = items.value.map(r => cleanNumber(r[props.valueField]))
-	return safeMax(vals, 10)
+	return Math.max(0, safeMax(vals, 10))
+})
+
+const valueRange = computed(() => {
+	const span = maxValue.value - minValue.value
+	return span > 0 ? span : 10
 })
 
 // Apply zoom/pan to visible categories
@@ -192,6 +219,8 @@ const draw = () => {
 		}
 
 		// Grid & X labels (values on X axis)
+		const xZero = plotLeft + ((0 - minValue.value) / valueRange.value) * plotWidth.value
+
 		c.save()
 		c.strokeStyle = 'rgba(100,100,120,0.1)'
 		c.lineWidth = 1
@@ -199,10 +228,15 @@ const draw = () => {
 		c.font = '11px system-ui, sans-serif'
 		c.textAlign = 'center'
 		for (let i = 0; i <= 5; i++) {
-			const val = (maxValue.value / 5) * i
-			const x = plotLeft + (val / maxValue.value) * plotWidth.value
+			const val = minValue.value + (valueRange.value / 5) * i
+			const x = plotLeft + ((val - minValue.value) / valueRange.value) * plotWidth.value
 			c.beginPath(); c.moveTo(x, plotTop); c.lineTo(x, plotTop + plotHeight.value); c.stroke()
 			c.fillText(val.toFixed(0), x, plotTop + plotHeight.value + 16)
+		}
+
+		if (minValue.value < 0) {
+			c.strokeStyle = 'rgba(150,150,170,0.4)'
+			c.beginPath(); c.moveTo(xZero, plotTop); c.lineTo(xZero, plotTop + plotHeight.value); c.stroke()
 		}
 
 		// Y axis category lines
@@ -229,13 +263,21 @@ const draw = () => {
 			const catY = plotTop + catIdx * catHeight
 
 			if (props.mode === 'stacked') {
-				let xOffset = 0
+				let xOffsetPos = 0
+				let xOffsetNeg = 0
 				groups.value.forEach((group, gIdx) => {
 					const item = catItems.find(r => String(r[props.groupField] ?? 'default') === group)
 					if (!item) return
-					const val = cleanNumber(item[props.valueField]) * p
-					const bw = (val / maxValue.value) * plotWidth.value
-					const bx = plotLeft + (xOffset / maxValue.value) * plotWidth.value
+					const rawVal = cleanNumber(item[props.valueField])
+					const bw = (Math.abs(rawVal) * p / valueRange.value) * plotWidth.value
+					let bx = xZero
+					if (rawVal >= 0) {
+						bx = xZero + (xOffsetPos * p / valueRange.value) * plotWidth.value
+						xOffsetPos += rawVal
+					} else {
+						xOffsetNeg += Math.abs(rawVal)
+						bx = xZero - (xOffsetNeg * p / valueRange.value) * plotWidth.value
+					}
 					const by = catY + (catHeight - barHeight) / 2
 					const isHovered = hoveredIndex.value === bars.length
 					const color = props.colors[gIdx % props.colors.length]
@@ -245,15 +287,14 @@ const draw = () => {
 					c.lineWidth = 1
 					c.strokeRect(bx, by, bw, barHeight)
 					bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat} (${group}): ${item[props.valueField]}` })
-					xOffset += cleanNumber(item[props.valueField])
 				})
 			} else if (props.mode === 'simple') {
 				const item = catItems[0]
 				if (item) {
 					const isHovered = hoveredIndex.value === bars.length
-					const val = cleanNumber(item[props.valueField]) * p
-					const bw = (val / maxValue.value) * plotWidth.value
-					const bx = plotLeft
+					const rawVal = cleanNumber(item[props.valueField])
+					const bw = (Math.abs(rawVal) * p / valueRange.value) * plotWidth.value
+					const bx = rawVal >= 0 ? xZero : xZero - bw
 					const by = catY + (catHeight - barHeight) / 2
 					const color = props.colors[0] || '#6366f1'
 					c.fillStyle = isHovered ? color : color + 'dd'
@@ -266,13 +307,13 @@ const draw = () => {
 					const item = catItems.find(r => String(r[props.groupField] ?? 'default') === group)
 					if (!item) return
 					const isHovered = hoveredIndex.value === bars.length
-					const val = cleanNumber(item[props.valueField]) * p
-					const bw = (val / maxValue.value) * plotWidth.value
+					const rawVal = cleanNumber(item[props.valueField])
+					const bw = (Math.abs(rawVal) * p / valueRange.value) * plotWidth.value
+					const bx = rawVal >= 0 ? xZero : xZero - bw
 					const gCountTotal = groups.value.length
 					const totalBarsH = gCountTotal * barHeight + (gCountTotal - 1) * 2
 					const startY = catY + (catHeight - totalBarsH) / 2
 					const by = startY + gIdx * (barHeight + 2)
-					const bx = plotLeft
 					const color = props.colors[gIdx % props.colors.length]
 					c.fillStyle = isHovered ? color : color + 'dd'
 					c.fillRect(bx, by, bw, barHeight)
@@ -302,6 +343,8 @@ const draw = () => {
 		}
 
 		// Grid & Y labels
+		const yZero = plotTop + plotHeight.value - ((0 - minValue.value) / valueRange.value) * plotHeight.value
+
 		c.save()
 		c.strokeStyle = 'rgba(100,100,120,0.1)'
 		c.lineWidth = 1
@@ -309,10 +352,15 @@ const draw = () => {
 		c.font = '11px system-ui, sans-serif'
 		c.textAlign = 'right'
 		for (let i = 0; i <= 5; i++) {
-			const val = (maxValue.value / 5) * i
-			const y = plotTop + plotHeight.value - (val / maxValue.value) * plotHeight.value
+			const val = minValue.value + (valueRange.value / 5) * i
+			const y = plotTop + plotHeight.value - ((val - minValue.value) / valueRange.value) * plotHeight.value
 			c.beginPath(); c.moveTo(plotLeft, y); c.lineTo(plotLeft + plotWidth.value, y); c.stroke()
 			c.fillText(val.toFixed(0), plotLeft - 8, y + 4)
+		}
+
+		if (minValue.value < 0) {
+			c.strokeStyle = 'rgba(150,150,170,0.4)'
+			c.beginPath(); c.moveTo(plotLeft, yZero); c.lineTo(plotLeft + plotWidth.value, yZero); c.stroke()
 		}
 		
 		// Vertical grid
@@ -340,14 +388,22 @@ const draw = () => {
 			const catX = plotLeft + catIdx * catWidth
 
 			if (props.mode === 'stacked') {
-				let yOffset = 0
+				let yOffsetPos = 0
+				let yOffsetNeg = 0
 				groups.value.forEach((group, gIdx) => {
 					const item = catItems.find(r => String(r[props.groupField] ?? 'default') === group)
 					if (!item) return
-					const val = cleanNumber(item[props.valueField]) * p
-					const bh = (val / maxValue.value) * plotHeight.value
+					const rawVal = cleanNumber(item[props.valueField])
+					const bh = (Math.abs(rawVal) * p / valueRange.value) * plotHeight.value
 					const bx = catX + (catWidth - barWidth) / 2
-					const by = plotTop + plotHeight.value - (yOffset + val) / maxValue.value * plotHeight.value
+					let by = yZero
+					if (rawVal >= 0) {
+						yOffsetPos += rawVal
+						by = yZero - (yOffsetPos * p / valueRange.value) * plotHeight.value
+					} else {
+						by = yZero + (yOffsetNeg * p / valueRange.value) * plotHeight.value
+						yOffsetNeg += Math.abs(rawVal)
+					}
 					const isHovered = hoveredIndex.value === bars.length
 					const color = props.colors[gIdx % props.colors.length]
 					c.fillStyle = isHovered ? color : color + 'dd'
@@ -358,16 +414,15 @@ const draw = () => {
 					c.strokeRect(bx, by, barWidth, bh)
 					
 					bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat} (${group}): ${item[props.valueField]}` })
-					yOffset += cleanNumber(item[props.valueField])
 				})
 			} else if (props.mode === 'simple') {
 				const item = catItems[0]
 				if (item) {
 					const isHovered = hoveredIndex.value === bars.length
-					const val = cleanNumber(item[props.valueField]) * p
-					const bh = (val / maxValue.value) * plotHeight.value
+					const rawVal = cleanNumber(item[props.valueField])
+					const bh = (Math.abs(rawVal) * p / valueRange.value) * plotHeight.value
 					const bx = catX + (catWidth - barWidth) / 2
-					const by = plotTop + plotHeight.value - bh
+					const by = rawVal >= 0 ? yZero - bh : yZero
 					const color = props.colors[0] || '#6366f1'
 					c.fillStyle = isHovered ? color : color + 'dd'
 					c.fillRect(bx, by, barWidth, bh)
@@ -379,14 +434,14 @@ const draw = () => {
 					const item = catItems.find(r => String(r[props.groupField] ?? 'default') === group)
 					if (!item) return
 					const isHovered = hoveredIndex.value === bars.length
-					const val = cleanNumber(item[props.valueField]) * p
-					const bh = (val / maxValue.value) * plotHeight.value
+					const rawVal = cleanNumber(item[props.valueField])
+					const bh = (Math.abs(rawVal) * p / valueRange.value) * plotHeight.value
 					
 					const gCountTotal = groups.value.length
 					const totalBarsW = gCountTotal * barWidth + (gCountTotal - 1) * 2
 					const startX = catX + (catWidth - totalBarsW) / 2
 					const bx = startX + gIdx * (barWidth + 2)
-					const by = plotTop + plotHeight.value - bh
+					const by = rawVal >= 0 ? yZero - bh : yZero
 					
 					const color = props.colors[gIdx % props.colors.length]
 					c.fillStyle = isHovered ? color : color + 'dd'
@@ -463,7 +518,7 @@ watch(items, () => {
 	else draw()
 })
 watch(scale, v => emit('zoom-change', v))
-watch(panOffset, v => emit('pan-change', v), { deep: true })
+watch(() => [panOffset.value.x, panOffset.value.y], ([x, y]) => emit('pan-change', { x, y }))
 
 onMounted(async () => {
 	await nextTick()

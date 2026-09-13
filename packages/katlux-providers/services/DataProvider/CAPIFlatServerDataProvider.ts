@@ -1,4 +1,4 @@
-import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheStrategy } from '../types'
+import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheStrategy, TDataRow } from '../types'
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
@@ -9,6 +9,8 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = true // Default true for server
+	/** Incremented on every new request; stale onDataReceived callbacks are discarded. */
+	private _requestGeneration: number = 0
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
@@ -16,7 +18,10 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
 
-		this.requestProvider.onDataReceived((data: any) => {
+		this.requestProvider.onDataReceived((data: any, generation?: number) => {
+			// Discard stale responses: if a newer request was fired since this one
+			// started, its generation will be higher. Drop this result silently.
+			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
 				this.pageData = data.rows || data;
 				if (data.rowCount !== undefined) {
@@ -53,8 +58,9 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				sortList: IDataSort[],
 				options?: { disableCache?: boolean }
 			): Promise<IDataResult<TRow>> => {
-				// Register request - execution happens automatically
-				// Always await the promise - loadPageData will decide whether to await the fetcher
+				// Increment generation so any in-flight response from a previous
+				// request will be discarded by the onDataReceived callback.
+				const generation = ++this._requestGeneration
 				const queryParams: any = {
 					pageNumber: currentPage,
 					pageSize: pageSize,
@@ -65,12 +71,16 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				if (sortList && sortList.length > 0) {
 					queryParams.sortList = sortList
 				}
-				return await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
+				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: queryParams,
 					deduplicate: this.deduplicate,
 					context: this.context,
 					disableCache: options?.disableCache
 				})
+				// If a newer request overtook us, return empty so the provider
+				// ignores this stale result (onDataReceived will also discard it).
+				if (generation !== this._requestGeneration) return result
+				return result
 			}
 		)
 	}

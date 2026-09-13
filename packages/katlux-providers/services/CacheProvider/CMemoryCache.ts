@@ -21,7 +21,8 @@ export class CMemoryCache extends ACacheProvider {
 
 	private constructor() {
 		super()
-		if (import.meta.client && CMemoryCache.storage.size === 0) {
+		const isClient = (typeof window !== 'undefined') || (typeof import.meta !== 'undefined' && !!(import.meta as any).client)
+		if (isClient && CMemoryCache.storage.size === 0) {
 			this._hydrateFromPayload()
 		}
 	}
@@ -81,6 +82,10 @@ export class CMemoryCache extends ACacheProvider {
 		return null
 	}
 
+	private isServer(context?: any): boolean {
+		return (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && !!(import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node
+	}
+
 	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
@@ -89,7 +94,7 @@ export class CMemoryCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server && context) {
+		if (this.isServer(context) && context) {
 			try {
 				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
@@ -107,7 +112,7 @@ export class CMemoryCache extends ACacheProvider {
 		const prefixedKey = 'cache:' + key
 		CMemoryCache.storage.delete(prefixedKey)
 
-		if (import.meta.server && context) {
+		if (this.isServer(context) && context) {
 			try {
 				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload && payload[prefixedKey]) {
@@ -132,7 +137,7 @@ export class CMemoryCache extends ACacheProvider {
 			CMemoryCache.storage.delete(key)
 		}
 
-		if (import.meta.server && context) {
+		if (this.isServer(context) && context) {
 			try {
 				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {

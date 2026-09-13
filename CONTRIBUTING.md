@@ -199,7 +199,9 @@ docs(reference): update KCompositeInput props table
 
 Packages are published to npm using the automation scripts:
 
-- `publish-alpha.mjs`: Publishes alpha releases
-- `publish-beta.mjs`: Publishes beta releases
+- `publish-alpha.mjs`: Publishes alpha releases (`npm run publish-alpha`)
+- `publish-beta.mjs`: Publishes beta releases (`npm run publish-beta`)
+- `publish-latest.mjs`: Publishes stable releases tagged as latest (`npm run publish-latest`)
+- `promote-latest.mjs`: Promotes current package versions to the npm `latest` dist-tag (`npm run promote-latest`)
 
 For local testing of publishing workflows, copy `.npmrc.example` to `.npmrc` and insert your personal access token. **Never commit `.npmrc` to git** (it is ignored by `.gitignore`).

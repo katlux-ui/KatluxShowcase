@@ -13,6 +13,7 @@ const props = withDefaults(defineProps<Props>(), {})
 const {
 	dp,
 	totalPages,
+	currentPage,
 	getPageHref,
 	visiblePages,
 	showPrevButton,
@@ -30,6 +31,7 @@ const presetComponent = usePresetComponent('KPagination', KPaginationDefault)
 
 const templateProps = computed(() => ({
 	dp,
+	currentPage: currentPage.value,
 	totalPages: totalPages.value,
 	getPageHref,
 	visiblePages: visiblePages.value,

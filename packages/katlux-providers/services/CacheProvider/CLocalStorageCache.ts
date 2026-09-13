@@ -17,7 +17,7 @@ export class CLocalStorageCache extends ACacheProvider {
 
 	private constructor() {
 		super()
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			this._hydrateFromPayload()
 		}
 	}
@@ -46,7 +46,7 @@ export class CLocalStorageCache extends ACacheProvider {
 	}
 
 	async getKeyList(context?: any): Promise<Array<string>> {
-		if (!import.meta.client) return []
+		if (!(typeof window !== 'undefined')) return []
 		const prefix = 'cache:'
 		return Object.keys(localStorage)
 			.filter(key => key.startsWith(prefix))
@@ -56,7 +56,7 @@ export class CLocalStorageCache extends ACacheProvider {
 	async get<T>(key: string, context?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			try {
 				// 1. Check LocalStorage
 				const stored = localStorage.getItem(prefixedKey)
@@ -80,7 +80,7 @@ export class CLocalStorageCache extends ACacheProvider {
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
-					if (import.meta.client) {
+					if ((typeof window !== 'undefined')) {
 						localStorage.setItem(prefixedKey, JSON.stringify(entry))
 					}
 					return entry.data
@@ -101,19 +101,11 @@ export class CLocalStorageCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server && context) {
-			// Write to Payload for hydration
-			try {
-				const payload = context.payload?.data || context.ssrContext?.payload?.data
-				if (payload) {
-					payload[prefixedKey] = entry
-				}
-			} catch (e) {
-				console.warn('[Katlux Cache] LocalStorage error writing to SSR payload for key: ' + key, e)
-			}
-		}
+		// LocalStorage is client-only. We do not write to the SSR payload here because
+		// cache entries (even with hashed keys) must not be embedded into HTML.
+		// Hydration on client will re-fetch as needed.
 
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			try {
 				localStorage.setItem(prefixedKey, JSON.stringify(entry))
 			} catch (e) {
@@ -124,10 +116,10 @@ export class CLocalStorageCache extends ACacheProvider {
 
 	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			localStorage.removeItem(prefixedKey)
 		}
-		if (import.meta.server && context) {
+		if ((typeof window === 'undefined') && context) {
 			try {
 				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload && payload[prefixedKey]) {
@@ -141,7 +133,7 @@ export class CLocalStorageCache extends ACacheProvider {
 
 	async removeByPrefix(prefix: string, context?: any): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			const keysToDelete: string[] = []
 			for (let i = 0; i < localStorage.length; i++) {
 				const key = localStorage.key(i)
@@ -153,7 +145,7 @@ export class CLocalStorageCache extends ACacheProvider {
 				localStorage.removeItem(key)
 			}
 		}
-		if (import.meta.server && context) {
+		if ((typeof window === 'undefined') && context) {
 			try {
 				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
@@ -170,7 +162,7 @@ export class CLocalStorageCache extends ACacheProvider {
 	}
 
 	async getRemainingTime(key: string, context?: any): Promise<number | null> {
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			const prefixedKey = 'cache:' + key
 			const entryStr = localStorage.getItem(prefixedKey)
 			if (!entryStr) return null
@@ -187,7 +179,7 @@ export class CLocalStorageCache extends ACacheProvider {
 	}
 
 	async cleanupExpired(): Promise<void> {
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			try {
 				const prefix = 'cache:'
 				const now = Date.now()

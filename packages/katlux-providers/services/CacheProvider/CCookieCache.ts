@@ -131,14 +131,15 @@ export class CCookieCache extends ACacheProvider {
 		}
 
 		const serialized = JSON.stringify(entry)
-		// Browser limit is 4096 bytes per cookie including name and attributes
-		if (cookieKey.length + serialized.length > 4000) {
-			console.warn(`[CCookieCache] Payload for key "${key}" exceeds cookie size limit. Skipping cookie write.`)
+		const cookieValue = encodeURIComponent(serialized)
+
+		// Browser limit is 4096 bytes per cookie including name, value, and attributes
+		if (cookieKey.length + cookieValue.length > 4000) {
+			console.warn(`[CCookieCache] Payload for key "${key}" exceeds cookie size limit (${cookieKey.length + cookieValue.length} bytes encoded). Skipping cookie write.`)
 			return
 		}
 
 		const maxAge = Math.floor(lifetime / 1000)
-		const cookieValue = encodeURIComponent(serialized)
 
 		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {

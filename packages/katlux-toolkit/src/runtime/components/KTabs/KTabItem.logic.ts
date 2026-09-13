@@ -1,4 +1,4 @@
-import { inject, ref, computed } from 'vue'
+import { inject, ref, computed, watch, onUnmounted } from 'vue'
 
 export interface KTabItemProps {
 	title: string
@@ -17,6 +17,8 @@ export const KTabItemDefaultProps = {
 
 export function useKTabItemLogic(props: KTabItemProps) {
 	const register = inject<(item: any) => number>('tabRegister')
+	const unregister = inject<(item: any) => void>('tabUnregister')
+	const getIndex = inject<(item: any) => number>('tabGetIndex')
 	const toggle = inject<(index: number) => void>('tabToggle')
 	const isOpenFn = inject<(index: number) => boolean>('tabIsOpen')
 	const index = ref<number>(-1)
@@ -30,14 +32,29 @@ export function useKTabItemLogic(props: KTabItemProps) {
 		}
 	}
 
+	watch(() => props.isOpen, (newVal) => {
+		const currentIndex = getIndex ? getIndex(props) : index.value
+		if (newVal && toggle && currentIndex !== -1) {
+			toggle(currentIndex)
+		}
+	})
+
+	onUnmounted(() => {
+		if (unregister) {
+			unregister(props)
+		}
+	})
+
 	const isOpen = computed(() => {
-		if (index.value === -1 || !isOpenFn) return !!props.isOpen
-		return isOpenFn(index.value)
+		const currentIndex = getIndex ? getIndex(props) : index.value
+		if (currentIndex === -1 || !isOpenFn) return !!props.isOpen
+		return isOpenFn(currentIndex)
 	})
 
 	function toggleTab() {
-		if (toggle && index.value !== -1) {
-			toggle(index.value)
+		const currentIndex = getIndex ? getIndex(props) : index.value
+		if (toggle && currentIndex !== -1) {
+			toggle(currentIndex)
 		}
 	}
 

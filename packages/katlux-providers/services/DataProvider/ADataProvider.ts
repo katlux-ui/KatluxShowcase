@@ -61,10 +61,20 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return this._selectedRows
 	}
 	set selectedRows(val: TRow[]) {
-		this._selectedRows = val
+		this._selectedRows = Array.isArray(val) ? val : []
+		this.notify()
 	}
 
-	selectAll: boolean = false
+	protected _selectAll: boolean = false
+	get selectAll(): boolean {
+		return this._selectAll
+	}
+	set selectAll(val: boolean) {
+		if (this._selectAll !== val) {
+			this._selectAll = val
+			this.notify()
+		}
+	}
 
 	protected _currentPage: number = 1
 	protected _pageSize: number = 10
@@ -166,8 +176,38 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.loadPageData = this.loadPageData.bind(this)
 		this.refresh = this.refresh.bind(this)
 		this.subscribe = this.subscribe.bind(this)
-		this.notify = this.notify.bind(this)
+		this.batchUpdates = this.batchUpdates.bind(this)
 		this.getState = this.getState.bind(this)
+	}
+
+	private _batchDepth: number = 0
+	private _pendingNotify: boolean = false
+	private _isNotifying: boolean = false
+
+	/**
+	 * Batches multiple state updates so notify() fires exactly once upon completion.
+	 */
+	batchUpdates<R>(fn: () => R): R {
+		this._batchDepth++
+		try {
+			const res = fn()
+			if (res instanceof Promise) {
+				return (res as Promise<any>).finally(() => {
+					this._batchDepth--
+					if (this._batchDepth === 0 && this._pendingNotify) {
+						this._pendingNotify = false
+						this.notify()
+					}
+				}) as unknown as R
+			}
+			return res
+		} finally {
+			this._batchDepth--
+			if (this._batchDepth === 0 && this._pendingNotify) {
+				this._pendingNotify = false
+				this.notify()
+			}
+		}
 	}
 
 	subscribe(listener: TDataProviderListener<this>): TUnsubscribe {
@@ -176,13 +216,32 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 
 	notify(): void {
-		this._listeners.forEach((listener) => {
-			try {
-				listener(this)
-			} catch (e) {
-				console.error('[Katlux Providers] Listener error:', e)
+		if (this._batchDepth > 0) {
+			this._pendingNotify = true
+			return
+		}
+
+		if (this._isNotifying) {
+			this._pendingNotify = true
+			return
+		}
+
+		this._isNotifying = true
+		try {
+			this._listeners.forEach((listener) => {
+				try {
+					listener(this)
+				} catch (e) {
+					console.error('[Katlux Providers] Listener error:', e)
+				}
+			})
+		} finally {
+			this._isNotifying = false
+			if (this._pendingNotify && this._batchDepth === 0) {
+				this._pendingNotify = false
+				this.notify()
 			}
-		})
+		}
 	}
 
 	getState() {
@@ -218,6 +277,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	setCurrentPage(currentPage: number) {
 		this._currentPage = currentPage
+		this._selectAll = false
 		this.loadPageData()
 
 		// URL-based pagination: update URL when page changes (client-side only)

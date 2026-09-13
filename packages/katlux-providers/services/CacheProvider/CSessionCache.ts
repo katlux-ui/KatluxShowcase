@@ -29,13 +29,29 @@ export class CSessionCache extends ACacheProvider {
 	private static cleanupTimer: any = null
 	private static initCleanupTimer(): void {
 		if (CSessionCache.cleanupTimer) return
-		// Never run setInterval on server during SSR
-		if (typeof window !== 'undefined' && typeof setInterval !== 'undefined') {
+		const isClient = typeof window !== 'undefined'
+		const isServer = typeof window === 'undefined'
+
+		if (isClient && typeof setInterval !== 'undefined') {
+			// Browser — 5 min interval, tied to window lifecycle
 			CSessionCache.cleanupTimer = setInterval(() => {
 				CSessionCache.getInstance().cleanupExpired().catch((err) => {
 					console.warn('[Katlux Cache] CSessionCache background cleanup error', err)
 				})
 			}, 5 * 60 * 1000)
+			if (CSessionCache.cleanupTimer?.unref) {
+				CSessionCache.cleanupTimer.unref()
+			}
+		} else if (isServer && typeof setInterval !== 'undefined') {
+			// Node.js server — 10 min interval, detached from event loop.
+			// Without this, expired entries accumulate indefinitely in a
+			// long-running production process (SSR server).
+			CSessionCache.cleanupTimer = setInterval(() => {
+				CSessionCache.getInstance().cleanupExpired().catch((err) => {
+					console.warn('[Katlux Cache] CSessionCache server cleanup error', err)
+				})
+			}, 10 * 60 * 1000)
+			// .unref() lets Node.js exit cleanly without waiting for this timer
 			if (CSessionCache.cleanupTimer?.unref) {
 				CSessionCache.cleanupTimer.unref()
 			}
@@ -57,9 +73,20 @@ export class CSessionCache extends ACacheProvider {
 	 * Generate a UUID v4 sessionId
 	 */
 	private generateSessionId(): string {
+		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+			return crypto.randomUUID()
+		}
+		if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+			const bytes = new Uint8Array(16)
+			crypto.getRandomValues(bytes)
+			bytes[6] = (bytes[6] & 0x0f) | 0x40
+			bytes[8] = (bytes[8] & 0x3f) | 0x80
+			const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+			return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+		}
 		return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-			const r = Math.random() * 16 | 0
-			const v = c === 'x' ? r : (r & 0x3 | 0x8)
+			const r = (Math.random() * 16) | 0
+			const v = c === 'x' ? r : ((r & 0x3) | 0x8)
 			return v.toString(16)
 		})
 	}
@@ -69,7 +96,13 @@ export class CSessionCache extends ACacheProvider {
 	 */
 	private async getSessionId(context?: any): Promise<string> {
 		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
+		const isServer = typeof window === 'undefined' || !!event || !!context?.ssrContext
+
+		// Guard: server path with no event context cannot isolate per-request.
+		// Return a sentinel so callers know to skip any write operations.
+		if (isServer && !event) {
+			return '__no_session__'
+		}
 
 		// 1. If context already has sessionId (from middleware or previous call in this event)
 		const contextSessionId = event?.context?.sessionId
@@ -82,19 +115,21 @@ export class CSessionCache extends ACacheProvider {
 			return this.sessionId
 		}
 
-		if (!this.sessionIdCache) {
-			const fallbackId = this.generateSessionId()
-			if (isServer && event) {
-				if (!event.context) event.context = {}
-				event.context.sessionId = fallbackId
-			} else if (!isServer) {
-				this.sessionId = fallbackId
-			}
-			return fallbackId
+		// 3. Try to get existing sessionId from _session_id cookie directly
+		let existingId: string | null = null
+		if (isServer && event) {
+			const req = event.node?.req || event.req
+			const cookieHeader = req?.headers?.cookie || ''
+			const match = cookieHeader.match(/(?:^|; )_session_id=([^;]*)/)
+			if (match) existingId = decodeURIComponent(match[1])
+		} else if (!isServer && typeof document !== 'undefined') {
+			const match = document.cookie.match(/(?:^|; )_session_id=([^;]*)/)
+			if (match) existingId = decodeURIComponent(match[1])
 		}
 
-		// 3. Try to get existing sessionId from cookie
-		const existingId = await this.sessionIdCache.get<string>(this.SESSION_ID_KEY, context)
+		if (!existingId && this.sessionIdCache) {
+			existingId = await this.sessionIdCache.get<string>(this.SESSION_ID_KEY, context)
+		}
 
 		if (existingId) {
 			if (isServer) {
@@ -117,6 +152,9 @@ export class CSessionCache extends ACacheProvider {
 			}
 		} else {
 			this.sessionId = newId
+			if (typeof document !== 'undefined') {
+				document.cookie = `_session_id=${encodeURIComponent(newId)}; path=/; max-age=31536000; SameSite=Lax`
+			}
 		}
 
 		// Store in cookie (1 year lifetime)
@@ -130,7 +168,7 @@ export class CSessionCache extends ACacheProvider {
 	async getKeyList(context?: any): Promise<Array<string>> {
 		const prefix = 'cache:'
 		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
+		const isServer = (typeof window === 'undefined') || !!event || !!context?.ssrContext
 
 		// Server: Use session storage (Map)
 		if (isServer) {
@@ -146,7 +184,7 @@ export class CSessionCache extends ACacheProvider {
 		}
 
 		// Client: Use browser sessionStorage
-		if (import.meta.client && typeof sessionStorage !== 'undefined') {
+		if ((typeof window !== 'undefined') && typeof sessionStorage !== 'undefined') {
 			return Object.keys(sessionStorage)
 				.filter(key => key.startsWith(prefix))
 				.map(key => key.substring(prefix.length))
@@ -158,7 +196,7 @@ export class CSessionCache extends ACacheProvider {
 	async get<T>(key: string, context?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
+		const isServer = (typeof window === 'undefined') || !!event || !!context?.ssrContext
 
 		// Server: Retrieve from session storage (Map)
 		if (isServer) {
@@ -184,7 +222,7 @@ export class CSessionCache extends ACacheProvider {
 		}
 
 		// Client: Use browser sessionStorage
-		if (import.meta.client && typeof sessionStorage !== 'undefined') {
+		if ((typeof window !== 'undefined') && typeof sessionStorage !== 'undefined') {
 			try {
 				const stored = sessionStorage.getItem(prefixedKey)
 				if (stored) {
@@ -228,28 +266,28 @@ export class CSessionCache extends ACacheProvider {
 			lifetime
 		}
 		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
+		const isServer = (typeof window === 'undefined') || !!event || !!context?.ssrContext
 
 		// Server: Store in session storage (Map) AND Payload for hydration
 		if (isServer) {
 			try {
 				const sessionId = await this.getSessionId(context)
 
-				// 1. Session Storage
+				// Skip writes when there's no stable session to associate with.
+				// Orphaned entries (one per write, never evicted) would leak memory.
+				if (sessionId === '__no_session__') return
+
+				// 1. Session Storage (server-side Map — isolated per sessionId)
 				let sessionData = CSessionCache.storage.get(sessionId)
 				if (!sessionData) {
 					sessionData = new Map<string, ICacheEntry<any>>()
 					CSessionCache.storage.set(sessionId, sessionData)
 				}
 				sessionData.set(prefixedKey, entry)
-
-				// 2. SSR Payload (for hydration into client's sessionStorage)
-				if (context) {
-					const payload = context.payload?.data || context.ssrContext?.payload?.data
-					if (payload) {
-						payload[prefixedKey] = entry
-					}
-				}
+				// NOTE: Intentionally NOT writing to context.payload here.
+				// Session cache is server-side only — embedding entries into the SSR
+				// payload would serialise auth-derived cache keys into the HTML,
+				// making httpOnly cookie values JS-readable after client hydration.
 			} catch (e) {
 				console.warn('[Katlux Cache] CSessionCache server session storage error for key: ' + key, e)
 			}
@@ -257,7 +295,7 @@ export class CSessionCache extends ACacheProvider {
 		}
 
 		// Client: Store in browser sessionStorage
-		if (import.meta.client && typeof sessionStorage !== 'undefined') {
+		if ((typeof window !== 'undefined') && typeof sessionStorage !== 'undefined') {
 			try {
 				sessionStorage.setItem(prefixedKey, JSON.stringify(entry))
 			} catch (e) {
@@ -269,7 +307,7 @@ export class CSessionCache extends ACacheProvider {
 	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!event || !!context?.ssrContext
+		const isServer = (typeof window === 'undefined') || !!event || !!context?.ssrContext
 
 		if (isServer) {
 			try {
@@ -293,7 +331,7 @@ export class CSessionCache extends ACacheProvider {
 			return
 		}
 
-		if (import.meta.client && typeof sessionStorage !== 'undefined') {
+		if ((typeof window !== 'undefined') && typeof sessionStorage !== 'undefined') {
 			sessionStorage.removeItem(prefixedKey)
 		}
 	}
@@ -302,7 +340,7 @@ export class CSessionCache extends ACacheProvider {
 		const fullPrefix = 'cache:' + prefix
 
 		// Client: Iterate sessionStorage
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			const keysToDelete: string[] = []
 			for (let i = 0; i < sessionStorage.length; i++) {
 				const key = sessionStorage.key(i)
@@ -316,7 +354,7 @@ export class CSessionCache extends ACacheProvider {
 		}
 
 		// Server: Iterate session map
-		if (import.meta.server) {
+		if ((typeof window === 'undefined')) {
 			try {
 				const sessionId = await this.getSessionId(context)
 				const sessionData = CSessionCache.storage.get(sessionId)
@@ -353,7 +391,7 @@ export class CSessionCache extends ACacheProvider {
 	async getRemainingTime(key: string, context?: any): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
 
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			const entryStr = sessionStorage.getItem(prefixedKey)
 			if (!entryStr) return null
 			try {
@@ -365,7 +403,7 @@ export class CSessionCache extends ACacheProvider {
 			}
 		}
 
-		if (import.meta.server) {
+		if ((typeof window === 'undefined')) {
 			const sessionId = await this.getSessionId(context)
 			const sessionData = CSessionCache.storage.get(sessionId)
 			if (!sessionData) return null
@@ -382,7 +420,7 @@ export class CSessionCache extends ACacheProvider {
 		const prefix = 'cache:'
 		const now = Date.now()
 
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			const keysToDelete: string[] = []
 			for (let i = 0; i < sessionStorage.length; i++) {
 				const key = sessionStorage.key(i)
@@ -406,7 +444,7 @@ export class CSessionCache extends ACacheProvider {
 			}
 		}
 
-		if (import.meta.server || CSessionCache.storage.size > 0) {
+		if ((typeof window === 'undefined') || CSessionCache.storage.size > 0) {
 			const sessionsToDelete: string[] = []
 
 			// Iterate through all sessions

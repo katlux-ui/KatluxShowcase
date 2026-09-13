@@ -45,6 +45,7 @@
 										size="small" 
 										:type="rowAction.type || 'default'"
 										:iconOnly="rowAction.iconOnly || !!rowAction.icon"
+										:aria-label="rowAction.label"
 										@click="rowAction.action(row)"
 									)
 										template(#icon v-if="rowAction.icon")

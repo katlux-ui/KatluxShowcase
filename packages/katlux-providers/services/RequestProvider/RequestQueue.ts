@@ -4,6 +4,14 @@ import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { $fetch } from 'ofetch'
 
 function generateId(): string {
+	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+		return crypto.randomUUID()
+	}
+	if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+		const bytes = new Uint8Array(8)
+		crypto.getRandomValues(bytes)
+		return Date.now().toString(36) + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+	}
 	return Date.now().toString(36) + Math.random().toString(36).slice(2)
 }
 
@@ -117,6 +125,7 @@ export class RequestQueue {
 	// ── Internal ──────────────────────────────────────────────────────────────
 	private static adapter: IQueueStorageAdapter = QueueStorageFactory.getAdapter('IndexedDB' as EQueueStorage)
 	private static initialized = false
+	private static initPromise: Promise<void> | null = null
 
 	private static _onDeadLetter:    ((item: IDeadLetterItem, error: Error) => void) | null = null
 	private static _onFlushComplete: ((succeededTags: string[]) => void) | null = null
@@ -130,10 +139,30 @@ export class RequestQueue {
 	 */
 	static async init(): Promise<void> {
 		if (this.initialized) return
-		this.initialized = true
-		this.queue = await this.adapter.loadQueue()
-		this.deadLetterQueue = await this.adapter.loadDeadLetter()
-		this.notify()
+		if (this.initPromise) return this.initPromise
+
+		this.initPromise = (async () => {
+			try {
+				const loadedQueue = await this.adapter.loadQueue()
+				const loadedDeadLetter = await this.adapter.loadDeadLetter()
+
+				// Merge loaded items with any items that arrived in memory during the asynchronous load
+				const existingIds = new Set(this.queue.map(i => i.id))
+				const mergedQueue = [...loadedQueue.filter(i => !existingIds.has(i.id)), ...this.queue]
+
+				const existingDlIds = new Set(this.deadLetterQueue.map(i => i.id))
+				const mergedDl = [...loadedDeadLetter.filter(i => !existingDlIds.has(i.id)), ...this.deadLetterQueue]
+
+				this.queue = mergedQueue
+				this.deadLetterQueue = mergedDl
+				this.initialized = true
+				this.notify()
+			} finally {
+				this.initPromise = null
+			}
+		})()
+
+		return this.initPromise
 	}
 
 	/**
@@ -143,6 +172,7 @@ export class RequestQueue {
 	static setStorageBackend(backend: EQueueStorage): void {
 		this.adapter = QueueStorageFactory.getAdapter(backend)
 		this.initialized = false // force re-init from new backend
+		this.initPromise = null
 	}
 
 	// ── Hooks ─────────────────────────────────────────────────────────────────

@@ -94,5 +94,52 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 		expect(titles[0].text()).toBe('Item C')
 		expect(titles[1].text()).toBe('Item D')
 	})
+
+	it('renders empty state when provider dataset is empty', async () => {
+		const provider = new CFlatClientDataProvider()
+		provider.setData([])
+
+		const wrapper = mount(KProductList, {
+			props: {
+				dataProvider: provider,
+				emptyText: 'No products available'
+			},
+			global: {
+				stubs: {
+					KPagination: { template: '<div class="k-pagination-stub" />' },
+					KProductListItem: { template: '<div class="k-product-list-item-stub" />' },
+				}
+			}
+		})
+
+		await nextTick()
+
+		const emptyState = wrapper.find('.k-product-empty-state')
+		expect(emptyState.exists()).toBe(true)
+		expect(emptyState.text()).toContain('No products available')
+	})
+
+	it('renders loading skeleton when provider is loading', async () => {
+		const provider = new CFlatClientDataProvider()
+		provider.loading = true
+
+		const wrapper = mount(KProductList, {
+			props: {
+				dataProvider: provider,
+				gridColumns: 4
+			},
+			global: {
+				stubs: {
+					KPagination: { template: '<div class="k-pagination-stub" />' },
+					KProductListItem: { template: '<div class="k-product-list-item-stub" />' },
+				}
+			}
+		})
+
+		await nextTick()
+
+		const skeletons = wrapper.findAll('.k-product-skeleton-card')
+		expect(skeletons.length).toBe(4)
+	})
 })
 

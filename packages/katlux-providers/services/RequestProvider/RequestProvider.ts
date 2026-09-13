@@ -2,6 +2,7 @@ import { ECacheStrategy, type IRequestOptions } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 import { CApplicationCache } from '../CacheProvider/CApplicationCache'
+import { CMemoryCache } from '../CacheProvider/CMemoryCache'
 import { RequestQueue } from './RequestQueue'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { $fetch } from 'ofetch'
@@ -13,6 +14,16 @@ interface IQueuedRequest {
 	context?: any
 	resolve?: (value: unknown) => void
 	reject?: (error: Error) => void
+}
+
+/** djb2 hash — fast, zero-dependency, no crypto needed for cache-key identity */
+function fastHash(str: string): string {
+	let hash = 5381
+	for (let i = 0; i < str.length; i++) {
+		hash = ((hash << 5) + hash) ^ str.charCodeAt(i)
+		hash = hash >>> 0 // keep unsigned 32-bit
+	}
+	return hash.toString(36)
 }
 
 export class RequestProvider {
@@ -115,7 +126,6 @@ export class RequestProvider {
 
 	private getUniqueKey(url: string, options?: IRequestOptions): string {
 		const namespace = options?.cacheKey || this.cacheKey
-		if (options?.key) return namespace ? `${namespace}:${options.key}` : options.key
 		const { query, body, headers, method } = options || {}
 
 		// Stable stringification: treats undefined as null for consistency
@@ -124,7 +134,7 @@ export class RequestProvider {
 		// On server, include SSR event cookie/auth in key to isolate cache/dedup across users
 		let serverAuthIdentity = ''
 		const ctx = options?.context
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
+		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
 		if (isServer) {
 			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
 			if (event?.headers?.get) {
@@ -135,6 +145,12 @@ export class RequestProvider {
 			}
 		}
 
+		if (options?.key) {
+			const authSuffix = serverAuthIdentity ? `|${fastHash(serverAuthIdentity)}` : ''
+			const fullKey = `${options.key}${authSuffix}`
+			return namespace ? `${namespace}:${fullKey}` : fullKey
+		}
+
 		const parts = [
 			url,
 			stableStringify(query || {}),
@@ -142,7 +158,9 @@ export class RequestProvider {
 			stableStringify(headers || {}),
 		]
 		if (serverAuthIdentity) {
-			parts.push(serverAuthIdentity)
+			// Hash the auth identity so raw cookies/tokens are never embedded in
+			// cache keys, SSR payloads, or any serialised storage.
+			parts.push(fastHash(serverAuthIdentity))
 		}
 		parts.push(method || 'GET')
 
@@ -170,7 +188,7 @@ export class RequestProvider {
 
 		const inFlightMap = this.getInFlightMap(options)
 		const uniqueKey = this.getUniqueKey(url, options)
-		const shouldDeduplicate = options?.deduplicate ?? this.deduplicate
+		const shouldDeduplicate = (options?.deduplicate ?? this.deduplicate) && method === 'GET'
 
 		if (shouldDeduplicate && inFlightMap.has(uniqueKey)) {
 			const inflightPromise = inFlightMap.get(uniqueKey) as Promise<T>
@@ -229,6 +247,26 @@ export class RequestProvider {
 		})
 	}
 
+	private isSameOriginUrl(url: string, context?: any): boolean {
+		if (!url.startsWith('http://') && !url.startsWith('https://')) {
+			return true // relative URLs are always same-origin
+		}
+		try {
+			const targetUrl = new URL(url)
+			if (typeof window !== 'undefined' && typeof window.location !== 'undefined') {
+				return targetUrl.origin === window.location.origin
+			}
+			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+			const host = event?.node?.req?.headers?.host || event?.headers?.get?.('host')
+			if (host) {
+				return targetUrl.host === host
+			}
+		} catch {
+			return false
+		}
+		return false
+	}
+
 	async request<T>(url: string, options?: IRequestOptions): Promise<T> {
 		const { cacheStrategy, lifetime, query, body, headers, method } = options || {}
 		const uniqueKey = this.getUniqueKey(url, options)
@@ -237,8 +275,9 @@ export class RequestProvider {
 		const context = options?.context
 		let serverHeaders = {}
 
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!context?.event || !!context?.ssrContext || !!context?.node
-		if (context && isServer) {
+		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node
+		// Forward incoming visitor cookie ONLY if the target URL is same-origin / relative
+		if (context && isServer && this.isSameOriginUrl(url, context)) {
 			// Use h3's getRequestHeader — works on Node, Cloudflare Workers, Bun, Deno
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
@@ -277,11 +316,17 @@ export class RequestProvider {
 			provider?.constructor?.name === 'CApplicationCache' ||
 			cacheStrategy === ECacheStrategy.Application
 
-		// 1. Check Cache (Only for GET requests and if NOT disabled; skip shared CApplicationCache if request contains user cookie/auth)
-		const canReadFromCache = provider && isGetRequest && !options?.disableCache && !(isAppCache && hasCookieOrAuth)
+		const isServerMemoryCache = (typeof window === 'undefined') && (
+			provider instanceof CMemoryCache ||
+			provider?.constructor?.name === 'CMemoryCache' ||
+			cacheStrategy === ECacheStrategy.Memory
+		)
+
+		// 1. Check Cache (Only for GET requests and if NOT disabled; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth)
+		const canReadFromCache = provider && isGetRequest && !options?.disableCache && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
 		if (canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
-			if (cached) {
+			if (cached !== null && cached !== undefined) {
 				this.lastUrl = url;
 				this.lastOptions = options;
 				
@@ -308,15 +353,15 @@ export class RequestProvider {
 		const responseData = await fetchFn(url, fetchOptions)
 
 		let finalData = responseData
-		if (!finalData && canReadFromCache) {
+		if ((finalData === undefined || finalData === null) && canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
-			if (cached) {
+			if (cached !== null && cached !== undefined) {
 				finalData = cached
 			}
 		}
 
-		// 3. Save to Cache (Only for GET requests; skip shared CApplicationCache if request contains user cookie/auth)
-		const canWriteToCache = provider && cacheLifetime && finalData && isGetRequest && !(isAppCache && hasCookieOrAuth)
+		// 3. Save to Cache (Only for GET requests; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth)
+		const canWriteToCache = provider && cacheLifetime && (finalData !== undefined && finalData !== null) && isGetRequest && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
 		if (canWriteToCache) {
 			await provider.set(uniqueKey, finalData, cacheLifetime, context)
 		}
@@ -324,14 +369,18 @@ export class RequestProvider {
 		this.lastUrl = url;
 		this.lastOptions = options;
 
-		if (this.dataReceivedCallback && isGetRequest && finalData) {
+		if (this.dataReceivedCallback && isGetRequest && (finalData !== undefined && finalData !== null)) {
 			this.dataReceivedCallback(finalData);
 		}
 
 		const requestTags = options?.tags || this.tags
 		// Notify registry after a successful non-GET request
 		if (requestTags.length > 0 && requestMethod !== 'GET') {
-			RequestProviderRegistry.notifyMutation(requestTags)
+			try {
+				await RequestProviderRegistry.notifyMutation(requestTags)
+			} catch (err) {
+				console.warn('[RequestProvider] notifyMutation failed:', err)
+			}
 		}
 
 		return finalData

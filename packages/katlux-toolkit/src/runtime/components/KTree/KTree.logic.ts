@@ -61,10 +61,7 @@ import { useDataProvider } from '../../composables/useDataProvider'
 export function useKTreeLogic(props: KTreeProps) {
 	const { pageData, setFilter } = useDataProvider(props.dataProvider)
 
-	const visibleRows = computed(() => {
-		const raw = (props.dataProvider as any)?.pageData?.value ?? props.dataProvider?.pageData ?? pageData.value
-		return raw || []
-	})
+	const visibleRows = computed(() => pageData.value || [])
 
 	watch(() => props.searchtext, (newVal) => {
 		if (newVal) {

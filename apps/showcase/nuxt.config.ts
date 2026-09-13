@@ -21,6 +21,11 @@ export default defineNuxtConfig({
 		host: '0.0.0.0'
 	},
 	devtools: { enabled: true },
+	routeRules: {
+		...(process.env.NODE_ENV === 'production' ? {
+			'/api/debug/**': { status: 404 }
+		} : {})
+	},
 	modules: [
 		'@katlux/toolkit',
 		'@katlux/preset-modern',
@@ -78,8 +83,8 @@ export default defineNuxtConfig({
 				'**/tmp/**',
 				'**/.firebase/**'
 			],
-			usePolling: true,
-			interval: 1000
+			usePolling: Boolean(process.env.CHOKIDAR_USEPOLLING === 'true' || process.env.USE_POLLING === 'true'),
+			...(process.env.CHOKIDAR_USEPOLLING === 'true' || process.env.USE_POLLING === 'true' ? { interval: 1000 } : {})
 		}
 	},
 	runtimeConfig: {
@@ -101,8 +106,8 @@ export default defineNuxtConfig({
 				'**/tmp/**',
 				'**/.firebase/**'
 			],
-			usePolling: true,
-			interval: 1000
+			usePolling: Boolean(process.env.CHOKIDAR_USEPOLLING === 'true' || process.env.USE_POLLING === 'true'),
+			...(process.env.CHOKIDAR_USEPOLLING === 'true' || process.env.USE_POLLING === 'true' ? { interval: 1000 } : {})
 		}
 	}
 })

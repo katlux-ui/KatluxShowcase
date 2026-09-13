@@ -9,7 +9,7 @@
 		v-else
 		ref="listRef"
 		role="listbox"
-		:style="{ '--top-spacer': `${topSpacerHeight}px`, '--bottom-spacer': `${bottomSpacerHeight}px` }"
+		:style="{ '--top-spacer': `${topSpacerHeight}px`, '--bottom-spacer': `${bottomSpacerHeight}px`, '--k-combobox-item-height': `${itemH}px` }"
 		@scroll.passive="onScroll"
 	)
 		li.KCombobox__virtual-spacer.is-top(v-if="topSpacerHeight > 0" role="presentation")
@@ -18,7 +18,7 @@
 			:key="getItemKey(option, startIndex + index)"
 			:id="'k-combobox-opt-' + (startIndex + index)"
 			role="option"
-			:aria-selected="isSelected(option)"
+			:aria-selected="isSelected(option) ? 'true' : 'false'"
 			:class="{ 'is-highlighted': (startIndex + index) === highlightedIndex }"
 			@mouseenter="setHighlightedIndex && setHighlightedIndex(startIndex + index)"
 			@click.stop="selectItem(option)"
@@ -91,7 +91,7 @@ const startIndex = computed(() => {
 
 const visibleCount = computed(() => {
 	if (!props.virtualScroll) return totalCount.value
-	return Math.ceil(containerHeight.value / itemH.value) + 2 * buf.value
+	return Math.ceil(containerHeight.value / itemH.value) + 2 * buf.value + 1
 })
 
 const endIndex = computed(() => {
@@ -210,7 +210,7 @@ onBeforeUnmount(() => {
 
 		&-item {
 			cursor: pointer;
-			height: 40px;
+			height: var(--k-combobox-item-height, 40px);
 			padding: 10px;
 			box-sizing: border-box;
 

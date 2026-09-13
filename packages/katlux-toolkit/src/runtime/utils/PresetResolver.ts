@@ -1,4 +1,4 @@
-import { useRuntimeConfig, useAppConfig, useCookie, useNuxtApp } from '#app'
+import { useRuntimeConfig, useAppConfig, useCookie, useNuxtApp, useState } from '#app'
 import type { Component } from 'vue'
 
 export interface PresetMetadata {
@@ -82,10 +82,13 @@ export class PresetResolver {
 			hasCustomStyles: false,
 		}
 
-		const firstPreset = Array.isArray(this.activePreset) ? this.activePreset[0] : this.activePreset
-		if (firstPreset && firstPreset !== 'default') {
-			metadata.presetPath = `${this.presetsDir}/${firstPreset}/${componentName}.pug`
-			metadata.stylesPath = `${this.presetsDir}/${firstPreset}/${componentName}.scss`
+		const presetList = Array.isArray(this.activePreset) ? this.activePreset : [this.activePreset]
+		const candidatePresets = presetList.filter((p: string) => p && p !== 'default')
+
+		if (candidatePresets.length > 0) {
+			const targetPreset = candidatePresets[0]
+			metadata.presetPath = `${this.presetsDir}/${targetPreset}/${componentName}.pug`
+			metadata.stylesPath = `${this.presetsDir}/${targetPreset}/${componentName}.scss`
 			metadata.hasCustomPreset = true
 			metadata.hasCustomStyles = true
 		}
@@ -110,6 +113,13 @@ export class PresetResolver {
 		if (JSON.stringify(this.activePreset) !== JSON.stringify(presetName)) {
 			this.activePreset = presetName
 			this.clearCache()
+
+			try {
+				const activePresetState = useState<string | string[]>('katlux-active-preset-state')
+				activePresetState.value = presetName
+			} catch {
+				// Outside active Nuxt context
+			}
 
 			try {
 				const presetCookie = useCookie('katlux-active-preset')
