@@ -14,7 +14,7 @@ KTabs
 						h3 Label Slot
 						KCheckbox(v-model="checkbox2Checked")
 							template(#label)
-								span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+								span.custom-colored-label Custom Colored Label
 					div
 						h3 Disabled State
 						KCheckbox(disabled label="Checkbox disabled")
@@ -39,7 +39,7 @@ KTabs
 						// Using Label Slot
 						KCheckbox(v-model="checkbox2Checked")
 						  template(#label)
-						    span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+						    span.custom-colored-label Custom Colored Label
 
 						// Disabled State
 						KCheckbox(disabled label="Checkbox disabled")
@@ -117,4 +117,9 @@ validationStatesProvider.setData([
 ])
 </script>
 
-<style lang="sass"></style>
+<style lang="scss" scoped>
+.custom-colored-label {
+	color: var(--primary-500);
+	font-weight: bold;
+}
+</style>

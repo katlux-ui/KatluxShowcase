@@ -3,15 +3,15 @@ import type { TDataRow, IDataProviderOptions } from '../types'
 import { filterData } from '../utils/filterLogic'
 import { sortData } from '../utils/sortLogic'
 
-export class CFlatClientDataProvider extends ADataProvider {
-	allData: TDataRow[] = []
-	filteredData: TDataRow[] = []
+export class CFlatClientDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
+	allData: TRow[] = []
+	filteredData: TRow[] = []
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
 	}
 
-	setData(data: TDataRow[]) {
+	setData(data: TRow[]) {
 		this.allData = Array.isArray(data) ? data : []
 		this.loadPageData()
 	}

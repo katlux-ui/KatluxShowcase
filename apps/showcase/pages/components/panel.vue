@@ -12,7 +12,7 @@ KTabs
 					KPanel
 						template(#header) Panel with Header Slot
 						| This panel uses the #header slot for customized header content.
-						KButton(type="primary" size="small" style="margin-left: 10px;") Header Action
+						KButton.ml-10(type="primary" size="small") Header Action
 					KPanel(title="Flex Content Panel" flexContent)
 						| This panel uses "flexContent" so its body behaves like a flex container.
 						| The elements inside will flow according to your styles.
@@ -21,7 +21,7 @@ KTabs
 						| Panels also support a dedicated footer area.
 						template(#footer)
 							KButton(type="default" size="small") Cancel
-							KButton(type="primary" size="small" style="margin-left: auto;") Save Changes
+							KButton.ml-auto(type="primary" size="small") Save Changes
 			template(#code)
 				CodeBlock
 					pre(v-pre).
@@ -33,7 +33,7 @@ KTabs
 						KPanel
 						  template(#header)
 						    | Advanced Options
-						    KButton(type="primary" size="small" style="margin-left: 10px;") View Log
+						    KButton.ml-10(type="primary" size="small") View Log
 						  | Panel content here
 
 						// Using Footer Slot
@@ -41,7 +41,7 @@ KTabs
 						  | Main content of the panel
 						  template(#footer)
 						    KButton(type="default" size="small") Cancel
-						    KButton(type="primary" size="small" style="margin-left: auto;") Save
+						    KButton.ml-auto(type="primary" size="small") Save
 
 		ShowcaseViewer(title="Semantic Variants")
 			template(#showcase)
@@ -67,11 +67,11 @@ KTabs
 						KPanel(type="danger")
 						  template(#header)
 						    | System Error
-						    KButton(type="danger" size="small" style="margin-left: auto;") Report issue
+						    KButton.ml-auto(type="danger" size="small") Report issue
 						  | The database connection has been lost.
 						  template(#footer)
 						    KButton(type="default" size="small") Ignore
-						    KButton(type="danger" size="small" style="margin-left: 10px;") Reconnect
+						    KButton.ml-10(type="danger" size="small") Reconnect
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -127,4 +127,11 @@ KTabs
 
 <script lang="ts" setup></script>
 
-<style lang="sass"></style>
+<style lang="scss" scoped>
+.ml-10 {
+	margin-left: 10px;
+}
+.ml-auto {
+	margin-left: auto;
+}
+</style>

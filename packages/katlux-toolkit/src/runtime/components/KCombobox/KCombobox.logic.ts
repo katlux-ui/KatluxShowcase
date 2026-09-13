@@ -138,8 +138,10 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
+	const highlightedIndex = ref<number>(-1)
 	const searchtext = ref('')
 	const loadedOptions = ref<ComboboxItem[]>([])
+	const filteredOptions = computed(() => loadedOptions.value)
 	const lastAppendedPage = ref(1)
 	const hasMorePages = ref(true)
 
@@ -276,7 +278,124 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	function closeDropdown() {
 		isOptionsOpen.value = false
 		searchtext.value = ''
+		highlightedIndex.value = -1
 	}
+
+	function setHighlightedIndex(index: number) {
+		highlightedIndex.value = index
+	}
+
+	function onKeyDown(e: KeyboardEvent) {
+		if (props.disabled) return
+
+		const total = filteredOptions.value.length
+
+		switch (e.key) {
+			case 'ArrowDown': {
+				e.preventDefault()
+				if (!isOptionsOpen.value) {
+					isOptionsOpen.value = true
+					const selectedIdx = filteredOptions.value.findIndex(opt => isSelected(opt))
+					highlightedIndex.value = selectedIdx >= 0 ? selectedIdx : 0
+				} else if (total > 0) {
+					highlightedIndex.value = highlightedIndex.value < total - 1 ? highlightedIndex.value + 1 : 0
+				}
+				break
+			}
+			case 'ArrowUp': {
+				e.preventDefault()
+				if (!isOptionsOpen.value) {
+					isOptionsOpen.value = true
+					highlightedIndex.value = total > 0 ? total - 1 : 0
+				} else if (total > 0) {
+					highlightedIndex.value = highlightedIndex.value > 0 ? highlightedIndex.value - 1 : total - 1
+				}
+				break
+			}
+			case 'Home': {
+				if (isOptionsOpen.value && total > 0) {
+					e.preventDefault()
+					highlightedIndex.value = 0
+				}
+				break
+			}
+			case 'End': {
+				if (isOptionsOpen.value && total > 0) {
+					e.preventDefault()
+					highlightedIndex.value = total - 1
+				}
+				break
+			}
+			case 'Enter': {
+				if (isOptionsOpen.value) {
+					e.preventDefault()
+					if (highlightedIndex.value >= 0 && highlightedIndex.value < total) {
+						selectItem(filteredOptions.value[highlightedIndex.value])
+					}
+				} else {
+					e.preventDefault()
+					isOptionsOpen.value = true
+				}
+				break
+			}
+			case 'Escape': {
+				if (isOptionsOpen.value) {
+					e.preventDefault()
+					closeDropdown()
+				}
+				break
+			}
+			case 'Tab': {
+				if (isOptionsOpen.value) {
+					closeDropdown()
+				}
+				break
+			}
+			default: {
+				if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+					const target = e.target as HTMLElement
+					if (props.searchbox) {
+						if (!isOptionsOpen.value) {
+							isOptionsOpen.value = true
+						}
+						if (target && target.tagName !== 'INPUT') {
+							e.preventDefault()
+							searchtext.value = e.key
+						}
+					} else {
+						const char = e.key.toLowerCase()
+						const matchIdx = filteredOptions.value.findIndex(opt => {
+							const label = String(opt[props.labelField] || '').toLowerCase()
+							return label.startsWith(char)
+						})
+						if (matchIdx >= 0) {
+							highlightedIndex.value = matchIdx
+							if (!isOptionsOpen.value) {
+								isOptionsOpen.value = true
+							}
+						}
+					}
+				}
+				break
+			}
+		}
+	}
+
+	watch(isOptionsOpen, (open) => {
+		emit('update:isOptionsOpen', open)
+		if (!open) {
+			highlightedIndex.value = -1
+		} else if (filteredOptions.value.length > 0 && highlightedIndex.value === -1) {
+			const selectedIdx = filteredOptions.value.findIndex(opt => isSelected(opt))
+			highlightedIndex.value = selectedIdx >= 0 ? selectedIdx : 0
+		}
+	})
+
+	watch(() => filteredOptions.value.length, (newLen) => {
+		if (highlightedIndex.value >= newLen) {
+			highlightedIndex.value = newLen - 1
+		}
+	})
 
 	// Watch searchtext changes and update provider filter
 	watch(
@@ -326,10 +445,6 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			dpSetCurrentPage(nextPage)
 		}
 	}
-
-	const filteredOptions = computed(() => {
-		return loadedOptions.value
-	})
 
 	function resolveSelectedFromValue() {
 		if (!props.modelValue) {
@@ -382,6 +497,9 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	return {
 		selectedItems,
 		isOptionsOpen,
+		highlightedIndex,
+		onKeyDown,
+		setHighlightedIndex,
 		searchtext,
 		selectItem,
 		isSelected,

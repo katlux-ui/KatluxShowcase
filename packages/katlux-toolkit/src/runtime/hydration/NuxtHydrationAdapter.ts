@@ -35,16 +35,19 @@ export class NuxtHydrationAdapter implements ISSRHydrationAdapter {
 	}
 
 	async fetchWithSSR<T>(key: string, fetcher: () => Promise<T>, context?: any): Promise<T | null> {
+		const cached = this.getSSRData<T>(key, context)
+		if (cached) return cached
+
 		const app = this.getApp(context)
 		if (app?.runWithContext) {
 			try {
-				const res: any = await app.runWithContext(() => useAsyncData(key, fetcher))
+				const res: any = await app.runWithContext(() => useAsyncData(key, fetcher, { dedupe: 'defer' }))
 				const val = res?.data?.value ?? res?.data ?? res
 				if (val !== undefined && val !== null) return val as T
 			} catch {}
 		} else {
 			try {
-				const res: any = await useAsyncData(key, fetcher)
+				const res: any = await useAsyncData(key, fetcher, { dedupe: 'defer' })
 				const val = res?.data?.value ?? res?.data ?? res
 				if (val !== undefined && val !== null) return val as T
 			} catch {}

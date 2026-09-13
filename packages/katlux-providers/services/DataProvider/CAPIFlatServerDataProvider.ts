@@ -3,7 +3,7 @@ import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 
-export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implements AAPIDataProvider {
+export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider {
 	apiUrl: string = ""
 	requestProvider: RequestProvider = new RequestProvider()
 	cacheStrategy: ECacheStrategy | null = null
@@ -30,12 +30,7 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 		if (hardRefresh && this.requestProvider.cacheProvider) {
 			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 		}
-		this.loading = true
-		try {
-			await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
-		} finally {
-			this.loading = false
-		}
+		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
 
 	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
@@ -44,7 +39,9 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 
 	async setAPIUrl(url: string) {
 		this.apiUrl = url
-		this.setContextKey(url)
+		if (!this.contextKey) {
+			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+		}
 		if (this.cacheStrategy) this.requestProvider.setCacheProvider(this.cacheStrategy)
 		if (this.cacheLifetime) this.requestProvider.setCacheLifetime(this.cacheLifetime)
 
@@ -55,7 +52,7 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 				filter: IDataFilter,
 				sortList: IDataSort[],
 				options?: { disableCache?: boolean }
-			): Promise<IDataResult> => {
+			): Promise<IDataResult<TRow>> => {
 				// Register request - execution happens automatically
 				// Always await the promise - loadPageData will decide whether to await the fetcher
 				const queryParams: any = {
@@ -68,7 +65,7 @@ export class CAPIFlatServerDataProvider extends CFlatServerDataProvider implemen
 				if (sortList && sortList.length > 0) {
 					queryParams.sortList = sortList
 				}
-				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl, {
+				return await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: queryParams,
 					deduplicate: this.deduplicate,
 					context: this.context,

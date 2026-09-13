@@ -3,9 +3,9 @@ import { useDebounce } from '../utils/debounce'
 import { getPlatformApp, getAppRoute, getAppRouter } from '../hydration'
 
 // DataProvider abstract class
-export abstract class ADataProvider {
+export abstract class ADataProvider<TRow = TDataRow> {
 	idKey: string = 'id'
-	pageData: TDataRow[] = []
+	pageData: TRow[] = []
 	protected _rowCount: number = 0
 	get rowCount(): number {
 		return this._rowCount
@@ -28,7 +28,16 @@ export abstract class ADataProvider {
 		}
 	}
 
-	initialLoad: boolean = true
+	protected _initialLoad: boolean = true
+	get initialLoad(): boolean {
+		return this._initialLoad
+	}
+	set initialLoad(val: boolean) {
+		if (this._initialLoad !== val) {
+			this._initialLoad = val
+			this.notify()
+		}
+	}
 
 	protected _error: any = null
 	get error(): any {
@@ -47,11 +56,11 @@ export abstract class ADataProvider {
 
 	urlPageParam: string = ''
 
-	protected _selectedRows: any[] = []
-	get selectedRows(): any[] {
+	protected _selectedRows: TRow[] = []
+	get selectedRows(): TRow[] {
 		return this._selectedRows
 	}
-	set selectedRows(val: any[]) {
+	set selectedRows(val: TRow[]) {
 		this._selectedRows = val
 	}
 
@@ -92,6 +101,7 @@ export abstract class ADataProvider {
 
 	private _listeners: Set<TDataProviderListener<this>> = new Set()
 	private _debouncedFilterLoad: () => void
+	private _debouncedSortLoad: () => void
 
 	constructor(options?: IDataProviderOptions) {
 		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
@@ -139,8 +149,12 @@ export abstract class ADataProvider {
 		this._debouncedFilterLoad = useDebounce(() => {
 			this._currentPage = 1
 			this.loadPageData()
-			this.notify()
 		}, 300)
+
+		this._debouncedSortLoad = useDebounce(() => {
+			this._currentPage = 1
+			this.loadPageData()
+		}, 200)
 
 		// Auto-bind public methods so destructuring never loses 'this'
 		this.setFilter = this.setFilter.bind(this)
@@ -192,11 +206,14 @@ export abstract class ADataProvider {
 		this._debouncedFilterLoad()
 	}
 
-	setSortList(sortList: IDataSort[]) {
+	setSortList(sortList: IDataSort[], immediate: boolean = false) {
 		this._sortList = sortList
 		this._currentPage = 1
-		this.loadPageData()
-		this.notify()
+		if (immediate) {
+			this.loadPageData()
+		} else {
+			this._debouncedSortLoad()
+		}
 	}
 
 	setCurrentPage(currentPage: number) {
@@ -231,7 +248,7 @@ export abstract class ADataProvider {
 		this.notify()
 	}
 
-	setSelectedRows(rows: any[]) {
+	setSelectedRows(rows: TRow[]) {
 		this.selectedRows = rows
 	}
 

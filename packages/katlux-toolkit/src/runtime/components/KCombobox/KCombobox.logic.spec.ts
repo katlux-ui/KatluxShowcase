@@ -369,4 +369,199 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 			expect(filteredOptions.value[0].name).toBe('Fruit 12')
 		})
 	})
+
+	describe('Keyboard Navigation (TASK-003)', () => {
+		const createKeydownEvent = (key: string) => ({
+			key,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent)
+
+		it('opens dropdown on ArrowDown when closed and highlights first item', () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Alpha' },
+				{ id: 2, name: 'Beta' },
+				{ id: 3, name: 'Gamma' },
+			])
+			const { isOptionsOpen, highlightedIndex, onKeyDown } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			expect(isOptionsOpen.value).toBe(false)
+			expect(highlightedIndex.value).toBe(-1)
+
+			const event = createKeydownEvent('ArrowDown')
+			onKeyDown(event)
+
+			expect(event.preventDefault).toHaveBeenCalled()
+			expect(isOptionsOpen.value).toBe(true)
+			expect(highlightedIndex.value).toBe(0)
+		})
+
+		it('navigates through items with ArrowDown and ArrowUp with cyclic wrapping', () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Alpha' },
+				{ id: 2, name: 'Beta' },
+				{ id: 3, name: 'Gamma' },
+			])
+			const { isOptionsOpen, highlightedIndex, onKeyDown } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			// Open
+			onKeyDown(createKeydownEvent('ArrowDown'))
+			expect(highlightedIndex.value).toBe(0)
+
+			// Next -> Beta (1)
+			onKeyDown(createKeydownEvent('ArrowDown'))
+			expect(highlightedIndex.value).toBe(1)
+
+			// Next -> Gamma (2)
+			onKeyDown(createKeydownEvent('ArrowDown'))
+			expect(highlightedIndex.value).toBe(2)
+
+			// Next -> wraps to Alpha (0)
+			onKeyDown(createKeydownEvent('ArrowDown'))
+			expect(highlightedIndex.value).toBe(0)
+
+			// Up -> wraps backwards to Gamma (2)
+			onKeyDown(createKeydownEvent('ArrowUp'))
+			expect(highlightedIndex.value).toBe(2)
+
+			// Up -> Beta (1)
+			onKeyDown(createKeydownEvent('ArrowUp'))
+			expect(highlightedIndex.value).toBe(1)
+		})
+
+		it('moves to first and last item on Home and End keys', () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Alpha' },
+				{ id: 2, name: 'Beta' },
+				{ id: 3, name: 'Gamma' },
+			])
+			const { isOptionsOpen, highlightedIndex, onKeyDown } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			isOptionsOpen.value = true
+			highlightedIndex.value = 1
+
+			onKeyDown(createKeydownEvent('End'))
+			expect(highlightedIndex.value).toBe(2)
+
+			onKeyDown(createKeydownEvent('Home'))
+			expect(highlightedIndex.value).toBe(0)
+		})
+
+		it('selects highlighted item on Enter key and updates modelValue', () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Alpha' },
+				{ id: 2, name: 'Beta' },
+				{ id: 3, name: 'Gamma' },
+			])
+			const { isOptionsOpen, highlightedIndex, onKeyDown, isSelected } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id', closeOnSelect: true },
+				emit
+			)
+
+			// Open
+			onKeyDown(createKeydownEvent('ArrowDown')) // highlights 0 (Alpha)
+			onKeyDown(createKeydownEvent('ArrowDown')) // highlights 1 (Beta)
+
+			onKeyDown(createKeydownEvent('Enter'))
+
+			expect(isSelected({ id: 2, name: 'Beta' })).toBe(true)
+			expect(emit).toHaveBeenCalledWith('update:modelValue', 2)
+			expect(isOptionsOpen.value).toBe(false)
+		})
+
+		it('closes dropdown and resets highlightedIndex on Escape key', () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([{ id: 1, name: 'Alpha' }])
+			const { isOptionsOpen, highlightedIndex, onKeyDown } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			onKeyDown(createKeydownEvent('ArrowDown'))
+			expect(isOptionsOpen.value).toBe(true)
+			expect(highlightedIndex.value).toBe(0)
+
+			onKeyDown(createKeydownEvent('Escape'))
+			expect(isOptionsOpen.value).toBe(false)
+			expect(highlightedIndex.value).toBe(-1)
+		})
+
+		it('opens dropdown and sets searchtext when typing printable key with searchbox', () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Apple' },
+				{ id: 2, name: 'Banana' }
+			])
+			const { isOptionsOpen, searchtext, onKeyDown } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id', searchbox: true },
+				emit
+			)
+
+			expect(isOptionsOpen.value).toBe(false)
+			expect(searchtext.value).toBe('')
+
+			const event = {
+				key: 'b',
+				target: { tagName: 'DIV' },
+				preventDefault: vi.fn(),
+			} as unknown as KeyboardEvent
+
+			onKeyDown(event)
+
+			expect(event.preventDefault).toHaveBeenCalled()
+			expect(isOptionsOpen.value).toBe(true)
+			expect(searchtext.value).toBe('b')
+		})
+
+		it('performs typeahead jump to matching option when typing without searchbox', () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Apple' },
+				{ id: 2, name: 'Banana' },
+				{ id: 3, name: 'Cherry' }
+			])
+			const { isOptionsOpen, highlightedIndex, onKeyDown } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id', searchbox: false },
+				emit
+			)
+
+			expect(highlightedIndex.value).toBe(-1)
+
+			const event = {
+				key: 'c',
+				target: { tagName: 'DIV' },
+				preventDefault: vi.fn(),
+			} as unknown as KeyboardEvent
+
+			onKeyDown(event)
+
+			expect(isOptionsOpen.value).toBe(true)
+			expect(highlightedIndex.value).toBe(2) // Cherry
+		})
+
+		it('ignores keyboard navigation when disabled is true', () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([{ id: 1, name: 'Alpha' }])
+			const { isOptionsOpen, highlightedIndex, onKeyDown } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id', disabled: true },
+				emit
+			)
+
+			onKeyDown(createKeydownEvent('ArrowDown'))
+			expect(isOptionsOpen.value).toBe(false)
+			expect(highlightedIndex.value).toBe(-1)
+		})
+	})
 })

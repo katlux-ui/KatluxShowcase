@@ -4,13 +4,13 @@
 	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
 		KGrid(
 			@click.stop="toggleDropdown"
-			@keydown.enter.prevent="toggleDropdown"
-			@keydown.space.prevent="toggleDropdown"
-			@keydown.escape.prevent="closeDropdown"
+			@keydown="onKeyDown"
 			role="combobox"
 			:aria-expanded="isOptionsOpen"
 			aria-haspopup="listbox"
-			tabindex="0"
+			:aria-activedescendant="highlightedIndex !== undefined && highlightedIndex >= 0 ? `k-combobox-opt-${highlightedIndex}` : undefined"
+			:aria-disabled="disabled"
+			:tabindex="disabled ? -1 : 0"
 			align="center"
 			justify="space-between"
 		).KCombobox__selected-content-container
@@ -42,6 +42,9 @@
 				:labelField="labelField"
 				:selectItem="selectItem"
 				:isSelected="isSelected"
+				:highlightedIndex="highlightedIndex"
+				:onKeyDown="onKeyDown"
+				:setHighlightedIndex="setHighlightedIndex"
 			)
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
@@ -78,6 +81,9 @@ const props = withDefaults(defineProps<{
 	buffer?: number
 	teleportTo?: string
 	fullWidth: boolean
+	highlightedIndex?: number
+	onKeyDown?: (e: KeyboardEvent) => void
+	setHighlightedIndex?: (idx: number) => void
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 }>(), {
@@ -102,6 +108,13 @@ const searchtextModel = computed({
 const isOptionsOpenModel = computed({
 	get: () => props.isOptionsOpen,
 	set: (value) => emit('update:isOptionsOpen', value)
+})
+
+watch(isOptionsOpenModel, (isOpen, oldOpen) => {
+	if (oldOpen && !isOpen && activatorRef.value) {
+		const trigger = activatorRef.value.querySelector<HTMLElement>('[role="combobox"]')
+		trigger?.focus()
+	}
 })
 </script>
 

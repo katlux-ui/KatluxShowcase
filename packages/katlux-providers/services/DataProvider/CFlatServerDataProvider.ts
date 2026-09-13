@@ -2,13 +2,13 @@ import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
 
-export class CFlatServerDataProvider extends ADataProvider {
-	pageDataHandler: TPageDataHandler = (
+export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
+	pageDataHandler: TPageDataHandler<TRow> = (
 		_currentPage: number,
 		_pageSize: number,
 		_filter: IDataFilter,
 		_sortList: IDataSort[]
-	): IDataResult | Promise<IDataResult> => {
+	): IDataResult<TRow> | Promise<IDataResult<TRow>> => {
 		return {
 			rows: [],
 			rowCount: 0
@@ -27,7 +27,7 @@ export class CFlatServerDataProvider extends ADataProvider {
 		this.contextKey = key
 	}
 
-	async setPageDataHandler(handler: TPageDataHandler) {
+	async setPageDataHandler(handler: TPageDataHandler<TRow>) {
 		this.pageDataHandler = handler
 		await this.loadPageData()
 	}

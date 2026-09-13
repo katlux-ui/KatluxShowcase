@@ -11,7 +11,7 @@ import { RequestProvider } from '../RequestProvider/RequestProvider'
  * - Request management (caching, deduplication)
  * - Automatic tree parameter serialization in query
  */
-export class CAPITreeServerDataProvider extends CTreeServerDataProvider implements AAPIDataProvider {
+export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerDataProvider<TRow> implements AAPIDataProvider {
 
 	apiUrl: string = ""
 	requestProvider: RequestProvider = new RequestProvider()
@@ -40,12 +40,7 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 		if (hardRefresh && this.requestProvider.cacheProvider) {
 			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 		}
-		this.loading = true
-		try {
-			await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
-		} finally {
-			this.loading = false
-		}
+		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
 
 	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
@@ -54,7 +49,9 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 
 	async setAPIUrl(url: string) {
 		this.apiUrl = url
-		this.setContextKey(url)
+		if (!this.contextKey) {
+			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+		}
 		if (this.cacheStrategy) this.requestProvider.setCacheProvider(this.cacheStrategy)
 		if (this.cacheLifetime) this.requestProvider.setCacheLifetime(this.cacheLifetime)
 
@@ -72,9 +69,9 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 					expandedByDefault: boolean
 				},
 				options?: { disableCache?: boolean }
-			): Promise<IDataResult> => {
+			): Promise<IDataResult<TRow>> => {
 				// Send all parameters to server for server-side tree pagination
-				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl, {
+				return await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: {
 						pageNumber: currentPage,
 						pageSize: pageSize,

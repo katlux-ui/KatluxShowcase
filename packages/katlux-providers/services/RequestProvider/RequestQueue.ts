@@ -37,6 +37,63 @@ export class RequestQueue {
 	static deadLetterQueue: IDeadLetterItem[] = []
 	static isFlushing: boolean = false
 
+	// ── Capacity & Size Limits ────────────────────────────────────────────────
+	private static MAX_PAYLOAD_SIZE_BYTES = 5 * 1024 * 1024 // 5 MB default
+	private static MAX_QUEUE_SIZE = 500
+	private static MAX_DEAD_LETTER_SIZE = 200
+
+	static setMaxPayloadSize(bytes: number): void {
+		this.MAX_PAYLOAD_SIZE_BYTES = bytes
+	}
+
+	static setMaxQueueSize(limit: number): void {
+		this.MAX_QUEUE_SIZE = limit
+	}
+
+	static setMaxDeadLetterSize(limit: number): void {
+		this.MAX_DEAD_LETTER_SIZE = limit
+	}
+
+	private static sanitizeOptions(options: any): any {
+		if (!options) return {}
+
+		// Retain only serializable request options needed for execution
+		const sanitized: any = {
+			method: options.method
+		}
+
+		if (options.headers) {
+			sanitized.headers = { ...options.headers }
+		}
+
+		if (options.query) {
+			try {
+				sanitized.query = JSON.parse(JSON.stringify(options.query))
+			} catch (err: any) {
+				throw new Error(`[RequestQueue] Failed to serialize request query parameters: ${err?.message || 'circular structure'}`)
+			}
+		}
+
+		if (options.body !== undefined) {
+			try {
+				const serialized = JSON.stringify(options.body)
+				if (serialized && serialized.length > this.MAX_PAYLOAD_SIZE_BYTES) {
+					throw new Error(
+						`[RequestQueue] Payload size (${(serialized.length / (1024 * 1024)).toFixed(2)} MB) exceeds maximum allowed size (${(this.MAX_PAYLOAD_SIZE_BYTES / (1024 * 1024)).toFixed(2)} MB)`
+					)
+				}
+				sanitized.body = JSON.parse(serialized)
+			} catch (err: any) {
+				if (err.message?.includes('exceeds maximum allowed size')) {
+					throw err
+				}
+				throw new Error(`[RequestQueue] Failed to serialize request body: ${err?.message || 'circular structure'}`)
+			}
+		}
+
+		return sanitized
+	}
+
 	// ── Subscribers ────────────────────────────────────────────────────────────
 	private static _subscribers: Set<() => void> = new Set()
 
@@ -113,8 +170,17 @@ export class RequestQueue {
 		operation: Omit<IQueuedOperation, 'id' | 'createdAt' | 'flushAttempts' | 'status'>
 	): Promise<string> {
 		await this.init()
+
+		const sanitizedOptions = this.sanitizeOptions(operation.options)
+
+		// Evict oldest pending item if queue reaches capacity
+		if (this.queue.length >= this.MAX_QUEUE_SIZE) {
+			this.queue = this.queue.slice(1)
+		}
+
 		const item: IQueuedOperation = {
 			...operation,
+			options:       sanitizedOptions,
 			id:            generateId(),
 			createdAt:     Date.now(),
 			flushAttempts: 0,
@@ -330,7 +396,13 @@ export class RequestQueue {
 			lastError:  error?.message || String(error),
 			httpStatus
 		}
-		this.queue           = this.queue.filter(i => i.id !== item.id)
+		this.queue = this.queue.filter(i => i.id !== item.id)
+
+		// Evict oldest dead-letter item if dead letter store reaches capacity
+		if (this.deadLetterQueue.length >= this.MAX_DEAD_LETTER_SIZE) {
+			this.deadLetterQueue = this.deadLetterQueue.slice(1)
+		}
+
 		this.deadLetterQueue = [...this.deadLetterQueue, deadItem]
 		await this.persistQueue()
 		await this.persistDeadLetter()
@@ -348,13 +420,16 @@ export class RequestQueue {
 
 	/** For testing only */
 	static _reset(): void {
-		this.queue           = []
-		this.deadLetterQueue = []
-		this.isFlushing      = false
-		this.initialized     = false
-		this._onDeadLetter   = null
-		this._onFlushComplete= null
-		this._onNetworkError = null
+		this.queue                 = []
+		this.deadLetterQueue       = []
+		this.isFlushing            = false
+		this.initialized           = false
+		this._onDeadLetter         = null
+		this._onFlushComplete      = null
+		this._onNetworkError       = null
+		this.MAX_PAYLOAD_SIZE_BYTES = 5 * 1024 * 1024
+		this.MAX_QUEUE_SIZE        = 500
+		this.MAX_DEAD_LETTER_SIZE  = 200
 		this._subscribers.clear()
 		QueueStorageFactory._reset()
 	}

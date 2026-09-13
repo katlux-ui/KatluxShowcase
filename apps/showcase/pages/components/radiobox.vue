@@ -14,7 +14,7 @@ KTabs
 						h3 Label Slot
 						KRadiobox(v-model="radioModel" value="radio2")
 							template(#label)
-								span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+								span.custom-colored-label Custom Colored Label
 					div
 						h3 Disabled State
 						KRadiobox(disabled value="radio3" label="Radiobox disabled")
@@ -28,7 +28,7 @@ KTabs
 						// Using Label Slot
 						KRadiobox(v-model="radioModel" value="radio2")
 						  template(#label)
-						    span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+						    span.custom-colored-label Custom Colored Label
 
 						// Disabled State
 						KRadiobox(disabled value="radio3" label="Radiobox disabled")
@@ -118,5 +118,9 @@ validationStatesProvider.setData([
 .mt-2 {
 	margin-top: 10px;
 	font-weight: 500;
+}
+.custom-colored-label {
+	color: var(--primary-500);
+	font-weight: bold;
 }
 </style>

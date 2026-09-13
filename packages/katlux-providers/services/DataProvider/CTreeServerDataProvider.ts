@@ -18,7 +18,7 @@ import { getSSRData, fetchWithSSR } from '../hydration'
  * - Server returns already-paginated visible rows with __treeNode metadata
  * - No allData - server handles everything
  */
-export class CTreeServerDataProvider extends ADataProvider {
+export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
 	// Tree configuration (sent to server)
 	parentKey: string = 'parentId'
 	override idKey: string = 'id'
@@ -29,7 +29,7 @@ export class CTreeServerDataProvider extends ADataProvider {
 	expandedNodes: Set<string | number> = new Set()
 
 	// Server-side data handler
-	pageDataHandler: TTreePageDataHandler | null = null
+	pageDataHandler: TTreePageDataHandler<TRow> | null = null
 	contextKey: string = ""
 
 	constructor(options?: ITreeDataProviderOptions) {
@@ -48,7 +48,7 @@ export class CTreeServerDataProvider extends ADataProvider {
 		this.contextKey = key
 	}
 
-	async setPageDataHandler(handler: TTreePageDataHandler) {
+	async setPageDataHandler(handler: TTreePageDataHandler<TRow>) {
 		this.pageDataHandler = handler
 		await this.loadPageData()
 	}

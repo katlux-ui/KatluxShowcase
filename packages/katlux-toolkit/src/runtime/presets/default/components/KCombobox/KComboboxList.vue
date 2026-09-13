@@ -1,6 +1,6 @@
 <template lang="pug">
-.KCombobox__options-content
-	KTextbox(v-if="searchbox" v-model="searchtextModel" :placeholder="searchPlaceholder" :showClear="true")
+.KCombobox__options-content(ref="contentRef")
+	KTextbox(v-if="searchbox" v-model="searchtextModel" :placeholder="searchPlaceholder" :showClear="true" @keydown="onKeyDown")
 	.KCombobox__loading(v-if="initialLoading || (loading && filteredOptions.length === 0)")
 		.KCombobox__loading-spinner
 	.KCombobox__empty(v-else-if="filteredOptions.length === 0")
@@ -16,8 +16,11 @@
 		li.KCombobox__options-list-item(
 			v-for="(option, index) in visibleOptions"
 			:key="getItemKey(option, startIndex + index)"
+			:id="'k-combobox-opt-' + (startIndex + index)"
 			role="option"
 			:aria-selected="isSelected(option)"
+			:class="{ 'is-highlighted': (startIndex + index) === highlightedIndex }"
+			@mouseenter="setHighlightedIndex && setHighlightedIndex(startIndex + index)"
 			@click.stop="selectItem(option)"
 		)
 			KGrid(align="center" justify="space-between" wrap="nowrap")
@@ -51,6 +54,9 @@ const props = withDefaults(defineProps<{
 	labelField: string
 	selectItem: (option: ComboboxItem) => void
 	isSelected: (option: ComboboxItem) => boolean
+	highlightedIndex?: number
+	onKeyDown?: (e: KeyboardEvent) => void
+	setHighlightedIndex?: (idx: number) => void
 }>(), {
 	virtualScroll: true,
 	itemHeight: 40,
@@ -69,6 +75,7 @@ const searchtextModel = computed({
 	set: (value) => emit('update:searchtext', value)
 })
 
+const contentRef = ref<HTMLElement | null>(null)
 const listRef = ref<HTMLElement | null>(null)
 const scrollTop = ref(0)
 const containerHeight = ref(200)
@@ -137,9 +144,29 @@ watch(() => props.searchtext, () => {
 	}
 })
 
+watch(() => props.highlightedIndex, (idx) => {
+	if (idx === undefined || idx < 0 || !listRef.value) return
+	const targetTop = idx * itemH.value
+	const targetBottom = targetTop + itemH.value
+	const currentTop = listRef.value.scrollTop
+	const currentBottom = currentTop + containerHeight.value
+	if (targetTop < currentTop) {
+		listRef.value.scrollTop = targetTop
+	} else if (targetBottom > currentBottom) {
+		listRef.value.scrollTop = Math.max(0, targetBottom - containerHeight.value)
+	}
+})
+
 let resizeObserver: ResizeObserver | null = null
 
 onMounted(() => {
+	if (props.searchbox && typeof requestAnimationFrame !== 'undefined') {
+		requestAnimationFrame(() => {
+			const inputEl = contentRef.value?.querySelector('input')
+			inputEl?.focus()
+		})
+	}
+
 	if (listRef.value) {
 		containerHeight.value = listRef.value.clientHeight || 200
 		if (typeof ResizeObserver !== 'undefined') {
@@ -188,7 +215,8 @@ onBeforeUnmount(() => {
 			box-sizing: border-box;
 
 			border-bottom: 1px solid var(--border-color-light);
-			&:hover {
+			&:hover,
+			&.is-highlighted {
 				background-color: var(--background-color-medium);
 			}
 			&:last-child {

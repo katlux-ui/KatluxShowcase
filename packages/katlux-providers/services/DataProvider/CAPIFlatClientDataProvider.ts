@@ -4,7 +4,7 @@ import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 
-export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implements AAPIDataProvider {
+export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientDataProvider<TRow> implements AAPIDataProvider {
 	apiUrl: string = ""
 	contextKey: string = ""
 	requestProvider: RequestProvider = new RequestProvider()
@@ -86,13 +86,16 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 			if (disableCache) {
 				clearSSRData(key, this.context)
 			}
-			const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
-			if (result && result.rows) {
-				this.setData(result.rows)
+			try {
+				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
+				if (result && result.rows) {
+					this.setData(result.rows)
+					return
+				}
+			} finally {
 				this.initialLoad = false
 				this.loading = false
 				this.notify()
-				return
 			}
 		}
 
@@ -129,11 +132,13 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 
 	async setAPIUrl(url: string) {
 		this.apiUrl = url
-		this.setContextKey(url)
+		if (!this.contextKey) {
+			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+		}
 
 		// Synchronous SSR hydration check on client
 		if (this.SSR && this.initialLoad) {
-			const ssrData = getSSRData<IDataResult>(url, this.context)
+			const ssrData = getSSRData<IDataResult>(this.contextKey, this.context)
 			if (ssrData && ssrData.rows) {
 				this.setData(ssrData.rows)
 				this.initialLoad = false
@@ -145,8 +150,12 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 
 		this.loading = true
 		this.error = null
-		if (this.allData.length === 0)
-			await this.refreshData()
+		try {
+			if (this.allData.length === 0)
+				await this.refreshData()
+		} finally {
+			this.loading = false
+		}
 	}
 
 	async create(item: any): Promise<void> {

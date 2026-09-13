@@ -6,7 +6,7 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Placements")
 			template(#showcase)
-				KGrid(justify="center" align="center" gap="16" style="padding: 3rem 1rem;")
+				KGrid.showcase-placements-grid(justify="center" align="center" gap="16")
 					KTooltip(text="Top Tooltip" position="top")
 						KButton(type="primary") Top
 					KTooltip(text="Bottom Tooltip" position="bottom")
@@ -34,11 +34,11 @@ KTabs
 
 		ShowcaseViewer(title="Custom Content")
 			template(#showcase)
-				KGrid(justify="center" style="padding: 2rem 1rem;")
+				KGrid.showcase-custom-grid(justify="center")
 					KTooltip(position="top")
 						template(#content)
-							div(style="display: flex; align-items: center; gap: 6px;")
-								KIcon(iconname="file" style="color: #60a5fa;")
+							div.rich-content
+								KIcon.rich-icon(iconname="file")
 								span Document ready for download
 						KButton Hover for Rich Content
 
@@ -47,8 +47,8 @@ KTabs
 					pre(v-pre).
 						KTooltip(position="top")
 							template(#content)
-								div(style="display: flex; align-items: center; gap: 6px;")
-									KIcon(iconname="file" style="color: #60a5fa;")
+								div.rich-content
+									KIcon.rich-icon(iconname="file")
 									span Document ready for download
 							KButton Hover for Rich Content
 
@@ -101,4 +101,18 @@ KTabs
 <script lang="ts" setup></script>
 
 <style lang="scss" scoped>
+.showcase-placements-grid {
+	padding: 3rem 1rem;
+}
+.showcase-custom-grid {
+	padding: 2rem 1rem;
+}
+.rich-content {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.rich-icon {
+	color: #60a5fa;
+}
 </style>

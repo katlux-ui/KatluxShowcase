@@ -22,7 +22,14 @@ export const en: Record<string, string> = {
 	'Scroll right': 'Scroll right',
 	'Clear input': 'Clear input',
 	'Hierarchical Tree': 'Hierarchical Tree',
-	'Toggle node': 'Toggle node'
+	'Toggle node': 'Toggle node',
+	'Select an item': 'Select an item',
+	'Search...': 'Search...',
+	'Close': 'Close',
+	'Alert': 'Alert',
+	'Today': 'Today',
+	'Clear': 'Clear',
+	'No data found': 'No data found'
 }
 
 export const es: Record<string, string> = {
@@ -45,7 +52,14 @@ export const es: Record<string, string> = {
 	'Scroll right': 'Desplazar a la derecha',
 	'Clear input': 'Limpiar texto',
 	'Hierarchical Tree': 'Árbol jerárquico',
-	'Toggle node': 'Alternar nodo'
+	'Toggle node': 'Alternar nodo',
+	'Select an item': 'Seleccionar un elemento',
+	'Search...': 'Buscar...',
+	'Close': 'Cerrar',
+	'Alert': 'Alerta',
+	'Today': 'Hoy',
+	'Clear': 'Limpiar',
+	'No data found': 'No se encontraron datos'
 }
 
 export const fr: Record<string, string> = {
@@ -68,7 +82,14 @@ export const fr: Record<string, string> = {
 	'Scroll right': 'Défiler vers la droite',
 	'Clear input': 'Effacer le texte',
 	'Hierarchical Tree': 'Arbre hiérarchique',
-	'Toggle node': 'Basculer le nœud'
+	'Toggle node': 'Basculer le nœud',
+	'Select an item': 'Sélectionner un élément',
+	'Search...': 'Rechercher...',
+	'Close': 'Fermer',
+	'Alert': 'Alerte',
+	'Today': 'Aujourd\'hui',
+	'Clear': 'Effacer',
+	'No data found': 'Aucune donnée trouvée'
 }
 
 export const de: Record<string, string> = {
@@ -91,7 +112,14 @@ export const de: Record<string, string> = {
 	'Scroll right': 'Nach rechts scrollen',
 	'Clear input': 'Eingabe löschen',
 	'Hierarchical Tree': 'Hierarchischer Baum',
-	'Toggle node': 'Knoten umschalten'
+	'Toggle node': 'Knoten umschalten',
+	'Select an item': 'Element auswählen',
+	'Search...': 'Suchen...',
+	'Close': 'Schließen',
+	'Alert': 'Warnung',
+	'Today': 'Heute',
+	'Clear': 'Löschen',
+	'No data found': 'Keine Daten gefunden'
 }
 
 export const pt: Record<string, string> = {
@@ -114,7 +142,14 @@ export const pt: Record<string, string> = {
 	'Scroll right': 'Rolar para a direita',
 	'Clear input': 'Limpar texto',
 	'Hierarchical Tree': 'Árvore hierárquica',
-	'Toggle node': 'Alternar nó'
+	'Toggle node': 'Alternar nó',
+	'Select an item': 'Selecionar um item',
+	'Search...': 'Pesquisar...',
+	'Close': 'Fechar',
+	'Alert': 'Alerta',
+	'Today': 'Hoje',
+	'Clear': 'Limpar',
+	'No data found': 'Nenhum dado encontrado'
 }
 
 export const it: Record<string, string> = {
@@ -137,7 +172,14 @@ export const it: Record<string, string> = {
 	'Scroll right': 'Scorri a destra',
 	'Clear input': 'Cancella testo',
 	'Hierarchical Tree': 'Albero gerarchico',
-	'Toggle node': 'Espandi/Riduci nodo'
+	'Toggle node': 'Espandi/Riduci nodo',
+	'Select an item': 'Seleziona un elemento',
+	'Search...': 'Cerca...',
+	'Close': 'Chiudi',
+	'Alert': 'Avviso',
+	'Today': 'Oggi',
+	'Clear': 'Cancella',
+	'No data found': 'Nessun dato trovato'
 }
 
 export const nl: Record<string, string> = {
@@ -160,7 +202,14 @@ export const nl: Record<string, string> = {
 	'Scroll right': 'Scrol naar rechts',
 	'Clear input': 'Invoer wissen',
 	'Hierarchical Tree': 'Hiërarchische structuur',
-	'Toggle node': 'Knooppunt uitklappen/invouwen'
+	'Toggle node': 'Knooppunt uitklappen/invouwen',
+	'Select an item': 'Selecteer een item',
+	'Search...': 'Zoeken...',
+	'Close': 'Sluiten',
+	'Alert': 'Waarschuwing',
+	'Today': 'Vandaag',
+	'Clear': 'Wissen',
+	'No data found': 'Geen gegevens gevonden'
 }
 
 export const pl: Record<string, string> = {
@@ -183,7 +232,14 @@ export const pl: Record<string, string> = {
 	'Scroll right': 'Przewiń w prawo',
 	'Clear input': 'Wyczyść pole',
 	'Hierarchical Tree': 'Drzewo hierarchiczne',
-	'Toggle node': 'Przełącz węzeł'
+	'Toggle node': 'Przełącz węzeł',
+	'Select an item': 'Wybierz element',
+	'Search...': 'Szukaj...',
+	'Close': 'Zamknij',
+	'Alert': 'Ostrzeżenie',
+	'Today': 'Dzisiaj',
+	'Clear': 'Wyczyść',
+	'No data found': 'Nie znaleziono danych'
 }
 
 export const ru: Record<string, string> = {
@@ -206,7 +262,14 @@ export const ru: Record<string, string> = {
 	'Scroll right': 'Прокрутить вправо',
 	'Clear input': 'Очистить ввод',
 	'Hierarchical Tree': 'Иерархическое дерево',
-	'Toggle node': 'Переключить узел'
+	'Toggle node': 'Переключить узел',
+	'Select an item': 'Выберите элемент',
+	'Search...': 'Поиск...',
+	'Close': 'Закрыть',
+	'Alert': 'Предупреждение',
+	'Today': 'Сегодня',
+	'Clear': 'Очистить',
+	'No data found': 'Данные не найдены'
 }
 
 export const uk: Record<string, string> = {
@@ -229,7 +292,14 @@ export const uk: Record<string, string> = {
 	'Scroll right': 'Прокрутити праворуч',
 	'Clear input': 'Очистити поле',
 	'Hierarchical Tree': 'Ієрархічне дерево',
-	'Toggle node': 'Переключити вузол'
+	'Toggle node': 'Переключити вузол',
+	'Select an item': 'Виберіть елемент',
+	'Search...': 'Пошук...',
+	'Close': 'Закрити',
+	'Alert': 'Попередження',
+	'Today': 'Сьогодні',
+	'Clear': 'Очистити',
+	'No data found': 'Дані не знайдено'
 }
 
 export const zh: Record<string, string> = {
@@ -252,7 +322,14 @@ export const zh: Record<string, string> = {
 	'Scroll right': '向右滚动',
 	'Clear input': '清除输入',
 	'Hierarchical Tree': '层级树',
-	'Toggle node': '切换节点'
+	'Toggle node': '切换节点',
+	'Select an item': '选择一项',
+	'Search...': '搜索...',
+	'Close': '关闭',
+	'Alert': '警告',
+	'Today': '今天',
+	'Clear': '清除',
+	'No data found': '未找到数据'
 }
 
 export const ja: Record<string, string> = {
@@ -273,9 +350,16 @@ export const ja: Record<string, string> = {
 	'Tab Navigation': 'タブナビゲーション',
 	'Scroll left': '左にスクロール',
 	'Scroll right': '右にスクロール',
-	'Clear input': '入力内容を-clear',
+	'Clear input': '入力内容をクリア',
 	'Hierarchical Tree': '階層ツリー',
-	'Toggle node': 'ノードの切替'
+	'Toggle node': 'ノードの切替',
+	'Select an item': '項目を選択',
+	'Search...': '検索...',
+	'Close': '閉じる',
+	'Alert': '警告',
+	'Today': '今日',
+	'Clear': 'クリア',
+	'No data found': 'データが見つかりません'
 }
 
 export const ko: Record<string, string> = {
@@ -287,18 +371,25 @@ export const ko: Record<string, string> = {
 	'No result found for filter': '필터링된 결과가 없습니다',
 	'No result': '결과 없음',
 	'Dialog Window': '대화 상자 창',
-	'Pagination Navigation': '페이지 네비게ーション',
+	'Pagination Navigation': '페이지 네비게이션',
 	'Previous Page': '이전 페이지',
 	'Next Page': '다음 페이지',
 	'Go to Page 1': '1페이지로 이동',
 	'Go to Page': '페이지로 이동',
 	'Page': '페이지',
-	'Tab Navigation': '탭 네비게ーション',
+	'Tab Navigation': '탭 네비게이션',
 	'Scroll left': '왼쪽으로 스크롤',
 	'Scroll right': '오른쪽으로 스크롤',
 	'Clear input': '입력 텍스트 지우기',
 	'Hierarchical Tree': '계층 구조 트리',
-	'Toggle node': '노드 전환'
+	'Toggle node': '노드 전환',
+	'Select an item': '항목 선택',
+	'Search...': '검색...',
+	'Close': '닫기',
+	'Alert': '알림',
+	'Today': '오늘',
+	'Clear': '지우기',
+	'No data found': '데이터가 없습니다'
 }
 
 export const hi: Record<string, string> = {
@@ -321,7 +412,14 @@ export const hi: Record<string, string> = {
 	'Scroll right': 'दाएं स्क्रॉल करें',
 	'Clear input': 'इनपुट साफ़ करें',
 	'Hierarchical Tree': 'पदानुक्रमित ट्री',
-	'Toggle node': 'नोड को टॉगल करें'
+	'Toggle node': 'नोड को टॉगल करें',
+	'Select an item': 'एक आइटम चुनें',
+	'Search...': 'खोजें...',
+	'Close': 'बंद करें',
+	'Alert': 'चेतावनी',
+	'Today': 'आज',
+	'Clear': 'साफ़ करें',
+	'No data found': 'कोई डेटा नहीं मिला'
 }
 
 export const bn: Record<string, string> = {
@@ -344,7 +442,14 @@ export const bn: Record<string, string> = {
 	'Scroll right': 'ডানে স্ক্রোল করুন',
 	'Clear input': 'মুছে ফেলুন',
 	'Hierarchical Tree': 'ক্রমোচ্চ সজ্জা ট্রি',
-	'Toggle node': 'নোড পরিবর্তন করুন'
+	'Toggle node': 'নোড পরিবর্তন করুন',
+	'Select an item': 'একটি আইটেম নির্বাচন করুন',
+	'Search...': 'অনুসন্ধান...',
+	'Close': 'বন্ধ করুন',
+	'Alert': 'সতর্কতা',
+	'Today': 'আজ',
+	'Clear': 'মুছুন',
+	'No data found': 'কোন তথ্য পাওয়া যায়নি'
 }
 
 export const id: Record<string, string> = {
@@ -367,7 +472,14 @@ export const id: Record<string, string> = {
 	'Scroll right': 'Gulir ke kanan',
 	'Clear input': 'Hapus teks',
 	'Hierarchical Tree': 'Pohon hierarki',
-	'Toggle node': 'Beralih simpul'
+	'Toggle node': 'Beralih simpul',
+	'Select an item': 'Pilih item',
+	'Search...': 'Cari...',
+	'Close': 'Tutup',
+	'Alert': 'Peringatan',
+	'Today': 'Hari ini',
+	'Clear': 'Hapus',
+	'No data found': 'Data tidak ditemukan'
 }
 
 export const vi: Record<string, string> = {
@@ -390,7 +502,14 @@ export const vi: Record<string, string> = {
 	'Scroll right': 'Cuộn sang phải',
 	'Clear input': 'Xóa nội dung',
 	'Hierarchical Tree': 'Cây phân cấp',
-	'Toggle node': 'Bật/tắt nút'
+	'Toggle node': 'Bật/tắt nút',
+	'Select an item': 'Chọn một mục',
+	'Search...': 'Tìm kiếm...',
+	'Close': 'Đóng',
+	'Alert': 'Cảnh báo',
+	'Today': 'Hôm nay',
+	'Clear': 'Xóa',
+	'No data found': 'Không tìm thấy dữ liệu'
 }
 
 export const th: Record<string, string> = {
@@ -413,7 +532,14 @@ export const th: Record<string, string> = {
 	'Scroll right': 'เลื่อนไปทางขวา',
 	'Clear input': 'ล้างข้อความ',
 	'Hierarchical Tree': 'โครงสร้างลำดับชั้น',
-	'Toggle node': 'สลับโหนด'
+	'Toggle node': 'สลับโหนด',
+	'Select an item': 'เลือกรายการ',
+	'Search...': 'ค้นหา...',
+	'Close': 'ปิด',
+	'Alert': 'แจ้งเตือน',
+	'Today': 'วันนี้',
+	'Clear': 'ล้าง',
+	'No data found': 'ไม่พบข้อมูล'
 }
 
 export const sv: Record<string, string> = {
@@ -436,7 +562,14 @@ export const sv: Record<string, string> = {
 	'Scroll right': 'Rulla till höger',
 	'Clear input': 'Rensa inmatning',
 	'Hierarchical Tree': 'Hierarkiskt träd',
-	'Toggle node': 'Växla nod'
+	'Toggle node': 'Växla nod',
+	'Select an item': 'Välj ett objekt',
+	'Search...': 'Sök...',
+	'Close': 'Stäng',
+	'Alert': 'Varning',
+	'Today': 'Idag',
+	'Clear': 'Rensa',
+	'No data found': 'Inga data hittades'
 }
 
 export const da: Record<string, string> = {
@@ -459,7 +592,14 @@ export const da: Record<string, string> = {
 	'Scroll right': 'Rul til højre',
 	'Clear input': 'Ryd felt',
 	'Hierarchical Tree': 'Hierarkisk træ',
-	'Toggle node': 'Skift knudepunkt'
+	'Toggle node': 'Skift knudepunkt',
+	'Select an item': 'Vælg et element',
+	'Search...': 'Søg...',
+	'Close': 'Luk',
+	'Alert': 'Advarsel',
+	'Today': 'I dag',
+	'Clear': 'Ryd',
+	'No data found': 'Ingen data fundet'
 }
 
 export const fi: Record<string, string> = {
@@ -482,7 +622,14 @@ export const fi: Record<string, string> = {
 	'Scroll right': 'Vieritä oikealle',
 	'Clear input': 'Tyhjennä kenttä',
 	'Hierarchical Tree': 'Hierarkkinen puu',
-	'Toggle node': 'Vaihda solmua'
+	'Toggle node': 'Vaihda solmua',
+	'Select an item': 'Valitse kohde',
+	'Search...': 'Hae...',
+	'Close': 'Sulje',
+	'Alert': 'Varoitus',
+	'Today': 'Tänään',
+	'Clear': 'Tyhjennä',
+	'No data found': 'Tietoja ei löytynyt'
 }
 
 export const cs: Record<string, string> = {
@@ -505,7 +652,14 @@ export const cs: Record<string, string> = {
 	'Scroll right': 'Posunout doprava',
 	'Clear input': 'Vymazat pole',
 	'Hierarchical Tree': 'Hierarchický strom',
-	'Toggle node': 'Prepnut uzol'
+	'Toggle node': 'Prepnut uzol',
+	'Select an item': 'Vyberte položku',
+	'Search...': 'Hledat...',
+	'Close': 'Zavřít',
+	'Alert': 'Upozornění',
+	'Today': 'Dnes',
+	'Clear': 'Vymazat',
+	'No data found': 'Nenalezena žádná data'
 }
 
 export const el: Record<string, string> = {
@@ -528,7 +682,14 @@ export const el: Record<string, string> = {
 	'Scroll right': 'Κύλιση δεξιά',
 	'Clear input': 'Καθαρισμός κειμένου',
 	'Hierarchical Tree': 'Ιεραρχικό δέντρο',
-	'Toggle node': 'Εναλλαγή κόμβου'
+	'Toggle node': 'Εναλλαγή κόμβου',
+	'Select an item': 'Επιλέξτε ένα στοιχείο',
+	'Search...': 'Αναζήτηση...',
+	'Close': 'Κλείσιμο',
+	'Alert': 'Ειδοποίηση',
+	'Today': 'Σήμερα',
+	'Clear': 'Καθαρισμός',
+	'No data found': 'Δεν βρέθηκαν δεδομένα'
 }
 
 export const tr: Record<string, string> = {
@@ -551,7 +712,14 @@ export const tr: Record<string, string> = {
 	'Scroll right': 'Sağa kaydır',
 	'Clear input': 'Metni temizle',
 	'Hierarchical Tree': 'Hiyerarşik Ağaç',
-	'Toggle node': 'Düğümü genişlet/daralt'
+	'Toggle node': 'Düğümü genişlet/daralt',
+	'Select an item': 'Bir öğe seçiniz',
+	'Search...': 'Ara...',
+	'Close': 'Kapat',
+	'Alert': 'Uyarı',
+	'Today': 'Bugün',
+	'Clear': 'Temizle',
+	'No data found': 'Veri bulunamadı'
 }
 
 export const builtInLocales: Record<string, Record<string, string>> = {

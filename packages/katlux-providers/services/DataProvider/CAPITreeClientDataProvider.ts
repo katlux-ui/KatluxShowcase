@@ -4,7 +4,7 @@ import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 
-export class CAPITreeClientDataProvider extends CTreeClientDataProvider implements AAPIDataProvider {
+export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientDataProvider<TRow> implements AAPIDataProvider {
 
 	apiUrl: string = ""
 	contextKey: string = ""
@@ -88,13 +88,16 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 			if (disableCache) {
 				clearSSRData(key, this.context)
 			}
-			const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
-			if (result && result.rows) {
-				this.setData(result.rows)
+			try {
+				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
+				if (result && result.rows) {
+					this.setData(result.rows)
+					return
+				}
+			} finally {
 				this.initialLoad = false
 				this.loading = false
 				this.notify()
-				return
 			}
 		}
 
@@ -130,12 +133,31 @@ export class CAPITreeClientDataProvider extends CTreeClientDataProvider implemen
 	}
 
 	async setAPIUrl(url: string) {
+		this.apiUrl = url
+		if (!this.contextKey) {
+			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+		}
+
+		// Synchronous SSR hydration check on client
+		if (this.SSR && this.initialLoad) {
+			const ssrData = getSSRData<IDataResult>(this.contextKey, this.context)
+			if (ssrData && ssrData.rows) {
+				this.setData(ssrData.rows)
+				this.initialLoad = false
+				this.loading = false
+				this.notify()
+				return
+			}
+		}
+
 		this.loading = true
 		this.error = null
-		this.apiUrl = url
-		this.setContextKey(url)
-		if (this.allData.length === 0)
-			await this.refreshData()
+		try {
+			if (this.allData.length === 0)
+				await this.refreshData()
+		} finally {
+			this.loading = false
+		}
 	}
 
 	async create(item: any): Promise<void> {

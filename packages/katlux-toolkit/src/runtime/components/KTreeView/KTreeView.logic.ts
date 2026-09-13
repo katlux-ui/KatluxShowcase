@@ -88,8 +88,7 @@ export function useKTreeViewLogic(props: KTreeViewProps) {
 	// In the new architecture, the DataProvider manages the tree structure and visibility.
 	// visibleRows is simply the current pageData from the provider.
 	const visibleRows = computed(() => {
-		const raw = (props.dataProvider as any)?.pageData?.value ?? props.dataProvider?.pageData ?? pageData.value
-		return raw || []
+		return pageData.value || []
 	})
 
 	// Toggle node expansion via provider

@@ -25,7 +25,7 @@ KTabs
 								:multiSelect="isMultiSelect"
 								:searchbox="hasSearch"
 							)
-							div(style="margin-top: 10px")
+							div.selected-output
 								strong Selected: 
 								span(v-if="!isMultiSelect") {{ selectedNode ? selectedNode.name : 'None' }}
 								div(v-else)
@@ -216,4 +216,7 @@ treeDataProvider.setData(treeData)
 </script>
 
 <style lang="scss" scoped>
+.selected-output {
+	margin-top: 10px;
+}
 </style>

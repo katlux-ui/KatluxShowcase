@@ -119,7 +119,7 @@ KTabs
 			template(#content)
 				KGrid(direction="column")
 					KTextbox(v-model="formData.name" placeholder="Item Name")
-					KGrid(style="--grid-gap: 10px")
+					KGrid(gap="10")
 						KRadiobox(v-model="formData.type" value="folder") Folder
 						KRadiobox(v-model="formData.type" value="file") File
 						KRadiobox(v-model="formData.type" value="image") Image
@@ -132,7 +132,7 @@ KTabs
 		KModal(ref="moveModalRef")
 			template(#header) Move Item
 			template(#content)
-				KGrid(direction="column" style="gap:10px")
+				KGrid(direction="column" gap="10")
 					p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
 					KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
 					KTreeView(

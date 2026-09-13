@@ -127,7 +127,7 @@ export type TDataRow = { [key: string]: any }
 export interface IDataFilter {
 	operator: EDataFilterOperator
 	field: TDataRow | IDataFilter[]
-	active: Boolean
+	active: boolean
 }
 
 // DataSort interface for sorting data
@@ -137,13 +137,13 @@ export interface IDataSort {
 }
 
 // DataResult interface for the result
-export interface IDataResult {
+export interface IDataResult<TRow = TDataRow> {
 	rowCount: number
-	rows: TDataRow[]
+	rows: TRow[]
 }
 
 // Function type for getting a page of data
-export type TPageDataHandler = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[], options?: { disableCache?: boolean }) => IDataResult | Promise<IDataResult>;
+export type TPageDataHandler<TRow = TDataRow> = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[], options?: { disableCache?: boolean; signal?: AbortSignal }) => IDataResult<TRow> | Promise<IDataResult<TRow>>;
 
 export interface IDataProviderOptions {
 	idKey?: string
@@ -167,8 +167,8 @@ export * from './hydration/types'
 // Tree Data Provider Types
 // ============================================================================
 
-export interface ITreeNode {
-	data: TDataRow
+export interface ITreeNode<TRow = TDataRow> {
+	data: TRow
 	id: string | number
 	parentId: string | number | null
 	depth: number
@@ -177,8 +177,8 @@ export interface ITreeNode {
 }
 
 // Internal node without expansion state (static structure)
-export interface ITreeNodeStatic {
-	data: TDataRow
+export interface ITreeNodeStatic<TRow = TDataRow> {
+	data: TRow
 	id: string | number
 	parentId: string | number | null
 	depth: number
@@ -199,7 +199,7 @@ export interface ITreeDataProviderOptions extends IDataProviderOptions {
  * Tree-specific page data handler that includes tree parameters
  * Server handles tree building, visibility, and pagination
  */
-export type TTreePageDataHandler = (
+export type TTreePageDataHandler<TRow = TDataRow> = (
 	currentPage: number,
 	pageSize: number,
 	filter: IDataFilter,
@@ -212,7 +212,7 @@ export type TTreePageDataHandler = (
 		expandedByDefault: boolean
 	},
 	options?: { disableCache?: boolean }
-) => IDataResult | Promise<IDataResult>;
+) => IDataResult<TRow> | Promise<IDataResult<TRow>>;
 
 // ============================================================================
 // Product Types

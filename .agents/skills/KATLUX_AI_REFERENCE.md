@@ -34,9 +34,6 @@ export default defineNuxtConfig({
 ```
 
 > [!NOTE]
-> The `@katlux/toolkit` module automatically configures watchers (polling, ignored paths) and Vite SSR settings. You do **not** need to add `nitro.watchOptions` or `watchers.chokidar` manually.
-
-> [!NOTE]
 > `@katlux/toolkit` automatically installs `@nuxtjs/i18n` with a minimal English default if it is not already present in the consumer's `modules` array. Katlux components rely on `nuxtApp.$t` for all user-facing labels and ARIA strings. If you need custom locales or translation files, add `'@nuxtjs/i18n'` with your own configuration to `modules` **before** `'@katlux/toolkit'` and the toolkit will skip its default installation.
 
 ### `app.config.ts`
@@ -1181,6 +1178,9 @@ Static persistent queue manager for queuing mutations offline and flushing them 
 | `retryOne(id)` | `string` | Moves a dead-letter item back to the FRONT of the pending queue |
 | `discard(id)` | `string` | Permanently removes an item from `queue` or `deadLetterQueue` |
 | `reorder(ids)` | `string[]` | Reorders pending operations by ID array |
+| `setMaxPayloadSize(bytes)` | `number` | Sets maximum allowed mutation payload size (default: 5MB) |
+| `setMaxQueueSize(limit)` | `number` | Sets maximum pending queue capacity with FIFO eviction (default: 500) |
+| `setMaxDeadLetterSize(limit)` | `number` | Sets maximum dead letter queue capacity with FIFO eviction (default: 200) |
 | `onDeadLetter(cb)` | `(item, err) => void` | Event listener fired when an item enters dead-letter |
 | `onFlushComplete(cb)` | `(succeededTags) => void` | Event listener fired when a flush finishes with successes |
 | `onNetworkError(cb)` | `(err) => void` | Event listener fired when a flush halts due to offline network error |

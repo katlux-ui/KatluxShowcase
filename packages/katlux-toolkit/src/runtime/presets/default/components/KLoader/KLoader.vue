@@ -14,12 +14,16 @@ const props = defineProps<{
 }>()
 
 const computedClasses = computed(() => {
-	return {
+	const base = {
 		'is-loading': props.loading,
 		'is-overlay': props.overlay,
 		[`is-${props.size || 'medium'}`]: true,
-		...props.loaderClasses
 	}
+	if (!props.loaderClasses) return base
+	if (Array.isArray(props.loaderClasses)) {
+		return [base, ...props.loaderClasses]
+	}
+	return { ...base, ...props.loaderClasses }
 })
 </script>
 
