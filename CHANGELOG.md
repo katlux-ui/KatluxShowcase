@@ -7,26 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.1.1-alpha.112] - 2026-09-15
+
+### Fixed & Hardened
+- **`@katlux/providers` CApplicationCache Eviction**: Implemented server-side watermark-based pruning (`MAX_ENTRIES = 10000`) for `CApplicationCache` via lazy TTL evaluation, preventing unbounded Node.js heap accumulation without requiring background timers.
+- **`@katlux/providers` CSessionCache Eviction**: Removed `cleanupTimer` loops to ensure zero persistent background timers on stateful servers. Implemented watermark-based pruning (`MAX_SERVER_SESSIONS = 5000`) inside `set()`.
+- **`@katlux/providers` CAPIFlatClientDataProvider Generics**: Added `<TRow = TDataRow>` generic parameter to `CAPIFlatClientDataProvider` to ensure full generic typing uniformity across all provider classes.
+- **`@katlux/providers` & `@katlux/toolkit` Tree Type Safety**: Exported `TTreeRow<TRow>` and `ITreeDataProvider<TRow>` to formalize tree properties (`__treeNode`, `depth`, `isExpanded`, etc.) and ensure tree data providers adhere to standard interfaces.
+- **`@katlux/toolkit` CSS Variable Isolation**: Refactored `KSlider`, `KRangeSlider`, `KTree`, and `KTreeCell` inline styles and percentage bindings to CSS custom properties (`--slider-fill`, `--range-start`, `--range-width`, `--tree-depth`), achieving strict compliance with Workspace Rules 4 & 5.
+- **`@katlux/toolkit` Deep Relative Import Elimination**: Replaced fragile `../../../../components/...` deep relative imports across preset components with `#toolkit/components/...` to comply with Workspace Rule 6.
+- **`@katlux/toolkit` Component Reliability**: Added native state guards to `KModal` (`!dialogRef.value.open`) before calling `showModal()` or `close()` to avoid browser `InvalidStateError` DOM exceptions.
+- **`@katlux/block-ecommerce` Dead Code Cleanup**: Removed unused `gridStyles` and `listStyles` objects from `KProductList` and wired `useKatluxI18n()` for the empty text state.
+
+### Performance & Architecture
+- **`@katlux/providers` & `@katlux/toolkit` Pending Request Cancellation**: Added `cancelPending()` method to `ADataProvider` to cancel scheduled debounced filter/sort runs, and hooked `onScopeDispose` to automatically trigger cancellation.
+
+---
+
 ## [0.1.1-alpha.111] - 2026-09-09
 
 ### Security & SSR Isolation (P0 Fixes)
-- **`@katlux/providers` RequestProvider SSR Dedup Isolation**: In-flight request deduplication (`requestsInFlight`) is now strictly isolated to `event.context.__katluxRequestsInFlight` per HTTP request during SSR. Sunucu tarafındaki eşzamanlı isteklerde farklı kullanıcılara ait yanıtların birbirine karışması ve veri sızıntısı riski tamamen önlendi.
-- **`@katlux/providers` Application Cache Cookie Guard**: `RequestProvider` GET isteklerinde forward edilen çerez (`Cookie`) veya yetkilendirme (`Authorization`) başlığı tespit edildiğinde süreç-global `CApplicationCache`'e yazma ve okuma otomatik olarak devre dışı bırakılır; böylece kullanıcıya özel oturum verilerinin global sunucu önbelleğini zehirlemesi (Cache Poisoning) engellenir.
-- **`@katlux/providers` CSessionCache Oturum İzolasyonu**: Sunucu tarafında singleton instance üzerinde tutulan `this.sessionId` memoizasyonu kaldırıldı. Oturum kimliği her SSR isteğinde izole `event.context.sessionId` üzerinden çözülür.
-- **`@katlux/toolkit` Server Session Middleware**: Tüm Nuxt uygulamalarında her SSR isteği için otomatik olarak `_session_id` çerezini ve `event.context.sessionId`'yi izole eden dahili bir Nitro server middleware'i eklendi.
+- **`@katlux/providers` RequestProvider SSR Dedup Isolation**: In-flight request deduplication (`requestsInFlight`) is now strictly isolated to `event.context.__katluxRequestsInFlight` per HTTP request during SSR. The risk of responses mixing and data leaking between different users during concurrent requests on the server has been completely prevented.
+- **`@katlux/providers` Application Cache Cookie Guard**: When a forwarded `Cookie` or `Authorization` header is detected in `RequestProvider` GET requests, reading and writing to the process-global `CApplicationCache` is automatically disabled. This prevents user-specific session data from causing Cache Poisoning in the global server cache.
+- **`@katlux/providers` CSessionCache Session Isolation**: The `this.sessionId` memoization stored on the singleton instance on the server side has been removed. The session ID is now resolved via the isolated `event.context.sessionId` on every SSR request.
+- **`@katlux/toolkit` Server Session Middleware**: Added a built-in Nitro server middleware that automatically isolates the `_session_id` cookie and `event.context.sessionId` for every SSR request across all Nuxt applications.
 
 ### Performance & Architecture
-- **Large Dataset & Call Stack Protection**: `CompatRef` ve `CompatArray` (`super.push(...items)`) katmanı kaldırılarak 1.000.000 kayıtta oluşan V8 `RangeError: Maximum call stack size exceeded` hatası çözüldü. 1.000.000 kayıt alımı <50ms seviyesine düşürüldü ve O(1) sayfalama sağlandı (`large-dataset-perf.spec.ts`).
+- **Large Dataset & Call Stack Protection**: Removed the `CompatRef` and `CompatArray` (`super.push(...items)`) layers, fixing the V8 `RangeError: Maximum call stack size exceeded` error occurring with 1,000,000 records. Fetching 1,000,000 records has been reduced to <50ms and O(1) pagination was provided (`large-dataset-perf.spec.ts`).
 - **Breaking API Changes**:
-  - `provider.pageData.value` yerine düz `provider.pageData` (`T[]`) kullanıma geçti.
-  - `provider.currentPage.value` yerine düz `provider.currentPage` (`number`) kullanıma geçti.
-  - Vue bileşenleri ve şablonları için `useDataProvider(provider)` köprü composable'ı ve observer deseni (`provider.subscribe()`) standardize edildi.
-- **DataProvider Reaktivite Koruması**: `ADataProvider` üzerindeki `loading`, `error` ve `rowCount` alanlarına otomatik `this.notify()` tetikleyen setter'lar eklendi; böylece unutulan bildirimler nedeniyle oluşan sessiz arayüz güncellenmeme riskleri mimari düzeyde kapatıldı.
+  - Transitioned from `provider.pageData.value` to plain `provider.pageData` (`T[]`).
+  - Transitioned from `provider.currentPage.value` to plain `provider.currentPage` (`number`).
+  - Standardized the `useDataProvider(provider)` bridge composable and the observer pattern (`provider.subscribe()`) for Vue components and templates.
+- **DataProvider Reactivity Guard**: Added automatic `this.notify()` triggering setters to the `loading`, `error`, and `rowCount` fields on `ADataProvider`; this architecturally mitigates the risk of silent UI update failures caused by forgotten notifications.
 
 ### Fixed & Hardened
-- **`@katlux/block-charts` Sınır Korumaları**: `KLineChart` ve `KAreaChart` bileşenlerindeki `hoveredPoints` computed'ı içerisinden reaktif yan etki (`setHovered(-1)`) kaldırıldı; veri küçüldüğünde null ve sınır taşmalarını önleyen `if (!item) return []` korumaları eklendi.
-- **`@katlux/toolkit` Runtime Preset Güvenliği**: `PresetResolver.setActivePreset` içerisindeki `useCookie` çağrısı Nuxt context dışı senaryolara karşı `try/catch` ve `document.cookie` fallback'i ile sarıldı. `PresetPlugin`'de ise watcher çağrıları `nuxtApp.runWithContext` ile korundu.
-- **Paket Bağımlılıkları & Tip Doğrulaması**: `toolkit`, `block-charts` ve `block-ecommerce` paketlerindeki `"@katlux/providers": "*"` bağımlılıkları semver aralıklarına çekildi. `packages/katlux-toolkit` içerisine `env.d.ts` eklenerek paket-düzeyi TypeScript derlemesi (`tsc`) sıfır hataya ulaştırıldı.
+- **`@katlux/block-charts` Boundary Protections**: Removed the reactive side effect (`setHovered(-1)`) from inside the `hoveredPoints` computed property in `KLineChart` and `KAreaChart` components; added `if (!item) return []` guards to prevent null and out-of-bounds errors when the dataset shrinks.
+- **`@katlux/toolkit` Runtime Preset Safety**: Wrapped the `useCookie` call inside `PresetResolver.setActivePreset` with a `try/catch` and a `document.cookie` fallback for non-Nuxt context scenarios. Protected watcher calls in `PresetPlugin` with `nuxtApp.runWithContext`.
+- **Package Dependencies & Type Validation**: Pinned the `"@katlux/providers": "*"` dependencies in `toolkit`, `block-charts`, and `block-ecommerce` packages to specific semver ranges. Added `env.d.ts` to `packages/katlux-toolkit`, achieving zero errors for package-level TypeScript compilation (`tsc`).
 
 ---
 
