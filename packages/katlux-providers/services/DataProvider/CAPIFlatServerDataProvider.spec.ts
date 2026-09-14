@@ -34,11 +34,46 @@ describe('CAPIFlatServerDataProvider Unit & Error Boundary Tests', () => {
 		// Trigger callback registered via onDataReceived in constructor
 		const callback = (provider.requestProvider as any).dataReceivedCallback
 		if (callback) {
-			callback(sampleData)
+			callback(sampleData, undefined)
 		}
 
 		expect(provider.pageData.length).toBe(2)
 		expect(provider.rowCount).toBe(2)
+	})
+
+	it('F-01: updates pageData when callback generation matches _requestGeneration', () => {
+		const provider = new CAPIFlatServerDataProvider()
+		const sampleData = {
+			rows: [{ id: 10, name: 'Matched Gen' }],
+			rowCount: 1,
+		}
+
+		;(provider as any)._requestGeneration = 1
+		const callback = (provider.requestProvider as any).dataReceivedCallback
+		if (callback) {
+			callback(sampleData, 1)
+		}
+
+		expect(provider.pageData).toEqual([{ id: 10, name: 'Matched Gen' }])
+		expect(provider.rowCount).toBe(1)
+	})
+
+	it('F-02: discards stale data when callback generation does not match _requestGeneration', () => {
+		const provider = new CAPIFlatServerDataProvider()
+		const sampleData = {
+			rows: [{ id: 99, name: 'Stale Gen' }],
+			rowCount: 1,
+		}
+
+		;(provider as any)._requestGeneration = 1
+		const callback = (provider.requestProvider as any).dataReceivedCallback
+		if (callback) {
+			callback(sampleData, 0)
+		}
+
+		// Because generation 0 !== 1, pageData must remain untouched (empty)
+		expect(provider.pageData).toEqual([])
+		expect(provider.rowCount).toBe(0)
 	})
 
 	it('error boundary: catches dataProvider fetch errors gracefully and leaves pageData empty', async () => {

@@ -15,6 +15,8 @@ function generateId(): string {
 	return Date.now().toString(36) + Math.random().toString(36).slice(2)
 }
 
+export const SENSITIVE_HEADER_KEYS = ['authorization', 'cookie', 'set-cookie', 'x-csrf-token']
+
 /**
  * RequestQueue
  *
@@ -62,6 +64,12 @@ export class RequestQueue {
 		this.MAX_DEAD_LETTER_SIZE = limit
 	}
 
+	/**
+	 * Strips sensitive headers (e.g., authorization, cookie, x-csrf-token) before persisting
+	 * request options to persistent storage (IndexedDB / LocalStorage).
+	 * Sensitive credentials must never be stored in plaintext in browser storage, and are
+	 * instead regenerated dynamically at execution time.
+	 */
 	private static sanitizeOptions(options: any): any {
 		if (!options) return {}
 
@@ -71,7 +79,29 @@ export class RequestQueue {
 		}
 
 		if (options.headers) {
-			sanitized.headers = { ...options.headers }
+			const headersObj: Record<string, string> = {}
+			const sensitiveSet = new Set(SENSITIVE_HEADER_KEYS.map(k => k.toLowerCase()))
+
+			if (typeof (options.headers as any).forEach === 'function') {
+				(options.headers as any).forEach((value: any, key: any) => {
+					if (!sensitiveSet.has(String(key).toLowerCase())) {
+						headersObj[String(key)] = String(value)
+					}
+				})
+			} else if (Array.isArray(options.headers)) {
+				for (const [key, value] of options.headers) {
+					if (!sensitiveSet.has(String(key).toLowerCase())) {
+						headersObj[String(key)] = String(value)
+					}
+				}
+			} else if (typeof options.headers === 'object') {
+				for (const [key, value] of Object.entries(options.headers)) {
+					if (!sensitiveSet.has(key.toLowerCase())) {
+						headersObj[key] = value as string
+					}
+				}
+			}
+			sanitized.headers = headersObj
 		}
 
 		if (options.query) {
@@ -403,12 +433,36 @@ export class RequestQueue {
 
 	// ── Internal helpers ──────────────────────────────────────────────────────
 
+	private static regenerateHeaders(existingHeaders?: any): any {
+		const headers: Record<string, string> = {}
+		if (existingHeaders) {
+			if (typeof existingHeaders.forEach === 'function') {
+				existingHeaders.forEach((val: any, key: any) => {
+					headers[String(key)] = String(val)
+				})
+			} else if (Array.isArray(existingHeaders)) {
+				for (const [key, val] of existingHeaders) {
+					headers[String(key)] = String(val)
+				}
+			} else if (typeof existingHeaders === 'object') {
+				Object.assign(headers, existingHeaders)
+			}
+		}
+
+		if (typeof document !== 'undefined' && document.cookie && !headers['cookie'] && !headers['Cookie']) {
+			headers['cookie'] = document.cookie
+		}
+
+		return headers
+	}
+
 	private static async executeRequest(item: IQueuedOperation): Promise<void> {
 		const { url, options } = item
+		const headers = this.regenerateHeaders(options.headers)
 		const fetchOptions: any = {
 			method:  item.method,
 			body:    options.body,
-			headers: options.headers,
+			headers,
 			query:   options.query
 		}
 		const fetchFn = (globalThis as any).$fetch || $fetch

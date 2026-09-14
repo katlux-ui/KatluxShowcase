@@ -8,6 +8,7 @@ export interface IViewportState {
 }
 
 export interface IChartViewportContext extends IViewportState {
+	zoomTo: (newScale: number, anchorX?: number) => void
 	zoomIn: () => void
 	zoomOut: () => void
 	resetZoom: () => void
@@ -80,7 +81,10 @@ export function useChartViewport(
 		if (anchorX !== undefined && prev !== clamped) {
 			// Keep the data point under cursor fixed
 			// anchorX is relative to chart plot area
-			panOffset.value.x += anchorX * (1 / prev - 1 / clamped)
+			panOffset.value = {
+				...panOffset.value,
+				x: panOffset.value.x + anchorX * (1 / prev - 1 / clamped)
+			}
 		}
 
 		scale.value = clamped
@@ -152,6 +156,7 @@ export function useChartViewport(
 		panOffset,
 		isDragging,
 		canPan,
+		zoomTo,
 		zoomIn,
 		zoomOut,
 		resetZoom,

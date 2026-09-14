@@ -1098,7 +1098,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
-| `onDataReceived(cb)` | `(data: any) => void` | Registers a callback triggered when data is successfully received |
+| `onDataReceived(cb)` | `(data: any, generation?: number) => void` | Registers a callback triggered when data is successfully received (passes request generation if available) |
 | `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?, tags?)`
@@ -1124,6 +1124,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `queue` | `boolean` | When true (for non-GET requests), enqueues the mutation into `RequestQueue` instead of dispatching immediately |
 | `label` | `string` | Human-readable description for queued mutation display in UI |
 | `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
+| `_generation` | `number` | Internal request generation counter to discard stale responses |
 
 #### `RequestProviderRegistry`
 Framework-agnostic static registry mapping active `RequestProvider` instances to tag arrays. When mutations complete (or offline queues flush), `RequestProviderRegistry` automatically triggers `refresh(true)` on all matching registered GET providers.
@@ -1364,6 +1365,15 @@ Explicitly unregisters a provider instance from `RequestProviderRegistry`. Usefu
 ```typescript
 onDeactivated(() => useUnregisterProvider(provider))
 onActivated(() => RequestProviderRegistry.register(provider, ['invoices']))
+```
+
+#### `useKatluxContext()`
+Composable that returns the request-scoped H3 event context during SSR (`{ event }`), or `null` in client environments. Pass to server data providers (or `RequestProvider`) to ensure per-request in-flight deduplication isolation and prevent cookie / auth leaking across concurrent SSR user requests.
+
+```typescript
+// Provides SSR request isolation
+const context = useKatluxContext()
+const provider = new CAPIFlatServerDataProvider({ context })
 ```
 
 #### `useFilterLogic()`

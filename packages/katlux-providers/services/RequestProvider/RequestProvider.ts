@@ -16,8 +16,25 @@ interface IQueuedRequest {
 	reject?: (error: Error) => void
 }
 
-/** djb2 hash — fast, zero-dependency, no crypto needed for cache-key identity */
-function fastHash(str: string): string {
+/**
+ * Hashes auth identity to safely isolate cache keys across users on the server without
+ * raw credential exposure. Uses Node crypto (SHA-256) when on server to eliminate 32-bit
+ * collision risk across concurrent user sessions; falls back to djb2 in browser environments.
+ */
+function hashIdentity(str: string): string {
+	if (typeof globalThis.process !== 'undefined' && globalThis.process.versions?.node) {
+		try {
+			const req = typeof require !== 'undefined' ? require : (globalThis as any).__non_webpack_require__
+			if (req) {
+				const crypto = req('node:crypto')
+				if (crypto?.createHash) {
+					return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16)
+				}
+			}
+		} catch {}
+	}
+
+	// djb2 fallback for browser environments
 	let hash = 5381
 	for (let i = 0; i < str.length; i++) {
 		hash = ((hash << 5) + hash) ^ str.charCodeAt(i)
@@ -44,7 +61,7 @@ export class RequestProvider {
 
 	private lastUrl?: string;
 	private lastOptions?: IRequestOptions;
-	private dataReceivedCallback?: (data: any) => void;
+	private dataReceivedCallback?: (data: any, generation?: number) => void;
 
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
 		if (provider) this.setCacheProvider(provider)
@@ -82,8 +99,18 @@ export class RequestProvider {
 		this.deduplicate = deduplicate
 	}
 
-	onDataReceived(callback: (data: any) => void): void {
+	onDataReceived(callback: (data: any, generation?: number) => void): void {
 		this.dataReceivedCallback = callback;
+	}
+
+	private invokeDataReceivedCallback(data: any, generation?: number): void {
+		if (this.dataReceivedCallback) {
+			try {
+				this.dataReceivedCallback(data, generation);
+			} catch (err) {
+				console.error('[RequestProvider] dataReceivedCallback threw an error:', err);
+			}
+		}
 	}
 
 	hasLastUrl(): boolean {
@@ -146,21 +173,34 @@ export class RequestProvider {
 		}
 
 		if (options?.key) {
-			const authSuffix = serverAuthIdentity ? `|${fastHash(serverAuthIdentity)}` : ''
+			const authSuffix = serverAuthIdentity ? `|${hashIdentity(serverAuthIdentity)}` : ''
 			const fullKey = `${options.key}${authSuffix}`
 			return namespace ? `${namespace}:${fullKey}` : fullKey
+		}
+
+		let headersForCache = headers || {}
+		if (!isServer && headers) {
+			// On client side, strip authorization and cookie headers from cache keys.
+			// Client cache is single-user; rotating tokens shouldn't cause phantom cache misses.
+			headersForCache = {}
+			for (const [k, v] of Object.entries(headers)) {
+				const lower = k.toLowerCase()
+				if (lower !== 'authorization' && lower !== 'cookie') {
+					headersForCache[k] = v
+				}
+			}
 		}
 
 		const parts = [
 			url,
 			stableStringify(query || {}),
 			stableStringify(body || null),
-			stableStringify(headers || {}),
+			stableStringify(headersForCache),
 		]
 		if (serverAuthIdentity) {
 			// Hash the auth identity so raw cookies/tokens are never embedded in
 			// cache keys, SSR payloads, or any serialised storage.
-			parts.push(fastHash(serverAuthIdentity))
+			parts.push(hashIdentity(serverAuthIdentity))
 		}
 		parts.push(method || 'GET')
 
@@ -195,8 +235,8 @@ export class RequestProvider {
 			return inflightPromise.then((result) => {
 				this.lastUrl = url;
 				this.lastOptions = options;
-				if (this.dataReceivedCallback && method === 'GET') {
-					this.dataReceivedCallback(result);
+				if (method === 'GET') {
+					this.invokeDataReceivedCallback(result, options?._generation);
 				}
 				return result;
 			})
@@ -330,9 +370,7 @@ export class RequestProvider {
 				this.lastUrl = url;
 				this.lastOptions = options;
 				
-				if (this.dataReceivedCallback) {
-					this.dataReceivedCallback(cached);
-				}
+				this.invokeDataReceivedCallback(cached, options?._generation);
 				
 				return cached
 			}
@@ -369,8 +407,8 @@ export class RequestProvider {
 		this.lastUrl = url;
 		this.lastOptions = options;
 
-		if (this.dataReceivedCallback && isGetRequest && (finalData !== undefined && finalData !== null)) {
-			this.dataReceivedCallback(finalData);
+		if (isGetRequest && (finalData !== undefined && finalData !== null)) {
+			this.invokeDataReceivedCallback(finalData, options?._generation);
 		}
 
 		const requestTags = options?.tags || this.tags

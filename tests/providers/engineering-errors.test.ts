@@ -218,7 +218,7 @@ describe('Engineering Error Regression Suite (E1–E6)', () => {
 				options: {
 					method: 'POST',
 					body: { key: 'value' },
-					headers: { Authorization: 'Bearer test' },
+					headers: { 'X-Custom-Header': 'custom-val', Authorization: 'Bearer test' },
 					query: { filter: 'true' },
 					// Non-serializable options that should be stripped:
 					signal: controller.signal,
@@ -229,7 +229,8 @@ describe('Engineering Error Regression Suite (E1–E6)', () => {
 			const queuedItem = RequestQueue.getQueue().find(i => i.id === id)
 			expect(queuedItem).toBeDefined()
 			expect(queuedItem!.options.body).toEqual({ key: 'value' })
-			expect(queuedItem!.options.headers).toEqual({ Authorization: 'Bearer test' })
+			expect(queuedItem!.options.headers).toEqual({ 'X-Custom-Header': 'custom-val' })
+			expect((queuedItem!.options.headers as any).Authorization).toBeUndefined()
 			expect(queuedItem!.options.query).toEqual({ filter: 'true' })
 			expect((queuedItem!.options as any).signal).toBeUndefined()
 			expect((queuedItem!.options as any).context).toBeUndefined()

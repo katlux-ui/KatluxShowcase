@@ -410,16 +410,28 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 			let nextFilter: IDataFilter | null = null
 
+			// Helper to check if a filter was created by this combobox search
+			const isComboboxFilter = (f: any): boolean => {
+				if (!f || typeof f !== 'object') return false
+				if (f.__source === 'kcombobox') return true
+				if (f.field && typeof f.field === 'object' && !Array.isArray(f.field) && props.labelField in f.field) {
+					return true
+				}
+				return false
+			}
+
 			if (rawCurrentFilter && typeof rawCurrentFilter === 'object') {
-				if (rawCurrentFilter.field && typeof rawCurrentFilter.field === 'object' && !Array.isArray(rawCurrentFilter.field)) {
-					// Field is an object map of field-value criteria
-					const currentFields = rawCurrentFilter.field as Record<string, any>
+				const currentFilterCopy: IDataFilter = JSON.parse(JSON.stringify(rawCurrentFilter))
+
+				if (currentFilterCopy.field && typeof currentFilterCopy.field === 'object' && !Array.isArray(currentFilterCopy.field)) {
+					// Field is an object map of field-value criteria (e.g. { role: 'admin' })
+					const currentFields = currentFilterCopy.field as Record<string, any>
 					const updatedFields: Record<string, any> = { ...currentFields }
 					if (trimmed !== '') {
 						updatedFields[props.labelField] = trimmed
 						nextFilter = {
-							...rawCurrentFilter,
-							operator: rawCurrentFilter.operator || EDataFilterOperator.In,
+							...currentFilterCopy,
+							operator: currentFilterCopy.operator || EDataFilterOperator.In,
 							field: updatedFields,
 							active: true
 						}
@@ -428,44 +440,45 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 						const hasRemaining = Object.keys(updatedFields).length > 0
 						nextFilter = hasRemaining
 							? {
-								...rawCurrentFilter,
+								...currentFilterCopy,
 								field: updatedFields,
-								active: rawCurrentFilter.active,
-								operator: rawCurrentFilter.operator || EDataFilterOperator.In
+								active: currentFilterCopy.active,
+								operator: currentFilterCopy.operator || EDataFilterOperator.In
 							}
 							: null
 					}
-				} else if (Array.isArray(rawCurrentFilter.field)) {
-					// Compound filters array
-					const otherSubFilters = (rawCurrentFilter.field as any[]).filter((f: any) => {
-						return !(f.field && typeof f.field === 'object' && props.labelField in f.field)
-					})
+				} else if (Array.isArray(currentFilterCopy.field)) {
+					// Compound filters array (e.g. [filterA, filterB])
+					const otherSubFilters = (currentFilterCopy.field as any[]).filter(f => !isComboboxFilter(f))
 					if (trimmed !== '') {
-						const comboboxSubFilter: IDataFilter = {
+						const comboSub: IDataFilter = {
 							operator: EDataFilterOperator.In,
 							field: { [props.labelField]: trimmed },
-							active: true
-						}
-						nextFilter = {
-							...rawCurrentFilter,
-							field: [...otherSubFilters, comboboxSubFilter],
 							active: true,
-							operator: rawCurrentFilter.operator || EDataFilterOperator.In
+							__source: 'kcombobox'
+						} as any
+						nextFilter = {
+							...currentFilterCopy,
+							field: [...otherSubFilters, comboSub],
+							active: true,
+							operator: currentFilterCopy.operator || EDataFilterOperator.In
 						}
 					} else {
-						nextFilter = otherSubFilters.length > 0
-							? {
-								...rawCurrentFilter,
+						if (otherSubFilters.length === 0) {
+							nextFilter = null
+						} else if (otherSubFilters.length === 1) {
+							nextFilter = otherSubFilters[0]
+						} else {
+							nextFilter = {
+								...currentFilterCopy,
 								field: otherSubFilters,
-								active: rawCurrentFilter.active,
-								operator: rawCurrentFilter.operator || EDataFilterOperator.In
+								active: currentFilterCopy.active,
+								operator: currentFilterCopy.operator || EDataFilterOperator.In
 							}
-							: null
+						}
 					}
 				}
-			}
-
-			if (!nextFilter && trimmed !== '') {
+			} else if (trimmed !== '') {
 				nextFilter = {
 					operator: EDataFilterOperator.In,
 					field: { [props.labelField]: trimmed },

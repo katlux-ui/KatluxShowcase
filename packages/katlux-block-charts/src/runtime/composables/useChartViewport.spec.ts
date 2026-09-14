@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useChartViewport } from './useChartViewport'
 
 describe('useChartViewport', () => {
@@ -91,6 +91,24 @@ describe('useChartViewport', () => {
 		viewport.onWheel(evt)
 
 		expect(evt.preventDefault).toHaveBeenCalled()
+		expect(viewport.panOffset.value.x).toBeGreaterThan(0)
+	})
+
+	it('triggers watchers on panOffset when zoomTo is called with an anchorX (Finding H)', async () => {
+		const plotWidth = ref(800)
+		const viewport = useChartViewport({
+			plotWidth,
+			wheelNavigation: true
+		})
+
+		const panWatcher = vi.fn()
+		watch(viewport.panOffset, panWatcher)
+
+		// Zoom to 2x with anchor at 200px
+		viewport.zoomTo(2, 200)
+
+		await Promise.resolve()
+		expect(panWatcher).toHaveBeenCalled()
 		expect(viewport.panOffset.value.x).toBeGreaterThan(0)
 	})
 })

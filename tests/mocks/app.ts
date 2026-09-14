@@ -64,3 +64,10 @@ export const defineNuxtRouteMiddleware = (fn: any) => fn
 export const onNuxtReady = (cb: any) => {
   if (typeof cb === 'function') cb()
 }
+
+export const useRequestEvent = () => {
+  if (typeof (globalThis as any).useRequestEvent === 'function') {
+    return (globalThis as any).useRequestEvent()
+  }
+  return null
+}

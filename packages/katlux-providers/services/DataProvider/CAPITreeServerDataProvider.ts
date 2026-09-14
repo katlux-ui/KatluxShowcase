@@ -91,9 +91,12 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					},
 					deduplicate: this.deduplicate,
 					context: this.context,
-					disableCache: options?.disableCache
+					disableCache: options?.disableCache,
+					_generation: generation
 				})
-				if (generation !== this._requestGeneration) return result
+				// If a newer request overtook us, return empty so the provider
+				// ignores this stale result (onDataReceived will also discard it).
+				if (generation !== this._requestGeneration) return { rows: [], rowCount: 0 } as IDataResult<TRow>
 				return result
 			}
 		)

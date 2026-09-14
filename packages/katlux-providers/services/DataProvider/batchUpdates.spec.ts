@@ -1,0 +1,130 @@
+import { describe, it, expect, vi } from 'vitest'
+import { ADataProvider } from './ADataProvider'
+
+class TestDataProvider extends ADataProvider {
+	loadPageData(): void {}
+}
+
+describe('ADataProvider batchUpdates', () => {
+	it('synchronous callback: fires notify exactly once upon completion', () => {
+		const provider = new TestDataProvider()
+		const listener = vi.fn()
+		provider.subscribe(listener)
+
+		provider.batchUpdates(() => {
+			provider.loading = true
+			provider.rowCount = 10
+			provider.initialLoad = false
+		})
+
+		expect(listener).toHaveBeenCalledTimes(1)
+	})
+
+	it('asynchronous callback: fires notify exactly once after promise settles', async () => {
+		const provider = new TestDataProvider()
+		const listener = vi.fn()
+		provider.subscribe(listener)
+
+		const promise = provider.batchUpdates(async () => {
+			provider.loading = true
+			await Promise.resolve()
+			provider.rowCount = 42
+		})
+
+		// While async batch is in progress, notify should not fire
+		expect(listener).toHaveBeenCalledTimes(0)
+
+		await promise
+
+		expect(listener).toHaveBeenCalledTimes(1)
+		expect(provider.rowCount).toBe(42)
+	})
+
+	it('asynchronous callback: does not double-decrement _batchDepth (fixes silent notify suppression)', async () => {
+		const provider = new TestDataProvider()
+		const listener = vi.fn()
+		provider.subscribe(listener)
+
+		// 1. Run an async batch
+		await provider.batchUpdates(async () => {
+			provider.loading = true
+			await Promise.resolve()
+		})
+
+		expect(listener).toHaveBeenCalledTimes(1)
+		listener.mockClear()
+
+		// 2. Prior to fix, _batchDepth was -1 here. Now it should be 0.
+		// Run a second batch - notifications should NOT be suppressed.
+		provider.batchUpdates(() => {
+			provider.rowCount = 100
+		})
+
+		expect(listener).toHaveBeenCalledTimes(1)
+
+		// 3. Directly modifying a property should immediately notify when depth is 0
+		listener.mockClear()
+		provider.loading = false
+		expect(listener).toHaveBeenCalledTimes(1)
+	})
+
+	it('nested sync and async updates track batch depth correctly', async () => {
+		const provider = new TestDataProvider()
+		const listener = vi.fn()
+		provider.subscribe(listener)
+
+		await provider.batchUpdates(async () => {
+			provider.loading = true
+			provider.batchUpdates(() => {
+				provider.rowCount = 5
+			})
+			expect(listener).toHaveBeenCalledTimes(0)
+			await Promise.resolve()
+			provider.rowCount = 10
+		})
+
+		expect(listener).toHaveBeenCalledTimes(1)
+		expect(provider.rowCount).toBe(10)
+	})
+
+	it('callback throws synchronously: resets batch depth properly and allows subsequent notify', () => {
+		const provider = new TestDataProvider()
+		const listener = vi.fn()
+		provider.subscribe(listener)
+
+		expect(() => {
+			provider.batchUpdates(() => {
+				provider.loading = true
+				throw new Error('sync failure')
+			})
+		}).toThrow('sync failure')
+
+		// notify should have fired for the pending notify triggered before error
+		expect(listener).toHaveBeenCalledTimes(1)
+
+		listener.mockClear()
+		// subsequent change should notify normally
+		provider.rowCount = 99
+		expect(listener).toHaveBeenCalledTimes(1)
+	})
+
+	it('callback rejects asynchronously: resets batch depth and fires pending notify', async () => {
+		const provider = new TestDataProvider()
+		const listener = vi.fn()
+		provider.subscribe(listener)
+
+		await expect(
+			provider.batchUpdates(async () => {
+				provider.loading = true
+				await Promise.resolve()
+				throw new Error('async failure')
+			}),
+		).rejects.toThrow('async failure')
+
+		expect(listener).toHaveBeenCalledTimes(1)
+
+		listener.mockClear()
+		provider.rowCount = 50
+		expect(listener).toHaveBeenCalledTimes(1)
+	})
+})

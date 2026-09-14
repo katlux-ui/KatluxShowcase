@@ -77,16 +77,32 @@ describe('RequestProvider', () => {
 			expect(keyA).not.toBe(keyB)
 		})
 
-		it('produces different keys for different cookie headers (user isolation)', () => {
+		it('produces different keys for different non-auth headers', () => {
 			const provider = makeProvider()
-			const keyA = getKey(provider, '/api/profile', { headers: { cookie: 'session=AAA' } })
-			const keyB = getKey(provider, '/api/profile', { headers: { cookie: 'session=BBB' } })
+			const keyA = getKey(provider, '/api/profile', { headers: { 'accept-language': 'en' } })
+			const keyB = getKey(provider, '/api/profile', { headers: { 'accept-language': 'fr' } })
+			expect(keyA).not.toBe(keyB)
+		})
+
+		it('on client side, ignores cookie and authorization headers to prevent phantom cache fragmentation (Finding E)', () => {
+			const provider = makeProvider()
+			const keyA = getKey(provider, '/api/profile', { headers: { cookie: 'session=AAA', authorization: 'Bearer token1' } })
+			const keyB = getKey(provider, '/api/profile', { headers: { cookie: 'session=BBB', authorization: 'Bearer token2' } })
+			expect(keyA).toBe(keyB)
+		})
+
+		it('on server side, produces different keys for different cookies via server context (Finding D)', () => {
+			const provider = makeProvider()
+			const eventA = { headers: { get: (h: string) => h === 'cookie' ? 'session=AAA' : null } }
+			const eventB = { headers: { get: (h: string) => h === 'cookie' ? 'session=BBB' : null } }
+			const keyA = getKey(provider, '/api/profile', { context: { event: eventA } })
+			const keyB = getKey(provider, '/api/profile', { context: { event: eventB } })
 			expect(keyA).not.toBe(keyB)
 		})
 
 		it('produces identical keys for identical URL + headers (dedup collapse)', () => {
 			const provider = makeProvider()
-			const opts = { query: { q: 'test' }, headers: { cookie: 'session=AAA' } }
+			const opts = { query: { q: 'test' }, headers: { 'x-client-ver': '1.0' } }
 			expect(getKey(provider, '/api/search', opts)).toBe(getKey(provider, '/api/search', opts))
 		})
 

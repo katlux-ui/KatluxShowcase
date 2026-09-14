@@ -189,11 +189,13 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	 */
 	batchUpdates<R>(fn: () => R): R {
 		this._batchDepth++
+		let isAsync = false
 		try {
 			const res = fn()
-			if (res instanceof Promise) {
-				return (res as Promise<any>).finally(() => {
-					this._batchDepth--
+			if (res instanceof Promise || (res && typeof (res as any).then === 'function')) {
+				isAsync = true
+				return Promise.resolve(res).finally(() => {
+					this._batchDepth = Math.max(0, this._batchDepth - 1)
 					if (this._batchDepth === 0 && this._pendingNotify) {
 						this._pendingNotify = false
 						this.notify()
@@ -202,10 +204,12 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			}
 			return res
 		} finally {
-			this._batchDepth--
-			if (this._batchDepth === 0 && this._pendingNotify) {
-				this._pendingNotify = false
-				this.notify()
+			if (!isAsync) {
+				this._batchDepth = Math.max(0, this._batchDepth - 1)
+				if (this._batchDepth === 0 && this._pendingNotify) {
+					this._pendingNotify = false
+					this.notify()
+				}
 			}
 		}
 	}

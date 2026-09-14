@@ -597,5 +597,49 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 			expect(clearedFilter.field.role).toBe('admin')
 			expect(clearedFilter.field.name).toBeUndefined()
 		})
+
+		it('preserves compound filters array on shared dataProvider when searchtext changes and clears', async () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Alice', department: 'Engineering', status: 'active' },
+				{ id: 2, name: 'Bob', department: 'Sales', status: 'inactive' }
+			])
+			const existingCompoundFilter = {
+				operator: 'and' as any,
+				field: [
+					{ operator: 'equal' as any, field: { department: 'Engineering' }, active: true },
+					{ operator: 'equal' as any, field: { status: 'active' }, active: true }
+				],
+				active: true
+			}
+			mockProvider.setFilter(existingCompoundFilter)
+
+			const { searchtext } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			// Search text entered
+			searchtext.value = 'ali'
+			await new Promise(r => setTimeout(r, 10))
+
+			const filterWithSearch = mockProvider.filter as any
+			expect(filterWithSearch).toBeDefined()
+			expect(Array.isArray(filterWithSearch.field)).toBe(true)
+			expect(filterWithSearch.field.length).toBe(3)
+			expect(filterWithSearch.field[0]).toEqual(existingCompoundFilter.field[0])
+			expect(filterWithSearch.field[1]).toEqual(existingCompoundFilter.field[1])
+			expect(filterWithSearch.field[2].field).toEqual({ name: 'ali' })
+
+			// Search text cleared
+			searchtext.value = ''
+			await new Promise(r => setTimeout(r, 10))
+
+			const restoredFilter = mockProvider.filter as any
+			expect(restoredFilter).toBeDefined()
+			expect(restoredFilter.field.length).toBe(2)
+			expect(restoredFilter.field[0]).toEqual(existingCompoundFilter.field[0])
+			expect(restoredFilter.field[1]).toEqual(existingCompoundFilter.field[1])
+		})
 	})
 })

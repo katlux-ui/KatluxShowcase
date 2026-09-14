@@ -1,4 +1,4 @@
-import { defineNuxtPlugin, useNuxtApp, useAsyncData, useNuxtData, clearNuxtData, useRoute, useRouter, onNuxtReady } from '#app'
+import { defineNuxtPlugin, useNuxtApp, useAsyncData, useNuxtData, clearNuxtData, useRoute, useRouter, onNuxtReady, useRequestEvent } from '#app'
 import { setHydrationAdapter } from '@katlux/providers'
 import { NuxtHydrationAdapter } from '../hydration/NuxtHydrationAdapter'
 
@@ -12,6 +12,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 	setHydrationAdapter(new NuxtHydrationAdapter())
 
 	const _global = globalThis as any
+	_global.__KATLUX_APP__ = nuxtApp
 	_global.useNuxtApp = useNuxtApp
 	_global.useAsyncData = useAsyncData
 	_global.useNuxtData = useNuxtData
@@ -19,4 +20,5 @@ export default defineNuxtPlugin((nuxtApp) => {
 	_global.useRoute = useRoute
 	_global.useRouter = useRouter
 	_global.onNuxtReady = onNuxtReady
+	_global.useRequestEvent = useRequestEvent
 })

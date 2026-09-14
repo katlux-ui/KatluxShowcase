@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, onUnmounted, getCurrentInstance, isRef, type Ref } from 'vue'
+import { ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
 
 export interface IChartDataContext<T = any> {
@@ -102,10 +102,12 @@ export function useChartData<T = any>(
 			unsubscribe()
 			unsubscribe = null
 		}
+		const isServer = typeof window === 'undefined' || (typeof import.meta !== 'undefined' && Boolean((import.meta as any).server))
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
-		if (provider?.subscribe) {
+		if (!isServer && provider?.subscribe) {
 			// subscribe() is called by provider.notify() on every state mutation
 			// (pageData, loading, rowCount, etc.) — no need to watch __v_skip properties.
+			// Skip on SSR to prevent leaking subscriptions across server requests.
 			unsubscribe = provider.subscribe(() => updateItems())
 		}
 		updateItems()
@@ -120,7 +122,19 @@ export function useChartData<T = any>(
 	if (getCurrentInstance()) {
 		onMounted(updateItems)
 		onUnmounted(() => {
-			if (unsubscribe) unsubscribe()
+			if (unsubscribe) {
+				unsubscribe()
+				unsubscribe = null
+			}
+		})
+	}
+
+	if (getCurrentScope()) {
+		onScopeDispose(() => {
+			if (unsubscribe) {
+				unsubscribe()
+				unsubscribe = null
+			}
 		})
 	}
 

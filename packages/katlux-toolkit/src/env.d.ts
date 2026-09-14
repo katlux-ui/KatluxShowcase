@@ -27,4 +27,5 @@ declare module '#app' {
 	export const useRouter: () => any
 	export const onNuxtReady: (cb: () => void) => void
 	export const useRuntimeConfig: () => Record<string, any>
+	export const useRequestEvent: (nuxtApp?: any) => any
 }

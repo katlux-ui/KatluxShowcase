@@ -229,7 +229,7 @@ export class CCookieCache extends ACacheProvider {
 	}
 
 	async cleanupExpired(): Promise<void> {
-		if (import.meta.client && typeof document !== 'undefined') {
+		if (this.isClient() && typeof document !== 'undefined') {
 			const now = Date.now()
 			const cookies = document.cookie.split(';')
 			for (let i = 0; i < cookies.length; i++) {

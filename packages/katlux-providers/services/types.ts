@@ -65,6 +65,7 @@ export interface IRequestOptions {
 	label?: string
 	tags?: string[]
 	signal?: AbortSignal
+	_generation?: number
 }
 
 // ============================================================================
