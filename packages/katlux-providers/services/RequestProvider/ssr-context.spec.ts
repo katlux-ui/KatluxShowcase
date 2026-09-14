@@ -217,4 +217,26 @@ describe('SSR Context & Isolation Specification (Bug 2 - SSR Isolation)', () => 
 		expect(bareEvent.context).toBeDefined()
 		expect(bareEvent.context.__katluxRequestsInFlight).toBe(map)
 	})
+
+	it('S-11: no explicit options.context passed → automatically isolates map via useRequestEvent', () => {
+		const provider = new RequestProvider()
+		const mockEvent: any = { context: {} }
+		;(globalThis as any).useRequestEvent = vi.fn().mockReturnValue(mockEvent)
+
+		const map = (provider as any).getInFlightMap(undefined)
+
+		expect(map).toBe(mockEvent.context.__katluxRequestsInFlight)
+		expect(map).not.toBe((RequestProvider as any).requestsInFlight)
+	})
+
+	it('S-12: no explicit options.context passed → automatically isolates map via __KATLUX_APP__.ssrContext.event', () => {
+		const provider = new RequestProvider()
+		const mockEvent: any = { context: {} }
+		;(globalThis as any).__KATLUX_APP__ = { ssrContext: { event: mockEvent } }
+
+		const map = (provider as any).getInFlightMap(undefined)
+
+		expect(map).toBe(mockEvent.context.__katluxRequestsInFlight)
+		expect(map).not.toBe((RequestProvider as any).requestsInFlight)
+	})
 })

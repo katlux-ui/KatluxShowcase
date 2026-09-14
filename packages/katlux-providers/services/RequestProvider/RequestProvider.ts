@@ -24,6 +24,13 @@ interface IQueuedRequest {
 function hashIdentity(str: string): string {
 	if (typeof globalThis.process !== 'undefined' && globalThis.process.versions?.node) {
 		try {
+			const getBuiltin = (globalThis.process as any).getBuiltinModule
+			if (typeof getBuiltin === 'function') {
+				const crypto = getBuiltin('node:crypto')
+				if (crypto?.createHash) {
+					return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16)
+				}
+			}
 			const req = typeof require !== 'undefined' ? require : (globalThis as any).__non_webpack_require__
 			if (req) {
 				const crypto = req('node:crypto')
@@ -34,13 +41,17 @@ function hashIdentity(str: string): string {
 		} catch {}
 	}
 
-	// djb2 fallback for browser environments
-	let hash = 5381
+	// 64-bit cyb53 / dual-seed hash to eliminate 32-bit collision risk across user sessions
+	let h1 = 0xdeadbeef ^ 5381
+	let h2 = 0x41c6ce57 ^ 5381
 	for (let i = 0; i < str.length; i++) {
-		hash = ((hash << 5) + hash) ^ str.charCodeAt(i)
-		hash = hash >>> 0 // keep unsigned 32-bit
+		const ch = str.charCodeAt(i)
+		h1 = Math.imul(h1 ^ ch, 2654435761)
+		h2 = Math.imul(h2 ^ ch, 1597334677)
 	}
-	return hash.toString(36)
+	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)
 }
 
 export class RequestProvider {
@@ -135,8 +146,24 @@ export class RequestProvider {
 		return this.request(this.lastUrl, options);
 	}
 
+	private resolveContext(options?: IRequestOptions): any {
+		if (options?.context) return options.context
+		try {
+			const getReqEvent = (globalThis as any).useRequestEvent
+			if (typeof getReqEvent === 'function') {
+				const evt = getReqEvent()
+				if (evt) return { event: evt }
+			}
+			const app = (globalThis as any).__KATLUX_APP__ || ((globalThis as any).useNuxtApp ? (globalThis as any).useNuxtApp() : null)
+			if (app?.ssrContext?.event) {
+				return { event: app.ssrContext.event }
+			}
+		} catch {}
+		return null
+	}
+
 	private getInFlightMap(options?: IRequestOptions): Map<string, Promise<any>> {
-		const ctx = options?.context
+		const ctx = this.resolveContext(options)
 		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
 		if (isServer) {
 			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
@@ -160,7 +187,7 @@ export class RequestProvider {
 
 		// On server, include SSR event cookie/auth in key to isolate cache/dedup across users
 		let serverAuthIdentity = ''
-		const ctx = options?.context
+		const ctx = this.resolveContext(options)
 		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
 		if (isServer) {
 			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
@@ -312,7 +339,7 @@ export class RequestProvider {
 		const uniqueKey = this.getUniqueKey(url, options)
 
 		// Get context if possible (environment agnostic)
-		const context = options?.context
+		const context = this.resolveContext(options)
 		let serverHeaders = {}
 
 		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node
@@ -383,6 +410,7 @@ export class RequestProvider {
 			body: body,
 			headers: effectiveHeaders,
 			query: query,
+			...(options?.signal ? { signal: options.signal } : {}),
 			...(options?.disableCache ? { cache: 'no-store' } : {})
 		}
 

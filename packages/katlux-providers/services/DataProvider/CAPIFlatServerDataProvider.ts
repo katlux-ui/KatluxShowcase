@@ -56,7 +56,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				pageSize: number,
 				filter: IDataFilter,
 				sortList: IDataSort[],
-				options?: { disableCache?: boolean }
+				options?: { disableCache?: boolean; signal?: AbortSignal }
 			): Promise<IDataResult<TRow>> => {
 				// Increment generation so any in-flight response from a previous
 				// request will be discarded by the onDataReceived callback.
@@ -76,6 +76,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					deduplicate: this.deduplicate,
 					context: this.context,
 					disableCache: options?.disableCache,
+					signal: options?.signal,
 					_generation: generation
 				})
 				// If a newer request overtook us, return empty so the provider

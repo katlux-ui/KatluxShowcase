@@ -72,7 +72,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					paginateBy: TreePaginationMode,
 					expandedByDefault: boolean
 				},
-				options?: { disableCache?: boolean }
+				options?: { disableCache?: boolean; signal?: AbortSignal }
 			): Promise<IDataResult<TRow>> => {
 				const generation = ++this._requestGeneration
 				// Send all parameters to server for server-side tree pagination
@@ -92,6 +92,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					deduplicate: this.deduplicate,
 					context: this.context,
 					disableCache: options?.disableCache,
+					signal: options?.signal,
 					_generation: generation
 				})
 				// If a newer request overtook us, return empty so the provider
