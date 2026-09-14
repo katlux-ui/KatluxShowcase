@@ -120,4 +120,19 @@ describe('useChartAnimation', () => {
 		const fixedProgress = 1
 		expect(fixedProgress).toBe(1) // renders fully
 	})
+
+	it('cancels active animation frame automatically when effect scope is disposed', () => {
+		const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {})
+		vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(42)
+
+		const { effectScope } = require('vue')
+		const scope = effectScope()
+		scope.run(() => {
+			const { animate } = useChartAnimation(600)
+			animate()
+		})
+
+		scope.stop()
+		expect(cancelSpy).toHaveBeenCalledWith(42)
+	})
 })

@@ -23,6 +23,13 @@ export interface KTreeViewProps {
 	expandedByDefault?: boolean
 	headerSlots?: Record<string, any>
 	cellSlots?: Record<string, any>
+	selectedRows?: any[]
+	selectAll?: boolean
+}
+
+export type KTreeViewEmits = {
+	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectAll', value: boolean): void
 }
 
 export const KTreeViewDefaultProps = {
@@ -66,6 +73,14 @@ export const KTreeViewDefaultProps = {
 		type: Object as PropType<Record<string, any>>,
 		default: () => ({})
 	},
+	selectedRows: {
+		type: Array as PropType<any[]>,
+		default: () => []
+	},
+	selectAll: {
+		type: Boolean,
+		default: false
+	}
 }
 
 
@@ -82,8 +97,20 @@ import { useDataProvider } from '../../composables/useDataProvider'
 
 export function useKTreeViewLogic(props: KTreeViewProps) {
 	const { pageData } = useDataProvider(props.dataProvider)
-	const selectedRows = ref<any[]>([])
-	const selectAll = ref(false)
+	const selectedRows = ref<any[]>(props.selectedRows || [])
+	const selectAll = ref(props.selectAll || false)
+
+	watch(() => props.selectedRows, (newVal) => {
+		if (newVal !== undefined && newVal !== selectedRows.value) {
+			selectedRows.value = newVal
+		}
+	})
+
+	watch(() => props.selectAll, (newVal) => {
+		if (newVal !== undefined && newVal !== selectAll.value) {
+			selectAll.value = newVal
+		}
+	})
 
 	// In the new architecture, the DataProvider manages the tree structure and visibility.
 	// visibleRows is simply the current pageData from the provider.

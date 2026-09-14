@@ -42,7 +42,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, nextTick } from 'vue'
+import { ref, watch, computed, onMounted, nextTick, isRef } from 'vue'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
 import { useChartCanvas } from '../../composables/useChartCanvas'

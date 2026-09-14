@@ -45,6 +45,20 @@ describe('Pure Utilities in @katlux/providers (Issue 11 & 12)', () => {
 
 			vi.useRealTimers()
 		})
+
+		it('cancels pending execution via debounced.cancel()', () => {
+			vi.useFakeTimers()
+			const fn = vi.fn()
+			const debounced = debounce(fn, 100)
+
+			debounced(1)
+			debounced.cancel()
+
+			vi.advanceTimersByTime(200)
+			expect(fn).not.toHaveBeenCalled()
+
+			vi.useRealTimers()
+		})
 	})
 
 	describe('filterData (filterLogic.ts)', () => {

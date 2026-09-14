@@ -627,10 +627,22 @@ KButton(type="primary" @click="submitForm") Submit
 | `expandedByDefault`| `boolean` | `false` | Whether branch nodes are expanded by default |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `selectedRows` | `any[]` | `[]` | Currently selected rows (supports `v-model:selectedRows`) |
+| `selectAll` | `boolean` | `false` | Header select-all state (supports `v-model:selectAll`) |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
 | `selectable` | `boolean` | `false` | Enable node clicking for selection |
 | `searchtext` | `string` | `''` | Live filtering text |
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:selectedRows` | `value: any[]` | Emitted when row selection changes (`v-model:selectedRows`) |
+| `@update:selectAll` | `value: boolean` | Emitted when select-all state toggles (`v-model:selectAll`) |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#cell-[field]` | `{ row: any, field: string, value: any }` | Custom cell renderer for a column |
+| `#header-[field]` | `{ field: string }` | Custom header renderer for a column |
 
 #### `KTree`
 - **Purpose**: Hierarchical data display with toggle support.

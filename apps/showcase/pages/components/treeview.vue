@@ -202,6 +202,16 @@ KTabs
 							td false
 							td Whether nodes start off expanded
 						tr
+							td selectedRows
+							td any[]
+							td []
+							td Currently selected rows (supports v-model:selectedRows)
+						tr
+							td selectAll
+							td boolean
+							td false
+							td Select-all toggle state (supports v-model:selectAll)
+						tr
 							td headerSlots
 							td Record&lt;string, any&gt;
 							td null
@@ -211,6 +221,21 @@ KTabs
 							td Record&lt;string, any&gt;
 							td {}
 							td Manual mapping of cell slots (internal/advanced)
+			KPanel
+				template(#header) Events
+				p.api-description Listen to component selection and toggle state changes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td @update:selectedRows
+							td Triggered when the selection of tree rows changes (Array&lt;any&gt;)
+						tr
+							td @update:selectAll
+							td Triggered when the "Select All" toggle state changes (boolean)
 			KPanel
 				template(#header) Slots
 				p.api-description Customize individual columns and headers.

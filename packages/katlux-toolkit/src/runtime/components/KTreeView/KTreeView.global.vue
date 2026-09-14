@@ -68,10 +68,30 @@ const templateProps = computed(() => ({
 	columnWidths: columnWidths.value,
 	headerSlots: (props as any).headerSlots || undefined
 }))
+
+const emit = defineEmits<{
+	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectAll', value: boolean): void
+}>()
+
+const onUpdateSelectedRows = (val: any[]) => {
+	selectedRows.value = val
+	emit('update:selectedRows', val)
+}
+
+const onUpdateSelectAll = (val: boolean) => {
+	selectAll.value = val
+	emit('update:selectAll', val)
+}
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps")
+component(
+	:is="presetComponent"
+	v-bind="templateProps"
+	@update:selectedRows="onUpdateSelectedRows"
+	@update:selectAll="onUpdateSelectAll"
+)
 </template>
 
 <style lang="scss" scoped>

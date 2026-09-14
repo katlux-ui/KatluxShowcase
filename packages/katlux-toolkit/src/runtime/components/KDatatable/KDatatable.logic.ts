@@ -121,12 +121,7 @@ export function useKDatatableLogic(props: KDatatableProps) {
 			isInternalUpdating = false
 		}
 		syncToProvider()
-	}, { immediate: true })
-
-	// Sync changes made to selectedRows back to provider
-	watch(() => selectedRows.value, () => {
-		syncToProvider()
-	}, { deep: true })
+	}, { immediate: true, deep: true })
 
 	return {
 		selectedRows,
