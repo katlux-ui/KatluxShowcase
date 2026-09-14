@@ -124,6 +124,9 @@ export function useDataProvider<T = TDataRow>(provider: any | Ref<any> | (() => 
 				try { unsubscribe() } catch {}
 				unsubscribe = null
 			}
+			try {
+				activeProvider?.cancelPending?.()
+			} catch {}
 		})
 	} catch {
 		// Outside effect scope (e.g. testing)

@@ -54,7 +54,7 @@ import { computed, ref, useSlots, watch } from 'vue'
 const activatorRef = ref<HTMLElement | null>(null)
 const slots = useSlots()
 import KComboboxList from './KComboboxList.vue'
-import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
+import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
 const props = withDefaults(defineProps<{
 	label?: string

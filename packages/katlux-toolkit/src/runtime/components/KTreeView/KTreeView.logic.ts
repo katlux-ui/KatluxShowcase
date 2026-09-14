@@ -1,6 +1,6 @@
 import { ref, computed, watch, type PropType } from 'vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction, ITreeNode } from '@katlux/providers'
+import type { IKDatatableAction, ITreeNode, ITreeDataProvider, TTreeRow } from '@katlux/providers'
 
 export interface ITreeViewColumn {
 	field: string
@@ -10,10 +10,8 @@ export interface ITreeViewColumn {
 	width?: string
 }
 
-
-
 export interface KTreeViewProps {
-	dataProvider: ADataProvider
+	dataProvider: ADataProvider & Partial<ITreeDataProvider>
 	columns: ITreeViewColumn[]
 	treeColumnIndex: number
 	parentKey: string
@@ -34,7 +32,7 @@ export type KTreeViewEmits = {
 
 export const KTreeViewDefaultProps = {
 	dataProvider: {
-		type: Object as PropType<ADataProvider>,
+		type: Object as PropType<ADataProvider & Partial<ITreeDataProvider>>,
 		required: true as const,
 	},
 	columns: {
@@ -85,14 +83,6 @@ export const KTreeViewDefaultProps = {
 
 
 
-// Interface for DataProvider with Tree capabilities
-interface ITreeDataProvider {
-	pageData: import('vue').Ref<any[]>
-	toggleNode(id: string | number): void
-	expandedNodes: import('vue').Ref<Set<string | number>>
-	selectAll?: () => void
-}
-
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export function useKTreeViewLogic(props: KTreeViewProps) {
@@ -114,14 +104,14 @@ export function useKTreeViewLogic(props: KTreeViewProps) {
 
 	// In the new architecture, the DataProvider manages the tree structure and visibility.
 	// visibleRows is simply the current pageData from the provider.
-	const visibleRows = computed(() => {
-		return pageData.value || []
+	const visibleRows = computed<TTreeRow[]>(() => {
+		return (pageData.value as TTreeRow[]) || []
 	})
 
 	// Toggle node expansion via provider
 	const toggleNode = (nodeId: string | number) => {
-		if (typeof (props.dataProvider as any).toggleNode === 'function') {
-			(props.dataProvider as any).toggleNode(nodeId)
+		if (typeof props.dataProvider?.toggleNode === 'function') {
+			props.dataProvider.toggleNode(nodeId)
 		} else {
 			console.warn('DataProvider does not support toggleNode')
 		}
@@ -156,9 +146,14 @@ export function useKTreeViewLogic(props: KTreeViewProps) {
 		return props.bulkActions && props.bulkActions.length > 0
 	})
 
+	const rawExpanded = props.dataProvider?.expandedNodes
+	const expandedNodes = rawExpanded
+		? ('value' in (rawExpanded as any) ? (rawExpanded as any) : ref(rawExpanded))
+		: ref(new Set<string | number>())
+
 	return {
 		visibleRows,
-		expandedNodes: (props.dataProvider as any).expandedNodes || ref(new Set()),
+		expandedNodes,
 		selectedRows,
 		selectAll,
 		showCheckboxes,

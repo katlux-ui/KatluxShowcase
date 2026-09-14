@@ -5,10 +5,11 @@ import type {
 	ITreeNode,
 	ITreeNodeStatic,
 	TreePaginationMode,
-	ITreeDataProviderOptions
+	ITreeDataProviderOptions,
+	ITreeDataProvider
 } from '../types'
 
-export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CFlatClientDataProvider<TRow> {
+export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CFlatClientDataProvider<TRow> implements ITreeDataProvider<TRow> {
 	// Tree configuration
 	parentKey: string = 'parentId'
 	override idKey: string = 'id'

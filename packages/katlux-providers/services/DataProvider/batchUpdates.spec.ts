@@ -127,4 +127,29 @@ describe('ADataProvider batchUpdates', () => {
 		provider.rowCount = 50
 		expect(listener).toHaveBeenCalledTimes(1)
 	})
+
+	it('cancelPending cancels active filter and sort debounced loads', async () => {
+		vi.useFakeTimers()
+		try {
+			const provider = new TestDataProvider()
+			const loadSpy = vi.spyOn(provider, 'loadPageData')
+
+			// Trigger debounced filter (300ms)
+			provider.setFilter({ field: { name: 'test' }, operator: 0 as any, active: true })
+
+			// Trigger debounced sort (200ms)
+			provider.setSortList([{ field: 'name', direction: 'asc' }], false)
+
+			// Cancel pending before timer expires
+			provider.cancelPending()
+
+			// Fast-forward time past both debounce durations
+			vi.advanceTimersByTime(500)
+
+			// loadPageData should NOT have been called
+			expect(loadSpy).not.toHaveBeenCalled()
+		} finally {
+			vi.useRealTimers()
+		}
+	})
 })

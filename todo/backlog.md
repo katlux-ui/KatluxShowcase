@@ -150,6 +150,68 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
+### [TASK-012] Cache Architecture Refactor: ServerSessionCache vs BrowserSessionCache
+- **Status**: `[ ] TODO`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Component / Package**: `@katlux/providers` / Cache
+- **Assignee**: Unassigned
+- **Description**:
+  Formalize the distinction between server-side session cache and client-side browser session cache:
+  - **ServerSessionCache**: Rename existing `CSessionCache` to `CServerSessionCache` (keeping `CSessionCache` as a backward-compatible alias). Confirmed as an intentional server-side in-memory cache for stateful Node.js servers, isolated per session ID (PHP-style session cache). Never hydrated into client bundles/HTML.
+  - **BrowserSessionCache**: Introduce a dedicated `CBrowserSessionCache` wrapping `window.sessionStorage` for client-side tab lifetime storage. When initiated during SSR, supports seamless hydration into client `sessionStorage` via the SSR payload.
+- **Acceptance Criteria**:
+  - [ ] Implement `CServerSessionCache` with strict server-only boundaries (zero client hydration, session-isolated memory map on Node.js).
+  - [ ] Implement `CBrowserSessionCache` backed by `window.sessionStorage` with payload hydration support on initial mount.
+  - [ ] Update `ECacheStrategy` enum to include `ServerSession` and `BrowserSession` (with legacy `Session` mapped to `ServerSession`).
+  - [ ] Add unit test suites verifying isolation, client/server boundaries, and hydration behavior.
+- **Verification**:
+  - Test command: `npm run test:unit`
+
+---
+
+### [TASK-013] Server-Side Distributed Cache Integrations (Redis, Key-Value DB, Nitro Unstorage)
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v1.0.0-GA`
+- **Component / Package**: `@katlux/providers` / Cache
+- **Assignee**: Unassigned
+- **Description**:
+  Investigate and implement adapters for popular industry-standard distributed cache engines to enable horizontal scaling across stateless containers and serverless clusters:
+  - **Redis / Dragonfly**: Subclass `ACacheProvider` with Redis driver (e.g. `ioredis` or HTTP-based Upstash Redis for serverless/Cloudflare Workers).
+  - **Database Key-Value Store**: Generic SQL/NoSQL table driver (PostgreSQL, MySQL, SQLite, MongoDB) or ORM adapter (Prisma/Drizzle/Kysely).
+  - **Nitro Unstorage Integration**: Native bridge connecting Katlux `ACacheProvider` to Nuxt Nitro's built-in `unstorage` drivers (filesystem, memory, redis, cloudflare-kv, vercel-kv, http).
+- **Acceptance Criteria**:
+  - [ ] Research and document API ergonomics and connection pooling for distributed cache providers.
+  - [ ] Implement `CRedisCache` with TTL, prefix namespaces, and graceful fallback on connection drop.
+  - [ ] Implement `CUnstorageCache` mapping to Nitro storage mount points (`useStorage()`).
+  - [ ] Verify multi-node cache coherence without process-local state.
+- **Verification**:
+  - Integration test suite with Redis testcontainer or mock server.
+
+---
+
+### [TASK-014] Server-Side Timerless Cache Eviction & Memory Safeguards
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Component / Package**: `@katlux/providers` / `CServerSessionCache`, `CApplicationCache`
+- **Assignee**: Unassigned
+- **Description**:
+  Eliminate unmanaged background `setInterval` timers on the server in `CServerSessionCache`. Perpetual server-side timers risk process shutdown delays, race conditions during tests, and failure in serverless isolates.
+  Replace active interval timers with passive/lazy eviction strategies:
+  - **Lazy Eviction on Read**: Check TTL on `get()` and evict stale entries on-demand.
+  - **Watermark & Bounded Map**: When total sessions or keys exceed a defined threshold (e.g. 10,000 sessions), purge expired entries or evict LRU entries synchronously during `set()`.
+  - **Configurable Opt-In Timer**: Allow server administrators to explicitly enable a background sweep worker if desired, rather than starting an automatic interval by default.
+- **Acceptance Criteria**:
+  - [ ] Remove hardcoded default `setInterval` on server startup in `CServerSessionCache`.
+  - [ ] Implement lazy TTL eviction during `.get()`.
+  - [ ] Cap maximum sessions and keys in server memory with bounded LRU eviction to prevent unbounded RAM growth.
+- **Verification**:
+  - Test command: `npm run test:unit`
+
+---
+
 ## 3. Theming & Presets (`@katlux/presets`)
 
 ### [TASK-008] Preset Visual Playground & Live Token Export

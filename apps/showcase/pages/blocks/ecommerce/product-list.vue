@@ -107,6 +107,16 @@ KTabs
 										td string
 										td '1rem'
 										td Gap size between product cards
+									tr
+										td locale
+										td string
+										td undefined
+										td Optional locale code for currency/price formatting
+									tr
+										td emptyText
+										td string
+										td 'No products found'
+										td Custom text message displayed when the product list is empty
 		
 						KPanel
 							template(#header) Slots
@@ -119,8 +129,16 @@ KTabs
 								tbody
 									tr
 										td default
-										td { item }
+										td { item, index }
 										td Custom template for displaying a product item card
+									tr
+										td loading
+										td { loading }
+										td Custom loading state template
+									tr
+										td empty
+										td -
+										td Custom empty state template
 </template>
 
 <script lang="ts" setup>

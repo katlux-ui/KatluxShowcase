@@ -39,31 +39,8 @@ export function useKProductListLogic(props: KProductListProps) {
 	const { pageData, loading, initialLoad, rowCount } = useDataProvider(() => props.dataProvider)
 	const pageRows = computed<KProductItemData[]>(() => (pageData.value as KProductItemData[]) || [])
 
-	const gridStyles = computed(() => {
-		if (!isGrid.value) return {}
-
-		const cols = props.gridColumns
-		return {
-			display: 'grid',
-			gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-			gap: props.gap
-		}
-	})
-
-	const listStyles = computed(() => {
-		if (isGrid.value) return {}
-
-		return {
-			display: 'flex',
-			flexDirection: 'column' as const,
-			gap: props.gap
-		}
-	})
-
 	return {
 		isGrid,
-		gridStyles,
-		listStyles,
 		pageRows,
 		loading,
 		initialLoad,

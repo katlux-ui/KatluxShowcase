@@ -26,7 +26,7 @@ const activatorRef = ref<HTMLElement | null>(null)
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '../../../../components/KCalendar/types'
+} from '#toolkit/components/KCalendar/types'
 
 const props = defineProps<{
 	label?: string

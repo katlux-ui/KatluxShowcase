@@ -19,7 +19,7 @@
 	<div v-else-if="pageRows.length === 0" class="empty-container">
 		<slot name="empty">
 			<div class="k-product-empty-state">
-				<p class="empty-message">{{ props.emptyText }}</p>
+				<p class="empty-message">{{ props.emptyText || t('No products found') }}</p>
 			</div>
 		</slot>
 	</div>
@@ -58,7 +58,10 @@
 import { computed } from 'vue'
 import type { KProductItemData, KProductRowAction } from '@katlux/providers'
 import { ADataProvider } from '@katlux/providers'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useKProductListLogic } from './KProductList.logic'
+
+const { t } = useKatluxI18n()
 
 const props = withDefaults(defineProps<{
 	dataProvider: ADataProvider
@@ -74,10 +77,10 @@ const props = withDefaults(defineProps<{
 	gridColumns: 4,
 	gap: '1rem',
 	locale: undefined,
-	emptyText: 'No products found'
+	emptyText: undefined
 })
 
-const { isGrid, gridStyles, listStyles, pageRows, loading } = useKProductListLogic(props as any)
+const { isGrid, pageRows, loading } = useKProductListLogic(props as any)
 
 const skeletonCount = computed(() => Number(props.gridColumns) || 4)
 

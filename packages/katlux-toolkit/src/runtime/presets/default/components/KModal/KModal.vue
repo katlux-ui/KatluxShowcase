@@ -29,15 +29,19 @@ let isMouseDownOnBackdrop = false
 watch(() => props.opened, (isOpen) => {
 	if (!dialogRef.value) return
 	if (isOpen) {
-		dialogRef.value.showModal()
+		if (!dialogRef.value.open) {
+			dialogRef.value.showModal()
+		}
 	} else {
-		dialogRef.value.close()
+		if (dialogRef.value.open) {
+			dialogRef.value.close()
+		}
 	}
 })
 
 // Sync the initial state if the modal was initially rendered as opened
 onMounted(() => {
-	if (props.opened && dialogRef.value) {
+	if (props.opened && dialogRef.value && !dialogRef.value.open) {
 		dialogRef.value.showModal()
 	}
 })

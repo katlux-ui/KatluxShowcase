@@ -34,7 +34,7 @@
 <script lang="ts" setup>
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
+import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
 const { t } = useKatluxI18n()
 

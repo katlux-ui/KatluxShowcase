@@ -110,8 +110,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 
 	private _listeners: Set<TDataProviderListener<any>> = new Set()
-	private _debouncedFilterLoad: () => void
-	private _debouncedSortLoad: () => void
+	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
+	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
 
 	constructor(options?: IDataProviderOptions) {
 		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
@@ -178,6 +178,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.subscribe = this.subscribe.bind(this)
 		this.batchUpdates = this.batchUpdates.bind(this)
 		this.getState = this.getState.bind(this)
+		this.cancelPending = this.cancelPending.bind(this)
 	}
 
 	private _batchDepth: number = 0
@@ -324,5 +325,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	async refresh(hardRefresh: boolean = false): Promise<void> {
 		await this.loadPageData({ disableCache: hardRefresh });
+	}
+
+	cancelPending(): void {
+		this._debouncedFilterLoad?.cancel?.()
+		this._debouncedSortLoad?.cancel?.()
 	}
 }

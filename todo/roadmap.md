@@ -49,6 +49,9 @@ gantt
   - Integrate Playwright-BDD or Cucumber to automatically execute all `.feature` specs against the live showcase during CI.
 - [ ] **DatePicker Range Selection Mode (`[TASK-004]`)**:
   - Dual date picker with range highlighting and preset quick-picks (e.g. "Last 7 days", "This month").
+- [ ] **Cache Architecture Separation & Browser Session (`[TASK-012]`, `[TASK-014]`)**:
+  - Distinguish `ServerSessionCache` (server-only in-memory session cache for stateful Node.js) from `BrowserSessionCache` (client-side `sessionStorage` with SSR hydration).
+  - Timerless lazy eviction and bounded memory thresholds on server-side caches.
 
 ---
 
@@ -58,7 +61,8 @@ gantt
 - [ ] **Complete Multi-Preset Theme Library**:
   - Default (Enterprise clean), Modern (SaaS rounded/elevated), Dark, and Cyber-Brand presets.
   - 100% tokenized CSS Custom Properties with zero style leakage.
-- [ ] **Enterprise Data Provider Extensions**:
+- [ ] **Enterprise Data Provider & Distributed Cache Extensions (`[TASK-013]`)**:
+  - Redis, Key-Value database, and Nitro `unstorage` drivers for horizontal multi-node scaling across stateless/clustered deployments.
   - GraphQL provider adapter.
   - WebSocket / Server-Sent Events (SSE) live reactive query synchronization.
 - [ ] **100% Automated Unit & Integration Coverage**:

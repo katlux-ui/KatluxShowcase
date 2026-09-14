@@ -26,34 +26,43 @@ export class CSessionCache extends ACacheProvider {
 		return this.storage
 	}
 
-	private static cleanupTimer: any = null
-	private static initCleanupTimer(): void {
-		if (CSessionCache.cleanupTimer) return
-		const isClient = typeof window !== 'undefined'
-		const isServer = typeof window === 'undefined'
+	public static MAX_SERVER_SESSIONS = 5000
 
-		if (isClient && typeof setInterval !== 'undefined') {
-			// Browser — 5 min interval, tied to window lifecycle
-			CSessionCache.cleanupTimer = setInterval(() => {
-				CSessionCache.getInstance().cleanupExpired().catch((err) => {
-					console.warn('[Katlux Cache] CSessionCache background cleanup error', err)
-				})
-			}, 5 * 60 * 1000)
-			if (CSessionCache.cleanupTimer?.unref) {
-				CSessionCache.cleanupTimer.unref()
+	/**
+	 * Purges expired entries across all server sessions synchronously when the storage
+	 * exceeds MAX_SERVER_SESSIONS. Avoids persistent background setInterval timers on Node.js/SSR.
+	 */
+	public static purgeExpiredServerSessions(): void {
+		const now = Date.now()
+		const prefix = 'cache:'
+		const sessionsToDelete: string[] = []
+
+		for (const [sessionId, sessionData] of CSessionCache.storage.entries()) {
+			const keysToDelete: string[] = []
+			for (const [key, entry] of sessionData.entries()) {
+				if (key.startsWith(prefix) && (now - entry.timestamp > entry.lifetime)) {
+					keysToDelete.push(key)
+				}
 			}
-		} else if (isServer && typeof setInterval !== 'undefined') {
-			// Node.js server — 10 min interval, detached from event loop.
-			// Without this, expired entries accumulate indefinitely in a
-			// long-running production process (SSR server).
-			CSessionCache.cleanupTimer = setInterval(() => {
-				CSessionCache.getInstance().cleanupExpired().catch((err) => {
-					console.warn('[Katlux Cache] CSessionCache server cleanup error', err)
-				})
-			}, 10 * 60 * 1000)
-			// .unref() lets Node.js exit cleanly without waiting for this timer
-			if (CSessionCache.cleanupTimer?.unref) {
-				CSessionCache.cleanupTimer.unref()
+			for (const key of keysToDelete) {
+				sessionData.delete(key)
+			}
+			if (sessionData.size === 0) {
+				sessionsToDelete.push(sessionId)
+			}
+		}
+
+		for (const sessionId of sessionsToDelete) {
+			CSessionCache.storage.delete(sessionId)
+		}
+
+		// If still over the limit, evict the oldest session (FIFO / LRU-style)
+		while (CSessionCache.storage.size >= CSessionCache.MAX_SERVER_SESSIONS && CSessionCache.storage.size > 0) {
+			const oldestSessionKey = CSessionCache.storage.keys().next().value
+			if (oldestSessionKey) {
+				CSessionCache.storage.delete(oldestSessionKey)
+			} else {
+				break
 			}
 		}
 	}
@@ -66,7 +75,6 @@ export class CSessionCache extends ACacheProvider {
 		super()
 		// Use cookie cache for storing sessionId on client via Singleton
 		this.sessionIdCache = CCookieCache.getInstance()
-		CSessionCache.initCleanupTimer()
 	}
 
 	/**
@@ -278,6 +286,9 @@ export class CSessionCache extends ACacheProvider {
 				if (sessionId === '__no_session__') return
 
 				// 1. Session Storage (server-side Map — isolated per sessionId)
+				if (CSessionCache.storage.size >= CSessionCache.MAX_SERVER_SESSIONS) {
+					CSessionCache.purgeExpiredServerSessions()
+				}
 				let sessionData = CSessionCache.storage.get(sessionId)
 				if (!sessionData) {
 					sessionData = new Map<string, ICacheEntry<any>>()

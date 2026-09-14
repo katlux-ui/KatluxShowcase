@@ -188,7 +188,33 @@ export interface ITreeNodeStatic<TRow = TDataRow> {
 	childIds?: (string | number)[]
 }
 
+/**
+ * A row enriched with tree metadata by a tree data provider
+ */
+export type TTreeRow<TRow = TDataRow> = TRow & {
+	id?: string | number
+	__treeNode?: ITreeNode<TRow>
+	depth?: number
+	hasChildren?: boolean
+	isExpanded?: boolean
+	parentId?: string | number | null
+}
+
 export type TreePaginationMode = 'all' | 'root'
+
+/**
+ * Interface describing a DataProvider with hierarchical tree capabilities
+ */
+export interface ITreeDataProvider<TRow = TDataRow> {
+	toggleNode(id: string | number): void
+	expandedNodes: Set<string | number> | { value: Set<string | number> }
+	parentKey?: string
+	expandedByDefault?: boolean
+	paginateBy?: TreePaginationMode
+	collapseAll?(): void
+	expandAll?(): void
+	isExpanded?(id: string | number): boolean
+}
 
 export interface ITreeDataProviderOptions extends IDataProviderOptions {
 	parentKey?: string

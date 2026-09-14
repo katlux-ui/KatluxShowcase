@@ -64,10 +64,50 @@ This document tracks architectural technical debt, code health targets, performa
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.2.0-beta`
-- **Current State**: 126 test files, 451 tests passing (100% pass rate).
+- **Current State**: 137 test files, 549 tests passing (100% pass rate).
 - **Goal**: Achieve >90% code coverage across all core primitives in `@katlux/toolkit`.
 - **Tasks**:
   - [x] KCombobox: Full unit test coverage for virtual scrolling, search, multi-select, keyboard navigation, and dataProvider integration (`KCombobox.logic.spec.ts`).
   - [x] KTreeView: Unit tests for node toggle, selection, cascade, and descendant collapsing (`tests/toolkit/KTreeView.unit.test.ts`).
   - [x] KDatatable: Unit tests for server-side sorting, pagination sync, and filter dispatch (`tests/toolkit/KDatatable.server.test.ts`).
   - [x] KDatePicker: Edge-case tests for leap years, month transitions, and multiple date formats (`tests/toolkit/KDatePicker.edge.test.ts`).
+
+---
+
+### [DEBT-006] Workspace Rule 6 Compliance: Replace Deep Relative Imports
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Area**: `@katlux/toolkit` default preset components
+- **Description**:
+  Migrate 13 component files in `packages/katlux-toolkit/src/runtime/presets/default/components/` that use `../../../../components/...` to the configured workspace module alias `#toolkit/components/...`.
+
+---
+
+### [DEBT-007] Workspace Rule 4 & 5 Compliance: KTree & KTreeCell CSS Custom Properties
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Area**: `KTree.vue` and `KTreeCell.vue`
+- **Description**:
+  Replace hardcoded inline pixel indentations (`:style="{ paddingLeft: depth * 24 + 'px' }"`) with CSS custom properties (`:style="{ '--tree-depth': depth }"` and `padding-left: calc(var(--tree-depth, 0) * var(--tree-indent, 20px))`).
+
+---
+
+### [DEBT-008] KModal Native Dialog State Exception Guard
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Area**: `KModal.vue`
+- **Description**:
+  Guard calls to `dialogRef.value.showModal()` and `dialogRef.value.close()` with `!dialogRef.value.open` and `dialogRef.value.open` checks to prevent uncaught browser `DOMException: InvalidStateError`.
+
+---
+
+### [DEBT-009] E-Commerce Block Code Health & i18n
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Area**: `@katlux/block-ecommerce` (`KProductList.logic.ts`, `KProductList.vue`)
+- **Description**:
+  Remove unused computed `gridStyles` and `listStyles` in `KProductList.logic.ts` (dead code), update `emptyText` to use `t('No products found')`, and add missing attributes/slots to showcase documentation.

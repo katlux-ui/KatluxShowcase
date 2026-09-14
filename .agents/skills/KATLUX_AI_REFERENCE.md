@@ -1225,13 +1225,15 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 > [!NOTE]
 > All `CacheProvider` methods are asynchronous and return a **Promise**. This is required to support non-blocking storage engines like **IndexedDB**.
 
-- **Supported Strategies**: 
-  - `Memory`: In-memory storage (cleared on page reload).
-  - `Session`: `sessionStorage` (persistent for current tab). **Note:** Due to Nuxt hydration, if the session strategy is used on the client side, it becomes a **client-side session** and is not securely confined to the server.
-  - `LocalStorage`: `localStorage` (persistent across sessions).
-  - `IndexedDB`: `indexedDB` (large-scale client-side storage, managed via `KatluxIndexedDB`).
-  - `Cookie`: Browser cookies (useful for server-side access).
-  - `Application`: Shared Nuxt-level state.
+- **Supported Strategies & Execution Scopes**: 
+  - **Server-Side Caches (Stateful Node.js Runtimes)**:
+    - `Application`: Global server-level cache (`CApplicationCache`). Shared across all visitors on the Node.js server (e.g. homepage featured product lists). Never hydrated to the client. Note: In-memory server caches are not supported on stateless/serverless runtimes (e.g. Cloudflare Workers).
+    - `Session`: Per-session server-side in-memory cache (`CSessionCache`). Emulates traditional server sessions (PHP-style) keyed by session ID. Confined strictly to the server; never hydrated to the client. Note: Not supported on stateless/serverless runtimes.
+  - **Client-Side Caches (Browser Execution)**:
+    - `Memory`: In-memory storage (`CMemoryCache`). Kept in client memory; cleared on page reload. On the server, strictly scoped to the per-request SSR payload for client hydration.
+    - `LocalStorage`: Browser `localStorage` (`CLocalStorageCache`). Persistent across browser restarts and tabs.
+    - `IndexedDB`: Large-scale browser storage (`CIndexedDBCache`, managed via `KatluxIndexedDB`).
+    - `Cookie`: Browser cookies with optional server-side read/write via `h3` (`CCookieCache`).
 - **Methods (All return `Promise`)**:
 | Method | Params | Description |
 | --- | --- | --- |

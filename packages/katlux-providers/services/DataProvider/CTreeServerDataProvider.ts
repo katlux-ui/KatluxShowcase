@@ -6,7 +6,8 @@ import type {
 	ITreeDataProviderOptions,
 	TreePaginationMode,
 	TTreePageDataHandler,
-	TDataRow
+	TDataRow,
+	ITreeDataProvider
 } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
@@ -20,7 +21,7 @@ import { normalizeDataResult } from '../utils/dataHelper'
  * - Server returns already-paginated visible rows with __treeNode metadata
  * - No allData - server handles everything
  */
-export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
+export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> implements ITreeDataProvider<TRow> {
 	// Tree configuration (sent to server)
 	parentKey: string = 'parentId'
 	override idKey: string = 'id'

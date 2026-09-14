@@ -19,6 +19,7 @@ const templateProps = computed(() => ({
 	expandedNodes: expandedNodes.value,
 	labelField: props.labelField,
 	iconField: props.iconField,
+	idKey: props.idKey,
 	disabled: props.disabled,
 	multiSelect: props.multiSelect,
 	isNodeSelected: props.isNodeSelected,

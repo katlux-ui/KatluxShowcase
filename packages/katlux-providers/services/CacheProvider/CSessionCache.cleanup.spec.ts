@@ -54,4 +54,32 @@ describe('CSessionCache Server Cleanup (Issue 5)', () => {
 
 		expect(CSessionCache.storage.size).toBe(0)
 	})
+
+	it('automatically purges expired sessions when reaching MAX_SERVER_SESSIONS on set()', async () => {
+		const cache = new CSessionCache()
+		const originalMax = CSessionCache.MAX_SERVER_SESSIONS
+		CSessionCache.MAX_SERVER_SESSIONS = 5 // low watermark for test
+
+		try {
+			// Add 5 sessions that expire in 100ms
+			for (let i = 0; i < 5; i++) {
+				const ctx = { event: { context: { sessionId: `exp-${i}` } } }
+				await cache.set('test', { i }, 100, ctx)
+			}
+			expect(CSessionCache.storage.size).toBe(5)
+
+			// Advance time past expiration
+			vi.advanceTimersByTime(200)
+
+			// Next set() should trigger purgeExpiredServerSessions() without background interval
+			const newCtx = { event: { context: { sessionId: 'new-sess' } } }
+			await cache.set('test', { ok: true }, 5000, newCtx)
+
+			// All 5 expired sessions were purged; only new session remains
+			expect(CSessionCache.storage.size).toBe(1)
+			expect(CSessionCache.storage.has('new-sess')).toBe(true)
+		} finally {
+			CSessionCache.MAX_SERVER_SESSIONS = originalMax
+		}
+	})
 })

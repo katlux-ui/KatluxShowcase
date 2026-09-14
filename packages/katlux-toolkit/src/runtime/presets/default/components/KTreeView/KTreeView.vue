@@ -28,7 +28,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import KTreeCell from './KTreeCell.vue'
-import type { ITreeViewColumn } from '../../../../components/KTreeView/KTreeView.logic'
+import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
 import type { IKDatatableAction } from '@katlux/providers'
 
 const props = defineProps<{
