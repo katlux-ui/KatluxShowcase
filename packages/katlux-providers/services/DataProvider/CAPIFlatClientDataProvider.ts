@@ -1,11 +1,11 @@
-import type { IDataResult, IDataProviderOptions, ECacheStrategy } from '../types'
+import type { IDataResult, IDataProviderOptions, ECacheStrategy, TDataRow } from '../types'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
 
-export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implements AAPIDataProvider {
+export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientDataProvider<TRow> implements AAPIDataProvider {
 
 	apiUrl: string = ""
 	contextKey: string = ""
@@ -24,8 +24,8 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		// Connect RequestProvider data reception to this provider's data flow
 		this.requestProvider.onDataReceived((data: any) => {
 			if (data) {
-				const normalized = normalizeDataResult(data)
-				this.setData(normalized ? normalized.rows : (data.rows || data))
+				const normalized = normalizeDataResult<TRow>(data)
+				this.setData(normalized ? normalized.rows : ((data.rows || data) as TRow[]))
 			}
 		})
 	}
@@ -81,7 +81,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 			}
 			try {
 				const result = await fetchWithSSR<any>(key, fetcher, this.context)
-				const normalized = normalizeDataResult(result)
+				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					this.setData(normalized.rows)
 					return

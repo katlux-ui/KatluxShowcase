@@ -3,7 +3,7 @@
 	label.k-input-label(v-if="label") {{ label }}
 	.slider-container(@click="handleTrackClick")
 		.slider-track
-		.slider-fill(:style="{ width: valuePercent + '%' }")
+		.slider-fill(:style="{ '--slider-fill': valuePercent + '%' }")
 		input.slider-input(
 			type="range"
 			:min="rangeMin"
@@ -83,6 +83,7 @@ const handleTrackClick = (event: MouseEvent) => {
 	.slider-fill {
 		position: absolute;
 		height: 8px;
+		width: var(--slider-fill, 0%);
 		background: linear-gradient(90deg, var(--primary-400), var(--primary-600));
 		border-radius: 4px;
 		z-index: 1;

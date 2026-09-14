@@ -3,7 +3,7 @@
 	label.k-input-label(v-if="label") {{ label }}
 	.slider-container(@click="handleTrackClick")
 		.slider-track
-		.slider-range(:style="{ left: minPercent + '%', width: (maxPercent - minPercent) + '%' }")
+		.slider-range(:style="{ '--range-start': minPercent + '%', '--range-width': (maxPercent - minPercent) + '%' }")
 		input.slider-input.slider-min(
 			type="range"
 			:min="rangeMin"
@@ -120,6 +120,8 @@ const handleTrackClick = (event: MouseEvent) => {
 	.slider-range {
 		position: absolute;
 		height: 8px;
+		left: var(--range-start, 0%);
+		width: var(--range-width, 0%);
 		background: linear-gradient(90deg, var(--primary-400), var(--primary-600));
 		border-radius: 4px;
 		z-index: 1;

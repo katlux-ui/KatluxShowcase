@@ -75,7 +75,7 @@ This document tracks architectural technical debt, code health targets, performa
 ---
 
 ### [DEBT-006] Workspace Rule 6 Compliance: Replace Deep Relative Imports
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.2.0-beta`
 - **Area**: `@katlux/toolkit` default preset components
@@ -85,7 +85,7 @@ This document tracks architectural technical debt, code health targets, performa
 ---
 
 ### [DEBT-007] Workspace Rule 4 & 5 Compliance: KTree & KTreeCell CSS Custom Properties
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.2.0-beta`
 - **Area**: `KTree.vue` and `KTreeCell.vue`
@@ -95,7 +95,7 @@ This document tracks architectural technical debt, code health targets, performa
 ---
 
 ### [DEBT-008] KModal Native Dialog State Exception Guard
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.2.0-beta`
 - **Area**: `KModal.vue`
@@ -105,9 +105,39 @@ This document tracks architectural technical debt, code health targets, performa
 ---
 
 ### [DEBT-009] E-Commerce Block Code Health & i18n
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.2.0-beta`
 - **Area**: `@katlux/block-ecommerce` (`KProductList.logic.ts`, `KProductList.vue`)
 - **Description**:
   Remove unused computed `gridStyles` and `listStyles` in `KProductList.logic.ts` (dead code), update `emptyText` to use `t('No products found')`, and add missing attributes/slots to showcase documentation.
+
+---
+
+### [DEBT-010] CApplicationCache Watermark Memory Eviction
+- **Status**: `[x] COMPLETED`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Area**: `@katlux/providers` (`CApplicationCache.ts`)
+- **Description**:
+  Bound static server storage with `MAX_ENTRIES = 10000` and automatic `purgeExpiredEntries()` during `set()` to prevent unbounded Node.js heap accumulation across long-running server processes.
+
+---
+
+### [DEBT-011] CAPIFlatClientDataProvider Generic Row Parameter
+- **Status**: `[x] COMPLETED`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Area**: `@katlux/providers` (`CAPIFlatClientDataProvider.ts`)
+- **Description**:
+  Add `<TRow = TDataRow>` generic parameter to `CAPIFlatClientDataProvider` for consistency with all other providers, allowing consumers to strongly type flat client API datasets.
+
+---
+
+### [DEBT-012] Workspace Rules 4 & 5 Compliance: KSlider & KRangeSlider CSS Custom Properties
+- **Status**: `[x] COMPLETED`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Area**: `@katlux/toolkit` and `@katlux/preset-modern` (`KSlider.vue`, `KRangeSlider.vue`)
+- **Description**:
+  Migrate inline style width and left bindings to CSS custom properties (`--slider-fill`, `--range-start`, `--range-width`) with scoped SCSS `var(...)` bindings.
