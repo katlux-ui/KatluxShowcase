@@ -51,15 +51,15 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 		const item2 = { id: 102, name: 'Option B' }
 
 		selectItem(item1)
-		expect(selectedItems.value.length).toBe(1)
+		expect(selectedItems.value?.length).toBe(1)
 		expect(emit).toHaveBeenCalledWith('update:modelValue', [101])
 
 		selectItem(item2)
-		expect(selectedItems.value.length).toBe(2)
+		expect(selectedItems.value?.length).toBe(2)
 		expect(emit).toHaveBeenCalledWith('update:modelValue', [101, 102])
 
 		selectItem(item1)
-		expect(selectedItems.value.length).toBe(1)
+		expect(selectedItems.value?.length).toBe(1)
 		expect(emit).toHaveBeenCalledWith('update:modelValue', [102])
 	})
 

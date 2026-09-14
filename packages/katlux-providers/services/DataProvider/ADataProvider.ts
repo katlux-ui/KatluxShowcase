@@ -109,7 +109,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.setSortList(s)
 	}
 
-	private _listeners: Set<TDataProviderListener<this>> = new Set()
+	private _listeners: Set<TDataProviderListener<any>> = new Set()
 	private _debouncedFilterLoad: () => void
 	private _debouncedSortLoad: () => void
 

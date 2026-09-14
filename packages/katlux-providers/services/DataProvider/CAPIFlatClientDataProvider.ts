@@ -44,7 +44,7 @@ export class CAPIFlatClientDataProvider extends CFlatClientDataProvider implemen
 		this.requestProvider.setCacheLifetime(lifetime)
 	}
 
-	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
+	override async refreshData(options?: { disableCache?: boolean }): Promise<void> {
 		this.loading = true
 		this.error = null
 		this.notify()

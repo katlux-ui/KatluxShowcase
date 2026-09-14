@@ -40,7 +40,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 				// Apply sort
 				if (this.sortList.length > 0) {
-					this.filteredData = sortData(this.sortList, this.filteredData) as TRow[]
+					this.filteredData = sortData(this.sortList, this.filteredData as unknown as TDataRow[]) as TRow[]
 				}
 
 				// Apply pagination (pageSize <= 0 means no pagination)
