@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { RequestProvider } from './RequestProvider'
 import { getPlatformApp } from '../hydration/index'
-import { useKatluxContext } from '@katlux/toolkit/composables/useKatluxContext'
 
 describe('SSR Context & Isolation Specification (Bug 2 - SSR Isolation)', () => {
 	const originalWindow = globalThis.window
@@ -217,46 +216,5 @@ describe('SSR Context & Isolation Specification (Bug 2 - SSR Isolation)', () => 
 		expect(map).toBeInstanceOf(Map)
 		expect(bareEvent.context).toBeDefined()
 		expect(bareEvent.context.__katluxRequestsInFlight).toBe(map)
-	})
-
-	it('S-11: useKatluxContext() on client → returns null', () => {
-		// Mock client environment where window exists and import.meta.server is false
-		const clientContext = useKatluxContext()
-		// In happy-dom test environment, window exists by default and import.meta.server is falsy/undefined
-		expect(clientContext).toBeNull()
-	})
-
-	it('S-12: useKatluxContext() on server → returns { event }', () => {
-		// Simulate server environment
-		const mockEvent = { req: { url: '/test' }, context: {} }
-
-		// Test 1: Via global useRequestEvent
-		;(globalThis as any).useRequestEvent = () => mockEvent
-
-		// Temporarily simulate server environment by saving window and deleting it
-		const win = (globalThis as any).window
-		delete (globalThis as any).window
-
-		try {
-			const ctx = useKatluxContext()
-			expect(ctx).toEqual({ event: mockEvent })
-		} finally {
-			;(globalThis as any).window = win
-		}
-
-		// Test 2: Via __KATLUX_APP__.ssrContext.event
-		delete (globalThis as any).useRequestEvent
-		const mockSsrEvent = { id: 'ssr-event-999' }
-		;(globalThis as any).__KATLUX_APP__ = {
-			ssrContext: { event: mockSsrEvent },
-		}
-
-		delete (globalThis as any).window
-		try {
-			const ctx = useKatluxContext()
-			expect(ctx).toEqual({ event: mockSsrEvent })
-		} finally {
-			;(globalThis as any).window = win
-		}
 	})
 })

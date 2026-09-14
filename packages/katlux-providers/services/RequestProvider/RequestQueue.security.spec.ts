@@ -40,16 +40,19 @@ describe('RequestQueue Security & Sensitive Headers', () => {
 		const item = queue[0]
 		expect(item.id).toBe(id)
 
+		expect(item.options.headers).toBeDefined()
+		const headers = item.options.headers!
+
 		// Sensitive headers must not exist in options.headers
 		for (const key of SENSITIVE_HEADER_KEYS) {
-			expect(item.options.headers[key]).toBeUndefined()
-			expect(item.options.headers[key.toLowerCase()]).toBeUndefined()
-			expect(item.options.headers[key.toUpperCase()]).toBeUndefined()
+			expect(headers[key]).toBeUndefined()
+			expect(headers[key.toLowerCase()]).toBeUndefined()
+			expect(headers[key.toUpperCase()]).toBeUndefined()
 		}
 
 		// Non-sensitive headers must be preserved
-		expect(item.options.headers['Content-Type']).toBe('application/json')
-		expect(item.options.headers['X-Request-Id']).toBe('req-98765')
+		expect(headers['Content-Type']).toBe('application/json')
+		expect(headers['X-Request-Id']).toBe('req-98765')
 
 		// Verify underlying persistent storage does not contain sensitive tokens
 		const adapter = QueueStorageFactory.getAdapter(EQueueStorage.Memory)
