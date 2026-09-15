@@ -844,6 +844,8 @@ interface IDataResult<T = any> {
 | `urlPageParam` | `string` | `undefined` | URL query key for page sync (e.g. `'p'`) |
 | `cacheStrategy` | `ECacheStrategy` | `undefined` | Persistence engine |
 | `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
+| `filterDebounce` | `number` | `300` | Debounce time in ms for `setFilter` |
+| `sortDebounce` | `number` | `200` | Debounce time in ms for `setSortList` |
 | `context` | `any` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
 | `nuxtApp` | `any` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
@@ -863,8 +865,8 @@ interface IDataResult<T = any> {
 - **`SSR`**: `boolean` - Server-side rendering flag.
 
 #### Methods
-- **`setFilter(filter: IDataFilter | null)`**: Updates filter and resets to page 1.
-- **`setSortList(sort: IDataSort[])`**: Updates sorting and resets to page 1.
+- **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Updates filter and resets to page 1. Set `immediate: true` to bypass the 300ms debounce.
+- **`setSortList(sort: IDataSort[], immediate: boolean = false)`**: Updates sorting and resets to page 1.
 - **`setCurrentPage(page: number)`**: Direct page navigation.
 - **`setPageSize(size: number)`**: Updates items per page; resets to page 1.
 - **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` to force a fresh fetch.
@@ -962,9 +964,11 @@ export function UserTable() {
 
 #### `CFlatClientDataProvider`
 Manages local arrays with client-side logic.
-- **`setData(data: any[])`**: Loads the raw dataset into the provider.
+- **`setData(data: any[])`**: Loads the raw dataset into the provider, updates `rowMap`, and triggers initial page slicing.
 - **`allData`**: `Ref<any[]>` - The complete, unfiltered source dataset.
-- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter to the local dataset. Filtering is executed client-side using `useFilterLogic()`. Resets to page 1.
+- **`rowMap`**: `readonly TRow[]` - Reference map array maintaining the active filtered & sorted row references. When a page is requested, a portion of this array is served directly in $O(1)$ without re-evaluating filters or sorts.
+- **`updateMap()`**: Explicitly forces recalculation of the `rowMap` if items inside `allData` were modified in-place.
+- **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Applies a structured filter to the local dataset. Filtering is executed client-side using `evaluateFilter()` with zero-allocation performance. Resets to page 1.
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### `CTreeClientDataProvider`

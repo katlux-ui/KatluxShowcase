@@ -49,6 +49,9 @@ KTabs
 						// Apply to any flat or tree provider
 						provider.setFilter(simpleFilter)
 
+						// Pass immediate = true to bypass debounce
+						provider.setFilter(simpleFilter, true)
+
 						// Pass null to clear the filter
 						provider.setFilter(null)
 	KTabItem(title="API Reference")

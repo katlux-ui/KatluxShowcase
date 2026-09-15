@@ -162,6 +162,8 @@ export interface IDataProviderOptions {
 	contextKey?: string
 	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
 	refreshOnMutation?: boolean
+	filterDebounce?: number // Debounce time in ms for setFilter (defaults to 300)
+	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
 }
 
 export * from './hydration/types'

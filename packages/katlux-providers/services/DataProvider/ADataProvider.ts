@@ -156,15 +156,18 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			}
 		}
 
+		const filterDebounceTime = typeof options?.filterDebounce === 'number' ? options.filterDebounce : 300
+		const sortDebounceTime = typeof options?.sortDebounce === 'number' ? options.sortDebounce : 200
+
 		this._debouncedFilterLoad = useDebounce(() => {
 			this._currentPage = 1
 			this.loadPageData()
-		}, 300)
+		}, filterDebounceTime)
 
 		this._debouncedSortLoad = useDebounce(() => {
 			this._currentPage = 1
 			this.loadPageData()
-		}, 200)
+		}, sortDebounceTime)
 
 		// Auto-bind public methods so destructuring never loses 'this'
 		this.setFilter = this.setFilter.bind(this)
@@ -265,15 +268,22 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
-	setFilter(filter: IDataFilter | null) {
+	setFilter(filter: IDataFilter | null, immediate: boolean = false) {
 		this._filter = filter
-		this._debouncedFilterLoad()
+		this._currentPage = 1
+		if (immediate) {
+			this._debouncedFilterLoad?.cancel?.()
+			this.loadPageData()
+		} else {
+			this._debouncedFilterLoad()
+		}
 	}
 
 	setSortList(sortList: IDataSort[], immediate: boolean = false) {
 		this._sortList = sortList
 		this._currentPage = 1
 		if (immediate) {
+			this._debouncedSortLoad?.cancel?.()
 			this.loadPageData()
 		} else {
 			this._debouncedSortLoad()

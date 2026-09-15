@@ -6,7 +6,8 @@ import type {
 	ITreeNodeStatic,
 	TreePaginationMode,
 	ITreeDataProviderOptions,
-	ITreeDataProvider
+	ITreeDataProvider,
+	IDataFilter
 } from '../types'
 
 export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CFlatClientDataProvider<TRow> implements ITreeDataProvider<TRow> {
@@ -23,11 +24,18 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	private _staticNodesCache: ITreeNodeStatic<TRow>[] | null = null
 	private _nodeMapCache: Map<string | number, ITreeNodeStatic<TRow>> | null = null
 	private _sortedNodeIdsCache: (string | number)[] | null = null
+	private _filteredNodesCache: ITreeNode<TRow>[] | null = null
 
-	invalidateStaticCache() {
+	override invalidateStaticCache() {
 		this._staticNodesCache = null
 		this._nodeMapCache = null
 		this._sortedNodeIdsCache = null
+		this._filteredNodesCache = null
+	}
+
+	override setFilter(filter: IDataFilter | null, immediate: boolean = false) {
+		this._filteredNodesCache = null
+		super.setFilter(filter, immediate)
 	}
 
 	private get _staticNodes(): ITreeNodeStatic<TRow>[] {
@@ -299,37 +307,40 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 		// Apply filtering if present
 		if (this.filter && this.filter.active) {
-			const matchingNodes = this._staticNodes.filter(node => evaluateFilter(this.filter!, node.data))
-			const matchingIds = new Set(matchingNodes.map(node => node.id))
+			if (!this._filteredNodesCache) {
+				const matchingNodes = this._staticNodes.filter(node => evaluateFilter(this.filter!, node.data))
+				const matchingIds = new Set(matchingNodes.map(node => node.id))
 
-			// Include matching nodes + all ancestors to keep hierarchy visible
-			const visibleIds = new Set<string | number>()
-			matchingIds.forEach(id => {
-				let current = nodeMap.get(id)
-				while (current) {
-					visibleIds.add(current.id)
-					current = current.parentId != null ? nodeMap.get(current.parentId) : undefined
-				}
-			})
-
-			// Use temporary expansion set so filtering does NOT permanently mutate this.expandedNodes
-			const filterExpanded = new Set<string | number>(this.expandedNodes)
-			visibleIds.forEach(id => {
-				if (nodeMap.get(id)?.hasChildren) {
-					filterExpanded.add(id)
-				}
-			})
-
-			const filteredNodes: ITreeNode<TRow>[] = sortedIds
-				.filter(id => visibleIds.has(id))
-				.map(id => {
-					const node = nodeMap.get(id)!
-					return {
-						...node,
-						isExpanded: filterExpanded.has(id)
+				// Include matching nodes + all ancestors to keep hierarchy visible
+				const visibleIds = new Set<string | number>()
+				matchingIds.forEach(id => {
+					let current = nodeMap.get(id)
+					while (current) {
+						visibleIds.add(current.id)
+						current = current.parentId != null ? nodeMap.get(current.parentId) : undefined
 					}
 				})
 
+				// Use temporary expansion set so filtering does NOT permanently mutate this.expandedNodes
+				const filterExpanded = new Set<string | number>(this.expandedNodes)
+				visibleIds.forEach(id => {
+					if (nodeMap.get(id)?.hasChildren) {
+						filterExpanded.add(id)
+					}
+				})
+
+				this._filteredNodesCache = sortedIds
+					.filter(id => visibleIds.has(id))
+					.map(id => {
+						const node = nodeMap.get(id)!
+						return {
+							...node,
+							isExpanded: filterExpanded.has(id)
+						}
+					})
+			}
+
+			const filteredNodes = this._filteredNodesCache
 			this.filteredData = filteredNodes as unknown as TRow[]
 			const paginated = this.paginateNodes(filteredNodes)
 			this.pageData = paginated.map(node => ({

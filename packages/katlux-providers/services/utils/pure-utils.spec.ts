@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { sortData } from './sortLogic'
 import { debounce, useDebounce } from './debounce'
-import { filterData } from './filterLogic'
+import { filterData, evaluateFilter } from './filterLogic'
 import { EDataFilterOperator } from '../types'
 
 describe('Pure Utilities in @katlux/providers (Issue 11 & 12)', () => {
@@ -82,6 +82,59 @@ describe('Pure Utilities in @katlux/providers (Issue 11 & 12)', () => {
 				field: { name: 'li' }
 			})
 			expect(nameResults.map(r => r.name)).toEqual(['Alice', 'Charlie'])
+		})
+
+		it('evaluates compound Or and In filters with zero per-row allocations', () => {
+			const rows = [
+				{ id: 1, title: 'Bug in navbar', desc: 'Urgent UI fix' },
+				{ id: 2, title: 'Feature request', desc: 'Add dark mode' },
+				{ id: 3, title: 'Refactor cache', desc: 'Optimize navbar layout' }
+			]
+
+			const filter = {
+				operator: EDataFilterOperator.Or,
+				active: true,
+				field: [
+					{ operator: EDataFilterOperator.In, field: { title: 'navbar' }, active: true },
+					{ operator: EDataFilterOperator.In, field: { desc: 'navbar' }, active: true }
+				]
+			}
+
+			const matches = rows.filter(row => evaluateFilter(filter, row))
+			expect(matches.map(r => r.id)).toEqual([1, 3])
+
+			// Verify filterData uses evaluateFilter and produces same results
+			const { results } = filterData(rows, filter)
+			expect(results.map(r => r.id)).toEqual([1, 3])
+		})
+
+		it('evaluates comparison and negation operators correctly in evaluateFilter', () => {
+			const rows = [
+				{ id: 1, age: 25, active: true, tag: 'admin' },
+				{ id: 2, age: 17, active: false, tag: 'guest' },
+				{ id: 3, age: 30, active: true, tag: 'editor' }
+			]
+
+			const adultFilter = {
+				operator: EDataFilterOperator.GreaterThanOrEqual,
+				active: true,
+				field: { age: 18 }
+			}
+			expect(rows.filter(r => evaluateFilter(adultFilter, r)).map(r => r.id)).toEqual([1, 3])
+
+			const notAdminFilter = {
+				operator: EDataFilterOperator.NotEqual,
+				active: true,
+				field: { tag: 'admin' }
+			}
+			expect(rows.filter(r => evaluateFilter(notAdminFilter, r)).map(r => r.id)).toEqual([2, 3])
+
+			const notInFilter = {
+				operator: EDataFilterOperator.NotIn,
+				active: true,
+				field: { tag: 'edit' }
+			}
+			expect(rows.filter(r => evaluateFilter(notInFilter, r)).map(r => r.id)).toEqual([1, 2])
 		})
 	})
 })

@@ -92,6 +92,16 @@ KTabs
 							td boolean
 							td true
 							td Automatically re-fetches after a #[code delete] call.
+						tr
+							td filterDebounce
+							td number
+							td 0
+							td Debounce delay in milliseconds before re-filtering / reloading data.
+						tr
+							td sortDebounce
+							td number
+							td 0
+							td Debounce delay in milliseconds before re-sorting / reloading data.
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

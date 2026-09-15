@@ -199,7 +199,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				} else {
 					this.allData[index] = { ...this.allData[index], ...item }
 				}
-				this.loadPageData()
+				this.updateMap()
 			}
 
 			if (this.requestProvider.cacheProvider) {
