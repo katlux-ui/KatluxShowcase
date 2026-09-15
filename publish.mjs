@@ -1,0 +1,275 @@
+#!/usr/bin/env node
+import fs from 'fs'
+import path from 'path'
+import readline from 'readline'
+import { execSync } from 'child_process'
+import { fileURLToPath } from 'url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const packagesDir = path.join(__dirname, 'packages')
+const isDryRun = process.argv.includes('--dry-run')
+
+// ANSI styles
+const c = {
+	reset: '\x1b[0m',
+	bold: '\x1b[1m',
+	dim: '\x1b[2m',
+	green: '\x1b[32m',
+	cyan: '\x1b[36m',
+	yellow: '\x1b[33m',
+	red: '\x1b[31m',
+	magenta: '\x1b[35m'
+}
+
+/**
+ * Scan all subdirectories in packages/ that contain package.json
+ */
+function getPackages() {
+	if (!fs.existsSync(packagesDir)) return []
+	const dirs = fs.readdirSync(packagesDir, { withFileTypes: true })
+		.filter(d => d.isDirectory())
+		.map(d => d.name)
+
+	const pkgs = []
+	for (const folder of dirs) {
+		const pkgJsonPath = path.join(packagesDir, folder, 'package.json')
+		if (fs.existsSync(pkgJsonPath)) {
+			try {
+				const json = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8'))
+				pkgs.push({
+					folder,
+					dir: path.join(packagesDir, folder),
+					jsonPath: pkgJsonPath,
+					name: json.name || folder,
+					version: json.version || '0.0.0',
+					private: !!json.private
+				})
+			} catch (e) {
+				console.warn(`${c.yellow}⚠️ Warning: Failed to parse ${pkgJsonPath}${c.reset}`)
+			}
+		}
+	}
+	return pkgs.filter(p => !p.private)
+}
+
+/**
+ * Parse version string into channel and components
+ * e.g. "0.1.1-alpha.101" -> { base: "0.1.1", channel: "alpha", num: 101 }
+ * e.g. "1.2.0" -> { base: "1.2.0", channel: "latest", num: null }
+ */
+function parseVersion(version) {
+	const prereleaseMatch = version.match(/^(\d+\.\d+\.\d+)-([a-zA-Z]+)(?:\.(\d+))?$/)
+	if (prereleaseMatch) {
+		return {
+			base: prereleaseMatch[1],
+			channel: prereleaseMatch[2],
+			num: prereleaseMatch[3] !== undefined ? parseInt(prereleaseMatch[3], 10) : 0
+		}
+	}
+	const semverMatch = version.match(/^(\d+)\.(\d+)\.(\d+)$/)
+	if (semverMatch) {
+		return {
+			base: version,
+			channel: 'latest',
+			num: null
+		}
+	}
+	return { base: version, channel: 'latest', num: null }
+}
+
+/**
+ * Suggest next version based on current version and desired channel
+ */
+function suggestNextVersion(currentVersion, targetChannel) {
+	const parsed = parseVersion(currentVersion)
+
+	// If staying in the same channel
+	if (parsed.channel === targetChannel) {
+		if (targetChannel === 'latest') {
+			const parts = parsed.base.split('.').map(Number)
+			parts[2] += 1 // increment patch
+			return parts.join('.')
+		}
+		const nextNum = (parsed.num !== null ? parsed.num : 0) + 1
+		return `${parsed.base}-${targetChannel}.${nextNum}`
+	}
+
+	// If transitioning to a new prerelease channel (e.g. alpha -> beta)
+	if (targetChannel !== 'latest') {
+		return `${parsed.base}-${targetChannel}.0`
+	}
+
+	// If transitioning from prerelease to latest
+	return parsed.base
+}
+
+function createPrompt() {
+	const rl = readline.createInterface({
+		input: process.stdin,
+		output: process.stdout,
+		terminal: process.stdin.isTTY
+	})
+	const it = rl[Symbol.asyncIterator]()
+
+	const ask = async (query) => {
+		process.stdout.write(query)
+		const next = await it.next()
+		if (next.done) return ''
+		return next.value.trim()
+	}
+	const close = () => rl.close()
+	return { ask, close }
+}
+
+async function main() {
+	console.log(`\n${c.bold}${c.cyan}📦 Katlux Monorepo Release Tool${c.reset}${isDryRun ? ` ${c.yellow}(DRY-RUN MODE)${c.reset}` : ''}\n`)
+
+	const pkgs = getPackages()
+	if (pkgs.length === 0) {
+		console.error(`${c.red}No publishable packages found in packages/ directory.${c.reset}`)
+		process.exit(1)
+	}
+
+	const prompt = createPrompt()
+
+	console.log(`${c.bold}Available Packages:${c.reset}`)
+	pkgs.forEach((p, idx) => {
+		const parsed = parseVersion(p.version)
+		const tagBadge = parsed.channel === 'latest' ? `${c.green}[latest]${c.reset}` : `${c.magenta}[${parsed.channel}]${c.reset}`
+		console.log(`  ${c.cyan}${idx + 1}${c.reset}) ${c.bold}${p.name}${c.reset} ${c.dim}(current: ${p.version})${c.reset} ${tagBadge}`)
+	})
+
+	console.log(`  ${c.cyan}a${c.reset}) ${c.bold}Select ALL packages${c.reset}`)
+
+	const selection = await prompt.ask(`\n${c.bold}Select package(s) to publish (e.g. 1,3 or 1-4 or 'a' for all): ${c.reset}`)
+
+	let selectedPkgs = []
+	const sel = selection.trim().toLowerCase()
+	if (sel === 'a' || sel === 'all' || sel === '*') {
+		selectedPkgs = [...pkgs]
+	} else if (sel) {
+		const indices = new Set()
+		const parts = sel.split(/[\s,]+/)
+		for (const part of parts) {
+			if (part.includes('-')) {
+				const [start, end] = part.split('-').map(n => parseInt(n, 10))
+				if (!isNaN(start) && !isNaN(end)) {
+					for (let i = start; i <= end; i++) {
+						if (i >= 1 && i <= pkgs.length) indices.add(i - 1)
+					}
+				}
+			} else {
+				const idx = parseInt(part, 10)
+				if (!isNaN(idx) && idx >= 1 && idx <= pkgs.length) {
+					indices.add(idx - 1)
+				}
+			}
+		}
+		selectedPkgs = Array.from(indices).map(i => pkgs[i])
+	}
+
+	if (selectedPkgs.length === 0) {
+		console.log(`${c.yellow}No packages selected. Exiting.${c.reset}`)
+		prompt.close()
+		return
+	}
+
+	console.log(`\n${c.bold}Configuring release for ${selectedPkgs.length} package(s):${c.reset}\n`)
+
+	const releasePlan = []
+
+	for (const pkg of selectedPkgs) {
+		const parsed = parseVersion(pkg.version)
+		console.log(`─────────────────────────────────────────────────────`)
+		console.log(`📦 ${c.bold}${pkg.name}${c.reset} ${c.dim}(current: ${pkg.version})${c.reset}`)
+
+		// 1. Channel / Dist-tag
+		const defaultChannel = parsed.channel
+		const channelAnswer = await prompt.ask(
+			`   Channel / npm dist-tag [${c.cyan}alpha${c.reset}|${c.cyan}beta${c.reset}|${c.cyan}rc${c.reset}|${c.cyan}latest${c.reset}] (default: ${c.green}${defaultChannel}${c.reset}): `
+		)
+		const targetChannel = channelAnswer || defaultChannel
+
+		// 2. Target Version
+		const suggestedVersion = suggestNextVersion(pkg.version, targetChannel)
+		const versionAnswer = await prompt.ask(
+			`   New version (default: ${c.green}${suggestedVersion}${c.reset}): `
+		)
+		const targetVersion = versionAnswer || suggestedVersion
+
+		releasePlan.push({
+			...pkg,
+			currentVersion: pkg.version,
+			targetVersion,
+			targetChannel
+		})
+	}
+
+	// Review release plan
+	console.log(`\n${c.bold}📋 Release Plan Summary:${c.reset}`)
+	console.log(`─────────────────────────────────────────────────────────────────────────────`)
+	console.log(
+		`${'Package'.padEnd(30)} ${'Current'.padEnd(18)} ${'Next'.padEnd(18)} ${'Tag'}`
+	)
+	console.log(`─────────────────────────────────────────────────────────────────────────────`)
+	for (const item of releasePlan) {
+		console.log(
+			`${c.bold}${item.name.padEnd(30)}${c.reset} ${item.currentVersion.padEnd(18)} ${c.green}${item.targetVersion.padEnd(18)}${c.reset} ${c.cyan}${item.targetChannel}${c.reset}`
+		)
+	}
+	console.log(`─────────────────────────────────────────────────────────────────────────────\n`)
+
+	const confirm = await prompt.ask(`${c.bold}Proceed with release? (Y/n): ${c.reset}`)
+	if (confirm.toLowerCase() === 'n' || confirm.toLowerCase() === 'no') {
+		console.log(`${c.yellow}Release cancelled.${c.reset}`)
+		prompt.close()
+		return
+	}
+
+	let otpFlag = ''
+	if (!isDryRun) {
+		const otp = await prompt.ask(`🔑 Enter your npm 2FA OTP code (or press Enter to skip): `)
+		otpFlag = otp ? ` --otp=${otp}` : ''
+	}
+
+	prompt.close()
+
+	// Execute release plan
+	for (const item of releasePlan) {
+		console.log(`\n🚀 Processing ${c.bold}${item.name}${c.reset} → ${c.green}${item.targetVersion}${c.reset} (${item.targetChannel})...`)
+
+		if (isDryRun) {
+			console.log(`   ${c.dim}[dry-run] Update ${item.jsonPath} version to ${item.targetVersion}${c.reset}`)
+			console.log(`   ${c.dim}[dry-run] cd ${item.dir} && npm publish --tag ${item.targetChannel} --access public${c.reset}`)
+			console.log(`   ✅ ${item.name} simulated successfully`)
+			continue
+		}
+
+		try {
+			// Update package.json version
+			const pkgJson = JSON.parse(fs.readFileSync(item.jsonPath, 'utf-8'))
+			pkgJson.version = item.targetVersion
+			fs.writeFileSync(item.jsonPath, JSON.stringify(pkgJson, null, '\t') + '\n')
+
+			// Publish package
+			console.log(`   Publishing to npm with tag '${item.targetChannel}'...`)
+			execSync(`npm publish --tag ${item.targetChannel} --access public${otpFlag}`, {
+				cwd: item.dir,
+				stdio: 'inherit'
+			})
+
+			console.log(`   ✅ ${c.green}${item.name}@${item.targetVersion} published successfully!${c.reset}`)
+		} catch (err) {
+			console.error(`   ${c.red}❌ Failed on ${item.name}:${c.reset}`, err.message)
+			console.error(`${c.yellow}Aborting subsequent package releases. Review package state.${c.reset}`)
+			process.exit(1)
+		}
+	}
+
+	console.log(`\n${c.bold}${c.green}🎉 Release process finished successfully!${c.reset}\n`)
+}
+
+main().catch(err => {
+	console.error(`${c.red}Fatal release error:${c.reset}`, err)
+	process.exit(1)
+})
