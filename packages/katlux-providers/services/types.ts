@@ -29,12 +29,13 @@ export enum EDataFilterOperator {
 // ============================================================================
 
 export enum ECacheStrategy {
-	Application = 'Application',
-	Session = 'Session',
-	Memory = 'Memory',
-	LocalStorage = 'LocalStorage',
-	IndexedDB = 'IndexedDB',
-	Cookie = 'Cookie'
+	Application    = 'Application',
+	ServerSession  = 'ServerSession',
+	BrowserSession = 'BrowserSession',
+	Memory         = 'Memory',
+	LocalStorage   = 'LocalStorage',
+	IndexedDB      = 'IndexedDB',
+	Cookie         = 'Cookie'
 }
 
 export interface ICacheEntry<T> {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { RequestProvider } from './RequestProvider'
 import { ECacheStrategy } from '../types'
 import { CApplicationCache } from '../CacheProvider/CApplicationCache'
-import { CSessionCache } from '../CacheProvider/CSessionCache'
+import { CServerSessionCache } from '../CacheProvider/CServerSessionCache'
 import { CFlatClientDataProvider } from '../DataProvider/CFlatClientDataProvider'
 
 describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
@@ -118,8 +118,8 @@ describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
 		expect(getSpy).not.toHaveBeenCalled()
 	})
 
-	it('CSessionCache does not leak sessionId across SSR requests on server', async () => {
-		const sessionCache = CSessionCache.getInstance()
+	it('CServerSessionCache does not leak sessionId across SSR requests on server', async () => {
+		const sessionCache = CServerSessionCache.getInstance()
 
 		// Request 1 from User 1 (no existing cookie, gets assigned new session)
 		const event1: any = { context: {} }

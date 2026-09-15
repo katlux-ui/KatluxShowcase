@@ -1,4 +1,4 @@
-import { ECacheStrategy, type IDataResult, CSessionCache } from '@katlux/providers'
+import { ECacheStrategy, type IDataResult, CServerSessionCache } from '@katlux/providers'
 import { globalStorage } from '~/server/utils/memoryStorage';
 import { generateETag } from '~/server/utils/hash'
 import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
@@ -223,7 +223,7 @@ export default defineEventHandler(async (event) => {
 	let resultData: any = null
 
 	try {
-		const cacheProvider = CSessionCache.getInstance()
+		const cacheProvider = CServerSessionCache.getInstance()
 		if (cacheProvider) {
 			const cacheData = await cacheProvider.get(cacheKey, event)
 			if (cacheData) {
@@ -333,7 +333,7 @@ export default defineEventHandler(async (event) => {
 		}
 
 		try {
-			const cacheProvider = CSessionCache.getInstance()
+			const cacheProvider = CServerSessionCache.getInstance()
 			if (cacheProvider) {
 				await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
 			}

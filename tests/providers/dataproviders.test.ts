@@ -95,7 +95,7 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
       const provider = new CAPIFlatServerDataProvider({
         pageSize: 15,
         SSR: true,
-        cacheStrategy: ECacheStrategy.Session,
+        cacheStrategy: ECacheStrategy.ServerSession,
         urlPageParam: 'page'
       })
 

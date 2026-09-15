@@ -1,5 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { EDataFilterOperator, type IDataFilter, type TDataRow, CSessionCache, CApplicationCache } from '@katlux/providers'
+import { EDataFilterOperator, type IDataFilter, type TDataRow, CServerSessionCache, CApplicationCache } from '@katlux/providers'
 import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
 
 const { evaluateFilter } = useFilterLogic()
@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
 
 		// 3. Clear server cache for this resource group
 		// 3. Clear server cache for this resource group
-		const cacheProvider = CSessionCache.getInstance()
+		const cacheProvider = CServerSessionCache.getInstance()
 		await cacheProvider.removeByPrefix('/api/treeDataList', event)
 
 		const appCache = CApplicationCache.getInstance()

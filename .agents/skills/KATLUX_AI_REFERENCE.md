@@ -801,7 +801,7 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `IDataFilter` | Structured filter query | `{ operator: EDataFilterOperator, field: string \| IDataFilter[], active: boolean }` |
 | `IDataSort` | Sorting configuration | `{ field: string, direction: 'asc' \| 'desc' }` |
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
-| `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
+| `ECacheStrategy` | Caching persistence tiers | `Memory`, `ServerSession`, `BrowserSession`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
 | `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
 | `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function, icon?: string, iconOnly?: boolean, type?: string, visible?: Function }` |
 | `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
@@ -1225,11 +1225,12 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 > [!NOTE]
 > All `CacheProvider` methods are asynchronous and return a **Promise**. This is required to support non-blocking storage engines like **IndexedDB**.
 
-- **Supported Strategies & Execution Scopes**: 
+- **Supported Strategies & Execution Scopes**:
   - **Server-Side Caches (Stateful Node.js Runtimes)**:
     - `Application`: Global server-level cache (`CApplicationCache`). Shared across all visitors on the Node.js server (e.g. homepage featured product lists). Never hydrated to the client. Note: In-memory server caches are not supported on stateless/serverless runtimes (e.g. Cloudflare Workers).
-    - `Session`: Per-session server-side in-memory cache (`CSessionCache`). Emulates traditional server sessions (PHP-style) keyed by session ID. Confined strictly to the server; never hydrated to the client. Note: Not supported on stateless/serverless runtimes.
+    - `ServerSession`: Per-session server-side in-memory cache (`CServerSessionCache`). Emulates traditional server sessions (PHP-style) keyed by session ID. Confined strictly to the server — all methods are server-only with zero client execution paths. Never hydrated to the client. Uses lazy TTL eviction on `get()` and bounded LRU eviction (`MAX_SERVER_SESSIONS = 5000`) on `set()` — no background timers. Note: Not supported on stateless/serverless runtimes.
   - **Client-Side Caches (Browser Execution)**:
+    - `BrowserSession`: Tab-lifetime browser cache (`CBrowserSessionCache`). Backed by `window.sessionStorage` with prefix `'bscache:'`. On the server during SSR, `set()` writes only to the SSR context payload; on first client-side `get()` miss, the entry is promoted from the payload into `sessionStorage` (hydration). All other server-side methods are no-ops.
     - `Memory`: In-memory storage (`CMemoryCache`). Kept in client memory; cleared on page reload. On the server, strictly scoped to the per-request SSR payload for client hydration.
     - `LocalStorage`: Browser `localStorage` (`CLocalStorageCache`). Persistent across browser restarts and tabs.
     - `IndexedDB`: Large-scale browser storage (`CIndexedDBCache`, managed via `KatluxIndexedDB`).

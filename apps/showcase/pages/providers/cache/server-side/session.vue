@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 Session Cache Provider
-p.api-description The CSessionCache provider stores data on the server side, persisting data for the duration of a user session.
+p.api-description The CServerSessionCache provider stores data on the server side, persisting data for the duration of a user session.
 
 p.api-alert #[b Note:] Server-side caches use the memory of the server they are running on. They may not work as expected in a stateless environment.
 
@@ -9,14 +9,14 @@ KTabs
 		ShowcaseViewer
 			template(#showcase)
 				KPanel
-					template(#header) CSessionCache Example
-					p CSessionCache provides server-side in-memory caching isolated per user session (using the user's session identifier). Like traditional server sessions (PHP-style), it persists across requests for that specific user session on stateful Node.js servers, and is never hydrated to the client.
+					template(#header) CServerSessionCache Example
+					p CServerSessionCache provides server-side in-memory caching isolated per user session (using the user's session identifier). Like traditional server sessions (PHP-style), it persists across requests for that specific user session on stateful Node.js servers, and is never hydrated to the client.
 			template(#code)
 				CodeBlock
 					pre.
-						import { CSessionCache } from '@katlux/providers'
+						import { CServerSessionCache } from '@katlux/providers'
 
-						const sessionCache = CSessionCache.getInstance()
+						const sessionCache = CServerSessionCache.getInstance()
 
 						// Only runs in the server session environment
 						await sessionCache.set('temp-wizard-data', { step: 2 }, 3600000)

@@ -4,6 +4,14 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
+## Monorepo Versioning & Umbrella Milestone Model
+- **Umbrella Platform Milestones (`vX.Y.Z-alpha / beta / latest`)**: Milestones in this directory (e.g. `v0.2.0-alpha`, `v0.3.0-alpha`, `v1.0.0`) represent coordinated platform release waves and development sprints. Backlog tasks tag the platform milestone regardless of which package they touch.
+- **Independent Package Lifecycles**: Packages in `packages/*` maintain independent semantic versions and release stages (`alpha`, `beta`, `rc`, `latest`). Adding a new preset or retiring an old block does not force version bumps across unrelated packages.
+- **Publishing & Releases**: Releases are executed selectively using `npm run release` (`publish.mjs`) or `npm run release:dry` for dry-run simulation, which allows picking specific packages, choosing release channels, and auto-calculating or overriding next versions.
+- **Milestone Completion Archive**: When closing a milestone into `todo/completed/milestone-<version>.md`, a **Shipment Manifest** documents the exact package versions released during that wave.
+
+---
+
 ## Quick Navigation
 - [Component Enhancements (@katlux/toolkit)](#1-component-enhancements-katluxtoolkit)
 - [Providers & Caching (@katlux/providers)](#2-providers--caching-katluxproviders)
@@ -18,7 +26,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-001] KTreeView Virtualization for Massive Hierarchies
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: `@katlux/toolkit` / `KTreeView`
 - **Assignee**: Unassigned
 - **Description**:
@@ -37,7 +45,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-002] Virtualization of All Paginated Components & Sticky Headers
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern`, `@katlux/block-ecommerce` (`KDatatable`, `KDataIterator`, `KProductList`, `KTreeView`)
 - **Assignee**: Unassigned
 - **Description**:
@@ -65,7 +73,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-003] WAI-ARIA Keyboard Navigation & Accessibility Pass
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: `@katlux/toolkit` / Primitives (`KCombobox`, `KDropdown`, `KModal`)
 - **Assignee**: Unassigned
 - **Description**:
@@ -82,7 +90,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-004] KDatePicker Range Selection Mode
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: `@katlux/toolkit` / `KDatePicker`, `KCalendar`
 - **Assignee**: Unassigned
 - **Description**:
@@ -100,7 +108,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-005] KToast Queue with Configurable Placement & Timers
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: `@katlux/toolkit` / `KToast`
 - **Assignee**: Unassigned
 - **Description**:
@@ -136,7 +144,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-007] Cache Eviction Strategies & Storage Quota Guard
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: `@katlux/providers` / Cache
 - **Assignee**: Unassigned
 - **Description**:
@@ -149,24 +157,6 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
   - Unit tests in `packages/providers`
 
 ---
-
-### [TASK-012] Cache Architecture Refactor: ServerSessionCache vs BrowserSessionCache
-- **Status**: `[ ] TODO`
-- **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-beta`
-- **Component / Package**: `@katlux/providers` / Cache
-- **Assignee**: Unassigned
-- **Description**:
-  Formalize the distinction between server-side session cache and client-side browser session cache:
-  - **ServerSessionCache**: Rename existing `CSessionCache` to `CServerSessionCache` (keeping `CSessionCache` as a backward-compatible alias). Confirmed as an intentional server-side in-memory cache for stateful Node.js servers, isolated per session ID (PHP-style session cache). Never hydrated into client bundles/HTML.
-  - **BrowserSessionCache**: Introduce a dedicated `CBrowserSessionCache` wrapping `window.sessionStorage` for client-side tab lifetime storage. When initiated during SSR, supports seamless hydration into client `sessionStorage` via the SSR payload.
-- **Acceptance Criteria**:
-  - [ ] Implement `CServerSessionCache` with strict server-only boundaries (zero client hydration, session-isolated memory map on Node.js).
-  - [ ] Implement `CBrowserSessionCache` backed by `window.sessionStorage` with payload hydration support on initial mount.
-  - [ ] Update `ECacheStrategy` enum to include `ServerSession` and `BrowserSession` (with legacy `Session` mapped to `ServerSession`).
-  - [ ] Add unit test suites verifying isolation, client/server boundaries, and hydration behavior.
-- **Verification**:
-  - Test command: `npm run test:unit`
 
 ---
 
@@ -191,25 +181,6 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
-### [TASK-014] Server-Side Timerless Cache Eviction & Memory Safeguards
-- **Status**: `[ ] TODO`
-- **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.2.0-beta`
-- **Component / Package**: `@katlux/providers` / `CServerSessionCache`, `CApplicationCache`
-- **Assignee**: Unassigned
-- **Description**:
-  Eliminate unmanaged background `setInterval` timers on the server in `CServerSessionCache`. Perpetual server-side timers risk process shutdown delays, race conditions during tests, and failure in serverless isolates.
-  Replace active interval timers with passive/lazy eviction strategies:
-  - **Lazy Eviction on Read**: Check TTL on `get()` and evict stale entries on-demand.
-  - **Watermark & Bounded Map**: When total sessions or keys exceed a defined threshold (e.g. 10,000 sessions), purge expired entries or evict LRU entries synchronously during `set()`.
-  - **Configurable Opt-In Timer**: Allow server administrators to explicitly enable a background sweep worker if desired, rather than starting an automatic interval by default.
-- **Acceptance Criteria**:
-  - [ ] Remove hardcoded default `setInterval` on server startup in `CServerSessionCache`.
-  - [ ] Implement lazy TTL eviction during `.get()`.
-  - [ ] Cap maximum sessions and keys in server memory with bounded LRU eviction to prevent unbounded RAM growth.
-- **Verification**:
-  - Test command: `npm run test:unit`
-
 ---
 
 ## 3. Theming & Presets (`@katlux/presets`)
@@ -217,7 +188,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-008] Preset Visual Playground & Live Token Export
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: `@katlux/presets` & `@katlux/showcase`
 - **Assignee**: Unassigned
 - **Description**:
@@ -235,7 +206,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-009] Automated BDD Test Runner for `docs/features/`
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: Entire Repository
 - **Assignee**: Unassigned
 - **Description**:
@@ -252,7 +223,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ### [TASK-010] Comprehensive Edge-Case & Worst-Case Scenario Test Suite Expansion
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.2.0-alpha`
 - **Component / Package**: All Packages (`@katlux/toolkit`, `@katlux/providers`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/presets`)
 - **Assignee**: Unassigned
 - **Description**:

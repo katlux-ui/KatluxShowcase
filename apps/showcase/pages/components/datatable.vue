@@ -24,7 +24,7 @@ KTabs
 					pre.
 						const provider = new CAPIFlatClientDataProvider({
 						  pageSize: 10,
-						  cacheStrategy: ECacheStrategy.Session
+						  cacheStrategy: ECacheStrategy.ServerSession
 						})
 						provider.setAPIUrl('/api/exampleDataList')
 
@@ -266,7 +266,7 @@ KTabs
 	const clientSideDataProvider = new CAPIFlatClientDataProvider({
 		sortList: sortList,
 		SSR: true,
-		cacheStrategy: ECacheStrategy.Session,
+		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
 		urlPageParam: 'page2',
 	})
@@ -275,7 +275,7 @@ KTabs
 	const customSlotsDataProvider = new CAPIFlatClientDataProvider({
 		sortList: sortList,
 		SSR: true,
-		cacheStrategy: ECacheStrategy.Session,
+		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
 		urlPageParam: 'page3',
 	})

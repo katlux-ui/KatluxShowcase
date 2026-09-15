@@ -1,5 +1,5 @@
 import { defineEventHandler, createError, getCookie } from 'h3'
-import { CSessionCache } from '@katlux/providers'
+import { CServerSessionCache } from '@katlux/providers'
 import { CApplicationCache } from '@katlux/providers'
 
 export default defineEventHandler(async (event) => {
@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
 
 	// 1. Session Cache (Server Side)
 	try {
-		const sessionStorageMap = CSessionCache.getSnapshot()
+		const sessionStorageMap = CServerSessionCache.getSnapshot()
 		if (sessionStorageMap) {
 			const cookieVal = getCookie(event, '_session_id') || getCookie(event, 'cache:_session_id')
 			let sessionId: string | undefined

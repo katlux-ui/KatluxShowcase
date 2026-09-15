@@ -630,7 +630,7 @@ const _apiTreeClientProvider = new CAPITreeClientDataProvider({
 	paginateBy: 'all',
 	pageSize: 10,
 	SSR: true,
-	cacheStrategy: ECacheStrategy.Session,
+	cacheStrategy: ECacheStrategy.ServerSession,
 	cacheLifetime: 60 * 60 * 1000,
 })
 _apiTreeClientProvider.setAPIUrl('/api/treeDataList')
