@@ -5,8 +5,8 @@ describe('KDatePicker Edge Case & Boundary Tests (DEBT-005)', () => {
 	it('handles leap year dates (Feb 29) correctly in leap years', async () => {
 		const props = {
 			format: 'YYYY-MM-DD',
-			calendarDefinedDays: [],
-			calendarMarkedDays: [],
+			definedDays: [],
+			markedDays: [],
 		}
 		const { maskedModel, _date, dateSelected } = useKDatePickerLogic(props)
 
@@ -29,8 +29,8 @@ describe('KDatePicker Edge Case & Boundary Tests (DEBT-005)', () => {
 	it('handles year transitions across December 31 and January 1', async () => {
 		const props = {
 			format: 'YYYY-MM-DD',
-			calendarDefinedDays: [],
-			calendarMarkedDays: [],
+			definedDays: [],
+			markedDays: [],
 		}
 		const { maskedModel, dateSelected, _date } = useKDatePickerLogic(props)
 
@@ -53,8 +53,8 @@ describe('KDatePicker Edge Case & Boundary Tests (DEBT-005)', () => {
 	it('handles month boundaries for 30-day and 31-day months', async () => {
 		const props = {
 			format: 'DD/MM/YYYY',
-			calendarDefinedDays: [],
-			calendarMarkedDays: [],
+			definedDays: [],
+			markedDays: [],
 		}
 		const { maskedModel, _date, dateSelected } = useKDatePickerLogic(props)
 
@@ -85,8 +85,8 @@ describe('KDatePicker Edge Case & Boundary Tests (DEBT-005)', () => {
 		for (const { format, expected } of formats) {
 			const { maskedModel, dateSelected } = useKDatePickerLogic({
 				format,
-				calendarDefinedDays: [],
-				calendarMarkedDays: [],
+				definedDays: [],
+				markedDays: [],
 			})
 			dateSelected(testDate)
 			expect(maskedModel.value).toBe(expected)
@@ -96,8 +96,8 @@ describe('KDatePicker Edge Case & Boundary Tests (DEBT-005)', () => {
 	it('handles clearing and empty states gracefully', async () => {
 		const props = {
 			format: 'YYYY-MM-DD',
-			calendarDefinedDays: [],
-			calendarMarkedDays: [],
+			definedDays: [],
+			markedDays: [],
 		}
 		const { maskedModel, _date, dateSelected } = useKDatePickerLogic(props)
 

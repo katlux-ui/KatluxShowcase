@@ -395,8 +395,8 @@ const countries = [
 | `showClear` | `boolean` | `false` | Show clear icon in the textbox |
 | `placeholder` | `string` | `''` | Placeholder text |
 | `disabled` | `boolean` | `false` | Disable interactions |
-| `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
-| `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
+| `markedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
+| `definedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below input |
 
@@ -410,10 +410,12 @@ const countries = [
 | `KDateTimePicker` | `timeFormat` | `string` | `'HH:mm'` | Internal time list format |
 | `KDateTimePicker` | `timeStep` | `number` | `30` | Minute selection interval |
 
-#### 2.2.1 Calendar Customization (Shared)
-`KDatePicker`, `KDateTimePicker`, and `KCalendar` all support advanced customization via these props:
-- **`calendarMarkedDays`**: Highlighting specific dates with dots.
-- **`calendarDefinedDays`**: Applying custom styles (e.g., coloring weekends) or disabling specific days.
+#### 2.2.1 Unified Calendar Customization Props (`markedDays` & `definedDays`)
+All calendar-based components (`KCalendar`, `KDatePicker`, and `KDateTimePicker`) share a unified prop interface:
+- **`markedDays`**: `IMarkedDay[]` *(default: `[]`)* — Highlighting specific dates with dots/badges.
+- **`definedDays`**: `IDefinedDay[]` *(default: `[]`)* — Applying custom styles (e.g., coloring weekends) or disabling specific dates.
+
+*(Note: `KHourPicker` is a time-only selector and does not accept calendar day props).*
 
 #### 2.2.2 Form & Input Validation Architecture
 Katlux provides a standardized, reactive validation system built directly into all form components (`KTextbox`, `KMaskTextbox`, `KTextarea`, `KCombobox`, `KRadiobox`, `KCheckbox`, `KDatePicker`, `KDateTimePicker`, `KTreePicker`, `KCompositeInput`).

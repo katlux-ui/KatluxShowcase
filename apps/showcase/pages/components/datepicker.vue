@@ -8,7 +8,7 @@ KTabs
 			template(#showcase)
 				KGrid(direction="column" gap="1rem")
 					KGrid(align="center" gap="1rem")
-						KDatePicker(label="Example Label" v-model="_date" v-model:isOpen="_isCalendarOpen" showClear :calendarDefinedDays="_definedDays" format="MM-DD-YYYY")
+						KDatePicker(label="Example Label" v-model="_date" v-model:isOpen="_isCalendarOpen" showClear :definedDays="_definedDays" format="MM-DD-YYYY")
 						KButton(@click="_isCalendarOpen = true") Open via Prop
 					p Selected Date: {{ _date }}
 					p Calendar Open: {{ _isCalendarOpen }}
@@ -39,7 +39,7 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						KDatePicker(v-model="date" v-model:isOpen="isOpen" :calendarDefinedDays="definedDays" format="MM-DD-YYYY")
+						KDatePicker(v-model="date" v-model:isOpen="isOpen" :definedDays="definedDays" format="MM-DD-YYYY")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -84,17 +84,17 @@ KTabs
 									td false
 									td Show an icon to clear the selected date
 								tr
-									td calendarDefinedDays
+									td markedDays
+									td 
+										NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
+									td []
+									td Array of marked days with event dots/badges
+								tr
+									td definedDays
 									td 
 										NuxtLink(to="/components/interfaces/IDefinedDay") IDefinedDay[]
 									td []
 									td Array of defined days with custom styles or behaviors
-								tr
-									td calendarMarkedDays
-									td 
-										NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
-									td []
-									td Array of marked days to indicate specific events
 								tr
 									td validation
 									td 'success' | 'warning' | 'error' | null

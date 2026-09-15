@@ -9,21 +9,21 @@ KTabs
 				KGrid(direction="row" :noGap="false" align="start")
 					KPanel
 						template(#header) Default (MM-DD-YYYY HH:mm)
-						KDateTimePicker(label="Example Label" :calendarDefinedDays="_definedDays")
+						KDateTimePicker(label="Example Label" :definedDays="_definedDays")
 
 					KPanel
 						template(#header) 15 min intervals
-						KDateTimePicker(:calendarDefinedDays="_definedDays" :timeStep="15")
+						KDateTimePicker(:definedDays="_definedDays" :timeStep="15")
 
 					KPanel
 						template(#header) 12-hour format
-						KDateTimePicker(:calendarDefinedDays="_definedDays" format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
+						KDateTimePicker(:definedDays="_definedDays" format="MM-DD-YYYY hh:mm A" timeFormat="hh:mm A")
 
 					KPanel
 						template(#header) v-model & showClear
 						p.description Reactive binding and clearing support
 						KGrid(direction="column" gap="0.5rem")
-							KDateTimePicker(v-model="_dateTimeValue" :calendarDefinedDays="_definedDays" showClear)
+							KDateTimePicker(v-model="_dateTimeValue" :definedDays="_definedDays" showClear)
 							p Selected: {{ _dateTimeValue || 'None' }}
 
 					KPanel
@@ -97,14 +97,17 @@ KTabs
 									td 30
 									td The minute interval step in the time selection list
 								tr
-									td calendarDefinedDays
+									td markedDays
+									td 
+										NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
+									td []
+									td Array of marked days to indicate specific events
+								tr
+									td definedDays
 									td 
 										NuxtLink(to="/components/interfaces/IDefinedDay") IDefinedDay[]
 									td []
-									td Array of defined days with custom styles or behaviors (like weekends)
-								tr
-									td []
-									td Array of marked days to indicate specific events
+									td Array of defined days with custom styles or behaviors
 								tr
 									td validation
 									td 'success' | 'warning' | 'error' | null

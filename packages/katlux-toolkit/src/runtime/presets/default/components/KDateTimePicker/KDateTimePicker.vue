@@ -15,7 +15,7 @@
 	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef" :teleportTo="teleportTo")
 		KGrid(direction="row" align="start" :noGap="false" wrap="nowrap").datetime-picker-grid
 			.calendar-section
-				KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
+				KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="definedDays" :markedDays="markedDays")
 			.time-section
 				KHourSelect(v-model="_time" :format="timeFormat" :step="timeStep" @update:modelValue="timeSelected")
 </template>
@@ -38,8 +38,8 @@ const props = defineProps<{
 	format: string
 	timeFormat: string
 	timeStep: number
-	calendarDefinedDays: IDefinedDay[]
-	calendarMarkedDays: IMarkedDay[]
+	definedDays?: IDefinedDay[]
+	markedDays?: IMarkedDay[]
 	showClear: boolean
 	textboxClicked: () => void
 	onClear?: () => void

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### ⚠ Breaking API Changes
+- **`@katlux/toolkit` Calendar Prop Standardization**:
+  - Removed `calendarDefinedDays` and `calendarMarkedDays` props from `KDatePicker` and `KDateTimePicker` to unify prop naming with `KCalendar`.
+  - Both components now exclusively use concise `definedDays` and `markedDays`.
+  - **Migration**:
+    - Replace `:calendarDefinedDays="..."` with `:definedDays="..."`
+    - Replace `:calendarMarkedDays="..."` with `:markedDays="..."`
+
+---
+
 ## [0.1.1-alpha.112] - 2026-09-15
 
 ### Fixed & Hardened
