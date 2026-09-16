@@ -552,14 +552,15 @@ KButton(type="primary" @click="submitForm") Submit
 | `columnHeaders` | `Record<string, string>` | `{}` | Maps field keys to human-readable labels |
 | `columnWidths` | `Record<string, string>` | `{}` | Maps field keys to CSS widths |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
-| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
-| `loading` | `boolean` | `false` | Manual loading state toggle |
-| `multiSelect` | `boolean` | `false` | Enable row checkboxes |
-| `selectable` | `boolean` | `false` | Enable row clicking for selection |
-| `idKey` | `string` | `'id'` | Unique identifier field |
-| `noDataText` | `string` | `'No data found'` | Message when dataset is empty |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows. **Automatically enables multi-selection checkboxes** on rows and the header select-all toggle when provided |
+| `cellSlots` | `Record<string, any>` | `undefined` | Custom cell slots map (alternative to template slots) |
+| `headerSlots` | `Record<string, any>` | `undefined` | Custom header slots map (alternative to template slots) |
 | `emptyStateText` | `string` | `'no result'` | Message when dataset is empty |
 | `emptyFilterStateText`| `string` | `'no result found for filter'` | Message when filtered dataset is empty |
+
+> [!NOTE]
+> **Row Selection & Checkboxes**: Multi-selection checkboxes on rows and the header select-all toggle are automatically activated whenever `:bulkActions` is passed with one or more action items. Selection state is automatically bound and synced to `dataProvider.selectedRows` and `dataProvider.selectAll`.
+
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |

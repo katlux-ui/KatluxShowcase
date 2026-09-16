@@ -6,6 +6,7 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Datatable with client side data provider and name&email filter")
 			template(#showcase)
+				p.description Demonstrates filtering, row actions, and bulk actions. Providing #[code :bulkActions] automatically renders multi-selection checkboxes on each row and a header select-all checkbox.
 				KGrid(direction="column")
 					KGrid(align="center")
 						KTextbox(v-model="name" placeholder="Name search..." showClear)
@@ -138,7 +139,7 @@ KTabs
 							td 
 								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 							td []
-							td Array of bulk action definitions { label, action(selectedRows, selectAll) }
+							td Array of bulk action definitions { label, action(selectedRows, selectAll) }. When provided, multi-selection checkboxes on rows and the header select-all checkbox are automatically enabled.
 						tr
 							td emptyStateText
 							td string
