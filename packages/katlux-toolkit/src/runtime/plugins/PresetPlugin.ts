@@ -16,6 +16,11 @@ export default defineNuxtPlugin((nuxtApp) => {
 	const appConfig = useAppConfig()
 	const activePresetState = useState<string | string[]>('katlux-active-preset-state', () => resolver.getActivePreset())
 
+	// Ensure appConfig stays synchronized with resolved initial preset (from cookie/SSR)
+	if (appConfig?.katluxToolkit && activePresetState.value) {
+		appConfig.katluxToolkit.activePreset = activePresetState.value
+	}
+
 	// Derive the active preset string (take first item if array)
 	const resolvePresetString = (val: string | string[]): string =>
 		Array.isArray(val) ? (val[0] ?? 'default') : val
@@ -30,18 +35,26 @@ export default defineNuxtPlugin((nuxtApp) => {
 		}
 	})
 
-	// Watch for changes at runtime (e.g. from a theme/preset switcher)
+	// Watch for changes in activePresetState at runtime (e.g. from a theme/preset switcher)
 	watch(activePresetState, (newPreset) => {
 		if (newPreset) {
 			currentPreset.value = resolvePresetString(newPreset)
+			if (appConfig?.katluxToolkit && JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(newPreset)) {
+				appConfig.katluxToolkit.activePreset = newPreset
+			}
+			nuxtApp.runWithContext(() => {
+				resolver.setActivePreset(newPreset)
+			})
 		}
 	})
 
-	if (appConfig.katluxToolkit) {
+	if (appConfig?.katluxToolkit) {
 		watch(() => (appConfig.katluxToolkit as any)?.activePreset, (newPreset) => {
 			if (newPreset) {
 				currentPreset.value = resolvePresetString(newPreset)
-				activePresetState.value = newPreset
+				if (JSON.stringify(activePresetState.value) !== JSON.stringify(newPreset)) {
+					activePresetState.value = newPreset
+				}
 				nuxtApp.runWithContext(() => {
 					resolver.setActivePreset(newPreset)
 				})

@@ -49,6 +49,9 @@ export class PresetResolver {
 				} catch {
 					this.activePreset = presetCookie.value as string
 				}
+				if (appConfig.katluxToolkit) {
+					appConfig.katluxToolkit.activePreset = this.activePreset
+				}
 			} else if (appConfig.katluxToolkit?.activePreset) {
 				this.activePreset = appConfig.katluxToolkit.activePreset as any
 			}
@@ -113,6 +116,15 @@ export class PresetResolver {
 		if (JSON.stringify(this.activePreset) !== JSON.stringify(presetName)) {
 			this.activePreset = presetName
 			this.clearCache()
+
+			try {
+				const appConfig = useAppConfig()
+				if (appConfig?.katluxToolkit) {
+					appConfig.katluxToolkit.activePreset = presetName
+				}
+			} catch {
+				// Outside active Nuxt context
+			}
 
 			try {
 				const activePresetState = useState<string | string[]>('katlux-active-preset-state')

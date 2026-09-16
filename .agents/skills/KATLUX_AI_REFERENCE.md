@@ -59,8 +59,8 @@ The following table lists all official Katlux packages, their current versions, 
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.112` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.101` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.113` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.102` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
 | `@katlux/preset-modern` | `0.1.1-alpha.94` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
 | `@katlux/preset-dark` | `0.1.1-alpha.25` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
 | `@katlux/block-charts` | `0.1.1-alpha.94` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |

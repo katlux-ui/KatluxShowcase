@@ -26,7 +26,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	private _sortedNodeIdsCache: (string | number)[] | null = null
 	private _filteredNodesCache: ITreeNode<TRow>[] | null = null
 
-	override invalidateStaticCache() {
+	invalidateStaticCache() {
 		this._staticNodesCache = null
 		this._nodeMapCache = null
 		this._sortedNodeIdsCache = null
