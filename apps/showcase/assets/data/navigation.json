@@ -127,6 +127,10 @@
 					"path": "/components/grid"
 				},
 				{
+					"label": "Layout",
+					"path": "/components/layout"
+				},
+				{
 					"label": "Accordion",
 					"path": "/components/accordion"
 				},

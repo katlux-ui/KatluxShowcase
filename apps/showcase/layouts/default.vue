@@ -1,50 +1,52 @@
 <template lang="pug">
-.layout
-	AppHeader
-	.content-wrapper
-		aside(v-if="currentMenu")
-			.sidebar-mobile-bar(@click="isSidebarMobileOpen = !isSidebarMobileOpen")
-				.sidebar-mobile-info
-					span.sidebar-icon 📄
-					span.sidebar-title Section Menu: {{ activeNodeLabel || 'Navigation' }}
-				.sidebar-mobile-chevron
-					KIcon(iconname="chevron" :width="12" :height="12" :rotate="isSidebarMobileOpen ? '90' : '0'")
+KLayout.layout
+	template(#header)
+		AppHeader
+	template(#aside v-if="currentMenu")
+		.sidebar-mobile-bar(@click="isSidebarMobileOpen = !isSidebarMobileOpen")
+			.sidebar-mobile-info
+				span.sidebar-icon 📄
+				span.sidebar-title Section Menu: {{ activeNodeLabel || 'Navigation' }}
+			.sidebar-mobile-chevron
+				KIcon(iconname="chevron" :width="12" :height="12" :rotate="isSidebarMobileOpen ? '90' : '0'")
 
-			nav.tree-nav(:class="{ 'mobile-collapsed': !isSidebarMobileOpen }")
-				template(v-for="node in treeNodes" :key="node.id")
-					// Group header (has children, no path)
-					.tree-group(
-						v-if="node.hasChildren"
-						v-show="isVisible(node)"
-						@click="toggleGroup(node.id)"
-						:style="{ paddingLeft: `${node.depth * 16 + 4}px` }"
-					)
-						.tree-toggle(:class="{ expanded: isExpanded(node.id) }")
-							KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded(node.id) ? '90' : '0'")
-						span.tree-group-label {{ node.label }}
+		nav.tree-nav(:class="{ 'mobile-collapsed': !isSidebarMobileOpen }")
+			template(v-for="node in treeNodes" :key="node.id")
+				// Group header (has children, no path)
+				.tree-group(
+					v-if="node.hasChildren"
+					v-show="isVisible(node)"
+					@click="toggleGroup(node.id)"
+					:style="{ paddingLeft: `${node.depth * 16 + 4}px` }"
+				)
+					.tree-toggle(:class="{ expanded: isExpanded(node.id) }")
+						KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded(node.id) ? '90' : '0'")
+					span.tree-group-label {{ node.label }}
 
-					// Leaf link (child of a group)
-					NuxtLink.tree-link(
-						v-else-if="node.path && node.parentId"
-						v-show="isVisible(node)"
-						:to="node.path"
-						:class="{ active: isCurrentRoute(node.path) }"
-						:style="{ paddingLeft: `${(node.depth * 16) + 26}px` }"
-						@click="isSidebarMobileOpen = false"
-					) {{ node.label }}
+				// Leaf link (child of a group)
+				NuxtLink.tree-link(
+					v-else-if="node.path && node.parentId"
+					v-show="isVisible(node)"
+					:to="node.path"
+					:class="{ active: isCurrentRoute(node.path) }"
+					:style="{ paddingLeft: `${(node.depth * 16) + 26}px` }"
+					@click="isSidebarMobileOpen = false"
+				) {{ node.label }}
 
-					// Root-level link (no parent group)
-					NuxtLink.tree-link.tree-root-link(
-						v-else-if="node.path && !node.parentId"
-						v-show="isVisible(node)"
-						:to="node.path"
-						:class="{ active: isCurrentRoute(node.path) }"
-						@click="isSidebarMobileOpen = false"
-					) {{ node.label }}
+				// Root-level link (no parent group)
+				NuxtLink.tree-link.tree-root-link(
+					v-else-if="node.path && !node.parentId"
+					v-show="isVisible(node)"
+					:to="node.path"
+					:class="{ active: isCurrentRoute(node.path) }"
+					@click="isSidebarMobileOpen = false"
+				) {{ node.label }}
 
-		main.content
+	template(#main)
+		.content
 			slot
-	AppFooter
+	template(#footer)
+		AppFooter
 </template>
 
 <script lang="ts" setup>

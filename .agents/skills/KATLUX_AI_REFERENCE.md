@@ -75,6 +75,41 @@ The following table lists all official Katlux packages, their current versions, 
 
 ### 2.1. Layout & Containers
 
+#### `KLayout`
+- **Purpose**: Unified, slot-driven top-level application layout container. Adapts automatically based on slot presence (`header`, `aside`, `main`, `footer`) and dynamically forwards all slots to preset implementations.
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `header` | None | Top application header, navigation bar, and branding |
+| `aside` | None | Sidebar / navigation tree / contextual drawer. When omitted, aside column collapses automatically and `main` expands to 100% width |
+| `main` | None | Main application content area. If `#main` is not explicitly named, the default slot falls back here |
+| `footer` | None | Application footer, status bar, and legal notices |
+| `[custom]` | Dynamic | Any custom slot (`toolbar`, `statusbar`, `banner`, etc.) dynamically forwarded to preset components |
+- **Presence-Based Adaptation**:
+  No `variant` prop is needed. When `#aside` is not passed (e.g. checkout, login, or canvas view), `KLayout` automatically collapses the aside grid column and expands `#main` to full width.
+- **Example Usage (Pug)**:
+```pug
+// Standard App Layout
+KLayout
+  template(#header)
+    AppHeader
+  template(#aside)
+    TreeNavigation
+  template(#main)
+    NuxtPage
+  template(#footer)
+    AppFooter
+
+// Checkout / Full-Width (omitting #aside)
+KLayout
+  template(#header)
+    CheckoutHeader
+  template(#main)
+    CheckoutForm
+  template(#footer)
+    CheckoutFooter
+```
+
 #### `KGrid`
 - **Purpose**: Flexbox-based layout container.
 - **Props**:
@@ -1709,6 +1744,101 @@ Install preset packages as needed:
 npm install @katlux/preset-modern@alpha
 npm install @katlux/preset-dark@alpha
 ```
+
+#### Custom Layout Presets & Dynamic Slot Forwarding (`KLayout`)
+
+`KLayout` is the universal application shell component in Katlux. It is designed to be fully customizable via presets while providing zero-overhead slot forwarding.
+
+**How Dynamic Slot Forwarding Works**:
+`KLayout.global.vue` dynamically iterates over all slots provided by the consumer:
+```pug
+component(:is="presetComponent" v-bind="$attrs")
+  template(v-for="(_, slot) in $slots" #[slot]="scope")
+    slot(:name="slot" v-bind="scope")
+```
+This means custom presets can introduce any custom slots (e.g., `#toolbar`, `#statusbar`, `#banner`, `#right-drawer`) without modifying `@katlux/toolkit`:
+
+```vue
+<!-- presets/my-brand/components/KLayout/KLayout.vue -->
+<template lang="pug">
+.my-brand-layout
+  .banner(v-if="$slots.banner")
+    slot(name="banner")
+  header.header(v-if="$slots.header")
+    slot(name="header")
+  nav.toolbar(v-if="$slots.toolbar")
+    slot(name="toolbar")
+  .body
+    aside(v-if="$slots.aside")
+      slot(name="aside")
+    main
+      slot(name="main")
+        slot
+    aside.drawer(v-if="$slots['right-drawer']")
+      slot(name="right-drawer")
+  footer(v-if="$slots.footer")
+    slot(name="footer")
+  .statusbar(v-if="$slots.statusbar")
+    slot(name="statusbar")
+</template>
+```
+
+#### Modular Structure & Subcomponent Switching in `KLayout`
+
+When a preset or application requires significantly different layout structures (for example: standard navigation layout, dense multi-panel dashboard, and full-screen distraction-free canvas), developers can create modular subcomponents within their preset and switch between them dynamically inside `KLayout.vue`:
+
+```
+presets/my-brand/components/KLayout/
+├── KLayout.vue               <-- Main preset switcher
+└── structures/
+    ├── LayoutStandard.vue    <-- Header + Sidebar + Main + Footer
+    ├── LayoutDashboard.vue   <-- Grid + Toolbar + Right drawer
+    └── LayoutCanvas.vue      <-- Fullscreen clean canvas
+```
+
+```vue
+<!-- presets/my-brand/components/KLayout/KLayout.vue -->
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from '#app'
+import LayoutStandard from './structures/LayoutStandard.vue'
+import LayoutDashboard from './structures/LayoutDashboard.vue'
+import LayoutCanvas from './structures/LayoutCanvas.vue'
+
+const props = defineProps<{
+  structure?: 'standard' | 'dashboard' | 'canvas'
+}>()
+
+const route = useRoute()
+
+const activeStructure = computed(() => {
+  const mode = props.structure || route.meta.layoutStructure
+  if (mode === 'dashboard') return LayoutDashboard
+  if (mode === 'canvas') return LayoutCanvas
+  return LayoutStandard
+})
+</script>
+
+<template>
+  <component :is="activeStructure">
+    <template v-for="(_, slot) in $slots" #[slot]="scope">
+      <slot :name="slot" v-bind="scope" />
+    </template>
+  </component>
+</template>
+```
+
+#### Architectural Principle: Structural Preset Swapping and Slot State Reset
+
+> [!WARNING]
+> **Container Swapping and Subtree Unmounting in Vue 3**:
+> In Vue 3's virtual DOM reconciliation, when a parent component's root template is swapped via `:is="presetComponent"` (which occurs whenever switching to a preset that overrides a structural container component like `KLayout`, `KPanel`, or `KGrid`), Vue treats the template as a completely new component type.
+> 
+> As a consequence:
+> 1. **Component Lifecycle**: The previous container instance and its entire slotted VNode subtree are completely **unmounted** (`onUnmounted` fires for all slotted children) and new instances are mounted.
+> 2. **Ephemeral State Loss**: Any reactive state held strictly in local component `ref()` or `reactive()` variables inside slotted components (such as an open accordion index, selected tab index in `KTabs`, or selected row IDs in a `KDatatable`) will reset to their default initial state.
+> 3. **Design Contract**: This is an accepted and intended architectural behavior of dynamic preset template swapping in Katlux. Presets favor CSS token customizations for 99% of visual theming (which cause zero DOM unmounting). When a structural Vue template override is applied, template remounting occurs.
+> 4. **State Persistence Best Practice**: If an application requires UI state (e.g., active tabs, table selections, filters) to survive dynamic preset switching, that state **must be held in an external state store** (such as **Pinia** or Nuxt's `useState()`), or synchronized to URL query parameters, rather than kept solely in ephemeral local component refs.
 
 ---
 
