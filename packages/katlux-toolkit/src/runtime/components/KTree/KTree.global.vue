@@ -1,16 +1,26 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useKTreeLogic, KTreeDefaultProps, type KTreeProps } from './KTree.logic'
+import { useKTreeLogic, KTreeDefaultProps, type KTreeProps, type KTreeEmits } from './KTree.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import KTreeDefault from '../../presets/default/components/KTree/KTree.vue'
 
 const props = defineProps(KTreeDefaultProps)
 
+const emit = defineEmits<{
+	(e: 'update:searchtext', val: string): void
+	(e: 'update:modelValue', val: any): void
+	(e: 'update:selectedNode', val: any): void
+	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
+	(e: 'node-click', node: any): void
+	(e: 'node-toggle', nodeId: string | number): void
+}>()
+
 const {
 	visibleRows,
 	expandedNodes,
-	toggleNode
-} = useKTreeLogic(props as KTreeProps)
+	toggleNode,
+	selectNode
+} = useKTreeLogic(props as KTreeProps, emit)
 
 const presetComponent = usePresetComponent('KTree', KTreeDefault)
 
@@ -26,15 +36,24 @@ const templateProps = computed(() => ({
 	selectable: props.selectable,
 	searchtext: props.searchtext,
 	toggleNode,
+	selectNode,
 	dataProvider: props.dataProvider
 }))
 
+defineExpose({
+	visibleRows,
+	expandedNodes,
+	toggleNode,
+	selectNode
+})
 </script>
 
 <template lang="pug">
 component(
 	:is="presetComponent" 
 	v-bind="templateProps"
+	@node-click="selectNode"
+	@node-toggle="toggleNode"
 )
 	// Passes slots from parent to template (for custom node content)
 	template(v-for="(_, slot) in $slots" v-slot:[slot]="scope")

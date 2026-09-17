@@ -57,6 +57,21 @@ KTabs
 									td HTMLElement
 									td undefined
 									td The element the dropdown should be anchored to
+								tr
+									td direction
+									td 'auto' | 'bottom' | 'top' | 'left' | 'right'
+									td 'auto'
+									td Preferred opening direction. Auto measures viewport space and chooses the best fit.
+								tr
+									td align
+									td 'left' | 'right' | 'top' | 'bottom'
+									td 'left'
+									td Secondary cross-axis alignment relative to the anchor.
+								tr
+									td teleportTo
+									td string
+									td 'body'
+									td CSS selector or portal target for dropdown teleportation.
 					KPanel
 						template(#header) Events
 						p.api-description Listen to these events emitted by the KDropdown component.

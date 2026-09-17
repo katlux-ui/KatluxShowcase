@@ -161,6 +161,11 @@ KTabs
 									td 'Search...'
 									td Placeholder for the search input
 								tr
+									td searchtext (v-model:searchtext)
+									td string
+									td ''
+									td Live search input text with two-way binding
+								tr
 									td fullWidth
 									td boolean
 									td true
@@ -223,6 +228,14 @@ KTabs
 									td update:isOptionsOpen
 									td boolean
 									td Fired when the options dropdown opens or closes
+								tr
+									td update:searchtext
+									td string
+									td Fired when the search input text changes (for v-model:searchtext)
+								tr
+									td scroll-state-change
+									td { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }
+									td Fired when virtual scroll pagination state updates
 </template>
 
 <script lang="ts" setup>

@@ -35,6 +35,15 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.loadPageData()
 	}
 
+	protected override onFilterUpdated(): void {
+		this._filterDirty = true
+		this._sortDirty = true
+	}
+
+	protected override onSortUpdated(): void {
+		this._sortDirty = true
+	}
+
 	override setFilter(filter: IDataFilter | null, immediate: boolean = false) {
 		this._filterDirty = true
 		this._sortDirty = true

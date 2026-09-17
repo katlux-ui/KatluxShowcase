@@ -110,6 +110,42 @@ KTabs
 									td 'left' | 'right'
 									td 'left'
 									td Alignment of the calendar dropdown relative to the input field.
+								tr
+									td placeholder
+									td string
+									td ''
+									td Ghost text displayed when no date is selected.
+								tr
+									td teleportTo
+									td string
+									td undefined
+									td Custom CSS selector or element target for dropdown teleportation.
+					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KDatePicker component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td Date | string
+									td Emitted when selected date changes.
+								tr
+									td update:day
+									td Date | string
+									td Emitted when selected date changes (v-model:day).
+								tr
+									td update:isOpen
+									td boolean
+									td Emitted when dropdown opens or closes.
+								tr
+									td change
+									td Date | string
+									td Emitted on date selection.
 </template>
 
 <script lang="ts" setup>

@@ -76,10 +76,15 @@ KTabs
 							td -
 							td The focal date determining which month/week is currently displayed
 						tr
-							td selectedDay
+							td v-model / modelValue
 							td Date | string
 							td -
-							td The currently selected date (supports v-model:selectedDay)
+							td The currently selected date (supports standard v-model two-way binding)
+						tr
+							td selectedDay / v-model:selectedDay
+							td Date | string
+							td -
+							td The currently selected date (supports v-model:selectedDay for backwards compatibility)
 						tr
 							td definedDays
 							td 
@@ -107,9 +112,13 @@ KTabs
 							td (date: Date, marked: IMarkedDay[])
 							td Fired when a user clicks a calendar day
 						tr
+							td @update:modelValue
+							td (date: Date | string)
+							td Fired when a new date is selected, enabling standard v-model sync
+						tr
 							td @update:selectedDay
 							td (date: Date | string)
-							td Fired when a new date is selected, enabling v-model sync
+							td Fired when a new date is selected, enabling v-model:selectedDay sync
 </template>
 
 <script lang="ts" setup>

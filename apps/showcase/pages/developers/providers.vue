@@ -103,6 +103,143 @@
 							    }
 							  }
 							}
+
+		KTabItem(title="Two-Way State & Pinia (Alpha)")
+			KGrid(direction="column" gap="lg")
+				KPanel
+					template(#header) 3-Tier State Binding Architecture (Alpha)
+					p Katlux is currently evaluating three complementary state synchronization approaches for developers who need to mirror data provider state into global stores (e.g., Pinia), browser URL query parameters, or local components.
+					.info-banner
+						p #[strong Alpha Tester Invitation:] All three tiers are fully active and tested in this alpha release. You can adopt any combination depending on your architecture. Please provide feedback on which approach best suits your team workflows.
+
+				KPanel
+					template(#header) Tier 1: Agnostic Provider State API
+					p Standalone methods on #[code ADataProvider] with zero UI framework dependencies. Ideal for vanilla TypeScript, testing, SSR hydration, and micro-frontend state persistence.
+					ul.guideline-list
+						li #[code getState()]: Returns a clean snapshot of pagination, filters, sorting, and row selection.
+						li #[code setState(partial, options)]: Atomically updates provider state. Supports #[code silent: true] to suppress automatic re-fetching.
+						li #[code onStateChange(listener)]: Subscribes to targeted state changes, returning an unsubscribe function.
+						li #[code serializeState()] &amp; #[code deserializeState()]: URL-safe query string conversion for bookmarkable search/filter states.
+					CodeBlock(lang="typescript")
+						pre.
+							// Pure TypeScript / Node / React / Pinia direct sync:
+							const state = provider.getState()
+							// { currentPage: 1, pageSize: 10, filter: null, sortList: [], selectedRows: [], selectAll: false }
+
+							// Direct update:
+							provider.setState({ currentPage: 2, pageSize: 25 })
+
+							// Serialize to URL query string:
+							const queryStr = provider.serializeState()
+							// "page=2&pageSize=25"
+
+							// Deserialize and restore state:
+							provider.deserializeState(queryStr)
+
+				KPanel
+					template(#header) Tier 2: Vue 3 Bridge (useDataProvider + Pinia)
+					p Connect an existing Pinia store or reactive refs directly to #[code useDataProvider]. Bidirectional updates are automatically synchronized with built-in recursion guards to prevent infinite loops.
+					CodeBlock(lang="typescript")
+						pre.
+							// 1. Define your Pinia Store
+							import { defineStore } from 'pinia'
+							import { ref } from 'vue'
+
+							export const useCatalogStore = defineStore('catalog', () => {
+							  const currentPage = ref(1)
+							  const pageSize = ref(20)
+							  const filter = ref(null)
+							  const sortList = ref([])
+							  const selectedRows = ref([])
+							  const selectAll = ref(false)
+
+							  return { currentPage, pageSize, filter, sortList, selectedRows, selectAll }
+							})
+
+							// 2. In your Vue / Nuxt Component:
+							import { useCatalogStore } from '~/stores/catalog'
+							import { useDataProvider } from '#toolkit/composables/useDataProvider'
+							import { storeToRefs } from 'pinia'
+
+							const store = useCatalogStore()
+							const { currentPage, pageSize, filter, sortList, selectedRows, selectAll } = storeToRefs(store)
+
+							// Provider automatically syncs two-way with Pinia:
+							const { pageData, loading } = useDataProvider(myProvider, {
+							  currentPage,
+							  pageSize,
+							  filter,
+							  sortList,
+							  selectedRows,
+							  selectAll
+							})
+
+				KPanel
+					template(#header) Tier 3: Native Component-Level Two-Way Bindings
+					p For developers who prefer declarative template bindings without composing store refs manually, all Katlux data components expose native #[code v-model:*] props:
+					CodeBlock(lang="pug")
+						pre.
+							// Two-way bound KDatatable
+							KDatatable(
+							  :dataProvider="provider"
+							  v-model:currentPage="store.currentPage"
+							  v-model:pageSize="store.pageSize"
+							  v-model:filter="store.filter"
+							  v-model:sortList="store.sortList"
+							  v-model:selectedRows="store.selectedRows"
+							  v-model:selectAll="store.selectAll"
+							)
+
+							// Standalone or Provider-Bound KPagination
+							KPagination(
+							  :dataProvider="provider"
+							  v-model:currentPage="store.currentPage"
+							  v-model:pageSize="store.pageSize"
+							)
+
+							// KCombobox with search & virtual scroll awareness
+							KCombobox(
+							  :dataProvider="provider"
+							  v-model:searchtext="searchQuery"
+							  @scroll-state-change="onScrollStateChange"
+							)
+
+							// KProductList eCommerce Block
+							KProductList(
+							  :dataProvider="provider"
+							  v-model:currentPage="store.currentPage"
+							  v-model:pageSize="store.pageSize"
+							)
+
+				KPanel
+					template(#header) Alpha Architectural Comparison Matrix
+					table.comparison-table
+						thead
+							tr
+								th Approach
+								th Best Suited For
+								th Framework Coupling
+								th Ergonomics
+								th SSR &amp; Hydration
+						tbody
+							tr
+								td #[strong Tier 1: Agnostic Provider State]
+								td Micro-frontends, vanilla JS, React/Svelte, SSR serialization
+								td Zero (Pure TypeScript)
+								td Programmatic (imperative)
+								td Excellent (native #[code serializeState])
+							tr
+								td #[strong Tier 2: useDataProvider Bridge]
+								td Pinia stores, Nuxt 3 composables, reactive state sync
+								td Vue 3 / Nuxt 3
+								td High (auto-subscribing refs)
+								td Automatic (Vue reactive lifecycle)
+							tr
+								td #[strong Tier 3: Component v-model:*]
+								td Rapid UI templates, local page state, declarative Pug/HTML
+								td Vue 3 Template
+								td Highest (standard Vue template syntax)
+								td Standard Vue prop hydration
 </template>
 
 <script lang="ts" setup>
@@ -194,6 +331,29 @@
 			border-radius: 4px;
 			font-family: var(--font-family-mono, monospace);
 			font-size: 0.9em;
+		}
+	}
+
+	.comparison-table {
+		width: 100%;
+		border-collapse: collapse;
+		margin-top: 1rem;
+
+		th, td {
+			padding: 0.75rem 1rem;
+			border: 1px solid var(--border-color-medium, #e2e8f0);
+			text-align: left;
+			font-size: 0.9rem;
+		}
+
+		th {
+			background-color: var(--background-color-medium, #f8fafc);
+			font-weight: 600;
+			color: var(--font-color-heading, #1e293b);
+		}
+
+		td {
+			color: var(--font-color-primary, #334155);
 		}
 	}
 }

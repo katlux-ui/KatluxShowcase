@@ -41,6 +41,27 @@ KTabs
 						  KAccordionItem(title="Section 3")
 						    KButton(type="primary") Action Button
 
+		ShowcaseViewer(title="Controlled Accordion with v-model")
+			template(#showcase)
+				div(style="margin-bottom: 12px;") Currently Open Panel: #[strong {{ activeAccordionPanel }}]
+				KAccordion(v-model="activeAccordionPanel")
+					KAccordionItem(id="general" title="General Settings")
+						p Configuration for system preferences and localization.
+					KAccordionItem(id="security" title="Security & Access")
+						p Manage two-factor authentication and passwords.
+					KAccordionItem(id="notifications" title="Notifications")
+						p Notification preferences and email digests.
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						KAccordion(v-model="activeAccordionPanel")
+						  KAccordionItem(id="general" title="General Settings")
+						    p Configuration for system preferences and localization.
+						  KAccordionItem(id="security" title="Security & Access")
+						    p Manage two-factor authentication and passwords.
+						  KAccordionItem(id="notifications" title="Notifications")
+						    p Notification preferences and email digests.
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -55,10 +76,33 @@ KTabs
 									th Description
 							tbody
 								tr
+									td v-model / modelValue
+									td string | string[] | number | number[]
+									td undefined
+									td ID or array of IDs of currently open item(s) with two-way data binding
+								tr
 									td multiOpen
 									td boolean
 									td false
 									td Allow multiple accordion items to be open at the same time
+					KPanel
+						template(#header) KAccordion Events
+						p.api-description Interactivity events emitted by KAccordion.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td @update:modelValue
+									td (value: string | string[] | number | number[])
+									td Emitted when open panel ID(s) change (enables v-model sync)
+								tr
+									td @change
+									td (value: string | string[] | number | number[])
+									td Emitted when open panel ID(s) change
 					KPanel
 						template(#header) KAccordionItem Attributes
 						p.api-description Configure individual accordion items.
@@ -71,6 +115,11 @@ KTabs
 									th Description
 							tbody
 								tr
+									td id
+									td string | number
+									td index
+									td Unique identifier for matching with v-model
+								tr
 									td title
 									td string
 									td undefined
@@ -79,7 +128,7 @@ KTabs
 									td isOpen
 									td boolean
 									td false
-									td Whether the item is open by default
+									td Whether the item is open by default (in uncontrolled mode)
 					KPanel
 						template(#header) Slots
 						p.api-description Customize the content of KAccordionItem using these slots.
@@ -94,6 +143,10 @@ KTabs
 									td Accordion item content
 </template>
 
-<script lang="ts" setup></script>
+<script lang="ts" setup>
+import { ref } from 'vue'
+
+const activeAccordionPanel = ref<string>('general')
+</script>
 
 <style lang="sass"></style>

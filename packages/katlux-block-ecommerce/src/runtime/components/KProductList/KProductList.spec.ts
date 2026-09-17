@@ -141,5 +141,51 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 		const skeletons = wrapper.findAll('.k-product-skeleton-card')
 		expect(skeletons.length).toBe(4)
 	})
+
+	it('supports two-way binding for currentPage and pageSize', async () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 2, currentPage: 1 })
+		provider.setData([
+			{ id: 1, title: 'Product 1', price: 10 },
+			{ id: 2, title: 'Product 2', price: 20 },
+			{ id: 3, title: 'Product 3', price: 30 },
+			{ id: 4, title: 'Product 4', price: 40 },
+		])
+
+		const wrapper = mount(KProductList, {
+			props: {
+				dataProvider: provider,
+				currentPage: 1,
+				pageSize: 2
+			},
+			global: {
+				stubs: {
+					KPagination: { template: '<div class="k-pagination-stub" />' },
+					KProductListItem: { template: '<div class="k-product-list-item-stub" />' },
+				}
+			}
+		})
+
+		await nextTick()
+
+		// Changing provider page emits update:currentPage and page-change
+		provider.setCurrentPage(2)
+		await nextTick()
+		await nextTick()
+
+		expect(wrapper.emitted('update:currentPage')).toBeTruthy()
+		expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([2])
+		expect(wrapper.emitted('page-change')).toBeTruthy()
+		expect(wrapper.emitted('page-change')?.[0]).toEqual([2])
+
+		// Setting prop currentPage updates provider
+		await wrapper.setProps({ currentPage: 3 })
+		await nextTick()
+		expect(provider.currentPage).toBe(3)
+
+		// Setting prop pageSize updates provider
+		await wrapper.setProps({ pageSize: 4 })
+		await nextTick()
+		expect(provider.pageSize).toBe(4)
+	})
 })
 

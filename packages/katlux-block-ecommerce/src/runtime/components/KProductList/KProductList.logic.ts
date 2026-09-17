@@ -1,5 +1,5 @@
 import type { ADataProvider, KProductItemData, KProductRowAction } from '@katlux/providers'
-import { computed, type PropType } from 'vue'
+import { computed, watch, type PropType } from 'vue'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
 
 export interface KProductListProps {
@@ -9,6 +9,15 @@ export interface KProductListProps {
 	gridColumns?: number | string
 	gap?: string
 	locale?: string
+	emptyText?: string
+	currentPage?: number
+	pageSize?: number
+}
+
+export type KProductListEmits = {
+	(e: 'update:currentPage', page: number): void
+	(e: 'update:pageSize', size: number): void
+	(e: 'page-change', page: number): void
 }
 
 export const KProductListDefaultProps = {
@@ -31,12 +40,61 @@ export const KProductListDefaultProps = {
 	gap: {
 		type: String,
 		default: '1rem',
+	},
+	locale: {
+		type: String,
+		default: undefined,
+	},
+	emptyText: {
+		type: String,
+		default: undefined,
+	},
+	currentPage: {
+		type: Number,
+		default: undefined,
+	},
+	pageSize: {
+		type: Number,
+		default: undefined,
 	}
 }
 
-export function useKProductListLogic(props: KProductListProps) {
+export function useKProductListLogic(props: KProductListProps, emit?: KProductListEmits) {
 	const isGrid = computed(() => props.layout !== 'list')
-	const { pageData, loading, initialLoad, rowCount } = useDataProvider(() => props.dataProvider)
+	const {
+		pageData,
+		loading,
+		initialLoad,
+		rowCount,
+		currentPage: dpCurrentPage,
+		pageSize: dpPageSize,
+		setCurrentPage,
+		setPageSize
+	} = useDataProvider(() => props.dataProvider)
+
+	// Watch external props and sync to provider
+	watch(() => props.currentPage, (val) => {
+		if (val !== undefined && val !== dpCurrentPage.value) {
+			setCurrentPage(val)
+		}
+	})
+
+	watch(() => props.pageSize, (val) => {
+		if (val !== undefined && val !== dpPageSize.value) {
+			setPageSize(val)
+		}
+	})
+
+	// Watch internal provider state and emit events
+	watch(dpCurrentPage, (val) => {
+		emit?.('update:currentPage', val)
+		emit?.('page-change', val)
+	})
+
+	watch(dpPageSize, (val) => {
+		emit?.('update:pageSize', val)
+	})
+
 	const pageRows = computed<KProductItemData[]>(() => (pageData.value as KProductItemData[]) || [])
 
 	return {
@@ -44,7 +102,10 @@ export function useKProductListLogic(props: KProductListProps) {
 		pageRows,
 		loading,
 		initialLoad,
-		rowCount
+		rowCount,
+		currentPage: dpCurrentPage,
+		pageSize: dpPageSize,
+		setCurrentPage,
+		setPageSize
 	}
 }
-

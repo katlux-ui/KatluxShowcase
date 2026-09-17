@@ -103,6 +103,10 @@
 					"path": "/components/dataIterator"
 				},
 				{
+					"label": "Pagination",
+					"path": "/components/pagination"
+				},
+				{
 					"label": "Tabs",
 					"path": "/components/tabs"
 				},
@@ -158,6 +162,10 @@
 				{
 					"label": "ContextMenu",
 					"path": "/components/contextmenu"
+				},
+				{
+					"label": "BulkActions",
+					"path": "/components/bulkactions"
 				},
 				{
 					"label": "Icon",
@@ -318,11 +326,32 @@
 			]
 		},
 		{
+			"title": "Base Classes",
+			"items": [
+				{
+					"label": "ADataProvider",
+					"path": "/providers/classes/ADataProvider"
+				},
+				{
+					"label": "ACacheProvider",
+					"path": "/providers/classes/ACacheProvider"
+				}
+			]
+		},
+		{
 			"title": "Request Providers",
 			"items": [
 				{
 					"label": "Request Provider",
 					"path": "/providers/request/request-provider"
+				},
+				{
+					"label": "Request Provider Registry",
+					"path": "/providers/request/request-provider-registry"
+				},
+				{
+					"label": "Request Queue",
+					"path": "/providers/request/request-queue"
 				}
 			]
 		},

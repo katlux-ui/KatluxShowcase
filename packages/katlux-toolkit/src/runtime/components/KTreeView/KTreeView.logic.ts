@@ -23,11 +23,14 @@ export interface KTreeViewProps {
 	cellSlots?: Record<string, any>
 	selectedRows?: any[]
 	selectAll?: boolean
+	expandedNodes?: Set<string | number> | (string | number)[]
 }
 
 export type KTreeViewEmits = {
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:expandedNodes', value: any): void
+	(e: 'node-toggle', nodeId: string | number): void
 }
 
 export const KTreeViewDefaultProps = {
@@ -85,7 +88,7 @@ export const KTreeViewDefaultProps = {
 
 import { useDataProvider } from '../../composables/useDataProvider'
 
-export function useKTreeViewLogic(props: KTreeViewProps) {
+export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) {
 	const { pageData } = useDataProvider(props.dataProvider)
 	const selectedRows = ref<any[]>(props.selectedRows || [])
 	const selectAll = ref(props.selectAll || false)
@@ -114,6 +117,12 @@ export function useKTreeViewLogic(props: KTreeViewProps) {
 			props.dataProvider.toggleNode(nodeId)
 		} else {
 			console.warn('DataProvider does not support toggleNode')
+		}
+		const currentExpanded = props.dataProvider?.expandedNodes
+		const exp = currentExpanded ? ('value' in (currentExpanded as any) ? (currentExpanded as any).value : currentExpanded) : undefined
+		emit?.('node-toggle', nodeId)
+		if (exp !== undefined) {
+			emit?.('update:expandedNodes', exp)
 		}
 	}
 

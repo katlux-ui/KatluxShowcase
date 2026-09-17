@@ -19,6 +19,7 @@ export interface KComboboxProps {
 	placeholder?: string
 	searchbox?: boolean
 	searchPlaceholder?: string
+	searchtext?: string
 	visibleFields?: Array<String> | null
 	labelField: string
 	valueField?: string
@@ -36,6 +37,8 @@ export interface KComboboxProps {
 export interface KComboboxEmits {
 	(e: 'update:modelValue', value: any): void
 	(e: 'update:isOptionsOpen', value: boolean): void
+	(e: 'update:searchtext', value: string): void
+	(e: 'scroll-state-change', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
 }
 
 export const KComboboxDefaultProps = {
@@ -74,6 +77,10 @@ export const KComboboxDefaultProps = {
 	searchPlaceholder: {
 		type: String,
 		default: 'Search...',
+	},
+	searchtext: {
+		type: String,
+		default: '',
 	},
 	visibleFields: {
 		type: Array as PropType<Array<String>>,
@@ -139,11 +146,32 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
 	const highlightedIndex = ref<number>(-1)
-	const searchtext = ref('')
+	const searchtext = ref(props.searchtext || '')
 	const loadedOptions = ref<ComboboxItem[]>([])
 	const filteredOptions = computed(() => loadedOptions.value)
 	const lastAppendedPage = ref(1)
 	const hasMorePages = ref(true)
+
+	watch(() => props.searchtext, (val) => {
+		if (val !== undefined && val !== searchtext.value) {
+			searchtext.value = val
+		}
+	})
+
+	watch(searchtext, (val) => {
+		emit('update:searchtext', val)
+	})
+
+	const virtualScrollState = computed(() => ({
+		loadedCount: loadedOptions.value.length,
+		hasMore: hasMorePages.value,
+		lastAppendedPage: lastAppendedPage.value,
+		totalCount: dpRowCount.value ?? 0
+	}))
+
+	watch(virtualScrollState, (state) => {
+		emit('scroll-state-change', state)
+	}, { deep: true })
 
 	function getItemKey(item: ComboboxItem, index?: number): any {
 		if (!item) return index
@@ -594,5 +622,6 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		virtualScroll: props.virtualScroll ?? true,
 		itemHeight: props.itemHeight ?? 40,
 		buffer: props.buffer ?? 5,
+		virtualScrollState,
 	}
 }

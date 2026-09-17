@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
 import { useKPaginationLogic } from './KPagination.logic'
 
@@ -48,5 +48,24 @@ describe('useKPaginationLogic Unit Tests & Edge Cases', () => {
 
 		goToPrev()
 		expect(dp.currentPage.value).toBe(1) // Clamped
+	})
+
+	it('works in standalone mode without dataProvider and emits page updates', () => {
+		const emitFn = vi.fn()
+		const { totalPages, currentPage, goToNext, pageClicked } = useKPaginationLogic({
+			totalItems: 35,
+			pageSize: 10,
+			modelValue: 1
+		}, emitFn as any)
+
+		expect(totalPages.value).toBe(4)
+		expect(currentPage.value).toBe(1)
+
+		goToNext()
+		expect(emitFn).toHaveBeenCalledWith('update:modelValue', 2)
+		expect(emitFn).toHaveBeenCalledWith('update:currentPage', 2)
+
+		pageClicked(3)
+		expect(emitFn).toHaveBeenCalledWith('update:modelValue', 3)
 	})
 })

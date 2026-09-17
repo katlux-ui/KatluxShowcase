@@ -166,6 +166,38 @@ export interface IDataProviderOptions {
 	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
 }
 
+export interface IDataProviderState<TRow = TDataRow> {
+	currentPage: number
+	pageSize: number
+	filter: IDataFilter | null
+	sortList: IDataSort[]
+	selectedRows: TRow[]
+	selectAll: boolean
+	rowCount?: number
+	loading?: boolean
+	initialLoad?: boolean
+	error?: any
+	pageData?: TRow[]
+}
+
+export interface IDataProviderSetStateOptions {
+	immediate?: boolean
+	silent?: boolean
+}
+
+export type TDataProviderStateChangeListener<TRow = TDataRow> = (
+	state: IDataProviderState<TRow>,
+	changedKeys: Array<keyof IDataProviderState<TRow>>
+) => void
+
+export interface IVirtualScrollState {
+	startIndex: number
+	endIndex: number
+	scrollTop: number
+	totalItems: number
+	itemHeight: number
+}
+
 export * from './hydration/types'
 
 // ============================================================================

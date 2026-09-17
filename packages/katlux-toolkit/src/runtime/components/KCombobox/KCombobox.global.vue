@@ -26,10 +26,20 @@ const {
 	initialLoading,
 	canLoadMore,
 	loadMore,
+	virtualScrollState,
 } = useKComboboxLogic(props as KComboboxProps, emit)
 
 watch(isOptionsOpen, (newVal) => {
 	emit('update:isOptionsOpen', newVal)
+})
+
+defineExpose({
+	virtualScrollState,
+	searchtext,
+	isOptionsOpen,
+	selectItem,
+	toggleDropdown,
+	closeDropdown
 })
 
 // Dynamically load the preset component

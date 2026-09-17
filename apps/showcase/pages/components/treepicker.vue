@@ -140,6 +140,16 @@ KTabs
 									td false
 									td Shows a search input inside the dropdown
 								tr
+									td searchtext (v-model:searchtext)
+									td string
+									td ''
+									td Live search filter text with two-way binding
+								tr
+									td expandedNodes (v-model:expandedNodes)
+									td Set&lt;string | number&gt; | (string | number)[]
+									td undefined
+									td Set or array of expanded node IDs with two-way binding
+								tr
 									td closeOnSelect
 									td boolean
 									td true
@@ -174,6 +184,36 @@ KTabs
 									td string
 									td ''
 									td message to display below the picker.
+					KPanel
+						template(#header) Events
+						p.api-description Listen to KTreePicker events.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td any
+									td Emitted when selected node changes (for v-model)
+								tr
+									td update:isOptionsOpen
+									td boolean
+									td Emitted when options dropdown opens or closes
+								tr
+									td update:searchtext
+									td string
+									td Emitted when search text changes (for v-model:searchtext)
+								tr
+									td update:expandedNodes
+									td (string | number)[]
+									td Emitted when branch nodes expand or collapse (for v-model:expandedNodes)
+								tr
+									td change
+									td any
+									td Emitted when selected node changes
 </template>
 
 <script lang="ts" setup>

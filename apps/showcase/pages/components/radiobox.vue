@@ -80,6 +80,8 @@ KTabs
 									td -
 									td Optional label text (can also use default slot)
 								tr
+									td disabled
+									td boolean
 									td false
 									td Disables the radiobox
 								tr
@@ -92,6 +94,24 @@ KTabs
 									td string
 									td ''
 									td message to display below the radiobox.
+					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KRadiobox component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td any
+									td Emitted when selected radio value changes (for v-model).
+								tr
+									td change
+									td any
+									td Emitted on user selection change.
 </template>
 
 <script lang="ts" setup>

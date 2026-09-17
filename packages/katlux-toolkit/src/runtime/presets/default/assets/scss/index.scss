@@ -69,11 +69,12 @@ a {
 	border-color: var(--error-color) !important;
 }
 .k-input-label {
-	font-size: var(--font-size-xs);
-	color: var(--font-color-secondary);
-	margin-bottom: calc(var(--gap-sm) / 2);
+	font-size: var(--font-size-sm, 13px);
+	color: var(--input-label-color, var(--font-color-primary, currentColor));
+	margin-bottom: calc(var(--gap-sm, 8px) / 2);
 	display: block;
 	font-weight: 500;
+	line-height: 1.4;
 }
 
 input, textarea, select {

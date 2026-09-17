@@ -641,5 +641,24 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 			expect(restoredFilter.field[0]).toEqual(existingCompoundFilter.field[0])
 			expect(restoredFilter.field[1]).toEqual(existingCompoundFilter.field[1])
 		})
+
+		it('exposes virtualScrollState and emits update:searchtext', async () => {
+			const emit = vi.fn()
+			const mockProvider = createMockProvider([
+				{ id: 1, name: 'Option 1' },
+				{ id: 2, name: 'Option 2' }
+			])
+			const { searchtext, virtualScrollState } = useKComboboxLogic(
+				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
+				emit
+			)
+
+			expect(virtualScrollState.value.loadedCount).toBe(2)
+			expect(virtualScrollState.value.hasMore).toBe(false)
+
+			searchtext.value = 'query'
+			await new Promise(r => setTimeout(r, 10))
+			expect(emit).toHaveBeenCalledWith('update:searchtext', 'query')
+		})
 	})
 })

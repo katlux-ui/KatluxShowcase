@@ -70,5 +70,30 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 
 		expect(selectedRows.value.length).toBe(0)
 	})
+
+	it('emits two-way update events when page or pageSize changes', async () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 2 })
+		provider.setData([
+			{ id: 1, name: 'Item 1' },
+			{ id: 2, name: 'Item 2' },
+			{ id: 3, name: 'Item 3' }
+		])
+
+		const emitFn = vi.fn()
+		const { setCurrentPage, setPageSize } = useKDataIteratorLogic({
+			dataProvider: provider,
+			page: 1,
+			itemsPerPage: 2
+		}, emitFn as any)
+
+		setCurrentPage(2)
+		await new Promise(r => setTimeout(r, 10))
+		expect(emitFn).toHaveBeenCalledWith('update:page', 2)
+		expect(emitFn).toHaveBeenCalledWith('update:currentPage', 2)
+
+		setPageSize(4)
+		await new Promise(r => setTimeout(r, 10))
+		expect(emitFn).toHaveBeenCalledWith('update:itemsPerPage', 4)
+	})
 })
 
