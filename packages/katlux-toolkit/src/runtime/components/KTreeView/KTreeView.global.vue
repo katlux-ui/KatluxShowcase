@@ -6,6 +6,13 @@ import KTreeViewDefault from '#toolkit/presets/default/components/KTreeView/KTre
 
 const props = defineProps(KTreeViewDefaultProps)
 
+const emit = defineEmits<{
+	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:expandedNodes', value: any): void
+	(e: 'node-toggle', nodeId: string | number): void
+}>()
+
 const {
 	visibleRows,
 	expandedNodes,
@@ -16,7 +23,7 @@ const {
 	toggleRowSelection,
 	toggleSelectAll,
 	isRowSelected
-} = useKTreeViewLogic(props as KTreeViewProps)
+} = useKTreeViewLogic(props as KTreeViewProps, emit)
 
 const presetComponent = usePresetComponent('KTreeView', KTreeViewDefault)
 
@@ -69,11 +76,6 @@ const templateProps = computed(() => ({
 	headerSlots: (props as any).headerSlots || undefined
 }))
 
-const emit = defineEmits<{
-	(e: 'update:selectedRows', value: any[]): void
-	(e: 'update:selectAll', value: boolean): void
-}>()
-
 const onUpdateSelectedRows = (val: any[]) => {
 	selectedRows.value = val
 	emit('update:selectedRows', val)
@@ -82,6 +84,10 @@ const onUpdateSelectedRows = (val: any[]) => {
 const onUpdateSelectAll = (val: boolean) => {
 	selectAll.value = val
 	emit('update:selectAll', val)
+}
+
+const onToggleNode = (nodeId: string | number) => {
+	toggleNode(nodeId)
 }
 </script>
 

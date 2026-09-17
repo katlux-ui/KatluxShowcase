@@ -202,6 +202,11 @@ KTabs
 							td false
 							td Whether nodes start off expanded
 						tr
+							td expandedNodes (v-model:expandedNodes)
+							td (string | number)[] | Set&lt;string | number&gt;
+							td []
+							td Array or Set of expanded node IDs with two-way binding
+						tr
 							td selectedRows
 							td any[]
 							td []
@@ -236,6 +241,12 @@ KTabs
 						tr
 							td @update:selectAll
 							td Triggered when the "Select All" toggle state changes (boolean)
+						tr
+							td @update:expandedNodes
+							td Triggered when node expansion changes (for v-model:expandedNodes)
+						tr
+							td @node-toggle
+							td Triggered when a node is expanded or collapsed (nodeId: string | number)
 			KPanel
 				template(#header) Slots
 				p.api-description Customize individual columns and headers.
@@ -784,7 +795,7 @@ watch([selectedNode3, nameFilter3, typeFilter3], ([selected, name, type]) => {
 <style lang="scss" scoped>
 .description {
 	margin-bottom: 12px;
-	color: #666;
+	color: var(--font-color-secondary);
 	font-size: 14px;
 }
 .search-container {

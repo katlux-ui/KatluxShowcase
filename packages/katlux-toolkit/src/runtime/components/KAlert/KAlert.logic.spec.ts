@@ -52,4 +52,18 @@ describe('KAlert Logic', () => {
 		const { icon } = useKAlertLogic({ type: 'info', hideIcon: true }, vi.fn())
 		expect(icon.value).toBe('')
 	})
+
+	it('respects initial modelValue', () => {
+		const { visible } = useKAlertLogic({ type: 'info', modelValue: false }, vi.fn())
+		expect(visible.value).toBe(false)
+	})
+
+	it('dismiss emits update:modelValue false', () => {
+		const emit = vi.fn()
+		const { visible, dismiss } = useKAlertLogic({ type: 'info', dismissible: true, modelValue: true }, emit)
+		dismiss()
+		expect(visible.value).toBe(false)
+		expect(emit).toHaveBeenCalledWith('update:modelValue', false)
+		expect(emit).toHaveBeenCalledWith('dismiss')
+	})
 })

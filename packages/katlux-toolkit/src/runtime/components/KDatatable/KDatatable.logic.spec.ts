@@ -61,4 +61,32 @@ describe('useKDatatableLogic Unit Tests', () => {
 		selectedRows.value = [{ id: 1, name: 'Item 1' }]
 		expect(templateProps.value.selectedRows).toEqual([{ id: 1, name: 'Item 1' }])
 	})
+
+	it('supports two-way binding for currentPage, pageSize, and sorting', async () => {
+		const { CFlatClientDataProvider } = await import('@katlux/providers')
+		const { vi } = await import('vitest')
+		const provider = new CFlatClientDataProvider({ pageSize: 2 })
+		provider.setData([
+			{ id: 1, name: 'A' },
+			{ id: 2, name: 'B' },
+			{ id: 3, name: 'C' },
+			{ id: 4, name: 'D' },
+		])
+
+		const emitFn = vi.fn()
+		const { currentPage, pageSize, setCurrentPage } = useKDatatableLogic({
+			dataProvider: provider,
+			currentPage: 1,
+			pageSize: 2
+		}, emitFn as any)
+
+		expect(currentPage.value).toBe(1)
+		expect(pageSize.value).toBe(2)
+
+		// Change page via datatable/provider
+		setCurrentPage(2)
+		await new Promise(r => setTimeout(r, 10))
+		expect(emitFn).toHaveBeenCalledWith('update:currentPage', 2)
+		expect(emitFn).toHaveBeenCalledWith('page-change', 2)
+	})
 })

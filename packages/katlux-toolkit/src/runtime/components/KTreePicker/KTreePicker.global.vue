@@ -9,6 +9,8 @@ const emit = defineEmits<{
 	(e: 'update:modelValue', value: any): void
 	(e: 'change', value: any): void
 	(e: 'update:isOptionsOpen', value: boolean): void
+	(e: 'update:searchtext', value: string): void
+	(e: 'update:expandedNodes', value: any): void
 }>()
 
 // Use the logic composable

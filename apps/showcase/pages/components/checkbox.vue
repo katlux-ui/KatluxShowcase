@@ -82,6 +82,24 @@ KTabs
 							td ''
 							td message to display below the checkbox.
 					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KCheckbox component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td any
+									td Emitted when checked state changes (for v-model).
+								tr
+									td change
+									td any
+									td Emitted on user toggle interaction.
+					KPanel
 						template(#header) Slots
 						p.api-description Use these slots to customize the KCheckbox content.
 						table.api-table

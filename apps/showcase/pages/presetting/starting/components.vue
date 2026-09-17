@@ -125,6 +125,89 @@
 			  }
 			}
 			&lt;/style&gt;
+
+	h2 6. Layout Presets & Dynamic Slot Forwarding (KLayout)
+	p Katlux provides `KLayout` as a universal application shell. In addition to the standard semantic slots (`#header`, `#aside`, `#main`, `#footer`), `KLayout` features **dynamic slot forwarding**. Any slot you pass to `KLayout` is automatically forwarded directly to your preset's `KLayout.vue`:
+
+	h3 Adding Custom Slots to a Preset KLayout
+	p In your preset `presets/my-brand/components/KLayout/KLayout.vue`:
+	CodeBlock(lang="vue")
+		pre(v-pre).
+			&lt;template lang="pug"&gt;
+			.my-brand-layout
+			  header.brand-header(v-if="$slots.header")
+			    slot(name="header")
+			  nav.brand-toolbar(v-if="$slots.toolbar")
+			    slot(name="toolbar")
+			  .brand-body
+			    aside(v-if="$slots.aside")
+			      slot(name="aside")
+			    main
+			      slot(name="main")
+			        slot
+			    aside.drawer(v-if="$slots['right-drawer']")
+			      slot(name="right-drawer")
+			  footer(v-if="$slots.footer")
+			    slot(name="footer")
+			  .brand-statusbar(v-if="$slots.statusbar")
+			    slot(name="statusbar")
+			&lt;/template&gt;
+
+	h3 Switching Structural Subcomponents Inside KLayout
+	p If your project or tenant requires radically different layout shells (e.g. Standard, Complex Dashboard, Fullscreen Canvas), you can create modular subcomponents in your preset and switch between them dynamically inside `KLayout.vue`:
+	CodeBlock(lang="vue")
+		pre(v-pre).
+			&lt;script setup lang="ts"&gt;
+			import { computed } from 'vue'
+			import { useRoute } from '#app'
+			import LayoutStandard from './structures/LayoutStandard.vue'
+			import LayoutDashboard from './structures/LayoutDashboard.vue'
+			import LayoutCanvas from './structures/LayoutCanvas.vue'
+
+			const props = defineProps&lt;{ structure?: string }&gt;()
+			const route = useRoute()
+
+			const activeLayout = computed(() =&gt; {
+			  const mode = props.structure || route.meta.layoutStructure
+			  if (mode === 'dashboard') return LayoutDashboard
+			  if (mode === 'canvas') return LayoutCanvas
+			  return LayoutStandard
+			})
+			&lt;/script&gt;
+
+			&lt;template&gt;
+			  &lt;component :is="activeLayout"&gt;
+			    &lt;template v-for="(_, slot) in $slots" #[slot]="scope"&gt;
+			      &lt;slot :name="slot" v-bind="scope" /&gt;
+			    &lt;/template&gt;
+			  &lt;/component&gt;
+			&lt;/template&gt;
+
+	h2 7. Architectural Note: Structural Preset Swapping and Slot State Reset
+	.important
+		p
+			strong Component Unmounting Behavior: 
+			| In Vue 3, when a parent container component is swapped via dynamic 
+			code :is="presetComponent"
+			|  (which occurs when switching to a preset that overrides structural components like 
+			code KLayout
+			| , 
+			code KPanel
+			| , or 
+			code KGrid
+			| ), Vue unmounts the previous template subtree and mounts the new template.
+		p
+			strong State Persistence in Applications: 
+			| Slotted children inside the swapped component will be remounted. Consequently, any local ephemeral component state (such as local 
+			code ref()
+			|  variables, open/closed tab indices, or datatable row selections) will reset to their initial values.
+		p
+			strong Recommendation: 
+			| If an application requires state to persist across preset switches, that state must be stored in an external state management store such as 
+			strong Pinia
+			|  or Nuxt's 
+			code useState()
+			|  rather than inside local component refs.
 </template>
 
 <script lang="ts" setup>

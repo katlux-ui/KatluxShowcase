@@ -117,7 +117,40 @@ KTabs
 										td string
 										td 'No products found'
 										td Custom text message displayed when the product list is empty
+									tr
+										td currentPage (v-model:currentPage)
+										td number
+										td undefined
+										td Active page with two-way binding
+									tr
+										td pageSize (v-model:pageSize)
+										td number
+										td undefined
+										td Page size with two-way binding
 		
+						KPanel
+							template(#header) Events
+							p.api-description Events emitted by the KProductList component.
+							table.api-table
+								thead
+									tr
+										th Name
+										th Payload
+										th Description
+								tbody
+									tr
+										td update:currentPage
+										td number
+										td Emitted when the active page changes
+									tr
+										td update:pageSize
+										td number
+										td Emitted when the page size changes
+									tr
+										td page-change
+										td number
+										td Emitted when a page transition occurs
+
 						KPanel
 							template(#header) Slots
 							table.api-table

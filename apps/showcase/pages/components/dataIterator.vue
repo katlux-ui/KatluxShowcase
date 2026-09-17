@@ -73,25 +73,78 @@ KTabs
 									td []
 									td Array of bulk action objects
 								tr
-									td search
+									td search (v-model:search)
 									td string
 									td ''
-									td Triggers internal filtering if wired up (requires consumer filter logic)
+									td Search string with two-way binding
 								tr
-									td itemsPerPage
-									td number
-									td 10
-									td Number of items to display per page
-								tr
-									td page
+									td page / currentPage (v-model:page / v-model:currentPage)
 									td number
 									td 1
-									td Current page index
+									td Current active page with two-way binding
+								tr
+									td itemsPerPage / pageSize (v-model:itemsPerPage / v-model:pageSize)
+									td number
+									td 10
+									td Number of items to display per page with two-way binding
+								tr
+									td selectedRows (v-model:selectedRows)
+									td any[]
+									td []
+									td Array of currently selected row items with two-way binding
+								tr
+									td selectAll (v-model:selectAll)
+									td boolean
+									td false
+									td Header select-all boolean state with two-way binding
 								tr
 									td loading
 									td boolean
 									td false
 									td Controls the loading layout visibility
+								tr
+									td visibleFields
+									td string[]
+									td null
+									td Array of field keys to expose to item rendering (null = all fields).
+					KPanel
+						template(#header) Events
+						p.api-description Events emitted by the KDataIterator component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:page / update:currentPage
+									td number
+									td Emitted when current page changes
+								tr
+									td update:itemsPerPage / update:pageSize
+									td number
+									td Emitted when page size changes
+								tr
+									td update:search
+									td string
+									td Emitted when search string changes
+								tr
+									td update:selectedRows
+									td any[]
+									td Emitted when selected rows change
+								tr
+									td update:selectAll
+									td boolean
+									td Emitted when selectAll toggles
+								tr
+									td page-change
+									td number
+									td Emitted on page transition
+								tr
+									td search-change
+									td string
+									td Emitted when search value changes
 					KPanel
 						template(#header) Slots
 						table.api-table
@@ -190,9 +243,9 @@ function deleteRecord(row: TDataRow){
 }
 .data-id {
 	font-family: monospace;
-	color: #666;
+	color: var(--font-color-secondary);
 }
 .data-email {
-	color: #3b82f6;
+	color: var(--primary-500);
 }
 </style>

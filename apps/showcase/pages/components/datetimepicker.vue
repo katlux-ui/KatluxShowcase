@@ -118,6 +118,47 @@ KTabs
 									td string
 									td ''
 									td message to display below the picker.
+								tr
+									td day
+									td Date | string
+									td undefined
+									td Explicit prop alias for selected date and time (v-model:day).
+								tr
+									td placeholder
+									td string
+									td ''
+									td Ghost text displayed when no datetime is selected.
+								tr
+									td teleportTo
+									td string
+									td undefined
+									td Custom CSS selector or element target for dropdown teleportation.
+					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KDateTimePicker component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td Date | string
+									td Emitted when selected date and time changes.
+								tr
+									td update:day
+									td Date | string
+									td Emitted when selected date and time changes (v-model:day).
+								tr
+									td update:isOpen
+									td boolean
+									td Emitted when dropdown opens or closes.
+								tr
+									td change
+									td Date | string
+									td Emitted on date/time selection.
 </template>
 
 <script lang="ts" setup>

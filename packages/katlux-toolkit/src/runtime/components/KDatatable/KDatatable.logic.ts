@@ -1,5 +1,5 @@
 import { ref, computed, watch, isRef, type Ref } from 'vue'
-import { ADataProvider } from '@katlux/providers'
+import { ADataProvider, type IDataSort, type IDataFilter } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export interface KDatatableProps {
@@ -7,6 +7,24 @@ export interface KDatatableProps {
 	visibleFields?: Array<string> | null
 	emptyStateText?: string
 	emptyFilterStateText?: string
+	currentPage?: number
+	pageSize?: number
+	sortList?: IDataSort[]
+	filter?: IDataFilter | null
+	selectedRows?: any[]
+	selectAll?: boolean
+}
+
+export type KDatatableEmits = {
+	(e: 'update:currentPage', page: number): void
+	(e: 'update:pageSize', size: number): void
+	(e: 'update:sortList', sortList: IDataSort[]): void
+	(e: 'update:filter', filter: IDataFilter | null): void
+	(e: 'update:selectedRows', rows: any[]): void
+	(e: 'update:selectAll', selectAll: boolean): void
+	(e: 'page-change', page: number): void
+	(e: 'sort-change', sortList: IDataSort[]): void
+	(e: 'filter-change', filter: IDataFilter | null): void
 }
 
 export const KDatatableDefaultProps = {
@@ -15,20 +33,32 @@ export const KDatatableDefaultProps = {
 	emptyFilterStateText: 'no result found for filter',
 }
 
-export function useKDatatableLogic(props: KDatatableProps) {
-	const { pageData, selectedRows: dpSelectedRows, selectAll: dpSelectAll, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmits) {
+	const {
+		pageData,
+		selectedRows: dpSelectedRows,
+		selectAll: dpSelectAll,
+		currentPage: dpCurrentPage,
+		pageSize: dpPageSize,
+		sortList: dpSortList,
+		filter: dpFilter,
+		setCurrentPage,
+		setPageSize,
+		setSortList,
+		setFilter
+	} = useDataProvider(props.dataProvider)
+
 	const selectedRows: Ref<any[]> = isRef(props.dataProvider?.selectedRows)
 		? (props.dataProvider.selectedRows as Ref<any[]>)
-		: dpSelectedRows
+		: (props.selectedRows !== undefined ? ref(props.selectedRows) : dpSelectedRows)
 	const selectAll: Ref<boolean> = isRef(props.dataProvider?.selectAll)
 		? (props.dataProvider.selectAll as Ref<boolean>)
-		: dpSelectAll
+		: (props.selectAll !== undefined ? ref(props.selectAll) : dpSelectAll)
 
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
 	let isInternalUpdating = false
-	// Computed pageRows — reactive through useDataProvider's subscribe() bridge or direct ref fallback.
 	const pageRows = computed<any[]>((): any[] => {
 		if (props.dataProvider?.pageData && isRef(props.dataProvider.pageData)) {
 			return (props.dataProvider.pageData.value as any[]) || []
@@ -82,6 +112,65 @@ export function useKDatatableLogic(props: KDatatableProps) {
 		}
 	}
 
+	// Two-way sync: watch external props and sync to provider
+	watch(() => props.currentPage, (val) => {
+		if (val !== undefined && val !== dpCurrentPage.value) {
+			setCurrentPage(val)
+		}
+	})
+
+	watch(() => props.pageSize, (val) => {
+		if (val !== undefined && val !== dpPageSize.value) {
+			setPageSize(val)
+		}
+	})
+
+	watch(() => props.sortList, (val) => {
+		if (val !== undefined && JSON.stringify(val) !== JSON.stringify(dpSortList.value)) {
+			setSortList(val)
+		}
+	}, { deep: true })
+
+	watch(() => props.filter, (val) => {
+		if (val !== undefined && JSON.stringify(val) !== JSON.stringify(dpFilter.value)) {
+			setFilter(val)
+		}
+	}, { deep: true })
+
+	watch(() => props.selectedRows, (val) => {
+		if (val !== undefined && val !== selectedRows.value) {
+			selectedRows.value = val
+			syncToProvider()
+		}
+	}, { deep: true })
+
+	watch(() => props.selectAll, (val) => {
+		if (val !== undefined && val !== selectAll.value) {
+			selectAll.value = val
+			syncToProvider()
+		}
+	})
+
+	// Two-way sync: provider changes emit update events to parent
+	watch(dpCurrentPage, (newVal) => {
+		emit?.('update:currentPage', newVal)
+		emit?.('page-change', newVal)
+	})
+
+	watch(dpPageSize, (newVal) => {
+		emit?.('update:pageSize', newVal)
+	})
+
+	watch(dpSortList, (newVal) => {
+		emit?.('update:sortList', newVal)
+		emit?.('sort-change', newVal)
+	}, { deep: true })
+
+	watch(dpFilter, (newVal) => {
+		emit?.('update:filter', newVal)
+		emit?.('filter-change', newVal)
+	}, { deep: true })
+
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
 		if (isInternalUpdating) return
@@ -96,6 +185,8 @@ export function useKDatatableLogic(props: KDatatableProps) {
 			const newSelections = currentRows.filter((r: any) => !currentSelectedIds.has(getRowId(r)))
 			selectedRows.value = [...selectedRows.value, ...newSelections]
 		}
+		emit?.('update:selectedRows', selectedRows.value)
+		emit?.('update:selectAll', newVal)
 		syncToProvider()
 	})
 
@@ -107,6 +198,7 @@ export function useKDatatableLogic(props: KDatatableProps) {
 				isInternalUpdating = true
 				selectAll.value = false
 				isInternalUpdating = false
+				emit?.('update:selectAll', false)
 				syncToProvider()
 			}
 			return
@@ -119,13 +211,23 @@ export function useKDatatableLogic(props: KDatatableProps) {
 			isInternalUpdating = true
 			selectAll.value = allCurrentSelected
 			isInternalUpdating = false
+			emit?.('update:selectAll', allCurrentSelected)
 		}
+		emit?.('update:selectedRows', selectedRows.value)
 		syncToProvider()
 	}, { immediate: true, deep: true })
 
 	return {
 		selectedRows,
 		selectAll,
+		currentPage: dpCurrentPage,
+		pageSize: dpPageSize,
+		sortList: dpSortList,
+		filter: dpFilter,
+		setCurrentPage,
+		setPageSize,
+		setSortList,
+		setFilter,
 		getRowKey,
 		pageData: pageRows
 	}

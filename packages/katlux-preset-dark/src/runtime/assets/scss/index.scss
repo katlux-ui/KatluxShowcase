@@ -1,1 +1,10 @@
 @use './css-variables.scss';
+
+.k-input-label {
+	font-size: var(--font-size-sm, 13px);
+	color: var(--input-label-color, var(--font-color-primary, #f8fafc));
+	margin-bottom: calc(var(--gap-sm, 8px) / 2);
+	display: block;
+	font-weight: 500;
+	line-height: 1.4;
+}

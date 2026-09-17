@@ -63,40 +63,58 @@ KTabs
 		KGrid(direction="column")
 			KPanel
 				template(#header) Attributes
-						p.api-description Configure the KToast component using these attributes.
-						table.api-table
-							thead
-								tr
-									th Name
-									th Type
-									th Default
-									th Description
-							tbody
-								tr
-									td v-model
-									td boolean
-									td false
-									td Controls the visibility of the toast.
-								tr
-									td text
-									td string
-									td ''
-									td The message content to display.
-								tr
-									td timeout
-									td number
-									td 3000
-									td Auto-hide delay in milliseconds. Set to 0 to disable auto-hide.
-								tr
-									td teleport
-									td boolean
-									td false
-									td Whether to teleport the toast to document body (fixed positioning).
-								tr
-									td type
-									td string
-									td 'info'
-									td Style variant: 'primary', 'success', 'warning', 'danger', 'info', 'error', 'default'.
+				p.api-description Configure the KToast component using these attributes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td v-model
+							td boolean
+							td false
+							td Controls the visibility of the toast.
+						tr
+							td text
+							td string
+							td ''
+							td The message content to display.
+						tr
+							td timeout
+							td number
+							td 3000
+							td Auto-hide delay in milliseconds. Set to 0 to disable auto-hide.
+						tr
+							td teleport
+							td boolean
+							td false
+							td Whether to teleport the toast to document body (fixed positioning).
+						tr
+							td type
+							td string
+							td 'info'
+							td Style variant: 'primary', 'success', 'warning', 'danger', 'info', 'error', 'default'.
+			KPanel
+				template(#header) Events
+				p.api-description Listen to these events emitted by the KToast component.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Payload
+							th Description
+					tbody
+						tr
+							td update:modelValue
+							td boolean
+							td Emitted when toast visibility changes (for v-model).
+						tr
+							td close
+							td void
+							td Emitted when toast auto-hides or is dismissed.
 </template>
 
 <script lang="ts" setup>

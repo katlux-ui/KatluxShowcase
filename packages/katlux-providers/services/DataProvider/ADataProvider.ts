@@ -1,4 +1,14 @@
-import type { TDataRow, IDataFilter, IDataSort, IDataProviderOptions, TDataProviderListener, TUnsubscribe } from '../types'
+import type {
+	TDataRow,
+	IDataFilter,
+	IDataSort,
+	IDataProviderOptions,
+	TDataProviderListener,
+	TUnsubscribe,
+	IDataProviderState,
+	IDataProviderSetStateOptions,
+	TDataProviderStateChangeListener
+} from '../types'
 import { useDebounce } from '../utils/debounce'
 import { getPlatformApp, getAppRoute, getAppRouter } from '../hydration'
 
@@ -110,6 +120,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 
 	private _listeners: Set<TDataProviderListener<any>> = new Set()
+	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
+	private _pendingChangedKeys: Set<keyof IDataProviderState<TRow>> = new Set()
 	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
 	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
 
@@ -181,6 +193,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.subscribe = this.subscribe.bind(this)
 		this.batchUpdates = this.batchUpdates.bind(this)
 		this.getState = this.getState.bind(this)
+		this.setState = this.setState.bind(this)
+		this.onStateChange = this.onStateChange.bind(this)
+		this.serializeState = this.serializeState.bind(this)
+		this.deserializeState = this.deserializeState.bind(this)
 		this.cancelPending = this.cancelPending.bind(this)
 	}
 
@@ -243,6 +259,20 @@ export abstract class ADataProvider<TRow = TDataRow> {
 					console.error('[Katlux Providers] Listener error:', e)
 				}
 			})
+			if (this._stateListeners.size > 0) {
+				const state = this.getState()
+				const changed = Array.from(this._pendingChangedKeys)
+				this._pendingChangedKeys.clear()
+				this._stateListeners.forEach((listener) => {
+					try {
+						listener(state, changed)
+					} catch (e) {
+						console.error('[Katlux Providers] State listener error:', e)
+					}
+				})
+			} else {
+				this._pendingChangedKeys.clear()
+			}
 		} finally {
 			this._isNotifying = false
 			if (this._pendingNotify && this._batchDepth === 0) {
@@ -252,7 +282,12 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
-	getState() {
+	onStateChange(listener: TDataProviderStateChangeListener<TRow>): TUnsubscribe {
+		this._stateListeners.add(listener)
+		return () => this._stateListeners.delete(listener)
+	}
+
+	getState(): IDataProviderState<TRow> {
 		return {
 			pageData: this.pageData,
 			rowCount: this.rowCount,
@@ -268,9 +303,88 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
+	protected onFilterUpdated(): void {}
+	protected onSortUpdated(): void {}
+
+	setState(partial: Partial<IDataProviderState<TRow>>, options?: IDataProviderSetStateOptions): void {
+		this.batchUpdates(() => {
+			let needsLoad = false
+
+			if (partial.pageSize !== undefined && partial.pageSize !== this._pageSize) {
+				this._pageSize = partial.pageSize
+				this._pendingChangedKeys.add('pageSize')
+				needsLoad = true
+			}
+			if (partial.filter !== undefined && JSON.stringify(partial.filter) !== JSON.stringify(this._filter)) {
+				this._filter = partial.filter
+				this.onFilterUpdated()
+				this._pendingChangedKeys.add('filter')
+				needsLoad = true
+			}
+			if (partial.sortList !== undefined && JSON.stringify(partial.sortList) !== JSON.stringify(this._sortList)) {
+				this._sortList = partial.sortList
+				this.onSortUpdated()
+				this._pendingChangedKeys.add('sortList')
+				needsLoad = true
+			}
+			if (partial.currentPage !== undefined && partial.currentPage !== this._currentPage) {
+				this._currentPage = partial.currentPage
+				this._pendingChangedKeys.add('currentPage')
+				needsLoad = true
+			}
+			if (partial.selectedRows !== undefined) {
+				this._selectedRows = Array.isArray(partial.selectedRows) ? partial.selectedRows : []
+				this._pendingChangedKeys.add('selectedRows')
+			}
+			if (partial.selectAll !== undefined && partial.selectAll !== this._selectAll) {
+				this._selectAll = partial.selectAll
+				this._pendingChangedKeys.add('selectAll')
+			}
+
+			if (needsLoad) {
+				if (options?.immediate) {
+					this.cancelPending()
+				}
+				this.loadPageData()
+			} else if (!options?.silent) {
+				this.notify()
+			}
+		})
+	}
+
+	serializeState(): string {
+		const state: Partial<IDataProviderState<TRow>> = {
+			currentPage: this._currentPage,
+			pageSize: this._pageSize,
+			filter: this._filter,
+			sortList: this._sortList,
+			selectAll: this._selectAll
+		}
+		return JSON.stringify(state)
+	}
+
+	deserializeState(serialized: string | Partial<IDataProviderState<TRow>>, options?: IDataProviderSetStateOptions): void {
+		if (!serialized) return
+		let parsed: Partial<IDataProviderState<TRow>>
+		if (typeof serialized === 'string') {
+			try {
+				parsed = JSON.parse(serialized)
+			} catch (e) {
+				console.error('[Katlux Providers] Failed to deserialize provider state:', e)
+				return
+			}
+		} else {
+			parsed = serialized
+		}
+		this.setState(parsed, options)
+	}
+
 	setFilter(filter: IDataFilter | null, immediate: boolean = false) {
 		this._filter = filter
+		this.onFilterUpdated()
 		this._currentPage = 1
+		this._pendingChangedKeys.add('filter')
+		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
 			this._debouncedFilterLoad?.cancel?.()
 			this.loadPageData()
@@ -281,7 +395,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	setSortList(sortList: IDataSort[], immediate: boolean = false) {
 		this._sortList = sortList
+		this.onSortUpdated()
 		this._currentPage = 1
+		this._pendingChangedKeys.add('sortList')
+		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
 			this._debouncedSortLoad?.cancel?.()
 			this.loadPageData()
@@ -293,6 +410,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	setCurrentPage(currentPage: number) {
 		this._currentPage = currentPage
 		this._selectAll = false
+		this._pendingChangedKeys.add('currentPage')
+		this._pendingChangedKeys.add('selectAll')
 		this.loadPageData()
 
 		// URL-based pagination: update URL when page changes (client-side only)
@@ -319,16 +438,20 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	setPageSize(pageSize: number) {
 		this._pageSize = pageSize
 		this._currentPage = 1
+		this._pendingChangedKeys.add('pageSize')
+		this._pendingChangedKeys.add('currentPage')
 		this.loadPageData()
 		this.notify()
 	}
 
 	setSelectedRows(rows: TRow[]) {
 		this.selectedRows = rows
+		this._pendingChangedKeys.add('selectedRows')
 	}
 
 	setSelectAll(val: boolean) {
 		this.selectAll = val
+		this._pendingChangedKeys.add('selectAll')
 	}
 
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>

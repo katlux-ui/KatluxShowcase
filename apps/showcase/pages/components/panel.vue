@@ -105,6 +105,11 @@ KTabs
 							td string
 							td 'default'
 							td Semantic variant: 'default', 'primary', 'success', 'warning', 'danger', 'info'
+						tr
+							td scrollable
+							td boolean
+							td false
+							td Enables vertical scrolling with an internal max-height container.
 			KPanel
 				template(#header) Slots
 				p.api-description Customize the content of KPanel using these slots.

@@ -15,4 +15,10 @@ describe('useKSliderLogic Unit Tests', () => {
 		expect(currentValue.value).toBe(50)
 		expect(valuePercent.value).toBe(50)
 	})
+
+	it('supports modelValue directly in props if valueModel is not provided', () => {
+		const { currentValue, valuePercent } = useKSliderLogic({ min: 0, max: 100, modelValue: 75 }, undefined)
+		expect(currentValue.value).toBe(75)
+		expect(valuePercent.value).toBe(75)
+	})
 })

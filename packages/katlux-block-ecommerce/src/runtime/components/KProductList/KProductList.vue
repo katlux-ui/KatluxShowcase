@@ -49,7 +49,14 @@
 	</template>
 
 	<div class="footer" v-if="!loading && pageRows.length > 0">
-		<KPagination class="pagination" :dataProvider="props.dataProvider" />
+		<KPagination
+			class="pagination"
+			:dataProvider="props.dataProvider"
+			:currentPage="props.currentPage"
+			:pageSize="props.pageSize"
+			@update:currentPage="emit('update:currentPage', $event)"
+			@update:pageSize="emit('update:pageSize', $event)"
+		/>
 	</div>
 </div>
 </template>
@@ -63,6 +70,12 @@ import { useKProductListLogic } from './KProductList.logic'
 
 const { t } = useKatluxI18n()
 
+const emit = defineEmits<{
+	(e: 'update:currentPage', page: number): void
+	(e: 'update:pageSize', size: number): void
+	(e: 'page-change', page: number): void
+}>()
+
 const props = withDefaults(defineProps<{
 	dataProvider: ADataProvider
 	layout?: 'grid' | 'list'
@@ -71,16 +84,20 @@ const props = withDefaults(defineProps<{
 	gap?: string
 	locale?: string
 	emptyText?: string
+	currentPage?: number
+	pageSize?: number
 }>(), {
 	layout: 'grid',
 	rowActions: () => [],
 	gridColumns: 4,
 	gap: '1rem',
 	locale: undefined,
-	emptyText: undefined
+	emptyText: undefined,
+	currentPage: undefined,
+	pageSize: undefined
 })
 
-const { isGrid, pageRows, loading } = useKProductListLogic(props as any)
+const { isGrid, pageRows, loading } = useKProductListLogic(props as any, emit)
 
 const skeletonCount = computed(() => Number(props.gridColumns) || 4)
 
