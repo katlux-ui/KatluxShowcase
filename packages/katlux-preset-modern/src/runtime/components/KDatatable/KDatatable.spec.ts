@@ -60,7 +60,8 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 
 	it('should display loading overlay when provider loading or initialLoad is active', async () => {
 		const dataProvider = new CFlatClientDataProvider()
-		dataProvider.loading.value = true
+		dataProvider.loading = true
+		dataProvider.notify()
 
 		const wrapper = mount(KModernDatatable, {
 			props: {
@@ -77,7 +78,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		expect(wrapper.find('table').attributes('aria-busy')).toBe('true')
 
 		// Data arrives
-		dataProvider.loading.value = false
+		dataProvider.loading = false
 		dataProvider.setData([{ id: 1, name: 'Finished Loading' }])
 		await wrapper.vm.$nextTick()
 

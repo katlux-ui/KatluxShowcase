@@ -63,6 +63,8 @@ KTabs
 									td ''
 									td Input placeholder text
 								tr
+									td rows
+									td number
 									td 4
 									td Number of text rows (controls the height of the textarea)
 								tr
@@ -75,6 +77,28 @@ KTabs
 									td string
 									td ''
 									td message to display below the textarea.
+					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KTextarea component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td string
+									td Emitted when textarea content changes (for v-model).
+								tr
+									td input
+									td Event
+									td Native input event fired on user keystroke.
+								tr
+									td change
+									td Event
+									td Native change event fired on commit/blur.
 </template>
 
 <script lang="ts" setup>

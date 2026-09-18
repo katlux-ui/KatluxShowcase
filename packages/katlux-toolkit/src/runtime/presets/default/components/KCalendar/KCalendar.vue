@@ -34,7 +34,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { IMarkedDay, IDefinedDay } from '../../../../components/KCalendar/types'
+import type { IMarkedDay, IDefinedDay } from '#toolkit/components/KCalendar/types'
 
 const props = defineProps<{
 	view: string

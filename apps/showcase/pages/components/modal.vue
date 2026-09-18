@@ -75,10 +75,29 @@ KTabs
 									th Description
 							tbody
 								tr
+									td v-model / modelValue
+									td boolean
+									td false
+									td Controls modal visibility with two-way data binding.
+								tr
 									td closeOnOutsideClick
 									td Boolean
 									td true
 									td Whether the modal should close when clicking the backdrop
+					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KModal component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td boolean
+									td Emitted when modal opens or closes.
 					KPanel
 						template(#header) Methods
 						p.api-description Use template refs to call these methods on the KModal instance.
@@ -94,6 +113,23 @@ KTabs
 								tr
 									td closeModal()
 									td Closes the modal overlay
+					KPanel
+						template(#header) Slots
+						table.api-table
+							thead
+								tr
+									th Name
+									th Description
+							tbody
+								tr
+									td header
+									td Title or custom header region.
+								tr
+									td content
+									td Main dialog body content.
+								tr
+									td footer
+									td Bottom action buttons and confirmation controls.
 </template>
 
 <script lang="ts" setup>

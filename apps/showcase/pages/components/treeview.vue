@@ -119,7 +119,7 @@ KTabs
 			template(#content)
 				KGrid(direction="column")
 					KTextbox(v-model="formData.name" placeholder="Item Name")
-					KGrid(style="--grid-gap: 10px")
+					KGrid(gap="10")
 						KRadiobox(v-model="formData.type" value="folder") Folder
 						KRadiobox(v-model="formData.type" value="file") File
 						KRadiobox(v-model="formData.type" value="image") Image
@@ -132,7 +132,7 @@ KTabs
 		KModal(ref="moveModalRef")
 			template(#header) Move Item
 			template(#content)
-				KGrid(direction="column" style="gap:10px")
+				KGrid(direction="column" gap="10")
 					p Select a new parent for: <strong>{{ sourceMoveNode?.name }}</strong>
 					KTextbox(v-model="moveSearchFilter" placeholder="Search target folder..." showClear)
 					KTreeView(
@@ -202,6 +202,21 @@ KTabs
 							td false
 							td Whether nodes start off expanded
 						tr
+							td expandedNodes (v-model:expandedNodes)
+							td (string | number)[] | Set&lt;string | number&gt;
+							td []
+							td Array or Set of expanded node IDs with two-way binding
+						tr
+							td selectedRows
+							td any[]
+							td []
+							td Currently selected rows (supports v-model:selectedRows)
+						tr
+							td selectAll
+							td boolean
+							td false
+							td Select-all toggle state (supports v-model:selectAll)
+						tr
 							td headerSlots
 							td Record&lt;string, any&gt;
 							td null
@@ -211,6 +226,27 @@ KTabs
 							td Record&lt;string, any&gt;
 							td {}
 							td Manual mapping of cell slots (internal/advanced)
+			KPanel
+				template(#header) Events
+				p.api-description Listen to component selection and toggle state changes.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Description
+					tbody
+						tr
+							td @update:selectedRows
+							td Triggered when the selection of tree rows changes (Array&lt;any&gt;)
+						tr
+							td @update:selectAll
+							td Triggered when the "Select All" toggle state changes (boolean)
+						tr
+							td @update:expandedNodes
+							td Triggered when node expansion changes (for v-model:expandedNodes)
+						tr
+							td @node-toggle
+							td Triggered when a node is expanded or collapsed (nodeId: string | number)
 			KPanel
 				template(#header) Slots
 				p.api-description Customize individual columns and headers.
@@ -435,7 +471,7 @@ const openMoveModal = (row: any) => {
 	moveSearchFilter.value = ''
 	moveModalRef.value?.openModal()
 	// Refresh provider to ensure fresh state
-	_moveTreeProvider.currentPage.value = 1
+	_moveTreeProvider.setCurrentPage(1)
 	_moveTreeProvider.loadPageData()
 }
 
@@ -469,10 +505,10 @@ const handleMoveSelection = async (targetRow: any) => {
 		alert(`Moved '${sourceMoveNode.value.name}' to '${targetRow.name}'`)
 		
 		// Refresh main providers
-		_apiTreeClientProvider.currentPage.value = 1
+		_apiTreeClientProvider.setCurrentPage(1)
 		_apiTreeClientProvider.loadPageData() // Refresh client provider
 		
-		_apiTreeServerProvider.currentPage.value = 1
+		_apiTreeServerProvider.setCurrentPage(1)
 		_apiTreeServerProvider.loadPageData() // Refresh server provider if needed
 
 		closeMoveModal()
@@ -605,7 +641,7 @@ const _apiTreeClientProvider = new CAPITreeClientDataProvider({
 	paginateBy: 'all',
 	pageSize: 10,
 	SSR: true,
-	cacheStrategy: ECacheStrategy.Session,
+	cacheStrategy: ECacheStrategy.ServerSession,
 	cacheLifetime: 60 * 60 * 1000,
 })
 _apiTreeClientProvider.setAPIUrl('/api/treeDataList')
@@ -759,7 +795,7 @@ watch([selectedNode3, nameFilter3, typeFilter3], ([selected, name, type]) => {
 <style lang="scss" scoped>
 .description {
 	margin-bottom: 12px;
-	color: #666;
+	color: var(--font-color-secondary);
 	font-size: 14px;
 }
 .search-container {

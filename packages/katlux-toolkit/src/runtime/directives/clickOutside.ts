@@ -1,4 +1,4 @@
-import type { Directive, DirectiveBinding } from 'vue'
+import type { ObjectDirective, DirectiveBinding } from 'vue'
 
 interface ClickOutsideBinding extends DirectiveBinding {
   value: (event: Event) => void
@@ -9,7 +9,7 @@ interface ClickOutsideOptions {
   extraInside?: string | HTMLElement | ((target: HTMLElement) => boolean);
 }
 
-export const clickOutside: Directive = {
+export const clickOutside: ObjectDirective = {
   // Handle SSR by providing empty props
   getSSRProps() {
     return {}
@@ -17,10 +17,14 @@ export const clickOutside: Directive = {
   
   // Only run on client side
   mounted(el: HTMLElement, binding: DirectiveBinding) {
-    // Skip if not on client side or no handler provided
-    if (typeof window === 'undefined' || !binding.value) return
+    // Skip if not on client side
+    if (typeof window === 'undefined') return
+    el._clickOutsideBinding = binding
     
     el._clickOutside = (event: Event) => {
+      const currentBinding = el._clickOutsideBinding
+      if (!currentBinding || !currentBinding.value) return
+
       const target = event.target as HTMLElement;
 
       // Default: check if click is inside the element
@@ -29,7 +33,7 @@ export const clickOutside: Directive = {
       // Support for extra 'inside' area(s)
       let handler: (event: Event) => void;
       let extraInside: string | HTMLElement | ((target: HTMLElement) => boolean) | undefined;
-      const value = binding.value;
+      const value = currentBinding.value;
       if (typeof value === 'function') {
         handler = value;
       } else if (value && typeof value === 'object' && typeof value.handler === 'function') {
@@ -58,11 +62,16 @@ export const clickOutside: Directive = {
     document.addEventListener('click', el._clickOutside, true);
   },
 
+  updated(el: HTMLElement, binding: DirectiveBinding) {
+    el._clickOutsideBinding = binding
+  },
+
   unmounted(el: HTMLElement) {
     // Remove event listener when component is unmounted
     if (el._clickOutside) {
       document.removeEventListener('click', el._clickOutside, true)
       delete el._clickOutside
+      delete el._clickOutsideBinding
     }
   }
 }
@@ -71,5 +80,6 @@ export const clickOutside: Directive = {
 declare global {
   interface HTMLElement {
     _clickOutside?: (event: Event) => void
+    _clickOutsideBinding?: DirectiveBinding
   }
 } 

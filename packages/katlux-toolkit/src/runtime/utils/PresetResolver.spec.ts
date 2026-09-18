@@ -1,0 +1,85 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import * as appMock from '#app'
+import { PresetResolver } from './PresetResolver'
+
+describe('PresetResolver Unit Tests', () => {
+	beforeEach(() => {
+		vi.restoreAllMocks()
+	})
+
+	it('initializes from appConfig when no cookie is set', () => {
+		vi.spyOn(appMock, 'useCookie').mockReturnValue({ value: '' } as any)
+		vi.spyOn(appMock, 'useAppConfig').mockReturnValue({
+			katluxToolkit: {
+				activePreset: 'default'
+			}
+		} as any)
+
+		const resolver = new PresetResolver()
+		expect(resolver.getActivePreset()).toBe('default')
+	})
+
+	it('initializes from cookie and synchronizes appConfig when cookie is present', () => {
+		const appConfigObj: any = {
+			katluxToolkit: {
+				activePreset: 'default'
+			}
+		}
+		vi.spyOn(appMock, 'useCookie').mockReturnValue({ value: 'modern' } as any)
+		vi.spyOn(appMock, 'useAppConfig').mockReturnValue(appConfigObj)
+
+		const resolver = new PresetResolver()
+		expect(resolver.getActivePreset()).toBe('modern')
+		expect(appConfigObj.katluxToolkit.activePreset).toBe('modern')
+	})
+
+	it('parses JSON stringified array preset from cookie', () => {
+		const appConfigObj: any = {
+			katluxToolkit: {
+				activePreset: 'default'
+			}
+		}
+		vi.spyOn(appMock, 'useCookie').mockReturnValue({ value: JSON.stringify(['dark', 'modern']) } as any)
+		vi.spyOn(appMock, 'useAppConfig').mockReturnValue(appConfigObj)
+
+		const resolver = new PresetResolver()
+		expect(resolver.getActivePreset()).toEqual(['dark', 'modern'])
+		expect(appConfigObj.katluxToolkit.activePreset).toEqual(['dark', 'modern'])
+	})
+
+	it('setActivePreset updates state, cookie, appConfig, and invalidates cache', () => {
+		const appConfigObj: any = {
+			katluxToolkit: {
+				activePreset: 'default'
+			}
+		}
+		const cookieObj = { value: 'default' }
+		const stateObj = { value: 'default' }
+
+		vi.spyOn(appMock, 'useCookie').mockReturnValue(cookieObj as any)
+		vi.spyOn(appMock, 'useAppConfig').mockReturnValue(appConfigObj)
+		vi.spyOn(appMock, 'useState').mockReturnValue(stateObj as any)
+
+		const resolver = new PresetResolver()
+		expect(resolver.getActivePreset()).toBe('default')
+
+		// Resolve a preset to populate cache
+		const meta1 = resolver.resolvePreset('KButton')
+		expect(meta1.hasCustomPreset).toBe(false)
+		expect(resolver.getCachedPresets()['default:KButton']).toBeDefined()
+
+		// Switch preset
+		resolver.setActivePreset('modern')
+		expect(resolver.getActivePreset()).toBe('modern')
+		expect(appConfigObj.katluxToolkit.activePreset).toBe('modern')
+		expect(stateObj.value).toBe('modern')
+		expect(cookieObj.value).toBe('modern')
+
+		// Cache must have been cleared
+		expect(resolver.getCachedPresets()['default:KButton']).toBeUndefined()
+
+		const meta2 = resolver.resolvePreset('KButton')
+		expect(meta2.hasCustomPreset).toBe(true)
+		expect(meta2.presetPath).toBe('~/presets/modern/KButton.pug')
+	})
+})

@@ -86,6 +86,16 @@ KTabs
 							td string
 							td ''
 							td Syncs pagination state with a URL query parameter
+						tr
+							td filterDebounce
+							td number
+							td 0
+							td Debounce delay in milliseconds before re-filtering
+						tr
+							td sortDebounce
+							td number
+							td 0
+							td Debounce delay in milliseconds before re-sorting
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for local data management.
@@ -104,6 +114,10 @@ KTabs
 							td filteredData
 							td Ref&lt;any[]&gt;
 							td Data after filters and sorting are applied
+						tr
+							td rowMap
+							td readonly TRow[]
+							td Internal reference map array containing the active filtered & sorted rows for O(1) page slicing
 						tr
 							td pageData
 							td Ref&lt;any[]&gt;
@@ -125,19 +139,23 @@ KTabs
 							td (data: TDataRow[]) => void
 							td Sets the source data array and triggers re-processing
 						tr
+							td updateMap
+							td () => void
+							td Explicitly rebuilds the internal reference map array after in-place record mutations
+						tr
 							td setFilter
 							td
 								| (filter: 
 								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
-								|  | null) => void
-							td Updates the active local filter
+								|  | null, immediate?: boolean) => void
+							td Updates the active local filter (pass immediate=true to bypass debounce)
 						tr
 							td setSortList
 							td
 								| (sort: 
 								NuxtLink(to="/providers/interfaces/IDataSort") IDataSort
-								| []) => void
-							td Updates the active local sorting
+								| [], immediate?: boolean) => void
+							td Updates the active local sorting (pass immediate=true to bypass debounce)
 						tr
 							td refresh
 							td (hardRefresh?: boolean) => Promise&lt;void&gt;

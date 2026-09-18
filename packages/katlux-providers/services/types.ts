@@ -29,12 +29,13 @@ export enum EDataFilterOperator {
 // ============================================================================
 
 export enum ECacheStrategy {
-	Application = 'Application',
-	Session = 'Session',
-	Memory = 'Memory',
-	LocalStorage = 'LocalStorage',
-	IndexedDB = 'IndexedDB',
-	Cookie = 'Cookie'
+	Application    = 'Application',
+	ServerSession  = 'ServerSession',
+	BrowserSession = 'BrowserSession',
+	Memory         = 'Memory',
+	LocalStorage   = 'LocalStorage',
+	IndexedDB      = 'IndexedDB',
+	Cookie         = 'Cookie'
 }
 
 export interface ICacheEntry<T> {
@@ -58,8 +59,6 @@ export interface IRequestOptions {
 	query?: Record<string, any>
 	deduplicate?: boolean
 	context?: any
-	/** @deprecated Use `context` instead */
-	nuxtApp?: any
 	disableCache?: boolean
 	// Offline queue options
 	queue?: boolean      // If true, enqueue this request instead of sending immediately
@@ -67,6 +66,7 @@ export interface IRequestOptions {
 	label?: string
 	tags?: string[]
 	signal?: AbortSignal
+	_generation?: number
 }
 
 // ============================================================================
@@ -129,7 +129,7 @@ export type TDataRow = { [key: string]: any }
 export interface IDataFilter {
 	operator: EDataFilterOperator
 	field: TDataRow | IDataFilter[]
-	active: Boolean
+	active: boolean
 }
 
 // DataSort interface for sorting data
@@ -139,13 +139,13 @@ export interface IDataSort {
 }
 
 // DataResult interface for the result
-export interface IDataResult {
+export interface IDataResult<TRow = TDataRow> {
 	rowCount: number
-	rows: TDataRow[]
+	rows: TRow[]
 }
 
 // Function type for getting a page of data
-export type TPageDataHandler = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[], options?: { disableCache?: boolean }) => IDataResult | Promise<IDataResult>;
+export type TPageDataHandler<TRow = TDataRow> = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[], options?: { disableCache?: boolean; signal?: AbortSignal }) => IDataResult<TRow> | Promise<IDataResult<TRow>>;
 
 export interface IDataProviderOptions {
 	idKey?: string
@@ -159,10 +159,43 @@ export interface IDataProviderOptions {
 	cacheLifetime?: number
 	deduplicate?: boolean
 	context?: any
-	/** @deprecated Use `context` instead for framework-agnostic SSR context */
-	nuxtApp?: any
+	contextKey?: string
 	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
 	refreshOnMutation?: boolean
+	filterDebounce?: number // Debounce time in ms for setFilter (defaults to 300)
+	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
+}
+
+export interface IDataProviderState<TRow = TDataRow> {
+	currentPage: number
+	pageSize: number
+	filter: IDataFilter | null
+	sortList: IDataSort[]
+	selectedRows: TRow[]
+	selectAll: boolean
+	rowCount?: number
+	loading?: boolean
+	initialLoad?: boolean
+	error?: any
+	pageData?: TRow[]
+}
+
+export interface IDataProviderSetStateOptions {
+	immediate?: boolean
+	silent?: boolean
+}
+
+export type TDataProviderStateChangeListener<TRow = TDataRow> = (
+	state: IDataProviderState<TRow>,
+	changedKeys: Array<keyof IDataProviderState<TRow>>
+) => void
+
+export interface IVirtualScrollState {
+	startIndex: number
+	endIndex: number
+	scrollTop: number
+	totalItems: number
+	itemHeight: number
 }
 
 export * from './hydration/types'
@@ -171,8 +204,8 @@ export * from './hydration/types'
 // Tree Data Provider Types
 // ============================================================================
 
-export interface ITreeNode {
-	data: TDataRow
+export interface ITreeNode<TRow = TDataRow> {
+	data: TRow
 	id: string | number
 	parentId: string | number | null
 	depth: number
@@ -181,15 +214,42 @@ export interface ITreeNode {
 }
 
 // Internal node without expansion state (static structure)
-export interface ITreeNodeStatic {
-	data: TDataRow
+export interface ITreeNodeStatic<TRow = TDataRow> {
+	data: TRow
 	id: string | number
 	parentId: string | number | null
 	depth: number
 	hasChildren: boolean
+	childIds?: (string | number)[]
+}
+
+/**
+ * A row enriched with tree metadata by a tree data provider
+ */
+export type TTreeRow<TRow = TDataRow> = TRow & {
+	id?: string | number
+	__treeNode?: ITreeNode<TRow>
+	depth?: number
+	hasChildren?: boolean
+	isExpanded?: boolean
+	parentId?: string | number | null
 }
 
 export type TreePaginationMode = 'all' | 'root'
+
+/**
+ * Interface describing a DataProvider with hierarchical tree capabilities
+ */
+export interface ITreeDataProvider<TRow = TDataRow> {
+	toggleNode(id: string | number): void
+	expandedNodes: Set<string | number> | { value: Set<string | number> }
+	parentKey?: string
+	expandedByDefault?: boolean
+	paginateBy?: TreePaginationMode
+	collapseAll?(): void
+	expandAll?(): void
+	isExpanded?(id: string | number): boolean
+}
 
 export interface ITreeDataProviderOptions extends IDataProviderOptions {
 	parentKey?: string
@@ -202,7 +262,7 @@ export interface ITreeDataProviderOptions extends IDataProviderOptions {
  * Tree-specific page data handler that includes tree parameters
  * Server handles tree building, visibility, and pagination
  */
-export type TTreePageDataHandler = (
+export type TTreePageDataHandler<TRow = TDataRow> = (
 	currentPage: number,
 	pageSize: number,
 	filter: IDataFilter,
@@ -215,7 +275,7 @@ export type TTreePageDataHandler = (
 		expandedByDefault: boolean
 	},
 	options?: { disableCache?: boolean }
-) => IDataResult | Promise<IDataResult>;
+) => IDataResult<TRow> | Promise<IDataResult<TRow>>;
 
 // ============================================================================
 // Product Types

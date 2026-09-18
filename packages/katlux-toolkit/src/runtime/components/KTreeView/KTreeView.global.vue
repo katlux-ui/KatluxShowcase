@@ -6,6 +6,13 @@ import KTreeViewDefault from '#toolkit/presets/default/components/KTreeView/KTre
 
 const props = defineProps(KTreeViewDefaultProps)
 
+const emit = defineEmits<{
+	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:expandedNodes', value: any): void
+	(e: 'node-toggle', nodeId: string | number): void
+}>()
+
 const {
 	visibleRows,
 	expandedNodes,
@@ -16,7 +23,7 @@ const {
 	toggleRowSelection,
 	toggleSelectAll,
 	isRowSelected
-} = useKTreeViewLogic(props as KTreeViewProps)
+} = useKTreeViewLogic(props as KTreeViewProps, emit)
 
 const presetComponent = usePresetComponent('KTreeView', KTreeViewDefault)
 
@@ -68,10 +75,29 @@ const templateProps = computed(() => ({
 	columnWidths: columnWidths.value,
 	headerSlots: (props as any).headerSlots || undefined
 }))
+
+const onUpdateSelectedRows = (val: any[]) => {
+	selectedRows.value = val
+	emit('update:selectedRows', val)
+}
+
+const onUpdateSelectAll = (val: boolean) => {
+	selectAll.value = val
+	emit('update:selectAll', val)
+}
+
+const onToggleNode = (nodeId: string | number) => {
+	toggleNode(nodeId)
+}
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps")
+component(
+	:is="presetComponent"
+	v-bind="templateProps"
+	@update:selectedRows="onUpdateSelectedRows"
+	@update:selectAll="onUpdateSelectAll"
+)
 </template>
 
 <style lang="scss" scoped>

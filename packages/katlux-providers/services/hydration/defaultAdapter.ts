@@ -13,14 +13,14 @@ export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
 			return contextData as T
 		}
 
-		// 2. Check universal browser hydration payloads (Katlux, Next.js, Nuxt, or generic initial state)
+		// 2. Check universal browser hydration payloads (Katlux, Next.js, or generic initial state)
 		if (typeof window !== 'undefined') {
 			const win = window as any
 			const clientData =
 				win.__KATLUX_DATA__?.[key] ??
+				win.__SSR_DATA__?.[key] ??
 				win.__INITIAL_DATA__?.[key] ??
-				win.__NEXT_DATA__?.props?.pageProps?.[key] ??
-				win.__NUXT__?.payload?.data?.[key]
+				win.__NEXT_DATA__?.props?.pageProps?.[key]
 
 			if (clientData !== undefined && clientData !== null) {
 				return clientData as T
@@ -38,20 +38,16 @@ export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
 		}
 
 		// 2. Fetch data directly
-		try {
-			const result = await fetcher()
+		const result = await fetcher()
 
-			// Cache in SSR context if present on server
-			if (context?.payload?.data) {
-				context.payload.data[key] = result
-			} else if (context?.ssrContext?.payload?.data) {
-				context.ssrContext.payload.data[key] = result
-			}
-
-			return result
-		} catch {
-			return null
+		// Cache in SSR context if present on server
+		if (context?.payload?.data) {
+			context.payload.data[key] = result
+		} else if (context?.ssrContext?.payload?.data) {
+			context.ssrContext.payload.data[key] = result
 		}
+
+		return result
 	}
 
 	clearSSRData(key: string, context?: any): void {
@@ -64,8 +60,8 @@ export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
 		if (typeof window !== 'undefined') {
 			const win = window as any
 			if (win.__KATLUX_DATA__?.payload?.data) delete win.__KATLUX_DATA__.payload.data[key]
+			if (win.__SSR_DATA__?.payload?.data) delete win.__SSR_DATA__.payload.data[key]
 			if (win.__INITIAL_DATA__?.payload?.data) delete win.__INITIAL_DATA__.payload.data[key]
-			if (win.__NUXT__?.payload?.data) delete win.__NUXT__.payload.data[key]
 		}
 	}
 
@@ -78,9 +74,10 @@ export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
 			return (
 				win.__KATLUX_DATA__?.payload?.data ||
 				win.__KATLUX_DATA__ ||
+				win.__SSR_DATA__?.payload?.data ||
+				win.__SSR_DATA__ ||
 				win.__INITIAL_DATA__?.payload?.data ||
 				win.__INITIAL_DATA__ ||
-				win.__NUXT__?.payload?.data ||
 				null
 			)
 		}

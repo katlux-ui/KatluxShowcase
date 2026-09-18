@@ -17,12 +17,29 @@ const {
 	getSelectedContent,
 	toggleDropdown,
 	closeDropdown,
+	highlightedIndex,
+	onKeyDown,
+	setHighlightedIndex,
 	filteredOptions,
-	loading
+	loading,
+	loadingMore,
+	initialLoading,
+	canLoadMore,
+	loadMore,
+	virtualScrollState,
 } = useKComboboxLogic(props as KComboboxProps, emit)
 
 watch(isOptionsOpen, (newVal) => {
 	emit('update:isOptionsOpen', newVal)
+})
+
+defineExpose({
+	virtualScrollState,
+	searchtext,
+	isOptionsOpen,
+	selectItem,
+	toggleDropdown,
+	closeDropdown
 })
 
 // Dynamically load the preset component
@@ -33,6 +50,9 @@ const templateProps = computed(() => ({
 	label: props.label,
 	disabled: props.disabled,
 	isOptionsOpen: isOptionsOpen.value,
+	highlightedIndex: highlightedIndex.value,
+	onKeyDown,
+	setHighlightedIndex,
 	labelField: props.labelField,
 	placeholder: props.placeholder,
 	searchbox: props.searchbox,
@@ -45,6 +65,13 @@ const templateProps = computed(() => ({
 	selectItem,
 	isSelected,
 	loading: loading.value,
+	loadingMore: loadingMore.value,
+	initialLoading: initialLoading.value,
+	canLoadMore: canLoadMore.value,
+	loadMore,
+	virtualScroll: props.virtualScroll,
+	itemHeight: props.itemHeight,
+	buffer: props.buffer,
 	teleportTo: props.teleportTo,
 	valueField: props.valueField,
 	validation: props.validation,

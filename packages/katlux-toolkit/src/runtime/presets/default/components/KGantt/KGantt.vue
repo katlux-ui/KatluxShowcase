@@ -182,8 +182,7 @@ const onTaskDragStart = (
 	{ event, task, rowId, mode, wrapperEl }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperEl: HTMLElement | null },
 	row: any
 ) => {
-	console.log('[KGantt] onTaskDragStart called', { editable: props.editable, mode, taskId: task.id, wrapperElFound: !!wrapperEl })
-	if (!props.editable) { console.warn('[KGantt] ABORT: not editable'); return }
+	if (!props.editable) { return }
 	event.preventDefault()
 
 	const wrapperRect = wrapperEl?.getBoundingClientRect()
@@ -266,14 +265,6 @@ const onMouseUp = () => {
 		[endField]: state.currentEndMs
 	}
 
-	console.log('[KGantt] onMouseUp', {
-		mode: state.mode,
-		originalStart: new Date(state.originalStartMs).toISOString(),
-		currentStart: new Date(state.currentStartMs).toISOString(),
-		sameTime: state.currentStartMs === state.originalStartMs,
-		wrapperWidth: state.wrapperWidth
-	})
-
 	let targetRow = state.sourceRow
 
 	// Check if the task was moved to a different row
@@ -288,11 +279,9 @@ const onMouseUp = () => {
 		if (resourceTypeField) {
 			const myType = state.sourceRow?.[resourceTypeField]
 			const theirType = hoverRow?.[resourceTypeField]
-			console.log('[KGantt] cross-row check', { myType, theirType, taskType, taskTypeField })
 
 			// If task has a specific type, it MUST match the target resource type
 			if (taskType && theirType && taskType !== theirType) {
-				console.warn('[KGantt] CANCEL: task type mismatch with target resource')
 				activeDragState.value = null
 				return
 			}
@@ -300,7 +289,6 @@ const onMouseUp = () => {
 			// Original logic: if source resource has a type, target must match (if resourceTypeField is set)
 			// This covers the case where the task doesn't have a type, but we still want to keep it within the same resource group
 			if (myType && theirType && myType !== theirType) {
-				console.warn('[KGantt] CANCEL: resource type mismatch')
 				activeDragState.value = null
 				return
 			}
@@ -315,19 +303,12 @@ const onMouseUp = () => {
 		: (targetRow?.[tasksField] || [])
 
 	const overlapping = isTaskOverlapping(updatedTask, targetTasks, startField, endField)
-	console.log('[KGantt] overlap check', {
-		updatedTask: { id: updatedTask.id, start: (updatedTask as any)[startField], end: (updatedTask as any)[endField] },
-		targetTaskCount: targetTasks.length,
-		overlapping
-	})
 
 	if (overlapping) {
-		console.warn('[KGantt] CANCEL: overlap detected')
 		activeDragState.value = null
 		return
 	}
 
-	console.log('[KGantt] COMMIT: emitting update:task')
 	emit('update:task', {
 
 		task: updatedTask,

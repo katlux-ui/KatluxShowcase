@@ -1,0 +1,69 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { useKatluxContext } from './useKatluxContext'
+
+describe('useKatluxContext Composable', () => {
+	const originalWindow = globalThis.window
+	const originalKatluxApp = (globalThis as any).__KATLUX_APP__
+	const originalUseRequestEvent = (globalThis as any).useRequestEvent
+
+	beforeEach(() => {
+		vi.restoreAllMocks()
+		delete (globalThis as any).__KATLUX_APP__
+		delete (globalThis as any).useRequestEvent
+	})
+
+	afterEach(() => {
+		if (originalKatluxApp !== undefined) {
+			;(globalThis as any).__KATLUX_APP__ = originalKatluxApp
+		} else {
+			delete (globalThis as any).__KATLUX_APP__
+		}
+		if (originalUseRequestEvent !== undefined) {
+			;(globalThis as any).useRequestEvent = originalUseRequestEvent
+		} else {
+			delete (globalThis as any).useRequestEvent
+		}
+		if (originalWindow !== undefined) {
+			;(globalThis as any).window = originalWindow
+		}
+	})
+
+	it('returns null on client environment', () => {
+		// In happy-dom test environment, window exists by default and import.meta.server is falsy/undefined
+		const clientContext = useKatluxContext()
+		expect(clientContext).toBeNull()
+	})
+
+	it('returns { event } on server via useRequestEvent', () => {
+		// Simulate server environment
+		const mockEvent = { req: { url: '/test' }, context: {} }
+		;(globalThis as any).useRequestEvent = () => mockEvent
+
+		// Temporarily simulate server environment by saving window and deleting it
+		const win = (globalThis as any).window
+		delete (globalThis as any).window
+		try {
+			const ctx = useKatluxContext()
+			expect(ctx).toEqual({ event: mockEvent })
+		} finally {
+			;(globalThis as any).window = win
+		}
+	})
+
+	it('returns { event } on server via __KATLUX_APP__.ssrContext.event', () => {
+		delete (globalThis as any).useRequestEvent
+		const mockSsrEvent = { id: 'ssr-event-999' }
+		;(globalThis as any).__KATLUX_APP__ = {
+			ssrContext: { event: mockSsrEvent },
+		}
+
+		const win = (globalThis as any).window
+		delete (globalThis as any).window
+		try {
+			const ctx = useKatluxContext()
+			expect(ctx).toEqual({ event: mockSsrEvent })
+		} finally {
+			;(globalThis as any).window = win
+		}
+	})
+})

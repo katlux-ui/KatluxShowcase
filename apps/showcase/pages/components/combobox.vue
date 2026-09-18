@@ -38,6 +38,43 @@ KTabs
 					pre.
 						KCombobox(:dataProvider="provider" labelField="label" valueField="id" v-model="selectedId" closeOnSelect)
 
+		ShowcaseViewer(title="Virtual Scrolling & Virtual Pagination")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					p.api-description Demonstrates smooth virtual pagination over a 500-item dataset with a page size of 20. Scrolling down automatically fetches the next page and dynamically virtualizes DOM nodes.
+					KCombobox.single-select(
+						label="Virtual Paginated Options (500 items)"
+						:dataProvider="largePaginatedDataProvider"
+						labelField="label"
+						valueField="id"
+						v-model="selectedVirtualItem"
+						searchbox
+						searchPlaceholder="Search 500 items..."
+						closeOnSelect
+						placeholder="Scroll to load more pages..."
+					)
+					p(v-if="selectedVirtualItem") Selected ID: {{ selectedVirtualItem }}
+			template(#code)
+				CodeBlock
+					pre.
+						// DataProvider configured with pageSize 20 and 500 items
+						const provider = new CFlatClientDataProvider({ pageSize: 20 })
+						provider.setData(Array.from({ length: 500 }, (_, i) => ({
+							id: i + 1,
+							label: `Option #${i + 1} (${['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'][i % 5]})`
+						})))
+
+						KCombobox(
+							label="Virtual Paginated Options"
+							:dataProvider="provider"
+							labelField="label"
+							valueField="id"
+							v-model="selectedId"
+							searchbox
+							closeOnSelect
+							placeholder="Scroll to load more pages..."
+						)
+
 		ShowcaseViewer(title="Validation States")
 			template(#showcase)
 				KGrid(direction="column")
@@ -124,6 +161,11 @@ KTabs
 									td 'Search...'
 									td Placeholder for the search input
 								tr
+									td searchtext (v-model:searchtext)
+									td string
+									td ''
+									td Live search input text with two-way binding
+								tr
 									td fullWidth
 									td boolean
 									td true
@@ -149,6 +191,21 @@ KTabs
 									td ''
 									td message to display below the combobox.
 								tr
+									td virtualScroll
+									td boolean
+									td true
+									td Enables virtual DOM windowing and virtual pagination on scroll
+								tr
+									td itemHeight
+									td number
+									td 40
+									td Fixed height in pixels for each option item during virtual scrolling
+								tr
+									td buffer
+									td number
+									td 5
+									td Number of extra items rendered outside visible viewport for smooth scrolling
+								tr
 									td visibleFields
 									td Array&lt;String&gt; | null
 									td null
@@ -171,6 +228,14 @@ KTabs
 									td update:isOptionsOpen
 									td boolean
 									td Fired when the options dropdown opens or closes
+								tr
+									td update:searchtext
+									td string
+									td Fired when the search input text changes (for v-model:searchtext)
+								tr
+									td scroll-state-change
+									td { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }
+									td Fired when virtual scroll pagination state updates
 </template>
 
 <script lang="ts" setup>
@@ -205,6 +270,14 @@ KTabs
 		{ label: 'Warning', value: 'warning' },
 		{ label: 'Error', value: 'error' }
 	])
+
+	const largeItems = Array.from({ length: 500 }, (_, i) => ({
+		id: i + 1,
+		label: `Option #${i + 1} (${['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'][i % 5]})`
+	}))
+	const largePaginatedDataProvider = new CFlatClientDataProvider({ pageSize: 20 })
+	largePaginatedDataProvider.setData(largeItems)
+	const selectedVirtualItem = ref<any>(null)
 </script>
 
 <style lang="scss">

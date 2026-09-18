@@ -11,8 +11,8 @@ export interface KDatePickerProps {
 	modelValue?: Date | string
 	isOpen?: boolean
 	showClear?: boolean
-	calendarDefinedDays: IDefinedDay[]
-	calendarMarkedDays: IMarkedDay[]
+	definedDays?: IDefinedDay[]
+	markedDays?: IMarkedDay[]
 	teleportTo?: string
 	placeholder?: string
 	validation?: 'success' | 'warning' | 'error' | null
@@ -45,11 +45,11 @@ export const KDatePickerDefaultProps = {
 		type: Boolean,
 		default: false,
 	},
-	calendarDefinedDays: {
+	definedDays: {
 		type: Array as PropType<IDefinedDay[]>,
 		default: () => [],
 	},
-	calendarMarkedDays: {
+	markedDays: {
 		type: Array as PropType<IMarkedDay[]>,
 		default: () => [],
 	},

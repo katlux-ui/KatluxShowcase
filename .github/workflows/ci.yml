@@ -34,6 +34,12 @@ jobs:
       - name: Run Tests
         run: npm test
 
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E Tests
+        run: npm run test:e2e
+
       # Note on Vercel Deployments:
       # If you have linked your GitHub repository directly in the Vercel Dashboard,
       # Vercel will automatically start a deployment whenever you push or merge to the `master` branch.

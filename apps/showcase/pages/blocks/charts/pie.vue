@@ -31,7 +31,7 @@ KTabs
 								:animated="true"
 								@click-point="onSliceClick"
 							)
-							p(v-if="lastClicked" style="margin-top: 1rem; color: var(--color-primary, #6366f1)") Last clicked: {{ lastClicked }}
+							p.last-clicked(v-if="lastClicked") Last clicked: {{ lastClicked }}
 
 				template(#code)
 					CodeBlock
@@ -187,5 +187,9 @@ const onSliceClick = (item: any, index: number) => {
 	.mb-lg { margin-bottom: 2rem; }
 	.controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; label { font-weight: 600; margin-right: 0.25rem; } .sep { color: var(--border-color-medium, #d1d5db); } }
 	.export-btn { margin-left: auto; }
+	.last-clicked {
+		margin-top: 1rem;
+		color: var(--color-primary, #6366f1);
+	}
 }
 </style>

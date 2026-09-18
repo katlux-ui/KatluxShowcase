@@ -41,4 +41,46 @@ describe('KProductListItem currency formatting and resilience', () => {
 		expect(formattedPrice.value).toBeTruthy()
 		expect(formattedPrice.value).toMatch(/(₺|TL|TRY)/)
 	})
+
+	it('provides deterministic currency formatting for USD and EUR when locale is omitted', () => {
+		const usd = formatCurrencyPrice(1234.56, 'USD')
+		expect(usd).toContain('1,234.56')
+
+		const eur = formatCurrencyPrice(1234.56, 'EUR')
+		// In de-DE: 1.234,56 €
+		expect(eur).toMatch(/1\.234,56/)
+	})
+
+	it('falls back to placeholder when image fails to load', async () => {
+		const { mount } = await import('@vue/test-utils')
+		const { default: KProductListItem } = await import('./KProductListItem.vue')
+
+		const wrapper = mount(KProductListItem, {
+			props: {
+				item: {
+					id: 1,
+					title: 'Broken Image Product',
+					price: 100,
+					image: 'https://example.com/broken.jpg'
+				}
+			},
+			global: {
+				stubs: {
+					KIcon: { template: '<i class="k-icon-stub" />' },
+					KButton: { template: '<button><slot /></button>' }
+				}
+			}
+		})
+
+		// Initially image is rendered
+		expect(wrapper.find('img').exists()).toBe(true)
+		expect(wrapper.find('.item-image-placeholder').exists()).toBe(false)
+
+		// Trigger error on image
+		await wrapper.find('img').trigger('error')
+
+		// Now fallback placeholder is rendered, img is gone
+		expect(wrapper.find('img').exists()).toBe(false)
+		expect(wrapper.find('.item-image-placeholder').exists()).toBe(true)
+	})
 })

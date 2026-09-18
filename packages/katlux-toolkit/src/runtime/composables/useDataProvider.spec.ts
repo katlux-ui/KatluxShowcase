@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { effectScope } from 'vue'
+import { effectScope, ref, nextTick } from 'vue'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import { useDataProvider } from './useDataProvider'
 
@@ -102,5 +102,100 @@ describe('useDataProvider Composable Adapter', () => {
 
 		// Further updates to provider should not throw
 		provider!.setData([{ id: 1 }, { id: 2 }])
+	})
+
+	it('should reactively switch providers when passed a getter function', async () => {
+		const providerA = new CFlatClientDataProvider()
+		providerA.setData([{ id: 1, title: 'Old 1' }, { id: 2, title: 'Old 2' }])
+
+		const providerB = new CFlatClientDataProvider()
+		providerB.setData([{ id: 10, title: 'New 1' }, { id: 20, title: 'New 2' }, { id: 30, title: 'New 3' }])
+
+		const active = ref(providerA)
+
+		const scope = effectScope()
+		await scope.run(async () => {
+			const { pageData, rowCount } = useDataProvider(() => active.value)
+			expect(pageData.value.length).toBe(2)
+			expect(rowCount.value).toBe(2)
+
+			// Swap provider
+			active.value = providerB
+			await nextTick()
+
+			expect(pageData.value.length).toBe(3)
+			expect(rowCount.value).toBe(3)
+			expect(pageData.value[0].id).toBe(10)
+		})
+		scope.stop()
+	})
+
+	it('should support two-way binding with external reactive refs (Pinia-ready pattern)', async () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 2 })
+		provider.setData([
+			{ id: 1, name: 'Item 1' },
+			{ id: 2, name: 'Item 2' },
+			{ id: 3, name: 'Item 3' },
+			{ id: 4, name: 'Item 4' },
+		])
+
+		// Simulated Pinia store refs
+		const externalPage = ref(1)
+		const externalPageSize = ref(2)
+		const externalSelected = ref<any[]>([])
+
+		const scope = effectScope()
+		await scope.run(async () => {
+			const { pageData, currentPage, pageSize } = useDataProvider(provider, {
+				currentPage: externalPage,
+				pageSize: externalPageSize,
+				selectedRows: externalSelected
+			})
+
+			expect(currentPage.value).toBe(1)
+			expect(pageData.value[0].id).toBe(1)
+
+			// 1. External store update -> syncs down to provider and pageData
+			externalPage.value = 2
+			await nextTick()
+			expect(provider.currentPage).toBe(2)
+			expect(pageData.value[0].id).toBe(3)
+
+			// 2. Provider mutation -> syncs up to external store ref
+			provider.setCurrentPage(1)
+			await nextTick()
+			expect(externalPage.value).toBe(1)
+			expect(pageData.value[0].id).toBe(1)
+
+			// 3. Selection two-way sync
+			externalSelected.value = [{ id: 1, name: 'Item 1' }]
+			await nextTick()
+			expect(provider.selectedRows).toEqual([{ id: 1, name: 'Item 1' }])
+
+			// 4. Page size sync
+			externalPageSize.value = 4
+			await nextTick()
+			expect(provider.pageSize).toBe(4)
+			expect(pageData.value.length).toBe(4)
+		})
+		scope.stop()
+	})
+
+	it('should expose getState() and setState() helpers', () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 5 })
+		provider.setData([{ id: 10 }, { id: 20 }, { id: 30 }])
+
+		const scope = effectScope()
+		scope.run(() => {
+			const { getState, setState, currentPage, pageSize } = useDataProvider(provider)
+
+			expect(getState().rowCount).toBe(3)
+			expect(getState().currentPage).toBe(1)
+
+			setState({ currentPage: 2, pageSize: 2 })
+			expect(currentPage.value).toBe(2)
+			expect(pageSize.value).toBe(2)
+		})
+		scope.stop()
 	})
 })

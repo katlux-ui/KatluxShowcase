@@ -9,6 +9,10 @@
 		:headerSlots="headerSlots"
 		:columnHeaders="columnHeaders"
 		:columnWidths="columnWidths"
+		:selectedRows="selectedRows"
+		:selectAll="selectAll"
+		@update:selectedRows="$emit('update:selectedRows', $event)"
+		@update:selectAll="$emit('update:selectAll', $event)"
 	)
 		//- Tree column cell: rendered natively via dynamic slot name — no h() needed
 		template(v-if="treeColumnField" v-slot:[treeCellSlotName]="slotProps")
@@ -24,7 +28,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import KTreeCell from './KTreeCell.vue'
-import type { ITreeViewColumn } from '../../../../components/KTreeView/KTreeView.logic'
+import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
 import type { IKDatatableAction } from '@katlux/providers'
 
 const props = defineProps<{
@@ -46,6 +50,11 @@ const props = defineProps<{
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
+}>()
+
+const emit = defineEmits<{
+	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectAll', value: boolean): void
 }>()
 
 const visibleFields = computed(() => (props.columns as ITreeViewColumn[]).map(col => col.field))

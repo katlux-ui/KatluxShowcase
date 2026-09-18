@@ -19,15 +19,44 @@ export class CApplicationCache extends ACacheProvider {
 		return this.instance
 	}
 
+	static readonly MAX_ENTRIES = 10000
+
 	public static getSnapshot(): Map<string, ICacheEntry<any>> {
 		return this.storage
+	}
+
+	/**
+	 * Purges expired entries when storage size reaches MAX_ENTRIES watermark.
+	 * Avoids persistent background setInterval timers on Node.js/SSR.
+	 */
+	static purgeExpiredEntries(): void {
+		const now = Date.now()
+		const storage = this.storage
+		for (const [key, entry] of storage.entries()) {
+			if (now - entry.timestamp > entry.lifetime) {
+				storage.delete(key)
+			}
+		}
+	}
+
+	/**
+	 * Clears all cached entries (used for test isolation).
+	 */
+	static clear(): void {
+		this._storage?.clear()
 	}
 
 	private constructor() {
 		super()
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+	private isServer(context?: any): boolean {
+		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		return (typeof window === 'undefined') || !!event || !!context?.ssrContext || (typeof import.meta !== 'undefined' && !!(import.meta as any).server)
+	}
+
+	async getKeyList(context?: any): Promise<Array<string>> {
+		if (!this.isServer(context)) return []
 		const prefix = 'cache:'
 		const storage = CApplicationCache.storage
 		return Array.from(storage.keys())
@@ -35,8 +64,8 @@ export class CApplicationCache extends ACacheProvider {
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
-		if (import.meta.server) {
+	async get<T>(key: string, context?: any): Promise<T | null> {
+		if (this.isServer(context)) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
 			const entry = storage.get(prefixedKey)
@@ -52,10 +81,13 @@ export class CApplicationCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
-		if (import.meta.server) {
-			const prefixedKey = 'cache:' + key
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+		if (this.isServer(context)) {
 			const storage = CApplicationCache.storage
+			if (storage.size >= CApplicationCache.MAX_ENTRIES) {
+				CApplicationCache.purgeExpiredEntries()
+			}
+			const prefixedKey = 'cache:' + key
 			storage.set(prefixedKey, {
 				data,
 				timestamp: Date.now(),
@@ -64,15 +96,15 @@ export class CApplicationCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
-		if (import.meta.server) {
+	async remove(key: string, context?: any): Promise<void> {
+		if (this.isServer(context)) {
 			const prefixedKey = 'cache:' + key
 			CApplicationCache.storage.delete(prefixedKey)
 		}
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
-		if (import.meta.server) {
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+		if (this.isServer(context)) {
 			const fullPrefix = 'cache:' + prefix
 			const storage = CApplicationCache.storage
 			const keysToDelete: string[] = []
@@ -89,8 +121,8 @@ export class CApplicationCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
-		if (import.meta.server) {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+		if (this.isServer(context)) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
 			const entry = storage.get(prefixedKey)
@@ -100,24 +132,9 @@ export class CApplicationCache extends ACacheProvider {
 		return null
 	}
 
-	async cleanupExpired(): Promise<void> {
-		if (import.meta.server) {
-			const prefix = 'cache:'
-			const now = Date.now()
-			const storage = CApplicationCache.storage
-			const keysToDelete: string[] = []
-
-			for (const [key, entry] of storage.entries()) {
-				if (key.startsWith(prefix)) {
-					if (now - entry.timestamp > entry.lifetime) {
-						keysToDelete.push(key)
-					}
-				}
-			}
-
-			for (const key of keysToDelete) {
-				storage.delete(key)
-			}
+	async cleanupExpired(context?: any): Promise<void> {
+		if (this.isServer(context)) {
+			CApplicationCache.purgeExpiredEntries()
 		}
 	}
 }

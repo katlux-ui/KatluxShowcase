@@ -8,12 +8,13 @@ export class CacheProviderFactory {
 	private static customDrivers: Map<string, CacheDriverLoader | { getInstance: () => ACacheProvider }> = new Map()
 
 	private static readonly defaultLoaders: Record<string, () => Promise<{ getInstance: () => ACacheProvider }>> = {
-		[ECacheStrategy.Application]: () => import('./CApplicationCache').then(m => m.CApplicationCache),
-		[ECacheStrategy.Session]: () => import('./CSessionCache').then(m => m.CSessionCache),
-		[ECacheStrategy.Memory]: () => import('./CMemoryCache').then(m => m.CMemoryCache),
-		[ECacheStrategy.LocalStorage]: () => import('./CLocalStorageCache').then(m => m.CLocalStorageCache),
-		[ECacheStrategy.IndexedDB]: () => import('./CIndexedDBCache').then(m => m.CIndexedDBCache),
-		[ECacheStrategy.Cookie]: () => import('./CCookieCache').then(m => m.CCookieCache),
+		[ECacheStrategy.Application]:    () => import('./CApplicationCache').then(m => m.CApplicationCache),
+		[ECacheStrategy.ServerSession]:  () => import('./CServerSessionCache').then(m => m.CServerSessionCache),
+		[ECacheStrategy.BrowserSession]: () => import('./CBrowserSessionCache').then(m => m.CBrowserSessionCache),
+		[ECacheStrategy.Memory]:         () => import('./CMemoryCache').then(m => m.CMemoryCache),
+		[ECacheStrategy.LocalStorage]:   () => import('./CLocalStorageCache').then(m => m.CLocalStorageCache),
+		[ECacheStrategy.IndexedDB]:      () => import('./CIndexedDBCache').then(m => m.CIndexedDBCache),
+		[ECacheStrategy.Cookie]:         () => import('./CCookieCache').then(m => m.CCookieCache),
 	}
 
 	/**

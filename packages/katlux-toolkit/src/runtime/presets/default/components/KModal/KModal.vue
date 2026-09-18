@@ -1,6 +1,6 @@
 <template lang="pug">
 dialog.k-modal(ref="dialogRef" @close="closeModal" @click="handleBackdropClick" @mousedown="handleMouseDown" role="dialog" aria-modal="true" :aria-label="t('Dialog Window')")
-	.modal-portal(:id="modalId" style="position: absolute; top: 0; left: 0; z-index: 9999; pointer-events: none;")
+	.modal-portal(:id="modalId")
 	KPanel(no-gap flex-content scrollable).modal-container
 		template(#header)
 			slot(name="header")
@@ -29,15 +29,19 @@ let isMouseDownOnBackdrop = false
 watch(() => props.opened, (isOpen) => {
 	if (!dialogRef.value) return
 	if (isOpen) {
-		dialogRef.value.showModal()
+		if (!dialogRef.value.open) {
+			dialogRef.value.showModal()
+		}
 	} else {
-		dialogRef.value.close()
+		if (dialogRef.value.open) {
+			dialogRef.value.close()
+		}
 	}
 })
 
 // Sync the initial state if the modal was initially rendered as opened
 onMounted(() => {
-	if (props.opened && dialogRef.value) {
+	if (props.opened && dialogRef.value && !dialogRef.value.open) {
 		dialogRef.value.showModal()
 	}
 })
@@ -79,6 +83,14 @@ const handleBackdropClick = (event: MouseEvent) => {
 	&::backdrop {
 		background-color: var(--modal-overlay-bg);
 		backdrop-filter: blur(var(--modal-backdrop-blur));
+	}
+
+	.modal-portal {
+		position: absolute;
+		top: 0;
+		left: 0;
+		z-index: 9999;
+		pointer-events: none;
 	}
 
 	.modal-container {

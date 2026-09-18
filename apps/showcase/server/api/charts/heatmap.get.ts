@@ -1,4 +1,4 @@
-import { type IDataResult, CSessionCache } from '@katlux/providers'
+import { type IDataResult, CServerSessionCache } from '@katlux/providers'
 import { generateETag } from '~/server/utils/hash'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
 	let resultData: IDataResult | null = null
 
 	try {
-		const cacheProvider = CSessionCache.getInstance()
+		const cacheProvider = CServerSessionCache.getInstance()
 		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
 	} catch (e) {}
 
@@ -41,7 +41,7 @@ export default defineEventHandler(async (event) => {
 			resultData = { rows: allData, rowCount: allData.length }
 		}
 		try {
-			const cacheProvider = CSessionCache.getInstance()
+			const cacheProvider = CServerSessionCache.getInstance()
 			if (cacheProvider) await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
 		} catch (e) {}
 	}

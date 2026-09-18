@@ -102,10 +102,20 @@ KTabs
 							td false
 							td Controls if multiple nodes can be selected
 						tr
-							td searchtext
+							td searchtext (v-model:searchtext)
 							td string
 							td ''
-							td Text to filter/search nodes
+							td Text to filter/search nodes with two-way binding
+						tr
+							td modelValue / selectedNode (v-model / v-model:selectedNode)
+							td any
+							td null
+							td Selected node with two-way binding
+						tr
+							td expandedNodes (v-model:expandedNodes)
+							td Set&lt;string | number&gt; | (string | number)[]
+							td undefined
+							td Set or array of expanded node IDs with two-way binding
 						tr
 							td isNodeSelected
 							td (node: any) => boolean
@@ -135,6 +145,24 @@ KTabs
 							th Name
 							th Description
 					tbody
+						tr
+							td @update:modelValue
+							td Emitted when selected node changes (for v-model)
+						tr
+							td @update:selectedNode
+							td Emitted when selected node changes (for v-model:selectedNode)
+						tr
+							td @update:expandedNodes
+							td Emitted when node expansion changes (for v-model:expandedNodes)
+						tr
+							td @update:searchtext
+							td Emitted when search filter text changes (for v-model:searchtext)
+						tr
+							td @node-click
+							td Emitted when a selectable node is clicked (node: any)
+						tr
+							td @node-toggle
+							td Emitted when a node is expanded or collapsed (nodeId: string | number)
 						tr
 							td @select
 							td Fired when a node or its checkbox is clicked (Payload: row)
@@ -196,12 +224,12 @@ function toggleSelection(node: any) {
 	}
 	
 	.node-id {
-		color: #888;
+		color: var(--font-color-secondary);
 		margin-left: 4px;
 	}
 }
 .description {
-	color: #666;
+	color: var(--font-color-secondary);
 	font-size: 14px;
 	margin-bottom: 12px;
 }

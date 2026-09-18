@@ -1,11 +1,37 @@
-import { ref, provide, useSlots, computed, Fragment, isVNode, type VNode, watch } from 'vue'
+import { ref, provide, useSlots, computed, Fragment, isVNode, type VNode, watch, type PropType } from 'vue'
 
-export interface KTabsProps { }
-export const KTabsDefaultProps = {}
+export interface KTabsProps {
+	modelValue?: number | string
+	activeTab?: number | string
+}
 
-export function useKTabsLogic() {
+export const KTabsDefaultProps = {
+	modelValue: {
+		type: [Number, String] as PropType<number | string>,
+		default: undefined,
+	},
+	activeTab: {
+		type: [Number, String] as PropType<number | string>,
+		default: undefined,
+	},
+}
+
+export interface KTabsEmits {
+	(e: 'update:modelValue', value: number | string): void
+	(e: 'update:activeTab', value: number | string): void
+	(e: 'change', value: number | string): void
+}
+
+export type KTabsEmitFn = KTabsEmits
+
+export function useKTabsLogic(
+	props: KTabsProps = {},
+	emit?: KTabsEmits
+) {
 	// Track open indexes (array for multi, single value for single)
 	const openIndexes = ref<number[]>([])
+	const registeredItems = ref<any[]>([])
+
 	let slots: any = null
 	try {
 		slots = useSlots()
@@ -32,7 +58,88 @@ export function useKTabsLogic() {
 		return tabs
 	})
 
+	const getTargetProp = () => (props.modelValue !== undefined ? props.modelValue : props.activeTab)
+
+	function findIndexForValue(val: number | string | undefined): number {
+		if (val === undefined || val === null) return -1
+
+		const allItems = items.value.length > 0 ? items.value : registeredItems.value
+
+		// 1. Direct index match if val is a number
+		if (typeof val === 'number') {
+			if (val >= 0 && (allItems.length === 0 || val < allItems.length)) {
+				return val
+			}
+		}
+
+		// 2. Value or Name match
+		const byValueOrName = allItems.findIndex((item) => item.value === val || item.name === val)
+		if (byValueOrName !== -1) return byValueOrName
+
+		// 3. Title match
+		const byTitle = allItems.findIndex((item) => item.title === val)
+		if (byTitle !== -1) return byTitle
+
+		// 4. Numeric string match (e.g. "0", "1")
+		if (typeof val === 'string' && /^\d+$/.test(val.trim())) {
+			const num = parseInt(val.trim(), 10)
+			if (num >= 0 && (allItems.length === 0 || num < allItems.length)) {
+				return num
+			}
+		}
+
+		return -1
+	}
+
+	function getValueForIndex(index: number): number | string {
+		const allItems = items.value.length > 0 ? items.value : registeredItems.value
+		const item = allItems[index]
+		if (item) {
+			if (item.value !== undefined) return item.value
+			if (item.name !== undefined) return item.name
+		}
+
+		const boundVal = getTargetProp()
+		if (typeof boundVal === 'string' && !/^\d+$/.test(boundVal.trim()) && item?.title) {
+			return item.title
+		}
+
+		return index
+	}
+
+	function syncFromProps(): boolean {
+		const target = getTargetProp()
+		if (target !== undefined) {
+			const targetIndex = findIndexForValue(target)
+			if (targetIndex !== -1) {
+				openIndexes.value = [targetIndex]
+				return true
+			}
+		}
+		return false
+	}
+
+	// Initialize from props immediately if available
+	syncFromProps()
+
+	// Watch props for external reactive changes
+	watch(
+		() => [props.modelValue, props.activeTab],
+		() => {
+			const target = getTargetProp()
+			if (target !== undefined) {
+				const targetIndex = findIndexForValue(target)
+				if (targetIndex !== -1 && !openIndexes.value.includes(targetIndex)) {
+					openIndexes.value = [targetIndex]
+				}
+			}
+		}
+	)
+
 	watch(items, (newItems) => {
+		const synced = syncFromProps()
+		if (synced) return
+
 		if (openIndexes.value.length === 0) {
 			newItems.forEach((item, index) => {
 				if (item.isOpen === true || item.isOpen === 'true' || item.isOpen === '') {
@@ -42,27 +149,63 @@ export function useKTabsLogic() {
 		}
 	}, { immediate: true })
 
-	let registerCount = 0
 	function registerItem(item: any) {
-		return registerCount++
+		registeredItems.value.push(item)
+		const target = getTargetProp()
+		if (target !== undefined && openIndexes.value.length === 0) {
+			const targetIndex = findIndexForValue(target)
+			if (targetIndex !== -1) {
+				openIndexes.value = [targetIndex]
+			}
+		}
+		return registeredItems.value.length - 1
 	}
+
+	function unregisterItem(item: any) {
+		const idx = registeredItems.value.indexOf(item)
+		if (idx !== -1) {
+			registeredItems.value.splice(idx, 1)
+			openIndexes.value = openIndexes.value
+				.filter(i => i !== idx)
+				.map(i => (i > idx ? i - 1 : i))
+			if (openIndexes.value.length === 0 && registeredItems.value.length > 0) {
+				openIndexes.value = [Math.min(idx, registeredItems.value.length - 1)]
+			}
+		}
+	}
+
+	function getItemIndex(item: any) {
+		return registeredItems.value.indexOf(item)
+	}
+
 	function toggleItem(index: number) {
 		openIndexes.value = [index]
+		const val = getValueForIndex(index)
+		emit?.('update:modelValue', val)
+		emit?.('update:activeTab', val)
+		emit?.('change', val)
 	}
+
 	function isOpen(index: number) {
 		return openIndexes.value.includes(index)
 	}
 
+	const isControlled = () => getTargetProp() !== undefined
+
 	try {
 		provide('tabRegister', registerItem)
+		provide('tabUnregister', unregisterItem)
+		provide('tabGetIndex', getItemIndex)
 		provide('tabToggle', toggleItem)
 		provide('tabIsOpen', isOpen)
+		provide('tabIsControlled', isControlled)
 	} catch (e) {
 		// Ignore provider warnings during isolated testing
 	}
 
 	return {
 		items,
+		openIndexes,
 		toggleItem,
 		isOpen
 	}

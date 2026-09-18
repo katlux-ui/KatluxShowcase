@@ -1,14 +1,18 @@
-import { defineNuxtPlugin, useNuxtApp, useAsyncData, useNuxtData, clearNuxtData, useRoute, useRouter, onNuxtReady } from '#app'
+import { defineNuxtPlugin, useNuxtApp, useAsyncData, useNuxtData, clearNuxtData, useRoute, useRouter, onNuxtReady, useRequestEvent } from '#app'
+import { setHydrationAdapter } from '@katlux/providers'
+import { NuxtHydrationAdapter } from '../hydration/NuxtHydrationAdapter'
 
 /**
  * nuxtCompatPlugin
  *
- * Bridges Nuxt 3 composables to globalThis so standalone framework-agnostic libraries
- * like @katlux/providers can access Nuxt runtime features (SSR hydration, caching, routing)
- * without hard #app imports.
+ * Configures the NuxtHydrationAdapter on @katlux/providers and bridges
+ * Nuxt 3 composables for platform integration.
  */
 export default defineNuxtPlugin((nuxtApp) => {
+	setHydrationAdapter(new NuxtHydrationAdapter())
+
 	const _global = globalThis as any
+	_global.__KATLUX_APP__ = nuxtApp
 	_global.useNuxtApp = useNuxtApp
 	_global.useAsyncData = useAsyncData
 	_global.useNuxtData = useNuxtData
@@ -16,4 +20,5 @@ export default defineNuxtPlugin((nuxtApp) => {
 	_global.useRoute = useRoute
 	_global.useRouter = useRouter
 	_global.onNuxtReady = onNuxtReady
+	_global.useRequestEvent = useRequestEvent
 })

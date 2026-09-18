@@ -9,16 +9,16 @@ describe('CAPIFlatServerDataProvider Unit & Error Boundary Tests', () => {
 			refreshOnMutation: true,
 		})
 
-		expect(provider.cacheStrategy.value).toBe('IndexedDB')
-		expect(provider.cacheLifetime.value).toBe(300)
-		expect(provider.refreshOnMutation.value).toBe(true)
+		expect(provider.cacheStrategy).toBe('IndexedDB')
+		expect(provider.cacheLifetime).toBe(300)
+		expect(provider.refreshOnMutation).toBe(true)
 	})
 
 	it('sets API URL and context key properly', async () => {
 		const provider = new CAPIFlatServerDataProvider()
 		await provider.setAPIUrl('/api/v1/events')
 
-		expect(provider.apiUrl.value).toBe('/api/v1/events')
+		expect(provider.apiUrl).toBe('/api/v1/events')
 	})
 
 	it('updates pageData when data callback is triggered', () => {
@@ -34,23 +34,60 @@ describe('CAPIFlatServerDataProvider Unit & Error Boundary Tests', () => {
 		// Trigger callback registered via onDataReceived in constructor
 		const callback = (provider.requestProvider as any).dataReceivedCallback
 		if (callback) {
-			callback(sampleData)
+			callback(sampleData, undefined)
 		}
 
-		expect(provider.pageData.value.length).toBe(2)
-		expect(provider.rowCount.value).toBe(2)
+		expect(provider.pageData.length).toBe(2)
+		expect(provider.rowCount).toBe(2)
+	})
+
+	it('F-01: updates pageData when callback generation matches _requestGeneration', () => {
+		const provider = new CAPIFlatServerDataProvider()
+		const sampleData = {
+			rows: [{ id: 10, name: 'Matched Gen' }],
+			rowCount: 1,
+		}
+
+		;(provider as any)._requestGeneration = 1
+		const callback = (provider.requestProvider as any).dataReceivedCallback
+		if (callback) {
+			callback(sampleData, 1)
+		}
+
+		expect(provider.pageData).toEqual([{ id: 10, name: 'Matched Gen' }])
+		expect(provider.rowCount).toBe(1)
+	})
+
+	it('F-02: discards stale data when callback generation does not match _requestGeneration', () => {
+		const provider = new CAPIFlatServerDataProvider()
+		const sampleData = {
+			rows: [{ id: 99, name: 'Stale Gen' }],
+			rowCount: 1,
+		}
+
+		;(provider as any)._requestGeneration = 1
+		const callback = (provider.requestProvider as any).dataReceivedCallback
+		if (callback) {
+			callback(sampleData, 0)
+		}
+
+		// Because generation 0 !== 1, pageData must remain untouched (empty)
+		expect(provider.pageData).toEqual([])
+		expect(provider.rowCount).toBe(0)
 	})
 
 	it('error boundary: catches dataProvider fetch errors gracefully and leaves pageData empty', async () => {
 		const provider = new CAPIFlatServerDataProvider()
 		// Disable SSR mode for explicit promise rejection path test
-		provider.SSR.value = false
+		provider.SSR = false
 
 		try {
-			await provider.pageDataHandler.value(1, 10, null as any, [])
+			if (provider.pageDataHandler) {
+				await provider.pageDataHandler(1, 10, null as any, [])
+			}
 		} catch (err: any) {
 			expect(err).toBeDefined()
 		}
-		expect(provider.pageData.value.length).toBe(0)
+		expect(provider.pageData.length).toBe(0)
 	})
 })

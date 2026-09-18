@@ -12,12 +12,12 @@ Transition(name="k-alert-fade")
 </template>
 
 <script lang="ts" setup>
-import { useKAlertLogic, type KAlertProps } from '#toolkit/components/KAlert/KAlert.logic'
+import { useKAlertLogic, type KAlertProps, type KAlertEmits } from '#toolkit/components/KAlert/KAlert.logic'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const props = defineProps<KAlertProps>()
-const emit = defineEmits<{ dismiss: [] }>()
-const { visible, dismiss, icon } = useKAlertLogic(props, () => emit('dismiss'))
+const emit = defineEmits<KAlertEmits>()
+const { visible, dismiss, icon } = useKAlertLogic(props, emit)
 
 const { t } = useKatluxI18n()
 </script>

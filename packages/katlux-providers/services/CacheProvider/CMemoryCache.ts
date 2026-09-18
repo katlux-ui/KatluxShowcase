@@ -21,7 +21,8 @@ export class CMemoryCache extends ACacheProvider {
 
 	private constructor() {
 		super()
-		if (import.meta.client && CMemoryCache.storage.size === 0) {
+		const isClient = (typeof window !== 'undefined') || (typeof import.meta !== 'undefined' && !!(import.meta as any).client)
+		if (isClient && CMemoryCache.storage.size === 0) {
 			this._hydrateFromPayload()
 		}
 	}
@@ -44,15 +45,38 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
+	async getKeyList(context?: any): Promise<Array<string>> {
 		const prefix = 'cache:'
+		if (this.isServer(context)) {
+			const payload = getSSRPayload(context)
+			if (!payload) return []
+			return Object.keys(payload)
+				.filter(k => k.startsWith(prefix))
+				.map(k => k.substring(prefix.length))
+		}
 		return Array.from(CMemoryCache.storage.keys())
 			.filter(key => key.startsWith(prefix))
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+	async get<T>(key: string, context?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
+
+		if (this.isServer(context)) {
+			// On server, check only this request's isolated SSR payload
+			try {
+				const payloadData = getSSRPayload(context)
+				if (payloadData && payloadData[prefixedKey]) {
+					const entry = payloadData[prefixedKey] as ICacheEntry<T>
+					if (Date.now() - entry.timestamp <= entry.lifetime) {
+						return entry.data
+					}
+				}
+			} catch (e) {
+				console.warn('[Katlux Cache] CMemoryCache error reading SSR payload for key: ' + key, e)
+			}
+			return null
+		}
 
 		const entry = CMemoryCache.storage.get(prefixedKey)
 		if (entry) {
@@ -63,9 +87,9 @@ export class CMemoryCache extends ACacheProvider {
 			}
 		}
 
-		// Check SSR Payload
+		// Check SSR Payload (on client during hydration)
 		try {
-			const payloadData = getSSRPayload(nuxtApp)
+			const payloadData = getSSRPayload(context)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
@@ -81,7 +105,11 @@ export class CMemoryCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	private isServer(context?: any): boolean {
+		return (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && !!(import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node
+	}
+
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
@@ -89,38 +117,64 @@ export class CMemoryCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server && nuxtApp) {
-			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
-				if (payload) {
-					payload[prefixedKey] = entry
+		if (this.isServer(context)) {
+			if (context) {
+				try {
+					const payload = context.payload?.data || context.ssrContext?.payload?.data
+					if (payload) {
+						payload[prefixedKey] = entry
+					}
+				} catch (e) {
+					console.warn('[Katlux Cache] CMemoryCache error writing SSR payload for key: ' + key, e)
 				}
-			} catch (e) {
-				console.warn('[Katlux Cache] CMemoryCache error writing SSR payload for key: ' + key, e)
 			}
+			// Memory cache is for client-side memory only — never accumulate entries in server heap
+			return
 		}
 
 		CMemoryCache.storage.set(prefixedKey, entry)
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
-		CMemoryCache.storage.delete(prefixedKey)
 
-		if (import.meta.server && nuxtApp) {
-			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
-				if (payload && payload[prefixedKey]) {
-					delete payload[prefixedKey]
+		if (this.isServer(context)) {
+			if (context) {
+				try {
+					const payload = context.payload?.data || context.ssrContext?.payload?.data
+					if (payload && payload[prefixedKey]) {
+						delete payload[prefixedKey]
+					}
+				} catch (e) {
+					console.warn('[Katlux Cache] CMemoryCache error deleting key from SSR payload: ' + key, e)
 				}
-			} catch (e) {
-				console.warn('[Katlux Cache] CMemoryCache error deleting key from SSR payload: ' + key, e)
 			}
+			return
 		}
+
+		CMemoryCache.storage.delete(prefixedKey)
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
+
+		if (this.isServer(context)) {
+			if (context) {
+				try {
+					const payload = context.payload?.data || context.ssrContext?.payload?.data
+					if (payload) {
+						for (const key in payload) {
+							if (key.startsWith(fullPrefix)) {
+								delete payload[key]
+							}
+						}
+					}
+				} catch (e) {
+					console.warn('[Katlux Cache] CMemoryCache error removing by prefix from SSR payload: ' + prefix, e)
+				}
+			}
+			return
+		}
 
 		const keysToDelete: string[] = []
 		for (const key of CMemoryCache.storage.keys()) {
@@ -131,31 +185,27 @@ export class CMemoryCache extends ACacheProvider {
 		for (const key of keysToDelete) {
 			CMemoryCache.storage.delete(key)
 		}
-
-		if (import.meta.server && nuxtApp) {
-			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
-				if (payload) {
-					for (const key in payload) {
-						if (key.startsWith(fullPrefix)) {
-							delete payload[key]
-						}
-					}
-				}
-			} catch (e) {
-				console.warn('[Katlux Cache] CMemoryCache error removing prefix from SSR payload: ' + prefix, e)
-			}
-		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
+		if (this.isServer(context)) {
+			const payload = getSSRPayload(context)
+			if (payload && payload[prefixedKey]) {
+				const entry = payload[prefixedKey] as ICacheEntry<any>
+				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
+			}
+			return null
+		}
 		const entry = CMemoryCache.storage.get(prefixedKey)
 		if (!entry) return null
 		return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 	}
 
 	async cleanupExpired(): Promise<void> {
+		// Only cleans client-side memory storage
+		if (typeof window === 'undefined') return
+
 		const prefix = 'cache:'
 		const now = Date.now()
 		const keysToDelete: string[] = []

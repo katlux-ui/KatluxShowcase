@@ -76,7 +76,7 @@
 	}
 
 	.description {
-		color: #666;
+		color: var(--font-color-secondary);
 		margin-bottom: 30px;
 		font-size: 16px;
 	}
@@ -84,14 +84,14 @@
 	.example-section {
 		margin-bottom: 40px;
 		padding: 25px;
-		border: 1px solid #ddd;
+		border: 1px solid var(--border-color-light);
 		border-radius: 8px;
-		background: #fafafa;
+		background: var(--panel-bg-default, var(--background-color-light));
 
 		h4 {
 			margin-top: 0;
 			margin-bottom: 20px;
-			color: #333;
+			color: var(--font-color-heading);
 			font-size: 18px;
 		}
 	}
@@ -119,8 +119,8 @@
 		position: absolute;
 		top: 100%;
 		left: 0;
-		background: white;
-		border: 1px solid #ddd;
+		background: var(--panel-bg-default, var(--background-color-light));
+		border: 1px solid var(--border-color-light);
 		border-radius: 4px;
 		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 		z-index: 1000;
@@ -131,11 +131,12 @@
 	.dropdown-item {
 		padding: 10px 15px;
 		cursor: pointer;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--border-color-light);
 		font-size: 14px;
+		color: var(--font-color-primary);
 
 		&:hover {
-			background: #f8f9fa;
+			background: var(--neutral-200);
 		}
 
 		&:last-child {
@@ -157,7 +158,7 @@
 	}
 
 	.modal-content {
-		background: white;
+		background: var(--panel-bg-default, var(--background-color-light));
 		padding: 30px;
 		border-radius: 8px;
 		max-width: 400px;
@@ -167,12 +168,12 @@
 		h5 {
 			margin-top: 0;
 			margin-bottom: 15px;
-			color: #333;
+			color: var(--font-color-heading);
 		}
 
 		p {
 			margin-bottom: 20px;
-			color: #666;
+			color: var(--font-color-primary);
 		}
 	}
 

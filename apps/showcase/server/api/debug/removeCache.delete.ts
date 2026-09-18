@@ -3,6 +3,14 @@ import { CacheProviderFactory } from '@katlux/providers'
 import { ECacheStrategy } from '@katlux/providers'
 
 export default defineEventHandler(async (event) => {
+	// Guard: never expose cache manipulation in production environments
+	if (process.env.NODE_ENV === 'production' || (typeof (import.meta as any).dev !== 'undefined' && !(import.meta as any).dev)) {
+		throw createError({
+			statusCode: 404,
+			statusMessage: 'Not Found'
+		})
+	}
+
 	// Accept only DELETE (as per client expectation)
 	if (event.method !== 'DELETE') {
 		throw createError({

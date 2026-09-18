@@ -77,16 +77,32 @@ describe('RequestProvider', () => {
 			expect(keyA).not.toBe(keyB)
 		})
 
-		it('produces different keys for different cookie headers (user isolation)', () => {
+		it('produces different keys for different non-auth headers', () => {
 			const provider = makeProvider()
-			const keyA = getKey(provider, '/api/profile', { headers: { cookie: 'session=AAA' } })
-			const keyB = getKey(provider, '/api/profile', { headers: { cookie: 'session=BBB' } })
+			const keyA = getKey(provider, '/api/profile', { headers: { 'accept-language': 'en' } })
+			const keyB = getKey(provider, '/api/profile', { headers: { 'accept-language': 'fr' } })
+			expect(keyA).not.toBe(keyB)
+		})
+
+		it('on client side, ignores cookie and authorization headers to prevent phantom cache fragmentation (Finding E)', () => {
+			const provider = makeProvider()
+			const keyA = getKey(provider, '/api/profile', { headers: { cookie: 'session=AAA', authorization: 'Bearer token1' } })
+			const keyB = getKey(provider, '/api/profile', { headers: { cookie: 'session=BBB', authorization: 'Bearer token2' } })
+			expect(keyA).toBe(keyB)
+		})
+
+		it('on server side, produces different keys for different cookies via server context (Finding D)', () => {
+			const provider = makeProvider()
+			const eventA = { headers: { get: (h: string) => h === 'cookie' ? 'session=AAA' : null } }
+			const eventB = { headers: { get: (h: string) => h === 'cookie' ? 'session=BBB' : null } }
+			const keyA = getKey(provider, '/api/profile', { context: { event: eventA } })
+			const keyB = getKey(provider, '/api/profile', { context: { event: eventB } })
 			expect(keyA).not.toBe(keyB)
 		})
 
 		it('produces identical keys for identical URL + headers (dedup collapse)', () => {
 			const provider = makeProvider()
-			const opts = { query: { q: 'test' }, headers: { cookie: 'session=AAA' } }
+			const opts = { query: { q: 'test' }, headers: { 'x-client-ver': '1.0' } }
 			expect(getKey(provider, '/api/search', opts)).toBe(getKey(provider, '/api/search', opts))
 		})
 
@@ -185,6 +201,46 @@ describe('RequestProvider', () => {
 			// Cache should remain empty
 			expect(await cache.getKeyList()).toHaveLength(0)
 		})
+
+		it('successfully caches and retrieves falsy responses like false, 0, and empty string', async () => {
+			const mockFetch = vi.fn()
+				.mockResolvedValueOnce(false)
+				.mockResolvedValueOnce(0)
+				.mockResolvedValueOnce('')
+
+			;(globalThis as any).$fetch = mockFetch
+
+			const cache = new StubCache()
+			const provider = new RequestProvider(cache, 60_000)
+
+			// 1. Boolean false
+			const resFalse = await provider.request('/api/check-flag')
+			expect(resFalse).toBe(false)
+			expect(mockFetch).toHaveBeenCalledTimes(1)
+
+			// Fetch again — must be served from cache, not mockFetch
+			const cachedFalse = await provider.request('/api/check-flag')
+			expect(cachedFalse).toBe(false)
+			expect(mockFetch).toHaveBeenCalledTimes(1)
+
+			// 2. Number 0
+			const resZero = await provider.request('/api/count')
+			expect(resZero).toBe(0)
+			expect(mockFetch).toHaveBeenCalledTimes(2)
+
+			const cachedZero = await provider.request('/api/count')
+			expect(cachedZero).toBe(0)
+			expect(mockFetch).toHaveBeenCalledTimes(2)
+
+			// 3. Empty string
+			const resEmpty = await provider.request('/api/text')
+			expect(resEmpty).toBe('')
+			expect(mockFetch).toHaveBeenCalledTimes(3)
+
+			const cachedEmpty = await provider.request('/api/text')
+			expect(cachedEmpty).toBe('')
+			expect(mockFetch).toHaveBeenCalledTimes(3)
+		})
 	})
 
 	// ─── Deduplication ────────────────────────────────────────────────────────
@@ -204,6 +260,22 @@ describe('RequestProvider', () => {
 
 			// Each call should hit the network independently
 			expect(mockFetch.mock.calls.length).toBeGreaterThanOrEqual(2)
+		})
+
+		it('mutations (POST, PUT, DELETE) are never deduplicated even when deduplicate is true', async () => {
+			const mockFetch = vi.fn().mockImplementation(() => Promise.resolve({ success: true }))
+			;(globalThis as any).$fetch = mockFetch
+
+			const provider = makeProvider(true)
+
+			// Fire two identical POST mutations concurrently
+			await Promise.all([
+				provider.request('/api/orders', { method: 'POST', body: { item: 1 } }),
+				provider.request('/api/orders', { method: 'POST', body: { item: 1 } }),
+			])
+
+			// Both POST mutations must execute independently
+			expect(mockFetch).toHaveBeenCalledTimes(2)
 		})
 	})
 })

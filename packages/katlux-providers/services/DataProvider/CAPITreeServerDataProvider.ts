@@ -1,9 +1,7 @@
-import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, ECacheStrategy, TreePaginationMode } from '../types'
-import { CTreeServerDataProvider } from './CTreeServerDataProvider';
-import type { AAPIDataProvider } from './AAPIDataProvider';
-import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { CompatRef } from '../utils/compatRef';
-
+import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, ECacheStrategy, TreePaginationMode, TDataRow } from '../types'
+import { CTreeServerDataProvider } from './CTreeServerDataProvider'
+import type { AAPIDataProvider } from './AAPIDataProvider'
+import { RequestProvider } from '../RequestProvider/RequestProvider'
 
 /**
  * API-based Server-side Tree Data Provider
@@ -13,40 +11,40 @@ import { CompatRef } from '../utils/compatRef';
  * - Request management (caching, deduplication)
  * - Automatic tree parameter serialization in query
  */
-export class CAPITreeServerDataProvider extends CTreeServerDataProvider implements AAPIDataProvider {
+export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerDataProvider<TRow> implements AAPIDataProvider {
 
-	apiUrl: CompatRef<string> = new CompatRef<string>("")
+	apiUrl: string = ""
 	requestProvider: RequestProvider = new RequestProvider()
-	cacheStrategy: CompatRef<ECacheStrategy | null> = new CompatRef<ECacheStrategy | null>(null)
-	cacheLifetime: CompatRef<number> = new CompatRef<number>(0)
-	refreshOnMutation: CompatRef<boolean | undefined> = new CompatRef<boolean | undefined>(true) // Default true for server
+	cacheStrategy: ECacheStrategy | null = null
+	cacheLifetime: number = 0
+	refreshOnMutation: boolean | undefined = true // Default true for server
+	/** Incremented on every new request; stale onDataReceived callbacks are discarded. */
+	private _requestGeneration: number = 0
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
-		if (options?.cacheStrategy) this.cacheStrategy.value = options.cacheStrategy
-		if (options?.cacheLifetime) this.cacheLifetime.value = options.cacheLifetime
-		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation.value = options.refreshOnMutation
+		if (options?.cacheStrategy) this.cacheStrategy = options.cacheStrategy
+		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
+		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
 
-		this.requestProvider.onDataReceived((data: any) => {
+		this.requestProvider.onDataReceived((data: any, generation?: number) => {
+			// Discard stale responses: a newer request already fired.
+			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
-				this.pageData.value = data.rows || data;
+				this.pageData = data.rows || data
 				if (data.rowCount !== undefined) {
-					this.rowCount.value = data.rowCount;
+					this.rowCount = data.rowCount
 				}
+				this.notify()
 			}
 		})
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		if (hardRefresh && this.requestProvider.cacheProvider) {
-			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 		}
-		this.loading.value = true
-		try {
-			await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
-		} finally {
-			this.loading.value = false
-		}
+		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
 
 	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
@@ -54,10 +52,12 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 	}
 
 	async setAPIUrl(url: string) {
-		this.apiUrl.value = url
-		this.setContextKey(url)
-		if (this.cacheStrategy.value) this.requestProvider.setCacheProvider(this.cacheStrategy.value)
-		if (this.cacheLifetime.value) this.requestProvider.setCacheLifetime(this.cacheLifetime.value)
+		this.apiUrl = url
+		if (!this.contextKey) {
+			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+		}
+		if (this.cacheStrategy) this.requestProvider.setCacheProvider(this.cacheStrategy)
+		if (this.cacheLifetime) this.requestProvider.setCacheLifetime(this.cacheLifetime)
 
 		await this.setPageDataHandler(
 			async (
@@ -66,55 +66,60 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 				filter: IDataFilter,
 				sortList: IDataSort[],
 				treeParams: {
-					expandedNodes: (string | number)[],
+					expandedNodes: (string | number)[] | Set<string | number>,
 					parentKey: string,
 					idKey: string,
 					paginateBy: TreePaginationMode,
 					expandedByDefault: boolean
 				},
-				options?: { disableCache?: boolean }
-			): Promise<IDataResult> => {
+				options?: { disableCache?: boolean; signal?: AbortSignal }
+			): Promise<IDataResult<TRow>> => {
+				const generation = ++this._requestGeneration
 				// Send all parameters to server for server-side tree pagination
-				return await this.requestProvider.registerRequest<IDataResult>(this.apiUrl.value, {
+				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: {
 						pageNumber: currentPage,
 						pageSize: pageSize,
 						filter: filter,
 						sortList: sortList,
 						// Tree-specific params for server-side processing
-						expandedNodes: JSON.stringify(treeParams.expandedNodes),
+						expandedNodes: JSON.stringify(Array.from(treeParams.expandedNodes)),
 						parentKey: treeParams.parentKey,
 						idKey: treeParams.idKey,
 						paginateBy: treeParams.paginateBy,
 						expandedByDefault: treeParams.expandedByDefault
 					},
-					deduplicate: this.deduplicate.value as boolean,
-					nuxtApp: this.context,
+					deduplicate: this.deduplicate,
 					context: this.context,
-					disableCache: options?.disableCache
+					disableCache: options?.disableCache,
+					signal: options?.signal,
+					_generation: generation
 				})
+				// If a newer request overtook us, return empty so the provider
+				// ignores this stale result (onDataReceived will also discard it).
+				if (generation !== this._requestGeneration) return { rows: [], rowCount: 0 } as IDataResult<TRow>
+				return result
 			}
 		)
 	}
 
 	async delete(items: any[]): Promise<void> {
-		if (!this.apiUrl.value) return
+		if (!this.apiUrl) return
 		if (!items || items.length === 0) return
 
 		const ids = items.map(i => i[this.idKey] ?? i.id)
 
 		// Use RequestProvider for the delete request
-		await this.requestProvider.registerRequest(this.apiUrl.value, {
+		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'DELETE',
 			body: { id: ids },
-			nuxtApp: this.context,
 			context: this.context
 		})
 
-		if (this.refreshOnMutation.value !== false) {
+		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource to ensure consistency (e.g. other pages/filters)
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 			}
 
 			// Trigger reload which calls the setPageDataHandler defined above
@@ -124,32 +129,30 @@ export class CAPITreeServerDataProvider extends CTreeServerDataProvider implemen
 	}
 
 	async create(item: any): Promise<void> {
-		if (!this.apiUrl.value) return
-		await this.requestProvider.registerRequest(this.apiUrl.value, {
+		if (!this.apiUrl) return
+		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
 			body: item,
-			nuxtApp: this.context,
 			context: this.context
 		})
-		if (this.refreshOnMutation.value !== false) {
+		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 			}
 			await this.refresh(true)
 		}
 	}
 
 	async update(item: any): Promise<void> {
-		if (!this.apiUrl.value) return
-		await this.requestProvider.registerRequest(this.apiUrl.value, {
+		if (!this.apiUrl) return
+		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
 			body: item,
-			nuxtApp: this.context,
 			context: this.context
 		})
-		if (this.refreshOnMutation.value !== false) {
+		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl.value)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
 			}
 			await this.refresh(true)
 		}

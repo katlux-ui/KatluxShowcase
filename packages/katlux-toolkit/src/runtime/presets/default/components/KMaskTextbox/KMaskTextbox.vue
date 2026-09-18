@@ -15,7 +15,7 @@
 </template>
 
 <script lang="ts" setup>
-import { getMaskPatternDef } from '../../../../components/KMaskTextbox/KMaskTextbox.logic'
+import { getMaskPatternDef } from '#toolkit/components/KMaskTextbox/KMaskTextbox.logic'
 
 const props = defineProps<{
 	label?: string

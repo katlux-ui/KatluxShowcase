@@ -34,7 +34,7 @@
 	}
 
 	.description {
-		color: #666;
+		color: var(--font-color-secondary);
 		margin-bottom: 40px;
 		font-size: 16px;
 	}
@@ -47,9 +47,9 @@
 
 	.directive-card {
 		padding: 25px;
-		border: 1px solid #ddd;
+		border: 1px solid var(--border-color-light);
 		border-radius: 8px;
-		background: white;
+		background: var(--panel-bg-default, var(--background-color-light));
 		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 		transition: transform 0.2s ease, box-shadow 0.2s ease;
 
@@ -61,12 +61,12 @@
 		h3 {
 			margin-top: 0;
 			margin-bottom: 10px;
-			color: #333;
+			color: var(--font-color-heading);
 			font-size: 20px;
 		}
 
 		p {
-			color: #666;
+			color: var(--font-color-primary);
 			margin-bottom: 15px;
 			line-height: 1.5;
 		}

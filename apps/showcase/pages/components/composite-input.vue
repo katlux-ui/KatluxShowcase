@@ -24,7 +24,7 @@ KTabs
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
 							h4.text-xs.font-bold.mb-1 modelValue collection:
-							pre(style="font-size: 10px;").overflow-x-auto {{ multiLangData }}
+							pre.json-preview.overflow-x-auto {{ multiLangData }}
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -65,7 +65,7 @@ KTabs
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
 							h4.text-xs.font-bold.mb-1 modelValue collection:
-							pre(style="font-size: 10px;").overflow-x-auto {{ contactData }}
+							pre.json-preview.overflow-x-auto {{ contactData }}
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -124,7 +124,7 @@ KTabs
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
 							h4.text-xs.font-bold.mb-1 modelValue collection:
-							pre(style="font-size: 10px;").overflow-x-auto {{ cascadeData }}
+							pre.json-preview.overflow-x-auto {{ cascadeData }}
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -163,7 +163,7 @@ KTabs
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
 							h4.text-xs.font-bold.mb-1 modelValue collection:
-							pre(style="font-size: 10px;").overflow-x-auto {{ fruitData }}
+							pre.json-preview.overflow-x-auto {{ fruitData }}
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -193,7 +193,7 @@ KTabs
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
 							h4.text-xs.font-bold.mb-1 modelValue collection:
-							pre(style="font-size: 10px;").overflow-x-auto {{ rightData }}
+							pre.json-preview.overflow-x-auto {{ rightData }}
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -225,7 +225,7 @@ KTabs
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
 							h4.text-xs.font-bold.mb-1 modelValue collection:
-							pre(style="font-size: 10px;").overflow-x-auto {{ dateData }}
+							pre.json-preview.overflow-x-auto {{ dateData }}
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -263,7 +263,7 @@ KTabs
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
 							h4.text-xs.font-bold.mb-1 modelValue collection:
-							pre(style="font-size: 10px;").overflow-x-auto {{ areaData }}
+							pre.json-preview.overflow-x-auto {{ areaData }}
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -301,7 +301,7 @@ KTabs
 						)
 						.mt-4.p-3.bg-neutral-100.rounded.border
 							h4.text-xs.font-bold.mb-1 modelValue collection:
-							pre(style="font-size: 10px;").overflow-x-auto {{ validData }}
+							pre.json-preview.overflow-x-auto {{ validData }}
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -702,3 +702,9 @@ validationStatesProvider.setData([
 	{ label: 'Error', value: 'error' }
 ])
 </script>
+
+<style lang="scss" scoped>
+.json-preview {
+	font-size: 10px;
+}
+</style>
