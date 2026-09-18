@@ -123,3 +123,18 @@ config.global.directives = {
   'click-outside': () => {}
 }
 
+// Shim Nitro / h3 server auto-imports for server route testing
+;(globalThis as any).defineEventHandler = (handler: any) => handler
+;(globalThis as any).createError = (err: any) => {
+  const error = new Error(err?.statusMessage || err?.message || 'Error')
+  Object.assign(error, err)
+  return error
+}
+;(globalThis as any).getCookie = (event: any, name: string) => {
+  const cookieHeader = event?.node?.req?.headers?.cookie || ''
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))
+  return match ? decodeURIComponent(match[1]) : undefined
+}
+;(globalThis as any).getQuery = (event: any) => event?.query || {}
+;(globalThis as any).readBody = async (event: any) => event?.body || {}
+

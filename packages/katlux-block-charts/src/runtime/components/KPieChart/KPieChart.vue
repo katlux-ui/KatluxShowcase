@@ -31,7 +31,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, nextTick } from 'vue'
+import { ref, watch, computed, onMounted, nextTick, isRef } from 'vue'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
@@ -72,12 +72,16 @@ const svgRef = ref<SVGSVGElement | null>(null)
 const { ctx, width, height, resizeTick, clear, setupCanvas } = useChartCanvas()
 const { hoveredIndex, tooltipState, showTooltip, hideTooltip, setHovered } = useChartSvg()
 const dataRef = computed(() => props.dataProvider)
-const { items } = useChartData(dataRef)
+const { items, loading: dataLoading } = useChartData(dataRef)
 const { progress, animate } = useChartAnimation()
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
 const isLoading = computed(() => {
-	return props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
+	const dp = props.dataProvider as any
+	if (!dp) return dataLoading.value
+	const rawLoading = dp.loading !== undefined ? (isRef(dp.loading) ? dp.loading.value : (dp.loading?.value ?? dp.loading)) : false
+	const rawInitial = dp.initialLoad !== undefined ? (isRef(dp.initialLoad) ? dp.initialLoad.value : (dp.initialLoad?.value ?? dp.initialLoad)) : false
+	return Boolean(dataLoading.value || rawLoading || rawInitial)
 })
 
 const tooltipStyle = computed(() => ({

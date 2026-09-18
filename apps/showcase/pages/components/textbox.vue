@@ -92,6 +92,8 @@ KTabs
 									td false
 									td Displays an 'x' icon to clear the input when it has a value
 								tr
+									td type
+									td string
 									td 'text'
 									td HTML input type ('text', 'password', 'email', 'url', 'tel', 'search', 'number')
 								tr
@@ -104,6 +106,32 @@ KTabs
 									td string
 									td ''
 									td message to display below the input when a validation state is active.
+					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KTextbox component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td string
+									td Emitted when input value changes (for v-model).
+								tr
+									td input
+									td Event
+									td Native input event fired on user keystroke.
+								tr
+									td change
+									td Event
+									td Native change event fired on commit/blur.
+								tr
+									td clear
+									td void
+									td Emitted when the clear icon is clicked.
 </template>
 
 <script lang="ts" setup>
@@ -147,6 +175,7 @@ validationStatesProvider.setData([
 .values {
 	margin-top: 8px;
 	font-size: 14px;
-	color: #666;
+	color: var(--font-color-primary);
+	font-weight: 500;
 }
 </style>

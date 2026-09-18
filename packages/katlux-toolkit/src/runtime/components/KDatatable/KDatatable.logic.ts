@@ -1,5 +1,5 @@
-import { ref, watch } from 'vue'
-import { ADataProvider } from '@katlux/providers'
+import { ref, computed, watch, isRef, type Ref } from 'vue'
+import { ADataProvider, type IDataSort, type IDataFilter } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export interface KDatatableProps {
@@ -7,6 +7,24 @@ export interface KDatatableProps {
 	visibleFields?: Array<string> | null
 	emptyStateText?: string
 	emptyFilterStateText?: string
+	currentPage?: number
+	pageSize?: number
+	sortList?: IDataSort[]
+	filter?: IDataFilter | null
+	selectedRows?: any[]
+	selectAll?: boolean
+}
+
+export type KDatatableEmits = {
+	(e: 'update:currentPage', page: number): void
+	(e: 'update:pageSize', size: number): void
+	(e: 'update:sortList', sortList: IDataSort[]): void
+	(e: 'update:filter', filter: IDataFilter | null): void
+	(e: 'update:selectedRows', rows: any[]): void
+	(e: 'update:selectAll', selectAll: boolean): void
+	(e: 'page-change', page: number): void
+	(e: 'sort-change', sortList: IDataSort[]): void
+	(e: 'filter-change', filter: IDataFilter | null): void
 }
 
 export const KDatatableDefaultProps = {
@@ -15,20 +33,38 @@ export const KDatatableDefaultProps = {
 	emptyFilterStateText: 'no result found for filter',
 }
 
-export function useKDatatableLogic(props: KDatatableProps) {
-	const { pageData, selectedRows: dpSelectedRows, selectAll: dpSelectAll } = useDataProvider(props.dataProvider)
-	const selectedRows = (props.dataProvider?.selectedRows && !(props.dataProvider?.selectedRows as any)?.__v_skip)
-		? props.dataProvider.selectedRows
-		: dpSelectedRows
-	const selectAll = (props.dataProvider?.selectAll && !(props.dataProvider?.selectAll as any)?.__v_skip)
-		? props.dataProvider.selectAll
-		: dpSelectAll
+export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmits) {
+	const {
+		pageData,
+		selectedRows: dpSelectedRows,
+		selectAll: dpSelectAll,
+		currentPage: dpCurrentPage,
+		pageSize: dpPageSize,
+		sortList: dpSortList,
+		filter: dpFilter,
+		setCurrentPage,
+		setPageSize,
+		setSortList,
+		setFilter
+	} = useDataProvider(props.dataProvider)
+
+	const selectedRows: Ref<any[]> = isRef(props.dataProvider?.selectedRows)
+		? (props.dataProvider.selectedRows as Ref<any[]>)
+		: (props.selectedRows !== undefined ? ref(props.selectedRows) : dpSelectedRows)
+	const selectAll: Ref<boolean> = isRef(props.dataProvider?.selectAll)
+		? (props.dataProvider.selectAll as Ref<boolean>)
+		: (props.selectAll !== undefined ? ref(props.selectAll) : dpSelectAll)
 
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
 	let isInternalUpdating = false
-	const getPageRows = () => (props.dataProvider?.pageData?.value ?? props.dataProvider?.pageData ?? pageData.value) || []
+	const pageRows = computed<any[]>((): any[] => {
+		if (props.dataProvider?.pageData && isRef(props.dataProvider.pageData)) {
+			return (props.dataProvider.pageData.value as any[]) || []
+		}
+		return (pageData.value as any[]) || []
+	})
 
 	const getRowKey = (row: any, index: number): string | number => {
 		if (row && row[idKey] !== undefined && row[idKey] !== null) {
@@ -44,18 +80,101 @@ export function useKDatatableLogic(props: KDatatableProps) {
 	}
 
 	const syncToProvider = () => {
-		if (props.dataProvider?.selectedRows && props.dataProvider.selectedRows !== selectedRows) {
-			props.dataProvider.selectedRows.value = selectedRows.value
-		}
-		if (props.dataProvider?.selectAll && props.dataProvider.selectAll !== selectAll) {
-			props.dataProvider.selectAll.value = selectAll.value
+		if (props.dataProvider) {
+			isInternalUpdating = true
+			const update = () => {
+				if (typeof (props.dataProvider as any).setSelectAll === 'function') {
+					(props.dataProvider as any).setSelectAll(selectAll.value)
+				} else if (isRef(props.dataProvider.selectAll)) {
+					props.dataProvider.selectAll.value = selectAll.value
+				} else {
+					props.dataProvider.selectAll = selectAll.value
+				}
+
+				if (typeof (props.dataProvider as any).setSelectedRows === 'function') {
+					(props.dataProvider as any).setSelectedRows(selectedRows.value)
+				} else if (isRef(props.dataProvider.selectedRows)) {
+					props.dataProvider.selectedRows.value = selectedRows.value
+				} else {
+					props.dataProvider.selectedRows = selectedRows.value
+				}
+			}
+
+			try {
+				if (typeof (props.dataProvider as any).batchUpdates === 'function') {
+					(props.dataProvider as any).batchUpdates(update)
+				} else {
+					update()
+				}
+			} finally {
+				isInternalUpdating = false
+			}
 		}
 	}
+
+	// Two-way sync: watch external props and sync to provider
+	watch(() => props.currentPage, (val) => {
+		if (val !== undefined && val !== dpCurrentPage.value) {
+			setCurrentPage(val)
+		}
+	})
+
+	watch(() => props.pageSize, (val) => {
+		if (val !== undefined && val !== dpPageSize.value) {
+			setPageSize(val)
+		}
+	})
+
+	watch(() => props.sortList, (val) => {
+		if (val !== undefined && JSON.stringify(val) !== JSON.stringify(dpSortList.value)) {
+			setSortList(val)
+		}
+	}, { deep: true })
+
+	watch(() => props.filter, (val) => {
+		if (val !== undefined && JSON.stringify(val) !== JSON.stringify(dpFilter.value)) {
+			setFilter(val)
+		}
+	}, { deep: true })
+
+	watch(() => props.selectedRows, (val) => {
+		if (val !== undefined && val !== selectedRows.value) {
+			selectedRows.value = val
+			syncToProvider()
+		}
+	}, { deep: true })
+
+	watch(() => props.selectAll, (val) => {
+		if (val !== undefined && val !== selectAll.value) {
+			selectAll.value = val
+			syncToProvider()
+		}
+	})
+
+	// Two-way sync: provider changes emit update events to parent
+	watch(dpCurrentPage, (newVal) => {
+		emit?.('update:currentPage', newVal)
+		emit?.('page-change', newVal)
+	})
+
+	watch(dpPageSize, (newVal) => {
+		emit?.('update:pageSize', newVal)
+	})
+
+	watch(dpSortList, (newVal) => {
+		emit?.('update:sortList', newVal)
+		emit?.('sort-change', newVal)
+	}, { deep: true })
+
+	watch(dpFilter, (newVal) => {
+		emit?.('update:filter', newVal)
+		emit?.('filter-change', newVal)
+	}, { deep: true })
 
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
 		if (isInternalUpdating) return
-		const currentRows = getPageRows()
+		const currentRows = pageRows.value
 		if (newVal === false) {
 			// Deselect all items on current page
 			const pageIds = new Set(currentRows.map(getRowId))
@@ -66,17 +185,20 @@ export function useKDatatableLogic(props: KDatatableProps) {
 			const newSelections = currentRows.filter((r: any) => !currentSelectedIds.has(getRowId(r)))
 			selectedRows.value = [...selectedRows.value, ...newSelections]
 		}
+		emit?.('update:selectedRows', selectedRows.value)
+		emit?.('update:selectAll', newVal)
 		syncToProvider()
 	})
 
 	// When pageData or selectedRows change, update selectAll to match current page selection state
-	watch([getPageRows, () => selectedRows.value], () => {
-		const currentRows = getPageRows()
+	watch([pageRows, () => selectedRows.value], () => {
+		const currentRows = pageRows.value
 		if (currentRows.length === 0) {
 			if (selectAll.value) {
 				isInternalUpdating = true
 				selectAll.value = false
 				isInternalUpdating = false
+				emit?.('update:selectAll', false)
 				syncToProvider()
 			}
 			return
@@ -89,19 +211,24 @@ export function useKDatatableLogic(props: KDatatableProps) {
 			isInternalUpdating = true
 			selectAll.value = allCurrentSelected
 			isInternalUpdating = false
+			emit?.('update:selectAll', allCurrentSelected)
 		}
+		emit?.('update:selectedRows', selectedRows.value)
 		syncToProvider()
-	}, { immediate: true })
-
-	// Sync changes made to selectedRows back to provider
-	watch(() => selectedRows.value, () => {
-		syncToProvider()
-	}, { deep: true })
+	}, { immediate: true, deep: true })
 
 	return {
 		selectedRows,
 		selectAll,
+		currentPage: dpCurrentPage,
+		pageSize: dpPageSize,
+		sortList: dpSortList,
+		filter: dpFilter,
+		setCurrentPage,
+		setPageSize,
+		setSortList,
+		setFilter,
 		getRowKey,
-		pageData
+		pageData: pageRows
 	}
 }

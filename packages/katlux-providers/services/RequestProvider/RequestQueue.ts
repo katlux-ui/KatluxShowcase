@@ -2,17 +2,26 @@ import type { IQueuedOperation, IDeadLetterItem, IFlushOptions, EQueueStorage } 
 import { QueueStorageFactory, type IQueueStorageAdapter } from './QueueStorageFactory'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { $fetch } from 'ofetch'
-import { CompatRef, CompatArray } from '../utils/compatRef'
 
 function generateId(): string {
+	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+		return crypto.randomUUID()
+	}
+	if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+		const bytes = new Uint8Array(8)
+		crypto.getRandomValues(bytes)
+		return Date.now().toString(36) + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+	}
 	return Date.now().toString(36) + Math.random().toString(36).slice(2)
 }
+
+export const SENSITIVE_HEADER_KEYS = ['authorization', 'cookie', 'set-cookie', 'x-csrf-token']
 
 /**
  * RequestQueue
  *
  * Static class that manages the offline mutation queue and dead-letter store.
- * All state is reactive (CompatRef / CompatArray) so UI components and standalone code can bind directly.
+ * Pure framework-agnostic TypeScript with subscription notifications.
  *
  * Design rules:
  *  - Stop-on-first-failure: flush halts when any item fails
@@ -33,14 +42,120 @@ function generateId(): string {
  *   window.addEventListener('online', () => RequestQueue.flushAll())
  */
 export class RequestQueue {
-	// ── Standalone reactive state ──────────────────────────────────────────────
-	static queue: CompatArray<IQueuedOperation>      = new CompatArray([])
-	static deadLetterQueue: CompatArray<IDeadLetterItem> = new CompatArray([])
-	static isFlushing: CompatRef<boolean>            = new CompatRef(false)
+	// ── State ──────────────────────────────────────────────────────────────────
+	static queue: IQueuedOperation[] = []
+	static deadLetterQueue: IDeadLetterItem[] = []
+	static isFlushing: boolean = false
+
+	// ── Capacity & Size Limits ────────────────────────────────────────────────
+	private static MAX_PAYLOAD_SIZE_BYTES = 5 * 1024 * 1024 // 5 MB default
+	private static MAX_QUEUE_SIZE = 500
+	private static MAX_DEAD_LETTER_SIZE = 200
+
+	static setMaxPayloadSize(bytes: number): void {
+		this.MAX_PAYLOAD_SIZE_BYTES = bytes
+	}
+
+	static setMaxQueueSize(limit: number): void {
+		this.MAX_QUEUE_SIZE = limit
+	}
+
+	static setMaxDeadLetterSize(limit: number): void {
+		this.MAX_DEAD_LETTER_SIZE = limit
+	}
+
+	/**
+	 * Strips sensitive headers (e.g., authorization, cookie, x-csrf-token) before persisting
+	 * request options to persistent storage (IndexedDB / LocalStorage).
+	 * Sensitive credentials must never be stored in plaintext in browser storage, and are
+	 * instead regenerated dynamically at execution time.
+	 */
+	private static sanitizeOptions(options: any): any {
+		if (!options) return {}
+
+		// Retain only serializable request options needed for execution
+		const sanitized: any = {
+			method: options.method
+		}
+
+		if (options.headers) {
+			const headersObj: Record<string, string> = {}
+			const sensitiveSet = new Set(SENSITIVE_HEADER_KEYS.map(k => k.toLowerCase()))
+
+			if (typeof (options.headers as any).forEach === 'function') {
+				(options.headers as any).forEach((value: any, key: any) => {
+					if (!sensitiveSet.has(String(key).toLowerCase())) {
+						headersObj[String(key)] = String(value)
+					}
+				})
+			} else if (Array.isArray(options.headers)) {
+				for (const [key, value] of options.headers) {
+					if (!sensitiveSet.has(String(key).toLowerCase())) {
+						headersObj[String(key)] = String(value)
+					}
+				}
+			} else if (typeof options.headers === 'object') {
+				for (const [key, value] of Object.entries(options.headers)) {
+					if (!sensitiveSet.has(key.toLowerCase())) {
+						headersObj[key] = value as string
+					}
+				}
+			}
+			sanitized.headers = headersObj
+		}
+
+		if (options.query) {
+			try {
+				sanitized.query = JSON.parse(JSON.stringify(options.query))
+			} catch (err: any) {
+				throw new Error(`[RequestQueue] Failed to serialize request query parameters: ${err?.message || 'circular structure'}`)
+			}
+		}
+
+		if (options.body !== undefined) {
+			try {
+				const serialized = JSON.stringify(options.body)
+				if (serialized && serialized.length > this.MAX_PAYLOAD_SIZE_BYTES) {
+					throw new Error(
+						`[RequestQueue] Payload size (${(serialized.length / (1024 * 1024)).toFixed(2)} MB) exceeds maximum allowed size (${(this.MAX_PAYLOAD_SIZE_BYTES / (1024 * 1024)).toFixed(2)} MB)`
+					)
+				}
+				sanitized.body = JSON.parse(serialized)
+			} catch (err: any) {
+				if (err.message?.includes('exceeds maximum allowed size')) {
+					throw err
+				}
+				throw new Error(`[RequestQueue] Failed to serialize request body: ${err?.message || 'circular structure'}`)
+			}
+		}
+
+		return sanitized
+	}
+
+	// ── Subscribers ────────────────────────────────────────────────────────────
+	private static _subscribers: Set<() => void> = new Set()
+
+	static subscribe(listener: () => void): () => void {
+		this._subscribers.add(listener)
+		return () => {
+			this._subscribers.delete(listener)
+		}
+	}
+
+	static notify(): void {
+		for (const listener of this._subscribers) {
+			try {
+				listener()
+			} catch (err) {
+				console.error('[RequestQueue notify error]:', err)
+			}
+		}
+	}
 
 	// ── Internal ──────────────────────────────────────────────────────────────
 	private static adapter: IQueueStorageAdapter = QueueStorageFactory.getAdapter('IndexedDB' as EQueueStorage)
 	private static initialized = false
+	private static initPromise: Promise<void> | null = null
 
 	private static _onDeadLetter:    ((item: IDeadLetterItem, error: Error) => void) | null = null
 	private static _onFlushComplete: ((succeededTags: string[]) => void) | null = null
@@ -49,14 +164,35 @@ export class RequestQueue {
 	// ── Initialization ────────────────────────────────────────────────────────
 
 	/**
-	 * Load persisted queue from storage into reactive state.
+	 * Load persisted queue from storage into state.
 	 * Call once at app startup, before any flush or enqueue operations.
 	 */
 	static async init(): Promise<void> {
 		if (this.initialized) return
-		this.initialized = true
-		this.queue.value      = await this.adapter.loadQueue()
-		this.deadLetterQueue.value = await this.adapter.loadDeadLetter()
+		if (this.initPromise) return this.initPromise
+
+		this.initPromise = (async () => {
+			try {
+				const loadedQueue = await this.adapter.loadQueue()
+				const loadedDeadLetter = await this.adapter.loadDeadLetter()
+
+				// Merge loaded items with any items that arrived in memory during the asynchronous load
+				const existingIds = new Set(this.queue.map(i => i.id))
+				const mergedQueue = [...loadedQueue.filter(i => !existingIds.has(i.id)), ...this.queue]
+
+				const existingDlIds = new Set(this.deadLetterQueue.map(i => i.id))
+				const mergedDl = [...loadedDeadLetter.filter(i => !existingDlIds.has(i.id)), ...this.deadLetterQueue]
+
+				this.queue = mergedQueue
+				this.deadLetterQueue = mergedDl
+				this.initialized = true
+				this.notify()
+			} finally {
+				this.initPromise = null
+			}
+		})()
+
+		return this.initPromise
 	}
 
 	/**
@@ -66,6 +202,7 @@ export class RequestQueue {
 	static setStorageBackend(backend: EQueueStorage): void {
 		this.adapter = QueueStorageFactory.getAdapter(backend)
 		this.initialized = false // force re-init from new backend
+		this.initPromise = null
 	}
 
 	// ── Hooks ─────────────────────────────────────────────────────────────────
@@ -93,28 +230,38 @@ export class RequestQueue {
 		operation: Omit<IQueuedOperation, 'id' | 'createdAt' | 'flushAttempts' | 'status'>
 	): Promise<string> {
 		await this.init()
+
+		const sanitizedOptions = this.sanitizeOptions(operation.options)
+
+		// Evict oldest pending item if queue reaches capacity
+		if (this.queue.length >= this.MAX_QUEUE_SIZE) {
+			this.queue = this.queue.slice(1)
+		}
+
 		const item: IQueuedOperation = {
 			...operation,
+			options:       sanitizedOptions,
 			id:            generateId(),
 			createdAt:     Date.now(),
 			flushAttempts: 0,
 			status:        'pending'
 		}
-		this.queue.value = [...this.queue.value, item]
+		this.queue = [...this.queue, item]
 		await this.persistQueue()
+		this.notify()
 		return item.id
 	}
 
 	// ── Inspect ───────────────────────────────────────────────────────────────
 
 	static getQueue(tag?: string): IQueuedOperation[] {
-		if (!tag) return [...this.queue.value]
-		return this.queue.value.filter(i => i.tags.includes(tag))
+		if (!tag) return [...this.queue]
+		return this.queue.filter(i => i.tags.includes(tag))
 	}
 
 	static getDeadLetterQueue(tag?: string): IDeadLetterItem[] {
-		if (!tag) return [...this.deadLetterQueue.value]
-		return this.deadLetterQueue.value.filter(i => i.tags.includes(tag))
+		if (!tag) return [...this.deadLetterQueue]
+		return this.deadLetterQueue.filter(i => i.tags.includes(tag))
 	}
 
 	// ── Bulk operations ───────────────────────────────────────────────────────
@@ -125,30 +272,33 @@ export class RequestQueue {
 	 */
 	static async flushAll(options?: IFlushOptions): Promise<void> {
 		await this.init()
-		if (this.isFlushing.value) return
+		if (this.isFlushing) return
 
 		let items = options?.tag
-			? this.queue.value.filter(i => i.tags.includes(options.tag!))
-			: [...this.queue.value]
+			? this.queue.filter(i => i.tags.includes(options.tag!))
+			: [...this.queue]
 
 		if (!items.length) return
 
-		this.isFlushing.value = true
+		this.isFlushing = true
+		this.notify()
 		const succeededTags: string[] = []
 
 		try {
 			for (const item of items) {
-				// Update status in reactive state
-				this.queue.value = this.queue.value.map(i =>
+				// Update status in state
+				this.queue = this.queue.map(i =>
 					i.id === item.id ? { ...i, status: 'flushing' as const } : i
 				)
+				this.notify()
 
 				try {
 					await this.executeRequest(item)
 
 					// Success — remove from queue
-					this.queue.value = this.queue.value.filter(i => i.id !== item.id)
+					this.queue = this.queue.filter(i => i.id !== item.id)
 					await this.persistQueue()
+					this.notify()
 					succeededTags.push(...item.tags)
 
 				} catch (error: any) {
@@ -156,13 +306,14 @@ export class RequestQueue {
 					const httpStatus     = error?.response?.status || error?.status
 
 					// Reset status to pending
-					this.queue.value = this.queue.value.map(i =>
+					this.queue = this.queue.map(i =>
 						i.id === item.id ? { ...i, status: 'pending' as const, flushAttempts: i.flushAttempts + 1 } : i
 					)
 
 					if (isNetworkError) {
 						// Went offline mid-flush — item stays in queue
 						await this.persistQueue()
+						this.notify()
 						this._onNetworkError?.(item)
 					} else {
 						// 4xx or 5xx — move to dead-letter
@@ -173,7 +324,8 @@ export class RequestQueue {
 				}
 			}
 		} finally {
-			this.isFlushing.value = false
+			this.isFlushing = false
+			this.notify()
 		}
 
 		// Trigger registry refresh for succeeded tags (even if flush stopped early)
@@ -193,17 +345,19 @@ export class RequestQueue {
 	 */
 	static async flushOne(id: string): Promise<void> {
 		await this.init()
-		const item = this.queue.value.find(i => i.id === id)
+		const item = this.queue.find(i => i.id === id)
 		if (!item) return
 
-		this.queue.value = this.queue.value.map(i =>
+		this.queue = this.queue.map(i =>
 			i.id === id ? { ...i, status: 'flushing' as const } : i
 		)
+		this.notify()
 
 		try {
 			await this.executeRequest(item)
-			this.queue.value = this.queue.value.filter(i => i.id !== id)
+			this.queue = this.queue.filter(i => i.id !== id)
 			await this.persistQueue()
+			this.notify()
 
 			const uniqueTags = [...new Set(item.tags)]
 			await RequestProviderRegistry.notifyMutation(uniqueTags)
@@ -213,12 +367,13 @@ export class RequestQueue {
 			const isNetworkError = !error?.response && !error?.status
 			const httpStatus     = error?.response?.status || error?.status
 
-			this.queue.value = this.queue.value.map(i =>
+			this.queue = this.queue.map(i =>
 				i.id === id ? { ...i, status: 'pending' as const, flushAttempts: i.flushAttempts + 1 } : i
 			)
 
 			if (isNetworkError) {
 				await this.persistQueue()
+				this.notify()
 				this._onNetworkError?.(item)
 			} else {
 				await this.moveToDeadLetter(item, error, httpStatus)
@@ -232,16 +387,17 @@ export class RequestQueue {
 	 */
 	static async retryOne(id: string): Promise<void> {
 		await this.init()
-		const item = this.deadLetterQueue.value.find(i => i.id === id)
+		const item = this.deadLetterQueue.find(i => i.id === id)
 		if (!item) return
 
 		const { failedAt, lastError, httpStatus, ...operation } = item as IDeadLetterItem
 		const retried: IQueuedOperation = { ...operation, status: 'pending', flushAttempts: item.flushAttempts }
 
-		this.deadLetterQueue.value = this.deadLetterQueue.value.filter(i => i.id !== id)
-		this.queue.value           = [retried, ...this.queue.value] // FRONT of queue
+		this.deadLetterQueue = this.deadLetterQueue.filter(i => i.id !== id)
+		this.queue           = [retried, ...this.queue] // FRONT of queue
 		await this.persistQueue()
 		await this.persistDeadLetter()
+		this.notify()
 	}
 
 	/**
@@ -249,13 +405,15 @@ export class RequestQueue {
 	 */
 	static async discard(id: string): Promise<void> {
 		await this.init()
-		const inQueue = this.queue.value.some(i => i.id === id)
+		const inQueue = this.queue.some(i => i.id === id)
 		if (inQueue) {
-			this.queue.value = this.queue.value.filter(i => i.id !== id)
+			this.queue = this.queue.filter(i => i.id !== id)
 			await this.persistQueue()
+			this.notify()
 		} else {
-			this.deadLetterQueue.value = this.deadLetterQueue.value.filter(i => i.id !== id)
+			this.deadLetterQueue = this.deadLetterQueue.filter(i => i.id !== id)
 			await this.persistDeadLetter()
+			this.notify()
 		}
 	}
 
@@ -264,22 +422,47 @@ export class RequestQueue {
 	 * Fully permissive — causal ordering is the app's responsibility.
 	 */
 	static reorder(ids: string[]): void {
-		const map = new Map(this.queue.value.map(i => [i.id, i]))
+		const map = new Map(this.queue.map(i => [i.id, i]))
 		const reordered = ids.map(id => map.get(id)).filter(Boolean) as IQueuedOperation[]
 		// Append any items not in the ids array at the end (safety)
-		const remaining = this.queue.value.filter(i => !ids.includes(i.id))
-		this.queue.value = [...reordered, ...remaining]
+		const remaining = this.queue.filter(i => !ids.includes(i.id))
+		this.queue = [...reordered, ...remaining]
 		this.persistQueue()
+		this.notify()
 	}
 
 	// ── Internal helpers ──────────────────────────────────────────────────────
 
+	private static regenerateHeaders(existingHeaders?: any): any {
+		const headers: Record<string, string> = {}
+		if (existingHeaders) {
+			if (typeof existingHeaders.forEach === 'function') {
+				existingHeaders.forEach((val: any, key: any) => {
+					headers[String(key)] = String(val)
+				})
+			} else if (Array.isArray(existingHeaders)) {
+				for (const [key, val] of existingHeaders) {
+					headers[String(key)] = String(val)
+				}
+			} else if (typeof existingHeaders === 'object') {
+				Object.assign(headers, existingHeaders)
+			}
+		}
+
+		if (typeof document !== 'undefined' && document.cookie && !headers['cookie'] && !headers['Cookie']) {
+			headers['cookie'] = document.cookie
+		}
+
+		return headers
+	}
+
 	private static async executeRequest(item: IQueuedOperation): Promise<void> {
 		const { url, options } = item
+		const headers = this.regenerateHeaders(options.headers)
 		const fetchOptions: any = {
 			method:  item.method,
 			body:    options.body,
-			headers: options.headers,
+			headers,
 			query:   options.query
 		}
 		const fetchFn = (globalThis as any).$fetch || $fetch
@@ -297,30 +480,41 @@ export class RequestQueue {
 			lastError:  error?.message || String(error),
 			httpStatus
 		}
-		this.queue.value           = this.queue.value.filter(i => i.id !== item.id)
-		this.deadLetterQueue.value = [...this.deadLetterQueue.value, deadItem]
+		this.queue = this.queue.filter(i => i.id !== item.id)
+
+		// Evict oldest dead-letter item if dead letter store reaches capacity
+		if (this.deadLetterQueue.length >= this.MAX_DEAD_LETTER_SIZE) {
+			this.deadLetterQueue = this.deadLetterQueue.slice(1)
+		}
+
+		this.deadLetterQueue = [...this.deadLetterQueue, deadItem]
 		await this.persistQueue()
 		await this.persistDeadLetter()
+		this.notify()
 		this._onDeadLetter?.(deadItem, error instanceof Error ? error : new Error(String(error)))
 	}
 
 	private static async persistQueue(): Promise<void> {
-		await this.adapter.saveQueue(this.queue.value)
+		await this.adapter.saveQueue(this.queue)
 	}
 
 	private static async persistDeadLetter(): Promise<void> {
-		await this.adapter.saveDeadLetter(this.deadLetterQueue.value)
+		await this.adapter.saveDeadLetter(this.deadLetterQueue)
 	}
 
 	/** For testing only */
 	static _reset(): void {
-		this.queue.value           = []
-		this.deadLetterQueue.value = []
-		this.isFlushing.value      = false
+		this.queue                 = []
+		this.deadLetterQueue       = []
+		this.isFlushing            = false
 		this.initialized           = false
 		this._onDeadLetter         = null
 		this._onFlushComplete      = null
 		this._onNetworkError       = null
+		this.MAX_PAYLOAD_SIZE_BYTES = 5 * 1024 * 1024
+		this.MAX_QUEUE_SIZE        = 500
+		this.MAX_DEAD_LETTER_SIZE  = 200
+		this._subscribers.clear()
 		QueueStorageFactory._reset()
 	}
 }

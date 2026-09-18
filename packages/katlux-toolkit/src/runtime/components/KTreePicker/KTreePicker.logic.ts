@@ -22,6 +22,8 @@ export interface KTreePickerProps {
 	multiSelect?: boolean
 	searchbox?: boolean
 	searchPlaceholder?: string
+	searchtext?: string
+	expandedNodes?: Set<string | number> | (string | number)[]
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 	isOptionsOpen?: boolean
@@ -29,6 +31,14 @@ export interface KTreePickerProps {
 }
 
 export const KTreePickerDefaultProps = {
+	searchtext: {
+		type: String,
+		default: '',
+	},
+	expandedNodes: {
+		type: [Object, Array] as PropType<any>,
+		default: undefined,
+	},
 	label: {
 		type: String,
 		default: '',

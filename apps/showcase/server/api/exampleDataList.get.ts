@@ -1,4 +1,4 @@
-import { ECacheStrategy, EDataFilterOperator, type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CSessionCache } from '@katlux/providers'
+import { ECacheStrategy, EDataFilterOperator, type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CServerSessionCache } from '@katlux/providers'
 import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
 import { useSortLogic } from '@katlux/toolkit/composables/useSortLogic'
 import { globalStorage } from '~/server/utils/memoryStorage';
@@ -242,7 +242,7 @@ export default defineEventHandler(async (event) => {
 
 	// Safe cache lookup (compatible with Cloudflare stateless environments)
 	try {
-		const cacheProvider = CSessionCache.getInstance()
+		const cacheProvider = CServerSessionCache.getInstance()
 		if (cacheProvider) {
 			const cacheData = await cacheProvider.get(cacheKey, event)
 			if (cacheData) {
@@ -330,7 +330,7 @@ export default defineEventHandler(async (event) => {
 		}
 
 		try {
-			const cacheProvider = CSessionCache.getInstance()
+			const cacheProvider = CServerSessionCache.getInstance()
 			if (cacheProvider) {
 				await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
 			}

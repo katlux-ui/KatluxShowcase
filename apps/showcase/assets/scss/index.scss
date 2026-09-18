@@ -67,12 +67,21 @@ html, body {
 		}
 
 		label {
-			font-size: 0.75rem;
-			color: var(--font-color-secondary);
+			font-size: 0.85rem;
+			color: var(--input-label-color, var(--font-color-primary));
 			font-weight: 500;
 			text-transform: capitalize;
 		}
 	}
+}
+
+.k-input-label {
+	font-size: var(--font-size-sm, 13px);
+	color: var(--input-label-color, var(--font-color-primary, currentColor));
+	margin-bottom: calc(var(--gap-sm, 8px) / 2);
+	display: block;
+	font-weight: 500;
+	line-height: 1.4;
 }
 
 :not(pre) > code {

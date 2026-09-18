@@ -18,7 +18,12 @@ describe('Tabs Component Page (apps/showcase/pages/components/tabs.vue)', () => 
           KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
           KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
           KIcon: { template: '<span class="k-icon-stub"></span>' },
-          NuxtLink: { template: '<a><slot /></a>' }
+          NuxtLink: { template: '<a><slot /></a>' },
+          KButton: {
+            props: ['type', 'size'],
+            template: '<button class="k-button-stub" @click="$emit(\'click\')"><slot /></button>'
+          },
+          KRadiobox: { template: '<input type="radio" class="k-radio-stub" />' }
         }
       }
     })
@@ -28,6 +33,18 @@ describe('Tabs Component Page (apps/showcase/pages/components/tabs.vue)', () => 
 
     const tabs = wrapper.findAllComponents(KTabs)
     expect(tabs.length).toBeGreaterThan(0)
+
+    // Verify two-way binding status text
+    expect(wrapper.text()).toContain('Current Active Tab:')
+    expect(wrapper.text()).toContain('overview')
+
+    // Find and click the button that sets activeTab to 'analytics'
+    const buttons = wrapper.findAll('button')
+    const analyticsBtn = buttons.find(b => b.text().includes('Analytics'))
+    if (analyticsBtn) {
+      await analyticsBtn.trigger('click')
+      expect(wrapper.text()).toContain('analytics')
+    }
   })
 })
 

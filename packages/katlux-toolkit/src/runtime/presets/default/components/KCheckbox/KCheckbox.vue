@@ -2,10 +2,10 @@
 .KCheckbox-wrapper
 	label.KCheckbox(
 		role="checkbox"
-		:aria-checked="!!internalModel"
+		:aria-checked="isChecked"
 		:aria-disabled="isDisabled"
 		tabindex="0"
-		@keydown.space.prevent="internalModel = !internalModel"
+		@keydown.space.prevent="handleSpaceKey"
 	)
 		input(type="checkbox" v-model="internalModel" :value="checkboxValue" :disabled="isDisabled" tabindex="-1")
 		.icon-container(:class="validation ? `is-${validation}` : ''")
@@ -38,6 +38,28 @@ const internalModel = computed({
 	get: () => props.model,
 	set: (value) => emit('update:model', value)
 })
+
+// Correctly compute checked state for both boolean and array models
+const isChecked = computed(() => {
+	if (Array.isArray(internalModel.value)) {
+		return internalModel.value.includes(props.checkboxValue)
+	}
+	return !!internalModel.value
+})
+
+// Handle Space key correctly for both boolean and array models
+function handleSpaceKey() {
+	if (Array.isArray(internalModel.value)) {
+		const val = props.checkboxValue
+		const arr = [...internalModel.value]
+		const idx = arr.indexOf(val)
+		if (idx === -1) arr.push(val)
+		else arr.splice(idx, 1)
+		internalModel.value = arr
+	} else {
+		internalModel.value = !internalModel.value
+	}
+}
 </script>
 
 <style lang="scss" scoped>

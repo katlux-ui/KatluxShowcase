@@ -43,7 +43,7 @@ describe('Mutation Isolation & Create Fallback (Issues 7 & 8)', () => {
 	it('CAPIFlatClientDataProvider.create executes fallback refresh when API does not return item property', async () => {
 		const dataProvider = new CAPIFlatClientDataProvider()
 		dataProvider.setData([{ id: 1, name: 'Initial' }])
-		dataProvider.refreshOnMutation.value = false // Testing local create path
+		dataProvider.refreshOnMutation = false // Testing local create path
 
 		let refreshCalled = false
 		vi.spyOn(dataProvider, 'refresh').mockImplementation(async () => {
@@ -71,11 +71,11 @@ describe('Mutation Isolation & Create Fallback (Issues 7 & 8)', () => {
 		vi.spyOn(dataProvider.requestProvider, 'registerRequest').mockResolvedValue({ success: true })
 
 		dataProvider.setAPIUrl('https://api.example.com/items')
-		dataProvider.refreshOnMutation.value = false
+		dataProvider.refreshOnMutation = false
 
 		await dataProvider.delete([{ id: 1 }])
 
 		// allData must still contain Item 2, not get overwritten or corrupted with { success: true }
-		expect(dataProvider.allData.value).toEqual([{ id: 2, name: 'Item 2' }])
+		expect(dataProvider.allData).toEqual([{ id: 2, name: 'Item 2' }])
 	})
 })

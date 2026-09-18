@@ -1,14 +1,23 @@
-import { CSessionCache } from '@katlux/providers'
+import { defineEventHandler, createError, getCookie } from 'h3'
+import { CServerSessionCache } from '@katlux/providers'
 import { CApplicationCache } from '@katlux/providers'
 
 export default defineEventHandler(async (event) => {
+	// Guard: never expose internal cache snapshots in production environments
+	if (process.env.NODE_ENV === 'production' || (typeof (import.meta as any).dev !== 'undefined' && !(import.meta as any).dev)) {
+		throw createError({
+			statusCode: 404,
+			statusMessage: 'Not Found'
+		})
+	}
+
 	const results: Array<{ key: string, type: string, strategy: string, lifetime: number, data: any }> = []
 
 	// 1. Session Cache (Server Side)
 	try {
-		const sessionStorageMap = CSessionCache.getSnapshot()
+		const sessionStorageMap = CServerSessionCache.getSnapshot()
 		if (sessionStorageMap) {
-			const cookieVal = getCookie(event, 'cache:_session_id')
+			const cookieVal = getCookie(event, '_session_id') || getCookie(event, 'cache:_session_id')
 			let sessionId: string | undefined
 
 			if (cookieVal) {

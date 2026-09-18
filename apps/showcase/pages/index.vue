@@ -107,7 +107,7 @@
 
 					KAccordionItem(title="🔄 How Data Providers Bind & Cache")
 						p Katlux uses the #[code ADataProvider] abstraction to manage data logic. Any data-consuming component (like a tree, combobox, or table) is bound to a provider, making it backend-agnostic. Providers automatically handle:
-						ul(style="margin-bottom: 1rem; padding-left: 1.5rem")
+						ul.provider-features
 							li #[strong Filtering & Sorting]: Real-time search debouncing and multiple sort directions.
 							li #[strong Isomorphic Pagination]: Synchronizes current page parameters with URL search params.
 							li #[strong 6 Caching Strategies]: Application, Session, Memory, LocalStorage, IndexedDB, and Cookie.
@@ -348,6 +348,11 @@
 			line-height: 1.6;
 			color: var(--font-color-primary, #374151);
 			margin-bottom: 1.5rem;
+		}
+
+		.provider-features {
+			margin-bottom: 1rem;
+			padding-left: 1.5rem;
 		}
 	}
 }

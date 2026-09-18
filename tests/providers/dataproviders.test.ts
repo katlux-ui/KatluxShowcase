@@ -17,20 +17,20 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
       const provider = new CFlatClientDataProvider({ pageSize: 10 })
       provider.setData(data)
 
-      expect(provider.allData.value.length).toBe(30)
-      expect(provider.rowCount.value).toBe(30)
-      expect(provider.pageData.value.length).toBe(10)
-      expect(provider.pageData.value[0].title).toBe('Item 1')
-      expect(provider.pageData.value[9].title).toBe('Item 10')
+      expect(provider.allData.length).toBe(30)
+      expect(provider.rowCount).toBe(30)
+      expect(provider.pageData.length).toBe(10)
+      expect(provider.pageData[0].title).toBe('Item 1')
+      expect(provider.pageData[9].title).toBe('Item 10')
 
       // Switch to page 2 and recalculate pageData
       provider.setCurrentPage(2)
       provider.loadPageData()
 
-      expect(provider.currentPage.value).toBe(2)
-      expect(provider.pageData.value.length).toBe(10)
-      expect(provider.pageData.value[0].title).toBe('Item 11')
-      expect(provider.pageData.value[9].title).toBe('Item 20')
+      expect(provider.currentPage).toBe(2)
+      expect(provider.pageData.length).toBe(10)
+      expect(provider.pageData[0].title).toBe('Item 11')
+      expect(provider.pageData[9].title).toBe('Item 20')
     })
 
     it('should sort data in ascending and descending directions', async () => {
@@ -46,14 +46,14 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
       // Sort by name ASC
       provider.setSortList([{ field: 'name', direction: 'asc' }])
       provider.loadPageData()
-      expect(provider.pageData.value[0].name).toBe('Alice')
-      expect(provider.pageData.value[2].name).toBe('Charlie')
+      expect(provider.pageData[0].name).toBe('Alice')
+      expect(provider.pageData[2].name).toBe('Charlie')
 
       // Sort by name DESC
       provider.setSortList([{ field: 'name', direction: 'desc' }])
       provider.loadPageData()
-      expect(provider.pageData.value[0].name).toBe('Charlie')
-      expect(provider.pageData.value[2].name).toBe('Alice')
+      expect(provider.pageData[0].name).toBe('Charlie')
+      expect(provider.pageData[2].name).toBe('Alice')
     })
 
     it('should filter data using In and Equal operators', async () => {
@@ -74,8 +74,8 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
       })
       provider.loadPageData()
 
-      expect(provider.filteredData.value.length).toBe(2)
-      expect(provider.filteredData.value.map((i) => i.name)).toEqual(['Laptop', 'Smartphone'])
+      expect(provider.filteredData.length).toBe(2)
+      expect(provider.filteredData.map((i) => i.name)).toEqual(['Laptop', 'Smartphone'])
 
       // Filter by name containing "smart" (In operator)
       provider.setFilter({
@@ -85,8 +85,8 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
       })
       provider.loadPageData()
 
-      expect(provider.filteredData.value.length).toBe(1)
-      expect(provider.filteredData.value[0].name).toBe('Smartphone')
+      expect(provider.filteredData.length).toBe(1)
+      expect(provider.filteredData[0].name).toBe('Smartphone')
     })
   })
 
@@ -95,20 +95,20 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
       const provider = new CAPIFlatServerDataProvider({
         pageSize: 15,
         SSR: true,
-        cacheStrategy: ECacheStrategy.Session,
+        cacheStrategy: ECacheStrategy.ServerSession,
         urlPageParam: 'page'
       })
 
-      expect(provider.pageSize.value).toBe(15)
-      expect(provider.SSR.value).toBe(true)
-      expect(provider.urlPageParam.value).toBe('page')
+      expect(provider.pageSize).toBe(15)
+      expect(provider.SSR).toBe(true)
+      expect(provider.urlPageParam).toBe('page')
     })
 
     it('should allow setting API URL and triggering refresh', async () => {
       const provider = new CAPIFlatServerDataProvider({ pageSize: 10 })
       await provider.setAPIUrl('/api/test-endpoint')
 
-      expect(provider.apiUrl.value).toBe('/api/test-endpoint')
+      expect(provider.apiUrl).toBe('/api/test-endpoint')
 
       // Trigger soft refresh and hard refresh without crashing
       await expect(provider.refresh()).resolves.not.toThrow()

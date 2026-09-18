@@ -29,4 +29,34 @@ describe('useKModalLogic Unit & Keyboard Accessibility (a11y) Tests', () => {
 
 		expect(opened.value).toBe(false)
 	})
+
+	it('supports two-way binding via modelValue and update:modelValue emit', () => {
+		let emittedValue: boolean | undefined
+		const emit = (e: 'update:modelValue', val: boolean) => {
+			if (e === 'update:modelValue') emittedValue = val
+		}
+
+		const { opened, openModal, closeModal } = useKModalLogic(
+			{ modelValue: false, closeOnOutsideClick: true },
+			'modal-vmodel-test',
+			emit
+		)
+
+		expect(opened.value).toBe(false)
+
+		openModal()
+		expect(opened.value).toBe(true)
+		expect(emittedValue).toBe(true)
+
+		closeModal()
+		expect(opened.value).toBe(false)
+		expect(emittedValue).toBe(false)
+	})
+
+	it('reflects incoming modelValue changes directly', () => {
+		const props = { modelValue: true }
+		const { opened } = useKModalLogic(props, 'modal-prop-test')
+
+		expect(opened.value).toBe(true)
+	})
 })

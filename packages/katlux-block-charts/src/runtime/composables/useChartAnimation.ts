@@ -1,4 +1,4 @@
-import { ref, type Ref } from 'vue'
+import { ref, onScopeDispose, type Ref } from 'vue'
 
 export interface IChartAnimationContext {
 	progress: Ref<number>
@@ -34,6 +34,14 @@ export function useChartAnimation(duration = 600): IChartAnimationContext {
 			cancelAnimationFrame(rafId)
 			rafId = null
 		}
+	}
+
+	try {
+		onScopeDispose(() => {
+			stop()
+		})
+	} catch {
+		// Outside effect scope (e.g. tests)
 	}
 
 	return { progress, animate, stop }

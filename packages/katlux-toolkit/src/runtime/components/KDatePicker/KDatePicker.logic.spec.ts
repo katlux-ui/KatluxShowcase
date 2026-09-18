@@ -5,8 +5,8 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 	it('formats selected date according to specified format string', () => {
 		const props = {
 			format: 'DD/MM/YYYY',
-			calendarDefinedDays: [],
-			calendarMarkedDays: [],
+			definedDays: [],
+			markedDays: [],
 		}
 
 		const { dateSelected, maskedModel, calendarShow } = useKDatePickerLogic(props)
@@ -21,8 +21,8 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 	it('toggles calendar popup when textbox is clicked', () => {
 		const props = {
 			format: 'YYYY-MM-DD',
-			calendarDefinedDays: [],
-			calendarMarkedDays: [],
+			definedDays: [],
+			markedDays: [],
 		}
 
 		const { calendarShow, textboxClicked } = useKDatePickerLogic(props)
@@ -35,8 +35,8 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 	it('edge case: parses typed input in maskedModel and updates _date on complete valid date', async () => {
 		const props = {
 			format: 'MM-DD-YYYY',
-			calendarDefinedDays: [],
-			calendarMarkedDays: [],
+			definedDays: [],
+			markedDays: [],
 		}
 
 		const { maskedModel, _date } = useKDatePickerLogic(props)

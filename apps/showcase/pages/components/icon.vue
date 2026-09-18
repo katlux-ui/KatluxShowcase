@@ -6,7 +6,7 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Unified SVG Icons")
 			template(#showcase)
-				KGrid(align="center" style="gap: 2rem; flex-wrap: wrap;")
+				KGrid.icon-grid(align="center")
 					KGrid(direction="column" align="center")
 						KIcon(iconname="close" width="30" height="30").colorRed
 						span.icon-name close
@@ -225,6 +225,10 @@ KTabs
 </script>
 
 <style lang="scss">
+	.icon-grid {
+		gap: 2rem;
+		flex-wrap: wrap;
+	}
 
 	.hover {
 		cursor: pointer;

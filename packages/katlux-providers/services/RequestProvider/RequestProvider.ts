@@ -1,6 +1,8 @@
 import { ECacheStrategy, type IRequestOptions } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
+import { CApplicationCache } from '../CacheProvider/CApplicationCache'
+import { CMemoryCache } from '../CacheProvider/CMemoryCache'
 import { RequestQueue } from './RequestQueue'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { $fetch } from 'ofetch'
@@ -9,9 +11,47 @@ interface IQueuedRequest {
 	url: string
 	options?: IRequestOptions
 	instance: RequestProvider
-	nuxtApp?: any
+	context?: any
 	resolve?: (value: unknown) => void
 	reject?: (error: Error) => void
+}
+
+/**
+ * Hashes auth identity to safely isolate cache keys across users on the server without
+ * raw credential exposure. Uses Node crypto (SHA-256) when on server to eliminate 32-bit
+ * collision risk across concurrent user sessions; falls back to djb2 in browser environments.
+ */
+function hashIdentity(str: string): string {
+	if (typeof globalThis.process !== 'undefined' && globalThis.process.versions?.node) {
+		try {
+			const getBuiltin = (globalThis.process as any).getBuiltinModule
+			if (typeof getBuiltin === 'function') {
+				const crypto = getBuiltin('node:crypto')
+				if (crypto?.createHash) {
+					return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16)
+				}
+			}
+			const req = typeof require !== 'undefined' ? require : (globalThis as any).__non_webpack_require__
+			if (req) {
+				const crypto = req('node:crypto')
+				if (crypto?.createHash) {
+					return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16)
+				}
+			}
+		} catch {}
+	}
+
+	// 64-bit cyb53 / dual-seed hash to eliminate 32-bit collision risk across user sessions
+	let h1 = 0xdeadbeef ^ 5381
+	let h2 = 0x41c6ce57 ^ 5381
+	for (let i = 0; i < str.length; i++) {
+		const ch = str.charCodeAt(i)
+		h1 = Math.imul(h1 ^ ch, 2654435761)
+		h2 = Math.imul(h2 ^ ch, 1597334677)
+	}
+	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)
 }
 
 export class RequestProvider {
@@ -32,7 +72,7 @@ export class RequestProvider {
 
 	private lastUrl?: string;
 	private lastOptions?: IRequestOptions;
-	private dataReceivedCallback?: (data: any) => void;
+	private dataReceivedCallback?: (data: any, generation?: number) => void;
 
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
 		if (provider) this.setCacheProvider(provider)
@@ -70,8 +110,18 @@ export class RequestProvider {
 		this.deduplicate = deduplicate
 	}
 
-	onDataReceived(callback: (data: any) => void): void {
+	onDataReceived(callback: (data: any, generation?: number) => void): void {
 		this.dataReceivedCallback = callback;
+	}
+
+	private invokeDataReceivedCallback(data: any, generation?: number): void {
+		if (this.dataReceivedCallback) {
+			try {
+				this.dataReceivedCallback(data, generation);
+			} catch (err) {
+				console.error('[RequestProvider] dataReceivedCallback threw an error:', err);
+			}
+		}
 	}
 
 	hasLastUrl(): boolean {
@@ -96,21 +146,92 @@ export class RequestProvider {
 		return this.request(this.lastUrl, options);
 	}
 
+	private resolveContext(options?: IRequestOptions): any {
+		if (options?.context) return options.context
+		try {
+			const getReqEvent = (globalThis as any).useRequestEvent
+			if (typeof getReqEvent === 'function') {
+				const evt = getReqEvent()
+				if (evt) return { event: evt }
+			}
+			const app = (globalThis as any).__KATLUX_APP__ || ((globalThis as any).useNuxtApp ? (globalThis as any).useNuxtApp() : null)
+			if (app?.ssrContext?.event) {
+				return { event: app.ssrContext.event }
+			}
+		} catch {}
+		return null
+	}
+
+	private getInFlightMap(options?: IRequestOptions): Map<string, Promise<any>> {
+		const ctx = this.resolveContext(options)
+		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
+		if (isServer) {
+			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
+			if (event) {
+				if (!event.context) event.context = {}
+				if (!event.context.__katluxRequestsInFlight) {
+					event.context.__katluxRequestsInFlight = new Map<string, Promise<any>>()
+				}
+				return event.context.__katluxRequestsInFlight
+			}
+		}
+		return RequestProvider.requestsInFlight
+	}
+
 	private getUniqueKey(url: string, options?: IRequestOptions): string {
 		const namespace = options?.cacheKey || this.cacheKey
-		if (options?.key) return namespace ? `${namespace}:${options.key}` : options.key
 		const { query, body, headers, method } = options || {}
 
 		// Stable stringification: treats undefined as null for consistency
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? null : val)
 
-		const baseKey = [
+		// On server, include SSR event cookie/auth in key to isolate cache/dedup across users
+		let serverAuthIdentity = ''
+		const ctx = this.resolveContext(options)
+		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
+		if (isServer) {
+			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
+			if (event?.headers?.get) {
+				serverAuthIdentity = event.headers.get('cookie') || event.headers.get('authorization') || ''
+			} else if (event?.node?.req?.headers) {
+				const reqH = event.node.req.headers
+				serverAuthIdentity = (reqH['cookie'] as string) || (reqH['authorization'] as string) || ''
+			}
+		}
+
+		if (options?.key) {
+			const authSuffix = serverAuthIdentity ? `|${hashIdentity(serverAuthIdentity)}` : ''
+			const fullKey = `${options.key}${authSuffix}`
+			return namespace ? `${namespace}:${fullKey}` : fullKey
+		}
+
+		let headersForCache = headers || {}
+		if (!isServer && headers) {
+			// On client side, strip authorization and cookie headers from cache keys.
+			// Client cache is single-user; rotating tokens shouldn't cause phantom cache misses.
+			headersForCache = {}
+			for (const [k, v] of Object.entries(headers)) {
+				const lower = k.toLowerCase()
+				if (lower !== 'authorization' && lower !== 'cookie') {
+					headersForCache[k] = v
+				}
+			}
+		}
+
+		const parts = [
 			url,
 			stableStringify(query || {}),
 			stableStringify(body || null),
-			stableStringify(headers || {}),
-			method || 'GET'
-		].join('|')
+			stableStringify(headersForCache),
+		]
+		if (serverAuthIdentity) {
+			// Hash the auth identity so raw cookies/tokens are never embedded in
+			// cache keys, SSR payloads, or any serialised storage.
+			parts.push(hashIdentity(serverAuthIdentity))
+		}
+		parts.push(method || 'GET')
+
+		const baseKey = parts.join('|')
 
 		return namespace ? `${namespace}:${baseKey}` : baseKey
 	}
@@ -132,16 +253,17 @@ export class RequestProvider {
 			}) as unknown as Promise<T>
 		}
 
+		const inFlightMap = this.getInFlightMap(options)
 		const uniqueKey = this.getUniqueKey(url, options)
-		const shouldDeduplicate = options?.deduplicate ?? this.deduplicate
+		const shouldDeduplicate = (options?.deduplicate ?? this.deduplicate) && method === 'GET'
 
-		if (shouldDeduplicate && RequestProvider.requestsInFlight.has(uniqueKey)) {
-			const inflightPromise = RequestProvider.requestsInFlight.get(uniqueKey) as Promise<T>
+		if (shouldDeduplicate && inFlightMap.has(uniqueKey)) {
+			const inflightPromise = inFlightMap.get(uniqueKey) as Promise<T>
 			return inflightPromise.then((result) => {
 				this.lastUrl = url;
 				this.lastOptions = options;
-				if (this.dataReceivedCallback && method === 'GET') {
-					this.dataReceivedCallback(result);
+				if (method === 'GET') {
+					this.invokeDataReceivedCallback(result, options?._generation);
 				}
 				return result;
 			})
@@ -159,12 +281,12 @@ export class RequestProvider {
 			RequestProvider.executeAll()
 		}).finally(() => {
 			if (shouldDeduplicate) {
-				RequestProvider.requestsInFlight.delete(uniqueKey)
+				inFlightMap.delete(uniqueKey)
 			}
 		})
 
 		if (shouldDeduplicate) {
-			RequestProvider.requestsInFlight.set(uniqueKey, promise)
+			inFlightMap.set(uniqueKey, promise)
 		}
 
 		return promise
@@ -192,22 +314,51 @@ export class RequestProvider {
 		})
 	}
 
+	private isSameOriginUrl(url: string, context?: any): boolean {
+		if (!url.startsWith('http://') && !url.startsWith('https://')) {
+			return true // relative URLs are always same-origin
+		}
+		try {
+			const targetUrl = new URL(url)
+			if (typeof window !== 'undefined' && typeof window.location !== 'undefined') {
+				return targetUrl.origin === window.location.origin
+			}
+			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+			const host = event?.node?.req?.headers?.host || event?.headers?.get?.('host')
+			if (host) {
+				return targetUrl.host === host
+			}
+		} catch {
+			return false
+		}
+		return false
+	}
+
 	async request<T>(url: string, options?: IRequestOptions): Promise<T> {
 		const { cacheStrategy, lifetime, query, body, headers, method } = options || {}
 		const uniqueKey = this.getUniqueKey(url, options)
 
 		// Get context if possible (environment agnostic)
-		const nuxtApp = options?.nuxtApp
+		const context = this.resolveContext(options)
 		let serverHeaders = {}
 
-		if (nuxtApp && import.meta.server) {
+		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node
+		// Forward incoming visitor cookie ONLY if the target URL is same-origin / relative
+		if (context && isServer && this.isSameOriginUrl(url, context)) {
 			// Use h3's getRequestHeader — works on Node, Cloudflare Workers, Bun, Deno
-			const event = (nuxtApp as any).ssrContext?.event
+			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
-				const { getRequestHeader } = await import('h3')
-				const cookieHeader = getRequestHeader(event, 'cookie')
-				if (cookieHeader) {
-					serverHeaders = { cookie: cookieHeader }
+				try {
+					const { getRequestHeader } = await import('h3')
+					const cookieHeader = getRequestHeader(event, 'cookie')
+					if (cookieHeader) {
+						serverHeaders = { cookie: cookieHeader }
+					}
+				} catch {
+					const cookieHeader = event.node?.req?.headers?.cookie || event.headers?.get?.('cookie')
+					if (cookieHeader) {
+						serverHeaders = { cookie: cookieHeader }
+					}
 				}
 			}
 		}
@@ -221,16 +372,32 @@ export class RequestProvider {
 		const requestMethod = method || 'GET'
 		const isGetRequest = requestMethod === 'GET'
 
-		// 1. Check Cache (Only for GET requests and if NOT disabled)
-		if (provider && isGetRequest && !options?.disableCache) {
-			const cached = await provider.get<T>(uniqueKey, nuxtApp)
-			if (cached) {
+		const effectiveHeaders = { ...headers, ...serverHeaders }
+		const hasCookieOrAuth = !!(serverHeaders as any).cookie ||
+			!!(headers as any)?.cookie ||
+			!!(headers as any)?.Cookie ||
+			!!(headers as any)?.authorization ||
+			!!(headers as any)?.Authorization
+
+		const isAppCache = provider instanceof CApplicationCache ||
+			provider?.constructor?.name === 'CApplicationCache' ||
+			cacheStrategy === ECacheStrategy.Application
+
+		const isServerMemoryCache = (typeof window === 'undefined') && (
+			provider instanceof CMemoryCache ||
+			provider?.constructor?.name === 'CMemoryCache' ||
+			cacheStrategy === ECacheStrategy.Memory
+		)
+
+		// 1. Check Cache (Only for GET requests and if NOT disabled; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth)
+		const canReadFromCache = provider && isGetRequest && !options?.disableCache && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
+		if (canReadFromCache) {
+			const cached = await provider.get<T>(uniqueKey, context)
+			if (cached !== null && cached !== undefined) {
 				this.lastUrl = url;
 				this.lastOptions = options;
 				
-				if (this.dataReceivedCallback) {
-					this.dataReceivedCallback(cached);
-				}
+				this.invokeDataReceivedCallback(cached, options?._generation);
 				
 				return cached
 			}
@@ -241,39 +408,45 @@ export class RequestProvider {
 		const fetchOptions: any = {
 			method: requestMethod,
 			body: body,
-			headers: { ...headers, ...serverHeaders },
+			headers: effectiveHeaders,
 			query: query,
+			...(options?.signal ? { signal: options.signal } : {}),
 			...(options?.disableCache ? { cache: 'no-store' } : {})
 		}
 
-		// $fetch is universal in Nuxt 3
+		// Use global $fetch or ofetch fallback
 		const fetchFn = (globalThis as any).$fetch || $fetch
 		const responseData = await fetchFn(url, fetchOptions)
 
 		let finalData = responseData
-		if (!finalData && provider && isGetRequest) {
-			const cached = await provider.get<T>(uniqueKey, nuxtApp)
-			if (cached) {
+		if ((finalData === undefined || finalData === null) && canReadFromCache) {
+			const cached = await provider.get<T>(uniqueKey, context)
+			if (cached !== null && cached !== undefined) {
 				finalData = cached
 			}
 		}
 
-		// 3. Save to Cache (Only for GET requests)
-		if (provider && cacheLifetime && finalData && isGetRequest) {
-			await provider.set(uniqueKey, finalData, cacheLifetime, nuxtApp)
+		// 3. Save to Cache (Only for GET requests; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth)
+		const canWriteToCache = provider && cacheLifetime && (finalData !== undefined && finalData !== null) && isGetRequest && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
+		if (canWriteToCache) {
+			await provider.set(uniqueKey, finalData, cacheLifetime, context)
 		}
 
 		this.lastUrl = url;
 		this.lastOptions = options;
 
-		if (this.dataReceivedCallback && isGetRequest && finalData) {
-			this.dataReceivedCallback(finalData);
+		if (isGetRequest && (finalData !== undefined && finalData !== null)) {
+			this.invokeDataReceivedCallback(finalData, options?._generation);
 		}
 
 		const requestTags = options?.tags || this.tags
 		// Notify registry after a successful non-GET request
 		if (requestTags.length > 0 && requestMethod !== 'GET') {
-			RequestProviderRegistry.notifyMutation(requestTags)
+			try {
+				await RequestProviderRegistry.notifyMutation(requestTags)
+			} catch (err) {
+				console.warn('[RequestProvider] notifyMutation failed:', err)
+			}
 		}
 
 		return finalData

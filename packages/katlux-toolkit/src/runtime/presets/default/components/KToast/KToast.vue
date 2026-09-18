@@ -13,7 +13,7 @@ Teleport(to="body" :disabled="!teleport")
 </template>
 
 <script lang="ts" setup>
-import type { KToastType } from '../../../../components/KToast/KToast.logic'
+import type { KToastType } from '#toolkit/components/KToast/KToast.logic'
 
 defineProps<{
 	modelValue: boolean

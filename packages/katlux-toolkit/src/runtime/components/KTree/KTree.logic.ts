@@ -1,22 +1,34 @@
-import { computed, ref, defineProps, watch, type PropType } from 'vue'
-import { ADataProvider } from '@katlux/providers'
-import { EDataFilterOperator } from '@katlux/providers'
+import { computed, ref, watch, type PropType } from 'vue'
+import { ADataProvider, EDataFilterOperator, type ITreeDataProvider, type TTreeRow } from '@katlux/providers'
+import { useDataProvider } from '../../composables/useDataProvider'
 
-// Note: We use any for DataProvider because interfaces are complex here and we rely on known structure of TreeProviders
 export interface KTreeProps {
-	dataProvider: ADataProvider
+	dataProvider: ADataProvider & Partial<ITreeDataProvider>
 	labelField?: string
 	iconField?: string
+	idKey?: string
 	disabled?: boolean
 	multiSelect?: boolean
 	isNodeSelected?: (node: any) => boolean
 	selectable?: boolean
 	searchtext?: string
+	modelValue?: any
+	selectedNode?: any
+	expandedNodes?: Set<string | number> | (string | number)[]
+}
+
+export type KTreeEmits = {
+	(e: 'update:searchtext', val: string): void
+	(e: 'update:modelValue', val: any): void
+	(e: 'update:selectedNode', val: any): void
+	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
+	(e: 'node-click', node: any): void
+	(e: 'node-toggle', nodeId: string | number): void
 }
 
 export const KTreeDefaultProps = {
 	dataProvider: {
-		type: Object,
+		type: Object as PropType<ADataProvider & Partial<ITreeDataProvider>>,
 		required: true,
 	},
 	labelField: {
@@ -26,6 +38,10 @@ export const KTreeDefaultProps = {
 	iconField: {
 		type: String,
 		default: 'icon',
+	},
+	idKey: {
+		type: String,
+		default: 'id',
 	},
 	disabled: {
 		type: Boolean,
@@ -47,46 +63,83 @@ export const KTreeDefaultProps = {
 		type: String,
 		default: '',
 	},
+	modelValue: {
+		type: [Object, String, Number] as PropType<any>,
+		default: null,
+	},
+	selectedNode: {
+		type: [Object, String, Number] as PropType<any>,
+		default: null,
+	},
+	expandedNodes: {
+		type: [Object, Array] as PropType<Set<string | number> | (string | number)[]>,
+		default: undefined,
+	}
 }
 
-// Interface for DataProvider with Tree capabilities (duplicating from KTreeView for now or we could move to shared types)
-interface ITreeDataProvider {
-	pageData: import('vue').Ref<any[]>
-	toggleNode(id: string | number): void
-	expandedNodes: import('vue').Ref<Set<string | number>>
-}
+export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
+	const { pageData, setFilter } = useDataProvider(props.dataProvider)
 
-export function useKTreeLogic(props: KTreeProps) {
-
-	const visibleRows = computed(() => {
-		return props.dataProvider.pageData.value || []
-	})
+	const visibleRows = computed<TTreeRow[]>(() => (pageData.value as TTreeRow[]) || [])
 
 	watch(() => props.searchtext, (newVal) => {
 		if (newVal) {
-			props.dataProvider.filter.value = {
+			setFilter({
 				operator: EDataFilterOperator.In,
 				field: { [props.labelField || 'name']: newVal },
 				active: true
-			}
+			})
 		} else {
-			props.dataProvider.filter.value = null
+			setFilter(null)
+		}
+		if (newVal !== undefined) {
+			emit?.('update:searchtext', newVal)
 		}
 	})
+
+	const rawExpanded = props.dataProvider?.expandedNodes
+	const expandedNodes = ref<Set<string | number>>(
+		props.expandedNodes
+			? (props.expandedNodes instanceof Set ? props.expandedNodes : new Set(props.expandedNodes))
+			: (rawExpanded
+				? ('value' in (rawExpanded as any) ? (rawExpanded as any).value : rawExpanded)
+				: new Set<string | number>())
+	)
+
+	watch(() => props.expandedNodes, (val) => {
+		if (val !== undefined) {
+			expandedNodes.value = val instanceof Set ? val : new Set(val)
+		}
+	}, { deep: true })
 
 	const toggleNode = (nodeId: string | number) => {
 		if (props.disabled) return
 
-		if (typeof (props.dataProvider as any).toggleNode === 'function') {
-			(props.dataProvider as any).toggleNode(nodeId)
+		if (typeof props.dataProvider?.toggleNode === 'function') {
+			props.dataProvider.toggleNode(nodeId)
 		} else {
-			console.warn('DataProvider does not support toggleNode')
+			if (expandedNodes.value.has(nodeId)) {
+				expandedNodes.value.delete(nodeId)
+			} else {
+				expandedNodes.value.add(nodeId)
+			}
 		}
+
+		emit?.('node-toggle', nodeId)
+		emit?.('update:expandedNodes', expandedNodes.value)
+	}
+
+	const selectNode = (node: any) => {
+		if (props.disabled || !props.selectable) return
+		emit?.('update:modelValue', node)
+		emit?.('update:selectedNode', node)
+		emit?.('node-click', node)
 	}
 
 	return {
 		visibleRows,
-		expandedNodes: (props.dataProvider as any).expandedNodes || ref(new Set()),
+		expandedNodes,
 		toggleNode,
+		selectNode
 	}
 }

@@ -1,18 +1,21 @@
 import { ADataProvider } from './ADataProvider'
 import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
-import { CompatRef } from '../utils/compatRef'
+import { normalizeDataResult } from '../utils/dataHelper'
 
-export class CFlatServerDataProvider extends ADataProvider {
-	pageDataHandler: CompatRef<TPageDataHandler> = new CompatRef<TPageDataHandler>(
-		(_currentPage: number, _pageSize: number, _filter: IDataFilter, _sortList: IDataSort[]): IDataResult | Promise<IDataResult> => {
-			return {
-				rows: [],
-				rowCount: 0
-			}
+export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
+	pageDataHandler: TPageDataHandler<TRow> = (
+		_currentPage: number,
+		_pageSize: number,
+		_filter: IDataFilter,
+		_sortList: IDataSort[]
+	): IDataResult<TRow> | Promise<IDataResult<TRow>> => {
+		return {
+			rows: [],
+			rowCount: 0
 		}
-	)
-	contextKey: CompatRef<string> = new CompatRef<string>("")
+	}
+	contextKey: string = ""
 
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
@@ -22,16 +25,16 @@ export class CFlatServerDataProvider extends ADataProvider {
 	}
 
 	setContextKey(key: string) {
-		this.contextKey.value = key
+		this.contextKey = key
 	}
 
-	async setPageDataHandler(handler: TPageDataHandler) {
-		this.pageDataHandler.value = handler
+	async setPageDataHandler(handler: TPageDataHandler<TRow>) {
+		this.pageDataHandler = handler
 		await this.loadPageData()
 	}
 
 	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
-		if (!this.pageDataHandler.value || (!this.SSR.value && typeof window === 'undefined' && (import.meta as any)?.server)) return
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return
 
 		// Abort previous in-flight request
 		if (this.abortController) {
@@ -41,74 +44,82 @@ export class CFlatServerDataProvider extends ADataProvider {
 		const currentSignal = this.abortController.signal
 		const requestId = ++this.latestRequestId
 
-		this.loading.value = true
-		this.error.value = null
+		this.loading = true
+		this.error = null
 
 		// Stable key generation for SSR hydration
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
 		const key = [
-			this.contextKey.value,
-			this.currentPage.value,
-			this.pageSize.value,
-			stableStringify(this.filter.value),
-			stableStringify(this.sortList.value)
+			this.contextKey,
+			this.currentPage,
+			this.pageSize,
+			stableStringify(this.filter),
+			stableStringify(this.sortList)
 		].join('-')
 
 		const fetchOptions = { ...options, signal: options?.signal || currentSignal }
-		const fetcher = async () => await this.pageDataHandler.value(
-			this.currentPage.value,
-			this.pageSize.value,
-			this.filter.value as IDataFilter,
-			this.sortList.value as IDataSort[],
+		const fetcher = async () => await this.pageDataHandler(
+			this.currentPage,
+			this.pageSize,
+			this.filter as IDataFilter,
+			this.sortList as IDataSort[],
 			fetchOptions
 		)
 
 		try {
 			// Check existing data from SSR payload first (if SSR enabled)
-			if (!options?.disableCache && this.SSR.value && this.contextKey.value && this.initialLoad.value) {
-				const result = getSSRData<IDataResult>(key, this.context)
-				if (result && result.rows && result.rows.length > 0) {
+			if (!options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
+				const result = getSSRData<any>(key, this.context)
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData.value = result.rows || []
-					this.rowCount.value = result.rowCount ?? 0
-					this.initialLoad.value = false
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
+					this.initialLoad = false
 					return
 				}
 			}
 
 			// SSR hydration fetch
-			if (this.SSR.value && this.contextKey.value && !options?.disableCache && ((import.meta as any)?.server || this.initialLoad.value)) {
-				const result = await fetchWithSSR<IDataResult>(key, fetcher, this.context)
-				if (result && result.rows && result.rows.length > 0) {
+			if (this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
+				const result = await fetchWithSSR<any>(key, fetcher, this.context)
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData.value = result.rows || []
-					this.rowCount.value = result.rowCount ?? 0
-					this.initialLoad.value = false
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
+					this.initialLoad = false
 					return
 				}
 			}
 
 			// Standard fetch execution
-			const returnedData: IDataResult = await fetcher()
+			const returnedData: any = await fetcher()
 
 			// Discard stale out-of-order responses
 			if (requestId !== this.latestRequestId) return
 
 			if (returnedData) {
-				this.pageData.value = returnedData.rows || []
-				this.rowCount.value = returnedData.rowCount ?? 0
+				const normalized = normalizeDataResult<TRow>(returnedData)
+				if (normalized) {
+					this.pageData = normalized.rows
+					this.rowCount = normalized.rowCount
+				} else {
+					this.pageData = returnedData.rows || []
+					this.rowCount = returnedData.rowCount ?? 0
+				}
 			}
-			this.initialLoad.value = false
+			this.initialLoad = false
 		} catch (err: any) {
 			if (err?.name === 'AbortError') return
 			if (requestId === this.latestRequestId) {
-				this.error.value = err
-				this.initialLoad.value = false
+				this.error = err
+				this.initialLoad = false
 			}
 		} finally {
 			if (requestId === this.latestRequestId) {
-				this.loading.value = false
-				this.initialLoad.value = false
+				this.loading = false
+				this.initialLoad = false
 				this.notify()
 			}
 		}

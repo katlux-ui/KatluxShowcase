@@ -83,7 +83,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
-import type { ICompositeInputConfig } from '../../../../components/KCompositeInput/KCompositeInput.logic'
+import type { ICompositeInputConfig } from '#toolkit/components/KCompositeInput/KCompositeInput.logic'
 
 const props = defineProps<{
 	label?: string

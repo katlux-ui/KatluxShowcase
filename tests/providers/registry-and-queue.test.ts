@@ -116,10 +116,10 @@ describe('RequestQueue', () => {
 
   it('should enqueue an item and expose it reactively', async () => {
     await RequestQueue.enqueue(makeItem())
-    expect(RequestQueue.queue.value).toHaveLength(1)
-    expect(RequestQueue.queue.value[0].status).toBe('pending')
-    expect(RequestQueue.queue.value[0].flushAttempts).toBe(0)
-    expect(RequestQueue.queue.value[0].id).toBeTruthy()
+    expect(RequestQueue.queue).toHaveLength(1)
+    expect(RequestQueue.queue[0].status).toBe('pending')
+    expect(RequestQueue.queue[0].flushAttempts).toBe(0)
+    expect(RequestQueue.queue[0].id).toBeTruthy()
   })
 
   it('should assign a stable unique ID to each queued item', async () => {
@@ -145,7 +145,7 @@ describe('RequestQueue', () => {
   it('discard() removes a pending item', async () => {
     const id = await RequestQueue.enqueue(makeItem())
     await RequestQueue.discard(id)
-    expect(RequestQueue.queue.value).toHaveLength(0)
+    expect(RequestQueue.queue).toHaveLength(0)
   })
 
   it('discard() removes a dead-letter item', async () => {
@@ -156,9 +156,9 @@ describe('RequestQueue', () => {
       id: 'dl-1', createdAt: Date.now(), flushAttempts: 1,
       status: 'pending' as const, failedAt: Date.now(), lastError: 'test'
     }
-    RequestQueue.deadLetterQueue.value = [dl]
+    RequestQueue.deadLetterQueue = [dl]
     await RequestQueue.discard('dl-1')
-    expect(RequestQueue.deadLetterQueue.value).toHaveLength(0)
+    expect(RequestQueue.deadLetterQueue).toHaveLength(0)
   })
 
   it('reorder() reorders the pending queue by IDs', async () => {
@@ -167,7 +167,7 @@ describe('RequestQueue', () => {
     const id3 = await RequestQueue.enqueue(makeItem({ label: 'Third' }))
 
     RequestQueue.reorder([id3, id1, id2])
-    expect(RequestQueue.queue.value.map(i => i.label)).toEqual(['Third', 'First', 'Second'])
+    expect(RequestQueue.queue.map(i => i.label)).toEqual(['Third', 'First', 'Second'])
   })
 
   it('retryOne() moves a dead-letter item to the FRONT of the pending queue', async () => {
@@ -178,13 +178,13 @@ describe('RequestQueue', () => {
       id: 'dead-1', createdAt: Date.now(), flushAttempts: 2,
       status: 'pending' as const, failedAt: Date.now(), lastError: '500 error', httpStatus: 500
     }
-    RequestQueue.deadLetterQueue.value = [deadItem]
+    RequestQueue.deadLetterQueue = [deadItem]
 
     await RequestQueue.retryOne('dead-1')
 
-    expect(RequestQueue.deadLetterQueue.value).toHaveLength(0)
-    expect(RequestQueue.queue.value[0].id).toBe('dead-1')
-    expect(RequestQueue.queue.value[0].label).toBe('Dead')
+    expect(RequestQueue.deadLetterQueue).toHaveLength(0)
+    expect(RequestQueue.queue[0].id).toBe('dead-1')
+    expect(RequestQueue.queue[0].label).toBe('Dead')
   })
 
   it('flushAll() sends items in FIFO order and removes them on success', async () => {
@@ -196,7 +196,7 @@ describe('RequestQueue', () => {
 
     await RequestQueue.flushAll()
 
-    expect(RequestQueue.queue.value).toHaveLength(0)
+    expect(RequestQueue.queue).toHaveLength(0)
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock.mock.calls[0][0]).toBe('/api/first')
     expect(fetchMock.mock.calls[1][0]).toBe('/api/second')
@@ -215,9 +215,9 @@ describe('RequestQueue', () => {
 
     await RequestQueue.flushAll()
 
-    expect(RequestQueue.queue.value).toHaveLength(1)    // second item still in queue
-    expect(RequestQueue.deadLetterQueue.value).toHaveLength(1)
-    expect(RequestQueue.deadLetterQueue.value[0].httpStatus).toBe(400)
+    expect(RequestQueue.queue).toHaveLength(1)    // second item still in queue
+    expect(RequestQueue.deadLetterQueue).toHaveLength(1)
+    expect(RequestQueue.deadLetterQueue[0].httpStatus).toBe(400)
     expect(deadLetterCb).toHaveBeenCalledTimes(1)
     vi.unstubAllGlobals()
   })
@@ -229,8 +229,8 @@ describe('RequestQueue', () => {
     await RequestQueue.enqueue(makeItem())
     await RequestQueue.flushAll()
 
-    expect(RequestQueue.deadLetterQueue.value).toHaveLength(1)
-    expect(RequestQueue.deadLetterQueue.value[0].lastError).toContain('Internal Server Error')
+    expect(RequestQueue.deadLetterQueue).toHaveLength(1)
+    expect(RequestQueue.deadLetterQueue[0].lastError).toContain('Internal Server Error')
     vi.unstubAllGlobals()
   })
 
@@ -244,9 +244,9 @@ describe('RequestQueue', () => {
     await RequestQueue.enqueue(makeItem())
     await RequestQueue.flushAll()
 
-    expect(RequestQueue.queue.value).toHaveLength(1)       // stays in queue
-    expect(RequestQueue.deadLetterQueue.value).toHaveLength(0)
-    expect(RequestQueue.queue.value[0].flushAttempts).toBe(1)
+    expect(RequestQueue.queue).toHaveLength(1)       // stays in queue
+    expect(RequestQueue.deadLetterQueue).toHaveLength(0)
+    expect(RequestQueue.queue[0].flushAttempts).toBe(1)
     expect(networkErrorCb).toHaveBeenCalledTimes(1)
     vi.unstubAllGlobals()
   })
@@ -300,8 +300,8 @@ describe('RequestQueue', () => {
     // First succeeded → refresh should fire
     expect(provider.refresh).toHaveBeenCalledWith(true)
     // Second failed with 5xx → moved to dead-letter queue
-    expect(RequestQueue.queue.value).toHaveLength(0)
-    expect(RequestQueue.deadLetterQueue.value).toHaveLength(1)
+    expect(RequestQueue.queue).toHaveLength(0)
+    expect(RequestQueue.deadLetterQueue).toHaveLength(1)
     vi.unstubAllGlobals()
     RequestProviderRegistry.clear()
   })
@@ -314,8 +314,8 @@ describe('RequestQueue', () => {
 
     await RequestQueue.flushAll({ tag: 'invoices' })
 
-    expect(RequestQueue.queue.value).toHaveLength(1)
-    expect(RequestQueue.queue.value[0].tags).toContain('products')
+    expect(RequestQueue.queue).toHaveLength(1)
+    expect(RequestQueue.queue[0].tags).toContain('products')
     vi.unstubAllGlobals()
   })
 
@@ -331,8 +331,8 @@ describe('RequestQueue', () => {
     await RequestQueue.flushOne(id2)
 
     // Only the second item was sent
-    expect(RequestQueue.queue.value).toHaveLength(1)
-    expect(RequestQueue.queue.value[0].url).toBe('/api/first')
+    expect(RequestQueue.queue).toHaveLength(1)
+    expect(RequestQueue.queue[0].url).toBe('/api/first')
     expect(provider.refresh).toHaveBeenCalledWith(true)
     vi.unstubAllGlobals()
     RequestProviderRegistry.clear()
@@ -366,9 +366,9 @@ describe('RequestProvider & RequestQueue E2E Integration', () => {
     // Queued operation returns item ID string
     expect(typeof result).toBe('string')
     expect(result).toBeTruthy()
-    expect(RequestQueue.queue.value).toHaveLength(1)
-    expect(RequestQueue.queue.value[0].label).toBe('Create Invoice #99')
-    expect(RequestQueue.queue.value[0].tags).toEqual(['invoices'])
+    expect(RequestQueue.queue).toHaveLength(1)
+    expect(RequestQueue.queue[0].label).toBe('Create Invoice #99')
+    expect(RequestQueue.queue[0].tags).toEqual(['invoices'])
   })
 
   it('executes direct non-GET mutations immediately and notifies registry when queue is false', async () => {
@@ -389,7 +389,7 @@ describe('RequestProvider & RequestQueue E2E Integration', () => {
     })
 
     expect(result).toEqual({ id: 100 })
-    expect(RequestQueue.queue.value).toHaveLength(0) // Not enqueued
+    expect(RequestQueue.queue).toHaveLength(0) // Not enqueued
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(subscriber.refresh).toHaveBeenCalledWith(true) // Auto-refreshed subscriber!
   })
@@ -420,9 +420,9 @@ describe('RequestProvider & RequestQueue E2E Integration', () => {
     // 3. Flush fails → moves operation to dead-letter queue
     await RequestQueue.flushAll()
 
-    expect(RequestQueue.queue.value).toHaveLength(0)
-    expect(RequestQueue.deadLetterQueue.value).toHaveLength(1)
-    const deadItemId = RequestQueue.deadLetterQueue.value[0].id
+    expect(RequestQueue.queue).toHaveLength(0)
+    expect(RequestQueue.deadLetterQueue).toHaveLength(1)
+    const deadItemId = RequestQueue.deadLetterQueue[0].id
     expect(subscriber.refresh).not.toHaveBeenCalled()
 
     // 4. Server issue resolved → mock successful $fetch
@@ -430,14 +430,14 @@ describe('RequestProvider & RequestQueue E2E Integration', () => {
 
     // 5. Retry item from dead-letter back to pending queue
     await RequestQueue.retryOne(deadItemId)
-    expect(RequestQueue.deadLetterQueue.value).toHaveLength(0)
-    expect(RequestQueue.queue.value).toHaveLength(1)
+    expect(RequestQueue.deadLetterQueue).toHaveLength(0)
+    expect(RequestQueue.queue).toHaveLength(1)
 
     // 6. Flush pending queue again
     await RequestQueue.flushAll()
 
     // 7. Operation succeeds, queue empties, and subscriber refreshes!
-    expect(RequestQueue.queue.value).toHaveLength(0)
+    expect(RequestQueue.queue).toHaveLength(0)
     expect(subscriber.refresh).toHaveBeenCalledWith(true)
   })
 })

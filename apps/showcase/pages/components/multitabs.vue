@@ -56,7 +56,7 @@ KTabs
 							td -
 							td Provides the active groupings of tabs. Each group represents a vertical pane.
 			
-			KPanel(style="margin-top: 15px")
+			KPanel.methods-panel
 				template(#header) Component Methods
 				p.api-description You can use template refs to interact with the MultiTabs programmatically.
 				table.api-table
@@ -125,6 +125,7 @@ const closeLastSplit = () => {
 </script>
 
 <style lang="scss" scoped>
-
-
+.methods-panel {
+	margin-top: 15px;
+}
 </style>

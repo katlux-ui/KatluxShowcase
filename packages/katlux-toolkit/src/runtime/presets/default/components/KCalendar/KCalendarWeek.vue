@@ -35,7 +35,7 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import type { IMarkedDay } from '../../../../components/KCalendar/types'
+import type { IMarkedDay } from '#toolkit/components/KCalendar/types'
 
 const timeContainerRef = ref<HTMLElement | null>(null)
 

@@ -10,12 +10,12 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
 
 | Package | Version | Description | Install Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.110` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.99` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.92` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.23` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.92` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.92` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.111` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.100` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.93` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.24` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.93` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.93` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
 ## Quick Start
 
@@ -71,6 +71,14 @@ Re-run the command at any time to pull the latest version of the guide from the 
 For in-depth monorepo setup, contributing, and local development guides, visit the official Developer's Guide:
 - **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase) *(We will open source it soon)*
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
+
+### Local Development & Fresh Clone Setup
+When cloning this repository fresh, initialize package stubs and Nuxt type definitions before running the full test suite:
+```bash
+npm install
+npm run dev:packages   # Prepares stubbed package builds and .nuxt types
+npm test               # Runs complete unit and page test suites
+```
 
 ## License & Trademark Policy
 

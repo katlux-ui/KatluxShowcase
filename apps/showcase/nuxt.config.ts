@@ -21,6 +21,11 @@ export default defineNuxtConfig({
 		host: '0.0.0.0'
 	},
 	devtools: { enabled: true },
+	routeRules: {
+		...(process.env.NODE_ENV === 'production' ? {
+			'/api/debug/**': { status: 404 }
+		} : {})
+	},
 	modules: [
 		'@katlux/toolkit',
 		'@katlux/preset-modern',
@@ -46,7 +51,6 @@ export default defineNuxtConfig({
 	},
 	// Top-level alias is respected by both Vite (client) and Nitro (server)
 	alias: process.env.NODE_ENV === 'production' ? {} : {
-		'@katlux/providers/nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.ts', import.meta.url)),
 		'@katlux/providers': fileURLToPath(new URL('../../packages/katlux-providers/src/index.ts', import.meta.url)),
 		'@katlux/preset-dark': fileURLToPath(new URL('../../packages/katlux-preset-dark/src/module.ts', import.meta.url)),
 		'@katlux/toolkit/utils/PresetResolver': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils/PresetResolver.ts', import.meta.url)),
@@ -69,12 +73,6 @@ export default defineNuxtConfig({
 				dir: fileURLToPath(new URL('../../.agents/skills', import.meta.url)),
 			},
 		],
-		// Alias nuxtAppCompat to its server stub in the Nitro (server) bundle.
-		// This prevents the '#app' static import in nuxtAppCompat.ts from
-		// reaching the server build. The client Vite build uses the real file.
-		alias: {
-			'@katlux/providers/nuxtAppCompat': fileURLToPath(new URL('../../packages/katlux-providers/services/nuxtAppCompat.server', import.meta.url)),
-		},
 		watchOptions: {
 			ignored: [
 				'**/node_modules/**',
@@ -85,8 +83,8 @@ export default defineNuxtConfig({
 				'**/tmp/**',
 				'**/.firebase/**'
 			],
-			usePolling: true,
-			interval: 1000
+			usePolling: Boolean(process.env.CHOKIDAR_USEPOLLING === 'true' || process.env.USE_POLLING === 'true'),
+			...(process.env.CHOKIDAR_USEPOLLING === 'true' || process.env.USE_POLLING === 'true' ? { interval: 1000 } : {})
 		}
 	},
 	runtimeConfig: {
@@ -108,8 +106,8 @@ export default defineNuxtConfig({
 				'**/tmp/**',
 				'**/.firebase/**'
 			],
-			usePolling: true,
-			interval: 1000
+			usePolling: Boolean(process.env.CHOKIDAR_USEPOLLING === 'true' || process.env.USE_POLLING === 'true'),
+			...(process.env.CHOKIDAR_USEPOLLING === 'true' || process.env.USE_POLLING === 'true' ? { interval: 1000 } : {})
 		}
 	}
 })

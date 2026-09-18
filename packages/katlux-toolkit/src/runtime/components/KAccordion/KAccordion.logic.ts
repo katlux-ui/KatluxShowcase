@@ -1,18 +1,48 @@
-import { ref, provide } from 'vue'
+import { ref, provide, watch, type PropType } from 'vue'
 
 export interface KAccordionProps {
 	multiOpen?: boolean
+	modelValue?: string | string[] | number | number[]
 }
 
 export const KAccordionDefaultProps = {
 	multiOpen: {
 		type: Boolean,
+		default: false,
+	},
+	modelValue: {
+		type: [String, Number, Array] as PropType<string | string[] | number | number[]>,
+		default: undefined,
 	},
 }
 
-export function useKAccordionLogic(props: KAccordionProps) {
-	const openIds = ref<string[]>([])
+export interface KAccordionEmits {
+	(e: 'update:modelValue', value: any): void
+	(e: 'change', value: any): void
+}
+
+export function useKAccordionLogic(props: KAccordionProps = {}, emit?: KAccordionEmits) {
+	function parseModelValue(val: any): string[] {
+		if (val === undefined || val === null) return []
+		if (Array.isArray(val)) return val.map(String)
+		return [String(val)]
+	}
+
+	const openIds = ref<string[]>(parseModelValue(props.modelValue))
 	const items = ref<Map<string, any>>(new Map())
+
+	watch(
+		() => props.modelValue,
+		(newVal) => {
+			if (newVal !== undefined) {
+				const parsed = parseModelValue(newVal)
+				if (JSON.stringify(parsed) !== JSON.stringify(openIds.value)) {
+					openIds.value = parsed
+				}
+			}
+		},
+		{ deep: true }
+	)
 
 	function registerItem(id: string, item: any) {
 		items.value.set(id, item)
@@ -28,12 +58,18 @@ export function useKAccordionLogic(props: KAccordionProps) {
 			} else {
 				openIds.value.push(id)
 			}
+			const emitted = Array.isArray(props.modelValue) ? [...openIds.value] : openIds.value
+			emit?.('update:modelValue', emitted)
+			emit?.('change', emitted)
 		} else {
 			if (openIds.value[0] === id) {
 				openIds.value = []
 			} else {
 				openIds.value = [id]
 			}
+			const emitted = Array.isArray(props.modelValue) ? [...openIds.value] : (openIds.value[0] ?? null)
+			emit?.('update:modelValue', emitted)
+			emit?.('change', emitted)
 		}
 	}
 

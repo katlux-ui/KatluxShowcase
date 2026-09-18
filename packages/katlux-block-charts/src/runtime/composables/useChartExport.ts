@@ -37,8 +37,14 @@ export function useChartExport(): IChartExportContext {
 				imageEl.setAttribute('href', dataUrl)
 				imageEl.setAttribute('x', '0')
 				imageEl.setAttribute('y', '0')
-				const w = canvas.style.width ? parseFloat(canvas.style.width) : (canvas.width || svgEl.clientWidth || 400)
-				const h = canvas.style.height ? parseFloat(canvas.style.height) : (canvas.height || svgEl.clientHeight || 400)
+				const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1
+				const svgBox = svgEl.viewBox?.baseVal
+				const w = (svgBox && svgBox.width > 0)
+					? svgBox.width
+					: (canvas.style.width ? parseFloat(canvas.style.width) : (svgEl.clientWidth || canvas.width / dpr || 400))
+				const h = (svgBox && svgBox.height > 0)
+					? svgBox.height
+					: (canvas.style.height ? parseFloat(canvas.style.height) : (svgEl.clientHeight || canvas.height / dpr || 400))
 				imageEl.setAttribute('width', String(w))
 				imageEl.setAttribute('height', String(h))
 				clone.insertBefore(imageEl, clone.firstChild)
@@ -49,7 +55,11 @@ export function useChartExport(): IChartExportContext {
 			const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' })
 			const url = URL.createObjectURL(blob)
 			download(url, filename)
-			URL.revokeObjectURL(url)
+			setTimeout(() => {
+				try {
+					URL.revokeObjectURL(url)
+				} catch {}
+			}, 1000)
 		} catch (e) {
 			console.error('[KChart] SVG export failed:', e)
 		}

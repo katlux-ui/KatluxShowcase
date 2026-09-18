@@ -14,7 +14,7 @@ KTabs
 						h3 Label Slot
 						KCheckbox(v-model="checkbox2Checked")
 							template(#label)
-								span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+								span.custom-colored-label Custom Colored Label
 					div
 						h3 Disabled State
 						KCheckbox(disabled label="Checkbox disabled")
@@ -39,7 +39,7 @@ KTabs
 						// Using Label Slot
 						KCheckbox(v-model="checkbox2Checked")
 						  template(#label)
-						    span(style="color: var(--primary-500); font-weight: bold;") Custom Colored Label
+						    span.custom-colored-label Custom Colored Label
 
 						// Disabled State
 						KCheckbox(disabled label="Checkbox disabled")
@@ -82,6 +82,24 @@ KTabs
 							td ''
 							td message to display below the checkbox.
 					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KCheckbox component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td any
+									td Emitted when checked state changes (for v-model).
+								tr
+									td change
+									td any
+									td Emitted on user toggle interaction.
+					KPanel
 						template(#header) Slots
 						p.api-description Use these slots to customize the KCheckbox content.
 						table.api-table
@@ -117,4 +135,9 @@ validationStatesProvider.setData([
 ])
 </script>
 
-<style lang="sass"></style>
+<style lang="scss" scoped>
+.custom-colored-label {
+	color: var(--primary-500);
+	font-weight: bold;
+}
+</style>

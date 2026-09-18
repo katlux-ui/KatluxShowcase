@@ -1,5 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { CSessionCache, CApplicationCache } from '@katlux/providers';
+import { CServerSessionCache, CApplicationCache } from '@katlux/providers';
 
 // Defines a handler for POST requests to /api/treeDataList
 export default defineEventHandler(async (event) => {
@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
 		globalStorage.treeData.push(newItem);
 
 		// 3. Clear server cache for this resource group
-		const cacheProvider = CSessionCache.getInstance()
+		const cacheProvider = CServerSessionCache.getInstance()
 		await cacheProvider.removeByPrefix('/api/treeDataList', event)
 
 		const appCache = CApplicationCache.getInstance()

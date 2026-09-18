@@ -37,7 +37,9 @@ export class KatluxIndexedDB {
 				return reject(new Error('IndexedDB is not available in this environment'))
 			}
 
-			const req = indexedDB.open(KatluxIndexedDB.DB_NAME, KatluxIndexedDB.currentVersion)
+			// Open without version parameter so it opens at whatever version already exists on disk,
+			// preventing VersionError when earlier sessions dynamically upgraded the schema.
+			const req = indexedDB.open(KatluxIndexedDB.DB_NAME)
 
 			req.onupgradeneeded = (event) => {
 				const db = (event.target as IDBOpenDBRequest).result
@@ -54,17 +56,30 @@ export class KatluxIndexedDB {
 				}
 			}
 
-			req.onsuccess = () => {
-				KatluxIndexedDB.db = req.result
-				if (req.result.version) {
-					KatluxIndexedDB.currentVersion = req.result.version
+			req.onsuccess = async () => {
+				const db = req.result
+				KatluxIndexedDB.db = db
+				if (db.version) {
+					KatluxIndexedDB.currentVersion = db.version
 				}
 
-				req.result.onversionchange = () => {
-					req.result.close()
+				db.onversionchange = () => {
+					db.close()
 					KatluxIndexedDB.db = null
 					KatluxIndexedDB.openPromise = null
 					console.warn('[KatluxIndexedDB] Database closed due to version change. Will reopen on next access.')
+				}
+
+				// Check if any standard stores are missing; if so, trigger a dynamic upgrade
+				const missingStandards = ['cache', 'queue', 'dead_letter'].some(s => !db.objectStoreNames.contains(s))
+				if (missingStandards) {
+					try {
+						const upgraded = await KatluxIndexedDB.upgradeToVersion((db.version || 1) + 1)
+						resolve(upgraded)
+						return
+					} catch (e) {
+						// fallback to current db
+					}
 				}
 
 				resolve(KatluxIndexedDB.db)
@@ -83,6 +98,43 @@ export class KatluxIndexedDB {
 		return this.openPromise
 	}
 
+	private static async upgradeToVersion(newVersion: number): Promise<IDBDatabase> {
+		KatluxIndexedDB.currentVersion = newVersion
+		if (KatluxIndexedDB.db) {
+			KatluxIndexedDB.db.close()
+			KatluxIndexedDB.db = null
+		}
+		KatluxIndexedDB.openPromise = null
+
+		return new Promise<IDBDatabase>((resolve, reject) => {
+			const req = indexedDB.open(KatluxIndexedDB.DB_NAME, newVersion)
+
+			req.onupgradeneeded = (event) => {
+				const upgradedDb = (event.target as IDBOpenDBRequest).result
+				if (!upgradedDb.objectStoreNames.contains('cache')) upgradedDb.createObjectStore('cache')
+				if (!upgradedDb.objectStoreNames.contains('queue')) upgradedDb.createObjectStore('queue')
+				if (!upgradedDb.objectStoreNames.contains('dead_letter')) upgradedDb.createObjectStore('dead_letter')
+
+				for (const s of KatluxIndexedDB.customStores) {
+					if (!upgradedDb.objectStoreNames.contains(s)) {
+						upgradedDb.createObjectStore(s)
+					}
+				}
+			}
+
+			req.onsuccess = () => {
+				KatluxIndexedDB.db = req.result
+				KatluxIndexedDB.currentVersion = req.result.version
+				resolve(req.result)
+			}
+
+			req.onerror = () => {
+				KatluxIndexedDB.openPromise = null
+				reject(req.error)
+			}
+		})
+	}
+
 	/**
 	 * Dynamically ensures that an object store exists in the database.
 	 * If not present, performs a database version bump and creates the store.
@@ -93,41 +145,7 @@ export class KatluxIndexedDB {
 
 		if (!db.objectStoreNames.contains(storeName)) {
 			const newVersion = (db.version || KatluxIndexedDB.currentVersion) + 1
-			KatluxIndexedDB.currentVersion = newVersion
-
-			if (KatluxIndexedDB.db) {
-				KatluxIndexedDB.db.close()
-				KatluxIndexedDB.db = null
-			}
-			KatluxIndexedDB.openPromise = null
-
-			db = await new Promise<IDBDatabase>((resolve, reject) => {
-				const req = indexedDB.open(KatluxIndexedDB.DB_NAME, newVersion)
-
-				req.onupgradeneeded = (event) => {
-					const upgradedDb = (event.target as IDBOpenDBRequest).result
-					if (!upgradedDb.objectStoreNames.contains('cache')) upgradedDb.createObjectStore('cache')
-					if (!upgradedDb.objectStoreNames.contains('queue')) upgradedDb.createObjectStore('queue')
-					if (!upgradedDb.objectStoreNames.contains('dead_letter')) upgradedDb.createObjectStore('dead_letter')
-
-					for (const s of KatluxIndexedDB.customStores) {
-						if (!upgradedDb.objectStoreNames.contains(s)) {
-							upgradedDb.createObjectStore(s)
-						}
-					}
-				}
-
-				req.onsuccess = () => {
-					KatluxIndexedDB.db = req.result
-					KatluxIndexedDB.currentVersion = req.result.version
-					resolve(req.result)
-				}
-
-				req.onerror = () => {
-					KatluxIndexedDB.openPromise = null
-					reject(req.error)
-				}
-			})
+			db = await KatluxIndexedDB.upgradeToVersion(newVersion)
 		}
 
 		return db

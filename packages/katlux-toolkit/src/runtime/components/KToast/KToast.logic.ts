@@ -1,4 +1,4 @@
-import { watch, type PropType } from 'vue'
+import { watch, onScopeDispose, type PropType } from 'vue'
 
 export type KToastType = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'error' | 'default'
 
@@ -36,10 +36,18 @@ export const KToastDefaultProps = {
 export function useKToastLogic(props: KToastProps, emit: any) {
 	let timeoutId: any = null
 
+	const stopTimeout = () => {
+		if (timeoutId) {
+			clearTimeout(timeoutId)
+			timeoutId = null
+		}
+	}
+
 	const startTimeout = () => {
-		if (timeoutId) clearTimeout(timeoutId)
+		stopTimeout()
 		if (props.timeout && props.timeout > 0 && props.modelValue) {
 			timeoutId = setTimeout(() => {
+				timeoutId = null
 				emit('update:modelValue', false)
 			}, props.timeout)
 		}
@@ -48,8 +56,8 @@ export function useKToastLogic(props: KToastProps, emit: any) {
 	watch(() => props.modelValue, (val) => {
 		if (val) {
 			startTimeout()
-		} else if (timeoutId) {
-			clearTimeout(timeoutId)
+		} else {
+			stopTimeout()
 		}
 	}, { immediate: true })
 
@@ -57,7 +65,16 @@ export function useKToastLogic(props: KToastProps, emit: any) {
 		if (props.modelValue) startTimeout()
 	})
 
+	try {
+		onScopeDispose(() => {
+			stopTimeout()
+		})
+	} catch {
+		// Outside effect scope (e.g. tests)
+	}
+
 	return {
-		startTimeout
+		startTimeout,
+		stopTimeout
 	}
 }

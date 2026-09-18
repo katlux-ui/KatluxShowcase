@@ -7,6 +7,7 @@ export interface KSliderProps {
 	step?: number
 	disabled?: boolean
 	value?: number
+	modelValue?: number
 }
 
 /**
@@ -23,7 +24,7 @@ export function useKSliderLogic(props: KSliderProps, valueModel: any) {
 
 	// Computed property for current value
 	const currentValue = computed(() => {
-		const val = valueModel.value ?? props.value ?? rangeMin.value
+		const val = valueModel?.value ?? props.modelValue ?? props.value ?? rangeMin.value
 		return Math.max(rangeMin.value, Math.min(val, rangeMax.value))
 	})
 
@@ -68,6 +69,10 @@ export const KSliderDefaultProps = {
 		default: false,
 	},
 	value: {
+		type: Number,
+		default: undefined,
+	},
+	modelValue: {
 		type: Number,
 		default: undefined,
 	},

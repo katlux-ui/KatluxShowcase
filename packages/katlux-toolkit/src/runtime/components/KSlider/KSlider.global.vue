@@ -5,7 +5,10 @@ import { computed } from 'vue'
 import KSliderDefault from '../../presets/default/components/KSlider/KSlider.vue'
 
 const props = defineProps(KSliderDefaultProps)
-const valueModel = defineModel('value')
+const modelValue = defineModel<number>()
+const valueModel = defineModel<number>('value')
+
+const activeModel = computed(() => modelValue.value ?? valueModel.value)
 
 // Use the logic composable
 const { 
@@ -15,7 +18,7 @@ const {
 	isDisabled, 
 	currentValue, 
 	valuePercent 
-} = useKSliderLogic(props as KSliderProps, valueModel)
+} = useKSliderLogic(props as KSliderProps, activeModel)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KSlider', KSliderDefault)
@@ -30,10 +33,15 @@ const templateProps = computed(() => ({
 	currentValue: currentValue.value,
 	valuePercent: valuePercent.value,
 }))
+
+const handleUpdateValue = (val: number) => {
+	modelValue.value = val
+	valueModel.value = val
+}
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps" @update:value="valueModel = $event")
+component(:is="presetComponent" v-bind="templateProps" @update:value="handleUpdateValue")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

@@ -126,10 +126,9 @@ npx vitest packages/katlux-toolkit/src/runtime/components/KButton/KButton.logic.
    - In headless unit tests (Vitest + happy-dom), `import.meta.glob` returns empty because no Vite dev server is running.
    - Therefore, `KIcon.logic.spec.ts` focuses on verifying pure utility logic (`formatSize`, width/height calculations, and defaults). Full SVG visual rendering is verified via Playwright E2E browser tests.
 
-2. **`nuxtAppCompat` Server Stub in Vitest**:
-   - In unit tests, `@katlux/providers/nuxtAppCompat` is aliased to `nuxtAppCompat.server.ts`.
-   - This stub avoids requiring a live Nuxt/Nitro server during fast unit test execution.
-   - Provider business logic, caching strategies (Memory, LocalStorage, IndexedDB), filtering, and sorting are tested against this stub. Full SSR hydration transfers (`getNuxtData` / `useAsyncData`) are tested in integrated Nuxt runtime / E2E suites.
+2. **Universal SSR Hydration Bridge in Vitest**:
+   - `@katlux/providers` is completely framework-agnostic and provides `DefaultHydrationAdapter` and universal context (`{ event, payload }`).
+   - Provider business logic, caching strategies (Memory, LocalStorage, IndexedDB, Session), filtering, and sorting run standalone without framework globals. Full SSR hydration bridging is provided by `@katlux/toolkit` via `NuxtHydrationAdapter`.
 
 3. **Playwright E2E Testing**:
    - Playwright is configured in `playwright.config.ts` for browser-level validation (`npm run test:e2e`).
@@ -200,7 +199,9 @@ docs(reference): update KCompositeInput props table
 
 Packages are published to npm using the automation scripts:
 
-- `publish-alpha.mjs`: Publishes alpha releases
-- `publish-beta.mjs`: Publishes beta releases
+- `publish-alpha.mjs`: Publishes alpha releases (`npm run publish-alpha`)
+- `publish-beta.mjs`: Publishes beta releases (`npm run publish-beta`)
+- `publish-latest.mjs`: Publishes stable releases tagged as latest (`npm run publish-latest`)
+- `promote-latest.mjs`: Promotes current package versions to the npm `latest` dist-tag (`npm run promote-latest`)
 
 For local testing of publishing workflows, copy `.npmrc.example` to `.npmrc` and insert your personal access token. **Never commit `.npmrc` to git** (it is ignored by `.gitignore`).

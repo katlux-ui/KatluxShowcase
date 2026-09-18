@@ -19,6 +19,7 @@ describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () =>
 
 			const wrapper = mount(KPagination, {
 				props: {
+					currentPage: 2,
 					dp: { currentPage: ref(2) },
 					totalPages: 5,
 					getPageHref: (page: number) => `/page/${page}`,
