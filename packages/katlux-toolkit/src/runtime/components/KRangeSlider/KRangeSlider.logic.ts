@@ -8,6 +8,7 @@ export interface KRangeSliderProps {
 	disabled?: boolean
 	minValue?: number
 	maxValue?: number
+	modelValue?: [number, number] | number[]
 }
 
 /**
@@ -24,19 +25,21 @@ export function useKRangeSliderLogic(props: KRangeSliderProps, minModel: any, ma
 
 	// Computed properties for current values
 	const currentMinValue = computed(() => {
-		const val = minModel.value ?? props.minValue ?? rangeMin.value
+		const val = minModel?.value ?? props.modelValue?.[0] ?? props.minValue ?? rangeMin.value
+		const effectiveMax = maxModel?.value ?? props.modelValue?.[1] ?? props.maxValue
 		// Ensure min doesn't exceed max
-		if (maxModel.value !== undefined && val > maxModel.value) {
-			return maxModel.value
+		if (effectiveMax !== undefined && val > effectiveMax) {
+			return effectiveMax
 		}
 		return Math.max(rangeMin.value, Math.min(val, rangeMax.value))
 	})
 
 	const currentMaxValue = computed(() => {
-		const val = maxModel.value ?? props.maxValue ?? rangeMax.value
+		const val = maxModel?.value ?? props.modelValue?.[1] ?? props.maxValue ?? rangeMax.value
+		const effectiveMin = minModel?.value ?? props.modelValue?.[0] ?? props.minValue
 		// Ensure max doesn't go below min
-		if (minModel.value !== undefined && val < minModel.value) {
-			return minModel.value
+		if (effectiveMin !== undefined && val < effectiveMin) {
+			return effectiveMin
 		}
 		return Math.max(rangeMin.value, Math.min(val, rangeMax.value))
 	})
@@ -94,6 +97,10 @@ export const KRangeSliderDefaultProps = {
 	},
 	maxValue: {
 		type: Number,
+		default: undefined,
+	},
+	modelValue: {
+		type: Array as PropType<[number, number] | number[]>,
 		default: undefined,
 	},
 }

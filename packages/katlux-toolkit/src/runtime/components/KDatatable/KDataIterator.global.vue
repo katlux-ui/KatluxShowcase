@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useKDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps } from './KDataIterator.logic'
+import { useKDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps, type KDataIteratorEmits } from './KDataIterator.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
@@ -14,7 +14,11 @@ interface Props {
 	loading?: boolean
 	search?: string
 	itemsPerPage?: number
+	pageSize?: number
 	page?: number
+	currentPage?: number
+	selectedRows?: any[]
+	selectAll?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -23,10 +27,26 @@ const props = withDefaults(defineProps<Props>(), {
 	loading: false,
 	search: '',
 	itemsPerPage: 10,
-	page: 1
+	pageSize: undefined,
+	page: 1,
+	currentPage: undefined,
+	selectedRows: undefined,
+	selectAll: undefined
 })
 
-const { selectedRows, selectAll } = useKDataIteratorLogic(props as KDataIteratorProps)
+const emit = defineEmits<{
+	(e: 'update:page', value: number): void
+	(e: 'update:currentPage', value: number): void
+	(e: 'update:itemsPerPage', value: number): void
+	(e: 'update:pageSize', value: number): void
+	(e: 'update:search', value: string): void
+	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectAll', value: boolean): void
+	(e: 'page-change', value: number): void
+	(e: 'search-change', value: string): void
+}>()
+
+const { selectedRows, selectAll, currentPage, pageSize, setCurrentPage, setPageSize } = useKDataIteratorLogic(props as KDataIteratorProps, emit)
 
 const slots = useSlots()
 const mergedSlots = computed(() => ({
@@ -44,13 +64,34 @@ const templateProps = computed(() => ({
 	selectAll: selectAll.value,
 	loading: props.loading,
 	search: props.search,
-	itemsPerPage: props.itemsPerPage,
-	page: props.page,
+	itemsPerPage: pageSize.value,
+	page: currentPage.value,
 	slots: mergedSlots.value
 }))
 
-const updateSelectedRows = (val: any[]) => { selectedRows.value = val }
-const updateSelectAll = (val: boolean) => { selectAll.value = val }
+const updateSelectedRows = (val: any[]) => {
+	selectedRows.value = val
+	emit('update:selectedRows', val)
+}
+const updateSelectAll = (val: boolean) => {
+	selectAll.value = val
+	emit('update:selectAll', val)
+}
+const updatePage = (val: number) => {
+	setCurrentPage(val)
+	emit('update:page', val)
+	emit('update:currentPage', val)
+	emit('page-change', val)
+}
+const updateItemsPerPage = (val: number) => {
+	setPageSize(val)
+	emit('update:itemsPerPage', val)
+	emit('update:pageSize', val)
+}
+const updateSearch = (val: string) => {
+	emit('update:search', val)
+	emit('search-change', val)
+}
 </script>
 
 <template lang="pug">
@@ -59,6 +100,9 @@ component(
 	v-bind="templateProps"
 	@update:selectedRows="updateSelectedRows"
 	@update:selectAll="updateSelectAll"
+	@update:page="updatePage"
+	@update:itemsPerPage="updateItemsPerPage"
+	@update:search="updateSearch"
 )
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")

@@ -13,7 +13,7 @@
 		:validationText="validationText"
 	)
 	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef" :teleportTo="teleportTo" :align="align")
-		KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="calendarDefinedDays" :markedDays="calendarMarkedDays")
+		KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="definedDays" :markedDays="markedDays")
 </template>
 
 <script lang="ts" setup>
@@ -22,7 +22,7 @@ const activatorRef = ref<HTMLElement | null>(null)
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '../../../../components/KCalendar/types'
+} from '#toolkit/components/KCalendar/types'
 
 const props = defineProps<{
 	label?: string
@@ -32,8 +32,8 @@ const props = defineProps<{
 	calendarDay: Date | string
 	format: string
 	showClear: boolean
-	calendarDefinedDays: IDefinedDay[]
-	calendarMarkedDays: IMarkedDay[]
+	definedDays?: IDefinedDay[]
+	markedDays?: IMarkedDay[]
 	textboxClicked: () => void
 	onClear?: () => void
 	dateSelected: (date: Date) => void

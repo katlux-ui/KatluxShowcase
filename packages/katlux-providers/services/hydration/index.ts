@@ -5,21 +5,15 @@
 
 import type { ISSRHydrationAdapter } from './types'
 import { DefaultHydrationAdapter } from './defaultAdapter'
-import { NuxtHydrationAdapter } from './nuxtAdapter'
 
 export * from './types'
 export { DefaultHydrationAdapter } from './defaultAdapter'
-export { NuxtHydrationAdapter } from './nuxtAdapter'
 
 let currentAdapter: ISSRHydrationAdapter | null = null
 
 export function getHydrationAdapter(): ISSRHydrationAdapter {
 	if (!currentAdapter) {
-		if (typeof (globalThis as any).useNuxtApp === 'function') {
-			currentAdapter = new NuxtHydrationAdapter()
-		} else {
-			currentAdapter = new DefaultHydrationAdapter()
-		}
+		currentAdapter = new DefaultHydrationAdapter()
 	}
 	return currentAdapter
 }
@@ -64,12 +58,8 @@ export function getSSRPayload(context?: any): Record<string, any> | null {
  * Safe platform app accessor.
  */
 export function getPlatformApp(): any {
-	if (typeof (globalThis as any).useNuxtApp === 'function') {
-		try {
-			return (globalThis as any).useNuxtApp()
-		} catch {
-			return null
-		}
+	if (typeof (globalThis as any).__KATLUX_APP__ !== 'undefined') {
+		return (globalThis as any).__KATLUX_APP__
 	}
 	return null
 }
@@ -78,11 +68,6 @@ export function getPlatformApp(): any {
  * Safe route accessor with browser URLSearchParams fallback for React/Vanilla.
  */
 export function getAppRoute(): { query: Record<string, any>; path?: string } | null {
-	if (typeof (globalThis as any).useRoute === 'function') {
-		try {
-			return (globalThis as any).useRoute()
-		} catch {}
-	}
 	if (typeof window !== 'undefined') {
 		const searchParams = new URLSearchParams(window.location.search)
 		const query: Record<string, any> = {}
@@ -98,11 +83,6 @@ export function getAppRoute(): { query: Record<string, any>; path?: string } | n
  * Safe router accessor with window.history fallback for React/Vanilla.
  */
 export function getAppRouter(): any {
-	if (typeof (globalThis as any).useRouter === 'function') {
-		try {
-			return (globalThis as any).useRouter()
-		} catch {}
-	}
 	if (typeof window !== 'undefined') {
 		return {
 			replace: (options: { query: Record<string, any> }) => {
@@ -127,12 +107,6 @@ export function getAppRouter(): any {
  * Register a callback when platform hydration is ready or DOMContentLoaded.
  */
 export function onPlatformReady(cb: () => void): void {
-	if (typeof (globalThis as any).onNuxtReady === 'function') {
-		try {
-			(globalThis as any).onNuxtReady(cb)
-			return
-		} catch {}
-	}
 	if (typeof window !== 'undefined') {
 		if (document.readyState === 'complete') {
 			setTimeout(cb, 0)

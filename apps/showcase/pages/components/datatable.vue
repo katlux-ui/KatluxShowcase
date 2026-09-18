@@ -6,6 +6,7 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Datatable with client side data provider and name&email filter")
 			template(#showcase)
+				p.description Demonstrates filtering, row actions, and bulk actions. Providing #[code :bulkActions] automatically renders multi-selection checkboxes on each row and a header select-all checkbox.
 				KGrid(direction="column")
 					KGrid(align="center")
 						KTextbox(v-model="name" placeholder="Name search..." showClear)
@@ -24,7 +25,7 @@ KTabs
 					pre.
 						const provider = new CAPIFlatClientDataProvider({
 						  pageSize: 10,
-						  cacheStrategy: ECacheStrategy.Session
+						  cacheStrategy: ECacheStrategy.ServerSession
 						})
 						provider.setAPIUrl('/api/exampleDataList')
 
@@ -138,7 +139,7 @@ KTabs
 							td 
 								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 							td []
-							td Array of bulk action definitions { label, action(selectedRows, selectAll) }
+							td Array of bulk action definitions { label, action(selectedRows, selectAll) }. When provided, multi-selection checkboxes on rows and the header select-all checkbox are automatically enabled.
 						tr
 							td emptyStateText
 							td string
@@ -149,6 +150,36 @@ KTabs
 							td string
 							td 'no result found for filter'
 							td Text to display when filtered dataset is empty
+						tr
+							td currentPage (v-model:currentPage)
+							td number
+							td undefined
+							td Current page number with two-way sync to provider
+						tr
+							td pageSize (v-model:pageSize)
+							td number
+							td undefined
+							td Page size number with two-way sync to provider
+						tr
+							td sortList (v-model:sortList)
+							td IDataSort[]
+							td undefined
+							td Active sorting definitions with two-way sync
+						tr
+							td filter (v-model:filter)
+							td IDataFilter | null
+							td undefined
+							td Active filter object with two-way sync
+						tr
+							td selectedRows (v-model:selectedRows)
+							td any[]
+							td undefined
+							td Array of currently selected row objects with two-way sync
+						tr
+							td selectAll (v-model:selectAll)
+							td boolean
+							td undefined
+							td Header select-all boolean state with two-way sync
 			KPanel
 				template(#header) Slots
 				p.api-description Customize the look and feel of headers and cells.
@@ -174,11 +205,32 @@ KTabs
 							th Description
 					tbody
 						tr
+							td @update:currentPage
+							td Triggered when active page changes (number)
+						tr
+							td @update:pageSize
+							td Triggered when page size changes (number)
+						tr
+							td @update:sortList
+							td Triggered when sort definitions change (IDataSort[])
+						tr
+							td @update:filter
+							td Triggered when filter definition changes (IDataFilter | null)
+						tr
 							td @update:selectedRows
 							td Triggered when the selection of rows changes (Array&lt;any&gt;)
 						tr
 							td @update:selectAll
 							td Triggered when the "Select All" state changes (boolean)
+						tr
+							td @page-change
+							td Triggered on page change (number)
+						tr
+							td @sort-change
+							td Triggered on sort update (IDataSort[])
+						tr
+							td @filter-change
+							td Triggered on filter update (IDataFilter | null)
 </template>
 
 <script lang="ts" setup>
@@ -266,7 +318,7 @@ KTabs
 	const clientSideDataProvider = new CAPIFlatClientDataProvider({
 		sortList: sortList,
 		SSR: true,
-		cacheStrategy: ECacheStrategy.Session,
+		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
 		urlPageParam: 'page2',
 	})
@@ -275,7 +327,7 @@ KTabs
 	const customSlotsDataProvider = new CAPIFlatClientDataProvider({
 		sortList: sortList,
 		SSR: true,
-		cacheStrategy: ECacheStrategy.Session,
+		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
 		urlPageParam: 'page3',
 	})
@@ -285,8 +337,8 @@ KTabs
 	const totalCount = ref(0)
 
 	const updateCounts = () => {
-		filteredCount.value = (clientSideDataProvider as any).filteredData?.value?.length ?? clientSideDataProvider.rowCount.value ?? 0
-		totalCount.value = (clientSideDataProvider as any).allData?.value?.length ?? clientSideDataProvider.rowCount.value ?? 0
+		filteredCount.value = (clientSideDataProvider as any).filteredData?.length ?? (clientSideDataProvider as any).filteredData?.value?.length ?? clientSideDataProvider.rowCount ?? 0
+		totalCount.value = (clientSideDataProvider as any).allData?.length ?? (clientSideDataProvider as any).allData?.value?.length ?? clientSideDataProvider.rowCount ?? 0
 	}
 
 	clientSideDataProvider.subscribe(updateCounts)

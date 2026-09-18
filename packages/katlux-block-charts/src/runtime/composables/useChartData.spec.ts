@@ -37,4 +37,49 @@ describe('useChartData', () => {
 		expect(items.value.length).toBe(150)
 		expect(pageSize.value).toBe(10)
 	})
+
+	it('returns empty array when an active filter matches 0 items instead of falling back to allData', () => {
+		const allItems = [{ id: 1, name: 'Apple' }, { id: 2, name: 'Banana' }]
+		const mockProvider: any = {
+			allData: ref(allItems),
+			filteredData: ref([]),
+			pageData: ref([]),
+			filter: { search: 'NonExistent' }
+		}
+
+		const items = extractProviderItems(mockProvider)
+		expect(items).toEqual([])
+		expect(items.length).toBe(0)
+	})
+
+	it('subscribes to provider changes in browser environment', () => {
+		const subscribeMock = vi.fn().mockReturnValue(() => {})
+		const mockProvider: any = {
+			allData: ref([{ id: 1 }]),
+			subscribe: subscribeMock
+		}
+
+		useChartData(mockProvider)
+		expect(subscribeMock).toHaveBeenCalledTimes(1)
+	})
+
+	it('skips subscription during SSR to prevent memory leaks across requests', () => {
+		const originalWindow = globalThis.window
+		try {
+			// Simulate SSR environment
+			delete (globalThis as any).window
+
+			const subscribeMock = vi.fn().mockReturnValue(() => {})
+			const mockProvider: any = {
+				allData: ref([{ id: 1 }]),
+				subscribe: subscribeMock
+			}
+
+			const { items } = useChartData(mockProvider)
+			expect(items.value).toEqual([{ id: 1 }])
+			expect(subscribeMock).not.toHaveBeenCalled()
+		} finally {
+			;(globalThis as any).window = originalWindow
+		}
+	})
 })

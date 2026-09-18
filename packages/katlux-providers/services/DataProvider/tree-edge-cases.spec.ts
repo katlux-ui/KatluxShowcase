@@ -20,20 +20,20 @@ describe('Tree Providers — Edge Cases & Lifecycle (Issues 9 & 10)', () => {
 			})
 
 			provider.setAPIUrl('https://api.example.com/tree')
-			provider.refreshOnMutation.value = false // Local deletion test
+			provider.refreshOnMutation = false // Local deletion test
 
 			await provider.delete([{ nodeCode: 'B1', name: 'Node B1' }])
 
 			// Must send { id: ['B1'] }, not { id: [undefined] }
 			expect(capturedBody).toEqual({ id: ['B1'] })
 			// Locally removed
-			expect(provider.allData.value.map(n => n.nodeCode)).toEqual(['A1', 'C1'])
+			expect(provider.allData.map(n => n.nodeCode)).toEqual(['A1', 'C1'])
 		})
 
 		it('CAPITreeServerDataProvider passes correct IDs to delete request with custom idKey', async () => {
 			const provider = new CAPITreeServerDataProvider({ idKey: 'uuid' })
 			provider.setAPIUrl('https://api.example.com/tree')
-			provider.refreshOnMutation.value = false
+			provider.refreshOnMutation = false
 
 			let capturedBody: any = null
 			vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, options?: any) => {
@@ -113,7 +113,7 @@ describe('Tree Providers — Edge Cases & Lifecycle (Issues 9 & 10)', () => {
 			// When expanded, all 3 nodes (including child 2) are visible
 			provider.expandAll()
 			expect(provider.visibleRows.length).toBe(3)
-			expect(provider.rowCount.value).toBe(3)
+			expect(provider.rowCount).toBe(3)
 		})
 
 		it('handles cyclic node relationships without stack overflow or vanishing data', () => {
@@ -133,23 +133,23 @@ describe('Tree Providers — Edge Cases & Lifecycle (Issues 9 & 10)', () => {
 			// When expanded, both nodes are visible without infinite loop
 			provider.expandAll()
 			expect(provider.visibleRows.length).toBe(2)
-			expect(provider.rowCount.value).toBe(2)
+			expect(provider.rowCount).toBe(2)
 		})
 		it('resets initialLoad to false after setData and loadPageData', async () => {
 			const provider = new CTreeClientDataProvider()
-			expect(provider.initialLoad.value).toBe(true)
+			expect(provider.initialLoad).toBe(true)
 
 			provider.setData([
 				{ id: 1, parentId: null, name: 'Root' },
 				{ id: 2, parentId: 1, name: 'Child' }
 			])
 
-			expect(provider.initialLoad.value).toBe(false)
-			expect(provider.loading.value).toBe(false)
+			expect(provider.initialLoad).toBe(false)
+			expect(provider.loading).toBe(false)
 
 			await provider.loadPageData()
-			expect(provider.initialLoad.value).toBe(false)
-			expect(provider.loading.value).toBe(false)
+			expect(provider.initialLoad).toBe(false)
+			expect(provider.loading).toBe(false)
 		})
 	})
 })

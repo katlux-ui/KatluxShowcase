@@ -169,21 +169,31 @@ KTabs
 
 <script lang="ts" setup>
 import { onMounted } from 'vue'
-import { RequestQueue, EQueueStorage } from '@katlux/providers'
+import { EQueueStorage } from '@katlux/providers'
+import { useRequestQueue } from '@katlux/toolkit/composables/useRequestQueue'
 
-const pendingQueue    = RequestQueue.queue
-const deadLetterQueue = RequestQueue.deadLetterQueue
-const isFlushing      = RequestQueue.isFlushing
+const {
+	queue: pendingQueue,
+	deadLetterQueue,
+	isFlushing,
+	init,
+	setStorageBackend,
+	enqueue,
+	flushAll,
+	flushOne,
+	retryOne,
+	discard
+} = useRequestQueue()
 
 onMounted(async () => {
-	RequestQueue.setStorageBackend(EQueueStorage.Memory)
-	await RequestQueue.init()
+	setStorageBackend(EQueueStorage.Memory)
+	await init()
 })
 
 let itemCounter = 1
 
 const enqueueSampleMutation = async () => {
-	await RequestQueue.enqueue({
+	await enqueue({
 		url: `/api/v1/invoices/${itemCounter}`,
 		method: 'POST',
 		options: { method: 'POST', body: { amount: 100 * itemCounter } },
@@ -194,7 +204,7 @@ const enqueueSampleMutation = async () => {
 }
 
 const enqueueFailingMutation = async () => {
-	await RequestQueue.enqueue({
+	await enqueue({
 		url: '/api/v1/fail-test',
 		method: 'POST',
 		options: { method: 'POST', body: { fail: true } },
@@ -204,28 +214,12 @@ const enqueueFailingMutation = async () => {
 	itemCounter++
 }
 
-const flushAll = async () => {
-	await RequestQueue.flushAll()
-}
-
-const flushOne = async (id: string) => {
-	await RequestQueue.flushOne(id)
-}
-
-const retryOne = async (id: string) => {
-	await RequestQueue.retryOne(id)
-}
-
-const discard = async (id: string) => {
-	await RequestQueue.discard(id)
-}
-
 const clearAll = async () => {
 	for (const item of [...pendingQueue.value]) {
-		await RequestQueue.discard(item.id)
+		await discard(item.id)
 	}
 	for (const item of [...deadLetterQueue.value]) {
-		await RequestQueue.discard(item.id)
+		await discard(item.id)
 	}
 }
 

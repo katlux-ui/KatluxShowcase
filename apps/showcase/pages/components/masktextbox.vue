@@ -133,6 +133,8 @@ KTabs
 									td ''
 									td Input placeholder text
 								tr
+									td showClear
+									td boolean
 									td false
 									td Displays a clear button when input has value
 								tr
@@ -145,6 +147,32 @@ KTabs
 									td string
 									td ''
 									td message to display below the input.
+					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KMaskTextbox component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td string
+									td Emitted with the raw unmasked value when input changes.
+								tr
+									td input
+									td Event
+									td Native input event on user interaction.
+								tr
+									td change
+									td Event
+									td Native change event on blur/commit.
+								tr
+									td clear
+									td void
+									td Emitted when clear icon is clicked.
 					KPanel
 						template(#header) Mask Patterns
 						p.api-description The following characters are supported in the mask string.
@@ -205,7 +233,7 @@ validationStatesProvider.setData([
 
 <style lang="scss" scoped>
 .description {
-	color: #666;
+	color: var(--font-color-secondary);
 	font-size: 14px;
 	margin-bottom: 8px;
 }
@@ -216,12 +244,12 @@ validationStatesProvider.setData([
 	font-size: 14px;
 	
 	.label {
-		color: #666;
+		color: var(--font-color-primary);
 		font-weight: 600;
 	}
 	
 	.value {
-		color: #3b82f6;
+		color: var(--primary-500);
 		font-family: monospace;
 	}
 }

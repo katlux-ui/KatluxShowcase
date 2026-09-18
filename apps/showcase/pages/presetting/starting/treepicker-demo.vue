@@ -16,7 +16,7 @@ KPanel(padding="20px")
 					:closeOnSelect="true"
 					placeholder="Select a node..."
 				)
-				div(style="margin-top: 10px")
+				div.selected-output
 					strong Selected: 
 					span {{ selectedNode ? selectedNode.name : 'None' }}
 
@@ -29,7 +29,7 @@ KPanel(padding="20px")
 					placeholder="Select an option..."
 					searchbox
 				)
-				div(style="margin-top: 10px")
+				div.selected-output
 					strong Selected: 
 					span {{ comboSelection ? comboSelection.name : 'None' }}
 </template>
@@ -65,3 +65,9 @@ const flatData = [
 flatDataProvider.setData(flatData)
 
 </script>
+
+<style lang="scss" scoped>
+.selected-output {
+	margin-top: 10px;
+}
+</style>

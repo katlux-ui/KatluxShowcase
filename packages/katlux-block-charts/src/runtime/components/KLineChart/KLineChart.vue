@@ -2,7 +2,7 @@
 .k-chart-wrapper(
 	ref="wrapperRef"
 	:class="{ 'k-chart--grabbing': isDragging, 'k-chart--pannable': canPan }"
-	@wheel.prevent="onWheel"
+	@wheel="onWheel"
 	@mousedown="onMouseDown"
 	@mousemove="onMouseMove"
 	@mouseup="onMouseUp"
@@ -22,7 +22,7 @@
 			:height="height"
 		)
 			defs
-				clipPath(id="plot-clip")
+				clipPath(:id="'plot-clip-' + clipId")
 					rect(
 						:x="axes.plotLeft"
 						:y="axes.plotTop"
@@ -30,7 +30,7 @@
 						:height="axes.plotHeight.value"
 					)
 			// Dynamic Interaction Layer: Repositions one set of circles to the nearest point
-			g.k-chart-interaction(v-if="hoveredIndex !== -1" clip-path="url(#plot-clip)")
+			g.k-chart-interaction(v-if="hoveredIndex !== -1" :clip-path="'url(#plot-clip-' + clipId + ')'")
 				circle.k-chart-hit-proxy(
 					v-for="(pt, i) in hoveredPoints"
 					:key="i"
@@ -62,7 +62,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, onUnmounted, nextTick, type Ref } from 'vue'
+import { ref, watch, computed, onMounted, onUnmounted, nextTick, useId, isRef, type Ref } from 'vue'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
@@ -71,8 +71,11 @@ import { useChartViewport } from '../../composables/useChartViewport'
 import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { useChartHitTest } from '../../composables/useChartHitTest'
+import { cleanNumber } from '../../composables/chartUtils'
 
 interface ILinePoint { x: number; y: number; item: any }
+
+const clipId = useId()
 
 const props = withDefaults(defineProps<{
 	dataProvider?: any
@@ -81,6 +84,7 @@ const props = withDefaults(defineProps<{
 	seriesField?: string
 	animated?: boolean
 	zoomable?: boolean
+	wheelNavigation?: boolean
 	maxZoom?: number
 	colors?: string[]
 	backgroundColor?: string
@@ -93,6 +97,7 @@ const props = withDefaults(defineProps<{
 	seriesField: 'series',
 	animated: true,
 	zoomable: true,
+	wheelNavigation: true,
 	maxZoom: 10,
 	colors: () => ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a855f7', '#14b8a6', '#fb923c'],
 	backgroundColor: '#ffffff',
@@ -116,12 +121,16 @@ const svgRef = ref<SVGSVGElement | null>(null)
 const { ctx, width, height, resizeTick, clear, setupCanvas } = useChartCanvas()
 const { hoveredIndex, tooltipState, showTooltip, hideTooltip, setHovered } = useChartSvg()
 const dataRef = computed(() => props.dataProvider)
-const { items, loading } = useChartData(dataRef)
+const { items, loading: dataLoading } = useChartData(dataRef)
 const { progress, animate } = useChartAnimation()
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
 const isLoading = computed(() => {
-	return props.dataProvider?.loading?.value || (props.dataProvider as any)?.initialLoad?.value || false
+	const dp = props.dataProvider as any
+	if (!dp) return dataLoading.value
+	const rawLoading = dp.loading !== undefined ? (isRef(dp.loading) ? dp.loading.value : (dp.loading?.value ?? dp.loading)) : false
+	const rawInitial = dp.initialLoad !== undefined ? (isRef(dp.initialLoad) ? dp.initialLoad.value : (dp.initialLoad?.value ?? dp.initialLoad)) : false
+	return Boolean(dataLoading.value || rawLoading || rawInitial)
 })
 
 const tooltipStyle = computed(() => ({
@@ -132,8 +141,16 @@ const tooltipStyle = computed(() => ({
 const maxZoomRef = computed(() => props.maxZoom)
 const plotWidthRef = computed(() => Math.max(0, width.value - 75))
 const plotLeftRef = computed(() => 55)
+const zoomableRef = computed(() => props.zoomable)
+const wheelNavRef = computed(() => props.wheelNavigation)
 
-const viewport = useChartViewport({ maxZoom: maxZoomRef, plotWidth: plotWidthRef, plotLeft: plotLeftRef })
+const viewport = useChartViewport({
+	maxZoom: maxZoomRef,
+	plotWidth: plotWidthRef,
+	plotLeft: plotLeftRef,
+	zoomable: zoomableRef,
+	wheelNavigation: wheelNavRef
+})
 const { findNearestX } = useChartHitTest()
 
 const {
@@ -148,13 +165,24 @@ const xAxisType = computed<'datetime' | 'category' | 'linear'>(() => {
 	const firstVal = items.value[0]?.[props.xField]
 	if (typeof firstVal === 'number') return 'linear'
 	if (typeof firstVal === 'string') {
+		const cleaned = cleanNumber(firstVal, NaN)
+		if (Number.isFinite(cleaned)) return 'linear'
 		const parsed = Date.parse(firstVal)
-		if (!isNaN(parsed) && !/^\d+$/.test(firstVal.trim())) return 'datetime'
-		const num = Number(firstVal)
-		if (!isNaN(num)) return 'linear'
+		if (!isNaN(parsed) && !/^\d+$/.test(firstVal.trim()) && /[-/T:]|[A-Za-z]/.test(firstVal)) return 'datetime'
 		return 'category'
 	}
 	return 'linear'
+})
+
+const isAllMidnight = computed(() => {
+	if (xAxisType.value !== 'datetime' || !items.value.length) return false
+	const checkCount = Math.min(items.value.length, 100)
+	for (let i = 0; i < checkCount; i++) {
+		const ts = parseValue(items.value[i][props.xField])
+		const d = new Date(ts)
+		if (d.getHours() !== 0 || d.getMinutes() !== 0) return false
+	}
+	return true
 })
 
 const categoryList = computed(() => {
@@ -351,12 +379,7 @@ const drawAxes = (c: CanvasRenderingContext2D) => {
 			
 			let label: string
 			if (xAxisType.value === 'datetime') {
-				const allMidnight = items.value.every(r => {
-					const ts = parseValue(r[props.xField])
-					const d = new Date(ts)
-					return d.getHours() === 0 && d.getMinutes() === 0
-				})
-				label = allMidnight
+				label = isAllMidnight.value
 					? new Date(val).toLocaleDateString([], { month: 'short', day: 'numeric' })
 					: new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 			} else {
@@ -445,7 +468,7 @@ watch(items, () => {
 	else draw()
 })
 watch(scale, (v) => emit('zoom-change', v))
-watch(panOffset, (v) => emit('pan-change', v), { deep: true })
+watch(() => [panOffset.value.x, panOffset.value.y], ([x, y]) => emit('pan-change', { x, y }))
 
 onMounted(async () => {
 	await nextTick()
@@ -456,14 +479,17 @@ onMounted(async () => {
 	}
 })
 
+watch(() => items.value.length, (newLen) => {
+	if (hoveredIndex.value >= newLen) {
+		setHovered(-1)
+	}
+})
+
 // Points for all series at the current hovered X
 const hoveredPoints = computed(() => {
-	if (hoveredIndex.value === -1) return []
-	if (hoveredIndex.value >= items.value.length) {
-		setHovered(-1)
-		return []
-	}
+	if (hoveredIndex.value === -1 || hoveredIndex.value >= items.value.length) return []
 	const item = items.value[hoveredIndex.value]
+	if (!item) return []
 	const xVal = resolveX(item)
 	const xPx = axes.toX(xVal)
 	
@@ -511,7 +537,7 @@ const onMouseMove = (e: MouseEvent) => {
 		return
 	}
 
-	const nearest = findNearestX(mouseX, items.value, axes.toX, (r, i) => resolveX(r, i))
+	const nearest = findNearestX(items.value, mouseX, props.xField, axes, (r, i) => resolveX(r, i))
 	if (nearest) {
 		setHovered(nearest.index)
 		emit('hover-point', nearest.item, nearest.index)
@@ -531,7 +557,7 @@ const onMouseMove = (e: MouseEvent) => {
 }
 
 const onMouseLeave = (e: MouseEvent) => {
-	onViewportMouseLeave()
+	onViewportMouseLeave(e)
 	setHovered(-1)
 	hideTooltip()
 }

@@ -1,14 +1,14 @@
 <script lang="ts" setup>
-import { useKDatatableLogic, KDatatableDefaultProps, type KDatatableProps } from './KDatatable.logic'
+import { useKDatatableLogic, KDatatableDefaultProps, type KDatatableProps, type KDatatableEmits } from './KDatatable.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import DatatableDefault from '../../presets/default/components/KDatatable/KDatatable.vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataSort, IDataFilter } from '@katlux/providers'
 
 interface Props {
 	dataProvider: ADataProvider
-	visibleFields: Array<string> | null
+	visibleFields?: Array<string> | null
 	rowActions?: Array<IKDatatableAction>
 	bulkActions?: Array<IKDatatableAction>
 	cellSlots?: Record<string, any>
@@ -17,6 +17,12 @@ interface Props {
 	columnWidths?: Record<string, string>
 	emptyStateText?: string
 	emptyFilterStateText?: string
+	currentPage?: number
+	pageSize?: number
+	sortList?: IDataSort[]
+	filter?: IDataFilter | null
+	selectedRows?: any[]
+	selectAll?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -27,10 +33,41 @@ const props = withDefaults(defineProps<Props>(), {
 	columnHeaders: undefined,
 	columnWidths: undefined,
 	emptyStateText: 'no result',
-	emptyFilterStateText: 'no result found for filter'
+	emptyFilterStateText: 'no result found for filter',
+	currentPage: undefined,
+	pageSize: undefined,
+	sortList: undefined,
+	filter: undefined,
+	selectedRows: undefined,
+	selectAll: undefined
 })
 
-const { selectedRows, selectAll } = useKDatatableLogic(props as KDatatableProps)
+const emit = defineEmits<{
+	(e: 'update:currentPage', value: number): void
+	(e: 'update:pageSize', value: number): void
+	(e: 'update:sortList', value: IDataSort[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
+	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectAll', value: boolean): void
+	(e: 'page-change', value: number): void
+	(e: 'sort-change', value: IDataSort[]): void
+	(e: 'filter-change', value: IDataFilter | null): void
+}>()
+
+const {
+	selectedRows,
+	selectAll,
+	currentPage,
+	pageSize,
+	sortList,
+	filter,
+	setCurrentPage,
+	setPageSize,
+	setSortList,
+	setFilter,
+	getRowKey,
+	pageData
+} = useKDatatableLogic(props as KDatatableProps, emit)
 
 const presetComponent = usePresetComponent('KDatatable', DatatableDefault)
 
@@ -49,6 +86,8 @@ const templateProps = computed(() => ({
 	bulkActions: props.bulkActions,
 	selectedRows: selectedRows.value,
 	selectAll: selectAll.value,
+	currentPage: currentPage.value,
+	pageSize: pageSize.value,
 	cellSlots: mergedCellSlots.value,
 	headerSlots: props.headerSlots,
 	columnHeaders: props.columnHeaders,
@@ -57,10 +96,32 @@ const templateProps = computed(() => ({
 	emptyFilterStateText: props.emptyFilterStateText
 }))
 
-const updateSelectedRows = (val: any[]) => { selectedRows.value = val }
-const updateSelectAll = (val: boolean) => { selectAll.value = val }
+const updateSelectedRows = (val: any[]) => {
+	selectedRows.value = val
+	emit('update:selectedRows', val)
+}
+const updateSelectAll = (val: boolean) => {
+	selectAll.value = val
+	emit('update:selectAll', val)
+}
+const updateCurrentPage = (val: number) => {
+	setCurrentPage(val)
+	emit('update:currentPage', val)
+	emit('page-change', val)
+}
+const updatePageSize = (val: number) => {
+	setPageSize(val)
+	emit('update:pageSize', val)
+}
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps" @update:selectedRows="updateSelectedRows" @update:selectAll="updateSelectAll")
+component(
+	:is="presetComponent"
+	v-bind="templateProps"
+	@update:selectedRows="updateSelectedRows"
+	@update:selectAll="updateSelectAll"
+	@update:currentPage="updateCurrentPage"
+	@update:pageSize="updatePageSize"
+)
 </template>

@@ -35,31 +35,43 @@ export const compareValues = (rowValue: any, filterValue: any): number => {
 }
 
 export const compareAnd = (row: TDataRow, nested: any): boolean => {
+	if (!nested) return true
 	const subFilters: any[] = Array.isArray(nested)
 		? nested
-		: (nested && typeof nested === 'object' ? Object.values(nested) : [])
-	const validFilters: IDataFilter[] = subFilters
-		.filter((f: any) => f && typeof f === 'object' && 'operator' in f && 'field' in f) as IDataFilter[]
-	if (validFilters.length === 0) return true
-	return validFilters.every((f) => {
-		const active = (f as any).active !== false
-		return active ? evaluateFilter(f, row) : true
-	})
+		: (typeof nested === 'object' ? Object.values(nested) : [])
+	const len = subFilters.length
+	for (let i = 0; i < len; i++) {
+		const f = subFilters[i]
+		if (f && typeof f === 'object' && 'operator' in f && 'field' in f) {
+			const active = (f as any).active !== false
+			if (active && !evaluateFilter(f, row)) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 export const compareOr = (row: TDataRow, nested: any): boolean => {
+	if (!nested) return true
 	const subFilters: any[] = Array.isArray(nested)
 		? nested
-		: (nested && typeof nested === 'object' ? Object.values(nested) : [])
-	const validFilters: IDataFilter[] = subFilters
-		.filter((f: any) => f && typeof f === 'object' && 'operator' in f && 'field' in f) as IDataFilter[]
-
-	const activeFilters = validFilters.filter(f => f.active !== false)
-	if (activeFilters.length === 0) return true
-
-	return activeFilters.some((f) => {
-		return evaluateFilter(f, row)
-	})
+		: (typeof nested === 'object' ? Object.values(nested) : [])
+	const len = subFilters.length
+	let hasActive = false
+	for (let i = 0; i < len; i++) {
+		const f = subFilters[i]
+		if (f && typeof f === 'object' && 'operator' in f && 'field' in f) {
+			const active = (f as any).active !== false
+			if (active) {
+				hasActive = true
+				if (evaluateFilter(f, row)) {
+					return true
+				}
+			}
+		}
+	}
+	return !hasActive
 }
 
 export const applyOperator = (operator: string, rowValue: any, filterValue: any): boolean => {
@@ -94,28 +106,36 @@ export const applyOperator = (operator: string, rowValue: any, filterValue: any)
 }
 
 export const evaluateFilter = (filter: IDataFilter, row: TDataRow): boolean => {
-	if (!filter || !filter.operator) return true
+	if (!filter || !filter.operator || filter.active === false) return true
+
+	const op = filter.operator
 	if (
-		filter.operator === EDataFilterOperator.And ||
-		filter.operator === EDataFilterOperator.Or ||
-		filter.operator === EDataFilterOperator.Nand ||
-		filter.operator === EDataFilterOperator.Nor
+		op === EDataFilterOperator.And ||
+		op === EDataFilterOperator.Or ||
+		op === EDataFilterOperator.Nand ||
+		op === EDataFilterOperator.Nor
 	) {
-		return !filter.active || applyOperator(filter.operator, row, filter.field)
+		return applyOperator(op, row, filter.field)
 	}
 
 	if (filter.field && typeof filter.field === 'object' && 'operator' in filter.field && 'field' in filter.field) {
-		return !filter.active || evaluateFilter(filter.field as IDataFilter, row)
+		return evaluateFilter(filter.field as IDataFilter, row)
 	}
 
-	const field = filter.field as TDataRow
-	const fieldKeys = Object.keys(field)
+	const field = filter.field as Record<string, any>
+	if (!field || typeof field !== 'object') return true
 
-	return !filter.active || fieldKeys.every((key) => {
-		const filterValue = field[key]
-		const rowValue = row[key]
-		return applyOperator(filter.operator, rowValue, filterValue)
-	})
+	// Zero-allocation iteration: for...in loop directly inspects properties without creating keys arrays
+	for (const key in field) {
+		if (Object.prototype.hasOwnProperty.call(field, key)) {
+			const filterValue = field[key]
+			const rowValue = row ? row[key] : undefined
+			if (!applyOperator(op, rowValue, filterValue)) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 export const filterTreeData = (
@@ -207,7 +227,13 @@ export const filterData = (
 		return { results: visibleNodes, expandedNodes }
 	}
 
-	const results = data.filter((row) => evaluateFilter(filter, row))
+	const len = data.length
+	const results: any[] = []
+	for (let i = 0; i < len; i++) {
+		if (evaluateFilter(filter, data[i])) {
+			results.push(data[i])
+		}
+	}
 	return { results }
 }
 

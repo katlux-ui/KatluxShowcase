@@ -5,8 +5,12 @@ import { computed } from 'vue'
 import KRangeSliderDefault from '../../presets/default/components/KRangeSlider/KRangeSlider.vue'
 
 const props = defineProps(KRangeSliderDefaultProps)
-const minModel = defineModel('minValue')
-const maxModel = defineModel('maxValue')
+const modelValue = defineModel<[number, number] | number[]>()
+const minModel = defineModel<number>('minValue')
+const maxModel = defineModel<number>('maxValue')
+
+const activeMinModel = computed(() => minModel.value ?? modelValue.value?.[0])
+const activeMaxModel = computed(() => maxModel.value ?? modelValue.value?.[1])
 
 // Use the logic composable
 const { 
@@ -16,9 +20,9 @@ const {
 	isDisabled, 
 	currentMinValue, 
 	currentMaxValue,
-	minPercent,
+	minPercent, 
 	maxPercent 
-} = useKRangeSliderLogic(props as KRangeSliderProps, minModel, maxModel)
+} = useKRangeSliderLogic(props as KRangeSliderProps, activeMinModel, activeMaxModel)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KRangeSlider', KRangeSliderDefault)
@@ -35,10 +39,27 @@ const templateProps = computed(() => ({
 	minPercent: minPercent.value,
 	maxPercent: maxPercent.value,
 }))
+
+const handleUpdateMin = (val: number) => {
+	minModel.value = val
+	const currentMax = maxModel.value ?? modelValue.value?.[1] ?? currentMaxValue.value
+	modelValue.value = [val, currentMax]
+}
+
+const handleUpdateMax = (val: number) => {
+	maxModel.value = val
+	const currentMin = minModel.value ?? modelValue.value?.[0] ?? currentMinValue.value
+	modelValue.value = [currentMin, val]
+}
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps" @update:minValue="minModel = $event" @update:maxValue="maxModel = $event")
+component(
+	:is="presetComponent" 
+	v-bind="templateProps" 
+	@update:minValue="handleUpdateMin" 
+	@update:maxValue="handleUpdateMax"
+)
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

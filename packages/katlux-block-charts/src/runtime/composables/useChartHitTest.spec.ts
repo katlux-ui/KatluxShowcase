@@ -123,6 +123,29 @@ describe('useChartHitTest', () => {
 			const result = findNearestEuclidean(scatterItems, 275, 150, axes, 'x', 'y', 20)
 			expect(result).toBeNull()
 		})
+
+		it('respects custom xValueGetter when resolving categorical X positions', () => {
+			const axes = makeAxes()
+			const scatterItems = [
+				{ cat: 'Alpha', y: 50 },
+				{ cat: 'Beta', y: 50 }
+			]
+			const catMap: Record<string, number> = { Alpha: 1, Beta: 5 }
+			// item 1 ('Beta') maps to x=5 -> px=250, y=50 -> py=150
+			const result = findNearestEuclidean(
+				scatterItems,
+				250,
+				150,
+				axes,
+				'cat',
+				'y',
+				20,
+				(item) => catMap[item.cat] ?? 0
+			)
+			expect(result).not.toBeNull()
+			expect(result!.index).toBe(1)
+			expect(result!.item.cat).toBe('Beta')
+		})
 	})
 
 	// ─── hoveredIndex bounds guard (Bug 7) ────────────────────────────────────

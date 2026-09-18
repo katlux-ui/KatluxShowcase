@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, getCurrentInstance, isRef, type Ref } from 'vue'
+import { ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
 
 export interface IChartDataContext<T = any> {
@@ -21,15 +21,33 @@ export function extractProviderItems<T = any>(
 	const instance = isRef(provider) ? provider.value : provider
 	if (!instance) return []
 
+	const hasActiveFilter = Boolean(
+		instance.filter && (
+			(typeof instance.filter === 'object' && Object.keys(instance.filter).length > 0) ||
+			(typeof instance.hasFilter === 'boolean' && instance.hasFilter) ||
+			(typeof instance.hasFilter === 'function' && instance.hasFilter())
+		)
+	)
+
 	// 1. Check filteredData (highest priority: unpaginated filtered dataset)
 	const filtered = isRef(instance.filteredData) ? instance.filteredData.value : instance.filteredData
-	if (Array.isArray(filtered) && filtered.length > 0) {
-		return filtered as T[]
+	if (Array.isArray(filtered)) {
+		if (hasActiveFilter) {
+			// An active filter matched 0 rows -> return empty array rather than unfiltered allData
+			return filtered as T[]
+		}
+		if (filtered.length > 0) {
+			return filtered as T[]
+		}
 	}
 
 	// 2. Check allData (unpaginated full dataset)
 	const all = isRef(instance.allData) ? instance.allData.value : instance.allData
 	if (Array.isArray(all) && all.length > 0) {
+		// If there is an active filter and filtered was empty, do not fall back to allData
+		if (hasActiveFilter && Array.isArray(filtered)) {
+			return []
+		}
 		return all as T[]
 	}
 
@@ -51,6 +69,7 @@ export function extractProviderItems<T = any>(
 /**
  * Provider-agnostic data watcher for Katlux chart components.
  * Consumes data through Katlux DataProvider instances (Server-side or Client-side).
+ * Uses provider.subscribe() instead of Vue watch() so it works with __v_skip providers.
  */
 export function useChartData<T = any>(
 	dataProvider: Ref<ADataProvider | null | undefined> | ADataProvider | null | undefined
@@ -63,26 +82,61 @@ export function useChartData<T = any>(
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 		if (provider) {
 			items.value = extractProviderItems<T>(provider)
+			const rawLoading = provider.loading !== undefined
+				? (isRef(provider.loading) ? provider.loading.value : ((provider as any).loading?.value ?? provider.loading))
+				: false
+			const rawInitial = provider.initialLoad !== undefined
+				? (isRef(provider.initialLoad) ? provider.initialLoad.value : ((provider as any).initialLoad?.value ?? provider.initialLoad))
+				: false
+			loading.value = Boolean(rawLoading || rawInitial)
 		} else {
 			items.value = []
+			loading.value = false
 		}
 	}
 
-	// Reactively watch provider instance and its internal data refs
-	watch(
-		() => {
-			const provider: any = isRef(dataProvider) ? dataProvider.value : dataProvider
-			if (!provider) return null
-			const filtered = isRef(provider.filteredData) ? provider.filteredData.value : provider.filteredData
-			const all = isRef(provider.allData) ? provider.allData.value : provider.allData
-			const pd = isRef(provider.pageData) ? provider.pageData.value : provider.pageData
-			return { provider, filtered, all, pd }
-		},
-		() => {
-			updateItems()
-		},
-		{ immediate: true, deep: false }
-	)
+	let unsubscribe: (() => void) | null = null
+
+	const setupSubscription = () => {
+		if (unsubscribe) {
+			unsubscribe()
+			unsubscribe = null
+		}
+		const isServer = typeof window === 'undefined' || (typeof import.meta !== 'undefined' && Boolean((import.meta as any).server))
+		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+		if (!isServer && provider?.subscribe) {
+			// subscribe() is called by provider.notify() on every state mutation
+			// (pageData, loading, rowCount, etc.) — no need to watch __v_skip properties.
+			// Skip on SSR to prevent leaking subscriptions across server requests.
+			unsubscribe = provider.subscribe(() => updateItems())
+		}
+		updateItems()
+	}
+
+	if (isRef(dataProvider)) {
+		watch(dataProvider, setupSubscription, { immediate: true })
+	} else {
+		setupSubscription()
+	}
+
+	if (getCurrentInstance()) {
+		onMounted(updateItems)
+		onUnmounted(() => {
+			if (unsubscribe) {
+				unsubscribe()
+				unsubscribe = null
+			}
+		})
+	}
+
+	if (getCurrentScope()) {
+		onScopeDispose(() => {
+			if (unsubscribe) {
+				unsubscribe()
+				unsubscribe = null
+			}
+		})
+	}
 
 	const reload = async () => {
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
@@ -103,12 +157,6 @@ export function useChartData<T = any>(
 		} finally {
 			loading.value = false
 		}
-	}
-
-	if (getCurrentInstance()) {
-		onMounted(updateItems)
-	} else {
-		updateItems()
 	}
 
 	return { items, loading, error, reload }

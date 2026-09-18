@@ -32,8 +32,8 @@
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
 const activatorRef = ref<HTMLElement | null>(null)
-import KHourSelect from '../../../../components/KHourSelect/KHourSelect.global.vue'
-import KMaskTextbox from '../../../../components/KMaskTextbox/KMaskTextbox.global.vue'
+import KHourSelect from '#toolkit/components/KHourSelect/KHourSelect.global.vue'
+import KMaskTextbox from '#toolkit/components/KMaskTextbox/KMaskTextbox.global.vue'
 
 const props = defineProps<{
 	label?: string

@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const PORT = process.env.PORT || process.env.NITRO_PORT || '3000'
+const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -8,7 +11,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['html', { open: 'never' }], ['list']],
   use: {
-    baseURL: process.env.BASE_URL || 'http://localhost:3000',
+    baseURL: BASE_URL,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -19,4 +22,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
+  webServer: {
+    command: 'npm run preview --workspace=@katlux/showcase',
+    url: BASE_URL,
+    env: {
+      PORT,
+      NITRO_PORT: PORT,
+    },
+    reuseExistingServer: !process.env.CI,
+    timeout: 120000,
+  },
 })

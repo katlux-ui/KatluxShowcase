@@ -6,19 +6,19 @@
 			v-for="row in visibleRows"
 			:key="row[idKey] || row.id"
 			:class="{ 'has-children': row.__treeNode?.hasChildren }"
-			:style="{ paddingLeft: ((row.__treeNode?.depth || 0) * 20) + 'px' }"
+			:style="{ '--tree-depth': row.__treeNode?.depth || 0 }"
 			role="treeitem"
 			:aria-expanded="row.__treeNode?.hasChildren ? row.__treeNode?.isExpanded : undefined"
 			:aria-level="(row.__treeNode?.depth || 0) + 1"
 			tabindex="0"
 			@keydown.enter.prevent="onNodeClick(row)"
-			@keydown.space.prevent="row.__treeNode?.hasChildren ? toggleNode(row.__treeNode?.id) : onNodeClick(row)"
+			@keydown.space.prevent="row.__treeNode?.hasChildren && row.__treeNode?.id !== undefined ? toggleNode(row.__treeNode.id) : onNodeClick(row)"
 		)
 			.node-content
 				// Toggle
 				.tree-toggle(
-					v-if="row.__treeNode?.hasChildren" 
-					@click="toggleNode(row.__treeNode?.id)"
+					v-if="row.__treeNode?.hasChildren && row.__treeNode?.id !== undefined" 
+					@click="toggleNode(row.__treeNode.id)"
 					:class="{ expanded: row.__treeNode?.isExpanded }"
 					role="button"
 					:aria-label="t('Toggle node')"
@@ -50,34 +50,44 @@
 
 <script lang="ts" setup>
 import { computed, type Ref } from 'vue'
+import type { TTreeRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 
-const props = defineProps<{
-	visibleRows: any[] // Rows with __treeNode attached
-	expandedNodes: Set<string | number>
-	labelField: string
-	iconField: string
-	disabled: boolean
-	multiSelect: boolean
-	isNodeSelected: (node: any) => boolean
-	toggleNode: (id: string | number) => void
-	selectable: boolean
-	dataProvider?: {
-		loading: Ref<boolean>
-		initialLoad?: Ref<boolean>
+const props = withDefaults(
+	defineProps<{
+		visibleRows: TTreeRow[]
+		expandedNodes: Set<string | number>
+		labelField?: string
+		iconField?: string
+		idKey?: string
+		disabled?: boolean
+		multiSelect?: boolean
+		isNodeSelected?: (node: any) => boolean
+		toggleNode: (id: string | number) => void
+		selectable?: boolean
+		dataProvider?: {
+			loading: Ref<boolean>
+			initialLoad?: Ref<boolean>
+		}
+	}>(),
+	{
+		labelField: 'name',
+		iconField: 'icon',
+		idKey: 'id',
+		disabled: false,
+		multiSelect: false,
+		selectable: false,
+		isNodeSelected: () => false,
 	}
-}>()
-
-// Helper to get ID if needed, but we use row[idKey] or row.id in key
-const idKey = 'id' // Simplify for now, or pass as prop if needed. usually id.
+)
 
 const emit = defineEmits<{
-	(e: 'select', row: any): void
+	(e: 'select', row: TTreeRow): void
 }>()
 
-function onNodeClick(row: any) {
+function onNodeClick(row: TTreeRow) {
 	if (!props.disabled) {
 		emit('select', row)
 	}
@@ -99,7 +109,7 @@ const isLoading = computed(() => props.dataProvider?.loading?.value || props.dat
 	.tree-node {
 		display: flex;
 		align-items: center;
-		padding: 4px 8px;
+		padding: 4px 8px 4px calc(8px + var(--tree-depth, 0) * var(--tree-indent, 20px));
 		min-height: 32px;
 		transition: background-color 0.2s;
 		

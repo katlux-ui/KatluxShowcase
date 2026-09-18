@@ -41,6 +41,14 @@ const CURRENCY_MAP: Record<string, string> = {
 	'¥': 'JPY'
 }
 
+const DEFAULT_CURRENCY_LOCALES: Record<string, string> = {
+	TRY: 'tr-TR',
+	EUR: 'de-DE',
+	GBP: 'en-GB',
+	JPY: 'ja-JP',
+	USD: 'en-US'
+}
+
 export function formatCurrencyPrice(price: number | undefined | null, rawCurrency?: string, locale?: string): string {
 	if (price === undefined || price === null || typeof price !== 'number' || !Number.isFinite(price)) {
 		return ''
@@ -49,16 +57,8 @@ export function formatCurrencyPrice(price: number | undefined | null, rawCurrenc
 	const cleanCurr = (rawCurrency || 'USD').trim()
 	const isoCode = CURRENCY_MAP[cleanCurr] || cleanCurr.toUpperCase()
 
-	let activeLocale = locale
-	if (!activeLocale) {
-		if (isoCode === 'TRY') {
-			activeLocale = 'tr-TR'
-		} else if (typeof navigator !== 'undefined' && navigator.language) {
-			activeLocale = navigator.language
-		} else {
-			activeLocale = 'en-US'
-		}
-	}
+	// Use explicit locale, or deterministic currency default to prevent SSR hydration mismatches
+	const activeLocale = locale || DEFAULT_CURRENCY_LOCALES[isoCode] || 'en-US'
 
 	try {
 		return new Intl.NumberFormat(activeLocale, {

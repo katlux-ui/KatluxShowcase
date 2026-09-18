@@ -48,6 +48,20 @@ KTabs
 							KAlert(type="success" :dismissible="true")
 								| Task completed.
 
+			ShowcaseViewer(title="Two-Way Binding with v-model")
+				template(#showcase)
+					KGrid(direction="column" gap="sm")
+						div(style="margin-bottom: 8px;")
+							KButton(@click="showAlert = true" :disabled="showAlert") Restore Alert
+						KAlert(v-model="showAlert" type="warning" title="Controlled Visibility" :dismissible="true")
+							| This alert's visibility is controlled with #[code v-model="showAlert"]. You can dismiss it with the × button or restore it using the button above.
+				template(#code)
+					CodeBlock(lang="pug")
+						pre(v-pre).
+							KButton(@click="showAlert = true" :disabled="showAlert") Restore Alert
+							KAlert(v-model="showAlert" type="warning" title="Controlled Visibility" :dismissible="true")
+								| This alert's visibility is controlled with v-model.
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -61,6 +75,11 @@ KTabs
 							th Default
 							th Description
 					tbody
+						tr
+							td v-model / modelValue
+							td #[code boolean]
+							td #[code true]
+							td Controls alert visibility with two-way binding. Set to false when dismissed.
 						tr
 							td type
 							td #[code 'info' | 'success' | 'warning' | 'danger']
@@ -76,6 +95,16 @@ KTabs
 							td #[code boolean]
 							td #[code false]
 							td When true, displays an × button. Clicking it hides the alert with a fade-out transition.
+						tr
+							td icon
+							td #[code string]
+							td #[code undefined]
+							td Custom icon name to override the default type icon.
+						tr
+							td hideIcon
+							td #[code boolean]
+							td #[code false]
+							td When true, hides the leading status icon.
 
 			KPanel
 				template(#header) Events
@@ -86,6 +115,10 @@ KTabs
 							th Payload
 							th Description
 					tbody
+						tr
+							td update:modelValue
+							td #[code (value: boolean)]
+							td Emitted when alert visibility changes (e.g. dismissed).
 						tr
 							td dismiss
 							td #[code void]
@@ -104,7 +137,11 @@ KTabs
 							td The main body content of the alert. Can contain plain text or any HTML/Vue elements.
 </template>
 
-<script lang="ts" setup></script>
+<script lang="ts" setup>
+import { ref } from 'vue'
+
+const showAlert = ref(true)
+</script>
 
 <style lang="scss" scoped>
 .api-description {

@@ -45,6 +45,7 @@
 										size="small" 
 										:type="rowAction.type || 'default'"
 										:iconOnly="rowAction.iconOnly || !!rowAction.icon"
+										:aria-label="rowAction.label"
 										@click="rowAction.action(row)"
 									)
 										template(#icon v-if="rowAction.icon")
@@ -52,7 +53,7 @@
 										template(#default v-if="!rowAction.iconOnly && !rowAction.icon") {{rowAction.label}} 
 		.footer
 			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length>0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
-			KPagination.pagination(:dataProvider="props.dataProvider") 
+			KPagination.pagination(:dataProvider="props.dataProvider" :currentPage="props.currentPage" :pageSize="props.pageSize" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)") 
 </template>
 
 <script setup lang="ts">
@@ -71,6 +72,8 @@ const props = defineProps<{
 	bulkActions: Array<IKDatatableAction>
 	selectedRows: any[]
 	selectAll: boolean
+	currentPage?: number
+	pageSize?: number
 	cellSlots?: Record<string, any>
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>
@@ -82,6 +85,8 @@ const props = defineProps<{
 const emit = defineEmits<{
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:currentPage', value: number): void
+	(e: 'update:pageSize', value: number): void
 }>()
 
 // Bi-directional binding helpers

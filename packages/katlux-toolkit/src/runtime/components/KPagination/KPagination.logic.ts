@@ -1,21 +1,81 @@
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ADataProvider } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export interface KPaginationProps {
-	dataProvider: ADataProvider
+	dataProvider?: ADataProvider
+	modelValue?: number
+	currentPage?: number
+	pageSize?: number
+	totalItems?: number
+	maxVisiblePages?: number
 }
 
-export const KPaginationDefaultProps = {}
+export type KPaginationEmits = {
+	(e: 'update:modelValue', page: number): void
+	(e: 'update:currentPage', page: number): void
+	(e: 'update:pageSize', size: number): void
+	(e: 'change', page: number): void
+}
 
-export function useKPaginationLogic(props: KPaginationProps) {
+export const KPaginationDefaultProps = {
+	maxVisiblePages: 10,
+	pageSize: 10
+}
+
+export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationEmits) {
 	const dp = props.dataProvider
-	const { rowCount: dpRowCount, pageSize: dpPageSize, currentPage: dpCurrentPage } = useDataProvider(props.dataProvider)
+	const dpBridge = dp ? useDataProvider(dp) : null
 
-	const rowCount = computed(() => dpRowCount.value ?? dp?.rowCount?.value ?? 0)
-	const pageSize = computed(() => dpPageSize.value ?? dp?.pageSize?.value ?? 10)
-	const currentPage = computed(() => dpCurrentPage.value ?? dp?.currentPage?.value ?? 1)
+	const localCurrentPage = ref(props.modelValue ?? props.currentPage ?? 1)
+	const localPageSize = ref(props.pageSize ?? 10)
+
+	watch(() => props.modelValue, (val) => {
+		if (val !== undefined && val !== localCurrentPage.value) {
+			localCurrentPage.value = val
+			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+				dp.setCurrentPage(val)
+			}
+		}
+	})
+
+	watch(() => props.currentPage, (val) => {
+		if (val !== undefined && val !== localCurrentPage.value) {
+			localCurrentPage.value = val
+			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+				dp.setCurrentPage(val)
+			}
+		}
+	})
+
+	watch(() => props.pageSize, (val) => {
+		if (val !== undefined && val !== localPageSize.value) {
+			localPageSize.value = val
+			if (dp && typeof (dp as any).setPageSize === 'function') {
+				dp.setPageSize(val)
+			}
+		}
+	})
+
+	const rowCount = computed(() => {
+		if (props.totalItems !== undefined) return props.totalItems
+		if (dpBridge) return dpBridge.rowCount.value
+		return (dp as any)?.rowCount?.value ?? dp?.rowCount ?? 0
+	})
+
+	const pageSize = computed(() => {
+		if (props.pageSize !== undefined) return props.pageSize
+		if (dpBridge) return dpBridge.pageSize.value
+		return (dp as any)?.pageSize?.value ?? dp?.pageSize ?? localPageSize.value
+	})
+
+	const currentPage = computed(() => {
+		if (props.modelValue !== undefined) return props.modelValue
+		if (props.currentPage !== undefined) return props.currentPage
+		if (dpBridge) return dpBridge.currentPage.value
+		return localCurrentPage.value
+	})
 
 	let route: any
 	try {
@@ -25,9 +85,9 @@ export function useKPaginationLogic(props: KPaginationProps) {
 	}
 
 	const totalPages = computed(() =>
-		Math.ceil(rowCount.value / (pageSize.value || 10))
+		Math.max(1, Math.ceil(rowCount.value / (pageSize.value || 10)))
 	)
-	const maxVisiblePages = 10
+	const maxVisiblePages = props.maxVisiblePages || 10
 
 	const getPageHref = (page: number): string | undefined => {
 		const param = (dp as any)?.urlPageParam?.value ?? (dp as any)?.urlPageParam
@@ -71,12 +131,23 @@ export function useKPaginationLogic(props: KPaginationProps) {
 	)
 
 	const pageClicked = (item: number) => {
+		if (item < 1 || item > totalPages.value) return
+		localCurrentPage.value = item
 		if (typeof dp?.setCurrentPage === 'function') {
 			dp.setCurrentPage(item)
-		} else if (dp?.currentPage) {
-			dp.currentPage.value = item
+		} else if (dp) {
+			if (typeof (dp.currentPage as any) === 'object' && 'value' in (dp.currentPage as any)) {
+				(dp.currentPage as any).value = item
+			} else {
+				dp.currentPage = item
+			}
 		}
-		dpCurrentPage.value = item
+		if (dpBridge) {
+			dpBridge.currentPage.value = item
+		}
+		emit?.('update:modelValue', item)
+		emit?.('update:currentPage', item)
+		emit?.('change', item)
 	}
 
 	const goToPrev = () => {
@@ -102,6 +173,7 @@ export function useKPaginationLogic(props: KPaginationProps) {
 	return {
 		dp,
 		totalPages,
+		currentPage,
 		getPageHref,
 		visiblePages,
 		showPrevButton,

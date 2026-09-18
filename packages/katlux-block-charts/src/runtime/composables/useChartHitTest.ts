@@ -46,7 +46,8 @@ export function useChartHitTest() {
 		axes: IChartAxesContext,
 		xField: string,
 		yField: string,
-		threshold: number = 20
+		threshold: number = 20,
+		xValueGetter?: (item: any, index: number) => number
 	): { item: any; index: number } | null => {
 		if (!items.length) return null
 
@@ -54,7 +55,8 @@ export function useChartHitTest() {
 		let minDistanceSq = threshold * threshold
 
 		items.forEach((item, i) => {
-			const px = axes.toX(parseValue(item[xField]))
+			const xVal = xValueGetter ? xValueGetter(item, i) : parseValue(item[xField], i)
+			const px = axes.toX(xVal)
 			const py = axes.toY(parseValue(item[yField]))
 
 			const dx = mouseX - px

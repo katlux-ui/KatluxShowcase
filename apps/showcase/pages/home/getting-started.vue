@@ -33,7 +33,7 @@
 										v-model:maskedModel="pickerValue",
 										:dateSelected="updateSelectedDay",
 										:calendarDay="selectedDay",
-										:calendarDefinedDays="definedDays",
+										:definedDays="definedDays",
 										format="YYYY-MM-DD"
 									)
 									KTextbox(v-model="newTaskLabel", placeholder="Task Title (e.g. Finish the project)")

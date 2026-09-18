@@ -1,21 +1,33 @@
-/**
- * Universal debounce utility
- */
+export interface IDebouncedFunction<T extends (...args: any[]) => any> {
+	(...args: Parameters<T>): void
+	cancel: () => void
+}
+
 export const useDebounce = <T extends (...args: any[]) => any>(
 	callback: T, 
 	delay: number
-): ((...args: Parameters<T>) => void) => {
+): IDebouncedFunction<T> => {
 	let timeoutId: ReturnType<typeof setTimeout> | null = null
 
-	return function (this: ThisParameterType<T>, ...args: Parameters<T>) {
+	const debounced = function (this: ThisParameterType<T>, ...args: Parameters<T>) {
 		if (timeoutId !== null) {
 			clearTimeout(timeoutId)
 		}
 
 		timeoutId = setTimeout(() => {
+			timeoutId = null
 			callback.apply(this, args)
 		}, delay)
+	} as IDebouncedFunction<T>
+
+	debounced.cancel = () => {
+		if (timeoutId !== null) {
+			clearTimeout(timeoutId)
+			timeoutId = null
+		}
 	}
+
+	return debounced
 }
 
 export const debounce = useDebounce

@@ -4,9 +4,7 @@ import path from 'node:path'
 
 export default defineBuildConfig({
 	entries: [
-		'src/index',
-		{ input: 'services/nuxtAppCompat', name: 'nuxtAppCompat' },
-		{ input: 'services/nuxtAppCompat.server', name: 'nuxtAppCompat.server' }
+		'src/index'
 	],
 	failOnWarn: false,
 	declaration: true,
@@ -20,8 +18,7 @@ export default defineBuildConfig({
 		'@vue/shared',
 		'#app',
 		'h3',
-		'ofetch',
-		'@katlux/providers/nuxtAppCompat'
+		'ofetch'
 	],
 	hooks: {
 		'build:done'(ctx) {

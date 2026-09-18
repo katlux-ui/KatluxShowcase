@@ -33,6 +33,19 @@ ul
 	li
 		NuxtLink(to="/providers/data/tree-api-server-side") Tree API ServerSide DataProvider
 		|  &mdash; Automatically syncs expanded nodes, pagination, and tree traversal with your backend API.
+
+h2 High-Performance Architecture
+p.api-description Modern Katlux data providers feature built-in optimizations for responsive UIs and large datasets:
+ul
+	li
+		strong Reference Map Array (#[code rowMap]): 
+		| Client providers maintain a reference map array holding the current active filtered and sorted row references. When navigating pages via #[code setCurrentPage()], the provider slices this pre-computed array in #[code O(1)] time without re-running sorting or filtering.
+	li
+		strong Debounced Searching & Sorting: 
+		| Configure #[code filterDebounce] and #[code sortDebounce] in #[code IDataProviderOptions] to prevent excessive re-computations during rapid user keystrokes.
+	li
+		strong Immediate Execution: 
+		| Both #[code setFilter(filter, immediate)] and #[code setSortList(sortList, immediate)] accept an optional boolean parameter to bypass debouncing when instant updates are required (e.g., button clicks or programmatic resets).
 </template>
 
 <script lang="ts" setup>

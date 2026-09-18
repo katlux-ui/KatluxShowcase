@@ -1,0 +1,316 @@
+import { ACacheProvider } from './ACacheProvider'
+import type { ICacheEntry } from '../types'
+import { CCookieCache } from './CCookieCache'
+
+export class CServerSessionCache extends ACacheProvider {
+	private static instance: CServerSessionCache | null = null
+
+	public static getInstance(): CServerSessionCache {
+		if (!this.instance) {
+			this.instance = new CServerSessionCache()
+		}
+		return this.instance
+	}
+
+	public static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
+		const globalKey = Symbol.for('Katlux_CServerSessionCache_Storage')
+		const _global = globalThis as any
+		if (!_global[globalKey]) {
+			_global[globalKey] = new Map<string, Map<string, ICacheEntry<any>>>()
+		}
+		return _global[globalKey]
+	}
+
+	public static getSnapshot(): Map<string, Map<string, ICacheEntry<any>>> {
+		return this.storage
+	}
+
+	public static MAX_SERVER_SESSIONS = 5000
+
+	/**
+	 * Purges expired entries across all server sessions synchronously when the storage
+	 * exceeds MAX_SERVER_SESSIONS. Avoids persistent background setInterval timers on Node.js/SSR.
+	 */
+	public static purgeExpiredServerSessions(): void {
+		const now = Date.now()
+		const prefix = 'cache:'
+		const sessionsToDelete: string[] = []
+
+		for (const [sessionId, sessionData] of CServerSessionCache.storage.entries()) {
+			const keysToDelete: string[] = []
+			for (const [key, entry] of sessionData.entries()) {
+				if (key.startsWith(prefix) && (now - entry.timestamp > entry.lifetime)) {
+					keysToDelete.push(key)
+				}
+			}
+			for (const key of keysToDelete) {
+				sessionData.delete(key)
+			}
+			if (sessionData.size === 0) {
+				sessionsToDelete.push(sessionId)
+			}
+		}
+
+		for (const sessionId of sessionsToDelete) {
+			CServerSessionCache.storage.delete(sessionId)
+		}
+
+		// If still over the limit, evict the oldest session (FIFO / LRU-style)
+		while (CServerSessionCache.storage.size >= CServerSessionCache.MAX_SERVER_SESSIONS && CServerSessionCache.storage.size > 0) {
+			const oldestSessionKey = CServerSessionCache.storage.keys().next().value
+			if (oldestSessionKey) {
+				CServerSessionCache.storage.delete(oldestSessionKey)
+			} else {
+				break
+			}
+		}
+	}
+
+	private sessionIdCache: ACacheProvider | null = null
+	private readonly SESSION_ID_KEY = '_session_id'
+
+	public constructor() {
+		super()
+		// Use cookie cache for storing sessionId on client via Singleton
+		this.sessionIdCache = CCookieCache.getInstance()
+	}
+
+	/**
+	 * Generate a UUID v4 sessionId
+	 */
+	private generateSessionId(): string {
+		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+			return crypto.randomUUID()
+		}
+		if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+			const bytes = new Uint8Array(16)
+			crypto.getRandomValues(bytes)
+			bytes[6] = (bytes[6] & 0x0f) | 0x40
+			bytes[8] = (bytes[8] & 0x3f) | 0x80
+			const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+			return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+		}
+		return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+			const r = (Math.random() * 16) | 0
+			const v = c === 'x' ? r : ((r & 0x3) | 0x8)
+			return v.toString(16)
+		})
+	}
+
+	/**
+	 * Get or create sessionId — server-only path.
+	 * Returns '__no_session__' sentinel when no isolatable H3 event context is available.
+	 */
+	private async getSessionId(context?: any): Promise<string> {
+		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+
+		// Guard: server path with no event context cannot isolate per-request.
+		// Return a sentinel so callers know to skip any write operations.
+		if (!event) {
+			return '__no_session__'
+		}
+
+		// 1. If context already has sessionId (from middleware or previous call in this event)
+		const contextSessionId = event?.context?.sessionId
+		if (contextSessionId) {
+			return contextSessionId
+		}
+
+		// 2. Try to get existing sessionId from _session_id cookie directly
+		let existingId: string | null = null
+		const req = event.node?.req || event.req
+		const cookieHeader = req?.headers?.cookie || ''
+		const match = cookieHeader.match(/(?:^|; )_session_id=([^;]*)/)
+		if (match) existingId = decodeURIComponent(match[1])
+
+		if (!existingId && this.sessionIdCache) {
+			existingId = await this.sessionIdCache.get<string>(this.SESSION_ID_KEY, context)
+		}
+
+		if (existingId) {
+			if (!event.context) event.context = {}
+			event.context.sessionId = existingId
+			return existingId
+		}
+
+		// 3. Generate new sessionId
+		const newId = this.generateSessionId()
+		if (!event.context) event.context = {}
+		event.context.sessionId = newId
+
+		// Store in cookie (1 year lifetime)
+		if (this.sessionIdCache) {
+			await this.sessionIdCache.set(this.SESSION_ID_KEY, newId, 365 * 24 * 60 * 60 * 1000, context)
+		}
+
+		return newId
+	}
+
+	async getKeyList(context?: any): Promise<Array<string>> {
+		const prefix = 'cache:'
+		const sessionId = await this.getSessionId(context)
+		const sessionData = CServerSessionCache.storage.get(sessionId)
+		if (!sessionData) {
+			return []
+		}
+
+		return Array.from(sessionData.keys())
+			.filter(key => key.startsWith(prefix))
+			.map(key => key.substring(prefix.length))
+	}
+
+	async get<T>(key: string, context?: any): Promise<T | null> {
+		const prefixedKey = 'cache:' + key
+		const sessionId = await this.getSessionId(context)
+		const sessionData = CServerSessionCache.storage.get(sessionId)
+		if (!sessionData) {
+			return null
+		}
+
+		const entry = sessionData.get(prefixedKey)
+		if (!entry) {
+			return null
+		}
+
+		// Lazy TTL eviction on read
+		if (Date.now() - entry.timestamp <= entry.lifetime) {
+			return entry.data as T
+		} else {
+			sessionData.delete(prefixedKey)
+			return null
+		}
+	}
+
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+		const prefixedKey = 'cache:' + key
+		const entry: ICacheEntry<T> = {
+			data,
+			timestamp: Date.now(),
+			lifetime
+		}
+
+		try {
+			const sessionId = await this.getSessionId(context)
+
+			// Skip writes when there's no stable session to associate with.
+			// Orphaned entries (one per write, never evicted) would leak memory.
+			if (sessionId === '__no_session__') return
+
+			// Watermark eviction: purge before inserting if at capacity
+			if (CServerSessionCache.storage.size >= CServerSessionCache.MAX_SERVER_SESSIONS) {
+				CServerSessionCache.purgeExpiredServerSessions()
+			}
+			let sessionData = CServerSessionCache.storage.get(sessionId)
+			if (!sessionData) {
+				sessionData = new Map<string, ICacheEntry<any>>()
+				CServerSessionCache.storage.set(sessionId, sessionData)
+			}
+			sessionData.set(prefixedKey, entry)
+			// NOTE: Intentionally NOT writing to context.payload.
+			// Server session cache is server-side only — embedding entries into the SSR
+			// payload would serialise auth-derived cache keys into the HTML,
+			// making httpOnly cookie values JS-readable after client hydration.
+		} catch (e) {
+			console.warn('[Katlux Cache] CServerSessionCache server session storage error for key: ' + key, e)
+		}
+	}
+
+	async remove(key: string, context?: any): Promise<void> {
+		const prefixedKey = 'cache:' + key
+
+		try {
+			const sessionId = await this.getSessionId(context)
+			const sessionData = CServerSessionCache.storage.get(sessionId)
+			if (sessionData) {
+				sessionData.delete(prefixedKey)
+			}
+
+			// Payload cleanup (no-op for server session cache, but kept for interface parity)
+			if (context) {
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
+				if (payload && payload[prefixedKey]) {
+					delete payload[prefixedKey]
+				}
+			}
+		} catch (e) {
+			console.warn('[Katlux Cache] CServerSessionCache remove error for key: ' + key, e)
+		}
+	}
+
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+		const fullPrefix = 'cache:' + prefix
+
+		try {
+			const sessionId = await this.getSessionId(context)
+			const sessionData = CServerSessionCache.storage.get(sessionId)
+
+			if (sessionData) {
+				const keysToDelete: string[] = []
+				for (const key of sessionData.keys()) {
+					if (key.startsWith(fullPrefix)) {
+						keysToDelete.push(key)
+					}
+				}
+				for (const key of keysToDelete) {
+					sessionData.delete(key)
+				}
+			}
+
+			// Payload cleanup
+			if (context) {
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
+				if (payload) {
+					for (const key in payload) {
+						if (key.startsWith(fullPrefix)) {
+							delete payload[key]
+						}
+					}
+				}
+			}
+		} catch (e) {
+			console.warn('[Katlux Cache] CServerSessionCache removeByPrefix error for prefix: ' + prefix, e)
+		}
+	}
+
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+		const prefixedKey = 'cache:' + key
+		const sessionId = await this.getSessionId(context)
+		const sessionData = CServerSessionCache.storage.get(sessionId)
+		if (!sessionData) return null
+
+		const entry = sessionData.get(prefixedKey)
+		if (!entry) return null
+
+		return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
+	}
+
+	async cleanupExpired(): Promise<void> {
+		const prefix = 'cache:'
+		const now = Date.now()
+		const sessionsToDelete: string[] = []
+
+		for (const [sessionId, sessionData] of CServerSessionCache.storage.entries()) {
+			const keysToDelete: string[] = []
+
+			for (const [key, entry] of sessionData.entries()) {
+				if (key.startsWith(prefix)) {
+					if (now - entry.timestamp > entry.lifetime) {
+						keysToDelete.push(key)
+					}
+				}
+			}
+
+			for (const key of keysToDelete) {
+				sessionData.delete(key)
+			}
+
+			if (sessionData.size === 0) {
+				sessionsToDelete.push(sessionId)
+			}
+		}
+
+		for (const sessionId of sessionsToDelete) {
+			CServerSessionCache.storage.delete(sessionId)
+		}
+	}
+}

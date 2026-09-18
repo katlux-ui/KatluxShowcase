@@ -114,6 +114,30 @@ describe('useKCalendarLogic Composable Unit Tests', () => {
 		expect(receivedMarks[0].label).toBe('June Release')
 		expect(receivedMarks[0].type).toBe('primary')
 	})
+
+	it('supports v-model (modelValue) initialization and updates', () => {
+		const may20 = new Date(2026, 4, 20)
+		const june1 = new Date(2026, 5, 1)
+
+		const emits: Record<string, any[]> = {}
+		const emit = (event: string, ...args: any[]) => {
+			emits[event] = args
+		}
+
+		const { monthSelectedDay, dayClicked, actualMonth, actualYear } = useKCalendarLogic(
+			{ modelValue: may20 } as any,
+			emit as any
+		)
+
+		expect(monthSelectedDay.value).toBe(may20)
+		expect(actualMonth.value).toBe(5)
+		expect(actualYear.value).toBe(2026)
+
+		dayClicked(june1)
+		expect(monthSelectedDay.value).toBe(june1)
+		expect(emits['update:modelValue']).toEqual([june1])
+		expect(emits['update:selectedDay']).toEqual([june1])
+	})
 })
 
 describe('useKCalendarMonthLogic Empty Cell Guard (Finding 5B)', () => {

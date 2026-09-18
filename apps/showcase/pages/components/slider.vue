@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column")
 					KPanel
 						template(#header) Basic Slider
-						KSlider(label="Example Label" v-model:value="slider1Value")
+						KSlider(label="Example Label" v-model="slider1Value")
 						.values Value: {{slider1Value}}
 
 					KPanel
@@ -19,21 +19,24 @@ KTabs
 
 					KPanel
 						template(#header) Decimal Slider (0-10, step 0.5)
-						KSlider(v-model:value="slider3Value" :min="0" :max="10" :step="0.5")
+						KSlider(v-model="slider3Value" :min="0" :max="10" :step="0.5")
 						.values Value: {{slider3Value}}
 
 					KPanel
 						template(#header) Disabled Slider
-						KSlider(v-model:value="slider4Value" disabled)
+						KSlider(v-model="slider4Value" disabled)
 						.values Disabled
 			template(#code)
 				CodeBlock
 					pre.
-						// Basic usage
+						// Standard v-model usage
+						KSlider(v-model="myValue")
+
+						// Alternative v-model:value usage
 						KSlider(v-model:value="myValue")
 
 						// With configuration
-						KSlider(v-model:value="myValue" :min="0" :max="10" :step="0.5")
+						KSlider(v-model="myValue" :min="0" :max="10" :step="0.5")
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -53,10 +56,15 @@ KTabs
 									td ''
 									td There will be a label.
 								tr
-									td value (v-model)
+									td v-model / modelValue
 									td number
 									td 0
-									td Binding value for the slider handle
+									td Primary two-way binding value for the slider handle
+								tr
+									td v-model:value / value
+									td number
+									td undefined
+									td Alternative two-way binding value for backwards compatibility
 								tr
 									td min
 									td number
@@ -77,6 +85,24 @@ KTabs
 									td boolean
 									td false
 									td Disables the slider
+					KPanel
+						template(#header) Events
+						p.api-description Interactivity events emitted by KSlider.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td @update:modelValue
+									td (value: number)
+									td Emitted when slider value changes (for standard v-model)
+								tr
+									td @update:value
+									td (value: number)
+									td Emitted when slider value changes (for v-model:value)
 </template>
 
 <script lang="ts" setup>
@@ -92,7 +118,8 @@ const slider4Value = ref(75)
 .values {
 	margin-top: 16px;
 	font-size: 14px;
-	color: var(--text-secondary, #666);
+	color: var(--font-color-primary);
+	font-weight: 500;
 	text-align: center;
 	font-family: monospace;
 }

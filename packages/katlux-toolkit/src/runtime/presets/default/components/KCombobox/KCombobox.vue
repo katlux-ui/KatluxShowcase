@@ -4,13 +4,13 @@
 	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
 		KGrid(
 			@click.stop="toggleDropdown"
-			@keydown.enter.prevent="toggleDropdown"
-			@keydown.space.prevent="toggleDropdown"
-			@keydown.escape.prevent="closeDropdown"
+			@keydown="onKeyDown"
 			role="combobox"
 			:aria-expanded="isOptionsOpen"
 			aria-haspopup="listbox"
-			tabindex="0"
+			:aria-activedescendant="highlightedIndex !== undefined && highlightedIndex >= 0 ? `k-combobox-opt-${highlightedIndex}` : undefined"
+			:aria-disabled="disabled"
+			:tabindex="disabled ? -1 : 0"
 			align="center"
 			justify="space-between"
 		).KCombobox__selected-content-container
@@ -31,22 +31,32 @@
 				:searchPlaceholder="searchPlaceholder"
 				v-model:searchtext="searchtextModel"
 				:loading="loading"
+				:loadingMore="loadingMore"
+				:initialLoading="initialLoading"
+				:canLoadMore="canLoadMore"
+				:loadMore="loadMore"
+				:virtualScroll="virtualScroll"
+				:itemHeight="itemHeight"
+				:buffer="buffer"
 				:filteredOptions="filteredOptions"
 				:labelField="labelField"
 				:selectItem="selectItem"
 				:isSelected="isSelected"
+				:highlightedIndex="highlightedIndex"
+				:onKeyDown="onKeyDown"
+				:setHighlightedIndex="setHighlightedIndex"
 			)
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useSlots } from 'vue'
+import { computed, ref, useSlots, watch } from 'vue'
 const activatorRef = ref<HTMLElement | null>(null)
 const slots = useSlots()
 import KComboboxList from './KComboboxList.vue'
-import type { ComboboxItem } from '../../../../components/KCombobox/KCombobox.logic'
+import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	label?: string
 	disabled: boolean
 	isOptionsOpen: boolean
@@ -62,11 +72,28 @@ const props = defineProps<{
 	selectItem: (option: ComboboxItem) => void
 	isSelected: (option: ComboboxItem) => boolean
 	loading: boolean
+	loadingMore?: boolean
+	initialLoading?: boolean
+	canLoadMore?: boolean
+	loadMore?: () => void
+	virtualScroll?: boolean
+	itemHeight?: number
+	buffer?: number
 	teleportTo?: string
 	fullWidth: boolean
+	highlightedIndex?: number
+	onKeyDown?: (e: KeyboardEvent) => void
+	setHighlightedIndex?: (idx: number) => void
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
-}>()
+}>(), {
+	virtualScroll: true,
+	itemHeight: 40,
+	buffer: 5,
+	loadingMore: false,
+	initialLoading: false,
+	canLoadMore: false,
+})
 
 const emit = defineEmits<{
 	(e: 'update:searchtext', value: string): void
@@ -81,6 +108,13 @@ const searchtextModel = computed({
 const isOptionsOpenModel = computed({
 	get: () => props.isOptionsOpen,
 	set: (value) => emit('update:isOptionsOpen', value)
+})
+
+watch(isOptionsOpenModel, (isOpen, oldOpen) => {
+	if (oldOpen && !isOpen && activatorRef.value) {
+		const trigger = activatorRef.value.querySelector<HTMLElement>('[role="combobox"]')
+		trigger?.focus()
+	}
 })
 </script>
 

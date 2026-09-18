@@ -2,7 +2,7 @@
 nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 	ul
 		li(v-if="showPrevButton")
-			KButton(@click="goToPrev" :href="getPageHref(dp.currentPage.value - 1)" size="small" variant="outline" :aria-label="t('Previous Page')") ‹
+			KButton(@click="goToPrev" :href="getPageHref(currentPage - 1)" size="small" variant="outline" :aria-label="t('Previous Page')") ‹
 		
 		li(v-if="showFirstEllipsis")
 			KButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline" :aria-label="t('Go to Page 1')") 1
@@ -14,9 +14,9 @@ nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 			KButton(
 				@click="pageClicked(item)"
 				:href="getPageHref(item)"
-				:class="{'light': item==dp.currentPage.value}"
+				:class="{'light': item==currentPage}"
 				size="small"
-				:aria-current="item === dp.currentPage.value ? 'page' : undefined"
+				:aria-current="item === currentPage ? 'page' : undefined"
 				:aria-label="t('Page') + ' ' + item"
 			) {{item}}
 		
@@ -27,7 +27,7 @@ nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 			KButton(@click="goToLast" :href="getPageHref(totalPages)" size="small" variant="outline" :aria-label="t('Go to Page') + ' ' + totalPages") {{totalPages}}
 		
 		li(v-if="showNextButton")
-			KButton(@click="goToNext" :href="getPageHref(dp.currentPage.value + 1)" size="small" variant="outline" :aria-label="t('Next Page')") ›
+			KButton(@click="goToNext" :href="getPageHref(currentPage + 1)" size="small" variant="outline" :aria-label="t('Next Page')") ›
 </template>
 
 <script setup lang="ts">
@@ -38,6 +38,7 @@ const { t } = useKatluxI18n()
 
 const props = defineProps<{
 	dp: any
+	currentPage: number
 	totalPages: number
 	getPageHref: (page: number) => string | undefined
 	visiblePages: number[]

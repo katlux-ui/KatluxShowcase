@@ -9,10 +9,12 @@ export interface KCalendarProps {
 	markedDays?: IMarkedDay[]
 	day?: Date | String
 	selectedDay?: Date | String
+	modelValue?: Date | String
 }
 
 export interface KCalendarEmits {
 	(e: 'update:selectedDay', value: Date | String): void
+	(e: 'update:modelValue', value: Date | String): void
 	(e: 'dayClicked', date: Date, marked: IMarkedDay[]): void
 }
 
@@ -42,10 +44,15 @@ export const KCalendarDefaultProps = {
 		type: [Date, String] as PropType<Date | String>,
 		default: null,
 	},
+	modelValue: {
+		type: [Date, String] as PropType<Date | String>,
+		default: undefined,
+	},
 }
 
 export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
-	const monthSelectedDay = ref<Date | String>('')
+	const initialDay = (props.modelValue !== undefined ? props.modelValue : props.selectedDay) || ''
+	const monthSelectedDay = ref<Date | String>(initialDay)
 	const actualMonth = ref()
 	const actualWeek = ref()
 	const actualYear = ref()
@@ -76,10 +83,10 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	)
 
 	watch(
-		() => props.selectedDay,
+		() => props.modelValue !== undefined ? props.modelValue : props.selectedDay,
 		(newValue) => {
 			monthSelectedDay.value = newValue ?? ''
-			// If the calendar view hasn't been set yet (no day prop), sync view to selectedDay
+			// If the calendar view hasn't been set yet (no day prop), sync view to selectedDay / modelValue
 			if (!props.day && actualYear.value === undefined) {
 				initViewFromDate(newValue)
 			}
@@ -92,11 +99,14 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 		(newValue) => {
 			if (newValue !== props.selectedDay)
 				emit('update:selectedDay', newValue)
-		}
+			if (newValue !== props.modelValue)
+				emit('update:modelValue', newValue)
+		},
+		{ flush: 'sync' }
 	)
 
 	onMounted(() => {
-		monthSelectedDay.value = props.selectedDay || ''
+		monthSelectedDay.value = (props.modelValue !== undefined ? props.modelValue : props.selectedDay) || ''
 		// Final fallback: ensure year/month are always valid
 		if (actualYear.value === undefined) {
 			const now = new Date()
@@ -186,6 +196,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	}
 
 	function dayClicked(date: Date) {
+		monthSelectedDay.value = date
 		emit('dayClicked', date, getDayMark(date))
 	}
 

@@ -1,18 +1,38 @@
 <script lang="ts" setup>
-import { useKPaginationLogic, KPaginationDefaultProps, type KPaginationProps } from './KPagination.logic'
+import { useKPaginationLogic, KPaginationDefaultProps, type KPaginationProps, type KPaginationEmits } from './KPagination.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPaginationDefault from '../../presets/default/components/KPagination/KPagination.vue'
 import { ADataProvider } from '@katlux/providers'
 
 interface Props {
-	dataProvider: ADataProvider
+	dataProvider?: ADataProvider
+	modelValue?: number
+	currentPage?: number
+	pageSize?: number
+	totalItems?: number
+	maxVisiblePages?: number
 }
-const props = withDefaults(defineProps<Props>(), {})
+const props = withDefaults(defineProps<Props>(), {
+	dataProvider: undefined,
+	modelValue: undefined,
+	currentPage: undefined,
+	pageSize: undefined,
+	totalItems: undefined,
+	maxVisiblePages: 10
+})
+
+const emit = defineEmits<{
+	(e: 'update:modelValue', value: number): void
+	(e: 'update:currentPage', value: number): void
+	(e: 'update:pageSize', value: number): void
+	(e: 'change', value: number): void
+}>()
 
 const {
 	dp,
 	totalPages,
+	currentPage,
 	getPageHref,
 	visiblePages,
 	showPrevButton,
@@ -24,12 +44,13 @@ const {
 	goToNext,
 	goToFirst,
 	goToLast
-} = useKPaginationLogic(props as KPaginationProps)
+} = useKPaginationLogic(props as KPaginationProps, emit)
 
 const presetComponent = usePresetComponent('KPagination', KPaginationDefault)
 
 const templateProps = computed(() => ({
 	dp,
+	currentPage: currentPage.value,
 	totalPages: totalPages.value,
 	getPageHref,
 	visiblePages: visiblePages.value,

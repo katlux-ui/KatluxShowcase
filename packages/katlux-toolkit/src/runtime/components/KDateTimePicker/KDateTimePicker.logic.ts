@@ -13,8 +13,8 @@ export interface KDateTimePickerProps {
 	isOpen?: boolean
 	showClear?: boolean
 	timeStep?: number
-	calendarDefinedDays?: IDefinedDay[]
-	calendarMarkedDays?: IMarkedDay[]
+	definedDays?: IDefinedDay[]
+	markedDays?: IMarkedDay[]
 	teleportTo?: string
 	placeholder?: string
 	validation?: 'success' | 'warning' | 'error' | null
@@ -54,11 +54,11 @@ export const KDateTimePickerDefaultProps = {
 		type: Number,
 		default: 30,
 	},
-	calendarDefinedDays: {
+	definedDays: {
 		type: Array as PropType<IDefinedDay[]>,
 		default: () => [],
 	},
-	calendarMarkedDays: {
+	markedDays: {
 		type: Array as PropType<IMarkedDay[]>,
 		default: () => [],
 	},

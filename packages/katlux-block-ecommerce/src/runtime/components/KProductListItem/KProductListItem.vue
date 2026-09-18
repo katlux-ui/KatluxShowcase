@@ -1,7 +1,7 @@
 <template lang="pug">
 .k-product-list-item
-	.item-image(v-if="item.image")
-		img(:src="item.image" :alt="item.title")
+	.item-image(v-if="item.image && !imageFailed")
+		img(:src="item.image" :alt="item.title" @error="handleImageError")
 	.item-image-placeholder(v-else)
 		KIcon(iconname="tabler:photo" class="placeholder-icon")
 	.item-details
@@ -21,6 +21,7 @@
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue'
 import type { KProductItemData, KProductRowAction } from '@katlux/providers'
 
 const props = defineProps<{
@@ -28,6 +29,11 @@ const props = defineProps<{
 	rowActions?: KProductRowAction[]
 	locale?: string
 }>()
+
+const imageFailed = ref(false)
+const handleImageError = () => {
+	imageFailed.value = true
+}
 
 import { useKProductListItemLogic } from './KProductListItem.logic'
 const { hasActions, formattedPrice } = useKProductListItemLogic(props)

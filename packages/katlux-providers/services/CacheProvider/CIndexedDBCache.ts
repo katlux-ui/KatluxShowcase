@@ -6,17 +6,27 @@ import { getSSRPayload } from '../hydration'
 
 export class CIndexedDBCache extends ACacheProvider {
 	private static instance: CIndexedDBCache | null = null
+	private static instances = new Map<string, CIndexedDBCache>()
+	public readonly storeName: string
 
-	public static getInstance(): CIndexedDBCache {
-		if (!this.instance) {
-			this.instance = new CIndexedDBCache()
+	public static getInstance(storeName: string = 'cache'): CIndexedDBCache {
+		if (storeName === 'cache' && this.instance) {
+			return this.instance
 		}
-		return this.instance
+		if (!this.instances.has(storeName)) {
+			const inst = new CIndexedDBCache(storeName)
+			this.instances.set(storeName, inst)
+			if (storeName === 'cache') {
+				this.instance = inst
+			}
+		}
+		return this.instances.get(storeName)!
 	}
 
-	private constructor() {
+	public constructor(storeName: string = 'cache') {
 		super()
-		if (import.meta.client) {
+		this.storeName = storeName
+		if ((typeof window !== 'undefined')) {
 			this._hydrateFromPayload()
 		}
 	}
@@ -34,8 +44,8 @@ export class CIndexedDBCache extends ACacheProvider {
 					if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
 						KatluxIndexedDB.open().then(async (db) => {
 							try {
-								const tx = db.transaction('cache', 'readwrite')
-								const store = tx.objectStore('cache')
+								const tx = db.transaction(this.storeName, 'readwrite')
+								const store = tx.objectStore(this.storeName)
 								store.put(value, key)
 								tx.commit?.()
 							} catch (e) {
@@ -53,11 +63,11 @@ export class CIndexedDBCache extends ACacheProvider {
 	}
 
 	private async getStore(mode: IDBTransactionMode): Promise<IDBObjectStore> {
-		return KatluxIndexedDB.getStore('cache', mode)
+		return KatluxIndexedDB.getStore(this.storeName as any, mode)
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<Array<string>> {
-		if (!import.meta.client) return []
+	async getKeyList(context?: any): Promise<Array<string>> {
+		if (!(typeof window !== 'undefined')) return []
 		try {
 			const store = await this.getStore('readonly')
 			const keys = await new Promise<string[]>((resolve, reject) => {
@@ -75,10 +85,10 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+	async get<T>(key: string, context?: any): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			try {
 				const store = await this.getStore('readonly')
 				const data = await new Promise<ICacheEntry<T> | undefined>((resolve, reject) => {
@@ -102,13 +112,13 @@ export class CIndexedDBCache extends ACacheProvider {
 
 		// Check SSR Payload
 		try {
-			const payloadData = getSSRPayload(nuxtApp)
+			const payloadData = getSSRPayload(context)
 
 			if (payloadData && payloadData[prefixedKey]) {
 				const entry = payloadData[prefixedKey] as ICacheEntry<T>
 				if (Date.now() - entry.timestamp <= entry.lifetime) {
-					if (import.meta.client) {
-						this.set(key, entry.data, entry.lifetime, nuxtApp)
+					if ((typeof window !== 'undefined')) {
+						this.set(key, entry.data, entry.lifetime, context)
 					}
 					return entry.data
 				}
@@ -120,7 +130,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
@@ -128,18 +138,11 @@ export class CIndexedDBCache extends ACacheProvider {
 			lifetime
 		}
 
-		if (import.meta.server && nuxtApp) {
-			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
-				if (payload) {
-					payload[prefixedKey] = entry
-				}
-			} catch (e) {
-				console.warn('[Katlux Cache] IndexedDB error writing SSR payload for key: ' + key, e)
-			}
-		}
+		// IndexedDB is client-only. We do not write to the SSR payload here because
+		// cache entries must not be embedded into HTML for client hydration.
+		// The client will re-fetch from IndexedDB directly if it has a prior entry.
 
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			try {
 				const store = await this.getStore('readwrite')
 				await new Promise<void>((resolve, reject) => {
@@ -153,9 +156,9 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			try {
 				const store = await this.getStore('readwrite')
 				await new Promise<void>((resolve, reject) => {
@@ -167,9 +170,9 @@ export class CIndexedDBCache extends ACacheProvider {
 				console.warn('[Katlux Cache] IndexedDB error deleting key: ' + key, e)
 			}
 		}
-		if (import.meta.server && nuxtApp) {
+		if ((typeof window === 'undefined') && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload && payload[prefixedKey]) {
 					delete payload[prefixedKey]
 				}
@@ -179,9 +182,9 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: any): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
-		if (import.meta.client) {
+		if ((typeof window !== 'undefined')) {
 			try {
 				const store = await this.getStore('readwrite')
 				const allKeys = await new Promise<string[]>((resolve, reject) => {
@@ -203,9 +206,9 @@ export class CIndexedDBCache extends ACacheProvider {
 				console.warn('[Katlux Cache] IndexedDB error removing by prefix: ' + prefix, e)
 			}
 		}
-		if (import.meta.server && nuxtApp) {
+		if ((typeof window === 'undefined') && context) {
 			try {
-				const payload = (nuxtApp as any).payload?.data || (nuxtApp as any).ssrContext?.payload?.data
+				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
 					for (const key in payload) {
 						if (key.startsWith(fullPrefix)) {
@@ -219,8 +222,8 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
-		if (import.meta.client) {
+	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+		if ((typeof window !== 'undefined')) {
 			try {
 				const prefixedKey = 'cache:' + key
 				const store = await this.getStore('readonly')
@@ -241,7 +244,7 @@ export class CIndexedDBCache extends ACacheProvider {
 	}
 
 	async cleanupExpired(): Promise<void> {
-		if (!import.meta.client) return
+		if (!(typeof window !== 'undefined')) return
 		try {
 			const prefix = 'cache:'
 			const now = Date.now()

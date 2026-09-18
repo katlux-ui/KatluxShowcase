@@ -1,15 +1,16 @@
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
-import { filterData } from '../utils/filterLogic'
-import { CompatRef, makeCompatArray } from '../utils/compatRef'
+import { evaluateFilter } from '../utils/filterLogic'
 import type {
 	TDataRow,
 	ITreeNode,
 	ITreeNodeStatic,
 	TreePaginationMode,
-	ITreeDataProviderOptions
+	ITreeDataProviderOptions,
+	ITreeDataProvider,
+	IDataFilter
 } from '../types'
 
-export class CTreeClientDataProvider extends CFlatClientDataProvider {
+export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CFlatClientDataProvider<TRow> implements ITreeDataProvider<TRow> {
 	// Tree configuration
 	parentKey: string = 'parentId'
 	override idKey: string = 'id'
@@ -17,49 +18,49 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 	paginateBy: TreePaginationMode = 'all'
 
 	// Tree state: set of currently expanded node IDs
-	expandedNodes: CompatRef<Set<string | number>>
+	expandedNodes: Set<string | number> = new Set()
 
 	// Internal: static tree structure (only rebuilds when allData changes)
-	private _staticNodesCache: (ITreeNodeStatic[] & { value: ITreeNodeStatic[] }) | null = null
-	private _nodeMapCache: { value: Map<string | number, ITreeNodeStatic> } | null = null
-	private _sortedNodeIdsCache: ((string | number)[] & { value: (string | number)[] }) | null = null
+	private _staticNodesCache: ITreeNodeStatic<TRow>[] | null = null
+	private _nodeMapCache: Map<string | number, ITreeNodeStatic<TRow>> | null = null
+	private _sortedNodeIdsCache: (string | number)[] | null = null
+	private _filteredNodesCache: ITreeNode<TRow>[] | null = null
 
-	private get _staticNodes() {
+	invalidateStaticCache() {
+		this._staticNodesCache = null
+		this._nodeMapCache = null
+		this._sortedNodeIdsCache = null
+		this._filteredNodesCache = null
+	}
+
+	override setFilter(filter: IDataFilter | null, immediate: boolean = false) {
+		this._filteredNodesCache = null
+		super.setFilter(filter, immediate)
+	}
+
+	private get _staticNodes(): ITreeNodeStatic<TRow>[] {
 		if (!this._staticNodesCache) {
-			this._staticNodesCache = makeCompatArray(this.buildStaticNodes())
+			this._staticNodesCache = this.buildStaticNodes()
 		}
 		return this._staticNodesCache
 	}
 
-	private get _nodeMap() {
+	private get _nodeMap(): Map<string | number, ITreeNodeStatic<TRow>> {
 		if (!this._nodeMapCache) {
-			this._nodeMapCache = { value: new Map(this._staticNodes.map(n => [n.id, n])) }
+			this._nodeMapCache = new Map(this._staticNodes.map(n => [n.id, n]))
 		}
 		return this._nodeMapCache
 	}
 
-	private get _sortedNodeIds() {
+	private get _sortedNodeIds(): (string | number)[] {
 		if (!this._sortedNodeIdsCache) {
-			this._sortedNodeIdsCache = makeCompatArray(this.computeSortedIds())
+			this._sortedNodeIdsCache = this.computeSortedIds()
 		}
 		return this._sortedNodeIdsCache
 	}
 
-	private invalidateStaticCache() {
-		this._staticNodesCache = null
-		this._nodeMapCache = null
-		this._sortedNodeIdsCache = null
-	}
-
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
-		this.allData.setOnChange(() => {
-			this.invalidateStaticCache()
-			this.updatePageData()
-		})
-		this.expandedNodes = new CompatRef<Set<string | number>>(new Set(), () => {
-			this.updatePageData()
-		})
 		if (options?.parentKey) this.parentKey = options.parentKey
 		if (options?.idKey) this.idKey = options.idKey
 		if (options?.expandedByDefault) this.expandedByDefault = options.expandedByDefault
@@ -68,31 +69,31 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 		// Initialize expansion state if data already present
 		if (this.expandedByDefault && this.allData.length > 0) {
 			const parentIds = this._staticNodes.filter(n => n.hasChildren).map(n => n.id)
-			this.expandedNodes.value = new Set(parentIds)
+			this.expandedNodes = new Set(parentIds)
 		}
 
 		this.updatePageData()
 	}
 
-	override setData(data: TDataRow[]) {
+	override setData(data: TRow[]) {
 		this.invalidateStaticCache()
-		this.allData.value = [...data]
+		this.allData = Array.isArray(data) ? data : []
 		if (this.expandedByDefault) {
-			const parentIds = this._staticNodes.value.filter(n => n.hasChildren).map(n => n.id)
-			this.expandedNodes.value = new Set(parentIds)
+			const parentIds = this._staticNodes.filter(n => n.hasChildren).map(n => n.id)
+			this.expandedNodes = new Set(parentIds)
 		} else {
-			this.expandedNodes.value = new Set()
+			this.expandedNodes = new Set()
 		}
 		this.loadPageData()
 	}
 
-	private buildStaticNodes(): ITreeNodeStatic[] {
-		const allData = this.allData.value || []
-		const nodeMap = new Map<string | number, ITreeNodeStatic>()
+	private buildStaticNodes(): ITreeNodeStatic<TRow>[] {
+		const allData = this.allData || []
+		const nodeMap = new Map<string | number, ITreeNodeStatic<TRow>>()
 		const childrenMap = new Map<string | number, (string | number)[]>()
 
 		// First pass: create nodes
-		allData.forEach((item: TDataRow) => {
+		allData.forEach((item: TRow) => {
 			const id = item[this.idKey]
 			const parentId = item[this.parentKey] != null ? item[this.parentKey] : null
 
@@ -102,6 +103,7 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 				parentId,
 				depth: 0,
 				hasChildren: false,
+				childIds: []
 			})
 		})
 
@@ -139,6 +141,7 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 			}
 
 			childrenMap.set(nodeId, validChildIds)
+			node.childIds = validChildIds
 			node.hasChildren = validChildIds.length > 0
 			activePath.delete(nodeId)
 		}
@@ -163,31 +166,24 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 		return Array.from(nodeMap.values())
 	}
 
-	// Pre-compute sorted order once (only when data changes)
 	private computeSortedIds(): (string | number)[] {
-		const nodes = this._staticNodes.value
+		const nodes = this._staticNodes
+		if (nodes.length === 0) return []
+
 		const sortedIds: (string | number)[] = []
-		const childrenMap = new Map<string | number, ITreeNodeStatic[]>()
+		const nodeMap = this._nodeMap
 
-		nodes.forEach(n => {
-			if (n.parentId !== null) {
-				if (!childrenMap.has(n.parentId)) {
-					childrenMap.set(n.parentId, [])
-				}
-				childrenMap.get(n.parentId)!.push(n)
-			}
-		})
-
-		const collect = (node: ITreeNodeStatic) => {
+		const traverse = (node: ITreeNodeStatic) => {
 			sortedIds.push(node.id)
-			const children = childrenMap.get(node.id) || []
-			for (const child of children) {
-				collect(child)
+			const childIds = node.childIds || []
+			for (const childId of childIds) {
+				const child = nodeMap.get(childId)
+				if (child) traverse(child)
 			}
 		}
 
 		const roots = nodes.filter(n => n.parentId === null)
-		roots.forEach(root => collect(root))
+		roots.forEach(root => traverse(root))
 
 		// In case any node was disconnected, guarantee all IDs are included
 		if (sortedIds.length < nodes.length) {
@@ -202,95 +198,74 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 		return sortedIds
 	}
 
-	// Fast visibility check and page data update
-	private updatePageData(): void {
-		const nodeMap = this._nodeMap.value
-		const sortedIds = this._sortedNodeIds.value
-		const visibleNodes: ITreeNode[] = []
-
-		if (this.filter.value && this.filter.value.active) {
-			// FILTER LOGIC
-			const { results: filtered, expandedNodes: expandedResults } = filterData(
-				this._staticNodes.value,
-				this.filter.value,
-				{
-					treeOptions: {
-						idKey: this.idKey,
-						parentKey: this.parentKey
-					}
-				}
-			)
-
-			const expandedSet = expandedResults || new Set()
-			for (const node of (filtered as ITreeNodeStatic[])) {
-				visibleNodes.push({
-					...node,
-					isExpanded: expandedSet.has(node.id)
-				})
-			}
-		} else {
-			// STANDARD TREE VISIBILITY LOGIC
-			for (const id of sortedIds) {
-				const staticNode = nodeMap.get(id)
-				if (!staticNode) continue
-
-				if (this.isNodeVisible(staticNode, nodeMap)) {
-					visibleNodes.push({
-						...staticNode,
-						isExpanded: this.expandedNodes.value.has(id)
-					})
-				}
-			}
+	private isNodeVisible(
+		node: ITreeNodeStatic,
+		nodeMap: Map<string | number, ITreeNodeStatic>,
+		visibilityCache?: Map<string | number, boolean>
+	): boolean {
+		if (visibilityCache?.has(node.id)) {
+			return visibilityCache.get(node.id)!
 		}
 
-		// Apply pagination
-		const paginatedNodes = this.paginateNodes(visibleNodes)
-
-		// Update pageData for KDatatable
-		this.pageData.value = paginatedNodes.map(node => ({
-			...node.data,
-			__treeNode: node
-		}))
-		if (this.allData.value.length > 0) {
-			this.initialLoad.value = false
+		if (node.parentId === null || !nodeMap.has(node.parentId)) {
+			visibilityCache?.set(node.id, true)
+			return true
 		}
-	}
 
-	private isNodeVisible(node: ITreeNodeStatic, nodeMap: Map<string | number, ITreeNodeStatic>): boolean {
-		if (node.parentId === null || !nodeMap.has(node.parentId)) return true
+		// Fast path: if parent is already cached, child is visible if parent is visible AND parent is expanded
+		if (visibilityCache?.has(node.parentId)) {
+			const parentVisible = visibilityCache.get(node.parentId)!
+			const isVisible = parentVisible && this.expandedNodes.has(node.parentId)
+			visibilityCache.set(node.id, isVisible)
+			return isVisible
+		}
 
 		const visited = new Set<string | number>([node.id])
 		let currentId: string | number | null = node.parentId
+		let isVisible = true
 
 		while (currentId !== null) {
 			if (visited.has(currentId)) {
 				// Cycle detected: prevent infinite loop and allow cycle head to be visible
-				return true
+				break
 			}
 			visited.add(currentId)
 
-			const parent = nodeMap.get(currentId)
-			if (!parent) return true
+			if (visibilityCache?.has(currentId)) {
+				const ancestorVisible = visibilityCache.get(currentId)!
+				if (!ancestorVisible) {
+					isVisible = false
+					break
+				}
+			}
 
-			const parentExpanded = this.expandedNodes.value.has(currentId)
-			if (!parentExpanded) return false
+			const parent = nodeMap.get(currentId)
+			if (!parent) break
+
+			const parentExpanded = this.expandedNodes.has(currentId)
+			if (!parentExpanded) {
+				isVisible = false
+				break
+			}
 
 			currentId = (parent.parentId !== null && nodeMap.has(parent.parentId)) ? parent.parentId : null
 		}
-		return true
+
+		visibilityCache?.set(node.id, isVisible)
+		return isVisible
 	}
 
-	private paginateNodes(visible: ITreeNode[]): ITreeNode[] {
-		const pageSize = this.pageSize.value
-		const currentPage = this.currentPage.value
+	private paginateNodes(visible: ITreeNode<TRow>[]): ITreeNode<TRow>[] {
+		const pageSize = this.pageSize
+		const currentPage = this.currentPage
 
 		if (pageSize <= 0) {
-			this.rowCount.value = visible.length
+			this.rowCount = visible.length
 			return visible
 		}
 
 		if (this.paginateBy === 'root') {
-			const nodeMap = this._nodeMap.value
+			const nodeMap = this._nodeMap
 			const rootNodes = visible.filter(n => n.parentId === null || !nodeMap.has(n.parentId))
 			const startIndex = (currentPage - 1) * pageSize
 			const endIndex = startIndex + pageSize
@@ -298,7 +273,7 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 			const paginatedRootIds = new Set(paginatedRoots.map(n => n.id))
 
 			const visibleMap = new Map(visible.map(n => [n.id, n]))
-			const getRootId = (node: ITreeNode): string | number => {
+			const getRootId = (node: ITreeNode<TRow>): string | number => {
 				let current = node
 				const seen = new Set<string | number>()
 				while (current.parentId !== null && nodeMap.has(current.parentId)) {
@@ -312,52 +287,123 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 			}
 
 			const result = visible.filter(node => paginatedRootIds.has(getRootId(node)))
-			this.rowCount.value = rootNodes.length
+			this.rowCount = rootNodes.length
 			return result
 		} else {
 			const startIndex = (currentPage - 1) * pageSize
 			const endIndex = startIndex + pageSize
-			this.rowCount.value = visible.length
+			this.rowCount = visible.length
 			return visible.slice(startIndex, endIndex)
 		}
 	}
 
+	private updatePageData(): void {
+		if (!this._staticNodesCache || this._staticNodesCache.length !== this.allData.length) {
+			this.invalidateStaticCache()
+		}
+
+		const nodeMap = this._nodeMap
+		const sortedIds = this._sortedNodeIds
+
+		// Apply filtering if present
+		if (this.filter && this.filter.active) {
+			if (!this._filteredNodesCache) {
+				const matchingNodes = this._staticNodes.filter(node => evaluateFilter(this.filter!, node.data))
+				const matchingIds = new Set(matchingNodes.map(node => node.id))
+
+				// Include matching nodes + all ancestors to keep hierarchy visible
+				const visibleIds = new Set<string | number>()
+				matchingIds.forEach(id => {
+					let current = nodeMap.get(id)
+					while (current) {
+						visibleIds.add(current.id)
+						current = current.parentId != null ? nodeMap.get(current.parentId) : undefined
+					}
+				})
+
+				// Use temporary expansion set so filtering does NOT permanently mutate this.expandedNodes
+				const filterExpanded = new Set<string | number>(this.expandedNodes)
+				visibleIds.forEach(id => {
+					if (nodeMap.get(id)?.hasChildren) {
+						filterExpanded.add(id)
+					}
+				})
+
+				this._filteredNodesCache = sortedIds
+					.filter(id => visibleIds.has(id))
+					.map(id => {
+						const node = nodeMap.get(id)!
+						return {
+							...node,
+							isExpanded: filterExpanded.has(id)
+						}
+					})
+			}
+
+			const filteredNodes = this._filteredNodesCache
+			this.filteredData = filteredNodes as unknown as TRow[]
+			const paginated = this.paginateNodes(filteredNodes)
+			this.pageData = paginated.map(node => ({
+				...node.data,
+				...node,
+				__treeNode: node
+			})) as unknown as TRow[]
+			if (this.allData.length > 0) {
+				this.initialLoad = false
+			}
+			return
+		}
+
+		// Standard rendering: calculate visible nodes based on expansion
+		const visible = this.visibleRows
+		this.pageData = visible.map(node => ({
+			...node.data,
+			...node,
+			__treeNode: node
+		})) as unknown as TRow[]
+
+		if (this.allData.length > 0) {
+			this.initialLoad = false
+		}
+	}
+
 	override async loadPageData(): Promise<void> {
-		this.loading.value = true
-		this.error.value = null
+		this.loading = true
+		this.error = null
 		try {
 			this.updatePageData()
 		} catch (err) {
-			this.error.value = err
+			this.error = err
 			console.warn('[Katlux Providers] CTreeClientDataProvider loadPageData error', err)
 		} finally {
-			this.loading.value = false
-			this.initialLoad.value = false
+			this.loading = false
+			this.initialLoad = false
 			this.notify()
 		}
 	}
 
-	// Public API
-	get treeNodes(): ITreeNode[] {
-		return this._staticNodes.value.map(node => ({
+	// Public Tree API
+	get treeNodes(): ITreeNode<TRow>[] {
+		return this._staticNodes.map(node => ({
 			...node,
-			isExpanded: this.expandedNodes.value.has(node.id)
+			isExpanded: this.expandedNodes.has(node.id)
 		}))
 	}
 
-	get visibleRows(): ITreeNode[] {
-		const nodeMap = this._nodeMap.value
-		const sortedIds = this._sortedNodeIds.value
-		const visibleNodes: ITreeNode[] = []
+	get visibleRows(): ITreeNode<TRow>[] {
+		const nodeMap = this._nodeMap
+		const sortedIds = this._sortedNodeIds
+		const visibleNodes: ITreeNode<TRow>[] = []
+		const visibilityCache = new Map<string | number, boolean>()
 
 		for (const id of sortedIds) {
 			const staticNode = nodeMap.get(id)
 			if (!staticNode) continue
 
-			if (this.isNodeVisible(staticNode, nodeMap)) {
+			if (this.isNodeVisible(staticNode, nodeMap, visibilityCache)) {
 				visibleNodes.push({
 					...staticNode,
-					isExpanded: this.expandedNodes.value.has(id)
+					isExpanded: this.expandedNodes.has(id)
 				})
 			}
 		}
@@ -365,50 +411,73 @@ export class CTreeClientDataProvider extends CFlatClientDataProvider {
 		return this.paginateNodes(visibleNodes)
 	}
 
+	getAllNodes(): ITreeNode<TRow>[] {
+		return this.treeNodes
+	}
+
+	getFlatNodes(): ITreeNode<TRow>[] {
+		return this.treeNodes
+	}
+
 	toggleNode(nodeId: string | number): void {
-		if (this.expandedNodes.value.has(nodeId)) {
-			this.expandedNodes.value.delete(nodeId)
+		if (this.expandedNodes.has(nodeId)) {
+			this.expandedNodes.delete(nodeId)
 		} else {
-			this.expandedNodes.value.add(nodeId)
+			this.expandedNodes.add(nodeId)
 		}
-		this.expandedNodes.value = new Set(this.expandedNodes.value)
+		this.updatePageData()
+		this.notify()
 	}
 
 	expand(nodeId: string | number): void {
-		this.expandedNodes.value.add(nodeId)
-		this.expandedNodes.value = new Set(this.expandedNodes.value)
+		this.expandedNodes.add(nodeId)
+		this.updatePageData()
+		this.notify()
 	}
 
 	collapse(nodeId: string | number): void {
-		this.expandedNodes.value.delete(nodeId)
-		this.expandedNodes.value = new Set(this.expandedNodes.value)
+		this.expandedNodes.delete(nodeId)
+		this.updatePageData()
+		this.notify()
+	}
+
+	expandNode(nodeId: string | number): void {
+		this.expand(nodeId)
+	}
+
+	collapseNode(nodeId: string | number): void {
+		this.collapse(nodeId)
 	}
 
 	expandAll(): void {
-		const allIds = this._staticNodes.value.filter(n => n.hasChildren).map(n => n.id)
-		this.expandedNodes.value = new Set(allIds)
+		const allIds = this._staticNodes.filter(n => n.hasChildren).map(n => n.id)
+		this.expandedNodes = new Set(allIds)
+		this.updatePageData()
+		this.notify()
 	}
 
 	collapseAll(): void {
-		this.expandedNodes.value = new Set()
+		this.expandedNodes = new Set()
+		this.updatePageData()
+		this.notify()
 	}
 
-	getNode(nodeId: string | number): ITreeNode | undefined {
-		const staticNode = this._nodeMap.value.get(nodeId)
+	getNode(nodeId: string | number): ITreeNode<TRow> | undefined {
+		const staticNode = this._nodeMap.get(nodeId)
 		if (!staticNode) return undefined
 		return {
 			...staticNode,
-			isExpanded: this.expandedNodes.value.has(nodeId)
+			isExpanded: this.expandedNodes.has(nodeId)
 		}
 	}
 
-	getChildren(nodeId: string | number): ITreeNode[] {
+	getChildren(nodeId: string | number): ITreeNode<TRow>[] {
 		return this.treeNodes.filter(n => n.parentId === nodeId)
 	}
 
-	getParent(nodeId: string | number): ITreeNode | undefined {
+	getParent(nodeId: string | number): ITreeNode<TRow> | undefined {
 		const node = this.getNode(nodeId)
-		if (!node || node.parentId === null) return undefined
+		if (!node || node.parentId == null) return undefined
 		return this.getNode(node.parentId)
 	}
 }

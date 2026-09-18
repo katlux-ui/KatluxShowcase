@@ -44,30 +44,62 @@ const t = (key: string) => (nuxtApp as any)?.$t ? (nuxtApp as any).$t(key) : key
 const appConfig = useAppConfig() as any
 const presetList = appConfig?.katluxToolkit?.presetList || []
 
-const activePreset = ref(
-	presetList.find((item: any) => JSON.stringify(item.value) === JSON.stringify(appConfig?.katluxToolkit?.activePreset)) || presetList[0]
-)
-
-const presetDP = new CFlatClientDataProvider()
-presetDP.setData(presetList)
-
 const resolver = usePresetResolver()
-
 const presetCookie = useCookie('katlux-active-preset', {
 	maxAge: 60 * 60 * 24 * 365,
 	path: '/'
 })
 
-watch(activePreset, (newVal) => {
-	if (newVal && typeof newVal === 'object' && appConfig?.katluxToolkit) {
-		const val = newVal.value
-		if (JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(val)) {
-			appConfig.katluxToolkit.activePreset = val
-			if (resolver && typeof resolver.setActivePreset === 'function') {
-				resolver.setActivePreset(val)
+let activePresetState: any = null
+try {
+	activePresetState = useState<string | string[]>('katlux-active-preset-state')
+} catch {
+	// Outside active Nuxt context
+}
+
+const parseCookieValue = (val: any) => {
+	if (!val) return null
+	try {
+		return (typeof val === 'string' && (val.startsWith('[') || val.startsWith('{'))) ? JSON.parse(val) : val
+	} catch {
+		return val
+	}
+}
+
+const cookieVal = parseCookieValue(presetCookie.value)
+const initialPresetVal = activePresetState?.value ?? cookieVal ?? (typeof resolver?.getActivePreset === 'function' ? resolver.getActivePreset() : null) ?? appConfig?.katluxToolkit?.activePreset
+
+const activePreset = ref(
+	presetList.find((item: any) => JSON.stringify(item.value) === JSON.stringify(initialPresetVal)) || presetList[0]
+)
+
+if (activePresetState) {
+	watch(activePresetState, (newVal) => {
+		if (newVal) {
+			const match = presetList.find((item: any) => JSON.stringify(item.value) === JSON.stringify(newVal))
+			if (match && JSON.stringify(activePreset.value?.value) !== JSON.stringify(match.value)) {
+				activePreset.value = match
 			}
-			presetCookie.value = typeof val === 'string' ? val : JSON.stringify(val)
 		}
+	})
+}
+
+const presetDP = new CFlatClientDataProvider()
+presetDP.setData(presetList)
+
+watch(activePreset, (newVal) => {
+	if (newVal && typeof newVal === 'object') {
+		const val = newVal.value
+		if (activePresetState && JSON.stringify(activePresetState.value) !== JSON.stringify(val)) {
+			activePresetState.value = val
+		}
+		if (appConfig?.katluxToolkit && JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(val)) {
+			appConfig.katluxToolkit.activePreset = val
+		}
+		if (resolver && typeof resolver.setActivePreset === 'function') {
+			resolver.setActivePreset(val)
+		}
+		presetCookie.value = typeof val === 'string' ? val : JSON.stringify(val)
 	}
 })
 

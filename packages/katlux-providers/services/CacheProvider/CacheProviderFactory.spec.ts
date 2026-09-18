@@ -36,9 +36,21 @@ describe('CacheProviderFactory', () => {
 	})
 
 	it('returns undefined from getProviderSync before loading, and returns instance after loading', async () => {
-		expect(CacheProviderFactory.getProviderSync(ECacheStrategy.Session)).toBeUndefined()
-		const loaded = await CacheProviderFactory.getProvider(ECacheStrategy.Session)
-		expect(CacheProviderFactory.getProviderSync(ECacheStrategy.Session)).toBe(loaded)
+		expect(CacheProviderFactory.getProviderSync(ECacheStrategy.ServerSession)).toBeUndefined()
+		const loaded = await CacheProviderFactory.getProvider(ECacheStrategy.ServerSession)
+		expect(CacheProviderFactory.getProviderSync(ECacheStrategy.ServerSession)).toBe(loaded)
+	})
+
+	it('ECacheStrategy.ServerSession resolves to CServerSessionCache', async () => {
+		const { CServerSessionCache } = await import('./CServerSessionCache')
+		const provider = await CacheProviderFactory.getProvider(ECacheStrategy.ServerSession)
+		expect(provider).toBeInstanceOf(CServerSessionCache)
+	})
+
+	it('ECacheStrategy.BrowserSession resolves to CBrowserSessionCache', async () => {
+		const { CBrowserSessionCache } = await import('./CBrowserSessionCache')
+		const provider = await CacheProviderFactory.getProvider(ECacheStrategy.BrowserSession)
+		expect(provider).toBeInstanceOf(CBrowserSessionCache)
 	})
 
 	it('returns null for unknown strategy', async () => {

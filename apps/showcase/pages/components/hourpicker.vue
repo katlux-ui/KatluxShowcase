@@ -134,6 +134,8 @@ KTabs
 									td ''
 									td Placeholder text when no value is selected
 								tr
+									td disabled
+									td boolean
 									td false
 									td Disables the picker
 								tr
@@ -146,6 +148,28 @@ KTabs
 									td string
 									td ''
 									td message to display below the picker.
+					KPanel
+						template(#header) Events
+						p.api-description Listen to these events emitted by the KHourPicker component.
+						table.api-table
+							thead
+								tr
+									th Name
+									th Payload
+									th Description
+							tbody
+								tr
+									td update:modelValue
+									td string
+									td Fired when the selected time changes (HH:mm format)
+								tr
+									td update:isOpen
+									td boolean
+									td Fired when the picker dropdown opens or closes
+								tr
+									td change
+									td string
+									td Fired when the selected time is confirmed or cleared
 </template>
 
 <script lang="ts" setup>
@@ -175,14 +199,15 @@ validationStatesProvider.setData([
 
 <style lang="scss" scoped>
 .description {
-	color: #666;
+	color: var(--font-color-secondary);
 	font-size: 14px;
 	margin-bottom: 8px;
 }
 .selected-value {
 	margin-top: 12px;
 	padding: 8px;
-	background-color: var(--bg-light, #f8f9fa);
-	border-radius: 4px;
+	background-color: var(--neutral-200);
+	color: var(--font-color-primary);
+	border-radius: var(--border-radius-sm, 4px);
 }
 </style>

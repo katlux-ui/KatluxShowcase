@@ -3,6 +3,8 @@
 	ref="internalWrapperRef"
 	@mouseenter="showTooltip"
 	@mouseleave="hideTooltip"
+	@focusin="showTooltip"
+	@focusout="hideTooltip"
 )
 	slot
 	Teleport(v-if="isMounted && visible" to="body")

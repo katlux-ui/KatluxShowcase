@@ -1,4 +1,5 @@
 import { PresetResolver, usePresetResolver, type PresetMetadata } from './PresetResolver'
+import { useNuxtApp } from '#app'
 
 export interface TemplateMetadata {
 	componentName: string
@@ -32,15 +33,19 @@ export class TemplateResolver extends PresetResolver {
 
 export function useTemplateResolver(): TemplateResolver {
 	try {
-		const nuxtPresetResolver = usePresetResolver()
-		if (nuxtPresetResolver) {
-			if (nuxtPresetResolver instanceof TemplateResolver) {
-				return nuxtPresetResolver
-			}
-			// Wrap existing preset resolver
-			const tr = new TemplateResolver()
-			return tr
+		const nuxtApp = useNuxtApp()
+		if ((nuxtApp as any)?.$templateResolver) {
+			return (nuxtApp as any).$templateResolver
 		}
+		const nuxtPresetResolver = usePresetResolver()
+		const tr = new TemplateResolver()
+		if (nuxtPresetResolver) {
+			tr.setActivePreset(nuxtPresetResolver.getActivePreset())
+		}
+		if (nuxtApp?.provide) {
+			nuxtApp.provide('templateResolver', tr)
+		}
+		return tr
 	} catch {
 		// Fallback for non-Nuxt/test environments
 	}

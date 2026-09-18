@@ -5,7 +5,7 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 			KButton.nav-btn(
 				@click="goToPrev"
 				:disabled="!showPrevButton"
-				:href="getPageHref(dp.currentPage.value - 1)"
+				:href="getPageHref(currentPage - 1)"
 				size="small"
 				type="light"
 				:aria-label="t('Previous Page')"
@@ -28,8 +28,8 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 				@click="() => pageClicked(item)"
 				:href="getPageHref(item)"
 				size="small"
-				:type="item === dp.currentPage.value ? 'primary' : 'light'"
-				:aria-current="item === dp.currentPage.value ? 'page' : undefined"
+				:type="item === currentPage ? 'primary' : 'light'"
+				:aria-current="item === currentPage ? 'page' : undefined"
 				:aria-label="t('Page') + ' ' + item"
 			) {{ item }}
 
@@ -49,7 +49,7 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 			KButton.nav-btn(
 				@click="goToNext"
 				:disabled="!showNextButton"
-				:href="getPageHref(dp.currentPage.value + 1)"
+				:href="getPageHref(currentPage + 1)"
 				size="small"
 				type="light"
 				:aria-label="t('Next Page')"
@@ -63,6 +63,7 @@ const { t } = useKatluxI18n()
 
 defineProps<{
 	dp: any
+	currentPage: number
 	totalPages: number
 	getPageHref: (page: number) => string | undefined
 	visiblePages: number[]

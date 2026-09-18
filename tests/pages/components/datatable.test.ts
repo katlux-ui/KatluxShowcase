@@ -143,7 +143,8 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
 
   it('should ensure loading disappears once client-side data provider loads', async () => {
     const dataProvider = new CFlatClientDataProvider()
-    dataProvider.loading.value = true
+    dataProvider.loading = true
+    dataProvider.notify()
 
     const wrapper = mount(KDatatable, {
       props: {
@@ -217,5 +218,107 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
   })
 })
 
+// ─── Regression tests for __v_skip ADataProvider consumer fixes ─────────────
 
+describe('KDatatable selectAll regression (getPageRows computed fix)', () => {
+  it('should reset selectAll to false when navigating to a new page', async () => {
+    const sampleData = Array.from({ length: 20 }, (_, i) => ({
+      id: i + 1,
+      name: `User ${i + 1}`
+    }))
+    const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+    dataProvider.setData(sampleData)
 
+    const wrapper = mount(KDatatable, {
+      props: {
+        dataProvider,
+        visibleFields: ['id', 'name'],
+        rowActions: [],
+        bulkActions: [{ label: 'Delete', action: () => {} }],
+        selectedRows: [],
+        selectAll: false
+      },
+      global: {
+        components: { KPagination, KButton },
+        stubs: {
+          KGrid: { template: '<div><slot /></div>' },
+          KLoader: { template: '<div></div>' },
+          KCheckbox: { template: '<input type="checkbox" />' },
+          KIcon: { template: '<span></span>' },
+          KTooltip: { template: '<div><slot /></div>' },
+          KBulkActions: { template: '<div></div>' }
+        }
+      }
+    })
+
+    await wrapper.vm.$nextTick()
+
+    // Simulate selectAll on page 1
+    dataProvider.selectAll = true
+    dataProvider.notify()
+    await wrapper.vm.$nextTick()
+
+    // Navigate to page 2
+    dataProvider.setCurrentPage(2)
+    await wrapper.vm.$nextTick()
+
+    // selectAll must reset — page 2 rows are not selected
+    expect(dataProvider.selectAll).toBe(false)
+  })
+})
+
+describe('KPagination currentPage highlight regression', () => {
+  it('should render page 3 button as active when currentPage is 3', async () => {
+    const sampleData = Array.from({ length: 50 }, (_, i) => ({
+      id: i + 1,
+      name: `User ${i + 1}`
+    }))
+    const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+    dataProvider.setData(sampleData)
+    dataProvider.setCurrentPage(3)
+
+    const wrapper = mount(KPagination, {
+      props: { dataProvider },
+      global: {
+        components: { KButton },
+        stubs: {
+          KButton: {
+            template: '<button :data-current="$attrs[\'aria-current\']"><slot /></button>',
+            inheritAttrs: false
+          }
+        }
+      }
+    })
+
+    await wrapper.vm.$nextTick()
+
+    const pageButtons = wrapper.findAll('button[data-current="page"]')
+    expect(pageButtons.length).toBe(1)
+    expect(pageButtons[0].text().trim()).toBe('3')
+  })
+})
+
+describe('useChartHitTest findNearestX argument order regression', () => {
+  it('should return a result when items and mouseX are in the correct order', async () => {
+    const { useChartHitTest } = await import(
+      '../../../packages/katlux-block-charts/src/runtime/composables/useChartHitTest'
+    )
+    const { findNearestX } = useChartHitTest()
+
+    const items = [{ x: 0 }, { x: 50 }, { x: 100 }]
+    const fakeAxes: any = {
+      fromX: (px: number) => px,
+      toX: (val: number) => val,
+      toY: (val: number) => val,
+      plotLeft: 0,
+      plotTop: 0,
+      plotWidth: { value: 200 },
+      plotHeight: { value: 200 }
+    }
+
+    // With correct arg order: (items, mouseX, xField, axes)
+    const result = findNearestX(items, 45, 'x', fakeAxes)
+    expect(result).not.toBeNull()
+    expect(result?.index).toBe(1) // item with x=50 is nearest to mouseX=45
+  })
+})

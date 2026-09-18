@@ -1,4 +1,5 @@
 import { en, builtInLocales } from './locales'
+import { useNuxtApp, useAppConfig } from '#app'
 
 export const defaultKatluxTranslations = en
 
@@ -16,30 +17,46 @@ export const defaultKatluxTranslations = en
 export function useKatluxI18n() {
 	let nuxtApp: any = null
 	try {
-		if (typeof (globalThis as any).useNuxtApp === 'function') {
-			nuxtApp = (globalThis as any).useNuxtApp()
-		}
+		nuxtApp = (typeof (globalThis as any).useNuxtApp === 'function')
+			? (globalThis as any).useNuxtApp()
+			: useNuxtApp()
 	} catch {
-		// Ignore if outside Nuxt context
+		try {
+			if (typeof (globalThis as any).useNuxtApp === 'function') {
+				nuxtApp = (globalThis as any).useNuxtApp()
+			}
+		} catch {
+			// Outside Nuxt context
+		}
 	}
 
 	let appConfig: any = null
 	try {
-		if (typeof (globalThis as any).useAppConfig === 'function') {
-			appConfig = (globalThis as any).useAppConfig()
-		}
+		appConfig = (typeof (globalThis as any).useAppConfig === 'function')
+			? (globalThis as any).useAppConfig()
+			: useAppConfig()
 	} catch {
-		// Ignore if outside Nuxt context
+		try {
+			if (typeof (globalThis as any).useAppConfig === 'function') {
+				appConfig = (globalThis as any).useAppConfig()
+			}
+		} catch {
+			// Outside Nuxt context
+		}
 	}
 
 	const toolkitConfig = appConfig?.katluxToolkit || {}
 	const customTranslations = toolkitConfig.translations || {}
 
 	const t = (key: string, params?: Record<string, any>): string => {
-		// 1. Try consumer app's i18n ($t)
-		if (nuxtApp && typeof nuxtApp.$t === 'function') {
+		// 1. Try consumer app's i18n ($t or $i18n.t)
+		const translateFn = (nuxtApp && typeof nuxtApp.$t === 'function')
+			? nuxtApp.$t
+			: (nuxtApp?.$i18n && typeof nuxtApp.$i18n.t === 'function' ? nuxtApp.$i18n.t.bind(nuxtApp.$i18n) : null)
+
+		if (translateFn) {
 			try {
-				const res = nuxtApp.$t(key, params)
+				const res = translateFn(key, params)
 				if (res && res !== key) return res
 			} catch {
 				// Fallback on error
@@ -47,7 +64,8 @@ export function useKatluxI18n() {
 		}
 
 		// Determine current active locale
-		const currentLocale = toolkitConfig.locale || nuxtApp?.i18n?.locale?.value || 'en'
+		const i18nLocale = nuxtApp?.$i18n?.locale?.value ?? nuxtApp?.$i18n?.locale ?? nuxtApp?.i18n?.locale?.value
+		const currentLocale = toolkitConfig.locale || i18nLocale || 'en'
 
 		// 2. Check language-specific custom translations: appConfig.katluxToolkit.translations[locale][key]
 		if (customTranslations[currentLocale] && typeof customTranslations[currentLocale] === 'object') {
