@@ -196,6 +196,12 @@ KAccordion(v-model="activeSection")
 | `value` | `string \| number` | `undefined` | Custom identifier emitted when selected |
 | `name` | `string` | `undefined` | Optional name identifier for matching |
 - **Slots**: `default` (Content shown when tab is active).
+- **Keyboard Navigation & WAI-ARIA**:
+  - Compliant with the **WAI-ARIA Tablist Pattern**:
+    - Tab navigation container has `role="tablist"` and `:aria-label="t('Tab Navigation')"`.
+    - Tab items have `role="tab"`, `:aria-selected="isOpen(index)"`, and roving `:tabindex="isOpen(index) ? 0 : -1"`.
+    - `ArrowRight` / `ArrowLeft`: Cyclically shifts active tab index forward/backward, activates tab, transfers DOM focus, and smoothly scrolls the newly active tab button into view.
+    - `Home` / `End`: Instantly activates first or last tab and shifts focus.
 - **Example Usage (Pug)**:
 ```pug
 // Two-Way Binding with v-model
@@ -907,6 +913,12 @@ KButton(type="primary" @click="submitForm") Submit
 | `y` | `number` | `0` | The vertical coordinate (clientY) where the menu should open |
 | `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
 - **Slots**: `default` (List of actions or content to display).
+- **Keyboard Navigation & WAI-ARIA**:
+  - Menu container is rendered with `role="menu"`, `aria-orientation="vertical"`, and `tabindex="-1"`.
+  - Automatically focuses the first interactive item (`a`, `button`, `[role="menuitem"]`) upon opening.
+  - `ArrowDown` / `ArrowUp`: Focus roving between menu items with cyclic wrapping.
+  - `Home` / `End`: Focuses the first / last interactive menu item.
+  - `Escape` / `Tab`: Dismisses the context menu and restores focus.
 
 ---
 
