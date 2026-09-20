@@ -51,6 +51,10 @@ gantt
   - Dual date picker with range highlighting and preset quick-picks (e.g. "Last 7 days", "This month").
 - [x] **Preset Scaffolding CLI & Unified Preset Architecture (`[TASK-017]`)**:
   - Official `@katlux/toolkit create-preset` scaffolding CLI, zero-copy cascading fallback, empty `components/` overrides folder, and complete 22-category design token catalog in comments.
+- [x] **KToast Notification Queue & useToast Composable (`[TASK-005]`)**:
+  - Global programmatic `useToast()` composable with helper shortcuts (`success`, `error`, `warning`, `info`, `primary`, `danger`, `default`).
+  - Multi-position anchoring across 6 screen locations with clean stacking and smooth enter/leave animations.
+  - Pause-on-hover countdown timers and zero-boilerplate auto-mounting via client plugin.
 - [ ] **Cache Architecture Separation & Browser Session (`[TASK-012]`, `[TASK-014]`)**:
   - Distinguish `ServerSessionCache` (server-only in-memory session cache for stateful Node.js) from `BrowserSessionCache` (client-side `sessionStorage` with SSR hydration).
   - Timerless lazy eviction and bounded memory thresholds on server-side caches.

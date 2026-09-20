@@ -89,22 +89,6 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
-### [TASK-005] KToast Queue with Configurable Placement & Timers
-- **Status**: `[ ] TODO`
-- **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.2.0-alpha`
-- **Component / Package**: `@katlux/toolkit` / `KToast`
-- **Assignee**: Unassigned
-- **Description**:
-  Upgrade the standalone `KToast` component to support a global composable `useToast()` allowing programmatic triggering from anywhere in an application.
-- **Acceptance Criteria**:
-  - [ ] Composable: `const toast = useToast(); toast.success('Saved!', { duration: 3000, position: 'top-right' })`.
-  - [ ] Multiple toasts stack cleanly with enter/leave animations.
-  - [ ] Pause on hover option.
-- **Verification**:
-  - Showcase page: `/components/toast`
-
----
 
 ### [TASK-012] Implement KLayout Component and Preset Slot Architecture
 - **Status**: `[x] DONE`
