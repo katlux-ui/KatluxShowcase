@@ -151,6 +151,37 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
+### [TASK-012] Schema-Based Form Validation Composable (`useKatluxForm`) with Zod & Standard Schema Support
+- **Status**: `[ ] TODO`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit` / Form Validation
+- **Assignee**: Unassigned
+- **Description**:
+  While Katlux inputs natively support clean, preset-styled validation via `:validation="state"` (e.g. `'error'`, `'warning'`, `'success'`) and `:validationText="msg"`, enterprise forms in large-scale applications are dominated by schema libraries. Manually tracking field dirtiness, validation states, and error message strings across dozens of inputs creates massive boilerplate.
+
+  Provide a dedicated helper composable, `useKatluxForm()`, that integrates schema validation libraries (such as Zod, Valibot, or Standard Schema compliant validators) and automatically binds validation states, reactive values, and event listeners to Katlux form components (`KTextbox`, `KTextarea`, `KCombobox`, `KCheckbox`, `KRadiobox`, `KDatePicker`, etc.).
+
+  - **Automatic Prop Binding**: Helper method (e.g. `register('fieldName')`) returning a binding contract `{ modelValue, 'onUpdate:modelValue', validation, validationText, onBlur }` that cleanly spreads onto or binds to any Katlux input.
+  - **Schema Interoperability**: Support Zod and Standard Schema (`@standard-schema/spec`) specs to ensure compatibility across Zod, Valibot, ArkType, and Yup without lock-in.
+  - **Granular Trigger Strategy**: Support `'onBlur'`, `'onChange'`, and `'onSubmit'` validation modes so developers can configure when error highlights appear.
+  - **Form State Management**: Exposes `values`, `errors`, `isValid`, `isSubmitting`, `isDirty`, `touched`, `reset()`, and `handleSubmit(onValid, onInvalid)`.
+- **Acceptance Criteria**:
+  - [ ] Implement `useKatluxForm<TSchema>` composable in `@katlux/toolkit` with full TypeScript inference derived from the schema type.
+  - [ ] Implement input registration helper (`register(fieldName)`) returning pre-bound `modelValue`, `validation`, and `validationText`.
+  - [ ] Map schema validation issues (path, message) directly into Katlux visual validation props (`validation="error"`, `validationText="message"`).
+  - [ ] Support nested field paths using dot notation (e.g. `register('billing.address.zipCode')`).
+  - [ ] Implement `handleSubmit(onValid, onInvalid)` lifecycle handling asynchronous submission, pending state, and automatic focusing of the first invalid field.
+  - [ ] Provide lightweight peer/adapter integration for Zod / Standard Schema with zero forced heavy dependencies.
+  - [ ] Comprehensive unit tests verifying validation trigger timing, error clearing on edit, and form reset.
+  - [ ] Add showcase documentation and enterprise form recipe with live interactive example.
+- **Verification**:
+  - Test command: `npm run test:unit`
+  - Unit test: `packages/katlux-toolkit/src/runtime/composables/useKatluxForm.spec.ts`
+  - Showcase recipe page: `/components/form` or `/components/textbox`
+
+---
+
 ## 2. Providers & Caching (`@katlux/providers`)
 
 
@@ -288,11 +319,25 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 - **Component / Package**: `@katlux/toolkit`, `@katlux/presets`, `@katlux/block-*`
 - **Assignee**: Unassigned
 - **Description**:
-  Investigate and document the architectural requirements for enabling Katlux UI components to function in standalone Vue 3 applications (e.g. Vite SPA, CSR-only) without requiring Nuxt 3, `#app` aliases, `#imports`, or Nitro server dependencies. 
+  Investigate and document the architectural requirements for enabling Katlux UI components to function in standalone Vue 3 applications (e.g. Vite SPA, CSR-only) without requiring Nuxt 3, `#app` aliases, `#imports`, or Nitro server dependencies.
+
+  #### Pillar 3: Framework Independence (Standalone Vue 3 Support)
+  - **Abstract Nuxt Dependencies (`#app`)**:
+    Replace direct imports of `useAppConfig()` and `useState()` with an internal `useKatluxContext()` that falls back to Vue's native `provide()` / `inject()`.
+  - **Link Resolver**:
+    Replace `<NuxtLink>` in default components with a dynamic resolver:
+    ```vue
+    <component :is="resolveLinkComponent()" :to="href">
+    ```
+    This allows Katlux to render `NuxtLink` in Nuxt, `RouterLink` in Vue Router SPAs, or standard `<a>` tags in standalone contexts.
+  - **Dual Entry Packaging**:
+    Export `@katlux/toolkit` as both a Nuxt module (`@katlux/toolkit/nuxt`) and a pure Vue 3 plugin (`@katlux/toolkit/vue` via `app.use(createKatlux())`).
 - **Acceptance Criteria**:
   - [ ] Audit all Nuxt-specific dependencies in `@katlux/toolkit`: `#app` imports (`useNuxtApp`, `useAppConfig`, `useRuntimeConfig`), template/preset resolvers, and auto-imported composables.
-  - [ ] Prototype a lightweight shim / pure Vue plugin for non-Nuxt runtimes to provide preset resolution and configuration without Nuxt container injection.
+  - [ ] Implement `useKatluxContext()` abstraction falling back to native Vue `provide()` / `inject()`.
+  - [ ] Implement dynamic link component resolver (`resolveLinkComponent()`) supporting `NuxtLink`, `RouterLink`, and native `<a>`.
+  - [ ] Prototype dual-entry packaging exporting both Nuxt module (`@katlux/toolkit/nuxt`) and pure Vue plugin (`@katlux/toolkit/vue` via `createKatlux()`).
   - [ ] Evaluate template compilation: investigate compatibility of Pug templates in standard Vite + `@vitejs/plugin-vue` pipelines.
-  - [ ] Document technical strategy, packaging path (e.g. `@katlux/vue` or dual-entry export), and necessary refactorings in a comprehensive RFC.
+  - [ ] Document technical strategy and necessary refactorings in a comprehensive RFC.
 - **Verification**:
   - Feasibility RFC document in `docs/` and minimal Vite + Vue 3 test fixture.
