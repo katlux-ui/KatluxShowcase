@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, mkdirSync, rmSync, readFileSync } from 'fs'
+import { existsSync, mkdirSync, rmSync, readFileSync, readdirSync } from 'fs'
 import { resolve } from 'path'
 import { tmpdir } from 'os'
 import { createPreset } from '../../bin/create-preset.mjs'
@@ -28,7 +28,7 @@ describe('create-preset CLI (@katlux/toolkit)', () => {
 		)
 	})
 
-	it('creates a minimal preset directory in presets/ when app/ does not exist', () => {
+	it('creates a minimal preset directory with assets/ and empty components/ folder', () => {
 		const result = createPreset({
 			name: 'cyber-brand',
 			cwd: testDir,
@@ -38,11 +38,27 @@ describe('create-preset CLI (@katlux/toolkit)', () => {
 		expect(result.basePreset).toBeNull()
 		expect(result.hasAppDir).toBe(false)
 		expect(existsSync(result.targetDir)).toBe(true)
+		expect(existsSync(result.assetsDir)).toBe(true)
+		expect(existsSync(result.componentsDir)).toBe(true)
 		expect(existsSync(result.cssVarsFile)).toBe(true)
+
+		// Verify components directory is completely empty (scaffolding only)
+		expect(readdirSync(result.componentsDir).length).toBe(0)
 
 		const content = readFileSync(result.cssVarsFile, 'utf-8')
 		expect(content).toContain('[data-preset~="cyber-brand"]')
 		expect(content).toContain('In Katlux, any preset can be token-only.')
+		// Verify comprehensive token categories exist in comments
+		expect(content).toContain('--primary-500')
+		expect(content).toContain('--accent-500')
+		expect(content).toContain('--neutral-500')
+		expect(content).toContain('--success-color')
+		expect(content).toContain('--font-family')
+		expect(content).toContain('--border-radius-md')
+		expect(content).toContain('--button-bg-primary')
+		expect(content).toContain('--input-bg')
+		expect(content).toContain('--table-border-color')
+		expect(content).toContain('--layout-header-height')
 	})
 
 	it('creates preset in app/presets/ when app/ directory exists', () => {
@@ -55,14 +71,15 @@ describe('create-preset CLI (@katlux/toolkit)', () => {
 
 		expect(result.hasAppDir).toBe(true)
 		expect(result.targetDir).toBe(resolve(testDir, 'app', 'presets', 'neon-theme'))
+		expect(existsSync(result.componentsDir)).toBe(true)
 		expect(existsSync(result.cssVarsFile)).toBe(true)
 
 		const content = readFileSync(result.cssVarsFile, 'utf-8')
 		expect(content).toContain('[data-preset~="neon-theme"]')
 	})
 
-	it('never copies files from base preset (zero-copy cascading fallback)', () => {
-		// Mock a base preset existing in the project
+	it('creates an empty components directory and never copies files from base preset', () => {
+		// Mock a base preset existing in the project with a component
 		const baseDir = resolve(testDir, 'presets', 'modern', 'components', 'KButton')
 		mkdirSync(baseDir, { recursive: true })
 
@@ -73,9 +90,9 @@ describe('create-preset CLI (@katlux/toolkit)', () => {
 		})
 
 		expect(result.basePreset).toBe('modern')
-		// Ensure NO components directory is created or copied from base
-		const componentsDir = resolve(result.targetDir, 'components')
-		expect(existsSync(componentsDir)).toBe(false)
+		expect(existsSync(result.componentsDir)).toBe(true)
+		// Ensure NO components or files were copied from base
+		expect(readdirSync(result.componentsDir).length).toBe(0)
 	})
 
 	it('throws an error if target preset directory already exists', () => {

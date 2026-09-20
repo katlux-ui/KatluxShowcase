@@ -22,16 +22,13 @@
 		| When a preset is based on another preset (e.g. #[code --base=modern]), #[strong do not copy any files or components from the base preset]. In Katlux, inheritance is handled dynamically through the preset selector in #[code app.config.ts]. Any component or token not defined in your custom preset will automatically fall back to the base preset, and then to #[code default].
 
 	h2 2. Preset Folder Structure
-	p Custom presets reside in #[code presets/{presetName}/] (or #[code app/presets/{presetName}/]). The toolkit automatically discovers and auto-injects preset assets:
+	p Custom presets reside in #[code presets/{presetName}/] (or #[code app/presets/{presetName}/]). The scaffolding command generates an empty #[code components/] directory and an #[code assets/css-variables.scss] file containing the entire design token catalog:
 	CodeBlock(lang="text")
 		pre.
 			presets/cyber-brand/
-			├── assets/                     # Design tokens & CSS variables
-			│   └── css-variables.scss      # Automatically discovered & injected
-			└── components/                 # (Optional) Only add components you want to override
-			    ├── KButton/
-			    │   └── KButton.vue
-			    └── ...
+			├── assets/
+			│   └── css-variables.scss      # All design tokens pre-pasted in comments
+			└── components/                 # Empty scaffolding folder for custom component overrides
 
 	h2 3. Register & Activate Your Preset
 	p Declare your preset in #[code app.config.ts] based on whether you specified a base preset:
@@ -70,9 +67,10 @@
 			})
 
 	h2 4. CSS Variables & Design Tokens
-	p Custom presets rely on CSS Custom Properties to provide theme colors, typography, gaps, and component styling. Define your design tokens in #[code presets/{presetName}/assets/css-variables.scss] under the #[code [data-preset~="{presetName}"]] root selector.
+	p When you scaffold a preset, #[code assets/css-variables.scss] is pre-populated with #[strong all Katlux design tokens in commented-out format] organized into 22 categories (primary colors, neutral palette, semantic status colors, typography, buttons, inputs, checkboxes, tables, panels, overlays, and layout dimensions).
+	p Developers can simply uncomment any token and provide a new value without needing to search external documentation.
 	p
-		| To explore the full list of supported design tokens and how to override them, visit the 
+		| To explore all tokens in detail, visit the 
 		NuxtLink(to="/presetting/styling/tokens") Full CSS Variable & Design Tokens Documentation
 		| .
 
@@ -80,10 +78,13 @@
 		pre.
 			/* presets/cyber-brand/assets/css-variables.scss */
 			[data-preset~="cyber-brand"] {
+			  // Uncomment and change any token:
 			  --primary-500: #6366f1;
 			  --background-color: #0f172a;
 			  --font-color-primary: #f8fafc;
 			  --border-radius-md: 8px;
+			  // --button-bg-primary: #6366f1;
+			  // --input-border-radius: 6px;
 			}
 
 	blockquote.note

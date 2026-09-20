@@ -59,7 +59,7 @@ The following table lists all official Katlux packages, their current versions, 
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.116` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.117` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
 | `@katlux/providers` | `0.1.1-alpha.104` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
 | `@katlux/preset-modern` | `0.1.1-alpha.95` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
 | `@katlux/preset-dark` | `0.1.1-alpha.26` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
@@ -2089,15 +2089,14 @@ When scaffolded via `create-preset`, the preset is created in `presets/<preset-n
 presets/
 └── cyber-brand/
     ├── assets/
-    │   └── css-variables.scss   ← Design tokens & theme variables (under [data-preset~="cyber-brand"])
-    └── components/              ← (Optional) Only add components you specifically need to customize
-        └── KButton/
-            └── KButton.vue
+    │   └── css-variables.scss   ← All 22 Katlux design token categories commented out for instant customization
+    └── components/              ← Empty scaffold folder ready for optional custom component overrides
 ```
 
 > [!NOTE]
 > **Static CSS Variables File (`assets/css-variables.scss` or `.css`)**:
 > Place custom CSS variables or color themes (e.g. `--primary-500`, `--font-color-primary`) in `presets/<preset-name>/assets/css-variables.scss`.
+> Scaffolding populates this file with **all Katlux design tokens in commented-out format** across 22 categories (brand palette, neutral palette, semantic status colors, typography, buttons, inputs, tables, panels, overlays, and layout dimensions) so developers can customize without consulting external documentation.
 > `@katlux/toolkit` **automatically discovers and injects** this stylesheet into the application — no manual `nuxt.config.ts` setup required!
 > Always scope rules under the space-separated attribute selector `[data-preset~="<preset-name>"]`. Avoid `!important` to enable smooth dynamic switching.
 
