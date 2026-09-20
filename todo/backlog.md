@@ -70,24 +70,6 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
-### [TASK-003] WAI-ARIA Keyboard Navigation & Accessibility Pass
-- **Status**: `[ ] IN PROGRESS`
-- **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-alpha`
-- **Component / Package**: `@katlux/toolkit` / Navigation & Overlays (`KCombobox`, `KModal`, `KTabs`, `KContextMenu`)
-- **Assignee**: Antigravity Agent
-- **Description**:
-  Ensure full WCAG 2.1 AA keyboard accessibility across interactive components. Users should be able to navigate lists, tabs, menus, and overlays using keyboard only with proper WAI-ARIA roles.
-- **Acceptance Criteria**:
-  - [x] `KCombobox`: `ArrowDown` / `ArrowUp` cyclic navigation; `Home` / `End` bounds; `Enter` selection; `Escape` closing; `aria-activedescendant` synced with item IDs.
-  - [x] `KModal`: Native HTML5 `<dialog>` top-layer focus trapping; `Escape` dismissal; `role="dialog"`, `aria-modal="true"`.
-  - [ ] `KTabs`: WAI-ARIA tablist roving navigation: `ArrowRight` / `ArrowLeft` cyclically shifts and activates active tab; `Home` / `End` activates first / last tab; active tab button receives DOM focus and scrolls into view.
-  - [ ] `KContextMenu`: `role="menu"`, `aria-orientation="vertical"`; auto-focuses first item on open; `ArrowDown` / `ArrowUp` focus roving; `Home` / `End`; `Escape` dismissal.
-  - [ ] Automated A11y Suite: `@axe-core/playwright` E2E audit testing showcase views with zero serious/critical WCAG 2.1 AA violations.
-- **Verification**:
-  - Manual keyboard testing & automated axe-core accessibility tests (`npx playwright test tests/e2e/accessibility.spec.ts`).
-
----
 
 ### [TASK-004] KDatePicker Range Selection Mode
 - **Status**: `[ ] TODO`

@@ -42,7 +42,7 @@ gantt
   - High-performance virtualized flat-index projection for nested trees with 10,000+ nodes.
 - [ ] **KDatatable Sticky Headers & Virtual Grid Mode (`[TASK-002]`)**:
   - Virtual row rendering for datatables with dynamic row heights and pinned columns.
-- [ ] **Accessibility (A11y) WCAG 2.1 AA Compliance (`[TASK-003]`)**:
+- [x] **Accessibility (A11y) WCAG 2.1 AA Compliance (`[TASK-003]`)**:
   - Full WAI-ARIA keyboard navigation (`ArrowUp`, `ArrowDown`, `Home`, `End`, `Escape`, `Enter`) across all inputs, comboboxes, and modals.
   - Screen reader announcements (`aria-live`, `aria-expanded`, `aria-haspopup`).
 - [ ] **Automated BDD Test Runner**:
