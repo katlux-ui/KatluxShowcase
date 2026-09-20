@@ -1972,23 +1972,77 @@ node publish-beta.mjs
 
 ### Preset System
 
-Katlux uses a **preset** system to allow full visual customization without forking components. Each component has a `*.global.vue` wrapper that delegates rendering to a preset-specific implementation via `usePresetComponent()`.
+Katlux uses a unified **preset** system to allow full visual customization without forking components. Each component has a `*.global.vue` wrapper that delegates rendering to a preset-specific implementation via `usePresetComponent()`.
 
-#### How Presets Are Activated
+#### Unified Preset Architecture: Any Preset Can Be Token-Only
 
-Set the active preset in `app.config.ts`:
+> [!IMPORTANT]
+> **No Distinction Between "Token Presets" and "Structural Template Presets"**:
+> Katlux does **not** differentiate between token presets and structural presets as separate types or categories.
+> - **Any preset can be token-only**: If a preset only defines CSS variables/SCSS design tokens in `assets/css-variables.scss` (or `.css`) and contains no `components/` directory, it is a token-only preset (for example, the official `@katlux/preset-dark` package is purely token-based).
+> - **Any preset can optionally override components**: If structural template overrides are needed, simply add `components/<ComponentName>/<ComponentName>.vue`.
+> - All presets share the exact same architecture, directory conventions, and automatic cascading resolution.
+
+#### Scaffolding a Custom Preset (`create-preset` CLI)
+
+Use the official Katlux Toolkit CLI to scaffold a new preset in your project:
+
+```bash
+# Scaffolding based on another preset (e.g., 'modern'):
+npx @katlux/toolkit create-preset cyber-brand --base=modern
+
+# Scaffolding without a base preset (falls back directly to 'default'):
+npx @katlux/toolkit create-preset cyber-brand
+```
+
+> [!WARNING]
+> **Zero-Copy Fallback Architecture**:
+> When a preset is based on another preset via `--base=<base-preset>`, **do NOT copy any files, tokens, or components from the base preset**.
+> Katlux resolves presets via a cascading priority stack. Copying base files creates technical debt and prevents upstream improvements. Instead, inheritance is handled exclusively via `activePreset` configuration in `app.config.ts`.
+
+#### How Presets Are Activated & Fallback Mechanics
+
+##### 1. When Based on Another Preset (`--base=<base-preset>`):
+Configure `app.config.ts` with a **multiple preset configuration** (an array where the child preset precedes the base):
 
 ```typescript
+// app.config.ts
 export default defineAppConfig({
 	katluxToolkit: {
-		// Single preset (string)
-		activePreset: 'modern',
-
-		// OR: Multi-preset stack (priority array — leftmost wins)
-		activePreset: ['dark', 'modern'],
+		presetList: [
+			{ name: 'Default', value: 'default' },
+			{ name: 'Modern', value: 'modern' },
+			{ name: 'Cyber Brand', value: ['cyber-brand', 'modern'] },
+		],
+		// Priority cascade: cyber-brand -> modern -> default
+		activePreset: ['cyber-brand', 'modern'],
 	},
 })
 ```
+- **Fallback behavior**:
+  1. If `cyber-brand` defines a component or token, it is used.
+  2. If `cyber-brand` does not define it, it automatically falls back to `modern`.
+  3. If `modern` does not define it, it automatically falls back to `default`.
+
+##### 2. When No Base Preset is Provided:
+Configure `app.config.ts` with a **single preset configuration** (a string):
+
+```typescript
+// app.config.ts
+export default defineAppConfig({
+	katluxToolkit: {
+		presetList: [
+			{ name: 'Default', value: 'default' },
+			{ name: 'Cyber Brand', value: 'cyber-brand' },
+		],
+		// Single preset: falls back directly on 'default'
+		activePreset: 'cyber-brand',
+	},
+})
+```
+- **Fallback behavior**:
+  1. If `cyber-brand` defines a component or token, it is used.
+  2. Any unspecified token or component automatically falls back directly to the built-in `default` preset.
 
 #### Override Priority Stack
 
@@ -2003,71 +2057,49 @@ For each component, the resolution order is:
 2. **`modern`** preset — if `dark` did not define the component, check here.
 3. **`default`** preset — built-in fallback, always available.
 
-This means: if `dark` only overrides `KButton` and `KPanel`, then `KCombobox` will transparently come from `modern`, and any component not in `modern` falls back to `default`. No configuration is needed for this behavior — it is automatic.
+This means: if `dark` only overrides CSS variables, all components transparently come from `modern`, and any component not in `modern` falls back to `default`. No configuration or file copying is needed for this behavior — it is automatic.
 
 **Visual representation**:
 ```
 ┌────────────────────────────────────────────────────────┐
-│  activePreset: ['my-brand', 'dark', 'modern']          │
-├──────────────┬──────────────┬──────────────┬───────────┤
-│  my-brand    │  dark        │  modern      │  default  │
-│  (highest)   │              │              │ (lowest)  │
-├──────────────┴──────────────┴──────────────┴───────────┤
+│  activePreset: ['cyber-brand', 'modern']               │
+├──────────────┬──────────────────────────┬──────────────┤
+│  cyber-brand │  modern                  │  default     │
+│  (highest)   │  (base fallback)         │  (lowest)    │
+├──────────────┴──────────────────────────┴──────────────┤
 │  KButton resolved from:                                │
-│   my-brand has it? → YES → use my-brand's KButton      │
-│   dark has it?     → fallback skipped                  │
+│   cyber-brand has it? → YES → use cyber-brand's KButton│
+│   modern has it?      → fallback skipped               │
 │                                                        │
 │  KCombobox resolved from:                              │
-│   my-brand has it? → NO                                │
-│   dark has it?     → YES → use dark's KCombobox        │
+│   cyber-brand has it? → NO                             │
+│   modern has it?      → YES → use modern's KCombobox   │
 │                                                        │
 │  KCalendar resolved from:                              │
-│   my-brand → NO, dark → NO, modern → YES               │
-│   → use modern's KCalendar                             │
+│   cyber-brand → NO, modern → NO                        │
+│   → use default's KCalendar                            │
 └────────────────────────────────────────────────────────┘
 ```
 
-#### Creating a Custom Preset (Partial Override)
+#### Custom Preset Folder Structure
 
-A custom preset does **not** need to implement every component. It only needs to include the components you want to customize. All other components will fall through to the next preset in the stack.
-
-**Step 1 — Create the preset directory** inside the project's `presets/` folder (or `app/presets/`):
+When scaffolded via `create-preset`, the preset is created in `presets/<preset-name>` (or `app/presets/<preset-name>` if `app/` directory is used):
 
 ```
 presets/
-└── my-brand/
+└── cyber-brand/
     ├── assets/
-    │   └── css-variables.css    ← (Optional) Theme CSS variables / tokens
-    └── components/
-        ├── KButton/
-        │   └── KButton.vue       ← Component override
-        └── KPanel/
-            └── KPanel.vue
+    │   └── css-variables.scss   ← Design tokens & theme variables (under [data-preset~="cyber-brand"])
+    └── components/              ← (Optional) Only add components you specifically need to customize
+        └── KButton/
+            └── KButton.vue
 ```
 
 > [!NOTE]
-> **Static CSS Variables File (`assets/css-variables.css`)**:
-> If your custom preset defines custom CSS variables or color themes (e.g. `--primary-500`, `--font-color-primary`), place them in `presets/<preset-name>/assets/css-variables.css` (or `.scss`).
+> **Static CSS Variables File (`assets/css-variables.scss` or `.css`)**:
+> Place custom CSS variables or color themes (e.g. `--primary-500`, `--font-color-primary`) in `presets/<preset-name>/assets/css-variables.scss`.
 > `@katlux/toolkit` **automatically discovers and injects** this stylesheet into the application — no manual `nuxt.config.ts` setup required!
-
-**Step 2 — Activate your custom preset** in `app.config.ts`:
-
-```typescript
-// app.config.ts
-export default defineAppConfig({
-	katluxToolkit: {
-		presetList: [
-			{ name: 'Default', value: 'default' },
-			{ name: 'Modern', value: 'modern' },
-			{ name: 'Dark', value: 'dark' },
-			{ name: 'My Brand (Dark base)', value: ['my-brand', 'dark'] },
-		],
-		// 'my-brand' overrides KButton & KPanel;
-		// everything else falls back to 'dark', then 'default'
-		activePreset: ['my-brand', 'dark'],
-	},
-})
-```
+> Always scope rules under the space-separated attribute selector `[data-preset~="<preset-name>"]`. Avoid `!important` to enable smooth dynamic switching.
 
 #### Custom Preset Component File Format
 

@@ -1,55 +1,85 @@
 <template lang="pug">
 .preset-docs
 	h1 Creating a New Preset
-	p KatluxToolkit's preset system allows you to create completely different visual styles for your components while maintaining the same logic. 
+	p KatluxToolkit's preset system allows you to create completely different visual styles for your components while maintaining the same underlying logic.
 
-	h2 1. Create Your Preset Directory
-	p To create a new custom local preset (e.g., `my-brand`), create a subfolder in `presets/` (or `app/presets/`) at the root of your project. `@katlux/toolkit` automatically discovers custom presets in these directories.
-	CodeBlock(lang="text")
+	blockquote.note
+		strong Unified Architecture: 
+		| Katlux does #[strong not] differentiate between "Token Presets" and "Structural Template Presets". Any preset can be #[strong token-only] (e.g. only defining CSS variables in #[code assets/css-variables.scss] without overriding any component templates, like #[code @katlux/preset-dark]), or it can optionally provide component overrides. All presets follow the exact same architecture and cascading resolution.
+
+	h2 1. Scaffold Your Preset with the Katlux CLI
+	p The easiest way to create a custom preset is using the official toolkit CLI scaffolding command:
+	CodeBlock(lang="bash")
 		pre.
-			/ (root)
-			└── presets/
-			    └── my-brand/
+			# Scaffolding based on an existing preset (e.g. 'modern'):
+			npx @katlux/toolkit create-preset cyber-brand --base=modern
+
+			# Scaffolding without a base preset (falls back directly to 'default'):
+			npx @katlux/toolkit create-preset cyber-brand
+
+	blockquote.warning
+		strong Zero-Copy Fallback Architecture:
+		| When a preset is based on another preset (e.g. #[code --base=modern]), #[strong do not copy any files or components from the base preset]. In Katlux, inheritance is handled dynamically through the preset selector in #[code app.config.ts]. Any component or token not defined in your custom preset will automatically fall back to the base preset, and then to #[code default].
 
 	h2 2. Preset Folder Structure
-	p A Katlux custom preset can define token variables and optional component overrides:
+	p Custom presets reside in #[code presets/{presetName}/] (or #[code app/presets/{presetName}/]). The toolkit automatically discovers and auto-injects preset assets:
 	CodeBlock(lang="text")
 		pre.
-			presets/my-brand/
-			├── assets/                     # Global preset styles and themes
-			│   └── css-variables.css       # Automatically discovered & injected CSS design tokens
-			└── components/                 # Custom component overrides
+			presets/cyber-brand/
+			├── assets/                     # Design tokens & CSS variables
+			│   └── css-variables.scss      # Automatically discovered & injected
+			└── components/                 # (Optional) Only add components you want to override
 			    ├── KButton/
 			    │   └── KButton.vue
-			    ├── KTextbox/
-			    │   └── KTextbox.vue
 			    └── ...
 
-	h2 3. Register Your Preset
-	p To make your preset selectable in the application, register it in your `app.config.ts`.
+	h2 3. Register & Activate Your Preset
+	p Declare your preset in #[code app.config.ts] based on whether you specified a base preset:
+
+	h3 A. When Based on Another Preset (Multi-Preset Cascade)
+	p Use a multi-preset array. The leftmost preset takes highest priority and overrides the base preset:
 	CodeBlock(lang="typescript")
 		pre.
+			// app.config.ts
 			export default defineAppConfig({
 			  katluxToolkit: {
 			    presetList: [
 			      { name: 'Default', value: 'default' },
-			      { name: 'Modern Style', value: 'modern' }
+			      { name: 'Modern', value: 'modern' },
+			      { name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
 			    ],
-			    activePreset: 'default',
+			    // Multi-preset configuration: cyber-brand overrides modern, then falls back to default
+			    activePreset: ['cyber-brand', 'modern'],
+			  },
+			})
+
+	h3 B. When No Base Preset is Provided (Direct Default Fallback)
+	p Use a single preset string. Any token or component not defined in your preset automatically falls back directly to the built-in #[code default] preset:
+	CodeBlock(lang="typescript")
+		pre.
+			// app.config.ts
+			export default defineAppConfig({
+			  katluxToolkit: {
+			    presetList: [
+			      { name: 'Default', value: 'default' },
+			      { name: 'Cyber Brand', value: 'cyber-brand' }
+			    ],
+			    // Single preset: falls back directly to 'default'
+			    activePreset: 'cyber-brand',
 			  },
 			})
 
 	h2 4. CSS Variables & Design Tokens
-	p Custom presets rely on CSS Custom Properties to provide theme colors, typography, gaps, and component styling. Define your design tokens in `presets/{presetName}/assets/css-variables.css` under the `[data-preset~="{presetName}"]` root selector.
+	p Custom presets rely on CSS Custom Properties to provide theme colors, typography, gaps, and component styling. Define your design tokens in #[code presets/{presetName}/assets/css-variables.scss] under the #[code [data-preset~="{presetName}"]] root selector.
 	p
 		| To explore the full list of supported design tokens and how to override them, visit the 
 		NuxtLink(to="/presetting/styling/tokens") Full CSS Variable & Design Tokens Documentation
 		| .
 
-	CodeBlock(lang="css")
+	CodeBlock(lang="scss")
 		pre.
-			/* presets/my-brand/assets/css-variables.css */
-			[data-preset~="my-brand"] {
+			/* presets/cyber-brand/assets/css-variables.scss */
+			[data-preset~="cyber-brand"] {
 			  --primary-500: #6366f1;
 			  --background-color: #0f172a;
 			  --font-color-primary: #f8fafc;
@@ -58,7 +88,7 @@
 
 	blockquote.note
 		strong Best Practice:
-		| Always use space-separated attribute selectors (e.g. #[code [data-preset~="my-brand"]]) rather than substring matching (#[code *=]). Avoid applying #[code !important] to theme rules, as it prevents smooth dynamic switching between multiple active presets.
+		| Always use space-separated attribute selectors (e.g. #[code [data-preset~="cyber-brand"]]) rather than substring matching (#[code *=]). Avoid applying #[code !important] to theme rules, as it prevents smooth dynamic switching between active presets.
 
 	h2 5. Creating Custom Preset Components
 	p To override a component in your preset, create a Vue 3 SFC at `presets/{presetName}/components/{ComponentName}/{ComponentName}.vue`. 

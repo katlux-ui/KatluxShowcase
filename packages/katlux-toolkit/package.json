@@ -9,6 +9,10 @@
 	},
 	"main": "./dist/module.mjs",
 	"bin": {
+		"@katlux/toolkit": "./bin/cli.mjs",
+		"katlux": "./bin/cli.mjs",
+		"katlux-toolkit": "./bin/cli.mjs",
+		"create-preset": "./bin/create-preset.mjs",
 		"katlux-add-ref": "./bin/add-ai-reference.mjs"
 	},
 	"scripts": {
