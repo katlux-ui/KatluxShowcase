@@ -15,7 +15,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ## Quick Navigation
 - [Component Enhancements (@katlux/toolkit)](#1-component-enhancements-katluxtoolkit)
 - [Providers & Caching (@katlux/providers)](#2-providers--caching-katluxproviders)
-- [Theming & Presets (@katlux/presets)](#3-theming--presets-katluxpresets)
+- [Presets & Styling (@katlux/presets, @katlux/toolkit)](#3-presets--styling-katluxpresets-katluxtoolkit)
 - [Developer Experience & Showcase (@katlux/showcase)](#4-developer-experience--showcase)
 - [Architecture & Framework Independence](#5-architecture--framework-independence)
 
@@ -151,7 +151,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
-### [TASK-012] Schema-Based Form Validation Composable (`useKatluxForm`) with Zod & Standard Schema Support
+### [TASK-016] Schema-Based Form Validation Composable (`useKatluxForm`) with Zod & Standard Schema Support
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.2.0-alpha`
@@ -244,7 +244,31 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
-## 3. Theming & Presets (`@katlux/presets`)
+## 3. Presets & Styling (`@katlux/presets`, `@katlux/toolkit`)
+
+### [TASK-017] Custom Preset Scaffolding CLI (`create-preset`) & Unified Architecture
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-20
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit` / Presets CLI
+- **Assignee**: AI Agent & Cagatay
+- **Description**:
+  Unify Katlux preset architecture by eliminating the artificial distinction between "Token Presets" and "Structural Template Presets". Implement an official scaffolding CLI tool in `@katlux/toolkit` (`create-preset`) that scaffolds custom consumer presets with zero-copy cascading inheritance, empty `components/` override directory, and a complete design token catalog in `assets/css-variables.scss`.
+- **Key Implementation Details**:
+  - **Unified Architecture**: Any preset can be token-only (pure CSS variables in `assets/css-variables.scss`) or optionally provide component overrides in `components/<Component>/<Component>.vue`.
+  - **CLI Scaffolding Command**: `npx @katlux/toolkit create-preset <preset-name> [--base=<base-preset>]` (with aliases `katlux create-preset` and direct binary `create-preset`).
+  - **Project Directory Detection**: Automatically detects whether consumer project uses Nuxt 4 / `app/` directory (scaffolds in `app/presets/<name>`) or standard root (`presets/<name>`).
+  - **Zero-Copy Cascading Fallback**: When `--base=<base>` is specified, zero files are copied from the base preset. The preset relies entirely on priority array cascade (`activePreset: ['cyber-brand', 'modern']`, leftmost wins). Single presets fall back directly to `default`.
+  - **Empty `components/` Directory**: Scaffold generates an empty `components/` folder ready for optional component overrides without duplicating templates.
+  - **Full Design Token Catalog**: `assets/css-variables.scss` is pre-populated with all Katlux design tokens across 22 categories in commented-out format with default values, scoped under `[data-preset~="<name>"]`.
+- **Verification**:
+  - Unit tests: `packages/katlux-toolkit/tests/cli/create-preset.spec.ts` (5/5 tests passing).
+  - All workspace unit test suites: 94/94 passed (485 tests).
+  - Documentation updated: `apps/showcase/pages/presetting/starting/creating.vue`, `apps/showcase/pages/developers/presets.vue`, and `.agents/skills/KATLUX_AI_REFERENCE.md`.
+  - Feature spec renamed and updated: `docs/features/presetting/presets.feature`.
+
+---
 
 ### [TASK-008] Preset Visual Playground & Live Token Export
 - **Status**: `[ ] TODO`

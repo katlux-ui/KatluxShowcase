@@ -49,6 +49,8 @@ gantt
   - Integrate Playwright-BDD or Cucumber to automatically execute all `.feature` specs against the live showcase during CI.
 - [ ] **DatePicker Range Selection Mode (`[TASK-004]`)**:
   - Dual date picker with range highlighting and preset quick-picks (e.g. "Last 7 days", "This month").
+- [x] **Preset Scaffolding CLI & Unified Preset Architecture (`[TASK-017]`)**:
+  - Official `@katlux/toolkit create-preset` scaffolding CLI, zero-copy cascading fallback, empty `components/` overrides folder, and complete 22-category design token catalog in comments.
 - [ ] **Cache Architecture Separation & Browser Session (`[TASK-012]`, `[TASK-014]`)**:
   - Distinguish `ServerSessionCache` (server-only in-memory session cache for stateful Node.js) from `BrowserSessionCache` (client-side `sessionStorage` with SSR hydration).
   - Timerless lazy eviction and bounded memory thresholds on server-side caches.
@@ -56,9 +58,9 @@ gantt
 ---
 
 ## 🌟 Milestone v1.0.0-GA (General Availability - Target: Q1 2027)
-*Goal: Enterprise-ready production release, zero technical debt, comprehensive theming, and official npm distribution.*
+*Goal: Enterprise-ready production release, zero technical debt, comprehensive presets & design systems, and official npm distribution.*
 
-- [ ] **Complete Multi-Preset Theme Library**:
+- [ ] **Complete Multi-Preset Styling Library**:
   - Default (Enterprise clean), Modern (SaaS rounded/elevated), Dark, and Cyber-Brand presets.
   - 100% tokenized CSS Custom Properties with zero style leakage.
 - [ ] **Enterprise Data Provider & Distributed Cache Extensions (`[TASK-013]`)**:
