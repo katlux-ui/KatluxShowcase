@@ -82,6 +82,50 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
+### [TASK-018] Client-Side & In-Flight Payload Encryption / Decryption with SSR Security Guards
+- **Status**: `[x] COMPLETED`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/providers` (`RequestProvider`, `AAPIDataProvider`, `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`, `CWebCryptoEncryptionProvider`)
+- **Assignee**: AI Agent
+- **Description**:
+  Provide an end-to-end payload encryption and decryption pipeline within `@katlux/providers` for zero-trust data storage and in-flight security. This enables sensitive data (such as financial records, customer PII, or audit ledgers) to remain encrypted in transit and at rest in the database, while being decrypted transparently when accessed by authorized clients.
+
+  - **Outbound Encryption**: Automatically encrypts request payload bodies (or designated fields) on the client before dispatching HTTP mutations (`POST`, `PUT`, `PATCH`) via `RequestProvider`.
+  - **Inbound Decryption**: Intercepts encrypted API responses (e.g. encrypted customer or transaction lists returned from the backend) and transparently decrypts the dataset into plain rows/entities for UI components and data providers.
+  - **Provider & Request Pipeline Integration**:
+    - **`RequestProvider` Middleware**: Interceptor hooks for `encryptRequest` and `decryptResponse` supporting standard cipher algorithms (e.g. AES-GCM / Web Crypto API) and standard envelope structures (`{ iv, ciphertext, tag }`).
+    - **`IDataProviderOptions` Configuration**: Seamless configuration directly on data provider options (`encryption?: IProviderEncryptionOptions`), enabling automatic decryption of paginated rows and filtering payloads.
+  - **Pluggable Key Management**:
+    - Support host-provided encryption keys via dynamic key provider callbacks (`keyProvider: () => string | Promise<string> | CryptoKey`).
+    - Allows consumer applications to inject secrets securely from runtime config, authenticated user sessions, or external KMS providers.
+  - **SSR Security Guard & Deferred Decryption (`decryptOnSSR`)**:
+    - Configurable decryption behavior during Server-Side Rendering (`decryptOnSSR: boolean`, default `true`).
+    - When `decryptOnSSR: false`: Prevents decryption on the server to ensure sensitive plaintext never resides in server memory, server log traces, or serialized SSR transfer payloads (e.g. `__NUXT_DATA__`).
+    - **Hydration Strategy**:
+      - If deferred decryption is viable, keep the encrypted payload intact during SSR transfer and automatically trigger client-side decryption immediately upon hydration after data load.
+      - If deferred hydration decryption is unfeasible or compromises security guarantees, automatically bypass SSR data fetching (`SSR: false`) and execute client-only data retrieval for encrypted datasets.
+- **Acceptance Criteria**:
+  - [x] Define `IEncryptionProvider` interface and `IProviderEncryptionOptions` in `@katlux/providers` types.
+  - [x] Implement default standard AES-GCM (Web Crypto API) encryption/decryption adapter with extensible cipher hooks.
+  - [x] Integrate encryption/decryption interceptors into `RequestProvider` for outbound requests and inbound responses.
+  - [x] Support `encryption` configuration in `AAPIDataProvider` and `CAPIFlatClientDataProvider` for seamless row-level and payload decryption.
+  - [x] Implement `decryptOnSSR` option (default `true`); when `false`, guard server execution to prevent plaintext leakage into server memory and SSR transfer payloads.
+  - [x] Implement client-side post-hydration deferred decryption fallback, or gracefully bypass SSR for protected datasets when deferred transfer is disabled.
+  - [x] Support dynamic key resolution via asynchronous `keyProvider` function.
+  - [x] Add extensive test coverage:
+    - Symmetric encryption/decryption roundtrip tests with varied payload structures (nested objects, arrays, primitives).
+    - SSR security guard tests verifying plaintext is excluded from server payloads when `decryptOnSSR = false`.
+    - Key rotation, missing key, and invalid key error handling.
+    - Corrupt payload and tampering detection (MAC/tag mismatch).
+    - Request queue offline compatibility with encrypted payloads.
+  - [x] Add documentation and reference guide for encrypted data provider workflows.
+- **Verification**:
+  - Test command: `npm run test:unit`
+  - Unit tests: `packages/katlux-providers/services/EncryptionProvider/CWebCryptoEncryptionProvider.spec.ts`, `RequestProvider/RequestProvider.encryption.spec.ts`, `DataProvider/dataProvider.encryption.spec.ts`
+
+---
+
 ## 3. Presets & Styling (`@katlux/presets`, `@katlux/toolkit`)
 
 ### [TASK-008] Preset Visual Playground & Live Token Export

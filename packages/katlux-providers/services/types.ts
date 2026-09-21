@@ -1,3 +1,6 @@
+export * from './EncryptionProvider/types'
+import type { IProviderEncryptionOptions } from './EncryptionProvider/types'
+
 // ============================================================================
 // Standalone Provider & Subscriber Types (Zero Framework Dependencies)
 // ============================================================================
@@ -76,6 +79,7 @@ export interface IRequestOptions {
 	tags?: string[]
 	signal?: AbortSignal
 	_generation?: number
+	encryption?: IProviderEncryptionOptions
 }
 
 // ============================================================================
@@ -173,6 +177,7 @@ export interface IDataProviderOptions {
 	refreshOnMutation?: boolean
 	filterDebounce?: number // Debounce time in ms for setFilter (defaults to 300)
 	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
+	encryption?: IProviderEncryptionOptions
 }
 
 export interface IDataProviderState<TRow = TDataRow> {

@@ -5,6 +5,8 @@ import { CApplicationCache } from '../CacheProvider/CApplicationCache'
 import { CMemoryCache } from '../CacheProvider/CMemoryCache'
 import { RequestQueue } from './RequestQueue'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
+import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
+import type { IProviderEncryptionOptions } from '../EncryptionProvider/types'
 import { $fetch } from 'ofetch'
 
 interface IQueuedRequest {
@@ -108,6 +110,12 @@ export class RequestProvider {
 
 	setDeduplicate(deduplicate: boolean): void {
 		this.deduplicate = deduplicate
+	}
+
+	encryption?: IProviderEncryptionOptions
+
+	setEncryption(encryption?: IProviderEncryptionOptions): void {
+		this.encryption = encryption
 	}
 
 	onDataReceived(callback: (data: any, generation?: number) => void): void {
@@ -237,10 +245,15 @@ export class RequestProvider {
 	}
 
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
-		const method = options?.method || 'GET'
-		const shouldQueue = options?.queue ?? this.queue
-		const tags = options?.tags || this.tags
-		const label = options?.label || options?.queueLabel
+		const effectiveOptions: IRequestOptions = { ...options }
+		if (!effectiveOptions.encryption && this.encryption) {
+			effectiveOptions.encryption = this.encryption
+		}
+
+		const method = effectiveOptions.method || 'GET'
+		const shouldQueue = effectiveOptions.queue ?? this.queue
+		const tags = effectiveOptions.tags || this.tags
+		const label = effectiveOptions.label || effectiveOptions.queueLabel
 
 		// If queue mode is enabled and this is a mutation — enqueue instead of sending
 		if (shouldQueue && method !== 'GET') {
@@ -389,25 +402,53 @@ export class RequestProvider {
 			cacheStrategy === ECacheStrategy.Memory
 		)
 
+		const encOptions = options?.encryption || this.encryption
+
 		// 1. Check Cache (Only for GET requests and if NOT disabled; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth)
 		const canReadFromCache = provider && isGetRequest && !options?.disableCache && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
 		if (canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
+				let cachedData: any = cached
+				if (encOptions?.enabled) {
+					const decryptOnSSR = encOptions.decryptOnSSR ?? true
+					if (!isServer || decryptOnSSR) {
+						const cipherProvider = encOptions.customProvider || new CWebCryptoEncryptionProvider(encOptions.key)
+						if (CWebCryptoEncryptionProvider.isEncrypted(cachedData) || (encOptions.fields && encOptions.fields.length > 0)) {
+							cachedData = await cipherProvider.decrypt(cachedData, {
+								url,
+								method: requestMethod,
+								key: encOptions.key,
+								fields: encOptions.fields
+							})
+						}
+					}
+				}
 				this.lastUrl = url;
 				this.lastOptions = options;
 				
-				this.invokeDataReceivedCallback(cached, options?._generation);
+				this.invokeDataReceivedCallback(cachedData, options?._generation);
 				
-				return cached
+				return cachedData
 			}
 		}
 
+		// Outbound body encryption for mutations
+		let effectiveBody = body
+		if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null && !isGetRequest) {
+			const cipherProvider = encOptions.customProvider || new CWebCryptoEncryptionProvider(encOptions.key)
+			effectiveBody = await cipherProvider.encrypt(effectiveBody, {
+				url,
+				method: requestMethod,
+				key: encOptions.key,
+				fields: encOptions.fields
+			})
+		}
 
 		// 2. Perform Request
 		const fetchOptions: any = {
 			method: requestMethod,
-			body: body,
+			body: effectiveBody,
 			headers: effectiveHeaders,
 			query: query,
 			...(options?.signal ? { signal: options.signal } : {}),
@@ -419,10 +460,41 @@ export class RequestProvider {
 		const responseData = await fetchFn(url, fetchOptions)
 
 		let finalData = responseData
+		if (encOptions?.enabled && finalData !== undefined && finalData !== null) {
+			const decryptOnSSR = encOptions.decryptOnSSR ?? true
+			if (isServer && !decryptOnSSR) {
+				// Do not decrypt on server SSR to prevent plaintext exposure in server memory & payloads
+			} else {
+				const cipherProvider = encOptions.customProvider || new CWebCryptoEncryptionProvider(encOptions.key)
+				if (CWebCryptoEncryptionProvider.isEncrypted(finalData) || (encOptions.fields && encOptions.fields.length > 0)) {
+					finalData = await cipherProvider.decrypt(finalData, {
+						url,
+						method: requestMethod,
+						key: encOptions.key,
+						fields: encOptions.fields
+					})
+				}
+			}
+		}
+
 		if ((finalData === undefined || finalData === null) && canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
 				finalData = cached
+				if (encOptions?.enabled) {
+					const decryptOnSSR = encOptions.decryptOnSSR ?? true
+					if (!isServer || decryptOnSSR) {
+						const cipherProvider = encOptions.customProvider || new CWebCryptoEncryptionProvider(encOptions.key)
+						if (CWebCryptoEncryptionProvider.isEncrypted(finalData) || (encOptions.fields && encOptions.fields.length > 0)) {
+							finalData = await cipherProvider.decrypt(finalData, {
+								url,
+								method: requestMethod,
+								key: encOptions.key,
+								fields: encOptions.fields
+							})
+						}
+					}
+				}
 			}
 		}
 

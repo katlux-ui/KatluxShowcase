@@ -1,9 +1,10 @@
-import type { TDataRow, IDataResult, ITreeDataProviderOptions, ECacheStrategy } from '../types'
+import type { TDataRow, IDataResult, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy } from '../types'
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
+import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 
 export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CTreeClientDataProvider<TRow> implements AAPIDataProvider {
 
@@ -13,6 +14,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
+	encryption?: IProviderEncryptionOptions
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -20,6 +22,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
 		if (options?.contextKey) this.contextKey = options.contextKey
+		if (options?.encryption) {
+			this.encryption = options.encryption
+			this.requestProvider.setEncryption(options.encryption)
+		}
 
 		this.requestProvider.onDataReceived((data: any) => {
 			if (data) {
@@ -27,6 +33,11 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				this.setData(normalized ? normalized.rows : (data.rows || data))
 			}
 		})
+	}
+
+	setEncryption(encryption?: IProviderEncryptionOptions) {
+		this.encryption = encryption
+		this.requestProvider.setEncryption(encryption)
 	}
 
 	setContextKey(key: string) {
@@ -76,14 +87,24 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 
 		// 1. Hydration: use already-fetched SSR data on client
 		if (this.contextKey && this.initialLoad && !disableCache) {
-			const result = getSSRData<any>(key, this.context)
-			const normalized = normalizeDataResult(result)
-			if (normalized) {
-				this.setData(normalized.rows)
-				this.initialLoad = false
-				this.loading = false
-				this.notify()
-				return
+			let result = getSSRData<any>(key, this.context)
+			if (result) {
+				if (this.encryption?.enabled && (CWebCryptoEncryptionProvider.isEncrypted(result) || (this.encryption.fields && this.encryption.fields.length > 0))) {
+					const cipherProvider = this.encryption.customProvider || new CWebCryptoEncryptionProvider(this.encryption.key)
+					result = await cipherProvider.decrypt(result, {
+						url: this.apiUrl,
+						key: this.encryption.key,
+						fields: this.encryption.fields
+					})
+				}
+				const normalized = normalizeDataResult(result)
+				if (normalized) {
+					this.setData(normalized.rows)
+					this.initialLoad = false
+					this.loading = false
+					this.notify()
+					return
+				}
 			}
 		}
 
@@ -145,14 +166,24 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 
 		// Synchronous SSR hydration check on client
 		if (this.SSR && this.initialLoad) {
-			const ssrData = getSSRData<any>(this.contextKey, this.context)
-			const normalized = normalizeDataResult(ssrData)
-			if (normalized) {
-				this.setData(normalized.rows)
-				this.initialLoad = false
-				this.loading = false
-				this.notify()
-				return
+			let ssrData = getSSRData<any>(this.contextKey, this.context)
+			if (ssrData) {
+				if (this.encryption?.enabled && (CWebCryptoEncryptionProvider.isEncrypted(ssrData) || (this.encryption.fields && this.encryption.fields.length > 0))) {
+					const cipherProvider = this.encryption.customProvider || new CWebCryptoEncryptionProvider(this.encryption.key)
+					ssrData = await cipherProvider.decrypt(ssrData, {
+						url: this.apiUrl,
+						key: this.encryption.key,
+						fields: this.encryption.fields
+					})
+				}
+				const normalized = normalizeDataResult(ssrData)
+				if (normalized) {
+					this.setData(normalized.rows)
+					this.initialLoad = false
+					this.loading = false
+					this.notify()
+					return
+				}
 			}
 		}
 

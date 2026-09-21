@@ -1669,6 +1669,39 @@ Centralized IndexedDB singleton (`DB_NAME = 'KatluxDB'`, `DB_VERSION = 3`) that 
 | `clearStore(name)` | `'cache'\|'queue'\|'dead_letter'` | Clears all records in the specified object store |
 | `close()` | None | Closes the open database connection |
 
+#### `EncryptionProvider` (`CWebCryptoEncryptionProvider`)
+Zero-dependency, hardware-accelerated cryptographic pipeline for end-to-end client-side & in-flight payload encryption/decryption using the Web Crypto API (`crypto.subtle`).
+
+- **Key Features**:
+  - **AES-GCM (256-bit)**: Native authenticated symmetric encryption with 96-bit random IVs and integrity checks.
+  - **Dynamic Key Providers**: Accepts strings, `CryptoKey` objects, or asynchronous callback functions (`() => Promise<string | CryptoKey>`).
+  - **Transparent Interception**: Hooks into `RequestProvider` (encrypting outbound `POST`/`PUT`/`PATCH` mutation bodies and decrypting inbound responses) and data providers (`CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`).
+  - **SSR Security Guard (`decryptOnSSR: false`)**: Prevents sensitive plaintext from existing in server Node.js memory or serialized SSR transfer payloads (e.g. `__NUXT_DATA__`). Raw ciphertext is preserved during SSR and automatically decrypted upon client-side hydration.
+  - **Granular Field-Level Encryption**: Optional `fields: ['ssn', 'salary']` parameter to encrypt/decrypt specific properties on objects or row arrays while preserving outer search and metadata fields.
+
+- **Envelope Contract (`IEncryptedPayload`)**:
+```ts
+interface IEncryptedPayload {
+  __encrypted: true
+  ciphertext: string // Base64 ciphertext
+  iv: string         // Base64 96-bit initialization vector
+  tag?: string       // Auth tag (included in ciphertext in AES-GCM)
+  alg: 'AES-GCM'
+}
+```
+
+- **Usage in DataProvider**:
+```ts
+const customerProvider = new CAPIFlatClientDataProvider({
+  idKey: 'id',
+  encryption: {
+    enabled: true,
+    key: () => fetchUserSessionKey(),
+    decryptOnSSR: false // Prevents plaintext leakage into server memory & SSR HTML
+  }
+})
+```
+
 #### `CacheProvider` (Interface: `ACacheProvider`)
 Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
 
