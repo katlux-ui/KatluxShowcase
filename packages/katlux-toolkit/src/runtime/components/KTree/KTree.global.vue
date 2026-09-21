@@ -37,7 +37,11 @@ const templateProps = computed(() => ({
 	searchtext: props.searchtext,
 	toggleNode,
 	selectNode,
-	dataProvider: props.dataProvider
+	dataProvider: props.dataProvider,
+	virtualScroll: props.virtualScroll,
+	itemHeight: props.itemHeight,
+	viewportHeight: props.viewportHeight,
+	buffer: props.buffer
 }))
 
 defineExpose({
@@ -52,8 +56,8 @@ defineExpose({
 component(
 	:is="presetComponent" 
 	v-bind="templateProps"
+	@select="selectNode"
 	@node-click="selectNode"
-	@node-toggle="toggleNode"
 )
 	// Passes slots from parent to template (for custom node content)
 	template(v-for="(_, slot) in $slots" v-slot:[slot]="scope")

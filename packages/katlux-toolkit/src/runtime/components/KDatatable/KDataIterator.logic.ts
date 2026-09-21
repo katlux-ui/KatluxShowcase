@@ -13,6 +13,10 @@ export interface KDataIteratorProps {
 	currentPage?: number
 	selectedRows?: any[]
 	selectAll?: boolean
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export type KDataIteratorEmits = {
@@ -32,7 +36,11 @@ export const KDataIteratorDefaultProps = {
 	loading: false,
 	search: '',
 	itemsPerPage: 10,
-	page: 1
+	page: 1,
+	virtualScroll: false,
+	itemHeight: 60,
+	viewportHeight: 500,
+	buffer: 5
 }
 
 export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIteratorEmits) {

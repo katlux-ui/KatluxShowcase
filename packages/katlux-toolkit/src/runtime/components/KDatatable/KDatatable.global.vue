@@ -23,6 +23,10 @@ interface Props {
 	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -39,7 +43,11 @@ const props = withDefaults(defineProps<Props>(), {
 	sortList: undefined,
 	filter: undefined,
 	selectedRows: undefined,
-	selectAll: undefined
+	selectAll: undefined,
+	virtualScroll: false,
+	itemHeight: 40,
+	viewportHeight: 500,
+	buffer: 5
 })
 
 const emit = defineEmits<{
@@ -93,7 +101,11 @@ const templateProps = computed(() => ({
 	columnHeaders: props.columnHeaders,
 	columnWidths: props.columnWidths,
 	emptyStateText: props.emptyStateText,
-	emptyFilterStateText: props.emptyFilterStateText
+	emptyFilterStateText: props.emptyFilterStateText,
+	virtualScroll: props.virtualScroll,
+	itemHeight: props.itemHeight,
+	viewportHeight: props.viewportHeight,
+	buffer: props.buffer
 }))
 
 const updateSelectedRows = (val: any[]) => {

@@ -57,6 +57,38 @@ KTabs
 						  :isNodeSelected="isNodeSelected"
 						  @select="toggleSelection"
 						)
+
+		ShowcaseViewer(title="Virtual Scrolling Tree (5,000 Nodes)")
+			template(#showcase)
+				p.description High-performance DOM recycling for massive hierarchies (5,000 nodes) with zero lag.
+				KTree(
+					:dataProvider="_virtualTreeProvider"
+					labelField="name"
+					iconField="icon"
+					:virtualScroll="true"
+					:itemHeight="32"
+					:viewportHeight="360"
+					:buffer="5"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const virtualTreeProvider = new CTreeClientDataProvider({
+						  idKey: 'id',
+						  parentKey: 'parentId',
+						  expandedByDefault: true
+						})
+						virtualTreeProvider.setData(generate5000Nodes())
+
+						KTree(
+						  :dataProvider="virtualTreeProvider"
+						  labelField="name"
+						  iconField="icon"
+						  :virtualScroll="true"
+						  :itemHeight="32"
+						  :viewportHeight="360"
+						  :buffer="5"
+						)
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -121,6 +153,26 @@ KTabs
 							td (node: any) => boolean
 							td () => false
 							td Custom predicate to determine if a node should appear selected
+						tr
+							td virtualScroll
+							td boolean
+							td false
+							td Enables virtual scrolling with DOM recycling for massive hierarchies
+						tr
+							td itemHeight
+							td number
+							td 32
+							td Row height in pixels for each tree item in virtual mode
+						tr
+							td viewportHeight
+							td number
+							td 400
+							td Height in pixels of the scrollable virtual container
+						tr
+							td buffer
+							td number
+							td 5
+							td Number of additional buffer rows to render above and below viewport
 			KPanel
 				template(#header) Slots
 				p.api-description Customize the content of tree nodes.
@@ -211,6 +263,32 @@ function toggleSelection(node: any) {
 		selectedIds.value.add(node.id)
 	}
 }
+
+const _virtualTreeProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	pageSize: 10000,
+	expandedByDefault: true
+})
+
+const generate5000Nodes = () => {
+	const nodes: Array<{ id: number; parentId: number | null; name: string; icon: string }> = []
+	let id = 1
+	for (let r = 1; r <= 50; r++) {
+		const rootId = id++
+		nodes.push({ id: rootId, parentId: null, name: `Org Unit ${r}`, icon: 'folder' })
+		for (let c = 1; c <= 10; c++) {
+			const catId = id++
+			nodes.push({ id: catId, parentId: rootId, name: `Department ${r}.${c}`, icon: 'folder' })
+			for (let item = 1; item <= 9; item++) {
+				const itemId = id++
+				nodes.push({ id: itemId, parentId: catId, name: `Resource ${r}.${c}.${item}`, icon: 'file' })
+			}
+		}
+	}
+	return nodes
+}
+_virtualTreeProvider.setData(generate5000Nodes())
 </script>
 
 <style lang="scss" scoped>

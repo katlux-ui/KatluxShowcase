@@ -32,6 +32,7 @@ export interface KComboboxProps {
 	virtualScroll?: boolean
 	itemHeight?: number
 	buffer?: number
+	maxHeight?: number
 }
 
 export interface KComboboxEmits {
@@ -130,6 +131,10 @@ export const KComboboxDefaultProps = {
 	buffer: {
 		type: Number,
 		default: 5
+	},
+	maxHeight: {
+		type: Number,
+		default: undefined
 	}
 }
 

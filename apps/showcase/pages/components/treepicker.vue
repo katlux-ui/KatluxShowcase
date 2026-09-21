@@ -51,6 +51,29 @@ KTabs
 								:validation="validState"
 								:validationText="validText"
 							)
+
+					KPanel
+						template(#header) Virtual Scrolling TreePicker (5,000 Nodes)
+						KGrid(direction="column")
+							p.description Select from a massive 5,000-node organizational hierarchy with high-performance virtual scrolling.
+							KTreePicker(
+								label="Select from 5,000 Org Nodes"
+								v-model="virtualSelectedNode"
+								:dataProvider="virtualTreeDataProvider"
+								idKey="id"
+								parentKey="parentId"
+								labelField="name"
+								iconField="icon"
+								placeholder="Select node..."
+								:virtualScroll="true"
+								:itemHeight="32"
+								:viewportHeight="320"
+								:buffer="6"
+								searchbox
+							)
+							div.selected-output
+								strong Selected: 
+								span {{ virtualSelectedNode ? (virtualSelectedNode.name || virtualSelectedNode) : 'None' }}
 			template(#code)
 				CodeBlock
 					pre.
@@ -184,6 +207,26 @@ KTabs
 									td string
 									td ''
 									td message to display below the picker.
+								tr
+									td virtualScroll
+									td boolean
+									td false
+									td Enables virtual scrolling with DOM recycling for massive hierarchies
+								tr
+									td itemHeight
+									td number
+									td 32
+									td Row height in pixels for each tree item in virtual mode
+								tr
+									td viewportHeight
+									td number
+									td 300
+									td Height in pixels of the virtual scrolling container
+								tr
+									td buffer
+									td number
+									td 5
+									td Number of buffer items rendered outside the viewport
 					KPanel
 						template(#header) Events
 						p.api-description Listen to KTreePicker events.
@@ -253,6 +296,33 @@ const treeData = [
 	{ id: 8, parentId: 7, name: 'Leaf 3.1.1', icon: 'file' },
 ]
 treeDataProvider.setData(treeData)
+
+const virtualSelectedNode = ref<any>(null)
+const virtualTreeDataProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	pageSize: 10000,
+	expandedByDefault: true
+})
+
+const generate5000PickerNodes = () => {
+	const nodes: Array<{ id: number; parentId: number | null; name: string; icon: string }> = []
+	let id = 1
+	for (let r = 1; r <= 50; r++) {
+		const rootId = id++
+		nodes.push({ id: rootId, parentId: null, name: `Region ${r}`, icon: 'folder' })
+		for (let c = 1; c <= 10; c++) {
+			const catId = id++
+			nodes.push({ id: catId, parentId: rootId, name: `Branch ${r}.${c}`, icon: 'folder' })
+			for (let item = 1; item <= 9; item++) {
+				const itemId = id++
+				nodes.push({ id: itemId, parentId: catId, name: `Office ${r}.${c}.${item}`, icon: 'file' })
+			}
+		}
+	}
+	return nodes
+}
+virtualTreeDataProvider.setData(generate5000PickerNodes())
 </script>
 
 <style lang="scss" scoped>

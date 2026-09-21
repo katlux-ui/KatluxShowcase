@@ -11,6 +11,7 @@ export interface KDropdownProps {
 	teleportTo?: string
 	align?: KDropdownAlign
 	direction?: KDropdownDirection
+	maxHeight?: number
 }
 
 export interface KDropdownEmits {
@@ -41,6 +42,10 @@ export const KDropdownDefaultProps = {
 	direction: {
 		type: String as PropType<KDropdownDirection>,
 		default: 'auto'
+	},
+	maxHeight: {
+		type: Number,
+		default: undefined
 	}
 }
 
@@ -157,10 +162,12 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 					const viewportWidth = document.documentElement.clientWidth
 					const viewportHeight = document.documentElement.clientHeight
 
-					const resolvedDir = resolveDirection(
-						rect, viewportWidth, viewportHeight,
-						(props.direction ?? 'auto') as KDropdownDirection
-					)
+					// If already open, preserve existing resolved direction to prevent jarring flips during live tree expansion
+					const existingDir = open.value ? dropdownRect.value.resolvedDirection : undefined
+					const resolvedDir = (props.direction && props.direction !== 'auto')
+						? resolveDirection(rect, viewportWidth, viewportHeight, props.direction as KDropdownDirection)
+						: (existingDir || resolveDirection(rect, viewportWidth, viewportHeight, 'auto'))
+
 					const resolvedAl = resolveAlign(
 						rect, viewportWidth, viewportHeight,
 						resolvedDir,
@@ -170,7 +177,8 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 					const spaceBelow = viewportHeight - rect.bottom
 					const spaceAbove = rect.top
 					const rawSpace = resolvedDir === 'top' ? spaceAbove : spaceBelow
-					const maxHeight = Math.min(300, rawSpace - 8)
+					const requestedMax = props.maxHeight ?? 400
+					const maxHeight = Math.max(100, Math.min(requestedMax, rawSpace - 8))
 
 					dropdownRect.value = {
 						top: rect.bottom,
@@ -226,13 +234,14 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	)
 
 	onMounted(() => {
-		// Close the dropdown when the user scrolls (any scroll ancestor).
-		// This is cleaner than trying to reposition a fixed overlay.
+		// Close or reposition the dropdown on scroll/resize
 		window.addEventListener('scroll', repositionOnScroll, true)
+		window.addEventListener('resize', repositionOnScroll)
 	})
 
 	onUnmounted(() => {
 		window.removeEventListener('scroll', repositionOnScroll, true)
+		window.removeEventListener('resize', repositionOnScroll)
 	})
 
 	return {

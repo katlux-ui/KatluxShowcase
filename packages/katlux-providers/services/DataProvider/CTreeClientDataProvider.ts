@@ -38,6 +38,10 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		super.setFilter(filter, immediate)
 	}
 
+	protected override onFilterUpdated(): void {
+		this._filteredNodesCache = null
+	}
+
 	private get _staticNodes(): ITreeNodeStatic<TRow>[] {
 		if (!this._staticNodesCache) {
 			this._staticNodesCache = this.buildStaticNodes()
@@ -308,24 +312,33 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		// Apply filtering if present
 		if (this.filter && this.filter.active) {
 			if (!this._filteredNodesCache) {
-				const matchingNodes = this._staticNodes.filter(node => evaluateFilter(this.filter!, node.data))
+				const matchingNodes = this._staticNodes.filter(node => evaluateFilter(this.filter!, node.data || (node as any)))
 				const matchingIds = new Set(matchingNodes.map(node => node.id))
 
 				// Include matching nodes + all ancestors to keep hierarchy visible
 				const visibleIds = new Set<string | number>()
+				const filterExpanded = new Set<string | number>(this.expandedNodes)
+
+				const addDescendants = (nodeId: string | number) => {
+					const node = nodeMap.get(nodeId)
+					if (!node || !node.childIds) return
+					filterExpanded.add(nodeId)
+					node.childIds.forEach(childId => {
+						visibleIds.add(childId)
+						addDescendants(childId)
+					})
+				}
+
 				matchingIds.forEach(id => {
+					visibleIds.add(id)
+					addDescendants(id)
 					let current = nodeMap.get(id)
 					while (current) {
 						visibleIds.add(current.id)
+						if (current.parentId != null) {
+							filterExpanded.add(current.parentId)
+						}
 						current = current.parentId != null ? nodeMap.get(current.parentId) : undefined
-					}
-				})
-
-				// Use temporary expansion set so filtering does NOT permanently mutate this.expandedNodes
-				const filterExpanded = new Set<string | number>(this.expandedNodes)
-				visibleIds.forEach(id => {
-					if (nodeMap.get(id)?.hasChildren) {
-						filterExpanded.add(id)
 					}
 				})
 
@@ -390,7 +403,14 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		}))
 	}
 
-	get visibleRows(): ITreeNode<TRow>[] {
+	get allVisibleNodes(): ITreeNode<TRow>[] {
+		if (this.filter && this.filter.active) {
+			if (!this._filteredNodesCache) {
+				this.updatePageData()
+			}
+			return this._filteredNodesCache || []
+		}
+
 		const nodeMap = this._nodeMap
 		const sortedIds = this._sortedNodeIds
 		const visibleNodes: ITreeNode<TRow>[] = []
@@ -408,7 +428,19 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			}
 		}
 
-		return this.paginateNodes(visibleNodes)
+		return visibleNodes
+	}
+
+	get allVisibleRows(): (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
+		return this.allVisibleNodes.map(node => ({
+			...node.data,
+			...node,
+			__treeNode: node
+		}))
+	}
+
+	get visibleRows(): ITreeNode<TRow>[] {
+		return this.paginateNodes(this.allVisibleNodes)
 	}
 
 	getAllNodes(): ITreeNode<TRow>[] {
@@ -420,6 +452,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	toggleNode(nodeId: string | number): void {
+		if (this.filter && this.filter.active) {
+			this._filteredNodesCache = null
+		}
 		if (this.expandedNodes.has(nodeId)) {
 			this.expandedNodes.delete(nodeId)
 		} else {
@@ -430,12 +465,18 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	expand(nodeId: string | number): void {
+		if (this.filter && this.filter.active) {
+			this._filteredNodesCache = null
+		}
 		this.expandedNodes.add(nodeId)
 		this.updatePageData()
 		this.notify()
 	}
 
 	collapse(nodeId: string | number): void {
+		if (this.filter && this.filter.active) {
+			this._filteredNodesCache = null
+		}
 		this.expandedNodes.delete(nodeId)
 		this.updatePageData()
 		this.notify()
@@ -450,6 +491,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	expandAll(): void {
+		if (this.filter && this.filter.active) {
+			this._filteredNodesCache = null
+		}
 		const allIds = this._staticNodes.filter(n => n.hasChildren).map(n => n.id)
 		this.expandedNodes = new Set(allIds)
 		this.updatePageData()
@@ -457,6 +501,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	collapseAll(): void {
+		if (this.filter && this.filter.active) {
+			this._filteredNodesCache = null
+		}
 		this.expandedNodes = new Set()
 		this.updatePageData()
 		this.notify()

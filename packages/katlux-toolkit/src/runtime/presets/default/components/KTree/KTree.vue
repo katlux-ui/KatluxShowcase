@@ -1,7 +1,67 @@
 <template lang="pug">
-.KTree(role="tree" :aria-label="t('Hierarchical Tree')")
+.KTree(
+	role="tree" 
+	:aria-label="t('Hierarchical Tree')"
+	:class="{ 'is-virtual-scroll': props.virtualScroll }"
+)
 	KLoader(:loading="isLoading" overlay)
-	.tree-list
+	//- Virtual scrolling mode
+	.k-tree-virtual-container(
+		v-if="props.virtualScroll"
+		ref="containerRef"
+		tabindex="0"
+		role="region"
+		:style="containerCssVars"
+		@scroll.passive="onScroll"
+		@keydown.down.prevent="onKeyDownDown"
+		@keydown.up.prevent="onKeyDownUp"
+	)
+		.k-virtual-spacer.is-top(aria-hidden="true")
+		.tree-list
+			.tree-node(
+				v-for="(row, idx) in displayRows"
+				:key="row[idKey] || row.id || (startIndex + idx)"
+				:class="{ 'has-children': (row.__treeNode?.hasChildren || row.hasChildren) }"
+				:style="{ '--tree-depth': (row.__treeNode?.depth ?? row.depth ?? 0) }"
+				role="treeitem"
+				:aria-expanded="(row.__treeNode?.hasChildren || row.hasChildren) ? (row.__treeNode?.isExpanded ?? row.isExpanded) : undefined"
+				:aria-level="((row.__treeNode?.depth ?? row.depth ?? 0) + 1)"
+				tabindex="0"
+				@keydown.enter.prevent="onNodeClick(row)"
+				@keydown.space.prevent="(row.__treeNode?.hasChildren || row.hasChildren) ? toggleNode(row.__treeNode?.id ?? row.id) : onNodeClick(row)"
+			)
+				.node-content
+					// Toggle
+					.tree-toggle(
+						v-if="(row.__treeNode?.hasChildren || row.hasChildren)" 
+						@click="toggleNode(row.__treeNode?.id ?? row.id)"
+						:class="{ expanded: (row.__treeNode?.isExpanded ?? row.isExpanded) }"
+						role="button"
+						:aria-label="t('Toggle node')"
+						tabindex="-1"
+					)
+						KIcon(iconname="chevron" :width="12" :height="12" :rotate="(row.__treeNode?.isExpanded ?? row.isExpanded) ? '90' : '0'")
+					
+					.tree-spacer(v-else)
+
+					// Content
+					.node-label(@click="onNodeClick(row)")
+						.selection-control(v-if="selectable") 
+							KCheckbox(
+								:modelValue="isNodeSelected(row)"
+								@update:modelValue="onNodeClick(row)"
+								@click.stop
+							)
+
+						slot(name="item" :node="row.__treeNode || row" :data="row")
+							slot(name="default" :node="row.__treeNode || row" :data="row")
+								.default-item
+									KIcon(v-if="iconField && row[iconField]" :iconname="row[iconField]" :width="16" :height="16")
+									span {{ row[labelField] }}
+		.k-virtual-spacer.is-bottom(aria-hidden="true")
+
+	//- Traditional standard tree list
+	.tree-list(v-else)
 		.tree-node(
 			v-for="row in visibleRows"
 			:key="row[idKey] || row.id"
@@ -31,8 +91,6 @@
 				// Content
 				.node-label(@click="onNodeClick(row)")
 					.selection-control(v-if="selectable") 
-						// Always show selection control if selectable (implied by usage in picker)
-						// In future we might want a 'selectable' prop on row or tree
 						KCheckbox(
 							:modelValue="isNodeSelected(row)"
 							@update:modelValue="onNodeClick(row)"
@@ -41,7 +99,6 @@
 
 					slot(name="item" :node="row.__treeNode" :data="row")
 						slot(name="default" :node="row.__treeNode" :data="row")
-							// Default content
 							.default-item
 								KIcon(v-if="iconField && row[iconField]" :iconname="row[iconField]" :width="16" :height="16")
 								span {{ row[labelField] }}
@@ -49,9 +106,10 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, type Ref } from 'vue'
+import { computed, watch, type Ref } from 'vue'
 import type { TTreeRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
+import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
 
 const { t } = useKatluxI18n()
 
@@ -67,10 +125,12 @@ const props = withDefaults(
 		isNodeSelected?: (node: any) => boolean
 		toggleNode: (id: string | number) => void
 		selectable?: boolean
-		dataProvider?: {
-			loading: Ref<boolean>
-			initialLoad?: Ref<boolean>
-		}
+		dataProvider?: any
+		searchtext?: string
+		virtualScroll?: boolean
+		itemHeight?: number
+		viewportHeight?: number
+		buffer?: number
 	}>(),
 	{
 		labelField: 'name',
@@ -80,12 +140,23 @@ const props = withDefaults(
 		multiSelect: false,
 		selectable: false,
 		isNodeSelected: () => false,
+		searchtext: '',
+		virtualScroll: false,
+		itemHeight: 32,
+		viewportHeight: 400,
+		buffer: 5,
 	}
 )
 
 const emit = defineEmits<{
 	(e: 'select', row: TTreeRow): void
+	(e: 'node-toggle', id: string | number): void
 }>()
+
+function toggleNode(id: string | number) {
+	props.toggleNode(id)
+	emit('node-toggle', id)
+}
 
 function onNodeClick(row: TTreeRow) {
 	if (!props.disabled) {
@@ -94,13 +165,102 @@ function onNodeClick(row: TTreeRow) {
 }
 
 const isLoading = computed(() => props.dataProvider?.loading?.value || props.dataProvider?.initialLoad?.value || false)
+
+// Virtual scrolling data source
+const treeRows = computed<TTreeRow[]>(() => {
+	const _search = props.searchtext
+	const currentVisible = props.visibleRows || []
+	const dp = props.dataProvider as any
+	if (props.virtualScroll) {
+		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
+		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
+		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
+		if (Array.isArray(dp?.allVisibleNodes?.value)) return dp.allVisibleNodes.value
+		if (Array.isArray(dp?.visibleRows)) return dp.visibleRows
+		if (Array.isArray(dp?.visibleRows?.value)) return dp.visibleRows.value
+	}
+	return currentVisible
+})
+
+const {
+	visibleItems,
+	startIndex,
+	endIndex,
+	topSpacerHeight,
+	bottomSpacerHeight,
+	containerRef,
+	onScroll,
+	containerCssVars
+} = useVirtualScroll({
+	items: treeRows,
+	itemHeight: props.itemHeight || 32,
+	containerHeight: computed(() => props.viewportHeight || 400),
+	buffer: props.buffer ?? 5,
+	virtualScroll: computed(() => !!props.virtualScroll),
+	onThresholdReach: () => {
+		const dp = props.dataProvider as any
+		if (typeof dp?.loadMore === 'function') {
+			dp.loadMore()
+		}
+	}
+})
+
+const displayRows = computed(() => {
+	if (props.virtualScroll) {
+		return visibleItems.value
+	}
+	return props.visibleRows || []
+})
+
+const onKeyDownDown = () => {
+	if (containerRef.value) {
+		containerRef.value.scrollTop += (props.itemHeight || 32)
+	}
+}
+
+const onKeyDownUp = () => {
+	if (containerRef.value) {
+		containerRef.value.scrollTop = Math.max(0, containerRef.value.scrollTop - (props.itemHeight || 32))
+	}
+}
+
+watch(() => props.searchtext, () => {
+	if (containerRef.value) {
+		containerRef.value.scrollTop = 0
+	}
+})
 </script>
 
 <style lang="scss" scoped>
 .KTree {
 	width: 100%;
-	position: relative; // Ensure loader overlay is contained
+	position: relative;
 	
+	.k-tree-virtual-container {
+		overflow-y: auto;
+		max-height: var(--virtual-container-height, 400px);
+		position: relative;
+		width: 100%;
+
+		&:focus-visible {
+			outline: 2px solid var(--primary-color, #3b82f6);
+			outline-offset: -2px;
+		}
+
+		.k-virtual-spacer {
+			width: 100%;
+			flex-shrink: 0;
+
+			&.is-top {
+				height: var(--virtual-spacer-top, 0px);
+			}
+
+			&.is-bottom {
+				height: var(--virtual-spacer-bottom, 0px);
+			}
+		}
+	}
+
 	.tree-list {
 		display: flex;
 		flex-direction: column;
@@ -169,3 +329,4 @@ const isLoading = computed(() => props.dataProvider?.loading?.value || props.dat
 	}
 }
 </style>
+

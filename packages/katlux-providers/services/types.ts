@@ -258,6 +258,8 @@ export interface ITreeDataProvider<TRow = TDataRow> {
 	collapseAll?(): void
 	expandAll?(): void
 	isExpanded?(id: string | number): boolean
+	allVisibleNodes?: ITreeNode<TRow>[]
+	allVisibleRows?: (TRow & ITreeNode<TRow>)[]
 }
 
 export interface ITreeDataProviderOptions extends IDataProviderOptions {

@@ -13,6 +13,10 @@ export interface KDatatableProps {
 	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export type KDatatableEmits = {
@@ -31,6 +35,10 @@ export const KDatatableDefaultProps = {
 	visibleFields: null,
 	emptyStateText: 'no result',
 	emptyFilterStateText: 'no result found for filter',
+	virtualScroll: false,
+	itemHeight: 40,
+	viewportHeight: 500,
+	buffer: 5,
 }
 
 export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmits) {

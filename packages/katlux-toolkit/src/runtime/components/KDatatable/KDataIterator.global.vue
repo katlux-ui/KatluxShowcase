@@ -19,6 +19,10 @@ interface Props {
 	currentPage?: number
 	selectedRows?: any[]
 	selectAll?: boolean
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -31,7 +35,11 @@ const props = withDefaults(defineProps<Props>(), {
 	page: 1,
 	currentPage: undefined,
 	selectedRows: undefined,
-	selectAll: undefined
+	selectAll: undefined,
+	virtualScroll: false,
+	itemHeight: 60,
+	viewportHeight: 500,
+	buffer: 5
 })
 
 const emit = defineEmits<{
@@ -66,7 +74,11 @@ const templateProps = computed(() => ({
 	search: props.search,
 	itemsPerPage: pageSize.value,
 	page: currentPage.value,
-	slots: mergedSlots.value
+	slots: mergedSlots.value,
+	virtualScroll: props.virtualScroll,
+	itemHeight: props.itemHeight,
+	viewportHeight: props.viewportHeight,
+	buffer: props.buffer
 }))
 
 const updateSelectedRows = (val: any[]) => {

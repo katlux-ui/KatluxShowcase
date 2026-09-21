@@ -38,10 +38,10 @@ gantt
 ## 🎯 Milestone v0.2.0-beta (Target: Q4 2026)
 *Goal: Deep virtualization, accessibility compliance, and automated BDD test harness.*
 
-- [ ] **KTreeView Virtual Scrolling (`[TASK-001]`)**:
-  - High-performance virtualized flat-index projection for nested trees with 10,000+ nodes.
-- [ ] **KDatatable Sticky Headers & Virtual Grid Mode (`[TASK-002]`)**:
-  - Virtual row rendering for datatables with dynamic row heights and pinned columns.
+- [x] **KTreeView, KTree & KTreePicker Virtual Scrolling (`[TASK-001]`)**:
+  - High-performance virtualized flat-index projection for nested trees with 50,000+ nodes across tree tables, standalone trees, and tree comboboxes.
+- [x] **KDatatable Sticky Headers & Virtual Grid Mode (`[TASK-002]`)**:
+  - Virtual row and grid rendering across all paginated components (KDatatable, KDataIterator, KProductList, KTreeView, KTree, KTreePicker).
 - [x] **Accessibility (A11y) WCAG 2.1 AA Compliance (`[TASK-003]`)**:
   - Full WAI-ARIA keyboard navigation (`ArrowUp`, `ArrowDown`, `Home`, `End`, `Escape`, `Enter`) across all inputs, comboboxes, and modals.
   - Screen reader announcements (`aria-live`, `aria-expanded`, `aria-haspopup`).

@@ -1,5 +1,5 @@
 <template lang="pug">
-.tree-cell(:style="{ '--tree-depth': depth }")
+.tree-cell(:style="{ '--tree-node-depth': depth, '--tree-depth': depth }")
 	.tree-toggle(v-if="hasChildren" @click.stop="toggle")
 		KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded ? '90' : '0'")
 	.tree-spacer(v-else)
@@ -21,7 +21,7 @@ defineProps<{
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	padding-left: calc(var(--tree-depth, 0) * var(--tree-indent, 24px));
+	padding-left: calc(var(--tree-node-depth, var(--tree-depth, 0)) * var(--tree-indent, 24px));
 }
 
 .tree-toggle {

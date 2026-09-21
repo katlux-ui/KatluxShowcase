@@ -22,7 +22,7 @@
 				) {{ item[labelField] }}
 				.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
 			KIcon(iconname="chevron" width="20" height="20").chevron
-		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo").KCombobox__options
+		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo" :maxHeight="maxHeight").KCombobox__options
 			template(v-if="slots.default")
 				slot(name="default")
 			KComboboxList(
@@ -86,6 +86,7 @@ const props = withDefaults(defineProps<{
 	setHighlightedIndex?: (idx: number) => void
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
+	maxHeight?: number
 }>(), {
 	virtualScroll: true,
 	itemHeight: 40,

@@ -17,6 +17,64 @@ This document records completed and verified engineering tasks for Milestone `v0
 
 ## Completed Tasks
 
+### [TASK-001] KTreeView, KTree & KTreePicker Virtualization for Massive Hierarchies
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-21
+- **Component / Package**: `@katlux/toolkit` (`KTreeView`, `KTree`, `KTreePicker`)
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Projected expanded hierarchical tree structures into a flattened indexed virtual window to render 5,000–50,000+ nodes using only ~15–30 DOM elements across tree tables (`KTreeView`), standalone trees (`KTree`), and dropdown tree pickers (`KTreePicker`).
+- **Key Implementation Details**:
+  - **Flat Projection Engine**: `CTreeClientDataProvider` exposes `allVisibleNodes` and `allVisibleRows` representing visible nodes according to current expansion state, mapping data and tree properties directly (`{ ...node.data, ...node, __treeNode: node }`).
+  - **KTreeView Dynamic Virtual Window**: Forwarded `virtualScroll`, `itemHeight`, `viewportHeight`, and `buffer` from `KTreeView` down to `<KDatatable>`, rendering only the slice of nodes currently within view with sticky headers.
+  - **KTree Standalone Virtualization**: Added parametric `virtualScroll` (default: `false`), `itemHeight`, `viewportHeight`, and `buffer`. Replaced full node rendering with sliding window (`useVirtualScroll`), top/bottom spacers driven by `--virtual-spacer-top` and `--virtual-spacer-bottom`, ARIA attributes, and ArrowUp/ArrowDown keyboard scrolling.
+  - **KTreePicker Dropdown Virtualization**: Forwarded virtual scrolling props through `KTreePicker.global.vue` down to preset `KTreePicker.vue` and `<KTree>`. Applied `.is-virtual` class to eliminate nested scrollbars while preserving combobox single/multi-selection.
+  - **Reactivity & Selection**: Subscribed to expansion toggle events (`toggleNode()`), tracking `props.visibleRows` to reactively recompute virtual window bounds upon node expansion and preserved checkbox selections.
+- **Verification**:
+  - Unit tests:
+    - `tests/toolkit/KTreeView.virtual.test.ts` (3/3 tests passed: 50,000 nodes rendered in ~20-30 DOM elements, expand/collapse toggles update window reactively, checkbox selection preserved).
+    - `tests/toolkit/KTree.virtual.test.ts` (3/3 tests passed: 5,000 nodes windowed to ~15-30 DOM nodes, dynamic expansion updates, keyboard navigation).
+    - `tests/toolkit/KTreePicker.virtual.test.ts` (2/2 tests passed: virtual prop forwarding, windowing 5,000 nodes inside dropdown, node selection emission).
+  - Showcase pages:
+    - `apps/showcase/pages/components/treeview.vue`: Interactive 50,000-node virtual tree table.
+    - `apps/showcase/pages/components/tree.vue`: Interactive 5,000-node virtual tree with updated API documentation table.
+    - `apps/showcase/pages/components/treepicker.vue`: Interactive 5,000-node virtual tree picker with updated API documentation table.
+
+---
+
+### [TASK-002] Virtualization of All Paginated Components & Sticky Headers
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-21
+- **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern`, `@katlux/block-ecommerce` (`KDatatable`, `KDataIterator`, `KProductList`, `KTreeView`, `KTree`, `KTreePicker`)
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Implemented a unified, parametric virtual scrolling engine across all Katlux components that consume paginated or hierarchical datasets (`KDatatable`, `KDataIterator`, `KProductList`, `KTreeView`, `KTree`, `KTreePicker`) with full cross-preset parity and sticky headers.
+- **Key Implementation Details**:
+  - **Composable (`useVirtualScroll`)**: Built a reusable, standalone composable (`useVirtualScroll.ts`) providing sliding-window calculation for both linear lists and multi-column grids, continuous threshold loading (`onThresholdReach`), and CSS variable exports (`--virtual-spacer-top`, `--virtual-spacer-bottom`, `--virtual-container-height`, `--virtual-total-height`, `--virtual-item-height`).
+  - **Parametric Opt-in**: Added `virtualScroll: boolean` (default: `false`), `itemHeight`, `viewportHeight`, and `buffer` props. When `false`, traditional pagination and pagination controls remain fully active. When `true`, virtual windowing engages and `KPagination` is hidden.
+  - **Cross-Preset Parity**: Implemented virtual scrolling and sticky `thead` on both the default preset (`@katlux/toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue`) and the modern preset (`@katlux/preset-modern/src/runtime/components/KDatatable/KDatatable.vue`).
+  - **KDataIterator Virtualization**: Virtualized container for arbitrary custom templates with top/bottom spacers and keyboard navigation (`ArrowDown`/`ArrowUp`).
+  - **KProductList Virtualization**: Multi-column catalog grid virtualization with responsive columns, top/bottom spacers, and keyboard navigation. Converted template to idiomatic Pug.
+  - **KTree & KTreePicker Virtualization**: Flat projection windowing for standalone and combobox-embedded tree structures.
+  - **Keyboard Accessibility**: Maintained `ArrowUp`/`ArrowDown`/`PageUp`/`PageDown` keyboard navigation across virtualized viewports.
+  - **Zero Inline Styles**: Spacers and container constraints driven strictly via CSS custom properties.
+- **Verification**:
+  - Unit tests:
+    - `useVirtualScroll.spec.ts` (6/6 tests passed)
+    - `tests/toolkit/KDatatable.virtual.test.ts` (3/3 tests passed)
+    - `packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.spec.ts` (8/8 tests passed)
+    - `tests/toolkit/KTreeView.virtual.test.ts` (3/3 tests passed)
+    - `tests/toolkit/KDataIterator.virtual.test.ts` (3/3 tests passed)
+    - `tests/toolkit/KTree.virtual.test.ts` (3/3 tests passed)
+    - `tests/toolkit/KTreePicker.virtual.test.ts` (2/2 tests passed)
+    - `packages/katlux-block-ecommerce/src/runtime/components/KProductList/KProductList.virtual.spec.ts` (3/3 tests passed)
+  - Full test suite: 163/163 test files passed.
+  - TypeScript type check: `vue-tsc --noEmit` clean (0 errors).
+
+---
+
 ### [TASK-014] Server-Side Timerless Cache Eviction & Memory Safeguards
 - **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
