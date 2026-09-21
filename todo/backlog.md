@@ -70,7 +70,6 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
-
 ### [TASK-004] KDatePicker Range Selection Mode
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
@@ -86,34 +85,6 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
   - [ ] Quick-select presets: "Today", "Yesterday", "Last 7 Days", "Last 30 Days", "This Month".
 - **Verification**:
   - Showcase page: `/components/datepicker`
-
----
-
-
-### [TASK-012] Implement KLayout Component and Preset Slot Architecture
-- **Status**: `[x] DONE`
-- **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-alpha`
-- **Component / Package**: `@katlux/toolkit` / `KLayout`
-- **Assignee**: Antigravity Agent
-- **Description**:
-  Introduce a new `KLayout` component providing a flexible, slot-driven layout container for Katlux applications and presets:
-  - **Clean Standard Semantic Slots**: `#header`, `#aside`, `#main`, `#footer`.
-  - **Presence-Based Adaptation**: The layout dynamically adjusts its CSS grid based on which slots are provided (`v-if="$slots.aside"`, `.has-aside`). Omitting `#aside` expands `#main` to full width automatically (ideal for checkout, login, or canvas pages).
-  - **Dynamic Slot Forwarding**: Uses `template(v-for="(_, slot) in $slots" #[slot]="scope")` so preset authors can add any custom slots (`#toolbar`, `#statusbar`, `#subnav`, etc.) to their own `KLayout.vue` without altering the core library.
-  - **Preset Customization & Subcomponent Switching**: Document how developers can create custom `KLayout.vue` presets, switch internal subcomponents/structures via props or route metadata, and document the component unmounting and state reset behavior when switching presets for components that wrap slots.
-- **Acceptance Criteria**:
-  - [x] Implement `KLayout.global.vue` with dynamic preset resolution (`usePresetComponent`) and dynamic slot forwarding.
-  - [x] Implement default preset `KLayout.vue` with responsive semantic grid and presence-based `.has-aside` adaptation.
-  - [x] Migrate `apps/showcase/layouts/default.vue` to use `<KLayout>`.
-  - [x] Add dedicated showcase documentation page `/components/layout` and register in `navigation.json`.
-  - [x] Update presetting guide and `KATLUX_AI_REFERENCE.md` with API, code examples, dynamic slots, subcomponent switching, and slot unmounting/state explanation.
-  - [x] Unit tests in `tests/toolkit/KLayout.unit.test.ts` and `tests/pages/components/layout.test.ts`.
-- **Verification**:
-  - Test command: `npm run test` (143/143 test files passed, 589/589 tests)
-  - Page tests: `npm run test:pages` (40/40 test files passed, 51/51 tests)
-  - Typecheck: `npm run typecheck` (0 errors)
-  - Showcase page: `/components/layout`
 
 ---
 
@@ -150,7 +121,6 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ## 2. Providers & Caching (`@katlux/providers`)
 
-
 ### [TASK-006] WebSocket / SSE Real-time Reactive Provider
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
@@ -166,24 +136,6 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 - **Verification**:
   - Showcase page: `/providers/data`
 
----
-
-### [TASK-007] Cache Eviction Strategies & Storage Quota Guard
-- **Status**: `[ ] TODO`
-- **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.2.0-alpha`
-- **Component / Package**: `@katlux/providers` / Cache
-- **Assignee**: Unassigned
-- **Description**:
-  Prevent `LocalStorage` or `IndexedDB` quota exceeded errors by implementing an LRU (Least Recently Used) cache eviction policy.
-- **Acceptance Criteria**:
-  - [ ] Configurable maximum cache size per provider instance.
-  - [ ] Automatic eviction of oldest/least accessed entries when storage limit approaches 80%.
-  - [ ] Graceful fallback to memory caching if storage write fails.
-- **Verification**:
-  - Unit tests in `packages/providers`
-
----
 
 ---
 
@@ -208,33 +160,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
----
-
 ## 3. Presets & Styling (`@katlux/presets`, `@katlux/toolkit`)
-
-### [TASK-017] Custom Preset Scaffolding CLI (`create-preset`) & Unified Architecture
-- **Status**: `[x] DONE`
-- **Priority**: `P1 (High)`
-- **Completed Date**: 2026-09-20
-- **Target Milestone**: `v0.2.0-alpha`
-- **Component / Package**: `@katlux/toolkit` / Presets CLI
-- **Assignee**: AI Agent & Cagatay
-- **Description**:
-  Unify Katlux preset architecture by eliminating the artificial distinction between "Token Presets" and "Structural Template Presets". Implement an official scaffolding CLI tool in `@katlux/toolkit` (`create-preset`) that scaffolds custom consumer presets with zero-copy cascading inheritance, empty `components/` override directory, and a complete design token catalog in `assets/css-variables.scss`.
-- **Key Implementation Details**:
-  - **Unified Architecture**: Any preset can be token-only (pure CSS variables in `assets/css-variables.scss`) or optionally provide component overrides in `components/<Component>/<Component>.vue`.
-  - **CLI Scaffolding Command**: `npx @katlux/toolkit create-preset <preset-name> [--base=<base-preset>]` (with aliases `katlux create-preset` and direct binary `create-preset`).
-  - **Project Directory Detection**: Automatically detects whether consumer project uses Nuxt 4 / `app/` directory (scaffolds in `app/presets/<name>`) or standard root (`presets/<name>`).
-  - **Zero-Copy Cascading Fallback**: When `--base=<base>` is specified, zero files are copied from the base preset. The preset relies entirely on priority array cascade (`activePreset: ['cyber-brand', 'modern']`, leftmost wins). Single presets fall back directly to `default`.
-  - **Empty `components/` Directory**: Scaffold generates an empty `components/` folder ready for optional component overrides without duplicating templates.
-  - **Full Design Token Catalog**: `assets/css-variables.scss` is pre-populated with all Katlux design tokens across 22 categories in commented-out format with default values, scoped under `[data-preset~="<name>"]`.
-- **Verification**:
-  - Unit tests: `packages/katlux-toolkit/tests/cli/create-preset.spec.ts` (5/5 tests passing).
-  - All workspace unit test suites: 94/94 passed (485 tests).
-  - Documentation updated: `apps/showcase/pages/presetting/starting/creating.vue`, `apps/showcase/pages/developers/presets.vue`, and `.agents/skills/KATLUX_AI_REFERENCE.md`.
-  - Feature spec renamed and updated: `docs/features/presetting/presets.feature`.
-
----
 
 ### [TASK-008] Preset Visual Playground & Live Token Export
 - **Status**: `[ ] TODO`
@@ -254,49 +180,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ## 4. Developer Experience & Showcase
 
-### [TASK-009] Automated BDD Test Runner for `docs/features/`
-- **Status**: `[ ] TODO`
-- **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-alpha`
-- **Component / Package**: Entire Repository
-- **Assignee**: Unassigned
-- **Description**:
-  Set up Playwright-BDD in the repository to automatically bind the `.feature` files in `docs/features/` to step definitions and run them as automated regression tests in GitHub Actions CI.
-- **Acceptance Criteria**:
-  - [ ] Install and configure `@playwright/test` and `playwright-bdd`.
-  - [ ] Implement core step definitions (`Given the user navigates to "..."`, `When the user clicks "..."`, `Then the page title should display "..."`).
-  - [ ] Run `npm run test:e2e` in CI pipeline.
-- **Verification**:
-  - Command: `npx bddgen && npx playwright test`
-
----
-
-### [TASK-010] Comprehensive Edge-Case & Worst-Case Scenario Test Suite Expansion
-- **Status**: `[ ] TODO`
-- **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-alpha`
-- **Component / Package**: All Packages (`@katlux/toolkit`, `@katlux/providers`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/presets`)
-- **Assignee**: Unassigned
-- **Description**:
-  Significantly enhance the automated test coverage across all packages beyond basic "happy path" fixtures. Design and execute dedicated edge-case, boundary-value, and worst-case stress tests covering network interruptions, malformed/poisoned data payloads, asynchronous race conditions, lifecycle unmounts during active promises, extreme inputs, and storage quota overflows.
-- **Acceptance Criteria**:
-  - [ ] **Data Providers & Network Failures**:
-    - Simulate abrupt network disconnects, server timeout errors (500, 502, 504), and unparseable/truncated JSON payloads.
-    - Out-of-order responses and concurrent filter/sort modifications to verify `AbortController` cancellation and sequence guards.
-    - Extreme boundary datasets: empty payloads (0 rows), 1-million row ingestion, single-item edge cases, and missing required record IDs.
-  - [ ] **Cache & Storage Quota Overflows**:
-    - Simulate `QuotaExceededError` in LocalStorage and IndexedDB, verifying automatic graceful fallback to Memory caching without unhandled crashes.
-    - Resilient recovery when cache stores contain corrupt, expired, or tampered serialized state.
-  - [ ] **UI Component & Form Worst Cases**:
-    - Rapid asynchronous toggling and immediate component unmount while async requests or animations are in-flight (ensuring zero memory leaks or dangling event listeners).
-    - Circular/cyclical hierarchical data in `KTree` and `KTreeView` (ensuring DFS traversal terminates safely).
-    - Extreme text inputs: Unicode surrogates, emoji sequences, XSS vector strings, and 100,000+ character strings in `KTextbox`, `KTextarea`, and `KCombobox`.
-    - Invalid, NaN, leap year, and negative timestamp dates in `KDatePicker` and `KCalendar`.
-  - [ ] **Chart Robustness**:
-    - Handle zero-length data arrays, NaN/Infinity/null numeric values, all-negative values, and flat zero-variance datasets without division-by-zero errors.
-    - Handle canvas resizing to 0x0 dimensions (e.g. tabs mounted in hidden containers) and unmounting during `requestAnimationFrame` loops.
-- **Verification**:
-  - Test command: `npm run test:unit`
+*(All currently scheduled tasks completed. See `todo/completed/milestone-v0.2.0-alpha.md`)*
 
 ---
 

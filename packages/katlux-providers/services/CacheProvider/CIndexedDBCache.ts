@@ -1,13 +1,28 @@
 import { ACacheProvider } from './ACacheProvider'
 import { KatluxIndexedDB } from './KatluxIndexedDB'
-import type { ICacheEntry } from '../types'
+import type { ICacheEntry, ICacheQuotaOptions } from '../types'
 import { getSSRPayload } from '../hydration'
-
+import { CMemoryCache } from './CMemoryCache'
 
 export class CIndexedDBCache extends ACacheProvider {
 	private static instance: CIndexedDBCache | null = null
 	private static instances = new Map<string, CIndexedDBCache>()
 	public readonly storeName: string
+
+	private quotaOptions: Required<ICacheQuotaOptions> = {
+		maxEntries: 5000,
+		maxSizeBytes: 50 * 1024 * 1024, // 50MB default for IndexedDB
+		quotaThresholdRatio: 0.8,       // 80% threshold
+		fallbackToMemory: true
+	}
+
+	public configureQuota(options: Partial<ICacheQuotaOptions>): void {
+		this.quotaOptions = { ...this.quotaOptions, ...options }
+	}
+
+	public getQuotaOptions(): Required<ICacheQuotaOptions> {
+		return { ...this.quotaOptions }
+	}
 
 	public static getInstance(storeName: string = 'cache'): CIndexedDBCache {
 		if (storeName === 'cache' && this.instance) {
@@ -37,7 +52,6 @@ export class CIndexedDBCache extends ACacheProvider {
 			if (!payloadData) return
 
 			const prefix = 'cache:'
-			let count = 0
 			for (const key in payloadData) {
 				if (key.startsWith(prefix)) {
 					const value = payloadData[key]
@@ -64,6 +78,86 @@ export class CIndexedDBCache extends ACacheProvider {
 
 	private async getStore(mode: IDBTransactionMode): Promise<IDBObjectStore> {
 		return KatluxIndexedDB.getStore(this.storeName as any, mode)
+	}
+
+	/**
+	 * Checks browser navigator.storage estimate to see if storage usage is near quota.
+	 */
+	public async estimateStorageUsage(): Promise<{ quota: number; usage: number; ratio: number; isNearQuota: boolean }> {
+		if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.estimate === 'function') {
+			try {
+				const estimate = await navigator.storage.estimate()
+				const quota = estimate.quota || 0
+				const usage = estimate.usage || 0
+				const ratio = quota > 0 ? usage / quota : 0
+				return {
+					quota,
+					usage,
+					ratio,
+					isNearQuota: ratio >= this.quotaOptions.quotaThresholdRatio
+				}
+			} catch {
+				// Estimate non-fatal
+			}
+		}
+		return { quota: 0, usage: 0, ratio: 0, isNearQuota: false }
+	}
+
+	/**
+	 * Evicts least recently used entries from IndexedDB.
+	 */
+	public async evictLRU(targetRatio: number = 0.25): Promise<number> {
+		if (typeof window === 'undefined') return 0
+		try {
+			const readStore = await this.getStore('readonly')
+			const keys = await new Promise<string[]>((resolve, reject) => {
+				const req = readStore.getAllKeys()
+				req.onsuccess = () => resolve(req.result as string[])
+				req.onerror = () => reject(req.error)
+			})
+
+			const prefix = 'cache:'
+			const cacheKeys = keys.filter(k => k.startsWith(prefix))
+			if (cacheKeys.length === 0) return 0
+
+			const entriesWithKeys: Array<{ key: string; entry: ICacheEntry<any> }> = []
+			for (const k of cacheKeys) {
+				const entry = await new Promise<ICacheEntry<any> | undefined>((resolve) => {
+					const req = readStore.get(k)
+					req.onsuccess = () => resolve(req.result)
+					req.onerror = () => resolve(undefined)
+				})
+				if (entry) {
+					entriesWithKeys.push({ key: k, entry })
+				}
+			}
+
+			// Sort by lastAccessed / timestamp ascending
+			entriesWithKeys.sort((a, b) => {
+				const timeA = a.entry.lastAccessed || a.entry.timestamp || 0
+				const timeB = b.entry.lastAccessed || b.entry.timestamp || 0
+				return timeA - timeB
+			})
+
+			const countToEvict = Math.max(1, Math.round(entriesWithKeys.length * targetRatio))
+			const writeStore = await this.getStore('readwrite')
+			let evicted = 0
+
+			for (let i = 0; i < countToEvict && i < entriesWithKeys.length; i++) {
+				await new Promise<void>((resolve, reject) => {
+					const req = writeStore.delete(entriesWithKeys[i].key)
+					req.onsuccess = () => {
+						evicted++
+						resolve()
+					}
+					req.onerror = () => reject(req.error)
+				})
+			}
+			return evicted
+		} catch (e) {
+			console.warn('[Katlux Cache] IndexedDB error during evictLRU', e)
+			return 0
+		}
 	}
 
 	async getKeyList(context?: any): Promise<Array<string>> {
@@ -99,6 +193,15 @@ export class CIndexedDBCache extends ACacheProvider {
 
 				if (data) {
 					if (Date.now() - data.timestamp <= data.lifetime) {
+						// Update LRU access info
+						data.lastAccessed = Date.now()
+						data.accessCount = (data.accessCount || 0) + 1
+						try {
+							const writeStore = await this.getStore('readwrite')
+							writeStore.put(data, prefixedKey)
+						} catch {
+							// Ignored
+						}
 						return data.data
 					} else {
 						const writeStore = await this.getStore('readwrite')
@@ -132,17 +235,26 @@ export class CIndexedDBCache extends ACacheProvider {
 
 	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
+		const now = Date.now()
 		const entry: ICacheEntry<T> = {
 			data,
-			timestamp: Date.now(),
-			lifetime
+			timestamp: now,
+			lifetime,
+			lastAccessed: now,
+			accessCount: 1
 		}
 
-		// IndexedDB is client-only. We do not write to the SSR payload here because
-		// cache entries must not be embedded into HTML for client hydration.
-		// The client will re-fetch from IndexedDB directly if it has a prior entry.
-
 		if ((typeof window !== 'undefined')) {
+			// Proactive quota check
+			try {
+				const storageEstimate = await this.estimateStorageUsage()
+				if (storageEstimate.isNearQuota) {
+					await this.evictLRU(0.25)
+				}
+			} catch {
+				// Non-fatal
+			}
+
 			try {
 				const store = await this.getStore('readwrite')
 				await new Promise<void>((resolve, reject) => {
@@ -150,9 +262,30 @@ export class CIndexedDBCache extends ACacheProvider {
 					req.onsuccess = () => resolve()
 					req.onerror = () => reject(req.error)
 				})
+				return
 			} catch (e) {
-				console.warn('[Katlux Cache] IndexedDB error writing key: ' + key, e)
+				console.warn('[Katlux Cache] IndexedDB error writing key: ' + key + ', attempting reactive LRU eviction', e)
+				try {
+					await this.evictLRU(0.35)
+					const store = await this.getStore('readwrite')
+					await new Promise<void>((resolve, reject) => {
+						const req = store.put(entry, prefixedKey)
+						req.onsuccess = () => resolve()
+						req.onerror = () => reject(req.error)
+					})
+					return
+				} catch (retryError) {
+					console.warn('[Katlux Cache] IndexedDB write retry failed after LRU eviction')
+					if (this.quotaOptions.fallbackToMemory) {
+						console.warn('[Katlux Cache] Falling back to CMemoryCache for key: ' + key)
+						await CMemoryCache.getInstance().set(key, data, lifetime, context)
+						return
+					}
+					throw retryError
+				}
 			}
+		} else if (this.quotaOptions.fallbackToMemory) {
+			await CMemoryCache.getInstance().set(key, data, lifetime, context)
 		}
 	}
 

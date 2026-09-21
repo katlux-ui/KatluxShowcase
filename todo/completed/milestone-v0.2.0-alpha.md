@@ -129,3 +129,130 @@ This document records completed and verified engineering tasks for Milestone `v0
   - Automated A11y E2E tests: `tests/e2e/accessibility.spec.ts`.
 
 ---
+
+
+### [TASK-012] Implement KLayout Component and Preset Slot Architecture
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit` / `KLayout`
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Introduce a new `KLayout` component providing a flexible, slot-driven layout container for Katlux applications and presets:
+  - **Clean Standard Semantic Slots**: `#header`, `#aside`, `#main`, `#footer`.
+  - **Presence-Based Adaptation**: The layout dynamically adjusts its CSS grid based on which slots are provided (`v-if="$slots.aside"`, `.has-aside`). Omitting `#aside` expands `#main` to full width automatically (ideal for checkout, login, or canvas pages).
+  - **Dynamic Slot Forwarding**: Uses `template(v-for="(_, slot) in $slots" #[slot]="scope")` so preset authors can add any custom slots (`#toolbar`, `#statusbar`, `#subnav`, etc.) to their own `KLayout.vue` without altering the core library.
+  - **Preset Customization & Subcomponent Switching**: Document how developers can create custom `KLayout.vue` presets, switch internal subcomponents/structures via props or route metadata, and document the component unmounting and state reset behavior when switching presets for components that wrap slots.
+- **Acceptance Criteria**:
+  - [x] Implement `KLayout.global.vue` with dynamic preset resolution (`usePresetComponent`) and dynamic slot forwarding.
+  - [x] Implement default preset `KLayout.vue` with responsive semantic grid and presence-based `.has-aside` adaptation.
+  - [x] Migrate `apps/showcase/layouts/default.vue` to use `<KLayout>`.
+  - [x] Add dedicated showcase documentation page `/components/layout` and register in `navigation.json`.
+  - [x] Update presetting guide and `KATLUX_AI_REFERENCE.md` with API, code examples, dynamic slots, subcomponent switching, and slot unmounting/state explanation.
+  - [x] Unit tests in `tests/toolkit/KLayout.unit.test.ts` and `tests/pages/components/layout.test.ts`.
+- **Verification**:
+  - Test command: `npm run test` (143/143 test files passed, 589/589 tests)
+  - Page tests: `npm run test:pages` (40/40 test files passed, 51/51 tests)
+  - Typecheck: `npm run typecheck` (0 errors)
+  - Showcase page: `/components/layout`
+
+---
+
+
+### [TASK-017] Custom Preset Scaffolding CLI (`create-preset`) & Unified Architecture
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-20
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit` / Presets CLI
+- **Assignee**: AI Agent & Cagatay
+- **Description**:
+  Unify Katlux preset architecture by eliminating the artificial distinction between "Token Presets" and "Structural Template Presets". Implement an official scaffolding CLI tool in `@katlux/toolkit` (`create-preset`) that scaffolds custom consumer presets with zero-copy cascading inheritance, empty `components/` override directory, and a complete design token catalog in `assets/css-variables.scss`.
+- **Key Implementation Details**:
+  - **Unified Architecture**: Any preset can be token-only (pure CSS variables in `assets/css-variables.scss`) or optionally provide component overrides in `components/<Component>/<Component>.vue`.
+  - **CLI Scaffolding Command**: `npx @katlux/toolkit create-preset <preset-name> [--base=<base-preset>]` (with aliases `katlux create-preset` and direct binary `create-preset`).
+  - **Project Directory Detection**: Automatically detects whether consumer project uses Nuxt 4 / `app/` directory (scaffolds in `app/presets/<name>`) or standard root (`presets/<name>`).
+  - **Zero-Copy Cascading Fallback**: When `--base=<base>` is specified, zero files are copied from the base preset. The preset relies entirely on priority array cascade (`activePreset: ['cyber-brand', 'modern']`, leftmost wins). Single presets fall back directly to `default`.
+  - **Empty `components/` Directory**: Scaffold generates an empty `components/` folder ready for optional component overrides without duplicating templates.
+  - **Full Design Token Catalog**: `assets/css-variables.scss` is pre-populated with all Katlux design tokens across 22 categories in commented-out format with default values, scoped under `[data-preset~="<name>"]`.
+- **Verification**:
+  - Unit tests: `packages/katlux-toolkit/tests/cli/create-preset.spec.ts` (5/5 tests passing).
+  - All workspace unit test suites: 94/94 passed (485 tests).
+  - Documentation updated: `apps/showcase/pages/presetting/starting/creating.vue`, `apps/showcase/pages/developers/presets.vue`, and `.agents/skills/KATLUX_AI_REFERENCE.md`.
+  - Feature spec renamed and updated: `docs/features/presetting/presets.feature`.
+
+---
+
+### [TASK-007] Cache Eviction Strategies & Storage Quota Guard
+- **Status**: `[x] DONE`
+- **Priority**: `P2 (Medium)`
+- **Completed Date**: 2026-09-21
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/providers` / Cache
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Prevent `LocalStorage` or `IndexedDB` quota exceeded errors by implementing an LRU (Least Recently Used) cache eviction policy with configurable quotas and graceful in-memory fallback.
+- **Key Implementation Details**:
+  - **LRU Metadata & Tracking**: Added `lastAccessed` timestamp and `accessCount` to `ICacheEntry<T>`, updated upon every successful cache hit in `CLocalStorageCache` and `CIndexedDBCache`.
+  - **Quota Configuration (`ICacheQuotaOptions`)**: Configurable `maxEntries`, `maxSizeBytes`, `quotaThresholdRatio` (default 0.80), and `fallbackToMemory` (default true).
+  - **Storage Usage Estimation & Proactive Eviction**: Added `estimateStorageUsage()` to monitor storage footprint. When reaching the 80% watermark, `evictLRU()` proactively purges the oldest / least accessed cache entries.
+  - **Reactive Quota Recovery & Memory Fallback**: On `QuotaExceededError` during `setItem()` or transaction writes, automatically executes LRU eviction and retries the write. If storage remains constrained or unavailable, smoothly diverts storage operations to `CMemoryCache` without throwing fatal consumer exceptions.
+- **Verification**:
+  - Unit tests: `packages/katlux-providers/services/CacheProvider/CLocalStorageCache.quota.spec.ts` (4 tests) and `CIndexedDBCache.quota.spec.ts` (4 tests) — all 8 passing.
+
+---
+
+### [TASK-009] Automated BDD Test Runner for `docs/features/`
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-21
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: Entire Repository / Showcase
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Integrated Playwright-BDD to bind 23 Gherkin `.feature` specifications in `docs/features/` to executable Playwright test definitions with automated CI regression testing.
+- **Key Implementation Details**:
+  - **Tooling Setup**: Added `playwright-bdd` and configured `playwright.bdd.config.ts` linking feature files to step definitions with automatic output code-generation into `.features-gen/`.
+  - **Step Definitions Architecture**: Implemented `tests/bdd/steps/common.steps.ts` and `tests/bdd/steps/features.steps.ts`, comprehensively covering navigation, component interaction, assertions, and DataTable outlines across all 23 feature files (354 Gherkin step variations mapped).
+  - **NPM Scripts**: Added `"bdd:gen": "bddgen -c playwright.bdd.config.ts"` and `"test:bdd": "bddgen -c playwright.bdd.config.ts && playwright test -c playwright.bdd.config.ts"`.
+  - **CI Workflow Integration**: Updated `.github/workflows/ci.yml` with a dedicated automated BDD feature execution step.
+- **Verification**:
+  - Command: `npm run bdd:gen` (successfully parsed and generated test files for all 23 features, exit code 0).
+
+---
+
+### [TASK-010] Comprehensive Edge-Case & Worst-Case Scenario Test Suite Expansion
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-21
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: All Packages (`@katlux/toolkit`, `@katlux/providers`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/presets`)
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Significantly expanded automated test coverage across all packages with dedicated edge-case, boundary-value, and worst-case stress test suites.
+- **Key Implementation Details**:
+  - **Network Failures & Extreme Boundaries** (`packages/katlux-providers/services/DataProvider/network-failures-and-extreme-boundaries.spec.ts`):
+    - Abrupt network disconnects and offline events (`TypeError: Failed to fetch`).
+    - Gateway errors: HTTP 500, 502, 504 timeouts.
+    - Malformed and truncated JSON response handling without process crashes.
+    - Stale / out-of-order asynchronous responses and concurrent search/filter sequence guards.
+    - Extreme boundary datasets: empty payloads (0 rows), 1,000,000 synthetic rows, single-record edge cases, and missing required record IDs.
+  - **Cache Worst Cases** (`packages/katlux-providers/services/CacheProvider/cache-worst-cases.spec.ts`):
+    - Corrupt / non-JSON data in storage handled gracefully with self-healing deletion.
+    - Expired, `NaN`, infinite, and negative timestamps handled cleanly.
+    - Rapid concurrent read/write stress testing.
+  - **UI Component & Form Worst Cases** (`tests/toolkit/component-worst-cases.test.ts`):
+    - Rapid asynchronous toggling and immediate unmount while promises and animations are in-flight (zero dangling listeners or memory leaks).
+    - Cyclic hierarchical structures in `KTree` (safe cycle detection preventing infinite loops).
+    - Extreme text inputs: 100,000+ character strings, Unicode surrogate pairs, emoji sequences, and XSS vector strings (`<script>`, `"><img onerror>`) across `KTextbox`, `KTextarea`, and `KCombobox`.
+    - Date boundaries: negative timestamps, year 9999, leap years, and invalid/NaN dates in `KDatePicker` and `KCalendar`.
+  - **Chart Robustness** (`packages/katlux-block-charts/src/runtime/composables/chart-worst-cases.spec.ts`):
+    - Empty arrays `[]`, datasets with `NaN`, `Infinity`, and `null` values.
+    - Flat zero-variance datasets (all values equal e.g. `[100, 100, 100]`) ensuring no division-by-zero errors in axis calculation.
+    - All-negative datasets (e.g. `[-10, -50, -20]`).
+    - 0x0 canvas bounds and component unmount during active animation frames.
+- **Verification**:
+  - `npm test`: 156/156 test files passed, 662/662 tests passed.
+  - `npm run typecheck`: clean (0 errors).
+
+---

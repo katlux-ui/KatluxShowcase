@@ -42,6 +42,15 @@ export interface ICacheEntry<T> {
 	data: T
 	timestamp: number
 	lifetime: number
+	lastAccessed?: number
+	accessCount?: number
+}
+
+export interface ICacheQuotaOptions {
+	maxEntries?: number
+	maxSizeBytes?: number
+	quotaThresholdRatio?: number
+	fallbackToMemory?: boolean
 }
 
 // ============================================================================
