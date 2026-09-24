@@ -80,6 +80,8 @@ export interface IRequestOptions {
 	signal?: AbortSignal
 	_generation?: number
 	encryption?: IProviderEncryptionOptions
+	/** If true, returns raw response without decrypting, useful for DataProvider lazy page-level decryption */
+	skipDecryption?: boolean
 }
 
 // ============================================================================

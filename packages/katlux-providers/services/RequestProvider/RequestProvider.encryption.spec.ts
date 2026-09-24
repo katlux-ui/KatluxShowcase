@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { RequestProvider } from './RequestProvider'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CRSAEncryptionProvider } from '../EncryptionProvider/CRSAEncryptionProvider'
+import { CECDHEncryptionProvider } from '../EncryptionProvider/CECDHEncryptionProvider'
+import { CWebCryptoAESCBCProvider } from '../EncryptionProvider/CWebCryptoAESCBCProvider'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 
 class StubCache extends ACacheProvider {
@@ -223,4 +226,218 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		const decrypted = await overrideCrypto.decrypt(capturedFetchOptions.body)
 		expect(decrypted).toEqual(body)
 	})
+
+	it('encrypts outbound PUT and PATCH mutation bodies before dispatch', async () => {
+		const capturedBodies: any[] = []
+		const mockFetch = vi.fn().mockImplementation((url, opts) => {
+			capturedBodies.push(opts.body)
+			return Promise.resolve({ ok: true })
+		})
+		;(globalThis as any).$fetch = mockFetch
+
+		const provider = new RequestProvider()
+		provider.setEncryption({
+			enabled: true,
+			key: secretKey
+		})
+
+		// 1. PUT request
+		const putPayload = { id: 10, status: 'approved' }
+		await provider.request('/api/items/10', { method: 'PUT', body: putPayload })
+		expect(capturedBodies[0].__encrypted).toBe(true)
+		expect(await cryptoProvider.decrypt(capturedBodies[0])).toEqual(putPayload)
+
+		// 2. PATCH request
+		const patchPayload = { status: 'archived' }
+		await provider.request('/api/items/10', { method: 'PATCH', body: patchPayload })
+		expect(capturedBodies[1].__encrypted).toBe(true)
+		expect(await cryptoProvider.decrypt(capturedBodies[1])).toEqual(patchPayload)
+	})
+
+	it('safely passes through unencrypted error responses without throwing decryption errors', async () => {
+		const unencryptedError = { statusCode: 403, statusMessage: 'Forbidden', error: 'Access Denied' }
+		const mockFetch = vi.fn().mockResolvedValue(unencryptedError)
+		;(globalThis as any).$fetch = mockFetch
+
+		const provider = new RequestProvider()
+		provider.setEncryption({
+			enabled: true,
+			key: secretKey
+		})
+
+		// When API returns unencrypted response, RequestProvider must return it intact
+		const result = await provider.request('/api/restricted')
+		expect(result).toEqual(unencryptedError)
+	})
+
+	it('encrypts plaintext API responses before storing in cache (pre-cache encryption)', async () => {
+		const plaintextData = { id: 42, secretCode: 'SECRET-999' }
+		const mockFetch = vi.fn().mockResolvedValue(plaintextData)
+		;(globalThis as any).$fetch = mockFetch
+
+		const cache = new StubCache()
+		const provider = new RequestProvider(cache, 60_000)
+		provider.setEncryption({
+			enabled: true,
+			key: secretKey
+		})
+
+		// 1. Initial request from network returns plaintext
+		const firstResult = await provider.request('/api/secure-data')
+		expect(firstResult).toEqual(plaintextData)
+
+		// 2. Verify cached representation in storage is ENCRYPTED
+		const cacheKeys = await cache.getKeyList()
+		expect(cacheKeys.length).toBe(1)
+		const rawCached = await cache.get<any>(cacheKeys[0])
+		expect(rawCached.__encrypted).toBe(true)
+		expect(rawCached.ciphertext).toBeDefined()
+
+		// 3. Subsequent request served from cache should be transparently decrypted
+		const secondResult = await provider.request('/api/secure-data')
+		expect(secondResult).toEqual(plaintextData)
+		expect(mockFetch).toHaveBeenCalledTimes(1)
+	})
+
+	describe('Pass 5: Algorithm Dispatch, Cipher Caching & Lifecycle', () => {
+		it('Pass 5 #6: correctly dispatches to AES-CBC provider when algorithm is AES-CBC', async () => {
+			let capturedBody: any
+			const mockFetch = vi.fn().mockImplementation((url, opts) => {
+				capturedBody = opts.body
+				return Promise.resolve(capturedBody)
+			})
+			;(globalThis as any).$fetch = mockFetch
+
+			const provider = new RequestProvider()
+			provider.setEncryption({
+				enabled: true,
+				algorithm: 'AES-CBC',
+				key: secretKey
+			})
+
+			const data = { cbcPayload: 'cbc-data' }
+			const res = await provider.request('/api/cbc-test', { method: 'POST', body: data })
+
+			expect(capturedBody.__encrypted).toBe(true)
+			expect(capturedBody.alg).toBe('AES-CBC-256+HMAC-SHA-256')
+			expect(capturedBody.tag).toBeDefined()
+			expect(res).toEqual(data)
+		})
+
+		it('Pass 5 #6: correctly dispatches to RSA-OAEP provider when algorithm is RSA-OAEP', async () => {
+			const rsaPair = await CRSAEncryptionProvider.generateKeyPair(2048)
+			let capturedBody: any
+			const mockFetch = vi.fn().mockImplementation((url, opts) => {
+				capturedBody = opts.body
+				return Promise.resolve(capturedBody)
+			})
+			;(globalThis as any).$fetch = mockFetch
+
+			const provider = new RequestProvider()
+			provider.setEncryption({
+				enabled: true,
+				algorithm: 'RSA-OAEP',
+				publicKey: rsaPair.publicKey,
+				privateKey: rsaPair.privateKey
+			})
+
+			const data = { rsaPayload: 'rsa-confidential' }
+			const res = await provider.request('/api/rsa-test', { method: 'POST', body: data })
+
+			expect(capturedBody.__encrypted).toBe(true)
+			expect(capturedBody.alg).toContain('RSA-OAEP')
+			expect(capturedBody.wrappedKey).toBeDefined()
+			expect(res).toEqual(data)
+		})
+
+		it('Pass 5 #6: correctly dispatches to ECDH provider when algorithm is ECDH', async () => {
+			const ecdhPair = await CECDHEncryptionProvider.generateKeyPair('P-256')
+			let capturedBody: any
+			const mockFetch = vi.fn().mockImplementation((url, opts) => {
+				capturedBody = opts.body
+				return Promise.resolve(capturedBody)
+			})
+			;(globalThis as any).$fetch = mockFetch
+
+			const provider = new RequestProvider()
+			provider.setEncryption({
+				enabled: true,
+				algorithm: 'ECDH',
+				recipientPublicKey: ecdhPair.publicKey,
+				recipientPrivateKey: ecdhPair.privateKey
+			})
+
+			const data = { ecdhPayload: 'ecdh-forward-secure' }
+			const res = await provider.request('/api/ecdh-test', { method: 'POST', body: data })
+
+			expect(capturedBody.__encrypted).toBe(true)
+			expect(capturedBody.alg).toContain('ECDH')
+			expect(capturedBody.epk).toBeDefined()
+			expect(res).toEqual(data)
+		})
+
+		it('Pass 5 #7 & #12: reuses cipher provider across requests and cleans up on clearEncryption()', async () => {
+			const provider = new RequestProvider()
+			provider.setEncryption({
+				enabled: true,
+				key: secretKey
+			})
+
+			const cipher1 = (provider as any).getCipherProvider((provider as any).encryption)
+			const cipher2 = (provider as any).getCipherProvider((provider as any).encryption)
+			// Cipher instance is cached and reused
+			expect(cipher1).toBe(cipher2)
+
+			// clearEncryption wipes keys and clears cached instance
+			provider.clearEncryption()
+			expect(provider.encryption).toBeUndefined()
+			expect((provider as any)._cachedCipherProvider).toBeUndefined()
+		})
+
+		it('bypasses outbound encryption for FormData, URLSearchParams, and ArrayBuffer mutation bodies', async () => {
+			let capturedBody: any
+			const mockFetch = vi.fn().mockImplementation((url, opts) => {
+				capturedBody = opts.body
+				return Promise.resolve({ ok: true })
+			})
+			;(globalThis as any).$fetch = mockFetch
+
+			const provider = new RequestProvider()
+			provider.setEncryption({
+				enabled: true,
+				key: secretKey
+			})
+
+			// 1. URLSearchParams
+			const params = new URLSearchParams({ test: 'value' })
+			await provider.request('/api/upload', { method: 'POST', body: params })
+			expect(capturedBody).toBe(params)
+			expect(capturedBody.__encrypted).toBeUndefined()
+
+			// 2. ArrayBuffer
+			const buffer = new Uint8Array([1, 2, 3, 4]).buffer
+			await provider.request('/api/binary', { method: 'PUT', body: buffer })
+			expect(capturedBody).toBe(buffer)
+			expect(capturedBody.__encrypted).toBeUndefined()
+
+			// 3. Uint8Array (ArrayBuffer.isView)
+			const view = new Uint8Array([5, 6, 7, 8])
+			await provider.request('/api/view', { method: 'POST', body: view })
+			expect(capturedBody).toBe(view)
+			expect(capturedBody.__encrypted).toBeUndefined()
+		})
+
+		it('handles circular references in isDataEncrypted safely without infinite recursion', () => {
+			const provider = new RequestProvider()
+			provider.setEncryption({ enabled: true, key: secretKey })
+			const cipher = (provider as any).getCipherProvider((provider as any).encryption)
+
+			const circular: any = { name: 'circular-test' }
+			circular.self = circular
+
+			expect(() => (provider as any).isDataEncrypted(cipher, circular)).not.toThrow()
+			expect((provider as any).isDataEncrypted(cipher, circular)).toBe(false)
+		})
+	})
 })
+

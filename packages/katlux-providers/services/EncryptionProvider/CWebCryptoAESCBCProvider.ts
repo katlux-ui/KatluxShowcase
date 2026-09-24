@@ -1,0 +1,495 @@
+import type {
+	IEncryptedPayload,
+	IEncryptionContext,
+	TKeyProvider,
+	IKeyPair,
+	IKDFOptions
+} from './types'
+import { AEncryptionProvider } from './AEncryptionProvider'
+import { CKeyManager } from './CKeyManager'
+import { getSubtleCrypto, resolveInfoBytes, textEncoder, textDecoder, getKeyIdentifier } from './cryptoUtils'
+
+export interface ICWebCryptoAESCBCOptions {
+	kdf?: 'none' | 'pbkdf2' | 'hkdf'
+	kdfIterations?: number
+	kdfHash?: 'SHA-256' | 'SHA-512'
+	kdfSalt?: string | Uint8Array | ArrayBuffer
+	info?: string | Uint8Array | ArrayBuffer
+}
+
+interface IDerivedCBCKeys {
+	encKey: CryptoKey
+	macKey: CryptoKey
+	salt?: string
+	kdf?: string
+	iter?: number
+}
+
+/**
+ * Authenticated AES-CBC-256 provider with Encrypt-then-MAC (HMAC-SHA-256).
+ *
+ * AES-CBC provides confidentiality but no integrity protection by itself.
+ * This provider implements Encrypt-then-MAC: an HMAC-SHA-256 tag is computed
+ * over the (IV || ciphertext) and stored in the envelope's `tag` field.
+ * Upon decryption, the HMAC is strictly verified before CBC decryption to mitigate
+ * padding oracle and bit-flipping attacks.
+ */
+export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
+	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
+	private _cachedEncKey?: CryptoKey
+	private _cachedMacKey?: CryptoKey
+	private _cachedSalt?: string
+	private _cachedKdf?: string
+	private _cachedIter?: number
+	private _cachedHash?: string
+	private _kdfOptions?: IKDFOptions
+	private _decryptSaltCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
+
+	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoAESCBCOptions) {
+		super(key)
+		if (options) {
+			this._defaultKdf = options.kdf || 'pbkdf2'
+			if (options.kdf && options.kdf !== 'none') {
+				this._kdfOptions = {
+					kdf: options.kdf,
+					iterations: options.kdfIterations,
+					hash: options.kdfHash,
+					salt: options.kdfSalt,
+					info: options.info
+				}
+			}
+		}
+	}
+
+	override setDefaultKey(key: TKeyProvider | IKeyPair): void {
+		super.setDefaultKey(key)
+		this._cachedEncKey = undefined
+		this._cachedMacKey = undefined
+		this._cachedSalt = undefined
+		this._cachedKdf = undefined
+		this._cachedIter = undefined
+		this._cachedHash = undefined
+		this._decryptSaltCache.clear()
+	}
+
+	override clearKeys(): void {
+		super.clearKeys()
+		this._cachedEncKey = undefined
+		this._cachedMacKey = undefined
+		this._cachedSalt = undefined
+		this._cachedKdf = undefined
+		this._cachedIter = undefined
+		this._cachedHash = undefined
+		this._decryptSaltCache.clear()
+	}
+
+	override async warmupKey(options?: IEncryptionContext): Promise<void> {
+		const res = await this.resolveCBCKeys(options?.key, undefined, undefined, options)
+		if (!options?.key) {
+			this._cachedEncKey = res.encKey
+			this._cachedMacKey = res.macKey
+			this._cachedSalt = res.salt
+			this._cachedKdf = res.kdf
+			this._cachedIter = res.iter
+			this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
+		}
+	}
+
+	/**
+	 * Derives 64 bytes (512 bits) of key material:
+	 * - Bytes 0..31 (256 bits) for AES-CBC encryption key
+	 * - Bytes 32..63 (256 bits) for HMAC-SHA-256 authentication key
+	 */
+	private async resolveCBCKeys(
+		keyProvider?: TKeyProvider | IKeyPair | any,
+		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
+		saltOverride?: string | Uint8Array | ArrayBuffer,
+		options?: IEncryptionContext,
+		iterationsOverride?: number
+	): Promise<IDerivedCBCKeys> {
+		if (saltOverride) {
+			const saltKey = typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride)
+			const keyId = getKeyIdentifier(keyProvider, this.defaultKey)
+			const compoundKey = `${keyId}:${kdfOverride || ''}:${iterationsOverride || ''}:${options?.kdfHash || ''}:${saltKey}`
+
+			let cached = this._decryptSaltCache.get(compoundKey)
+			if (!cached) {
+				cached = this._deriveCBCKeysInternal(keyProvider, kdfOverride, saltOverride, options, iterationsOverride).catch(err => {
+					this._decryptSaltCache.delete(compoundKey)
+					throw err
+				})
+				if (this._decryptSaltCache.size >= 100) {
+					const oldestKey = this._decryptSaltCache.keys().next().value
+					if (oldestKey !== undefined) {
+						this._decryptSaltCache.delete(oldestKey)
+					}
+				}
+				this._decryptSaltCache.set(compoundKey, cached)
+			} else {
+				this._decryptSaltCache.delete(compoundKey)
+				this._decryptSaltCache.set(compoundKey, cached)
+			}
+			return await cached
+		}
+
+		return await this._deriveCBCKeysInternal(keyProvider, kdfOverride, saltOverride, options, iterationsOverride)
+	}
+
+	private async _deriveCBCKeysInternal(
+		keyProvider?: TKeyProvider | IKeyPair | any,
+		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
+		saltOverride?: string | Uint8Array | ArrayBuffer,
+		options?: IEncryptionContext,
+		iterationsOverride?: number
+	): Promise<IDerivedCBCKeys> {
+		const subtle = getSubtleCrypto()
+
+		// Fast path: reuse pre-warmed / cached keys for encryption
+		const targetIter = iterationsOverride || options?.kdfIterations
+		const targetHash = options?.kdfHash
+		const matchesIter = !targetIter || (this._cachedIter !== undefined && targetIter === this._cachedIter)
+		const matchesHash = !targetHash || (this._cachedHash !== undefined && targetHash.toLowerCase() === this._cachedHash.toLowerCase())
+		const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'none').toLowerCase()
+		const matchesKdf = this._cachedKdf === 'raw' || this._cachedKdf === 'hkdf-direct' || (this._cachedKdf !== undefined && effectiveKdf === this._cachedKdf.toLowerCase())
+
+		if (!keyProvider && this._cachedEncKey && this._cachedMacKey && !saltOverride && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
+			return { encKey: this._cachedEncKey, macKey: this._cachedMacKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+		}
+
+		const rawKey = await this.resolveRawKey(keyProvider)
+
+		// Direct CryptoKey handling: derive companion keys via HKDF with domain separation
+		if (typeof rawKey !== 'string' && (rawKey as CryptoKey).algorithm) {
+			const cryptoKey = rawKey as CryptoKey
+			let rawBits: ArrayBuffer
+			try {
+				rawBits = await subtle.exportKey('raw', cryptoKey)
+			} catch {
+				throw new Error('[CWebCryptoAESCBCProvider] Direct CryptoKey must be extractable (extractable: true) to derive companion HMAC key.')
+			}
+			let hkdfBase: CryptoKey
+			try {
+				hkdfBase = await subtle.importKey('raw', rawBits, 'HKDF', false, ['deriveKey'])
+			} finally {
+				new Uint8Array(rawBits).fill(0)
+			}
+			const encKey = await subtle.deriveKey(
+				{ name: 'HKDF', salt: new Uint8Array(0), info: textEncoder.encode('katlux-cbc-enc'), hash: 'SHA-256' },
+				hkdfBase,
+				{ name: 'AES-CBC', length: 256 },
+				false,
+				['encrypt', 'decrypt']
+			)
+			const macKey = await subtle.deriveKey(
+				{ name: 'HKDF', salt: new Uint8Array(0), info: textEncoder.encode('katlux-cbc-mac'), hash: 'SHA-256' },
+				hkdfBase,
+				{ name: 'HMAC', hash: 'SHA-256' },
+				false,
+				['sign', 'verify']
+			)
+			if (!keyProvider) {
+				this._cachedEncKey = encKey
+				this._cachedMacKey = macKey
+				this._cachedKdf = 'hkdf-direct'
+			}
+			return { encKey, macKey, kdf: 'hkdf-direct' }
+		}
+
+		// Raw binary key handling (Uint8Array or ArrayBuffer)
+		if (rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer) {
+			const rawBytes = rawKey instanceof Uint8Array ? rawKey : new Uint8Array(rawKey)
+			if (rawBytes.length === 64) {
+				// 64-byte key: split directly into 32-byte AES-CBC and 32-byte HMAC keys
+				const encKeyBytes = rawBytes.slice(0, 32)
+				const macKeyBytes = rawBytes.slice(32, 64)
+				let encKey: CryptoKey
+				let macKey: CryptoKey
+				try {
+					encKey = await subtle.importKey(
+						'raw',
+						encKeyBytes,
+						{ name: 'AES-CBC' },
+						false,
+						['encrypt', 'decrypt']
+					)
+					macKey = await subtle.importKey(
+						'raw',
+						macKeyBytes,
+						{ name: 'HMAC', hash: 'SHA-256' },
+						false,
+						['sign', 'verify']
+					)
+				} finally {
+					encKeyBytes.fill(0)
+					macKeyBytes.fill(0)
+				}
+				if (!keyProvider) {
+					this._cachedEncKey = encKey
+					this._cachedMacKey = macKey
+					this._cachedKdf = 'raw'
+				}
+				return { encKey, macKey, kdf: 'raw' }
+			}
+
+			if (rawBytes.length === 32) {
+				// 32-byte key: derive companion keys via HKDF with domain separation
+				const rawBytesCopy = rawBytes.slice()
+				let encKey: CryptoKey
+				let macKey: CryptoKey
+				try {
+					const hkdfBase = await subtle.importKey('raw', rawBytesCopy as BufferSource, 'HKDF', false, ['deriveKey'])
+					encKey = await subtle.deriveKey(
+						{ name: 'HKDF', salt: new Uint8Array(0), info: textEncoder.encode('katlux-cbc-enc'), hash: 'SHA-256' },
+						hkdfBase,
+						{ name: 'AES-CBC', length: 256 },
+						false,
+						['encrypt', 'decrypt']
+					)
+					macKey = await subtle.deriveKey(
+						{ name: 'HKDF', salt: new Uint8Array(0), info: textEncoder.encode('katlux-cbc-mac'), hash: 'SHA-256' },
+						hkdfBase,
+						{ name: 'HMAC', hash: 'SHA-256' },
+						false,
+						['sign', 'verify']
+					)
+				} finally {
+					rawBytesCopy.fill(0)
+				}
+				if (!keyProvider) {
+					this._cachedEncKey = encKey
+					this._cachedMacKey = macKey
+					this._cachedKdf = 'raw'
+				}
+				return { encKey, macKey, kdf: 'raw' }
+			}
+
+			throw new Error(
+				`[CWebCryptoAESCBCProvider] AES-CBC requires a 32-byte or 64-byte key. Received a binary key of ${rawBytes.length} bytes. Provide exactly 32 bytes (for HKDF companion key derivation) or 64 bytes (split AES/HMAC), or a string passphrase.`
+			)
+		}
+
+		const passphraseBytes: BufferSource = textEncoder.encode(rawKey as string)
+		const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'none').toLowerCase() as 'none' | 'pbkdf2' | 'hkdf'
+
+		let raw512: ArrayBuffer
+		let saltStr: string | undefined
+		let kdfType: string | undefined
+		let iterNum: number | undefined
+
+		try {
+			if (kdf === 'pbkdf2') {
+				const s = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
+				const saltBytes = CKeyManager.resolveSalt(s as any)
+				saltStr = CKeyManager.toBase64(saltBytes)
+				kdfType = 'PBKDF2'
+				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
+				const iterations = Math.min(Math.max(rawIter, 1000), 1_000_000)
+				iterNum = iterations
+
+				const baseKey = await subtle.importKey(
+					'raw',
+					passphraseBytes,
+					'PBKDF2',
+					false,
+					['deriveBits']
+				)
+				raw512 = await subtle.deriveBits(
+					{
+						name: 'PBKDF2',
+						salt: saltBytes as BufferSource,
+						iterations,
+						hash: options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
+					},
+					baseKey,
+					512
+				)
+			} else if (kdf === 'hkdf') {
+				const s = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
+				const saltBytes = CKeyManager.resolveSalt(s as any)
+				saltStr = CKeyManager.toBase64(saltBytes)
+				kdfType = 'HKDF'
+
+				const baseKey = await subtle.importKey(
+					'raw',
+					passphraseBytes,
+					'HKDF',
+					false,
+					['deriveBits']
+				)
+				raw512 = await subtle.deriveBits(
+					{
+						name: 'HKDF',
+						salt: saltBytes as BufferSource,
+						info: resolveInfoBytes(options?.info || this._kdfOptions?.info, 'katlux-aescbc-hmac-key') as BufferSource,
+						hash: options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
+					},
+					baseKey,
+					512
+				)
+			} else {
+				// 'none': SHA-512 digest gives 512 bits directly
+				raw512 = await subtle.digest('SHA-512', passphraseBytes)
+			}
+		} finally {
+			if (typeof rawKey === 'string') {
+				(passphraseBytes as Uint8Array).fill(0)
+			}
+		}
+
+		const bytes = new Uint8Array(raw512)
+		const encKeyBytes = bytes.slice(0, 32)
+		const macKeyBytes = bytes.slice(32, 64)
+
+		let encKey: CryptoKey
+		let macKey: CryptoKey
+		try {
+			encKey = await subtle.importKey(
+				'raw',
+				encKeyBytes,
+				{ name: 'AES-CBC' },
+				false,
+				['encrypt', 'decrypt']
+			)
+
+			macKey = await subtle.importKey(
+				'raw',
+				macKeyBytes,
+				{ name: 'HMAC', hash: 'SHA-256' },
+				false,
+				['sign', 'verify']
+			)
+		} finally {
+			bytes.fill(0)
+			encKeyBytes.fill(0)
+			macKeyBytes.fill(0)
+			new Uint8Array(raw512).fill(0)
+		}
+
+		if (!keyProvider && !saltOverride && !options?.kdfSalt) {
+			this._cachedEncKey = encKey
+			this._cachedMacKey = macKey
+			this._cachedSalt = saltStr
+			this._cachedKdf = kdfType || 'none'
+			this._cachedIter = iterNum
+			this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
+		}
+
+		return {
+			encKey,
+			macKey,
+			salt: saltStr,
+			kdf: kdfType,
+			iter: iterNum
+		}
+	}
+
+	static isEncrypted(payload: any): boolean {
+		if (!payload || typeof payload !== 'object') return false
+		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string'
+	}
+
+	override isEncrypted(payload: any): boolean {
+		return CWebCryptoAESCBCProvider.isEncrypted(payload)
+	}
+
+	/**
+	 * Encrypts a single value into an authenticated AES-CBC-256+HMAC-SHA-256 envelope.
+	 */
+	async encryptValue(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
+		const { encKey, macKey, salt, kdf, iter } = await this.resolveCBCKeys(
+			options?.key,
+			options?.kdf as any,
+			options?.kdfSalt,
+			options
+		)
+		const subtle = getSubtleCrypto()
+
+		const jsonString = JSON.stringify(data)
+		const iv = CKeyManager.randomBytes(16)
+
+		const ciphertextBuffer = await subtle.encrypt(
+			{ name: 'AES-CBC', iv: iv as BufferSource },
+			encKey,
+			textEncoder.encode(jsonString)
+		)
+
+		const ciphertextBytes = new Uint8Array(ciphertextBuffer)
+
+		// Encrypt-then-MAC: HMAC over (iv || ciphertext)
+		const macPayload = new Uint8Array(iv.length + ciphertextBytes.length)
+		macPayload.set(iv, 0)
+		macPayload.set(ciphertextBytes, iv.length)
+
+		const tagBuffer = await subtle.sign('HMAC', macKey, macPayload)
+
+		return {
+			__encrypted: true,
+			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
+			iv: CKeyManager.toBase64(iv),
+			tag: CKeyManager.toBase64(tagBuffer),
+			alg: 'AES-CBC-256+HMAC-SHA-256',
+			...(salt ? { salt } : {}),
+			...(kdf && kdf !== 'none' && kdf !== 'raw' && kdf !== 'hkdf-direct' ? { kdf } : {}),
+			...(iter ? { iter } : {})
+		}
+	}
+
+	/**
+	 * Decrypts a single AES-CBC-256+HMAC-SHA-256 envelope back into its plaintext.
+	 */
+	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		if (payload.alg && payload.alg !== 'AES-CBC-256+HMAC-SHA-256' && payload.alg !== 'AES-CBC') {
+			throw new Error(`[CWebCryptoAESCBCProvider] Wrong provider: expected AES-CBC, got '${payload.alg}'. Use the correct provider to decrypt this payload.`)
+		}
+
+		if (!payload.tag) {
+			throw new Error('[CWebCryptoAESCBCProvider] Decryption rejected: missing HMAC authentication tag')
+		}
+
+		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
+		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
+		const { encKey, macKey } = await this.resolveCBCKeys(
+			options?.key,
+			kdfFromEnvelope,
+			saltBytes,
+			options,
+			payload.iter
+		)
+
+		const subtle = getSubtleCrypto()
+
+		try {
+			const iv = CKeyManager.fromBase64(payload.iv!)
+			const ciphertext = CKeyManager.fromBase64(payload.ciphertext)
+			const tag = CKeyManager.fromBase64(payload.tag)
+
+			// 1. Authenticate before decrypting (Encrypt-then-MAC)
+			const macPayload = new Uint8Array(iv.length + ciphertext.length)
+			macPayload.set(iv, 0)
+			macPayload.set(ciphertext, iv.length)
+
+			const isValid = await subtle.verify('HMAC', macKey, tag as BufferSource, macPayload)
+			if (!isValid) {
+				throw new Error('HMAC authentication tag mismatch (tampered ciphertext or invalid key)')
+			}
+
+			// 2. Decrypt verified ciphertext
+			const decryptedBuffer = await subtle.decrypt(
+				{ name: 'AES-CBC', iv: iv as BufferSource },
+				encKey,
+				ciphertext as BufferSource
+			)
+
+			try {
+				const jsonString = textDecoder.decode(decryptedBuffer)
+				return JSON.parse(jsonString)
+			} finally {
+				new Uint8Array(decryptedBuffer).fill(0)
+			}
+		} catch (err: any) {
+			if (err instanceof SyntaxError) throw err
+			throw new Error(`[CWebCryptoAESCBCProvider] Decryption failed: ${err?.message || 'Invalid key or tampered ciphertext'}`)
+		}
+	}
+}
+

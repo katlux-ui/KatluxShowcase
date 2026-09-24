@@ -335,6 +335,10 @@
 				{
 					"label": "ACacheProvider",
 					"path": "/providers/classes/ACacheProvider"
+				},
+				{
+					"label": "AEncryptionProvider",
+					"path": "/providers/classes/AEncryptionProvider"
 				}
 			]
 		},
@@ -355,6 +359,80 @@
 				}
 			]
 		},
+		{
+			"title": "Encryption Providers",
+			"items": [
+				{
+					"label": "Overview & SSR Security",
+					"path": "/providers/request/encryption"
+				},
+				{
+					"title": "Symmetric Providers",
+					"items": [
+						{
+							"label": "CWebCryptoEncryptionProvider (AES-GCM)",
+							"path": "/providers/classes/CWebCryptoEncryptionProvider"
+						},
+						{
+							"label": "CWebCryptoAESCBCProvider (AES-CBC)",
+							"path": "/providers/classes/CWebCryptoAESCBCProvider"
+						},
+						{
+							"label": "CNodeCryptoEncryptionProvider (Node Sync)",
+							"path": "/providers/classes/CNodeCryptoEncryptionProvider"
+						}
+					]
+				},
+				{
+					"title": "Asymmetric / Hybrid Providers",
+					"items": [
+						{
+							"label": "CRSAEncryptionProvider (RSA-OAEP)",
+							"path": "/providers/classes/CRSAEncryptionProvider"
+						},
+						{
+							"label": "CECDHEncryptionProvider (ECDH)",
+							"path": "/providers/classes/CECDHEncryptionProvider"
+						}
+					]
+				},
+				{
+					"title": "Key Management",
+					"items": [
+						{
+							"label": "CKeyManager",
+							"path": "/providers/classes/CKeyManager"
+						}
+					]
+				},
+				{
+					"title": "Base & Contracts",
+					"items": [
+						{
+							"label": "AEncryptionProvider",
+							"path": "/providers/classes/AEncryptionProvider"
+						},
+						{
+							"label": "IEncryptionProvider",
+							"path": "/providers/interfaces/IEncryptionProvider"
+						},
+						{
+							"label": "IProviderEncryptionOptions",
+							"path": "/providers/interfaces/IProviderEncryptionOptions"
+						},
+						{
+							"label": "IKeyPair",
+							"path": "/providers/interfaces/IKeyPair"
+						},
+						{
+							"label": "IKDFOptions",
+							"path": "/providers/interfaces/IKDFOptions"
+						}
+					]
+				}
+			]
+		},
+
 		{
 			"title": "Types & Interfaces",
 			"items": [
@@ -435,10 +513,28 @@
 						{
 							"label": "ICacheEntry",
 							"path": "/providers/types/ICacheEntry"
-						},
+						}
+					]
+				},
+				{
+					"title": "Request Types",
+					"items": [
 						{
 							"label": "IRequestOptions",
 							"path": "/providers/interfaces/IRequestOptions"
+						}
+					]
+				},
+				{
+					"title": "Encryption Types",
+					"items": [
+						{
+							"label": "IProviderEncryptionOptions",
+							"path": "/providers/interfaces/IProviderEncryptionOptions"
+						},
+						{
+							"label": "IEncryptionProvider",
+							"path": "/providers/interfaces/IEncryptionProvider"
 						}
 					]
 				},

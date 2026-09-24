@@ -1,2 +1,18 @@
+import { AEncryptionProvider } from './AEncryptionProvider'
+
 export * from './types'
+export * from './AEncryptionProvider'
+export * from './CKeyManager'
 export * from './CWebCryptoEncryptionProvider'
+export * from './CWebCryptoAESCBCProvider'
+export * from './CRSAEncryptionProvider'
+export * from './CECDHEncryptionProvider'
+export * from './CNodeCryptoEncryptionProvider'
+export * from './encryptionFactory'
+
+/**
+ * Universal helper that verifies whether an arbitrary object is a Katlux encrypted payload envelope.
+ */
+export function isEncrypted(payload: any): boolean {
+	return AEncryptionProvider.isEncrypted(payload)
+}

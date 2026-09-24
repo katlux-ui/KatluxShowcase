@@ -1,0 +1,464 @@
+<template lang="pug">
+h1 Payload Encryption & SSR Security
+p.api-description Native, zero-dependency AES-256-GCM in-flight payload encryption and decryption for zero-trust data storage, client-side protection, and SSR memory guards.
+
+p
+	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions
+	|  · 
+	NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider
+
+KTabs
+	KTabItem(title="Interactive Demo" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KGrid(direction="column")
+					KPanel
+						template(#header) End-to-End Encryption Architecture
+						p
+							| The Katlux encryption pipeline uses the built-in 
+							NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+							|  (which extends 
+							NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+							|  and implements 
+							NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider
+							| ) using the standard #[strong Web Crypto API] (#[code crypto.subtle]) to encrypt sensitive payloads on the client before sending them across the network and decrypt incoming ciphertext on the fly.
+						p
+							b SSR Security Guard (#[code decryptOnSSR: false]): 
+							| When disabled during Server-Side Rendering, raw ciphertext is preserved in server memory, logs, and serialized SSR payloads (#[code __NUXT_DATA__]). Decryption is automatically deferred until client-side hydration in the browser.
+						p
+							| Configured via #[NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions] on data providers (such as #[NuxtLink(to="/providers/classes/ADataProvider") ADataProvider] implementations) or directly on #[NuxtLink(to="/providers/request/request-provider") RequestProvider] and #[NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions].
+
+					KPanel
+						template(#header) Live Cryptographic Sandbox
+						KGrid(direction="column")
+							KGrid(:columns="2")
+								KTextbox(v-model="secretKey" label="Secret Key / Passphrase")
+								KTextbox(v-model="sampleData.customer" label="Customer Name")
+							KGrid(:columns="2")
+								KTextbox(v-model="sampleData.balance" label="Account Balance")
+								KTextbox(v-model="sampleData.accountNumber" label="Account Number")
+
+							KGrid(align="center")
+								KButton(@click="handleEncrypt" type="primary") Encrypt Payload
+								KButton(@click="handleDecrypt" type="default" :disabled="!encryptedEnvelope") Decrypt Payload
+
+							KPanel(v-if="encryptedEnvelope")
+								template(#header) Encrypted Envelope (Wire Transmission)
+								pre.envelope-display {{ JSON.stringify(encryptedEnvelope, null, 2) }}
+
+							KPanel(v-if="decryptedResult")
+								template(#header) Decrypted Result (Client Memory)
+								pre.envelope-display {{ JSON.stringify(decryptedResult, null, 2) }}
+
+			template(#code)
+				p.code-note
+					| Standard payload encryption uses 
+					NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+					|  (AES-256-GCM cipher provider extending 
+					NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+					| ). Configured via 
+					NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+					| :
+				CodeBlock
+					pre.
+						import { CAPIFlatClientDataProvider, RequestProvider, CWebCryptoEncryptionProvider } from '@katlux/providers'
+
+						// 1. Data Provider with End-to-End Encryption & SSR Memory Guard
+						const customerProvider = new CAPIFlatClientDataProvider({
+						    idKey: 'id',
+						    apiUrl: '/api/customers',
+						    encryption: {
+						        enabled: true,
+						        key: () => useAuth().getSessionSecret(), // Dynamic async key
+						        decryptOnSSR: false                      // Prevents plaintext in server memory
+						    }
+						})
+
+						// 2. Direct RequestProvider Outbound/Inbound Encryption using CWebCryptoEncryptionProvider
+						const requestProvider = new RequestProvider()
+						requestProvider.setEncryption({
+						    enabled: true,
+						    key: 'master-encryption-secret-key-32b!',
+						    // Custom cipher instance implementing IEncryptionProvider:
+						    // customProvider: new CWebCryptoEncryptionProvider('passphrase')
+						})
+
+						// Outbound mutations (POST/PUT/PATCH) are automatically encrypted
+						await requestProvider.request('/api/customers', {
+						    method: 'POST',
+						    body: { name: 'Alice Smith', balance: 50000 }
+						})
+
+	KTabItem(title="Multi-User Envelope Encryption")
+		ShowcaseViewer
+			template(#showcase)
+				KGrid(direction="column")
+					KPanel
+						template(#header) Hierarchical Key Architecture (Multi-User Multi-Tenant)
+						p
+							| In multi-user enterprise systems (such as GDPR-compliant SaaS platforms), data cannot be tied to a single user's credentials. 
+							| Katlux implements #[strong Envelope Encryption] with a two-tier key hierarchy:
+						ul
+							li
+								strong Account Data Encryption Key (ADEK): 
+								| A high-entropy 256-bit symmetric AES key generated per Account/Tenant. Table rows and fields are encrypted with the ADEK. The ADEK is never stored in plaintext in the database.
+							li
+								strong User Key Encryption Keys (KEK): 
+								| Each authorized user possesses an asymmetric key pair (RSA-OAEP or ECDH). The Account ADEK is wrapped (encrypted) individually for each authorized user.
+							li
+								strong Cross-User Collaboration: 
+								| User A inserts medical/financial records encrypted with the ADEK. User B unwraps the ADEK using their own private key, enabling instant viewing and editing under the same Account. Unauthorized users cannot unwrap the ADEK or read the data.
+
+					KPanel
+						template(#header) Live Multi-User Lifecycle Simulation
+						KGrid(direction="column")
+							KGrid(align="center")
+								KButton(@click="runMultiUserSimulation" type="primary" :disabled="simulating") Run Multi-User Lifecycle Demo
+
+							KPanel(v-if="simLog.length > 0")
+								template(#header) Execution Trace
+								pre.envelope-display {{ simLog.join('\n') }}
+
+							KGrid(:columns="2" v-if="simInsertedRecord")
+								KPanel
+									template(#header) Database State (Wire / Storage)
+									pre.envelope-display {{ JSON.stringify(simInsertedRecord, null, 2) }}
+								KPanel
+									template(#header) User B's Decrypted View
+									pre.envelope-display {{ JSON.stringify(simDecryptedRecord, null, 2) }}
+
+			template(#code)
+				p.code-note
+					| Multi-user envelope encryption workflow using 
+					NuxtLink(to="/providers/classes/CKeyManager") CKeyManager
+					|  and 
+					NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+					| :
+				CodeBlock
+					pre.
+						import { CKeyManager, CWebCryptoEncryptionProvider } from '@katlux/providers'
+
+						// 1. Account Creation: Generate high-entropy Account Data Encryption Key (ADEK)
+						const adek = await CKeyManager.generateAccountDataKey()
+
+						// 2. Wrap ADEK for each authorized user's public key
+						const userAPair = await CKeyManager.generateRSAKeyPair(2048)
+						const userBPair = await CKeyManager.generateRSAKeyPair(2048)
+
+						const wrappedForUserA = await CKeyManager.wrapAccountKeyForUser(adek, userAPair.publicKey)
+						const wrappedForUserB = await CKeyManager.wrapAccountKeyForUser(adek, userBPair.publicKey)
+
+						// 3. User A inserts customer record encrypted with ADEK (pure whitelist fields)
+						const providerA = new CWebCryptoEncryptionProvider(adek)
+						const encryptedRecord = await providerA.encrypt(
+						    { id: 101, name: 'Alice Enterprise', ssn: '999-00-1234', revenue: 5000000 },
+						    { fields: ['ssn', 'revenue'] }
+						)
+
+						// 4. User B logs in, unwraps ADEK using their own private key
+						const userB_ADEK = await CKeyManager.unwrapAccountKeyForUser(wrappedForUserB, userBPair.privateKey)
+						const providerB = new CWebCryptoEncryptionProvider(userB_ADEK)
+
+						// 5. User B decrypts record seamlessly
+						const decryptedRecord = await providerB.decrypt(encryptedRecord, { fields: ['ssn', 'revenue'] })
+						// Result: ssn and revenue restored with 100% fidelity; id remains queryable plaintext
+
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) IProviderEncryptionOptions
+				p.api-description
+					| Configuration parameters supported by 
+					NuxtLink(to="/providers/request/request-provider") RequestProvider
+					| , 
+					NuxtLink(to="/providers/data/flat-api-client-side") CAPIFlatClientDataProvider
+					| , and 
+					NuxtLink(to="/providers/data/tree-api-client-side") CAPITreeClientDataProvider
+					| .
+					br
+					NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") View dedicated IProviderEncryptionOptions reference page →
+				table.api-table
+					thead
+						tr
+							th Option
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td enabled
+							td boolean
+							td false
+							td Toggles payload encryption on or off.
+						tr
+							td key
+							td string | CryptoKey | (() => Promise&lt;string | CryptoKey&gt;)
+							td undefined
+							td Secret key string, native CryptoKey instance, or async callback returning the decryption key.
+						tr
+							td decryptOnSSR
+							td boolean
+							td true
+							td
+								| When false, server never decrypts ciphertext into Node.js memory or SSR transfer payloads. Decryption executes during client-side hydration.
+						tr
+							td fields
+							td string[]
+							td undefined
+							td Optional list of field names. When specified, only these properties are encrypted/decrypted, leaving metadata in plaintext.
+						tr
+							td algorithm
+							td 'AES-GCM' | string
+							td 'AES-GCM'
+							td Cryptographic cipher algorithm identifier.
+						tr
+							td customProvider
+							td
+								NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider
+							td undefined
+							td
+								| Pluggable custom cipher adapter implementing #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider] or extending #[NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider].
+
+			KPanel
+				template(#header) Encrypted Envelope Format
+				p.api-description Standard JSON envelope structure exchanged across APIs:
+				pre.code-preview.
+					interface IEncryptedPayload {
+					    __encrypted: true
+					    ciphertext: string // Base64 ciphertext
+					    iv: string         // Base64 96-bit initialization vector
+					    alg: 'AES-GCM'
+					}
+
+			KPanel
+				template(#header) Algorithm Selection Guide
+				table.api-table
+					thead
+						tr
+							th Scenario
+							th Recommended Provider
+							th Strategy &amp; Security Notes
+					tbody
+						tr
+							td General client-side &amp; GDPR PII protection
+							td
+								NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+							td AES-GCM-256 (Hardware-accelerated native AEAD)
+						tr
+							td Human-typed passphrases
+							td
+								NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+							td AES-GCM-256 + #[code kdf: 'pbkdf2'] (310,000 rounds against brute-force)
+						tr
+							td Machine / Database UUID keys
+							td
+								NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+							td AES-GCM-256 + #[code kdf: 'hkdf'] (High-throughput key expansion)
+						tr
+							td Multi-user role sharing (e.g. Kazan Ledger)
+							td
+								NuxtLink(to="/providers/classes/CECDHEncryptionProvider") CECDHEncryptionProvider
+							td ECDH P-256 + HKDF + AES-GCM (Forward-secure Account Key wrapping)
+						tr
+							td Asymmetric single-recipient encryption
+							td
+								NuxtLink(to="/providers/classes/CRSAEncryptionProvider") CRSAEncryptionProvider
+							td RSA-OAEP-4096 + AES-GCM hybrid scheme
+						tr
+							td Node.js server routes &amp; sync tasks
+							td
+								NuxtLink(to="/providers/classes/CNodeCryptoEncryptionProvider") CNodeCryptoEncryptionProvider
+							td Synchronous AES-GCM (100% interoperable with WebCrypto)
+						tr
+							td Legacy systems requiring CBC mode
+							td
+								NuxtLink(to="/providers/classes/CWebCryptoAESCBCProvider") CWebCryptoAESCBCProvider
+							td AES-CBC-256 + HMAC-SHA-256 (Encrypt-then-MAC)
+
+			KPanel
+				template(#header) Key Lifecycle Toolbox
+				p
+					| Use #[NuxtLink(to="/providers/classes/CKeyManager") CKeyManager] for key generation, JWK import/export, key wrapping (AES-KW / RSA-OAEP), and standard Key Derivation Functions (PBKDF2 / HKDF).
+
+			KPanel
+				template(#header) Related Classes, Interfaces &amp; Links
+				table.api-table
+					thead
+						tr
+							th Symbol
+							th Category
+							th Description
+					tbody
+						tr
+							td
+								NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+							td Class
+							td Native hardware-accelerated AES-256-GCM cipher provider.
+						tr
+							td
+								NuxtLink(to="/providers/classes/CWebCryptoAESCBCProvider") CWebCryptoAESCBCProvider
+							td Class
+							td Authenticated AES-CBC-256 + HMAC-SHA-256 cipher provider.
+						tr
+							td
+								NuxtLink(to="/providers/classes/CRSAEncryptionProvider") CRSAEncryptionProvider
+							td Class
+							td Asymmetric RSA-OAEP-4096 + AES-GCM hybrid cipher provider.
+						tr
+							td
+								NuxtLink(to="/providers/classes/CECDHEncryptionProvider") CECDHEncryptionProvider
+							td Class
+							td Elliptic Curve Diffie-Hellman (ECDH) forward-secure cipher provider.
+						tr
+							td
+								NuxtLink(to="/providers/classes/CNodeCryptoEncryptionProvider") CNodeCryptoEncryptionProvider
+							td Class
+							td Server-side synchronous AES-GCM-256 cipher provider for Node.js.
+						tr
+							td
+								NuxtLink(to="/providers/classes/CKeyManager") CKeyManager
+							td Utility
+							td Static key lifecycle management, wrapping, and KDF derivation.
+						tr
+							td
+								NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+							td Abstract Class
+							td Foundational base class managing key state for custom encryption providers.
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+							td Interface
+							td Full configuration schema reference for data and request provider encryption.
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider
+							td Interface
+							td Pluggable cipher adapter interface for custom encryption algorithms.
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IKeyPair") IKeyPair
+							td Interface
+							td Key pair container for asymmetric / hybrid providers.
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IKDFOptions") IKDFOptions
+							td Interface
+							td Configuration options for PBKDF2 and HKDF derivation.
+						tr
+							td
+								NuxtLink(to="/providers/request/request-provider") RequestProvider
+							td Class
+							td Core HTTP client engine supporting transparent payload encryption.
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions
+							td Interface
+							td Request options reference including per-call encryption overrides.
+</template>
+
+<script lang="ts" setup>
+	import { ref, reactive } from 'vue'
+	import { CKeyManager, CWebCryptoEncryptionProvider } from '@katlux/providers'
+
+	const secretKey = ref('secure-passphrase-32-characters!')
+	const sampleData = reactive({
+		customer: 'Global Logistics Corp',
+		balance: '$2,450,000.00',
+		accountNumber: 'ACC-98234-X'
+	})
+
+	const encryptedEnvelope = ref<any>(null)
+	const decryptedResult = ref<any>(null)
+
+	const handleEncrypt = async () => {
+		const cipher = new CWebCryptoEncryptionProvider(secretKey.value)
+		encryptedEnvelope.value = await cipher.encrypt({ ...sampleData })
+		decryptedResult.value = null
+	}
+
+	const handleDecrypt = async () => {
+		if (!encryptedEnvelope.value) return
+		const cipher = new CWebCryptoEncryptionProvider(secretKey.value)
+		decryptedResult.value = await cipher.decrypt(encryptedEnvelope.value)
+	}
+
+	// Multi-User Envelope Simulation State
+	const simulating = ref(false)
+	const simLog = ref<string[]>([])
+	const simInsertedRecord = ref<any>(null)
+	const simDecryptedRecord = ref<any>(null)
+
+	const runMultiUserSimulation = async () => {
+		simulating.value = true
+		simLog.value = []
+		simInsertedRecord.value = null
+		simDecryptedRecord.value = null
+
+		try {
+			simLog.value.push('1. [Account Admin] Generating 256-bit AES-GCM Account Data Encryption Key (ADEK)...')
+			const adek = await CKeyManager.generateAccountDataKey()
+
+			simLog.value.push('2. [Identity Service] Generating RSA-2048 Key Pairs for User A (Alice, Admin) and User B (Bob, Member)...')
+			const userAPair = await CKeyManager.generateRSAKeyPair(2048)
+			const userBPair = await CKeyManager.generateRSAKeyPair(2048)
+			const userCPair = await CKeyManager.generateRSAKeyPair(2048) // Unauthorized
+
+			simLog.value.push('3. [Key Management] Wrapping Account ADEK with User A and User B public keys...')
+			const wrappedA = await CKeyManager.wrapAccountKeyForUser(adek, userAPair.publicKey)
+			const wrappedB = await CKeyManager.wrapAccountKeyForUser(adek, userBPair.publicKey)
+			simLog.value.push(`   - Wrapped for User A: ${wrappedA.slice(0, 28)}...`)
+			simLog.value.push(`   - Wrapped for User B: ${wrappedB.slice(0, 28)}...`)
+
+			simLog.value.push('4. [User A Session] Alice inserts patient medical record with encrypted fields ["diagnosis", "treatment"]...')
+			const aliceCipher = new CWebCryptoEncryptionProvider(adek)
+			const record = {
+				id: 'REC-901',
+				patientName: 'Jane Doe',
+				diagnosis: 'Type 2 Diabetes Mellitus',
+				treatment: 'Metformin 500mg BID',
+				hospital: 'St. Jude Medical Center'
+			}
+			const encrypted = await aliceCipher.encrypt(record, { fields: ['diagnosis', 'treatment'] })
+			simInsertedRecord.value = encrypted
+			simLog.value.push('   - Record encrypted. In database: diagnosis & treatment are ciphertext envelopes; id, patientName, hospital remain queryable plaintext.')
+
+			simLog.value.push('5. [User B Session] Bob logs in, unwraps Account ADEK with his private key...')
+			const bobADEK = await CKeyManager.unwrapAccountKeyForUser(wrappedB, userBPair.privateKey)
+			const bobCipher = new CWebCryptoEncryptionProvider(bobADEK)
+			const decrypted = await bobCipher.decrypt(encrypted, { fields: ['diagnosis', 'treatment'] })
+			simDecryptedRecord.value = decrypted
+			simLog.value.push('   - Bob successfully decrypted the record!')
+
+			simLog.value.push('6. [Unauthorized Check] User C (Charlie) attempts to unwrap User B\'s wrapped ADEK with Charlie\'s private key...')
+			try {
+				await CKeyManager.unwrapAccountKeyForUser(wrappedB, userCPair.privateKey)
+				simLog.value.push('   - CRITICAL ERROR: Charlie unwrapped the key!')
+			} catch (err: any) {
+				simLog.value.push(`   - [ACCESS DENIED] Decryption rejected: ${err.message}`)
+			}
+			simLog.value.push('✔ Multi-user envelope encryption lifecycle completed successfully!')
+		} catch (err: any) {
+			simLog.value.push(`Error: ${err.message}`)
+		} finally {
+			simulating.value = false
+		}
+	}
+
+	definePageMeta({})
+</script>
+
+<style lang="sass">
+.envelope-display
+	background: var(--bg-surface-secondary, rgba(0, 0, 0, 0.05))
+	border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1))
+	border-radius: var(--border-radius-m, 6px)
+	padding: 12px
+	font-family: monospace
+	font-size: 0.85rem
+	overflow-x: auto
+	max-height: 200px
+</style>

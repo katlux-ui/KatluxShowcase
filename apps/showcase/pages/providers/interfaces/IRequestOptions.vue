@@ -114,6 +114,47 @@ KTabs
 							td string
 							td —
 							td Namespace / context key used by shared cache storage (e.g. to group entries for easy bulk invalidation).
+						tr
+							td encryption
+							td
+								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+							td undefined
+							td Per-request encryption override. Enables AES-256-GCM payload encryption for outbound mutation bodies and automatic decryption of inbound encrypted responses. See #[NuxtLink(to="/providers/request/encryption") Encryption & SSR Security Guide].
+
+			KPanel
+				template(#header) Related Classes, Interfaces &amp; Documentation
+				table.api-table
+					thead
+						tr
+							th Symbol
+							th Category
+							th Description
+					tbody
+						tr
+							td
+								NuxtLink(to="/providers/request/request-provider") RequestProvider
+							td Class
+							td HTTP engine accepting IRequestOptions
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+							td Interface
+							td Encryption options schema for payload encryption
+						tr
+							td
+								NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+							td Class
+							td Native AES-256-GCM cipher provider instance
+						tr
+							td
+								NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+							td Enum
+							td Cache strategy enumeration for cacheStrategy option
+						tr
+							td
+								NuxtLink(to="/providers/request/encryption") Payload Encryption Guide
+							td Guide
+							td Architecture overview and live interactive demo
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

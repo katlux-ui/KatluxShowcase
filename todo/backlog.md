@@ -86,45 +86,109 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.2.0-alpha`
-- **Component / Package**: `@katlux/providers` (`RequestProvider`, `AAPIDataProvider`, `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`, `CWebCryptoEncryptionProvider`)
+- **Component / Package**: `@katlux/providers` (`RequestProvider`, `AAPIDataProvider`, `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`, `EncryptionProvider`)
 - **Assignee**: AI Agent
 - **Description**:
-  Provide an end-to-end payload encryption and decryption pipeline within `@katlux/providers` for zero-trust data storage and in-flight security. This enables sensitive data (such as financial records, customer PII, or audit ledgers) to remain encrypted in transit and at rest in the database, while being decrypted transparently when accessed by authorized clients.
+  Provide an End-to-End (E2E) encryption and decryption pipeline within `@katlux/providers` specifically designed to **prevent GDPR violations on data leaks from the database** (e.g. database breaches, SQL dumps, server storage snooping) by keeping sensitive values encrypted at rest and in transit.
 
-  - **Outbound Encryption**: Automatically encrypts request payload bodies (or designated fields) on the client before dispatching HTTP mutations (`POST`, `PUT`, `PATCH`) via `RequestProvider`.
-  - **Inbound Decryption**: Intercepts encrypted API responses (e.g. encrypted customer or transaction lists returned from the backend) and transparently decrypts the dataset into plain rows/entities for UI components and data providers.
-  - **Provider & Request Pipeline Integration**:
-    - **`RequestProvider` Middleware**: Interceptor hooks for `encryptRequest` and `decryptResponse` supporting standard cipher algorithms (e.g. AES-GCM / Web Crypto API) and standard envelope structures (`{ iv, ciphertext, tag }`).
-    - **`IDataProviderOptions` Configuration**: Seamless configuration directly on data provider options (`encryption?: IProviderEncryptionOptions`), enabling automatic decryption of paginated rows and filtering payloads.
-  - **Pluggable Key Management**:
-    - Support host-provided encryption keys via dynamic key provider callbacks (`keyProvider: () => string | Promise<string> | CryptoKey`).
-    - Allows consumer applications to inject secrets securely from runtime config, authenticated user sessions, or external KMS providers.
-  - **SSR Security Guard & Deferred Decryption (`decryptOnSSR`)**:
-    - Configurable decryption behavior during Server-Side Rendering (`decryptOnSSR: boolean`, default `true`).
-    - When `decryptOnSSR: false`: Prevents decryption on the server to ensure sensitive plaintext never resides in server memory, server log traces, or serialized SSR transfer payloads (e.g. `__NUXT_DATA__`).
-    - **Hydration Strategy**:
-      - If deferred decryption is viable, keep the encrypted payload intact during SSR transfer and automatically trigger client-side decryption immediately upon hydration after data load.
-      - If deferred hydration decryption is unfeasible or compromises security guarantees, automatically bypass SSR data fetching (`SSR: false`) and execute client-only data retrieval for encrypted datasets.
+  #### Core Threat Model & Architectural Principles:
+  - **End-to-End (E2E) in Browser**: All encryption and decryption takes place exclusively in the browser on the client side.
+  - **Key & Memory Expectations**:
+    - Key presence in the browser is normal and expected in E2E encryption, as the data belongs to the client user.
+    - Data residing unencrypted in client-side memory during active user sessions is normal and accepted.
+  - **Zero Hardcoded or Empty Keys**: Keys must always be supplied dynamically by an external system (auth context, user session, KMS). Empty or undefined keys must immediately throw a clear, descriptive exception.
+  - **Strict Two-Way Lossless Integrity**: All encryption must be strictly two-way; plaintext must be restored with exact data types and fidelity after decryption.
+  - **Server-Side DoS Protection**: The provider is not vulnerable to server DoS attacks because cryptographic operations run on the client. Decryption during Server-Side Rendering (SSR) is rare (SEO data is public anyway). If developers are cautious, they can disable SSR for sensitive requests entirely via configuration.
+  - **SSR Security Guard (`decryptOnSSR`)**:
+    - By default, server-side SSR execution will not decrypt data into server memory, logs, or SSR transfer payloads.
+    - Decryption during SSR is only permitted if the developer explicitly enables it via parameter (`decryptOnSSR: true`).
+  - **Cache Pipeline Encryption**:
+    - If a request is cached, **encryption must always occur before writing to cache**.
+    - **Decryption must always occur after retrieving data from cache** (on client-side, or SSR if explicitly permitted).
+    - Cache providers (LocalStorage, IndexedDB, Memory, Redis) must never store sensitive data in plaintext.
+  - **Granular Value-Level Encryption (Not Full JSON)**:
+    - When a request uses encryption, **encrypt the values of the data fields—not the entire JSON envelope**.
+    - The JSON structure and property keys remain intact so backend servers can parse the JSON schema, extract column names, and perform database upserts/queries.
+  - **Lazy Page-Level Decryption in DataProviders**:
+    - When DataProviders retrieve tabular or tree datasets, decrypt only the rows and cells for the **active visible page**, not the entire dataset.
+    - API DataProviders delegate encryption/decryption to `RequestProvider`'s encryption provider.
+  - **Strict Field Whitelist (`fields?: string[]`)**:
+    - Developers specify exactly which sensitive fields (e.g. `['name', 'surname']`) to encrypt.
+    - No blacklists and no hardcoded identity key guessing: any field omitted from `fields` (such as `id`, `uuid`, `userId`, `tenantId`, etc.) naturally remains in plaintext, preserving database queries (`WHERE id = ?`), joins, upserts, and mutations.
+    - Retains ciphertext in DataProvider `allData` in memory; only decrypts the active slice (`pageData`) upon page load/render (`loadPageData()`).
+  - **Multi-User Multi-Tenant Envelope Encryption (Hierarchical Key Architecture)**:
+    - *"To securely allow User A to insert and User B to view under the same Account, you use Envelope Encryption (Hierarchical Key Architecture)."*
+	  - **Account Data Encryption Key (ADEK)**: A symmetric AES-256 key unique to each account/tenant used for table and field-level encryption.
+	  - **Key Encryption Key (KEK) / User Key Wrapping**: The Account ADEK is wrapped with each authorized user's public key (RSA-OAEP or ECDH) or unwrapped via an external KMS master key tied to the account's role map.
+	  - **Zero Plaintext Keys in Database**: Neither the ADEK nor user private keys reside unencrypted in the database, preventing complete data exposure during database leaks/dumps.
+	  - **Cross-User Sharing**: User A inserts encrypted records with the Account ADEK; User B (with access granted in the role map) unwraps the ADEK using their own private key to decrypt and view records.
 - **Acceptance Criteria**:
   - [x] Define `IEncryptionProvider` interface and `IProviderEncryptionOptions` in `@katlux/providers` types.
-  - [x] Implement default standard AES-GCM (Web Crypto API) encryption/decryption adapter with extensible cipher hooks.
-  - [x] Integrate encryption/decryption interceptors into `RequestProvider` for outbound requests and inbound responses.
-  - [x] Support `encryption` configuration in `AAPIDataProvider` and `CAPIFlatClientDataProvider` for seamless row-level and payload decryption.
-  - [x] Implement `decryptOnSSR` option (default `true`); when `false`, guard server execution to prevent plaintext leakage into server memory and SSR transfer payloads.
-  - [x] Implement client-side post-hydration deferred decryption fallback, or gracefully bypass SSR for protected datasets when deferred transfer is disabled.
-  - [x] Support dynamic key resolution via asynchronous `keyProvider` function.
-  - [x] Add extensive test coverage:
-    - Symmetric encryption/decryption roundtrip tests with varied payload structures (nested objects, arrays, primitives).
-    - SSR security guard tests verifying plaintext is excluded from server payloads when `decryptOnSSR = false`.
-    - Key rotation, missing key, and invalid key error handling.
-    - Corrupt payload and tampering detection (MAC/tag mismatch).
-    - Request queue offline compatibility with encrypted payloads.
-  - [x] Add documentation and reference guide for encrypted data provider workflows.
+  - [x] Implement standard AES-GCM (Web Crypto API) encryption/decryption adapter with extensible cipher hooks.
+  - [x] Refactor field/value encryption into a shared, reusable abstraction (eliminate cross-file duplication).
+  - [x] Enforce value-level encryption preserving JSON object keys for database upsert compatibility.
+  - [x] Implement lazy row- and cell-level page decryption in client DataProviders (`CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`).
+  - [x] Strict fields whitelist (`fields?: string[]`) ensuring unlisted identity keys and metadata remain in plaintext without blacklists.
+  - [x] Retain ciphertext in `allData`; only decrypt active `pageData` on active page load.
+  - [x] Fix cache pipeline in `RequestProvider`: encrypt before `provider.set()`, decrypt after `provider.get()`.
+  - [x] Disallow empty or missing keys with mandatory exception throwing; ensure zero hardcoded fallback keys.
+  - [x] Enforce strict two-way roundtrip tests for value-level encryption and page-level slice decryption.
+  - [x] Guard SSR execution with `decryptOnSSR` (default `false` or strictly opt-in).
+  - [x] Update documentation and showcase examples reflecting the E2E GDPR database protection model.
 - **Verification**:
   - Test command: `npm run test:unit`
-  - Unit tests: `packages/katlux-providers/services/EncryptionProvider/CWebCryptoEncryptionProvider.spec.ts`, `RequestProvider/RequestProvider.encryption.spec.ts`, `DataProvider/dataProvider.encryption.spec.ts`
+  - Unit tests: `packages/katlux-providers/services/EncryptionProvider/*.spec.ts`, `RequestProvider/RequestProvider.encryption.spec.ts`, `DataProvider/dataProvider.encryption.spec.ts`
 
 ---
+
+### [TASK-019] Encryption Subsystem Hardening & Multi-User Envelope Architecture
+- **Status**: `[x] COMPLETED`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Component / Package**: `@katlux/providers` (`EncryptionProvider`, `RequestProvider`, `DataProvider`)
+- **Assignee**: AI Agent
+- **Description**:
+  Execute the findings and optimizations identified in the comprehensive encryption subsystem evaluation:
+  
+  #### 1. Multi-User Multi-Tenant Envelope Encryption Utilities
+  - "To securely allow User A to insert and User B to view under the same Account, you use Envelope Encryption (Hierarchical Key Architecture)."
+  - Implement first-class helpers in `CKeyManager` / provider factories for:
+    - Generating Account Data Encryption Keys (ADEK).
+    - Wrapping and unwrapping ADEKs with user public/private key pairs (RSA-OAEP, ECDH).
+    - Session-based ADEK injection into `CWebCryptoEncryptionProvider` for seamless table CRUD across authorized account members.
+  - Add end-to-end integration tests modeling: User A creates account ADEK, wraps for User B, User A inserts encrypted record, User B unwraps ADEK and reads record.
+
+  #### 2. Architectural DRY Refactoring
+  - Move redundant array and object traversal loops from subclasses (`CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CECDHEncryptionProvider`, `CNodeCryptoEncryptionProvider`) into `AEncryptionProvider`. Use `ArrayBuffer.isView` for uniform TypedArray/Buffer handling across Node and browser.
+  - Extract the duplicate ~20-line lazy page decryption block shared between `CAPIFlatClientDataProvider` and `CAPITreeClientDataProvider` into `AAPIDataProvider.decryptActivePageData()`.
+  - Consolidate the 3 duplicate conditional decryption blocks in `RequestProvider.ts` into a single private helper: `decryptPayloadIfNeeded()`.
+  - Remove redundant subclass method overrides (e.g. `decrypt()` in `CWebCryptoEncryptionProvider`).
+
+  #### 3. Performance & Batch Decryption Optimizations
+  - Hoist `warmupKey(options)` out of element-by-element loops in `AEncryptionProvider.encrypt` to warm up once per collection/array rather than $N$ times.
+  - Implement batch key unwrapping for `CRSAEncryptionProvider` and `CECDHEncryptionProvider` to avoid repeating expensive asymmetric unwrap operations for every row in a table.
+
+  #### 4. Security & Multi-Tenant Cache Hardening
+  - Eliminate root entity property mutation (`result.wrappedKey`) in `CRSAEncryptionProvider`, keeping envelope metadata strictly contained in field payloads to prevent schema collisions.
+  - Discontinue heuristic 24/44-character length checks in `CKeyManager.resolveSalt` in favor of explicit `base64:` prefixes or binary buffers.
+  - Ensure `RequestProvider` encrypts plaintext API responses before writing to client cache (`LocalStorage`, `IndexedDB`) when encryption is enabled.
+  - Isolate multi-tenant dynamic key provider functions in `_decryptSaltCache` using caller identity tokens or function references.
+
+- **Acceptance Criteria**:
+  - [x] Multi-user envelope encryption test suite passing with cross-user CRUD verification (`envelope-multiuser.spec.ts`).
+  - [x] Zero code duplication in collection traversal and lazy page decryption (`decryptPageRows` in `AAPIDataProvider`).
+  - [x] Factory module renamed to `encryptionFactory.ts` & `encryptionFactory.spec.ts` with consolidated CNodeCrypto dispatch.
+  - [x] Redundant `CNodeCryptoEncryptionProvider.encrypt()` override eliminated in favor of `AEncryptionProvider.encrypt()`.
+  - [x] Collection encryption benchmark shows 1 `warmupKey` invocation per array instead of $N$ via `_warmed: true`.
+  - [x] Plaintext API responses cached securely when `encryption.enabled` is active.
+  - [x] Multi-tenant dynamic key provider functions isolated in `_decryptSaltCache` via `WeakMap` to prevent collisions and memory leaks.
+  - [x] Root entity mutation (`result.wrappedKey`) eliminated in `CRSAEncryptionProvider`, maintaining strict field-level encapsulation aligned with `CECDHEncryptionProvider`.
+- **Verification**:
+  - `npx vitest run packages/katlux-providers/` (41 test files, 461 tests passing)
+  - Full suite: 174 test files, 973 tests passing
+  - Showcase multi-user envelope demo in `/providers/request/encryption`
+
+-----
 
 ## 3. Presets & Styling (`@katlux/presets`, `@katlux/toolkit`)
 

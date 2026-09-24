@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CAPIFlatClientDataProvider } from './CAPIFlatClientDataProvider'
 import { CAPITreeClientDataProvider } from './CAPITreeClientDataProvider'
+import { CAPIFlatServerDataProvider } from './CAPIFlatServerDataProvider'
+import { CAPITreeServerDataProvider } from './CAPITreeServerDataProvider'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
+import { isDataEncrypted } from './AAPIDataProvider'
 
 describe('DataProvider Encryption & SSR Hydration Tests', () => {
 	const secretKey = 'dataProvider-encryption-key-32b!'
@@ -151,4 +154,263 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		expect(treeProvider.allData[0].name).toBe('Parent Node')
 		expect(treeProvider.allData[0].children.length).toBe(2)
 	})
+
+	it('encrypts mutation payloads when updating an existing record via provider.update()', async () => {
+		let capturedFetchOptions: any = null
+		const mockFetch = vi.fn().mockImplementation((url, opts) => {
+			capturedFetchOptions = opts
+			return Promise.resolve({ item: { id: 101, name: 'Updated Record' } })
+		})
+		;(globalThis as any).$fetch = mockFetch
+
+		const provider = new CAPIFlatClientDataProvider({
+			idKey: 'id',
+			encryption: {
+				enabled: true,
+				key: secretKey
+			}
+		})
+		provider.apiUrl = '/api/records'
+
+		const updatedRecord = { id: 101, name: 'Updated Record', sensitiveData: 'VIP-CONFIDENTIAL' }
+		await provider.update(updatedRecord)
+
+		expect(mockFetch).toHaveBeenCalledTimes(1)
+		expect(capturedFetchOptions.method).toBe('PUT')
+		expect(capturedFetchOptions.body.__encrypted).toBe(true)
+
+		const decrypted = await cryptoProvider.decrypt(capturedFetchOptions.body)
+		expect(decrypted).toEqual(updatedRecord)
+	})
+
+	it('handles encrypted empty datasets cleanly without errors', async () => {
+		const emptyDataset = { rows: [], rowCount: 0 }
+		const encryptedEnvelope = await cryptoProvider.encrypt(emptyDataset)
+
+		const mockFetch = vi.fn().mockResolvedValue(encryptedEnvelope)
+		;(globalThis as any).$fetch = mockFetch
+
+		const provider = new CAPIFlatClientDataProvider({
+			idKey: 'id',
+			encryption: {
+				enabled: true,
+				key: secretKey
+			}
+		})
+
+		await provider.setAPIUrl('/api/empty')
+		expect(provider.rowCount).toBe(0)
+		expect(provider.pageData).toEqual([])
+	})
+
+	it('supports runtime key rotation via setEncryption()', async () => {
+		const oldKey = 'old-master-key-32-characters-v1!'
+		const newKey = 'new-master-key-32-characters-v2!'
+
+		const cryptoOld = new CWebCryptoEncryptionProvider(oldKey)
+		const cryptoNew = new CWebCryptoEncryptionProvider(newKey)
+
+		// 1. Initial load with old key
+		const dataV1 = [{ id: 1, title: 'Old Data' }]
+		const mockFetch = vi.fn().mockResolvedValueOnce(await cryptoOld.encrypt(dataV1))
+		;(globalThis as any).$fetch = mockFetch
+
+		const provider = new CAPIFlatClientDataProvider({
+			idKey: 'id',
+			encryption: {
+				enabled: true,
+				key: oldKey
+			}
+		})
+		await provider.setAPIUrl('/api/items')
+		expect(provider.pageData[0].title).toBe('Old Data')
+
+		// 2. Rotate to new key at runtime
+		provider.setEncryption({
+			enabled: true,
+			key: newKey
+		})
+
+		const dataV2 = [{ id: 2, title: 'New Rotated Data' }]
+		mockFetch.mockResolvedValueOnce(await cryptoNew.encrypt(dataV2))
+
+		await provider.refreshData({ disableCache: true })
+		expect(provider.pageData[0].title).toBe('New Rotated Data')
+	})
+
+	it('Pass 7: supports encryption configuration on CAPIFlatServerDataProvider and CAPITreeServerDataProvider', async () => {
+		const serverFlat = new CAPIFlatServerDataProvider({
+			encryption: { enabled: true, key: secretKey }
+		})
+		expect(serverFlat.encryption?.enabled).toBe(true)
+		expect(serverFlat.requestProvider.encryption?.enabled).toBe(true)
+
+		serverFlat.setEncryption({ enabled: true, key: 'rotated-server-key-32-chars!!' })
+		expect(serverFlat.encryption?.key).toBe('rotated-server-key-32-chars!!')
+		expect(serverFlat.requestProvider.encryption?.key).toBe('rotated-server-key-32-chars!!')
+
+		serverFlat.clearEncryption()
+		expect(serverFlat.encryption).toBeUndefined()
+		expect(serverFlat.requestProvider.encryption).toBeUndefined()
+
+		const serverTree = new CAPITreeServerDataProvider({
+			encryption: { enabled: true, key: secretKey }
+		})
+		expect(serverTree.encryption?.enabled).toBe(true)
+		expect(serverTree.requestProvider.encryption?.enabled).toBe(true)
+
+		serverTree.setEncryption({ enabled: true, key: 'rotated-server-tree-key-32b!' })
+		expect(serverTree.encryption?.key).toBe('rotated-server-tree-key-32b!')
+		expect(serverTree.requestProvider.encryption?.key).toBe('rotated-server-tree-key-32b!')
+
+		serverTree.clearEncryption()
+		expect(serverTree.encryption).toBeUndefined()
+		expect(serverTree.requestProvider.encryption).toBeUndefined()
+	})
+
+	it('strictly respects fields whitelist: encrypts only specified fields while leaving unlisted fields (such as identity keys) in plaintext', async () => {
+		const customerRecord = {
+			id: 101,
+			_id: 'mongo-id-101',
+			uuid: '550e8400-e29b-41d4-a716-446655440000',
+			customId: 'CUST-001',
+			name: 'John',
+			surname: 'Doe',
+			publicStatus: 'active'
+		}
+
+		// Encrypt with whitelist fields: only 'name' and 'surname'
+		const encrypted = await cryptoProvider.encrypt(customerRecord, {
+			fields: ['name', 'surname']
+		})
+
+		// Unlisted fields (including id, _id, uuid, customId, publicStatus) remain plaintext
+		expect(encrypted.id).toBe(101)
+		expect(encrypted._id).toBe('mongo-id-101')
+		expect(encrypted.uuid).toBe('550e8400-e29b-41d4-a716-446655440000')
+		expect(encrypted.customId).toBe('CUST-001')
+		expect(encrypted.publicStatus).toBe('active')
+
+		// Specified fields MUST be encrypted envelopes
+		expect(encrypted.name.__encrypted).toBe(true)
+		expect(encrypted.surname.__encrypted).toBe(true)
+
+		// Decrypt restores only specified fields
+		const decrypted = await cryptoProvider.decrypt(encrypted, {
+			fields: ['name', 'surname']
+		})
+
+		expect(decrypted.id).toBe(101)
+		expect(decrypted.customId).toBe('CUST-001')
+		expect(decrypted.name).toBe('John')
+		expect(decrypted.surname).toBe('Doe')
+	})
+
+	it('retains ciphertext in allData and lazily decrypts only active pageData on loadPageData()', async () => {
+		await cryptoProvider.warmupKey()
+		// 6 customer rows
+		const customers = Array.from({ length: 6 }, (_, i) => ({
+			id: i + 1,
+			name: `Customer ${i + 1}`,
+			surname: `Surname ${i + 1}`,
+			role: 'user'
+		}))
+
+		// Encrypt only name and surname across rows
+		const encryptedCustomers = await cryptoProvider.encrypt(customers, {
+			fields: ['name', 'surname']
+		})
+
+		// Verify API response has plaintext IDs and encrypted name/surname
+		expect(encryptedCustomers[0].id).toBe(1)
+		expect(encryptedCustomers[0].name.__encrypted).toBe(true)
+		expect(encryptedCustomers[0].surname.__encrypted).toBe(true)
+
+		const mockFetch = vi.fn().mockResolvedValue(encryptedCustomers)
+		;(globalThis as any).$fetch = mockFetch
+
+		const provider = new CAPIFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 3, // 3 rows per page => 2 pages
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['name', 'surname']
+			}
+		})
+
+		await provider.setAPIUrl('/api/lazy-customers')
+
+		// allData has all 6 records
+		expect(provider.allData.length).toBe(6)
+
+		// CRITICAL: allData rows MUST retain ciphertext in memory!
+		expect(provider.allData[0].name.__encrypted).toBe(true)
+		expect(provider.allData[0].surname.__encrypted).toBe(true)
+		expect(provider.allData[3].name.__encrypted).toBe(true)
+
+		// ONLY pageData (page 1, rows 1-3) is decrypted!
+		expect(provider.pageData.length).toBe(3)
+		expect(provider.pageData[0].id).toBe(1)
+		expect(provider.pageData[0].name).toBe('Customer 1')
+		expect(provider.pageData[0].surname).toBe('Surname 1')
+		expect(provider.pageData[2].id).toBe(3)
+		expect(provider.pageData[2].name).toBe('Customer 3')
+
+		// Navigate to Page 2
+		provider.setCurrentPage(2)
+		await provider.loadPageData()
+
+		// allData still retains ciphertext!
+		expect(provider.allData[3].name.__encrypted).toBe(true)
+
+		// pageData now has decrypted rows for Page 2 (rows 4-6)
+		expect(provider.pageData.length).toBe(3)
+		expect(provider.pageData[0].id).toBe(4)
+		expect(provider.pageData[0].name).toBe('Customer 4')
+		expect(provider.pageData[0].surname).toBe('Surname 4')
+	})
+
+	it('supports fields whitelist parameter encrypting only specified fields while leaving unlisted fields in plaintext', async () => {
+		const record = {
+			id: 1,
+			name: 'Alice',
+			surname: 'Smith',
+			tenantId: 'TENANT-99',
+			internalNote: 'CONFIDENTIAL'
+		}
+
+		// Encrypt with whitelist fields: only 'name', 'surname', 'internalNote'
+		const encrypted = await cryptoProvider.encrypt(record, {
+			fields: ['name', 'surname', 'internalNote']
+		})
+
+		// Unlisted fields (id and tenantId) remain plaintext
+		expect(encrypted.id).toBe(1)
+		expect(encrypted.tenantId).toBe('TENANT-99')
+
+		// other fields are encrypted
+		expect(encrypted.name.__encrypted).toBe(true)
+		expect(encrypted.surname.__encrypted).toBe(true)
+		expect(encrypted.internalNote.__encrypted).toBe(true)
+
+		// Decrypt restores values
+		const decrypted = await cryptoProvider.decrypt(encrypted, {
+			fields: ['name', 'surname', 'internalNote']
+		})
+		expect(decrypted.name).toBe('Alice')
+		expect(decrypted.surname).toBe('Smith')
+		expect(decrypted.internalNote).toBe('CONFIDENTIAL')
+		expect(decrypted.id).toBe(1)
+		expect(decrypted.tenantId).toBe('TENANT-99')
+	})
+
+	it('handles circular references in isDataEncrypted cleanly without stack overflow', () => {
+		const circular: any = { id: 1, title: 'Circular Node' }
+		circular.child = circular
+
+		expect(() => isDataEncrypted(cryptoProvider, circular)).not.toThrow()
+		expect(isDataEncrypted(cryptoProvider, circular)).toBe(false)
+	})
 })
+

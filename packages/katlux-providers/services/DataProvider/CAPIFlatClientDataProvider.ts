@@ -1,10 +1,10 @@
 import type { IDataResult, IDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TDataRow } from '../types'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
+import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider, decryptPageRows } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
-import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 
 export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientDataProvider<TRow> implements AAPIDataProvider {
 
@@ -36,9 +36,20 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		})
 	}
 
-	setEncryption(encryption?: IProviderEncryptionOptions) {
+	setEncryption(encryption?: IProviderEncryptionOptions): void {
+		if (this.encryption && this.encryption !== encryption) {
+			clearCachedCipherProvider(this.encryption)
+		}
 		this.encryption = encryption
 		this.requestProvider.setEncryption(encryption)
+	}
+
+	clearEncryption(): void {
+		if (this.encryption) {
+			clearCachedCipherProvider(this.encryption)
+		}
+		this.encryption = undefined
+		this.requestProvider.clearEncryption()
 	}
 
 	setContextKey(key: string) {
@@ -61,14 +72,20 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		this.notify()
 
 		const disableCache = options?.disableCache ?? false
+		const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
 		const fetcher = async (): Promise<any> => {
 			const promise = this.requestProvider.registerRequest<any>(this.apiUrl, {
 				deduplicate: this.deduplicate,
 				context: this.context,
-				disableCache
+				disableCache,
+				skipDecryption: shouldSkipDecryption
 			})
 			if (this.SSR && typeof window === 'undefined') return await promise
-			return promise
+			const res = await promise
+			if (shouldSkipDecryption) {
+				await this.loadPageData()
+			}
+			return res
 		}
 		const key = `${this.contextKey}`
 
@@ -76,17 +93,16 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		if (this.contextKey && this.initialLoad && !disableCache) {
 			let result = getSSRData<any>(key, this.context)
 			if (result) {
-				if (this.encryption?.enabled && (CWebCryptoEncryptionProvider.isEncrypted(result) || (this.encryption.fields && this.encryption.fields.length > 0))) {
-					const cipherProvider = this.encryption.customProvider || new CWebCryptoEncryptionProvider(this.encryption.key)
-					result = await cipherProvider.decrypt(result, {
-						url: this.apiUrl,
-						key: this.encryption.key,
-						fields: this.encryption.fields
-					})
+				const cipherProvider = getCipherProvider(this.encryption)
+				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, result) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
 				}
 				const normalized = normalizeDataResult(result)
 				if (normalized) {
 					this.setData(normalized.rows)
+					if (shouldSkipDecryption) {
+						await this.loadPageData()
+					}
 					this.initialLoad = false
 					this.loading = false
 					this.notify()
@@ -120,8 +136,12 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				await this.requestProvider.registerRequest<any>(this.apiUrl, {
 					deduplicate: this.deduplicate,
 					context: this.context,
-					disableCache
+					disableCache,
+					skipDecryption: shouldSkipDecryption
 				})
+				if (shouldSkipDecryption) {
+					await this.loadPageData()
+				}
 				this.error = null
 			} catch (err) {
 				this.error = err
@@ -155,17 +175,17 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		if (this.SSR && this.initialLoad) {
 			let ssrData = getSSRData<any>(this.contextKey, this.context)
 			if (ssrData) {
-				if (this.encryption?.enabled && (CWebCryptoEncryptionProvider.isEncrypted(ssrData) || (this.encryption.fields && this.encryption.fields.length > 0))) {
-					const cipherProvider = this.encryption.customProvider || new CWebCryptoEncryptionProvider(this.encryption.key)
-					ssrData = await cipherProvider.decrypt(ssrData, {
-						url: this.apiUrl,
-						key: this.encryption.key,
-						fields: this.encryption.fields
-					})
+				const cipherProvider = getCipherProvider(this.encryption)
+				const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
+				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, ssrData) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+					ssrData = await cipherProvider.decrypt(ssrData, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
 				}
 				const normalized = normalizeDataResult(ssrData)
 				if (normalized) {
 					this.setData(normalized.rows)
+					if (shouldSkipDecryption) {
+						await this.loadPageData()
+					}
 					this.initialLoad = false
 					this.loading = false
 					this.notify()
@@ -228,7 +248,17 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				if (result && (result as any).item) {
 					this.allData[index] = (result as any).item
 				} else {
-					this.allData[index] = { ...this.allData[index], ...item }
+					if (this.encryption?.enabled) {
+						const cipher = getCipherProvider(this.encryption)
+						if (cipher) {
+							const encryptedUpdate = await cipher.encrypt(item, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+							this.allData[index] = { ...this.allData[index], ...encryptedUpdate }
+						} else {
+							this.allData[index] = { ...this.allData[index], ...item }
+						}
+					} else {
+						this.allData[index] = { ...this.allData[index], ...item }
+					}
 				}
 				this.updateMap()
 			}
@@ -271,6 +301,17 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			// Also clear internal SSR cache for this key
 			if (this.contextKey) {
 				clearSSRData(this.contextKey, this.context)
+			}
+		}
+	}
+
+	override async loadPageData(): Promise<void> {
+		await super.loadPageData()
+		if (this.encryption?.enabled && this.pageData && this.pageData.length > 0) {
+			const { rows, decrypted } = await decryptPageRows(this.pageData, this.encryption, this.apiUrl, this.idKey)
+			if (decrypted) {
+				this.pageData = rows
+				this.notify()
 			}
 		}
 	}
