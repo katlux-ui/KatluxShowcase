@@ -187,9 +187,12 @@ export class RequestProvider {
 				const evt = getReqEvent()
 				if (evt) return { event: evt }
 			}
-			const app = (globalThis as any).__KATLUX_APP__ || ((globalThis as any).useNuxtApp ? (globalThis as any).useNuxtApp() : null)
-			if (app?.ssrContext?.event) {
-				return { event: app.ssrContext.event }
+			const getNuxtApp = (globalThis as any).useNuxtApp
+			if (typeof getNuxtApp === 'function') {
+				const app = getNuxtApp()
+				if (app?.ssrContext?.event) {
+					return { event: app.ssrContext.event }
+				}
 			}
 		} catch {}
 		return null
@@ -218,18 +221,30 @@ export class RequestProvider {
 		// Stable stringification: treats undefined as null for consistency
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? null : val)
 
-		// On server, include SSR event cookie/auth in key to isolate cache/dedup across users
+		// On server, include SSR event auth token/session in key to isolate cache/dedup across users without thrashing on non-auth cookies
 		let serverAuthIdentity = ''
 		const ctx = this.resolveContext(options)
 		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
 		if (isServer) {
 			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
-			if (event?.headers?.get) {
-				serverAuthIdentity = event.headers.get('cookie') || event.headers.get('authorization') || ''
-			} else if (event?.node?.req?.headers) {
-				const reqH = event.node.req.headers
-				serverAuthIdentity = (reqH['cookie'] as string) || (reqH['authorization'] as string) || ''
+			const authHeader = (event?.headers?.get ? event.headers.get('authorization') : event?.node?.req?.headers?.['authorization']) || ''
+			const cookieHeader = (event?.headers?.get ? event.headers.get('cookie') : event?.node?.req?.headers?.['cookie']) || ''
+
+			// Filter out known non-auth analytics/tracking/consent cookies to avoid cache thrashing
+			const nonAuthPrefixes = ['_ga', '_gid', '_gat', '_fbp', '_clck', '_clsk', 'cookieconsent']
+			let authCookies = ''
+			if (cookieHeader) {
+				authCookies = (cookieHeader as string)
+					.split(';')
+					.map(c => c.trim())
+					.filter(c => {
+						const name = c.split('=')[0].trim().toLowerCase()
+						return !nonAuthPrefixes.some(prefix => name.startsWith(prefix))
+					})
+					.join('; ')
 			}
+
+			serverAuthIdentity = authHeader || authCookies || ''
 		}
 
 		if (options?.key) {
@@ -239,16 +254,21 @@ export class RequestProvider {
 		}
 
 		let headersForCache = headers || {}
-		if (!isServer && headers) {
-			// On client side, strip authorization and cookie headers from cache keys.
-			// Client cache is single-user; rotating tokens shouldn't cause phantom cache misses.
+		if (headers) {
+			// Strip authorization, cookie, and sensitive headers on both server and client (Issue 5 & 2)
 			headersForCache = {}
+			const sensitiveSet = new Set(['authorization', 'cookie', 'set-cookie', 'x-csrf-token'])
 			for (const [k, v] of Object.entries(headers)) {
-				const lower = k.toLowerCase()
-				if (lower !== 'authorization' && lower !== 'cookie') {
+				if (!sensitiveSet.has(k.toLowerCase())) {
 					headersForCache[k] = v
 				}
 			}
+		}
+
+		if (options?.key) {
+			const authSuffix = serverAuthIdentity ? `|${hashIdentity(serverAuthIdentity)}` : ''
+			const fullKey = `${options.key}${authSuffix}`
+			return namespace ? `${namespace}:${fullKey}` : fullKey
 		}
 
 		const parts = [
@@ -258,8 +278,6 @@ export class RequestProvider {
 			stableStringify(headersForCache),
 		]
 		if (serverAuthIdentity) {
-			// Hash the auth identity so raw cookies/tokens are never embedded in
-			// cache keys, SSR payloads, or any serialised storage.
 			parts.push(hashIdentity(serverAuthIdentity))
 		}
 		parts.push(method || 'GET')
@@ -304,6 +322,15 @@ export class RequestProvider {
 					this.invokeDataReceivedCallback(result, options?._generation);
 				}
 				return result;
+			}).catch((err) => {
+				const ownSignal = options?.signal
+				const isAbort = err?.name === 'AbortError' || err?.cause?.name === 'AbortError' || err?.message?.toLowerCase().includes('abort')
+				if (isAbort && (!ownSignal || !ownSignal.aborted)) {
+					// The in-flight request was aborted by another caller, but this caller was NOT aborted.
+					// Perform an independent request so this caller still gets its data.
+					return this.registerRequest<T>(url, { ...options, deduplicate: false })
+				}
+				throw err
 			})
 		}
 
@@ -482,7 +509,7 @@ export class RequestProvider {
 		const provider = cacheStrategy
 			? await CacheProviderFactory.getProvider(cacheStrategy)
 			: (this.cacheProvider || (this.cacheStrategy ? await CacheProviderFactory.getProvider(this.cacheStrategy) : null))
-		const cacheLifetime = lifetime || this.cacheLifetime
+		const cacheLifetime = lifetime !== undefined ? lifetime : this.cacheLifetime
 
 		// Use 'GET' as default if method is undefined
 		const requestMethod = method || 'GET'

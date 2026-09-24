@@ -1,6 +1,15 @@
 <template lang="pug">
 .tree-cell(:style="{ '--tree-node-depth': depth, '--tree-depth': depth }")
-	.tree-toggle(v-if="hasChildren" @click.stop="toggle")
+	.tree-toggle(
+		v-if="hasChildren"
+		role="button"
+		tabindex="0"
+		:aria-expanded="isExpanded"
+		aria-label="Toggle node"
+		@click.stop="toggle"
+		@keydown.enter.prevent.stop="toggle"
+		@keydown.space.prevent.stop="toggle"
+	)
 		KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded ? '90' : '0'")
 	.tree-spacer(v-else)
 	span.tree-content {{ value }}

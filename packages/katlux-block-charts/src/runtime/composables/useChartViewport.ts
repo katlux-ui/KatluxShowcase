@@ -75,6 +75,7 @@ export function useChartViewport(
 	}
 
 	const zoomTo = (newScale: number, anchorX?: number) => {
+		if (!isZoomable()) return
 		const prev = scale.value
 		const clamped = Math.min(Math.max(newScale, MIN_SCALE), maxZoom.value)
 

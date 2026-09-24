@@ -11,6 +11,7 @@ const emit = defineEmits<{
 	(e: 'update:modelValue', val: any): void
 	(e: 'update:selectedNode', val: any): void
 	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
+	(e: 'select', node: any): void
 	(e: 'node-click', node: any): void
 	(e: 'node-toggle', nodeId: string | number): void
 }>()

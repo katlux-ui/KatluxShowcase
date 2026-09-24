@@ -62,8 +62,6 @@
 	.footer(v-if="!loading && !isEmpty && !props.virtualScroll")
 		KPagination.pagination(
 			:dataProvider="props.dataProvider"
-			:currentPage="props.currentPage"
-			:pageSize="props.pageSize"
 			@update:currentPage="emit('update:currentPage', $event)"
 			@update:pageSize="emit('update:pageSize', $event)"
 		)

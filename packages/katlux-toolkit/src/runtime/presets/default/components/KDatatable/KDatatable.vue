@@ -1,7 +1,7 @@
 <template lang="pug">
 .k-datatable(
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
-	:style="props.virtualScroll ? { ...containerCssVars, '--k-datatable-viewport-height': (props.viewportHeight || 500) + 'px' } : { '--page-size': props.dataProvider?.pageSize?.value || 10 }"
+	:style="props.virtualScroll ? { ...containerCssVars, '--k-datatable-viewport-height': (props.viewportHeight || 500) + 'px' } : { '--page-size': effectivePageSize }"
 	role="region"
 	:aria-label="t('Data Table')"
 )
@@ -79,13 +79,13 @@
 						td(:colspan="totalColspan")
 		.footer(v-if="!props.virtualScroll")
 			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length > 0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
-			KPagination.pagination(:dataProvider="props.dataProvider" :currentPage="props.currentPage" :pageSize="props.pageSize" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
+			KPagination.pagination(:dataProvider="props.dataProvider" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 		.footer.virtual-footer(v-else-if="props.bulkActions && props.bulkActions.length > 0")
 			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, isRef } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
@@ -178,6 +178,11 @@ const getColumnStyle = (field: string) => {
 
 const { pageData, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
+
+const effectivePageSize = computed(() => {
+	const ps = props.pageSize ?? props.dataProvider?.pageSize
+	return isRef(ps) ? ps.value : ((ps as any)?.value ?? ps ?? 10)
+})
 
 const isLoading = computed(() => {
 	return dpLoading.value || dpInitialLoad.value || false

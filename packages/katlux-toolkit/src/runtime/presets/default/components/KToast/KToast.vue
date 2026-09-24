@@ -4,6 +4,8 @@ Teleport(to="body" :disabled="!teleport")
 		.KToast(
 			v-if="modelValue"
 			:class="[`type-${type}`, { 'is-fixed': teleport }]"
+			:role="type === 'error' || type === 'danger' ? 'alert' : 'status'"
+			:aria-live="type === 'error' || type === 'danger' ? 'assertive' : 'polite'"
 			@mouseenter="$emit('mouseenter', $event)"
 			@mouseleave="$emit('mouseleave', $event)"
 		)

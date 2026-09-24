@@ -7,8 +7,8 @@ const testDir = defineBddConfig({
   outputDir: '.features-gen',
 })
 
-const PORT = process.env.PORT || process.env.NITRO_PORT
-const BASE_URL = process.env.BASE_URL || (PORT ? `http://localhost:${PORT}` : undefined)
+const PORT = process.env.PORT || process.env.NITRO_PORT || '3000'
+const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`
 
 export default defineConfig({
   testDir,
@@ -33,7 +33,8 @@ export default defineConfig({
     command: 'npm run preview --workspace=@katlux/showcase',
     url: BASE_URL,
     env: {
-      ...(PORT ? { PORT, NITRO_PORT: PORT } : {}),
+      PORT,
+      NITRO_PORT: PORT,
     },
     reuseExistingServer: !process.env.CI,
     timeout: 120000,

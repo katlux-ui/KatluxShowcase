@@ -140,13 +140,6 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		return formattedDate
 	}
 
-	onMounted(() => {
-		syncValue(props.modelValue || props.day)
-		if (props.isOpen) {
-			calendarShow.value = props.isOpen
-		}
-	})
-
 	const syncValue = (val: Date | string | undefined) => {
 		if (val === undefined || val === null || val === '') {
 			_date.value = ''
@@ -163,6 +156,16 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 			maskedModel.value = ''
 		}
 	}
+
+	// Immediately sync value during setup so SSR render has populated maskedModel
+	syncValue(props.modelValue || props.day)
+
+	onMounted(() => {
+		syncValue(props.modelValue || props.day)
+		if (props.isOpen) {
+			calendarShow.value = props.isOpen
+		}
+	})
 
 	// Watch for external changes to day prop
 	watch(() => props.day, (newDay) => {

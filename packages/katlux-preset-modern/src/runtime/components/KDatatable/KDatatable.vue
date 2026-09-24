@@ -1,7 +1,7 @@
 <template lang="pug">
 .k-datatable.modern-datatable(
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
-	:style="props.virtualScroll ? { ...containerCssVars, '--k-datatable-viewport-height': (props.viewportHeight || 500) + 'px' } : { '--page-size': dpPageSize || 10 }"
+	:style="props.virtualScroll ? { ...containerCssVars, '--k-datatable-viewport-height': (props.viewportHeight || 500) + 'px' } : { '--page-size': effectivePageSize }"
 	role="region"
 	:aria-label="t('Data Table')"
 )
@@ -78,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, isRef } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
@@ -94,6 +94,8 @@ const props = withDefaults(defineProps<{
 	bulkActions?: Array<IKDatatableAction>
 	selectedRows?: any[]
 	selectAll?: boolean
+	currentPage?: number
+	pageSize?: number
 	cellSlots?: Record<string, any>
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>
@@ -125,6 +127,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:currentPage', value: number): void
+	(e: 'update:pageSize', value: number): void
 }>()
 
 // Bi-directional binding helpers
@@ -136,6 +140,11 @@ const selectedRows = computed({
 const selectAll = computed({
 	get: () => props.selectAll || false,
 	set: (val) => emit('update:selectAll', val)
+})
+
+const effectivePageSize = computed(() => {
+	const ps = props.pageSize ?? props.dataProvider?.pageSize
+	return isRef(ps) ? ps.value : ((ps as any)?.value ?? ps ?? 10)
 })
 
 const getRowKey = (row: any, index: number): string | number => {

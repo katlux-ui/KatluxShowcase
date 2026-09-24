@@ -61,6 +61,38 @@ export class CLocalStorageCache extends ACacheProvider {
 	}
 
 	/**
+	 * Estimates current cache storage consumption in bytes and item counts without full JSON.parse overhead.
+	 */
+	public estimateStorageUsage(): { totalBytes: number; entryCount: number; thresholdBytes: number; isNearQuota: boolean } {
+		const thresholdBytes = this.quotaOptions.maxSizeBytes * this.quotaOptions.quotaThresholdRatio
+		if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+			return { totalBytes: 0, entryCount: 0, thresholdBytes, isNearQuota: false }
+		}
+		const prefix = 'cache:'
+		let totalBytes = 0
+		let entryCount = 0
+
+		for (let i = 0; i < localStorage.length; i++) {
+			const fullKey = localStorage.key(i)
+			if (fullKey && fullKey.startsWith(prefix)) {
+				entryCount++
+				const raw = localStorage.getItem(fullKey)
+				if (raw) {
+					totalBytes += (fullKey.length + raw.length) * 2
+				}
+			}
+		}
+
+		const isNearQuota = totalBytes >= thresholdBytes || entryCount >= (this.quotaOptions.maxEntries * this.quotaOptions.quotaThresholdRatio)
+		return {
+			totalBytes,
+			entryCount,
+			thresholdBytes,
+			isNearQuota
+		}
+	}
+
+	/**
 	 * Inspects all cache:* items in LocalStorage and returns metadata sorted for LRU analysis.
 	 */
 	private _getCacheEntriesMetadata(): Array<{ fullKey: string; key: string; entry: ICacheEntry<any>; sizeBytes: number }> {
@@ -96,22 +128,6 @@ export class CLocalStorageCache extends ACacheProvider {
 			}
 		}
 		return items
-	}
-
-	/**
-	 * Estimates current cache storage consumption in bytes and item counts.
-	 */
-	public estimateStorageUsage(): { totalBytes: number; entryCount: number; thresholdBytes: number; isNearQuota: boolean } {
-		const items = this._getCacheEntriesMetadata()
-		const totalBytes = items.reduce((acc, it) => acc + it.sizeBytes, 0)
-		const thresholdBytes = this.quotaOptions.maxSizeBytes * this.quotaOptions.quotaThresholdRatio
-		const isNearQuota = totalBytes >= thresholdBytes || items.length >= (this.quotaOptions.maxEntries * this.quotaOptions.quotaThresholdRatio)
-		return {
-			totalBytes,
-			entryCount: items.length,
-			thresholdBytes,
-			isNearQuota
-		}
 	}
 
 	/**
@@ -171,7 +187,6 @@ export class CLocalStorageCache extends ACacheProvider {
 				if (stored) {
 					const entry: ICacheEntry<T> = JSON.parse(stored)
 					if (Date.now() - entry.timestamp <= entry.lifetime) {
-						// LRU access update
 						entry.lastAccessed = Date.now()
 						entry.accessCount = (entry.accessCount || 0) + 1
 						try {
@@ -193,17 +208,22 @@ export class CLocalStorageCache extends ACacheProvider {
 		try {
 			const payloadData = getSSRPayload(context)
 
-			if (payloadData && payloadData[prefixedKey]) {
-				const entry = payloadData[prefixedKey] as ICacheEntry<T>
-				if (Date.now() - entry.timestamp <= entry.lifetime) {
-					if ((typeof window !== 'undefined')) {
-						try {
-							localStorage.setItem(prefixedKey, JSON.stringify(entry))
-						} catch {
-							// Ignored during hydration
+			if (payloadData) {
+				const matchedKey = payloadData[prefixedKey]
+					? prefixedKey
+					: Object.keys(payloadData).find(k => k === prefixedKey || k.startsWith(prefixedKey + '|'))
+				if (matchedKey && payloadData[matchedKey]) {
+					const entry = payloadData[matchedKey] as ICacheEntry<T>
+					if (Date.now() - entry.timestamp <= entry.lifetime) {
+						if ((typeof window !== 'undefined')) {
+							try {
+								localStorage.setItem(prefixedKey, JSON.stringify(entry))
+							} catch {
+								// Ignored during hydration
+							}
 						}
+						return entry.data
 					}
-					return entry.data
 				}
 			}
 		} catch (e) {

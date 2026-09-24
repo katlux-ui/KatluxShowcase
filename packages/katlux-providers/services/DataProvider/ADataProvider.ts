@@ -15,7 +15,16 @@ import { getPlatformApp, getAppRoute, getAppRouter } from '../hydration'
 // DataProvider abstract class
 export abstract class ADataProvider<TRow = TDataRow> {
 	idKey: string = 'id'
-	pageData: TRow[] = []
+	protected _pageData: TRow[] = []
+	get pageData(): TRow[] {
+		return this._pageData
+	}
+	set pageData(val: TRow[]) {
+		this._pageData = Array.isArray(val) ? val : []
+		this._pendingChangedKeys.add('pageData')
+		this.notify()
+	}
+
 	protected _rowCount: number = 0
 	get rowCount(): number {
 		return this._rowCount
@@ -23,6 +32,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	set rowCount(val: number) {
 		if (this._rowCount !== val) {
 			this._rowCount = val
+			this._pendingChangedKeys.add('rowCount')
 			this.notify()
 		}
 	}
@@ -34,6 +44,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	set loading(val: boolean) {
 		if (this._loading !== val) {
 			this._loading = val
+			this._pendingChangedKeys.add('loading')
 			this.notify()
 		}
 	}
@@ -45,6 +56,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	set initialLoad(val: boolean) {
 		if (this._initialLoad !== val) {
 			this._initialLoad = val
+			this._pendingChangedKeys.add('initialLoad')
 			this.notify()
 		}
 	}
@@ -56,6 +68,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	set error(val: any) {
 		if (this._error !== val) {
 			this._error = val
+			this._pendingChangedKeys.add('error')
 			this.notify()
 		}
 	}
@@ -72,6 +85,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 	set selectedRows(val: TRow[]) {
 		this._selectedRows = Array.isArray(val) ? val : []
+		this._pendingChangedKeys.add('selectedRows')
 		this.notify()
 	}
 
@@ -82,6 +96,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	set selectAll(val: boolean) {
 		if (this._selectAll !== val) {
 			this._selectAll = val
+			this._pendingChangedKeys.add('selectAll')
 			this.notify()
 		}
 	}
@@ -142,12 +157,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 		if (options?.context) {
 			this.context = options.context
-		} else {
-			try {
-				this.context = getPlatformApp()
-			} catch {
-				// Outside app context
-			}
 		}
 
 		// URL-based pagination: read initial page from URL
@@ -446,12 +455,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	setSelectedRows(rows: TRow[]) {
 		this.selectedRows = rows
-		this._pendingChangedKeys.add('selectedRows')
 	}
 
 	setSelectAll(val: boolean) {
 		this.selectAll = val
-		this._pendingChangedKeys.add('selectAll')
 	}
 
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>

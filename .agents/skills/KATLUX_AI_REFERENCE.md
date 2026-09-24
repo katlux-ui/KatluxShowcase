@@ -1074,6 +1074,13 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 
 Pre-built, responsive SVG charting components supporting animation, zoom, pan, tooltips, legends, and direct data provider integration.
 
+> [!IMPORTANT]
+> **DataProviders with Charts (Pagination vs Full Data)**:
+> By design, Server DataProviders (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`) paginate data according to their configured `pageSize` (default: 10 rows), and charts visualize the active page of data (`pageData`).
+> If your chart requires the complete, unpaginated dataset:
+> 1. Use a client-side DataProvider such as `CFlatClientDataProvider` or `CAPIFlatClientDataProvider` with `pageSize: -1`.
+> 2. Alternatively, explicitly configure the `pageSize` parameter on your server DataProvider to the desired dataset size (e.g. `new CAPIFlatServerDataProvider({ pageSize: 500 })`).
+
 #### `KLineChart`
 - **Purpose**: Interactive multi-series line chart with optional smooth curves, markers, tooltips, and wheel navigation.
 - **Props**:

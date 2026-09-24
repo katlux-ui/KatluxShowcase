@@ -9,14 +9,13 @@
 	},
 	"main": "./dist/module.mjs",
 	"bin": {
-		"@katlux/toolkit": "./bin/cli.mjs",
 		"katlux": "./bin/cli.mjs",
 		"katlux-toolkit": "./bin/cli.mjs",
 		"create-preset": "./bin/create-preset.mjs",
 		"katlux-add-ref": "./bin/add-ai-reference.mjs"
 	},
 	"scripts": {
-		"build": "nuxt-module-build build && unbuild && mkdir -p dist/runtime && cp -r src/runtime/presets dist/runtime/",
+		"build": "nuxt-module-build build && unbuild && node -e \"const fs=require('fs'); fs.mkdirSync('dist/runtime', {recursive:true}); fs.cpSync('src/runtime/presets', 'dist/runtime/presets', {recursive:true}); const clean=(d)=>{if(!fs.existsSync(d))return;for(const f of fs.readdirSync(d,{withFileTypes:true})){const p=d+'/'+f.name;if(f.isDirectory())clean(p);else if(f.name.includes('.spec.'))fs.unlinkSync(p);}};clean('dist');\"",
 		"dev": "nuxt-module-build build --stub",
 		"prepare": "nuxi prepare",
 		"prepublishOnly": "npm run build"

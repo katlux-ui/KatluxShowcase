@@ -25,10 +25,13 @@ export function useKatluxContext(): { event: any } | null {
 			}
 		}
 
-		// 2. Try global __KATLUX_APP__ ssrContext
-		const app = (globalThis as any).__KATLUX_APP__ || ((globalThis as any).useNuxtApp ? (globalThis as any).useNuxtApp() : null)
-		if (app?.ssrContext?.event) {
-			return { event: app.ssrContext.event }
+		// 2. Try useNuxtApp ssrContext
+		const getNuxtApp = (globalThis as any).useNuxtApp
+		if (typeof getNuxtApp === 'function') {
+			const app = getNuxtApp()
+			if (app?.ssrContext?.event) {
+				return { event: app.ssrContext.event }
+			}
 		}
 	} catch {
 		// Non-fatal if called outside of Nuxt / H3 context

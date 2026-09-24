@@ -89,4 +89,37 @@ describe('useKDatatableLogic Unit Tests', () => {
 		expect(emitFn).toHaveBeenCalledWith('update:currentPage', 2)
 		expect(emitFn).toHaveBeenCalledWith('page-change', 2)
 	})
+
+	it('unchecking a single row when selectAll is true does not wipe out remaining selected rows', async () => {
+		const row1 = { id: 1, name: 'Row 1' }
+		const row2 = { id: 2, name: 'Row 2' }
+		const row3 = { id: 3, name: 'Row 3' }
+		const pageData = ref([row1, row2, row3])
+		const selectedRows = ref<any[]>([])
+		const selectAll = ref(false)
+
+		const mockProvider = {
+			pageData,
+			selectedRows,
+			selectAll,
+		} as any
+
+		useKDatatableLogic({ dataProvider: mockProvider })
+
+		// Step 1: User checks selectAll
+		selectAll.value = true
+		await new Promise(r => setTimeout(r, 20))
+		expect(selectAll.value).toBe(true)
+		expect(selectedRows.value.length).toBe(3)
+
+		// Step 2: User unchecks row 1 (simulating single row toggle)
+		selectedRows.value = [row2, row3]
+		await new Promise(r => setTimeout(r, 20))
+
+		// selectAll should transition to false because not all rows are selected
+		expect(selectAll.value).toBe(false)
+		// Crucial assertion: row2 and row3 MUST remain selected!
+		expect(selectedRows.value).toHaveLength(2)
+		expect(selectedRows.value.map(r => r.id)).toEqual([2, 3])
+	})
 })

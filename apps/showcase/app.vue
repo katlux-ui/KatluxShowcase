@@ -3,8 +3,6 @@ div(:data-preset="activePresetAttr")
 	NuxtLayout
 		NuxtLoadingIndicator
 		NuxtPage
-	KToastContainer
-
 </template>
 
 <script lang="ts" setup>

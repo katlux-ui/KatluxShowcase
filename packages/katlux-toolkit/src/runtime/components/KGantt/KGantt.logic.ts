@@ -1,6 +1,7 @@
-import { computed } from 'vue'
+import { computed, isRef, ref } from 'vue'
 import type { IKDatatableAction } from '@katlux/providers'
 import type { ITreeViewColumn } from '../KTreeView/KTreeView.logic'
+import { useDataProvider } from '../../composables/useDataProvider'
 
 /**
  * A single task (time block) assigned to a resource.
@@ -153,7 +154,13 @@ export const KGanttDefaultProps = {
 
 export function useKGanttLogic(props: KGanttProps) {
 	// Stable reference timestamp initialized once at component setup, avoiding SSR hydration mismatch
-	const baseNow = Date.now()
+	let baseNow = Date.now()
+	try {
+		const nuxtState = (globalThis as any).useState?.('gantt-base-now', () => Date.now())
+		if (nuxtState?.value) baseNow = nuxtState.value
+	} catch {
+		// Non-Nuxt / test environment fallback
+	}
 
 	const globalDateRange = computed(() => {
 		const now = baseNow
@@ -275,8 +282,13 @@ export function useKGanttLogic(props: KGanttProps) {
 		}
 	}
 
-	const selectedRows = props.dataProvider.selectedRows
-	const selectAll = props.dataProvider.selectAll
+	const dpBridge = props.dataProvider ? useDataProvider(props.dataProvider) : null
+	const selectedRows = isRef(props.dataProvider?.selectedRows)
+		? props.dataProvider.selectedRows
+		: (dpBridge?.selectedRows ?? ref([]))
+	const selectAll = isRef(props.dataProvider?.selectAll)
+		? props.dataProvider.selectAll
+		: (dpBridge?.selectAll ?? ref(false))
 
 	return {
 		globalDateRange,

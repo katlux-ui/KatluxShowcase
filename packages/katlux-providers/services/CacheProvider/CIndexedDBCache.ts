@@ -84,23 +84,41 @@ export class CIndexedDBCache extends ACacheProvider {
 	 * Checks browser navigator.storage estimate to see if storage usage is near quota.
 	 */
 	public async estimateStorageUsage(): Promise<{ quota: number; usage: number; ratio: number; isNearQuota: boolean }> {
-		if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.estimate === 'function') {
+		let isNearQuota = false
+		let usage = 0
+		let quota = 0
+		let ratio = 0
+
+		if (typeof window !== 'undefined') {
 			try {
-				const estimate = await navigator.storage.estimate()
-				const quota = estimate.quota || 0
-				const usage = estimate.usage || 0
-				const ratio = quota > 0 ? usage / quota : 0
-				return {
-					quota,
-					usage,
-					ratio,
-					isNearQuota: ratio >= this.quotaOptions.quotaThresholdRatio
+				const store = await this.getStore('readonly')
+				const count = await new Promise<number>((resolve) => {
+					const req = store.count()
+					req.onsuccess = () => resolve(req.result || 0)
+					req.onerror = () => resolve(0)
+				})
+				if (count >= this.quotaOptions.maxEntries * this.quotaOptions.quotaThresholdRatio) {
+					isNearQuota = true
 				}
 			} catch {
-				// Estimate non-fatal
+				// Store count non-fatal
+			}
+
+			if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.estimate === 'function') {
+				try {
+					const estimate = await navigator.storage.estimate()
+					quota = estimate.quota || 0
+					usage = estimate.usage || 0
+					ratio = quota > 0 ? usage / quota : 0
+					if (ratio >= this.quotaOptions.quotaThresholdRatio) {
+						isNearQuota = true
+					}
+				} catch {
+					// Estimate non-fatal
+				}
 			}
 		}
-		return { quota: 0, usage: 0, ratio: 0, isNearQuota: false }
+		return { quota, usage, ratio, isNearQuota }
 	}
 
 	/**

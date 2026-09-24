@@ -42,6 +42,7 @@ export function useToast() {
 	const isClient = typeof window !== 'undefined' && !(import.meta as any)?.server
 
 	const dismiss = (id: string | number) => {
+		if (!isClient) return
 		const index = toastQueue.value.findIndex(item => item.id === id)
 		if (index !== -1) {
 			const item = toastQueue.value[index]
@@ -61,6 +62,7 @@ export function useToast() {
 	}
 
 	const clear = (position?: KToastPosition) => {
+		if (!isClient) return
 		if (position) {
 			const itemsToRemove = toastQueue.value.filter(item => item.position === position)
 			itemsToRemove.forEach(item => dismiss(item.id))
@@ -81,6 +83,7 @@ export function useToast() {
 	}
 
 	const pauseAll = (position?: KToastPosition) => {
+		if (!isClient) return
 		isQueuePaused.value = true
 		const items = position
 			? toastQueue.value.filter(item => item.position === position)
@@ -99,6 +102,7 @@ export function useToast() {
 	}
 
 	const resumeAll = (position?: KToastPosition) => {
+		if (!isClient) return
 		isQueuePaused.value = false
 		const items = position
 			? toastQueue.value.filter(item => item.position === position)
@@ -129,6 +133,7 @@ export function useToast() {
 	}
 
 	const show = (messageOrOptions: string | KToastOptions, opts?: Partial<KToastOptions>): string | number => {
+		if (!isClient) return 0
 		let options: KToastOptions = {}
 		if (typeof messageOrOptions === 'string') {
 			options = { text: messageOrOptions, ...opts }

@@ -26,6 +26,7 @@ export type KTreeEmits = {
 	(e: 'update:modelValue', val: any): void
 	(e: 'update:selectedNode', val: any): void
 	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
+	(e: 'select', node: any): void
 	(e: 'node-click', node: any): void
 	(e: 'node-toggle', nodeId: string | number): void
 }
@@ -153,6 +154,7 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 		if (props.disabled || !props.selectable) return
 		emit?.('update:modelValue', node)
 		emit?.('update:selectedNode', node)
+		emit?.('select', node)
 		emit?.('node-click', node)
 	}
 

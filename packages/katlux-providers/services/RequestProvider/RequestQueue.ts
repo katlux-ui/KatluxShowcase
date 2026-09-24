@@ -160,6 +160,11 @@ export class RequestQueue {
 	private static _onDeadLetter:    ((item: IDeadLetterItem, error: Error) => void) | null = null
 	private static _onFlushComplete: ((succeededTags: string[]) => void) | null = null
 	private static _onNetworkError:  ((item: IQueuedOperation) => void) | null = null
+	private static _headerProvider:  ((() => Record<string, string> | Promise<Record<string, string>>) | null) = null
+
+	static setHeaderProvider(provider: (() => Record<string, string> | Promise<Record<string, string>>) | null): void {
+		this._headerProvider = provider
+	}
 
 	// ── Initialization ────────────────────────────────────────────────────────
 
@@ -233,9 +238,10 @@ export class RequestQueue {
 
 		const sanitizedOptions = this.sanitizeOptions(operation.options)
 
-		// Evict oldest pending item if queue reaches capacity
+		// Evict oldest pending item to dead-letter queue if queue reaches capacity
 		if (this.queue.length >= this.MAX_QUEUE_SIZE) {
-			this.queue = this.queue.slice(1)
+			const evicted = this.queue[0]
+			await this.moveToDeadLetter(evicted, new Error('Queue capacity exceeded'))
 		}
 
 		const item: IQueuedOperation = {
@@ -433,7 +439,7 @@ export class RequestQueue {
 
 	// ── Internal helpers ──────────────────────────────────────────────────────
 
-	private static regenerateHeaders(existingHeaders?: any): any {
+	private static async regenerateHeaders(existingHeaders?: any): Promise<Record<string, string>> {
 		const headers: Record<string, string> = {}
 		if (existingHeaders) {
 			if (typeof existingHeaders.forEach === 'function') {
@@ -453,12 +459,23 @@ export class RequestQueue {
 			headers['cookie'] = document.cookie
 		}
 
+		if (this._headerProvider) {
+			try {
+				const dynamicHeaders = await this._headerProvider()
+				if (dynamicHeaders && typeof dynamicHeaders === 'object') {
+					Object.assign(headers, dynamicHeaders)
+				}
+			} catch (err) {
+				console.error('[RequestQueue] Header provider failed:', err)
+			}
+		}
+
 		return headers
 	}
 
 	private static async executeRequest(item: IQueuedOperation): Promise<void> {
 		const { url, options } = item
-		const headers = this.regenerateHeaders(options.headers)
+		const headers = await this.regenerateHeaders(options.headers)
 		const fetchOptions: any = {
 			method:  item.method,
 			body:    options.body,
@@ -511,6 +528,7 @@ export class RequestQueue {
 		this._onDeadLetter         = null
 		this._onFlushComplete      = null
 		this._onNetworkError       = null
+		this._headerProvider       = null
 		this.MAX_PAYLOAD_SIZE_BYTES = 5 * 1024 * 1024
 		this.MAX_QUEUE_SIZE        = 500
 		this.MAX_DEAD_LETTER_SIZE  = 200

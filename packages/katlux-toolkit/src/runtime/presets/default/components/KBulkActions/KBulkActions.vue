@@ -13,6 +13,7 @@
 				size="small" 
 				:type="action.type || 'default'" 
 				:iconOnly="action.iconOnly || !!action.icon"
+				:aria-label="action.label"
 				:disabled="props.selectedRows.length === 0"
 			)
 				template(#icon v-if="action.icon")

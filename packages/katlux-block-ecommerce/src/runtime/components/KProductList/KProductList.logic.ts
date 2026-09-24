@@ -97,13 +97,13 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 		if (val !== undefined && val !== dpCurrentPage.value) {
 			setCurrentPage(val)
 		}
-	})
+	}, { immediate: true })
 
 	watch(() => props.pageSize, (val) => {
 		if (val !== undefined && val !== dpPageSize.value) {
 			setPageSize(val)
 		}
-	})
+	}, { immediate: true })
 
 	// Watch internal provider state and emit events
 	watch(dpCurrentPage, (val) => {

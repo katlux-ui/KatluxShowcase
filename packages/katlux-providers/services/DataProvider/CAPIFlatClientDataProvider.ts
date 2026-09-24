@@ -18,8 +18,14 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
-		if (options?.cacheStrategy) this.cacheStrategy = options.cacheStrategy
-		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
+		if (options?.cacheStrategy) {
+			this.cacheStrategy = options.cacheStrategy
+			this.requestProvider.setCacheProvider(options.cacheStrategy)
+		}
+		if (options?.cacheLifetime !== undefined) {
+			this.cacheLifetime = options.cacheLifetime
+			this.requestProvider.setCacheLifetime(options.cacheLifetime)
+		}
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
 		if (options?.contextKey) this.contextKey = options.contextKey
 		if (options?.encryption) {

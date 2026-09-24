@@ -26,9 +26,12 @@
 				role="treeitem"
 				:aria-expanded="(row.__treeNode?.hasChildren || row.hasChildren) ? (row.__treeNode?.isExpanded ?? row.isExpanded) : undefined"
 				:aria-level="((row.__treeNode?.depth ?? row.depth ?? 0) + 1)"
-				tabindex="0"
+				:tabindex="isNodeFocused(row, idx) ? 0 : -1"
+				@focus="onNodeFocus(row, idx)"
 				@keydown.enter.prevent="onNodeClick(row)"
 				@keydown.space.prevent="(row.__treeNode?.hasChildren || row.hasChildren) ? toggleNode(row.__treeNode?.id ?? row.id) : onNodeClick(row)"
+				@keydown.down.prevent="focusNextNode(idx)"
+				@keydown.up.prevent="focusPrevNode(idx)"
 			)
 				.node-content
 					// Toggle
@@ -70,9 +73,12 @@
 			role="treeitem"
 			:aria-expanded="row.__treeNode?.hasChildren ? row.__treeNode?.isExpanded : undefined"
 			:aria-level="(row.__treeNode?.depth || 0) + 1"
-			tabindex="0"
+			:tabindex="isNodeFocused(row, idx) ? 0 : -1"
+			@focus="onNodeFocus(row, idx)"
 			@keydown.enter.prevent="onNodeClick(row)"
 			@keydown.space.prevent="row.__treeNode?.hasChildren && row.__treeNode?.id !== undefined ? toggleNode(row.__treeNode.id) : onNodeClick(row)"
+			@keydown.down.prevent="focusNextNode(idx)"
+			@keydown.up.prevent="focusPrevNode(idx)"
 		)
 			.node-content
 				// Toggle
@@ -106,7 +112,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, type Ref } from 'vue'
+import { ref, computed, watch, nextTick, isRef, type Ref } from 'vue'
 import type { TTreeRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
@@ -150,6 +156,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
 	(e: 'select', row: TTreeRow): void
+	(e: 'node-click', row: TTreeRow): void
 	(e: 'node-toggle', id: string | number): void
 }>()
 
@@ -161,10 +168,17 @@ function toggleNode(id: string | number) {
 function onNodeClick(row: TTreeRow) {
 	if (!props.disabled) {
 		emit('select', row)
+		emit('node-click', row)
 	}
 }
 
-const isLoading = computed(() => props.dataProvider?.loading?.value || props.dataProvider?.initialLoad?.value || false)
+const isLoading = computed(() => {
+	const l = props.dataProvider?.loading
+	const init = props.dataProvider?.initialLoad
+	const loadingVal = isRef(l) ? l.value : (l?.value ?? l ?? false)
+	const initVal = isRef(init) ? init.value : (init?.value ?? init ?? false)
+	return Boolean(loadingVal || initVal)
+})
 
 // Virtual scrolling data source
 const treeRows = computed<TTreeRow[]>(() => {
@@ -211,6 +225,50 @@ const displayRows = computed(() => {
 	}
 	return props.visibleRows || []
 })
+
+const focusedNodeId = ref<string | number | null>(null)
+
+const getNodeKey = (row: TTreeRow, idx: number): string | number => {
+	return row[props.idKey] ?? row.id ?? row.__treeNode?.id ?? idx
+}
+
+const isNodeFocused = (row: TTreeRow, idx: number): boolean => {
+	const key = getNodeKey(row, idx)
+	if (focusedNodeId.value === null) {
+		return idx === 0
+	}
+	return focusedNodeId.value === key
+}
+
+const onNodeFocus = (row: TTreeRow, idx: number) => {
+	focusedNodeId.value = getNodeKey(row, idx)
+}
+
+const focusNextNode = (currentIdx: number) => {
+	const rows = props.virtualScroll ? displayRows.value : (props.visibleRows || [])
+	if (currentIdx < rows.length - 1) {
+		const nextRow = rows[currentIdx + 1]
+		focusedNodeId.value = getNodeKey(nextRow, currentIdx + 1)
+		nextTick(() => {
+			const activeEl = document.querySelector<HTMLElement>(`.KTree .tree-node[tabindex="0"]`)
+			activeEl?.focus()
+		})
+	}
+	onKeyDownDown()
+}
+
+const focusPrevNode = (currentIdx: number) => {
+	const rows = props.virtualScroll ? displayRows.value : (props.visibleRows || [])
+	if (currentIdx > 0) {
+		const prevRow = rows[currentIdx - 1]
+		focusedNodeId.value = getNodeKey(prevRow, currentIdx - 1)
+		nextTick(() => {
+			const activeEl = document.querySelector<HTMLElement>(`.KTree .tree-node[tabindex="0"]`)
+			activeEl?.focus()
+		})
+	}
+	onKeyDownUp()
+}
 
 const onKeyDownDown = () => {
 	if (containerRef.value) {

@@ -162,13 +162,14 @@ const {
 // Determine if X axis represents dates, categories, or continuous numbers
 const xAxisType = computed<'datetime' | 'category' | 'linear'>(() => {
 	if (!items.value.length) return 'linear'
-	const firstVal = items.value[0]?.[props.xField]
-	if (typeof firstVal === 'number') return 'linear'
-	if (typeof firstVal === 'string') {
-		const cleaned = cleanNumber(firstVal, NaN)
+	const sample = items.value.find(r => r?.[props.xField] !== undefined && r?.[props.xField] !== null)?.[props.xField]
+	if (sample === undefined || sample === null) return 'linear'
+	if (typeof sample === 'number') return 'linear'
+	if (typeof sample === 'string') {
+		const cleaned = cleanNumber(sample, NaN)
 		if (Number.isFinite(cleaned)) return 'linear'
-		const parsed = Date.parse(firstVal)
-		if (!isNaN(parsed) && !/^\d+$/.test(firstVal.trim()) && /[-/T:]|[A-Za-z]/.test(firstVal)) return 'datetime'
+		const parsed = Date.parse(sample)
+		if (!isNaN(parsed) && !/^\d+$/.test(sample.trim()) && /[-/T:]|[A-Za-z]/.test(sample)) return 'datetime'
 		return 'category'
 	}
 	return 'linear'
@@ -461,7 +462,7 @@ const drawLine = (c: CanvasRenderingContext2D, data: Array<{ item: any; index: n
 // React to animation ticks without deep traversal
 watch(progress, draw)
 // React to viewport changes and resizeTicks
-watch([scale, panOffset, hoveredIndex, resizeTick, width, height], draw)
+watch([scale, panOffset, resizeTick, width, height], draw)
 // React to dataset changes
 watch(items, () => {
 	if (props.animated) animate()

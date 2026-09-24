@@ -5,6 +5,9 @@ Teleport(to="body" :disabled="!teleport")
 			v-for="pos in activePositions"
 			:key="pos"
 			:class="[`pos-${pos}`]"
+			role="region"
+			aria-label="Notifications"
+			aria-live="polite"
 			@mouseenter="handleMouseEnter"
 			@mouseleave="handleMouseLeave"
 		)

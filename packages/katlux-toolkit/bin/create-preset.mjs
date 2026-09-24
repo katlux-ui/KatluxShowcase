@@ -482,13 +482,14 @@ ${BOLD}Examples:${RESET}
 	let presetName = null
 	let basePreset = null
 
-	for (const arg of args) {
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i]
 		if (arg.startsWith('--base=')) {
 			basePreset = arg.slice('--base='.length)
 		} else if (arg === '-b' || arg === '--base') {
-			const idx = args.indexOf(arg)
-			if (idx !== -1 && args[idx + 1]) {
-				basePreset = args[idx + 1]
+			if (i + 1 < args.length) {
+				basePreset = args[i + 1]
+				i++ // advance index so value is not consumed as presetName
 			}
 		} else if (!arg.startsWith('-') && !presetName) {
 			presetName = arg
