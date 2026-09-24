@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/toolkit",
-	"version": "0.1.1-alpha.116",
+	"version": "0.1.1-alpha.119",
 	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -9,10 +9,13 @@
 	},
 	"main": "./dist/module.mjs",
 	"bin": {
+		"katlux": "./bin/cli.mjs",
+		"katlux-toolkit": "./bin/cli.mjs",
+		"create-preset": "./bin/create-preset.mjs",
 		"katlux-add-ref": "./bin/add-ai-reference.mjs"
 	},
 	"scripts": {
-		"build": "nuxt-module-build build && unbuild && mkdir -p dist/runtime && cp -r src/runtime/presets dist/runtime/",
+		"build": "nuxt-module-build build && unbuild && node -e \"const fs=require('fs'); fs.mkdirSync('dist/runtime', {recursive:true}); fs.cpSync('src/runtime/presets', 'dist/runtime/presets', {recursive:true}); const clean=(d)=>{if(!fs.existsSync(d))return;for(const f of fs.readdirSync(d,{withFileTypes:true})){const p=d+'/'+f.name;if(f.isDirectory())clean(p);else if(f.name.includes('.spec.'))fs.unlinkSync(p);}};clean('dist');\"",
 		"dev": "nuxt-module-build build --stub",
 		"prepare": "nuxi prepare",
 		"prepublishOnly": "npm run build"
@@ -38,7 +41,7 @@
 		"./dist/runtime/presets/*": "./dist/runtime/presets/*"
 	},
 	"dependencies": {
-		"@katlux/providers": "^0.1.1-alpha.100",
+		"@katlux/providers": "^0.1.1-alpha.105",
 		"@nuxt/kit": "^3.12.0",
 		"@nuxtjs/i18n": "^10.4.0",
 		"pug": "^3.0.0",

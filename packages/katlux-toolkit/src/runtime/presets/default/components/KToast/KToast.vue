@@ -4,11 +4,17 @@ Teleport(to="body" :disabled="!teleport")
 		.KToast(
 			v-if="modelValue"
 			:class="[`type-${type}`, { 'is-fixed': teleport }]"
+			:role="type === 'error' || type === 'danger' ? 'alert' : 'status'"
+			:aria-live="type === 'error' || type === 'danger' ? 'assertive' : 'polite'"
+			@mouseenter="$emit('mouseenter', $event)"
+			@mouseleave="$emit('mouseleave', $event)"
 		)
 			.KToast--content
-				slot {{ text }}
+				.KToast--title(v-if="title") {{ title }}
+				.KToast--text
+					slot {{ text }}
 			.KToast--actions
-				button.close-btn(@click="$emit('close')")
+				button.close-btn(@click="$emit('close')" aria-label="Close notification")
 					KIcon(iconname="close" :width="16" :height="16")
 </template>
 
@@ -18,12 +24,14 @@ import type { KToastType } from '#toolkit/components/KToast/KToast.logic'
 defineProps<{
 	modelValue: boolean
 	text?: string
+	title?: string
 	timeout?: number
 	teleport?: boolean
 	type?: KToastType
+	pauseOnHover?: boolean
 }>()
 
-defineEmits(['update:modelValue', 'close'])
+defineEmits(['update:modelValue', 'close', 'mouseenter', 'mouseleave'])
 </script>
 
 <style lang="scss" scoped>
@@ -74,11 +82,21 @@ defineEmits(['update:modelValue', 'close'])
 
 	&--content {
 		flex: 1;
-		font-size: var(--font-size-md);
 		color: var(--current-toast-text);
 		margin-right: var(--gap-md);
 		line-height: 1.4;
 	}
+
+	&--title {
+		font-weight: 600;
+		font-size: var(--font-size-md, 0.95rem);
+		margin-bottom: 2px;
+	}
+
+	&--text {
+		font-size: var(--font-size-sm, 0.875rem);
+	}
+
 
 	&--actions {
 		display: flex;

@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/preset-modern",
-	"version": "0.1.1-alpha.95",
+	"version": "0.1.1-alpha.96",
 	"description": "Modern default design preset and styling variables for Katlux components",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -20,7 +20,7 @@
 		"./dist/runtime/assets/*": "./dist/runtime/assets/*"
 	},
 	"dependencies": {
-		"@katlux/toolkit": "*",
+		"@katlux/toolkit": "^0.1.1-alpha.119",
 		"@nuxt/kit": "^3.12.0"
 	},
 	"files": [

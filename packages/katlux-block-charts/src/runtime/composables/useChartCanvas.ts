@@ -44,6 +44,25 @@ export function useChartCanvas(): IChartCanvasContext {
 		}
 	}
 
+	let dprMediaQuery: MediaQueryList | null = null
+
+	const handleDprChange = () => {
+		if (canvas.value) {
+			const rect = canvas.value.getBoundingClientRect()
+			const w = rect.width || canvas.value.clientWidth || width.value
+			const h = rect.height || canvas.value.clientHeight || height.value
+			applySize(canvas.value, w, h)
+		}
+		updateDprWatcher()
+	}
+
+	const updateDprWatcher = () => {
+		if (typeof window === 'undefined' || !window.matchMedia) return
+		dprMediaQuery?.removeEventListener?.('change', handleDprChange)
+		dprMediaQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio ?? 1}dppx)`)
+		dprMediaQuery.addEventListener?.('change', handleDprChange)
+	}
+
 	const setupCanvas = (el: HTMLCanvasElement) => {
 		canvas.value = el
 		ctx.value = el.getContext('2d')
@@ -52,6 +71,8 @@ export function useChartCanvas(): IChartCanvasContext {
 		const initialW = rect.width || el.clientWidth || 400
 		const initialH = rect.height || el.clientHeight || 400
 		applySize(el, initialW, initialH)
+
+		updateDprWatcher()
 
 		if (typeof ResizeObserver !== 'undefined') {
 			resizeObserver?.disconnect()
@@ -79,6 +100,7 @@ export function useChartCanvas(): IChartCanvasContext {
 
 	onUnmounted(() => {
 		resizeObserver?.disconnect()
+		dprMediaQuery?.removeEventListener?.('change', handleDprChange)
 	})
 
 	return { canvas, ctx, width, height, dpr, resizeTick, clear, setupCanvas }

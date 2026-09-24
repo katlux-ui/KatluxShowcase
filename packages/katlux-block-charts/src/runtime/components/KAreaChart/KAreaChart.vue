@@ -162,13 +162,14 @@ const yFieldRef = computed(() => props.yField)
 
 const xAxisType = computed<'datetime' | 'category' | 'linear'>(() => {
 	if (!items.value.length) return 'linear'
-	const firstVal = items.value[0]?.[props.xField]
-	if (typeof firstVal === 'number') return 'linear'
-	if (typeof firstVal === 'string') {
-		const cleaned = cleanNumber(firstVal, NaN)
+	const sample = items.value.find(r => r?.[props.xField] !== undefined && r?.[props.xField] !== null)?.[props.xField]
+	if (sample === undefined || sample === null) return 'linear'
+	if (typeof sample === 'number') return 'linear'
+	if (typeof sample === 'string') {
+		const cleaned = cleanNumber(sample, NaN)
 		if (Number.isFinite(cleaned)) return 'linear'
-		const parsed = Date.parse(firstVal)
-		if (!isNaN(parsed) && !/^\d+$/.test(firstVal.trim()) && /[-/T:]|[A-Za-z]/.test(firstVal)) return 'datetime'
+		const parsed = Date.parse(sample)
+		if (!isNaN(parsed) && !/^\d+$/.test(sample.trim()) && /[-/T:]|[A-Za-z]/.test(sample)) return 'datetime'
 		return 'category'
 	}
 	return 'linear'

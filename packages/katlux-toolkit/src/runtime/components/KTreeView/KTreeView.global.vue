@@ -73,7 +73,11 @@ const templateProps = computed(() => ({
 	cellSlots: mergedCellSlots.value,
 	columnHeaders: columnHeaders.value,
 	columnWidths: columnWidths.value,
-	headerSlots: (props as any).headerSlots || undefined
+	headerSlots: (props as any).headerSlots || undefined,
+	virtualScroll: props.virtualScroll,
+	itemHeight: props.itemHeight,
+	viewportHeight: props.viewportHeight,
+	buffer: props.buffer
 }))
 
 const onUpdateSelectedRows = (val: any[]) => {

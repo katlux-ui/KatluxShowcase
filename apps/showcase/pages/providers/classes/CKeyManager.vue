@@ -1,0 +1,175 @@
+<template lang="pug">
+h1 CKeyManager Class
+p.api-description Static cryptographic key lifecycle management utility for Katlux applications. Provides key generation, JWK import/export, key wrapping (AES-KW and RSA-OAEP), and Key Derivation Functions (PBKDF2 and HKDF) using native browser and Node.js Web Crypto APIs.
+
+p
+	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/classes/CECDHEncryptionProvider") 🔐 CECDHEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/classes/CRSAEncryptionProvider") 🔐 CRSAEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/interfaces/IKeyPair") 🔑 IKeyPair
+	|  · 
+	NuxtLink(to="/providers/interfaces/IKDFOptions") ⚙️ IKDFOptions
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Key Lifecycle &amp; Derivation
+					p
+						| Generate, export, wrap, and derive keys without requiring external libraries or WASM dependencies:
+					pre.code-preview.
+						import { CKeyManager } from '@katlux/providers'
+
+						// 1. Generate and export AES key
+						const aesKey = await CKeyManager.generateAESKey(256, 'AES-GCM')
+						const base64Key = await CKeyManager.exportAESKey(aesKey)
+
+						// 2. Derive key from human passphrase using PBKDF2 (310,000 rounds)
+						const { key, salt } = await CKeyManager.deriveKey('user-passphrase', {
+						    kdf: 'pbkdf2',
+						    iterations: 310_000,
+						    hash: 'SHA-256'
+						})
+
+						// 3. Wrap an Account Symmetric Key with AES-KW
+						const kek = await CKeyManager.generateAESKey(256, 'AES-KW')
+						const wrapped = await CKeyManager.wrapKey(aesKey, kek)
+						const unwrapped = await CKeyManager.unwrapKey(wrapped, kek)
+			template(#code)
+				CodeBlock(lang="typescript")
+					pre.
+						import { CKeyManager } from '@katlux/providers'
+
+						// ── 1. Asymmetric Key Pair Generation ────────────────────
+						const rsaPair = await CKeyManager.generateRSAKeyPair(4096)
+						const ecdhPair = await CKeyManager.generateECDHKeyPair('P-256')
+
+						// ── 2. JWK Export & Import ───────────────────────────────
+						const pubJwk = await CKeyManager.exportPublicKey(ecdhPair.publicKey)
+						const privJwk = await CKeyManager.exportPrivateKey(ecdhPair.privateKey)
+
+						const importedPub = await CKeyManager.importPublicKey(pubJwk)
+						const importedPriv = await CKeyManager.importPrivateKey(privJwk)
+
+						// ── 3. High-Throughput HKDF Key Expansion ────────────────
+						const { key: hkdfKey, salt: hkdfSalt } = await CKeyManager.deriveKey(
+						    'machine-generated-secret-key',
+						    {
+						        kdf: 'hkdf',
+						        hash: 'SHA-256',
+						        info: 'katlux-subsystem-audit-key'
+						    }
+						)
+
+						// ── 4. Binary Helpers ────────────────────────────────────
+						const randomBytes = CKeyManager.randomBytes(32)
+						const b64 = CKeyManager.toBase64(randomBytes)
+						const restoredBytes = CKeyManager.fromBase64(b64)
+
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Symmetric Key Methods
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td generateAESKey
+							td
+								code generateAESKey(length?: 128 | 256, algorithm?: 'AES-GCM' | 'AES-CBC' | 'AES-KW'): Promise&lt;CryptoKey&gt;
+							td Generates an AES CryptoKey for encryption or key wrapping.
+						tr
+							td exportAESKey
+							td
+								code exportAESKey(key: CryptoKey): Promise&lt;string&gt;
+							td Exports an AES key as a raw base64 string.
+						tr
+							td importAESKey
+							td
+								code importAESKey(base64: string, algorithm?: 'AES-GCM' | 'AES-CBC' | 'AES-KW'): Promise&lt;CryptoKey&gt;
+							td Imports an AES CryptoKey from a raw base64 string.
+
+			KPanel
+				template(#header) Asymmetric Key Methods
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td generateRSAKeyPair
+							td
+								code generateRSAKeyPair(bits?: 2048 | 4096, hash?: 'SHA-256' | 'SHA-512'): Promise&lt;IKeyPair&gt;
+							td Generates an RSA-OAEP public/private key pair.
+						tr
+							td generateECDHKeyPair
+							td
+								code generateECDHKeyPair(curve?: 'P-256' | 'P-384' | 'P-521'): Promise&lt;IKeyPair&gt;
+							td Generates an ECDH public/private key pair.
+						tr
+							td exportPublicKey / exportPrivateKey
+							td
+								code exportPublicKey(key: CryptoKey): Promise&lt;JsonWebKey&gt;
+							td Exports public or private keys as standard JSON Web Keys (JWK).
+						tr
+							td importPublicKey / importPrivateKey
+							td
+								code importPublicKey(jwk: JsonWebKey): Promise&lt;CryptoKey&gt;
+							td Imports keys from JWK format with proper Web Crypto usages.
+
+			KPanel
+				template(#header) Key Wrapping &amp; Derivation
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td wrapKey
+							td
+								code wrapKey(keyToWrap: CryptoKey, wrappingKey: CryptoKey): Promise&lt;string&gt;
+							td Wraps a target key with AES-KW or RSA-OAEP and returns base64 string.
+						tr
+							td unwrapKey
+							td
+								code unwrapKey(wrappedBase64: string, unwrappingKey: CryptoKey): Promise&lt;CryptoKey&gt;
+							td Unwraps a base64 string back into an active CryptoKey.
+						tr
+							td deriveKey
+							td
+								code deriveKey(passphrase: string, options: IKDFOptions): Promise&lt;{ key: CryptoKey; salt: string }&gt;
+							td Derives an AES-GCM key from a passphrase using PBKDF2 or HKDF.
+						tr
+							td deriveKeyFromSecret
+							td
+								code deriveKeyFromSecret(secretKey: CryptoKey, options?: Omit&lt;IKDFOptions, 'kdf'&gt;): Promise&lt;CryptoKey&gt;
+							td Derives an AES-GCM key from high-entropy secrets (e.g. ECDH shared secret) using HKDF.
+</template>
+
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
+<style lang="sass">
+.code-preview
+	background: var(--bg-surface-secondary, rgba(0, 0, 0, 0.05))
+	border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1))
+	border-radius: var(--border-radius-m, 6px)
+	padding: 12px
+	font-family: monospace
+	font-size: 0.8rem
+	overflow-x: auto
+	margin: 0
+</style>

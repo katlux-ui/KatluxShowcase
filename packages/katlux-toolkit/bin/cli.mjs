@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+/**
+ * @katlux/toolkit CLI Dispatcher
+ *
+ * Supported commands:
+ *   npx @katlux/toolkit create-preset <preset-name> [--base=<base>]
+ *   npx @katlux/toolkit katlux-add-ref
+ */
+
+import { spawn } from 'child_process'
+import { resolve, dirname } from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
+const RESET = '\x1b[0m'
+const CYAN = '\x1b[36m'
+const BOLD = '\x1b[1m'
+const RED = '\x1b[31m'
+
+const args = process.argv.slice(2)
+const command = args[0]
+
+function printHelp() {
+	console.log(`
+${BOLD}Katlux Toolkit CLI${RESET}
+
+${BOLD}Usage:${RESET}
+  npx @katlux/toolkit <command> [options]
+
+${BOLD}Commands:${RESET}
+  ${CYAN}create-preset <name> [--base=<base>]${RESET}
+      Scaffold a new custom preset (e.g. "cyber-brand --base=modern").
+      Any preset can be token-only. Base presets leverage cascading inheritance without copying files.
+
+  ${CYAN}katlux-add-ref${RESET}
+      Download or update the Katlux AI Reference Guide at .agents/skills/KATLUX_AI_REFERENCE.md.
+
+${BOLD}Examples:${RESET}
+  npx @katlux/toolkit create-preset cyber-brand --base=modern
+  npx @katlux/toolkit create-preset my-theme
+  npx @katlux/toolkit katlux-add-ref
+`)
+}
+
+if (!command || command === '--help' || command === '-h' || command === 'help') {
+	printHelp()
+	process.exit(0)
+}
+
+let scriptPath = null
+let forwardedArgs = []
+
+if (command === 'create-preset') {
+	scriptPath = resolve(__dirname, 'create-preset.mjs')
+	forwardedArgs = args.slice(1)
+} else if (command === 'katlux-add-ref' || command === 'add-ref') {
+	scriptPath = resolve(__dirname, 'add-ai-reference.mjs')
+	forwardedArgs = args.slice(1)
+} else {
+	console.log(`${RED}${BOLD}[katlux] ✖${RESET} Unknown command: "${command}"`)
+	printHelp()
+	process.exit(1)
+}
+
+const child = spawn(process.execPath, [scriptPath, ...forwardedArgs], {
+	stdio: 'inherit',
+})
+
+child.on('exit', (code) => {
+	process.exit(code ?? 0)
+})

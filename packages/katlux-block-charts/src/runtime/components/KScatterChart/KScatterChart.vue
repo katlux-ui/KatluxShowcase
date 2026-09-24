@@ -153,7 +153,8 @@ const yFieldRef = computed(() => props.yField)
 // Detect x-axis mode
 const xAxisType = computed<'numeric' | 'datetime' | 'category'>(() => {
 	if (!items.value.length) return 'numeric'
-	const sample = items.value[0][props.xField]
+	const sample = items.value.find(r => r?.[props.xField] !== undefined && r?.[props.xField] !== null)?.[props.xField]
+	if (sample === undefined || sample === null) return 'numeric'
 	if (typeof sample === 'number') return 'numeric'
 	if (typeof sample === 'string') {
 		const cleaned = cleanNumber(sample, NaN)
@@ -208,14 +209,37 @@ const axes = useChartAxes({
 
 const maxSize = computed(() => safeMax(items.value.map(r => cleanNumber(r[props.sizeField] ?? 1, 1)), 1))
 
-// Group items by series
+interface IScatterPoint {
+	item: any
+	index: number
+	xVal: number
+	yVal: number
+	sizeRaw: number
+	r: number
+}
+
+// Group items by series with pre-calculated coordinates to eliminate Date.parse() in animation loops
 const seriesMap = computed(() => {
-	const map = new Map<string, any[]>()
-	for (const item of items.value) {
+	const map = new Map<string, IScatterPoint[]>()
+	const maxS = maxSize.value || 1
+	items.value.forEach((item, idx) => {
 		const key = String(item[props.seriesField] ?? 'default')
-		if (!map.has(key)) map.set(key, [])
-		map.get(key)!.push(item)
-	}
+		let list = map.get(key)
+		if (!list) {
+			list = []
+			map.set(key, list)
+		}
+		const sizeRaw = cleanNumber(item[props.sizeField] ?? 1, 1)
+		const r = 4 + (sizeRaw / maxS) * 16
+		list.push({
+			item,
+			index: idx,
+			xVal: resolveX(item, idx),
+			yVal: parseValue(item[props.yField]),
+			sizeRaw,
+			r
+		})
+	})
 	return map
 })
 
@@ -328,18 +352,17 @@ const draw = () => {
 	c.rect(axes.plotLeft, axes.plotTop, axes.plotWidth.value, axes.plotHeight.value)
 	c.clip()
 
-	// Draw points
+	// Draw points using pre-calculated coordinates
 	let seriesIdx = 0
-	for (const [, seriesItems] of seriesMap.value) {
+	for (const [, points] of seriesMap.value) {
 		const color = props.colors[seriesIdx % props.colors.length]
 		
-		seriesItems.forEach((item, idx) => {
-			const x = axes.toX(resolveX(item, idx))
-			const y = axes.toY(parseValue(item[props.yField]))
-			const sizeRaw = cleanNumber(item[props.sizeField] ?? 1, 1)
-			const r = 4 + (sizeRaw / (maxSize.value || 1)) * 16
+		points.forEach((pt) => {
+			const x = axes.toX(pt.xVal)
+			const y = axes.toY(pt.yVal)
+			const r = pt.r
 			
-			const isHovered = items.value[hoveredIndex.value] === item
+			const isHovered = items.value[hoveredIndex.value] === pt.item
 			const alpha = p
 
 			c.save()

@@ -1,0 +1,229 @@
+<template lang="pug">
+h1 CWebCryptoEncryptionProvider Class
+p.api-description The built-in, production-ready encryption provider for Katlux applications. Extends #[NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider] and uses the native #[strong Web Crypto API] (#[code crypto.subtle]) to deliver hardware-accelerated AES-256-GCM encryption with zero external npm dependencies.
+
+p
+	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider (Base Class)
+	|  · 
+	NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider Interface
+	|  · 
+	NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions
+	|  · 
+	NuxtLink(to="/providers/request/encryption") 📖 Encryption &amp; SSR Security Guide
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Standalone Cipher Operations
+					p
+						| Instantiate #[NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider] directly for ad-hoc encryption and decryption, or inject it via 
+						NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+						|  into 
+						NuxtLink(to="/providers/request/request-provider") RequestProvider
+						|  or 
+						NuxtLink(to="/providers/classes/ADataProvider") DataProviders
+						| . Inherits key handling from 
+						NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+						|  and fulfills the 
+						NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider
+						|  contract:
+					pre.code-preview.
+						import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+
+						const cipher = new CWebCryptoEncryptionProvider('my-secret-passphrase')
+
+						// Encrypt arbitrary object, string, or array
+						const envelope = await cipher.encrypt({
+						    account: 'ACC-89123',
+						    balance: 45000
+						})
+
+						console.log(envelope)
+						// {
+						//   __encrypted: true,
+						//   ciphertext: "5x8Y...",
+						//   iv: "9zLp...",
+						//   alg: "AES-GCM"
+						// }
+
+						// Decrypt back to original object
+						const decrypted = await cipher.decrypt(envelope)
+						console.log(decrypted.account) // "ACC-89123"
+			template(#code)
+				CodeBlock(lang="typescript")
+					pre.
+						import { CWebCryptoEncryptionProvider, RequestProvider } from '@katlux/providers'
+						import type { IProviderEncryptionOptions, IRequestOptions } from '@katlux/providers'
+
+						// 1. Static helper to test whether a payload is encrypted
+						const isEnc = CWebCryptoEncryptionProvider.isEncrypted(responseBody)
+
+						// 2. Dynamic key resolution with async callback
+						const dynamicCipher = new CWebCryptoEncryptionProvider(async () => {
+						    const token = await fetchSessionToken()
+						    return token.encryptionKey
+						})
+
+						// 3. Field-level encryption on records
+						const record = { id: 101, name: 'Alice', ssn: '123-45-6789' }
+						const securedRecord = await dynamicCipher.encrypt(record, {
+						    fields: ['ssn'] // only 'ssn' is encrypted; 'id' and 'name' remain plaintext
+						})
+
+						// 4. Using with RequestProvider
+						const rp = new RequestProvider()
+						rp.setEncryption({
+						    enabled: true,
+						    customProvider: dynamicCipher
+						})
+
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Constructor
+				table.api-table
+					thead
+						tr
+							th Parameter
+							th Type
+							th Description
+					tbody
+						tr
+							td key
+							td
+								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") TKeyProvider
+								span  (optional)
+							td Secret passphrase string, pre-generated native #[code CryptoKey], or async function returning a key.
+						tr
+							td options
+							td
+								code ICWebCryptoOptions
+								span  (optional)
+							td Key Derivation Function options: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations], #[code kdfHash], #[code kdfSalt].
+
+			KPanel
+				template(#header) Instance Methods
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td encrypt
+							td
+								code
+									| encrypt(data: any, options?: 
+									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
+									| ): Promise&lt;
+									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
+									|  | any&gt;
+							td
+								| Encrypts the provided data using AES-256-GCM. Generates a fresh 96-bit random IV for every call. If PBKDF2/HKDF is enabled, embeds the generated salt and KDF type into the envelope.
+						tr
+							td decrypt
+							td
+								code
+									| decrypt(payload: 
+									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
+									|  | any, options?: 
+									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
+									| ): Promise&lt;any&gt;
+							td
+								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope. Reads embedded #[code salt] and #[code kdf] fields to re-derive the key automatically.
+						tr
+							td warmupKey
+							td
+								code warmupKey(options?: IEncryptionContext): Promise&lt;void&gt;
+							td Pre-derives and caches the underlying native #[code CryptoKey] instance to eliminate derivation latency on high-throughput calls.
+						tr
+							td setDefaultKey
+							td
+								code
+									| setDefaultKey(key: 
+									NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") TKeyProvider
+									| ): void
+							td Updates the default key or key provider function on this provider instance (inherited from #[NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider]).
+						tr
+							td getDefaultKey
+							td
+								code
+									| getDefaultKey(): 
+									NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") TKeyProvider
+									|  | undefined
+							td Returns the currently set default key or key provider callback.
+
+
+			KPanel
+				template(#header) Static Methods
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td isEncrypted
+							td: code static isEncrypted(payload: any): boolean
+							td Utility function that inspects a payload and returns #[code true] if it conforms to the #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope format (#[code __encrypted === true]).
+
+			KPanel
+				template(#header) Related Classes &amp; Interfaces
+				table.api-table
+					thead
+						tr
+							th Symbol
+							th Category
+							th Description
+					tbody
+						tr
+							td
+								NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+							td Abstract Class
+							td Foundational base class that CWebCryptoEncryptionProvider extends
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider
+							td Interface
+							td Cipher adapter interface fulfilled by CWebCryptoEncryptionProvider
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+							td Interface
+							td Configuration schema accepted by RequestProvider and DataProvider instances
+						tr
+							td
+								NuxtLink(to="/providers/request/request-provider") RequestProvider
+							td Class
+							td Underlying HTTP engine supporting transparent client-side encryption
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions
+							td Interface
+							td Per-request options configuration (including encryption overrides)
+						tr
+							td
+								NuxtLink(to="/providers/request/encryption") Payload Encryption Guide
+							td Guide
+							td Architecture overview and live interactive demo
+</template>
+
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
+<style lang="sass">
+.code-preview
+	background: var(--bg-surface-secondary, rgba(0, 0, 0, 0.05))
+	border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1))
+	border-radius: var(--border-radius-m, 6px)
+	padding: 12px
+	font-family: monospace
+	font-size: 0.8rem
+	overflow-x: auto
+	margin: 0
+</style>

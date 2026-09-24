@@ -27,6 +27,7 @@ const templateProps = computed(() => ({
 	isInModal: isInModal.value,
 	align: props.align,
 	direction: props.direction,
+	updatePosition
 }))
 </script>
 

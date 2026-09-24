@@ -1,14 +1,16 @@
 <template lang="pug">
 .KCombobox-wrapper
-	label.k-input-label(v-if="label") {{ label }}
+	label.k-input-label(v-if="label" :for="comboboxId") {{ label }}
 	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
 		KGrid(
+			:id="comboboxId"
 			@click.stop="toggleDropdown"
 			@keydown="onKeyDown"
 			role="combobox"
 			:aria-expanded="isOptionsOpen"
 			aria-haspopup="listbox"
-			:aria-activedescendant="highlightedIndex !== undefined && highlightedIndex >= 0 ? `k-combobox-opt-${highlightedIndex}` : undefined"
+			:aria-controls="listboxId"
+			:aria-activedescendant="highlightedIndex !== undefined && highlightedIndex >= 0 ? `${listboxId}-opt-${highlightedIndex}` : undefined"
 			:aria-disabled="disabled"
 			:tabindex="disabled ? -1 : 0"
 			align="center"
@@ -22,11 +24,12 @@
 				) {{ item[labelField] }}
 				.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
 			KIcon(iconname="chevron" width="20" height="20").chevron
-		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo").KCombobox__options
+		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo" :maxHeight="maxHeight").KCombobox__options
 			template(v-if="slots.default")
 				slot(name="default")
 			KComboboxList(
 				v-else
+				:listboxId="listboxId"
 				:searchbox="searchbox"
 				:searchPlaceholder="searchPlaceholder"
 				v-model:searchtext="searchtextModel"
@@ -50,9 +53,11 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useSlots, watch } from 'vue'
+import { computed, ref, useSlots, watch, useId } from 'vue'
 const activatorRef = ref<HTMLElement | null>(null)
 const slots = useSlots()
+const comboboxId = useId()
+const listboxId = `${comboboxId}-listbox`
 import KComboboxList from './KComboboxList.vue'
 import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
@@ -86,6 +91,7 @@ const props = withDefaults(defineProps<{
 	setHighlightedIndex?: (idx: number) => void
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
+	maxHeight?: number
 }>(), {
 	virtualScroll: true,
 	itemHeight: 40,

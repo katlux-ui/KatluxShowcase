@@ -1,64 +1,70 @@
-<template>
-<div class="k-product-list" :class="{ 'is-grid': isGrid, 'is-list': !isGrid }" :style="containerVars">
-	<!-- Loading state -->
-	<div v-if="loading" class="loading-container">
-		<slot name="loading" :loading="loading">
-			<div class="list-container">
-				<div v-for="i in skeletonCount" :key="i" class="k-product-skeleton-card">
-					<div class="skeleton-image"></div>
-					<div class="skeleton-details">
-						<div class="skeleton-line skeleton-title"></div>
-						<div class="skeleton-line skeleton-price"></div>
-					</div>
-				</div>
-			</div>
-		</slot>
-	</div>
+<template lang="pug">
+.k-product-list(:class="{ 'is-grid': isGrid, 'is-list': !isGrid, 'is-virtual-scroll': props.virtualScroll }" :style="containerVars")
+	//- Loading state
+	.loading-container(v-if="loading")
+		slot(name="loading" :loading="loading")
+			.list-container
+				.k-product-skeleton-card(v-for="i in skeletonCount" :key="i")
+					.skeleton-image
+					.skeleton-details
+						.skeleton-line.skeleton-title
+						.skeleton-line.skeleton-price
 
-	<!-- Empty state -->
-	<div v-else-if="pageRows.length === 0" class="empty-container">
-		<slot name="empty">
-			<div class="k-product-empty-state">
-				<p class="empty-message">{{ props.emptyText || t('No products found') }}</p>
-			</div>
-		</slot>
-	</div>
+	//- Empty state
+	.empty-container(v-else-if="isEmpty")
+		slot(name="empty")
+			.k-product-empty-state
+				p.empty-message {{ props.emptyText || t('No products found') }}
 
-	<!-- If there's a custom template provided via default slot -->
-	<template v-else-if="$slots.default">
-		<div class="list-container">
-			<slot v-for="(item, index) in pageRows" :item="item" :index="index"></slot>
-		</div>
-	</template>
+	//- Virtual scrolling mode
+	.k-product-virtual-container(
+		v-else-if="props.virtualScroll"
+		ref="containerRef"
+		tabindex="0"
+		role="feed"
+		aria-busy="false"
+		:style="containerCssVars"
+		@scroll.passive="onScroll"
+		@keydown.down.prevent="onKeyDownDown"
+		@keydown.up.prevent="onKeyDownUp"
+	)
+		.k-virtual-spacer.is-top(aria-hidden="true")
+		.list-container
+			template(v-if="$slots.default")
+				slot(v-for="(item, index) in displayProducts" :item="item" :index="startIndex + index")
+			template(v-else)
+				KProductListItem(
+					v-for="(item, index) in displayProducts"
+					:key="item.id || (startIndex + index)"
+					:item="item"
+					:row-actions="rowActions"
+					:locale="props.locale"
+				)
+					template(v-for="(_, slot) in $slots" #[slot]="scope")
+						slot(:name="slot" v-bind="scope")
+		.k-virtual-spacer.is-bottom(aria-hidden="true")
 
-	<!-- Otherwise, use the default KProductListItem -->
-	<template v-else>
-		<div class="list-container">
-			<KProductListItem
-				v-for="(item, index) in pageRows" 
+	//- Traditional paginated mode
+	template(v-else)
+		.list-container(v-if="$slots.default")
+			slot(v-for="(item, index) in pageRows" :item="item" :index="index")
+		.list-container(v-else)
+			KProductListItem(
+				v-for="(item, index) in pageRows"
 				:key="item.id || index"
 				:item="item"
 				:row-actions="rowActions"
 				:locale="props.locale"
-			>
-				<template v-for="(_, slot) in $slots" #[slot]="scope">
-					<slot :name="slot" v-bind="scope"></slot>
-				</template>
-			</KProductListItem>
-		</div>
-	</template>
+			)
+				template(v-for="(_, slot) in $slots" #[slot]="scope")
+					slot(:name="slot" v-bind="scope")
 
-	<div class="footer" v-if="!loading && pageRows.length > 0">
-		<KPagination
-			class="pagination"
+	.footer(v-if="!loading && !isEmpty && !props.virtualScroll")
+		KPagination.pagination(
 			:dataProvider="props.dataProvider"
-			:currentPage="props.currentPage"
-			:pageSize="props.pageSize"
 			@update:currentPage="emit('update:currentPage', $event)"
 			@update:pageSize="emit('update:pageSize', $event)"
-		/>
-	</div>
-</div>
+		)
 </template>
 
 <script lang="ts" setup>
@@ -66,6 +72,7 @@ import { computed } from 'vue'
 import type { KProductItemData, KProductRowAction } from '@katlux/providers'
 import { ADataProvider } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
+import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
 import { useKProductListLogic } from './KProductList.logic'
 
 const { t } = useKatluxI18n()
@@ -86,6 +93,10 @@ const props = withDefaults(defineProps<{
 	emptyText?: string
 	currentPage?: number
 	pageSize?: number
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }>(), {
 	layout: 'grid',
 	rowActions: () => [],
@@ -94,7 +105,11 @@ const props = withDefaults(defineProps<{
 	locale: undefined,
 	emptyText: undefined,
 	currentPage: undefined,
-	pageSize: undefined
+	pageSize: undefined,
+	virtualScroll: false,
+	itemHeight: undefined,
+	viewportHeight: 600,
+	buffer: 2
 })
 
 const { isGrid, pageRows, loading } = useKProductListLogic(props as any, emit)
@@ -105,6 +120,77 @@ const containerVars = computed(() => ({
 	'--k-product-grid-cols': String(props.gridColumns),
 	'--k-product-gap': props.gap
 }))
+
+// Virtual scroll data source
+const productItems = computed<KProductItemData[]>(() => {
+	const currentRows = pageRows.value
+	const dp = props.dataProvider as any
+	if (props.virtualScroll) {
+		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
+		if (Array.isArray(dp?.allData)) return dp.allData
+		if (Array.isArray(dp?.data)) return dp.data
+	}
+	return currentRows
+})
+
+const columnsCount = computed(() => (isGrid.value ? Number(props.gridColumns) || 4 : 1))
+const effectiveItemHeight = computed(() => {
+	if (typeof props.itemHeight === 'number' && props.itemHeight > 0) return props.itemHeight
+	return isGrid.value ? 350 : 140
+})
+
+const {
+	visibleItems,
+	startIndex,
+	endIndex,
+	topSpacerHeight,
+	bottomSpacerHeight,
+	containerRef,
+	onScroll,
+	scrollToIndex,
+	containerCssVars
+} = useVirtualScroll({
+	items: productItems,
+	itemHeight: effectiveItemHeight,
+	containerHeight: props.viewportHeight || 600,
+	columns: columnsCount,
+	buffer: props.buffer ?? 2,
+	virtualScroll: computed(() => !!props.virtualScroll),
+	onThresholdReach: () => {
+		const dp = props.dataProvider as any
+		if (typeof dp?.loadMore === 'function') {
+			dp.loadMore()
+		} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
+			dp.nextPage()
+		}
+	}
+})
+
+const displayProducts = computed(() => {
+	if (props.virtualScroll) {
+		return visibleItems.value
+	}
+	return pageRows.value
+})
+
+const isEmpty = computed(() => {
+	if (props.virtualScroll) {
+		return productItems.value.length === 0
+	}
+	return pageRows.value.length === 0
+})
+
+const onKeyDownDown = () => {
+	if (containerRef.value) {
+		containerRef.value.scrollTop += effectiveItemHeight.value
+	}
+}
+
+const onKeyDownUp = () => {
+	if (containerRef.value) {
+		containerRef.value.scrollTop = Math.max(0, containerRef.value.scrollTop - effectiveItemHeight.value)
+	}
+}
 </script>
 
 <style lang="scss" scoped>
@@ -125,6 +211,31 @@ const containerVars = computed(() => ({
 		display: flex;
 		flex-direction: column;
 		gap: var(--k-product-gap, 1rem);
+	}
+
+	.k-product-virtual-container {
+		overflow-y: auto;
+		max-height: var(--virtual-container-height, 600px);
+		position: relative;
+		width: 100%;
+
+		&:focus-visible {
+			outline: 2px solid var(--primary-color, #3b82f6);
+			outline-offset: -2px;
+		}
+
+		.k-virtual-spacer {
+			width: 100%;
+			flex-shrink: 0;
+
+			&.is-top {
+				height: var(--virtual-spacer-top, 0px);
+			}
+
+			&.is-bottom {
+				height: var(--virtual-spacer-bottom, 0px);
+			}
+		}
 	}
 
 	.k-product-empty-state {

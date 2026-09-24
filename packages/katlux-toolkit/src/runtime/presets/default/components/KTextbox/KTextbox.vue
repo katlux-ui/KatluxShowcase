@@ -1,17 +1,18 @@
 <template lang="pug">
 .KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
-	label.k-input-label(v-if="label") {{ label }}
+	label.k-input-label(v-if="label" :for="inputId") {{ label }}
 	.KTextbox(:class="validation ? `is-${validation}` : ''")
-		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
+		input(:id="inputId" v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
 		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10" role="button" :aria-label="t('Clear input')").closeIcon
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
 <script lang="ts" setup>
-import { computed, useAttrs } from 'vue'
+import { computed, useAttrs, useId } from 'vue'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
+const generatedId = useId()
 
 defineOptions({
 	inheritAttrs: false
@@ -39,8 +40,9 @@ const text = computed({
 })
 
 const attrs = useAttrs()
+const inputId = computed(() => (attrs.id as string) || generatedId)
 const inputAttrs = computed(() => {
-	const { class: _, style: __, ...rest } = attrs
+	const { class: _, style: __, id: ___, ...rest } = attrs
 	return rest
 })
 </script>

@@ -1,3 +1,6 @@
+export * from './EncryptionProvider/types'
+import type { IProviderEncryptionOptions } from './EncryptionProvider/types'
+
 // ============================================================================
 // Standalone Provider & Subscriber Types (Zero Framework Dependencies)
 // ============================================================================
@@ -42,6 +45,15 @@ export interface ICacheEntry<T> {
 	data: T
 	timestamp: number
 	lifetime: number
+	lastAccessed?: number
+	accessCount?: number
+}
+
+export interface ICacheQuotaOptions {
+	maxEntries?: number
+	maxSizeBytes?: number
+	quotaThresholdRatio?: number
+	fallbackToMemory?: boolean
 }
 
 // ============================================================================
@@ -67,6 +79,9 @@ export interface IRequestOptions {
 	tags?: string[]
 	signal?: AbortSignal
 	_generation?: number
+	encryption?: IProviderEncryptionOptions
+	/** If true, returns raw response without decrypting, useful for DataProvider lazy page-level decryption */
+	skipDecryption?: boolean
 }
 
 // ============================================================================
@@ -164,6 +179,7 @@ export interface IDataProviderOptions {
 	refreshOnMutation?: boolean
 	filterDebounce?: number // Debounce time in ms for setFilter (defaults to 300)
 	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
+	encryption?: IProviderEncryptionOptions
 }
 
 export interface IDataProviderState<TRow = TDataRow> {
@@ -249,6 +265,8 @@ export interface ITreeDataProvider<TRow = TDataRow> {
 	collapseAll?(): void
 	expandAll?(): void
 	isExpanded?(id: string | number): boolean
+	allVisibleNodes?: ITreeNode<TRow>[]
+	allVisibleRows?: (TRow & ITreeNode<TRow>)[]
 }
 
 export interface ITreeDataProviderOptions extends IDataProviderOptions {
@@ -274,7 +292,7 @@ export type TTreePageDataHandler<TRow = TDataRow> = (
 		paginateBy: TreePaginationMode,
 		expandedByDefault: boolean
 	},
-	options?: { disableCache?: boolean }
+	options?: { disableCache?: boolean; signal?: AbortSignal }
 ) => IDataResult<TRow> | Promise<IDataResult<TRow>>;
 
 // ============================================================================

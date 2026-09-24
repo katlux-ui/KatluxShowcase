@@ -6,6 +6,10 @@
 				ref="internalMenuRef"
 				v-click-outside="clickoutside"
 				:style="menuStyle"
+				role="menu"
+				aria-orientation="vertical"
+				tabindex="-1"
+				@keydown="handleKeydown"
 				v-bind="$attrs"
 			)
 				KPanel.KContextMenu-container(:style="containerStyle")
@@ -13,7 +17,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import KPanel from '../KPanel/KPanel.vue'
 
 defineOptions({
@@ -42,8 +46,78 @@ const containerStyle = computed(() => ({
 	maxHeight: `${props.menuRect.maxHeight}px`
 }))
 
+const getFocusableItems = (): HTMLElement[] => {
+	if (!internalMenuRef.value) return []
+	return Array.from(
+		internalMenuRef.value.querySelectorAll<HTMLElement>(
+			'a[href], button:not([disabled]), [role="menuitem"], [tabindex]:not([tabindex="-1"])'
+		)
+	).filter(el => el.offsetParent !== null)
+}
+
 const handleKeydown = (e: KeyboardEvent) => {
+	if (!props.open) return
+
+	if (e.key === 'Escape') {
+		e.preventDefault()
+		e.stopPropagation()
+		props.clickoutside()
+		return
+	}
+
+	if (e.key === 'Tab') {
+		e.stopPropagation()
+		props.clickoutside()
+		return
+	}
+
+	const items = getFocusableItems()
+	if (items.length === 0) return
+
+	const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement) : null
+	const currentIndex = activeEl ? items.indexOf(activeEl) : -1
+
+	switch (e.key) {
+		case 'ArrowDown': {
+			e.preventDefault()
+			e.stopPropagation()
+			const nextIndex = currentIndex < items.length - 1 ? currentIndex + 1 : 0
+			items[nextIndex]?.focus()
+			break
+		}
+		case 'ArrowUp': {
+			e.preventDefault()
+			e.stopPropagation()
+			const prevIndex = currentIndex > 0 ? currentIndex - 1 : items.length - 1
+			items[prevIndex]?.focus()
+			break
+		}
+		case 'Home': {
+			e.preventDefault()
+			e.stopPropagation()
+			items[0]?.focus()
+			break
+		}
+		case 'End': {
+			e.preventDefault()
+			e.stopPropagation()
+			items[items.length - 1]?.focus()
+			break
+		}
+		case ' ': {
+			if (activeEl && activeEl.tagName === 'A') {
+				e.preventDefault()
+				e.stopPropagation()
+				activeEl.click()
+			}
+			break
+		}
+	}
+}
+
+const handleWindowKeydown = (e: KeyboardEvent) => {
 	if (e.key === 'Escape' && props.open) {
+		e.preventDefault()
 		props.clickoutside()
 	}
 }
@@ -51,16 +125,24 @@ const handleKeydown = (e: KeyboardEvent) => {
 watch(() => props.open, (isOpen) => {
 	if (typeof window !== 'undefined') {
 		if (isOpen) {
-			window.addEventListener('keydown', handleKeydown)
+			window.addEventListener('keydown', handleWindowKeydown)
+			nextTick(() => {
+				const items = getFocusableItems()
+				if (items.length > 0) {
+					items[0].focus()
+				} else if (internalMenuRef.value) {
+					internalMenuRef.value.focus()
+				}
+			})
 		} else {
-			window.removeEventListener('keydown', handleKeydown)
+			window.removeEventListener('keydown', handleWindowKeydown)
 		}
 	}
 }, { immediate: true })
 
 onBeforeUnmount(() => {
 	if (typeof window !== 'undefined') {
-		window.removeEventListener('keydown', handleKeydown)
+		window.removeEventListener('keydown', handleWindowKeydown)
 	}
 })
 

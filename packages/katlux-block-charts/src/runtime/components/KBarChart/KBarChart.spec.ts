@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ref, computed } from 'vue'
-import { cleanNumber, safeMax } from '../../composables/chartUtils'
+import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
 
 describe('KBarChart logic & robustness', () => {
 	it('calculates maxValue properly even with string numbers like "1, 200"', () => {
@@ -36,7 +36,7 @@ describe('KBarChart logic & robustness', () => {
 			{ category: 'Profit', value: 600 }
 		]
 		const vals = items.map(r => cleanNumber(r.value))
-		const minVal = Math.min(0, ...vals)
+		const minVal = Math.min(0, safeMin(vals, 0))
 		const maxVal = Math.max(0, safeMax(vals, 10))
 		const valueRange = maxVal - minVal // 600 - (-400) = 1000
 
@@ -67,5 +67,16 @@ describe('KBarChart logic & robustness', () => {
 		expect(negTop).toBe(320)
 		expect(negHeight).toBe(200)
 		expect(negTop + negHeight).toBe(520) // perfectly within plotTop + plotHeight
+	})
+
+	it('calculates minValue with 150,000 items without stack overflow', () => {
+		const largeVals: number[] = new Array(150000)
+		for (let i = 0; i < 150000; i++) {
+			largeVals[i] = i === 42 ? -999 : i
+		}
+
+		// Math.min(0, ...largeVals) would throw: RangeError: Maximum call stack size exceeded
+		const minVal = Math.min(0, safeMin(largeVals, 0))
+		expect(minVal).toBe(-999)
 	})
 })

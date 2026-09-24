@@ -1,12 +1,22 @@
 <template lang="pug">
-.k-datatable(:style="{ '--page-size': props.dataProvider?.pageSize?.value || 10 }" role="region" :aria-label="t('Data Table')")
+.k-datatable(
+	:class="{ 'is-virtual-scroll': props.virtualScroll }"
+	:style="props.virtualScroll ? { ...containerCssVars, '--k-datatable-viewport-height': (props.viewportHeight || 500) + 'px' } : { '--page-size': effectivePageSize }"
+	role="region"
+	:aria-label="t('Data Table')"
+)
 	KGrid(:flex-child="true" align="stretch" direction="column")
-		.datatable-container
+		.datatable-container(
+			ref="containerRef"
+			@scroll="props.virtualScroll ? onScroll($event) : undefined"
+			@keydown="handleKeyDown"
+			:tabindex="props.virtualScroll ? 0 : undefined"
+		)
 			KLoader(:loading="isLoading" overlay)
 			table(role="grid" :aria-busy="isLoading")
 				thead
 					tr
-						th.check(v-if="props.bulkActions && props.bulkActions.length>0")
+						th.check(v-if="props.bulkActions && props.bulkActions.length > 0")
 							KCheckbox(v-model="selectAll")
 						th(
 							v-for="field in visibleFields || props.dataProvider.fields"
@@ -16,15 +26,25 @@
 						)
 							component(v-if="getHeaderSlot(field)" :is="getHeaderSlot(field)" :field="field")
 							span(v-else) {{ columnHeaders?.[field] ?? field }}
-						th(v-if="props.rowActions && props.rowActions.length>0")
+						th(v-if="props.rowActions && props.rowActions.length > 0")
 
 				tbody
-					tr.empty-row(v-if="!isLoading && (!pageRows || pageRows.length === 0)")
-						td.empty-state(:colspan="(visibleFields || props.dataProvider.fields || []).length + (props.bulkActions && props.bulkActions.length > 0 ? 1 : 0) + (props.rowActions && props.rowActions.length > 0 ? 1 : 0)")
+					tr.empty-row(v-if="!isLoading && (!datatableItems || datatableItems.length === 0)")
+						td.empty-state(:colspan="totalColspan")
 							span(v-if="dpFilter?.active || props.dataProvider.filter?.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 							span(v-else) {{ props.emptyStateText || t('No result') }}
-					tr(v-for="(row, index) in pageRows" :key="getRowKey(row, index)")
-						td.check(v-if="props.bulkActions && props.bulkActions.length>0")
+					tr.k-virtual-spacer.is-top(
+						v-if="props.virtualScroll && topSpacerHeight > 0"
+						:style="{ '--spacer-height': topSpacerHeight + 'px' }"
+						role="presentation"
+					)
+						td(:colspan="totalColspan")
+					tr(
+						v-for="(row, index) in displayRows"
+						:key="getRowKey(row, index)"
+						:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index) }"
+					)
+						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
 							KCheckbox(:value="row" v-model="selectedRows")
 						td(
 							v-for="visibleField in visibleFields || props.dataProvider.fields"
@@ -34,7 +54,7 @@
 						)
 							component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 							span(v-else) {{ row[visibleField] }}
-						td.rowAction(v-if="props.rowActions && props.rowActions.length>0") 
+						td.rowAction(v-if="props.rowActions && props.rowActions.length > 0") 
 							template(v-for="rowAction in props.rowActions" :key="rowAction.label")
 								KTooltip(
 									v-if="!rowAction.visible || rowAction.visible(row)"
@@ -51,21 +71,30 @@
 										template(#icon v-if="rowAction.icon")
 											KIcon(:iconname="rowAction.icon" :width="16" :height="16")
 										template(#default v-if="!rowAction.iconOnly && !rowAction.icon") {{rowAction.label}} 
-		.footer
-			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length>0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
-			KPagination.pagination(:dataProvider="props.dataProvider" :currentPage="props.currentPage" :pageSize="props.pageSize" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)") 
+					tr.k-virtual-spacer.is-bottom(
+						v-if="props.virtualScroll && bottomSpacerHeight > 0"
+						:style="{ '--spacer-height': bottomSpacerHeight + 'px' }"
+						role="presentation"
+					)
+						td(:colspan="totalColspan")
+		.footer(v-if="!props.virtualScroll")
+			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length > 0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
+			KPagination.pagination(:dataProvider="props.dataProvider" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
+		.footer.virtual-footer(v-else-if="props.bulkActions && props.bulkActions.length > 0")
+			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed, isRef } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
+import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
 
 const { t } = useKatluxI18n()
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	dataProvider: ADataProvider
 	visibleFields: Array<string> | null
 	rowActions: Array<IKDatatableAction>
@@ -80,7 +109,18 @@ const props = defineProps<{
 	columnWidths?: Record<string, string>
 	emptyStateText?: string
 	emptyFilterStateText?: string
-}>()
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
+}>(), {
+	virtualScroll: false,
+	itemHeight: 40,
+	viewportHeight: 500,
+	buffer: 5,
+	emptyStateText: 'no result',
+	emptyFilterStateText: 'no result found for filter',
+})
 
 const emit = defineEmits<{
 	(e: 'update:selectedRows', value: any[]): void
@@ -114,6 +154,12 @@ const getRowKey = (row: any, index: number): string | number => {
 	return index
 }
 
+const isRowSelected = (row: any) => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
+	return (selectedRows.value || []).some((r: any) => (r?.[idKey] ?? r?.id ?? r?._id ?? r) === rowId || r === row)
+}
+
 const getCellSlot = (fieldName: string) => {
 	const slotName = 'cell-' + fieldName
 	return props.cellSlots?.[slotName]
@@ -133,9 +179,105 @@ const getColumnStyle = (field: string) => {
 const { pageData, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
+const effectivePageSize = computed(() => {
+	const ps = props.pageSize ?? props.dataProvider?.pageSize
+	return isRef(ps) ? ps.value : ((ps as any)?.value ?? ps ?? 10)
+})
+
 const isLoading = computed(() => {
 	return dpLoading.value || dpInitialLoad.value || false
 })
+
+// Data source for virtualization: full items array when virtualScroll is true
+const datatableItems = computed(() => {
+	const currentRows = pageRows.value
+	const dp = props.dataProvider as any
+	if (props.virtualScroll) {
+		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
+		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
+		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
+		if (Array.isArray(dp?.allVisibleNodes?.value)) return dp.allVisibleNodes.value
+		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
+		if (Array.isArray(dp?.allData)) return dp.allData
+		if (Array.isArray(dp?.data)) return dp.data
+	}
+	return currentRows
+})
+
+const {
+	visibleItems,
+	startIndex,
+	endIndex,
+	topSpacerHeight,
+	bottomSpacerHeight,
+	containerRef,
+	onScroll,
+	scrollToIndex,
+	containerCssVars
+} = useVirtualScroll({
+	items: datatableItems,
+	itemHeight: props.itemHeight || 40,
+	containerHeight: props.viewportHeight || 500,
+	buffer: props.buffer ?? 5,
+	virtualScroll: computed(() => !!props.virtualScroll),
+	onThresholdReach: () => {
+		const dp = props.dataProvider as any
+		if (typeof dp?.loadMore === 'function') {
+			dp.loadMore()
+		} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
+			dp.nextPage()
+		}
+	}
+})
+
+const displayRows = computed(() => {
+	if (props.virtualScroll) {
+		return visibleItems.value
+	}
+	return pageRows.value
+})
+
+const totalColspan = computed(() => {
+	const fieldsCount = (props.visibleFields || (props.dataProvider as any)?.fields || []).length
+	const checkCount = props.bulkActions && props.bulkActions.length > 0 ? 1 : 0
+	const actionCount = props.rowActions && props.rowActions.length > 0 ? 1 : 0
+	return fieldsCount + checkCount + actionCount
+})
+
+const focusedIndex = ref<number>(-1)
+const handleKeyDown = (e: KeyboardEvent) => {
+	if (!props.virtualScroll) return
+	const total = datatableItems.value.length
+	if (total === 0) return
+
+	if (e.key === 'ArrowDown') {
+		e.preventDefault()
+		focusedIndex.value = Math.min(total - 1, focusedIndex.value + 1)
+		scrollToIndex(focusedIndex.value)
+	} else if (e.key === 'ArrowUp') {
+		e.preventDefault()
+		focusedIndex.value = Math.max(0, focusedIndex.value - 1)
+		scrollToIndex(focusedIndex.value)
+	} else if (e.key === 'PageDown') {
+		e.preventDefault()
+		const step = Math.floor((props.viewportHeight || 500) / (props.itemHeight || 40))
+		focusedIndex.value = Math.min(total - 1, focusedIndex.value + step)
+		scrollToIndex(focusedIndex.value)
+	} else if (e.key === 'PageUp') {
+		e.preventDefault()
+		const step = Math.floor((props.viewportHeight || 500) / (props.itemHeight || 40))
+		focusedIndex.value = Math.max(0, focusedIndex.value - step)
+		scrollToIndex(focusedIndex.value)
+	} else if (e.key === 'Home') {
+		e.preventDefault()
+		focusedIndex.value = 0
+		scrollToIndex(0)
+	} else if (e.key === 'End') {
+		e.preventDefault()
+		focusedIndex.value = total - 1
+		scrollToIndex(total - 1)
+	}
+}
 </script>
 
 <style lang="scss" scoped>
@@ -149,15 +291,15 @@ const isLoading = computed(() => {
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		border: 1px solid var(--table-border-color);
+		border: 1px solid var(--table-border-color, #e2e8f0);
 		thead {
 			tr {
-				background-color: var(--table-header-bg);
+				background-color: var(--table-header-bg, #f8fafc);
 				height: var(--page-height);
 				th {
-					color: var(--table-header-color);
-					border-bottom: 1px solid var(--table-border-color);
-					border-left: 1px solid var(--table-border-color);
+					color: var(--table-header-color, #334155);
+					border-bottom: 1px solid var(--table-border-color, #e2e8f0);
+					border-left: 1px solid var(--table-border-color, #e2e8f0);
 					padding: 5px;
 					&:first-child {
 						border-left: none;
@@ -168,18 +310,22 @@ const isLoading = computed(() => {
 		tbody {
 			tr {
 				height: 40px;
-				background-color: var(--table-row-bg);
-				color: var(--table-row-text-color);
+				background-color: var(--table-row-bg, #ffffff);
+				color: var(--table-row-text-color, #1e293b);
 				&:nth-child(2n + 1) {
-					background-color: var(--table-row-alt-bg);
+					background-color: var(--table-row-alt-bg, #f8fafc);
 				}
 				&:hover {
-					background-color: var(--table-row-hover-bg);
+					background-color: var(--table-row-hover-bg, #f1f5f9);
+				}
+				&.active-focus {
+					outline: 2px solid var(--color-primary, #3b82f6);
+					outline-offset: -2px;
 				}
 				td {
 					padding: 5px;
-					border-bottom: 1px solid var(--table-border-color);
-					border-left: 1px solid var(--table-border-color);
+					border-bottom: 1px solid var(--table-border-color, #e2e8f0);
+					border-left: 1px solid var(--table-border-color, #e2e8f0);
 					&:first-child {
 						border-left: none;
 					}
@@ -187,7 +333,7 @@ const isLoading = computed(() => {
 				td.empty-state {
 					text-align: center;
 					padding: 20px;
-					color: var(--font-color-secondary);
+					color: var(--font-color-secondary, #64748b);
 				}
 			}
 		}
@@ -215,6 +361,39 @@ const isLoading = computed(() => {
 		align-items: center;
 		.pagination {
 			flex: 1;
+		}
+	}
+
+	&.is-virtual-scroll {
+		.datatable-container {
+			overflow-y: auto;
+			max-height: var(--k-datatable-viewport-height, 500px);
+			min-height: 0;
+			position: relative;
+			outline: none;
+		}
+		table thead {
+			position: sticky;
+			top: 0;
+			z-index: 2;
+			background-color: var(--table-header-bg, #f8fafc);
+			tr {
+				background-color: var(--table-header-bg, #f8fafc);
+			}
+		}
+		tr.k-virtual-spacer {
+			height: var(--spacer-height, 0px);
+			border: none;
+			padding: 0;
+			margin: 0;
+			background: transparent !important;
+			td {
+				height: var(--spacer-height, 0px);
+				border: none;
+				padding: 0;
+				margin: 0;
+				background: transparent !important;
+			}
 		}
 	}
 }

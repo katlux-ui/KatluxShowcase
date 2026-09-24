@@ -19,19 +19,20 @@ KTabs
 
 						KPanel.mb-lg
 							template(#header) Scatter Chart
-							KScatterChart(
-								ref="chartRef"
-								:data-provider="activeProvider"
-								x-field="x"
-								y-field="y"
-								series-field="series"
-								size-field="size"
-								label-field="label"
-								x-axis-title="Dimension X"
-								y-axis-title="Dimension Y"
-								:animated="true"
-								@click-point="onPointClick"
-							)
+							ClientOnly
+								KScatterChart(
+									ref="chartRef"
+									:data-provider="activeProvider"
+									x-field="x"
+									y-field="y"
+									series-field="series"
+									size-field="size"
+									label-field="label"
+									x-axis-title="Dimension X"
+									y-axis-title="Dimension Y"
+									:animated="true"
+									@click-point="onPointClick"
+								)
 
 				template(#code)
 					CodeBlock

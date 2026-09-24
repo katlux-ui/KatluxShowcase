@@ -161,6 +161,68 @@ KTabs
 									td onDataReceived
 									td (callback: Function)
 									td Registers a callback to be triggered when data is successfully received by this provider.
+								tr
+									td setEncryption
+									td
+										| (opts: 
+										NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+										| )
+									td
+										| Configures in-flight payload encryption &amp; decryption via 
+										NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+										|  or custom 
+										NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+										| . See #[NuxtLink(to="/providers/request/encryption") Payload Encryption Guide].
+								tr
+									td options.encryption
+									td
+										NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+									td Per-request encryption override options.
+
+					KPanel
+						template(#header) Related Classes, Interfaces &amp; Documentation
+						table.api-table
+							thead
+								tr
+									th Symbol
+									th Category
+									th Description
+							tbody
+								tr
+									td
+										NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions
+									td Interface
+									td Per-request options configuration schema
+								tr
+									td
+										NuxtLink(to="/providers/request/request-provider-registry") RequestProviderRegistry
+									td Class
+									td Tag-based provider registry for automatic cache revalidation
+								tr
+									td
+										NuxtLink(to="/providers/request/request-queue") RequestQueue
+									td Class
+									td Offline persistent queue for background mutation replay
+								tr
+									td
+										NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+									td Interface
+									td In-flight and data provider encryption options
+								tr
+									td
+										NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+									td Class
+									td Hardware-accelerated Web Crypto cipher provider
+								tr
+									td
+										NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
+									td Base Class
+									td Base class for custom and built-in cache backends
+								tr
+									td
+										NuxtLink(to="/providers/request/encryption") Payload Encryption Guide
+									td Guide
+									td Architecture walkthrough and interactive cryptographic sandbox
 </template>
 
 <script lang="ts" setup>

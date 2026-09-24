@@ -104,4 +104,43 @@ describe('RequestQueue Security & Sensitive Headers', () => {
 			delete (globalThis as any).$fetch
 		}
 	})
+
+	it('injects dynamic Authorization and CSRF tokens via setHeaderProvider upon flush', async () => {
+		const fetchMock = vi.fn().mockResolvedValue({ success: true })
+		;(globalThis as any).$fetch = fetchMock
+
+		try {
+			RequestQueue.setHeaderProvider(async () => {
+				return {
+					'Authorization': 'Bearer fresh-runtime-jwt-token',
+					'X-CSRF-Token': 'fresh-csrf-token'
+				}
+			})
+
+			await RequestQueue.enqueue({
+				url: '/api/protected-resource',
+				method: 'POST',
+				tags: ['protected'],
+				label: 'Protected Resource',
+				options: {
+					headers: {
+						'Authorization': 'Bearer stripped-stale-token',
+						'Content-Type': 'application/json'
+					},
+					body: { value: 42 }
+				}
+			})
+
+			await RequestQueue.flushAll()
+
+			expect(fetchMock).toHaveBeenCalledTimes(1)
+			const [calledUrl, calledOptions] = fetchMock.mock.calls[0]
+			expect(calledUrl).toBe('/api/protected-resource')
+			expect(calledOptions.headers['Content-Type']).toBe('application/json')
+			expect(calledOptions.headers['Authorization']).toBe('Bearer fresh-runtime-jwt-token')
+			expect(calledOptions.headers['X-CSRF-Token']).toBe('fresh-csrf-token')
+		} finally {
+			delete (globalThis as any).$fetch
+		}
+	})
 })

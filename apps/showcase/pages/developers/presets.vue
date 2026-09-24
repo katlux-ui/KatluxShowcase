@@ -44,38 +44,64 @@
 							├── package.json
 							└── tsconfig.json
 
-		KTabItem(title="Compilation & Custom Presets")
+		KTabItem(title="Custom Presets & Scaffolding")
 			KGrid(direction="column" gap="lg")
 				KPanel
-					template(#header) SCSS Compilation
-					p Compile SCSS files into pre-built CSS distribution bundles:
-					CodeBlock(lang="bash")
-						pre.
-							# Run inside packages/katlux-preset-modern:
-							npm run build
+					template(#header) Unified Preset Architecture
+					p Katlux does #[strong not] differentiate between "Token Presets" and "Structural Template Presets". Any preset can be #[strong token-only] (defining only CSS custom properties in #[code assets/css-variables.scss] without overriding any component templates, like #[code @katlux/preset-dark]), or it can provide component overrides.
+					p All presets follow the exact same architecture, directory conventions, and automatic cascading fallback resolution.
 
 				KPanel
-					template(#header) 1. Define Design Token Overrides
-					p Create a custom SCSS preset entrypoint overriding root CSS variables:
+					template(#header) 1. Scaffold Preset via CLI
+					p Scaffold a new preset using the Katlux Toolkit CLI:
+					CodeBlock(lang="bash")
+						pre.
+							# Scaffolding based on an existing preset (e.g. 'modern'):
+							npx @katlux/toolkit create-preset cyber-brand --base=modern
+
+							# Scaffolding without a base preset (falls back directly to 'default'):
+							npx @katlux/toolkit create-preset cyber-brand
+					.info-banner
+						p #[strong Zero-Copy Fallback Architecture:] When inheriting from a base preset via #[code --base], #[strong do not copy any files or components from the base preset]. Inheritance is handled dynamically via the multi-preset priority cascade in #[code app.config.ts].
+
+				KPanel
+					template(#header) 2. Define Design Token Variables
+					p Define tokens in #[code assets/css-variables.scss] under the space-separated attribute selector:
 					CodeBlock(lang="scss")
 						pre.
-							:root {
-								--color-primary-500: #6366f1;
+							[data-preset~="cyber-brand"] {
+								--primary-500: #6366f1;
 								--font-family-body: 'Inter', sans-serif;
 								--border-radius-md: 10px;
 							}
 
 				KPanel
-					template(#header) 2. Register Preset in Nuxt Application
-					p Add your preset to #[code app.config.ts] and #[code nuxt.config.ts]:
+					template(#header) 3. Register Preset in app.config.ts
+					p Configure your preset in #[code app.config.ts]:
 					CodeBlock(lang="typescript")
 						pre.
+							// When based on another preset (multi-preset cascading configuration):
 							export default defineAppConfig({
 								katluxToolkit: {
 									presetList: [
-										{ name: 'Custom Theme', value: 'custom-theme' }
+										{ name: 'Default', value: 'default' },
+										{ name: 'Modern', value: 'modern' },
+										{ name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
 									],
-									activePreset: 'custom-theme'
+									// cyber-brand overrides modern, and falls back to default
+									activePreset: ['cyber-brand', 'modern']
+								}
+							})
+
+							// When no base preset is provided (single preset direct fallback):
+							export default defineAppConfig({
+								katluxToolkit: {
+									presetList: [
+										{ name: 'Default', value: 'default' },
+										{ name: 'Cyber Brand', value: 'cyber-brand' }
+									],
+									// Falls back directly to 'default'
+									activePreset: 'cyber-brand'
 								}
 							})
 </template>

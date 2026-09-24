@@ -60,7 +60,7 @@ import { useChartData } from '../../composables/useChartData'
 import { useChartViewport } from '../../composables/useChartViewport'
 import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
-import { cleanNumber, safeMax } from '../../composables/chartUtils'
+import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
 
 const clipId = useId()
 
@@ -157,18 +157,41 @@ const plotHeight = computed(() => Math.max(0, height.value - PAD.top - PAD.botto
 const categories = computed(() => [...new Set(items.value.map(r => String(r[props.categoryField])))])
 const groups = computed(() => [...new Set(items.value.map(r => String(r[props.groupField] ?? 'default')))])
 
+// Fast O(1) category lookup map to avoid O(C * N) filtering in draw frames
+const categoryMap = computed(() => {
+	const map = new Map<string, any[]>()
+	for (const item of items.value) {
+		const cat = String(item[props.categoryField])
+		let list = map.get(cat)
+		if (!list) {
+			list = []
+			map.set(cat, list)
+		}
+		list.push(item)
+	}
+	return map
+})
+
 const minValue = computed(() => {
+	if (props.mode === 'stacked') {
+		const negSums = categories.value.map(cat => {
+			const catItems = categoryMap.value.get(cat) || []
+			return catItems.reduce((acc, r) => acc + Math.min(0, cleanNumber(r[props.valueField])), 0)
+		})
+		const min = Math.min(0, safeMin(negSums, 0))
+		return isFinite(min) ? min : 0
+	}
 	const vals = items.value.map(r => cleanNumber(r[props.valueField]))
-	const min = Math.min(0, ...vals)
+	const min = Math.min(0, safeMin(vals, 0))
 	return isFinite(min) ? min : 0
 })
 
 const maxValue = computed(() => {
 	if (props.mode === 'stacked') {
-		const sums = categories.value.map(cat =>
-			items.value.filter(r => String(r[props.categoryField]) === cat)
-				.reduce((acc, r) => acc + Math.max(0, cleanNumber(r[props.valueField])), 0)
-		)
+		const sums = categories.value.map(cat => {
+			const catItems = categoryMap.value.get(cat) || []
+			return catItems.reduce((acc, r) => acc + Math.max(0, cleanNumber(r[props.valueField])), 0)
+		})
 		return safeMax(sums, 10)
 	}
 	const vals = items.value.map(r => cleanNumber(r[props.valueField]))
@@ -259,7 +282,7 @@ const draw = () => {
 		c.clip()
 
 		visibleCategories.value.forEach((cat, catIdx) => {
-			const catItems = items.value.filter(r => String(r[props.categoryField]) === cat)
+			const catItems = categoryMap.value.get(cat) || []
 			const catY = plotTop + catIdx * catHeight
 
 			if (props.mode === 'stacked') {
@@ -384,7 +407,7 @@ const draw = () => {
 
 		// Draw bars per visible category
 		visibleCategories.value.forEach((cat, catIdx) => {
-			const catItems = items.value.filter(r => String(r[props.categoryField]) === cat)
+			const catItems = categoryMap.value.get(cat) || []
 			const catX = plotLeft + catIdx * catWidth
 
 			if (props.mode === 'stacked') {

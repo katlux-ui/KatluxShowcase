@@ -269,4 +269,36 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		expect(wrapper.find('.selected-count').text()).toContain('1 items selected')
 		expect(wrapper.find('.k-bulk-actions-stub').exists()).toBe(true)
 	})
+
+	it('activates virtual scrolling with sticky headers and top/bottom spacer rows', async () => {
+		const sampleData = Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Modern Item ${i + 1}` }))
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 500 })
+		dataProvider.setData(sampleData)
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name'],
+				virtualScroll: true,
+				itemHeight: 50,
+				viewportHeight: 500
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.classes()).toContain('is-virtual-scroll')
+		expect(wrapper.find('.k-pagination-stub').exists()).toBe(false)
+
+		// 500 items, but DOM mounts only a fraction (~21 rows)
+		const rows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		expect(rows.length).toBeLessThan(35)
+		expect(rows.length).toBeGreaterThan(15)
+
+		// Bottom spacer exists for remaining items
+		expect(wrapper.find('tr.k-virtual-spacer.is-bottom').exists()).toBe(true)
+	})
 })

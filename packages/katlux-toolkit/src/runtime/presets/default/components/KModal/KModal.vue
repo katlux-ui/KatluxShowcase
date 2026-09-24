@@ -1,5 +1,5 @@
 <template lang="pug">
-dialog.k-modal(ref="dialogRef" @close="closeModal" @click="handleBackdropClick" @mousedown="handleMouseDown" role="dialog" aria-modal="true" :aria-label="t('Dialog Window')")
+dialog.k-modal(ref="dialogRef" @close="closeModal" @cancel="handleCancel" @click="handleBackdropClick" @mousedown="handleMouseDown" role="dialog" aria-modal="true" :aria-label="t('Dialog Window')")
 	.modal-portal(:id="modalId")
 	KPanel(no-gap flex-content scrollable).modal-container
 		template(#header)
@@ -48,6 +48,13 @@ onMounted(() => {
 
 const handleMouseDown = (event: MouseEvent) => {
 	isMouseDownOnBackdrop = event.target === dialogRef.value
+}
+
+// Native dialogs fire cancel on Escape key; prevent it if non-dismissible
+const handleCancel = (event: Event) => {
+	if (!props.closeOnOutsideClick) {
+		event.preventDefault()
+	}
 }
 
 // Native dialogs require a script trick to close when clicking the ::backdrop pseudo-element

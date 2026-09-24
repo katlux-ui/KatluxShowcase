@@ -6,11 +6,15 @@ import KBulkActionsDefault from '../../presets/default/components/KBulkActions/K
 import type { IKDatatableAction, TDataRow } from '@katlux/providers'
 
 interface Props {
-	bulkActions: IKDatatableAction[]
-	selectedRows: TDataRow[]
-	selectAll: boolean
+	bulkActions?: IKDatatableAction[]
+	selectedRows?: TDataRow[]
+	selectAll?: boolean
 }
-const props = withDefaults(defineProps<Props>(), {})
+const props = withDefaults(defineProps<Props>(), {
+	selectAll: false,
+	bulkActions: () => [],
+	selectedRows: () => []
+})
 
 const { selected, dp, doAction, visibleBulkActions } = useKBulkActionsLogic(props as KBulkActionsProps)
 

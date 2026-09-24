@@ -67,4 +67,27 @@ describe('useKTreeLogic Unit Tests', () => {
 		// Calling toggleNode when not implemented should safely log warning without throwing
 		expect(() => toggleNode(99)).not.toThrow()
 	})
+
+	it('emits both select and node-click when a node is selected', () => {
+		const emitMock = vi.fn()
+		const selectedNode = { id: 5, name: 'Target Node' }
+		const mockProvider = {
+			pageData: ref([selectedNode]),
+			expandedNodes: ref(new Set()),
+			toggleNode: vi.fn(),
+			filter: ref(null),
+		} as any
+
+		const { selectNode } = useKTreeLogic(
+			{ dataProvider: mockProvider, selectable: true },
+			emitMock as any
+		)
+
+		selectNode(selectedNode)
+
+		expect(emitMock).toHaveBeenCalledWith('select', selectedNode)
+		expect(emitMock).toHaveBeenCalledWith('node-click', selectedNode)
+		expect(emitMock).toHaveBeenCalledWith('update:modelValue', selectedNode)
+		expect(emitMock).toHaveBeenCalledWith('update:selectedNode', selectedNode)
+	})
 })

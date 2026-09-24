@@ -1,4 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
+import { CServerSessionCache, CApplicationCache } from '@katlux/providers';
 
 // Defines a handler for POST requests to /api/register-user
 export default defineEventHandler(async (event) => {
@@ -22,6 +23,13 @@ export default defineEventHandler(async (event) => {
 			email: body.email,
 		};
 		globalStorage.datatable.push(newUser)
+
+		try {
+			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList', event)
+			await CApplicationCache.getInstance().removeByPrefix('/api/exampleDataList', event)
+		} catch {
+			// Ignore cache invalidation error
+		}
 		// 3. Return the response data (H3 automatically converts this to JSON)
 		return {
 			success: true,

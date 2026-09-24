@@ -12,6 +12,10 @@ export interface KProductListProps {
 	emptyText?: string
 	currentPage?: number
 	pageSize?: number
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export type KProductListEmits = {
@@ -56,6 +60,22 @@ export const KProductListDefaultProps = {
 	pageSize: {
 		type: Number,
 		default: undefined,
+	},
+	virtualScroll: {
+		type: Boolean,
+		default: false,
+	},
+	itemHeight: {
+		type: Number,
+		default: undefined,
+	},
+	viewportHeight: {
+		type: Number,
+		default: 600,
+	},
+	buffer: {
+		type: Number,
+		default: 2,
 	}
 }
 
@@ -77,13 +97,13 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 		if (val !== undefined && val !== dpCurrentPage.value) {
 			setCurrentPage(val)
 		}
-	})
+	}, { immediate: true })
 
 	watch(() => props.pageSize, (val) => {
 		if (val !== undefined && val !== dpPageSize.value) {
 			setPageSize(val)
 		}
-	})
+	}, { immediate: true })
 
 	// Watch internal provider state and emit events
 	watch(dpCurrentPage, (val) => {

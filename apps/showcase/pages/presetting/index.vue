@@ -8,18 +8,22 @@
 			h2.section-title Description
 			KGrid(gap="lg")
 				KPanel
-					template(#header) 🎨 What is a Preset?
-					p A preset is a named visual configuration that controls the CSS Custom Properties, typography, spacing, and border-radius tokens for every Katlux component. Switching presets at runtime re-themes the entire application instantly.
+					template(#header) 🎨 Unified Preset Architecture
+					p A preset is a named visual configuration controlling CSS custom properties, typography, spacing, and border-radius tokens for Katlux components. Katlux does #[strong not] differentiate between "Token Presets" and "Structural Template Presets" — #[strong any preset can be token-only] (pure CSS variables), template-only, or both.
 				KPanel
 					template(#header) 📦 Available Presets
 					p Katlux has the following ready-to-use presets:
 					ul
 						li #[code default] — A clean, neutral design system built into the toolkit.
 						li #[code modern] — A polished, opinionated theme installable via npm (#[code @katlux/preset-modern]).
-						li #[code dark] — A sleek, dark mode theme installable via npm (#[code @katlux/preset-dark]).
+						li #[code dark] — A sleek, dark mode token preset installable via npm (#[code @katlux/preset-dark]).
 				KPanel
-					template(#header) 🛠 Custom Presets
-					p A developer may install existing preset packages, but they also can build their own custom presets directly within their application or publish them on npm to use across multiple projects.
+					template(#header) 🛠 Custom Presets & Scaffolding
+					p Developers can easily scaffold custom presets using the toolkit CLI:
+					CodeBlock(lang="bash")
+						pre.
+							npx @katlux/toolkit create-preset cyber-brand --base=modern
+					p.api-description When inheriting from a base preset, no files are copied — Katlux handles fallback dynamically via priority cascade.
 				KPanel
 					template(#header) 💡 Use Cases
 					p Presets are extremely powerful for:
@@ -29,7 +33,7 @@
 
 		KPanel
 			template(#header) Installation
-			p To use a built-in preset such as #[code modern], install the preset package alongside the toolkit:
+			p To use an official preset such as #[code modern], install the preset package alongside the toolkit:
 			CodeBlock(lang="bash")
 				pre.
 					npm install @katlux/preset-modern@alpha
@@ -46,7 +50,7 @@
 		KPanel
 			template(#header) Usage — Activating a Preset
 			p Declare the list of available presets and set the active one in #[code app.config.ts]. You can set #[code activePreset] as a single string or an array of strings to enable multiple presets simultaneously.
-			p.api-description When passing an array, presets cascade from left to right. The rightmost preset overrides the previous ones, and any missing component styles will gracefully fall back to earlier presets in the chain.
+			p.api-description When passing an array, presets form a priority stack where the #[strong leftmost entry has highest priority]. Any missing component styles or tokens automatically fall back to presets to the right, and ultimately to #[code default].
 			CodeBlock(lang="typescript")
 				pre.
 					// app.config.ts
@@ -56,10 +60,10 @@
 					            { name: 'Default', value: 'default' },
 					            { name: 'Modern',  value: 'modern'  },
 					            { name: 'Dark',    value: 'dark'    },
-					            { name: 'Custom',  value: 'custom-preset' }
+					            { name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
 					        ],
-					        // Presets cascade: custom-preset overrides dark, which overrides modern
-					        activePreset: ['modern', 'dark', 'custom-preset']
+					        // Presets cascade: cyber-brand overrides modern, then falls back to default
+					        activePreset: ['cyber-brand', 'modern']
 					    }
 					})
 			p.api-description All #[code K*] components automatically pick up the active preset(s). You can switch presets at runtime using the #[code useTemplate()] composable or by mutating the app config.

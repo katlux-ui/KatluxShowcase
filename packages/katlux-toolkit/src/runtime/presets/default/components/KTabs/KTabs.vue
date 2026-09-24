@@ -10,6 +10,7 @@
 							v-for="(item, index) of items"
 							:key="index"
 							@click="toggleItem(index)"
+							@keydown="handleTabKeyDown($event, index)"
 							size="small"
 							:type="isOpen(index) ? 'primary' : 'default'"
 							:class="{ 'is-active': isOpen(index) }"
@@ -31,11 +32,33 @@ const props = defineProps<{
 	items: any[]
 	toggleItem: (index: number) => void
 	isOpen: (index: number) => boolean
+	onTabKeyDown?: (e: KeyboardEvent, index: number) => number | void
 }>()
 
 const scrollArea = ref<HTMLElement | null>(null)
 const hasOverflow = ref(false)
 let resizeObserver: ResizeObserver | null = null
+
+const focusTab = (index: number) => {
+	if (!scrollArea.value) return
+	const buttons = scrollArea.value.querySelectorAll<HTMLElement>('.k-tab-btn')
+	const targetBtn = buttons[index]
+	if (targetBtn) {
+		targetBtn.focus()
+		targetBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+	}
+}
+
+const handleTabKeyDown = (e: KeyboardEvent, index: number) => {
+	if (props.onTabKeyDown) {
+		const newIndex = props.onTabKeyDown(e, index)
+		if (typeof newIndex === 'number') {
+			nextTick(() => {
+				focusTab(newIndex)
+			})
+		}
+	}
+}
 
 const checkOverflow = () => {
 	if (!scrollArea.value) return

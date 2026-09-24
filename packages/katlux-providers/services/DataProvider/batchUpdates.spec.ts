@@ -152,4 +152,57 @@ describe('ADataProvider batchUpdates', () => {
 			vi.useRealTimers()
 		}
 	})
+
+	it('CFlatServerDataProvider and CTreeServerDataProvider cancelPending aborts in-flight request', async () => {
+		const { CFlatServerDataProvider } = await import('./CFlatServerDataProvider')
+		const { CTreeServerDataProvider } = await import('./CTreeServerDataProvider')
+
+		let abortReceived = false
+		const flatServer = new CFlatServerDataProvider()
+		flatServer.setPageDataHandler(async (_p, _s, _f, _st, opts) => {
+			opts.signal?.addEventListener('abort', () => {
+				abortReceived = true
+			})
+			return new Promise(() => {})
+		})
+		await new Promise(r => setTimeout(r, 10))
+		flatServer.cancelPending()
+		expect(abortReceived).toBe(true)
+
+		let treeAbortReceived = false
+		const treeServer = new CTreeServerDataProvider()
+		treeServer.setPageDataHandler(async (_p, _s, _f, _st, _t, opts) => {
+			opts.signal?.addEventListener('abort', () => {
+				treeAbortReceived = true
+			})
+			return new Promise(() => {})
+		})
+		await new Promise(r => setTimeout(r, 10))
+		treeServer.cancelPending()
+		expect(treeAbortReceived).toBe(true)
+	})
+
+	it('CTreeClientDataProvider setData preserves existing expanded nodes', async () => {
+		const { CTreeClientDataProvider } = await import('./CTreeClientDataProvider')
+		const tree = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
+		tree.setData([
+			{ id: 1, parentId: null, name: 'Root' },
+			{ id: 2, parentId: 1, name: 'Child 1' },
+			{ id: 3, parentId: 1, name: 'Child 2' }
+		])
+
+		tree.expandNode(1)
+		expect(tree.expandedNodes.has(1)).toBe(true)
+
+		// Update data with new/modified items including existing root
+		tree.setData([
+			{ id: 1, parentId: null, name: 'Root Renamed' },
+			{ id: 2, parentId: 1, name: 'Child 1' },
+			{ id: 3, parentId: 1, name: 'Child 2' },
+			{ id: 4, parentId: 1, name: 'Child 3' }
+		])
+
+		// Expansion state of node 1 must be preserved
+		expect(tree.expandedNodes.has(1)).toBe(true)
+	})
 })

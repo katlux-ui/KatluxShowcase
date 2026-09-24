@@ -28,6 +28,10 @@ export interface KTreePickerProps {
 	validationText?: string
 	isOptionsOpen?: boolean
 	fullWidth?: boolean
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export const KTreePickerDefaultProps = {
@@ -115,6 +119,22 @@ export const KTreePickerDefaultProps = {
 	fullWidth: {
 		type: Boolean,
 		default: true
+	},
+	virtualScroll: {
+		type: Boolean,
+		default: false
+	},
+	itemHeight: {
+		type: Number,
+		default: 32
+	},
+	viewportHeight: {
+		type: Number,
+		default: 300
+	},
+	buffer: {
+		type: Number,
+		default: 5
 	}
 }
 

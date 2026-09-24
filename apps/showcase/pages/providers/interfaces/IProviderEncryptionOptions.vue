@@ -1,0 +1,220 @@
+<template lang="pug">
+h1 IProviderEncryptionOptions Interface
+p.api-description Configuration object for the Katlux end-to-end encryption pipeline. Accepted by #[code RequestProvider.setEncryption()], and the #[code encryption] option on #[code AAPIDataProvider]-based providers (#[code CAPIFlatClientDataProvider], #[code CAPITreeClientDataProvider]). Uses the standard #[strong Web Crypto API] (#[code crypto.subtle]) with AES-256-GCM by default — zero external npm dependencies.
+
+p
+	NuxtLink(to="/providers/request/encryption") 📖 Encryption &amp; SSR Security Guide
+	|  · 
+	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Usage Examples
+					KGrid(direction="column")
+						p
+							| Use #[code IProviderEncryptionOptions] to configure encryption on a data provider (e.g. 
+							NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
+							|  implementations) or directly on 
+							NuxtLink(to="/providers/request/request-provider") RequestProvider
+							| :
+						KGrid(:columns="2")
+							KPanel
+								template(#header) 1 · Simple key string
+								pre.code-preview.
+									const provider = new CAPIFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: 'my-32-char-secret-passphrase!!!'
+									  }
+									})
+							KPanel
+								template(#header) 2 · SSR Security Guard
+								pre.code-preview.
+									const provider = new CAPIFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: 'my-32-char-secret-passphrase!!!',
+									    decryptOnSSR: false
+									  }
+									})
+						KGrid(:columns="2")
+							KPanel
+								template(#header) 3 · Async key provider (session / KMS)
+								pre.code-preview.
+									const provider = new CAPIFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: () => useAuth().getSessionKey()
+									  }
+									})
+							KPanel
+								template(#header) 4 · Field-level encryption
+								pre.code-preview.
+									const provider = new CAPIFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: 'secret',
+									    fields: ['ssn', 'balance', 'fullName']
+									  }
+									})
+			template(#code)
+				CodeBlock(lang="typescript")
+					pre.
+						import { CAPIFlatClientDataProvider, RequestProvider, CWebCryptoEncryptionProvider } from '@katlux/providers'
+						import type { IProviderEncryptionOptions } from '@katlux/providers'
+
+						// ── Option A: Configure on DataProvider ───────────────────────────────
+						const customerProvider = new CAPIFlatClientDataProvider({
+						    idKey: 'id',
+						    apiUrl: '/api/customers',
+						    encryption: {
+						        enabled: true,
+						        key: () => useRuntimeConfig().public.encryptionKey,
+						        decryptOnSSR: false,
+						        fields: ['email', 'phone', 'address']
+						    }
+						})
+
+						// ── Option B: Configure directly on RequestProvider ────────────────────
+						const rp = new RequestProvider()
+						rp.setEncryption({
+						    enabled: true,
+						    key: 'master-encryption-secret-key-32b!'
+						})
+
+						await rp.request('/api/contacts', {
+						    method: 'POST',
+						    body: { name: 'Alice', ssn: '123-45-6789' }
+						})
+
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) IProviderEncryptionOptions Properties
+				p.api-description All properties are optional. At minimum, set #[code enabled: true] and #[code key] to activate encryption.
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td enabled
+							td boolean
+							td false
+							td Master toggle. When #[code false], the pipeline is bypassed entirely and all requests proceed as plain HTTP.
+						tr
+							td key
+							td string | CryptoKey | (() => Promise&lt;string | CryptoKey&gt;)
+							td undefined
+							td Secret key, passphrase string, native #[code CryptoKey], or an async callback function returning any of the above. The callback is resolved fresh on every encrypt/decrypt call, enabling session-scoped or KMS-sourced keys.
+						tr
+							td decryptOnSSR
+							td boolean
+							td true
+							td
+								| When #[code false], the server-side rendering context will #[strong not] decrypt inbound ciphertext into Node.js memory or SSR transfer payloads (#[code __NUXT_DATA__]).
+								br
+								| Decryption is automatically deferred to client-side hydration — GDPR-sensitive plaintext never touches the server application layer.
+						tr
+							td fields
+							td string[]
+							td undefined
+							td Optional array of field names for #[strong field-level encryption]. Only the listed properties on each record are encrypted/decrypted. All other fields (e.g. #[code id], #[code status]) remain in plaintext, preserving server-side indexing while protecting PII.
+						tr
+							td algorithm
+							td 'AES-GCM' | string
+							td 'AES-GCM'
+							td Cryptographic algorithm identifier. AES-256-GCM provides authenticated encryption (integrity + confidentiality) with hardware acceleration on all modern runtimes.
+						tr
+							td customProvider
+							td
+								NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider
+							td undefined
+							td
+								| Drop-in custom cipher adapter. Implement #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider] or subclass #[NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider] to swap in an alternative algorithm without changing any data provider or request code.
+						tr
+							td kdf
+							td 'none' | 'pbkdf2' | 'hkdf'
+							td 'none'
+							td Key Derivation Function strategy. Use #[code 'pbkdf2'] for human passwords to harden against brute-force attacks; use #[code 'hkdf'] for machine-generated secrets.
+						tr
+							td kdfIterations
+							td number
+							td 310,000
+							td Iteration count for PBKDF2 (OWASP recommended minimum).
+						tr
+							td kdfHash
+							td 'SHA-256' | 'SHA-512'
+							td 'SHA-256'
+							td Cryptographic hash algorithm for PBKDF2 or HKDF.
+						tr
+							td kdfSalt
+							td string
+							td undefined
+							td Optional fixed salt string. If omitted, a random 16-byte salt is generated per encryption and embedded in the envelope.
+
+			KPanel
+
+				template(#header) Related Classes, Interfaces &amp; Links
+				table.api-table
+					thead
+						tr
+							th Symbol
+							th Category
+							th Description
+					tbody
+						tr
+							td
+								NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+							td Class
+							td Built-in AES-256-GCM hardware-accelerated cipher provider
+						tr
+							td
+								NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+							td Abstract Class
+							td Foundational base class for custom encryption providers
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider
+							td Interface
+							td Custom cipher adapter interface
+						tr
+							td
+								NuxtLink(to="/providers/request/request-provider") RequestProvider
+							td Class
+							td HTTP engine accepting IProviderEncryptionOptions
+						tr
+							td
+								NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions
+							td Interface
+							td Per-request options (includes encryption field)
+						tr
+							td
+								NuxtLink(to="/providers/request/encryption") Payload Encryption Guide
+							td Guide
+							td Interactive demo and architecture walkthrough
+</template>
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+<style lang="sass">
+.code-preview
+	background: var(--bg-surface-secondary, rgba(0, 0, 0, 0.05))
+	border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1))
+	border-radius: var(--border-radius-m, 6px)
+	padding: 12px
+	font-family: monospace
+	font-size: 0.8rem
+	overflow-x: auto
+	margin: 0
+</style>

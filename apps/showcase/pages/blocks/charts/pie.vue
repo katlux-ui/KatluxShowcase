@@ -22,15 +22,16 @@ KTabs
 
 						KPanel.mb-lg
 							template(#header) {{ donut ? 'Donut Chart' : 'Pie Chart' }}
-							KPieChart(
-								ref="chartRef"
-								:data-provider="activeProvider"
-								label-field="category"
-								value-field="value"
-								:donut="donut"
-								:animated="true"
-								@click-point="onSliceClick"
-							)
+							ClientOnly
+								KPieChart(
+									ref="chartRef"
+									:data-provider="activeProvider"
+									label-field="category"
+									value-field="value"
+									:donut="donut"
+									:animated="true"
+									@click-point="onSliceClick"
+								)
 							p.last-clicked(v-if="lastClicked") Last clicked: {{ lastClicked }}
 
 				template(#code)
