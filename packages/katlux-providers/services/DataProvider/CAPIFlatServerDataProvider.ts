@@ -1,4 +1,4 @@
-import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, ECacheStrategy, TDataRow } from '../types'
+import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TDataRow } from '../types'
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
@@ -9,6 +9,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = true // Default true for server
+	encryption?: IProviderEncryptionOptions
 	/** Incremented on every new request; stale onDataReceived callbacks are discarded. */
 	private _requestGeneration: number = 0
 
@@ -17,6 +18,10 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		if (options?.cacheStrategy) this.cacheStrategy = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
+		if (options?.encryption) {
+			this.encryption = options.encryption
+			this.requestProvider.setEncryption(options.encryption)
+		}
 
 		this.requestProvider.onDataReceived((data: any, generation?: number) => {
 			// Discard stale responses: if a newer request was fired since this one
@@ -29,6 +34,16 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				}
 			}
 		})
+	}
+
+	setEncryption(encryption?: IProviderEncryptionOptions): void {
+		this.encryption = encryption
+		this.requestProvider.setEncryption(encryption)
+	}
+
+	clearEncryption(): void {
+		this.encryption = undefined
+		this.requestProvider.clearEncryption()
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {

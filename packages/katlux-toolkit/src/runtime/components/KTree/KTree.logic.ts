@@ -15,6 +15,10 @@ export interface KTreeProps {
 	modelValue?: any
 	selectedNode?: any
 	expandedNodes?: Set<string | number> | (string | number)[]
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export type KTreeEmits = {
@@ -22,6 +26,7 @@ export type KTreeEmits = {
 	(e: 'update:modelValue', val: any): void
 	(e: 'update:selectedNode', val: any): void
 	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
+	(e: 'select', node: any): void
 	(e: 'node-click', node: any): void
 	(e: 'node-toggle', nodeId: string | number): void
 }
@@ -74,6 +79,22 @@ export const KTreeDefaultProps = {
 	expandedNodes: {
 		type: [Object, Array] as PropType<Set<string | number> | (string | number)[]>,
 		default: undefined,
+	},
+	virtualScroll: {
+		type: Boolean,
+		default: false,
+	},
+	itemHeight: {
+		type: Number,
+		default: 32,
+	},
+	viewportHeight: {
+		type: Number,
+		default: 400,
+	},
+	buffer: {
+		type: Number,
+		default: 5,
 	}
 }
 
@@ -133,6 +154,7 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 		if (props.disabled || !props.selectable) return
 		emit?.('update:modelValue', node)
 		emit?.('update:selectedNode', node)
+		emit?.('select', node)
 		emit?.('node-click', node)
 	}
 

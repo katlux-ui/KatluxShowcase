@@ -41,6 +41,43 @@ KTabs
 						        KButton(iconOnly type="primary" @click="editRecord(row)")
 						          template(#icon)
 						            KIcon(iconname="edit" :width="14" :height="14")
+
+		ShowcaseViewer(title="Virtual Scrolling Data Iterator (5,000 Cards)")
+			template(#showcase)
+				p.description Demonstrates virtual windowing for custom card templates with 5,000 items, mounting only ~12 cards in the DOM at any time.
+				KDataIterator(
+					:dataProvider="virtualIteratorProvider"
+					:virtualScroll="true"
+					:itemHeight="80"
+					:viewportHeight="400"
+					:buffer="3"
+				)
+					template(#row="{ row }")
+						KPanel.iterator-card
+							template(#header) {{ row.name }}
+							KGrid(justify="space-between" align="center")
+								KGrid(gap="15px")
+									span.data-id ID: {{ row.id }}
+									span.data-email ✉️ {{ row.email }}
+								span.data-role Role: {{ row.role }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const virtualProvider = new CFlatClientDataProvider()
+						virtualProvider.setData(fiveThousandItems)
+
+						KDataIterator(
+						  :dataProvider="virtualProvider"
+						  :virtualScroll="true"
+						  :itemHeight="80"
+						  :viewportHeight="400"
+						  :buffer="3"
+						)
+						  template(#row="{ row }")
+						    .my-card
+						      strong {{ row.name }}
+						      span {{ row.email }}
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -107,6 +144,26 @@ KTabs
 									td string[]
 									td null
 									td Array of field keys to expose to item rendering (null = all fields).
+								tr
+									td virtualScroll
+									td boolean
+									td false
+									td Enable virtual windowing to render large collections efficiently
+								tr
+									td itemHeight
+									td number
+									td 60
+									td Height of each item in pixels for virtual calculations
+								tr
+									td viewportHeight
+									td number
+									td 500
+									td Height of the virtual scroll container in pixels
+								tr
+									td buffer
+									td number
+									td 5
+									td Extra items rendered before and after the visible viewport
 					KPanel
 						template(#header) Events
 						p.api-description Events emitted by the KDataIterator component.
@@ -166,7 +223,7 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, watch } from 'vue'
-import { CAPIFlatServerDataProvider } from '@katlux/providers'
+import { CAPIFlatServerDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 import { EDataFilterOperator, type IDataFilter, type TDataRow, type IKDatatableAction } from '@katlux/providers'
 
 const dataProvider = new CAPIFlatServerDataProvider({
@@ -175,6 +232,16 @@ const dataProvider = new CAPIFlatServerDataProvider({
 dataProvider.setAPIUrl('/api/exampleDataList')
 
 const search = ref('')
+
+// Virtual Data Provider (5,000 items)
+const virtualIteratorItems = Array.from({ length: 5000 }, (_, i) => ({
+	id: i + 1,
+	name: `Member ${i + 1}`,
+	email: `member${i + 1}@organization.io`,
+	role: i % 2 === 0 ? 'Contributor' : 'Maintainer'
+}))
+const virtualIteratorProvider = new CFlatClientDataProvider()
+virtualIteratorProvider.setData(virtualIteratorItems)
 
 watch(search, () => {
 	const nameFilter = {

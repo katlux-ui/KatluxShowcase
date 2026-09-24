@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { KTreePickerDefaultProps, type KTreePickerProps, useKTreePickerLogic } from './KTreePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTreePicker.vue'
 
 const props = defineProps(KTreePickerDefaultProps)
@@ -11,6 +11,8 @@ const emit = defineEmits<{
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:expandedNodes', value: any): void
+	(e: 'node-toggle', nodeId: string | number): void
+	(e: 'scroll-state-change', value: any): void
 }>()
 
 // Use the logic composable
@@ -30,6 +32,8 @@ const {
 watch(isOptionsOpen, (newVal) => {
 	emit('update:isOptionsOpen', newVal)
 })
+
+const presetRef = ref<any>(null)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KTreePicker', KTreePickerDefault)
@@ -65,6 +69,10 @@ const templateProps = computed(() => ({
 	validation: props.validation,
 	validationText: props.validationText,
 	fullWidth: props.fullWidth,
+	virtualScroll: props.virtualScroll,
+	itemHeight: props.itemHeight,
+	viewportHeight: props.viewportHeight,
+	buffer: props.buffer,
 }))
 
 function onUpdateModelValue(val: any) {
@@ -77,21 +85,46 @@ function onChange(val: any) {
 
 function updateSearchText(val: string) {
 	searchtext.value = val
+	emit('update:searchtext', val)
 }
 
 function updateIsOptionsOpen(val: boolean) {
 	isOptionsOpen.value = val
 }
+
+function onNodeToggle(nodeId: string | number) {
+	emit('node-toggle', nodeId)
+}
+
+function onUpdateExpandedNodes(val: any) {
+	emit('update:expandedNodes', val)
+}
+
+defineExpose({
+	selectedItems,
+	isOptionsOpen,
+	searchtext,
+	selectItem,
+	isSelected,
+	getSelectedContent,
+	toggleDropdown,
+	closeDropdown,
+	recalculateHeight: () => presetRef.value?.recalculateHeight?.(),
+	calculatedHeight: computed(() => presetRef.value?.calculatedHeight)
+})
 </script>
 
 <template lang="pug">
 component(
 	:is="presetComponent" 
+	ref="presetRef"
 	v-bind="templateProps"
 	@update:modelValue="onUpdateModelValue"
 	@change="onChange"
 	@update:searchtext="updateSearchText"
 	@update:isOptionsOpen="updateIsOptionsOpen"
+	@node-toggle="onNodeToggle"
+	@update:expandedNodes="onUpdateExpandedNodes"
 )
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")

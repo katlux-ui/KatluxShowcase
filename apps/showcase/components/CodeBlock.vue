@@ -78,6 +78,23 @@ const DOCS_MAP: Record<string, string> = {
   CacheProviderFactory: '/providers/cache/custom',
   RequestProvider: '/providers/request/request-provider',
 
+  // Encryption & Request Classes & Interfaces
+  CWebCryptoEncryptionProvider: '/providers/classes/CWebCryptoEncryptionProvider',
+  CWebCryptoAESCBCProvider: '/providers/classes/CWebCryptoAESCBCProvider',
+  CRSAEncryptionProvider: '/providers/classes/CRSAEncryptionProvider',
+  CECDHEncryptionProvider: '/providers/classes/CECDHEncryptionProvider',
+  CNodeCryptoEncryptionProvider: '/providers/classes/CNodeCryptoEncryptionProvider',
+  CKeyManager: '/providers/classes/CKeyManager',
+  AEncryptionProvider: '/providers/classes/AEncryptionProvider',
+  IProviderEncryptionOptions: '/providers/interfaces/IProviderEncryptionOptions',
+  IEncryptionProvider: '/providers/interfaces/IEncryptionProvider',
+  IKeyPair: '/providers/interfaces/IKeyPair',
+  IKDFOptions: '/providers/interfaces/IKDFOptions',
+  IRequestOptions: '/providers/interfaces/IRequestOptions',
+  IEncryptedPayload: '/providers/interfaces/IEncryptionProvider',
+  IEncryptionContext: '/providers/interfaces/IEncryptionProvider',
+
+
   // Interfaces & Types
   IDataFilter: '/providers/interfaces/IDataFilter',
   IDataSort: '/providers/interfaces/IDataSort',

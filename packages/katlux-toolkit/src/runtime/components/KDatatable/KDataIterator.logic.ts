@@ -13,6 +13,10 @@ export interface KDataIteratorProps {
 	currentPage?: number
 	selectedRows?: any[]
 	selectAll?: boolean
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export type KDataIteratorEmits = {
@@ -32,7 +36,11 @@ export const KDataIteratorDefaultProps = {
 	loading: false,
 	search: '',
 	itemsPerPage: 10,
-	page: 1
+	page: 1,
+	virtualScroll: false,
+	itemHeight: 60,
+	viewportHeight: 500,
+	buffer: 5
 }
 
 export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIteratorEmits) {
@@ -148,9 +156,12 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		emit?.('update:pageSize', newVal)
 	})
 
+	let lastSyncedSelectAll: boolean = Boolean(selectAll.value)
+
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
-		if (isInternalUpdating) return
+		if (isInternalUpdating || newVal === lastSyncedSelectAll) return
+		lastSyncedSelectAll = newVal
 		const currentRows = pageRows.value
 		if (newVal === false) {
 			const pageIds = new Set(currentRows.map(getRowId))
@@ -170,6 +181,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		const currentRows = pageRows.value
 		if (currentRows.length === 0) {
 			if (selectAll.value) {
+				lastSyncedSelectAll = false
 				isInternalUpdating = true
 				selectAll.value = false
 				isInternalUpdating = false
@@ -181,6 +193,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		const currentSelectedIds = new Set(selectedRows.value.map(getRowId))
 		const allSelected = currentRows.every((r: any) => currentSelectedIds.has(getRowId(r)))
 		if (selectAll.value !== allSelected) {
+			lastSyncedSelectAll = allSelected
 			isInternalUpdating = true
 			selectAll.value = allSelected
 			isInternalUpdating = false

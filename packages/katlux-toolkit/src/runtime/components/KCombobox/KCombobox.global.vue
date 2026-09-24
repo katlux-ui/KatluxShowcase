@@ -77,6 +77,7 @@ const templateProps = computed(() => ({
 	validation: props.validation,
 	validationText: props.validationText,
 	fullWidth: props.fullWidth,
+	maxHeight: props.maxHeight,
 }))
 
 function updateSearchText(val: string) {

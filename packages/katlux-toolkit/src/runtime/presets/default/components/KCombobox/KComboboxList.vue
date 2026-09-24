@@ -9,6 +9,7 @@
 		v-else
 		ref="listRef"
 		role="listbox"
+		:id="effectiveListboxId"
 		:style="{ '--top-spacer': `${topSpacerHeight}px`, '--bottom-spacer': `${bottomSpacerHeight}px`, '--k-combobox-item-height': `${itemH}px` }"
 		@scroll.passive="onScroll"
 	)
@@ -16,7 +17,7 @@
 		li.KCombobox__options-list-item(
 			v-for="(option, index) in visibleOptions"
 			:key="getItemKey(option, startIndex + index)"
-			:id="'k-combobox-opt-' + (startIndex + index)"
+			:id="`${effectiveListboxId}-opt-${startIndex + index}`"
 			role="option"
 			:aria-selected="isSelected(option) ? 'true' : 'false'"
 			:class="{ 'is-highlighted': (startIndex + index) === highlightedIndex }"
@@ -32,13 +33,14 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch, useId } from 'vue'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
 const { t } = useKatluxI18n()
 
 const props = withDefaults(defineProps<{
+	listboxId?: string
 	searchbox: boolean
 	searchtext: string
 	searchPlaceholder: string
@@ -69,6 +71,9 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(e: 'update:searchtext', value: string): void
 }>()
+
+const generatedListboxId = useId()
+const effectiveListboxId = computed(() => props.listboxId || generatedListboxId)
 
 const searchtextModel = computed({
 	get: () => props.searchtext,

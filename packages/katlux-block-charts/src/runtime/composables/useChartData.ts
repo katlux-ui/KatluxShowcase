@@ -1,8 +1,8 @@
-import { ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref } from 'vue'
+import { shallowRef, ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref, type ShallowRef } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
 
 export interface IChartDataContext<T = any> {
-	items: Ref<T[]>
+	items: ShallowRef<T[]>
 	loading: Ref<boolean>
 	error: Ref<string | null>
 	reload: () => Promise<void>
@@ -29,7 +29,18 @@ export function extractProviderItems<T = any>(
 		)
 	)
 
-	// 1. Check filteredData (highest priority: unpaginated filtered dataset)
+	// 1. Check sorted & mapped data (_rowMap or sortedData from client data providers)
+	const rowMap = isRef((instance as any)._rowMap) ? (instance as any)._rowMap.value : (instance as any)._rowMap
+	if (Array.isArray(rowMap)) {
+		if (hasActiveFilter) {
+			return rowMap as T[]
+		}
+		if (rowMap.length > 0) {
+			return rowMap as T[]
+		}
+	}
+
+	// 2. Check filteredData (unpaginated filtered dataset if _rowMap is absent)
 	const filtered = isRef(instance.filteredData) ? instance.filteredData.value : instance.filteredData
 	if (Array.isArray(filtered)) {
 		if (hasActiveFilter) {
@@ -74,7 +85,7 @@ export function extractProviderItems<T = any>(
 export function useChartData<T = any>(
 	dataProvider: Ref<ADataProvider | null | undefined> | ADataProvider | null | undefined
 ): IChartDataContext<T> {
-	const items = ref<T[]>([]) as Ref<T[]>
+	const items = shallowRef<T[]>([])
 	const loading = ref(false)
 	const error = ref<string | null>(null)
 

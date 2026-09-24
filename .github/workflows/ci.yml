@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - master
+      - dev
   pull_request:
     branches:
       - master
+      - dev
 
 jobs:
   build_and_deploy:
@@ -39,6 +41,9 @@ jobs:
 
       - name: Run E2E Tests
         run: npm run test:e2e
+
+      - name: Run Automated BDD Feature Tests
+        run: npm run test:bdd
 
       # Note on Vercel Deployments:
       # If you have linked your GitHub repository directly in the Vercel Dashboard,

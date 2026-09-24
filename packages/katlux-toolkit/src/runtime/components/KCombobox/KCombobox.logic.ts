@@ -32,6 +32,7 @@ export interface KComboboxProps {
 	virtualScroll?: boolean
 	itemHeight?: number
 	buffer?: number
+	maxHeight?: number
 }
 
 export interface KComboboxEmits {
@@ -130,6 +131,10 @@ export const KComboboxDefaultProps = {
 	buffer: {
 		type: Number,
 		default: 5
+	},
+	maxHeight: {
+		type: Number,
+		default: undefined
 	}
 }
 
@@ -258,7 +263,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			const value = props.valueField
 				? selectedItems.value?.[0]?.[props.valueField]
 				: selectedItems.value?.[0]
-			emit('update:modelValue', value || null)
+			emit('update:modelValue', value !== undefined ? value : null)
 		}
 	}
 
@@ -362,6 +367,21 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 				} else {
 					e.preventDefault()
 					isOptionsOpen.value = true
+				}
+				break
+			}
+			case ' ':
+			case 'Space': {
+				const target = e.target as HTMLElement
+				if (target && target.tagName !== 'INPUT') {
+					e.preventDefault()
+					if (isOptionsOpen.value) {
+						if (highlightedIndex.value >= 0 && highlightedIndex.value < total) {
+							selectItem(filteredOptions.value[highlightedIndex.value])
+						}
+					} else {
+						isOptionsOpen.value = true
+					}
 				}
 				break
 			}
@@ -554,7 +574,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	}
 
 	function resolveSelectedFromValue() {
-		if (!props.modelValue) {
+		if (props.modelValue === undefined || props.modelValue === null) {
 			selectedItems.value = null
 			return
 		}
@@ -595,7 +615,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	watch(
 		() => [unref((props.dataProvider as any)?.allData), unref(props.dataProvider?.pageData), loadedOptions.value.length],
 		() => {
-			if (props.modelValue && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField])) {
+			if (props.modelValue !== undefined && props.modelValue !== null && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField])) {
 				resolveSelectedFromValue()
 			}
 		}

@@ -38,7 +38,7 @@ docs/
     │   ├── cache-providers.feature                    # /providers/cache (Memory, LocalStorage, IndexedDB, etc.)
     │   └── request-providers.feature                  # /providers/request (Deduplication, Queue, Registry)
     ├── presetting/
-    │   └── presets-and-theming.feature                # /presetting (Presets, dynamic switching, tokens)
+    │   └── presets.feature                            # /presetting (Presets, dynamic switching, tokens)
     ├── directives/
     │   ├── validation.feature                         # /directives/validation (Real-time form validation)
     │   └── click-outside.feature                      # /directives/click-outside (Dismissable overlays)

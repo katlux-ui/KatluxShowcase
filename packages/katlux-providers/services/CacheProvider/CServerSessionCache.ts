@@ -26,17 +26,24 @@ export class CServerSessionCache extends ACacheProvider {
 	}
 
 	public static MAX_SERVER_SESSIONS = 5000
+	public static MAX_ENTRIES_PER_SESSION = 500
+	public static CLEANUP_INTERVAL_OPS = 100
+	private static _opCounter = 0
 
 	/**
-	 * Purges expired entries across all server sessions synchronously when the storage
-	 * exceeds MAX_SERVER_SESSIONS. Avoids persistent background setInterval timers on Node.js/SSR.
+	 * Purges expired entries across server sessions.
+	 * Can be run in bounded batches (maxSessionsToCheck) to prevent blocking the event loop.
 	 */
-	public static purgeExpiredServerSessions(): void {
+	public static purgeExpiredServerSessions(maxSessionsToCheck?: number): void {
 		const now = Date.now()
 		const prefix = 'cache:'
 		const sessionsToDelete: string[] = []
+		let checked = 0
 
 		for (const [sessionId, sessionData] of CServerSessionCache.storage.entries()) {
+			if (maxSessionsToCheck !== undefined && checked >= maxSessionsToCheck) break
+			checked++
+
 			const keysToDelete: string[] = []
 			for (const [key, entry] of sessionData.entries()) {
 				if (key.startsWith(prefix) && (now - entry.timestamp > entry.lifetime)) {
@@ -55,7 +62,7 @@ export class CServerSessionCache extends ACacheProvider {
 			CServerSessionCache.storage.delete(sessionId)
 		}
 
-		// If still over the limit, evict the oldest session (FIFO / LRU-style)
+		// If still over the limit, evict the true least-recently-used session (LRU order)
 		while (CServerSessionCache.storage.size >= CServerSessionCache.MAX_SERVER_SESSIONS && CServerSessionCache.storage.size > 0) {
 			const oldestSessionKey = CServerSessionCache.storage.keys().next().value
 			if (oldestSessionKey) {
@@ -167,6 +174,10 @@ export class CServerSessionCache extends ACacheProvider {
 			return null
 		}
 
+		// Refresh session recency in storage (true LRU)
+		CServerSessionCache.storage.delete(sessionId)
+		CServerSessionCache.storage.set(sessionId, sessionData)
+
 		const entry = sessionData.get(prefixedKey)
 		if (!entry) {
 			return null
@@ -196,15 +207,32 @@ export class CServerSessionCache extends ACacheProvider {
 			// Orphaned entries (one per write, never evicted) would leak memory.
 			if (sessionId === '__no_session__') return
 
-			// Watermark eviction: purge before inserting if at capacity
-			if (CServerSessionCache.storage.size >= CServerSessionCache.MAX_SERVER_SESSIONS) {
+			// Periodic budgeted sweep & capacity check
+			CServerSessionCache._opCounter++
+			if (CServerSessionCache._opCounter >= CServerSessionCache.CLEANUP_INTERVAL_OPS) {
+				CServerSessionCache._opCounter = 0
+				CServerSessionCache.purgeExpiredServerSessions(50)
+			} else if (CServerSessionCache.storage.size >= CServerSessionCache.MAX_SERVER_SESSIONS) {
 				CServerSessionCache.purgeExpiredServerSessions()
 			}
+
 			let sessionData = CServerSessionCache.storage.get(sessionId)
-			if (!sessionData) {
+			if (sessionData) {
+				// Refresh session recency
+				CServerSessionCache.storage.delete(sessionId)
+			} else {
 				sessionData = new Map<string, ICacheEntry<any>>()
-				CServerSessionCache.storage.set(sessionId, sessionData)
 			}
+			CServerSessionCache.storage.set(sessionId, sessionData)
+
+			// Enforce per-session entry limit (evict oldest entry in this session)
+			if (sessionData.has(prefixedKey)) {
+				sessionData.delete(prefixedKey)
+			} else if (sessionData.size >= CServerSessionCache.MAX_ENTRIES_PER_SESSION) {
+				const oldestKey = sessionData.keys().next().value
+				if (oldestKey !== undefined) sessionData.delete(oldestKey)
+			}
+
 			sessionData.set(prefixedKey, entry)
 			// NOTE: Intentionally NOT writing to context.payload.
 			// Server session cache is server-side only — embedding entries into the SSR

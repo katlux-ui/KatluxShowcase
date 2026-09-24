@@ -1,7 +1,7 @@
 import { ACacheProvider } from './ACacheProvider'
-import type { ICacheEntry } from '../types'
+import type { ICacheEntry, ICacheQuotaOptions } from '../types'
 import { getSSRPayload } from '../hydration'
-
+import { CMemoryCache } from './CMemoryCache'
 
 export class CLocalStorageCache extends ACacheProvider {
 	private static instance: CLocalStorageCache | null = null
@@ -14,6 +14,21 @@ export class CLocalStorageCache extends ACacheProvider {
 	}
 
 	public type = 'LocalStorage'
+
+	private quotaOptions: Required<ICacheQuotaOptions> = {
+		maxEntries: 1000,
+		maxSizeBytes: 4 * 1024 * 1024, // 4MB default safety margin for LocalStorage
+		quotaThresholdRatio: 0.8,      // Evict when approaching 80%
+		fallbackToMemory: true
+	}
+
+	public configureQuota(options: Partial<ICacheQuotaOptions>): void {
+		this.quotaOptions = { ...this.quotaOptions, ...options }
+	}
+
+	public getQuotaOptions(): Required<ICacheQuotaOptions> {
+		return { ...this.quotaOptions }
+	}
 
 	private constructor() {
 		super()
@@ -45,6 +60,115 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
+	/**
+	 * Estimates current cache storage consumption in bytes and item counts without full JSON.parse overhead.
+	 */
+	public estimateStorageUsage(): { totalBytes: number; entryCount: number; thresholdBytes: number; isNearQuota: boolean } {
+		const thresholdBytes = this.quotaOptions.maxSizeBytes * this.quotaOptions.quotaThresholdRatio
+		if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+			return { totalBytes: 0, entryCount: 0, thresholdBytes, isNearQuota: false }
+		}
+		const prefix = 'cache:'
+		let totalBytes = 0
+		let entryCount = 0
+
+		for (let i = 0; i < localStorage.length; i++) {
+			const fullKey = localStorage.key(i)
+			if (fullKey && fullKey.startsWith(prefix)) {
+				entryCount++
+				const raw = localStorage.getItem(fullKey)
+				if (raw) {
+					totalBytes += (fullKey.length + raw.length) * 2
+				}
+			}
+		}
+
+		const isNearQuota = totalBytes >= thresholdBytes || entryCount >= (this.quotaOptions.maxEntries * this.quotaOptions.quotaThresholdRatio)
+		return {
+			totalBytes,
+			entryCount,
+			thresholdBytes,
+			isNearQuota
+		}
+	}
+
+	/**
+	 * Inspects all cache:* items in LocalStorage and returns metadata sorted for LRU analysis.
+	 */
+	private _getCacheEntriesMetadata(): Array<{ fullKey: string; key: string; entry: ICacheEntry<any>; sizeBytes: number }> {
+		if (typeof window === 'undefined' || typeof localStorage === 'undefined') return []
+		const prefix = 'cache:'
+		const items: Array<{ fullKey: string; key: string; entry: ICacheEntry<any>; sizeBytes: number }> = []
+
+		for (let i = 0; i < localStorage.length; i++) {
+			const fullKey = localStorage.key(i)
+			if (fullKey && fullKey.startsWith(prefix)) {
+				const raw = localStorage.getItem(fullKey)
+				if (raw) {
+					try {
+						const entry: ICacheEntry<any> = JSON.parse(raw)
+						// UTF-16 characters are 2 bytes in memory/storage
+						const sizeBytes = (fullKey.length + raw.length) * 2
+						items.push({
+							fullKey,
+							key: fullKey.substring(prefix.length),
+							entry,
+							sizeBytes
+						})
+					} catch (e) {
+						// Corrupt entry - treat as zero size for deletion
+						items.push({
+							fullKey,
+							key: fullKey.substring(prefix.length),
+							entry: { data: null, timestamp: 0, lifetime: 0 },
+							sizeBytes: fullKey.length * 2
+						})
+					}
+				}
+			}
+		}
+		return items
+	}
+
+	/**
+	 * Evicts least recently used or oldest entries until storage usage drops by targetRatio.
+	 * Returns number of evicted items.
+	 */
+	public evictLRU(targetRatio: number = 0.25): number {
+		if (typeof window === 'undefined' || typeof localStorage === 'undefined') return 0
+		const items = this._getCacheEntriesMetadata()
+		if (items.length === 0) return 0
+
+		// Sort ascending: smallest lastAccessed/timestamp first (least recently used)
+		items.sort((a, b) => {
+			const timeA = a.entry.lastAccessed || a.entry.timestamp || 0
+			const timeB = b.entry.lastAccessed || b.entry.timestamp || 0
+			return timeA - timeB
+		})
+
+		const totalBytes = items.reduce((acc, it) => acc + it.sizeBytes, 0)
+		const targetBytesToEvict = totalBytes * targetRatio
+		const minItemsToEvict = Math.max(1, Math.round(items.length * targetRatio))
+
+		let evictedBytes = 0
+		let evictedCount = 0
+
+		for (const item of items) {
+			try {
+				localStorage.removeItem(item.fullKey)
+				evictedBytes += item.sizeBytes
+				evictedCount++
+				if (evictedCount >= minItemsToEvict || evictedBytes >= targetBytesToEvict) {
+					break
+				}
+			} catch (e) {
+				console.warn('[Katlux Cache] Error during LRU eviction for key: ' + item.fullKey, e)
+			}
+		}
+
+		return evictedCount
+	}
+
 	async getKeyList(context?: any): Promise<Array<string>> {
 		if (!(typeof window !== 'undefined')) return []
 		const prefix = 'cache:'
@@ -63,6 +187,13 @@ export class CLocalStorageCache extends ACacheProvider {
 				if (stored) {
 					const entry: ICacheEntry<T> = JSON.parse(stored)
 					if (Date.now() - entry.timestamp <= entry.lifetime) {
+						entry.lastAccessed = Date.now()
+						entry.accessCount = (entry.accessCount || 0) + 1
+						try {
+							localStorage.setItem(prefixedKey, JSON.stringify(entry))
+						} catch {
+							// Non-critical if updating access timestamp fails
+						}
 						return entry.data
 					} else {
 						localStorage.removeItem(prefixedKey)
@@ -77,13 +208,22 @@ export class CLocalStorageCache extends ACacheProvider {
 		try {
 			const payloadData = getSSRPayload(context)
 
-			if (payloadData && payloadData[prefixedKey]) {
-				const entry = payloadData[prefixedKey] as ICacheEntry<T>
-				if (Date.now() - entry.timestamp <= entry.lifetime) {
-					if ((typeof window !== 'undefined')) {
-						localStorage.setItem(prefixedKey, JSON.stringify(entry))
+			if (payloadData) {
+				const matchedKey = payloadData[prefixedKey]
+					? prefixedKey
+					: Object.keys(payloadData).find(k => k === prefixedKey || k.startsWith(prefixedKey + '|'))
+				if (matchedKey && payloadData[matchedKey]) {
+					const entry = payloadData[matchedKey] as ICacheEntry<T>
+					if (Date.now() - entry.timestamp <= entry.lifetime) {
+						if ((typeof window !== 'undefined')) {
+							try {
+								localStorage.setItem(prefixedKey, JSON.stringify(entry))
+							} catch {
+								// Ignored during hydration
+							}
+						}
+						return entry.data
 					}
-					return entry.data
 				}
 			}
 		} catch (e) {
@@ -95,22 +235,50 @@ export class CLocalStorageCache extends ACacheProvider {
 
 	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
+		const now = Date.now()
 		const entry: ICacheEntry<T> = {
 			data,
-			timestamp: Date.now(),
-			lifetime
+			timestamp: now,
+			lifetime,
+			lastAccessed: now,
+			accessCount: 1
 		}
 
-		// LocalStorage is client-only. We do not write to the SSR payload here because
-		// cache entries (even with hashed keys) must not be embedded into HTML.
-		// Hydration on client will re-fetch as needed.
-
-		if ((typeof window !== 'undefined')) {
+		// LocalStorage is client-only.
+		if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+			// Proactive quota check: if near limits, proactively evict LRU items
 			try {
-				localStorage.setItem(prefixedKey, JSON.stringify(entry))
+				const usage = this.estimateStorageUsage()
+				if (usage.isNearQuota) {
+					this.evictLRU(0.25)
+				}
 			} catch (e) {
-				console.warn('[Katlux Cache] LocalStorage setItem error (possible quota exceeded) for key: ' + key, e)
+				// Quota estimation non-fatal
 			}
+
+			const serialized = JSON.stringify(entry)
+			try {
+				localStorage.setItem(prefixedKey, serialized)
+			} catch (e: any) {
+				console.warn('[Katlux Cache] LocalStorage setItem error (quota exceeded) for key: ' + key + ', triggering reactive LRU eviction')
+				// Reactive LRU eviction on QuotaExceededError
+				try {
+					this.evictLRU(0.35)
+					localStorage.setItem(prefixedKey, serialized)
+					return
+				} catch (retryError) {
+					console.warn('[Katlux Cache] LocalStorage write retry failed after LRU eviction')
+					if (this.quotaOptions.fallbackToMemory) {
+						console.warn('[Katlux Cache] Falling back to CMemoryCache for key: ' + key)
+						await CMemoryCache.getInstance().set(key, data, lifetime, context)
+						return
+					}
+					throw retryError
+				}
+			}
+		} else if (this.quotaOptions.fallbackToMemory) {
+			// If window/localStorage is missing in client context, store in memory
+			await CMemoryCache.getInstance().set(key, data, lifetime, context)
 		}
 	}
 

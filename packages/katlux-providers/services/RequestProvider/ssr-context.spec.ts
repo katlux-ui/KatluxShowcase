@@ -71,15 +71,16 @@ describe('SSR Context & Isolation Specification (Bug 2 - SSR Isolation)', () => 
 		expect(mapB.has('same_key')).toBe(false)
 	})
 
-	it('S-04: after globalThis.__KATLUX_APP__ = mockApp → getPlatformApp() returns mock (not null)', () => {
+	it('S-04: dynamic useNuxtApp provides getPlatformApp() without global mutation', () => {
 		const mockApp = { id: 'nuxt-test-app-instance', $router: {} }
-		;(globalThis as any).__KATLUX_APP__ = mockApp
+		;(globalThis as any).useNuxtApp = () => mockApp
 
 		expect(getPlatformApp()).toBe(mockApp)
+		delete (globalThis as any).useNuxtApp
 	})
 
-	it('S-05: before assignment → getPlatformApp() returns null', () => {
-		delete (globalThis as any).__KATLUX_APP__
+	it('S-05: without useNuxtApp → getPlatformApp() returns null', () => {
+		delete (globalThis as any).useNuxtApp
 
 		expect(getPlatformApp()).toBeNull()
 	})
@@ -229,14 +230,15 @@ describe('SSR Context & Isolation Specification (Bug 2 - SSR Isolation)', () => 
 		expect(map).not.toBe((RequestProvider as any).requestsInFlight)
 	})
 
-	it('S-12: no explicit options.context passed → automatically isolates map via __KATLUX_APP__.ssrContext.event', () => {
+	it('S-12: no explicit options.context passed → automatically isolates map via useNuxtApp.ssrContext.event', () => {
 		const provider = new RequestProvider()
 		const mockEvent: any = { context: {} }
-		;(globalThis as any).__KATLUX_APP__ = { ssrContext: { event: mockEvent } }
+		;(globalThis as any).useNuxtApp = () => ({ ssrContext: { event: mockEvent } })
 
 		const map = (provider as any).getInFlightMap(undefined)
 
 		expect(map).toBe(mockEvent.context.__katluxRequestsInFlight)
 		expect(map).not.toBe((RequestProvider as any).requestsInFlight)
+		delete (globalThis as any).useNuxtApp
 	})
 })

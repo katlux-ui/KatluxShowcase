@@ -21,9 +21,16 @@ export default defineNuxtPlugin((nuxtApp) => {
 		appConfig.katluxToolkit.activePreset = activePresetState.value
 	}
 
-	// Derive the active preset string (take first item if array)
-	const resolvePresetString = (val: string | string[]): string =>
-		Array.isArray(val) ? (val[0] ?? 'default') : val
+	// Derive the active preset string (join preset stack into space-separated string for [data-preset~="..."])
+	const resolvePresetString = (val: string | string[]): string => {
+		const list = Array.isArray(val) ? val : (val ? [val] : [])
+		const set = new Set<string>()
+		set.add('default')
+		for (const item of list) {
+			if (item) set.add(item)
+		}
+		return Array.from(set).join(' ')
+	}
 
 	// Reactive data-preset value — updated imperatively to avoid calling useHead in callbacks
 	const currentPreset = ref(resolvePresetString(activePresetState.value))

@@ -24,6 +24,10 @@ export interface KTreeViewProps {
 	selectedRows?: any[]
 	selectAll?: boolean
 	expandedNodes?: Set<string | number> | (string | number)[]
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export type KTreeViewEmits = {
@@ -81,6 +85,22 @@ export const KTreeViewDefaultProps = {
 	selectAll: {
 		type: Boolean,
 		default: false
+	},
+	virtualScroll: {
+		type: Boolean,
+		default: false
+	},
+	itemHeight: {
+		type: Number,
+		default: 40
+	},
+	viewportHeight: {
+		type: Number,
+		default: 500
+	},
+	buffer: {
+		type: Number,
+		default: 5
 	}
 }
 

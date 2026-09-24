@@ -113,9 +113,11 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData = normalized.rows
-					this.rowCount = normalized.rowCount
-					this.initialLoad = false
+					this.batchUpdates(() => {
+						this.pageData = normalized.rows
+						this.rowCount = normalized.rowCount
+						this.initialLoad = false
+					})
 					return
 				}
 			}
@@ -125,9 +127,11 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					if (requestId !== this.latestRequestId) return
-					this.pageData = normalized.rows
-					this.rowCount = normalized.rowCount
-					this.initialLoad = false
+					this.batchUpdates(() => {
+						this.pageData = normalized.rows
+						this.rowCount = normalized.rowCount
+						this.initialLoad = false
+					})
 					return
 				}
 			}
@@ -137,17 +141,22 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 			if (returnedData) {
 				const normalized = normalizeDataResult<TRow>(returnedData)
-				if (normalized) {
-					this.pageData = normalized.rows
-					this.rowCount = normalized.rowCount
-				} else {
-					this.pageData = returnedData.rows || []
-					this.rowCount = returnedData.rowCount ?? 0
-				}
+				this.batchUpdates(() => {
+					if (normalized) {
+						this.pageData = normalized.rows
+						this.rowCount = normalized.rowCount
+					} else {
+						this.pageData = returnedData.rows || []
+						this.rowCount = returnedData.rowCount ?? 0
+					}
+					this.initialLoad = false
+				})
+			} else {
+				this.initialLoad = false
 			}
-			this.initialLoad = false
 		} catch (err: any) {
-			if (err?.name === 'AbortError') return
+			const isAbort = err?.name === 'AbortError' || err?.cause?.name === 'AbortError' || err?.message?.toLowerCase().includes('abort')
+			if (isAbort) return
 			if (requestId === this.latestRequestId) {
 				this.error = err
 				this.initialLoad = false
@@ -163,6 +172,14 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
+	}
+
+	override cancelPending(): void {
+		super.cancelPending()
+		if (this.abortController) {
+			this.abortController.abort()
+			this.abortController = null
+		}
 	}
 
 	// ============================================

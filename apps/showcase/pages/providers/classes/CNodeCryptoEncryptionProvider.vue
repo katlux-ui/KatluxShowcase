@@ -1,0 +1,135 @@
+<template lang="pug">
+h1 CNodeCryptoEncryptionProvider Class
+p.api-description Server-side synchronous AES-GCM-256 encryption provider powered by Node.js native #[code node:crypto]. Delivers 100% binary interoperability with #[NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider] while supporting non-async synchronous operations (#[code encryptSync], #[code decryptSync]).
+
+p
+	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider (Base Class)
+	|  · 
+	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider (Web Crypto)
+	|  · 
+	NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider Interface
+	|  · 
+	NuxtLink(to="/providers/request/encryption") 📖 Encryption &amp; SSR Security Guide
+
+KTabs
+	KTabItem(title="Examples" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) Synchronous Node.js Encryption
+					p
+						| Ideal for Nitro server routes, background jobs, worker threads, and CLI tools where synchronous encryption without Promise overhead is preferred:
+					pre.code-preview.
+						import { CNodeCryptoEncryptionProvider } from '@katlux/providers'
+
+						const cipher = new CNodeCryptoEncryptionProvider('server-master-secret')
+
+						// 1. Synchronous encryption
+						const envelope = cipher.encryptSync({
+						    action: 'SYSTEM_AUDIT',
+						    timestamp: Date.now()
+						})
+
+						console.log(envelope)
+						// {
+						//   __encrypted: true,
+						//   ciphertext: "combined-cipher-and-tag...",
+						//   iv: "12-byte-iv...",
+						//   alg: "AES-GCM"
+						// }
+
+						// 2. Synchronous decryption
+						const data = cipher.decryptSync(envelope)
+						console.log(data.action) // "SYSTEM_AUDIT"
+			template(#code)
+				CodeBlock(lang="typescript")
+					pre.
+						import { CNodeCryptoEncryptionProvider, CWebCryptoEncryptionProvider } from '@katlux/providers'
+
+						// ── Full Cross-Platform Interoperability ─────────────────
+						const sharedKey = 'shared-database-key-32-chars!'
+
+						// Server creates and encrypts payload synchronously
+						const nodeProvider = new CNodeCryptoEncryptionProvider(sharedKey)
+						const serverEnvelope = nodeProvider.encryptSync({ message: 'Hello from Node!' })
+
+						// Browser client receives envelope and decrypts asynchronously using WebCrypto
+						const webProvider = new CWebCryptoEncryptionProvider(sharedKey)
+						const clientDecrypted = await webProvider.decrypt(serverEnvelope)
+						console.log(clientDecrypted.message) // "Hello from Node!"
+
+						// Browser client encrypts; Server decrypts synchronously
+						const clientEnvelope = await webProvider.encrypt({ reply: 'Hello from Browser!' })
+						const serverDecrypted = nodeProvider.decryptSync(clientEnvelope)
+						console.log(serverDecrypted.reply) // "Hello from Browser!"
+
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Constructor
+				table.api-table
+					thead
+						tr
+							th Parameter
+							th Type
+							th Description
+					tbody
+						tr
+							td key
+							td
+								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") TKeyProvider
+								span  (optional)
+							td Passphrase string, Buffer, or synchronous key generator function.
+						tr
+							td options
+							td
+								code ICNodeCryptoOptions
+								span  (optional)
+							td Options for KDF: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations], #[code kdfHash], #[code kdfSalt].
+
+			KPanel
+				template(#header) Instance Methods
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td encryptSync
+							td
+								code encryptSync(data: any, options?: IEncryptionContext): IEncryptedPayload | any
+							td Synchronously encrypts data using #[code aes-256-gcm]. Appends the 16-byte auth tag to the ciphertext for direct Web Crypto compatibility.
+						tr
+							td decryptSync
+							td
+								code decryptSync(payload: any, options?: IEncryptionContext): any
+							td Synchronously verifies authentication tag and decrypts payload.
+						tr
+							td encrypt
+							td
+								code encrypt(data: any, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | any&gt;
+							td Asynchronous wrapper fulfilling the #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider] contract.
+						tr
+							td decrypt
+							td
+								code decrypt(payload: any, options?: IEncryptionContext): Promise&lt;any&gt;
+							td Asynchronous wrapper fulfilling the #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider] contract.
+</template>
+
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
+<style lang="sass">
+.code-preview
+	background: var(--bg-surface-secondary, rgba(0, 0, 0, 0.05))
+	border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1))
+	border-radius: var(--border-radius-m, 6px)
+	padding: 12px
+	font-family: monospace
+	font-size: 0.8rem
+	overflow-x: auto
+	margin: 0
+</style>

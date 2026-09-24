@@ -94,6 +94,35 @@ KTabs
 						  template(#cell-email="{ value, row }")
 						    a.email-link(:href="`mailto:${value}`") {{ value }}
 
+		ShowcaseViewer(title="Virtual Scrolling & Sticky Headers (10,000 Rows)")
+			template(#showcase)
+				p.description High-performance virtual scrolling with sticky table header rendering 10,000 items in ~20 visible DOM rows.
+				KGrid(align="center")
+					KTextbox(v-model="virtualSearch" placeholder="Filter by Name..." showClear)
+					span Total Virtual Records: {{ virtualDatatableRows.length.toLocaleString() }}
+				KDatatable(
+					:dataProvider="virtualDatatableProvider"
+					:visibleFields="['id', 'name', 'email', 'role', 'city']"
+					:virtualScroll="true"
+					:itemHeight="44"
+					:viewportHeight="420"
+					:buffer="5"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const provider = new CFlatClientDataProvider()
+						provider.setData(tenThousandRecords)
+
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email', 'role', 'city']"
+						  :virtualScroll="true"
+						  :itemHeight="44"
+						  :viewportHeight="420"
+						  :buffer="5"
+						)
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -180,6 +209,26 @@ KTabs
 							td boolean
 							td undefined
 							td Header select-all boolean state with two-way sync
+						tr
+							td virtualScroll
+							td boolean
+							td false
+							td Enable virtual windowing to render large datasets with sticky headers
+						tr
+							td itemHeight
+							td number
+							td 40
+							td Height of each row in pixels for virtualization calculations
+						tr
+							td viewportHeight
+							td number
+							td 500
+							td Height of the virtual scrollable container in pixels
+						tr
+							td buffer
+							td number
+							td 5
+							td Number of extra off-screen rows rendered above and below viewport
 			KPanel
 				template(#header) Slots
 				p.api-description Customize the look and feel of headers and cells.
@@ -430,6 +479,32 @@ KTabs
 		urlPageParam: 'page',
 	})
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
+
+	// Virtual Scrolling Setup (10,000 items)
+	import { CFlatClientDataProvider } from '@katlux/providers'
+	const virtualSearch = ref('')
+	const virtualDatatableRows = Array.from({ length: 10000 }, (_, i) => ({
+		id: i + 1,
+		name: `User ${i + 1}`,
+		email: `user${i + 1}@enterprise.org`,
+		role: i % 3 === 0 ? 'Admin' : i % 3 === 1 ? 'Editor' : 'Viewer',
+		city: ['New York', 'London', 'Tokyo', 'Berlin', 'Paris'][i % 5]
+	}))
+	const virtualDatatableProvider = new CFlatClientDataProvider()
+	virtualDatatableProvider.setData(virtualDatatableRows)
+
+	watch(virtualSearch, (query) => {
+		if (query) {
+			virtualDatatableProvider.setFilter({
+				operator: EDataFilterOperator.In,
+				field: { name: query },
+				active: true
+			})
+		} else {
+			virtualDatatableProvider.setFilter(null)
+		}
+	})
+
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value

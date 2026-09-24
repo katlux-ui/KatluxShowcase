@@ -203,10 +203,45 @@ export function useKTabsLogic(
 		// Ignore provider warnings during isolated testing
 	}
 
+	function onTabKeyDown(e: KeyboardEvent, index: number): number | void {
+		const allItems = items.value.length > 0 ? items.value : registeredItems.value
+		const total = allItems.length
+		if (total <= 1) return
+
+		let targetIndex = -1
+
+		switch (e.key) {
+			case 'ArrowRight':
+				e.preventDefault()
+				targetIndex = (index + 1) % total
+				break
+			case 'ArrowLeft':
+				e.preventDefault()
+				targetIndex = (index - 1 + total) % total
+				break
+			case 'Home':
+				e.preventDefault()
+				targetIndex = 0
+				break
+			case 'End':
+				e.preventDefault()
+				targetIndex = total - 1
+				break
+			default:
+				return
+		}
+
+		if (targetIndex !== -1 && targetIndex !== index) {
+			toggleItem(targetIndex)
+			return targetIndex
+		}
+	}
+
 	return {
 		items,
 		openIndexes,
 		toggleItem,
-		isOpen
+		isOpen,
+		onTabKeyDown
 	}
 }

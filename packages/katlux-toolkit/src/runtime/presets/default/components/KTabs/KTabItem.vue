@@ -1,5 +1,5 @@
 <template lang="pug">
-.KTab-item(v-show="isOpen")
+.KTab-item(v-show="isOpen" role="tabpanel" :aria-hidden="!isOpen")
 	slot
 </template>
 

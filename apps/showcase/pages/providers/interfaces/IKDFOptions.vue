@@ -1,0 +1,122 @@
+<template lang="pug">
+h1 IKDFOptions Interface
+p.api-description Configuration options for Key Derivation Functions (#[strong PBKDF2] and #[strong HKDF]) across Katlux encryption providers and #[NuxtLink(to="/providers/classes/CKeyManager") CKeyManager].
+
+p
+	NuxtLink(to="/providers/classes/CKeyManager") 🧰 CKeyManager
+	|  · 
+	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions
+
+KTabs
+	KTabItem(title="Interface Definition" :isOpen="true")
+		ShowcaseViewer
+			template(#showcase)
+				KPanel
+					template(#header) TypeScript Definition
+					pre.code-preview.
+						export interface IKDFOptions {
+						    kdf: 'pbkdf2' | 'hkdf'
+						    salt?: Uint8Array | string
+						    iterations?: number
+						    hash?: 'SHA-256' | 'SHA-512'
+						    info?: string
+						    keyLength?: 128 | 256
+						    extractable?: boolean
+						}
+			template(#code)
+				CodeBlock(lang="typescript")
+					pre.
+						import type { IKDFOptions } from '@katlux/providers'
+						import { CKeyManager } from '@katlux/providers'
+
+						// 1. PBKDF2 for human passphrases (Slow, memory-hardened against brute force)
+						const pbkdf2Config: IKDFOptions = {
+						    kdf: 'pbkdf2',
+						    iterations: 310_000, // OWASP 2024 recommended minimum
+						    hash: 'SHA-256',
+						    keyLength: 256
+						}
+						const pbkdf2Key = await CKeyManager.deriveKey('my-human-password', pbkdf2Config)
+
+						// 2. HKDF for machine/database keys (Fast, high-entropy key expansion)
+						const hkdfConfig: IKDFOptions = {
+						    kdf: 'hkdf',
+						    hash: 'SHA-256',
+						    info: 'katlux-tenant-ledger-key',
+						    keyLength: 256
+						}
+						const hkdfKey = await CKeyManager.deriveKey('high-entropy-db-uuid', hkdfConfig)
+
+	KTabItem(title="API Reference")
+		KGrid(direction="column")
+			KPanel
+				template(#header) Properties
+				table.api-table
+					thead
+						tr
+							th Property
+							th Type
+							th Default
+							th Description
+					tbody
+						tr
+							td kdf
+							td
+								code 'pbkdf2' | 'hkdf'
+							td Required
+							td Derivation strategy. Use #[code pbkdf2] for human passwords; #[code hkdf] for machine/database secrets.
+						tr
+							td salt
+							td
+								code Uint8Array | string
+							td Random 16 bytes
+							td Cryptographic salt. If omitted during encryption, a secure random salt is generated and included in the envelope.
+						tr
+							td iterations
+							td
+								code number
+							td 310,000
+							td Number of hash rounds (PBKDF2 only). Aligns with OWASP guidelines.
+						tr
+							td hash
+							td
+								code 'SHA-256' | 'SHA-512'
+							td 'SHA-256'
+							td Underlying cryptographic hash algorithm.
+						tr
+							td info
+							td
+								code string
+							td 'katlux-derived-aes-key'
+							td Application-specific context info label (HKDF only).
+						tr
+							td keyLength
+							td
+								code 128 | 256
+							td 256
+							td Length of the derived symmetric AES key in bits.
+						tr
+							td extractable
+							td
+								code boolean
+							td true
+							td Whether the resulting CryptoKey can be exported or wrapped with another key.
+</template>
+
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
+<style lang="sass">
+.code-preview
+	background: var(--bg-surface-secondary, rgba(0, 0, 0, 0.05))
+	border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1))
+	border-radius: var(--border-radius-m, 6px)
+	padding: 12px
+	font-family: monospace
+	font-size: 0.8rem
+	overflow-x: auto
+	margin: 0
+</style>

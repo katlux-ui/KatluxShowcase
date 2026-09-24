@@ -76,6 +76,10 @@ export class CApplicationCache extends ACacheProvider {
 				return null
 			}
 
+			// Refresh LRU order on access
+			storage.delete(prefixedKey)
+			storage.set(prefixedKey, entry)
+
 			return entry.data as T
 		}
 		return null
@@ -86,8 +90,19 @@ export class CApplicationCache extends ACacheProvider {
 			const storage = CApplicationCache.storage
 			if (storage.size >= CApplicationCache.MAX_ENTRIES) {
 				CApplicationCache.purgeExpiredEntries()
+				while (storage.size >= CApplicationCache.MAX_ENTRIES) {
+					const oldestKey = storage.keys().next().value
+					if (oldestKey) {
+						storage.delete(oldestKey)
+					} else {
+						break
+					}
+				}
 			}
 			const prefixedKey = 'cache:' + key
+			if (storage.has(prefixedKey)) {
+				storage.delete(prefixedKey)
+			}
 			storage.set(prefixedKey, {
 				data,
 				timestamp: Date.now(),

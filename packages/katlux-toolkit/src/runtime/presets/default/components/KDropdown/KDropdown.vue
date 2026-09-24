@@ -2,13 +2,13 @@
 .KDropdown-source
 	Teleport(v-if="isMounted && open && teleportTarget" :to="teleportTarget")
 		.KDropdown-teleported
-			.KDropdown(v-click-outside="{ handler: clickoutside, extraInside: anchorEl }" :style="dialogStyle" v-bind="$attrs")
+			.KDropdown(ref="dropdownEl" v-click-outside="{ handler: clickoutside, extraInside: anchorEl }" :style="dialogStyle" v-bind="$attrs")
 				KPanel.KDropdown-container(:class="{'fullWidth': fullWidth}" :style="contentStyle")
 					slot
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 
 defineOptions({
 	inheritAttrs: false
@@ -34,9 +34,13 @@ const props = defineProps<{
 	isInModal: boolean
 	align?: string
 	direction?: string
+	updatePosition?: () => void
 }>()
 
 const isMounted = ref(false)
+const dropdownEl = ref<HTMLElement | null>(null)
+let resizeObserver: ResizeObserver | null = null
+
 onMounted(() => {
 	isMounted.value = true
 })
@@ -51,8 +55,21 @@ watch(() => props.open, (isOpen) => {
 	if (typeof window !== 'undefined') {
 		if (isOpen) {
 			window.addEventListener('keydown', handleKeydown)
+			nextTick(() => {
+				if (dropdownEl.value && typeof ResizeObserver !== 'undefined') {
+					if (resizeObserver) resizeObserver.disconnect()
+					resizeObserver = new ResizeObserver(() => {
+						props.updatePosition?.()
+					})
+					resizeObserver.observe(dropdownEl.value)
+				}
+			})
 		} else {
 			window.removeEventListener('keydown', handleKeydown)
+			if (resizeObserver) {
+				resizeObserver.disconnect()
+				resizeObserver = null
+			}
 		}
 	}
 }, { immediate: true })
@@ -60,6 +77,10 @@ watch(() => props.open, (isOpen) => {
 onBeforeUnmount(() => {
 	if (typeof window !== 'undefined') {
 		window.removeEventListener('keydown', handleKeydown)
+	}
+	if (resizeObserver) {
+		resizeObserver.disconnect()
+		resizeObserver = null
 	}
 })
 

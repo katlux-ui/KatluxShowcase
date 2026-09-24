@@ -19,16 +19,17 @@ KTabs
 
 						KPanel.mb-lg
 							template(#header) Heat Map
-							KHeatMap(
-								ref="chartRef"
-								:data-provider="activeProvider"
-								row-field="row"
-								column-field="column"
-								value-field="value"
-								color-low="#1e1e2e"
-								color-high="#6366f1"
-								@click-point="onPointClick"
-							)
+							ClientOnly
+								KHeatMap(
+									ref="chartRef"
+									:data-provider="activeProvider"
+									row-field="row"
+									column-field="column"
+									value-field="value"
+									color-low="#1e1e2e"
+									color-high="#6366f1"
+									@click-point="onPointClick"
+								)
 
 				template(#code)
 					CodeBlock

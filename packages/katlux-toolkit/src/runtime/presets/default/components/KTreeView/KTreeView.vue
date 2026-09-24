@@ -11,6 +11,10 @@
 		:columnWidths="columnWidths"
 		:selectedRows="selectedRows"
 		:selectAll="selectAll"
+		:virtualScroll="virtualScroll"
+		:itemHeight="itemHeight"
+		:viewportHeight="viewportHeight"
+		:buffer="buffer"
 		@update:selectedRows="$emit('update:selectedRows', $event)"
 		@update:selectAll="$emit('update:selectAll', $event)"
 	)
@@ -50,6 +54,10 @@ const props = defineProps<{
 	headerSlots?: Record<string, any>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }>()
 
 const emit = defineEmits<{

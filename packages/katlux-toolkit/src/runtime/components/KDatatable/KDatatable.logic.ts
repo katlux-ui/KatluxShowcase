@@ -13,6 +13,10 @@ export interface KDatatableProps {
 	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export type KDatatableEmits = {
@@ -31,6 +35,10 @@ export const KDatatableDefaultProps = {
 	visibleFields: null,
 	emptyStateText: 'no result',
 	emptyFilterStateText: 'no result found for filter',
+	virtualScroll: false,
+	itemHeight: 40,
+	viewportHeight: 500,
+	buffer: 5,
 }
 
 export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmits) {
@@ -171,9 +179,12 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		emit?.('filter-change', newVal)
 	}, { deep: true })
 
+	let lastSyncedSelectAll: boolean = Boolean(selectAll.value)
+
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
-		if (isInternalUpdating) return
+		if (isInternalUpdating || newVal === lastSyncedSelectAll) return
+		lastSyncedSelectAll = newVal
 		const currentRows = pageRows.value
 		if (newVal === false) {
 			// Deselect all items on current page
@@ -195,6 +206,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		const currentRows = pageRows.value
 		if (currentRows.length === 0) {
 			if (selectAll.value) {
+				lastSyncedSelectAll = false
 				isInternalUpdating = true
 				selectAll.value = false
 				isInternalUpdating = false
@@ -208,6 +220,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		const allCurrentSelected = currentRows.every((r: any) => selectedIds.has(getRowId(r)))
 
 		if (selectAll.value !== allCurrentSelected) {
+			lastSyncedSelectAll = allCurrentSelected
 			isInternalUpdating = true
 			selectAll.value = allCurrentSelected
 			isInternalUpdating = false
@@ -215,7 +228,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		}
 		emit?.('update:selectedRows', selectedRows.value)
 		syncToProvider()
-	}, { immediate: true, deep: true })
+	}, { immediate: true })
 
 	return {
 		selectedRows,

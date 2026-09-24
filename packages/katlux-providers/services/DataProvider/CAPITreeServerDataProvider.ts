@@ -1,4 +1,4 @@
-import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, ECacheStrategy, TreePaginationMode, TDataRow } from '../types'
+import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TreePaginationMode, TDataRow } from '../types'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
@@ -18,6 +18,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = true // Default true for server
+	encryption?: IProviderEncryptionOptions
 	/** Incremented on every new request; stale onDataReceived callbacks are discarded. */
 	private _requestGeneration: number = 0
 
@@ -26,6 +27,10 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		if (options?.cacheStrategy) this.cacheStrategy = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
+		if (options?.encryption) {
+			this.encryption = options.encryption
+			this.requestProvider.setEncryption(options.encryption)
+		}
 
 		this.requestProvider.onDataReceived((data: any, generation?: number) => {
 			// Discard stale responses: a newer request already fired.
@@ -38,6 +43,16 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 				this.notify()
 			}
 		})
+	}
+
+	setEncryption(encryption?: IProviderEncryptionOptions): void {
+		this.encryption = encryption
+		this.requestProvider.setEncryption(encryption)
+	}
+
+	clearEncryption(): void {
+		this.encryption = undefined
+		this.requestProvider.clearEncryption()
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {

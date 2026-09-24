@@ -46,6 +46,25 @@ ul
 	li
 		strong Immediate Execution: 
 		| Both #[code setFilter(filter, immediate)] and #[code setSortList(sortList, immediate)] accept an optional boolean parameter to bypass debouncing when instant updates are required (e.g., button clicks or programmatic resets).
+
+h2 Base Architecture &amp; Related Classes
+p.api-description Katlux base abstractions working in unison:
+ul
+	li
+		NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
+		|  &mdash; Foundational abstract class for client and server cache providers.
+	li
+		NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+		|  &mdash; Foundational abstract class for cryptographic payload encryption providers.
+	li
+		NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+		|  &mdash; Built-in hardware-accelerated AES-256-GCM cipher provider.
+	li
+		NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+		|  &mdash; Configuration schema for end-to-end payload encryption on data providers.
+	li
+		NuxtLink(to="/providers/request/request-provider") RequestProvider
+		|  &mdash; Underlying HTTP engine powering API data providers.
 </template>
 
 <script lang="ts" setup>

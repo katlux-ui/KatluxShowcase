@@ -317,7 +317,7 @@ export default defineEventHandler(async (event) => {
 		// Apply pagination / Final result construction
 		if (pageNumber === undefined || pageSize === undefined) {
 			resultData = {
-				rows: allData,
+				rows: filteredData,
 				rowCount: filteredData.length,
 			} as IDataResult
 		} else {

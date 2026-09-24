@@ -32,7 +32,8 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	const localPageSize = ref(props.pageSize ?? 10)
 
 	watch(() => props.modelValue, (val) => {
-		if (val !== undefined && val !== localCurrentPage.value) {
+		const currentDpPage = (dp as any)?.currentPage?.value ?? dp?.currentPage
+		if (val !== undefined && val !== localCurrentPage.value && val !== currentDpPage) {
 			localCurrentPage.value = val
 			if (dp && typeof (dp as any).setCurrentPage === 'function') {
 				dp.setCurrentPage(val)
@@ -41,7 +42,8 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	})
 
 	watch(() => props.currentPage, (val) => {
-		if (val !== undefined && val !== localCurrentPage.value) {
+		const currentDpPage = (dp as any)?.currentPage?.value ?? dp?.currentPage
+		if (val !== undefined && val !== localCurrentPage.value && val !== currentDpPage) {
 			localCurrentPage.value = val
 			if (dp && typeof (dp as any).setCurrentPage === 'function') {
 				dp.setCurrentPage(val)
@@ -50,7 +52,8 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	})
 
 	watch(() => props.pageSize, (val) => {
-		if (val !== undefined && val !== localPageSize.value) {
+		const currentDpSize = (dp as any)?.pageSize?.value ?? dp?.pageSize
+		if (val !== undefined && val !== localPageSize.value && val !== currentDpSize) {
 			localPageSize.value = val
 			if (dp && typeof (dp as any).setPageSize === 'function') {
 				dp.setPageSize(val)
@@ -131,7 +134,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	)
 
 	const pageClicked = (item: number) => {
-		if (item < 1 || item > totalPages.value) return
+		if (item < 1 || item > totalPages.value || item === currentPage.value) return
 		localCurrentPage.value = item
 		if (typeof dp?.setCurrentPage === 'function') {
 			dp.setCurrentPage(item)

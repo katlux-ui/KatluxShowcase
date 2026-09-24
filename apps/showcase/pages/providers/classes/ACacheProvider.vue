@@ -118,6 +118,41 @@ KTabs
 										pre
 											code
 												| abstract cleanupExpired(): Promise&lt;void&gt;
+
+					KPanel
+						template(#header) Related Base Classes &amp; Types
+						table.api-table
+							thead
+								tr
+									th Symbol
+									th Category
+									th Description
+							tbody
+								tr
+									td
+										NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
+									td Base Class
+									td Foundational abstract class for flat and tree data providers
+								tr
+									td
+										NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
+									td Base Class
+									td Foundational abstract class for payload encryption providers
+								tr
+									td
+										NuxtLink(to="/providers/types/ECacheStrategy") ECacheStrategy
+									td Enum
+									td Built-in cache backends enumeration
+								tr
+									td
+										NuxtLink(to="/providers/types/ICacheEntry") ICacheEntry
+									td Interface
+									td Storage envelope schema for cached values
+								tr
+									td
+										NuxtLink(to="/providers/cache/custom") Custom Cache Strategy Guide
+									td Guide
+									td Step-by-step walkthrough for extending ACacheProvider
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

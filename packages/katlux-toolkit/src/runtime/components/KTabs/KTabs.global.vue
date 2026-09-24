@@ -7,7 +7,7 @@ import KTabsDefault from '../../presets/default/components/KTabs/KTabs.vue'
 const props = defineProps(KTabsDefaultProps)
 const emit = defineEmits<KTabsEmits>()
 
-const { items, openIndexes, toggleItem, isOpen } = useKTabsLogic(
+const { items, openIndexes, toggleItem, isOpen, onTabKeyDown } = useKTabsLogic(
 	props as KTabsProps,
 	emit
 )
@@ -16,6 +16,7 @@ defineExpose({
 	openIndexes,
 	toggleItem,
 	isOpen,
+	onTabKeyDown,
 })
 
 const presetComponent = usePresetComponent('KTabs', KTabsDefault)
@@ -23,7 +24,8 @@ const presetComponent = usePresetComponent('KTabs', KTabsDefault)
 const templateProps = computed(() => ({
 	items: items.value,
 	toggleItem,
-	isOpen
+	isOpen,
+	onTabKeyDown
 }))
 </script>
 

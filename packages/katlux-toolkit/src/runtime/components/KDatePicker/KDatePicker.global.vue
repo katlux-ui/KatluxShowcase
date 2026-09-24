@@ -12,6 +12,7 @@ const emit = defineEmits<{
 	(e: 'update:day', value: Date | string): void
 	(e: 'update:modelValue', value: Date | string): void
 	(e: 'update:isOpen', value: boolean): void
+	(e: 'change', value: Date | string): void
 }>()
 
 // Use the logic composable
@@ -51,6 +52,9 @@ const templateProps = computed(() => ({
 const handleClear = () => {
 	_date.value = ''
 	maskedModel.value = ''
+	emit('update:day', '')
+	emit('update:modelValue', '')
+	emit('change', '')
 }
 
 const updateMaskedModel = (val: string) => { maskedModel.value = val }
@@ -77,6 +81,7 @@ watch(_date, (newDate) => {
 	if (d1 !== d2 && d1 !== d3) {
 		emit('update:day', newDate)
 		emit('update:modelValue', newDate)
+		emit('change', newDate)
 	}
 })
 

@@ -12,7 +12,6 @@ export default defineNuxtPlugin((nuxtApp) => {
 	setHydrationAdapter(new NuxtHydrationAdapter())
 
 	const _global = globalThis as any
-	_global.__KATLUX_APP__ = nuxtApp
 	_global.useNuxtApp = useNuxtApp
 	_global.useAsyncData = useAsyncData
 	_global.useNuxtData = useNuxtData

@@ -12,8 +12,10 @@ todo/
 ├── roadmap.md                     # High-level strategic release milestones & timeline
 ├── backlog.md                     # Actionable, prioritized task backlog
 ├── technical-debt.md              # Code health, performance, test coverage, and hygiene items
+├── bugs.md                        # Active defect tracker and audit remediation log
 └── completed/                     # Milestone completion archives
-    └── milestone-v0.1.1-alpha.md   # Archived tasks for v0.1.1-alpha
+    ├── milestone-v0.1.1-alpha.md   # Archived tasks for v0.1.1-alpha
+    └── milestone-v0.2.0-alpha.md   # Archived tasks for v0.2.0-alpha
 ```
 
 ---

@@ -47,6 +47,19 @@ KTabs
 											span.price {{ new Intl.NumberFormat('en-US', { style: 'currency', currency: item.currency || 'USD' }).format(item.price) }}
 											KButton(color="success" @click="buy(item)") Buy Now
 
+						KPanel.mb-lg
+							template(#header) Virtual Scrolling Catalog Grid (1,200 Products)
+							p.description Demonstrates virtual windowing across a multi-column responsive grid with 1,200 catalog items, rendering only items in the viewport.
+							KProductList(
+								:data-provider="virtualProductDP"
+								layout="grid"
+								grid-columns="3"
+								:virtualScroll="true"
+								:itemHeight="360"
+								:viewportHeight="600"
+								:buffer="2"
+							)
+
 				template(#code)
 					CodeBlock
 						pre(v-pre).
@@ -127,6 +140,26 @@ KTabs
 										td number
 										td undefined
 										td Page size with two-way binding
+									tr
+										td virtualScroll
+										td boolean
+										td false
+										td Enable virtual windowing to render large catalogs in grid or list layout
+									tr
+										td itemHeight
+										td number
+										td 350 (grid) / 140 (list)
+										td Height of each item in pixels for virtual calculations
+									tr
+										td viewportHeight
+										td number
+										td 600
+										td Height of the virtual scrollable catalog viewport in pixels
+									tr
+										td buffer
+										td number
+										td 2
+										td Extra row buffer before and after the visible viewport
 		
 						KPanel
 							template(#header) Events
@@ -348,6 +381,23 @@ const productDP = new CFlatClientDataProvider({
 	currentPage: 1
 })
 productDP.setData(products.value)
+
+// Virtual Scrolling Catalog Data (1,200 Products)
+const virtualProductsData = Array.from({ length: 1200 }, (_, i) => ({
+	id: 1000 + i + 1,
+	title: `Catalog Item #${i + 1}`,
+	description: `High-performance product variant with item code SKU-${1000 + i + 1}.`,
+	price: 19.99 + ((i * 7.5) % 250),
+	currency: 'USD',
+	image: [
+		'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&q=80',
+		'https://images.unsplash.com/photo-1595225476474-87563907a212?w=500&q=80',
+		'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&q=80',
+		'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=500&q=80'
+	][i % 4]
+}))
+const virtualProductDP = new CFlatClientDataProvider()
+virtualProductDP.setData(virtualProductsData)
 
 const rowActions = [
 	{

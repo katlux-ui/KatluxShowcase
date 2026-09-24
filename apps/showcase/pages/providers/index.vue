@@ -30,6 +30,20 @@
 					p Framework-agnostic tag registry mapping providers to resource tags. Automatically refreshes GET data upon mutation completion.
 					p
 						NuxtLink(to="/providers/request/request-provider-registry") 📖 View Registry & Composables Documentation
+				KPanel
+					template(#header) 🔐 Payload Encryption & SSR Security
+					p Zero-dependency, hardware-accelerated AES-256-GCM client-side encryption pipeline. Protects sensitive data (PII, financial records, GDPR-regulated fields) by encrypting payloads before transmission and decrypting transparently on the client. Features an SSR security guard (#[code decryptOnSSR: false]) that prevents plaintext from ever entering server memory or SSR transfer payloads.
+					KGrid
+						p
+							NuxtLink(to="/providers/request/encryption") 📖 View Encryption & SSR Security Guide
+						p
+							NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider Class
+						p
+							NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider Base Class
+						p
+							NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions Interface
+						p
+							NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider Interface
 
 		KPanel
 			template(#header) Installation
