@@ -4,4 +4,14 @@
 *None currently open.*
 
 ## Resolved Bugs
-- [x] **Default Preset Bulk Actions Issue**: When the app opened with the default preset selected while a previously saved cookie or state existed, the data table bulk actions appeared on top (as they do in the modern preset) due to unsynchronized initial state between `AppHeader`, `appConfig`, and `PresetResolver`. Fixed by synchronizing `useState('katlux-active-preset-state')`, `presetCookie`, `appConfig.katluxToolkit.activePreset`, and `PresetResolver` across initial load and reactive updates.
+
+All bugs and audit defects resolved during Milestone `v0.2.0-alpha` have been migrated to the milestone archive:
+👉 **[`todo/completed/milestone-v0.2.0-alpha.md`](milestone-v0.2.0-alpha.md#resolved-bugs--audit-remediation)**
+
+Summary of resolved bug categories:
+- **Default Preset Bulk Actions Alignment**: Synchronized `useState`, `presetCookie`, and `PresetResolver` across initial load and reactive updates.
+- **Preset Synchronization & Modern Style Isolation**: Fixed multi-preset cookie race conditions and eliminated style leakage.
+- **Chart Canvas Re-render & Lifecycle Leaks**: Fixed unmounted canvas redraw exceptions and infinite re-render loops.
+- **Component State & Form Interactivity**: Fixed reactive input, combobox, datepicker, and tree state synchronization.
+- **Provider, SSR Hydration & Caching Leaks**: Fixed multi-user cache boundaries, bounded in-memory eviction, and SSR security guards.
+

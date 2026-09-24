@@ -6,12 +6,12 @@ This document records completed and verified engineering tasks for Milestone `v0
 
 ## Package Shipment Manifest
 *Versions released across packages during the v0.2.0-alpha wave:*
-- `@katlux/toolkit`: *(In development - targeted: v0.2.0-alpha.0)*
-- `@katlux/providers`: *(In development - targeted: v0.2.0-alpha.0)*
-- `@katlux/preset-modern`: *(Targeted: v0.2.0-alpha.0 / independent)*
-- `@katlux/preset-dark`: *(Independent / maintenance)*
-- `@katlux/block-ecommerce`: *(Independent)*
-- `@katlux/block-charts`: *(Independent)*
+- `@katlux/toolkit`: `0.1.1-alpha.119`
+- `@katlux/providers`: `0.1.1-alpha.105`
+- `@katlux/preset-modern`: `0.1.1-alpha.96`
+- `@katlux/preset-dark`: `0.1.1-alpha.27`
+- `@katlux/block-ecommerce`: `0.1.1-alpha.96`
+- `@katlux/block-charts`: `0.1.1-alpha.96`
 
 ---
 
@@ -345,3 +345,150 @@ This document records completed and verified engineering tasks for Milestone `v0
   - Showcase recipe page: `/components/form` or `/components/textbox`
 
 ---
+
+### [TASK-018] Client-Side & In-Flight Payload Encryption / Decryption with SSR Security Guards
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-24
+- **Component / Package**: `@katlux/providers` (`RequestProvider`, `AAPIDataProvider`, `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`, `EncryptionProvider`)
+- **Assignee**: AI Agent & Cagatay
+- **Description**:
+  Provided an End-to-End (E2E) encryption and decryption pipeline within `@katlux/providers` specifically designed to **prevent GDPR violations on data leaks from the database** (e.g. database breaches, SQL dumps, server storage snooping) by keeping sensitive values encrypted at rest and in transit.
+- **Key Implementation Details**:
+  - **End-to-End (E2E) in Browser**: All cryptographic operations run exclusively in client browser memory.
+  - **Zero Hardcoded Keys**: External dynamic key providers with mandatory missing-key exception throwing.
+  - **Value-Level JSON Encryption**: Encrypts property values while leaving object keys intact for database upserts/queries.
+  - **Strict Field Whitelist (`fields?: string[]`)**: Omitted fields (`id`, `uuid`, `tenantId`) remain plaintext for SQL `WHERE` clauses and joins.
+  - **SSR Security Guard (`decryptOnSSR: false`)**: Preserves ciphertext during SSR to prevent sensitive data leaks into server logs or HTML payloads.
+  - **Cache Pipeline Encryption**: Encrypts before writing to client storage (`LocalStorage`, `IndexedDB`), decrypts after retrieval.
+  - **Lazy Page-Level Decryption**: Decrypts only visible rows in `pageData`, keeping `allData` encrypted in memory.
+- **Verification**:
+  - Test command: `npm run test:unit` (packages/katlux-providers)
+  - Unit tests: `packages/katlux-providers/services/EncryptionProvider/*.spec.ts`, `dataProvider.encryption.spec.ts`, `RequestProvider.encryption.spec.ts`.
+
+---
+
+### [TASK-019] Encryption Subsystem Hardening & Multi-User Envelope Architecture
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-24
+- **Component / Package**: `@katlux/providers` (`EncryptionProvider`, `RequestProvider`, `DataProvider`)
+- **Assignee**: AI Agent & Cagatay
+- **Description**:
+  Executed architectural refactoring, performance optimizations, and security hardening for multi-user envelope encryption across the providers package.
+- **Key Implementation Details**:
+  - **Multi-User Envelope Architecture**: Hierarchical key wrapping (ADEK wrapped with user RSA/ECDH keys) with `envelope-multiuser.spec.ts` verification.
+  - **Architectural DRY Refactoring**: Hoisted array/object traversal into `AEncryptionProvider`, extracted `decryptActivePageData()` into `AAPIDataProvider`, and consolidated `decryptPayloadIfNeeded()` in `RequestProvider`.
+  - **Factory Renaming**: Renamed `factory.ts` to `encryptionFactory.ts` with clean dispatch.
+  - **Performance**: Pre-warmed key cache (`warmupKey()`) once per array instead of $N$ times via `_warmed: true`.
+  - **Cache Hardening**: Replaced heuristic salt length checks with explicit buffer handling, and isolated dynamic key provider functions in `_decryptSaltCache` via `WeakMap`.
+  - **Clean Encapsulation**: Eliminated root entity mutation in `CRSAEncryptionProvider`, maintaining strict field-level isolation.
+- **Verification**:
+  - `npx vitest run packages/katlux-providers/` (41 test files, 461 tests passing).
+  - Full suite: 174 test files, 979 tests passing.
+
+---
+
+## Resolved Technical Debt
+
+### [DEBT-001] Strict Compliance with Workspace Rule 5: Zero Inline Styles
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Migrated static inline `style="..."` attributes across all `.vue` templates to CSS classes or design token custom properties (`var(...)`).
+
+### [DEBT-002] Translation Coverage: Comprehensive `useKatluxI18n` Usage
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Routed user-facing labels and placeholders through `useKatluxI18n()` across all 24 built-in language dictionaries.
+
+### [DEBT-003] Strict TypeScript Typing: Generic DataProvider Rows
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Added `<TRow = TDataRow>` generic parameter to `ADataProvider` and all derived provider classes (`CFlatClientDataProvider`, `CTreeClientDataProvider`, `CFlatServerDataProvider`, `CAPIFlatServerDataProvider`, etc.).
+
+### [DEBT-005] Test Coverage Targets (>90% Core Primitives)
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-24
+- **Description**: Reached 174 test files and 979 automated tests across all monorepo packages with 100% pass rate.
+
+### [DEBT-006] Workspace Rule 6 Compliance: Replace Deep Relative Imports
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Migrated 13 component files using `../../../../components/...` to the `#toolkit/components/...` alias.
+
+### [DEBT-007] Workspace Rules 4 & 5 Compliance: KTree & KTreeCell CSS Custom Properties
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Replaced hardcoded pixel indentations with `:style="{ '--tree-depth': depth }"` and `padding-left: calc(...)`.
+
+### [DEBT-008] KModal Native Dialog State Exception Guard
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Guarded `showModal()` and `close()` against invalid state DOMExceptions via `.open` checks.
+
+### [DEBT-009] E-Commerce Block Code Health & i18n
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Cleaned dead computed properties in `KProductList.logic.ts` and tokenized empty-state translations.
+
+### [DEBT-010] CApplicationCache Watermark Memory Eviction
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Enforced `MAX_ENTRIES = 10000` watermark and lazy expiration purge to prevent Node.js heap exhaustion.
+
+### [DEBT-011] CAPIFlatClientDataProvider Generic Row Parameter
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Added `<TRow = TDataRow>` to `CAPIFlatClientDataProvider` for strong type inference.
+
+### [DEBT-012] Workspace Rules 4 & 5 Compliance: KSlider & KRangeSlider CSS Custom Properties
+- **Status**: `[x] DONE`
+- **Completed Date**: 2026-09-21
+- **Description**: Migrated inline style width/left bindings to `--slider-fill`, `--range-start`, and `--range-width`.
+
+---
+
+## Resolved Bugs & Audit Remediation
+
+### 1. Preset & State Synchronization
+- **Default Preset Bulk Actions Issue**: Synchronized `useState('katlux-active-preset-state')`, `presetCookie`, `appConfig.katluxToolkit.activePreset`, and `PresetResolver` across initial load and reactive updates.
+
+### 2. Chart Canvas & Performance Remediation (`@katlux/block-charts`)
+- **Dynamic DPR Change Listener**: Added `window.matchMedia('(resolution: ${dpr}dppx)')` listener in `useChartCanvas.ts` for multi-monitor window movement.
+- **Zoom Boundary Guard**: Guarded `zoomTo` with `if (!isZoomable()) return` in `useChartViewport.ts`.
+- **Axis Coordinate NaN Guard**: Guarded `fromX` against `plotWidth <= 0` in `useChartAxes.ts`.
+- **Sort List Preservation**: Preserved provider sorting order (`_rowMap` / `sortedData` over `filteredData`) in `useChartData.ts`.
+- **Canvas Hover Redraw Elimination**: Removed `hoveredIndex` trigger from canvas draw watcher in `KLineChart.vue`.
+- **Bar Chart Group Map Optimization**: Replaced nested $O(C \times N)$ `.filter()` calls with $O(1)$ `categoryMap` cache in `KBarChart.vue`.
+- **Stacked Negative Sums**: Calculated cumulative negative sums for stacked bar baselines in `KBarChart.vue`.
+- **Scatter Date Parsing Hoist**: Precomputed coordinate points in `seriesMap` to eliminate `Date.parse()` from draw loop in `KScatterChart.vue`.
+- **3-Digit Hex Support in HeatMap**: Added `parseHexColor` supporting 3- and 6-digit hex in `KHeatMap.vue`.
+
+### 3. Component State & Accessibility (`@katlux/toolkit`, `@katlux/block-ecommerce`)
+- **ProductList Pagination Echo Guard**: Added `{ immediate: true }` to watchers and eliminated redundant external page bindings.
+- **Pagination Active Page Click Guard**: Guarded against redundant data fetches when clicking the currently active page in `KPagination.logic.ts`.
+- **Combobox Falsy Handling**: Allowed `0` and `""` values without reset; added Space key handling in `KCombobox.logic.ts`.
+- **Tree Roving Tabindex**: Implemented WAI-ARIA roving tabindex and ArrowUp/ArrowDown navigation in `KTree.vue`.
+- **TabItem ARIA Role**: Added `role="tabpanel"` in `KTabItem.vue`.
+- **Modal Escape Cancellation**: Handled native `<dialog>` `@cancel` with `event.preventDefault()` when `closeOnOutsideClick` is false in `KModal.vue`.
+- **Layout Independent Scrolling**: Constrained container height to `100vh; overflow: hidden;` with independent child scroll in `KLayout.vue`.
+- **Prop Defaults & Event Emits**: Added default `selectAll: false` in `KBulkActions.global.vue`, default `{}` for `columnHeaders` and `columnWidths` in `KDatatable.global.vue`, and emitted `change` event in `KDatePicker.global.vue`.
+
+### 4. Providers, Hydration & API Caching (`@katlux/providers`, `apps/showcase`)
+- **SSR Cookie Isolation**: Isolated auth cookies and sessions in `RequestProvider.ts` while stripping non-auth analytics/tracking cookies (`_ga`, `_gid`, `_fbp`, `cookieconsent`).
+- **Cache Lifetime `0` Fix**: Replaced `lifetime || this.cacheLifetime` with `lifetime !== undefined ? lifetime : this.cacheLifetime`.
+- **Client Bundle Isolation**: Dynamically loaded `h3` inside server branches in `CCookieCache.ts`.
+- **Session Cookie Security**: Set `httpOnly: true` on `_session_id` cookie in `session.ts`.
+- **In-Flight Request Cancellation & Batching**: Implemented `override cancelPending(): void` aborting active `AbortController` instances and wrapped state updates in `batchUpdates()` in `CFlatServerDataProvider.ts` and `CTreeServerDataProvider.ts`.
+- **Tree Node Expansion Preservation**: Retained expanded nodes on `setData()` in `CTreeClientDataProvider.ts`.
+- **Showcase API Cache Invalidation**: Added prefix cache invalidation on POST/PUT/DELETE in `exampleDataList.*.ts`.
+- **Showcase Unpaginated Data Filter Bug**: Returned `rows: filteredData` instead of raw `allData` in `exampleDataList.get.ts`.
+- **Duplicate Toast Removal & Chart SSR Hydration**: Removed duplicate `<KToastContainer>` in `app.vue` and wrapped showcase charts with `<ClientOnly>`.
+
+### 5. Tooling & Packaging (`publish.mjs`, `package.json`, `tsconfig.json`)
+- **Release Tool Pre-flight Gates**: Added automated `npm run test` and `npm run build:packages` before publishing in `publish.mjs`.
+- **Release Tool Channel Validation & Ordering**: Enforced valid channels (`alpha`, `beta`, `rc`, `latest`) and topological dependency order.
+- **Internal Dependency Synchronization**: Automatically synchronized internal dependencies on release.
+- **Toolkit Bin Key & Cross-Platform Build**: Removed invalid `@katlux/toolkit` bin key and replaced shell commands with cross-platform Node `fs`.
+- **NPM Package Spec Exclusion**: Added `.npmignore` excluding `**/*.spec.*` and `**/*.test.*` from npm tarballs.
+- **Monorepo Typecheck Configuration**: Included `.vue` and `.d.ts` in `tsconfig.json` (0 errors on `vue-tsc --noEmit`).
