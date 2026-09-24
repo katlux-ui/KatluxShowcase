@@ -7,7 +7,7 @@
 		tabindex="0"
 		@keydown.space.prevent="handleSpaceKey"
 	)
-		input(type="checkbox" v-model="internalModel" :value="checkboxValue" :disabled="isDisabled" tabindex="-1")
+		input(type="checkbox" :checked="isChecked" :disabled="isDisabled" tabindex="-1" @change="toggleCheckbox")
 		.icon-container(:class="validation ? `is-${validation}` : ''")
 			KIcon.icon(iconname="check")
 		span
@@ -39,26 +39,55 @@ const internalModel = computed({
 	set: (value) => emit('update:model', value)
 })
 
+const getId = (item: any) => {
+	if (item && typeof item === 'object') {
+		return item.id ?? item._id ?? item
+	}
+	return item
+}
+
+const findItemIndex = (arr: any[], target: any): number => {
+	const targetId = getId(target)
+	return arr.findIndex(item => {
+		if (item === target) return true
+		if (targetId !== undefined && targetId !== null) {
+			const itemId = getId(item)
+			if (itemId !== undefined && itemId !== null && itemId === targetId) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
 // Correctly compute checked state for both boolean and array models
 const isChecked = computed(() => {
 	if (Array.isArray(internalModel.value)) {
-		return internalModel.value.includes(props.checkboxValue)
+		return findItemIndex(internalModel.value, props.checkboxValue) !== -1
 	}
 	return !!internalModel.value
 })
 
-// Handle Space key correctly for both boolean and array models
-function handleSpaceKey() {
+function toggleCheckbox() {
+	if (props.isDisabled) return
 	if (Array.isArray(internalModel.value)) {
 		const val = props.checkboxValue
 		const arr = [...internalModel.value]
-		const idx = arr.indexOf(val)
-		if (idx === -1) arr.push(val)
-		else arr.splice(idx, 1)
+		const idx = findItemIndex(arr, val)
+		if (idx === -1) {
+			arr.push(val)
+		} else {
+			arr.splice(idx, 1)
+		}
 		internalModel.value = arr
 	} else {
 		internalModel.value = !internalModel.value
 	}
+}
+
+// Handle Space key correctly for both boolean and array models
+function handleSpaceKey() {
+	toggleCheckbox()
 }
 </script>
 

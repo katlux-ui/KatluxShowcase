@@ -1,6 +1,7 @@
-import type { TDataRow, IDataResult, ITreeDataProviderOptions, ECacheStrategy } from '../types'
+import type { TDataRow, IDataResult, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy } from '../types'
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
+import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider, decryptPageRows } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
@@ -13,6 +14,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
+	encryption?: IProviderEncryptionOptions
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -20,6 +22,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
 		if (options?.contextKey) this.contextKey = options.contextKey
+		if (options?.encryption) {
+			this.encryption = options.encryption
+			this.requestProvider.setEncryption(options.encryption)
+		}
 
 		this.requestProvider.onDataReceived((data: any) => {
 			if (data) {
@@ -27,6 +33,22 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				this.setData(normalized ? normalized.rows : (data.rows || data))
 			}
 		})
+	}
+
+	setEncryption(encryption?: IProviderEncryptionOptions): void {
+		if (this.encryption && this.encryption !== encryption) {
+			clearCachedCipherProvider(this.encryption)
+		}
+		this.encryption = encryption
+		this.requestProvider.setEncryption(encryption)
+	}
+
+	clearEncryption(): void {
+		if (this.encryption) {
+			clearCachedCipherProvider(this.encryption)
+		}
+		this.encryption = undefined
+		this.requestProvider.clearEncryption()
 	}
 
 	setContextKey(key: string) {
@@ -63,27 +85,42 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	private async _initialFetch(disableCache: boolean = false): Promise<void> {
 		if (!this.SSR && typeof window === 'undefined') return
 
+		const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
 		const fetcher = async (): Promise<any> => {
 			const promise = this.requestProvider.registerRequest<any>(this.apiUrl, {
 				deduplicate: this.deduplicate,
 				context: this.context,
-				disableCache
+				disableCache,
+				skipDecryption: shouldSkipDecryption
 			})
 			if (this.SSR && typeof window === 'undefined') return await promise
-			return promise
+			const res = await promise
+			if (shouldSkipDecryption) {
+				await this.loadPageData()
+			}
+			return res
 		}
 		const key = `${this.contextKey}`
 
 		// 1. Hydration: use already-fetched SSR data on client
 		if (this.contextKey && this.initialLoad && !disableCache) {
-			const result = getSSRData<any>(key, this.context)
-			const normalized = normalizeDataResult(result)
-			if (normalized) {
-				this.setData(normalized.rows)
-				this.initialLoad = false
-				this.loading = false
-				this.notify()
-				return
+			let result = getSSRData<any>(key, this.context)
+			if (result) {
+				const cipherProvider = getCipherProvider(this.encryption)
+				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, result) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+				}
+				const normalized = normalizeDataResult(result)
+				if (normalized) {
+					this.setData(normalized.rows)
+					if (shouldSkipDecryption) {
+						await this.loadPageData()
+					}
+					this.initialLoad = false
+					this.loading = false
+					this.notify()
+					return
+				}
 			}
 		}
 
@@ -112,8 +149,12 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				await this.requestProvider.registerRequest<any>(this.apiUrl, {
 					deduplicate: this.deduplicate,
 					context: this.context,
-					disableCache
+					disableCache,
+					skipDecryption: shouldSkipDecryption
 				})
+				if (shouldSkipDecryption) {
+					await this.loadPageData()
+				}
 				this.error = null
 			} catch (err) {
 				this.error = err
@@ -145,14 +186,24 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 
 		// Synchronous SSR hydration check on client
 		if (this.SSR && this.initialLoad) {
-			const ssrData = getSSRData<any>(this.contextKey, this.context)
-			const normalized = normalizeDataResult(ssrData)
-			if (normalized) {
-				this.setData(normalized.rows)
-				this.initialLoad = false
-				this.loading = false
-				this.notify()
-				return
+			let ssrData = getSSRData<any>(this.contextKey, this.context)
+			if (ssrData) {
+				const cipherProvider = getCipherProvider(this.encryption)
+				const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
+				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, ssrData) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+					ssrData = await cipherProvider.decrypt(ssrData, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+				}
+				const normalized = normalizeDataResult(ssrData)
+				if (normalized) {
+					this.setData(normalized.rows)
+					if (shouldSkipDecryption) {
+						await this.loadPageData()
+					}
+					this.initialLoad = false
+					this.loading = false
+					this.notify()
+					return
+				}
 			}
 		}
 
@@ -216,7 +267,17 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				if (result && (result as any).item) {
 					this.allData[index] = (result as any).item
 				} else {
-					this.allData[index] = { ...this.allData[index], ...item }
+					if (this.encryption?.enabled) {
+						const cipher = getCipherProvider(this.encryption)
+						if (cipher) {
+							const encryptedUpdate = await cipher.encrypt(item, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+							this.allData[index] = { ...this.allData[index], ...encryptedUpdate }
+						} else {
+							this.allData[index] = { ...this.allData[index], ...item }
+						}
+					} else {
+						this.allData[index] = { ...this.allData[index], ...item }
+					}
 				}
 				this.invalidateStaticCache()
 				this.loadPageData()
@@ -262,6 +323,17 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			// Also clear internal SSR cache for this key
 			if (this.contextKey) {
 				clearSSRData(this.contextKey, this.context)
+			}
+		}
+	}
+
+	override async loadPageData(): Promise<void> {
+		await super.loadPageData()
+		if (this.encryption?.enabled && this.pageData && this.pageData.length > 0) {
+			const { rows, decrypted } = await decryptPageRows(this.pageData, this.encryption, this.apiUrl, this.idKey)
+			if (decrypted) {
+				this.pageData = rows
+				this.notify()
 			}
 		}
 	}

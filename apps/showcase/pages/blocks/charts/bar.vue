@@ -24,16 +24,17 @@ KTabs
 
 						KPanel.mb-lg
 							template(#header) Bar Chart
-							KBarChart(
-								ref="chartRef"
-								:data-provider="activeProvider"
-								category-field="category"
-								value-field="value"
-								group-field="group"
-								:mode="mode"
-								:animated="true"
-								@click-point="onPointClick"
-							)
+							ClientOnly
+								KBarChart(
+									ref="chartRef"
+									:data-provider="activeProvider"
+									category-field="category"
+									value-field="value"
+									group-field="group"
+									:mode="mode"
+									:animated="true"
+									@click-point="onPointClick"
+								)
 
 				template(#code)
 					CodeBlock

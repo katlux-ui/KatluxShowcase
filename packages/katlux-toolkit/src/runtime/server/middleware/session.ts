@@ -29,7 +29,7 @@ export default defineEventHandler((event) => {
 				path: '/',
 				maxAge: 365 * 24 * 60 * 60,
 				sameSite: 'lax',
-				httpOnly: false
+				httpOnly: true
 			})
 		} catch {
 			// Ignore if response headers are already sent

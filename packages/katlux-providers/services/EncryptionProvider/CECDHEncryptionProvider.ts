@@ -1,0 +1,534 @@
+import type {
+	IEncryptedPayload,
+	IEncryptionContext,
+	IKeyPair,
+	TKeyProvider
+} from './types'
+import { AEncryptionProvider } from './AEncryptionProvider'
+import { CKeyManager } from './CKeyManager'
+import { getSubtleCrypto, resolveInfoBytes, textEncoder, textDecoder, safeSetProperty } from './cryptoUtils'
+
+export type TECDHCurve = 'P-256' | 'P-384' | 'P-521'
+
+const CURVE_BIT_LENGTH: Record<TECDHCurve, number> = {
+	'P-256': 256,
+	'P-384': 384,
+	'P-521': 528
+}
+
+/**
+ * Modern Asymmetric / Hybrid encryption provider using ECDH (Elliptic Curve Diffie-Hellman)
+ * with HKDF key derivation and AES-GCM-256 authenticated encryption.
+ *
+ * Implements forward-secure hybrid encryption:
+ * 1. An ephemeral ECDH keypair is generated per encryption operation.
+ * 2. Key agreement with recipient's ECDH public key produces a high-entropy shared secret.
+ * 3. HKDF derives a 256-bit AES-GCM data key from the shared secret.
+ * 4. Payload is encrypted with AES-GCM.
+ * 5. Ephemeral public key (JWK) is attached to the envelope (`epk`).
+ * 6. Only the recipient with the matching private key can agree with `epk` and decrypt.
+ */
+export class CECDHEncryptionProvider extends AEncryptionProvider {
+	private recipientPublicKey?: CryptoKey
+	private recipientPrivateKey?: CryptoKey
+	private curve: TECDHCurve
+
+	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
+		if (key === undefined || key === null) {
+			this.clearKeys()
+			return
+		}
+		if (typeof key === 'object') {
+			const k = key as any
+			if ('publicKey' in k || 'privateKey' in k || 'recipientPublicKey' in k || 'recipientPrivateKey' in k) {
+				if (k.recipientPublicKey) this.setRecipientPublicKey(k.recipientPublicKey)
+				if (k.publicKey) this.setRecipientPublicKey(k.publicKey)
+				if (k.recipientPrivateKey) this.setRecipientPrivateKey(k.recipientPrivateKey)
+				if (k.privateKey) this.setRecipientPrivateKey(k.privateKey)
+				return
+			}
+			if (k.algorithm) {
+				const cryptoKey = k as CryptoKey
+				if (cryptoKey.type === 'public') {
+					this.setRecipientPublicKey(cryptoKey)
+					return
+				}
+				if (cryptoKey.type === 'private') {
+					this.setRecipientPrivateKey(cryptoKey)
+					return
+				}
+			}
+		}
+		throw new Error(
+			'[CECDHEncryptionProvider] Use setRecipientPublicKey() and setRecipientPrivateKey() for asymmetric key management. ' +
+			'setDefaultKey() is not applicable for string passphrases. Pass a public or private CryptoKey or key container ({ recipientPublicKey, recipientPrivateKey }) instead.'
+		)
+	}
+
+	constructor(
+		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | { recipientPublicKey?: CryptoKey; publicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; privateKey?: CryptoKey; curve?: TECDHCurve },
+		recipientPrivateKey?: CryptoKey,
+		curve: TECDHCurve = 'P-256'
+	) {
+		super()
+		if (recipientPublicKeyOrPair && typeof recipientPublicKeyOrPair === 'object' && !('algorithm' in recipientPublicKeyOrPair)) {
+			const k = recipientPublicKeyOrPair as any
+			if (k.recipientPublicKey) this.setRecipientPublicKey(k.recipientPublicKey)
+			if (k.publicKey) this.setRecipientPublicKey(k.publicKey)
+			if (k.recipientPrivateKey) this.setRecipientPrivateKey(k.recipientPrivateKey)
+			if (k.privateKey) this.setRecipientPrivateKey(k.privateKey)
+			this.curve = k.curve || curve || (k.recipientPublicKey?.algorithm as any)?.namedCurve || (k.publicKey?.algorithm as any)?.namedCurve || 'P-256'
+		} else {
+			if (recipientPublicKeyOrPair) this.setRecipientPublicKey(recipientPublicKeyOrPair as CryptoKey)
+			if (recipientPrivateKey) this.setRecipientPrivateKey(recipientPrivateKey)
+			this.curve = curve
+		}
+	}
+
+	setRecipientPublicKey(key: CryptoKey): void {
+		if (key && (key.type !== 'public' || (key.algorithm && key.algorithm.name !== 'ECDH'))) {
+			throw new Error(`[CECDHEncryptionProvider] Invalid recipient public key: expected a 'public' ECDH CryptoKey, but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`)
+		}
+		this.recipientPublicKey = key
+	}
+
+	getRecipientPublicKey(): CryptoKey | undefined {
+		return this.recipientPublicKey
+	}
+
+	setRecipientPrivateKey(key: CryptoKey): void {
+		if (key && (key.type !== 'private' || (key.algorithm && key.algorithm.name !== 'ECDH'))) {
+			throw new Error(`[CECDHEncryptionProvider] Invalid recipient private key: expected a 'private' ECDH CryptoKey, but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`)
+		}
+		this.recipientPrivateKey = key
+	}
+
+	getRecipientPrivateKey(): CryptoKey | undefined {
+		return this.recipientPrivateKey
+	}
+
+	getCurve(): TECDHCurve {
+		return this.curve
+	}
+
+	override clearKeys(): void {
+		super.clearKeys()
+		this.recipientPublicKey = undefined
+		this.recipientPrivateKey = undefined
+	}
+
+	// ── Static Key Pair Utilities ────────────────────────────────────────────
+
+	static async generateKeyPair(curve: TECDHCurve = 'P-256'): Promise<IKeyPair> {
+		return await CKeyManager.generateECDHKeyPair(curve, true)
+	}
+
+	static async exportPublicKey(key: CryptoKey): Promise<JsonWebKey> {
+		return await CKeyManager.exportPublicKey(key)
+	}
+
+	static async exportPrivateKey(key: CryptoKey): Promise<JsonWebKey> {
+		return await CKeyManager.exportPrivateKey(key)
+	}
+
+	static async importPublicKey(jwk: JsonWebKey, curve?: TECDHCurve): Promise<CryptoKey> {
+		const targetCurve = (curve || jwk.crv || 'P-256') as TECDHCurve
+		return await CKeyManager.importPublicKey(jwk, { name: 'ECDH', namedCurve: targetCurve })
+	}
+
+	static async importPrivateKey(jwk: JsonWebKey, curve?: TECDHCurve): Promise<CryptoKey> {
+		const targetCurve = (curve || jwk.crv || 'P-256') as TECDHCurve
+		return await CKeyManager.importPrivateKey(jwk, { name: 'ECDH', namedCurve: targetCurve })
+	}
+
+	static async importPublicKeyFromPEM(pem: string, curve: TECDHCurve = 'P-256'): Promise<CryptoKey> {
+		return await CKeyManager.importPublicKeyFromPEM(pem, 'ECDH', curve)
+	}
+
+	static async importPrivateKeyFromPEM(pem: string, curve: TECDHCurve = 'P-256'): Promise<CryptoKey> {
+		return await CKeyManager.importPrivateKeyFromPEM(pem, 'ECDH', curve)
+	}
+
+	static async exportPublicKeyToPEM(key: CryptoKey): Promise<string> {
+		return await CKeyManager.exportPublicKeyToPEM(key)
+	}
+
+	static async exportPrivateKeyToPEM(key: CryptoKey): Promise<string> {
+		return await CKeyManager.exportPrivateKeyToPEM(key)
+	}
+
+	static isEncrypted(payload: any): boolean {
+		if (!payload || typeof payload !== 'object') return false
+		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string' && !!payload.epk && typeof payload.epk === 'object'
+	}
+
+	override isEncrypted(payload: any): boolean {
+		return CECDHEncryptionProvider.isEncrypted(payload)
+	}
+
+	// ── Value-Level Cryptographic Methods ────────────────────────────────────
+
+	/**
+	 * Encrypts a single value into an ECDH+HKDF+AES-GCM envelope.
+	 */
+	async encryptValue(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
+		const targetPubKey = (options?.publicKey as CryptoKey) || (options?.recipientPublicKey as CryptoKey) || this.recipientPublicKey
+		if (!targetPubKey) {
+			throw new Error('[CECDHEncryptionProvider] No recipient ECDH public key provided for encryption.')
+		}
+
+		const curve = (options?.curve as TECDHCurve) || this.curve
+		if (!CURVE_BIT_LENGTH[curve]) {
+			throw new Error(`[CECDHEncryptionProvider] Unsupported curve: '${curve}'. Supported curves are P-256, P-384, P-521.`)
+		}
+		const subtle = getSubtleCrypto()
+
+		// 1. Generate ephemeral ECDH keypair
+		const ephemeralPair = (await subtle.generateKey(
+			{ name: 'ECDH', namedCurve: curve },
+			true,
+			['deriveKey', 'deriveBits']
+		)) as CryptoKeyPair
+
+		// 2. Perform ECDH key agreement to derive shared secret bits
+		const sharedSecretBits = await subtle.deriveBits(
+			{ name: 'ECDH', public: targetPubKey },
+			ephemeralPair.privateKey,
+			CURVE_BIT_LENGTH[curve]
+		)
+
+		let hkdfBaseKey: CryptoKey
+		try {
+			hkdfBaseKey = await subtle.importKey(
+				'raw',
+				sharedSecretBits,
+				'HKDF',
+				false,
+				['deriveKey']
+			)
+		} finally {
+			new Uint8Array(sharedSecretBits).fill(0)
+		}
+
+		const saltBytes = CKeyManager.randomBytes(16)
+		const dataKey = await subtle.deriveKey(
+			{
+				name: 'HKDF',
+				salt: saltBytes as BufferSource,
+				info: resolveInfoBytes(options?.info, 'katlux-ecdh-aes-gcm') as BufferSource,
+				hash: 'SHA-256'
+			},
+			hkdfBaseKey,
+			{ name: 'AES-GCM', length: 256 },
+			false,
+			['encrypt', 'decrypt']
+		)
+
+		// 4. Encrypt payload with AES-GCM
+		const jsonString = JSON.stringify(data)
+		const iv = CKeyManager.randomBytes(12)
+		const ciphertextBuffer = await subtle.encrypt(
+			{ name: 'AES-GCM', iv: iv as BufferSource },
+			dataKey,
+			textEncoder.encode(jsonString)
+		)
+
+		// 5. Export ephemeral public key
+		const epkJwk = await subtle.exportKey('jwk', ephemeralPair.publicKey)
+
+		return {
+			__encrypted: true,
+			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
+			iv: CKeyManager.toBase64(iv),
+			epk: epkJwk,
+			salt: CKeyManager.toBase64(saltBytes),
+			alg: `ECDH-${curve}+AES-GCM-256`
+		}
+	}
+
+	/**
+	 * Encrypts multiple designated fields of a record using a single ephemeral ECDH keypair and shared DEK.
+	 */
+	private async encryptFieldsWithSharedDEK(
+		data: Record<string, any>,
+		fieldsToEncrypt: string[],
+		options?: IEncryptionContext
+	): Promise<Record<string, any>> {
+		const targetPubKey = (options?.publicKey as CryptoKey) || (options?.recipientPublicKey as CryptoKey) || this.recipientPublicKey
+		if (!targetPubKey) {
+			throw new Error('[CECDHEncryptionProvider] No recipient ECDH public key provided for encryption.')
+		}
+
+		if (fieldsToEncrypt.length === 0) {
+			return { ...data }
+		}
+
+		const curve = (options?.curve as TECDHCurve) || this.curve
+		if (!CURVE_BIT_LENGTH[curve]) {
+			throw new Error(`[CECDHEncryptionProvider] Unsupported curve: '${curve}'. Supported curves are P-256, P-384, P-521.`)
+		}
+		const subtle = getSubtleCrypto()
+
+		// 1. Generate ephemeral ECDH keypair once for this record
+		const ephemeralPair = (await subtle.generateKey(
+			{ name: 'ECDH', namedCurve: curve },
+			true,
+			['deriveKey', 'deriveBits']
+		)) as CryptoKeyPair
+
+		// 2. Perform ECDH key agreement to derive shared secret bits
+		const sharedSecretBits = await subtle.deriveBits(
+			{ name: 'ECDH', public: targetPubKey },
+			ephemeralPair.privateKey,
+			CURVE_BIT_LENGTH[curve]
+		)
+
+		let hkdfBaseKey: CryptoKey
+		try {
+			hkdfBaseKey = await subtle.importKey(
+				'raw',
+				sharedSecretBits,
+				'HKDF',
+				false,
+				['deriveKey']
+			)
+		} finally {
+			new Uint8Array(sharedSecretBits).fill(0)
+		}
+
+		const saltBytes = CKeyManager.randomBytes(16)
+		const dataKey = await subtle.deriveKey(
+			{
+				name: 'HKDF',
+				salt: saltBytes as BufferSource,
+				info: resolveInfoBytes(options?.info, 'katlux-ecdh-aes-gcm') as BufferSource,
+				hash: 'SHA-256'
+			},
+			hkdfBaseKey,
+			{ name: 'AES-GCM', length: 256 },
+			false,
+			['encrypt', 'decrypt']
+		)
+
+		// 3. Export ephemeral public key once
+		const epkJwk = await subtle.exportKey('jwk', ephemeralPair.publicKey)
+		const saltBase64 = CKeyManager.toBase64(saltBytes)
+		const alg = `ECDH-${curve}+AES-GCM-256`
+
+		const result: Record<string, any> = { ...data }
+		for (const field of fieldsToEncrypt) {
+			const val = result[field]
+			const jsonString = JSON.stringify(val)
+			const iv = CKeyManager.randomBytes(12)
+			const ciphertextBuffer = await subtle.encrypt(
+				{ name: 'AES-GCM', iv: iv as BufferSource },
+				dataKey,
+				textEncoder.encode(jsonString)
+			)
+
+			safeSetProperty(result, field, {
+				__encrypted: true,
+				ciphertext: CKeyManager.toBase64(ciphertextBuffer),
+				iv: CKeyManager.toBase64(iv),
+				epk: epkJwk,
+				salt: saltBase64,
+				alg
+			})
+		}
+		return result
+	}
+
+	/**
+	 * Derives the AES-GCM data key for a given ECDH envelope.
+	 */
+	private async deriveDecryptionKey(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<CryptoKey> {
+		const targetPrivKey = (options?.privateKey as CryptoKey) || (options?.recipientPrivateKey as CryptoKey) || this.recipientPrivateKey
+		if (!targetPrivKey) {
+			throw new Error('[CECDHEncryptionProvider] No recipient ECDH private key provided for decryption.')
+		}
+
+		if (payload.alg && !payload.alg.startsWith('ECDH')) {
+			throw new Error(`[CECDHEncryptionProvider] Unsupported or mismatched algorithm: expected 'ECDH', got '${payload.alg}'`)
+		}
+
+		if (!payload.epk || typeof payload.epk !== 'object') {
+			throw new Error('[CECDHEncryptionProvider] Decryption rejected: missing or invalid epk in envelope')
+		}
+		if (!payload.iv) {
+			throw new Error('[CECDHEncryptionProvider] Decryption rejected: missing IV in envelope')
+		}
+
+		const subtle = getSubtleCrypto()
+		try {
+			const epkJwk: JsonWebKey = payload.epk
+			const curve = (epkJwk.crv as TECDHCurve) || this.curve
+			if (!CURVE_BIT_LENGTH[curve]) {
+				throw new Error(`[CECDHEncryptionProvider] Unsupported envelope curve: '${curve}'. Supported curves are P-256, P-384, P-521.`)
+			}
+			const ephemeralPublicKey = await subtle.importKey(
+				'jwk',
+				epkJwk,
+				{ name: 'ECDH', namedCurve: curve },
+				false,
+				[]
+			)
+
+			const sharedSecretBits = await subtle.deriveBits(
+				{ name: 'ECDH', public: ephemeralPublicKey },
+				targetPrivKey,
+				CURVE_BIT_LENGTH[curve]
+			)
+
+			let hkdfBaseKey: CryptoKey
+			try {
+				hkdfBaseKey = await subtle.importKey(
+					'raw',
+					sharedSecretBits,
+					'HKDF',
+					false,
+					['deriveKey']
+				)
+			} finally {
+				new Uint8Array(sharedSecretBits).fill(0)
+			}
+
+			const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : new Uint8Array(16)
+			return await subtle.deriveKey(
+				{
+					name: 'HKDF',
+					salt: saltBytes as BufferSource,
+					info: resolveInfoBytes(options?.info, 'katlux-ecdh-aes-gcm') as BufferSource,
+					hash: 'SHA-256'
+				},
+				hkdfBaseKey,
+				{ name: 'AES-GCM', length: 256 },
+				false,
+				['decrypt']
+			)
+		} catch (err: any) {
+			if (err.message && err.message.startsWith('[CECDHEncryptionProvider]')) throw err
+			throw new Error(`[CECDHEncryptionProvider] Decryption failed: ${err?.message || 'Invalid key agreement or tampered ciphertext'}`)
+		}
+	}
+
+	/**
+	 * Decrypts ciphertext buffer using a derived data key.
+	 */
+	private async decryptCiphertextWithKey(payload: IEncryptedPayload, dataKey: CryptoKey): Promise<any> {
+		const subtle = getSubtleCrypto()
+		try {
+			const iv = CKeyManager.fromBase64(payload.iv!)
+			let ciphertextBytes = CKeyManager.fromBase64(payload.ciphertext)
+			if (payload.tag) {
+				const tagBytes = CKeyManager.fromBase64(payload.tag)
+				const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
+				combined.set(ciphertextBytes, 0)
+				combined.set(tagBytes, ciphertextBytes.length)
+				ciphertextBytes = combined
+			}
+			const decryptedBuffer = await subtle.decrypt(
+				{ name: 'AES-GCM', iv: iv as BufferSource },
+				dataKey,
+				ciphertextBytes as BufferSource
+			)
+
+			try {
+				const jsonString = textDecoder.decode(decryptedBuffer)
+				return JSON.parse(jsonString)
+			} finally {
+				new Uint8Array(decryptedBuffer).fill(0)
+			}
+		} catch (err: any) {
+			if (err instanceof SyntaxError) throw err
+			if (err.message && err.message.startsWith('[CECDHEncryptionProvider]')) throw err
+			throw new Error(`[CECDHEncryptionProvider] Decryption failed: ${err?.message || 'Invalid key agreement or tampered ciphertext'}`)
+		}
+	}
+
+	/**
+	 * Decrypts a single ECDH+HKDF+AES-GCM envelope back into its plaintext.
+	 */
+	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		const dataKey = await this.deriveDecryptionKey(payload, options)
+		return await this.decryptCiphertextWithKey(payload, dataKey)
+	}
+
+	override async encrypt(data: any, options?: IEncryptionContext): Promise<any> {
+		if (data === undefined || data === null) return data
+		if (this.isEncrypted(data)) return data
+
+		// 1. Array of items
+		if (Array.isArray(data)) {
+			if ((options?.fields && options.fields.length > 0) || options?.valueEncryption === true) {
+				return Promise.all(data.map(item => this.encrypt(item, options)))
+			}
+			return this.encryptValue(data, options)
+		}
+
+		// 2. Object with fields or valueEncryption
+		if (typeof data === 'object' && !(data instanceof Uint8Array) && !(data instanceof ArrayBuffer)) {
+			if (options?.fields && options.fields.length > 0) {
+				const fieldsToEncrypt = options.fields.filter(
+					field => Object.prototype.hasOwnProperty.call(data, field) &&
+						data[field] !== undefined &&
+						data[field] !== null &&
+						!this.isEncrypted(data[field])
+				)
+				return this.encryptFieldsWithSharedDEK(data, fieldsToEncrypt, options)
+			}
+
+			if (options?.valueEncryption === true) {
+				const fieldsToEncrypt = Object.keys(data).filter(
+					field => Object.prototype.hasOwnProperty.call(data, field) &&
+						data[field] !== undefined &&
+						data[field] !== null &&
+						!this.isEncrypted(data[field])
+				)
+				return this.encryptFieldsWithSharedDEK(data, fieldsToEncrypt, options)
+			}
+		}
+
+		return this.encryptValue(data, options)
+	}
+
+	override async decrypt(payload: any, options?: IEncryptionContext): Promise<any> {
+		if (payload === undefined || payload === null) return payload
+		if (this.isEncrypted(payload)) {
+			return this.decryptValue(payload, options)
+		}
+
+		if (Array.isArray(payload)) {
+			const batchKeyCache = (options as any)?._batchKeyCache || new Map<string, CryptoKey>()
+			const childOptions = { ...options, _batchKeyCache: batchKeyCache }
+			return Promise.all(payload.map(item => this.decrypt(item, childOptions)))
+		}
+
+		if (typeof payload === 'object' && !(payload instanceof Uint8Array) && !(payload instanceof ArrayBuffer)) {
+			const result: Record<string, any> = { ...payload }
+			const targetKeys = (options?.fields && options.fields.length > 0)
+				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
+				: Object.keys(result)
+
+			const keyCache: Map<string, CryptoKey> = (options as any)?._batchKeyCache || new Map<string, CryptoKey>()
+			let mutated = false
+
+			for (const key of targetKeys) {
+				if (this.isEncrypted(result[key])) {
+					const fieldPayload = result[key]
+					const epk = fieldPayload.epk
+					const cacheKey = `${epk?.crv || ''}:${epk?.x || ''}:${epk?.y || ''}:${fieldPayload.salt || ''}`
+					let dataKey = keyCache.get(cacheKey)
+					if (!dataKey) {
+						dataKey = await this.deriveDecryptionKey(fieldPayload, options)
+						keyCache.set(cacheKey, dataKey)
+					}
+					safeSetProperty(result, key, await this.decryptCiphertextWithKey(fieldPayload, dataKey))
+					mutated = true
+				}
+			}
+			return mutated ? result : payload
+		}
+
+		return payload
+	}
+}

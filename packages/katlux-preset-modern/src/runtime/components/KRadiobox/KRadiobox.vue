@@ -22,6 +22,7 @@
 import { computed } from 'vue'
 
 const props = defineProps<{
+	modelValue?: any
 	model?: any
 	value?: any
 	disabled?: boolean
@@ -36,7 +37,7 @@ const emit = defineEmits<{
 }>()
 
 const internalModel = computed({
-	get: () => props.model,
+	get: () => props.modelValue !== undefined ? props.modelValue : props.model,
 	set: (val) => {
 		emit('update:model', val)
 		emit('update:modelValue', val)

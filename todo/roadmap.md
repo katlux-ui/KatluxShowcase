@@ -38,27 +38,37 @@ gantt
 ## 🎯 Milestone v0.2.0-beta (Target: Q4 2026)
 *Goal: Deep virtualization, accessibility compliance, and automated BDD test harness.*
 
-- [ ] **KTreeView Virtual Scrolling (`[TASK-001]`)**:
-  - High-performance virtualized flat-index projection for nested trees with 10,000+ nodes.
-- [ ] **KDatatable Sticky Headers & Virtual Grid Mode (`[TASK-002]`)**:
-  - Virtual row rendering for datatables with dynamic row heights and pinned columns.
-- [ ] **Accessibility (A11y) WCAG 2.1 AA Compliance (`[TASK-003]`)**:
+- [x] **KTreeView, KTree & KTreePicker Virtual Scrolling (`[TASK-001]`)**:
+  - High-performance virtualized flat-index projection for nested trees with 50,000+ nodes across tree tables, standalone trees, and tree comboboxes.
+- [x] **KDatatable Sticky Headers & Virtual Grid Mode (`[TASK-002]`)**:
+  - Virtual row and grid rendering across all paginated components (KDatatable, KDataIterator, KProductList, KTreeView, KTree, KTreePicker).
+- [x] **Accessibility (A11y) WCAG 2.1 AA Compliance (`[TASK-003]`)**:
   - Full WAI-ARIA keyboard navigation (`ArrowUp`, `ArrowDown`, `Home`, `End`, `Escape`, `Enter`) across all inputs, comboboxes, and modals.
   - Screen reader announcements (`aria-live`, `aria-expanded`, `aria-haspopup`).
-- [ ] **Automated BDD Test Runner**:
-  - Integrate Playwright-BDD or Cucumber to automatically execute all `.feature` specs against the live showcase during CI.
+- [x] **Automated BDD Test Runner**:
+  - Integrated Playwright-BDD automatically executing all `.feature` Gherkin specifications against the live showcase in CI/CD pipeline (`npm run test:bdd`).
 - [ ] **DatePicker Range Selection Mode (`[TASK-004]`)**:
   - Dual date picker with range highlighting and preset quick-picks (e.g. "Last 7 days", "This month").
-- [ ] **Cache Architecture Separation & Browser Session (`[TASK-012]`, `[TASK-014]`)**:
+- [x] **Preset Scaffolding CLI & Unified Preset Architecture (`[TASK-017]`)**:
+  - Official `@katlux/toolkit create-preset` scaffolding CLI, zero-copy cascading fallback, empty `components/` overrides folder, and complete 22-category design token catalog in comments.
+- [x] **KToast Notification Queue & useToast Composable (`[TASK-005]`)**:
+  - Global programmatic `useToast()` composable with helper shortcuts (`success`, `error`, `warning`, `info`, `primary`, `danger`, `default`).
+  - Multi-position anchoring across 6 screen locations with clean stacking and smooth enter/leave animations.
+  - Pause-on-hover countdown timers and zero-boilerplate auto-mounting via client plugin.
+- [x] **Cache Architecture Separation & Browser Session (`[TASK-012]`, `[TASK-014]`)**:
   - Distinguish `ServerSessionCache` (server-only in-memory session cache for stateful Node.js) from `BrowserSessionCache` (client-side `sessionStorage` with SSR hydration).
-  - Timerless lazy eviction and bounded memory thresholds on server-side caches.
+  - Timerless lazy eviction and bounded memory thresholds on server-side caches (`MAX_ENTRIES = 10000`).
+- [x] **Client-Side & In-Flight Payload Encryption with SSR Security Guards (`[TASK-018]`, `[TASK-019]`)**:
+  - Multi-algorithm cryptographic subsystem (Web Crypto AES-GCM / AES-CBC and Node.js Crypto) with PBKDF2 key derivation.
+  - Multi-user envelope pattern separating `userSalt` from `serverSecret` to eliminate cross-tenant key sharing.
+  - Strict SSR security guards (`CDisabledEncryptionProvider`) preventing unintended encryption operations on SSR.
 
 ---
 
 ## 🌟 Milestone v1.0.0-GA (General Availability - Target: Q1 2027)
-*Goal: Enterprise-ready production release, zero technical debt, comprehensive theming, and official npm distribution.*
+*Goal: Enterprise-ready production release, zero technical debt, comprehensive presets & design systems, and official npm distribution.*
 
-- [ ] **Complete Multi-Preset Theme Library**:
+- [ ] **Complete Multi-Preset Styling Library**:
   - Default (Enterprise clean), Modern (SaaS rounded/elevated), Dark, and Cyber-Brand presets.
   - 100% tokenized CSS Custom Properties with zero style leakage.
 - [ ] **Enterprise Data Provider & Distributed Cache Extensions (`[TASK-013]`)**:

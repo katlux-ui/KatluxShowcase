@@ -3,6 +3,12 @@
 	h1 Form Validation
 	p.api-description Comprehensive form and input validation patterns in Katlux. Katlux form components feature native semantic validation states (#[code success], #[code warning], #[code error]) with custom feedback messaging (#[code validationText]), reactive computed rules, debounced async server checks, and full form submission handling.
 
+	.schema-form-banner
+		.banner-icon 🚀
+		.banner-content
+			strong Looking for Schema-Based Form Validation?
+			p For enterprise forms with automatic state tracking (dirty, touched, submitting) and Zod / Standard Schema integration with zero boilerplate, use the #[NuxtLink.doc-link(to="/components/form") useKatluxForm Composable].
+
 	KTabs
 		//- TAB 1: COMMON VALIDATION RULES
 		KTabItem(title="Common Rules" :isOpen="true")
@@ -1325,6 +1331,49 @@ function resetForm() {
 @keyframes pulse {
 	from { opacity: 0.4; }
 	to { opacity: 1; }
+}
+
+.schema-form-banner {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	margin: 1rem 0 1.5rem 0;
+	padding: 1rem 1.25rem;
+	background: var(--neutral-100);
+	border: 1px solid var(--neutral-200);
+	border-left: 4px solid var(--color-primary);
+	border-radius: var(--border-radius-md);
+
+	.banner-icon {
+		font-size: 1.25rem;
+		line-height: 1;
+	}
+
+	.banner-content {
+		strong {
+			display: block;
+			font-size: 0.9rem;
+			color: var(--font-color-primary);
+			margin-bottom: 0.25rem;
+		}
+
+		p {
+			margin: 0;
+			font-size: 0.85rem;
+			line-height: 1.5;
+			color: var(--font-color-secondary);
+		}
+
+		.doc-link {
+			color: var(--color-primary);
+			font-weight: 600;
+			text-decoration: underline;
+
+			&:hover {
+				opacity: 0.85;
+			}
+		}
+	}
 }
 
 .form-card {

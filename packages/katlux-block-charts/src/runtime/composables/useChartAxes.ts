@@ -119,6 +119,7 @@ export function useChartAxes(opts: IChartAxesOptions): IChartAxesContext {
 	}
 
 	const fromX = (px: number): number => {
+		if (plotWidth.value <= 0) return xMin.value
 		const range = xMax.value - xMin.value
 		return xMin.value + ((px - plotLeft) / plotWidth.value) * range
 	}

@@ -21,15 +21,16 @@ KTabs
 
 						KPanel.mb-lg
 							template(#header) Area Chart
-							KAreaChart(
-								ref="chartRef"
-								:data-provider="activeProvider"
-								x-field="date"
-								y-field="value"
-								series-field="series"
-								:animated="true"
-								@click-point="onPointClick"
-							)
+							ClientOnly
+								KAreaChart(
+									ref="chartRef"
+									:data-provider="activeProvider"
+									x-field="date"
+									y-field="value"
+									series-field="series"
+									:animated="true"
+									@click-point="onPointClick"
+								)
 
 				template(#code)
 					CodeBlock

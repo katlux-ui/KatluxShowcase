@@ -1,6 +1,13 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
-import { getCookie, setCookie, deleteCookie, parseCookies } from 'h3'
+
+let h3Module: any = null
+async function getH3() {
+	if (!h3Module) {
+		h3Module = await import('h3')
+	}
+	return h3Module
+}
 
 export class CCookieCache extends ACacheProvider {
 	private static instance: CCookieCache | null = null
@@ -58,6 +65,7 @@ export class CCookieCache extends ACacheProvider {
 		} else if (context) {
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
+				const { parseCookies } = await getH3()
 				const cookies = parseCookies(event)
 				const keys: string[] = []
 				for (const k of Object.keys(cookies)) {
@@ -88,6 +96,7 @@ export class CCookieCache extends ACacheProvider {
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
 				try {
+					const { getCookie } = await getH3()
 					rawValue = getCookie(event, cookieKey) ?? null
 				} catch {
 					rawValue = null
@@ -149,6 +158,7 @@ export class CCookieCache extends ACacheProvider {
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
 				try {
+					const { setCookie } = await getH3()
 					setCookie(event, cookieKey, serialized, {
 						maxAge,
 						path: '/',
@@ -172,7 +182,12 @@ export class CCookieCache extends ACacheProvider {
 		} else if (context) {
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
-				deleteCookie(event, cookieKey, { path: '/', sameSite: 'lax', httpOnly: true })
+				try {
+					const { deleteCookie } = await getH3()
+					deleteCookie(event, cookieKey, { path: '/', sameSite: 'lax', httpOnly: true })
+				} catch {
+					// Silent in test or non-standard server environments
+				}
 			}
 		}
 	}
@@ -203,7 +218,12 @@ export class CCookieCache extends ACacheProvider {
 		} else if (context) {
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
-				rawValue = getCookie(event, cookieKey) ?? null
+				try {
+					const { getCookie } = await getH3()
+					rawValue = getCookie(event, cookieKey) ?? null
+				} catch {
+					rawValue = null
+				}
 			}
 		}
 

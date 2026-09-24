@@ -21,15 +21,16 @@ KTabs
 
 						KPanel.mb-lg
 							template(#header) Line Chart
-							KLineChart(
-								ref="chartRef"
-								:data-provider="activeProvider"
-								x-field="date"
-								y-field="value"
-								series-field="series"
-								:animated="true"
-								@click-point="onPointClick"
-							)
+							ClientOnly
+								KLineChart(
+									ref="chartRef"
+									:data-provider="activeProvider"
+									x-field="date"
+									y-field="value"
+									series-field="series"
+									:animated="true"
+									@click-point="onPointClick"
+								)
 
 				template(#code)
 					CodeBlock

@@ -1,5 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { EDataFilterOperator, type IDataFilter, type TDataRow } from '@katlux/providers'
+import { EDataFilterOperator, type IDataFilter, type TDataRow, CServerSessionCache, CApplicationCache } from '@katlux/providers'
 import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
 
 const { evaluateFilter } = useFilterLogic()
@@ -49,6 +49,13 @@ export default defineEventHandler(async (event) => {
 				statusCode: 404,
 				statusMessage: "No matching record to delete"
 			});
+		}
+
+		try {
+			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList', event)
+			await CApplicationCache.getInstance().removeByPrefix('/api/exampleDataList', event)
+		} catch {
+			// Ignore cache invalidation error
 		}
 
 		// 3. Return the response data (H3 automatically converts this to JSON)

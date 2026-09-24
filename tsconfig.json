@@ -22,7 +22,9 @@
   "include": [
     "tests/**/*.ts",
     "tests/**/*.d.ts",
-    "packages/**/*.ts"
+    "packages/**/*.ts",
+    "packages/**/*.d.ts",
+    "packages/**/*.vue"
   ],
   "exclude": [
     "**/node_modules/**",

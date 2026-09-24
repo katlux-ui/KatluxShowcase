@@ -3,6 +3,10 @@
 	h1 Charts Components
 	p A suite of interactive, data-provider-driven chart components with zoom, pan, tooltip, and export.
 
+	.provider-notice
+		strong 💡 DataProvider Integration Note:
+		span  Server DataProviders (e.g. <code>CFlatServerDataProvider</code>, <code>CAPIFlatServerDataProvider</code>) paginate records and feed the active page (default: 10 rows) to charts. If full, unpaginated dataset visualization is desired, use a client-side DataProvider (<code>CFlatClientDataProvider</code>, <code>CAPIFlatClientDataProvider</code> with <code>pageSize: -1</code>) or explicitly set the <code>pageSize</code> parameter on your server provider.
+
 	.chart-grid
 		nuxt-link.chart-card(to="/blocks/charts/line")
 			.chart-icon 📈
@@ -37,7 +41,24 @@
 	margin: 0 auto;
 
 	h1 { margin-bottom: 0.5rem; }
-	p { color: var(--text-color-secondary, #6c757d); margin-bottom: 2rem; }
+	p { color: var(--text-color-secondary, #6c757d); margin-bottom: 1.5rem; }
+
+	.provider-notice {
+		background: var(--bg-color-elevated, #f8f9fa);
+		border-left: 4px solid var(--primary-500, #3b82f6);
+		padding: 1rem 1.25rem;
+		border-radius: 6px;
+		margin-bottom: 2rem;
+		font-size: 0.9rem;
+		line-height: 1.5;
+		color: var(--text-color, #1f2937);
+		code {
+			background: var(--bg-color-sunken, rgba(0, 0, 0, 0.06));
+			padding: 0.15rem 0.35rem;
+			border-radius: 4px;
+			font-size: 0.85em;
+		}
+	}
 
 	.chart-grid {
 		display: grid;

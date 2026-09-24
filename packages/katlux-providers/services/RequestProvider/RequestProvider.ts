@@ -5,6 +5,9 @@ import { CApplicationCache } from '../CacheProvider/CApplicationCache'
 import { CMemoryCache } from '../CacheProvider/CMemoryCache'
 import { RequestQueue } from './RequestQueue'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
+import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
+import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
+import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
 import { $fetch } from 'ofetch'
 
 interface IQueuedRequest {
@@ -110,6 +113,36 @@ export class RequestProvider {
 		this.deduplicate = deduplicate
 	}
 
+	encryption?: IProviderEncryptionOptions
+	private _cachedCipherProvider?: IEncryptionProvider
+	private _lastEncryptionConfig?: IProviderEncryptionOptions
+
+	setEncryption(encryption?: IProviderEncryptionOptions): void {
+		if (this._cachedCipherProvider && this._lastEncryptionConfig !== encryption) {
+			if (typeof this._cachedCipherProvider.dispose === 'function') {
+				try { this._cachedCipherProvider.dispose() } catch {}
+			} else if (typeof this._cachedCipherProvider.clearKeys === 'function') {
+				try { this._cachedCipherProvider.clearKeys() } catch {}
+			}
+		}
+		this.encryption = encryption
+		this._cachedCipherProvider = undefined
+		this._lastEncryptionConfig = undefined
+	}
+
+	clearEncryption(): void {
+		if (this._cachedCipherProvider) {
+			if (typeof this._cachedCipherProvider.dispose === 'function') {
+				try { this._cachedCipherProvider.dispose() } catch {}
+			} else if (typeof this._cachedCipherProvider.clearKeys === 'function') {
+				try { this._cachedCipherProvider.clearKeys() } catch {}
+			}
+		}
+		this.encryption = undefined
+		this._cachedCipherProvider = undefined
+		this._lastEncryptionConfig = undefined
+	}
+
 	onDataReceived(callback: (data: any, generation?: number) => void): void {
 		this.dataReceivedCallback = callback;
 	}
@@ -154,9 +187,12 @@ export class RequestProvider {
 				const evt = getReqEvent()
 				if (evt) return { event: evt }
 			}
-			const app = (globalThis as any).__KATLUX_APP__ || ((globalThis as any).useNuxtApp ? (globalThis as any).useNuxtApp() : null)
-			if (app?.ssrContext?.event) {
-				return { event: app.ssrContext.event }
+			const getNuxtApp = (globalThis as any).useNuxtApp
+			if (typeof getNuxtApp === 'function') {
+				const app = getNuxtApp()
+				if (app?.ssrContext?.event) {
+					return { event: app.ssrContext.event }
+				}
 			}
 		} catch {}
 		return null
@@ -185,18 +221,30 @@ export class RequestProvider {
 		// Stable stringification: treats undefined as null for consistency
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? null : val)
 
-		// On server, include SSR event cookie/auth in key to isolate cache/dedup across users
+		// On server, include SSR event auth token/session in key to isolate cache/dedup across users without thrashing on non-auth cookies
 		let serverAuthIdentity = ''
 		const ctx = this.resolveContext(options)
 		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
 		if (isServer) {
 			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
-			if (event?.headers?.get) {
-				serverAuthIdentity = event.headers.get('cookie') || event.headers.get('authorization') || ''
-			} else if (event?.node?.req?.headers) {
-				const reqH = event.node.req.headers
-				serverAuthIdentity = (reqH['cookie'] as string) || (reqH['authorization'] as string) || ''
+			const authHeader = (event?.headers?.get ? event.headers.get('authorization') : event?.node?.req?.headers?.['authorization']) || ''
+			const cookieHeader = (event?.headers?.get ? event.headers.get('cookie') : event?.node?.req?.headers?.['cookie']) || ''
+
+			// Filter out known non-auth analytics/tracking/consent cookies to avoid cache thrashing
+			const nonAuthPrefixes = ['_ga', '_gid', '_gat', '_fbp', '_clck', '_clsk', 'cookieconsent']
+			let authCookies = ''
+			if (cookieHeader) {
+				authCookies = (cookieHeader as string)
+					.split(';')
+					.map(c => c.trim())
+					.filter(c => {
+						const name = c.split('=')[0].trim().toLowerCase()
+						return !nonAuthPrefixes.some(prefix => name.startsWith(prefix))
+					})
+					.join('; ')
 			}
+
+			serverAuthIdentity = authHeader || authCookies || ''
 		}
 
 		if (options?.key) {
@@ -206,16 +254,21 @@ export class RequestProvider {
 		}
 
 		let headersForCache = headers || {}
-		if (!isServer && headers) {
-			// On client side, strip authorization and cookie headers from cache keys.
-			// Client cache is single-user; rotating tokens shouldn't cause phantom cache misses.
+		if (headers) {
+			// Strip authorization, cookie, and sensitive headers on both server and client (Issue 5 & 2)
 			headersForCache = {}
+			const sensitiveSet = new Set(['authorization', 'cookie', 'set-cookie', 'x-csrf-token'])
 			for (const [k, v] of Object.entries(headers)) {
-				const lower = k.toLowerCase()
-				if (lower !== 'authorization' && lower !== 'cookie') {
+				if (!sensitiveSet.has(k.toLowerCase())) {
 					headersForCache[k] = v
 				}
 			}
+		}
+
+		if (options?.key) {
+			const authSuffix = serverAuthIdentity ? `|${hashIdentity(serverAuthIdentity)}` : ''
+			const fullKey = `${options.key}${authSuffix}`
+			return namespace ? `${namespace}:${fullKey}` : fullKey
 		}
 
 		const parts = [
@@ -225,8 +278,6 @@ export class RequestProvider {
 			stableStringify(headersForCache),
 		]
 		if (serverAuthIdentity) {
-			// Hash the auth identity so raw cookies/tokens are never embedded in
-			// cache keys, SSR payloads, or any serialised storage.
 			parts.push(hashIdentity(serverAuthIdentity))
 		}
 		parts.push(method || 'GET')
@@ -237,10 +288,15 @@ export class RequestProvider {
 	}
 
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
-		const method = options?.method || 'GET'
-		const shouldQueue = options?.queue ?? this.queue
-		const tags = options?.tags || this.tags
-		const label = options?.label || options?.queueLabel
+		const effectiveOptions: IRequestOptions = { ...options }
+		if (!effectiveOptions.encryption && this.encryption) {
+			effectiveOptions.encryption = this.encryption
+		}
+
+		const method = effectiveOptions.method || 'GET'
+		const shouldQueue = effectiveOptions.queue ?? this.queue
+		const tags = effectiveOptions.tags || this.tags
+		const label = effectiveOptions.label || effectiveOptions.queueLabel
 
 		// If queue mode is enabled and this is a mutation — enqueue instead of sending
 		if (shouldQueue && method !== 'GET') {
@@ -266,6 +322,15 @@ export class RequestProvider {
 					this.invokeDataReceivedCallback(result, options?._generation);
 				}
 				return result;
+			}).catch((err) => {
+				const ownSignal = options?.signal
+				const isAbort = err?.name === 'AbortError' || err?.cause?.name === 'AbortError' || err?.message?.toLowerCase().includes('abort')
+				if (isAbort && (!ownSignal || !ownSignal.aborted)) {
+					// The in-flight request was aborted by another caller, but this caller was NOT aborted.
+					// Perform an independent request so this caller still gets its data.
+					return this.registerRequest<T>(url, { ...options, deduplicate: false })
+				}
+				throw err
 			})
 		}
 
@@ -334,6 +399,84 @@ export class RequestProvider {
 		return false
 	}
 
+	private getCipherProvider(encOptions: IProviderEncryptionOptions): IEncryptionProvider {
+		if (encOptions === this.encryption && this._cachedCipherProvider) {
+			return this._cachedCipherProvider
+		}
+		const provider = createEncryptionProvider(encOptions)
+		if (encOptions === this.encryption) {
+			this._cachedCipherProvider = provider
+			this._lastEncryptionConfig = encOptions
+		}
+		return provider
+	}
+
+	private isDataEncrypted(provider: IEncryptionProvider, data: any, visited: WeakSet<object> = new WeakSet()): boolean {
+		if (!data || typeof data !== 'object') return false
+		if (visited.has(data)) return false
+		visited.add(data)
+		if (typeof provider.isEncrypted === 'function' && provider.isEncrypted(data)) {
+			return true
+		}
+		if (Array.isArray(data)) {
+			return data.some(item => this.isDataEncrypted(provider, item, visited))
+		}
+		for (const key of Object.keys(data)) {
+			const val = data[key]
+			if (val && typeof val === 'object' && (val.__encrypted === true || this.isDataEncrypted(provider, val, visited))) {
+				return true
+			}
+		}
+		return false
+	}
+
+	private buildEncryptionContext(encOptions: IProviderEncryptionOptions, url: string, method: string, isServer: boolean = false): IEncryptionContext {
+		return {
+			url,
+			method,
+			isServer,
+			key: encOptions.key as any,
+			valueEncryption: encOptions.valueEncryption,
+			fields: encOptions.fields,
+			publicKey: encOptions.publicKey,
+			privateKey: encOptions.privateKey,
+			recipientPublicKey: encOptions.recipientPublicKey,
+			recipientPrivateKey: encOptions.recipientPrivateKey,
+			curve: encOptions.curve,
+			kdf: encOptions.kdf,
+			kdfIterations: encOptions.kdfIterations,
+			kdfHash: encOptions.kdfHash,
+			kdfSalt: encOptions.kdfSalt,
+			info: encOptions.info
+		}
+	}
+
+	private async decryptPayloadIfNeeded(
+		data: any,
+		encOptions: IProviderEncryptionOptions | undefined,
+		skipDecryption: boolean,
+		url: string,
+		requestMethod: string,
+		isServer: boolean
+	): Promise<any> {
+		if (!encOptions?.enabled || skipDecryption || data === undefined || data === null) {
+			return data
+		}
+		const decryptOnSSR = encOptions.decryptOnSSR ?? false
+		if (isServer && !decryptOnSSR) {
+			// Do not decrypt on server SSR to prevent plaintext exposure in server memory & payloads
+			return data
+		}
+		const cipherProvider = this.getCipherProvider(encOptions)
+		if (this.isDataEncrypted(cipherProvider, data) || (encOptions.fields && encOptions.fields.length > 0)) {
+			return cipherProvider.decrypt(
+				data,
+				this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
+			)
+		}
+		return data
+	}
+
 	async request<T>(url: string, options?: IRequestOptions): Promise<T> {
 		const { cacheStrategy, lifetime, query, body, headers, method } = options || {}
 		const uniqueKey = this.getUniqueKey(url, options)
@@ -366,7 +509,7 @@ export class RequestProvider {
 		const provider = cacheStrategy
 			? await CacheProviderFactory.getProvider(cacheStrategy)
 			: (this.cacheProvider || (this.cacheStrategy ? await CacheProviderFactory.getProvider(this.cacheStrategy) : null))
-		const cacheLifetime = lifetime || this.cacheLifetime
+		const cacheLifetime = lifetime !== undefined ? lifetime : this.cacheLifetime
 
 		// Use 'GET' as default if method is undefined
 		const requestMethod = method || 'GET'
@@ -389,25 +532,44 @@ export class RequestProvider {
 			cacheStrategy === ECacheStrategy.Memory
 		)
 
+		const encOptions = options?.encryption || this.encryption
+		const skipDecryption = options?.skipDecryption ?? encOptions?.lazy ?? false
+
 		// 1. Check Cache (Only for GET requests and if NOT disabled; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth)
 		const canReadFromCache = provider && isGetRequest && !options?.disableCache && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
 		if (canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
+				const cachedData = await this.decryptPayloadIfNeeded(cached, encOptions, skipDecryption, url, requestMethod, isServer)
 				this.lastUrl = url;
 				this.lastOptions = options;
 				
-				this.invokeDataReceivedCallback(cached, options?._generation);
+				this.invokeDataReceivedCallback(cachedData, options?._generation);
 				
-				return cached
+				return cachedData
 			}
 		}
 
+		// Outbound body encryption for mutations
+		let effectiveBody = body
+		const isBinaryOrFormBody = effectiveBody !== undefined && effectiveBody !== null && (
+			(typeof FormData !== 'undefined' && effectiveBody instanceof FormData) ||
+			(typeof Blob !== 'undefined' && effectiveBody instanceof Blob) ||
+			(typeof URLSearchParams !== 'undefined' && effectiveBody instanceof URLSearchParams) ||
+			(typeof ArrayBuffer !== 'undefined' && (effectiveBody instanceof ArrayBuffer || ArrayBuffer.isView(effectiveBody)))
+		)
+		if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null && !isGetRequest && !isBinaryOrFormBody) {
+			const cipherProvider = this.getCipherProvider(encOptions)
+			effectiveBody = await cipherProvider.encrypt(
+				effectiveBody,
+				this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
+			)
+		}
 
 		// 2. Perform Request
 		const fetchOptions: any = {
 			method: requestMethod,
-			body: body,
+			body: effectiveBody,
 			headers: effectiveHeaders,
 			query: query,
 			...(options?.signal ? { signal: options.signal } : {}),
@@ -418,18 +580,29 @@ export class RequestProvider {
 		const fetchFn = (globalThis as any).$fetch || $fetch
 		const responseData = await fetchFn(url, fetchOptions)
 
-		let finalData = responseData
+		// 3. Save to Cache (Only for GET requests; encrypt-before-cache saves the raw encrypted response to cache)
+		const canWriteToCache = provider && cacheLifetime && (responseData !== undefined && responseData !== null) && isGetRequest && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
+		if (canWriteToCache) {
+			let dataToCache = responseData
+			if (encOptions?.enabled) {
+				const cipherProvider = this.getCipherProvider(encOptions)
+				if (!this.isDataEncrypted(cipherProvider, dataToCache)) {
+					dataToCache = await cipherProvider.encrypt(
+						dataToCache,
+						this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
+					)
+				}
+			}
+			await provider.set(uniqueKey, dataToCache, cacheLifetime, context)
+		}
+
+		let finalData = await this.decryptPayloadIfNeeded(responseData, encOptions, skipDecryption, url, requestMethod, isServer)
+
 		if ((finalData === undefined || finalData === null) && canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
-				finalData = cached
+				finalData = await this.decryptPayloadIfNeeded(cached, encOptions, skipDecryption, url, requestMethod, isServer)
 			}
-		}
-
-		// 3. Save to Cache (Only for GET requests; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth)
-		const canWriteToCache = provider && cacheLifetime && (finalData !== undefined && finalData !== null) && isGetRequest && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
-		if (canWriteToCache) {
-			await provider.set(uniqueKey, finalData, cacheLifetime, context)
 		}
 
 		this.lastUrl = url;

@@ -23,3 +23,8 @@ logs
 .env.*
 !.env.example
 .npmrc
+
+# Test outputs
+playwright-report
+test-results
+.features-gen

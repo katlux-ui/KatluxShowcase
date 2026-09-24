@@ -121,6 +121,39 @@ function createPrompt() {
 	return { ask, close }
 }
 
+const ALLOWED_CHANNELS = ['alpha', 'beta', 'rc', 'latest']
+const skipPreflight = process.argv.includes('--skip-preflight')
+
+function sortPackagesTopologically(plan) {
+	const priority = {
+		'@katlux/providers': 1,
+		'@katlux/toolkit': 2
+	}
+	return [...plan].sort((a, b) => {
+		const prioA = priority[a.name] || 99
+		const prioB = priority[b.name] || 99
+		return prioA - prioB
+	})
+}
+
+function runPreflight() {
+	if (skipPreflight) {
+		console.log(`${c.yellow}⚠️ Skipping pre-flight checks (--skip-preflight).${c.reset}\n`)
+		return
+	}
+	console.log(`${c.bold}🔍 Running pre-flight checks (tests & builds)...${c.reset}`)
+	try {
+		console.log(`   Running vitest test suite...`)
+		execSync('npm run test', { stdio: 'inherit' })
+		console.log(`   Building all packages...`)
+		execSync('npm run build:packages', { stdio: 'inherit' })
+		console.log(`${c.green}✅ Pre-flight checks passed successfully!${c.reset}\n`)
+	} catch (e) {
+		console.error(`${c.red}❌ Pre-flight checks failed. Release aborted.${c.reset}`)
+		process.exit(1)
+	}
+}
+
 async function main() {
 	console.log(`\n${c.bold}${c.cyan}📦 Katlux Monorepo Release Tool${c.reset}${isDryRun ? ` ${c.yellow}(DRY-RUN MODE)${c.reset}` : ''}\n`)
 
@@ -176,19 +209,27 @@ async function main() {
 
 	console.log(`\n${c.bold}Configuring release for ${selectedPkgs.length} package(s):${c.reset}\n`)
 
-	const releasePlan = []
+	let releasePlan = []
 
 	for (const pkg of selectedPkgs) {
 		const parsed = parseVersion(pkg.version)
 		console.log(`─────────────────────────────────────────────────────`)
 		console.log(`📦 ${c.bold}${pkg.name}${c.reset} ${c.dim}(current: ${pkg.version})${c.reset}`)
 
-		// 1. Channel / Dist-tag
+		// 1. Channel / Dist-tag with validation
 		const defaultChannel = parsed.channel
-		const channelAnswer = await prompt.ask(
-			`   Channel / npm dist-tag [${c.cyan}alpha${c.reset}|${c.cyan}beta${c.reset}|${c.cyan}rc${c.reset}|${c.cyan}latest${c.reset}] (default: ${c.green}${defaultChannel}${c.reset}): `
-		)
-		const targetChannel = channelAnswer || defaultChannel
+		let targetChannel = defaultChannel
+		while (true) {
+			const channelAnswer = await prompt.ask(
+				`   Channel / npm dist-tag [${c.cyan}alpha${c.reset}|${c.cyan}beta${c.reset}|${c.cyan}rc${c.reset}|${c.cyan}latest${c.reset}] (default: ${c.green}${defaultChannel}${c.reset}): `
+			)
+			const chosen = channelAnswer.trim().toLowerCase() || defaultChannel
+			if (ALLOWED_CHANNELS.includes(chosen)) {
+				targetChannel = chosen
+				break
+			}
+			console.log(`   ${c.red}Invalid channel '${chosen}'. Must be one of: ${ALLOWED_CHANNELS.join(', ')}${c.reset}`)
+		}
 
 		// 2. Target Version
 		const suggestedVersion = suggestNextVersion(pkg.version, targetChannel)
@@ -205,8 +246,11 @@ async function main() {
 		})
 	}
 
+	// Sort topologically: @katlux/providers -> @katlux/toolkit -> others
+	releasePlan = sortPackagesTopologically(releasePlan)
+
 	// Review release plan
-	console.log(`\n${c.bold}📋 Release Plan Summary:${c.reset}`)
+	console.log(`\n${c.bold}📋 Release Plan Summary (Topologically Sorted):${c.reset}`)
 	console.log(`─────────────────────────────────────────────────────────────────────────────`)
 	console.log(
 		`${'Package'.padEnd(30)} ${'Current'.padEnd(18)} ${'Next'.padEnd(18)} ${'Tag'}`
@@ -234,12 +278,23 @@ async function main() {
 
 	prompt.close()
 
+	// Pre-flight validation gate
+	if (!isDryRun) {
+		runPreflight()
+	}
+
+	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
+	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
+
 	// Execute release plan
 	for (const item of releasePlan) {
 		console.log(`\n🚀 Processing ${c.bold}${item.name}${c.reset} → ${c.green}${item.targetVersion}${c.reset} (${item.targetChannel})...`)
 
 		if (isDryRun) {
 			console.log(`   ${c.dim}[dry-run] Update ${item.jsonPath} version to ${item.targetVersion}${c.reset}`)
+			if (toolkitItem && item.name !== '@katlux/toolkit') {
+				console.log(`   ${c.dim}[dry-run] Sync dependency @katlux/toolkit to ^${toolkitItem.targetVersion}${c.reset}`)
+			}
 			console.log(`   ${c.dim}[dry-run] cd ${item.dir} && npm publish --tag ${item.targetChannel} --access public${c.reset}`)
 			console.log(`   ✅ ${item.name} simulated successfully`)
 			continue
@@ -249,6 +304,19 @@ async function main() {
 			// Update package.json version
 			const pkgJson = JSON.parse(fs.readFileSync(item.jsonPath, 'utf-8'))
 			pkgJson.version = item.targetVersion
+
+			// Sync internal dependencies
+			if (toolkitItem && item.name !== '@katlux/toolkit' && pkgJson.dependencies?.['@katlux/toolkit']) {
+				if (pkgJson.dependencies['@katlux/toolkit'] === '*' || pkgJson.dependencies['@katlux/toolkit'].startsWith('^')) {
+					pkgJson.dependencies['@katlux/toolkit'] = `^${toolkitItem.targetVersion}`
+				}
+			}
+			if (providersItem && pkgJson.dependencies?.['@katlux/providers']) {
+				if (pkgJson.dependencies['@katlux/providers'] === '*' || pkgJson.dependencies['@katlux/providers'].startsWith('^')) {
+					pkgJson.dependencies['@katlux/providers'] = `^${providersItem.targetVersion}`
+				}
+			}
+
 			fs.writeFileSync(item.jsonPath, JSON.stringify(pkgJson, null, '\t') + '\n')
 
 			// Publish package

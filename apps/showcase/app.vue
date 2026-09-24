@@ -3,7 +3,6 @@ div(:data-preset="activePresetAttr")
 	NuxtLayout
 		NuxtLoadingIndicator
 		NuxtPage
-
 </template>
 
 <script lang="ts" setup>

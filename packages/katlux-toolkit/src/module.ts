@@ -50,6 +50,7 @@ export default defineNuxtModule({
 		addPlugin(resolve('./runtime/plugins/registerDirectives'))
 		addPlugin(resolve('./runtime/plugins/PresetPlugin'))
 		addPlugin(resolve('./runtime/plugins/nuxtCompatPlugin'))
+		addPlugin(resolve('./runtime/plugins/toastPlugin.client'))
 
 		// 3.1 Register SSR session isolation middleware
 		addServerHandler({

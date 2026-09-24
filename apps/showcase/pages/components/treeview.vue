@@ -111,6 +111,38 @@ KTabs
 						  :treeColumnIndex="1"
 						)
 
+		ShowcaseViewer(title="4. Massive Hierarchy Virtualization (5,000+ Nodes)")
+			template(#showcase)
+				p.description Demonstrates flat-index virtual scrolling with indentation preserved, rendering 5,000+ nodes using only ~20–30 mounted DOM elements.
+				KTreeView(
+					:dataProvider="_virtualTreeProvider"
+					:columns="_virtualColumns"
+					:treeColumnIndex="0"
+					:virtualScroll="true"
+					:itemHeight="36"
+					:viewportHeight="420"
+					:buffer="5"
+				)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						const treeProvider = new CTreeClientDataProvider({
+						  idKey: 'id',
+						  parentKey: 'parentId',
+						  expandedByDefault: false
+						})
+						treeProvider.setData(massiveHierarchyNodes)
+
+						KTreeView(
+						  :dataProvider="treeProvider"
+						  :columns="columns"
+						  :treeColumnIndex="0"
+						  :virtualScroll="true"
+						  :itemHeight="36"
+						  :viewportHeight="420"
+						  :buffer="5"
+						)
+
 		//- Shared Create/Edit Modal
 		KModal(ref="modalRef")
 			template(#header)
@@ -226,6 +258,26 @@ KTabs
 							td Record&lt;string, any&gt;
 							td {}
 							td Manual mapping of cell slots (internal/advanced)
+						tr
+							td virtualScroll
+							td boolean
+							td false
+							td Enable virtual windowing to project massive hierarchies efficiently
+						tr
+							td itemHeight
+							td number
+							td 40
+							td Row height in pixels for virtual projection calculations
+						tr
+							td viewportHeight
+							td number
+							td 500
+							td Height of the virtual tree scrollable viewport in pixels
+						tr
+							td buffer
+							td number
+							td 5
+							td Extra off-screen tree rows rendered above and below viewport
 			KPanel
 				template(#header) Events
 				p.api-description Listen to component selection and toggle state changes.
@@ -312,6 +364,36 @@ const _staticTreeData = [
 	{ id: 4, parentId: 3, name: 'Nested.txt', size: '5 KB', type: 'file', modified: '2026-01-11' },
 	{ id: 5, parentId: null, name: 'Another Root', size: '-', type: 'folder', modified: '2026-01-20' },
 	{ id: 6, parentId: 5, name: 'Image.jpg', size: '2 MB', type: 'image', modified: '2026-01-19' },
+]
+
+// Virtual Tree Provider (5,000 items)
+const generate5kHierarchy = () => {
+	const nodes: Array<{ id: number; parentId: number | null; name: string; type: string; size: string }> = []
+	let id = 1
+	for (let r = 1; r <= 20; r++) {
+		const rootId = id++
+		nodes.push({ id: rootId, parentId: null, name: `Department ${r}`, type: 'folder', size: '-' })
+		for (let c = 1; c <= 10; c++) {
+			const catId = id++
+			nodes.push({ id: catId, parentId: rootId, name: `Team ${r}.${c}`, type: 'folder', size: '-' })
+			for (let item = 1; item <= 24; item++) {
+				const itemId = id++
+				nodes.push({ id: itemId, parentId: catId, name: `Resource ${r}.${c}.${item}`, type: 'file', size: `${(item * 12) % 500 + 10} KB` })
+			}
+		}
+	}
+	return nodes
+}
+const _virtualTreeProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	expandedByDefault: false
+})
+_virtualTreeProvider.setData(generate5kHierarchy())
+const _virtualColumns = [
+	{ field: 'name', header: 'Hierarchy Item', width: '60%' },
+	{ field: 'type', header: 'Type', width: '20%' },
+	{ field: 'size', header: 'Size', width: '20%' }
 ]
 
 // Search Provider for Example 2

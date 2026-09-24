@@ -50,12 +50,12 @@ describe('useKatluxContext Composable', () => {
 		}
 	})
 
-	it('returns { event } on server via __KATLUX_APP__.ssrContext.event', () => {
+	it('returns { event } on server via useNuxtApp.ssrContext.event', () => {
 		delete (globalThis as any).useRequestEvent
 		const mockSsrEvent = { id: 'ssr-event-999' }
-		;(globalThis as any).__KATLUX_APP__ = {
+		;(globalThis as any).useNuxtApp = () => ({
 			ssrContext: { event: mockSsrEvent },
-		}
+		})
 
 		const win = (globalThis as any).window
 		delete (globalThis as any).window
@@ -64,6 +64,7 @@ describe('useKatluxContext Composable', () => {
 			expect(ctx).toEqual({ event: mockSsrEvent })
 		} finally {
 			;(globalThis as any).window = win
+			delete (globalThis as any).useNuxtApp
 		}
 	})
 })

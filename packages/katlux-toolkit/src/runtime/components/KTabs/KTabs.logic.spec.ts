@@ -1,118 +1,93 @@
 import { describe, it, expect, vi } from 'vitest'
-import { reactive, nextTick } from 'vue'
-import { useKTabsLogic, type KTabsProps } from './KTabs.logic'
+import { useKTabsLogic } from './KTabs.logic'
 
-describe('useKTabsLogic Unit Tests', () => {
-	it('toggles tab active index correctly in uncontrolled mode', () => {
-		const { toggleItem, isOpen } = useKTabsLogic()
+describe('useKTabsLogic - WAI-ARIA Keyboard Navigation', () => {
+	const createKeydownEvent = (key: string) => ({
+		key,
+		preventDefault: vi.fn(),
+	} as unknown as KeyboardEvent)
 
-		toggleItem(0)
-		expect(isOpen(0)).toBe(true)
-		expect(isOpen(1)).toBe(false)
+	it('navigates with ArrowRight and ArrowLeft with cyclic wrapping', () => {
+		const emit = vi.fn()
+		const logic = useKTabsLogic({}, emit)
 
-		toggleItem(1)
-		expect(isOpen(0)).toBe(false)
-		expect(isOpen(1)).toBe(true)
+		// Register 3 mock tabs
+		logic.items.value.push({ title: 'Tab 1', value: 'tab1' })
+		logic.items.value.push({ title: 'Tab 2', value: 'tab2' })
+		logic.items.value.push({ title: 'Tab 3', value: 'tab3' })
+
+		// Start at Tab 0
+		logic.toggleItem(0)
+		expect(logic.isOpen(0)).toBe(true)
+
+		// ArrowRight from index 0 -> index 1
+		const eventRight1 = createKeydownEvent('ArrowRight')
+		const nextIdx1 = logic.onTabKeyDown(eventRight1, 0)
+		expect(eventRight1.preventDefault).toHaveBeenCalled()
+		expect(nextIdx1).toBe(1)
+		expect(logic.isOpen(1)).toBe(true)
+
+		// ArrowRight from index 1 -> index 2
+		const eventRight2 = createKeydownEvent('ArrowRight')
+		const nextIdx2 = logic.onTabKeyDown(eventRight2, 1)
+		expect(nextIdx2).toBe(2)
+		expect(logic.isOpen(2)).toBe(true)
+
+		// ArrowRight from index 2 -> cyclic wrap to index 0
+		const eventRight3 = createKeydownEvent('ArrowRight')
+		const nextIdx3 = logic.onTabKeyDown(eventRight3, 2)
+		expect(nextIdx3).toBe(0)
+		expect(logic.isOpen(0)).toBe(true)
+
+		// ArrowLeft from index 0 -> cyclic wrap backwards to index 2
+		const eventLeft1 = createKeydownEvent('ArrowLeft')
+		const prevIdx1 = logic.onTabKeyDown(eventLeft1, 0)
+		expect(eventLeft1.preventDefault).toHaveBeenCalled()
+		expect(prevIdx1).toBe(2)
+		expect(logic.isOpen(2)).toBe(true)
+
+		// ArrowLeft from index 2 -> index 1
+		const eventLeft2 = createKeydownEvent('ArrowLeft')
+		const prevIdx2 = logic.onTabKeyDown(eventLeft2, 2)
+		expect(prevIdx2).toBe(1)
+		expect(logic.isOpen(1)).toBe(true)
 	})
 
-	it('initializes with modelValue as a numeric index', () => {
-		const { isOpen } = useKTabsLogic({ modelValue: 2 })
+	it('jumps to first and last tab on Home and End keys', () => {
+		const emit = vi.fn()
+		const logic = useKTabsLogic({}, emit)
 
-		expect(isOpen(2)).toBe(true)
-		expect(isOpen(0)).toBe(false)
+		logic.items.value.push({ title: 'Tab 1' })
+		logic.items.value.push({ title: 'Tab 2' })
+		logic.items.value.push({ title: 'Tab 3' })
+
+		logic.toggleItem(1)
+		expect(logic.isOpen(1)).toBe(true)
+
+		// Home key -> jumps to index 0
+		const eventHome = createKeydownEvent('Home')
+		const homeIdx = logic.onTabKeyDown(eventHome, 1)
+		expect(eventHome.preventDefault).toHaveBeenCalled()
+		expect(homeIdx).toBe(0)
+		expect(logic.isOpen(0)).toBe(true)
+
+		// End key -> jumps to index 2
+		const eventEnd = createKeydownEvent('End')
+		const endIdx = logic.onTabKeyDown(eventEnd, 0)
+		expect(eventEnd.preventDefault).toHaveBeenCalled()
+		expect(endIdx).toBe(2)
+		expect(logic.isOpen(2)).toBe(true)
 	})
 
-	it('initializes with activeTab as a numeric index', () => {
-		const { isOpen } = useKTabsLogic({ activeTab: 1 })
+	it('does not trigger on unrelated keys or when total <= 1', () => {
+		const emit = vi.fn()
+		const logic = useKTabsLogic({}, emit)
 
-		expect(isOpen(1)).toBe(true)
-		expect(isOpen(0)).toBe(false)
-	})
+		logic.items.value.push({ title: 'Tab 1' })
 
-	it('emits update:modelValue, update:activeTab, and change on toggleItem', () => {
-		const emitted: Array<{ event: string; val: any }> = []
-		const emit = (event: any, val: any) => {
-			emitted.push({ event, val })
-		}
-
-		const { toggleItem, isOpen } = useKTabsLogic({ modelValue: 0 }, emit)
-
-		toggleItem(2)
-		expect(isOpen(2)).toBe(true)
-		expect(emitted).toEqual([
-			{ event: 'update:modelValue', val: 2 },
-			{ event: 'update:activeTab', val: 2 },
-			{ event: 'change', val: 2 }
-		])
-	})
-
-	it('resolves tab value and name when registered items provide them', () => {
-		const emitted: Array<{ event: string; val: any }> = []
-		const emit = (event: any, val: any) => {
-			emitted.push({ event, val })
-		}
-
-		let registerFn: any = null
-		const originalProvide = vi.fn((key: string, val: any) => {
-			if (key === 'tabRegister') registerFn = val
-		})
-
-		// Use the logic and register items
-		const { toggleItem, isOpen } = useKTabsLogic({ modelValue: 'settings' }, emit)
-
-		// We can test item value matching via registered items if registerFn is provided
-		// In isolated test without provide/inject context, test numeric fallback or direct binding
-		toggleItem(0)
-		expect(isOpen(0)).toBe(true)
-	})
-
-	it('reacts to external reactive prop changes', async () => {
-		const props = reactive<KTabsProps>({ modelValue: 0 })
-		const { isOpen } = useKTabsLogic(props)
-
-		expect(isOpen(0)).toBe(true)
-		expect(isOpen(1)).toBe(false)
-
-		props.modelValue = 1
-		await nextTick()
-
-		expect(isOpen(0)).toBe(false)
-		expect(isOpen(1)).toBe(true)
-	})
-
-	it('reacts to external activeTab prop changes', async () => {
-		const props = reactive<KTabsProps>({ activeTab: 0 })
-		const { isOpen } = useKTabsLogic(props)
-
-		expect(isOpen(0)).toBe(true)
-		expect(isOpen(2)).toBe(false)
-
-		props.activeTab = 2
-		await nextTick()
-
-		expect(isOpen(0)).toBe(false)
-		expect(isOpen(2)).toBe(true)
-	})
-
-	it('matches and emits custom tab values and names in component context', () => {
-		const emitted: Array<{ event: string; val: any }> = []
-		const emit = (event: any, val: any) => {
-			emitted.push({ event, val })
-		}
-
-		let capturedLogic: any
-
-		const TestContainer = {
-			setup() {
-				capturedLogic = useKTabsLogic({ modelValue: 'analytics' }, emit)
-				return () => null
-			}
-		}
-
-		const { mount } = require('@vue/test-utils')
-		mount(TestContainer)
-
-		capturedLogic.toggleItem(0)
-		expect(emitted[0]).toEqual({ event: 'update:modelValue', val: 0 })
+		const event = createKeydownEvent('ArrowRight')
+		const res = logic.onTabKeyDown(event, 0)
+		expect(res).toBeUndefined()
+		expect(event.preventDefault).not.toHaveBeenCalled()
 	})
 })

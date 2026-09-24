@@ -134,9 +134,18 @@ const hoveredCell = computed(() => {
 	return renderedCells.value[hoveredIndex.value]
 })
 
+const parseHexColor = (colorStr: string, fallback: string) => {
+	let hex = (colorStr || fallback).replace('#', '').trim()
+	if (hex.length === 3) {
+		hex = hex.split('').map(c => c + c).join('')
+	}
+	const num = parseInt(hex.padEnd(6, '0').slice(0, 6), 16)
+	return isNaN(num) ? parseInt(fallback.replace('#', ''), 16) : num
+}
+
 const lerp = (t: number) => {
-	const low = parseInt((props.colorLow || '#1e1e2e').replace('#', ''), 16)
-	const high = parseInt((props.colorHigh || '#6366f1').replace('#', ''), 16)
+	const low = parseHexColor(props.colorLow, '1e1e2e')
+	const high = parseHexColor(props.colorHigh, '6366f1')
 	const lr = (low >> 16) & 0xff; const lg = (low >> 8) & 0xff; const lb = low & 0xff
 	const hr = (high >> 16) & 0xff; const hg = (high >> 8) & 0xff; const hb = high & 0xff
 	const r = Math.round(lr + (hr - lr) * t)

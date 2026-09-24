@@ -18,8 +18,10 @@
 <style lang="scss" scoped>
 .KLayout {
 	display: grid;
-	min-height: 100vh;
-	grid-template-rows: auto 1fr auto;
+	height: 100vh;
+	max-height: 100vh;
+	overflow: hidden;
+	grid-template-rows: auto minmax(0, 1fr) auto;
 	grid-template-columns: 1fr;
 	grid-template-areas:
 		"header"

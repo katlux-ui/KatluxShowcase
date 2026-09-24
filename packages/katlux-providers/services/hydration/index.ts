@@ -58,8 +58,10 @@ export function getSSRPayload(context?: any): Record<string, any> | null {
  * Safe platform app accessor.
  */
 export function getPlatformApp(): any {
-	if (typeof (globalThis as any).__KATLUX_APP__ !== 'undefined') {
-		return (globalThis as any).__KATLUX_APP__
+	if (typeof (globalThis as any).useNuxtApp === 'function') {
+		try {
+			return (globalThis as any).useNuxtApp()
+		} catch {}
 	}
 	return null
 }
