@@ -5,8 +5,8 @@
 	role="region"
 	:aria-label="t('Data Table')"
 )
-	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && selectedRows.length > 0")
-		.selected-count {{ t('{count} items selected').replace('{count}', (selectedRows?.length || 0).toString()) }}
+	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && (selectedRows.length > 0 || selectAll)")
+		.selected-count {{ selectAll ? t('All items selected') : t('{count} items selected').replace('{count}', (selectedRows?.length || 0).toString()) }}
 		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
 	
 	.k-datatable-wrapper(
@@ -45,7 +45,7 @@
 					:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index) }"
 				)
 					td.check-cell(v-if="props.bulkActions && props.bulkActions.length > 0")
-						KCheckbox(:value="row" v-model="selectedRows")
+						KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)")
 					td(v-for="visibleField in visibleFields || props.dataProvider.fields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
 						component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 						span(v-else) {{ row[visibleField] }}
@@ -161,10 +161,45 @@ const getRowKey = (row: any, index: number): string | number => {
 	return index
 }
 
+const selectedRowIds = computed(() => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	const set = new Set<any>()
+	for (const r of selectedRows.value || []) {
+		const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
+		set.add(id)
+		set.add(r)
+	}
+	return set
+})
+
 const isRowSelected = (row: any) => {
+	if (selectAll.value) return true
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
-	return (selectedRows.value || []).some((r: any) => (r?.[idKey] ?? r?.id ?? r?._id ?? r) === rowId || r === row)
+	return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
+}
+
+const toggleRow = (row: any) => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
+	if (selectAll.value) {
+		selectAll.value = false
+		const activeRows = displayRows.value || pageRows.value
+		selectedRows.value = activeRows.filter((r: any) => {
+			const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
+			return rId !== rowId && r !== row
+		})
+	} else {
+		const isSelected = isRowSelected(row)
+		if (isSelected) {
+			selectedRows.value = (selectedRows.value || []).filter((r: any) => {
+				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
+				return rId !== rowId && r !== row
+			})
+		} else {
+			selectedRows.value = [...(selectedRows.value || []), row]
+		}
+	}
 }
 
 const getCellSlot = (fieldName: string) => {
@@ -183,7 +218,7 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
-const { pageData, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad, pageSize: dpPageSize } = useDataProvider(props.dataProvider)
+const { pageData, virtualRows, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad, pageSize: dpPageSize } = useDataProvider(props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
 const isLoading = computed(() => {
@@ -195,6 +230,9 @@ const datatableItems = computed(() => {
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
+		if (Array.isArray(dp?.rowMap)) return dp.rowMap
+		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
+		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
 		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes

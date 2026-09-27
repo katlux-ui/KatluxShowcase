@@ -8,14 +8,14 @@
 				v-model="internalSelected" 
 				labelField="label" 
 				closeOnSelect 
-				:disabled="selectedRows.length === 0" 
+				:disabled="!selectAll && selectedRows.length === 0" 
 				:placeholder="t('Select an action')"
 				class="action-select"
 			)
 			KButton(
 				@click="doAction(internalSelected)" 
 				size="small" 
-				:disabled="selectedRows.length === 0 || internalSelected == undefined"
+				:disabled="(!selectAll && selectedRows.length === 0) || internalSelected == undefined"
 				class="execute-btn"
 			) {{ t('Apply') }}
 			
@@ -29,7 +29,7 @@
 					size="small" 
 					:type="action.type || 'default'"
 					:iconOnly="action.iconOnly"
-					:disabled="selectedRows.length === 0"
+					:disabled="!selectAll && selectedRows.length === 0"
 					class="action-btn"
 				)
 					template(#icon v-if="action.icon")

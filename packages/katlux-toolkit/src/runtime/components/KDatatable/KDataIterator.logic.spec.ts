@@ -36,7 +36,7 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		expect(setCurrentPageMock).toHaveBeenCalledWith(3)
 	})
 
-	it('manages row selection and selectAll toggle with real data provider', async () => {
+	it('manages row selection and selectAll toggle with real data provider as a boolean flag', async () => {
 		const provider = new CFlatClientDataProvider({ pageSize: 5 })
 		provider.setData([
 			{ id: 1, name: 'Item 1' },
@@ -59,15 +59,14 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		selectAll.value = true
 		await nextTick()
 
-		expect(selectedRows.value.length).toBe(3)
-		expect(selectedRows.value[0].id).toBe(1)
-		expect(selectedRows.value[1].id).toBe(2)
-		expect(selectedRows.value[2].id).toBe(3)
+		expect(selectAll.value).toBe(true)
+		expect(selectedRows.value.length).toBe(0)
 
 		// Toggle selectAll to false
 		selectAll.value = false
 		await nextTick()
 
+		expect(selectAll.value).toBe(false)
 		expect(selectedRows.value.length).toBe(0)
 	})
 

@@ -162,46 +162,18 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	watch(() => selectAll.value, (newVal) => {
 		if (isInternalUpdating || newVal === lastSyncedSelectAll) return
 		lastSyncedSelectAll = newVal
-		const currentRows = pageRows.value
-		if (newVal === false) {
-			const pageIds = new Set(currentRows.map(getRowId))
-			selectedRows.value = selectedRows.value.filter((r: any) => !pageIds.has(getRowId(r)))
-		} else {
-			const currentSelectedIds = new Set(selectedRows.value.map(getRowId))
-			const newSelections = currentRows.filter((r: any) => !currentSelectedIds.has(getRowId(r)))
-			selectedRows.value = [...selectedRows.value, ...newSelections]
-		}
+		selectedRows.value = []
 		emit?.('update:selectedRows', selectedRows.value)
 		emit?.('update:selectAll', newVal)
 		syncToProvider()
 	})
 
-	// When pageData or selectedRows change, update selectAll to match current page selection state
-	watch([pageRows, () => selectedRows.value], () => {
-		const currentRows = pageRows.value
-		if (currentRows.length === 0) {
-			if (selectAll.value) {
-				lastSyncedSelectAll = false
-				isInternalUpdating = true
-				selectAll.value = false
-				isInternalUpdating = false
-				emit?.('update:selectAll', false)
-				syncToProvider()
-			}
-			return
-		}
-		const currentSelectedIds = new Set(selectedRows.value.map(getRowId))
-		const allSelected = currentRows.every((r: any) => currentSelectedIds.has(getRowId(r)))
-		if (selectAll.value !== allSelected) {
-			lastSyncedSelectAll = allSelected
-			isInternalUpdating = true
-			selectAll.value = allSelected
-			isInternalUpdating = false
-			emit?.('update:selectAll', allSelected)
-		}
-		emit?.('update:selectedRows', selectedRows.value)
+	// When selectedRows change, emit and sync to provider
+	watch(() => selectedRows.value, (newVal) => {
+		if (isInternalUpdating) return
+		emit?.('update:selectedRows', newVal || [])
 		syncToProvider()
-	})
+	}, { deep: true })
 
 	return {
 		selectedRows,

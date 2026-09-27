@@ -43,9 +43,8 @@
 						v-for="(row, index) in displayRows"
 						:key="getRowKey(row, index)"
 						:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index), 'alt-row': (props.virtualScroll ? (startIndex + index) % 2 === 1 : index % 2 === 1) }"
-					)
 						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
-							KCheckbox(:value="row" v-model="selectedRows" :idKey="rowIdKey")
+							KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 						td(
 							v-for="visibleField in visibleFields || props.dataProvider.fields"
 							:key="visibleField"
@@ -168,9 +167,33 @@ const selectedRowIds = computed(() => {
 })
 
 const isRowSelected = (row: any) => {
+	if (selectAll.value) return true
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
 	return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
+}
+
+const toggleRow = (row: any) => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
+	if (selectAll.value) {
+		selectAll.value = false
+		const activeRows = displayRows.value || pageRows.value
+		selectedRows.value = activeRows.filter((r: any) => {
+			const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
+			return rId !== rowId && r !== row
+		})
+	} else {
+		const isSelected = isRowSelected(row)
+		if (isSelected) {
+			selectedRows.value = (selectedRows.value || []).filter((r: any) => {
+				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
+				return rId !== rowId && r !== row
+			})
+		} else {
+			selectedRows.value = [...(selectedRows.value || []), row]
+		}
+	}
 }
 
 const getCellSlot = (fieldName: string) => {
