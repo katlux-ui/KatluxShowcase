@@ -270,18 +270,19 @@ async function main() {
 		return
 	}
 
+	// Pre-flight validation gate runs BEFORE OTP prompt
+	if (!isDryRun) {
+		runPreflight()
+	}
+
 	let otpFlag = ''
 	if (!isDryRun) {
+		console.log(`\n${c.green}✅ Pre-flight checks passed!${c.reset}`)
 		const otp = await prompt.ask(`🔑 Enter your npm 2FA OTP code (or press Enter to skip): `)
 		otpFlag = otp ? ` --otp=${otp}` : ''
 	}
 
 	prompt.close()
-
-	// Pre-flight validation gate
-	if (!isDryRun) {
-		runPreflight()
-	}
 
 	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
 	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
@@ -329,6 +330,10 @@ async function main() {
 			console.log(`   ✅ ${c.green}${item.name}@${item.targetVersion} published successfully!${c.reset}`)
 		} catch (err) {
 			console.error(`   ${c.red}❌ Failed on ${item.name}:${c.reset}`, err.message)
+			console.error(`${c.yellow}💡 Recovery guidance:${c.reset}`)
+			console.error(`   If publish succeeded on npm but tag assignment failed, run:`)
+			console.error(`     npm dist-tag add ${item.name}@${item.targetVersion} ${item.targetChannel}`)
+			console.error(`   To resume with remaining packages, re-run: node publish.mjs`)
 			console.error(`${c.yellow}Aborting subsequent package releases. Review package state.${c.reset}`)
 			process.exit(1)
 		}

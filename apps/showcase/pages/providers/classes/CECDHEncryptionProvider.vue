@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 CECDHEncryptionProvider Class
-p.api-description Modern Asymmetric / Hybrid encryption provider using #[strong Elliptic Curve Diffie-Hellman (ECDH)] with #[strong HKDF] key derivation and #[strong AES-GCM-256] authenticated encryption. Offers fast key agreement, compact key sizes, and automatic forward secrecy.
+p.api-description Modern Asymmetric / Hybrid encryption provider using #[strong Elliptic Curve Diffie-Hellman (ECDH)] with #[strong HKDF] key derivation and #[strong AES-GCM-256] authenticated encryption. Offers fast key agreement, compact key sizes, and sender-side freshness via ephemeral key pairs.
 
 p
 	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider (Base Class)
@@ -16,9 +16,9 @@ KTabs
 		ShowcaseViewer
 			template(#showcase)
 				KPanel
-					template(#header) Forward-Secure ECDH Encryption
+					template(#header) Ephemeral-Static ECDH Key Agreement
 					p
-						| For every encryption call, #[NuxtLink(to="/providers/classes/CECDHEncryptionProvider") CECDHEncryptionProvider] generates a one-time #[strong ephemeral ECDH key pair]. It performs key agreement with the recipient's public key, derives an AES-GCM key via HKDF, and embeds the ephemeral public key (#[code epk]) in the envelope:
+						| For every encryption call, #[NuxtLink(to="/providers/classes/CECDHEncryptionProvider") CECDHEncryptionProvider] generates a one-time #[strong ephemeral ECDH key pair]. It performs key agreement with the recipient's static public key, derives an AES-GCM key via HKDF, and embeds the ephemeral public key (#[code epk]) in the envelope. Note: Because the recipient uses a persistent static keypair, sender freshness is guaranteed, but prospective compromise of the recipient private key allows retrospective decryption of past ciphertexts.
 					pre.code-preview.
 						import { CECDHEncryptionProvider } from '@katlux/providers'
 

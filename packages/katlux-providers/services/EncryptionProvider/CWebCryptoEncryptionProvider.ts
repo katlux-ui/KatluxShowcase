@@ -16,8 +16,21 @@ export interface ICWebCryptoOptions {
 	kdfHash?: 'SHA-256' | 'SHA-512'
 	kdfSalt?: string | Uint8Array | ArrayBuffer
 	info?: string | Uint8Array | ArrayBuffer
+	kid?: string
+	keyId?: string
 }
 
+/**
+ * Zero-dependency AES-256-GCM cipher provider using native Web Crypto API (crypto.subtle).
+ *
+ * E2EE Threat Model Scope:
+ * - Purpose: Provides client-side End-to-End Encryption (E2EE) to safeguard GDPR and tenant
+ *   records against database and server-side data breaches in multi-tenant SaaS systems.
+ * - Multi-User Key Sharing: Authorized users in the same tenant encrypt/decrypt shared data
+ *   based on database roles that distribute symmetric or wrapped keys.
+ * - Non-Goals: Client-side trojan, keylogger, or DOM-scraping malware defense is out of scope
+ *   and remains the responsibility of the client endpoint device owner.
+ */
 export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
 	private _cachedKey?: CryptoKey
@@ -26,6 +39,8 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _cachedKdf?: string
 	private _cachedIter?: number
 	private _cachedHash?: string
+	private _cachedKeyId?: string
+	private _configuredKid?: string
 	private _decryptSaltCache: Map<string, Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }>> = new Map()
 
 	override setDefaultKey(key: TKeyProvider): void {
@@ -35,6 +50,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedKdf = undefined
 		this._cachedIter = undefined
 		this._cachedHash = undefined
+		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
 	}
 
@@ -45,12 +61,16 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedKdf = undefined
 		this._cachedIter = undefined
 		this._cachedHash = undefined
+		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
 	}
 
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoOptions) {
 		super(key)
 		if (options) {
+			if (options.kid || (options as any).keyId) {
+				this._configuredKid = options.kid || (options as any).keyId
+			}
 			this._defaultKdf = options.kdf || 'pbkdf2'
 			if (options.kdf && options.kdf !== 'none') {
 				this._kdfOptions = {
@@ -74,6 +94,10 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		options?: IEncryptionContext,
 		iterationsOverride?: number
 	): Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> {
+		if (options?._warmedKey) {
+			return options._warmedKey
+		}
+
 		if (saltOverride) {
 			const saltKey = typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride)
 			const keyId = getKeyIdentifier(keyProvider, this.defaultKey)
@@ -153,15 +177,18 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		const matchesKdf = this._cachedKdf !== undefined && kdf === this._cachedKdf.toLowerCase()
 		const matchesSalt = !saltOverride || (this._cachedSalt !== undefined && saltOverride === this._cachedSalt)
 
-		if (!keyProvider && this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
-			return { cryptoKey: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+		const currentKeyId = getKeyIdentifier(keyProvider, this.defaultKey)
+		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
+			if (!this._cachedKeyId || this._cachedKeyId === currentKeyId) {
+				return { cryptoKey: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+			}
 		}
 
 		// 1. PBKDF2
 		if (kdf === 'pbkdf2') {
 			const salt = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
 			const rawIterations = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
-			const iterations = Math.min(Math.max(rawIterations, 1000), 1_000_000)
+			const iterations = Math.min(Math.max(rawIterations, 1000), 600_000)
 			const hash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
 			const derived = await CKeyManager.deriveKey(passphrase, {
 				kdf: 'pbkdf2',
@@ -169,18 +196,25 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				iterations,
 				hash
 			})
-			if (!keyProvider && !saltOverride && !options?.kdfSalt) {
+			if (!saltOverride && !options?.kdfSalt) {
 				this._cachedKey = derived.key
 				this._cachedSalt = derived.salt
 				this._cachedKdf = 'PBKDF2'
 				this._cachedIter = iterations
 				this._cachedHash = hash
+				this._cachedKeyId = currentKeyId
 			}
 			return { cryptoKey: derived.key, salt: derived.salt, kdf: 'PBKDF2', iter: iterations }
 		}
 
 		// 2. HKDF
 		if (kdf === 'hkdf') {
+			if (typeof rawKey === 'string') {
+				console.warn(
+					'[CWebCryptoEncryptionProvider] ADVISORY: HKDF is designed for high-entropy input key material (IKM), ' +
+					'not low-entropy human passphrases. Use "pbkdf2" for password-derived encryption.'
+				)
+			}
 			const salt = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
 			const hash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
 			const info = options?.info || this._kdfOptions?.info
@@ -190,21 +224,24 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				hash,
 				info
 			})
-			if (!keyProvider && !saltOverride && !options?.kdfSalt) {
+			if (!saltOverride && !options?.kdfSalt) {
 				this._cachedKey = derived.key
 				this._cachedSalt = derived.salt
 				this._cachedKdf = 'HKDF'
 				this._cachedHash = hash
+				this._cachedKeyId = currentKeyId
 			}
 			return { cryptoKey: derived.key, salt: derived.salt, kdf: 'HKDF' }
 		}
 
 		// 3. Fallback: SHA-256 digest directly (Backward compatible, zero salt)
 		if (kdf === 'none') {
-			console.warn(
-				'[CWebCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
-				'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
-			)
+			if (saltOverride) {
+				console.warn(
+					'[CWebCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
+					'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
+				)
+			}
 		}
 
 		if (!keyProvider && this._cachedKey && this._cachedKdf === 'none') {
@@ -240,7 +277,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		return { cryptoKey, kdf: 'none' }
 	}
 
-	static isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: any): boolean {
 		if (!payload || typeof payload !== 'object') return false
 		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string'
 	}
@@ -251,12 +288,14 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
 		const res = await this.resolveCryptoKey(options?.key, undefined, undefined, options)
-		if (!options?.key) {
-			this._cachedKey = res.cryptoKey
-			this._cachedSalt = res.salt
-			this._cachedKdf = res.kdf
-			this._cachedIter = res.iter
-			this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+		this._cachedKey = res.cryptoKey
+		this._cachedSalt = res.salt
+		this._cachedKdf = res.kdf
+		this._cachedIter = res.iter
+		this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+		this._cachedKeyId = getKeyIdentifier(options?.key, this.defaultKey)
+		if (options) {
+			options._warmedKey = res
 		}
 	}
 
@@ -274,11 +313,27 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		const jsonString = JSON.stringify(data)
 		const iv = CKeyManager.randomBytes(12)
 
+		const encryptParams: AesGcmParams = {
+			name: 'AES-GCM',
+			iv: iv as BufferSource
+		}
+		const aad = options?.aad
+		let hasAad = false
+		if (aad) {
+			const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+			if (aadBytes.byteLength > 0) {
+				encryptParams.additionalData = aadBytes as BufferSource
+				hasAad = true
+			}
+		}
+
 		const ciphertextBuffer = await subtle.encrypt(
-			{ name: 'AES-GCM', iv: iv as BufferSource },
+			encryptParams,
 			cryptoKey,
 			textEncoder.encode(jsonString)
 		)
+
+		const kid = options?.kid || options?.keyId || this._configuredKid
 
 		return {
 			__encrypted: true,
@@ -287,7 +342,9 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			alg: 'AES-GCM',
 			...(salt ? { salt } : {}),
 			...(kdf && kdf !== 'none' && kdf !== 'raw' && kdf !== 'direct' ? { kdf } : {}),
-			...(iter ? { iter } : {})
+			...(iter ? { iter } : {}),
+			...(kid ? { kid } : {}),
+			...(hasAad ? { aad: true } : {})
 		}
 	}
 
@@ -318,13 +375,33 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			let ciphertextBytes = CKeyManager.fromBase64(payload.ciphertext)
 			if (payload.tag) {
 				const tagBytes = CKeyManager.fromBase64(payload.tag)
+				if (tagBytes.length !== 16) {
+					throw new Error('[CWebCryptoEncryptionProvider] Authentication tag must be exactly 16 bytes for AES-256-GCM')
+				}
 				const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
 				combined.set(ciphertextBytes, 0)
 				combined.set(tagBytes, ciphertextBytes.length)
 				ciphertextBytes = combined
 			}
+
+			const decryptParams: AesGcmParams = {
+				name: 'AES-GCM',
+				iv: iv as BufferSource
+			}
+			const aad = options?.aad
+			if (payload.aad || aad) {
+				if (aad) {
+					const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+					if (aadBytes.byteLength > 0) {
+						decryptParams.additionalData = aadBytes as BufferSource
+					}
+				} else if (payload.aad) {
+					throw new Error('[CWebCryptoEncryptionProvider] Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.')
+				}
+			}
+
 			const decryptedBuffer = await subtle.decrypt(
-				{ name: 'AES-GCM', iv: iv as BufferSource },
+				decryptParams,
 				cryptoKey,
 				ciphertextBytes as BufferSource
 			)

@@ -84,24 +84,6 @@ const globalStateMap = new Map<string, any>()
 ;(globalThis as any).useNuxtData = (_key: string) => ({ data: ref(null) })
 ;(globalThis as any).clearNuxtData = (_key?: string) => {}
 
-const originalRegisterRequest = RequestProvider.prototype.registerRequest
-
-RequestProvider.prototype.registerRequest = async function (url?: any, options?: any): Promise<any> {
-  const method = options?.method || 'GET'
-  const shouldQueue = options?.queue ?? this.queue
-  if (shouldQueue && method !== 'GET') {
-    return originalRegisterRequest.call(this, url, options)
-  }
-  if ((this as any)._useRealRequest) {
-    return originalRegisterRequest.call(this, url, options)
-  }
-  return {
-    rows: [],
-    rowCount: 0,
-    success: true,
-    data: []
-  }
-}
 
 const mockResponse = { rows: [], rowCount: 0, success: true, data: [] }
 ;(globalThis as any).$fetch = vi.fn().mockResolvedValue(mockResponse)

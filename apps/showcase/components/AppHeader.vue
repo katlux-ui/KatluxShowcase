@@ -35,7 +35,7 @@ header.app-header
 
 <script lang="ts" setup>
 import { ref, watch } from 'vue'
-import { usePresetResolver } from '@katlux/toolkit/utils/PresetResolver'
+import { usePresetResolver } from '#toolkit/utils/PresetResolver'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null

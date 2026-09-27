@@ -26,21 +26,31 @@ export function clearCachedCipherProvider(encryption?: IProviderEncryptionOption
 	}
 }
 
-export function isDataEncrypted(provider?: IEncryptionProvider, data?: any, visited: WeakSet<object> = new WeakSet()): boolean {
+export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boolean {
 	if (!data || typeof data !== 'object') return false
-	if (visited.has(data)) return false
-	visited.add(data)
+	if (data.__encrypted === true) return true
 	if (provider && typeof provider.isEncrypted === 'function') {
 		if (provider.isEncrypted(data)) return true
 	} else if (CWebCryptoEncryptionProvider.isEncrypted(data)) {
 		return true
 	}
 	if (Array.isArray(data)) {
-		return data.some(item => isDataEncrypted(provider, item, visited))
+		if (data.length === 0) return false
+		const first = data[0]
+		return first !== null && typeof first === 'object' && (first.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(first) : CWebCryptoEncryptionProvider.isEncrypted(first)))
+	}
+	if (data.data && typeof data.data === 'object') {
+		return isDataEncrypted(provider, data.data)
+	}
+	if (data.items && typeof data.items === 'object') {
+		return isDataEncrypted(provider, data.items)
+	}
+	if (data.rows && typeof data.rows === 'object') {
+		return isDataEncrypted(provider, data.rows)
 	}
 	for (const key of Object.keys(data)) {
 		const val = data[key]
-		if (val && typeof val === 'object' && (val.__encrypted === true || isDataEncrypted(provider, val, visited))) {
+		if (val && typeof val === 'object' && val.__encrypted === true) {
 			return true
 		}
 	}
@@ -79,7 +89,15 @@ export async function decryptPageRows<T = any>(
 	if (!cipherProvider) {
 		return { rows, decrypted: false }
 	}
-	if (!rows.some(row => isDataEncrypted(cipherProvider, row))) {
+	const hasEncryptedRows = rows.some(row => {
+		if (!row || typeof row !== 'object') return false
+		if ((row as any).__encrypted === true) return true
+		if (encryption?.fields && encryption.fields.length > 0) {
+			return encryption.fields.some(f => (row as any)[f]?.__encrypted === true)
+		}
+		return isDataEncrypted(cipherProvider, row)
+	})
+	if (!hasEncryptedRows) {
 		return { rows, decrypted: false }
 	}
 

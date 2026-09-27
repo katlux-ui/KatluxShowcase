@@ -126,6 +126,10 @@ const productItems = computed<KProductItemData[]>(() => {
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
+		if (Array.isArray(dp?.rowMap)) return dp.rowMap
+		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
+		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
+		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
 		if (Array.isArray(dp?.allData)) return dp.allData
 		if (Array.isArray(dp?.data)) return dp.data

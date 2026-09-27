@@ -269,6 +269,22 @@ export class CServerSessionCache extends ACacheProvider {
 		const fullPrefix = 'cache:' + prefix
 
 		try {
+			if (!context || context === true || context?.allSessions === true) {
+				// Global invalidation across all active server sessions
+				for (const sessionData of CServerSessionCache.storage.values()) {
+					const keysToDelete: string[] = []
+					for (const key of sessionData.keys()) {
+						if (key.startsWith(fullPrefix)) {
+							keysToDelete.push(key)
+						}
+					}
+					for (const key of keysToDelete) {
+						sessionData.delete(key)
+					}
+				}
+				return
+			}
+
 			const sessionId = await this.getSessionId(context)
 			const sessionData = CServerSessionCache.storage.get(sessionId)
 

@@ -15,6 +15,8 @@ export interface ICWebCryptoAESCBCOptions {
 	kdfHash?: 'SHA-256' | 'SHA-512'
 	kdfSalt?: string | Uint8Array | ArrayBuffer
 	info?: string | Uint8Array | ArrayBuffer
+	kid?: string
+	keyId?: string
 }
 
 interface IDerivedCBCKeys {
@@ -42,12 +44,16 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _cachedKdf?: string
 	private _cachedIter?: number
 	private _cachedHash?: string
+	private _configuredKid?: string
 	private _kdfOptions?: IKDFOptions
 	private _decryptSaltCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
 
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoAESCBCOptions) {
 		super(key)
 		if (options) {
+			if (options.kid || (options as any).keyId) {
+				this._configuredKid = options.kid || (options as any).keyId
+			}
 			this._defaultKdf = options.kdf || 'pbkdf2'
 			if (options.kdf && options.kdf !== 'none') {
 				this._kdfOptions = {
@@ -271,6 +277,13 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		const passphraseBytes: BufferSource = textEncoder.encode(rawKey as string)
 		const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'none').toLowerCase() as 'none' | 'pbkdf2' | 'hkdf'
 
+		if (kdf === 'hkdf' && typeof rawKey === 'string') {
+			console.warn(
+				'[CWebCryptoAESCBCProvider] ADVISORY: HKDF is designed for high-entropy input key material (IKM), ' +
+				'not low-entropy human passphrases. Use "pbkdf2" for password-derived encryption.'
+			)
+		}
+
 		let raw512: ArrayBuffer
 		let saltStr: string | undefined
 		let kdfType: string | undefined
@@ -283,7 +296,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				saltStr = CKeyManager.toBase64(saltBytes)
 				kdfType = 'PBKDF2'
 				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
-				const iterations = Math.min(Math.max(rawIter, 1000), 1_000_000)
+				const iterations = Math.min(Math.max(rawIter, 1000), 600_000)
 				iterNum = iterations
 
 				const baseKey = await subtle.importKey(
@@ -383,7 +396,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		}
 	}
 
-	static isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: any): boolean {
 		if (!payload || typeof payload !== 'object') return false
 		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string'
 	}
@@ -421,6 +434,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		macPayload.set(ciphertextBytes, iv.length)
 
 		const tagBuffer = await subtle.sign('HMAC', macKey, macPayload)
+		const kid = options?.kid || options?.keyId || this._configuredKid
 
 		return {
 			__encrypted: true,
@@ -430,7 +444,8 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			alg: 'AES-CBC-256+HMAC-SHA-256',
 			...(salt ? { salt } : {}),
 			...(kdf && kdf !== 'none' && kdf !== 'raw' && kdf !== 'hkdf-direct' ? { kdf } : {}),
-			...(iter ? { iter } : {})
+			...(iter ? { iter } : {}),
+			...(kid ? { kid } : {})
 		}
 	}
 

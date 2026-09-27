@@ -1,6 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { EDataFilterOperator, type IDataFilter, type TDataRow, CServerSessionCache, CApplicationCache } from '@katlux/providers'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
+import { EDataFilterOperator, type IDataFilter, type TDataRow, CServerSessionCache, CApplicationCache, useFilterLogic } from '@katlux/providers'
 
 const { evaluateFilter } = useFilterLogic()
 
@@ -52,7 +51,7 @@ export default defineEventHandler(async (event) => {
 		}
 
 		try {
-			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList', event)
+			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList')
 			await CApplicationCache.getInstance().removeByPrefix('/api/exampleDataList', event)
 		} catch {
 			// Ignore cache invalidation error

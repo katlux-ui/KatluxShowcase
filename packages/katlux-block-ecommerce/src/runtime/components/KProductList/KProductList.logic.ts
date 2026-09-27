@@ -93,15 +93,19 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 	} = useDataProvider(() => props.dataProvider)
 
 	// Watch external props and sync to provider
-	watch(() => props.currentPage, (val) => {
-		if (val !== undefined && val !== dpCurrentPage.value) {
-			setCurrentPage(val)
-		}
-	}, { immediate: true })
-
-	watch(() => props.pageSize, (val) => {
-		if (val !== undefined && val !== dpPageSize.value) {
-			setPageSize(val)
+	watch([() => props.currentPage, () => props.pageSize], ([page, size]) => {
+		if (size !== undefined && size !== dpPageSize.value) {
+			const targetPage = page !== undefined ? page : dpCurrentPage.value
+			if (typeof (props.dataProvider as any)?.setPageSize === 'function') {
+				(props.dataProvider as any).setPageSize(size, false)
+				if (targetPage !== dpCurrentPage.value) {
+					setCurrentPage(targetPage)
+				}
+			} else {
+				setPageSize(size)
+			}
+		} else if (page !== undefined && page !== dpCurrentPage.value) {
+			setCurrentPage(page)
 		}
 	}, { immediate: true })
 

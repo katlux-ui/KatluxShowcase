@@ -42,10 +42,10 @@
 					tr(
 						v-for="(row, index) in displayRows"
 						:key="getRowKey(row, index)"
-						:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index) }"
+						:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index), 'alt-row': (props.virtualScroll ? (startIndex + index) % 2 === 1 : index % 2 === 1) }"
 					)
 						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
-							KCheckbox(:value="row" v-model="selectedRows")
+							KCheckbox(:value="row" v-model="selectedRows" :idKey="rowIdKey")
 						td(
 							v-for="visibleField in visibleFields || props.dataProvider.fields"
 							:key="visibleField"
@@ -140,6 +140,8 @@ const selectAll = computed({
 	set: (val) => emit('update:selectAll', val)
 })
 
+const rowIdKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
+
 const getRowKey = (row: any, index: number): string | number => {
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	if (row && row[idKey] !== undefined && row[idKey] !== null) {
@@ -151,13 +153,24 @@ const getRowKey = (row: any, index: number): string | number => {
 	if (row && row._id !== undefined && row._id !== null) {
 		return row._id
 	}
-	return index
+	return props.virtualScroll ? startIndex.value + index : index
 }
+
+const selectedRowIds = computed(() => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	const set = new Set<any>()
+	for (const r of selectedRows.value || []) {
+		const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
+		set.add(id)
+		set.add(r)
+	}
+	return set
+})
 
 const isRowSelected = (row: any) => {
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
-	return (selectedRows.value || []).some((r: any) => (r?.[idKey] ?? r?.id ?? r?._id ?? r) === rowId || r === row)
+	return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
 }
 
 const getCellSlot = (fieldName: string) => {
@@ -176,7 +189,7 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
-const { pageData, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+const { pageData, virtualRows, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
 const effectivePageSize = computed(() => {
@@ -193,6 +206,9 @@ const datatableItems = computed(() => {
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
+		if (Array.isArray(dp?.rowMap)) return dp.rowMap
+		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
+		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
 		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
@@ -245,6 +261,7 @@ const totalColspan = computed(() => {
 })
 
 const focusedIndex = ref<number>(-1)
+const theadStickyOffset = 40
 const handleKeyDown = (e: KeyboardEvent) => {
 	if (!props.virtualScroll) return
 	const total = datatableItems.value.length
@@ -253,21 +270,21 @@ const handleKeyDown = (e: KeyboardEvent) => {
 	if (e.key === 'ArrowDown') {
 		e.preventDefault()
 		focusedIndex.value = Math.min(total - 1, focusedIndex.value + 1)
-		scrollToIndex(focusedIndex.value)
+		scrollToIndex(focusedIndex.value, 'auto', focusedIndex.value > 0 ? theadStickyOffset : 0)
 	} else if (e.key === 'ArrowUp') {
 		e.preventDefault()
 		focusedIndex.value = Math.max(0, focusedIndex.value - 1)
-		scrollToIndex(focusedIndex.value)
+		scrollToIndex(focusedIndex.value, 'auto', focusedIndex.value > 0 ? theadStickyOffset : 0)
 	} else if (e.key === 'PageDown') {
 		e.preventDefault()
 		const step = Math.floor((props.viewportHeight || 500) / (props.itemHeight || 40))
 		focusedIndex.value = Math.min(total - 1, focusedIndex.value + step)
-		scrollToIndex(focusedIndex.value)
+		scrollToIndex(focusedIndex.value, 'auto', focusedIndex.value > 0 ? theadStickyOffset : 0)
 	} else if (e.key === 'PageUp') {
 		e.preventDefault()
 		const step = Math.floor((props.viewportHeight || 500) / (props.itemHeight || 40))
 		focusedIndex.value = Math.max(0, focusedIndex.value - step)
-		scrollToIndex(focusedIndex.value)
+		scrollToIndex(focusedIndex.value, 'auto', focusedIndex.value > 0 ? theadStickyOffset : 0)
 	} else if (e.key === 'Home') {
 		e.preventDefault()
 		focusedIndex.value = 0
@@ -275,7 +292,7 @@ const handleKeyDown = (e: KeyboardEvent) => {
 	} else if (e.key === 'End') {
 		e.preventDefault()
 		focusedIndex.value = total - 1
-		scrollToIndex(total - 1)
+		scrollToIndex(total - 1, 'auto', theadStickyOffset)
 	}
 }
 </script>
@@ -309,10 +326,10 @@ const handleKeyDown = (e: KeyboardEvent) => {
 		}
 		tbody {
 			tr {
-				height: 40px;
+				height: var(--virtual-item-height, 40px);
 				background-color: var(--table-row-bg, #ffffff);
 				color: var(--table-row-text-color, #1e293b);
-				&:nth-child(2n + 1) {
+				&.alt-row {
 					background-color: var(--table-row-alt-bg, #f8fafc);
 				}
 				&:hover {

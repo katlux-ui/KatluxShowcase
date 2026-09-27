@@ -25,6 +25,7 @@ KTabs
 						import { CKeyManager } from '@katlux/providers'
 
 						// 1. Generate and export AES key
+						// Security note: exportAESKey exports raw key bytes (plaintext). Never expose raw keys in client code; use wrapKey before transit.
 						const aesKey = await CKeyManager.generateAESKey(256, 'AES-GCM')
 						const base64Key = await CKeyManager.exportAESKey(aesKey)
 
