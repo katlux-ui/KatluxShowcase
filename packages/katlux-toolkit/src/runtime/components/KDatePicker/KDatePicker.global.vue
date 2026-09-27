@@ -13,6 +13,7 @@ const emit = defineEmits<{
 	(e: 'update:modelValue', value: Date | string): void
 	(e: 'update:isOpen', value: boolean): void
 	(e: 'change', value: Date | string): void
+	(e: 'blur', event: FocusEvent): void
 }>()
 
 // Use the logic composable
@@ -98,5 +99,6 @@ component(
 	v-bind="{ ...templateProps, ...$attrs }"
 	@update:maskedModel="updateMaskedModel" 
 	@update:calendarShow="updateCalendarShow"
+	@blur="emit('blur', $event)"
 )
 </template>

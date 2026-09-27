@@ -1,6 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
-import { EDataFilterOperator, type IDataFilter, type TDataRow, CServerSessionCache, CApplicationCache } from '@katlux/providers'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
+import { EDataFilterOperator, type IDataFilter, type TDataRow, CServerSessionCache, CApplicationCache, useFilterLogic } from '@katlux/providers'
 
 const { evaluateFilter } = useFilterLogic()
 

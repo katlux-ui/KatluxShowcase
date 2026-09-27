@@ -27,6 +27,7 @@ const emit = defineEmits<{
 	(e: 'update:currentPage', value: number): void
 	(e: 'update:pageSize', value: number): void
 	(e: 'change', value: number): void
+	(e: 'page-click', value: number): void
 }>()
 
 const {

@@ -143,19 +143,19 @@ const inlineActions: IKDatatableAction[] = [
 		label: 'Download',
 		icon: 'download',
 		type: 'primary',
-		action: (rows) => alert(`Downloading ${rows.length} file(s)`)
+		action: (rows: any[]) => alert(`Downloading ${rows.length} file(s)`)
 	},
 	{
 		label: 'Archive',
 		icon: 'folder',
 		type: 'warning',
-		action: (rows) => alert(`Archiving ${rows.length} file(s)`)
+		action: (rows: any[]) => alert(`Archiving ${rows.length} file(s)`)
 	},
 	{
 		label: 'Delete',
 		icon: 'trash',
 		type: 'danger',
-		action: (rows) => alert(`Deleting ${rows.length} file(s)`)
+		action: (rows: any[]) => alert(`Deleting ${rows.length} file(s)`)
 	}
 ]
 
@@ -165,13 +165,13 @@ const menuActions: IKDatatableAction[] = [
 		label: 'Mark as Reviewed',
 		icon: 'check',
 		type: 'success',
-		action: (rows) => alert(`Marked ${rows.length} file(s) as reviewed`)
+		action: (rows: any[]) => alert(`Marked ${rows.length} file(s) as reviewed`)
 	},
 	{
 		label: 'Send by Email',
 		icon: 'mail',
 		type: 'info',
-		action: (rows) => alert(`Sending ${rows.length} file(s) by email`)
+		action: (rows: any[]) => alert(`Sending ${rows.length} file(s) by email`)
 	}
 ]
 </script>

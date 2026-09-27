@@ -17,6 +17,7 @@ export type KPaginationEmits = {
 	(e: 'update:currentPage', page: number): void
 	(e: 'update:pageSize', size: number): void
 	(e: 'change', page: number): void
+	(e: 'page-click', page: number): void
 }
 
 export const KPaginationDefaultProps = {
@@ -134,7 +135,11 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	)
 
 	const pageClicked = (item: number) => {
-		if (item < 1 || item > totalPages.value || item === currentPage.value) return
+		if (item < 1 || item > totalPages.value) return
+		if (item === currentPage.value) {
+			emit?.('page-click', item)
+			return
+		}
 		localCurrentPage.value = item
 		if (typeof dp?.setCurrentPage === 'function') {
 			dp.setCurrentPage(item)
@@ -151,6 +156,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		emit?.('update:modelValue', item)
 		emit?.('update:currentPage', item)
 		emit?.('change', item)
+		emit?.('page-click', item)
 	}
 
 	const goToPrev = () => {

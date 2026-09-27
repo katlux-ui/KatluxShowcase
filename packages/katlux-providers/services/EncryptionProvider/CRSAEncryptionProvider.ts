@@ -18,6 +18,12 @@ import { getSubtleCrypto, textEncoder, textDecoder, safeSetProperty } from './cr
  * 3. The AES-GCM data key is wrapped with the recipient's RSA-OAEP public key.
  * 4. The envelope packages ciphertext, IV, and wrappedKey.
  * 5. Only the holder of the matching RSA private key can unwrap the data key and decrypt.
+ *
+ * Security Advisory (Sender Authenticity): Asymmetric hybrid encryption guarantees confidentiality
+ * for the recipient, but does NOT authenticate the identity of the sender. Any party in possession
+ * of the recipient's public key can encrypt data. In multi-user / multi-tenant workflows where sender
+ * authenticity is required, sign payloads with a digital signature (e.g. ECDSA/RSA-PSS) or use
+ * authenticated symmetric role keys (AES-GCM) governed by database role permissions.
  */
 export class CRSAEncryptionProvider extends AEncryptionProvider {
 	private publicKey?: CryptoKey
@@ -138,7 +144,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		return await CKeyManager.exportPrivateKeyToPEM(key)
 	}
 
-	static isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: any): boolean {
 		if (!payload || typeof payload !== 'object') return false
 		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string' && (typeof payload.wrappedKey === 'string' || payload.sharedKey === true)
 	}
@@ -190,12 +196,14 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		}
 
 		const modulusLength = (pubKey.algorithm as RsaHashedKeyAlgorithm)?.modulusLength || 4096
+		const kid = options?.kid || options?.keyId
 		return {
 			__encrypted: true,
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 			iv: CKeyManager.toBase64(iv),
 			wrappedKey: CKeyManager.toBase64(wrappedKeyBuffer),
-			alg: `RSA-OAEP-${modulusLength}+AES-GCM-256`
+			alg: `RSA-OAEP-${modulusLength}+AES-GCM-256`,
+			...(kid ? { kid } : {})
 		}
 	}
 
@@ -326,13 +334,15 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 					dataKey,
 					textEncoder.encode(jsonString)
 				)
+				const kid = options?.kid || options?.keyId
 				const fieldPayload: Record<string, any> = {
 					__encrypted: true,
 					ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 					iv: CKeyManager.toBase64(iv),
 					wrappedKey: wrappedKeyBase64,
 					sharedKey: true,
-					alg
+					alg,
+					...(kid ? { kid } : {})
 				}
 				safeSetProperty(result, field, fieldPayload)
 			}

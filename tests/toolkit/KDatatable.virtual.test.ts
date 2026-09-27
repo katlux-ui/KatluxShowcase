@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
 import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
+import { EDataFilterOperator } from '../../packages/katlux-providers/services/types'
 
 describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', () => {
 	const generateData = (count: number) => {
@@ -132,5 +134,107 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		await container.trigger('keydown', { key: 'ArrowDown' })
 		const focusedRow = wrapper.find('tr.active-focus')
 		expect(focusedRow.exists()).toBe(true)
+	})
+
+	it('dynamically reflects filtering and sorting in virtual mode using rowMap / virtualRows', async () => {
+		const items = [
+			{ id: 1, name: 'Charlie', role: 'Member' },
+			{ id: 2, name: 'Alice', role: 'Admin' },
+			{ id: 3, name: 'Bob', role: 'Member' },
+			{ id: 4, name: 'David', role: 'Admin' }
+		]
+		const dp = new CFlatClientDataProvider({ pageSize: 100 })
+		dp.setData(items)
+
+		const wrapper = mount(KDatatableDefault, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'name', 'role'],
+				rowActions: [],
+				bulkActions: [],
+				selectedRows: [],
+				selectAll: false,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400
+			},
+			global: {
+				stubs: {
+					KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
+					KLoader: true,
+					KCheckbox: true
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		// Filter for role == 'Admin' (immediate = true to bypass debounce)
+		dp.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { role: 'Admin' },
+			active: true
+		}, true)
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+
+		// Only Alice and David should be rendered in virtual window
+		let rows = wrapper.findAll('tbody tr:not(.k-virtual-spacer)')
+		expect(rows.length).toBe(2)
+		expect(rows[0].text()).toContain('Alice')
+		expect(rows[1].text()).toContain('David')
+
+		// Sort by name descending -> David, Alice (immediate = true)
+		dp.setSortList([{ field: 'name', direction: 'desc' }], true)
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+
+		rows = wrapper.findAll('tbody tr:not(.k-virtual-spacer)')
+		expect(rows.length).toBe(2)
+		expect(rows[0].text()).toContain('David')
+		expect(rows[1].text()).toContain('Alice')
+	})
+
+	it('selects all virtual rows when selectAll is toggled in virtual mode', async () => {
+		const items = Array.from({ length: 50 }, (_, i) => ({
+			id: i + 1,
+			name: `User ${i + 1}`
+		}))
+		const dp = new CFlatClientDataProvider({ pageSize: 10 })
+		dp.setData(items)
+
+		const selectedRows = ref<any[]>([])
+		const selectAll = ref(false)
+
+		const wrapper = mount(KDatatableGlobal, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'name'],
+				virtualScroll: true,
+				selectedRows: selectedRows.value,
+				selectAll: selectAll.value,
+				'onUpdate:selectedRows': (val: any[]) => { selectedRows.value = val },
+				'onUpdate:selectAll': (val: boolean) => { selectAll.value = val }
+			},
+			global: {
+				stubs: {
+					KGrid: true,
+					KLoader: true,
+					KCheckbox: true,
+					KBulkActions: true,
+					KPagination: true
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		// Toggle selectAll to true
+		await wrapper.setProps({ selectAll: true })
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+
+		// In virtual mode, selectAll must select all 50 items (not just 10 on page 1)
+		expect(selectedRows.value.length).toBe(50)
 	})
 })

@@ -16,6 +16,8 @@ export interface ICNodeCryptoOptions {
 	kdfHash?: 'SHA-256' | 'SHA-512'
 	kdfSalt?: string | Uint8Array | ArrayBuffer
 	info?: string | Uint8Array | ArrayBuffer
+	kid?: string
+	keyId?: string
 }
 
 /**
@@ -36,6 +38,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	private _cachedKdf?: string
 	private _cachedIter?: number
 	private _cachedHash?: string
+	private _configuredKid?: string
 
 	override setDefaultKey(key: TKeyProvider): void {
 		super.setDefaultKey(key)
@@ -97,6 +100,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICNodeCryptoOptions) {
 		super(key)
 		if (options) {
+			if (options.kid || (options as any).keyId) {
+				this._configuredKid = options.kid || (options as any).keyId
+			}
 			this._defaultKdf = options.kdf || 'pbkdf2'
 			if (options.kdf && options.kdf !== 'none') {
 				this._kdfOptions = {
@@ -237,7 +243,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
 
 			const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
-			const iterations = Math.min(Math.max(rawIter, 1000), 1_000_000)
+			const iterations = Math.min(Math.max(rawIter, 1000), 600_000)
 			const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
 			const key = crypto.pbkdf2Sync(passphrase, saltBuf, iterations, 32, hash)
 
@@ -258,6 +264,12 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (kdf === 'hkdf') {
+			if (typeof raw === 'string') {
+				console.warn(
+					'[CNodeCryptoEncryptionProvider] ADVISORY: HKDF is designed for high-entropy input key material (IKM), ' +
+					'not low-entropy human passphrases. Use "pbkdf2" for password-derived encryption.'
+				)
+			}
 			const s = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
 			const saltBytes = CKeyManager.resolveSalt(s as any)
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
@@ -346,7 +358,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
 
 			const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
-			const iterations = Math.min(Math.max(rawIter, 1000), 1_000_000)
+			const iterations = Math.min(Math.max(rawIter, 1000), 600_000)
 			const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
 			const key = await new Promise<Buffer>((resolve, reject) => {
 				crypto.pbkdf2(passphrase, saltBuf, iterations, 32, hash, (err, derived) => {
@@ -372,6 +384,12 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (kdf === 'hkdf') {
+			if (typeof raw === 'string') {
+				console.warn(
+					'[CNodeCryptoEncryptionProvider] ADVISORY: HKDF is designed for high-entropy input key material (IKM), ' +
+					'not low-entropy human passphrases. Use "pbkdf2" for password-derived encryption.'
+				)
+			}
 			const s = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
 			const saltBytes = CKeyManager.resolveSalt(s as any)
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
@@ -419,7 +437,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		return { key, kdf: 'none' }
 	}
 
-	static isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: any): boolean {
 		if (!payload || typeof payload !== 'object') return false
 		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string'
 	}
@@ -448,12 +466,23 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			const iv = crypto.randomBytes(12)
 
 			const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
+			const aad = options?.aad
+			let hasAad = false
+			if (aad) {
+				const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
+				if (aadBuffer.length > 0) {
+					cipher.setAAD(aadBuffer)
+					hasAad = true
+				}
+			}
 			const encryptedBuffer = Buffer.concat([
 				cipher.update(jsonString, 'utf8'),
 				cipher.final()
 			])
 			const authTag = cipher.getAuthTag()
 			const combinedCiphertext = Buffer.concat([encryptedBuffer, authTag])
+
+			const kid = options?.kid || options?.keyId || this._configuredKid
 
 			return {
 				__encrypted: true,
@@ -462,7 +491,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				alg: 'AES-GCM',
 				...(salt ? { salt } : {}),
 				...(kdf && kdf !== 'none' && kdf !== 'raw' ? { kdf } : {}),
-				...(iter ? { iter } : {})
+				...(iter ? { iter } : {}),
+				...(kid ? { kid } : {}),
+				...(hasAad ? { aad: true } : {})
 			}
 		} finally {
 			if (key !== this._cachedKey) {
@@ -471,7 +502,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 	}
 
-	private decryptCiphertextWithKey(payload: IEncryptedPayload, key: Buffer): any {
+	private decryptCiphertextWithKey(payload: IEncryptedPayload, key: Buffer, options?: IEncryptionContext): any {
 		const iv = Buffer.from(payload.iv!, 'base64')
 		const fullCiphertext = Buffer.from(payload.ciphertext, 'base64')
 
@@ -481,6 +512,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (payload.tag) {
 			ciphertext = fullCiphertext
 			authTag = Buffer.from(payload.tag, 'base64')
+			if (authTag.length !== 16) {
+				throw new Error('[CNodeCryptoEncryptionProvider] Authentication tag must be exactly 16 bytes for AES-256-GCM')
+			}
 		} else {
 			if (fullCiphertext.length < 16) {
 				throw new Error('Ciphertext too short to contain authentication tag')
@@ -489,8 +523,20 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			authTag = fullCiphertext.subarray(fullCiphertext.length - 16)
 		}
 
-		const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
+		const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 		decipher.setAuthTag(authTag)
+
+		const aad = options?.aad
+		if (payload.aad || aad) {
+			if (aad) {
+				const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
+				if (aadBuffer.length > 0) {
+					decipher.setAAD(aadBuffer)
+				}
+			} else if (payload.aad) {
+				throw new Error('[CNodeCryptoEncryptionProvider] Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.')
+			}
+		}
 
 		const decrypted = Buffer.concat([
 			decipher.update(ciphertext),
@@ -524,7 +570,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		)
 
 		try {
-			return this.decryptCiphertextWithKey(payload, key)
+			return this.decryptCiphertextWithKey(payload, key, options)
 		} catch (err: any) {
 			if (err instanceof SyntaxError) throw err
 			throw new Error(`[CNodeCryptoEncryptionProvider] Decryption failed: ${err?.message || 'Authentication tag mismatch or corrupted ciphertext'}`)
@@ -615,7 +661,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 							derivedKey = derived.key
 							keyCache.set(salt, derivedKey)
 						}
-						safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey))
+						safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, options))
 						mutated = true
 					}
 				}
@@ -662,12 +708,23 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			const jsonString = JSON.stringify(data)
 			const iv = crypto.randomBytes(12)
 			const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
+			const aad = options?.aad
+			let hasAad = false
+			if (aad) {
+				const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
+				if (aadBuffer.length > 0) {
+					cipher.setAAD(aadBuffer)
+					hasAad = true
+				}
+			}
 			const ciphertext = Buffer.concat([
 				cipher.update(jsonString, 'utf8'),
 				cipher.final()
 			])
 			const authTag = cipher.getAuthTag()
 			const combined = Buffer.concat([ciphertext, authTag])
+
+			const kid = options?.kid || options?.keyId || this._configuredKid
 
 			return {
 				__encrypted: true,
@@ -676,7 +733,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				alg: 'AES-GCM',
 				...(salt ? { salt } : {}),
 				...(kdf && kdf !== 'none' && kdf !== 'raw' ? { kdf } : {}),
-				...(iter ? { iter } : {})
+				...(iter ? { iter } : {}),
+				...(kid ? { kid } : {}),
+				...(hasAad ? { aad: true } : {})
 			}
 		} finally {
 			if (key !== this._cachedKey) {
@@ -701,7 +760,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		)
 
 		try {
-			return this.decryptCiphertextWithKey(payload, key)
+			return this.decryptCiphertextWithKey(payload, key, options)
 		} catch (err: any) {
 			if (err instanceof SyntaxError) throw err
 			throw new Error(`[CNodeCryptoEncryptionProvider] Decryption failed: ${err?.message || 'Authentication tag mismatch or corrupted ciphertext'}`)
@@ -749,7 +808,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 							derivedKey = derived.key
 							keyCache.set(salt, derivedKey)
 						}
-						safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey))
+						safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, options))
 						mutated = true
 					}
 				}

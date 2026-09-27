@@ -1,8 +1,6 @@
-import { ECacheStrategy, EDataFilterOperator, type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CServerSessionCache } from '@katlux/providers'
-import { useFilterLogic } from '@katlux/toolkit/composables/useFilterLogic'
-import { useSortLogic } from '@katlux/toolkit/composables/useSortLogic'
-import { globalStorage } from '~/server/utils/memoryStorage';
-import { generateETag } from '~/server/utils/hash';
+import { ECacheStrategy, EDataFilterOperator, type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CServerSessionCache, useFilterLogic, useSortLogic } from '@katlux/providers'
+import { globalStorage } from '../utils/memoryStorage';
+import { generateETag } from '../utils/hash';
 
 const { evaluateFilter, filterData } = useFilterLogic()
 const { sortData } = useSortLogic()

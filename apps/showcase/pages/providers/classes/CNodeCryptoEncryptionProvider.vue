@@ -22,7 +22,9 @@ KTabs
 					pre.code-preview.
 						import { CNodeCryptoEncryptionProvider } from '@katlux/providers'
 
-						const cipher = new CNodeCryptoEncryptionProvider('server-master-secret')
+						// Always retrieve server-side secrets from environment variables or key vaults
+						const serverSecret = process.env.APP_SECRET || process.env.NUXT_ENCRYPTION_SECRET!
+						const cipher = new CNodeCryptoEncryptionProvider(serverSecret)
 
 						// 1. Synchronous encryption
 						const envelope = cipher.encryptSync({
@@ -47,7 +49,8 @@ KTabs
 						import { CNodeCryptoEncryptionProvider, CWebCryptoEncryptionProvider } from '@katlux/providers'
 
 						// ── Full Cross-Platform Interoperability ─────────────────
-						const sharedKey = 'shared-database-key-32-chars!'
+						// Sourced from protected environment configuration
+						const sharedKey = process.env.APP_SECRET!
 
 						// Server creates and encrypts payload synchronously
 						const nodeProvider = new CNodeCryptoEncryptionProvider(sharedKey)

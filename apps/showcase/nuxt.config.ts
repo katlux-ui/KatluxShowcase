@@ -23,7 +23,7 @@ export default defineNuxtConfig({
 	devtools: { enabled: true },
 	routeRules: {
 		...(process.env.NODE_ENV === 'production' ? {
-			'/api/debug/**': { status: 404 }
+			'/api/debug/**': { redirect: { to: '/404', statusCode: 404 } }
 		} : {})
 	},
 	modules: [

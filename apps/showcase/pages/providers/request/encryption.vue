@@ -30,10 +30,16 @@ KTabs
 							b SSR Security Guard (#[code decryptOnSSR: false]): 
 							| When disabled during Server-Side Rendering, raw ciphertext is preserved in server memory, logs, and serialized SSR payloads (#[code __NUXT_DATA__]). Decryption is automatically deferred until client-side hydration in the browser.
 						p
+							b E2EE Threat Model & Multi-User SaaS Scope: 
+							| Designed to eliminate risk from catastrophic server-side or database leaks. All GDPR data is stored as ciphertext in the database. Shared access across users in the same tenant is governed by database roles holding encrypted/wrapped keys. Local device protection against trojans/malware is out of scope and remains the endpoint device owner's responsibility.
+						p
 							| Configured via #[NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions] on data providers (such as #[NuxtLink(to="/providers/classes/ADataProvider") ADataProvider] implementations) or directly on #[NuxtLink(to="/providers/request/request-provider") RequestProvider] and #[NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions].
 
 					KPanel
 						template(#header) Live Cryptographic Sandbox
+						p.security-warning-sandbox(style="color: var(--k-color-warning, #d97706); background: rgba(217, 119, 6, 0.1); padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 0.9rem;")
+							b ⚠️ Production Security Notice: 
+							| Never hardcode master secrets or passphrases in production frontend source code. In production applications, obtain keys dynamically from an authenticated session or secure key agreement.
 						KGrid(direction="column")
 							KGrid(:columns="2")
 								KTextbox(v-model="secretKey" label="Secret Key / Passphrase")
@@ -82,7 +88,7 @@ KTabs
 						const requestProvider = new RequestProvider()
 						requestProvider.setEncryption({
 						    enabled: true,
-						    key: 'master-encryption-secret-key-32b!',
+						    key: () => useAuth().getSessionSecret(), // Obtain dynamically from authenticated session
 						    // Custom cipher instance implementing IEncryptionProvider:
 						    // customProvider: new CWebCryptoEncryptionProvider('passphrase')
 						})
@@ -202,7 +208,7 @@ KTabs
 						tr
 							td decryptOnSSR
 							td boolean
-							td true
+							td false
 							td
 								| When false, server never decrypts ciphertext into Node.js memory or SSR transfer payloads. Decryption executes during client-side hydration.
 						tr
@@ -262,7 +268,7 @@ KTabs
 							td Multi-user role sharing (e.g. Kazan Ledger)
 							td
 								NuxtLink(to="/providers/classes/CECDHEncryptionProvider") CECDHEncryptionProvider
-							td ECDH P-256 + HKDF + AES-GCM (Forward-secure Account Key wrapping)
+							td ECDH P-256 + HKDF + AES-GCM (Sender-ephemeral Account Key wrapping)
 						tr
 							td Asymmetric single-recipient encryption
 							td

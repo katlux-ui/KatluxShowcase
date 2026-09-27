@@ -18,6 +18,9 @@ KTabs
 				KPanel
 					template(#header) Usage Examples
 					KGrid(direction="column")
+						p.security-warning-box(style="color: var(--k-color-warning, #d97706); background: rgba(217, 119, 6, 0.1); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem;")
+							b ⚠️ Security Notice: 
+							| Never store symmetric secrets in public client configs (such as #[code useRuntimeConfig().public]). Keys must be retrieved dynamically per session via authenticated APIs. Offline mutation queues automatically persist payloads in encrypted form.
 						p
 							| Use #[code IProviderEncryptionOptions] to configure encryption on a data provider (e.g. 
 							NuxtLink(to="/providers/classes/ADataProvider") ADataProvider
@@ -76,7 +79,7 @@ KTabs
 						    apiUrl: '/api/customers',
 						    encryption: {
 						        enabled: true,
-						        key: () => useRuntimeConfig().public.encryptionKey,
+						        key: () => useAuth().getSessionSecret(), // Session-derived key callback
 						        decryptOnSSR: false,
 						        fields: ['email', 'phone', 'address']
 						    }
@@ -86,7 +89,7 @@ KTabs
 						const rp = new RequestProvider()
 						rp.setEncryption({
 						    enabled: true,
-						    key: 'master-encryption-secret-key-32b!'
+						    key: () => useAuth().getSessionSecret()
 						})
 
 						await rp.request('/api/contacts', {
@@ -120,7 +123,7 @@ KTabs
 						tr
 							td decryptOnSSR
 							td boolean
-							td true
+							td false
 							td
 								| When #[code false], the server-side rendering context will #[strong not] decrypt inbound ciphertext into Node.js memory or SSR transfer payloads (#[code __NUXT_DATA__]).
 								br
@@ -145,8 +148,8 @@ KTabs
 						tr
 							td kdf
 							td 'none' | 'pbkdf2' | 'hkdf'
-							td 'none'
-							td Key Derivation Function strategy. Use #[code 'pbkdf2'] for human passwords to harden against brute-force attacks; use #[code 'hkdf'] for machine-generated secrets.
+							td 'pbkdf2'
+							td Key Derivation Function strategy. Defaults to #[code 'pbkdf2'] for human passwords to harden against brute-force attacks; use #[code 'hkdf'] for machine-generated secrets.
 						tr
 							td kdfIterations
 							td number
@@ -162,6 +165,51 @@ KTabs
 							td string
 							td undefined
 							td Optional fixed salt string. If omitted, a random 16-byte salt is generated per encryption and embedded in the envelope.
+						tr
+							td kid
+							td string
+							td undefined
+							td Key Identifier tag embedded into ciphertext envelopes to facilitate multi-key rotation and KMS lookups.
+						tr
+							td aad
+							td string | Uint8Array | Record&lt;string, any&gt;
+							td undefined
+							td Additional Authenticated Data (AAD) cryptographically bound to AES-GCM tags for tamper-proofing context metadata.
+						tr
+							td lazy
+							td boolean
+							td false
+							td When #[code true], data row decryption is deferred until individual rows or fields are accessed.
+						tr
+							td sync
+							td boolean
+							td false
+							td Forces synchronous encryption/decryption execution where supported by the underlying cipher provider (e.g. Node.js crypto).
+						tr
+							td valueEncryption
+							td boolean
+							td false
+							td When enabled, encrypts primitive value payloads directly rather than whole record objects.
+						tr
+							td publicKey
+							td string | CryptoKey
+							td undefined
+							td Public key for asymmetric or hybrid key agreement schemes (RSA / ECDH).
+						tr
+							td recipientPublicKey
+							td string | CryptoKey
+							td undefined
+							td Recipient peer public key for ECDH shared secret derivation.
+						tr
+							td curve
+							td 'P-256' | 'P-384' | 'P-521'
+							td 'P-256'
+							td Elliptic curve specification used with ECDH encryption providers.
+						tr
+							td info
+							td string | Uint8Array
+							td undefined
+							td Context and application specific information string passed to HKDF key expansion.
 
 			KPanel
 

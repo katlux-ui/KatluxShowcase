@@ -30,7 +30,7 @@ export interface IUseVirtualScrollReturn<T> {
 	viewportHeight: Ref<number>
 	containerRef: Ref<HTMLElement | null>
 	onScroll: (e: Event | UIEvent) => void
-	scrollToIndex: (index: number, behavior?: ScrollBehavior) => void
+	scrollToIndex: (index: number, behavior?: ScrollBehavior, offset?: number) => void
 	containerCssVars: ComputedRef<Record<string, string>>
 }
 
@@ -86,6 +86,7 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		return typeof val === 'number' && val > 0 ? val : 400
 	}
 
+	const configuredContainerHeight = computed(() => resolveContainerHeight())
 	const viewportHeight = ref<number>(resolveContainerHeight())
 
 	watch(
@@ -97,13 +98,13 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		}
 	)
 
-	watch(containerRef, (el, oldEl) => {
+	watch([containerRef, isVirtual], ([el, virtual], [oldEl]) => {
 		if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') return
 		if (oldEl && (oldEl as any).__vsObserver) {
 			(oldEl as any).__vsObserver.disconnect()
 			delete (oldEl as any).__vsObserver
 		}
-		if (el) {
+		if (el && virtual) {
 			const ro = new ResizeObserver((entries) => {
 				for (const entry of entries) {
 					const h = Math.round(entry.contentRect.height || el.clientHeight)
@@ -126,6 +127,22 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		})
 	}
 
+	const isDynamicHeight = computed(() => typeof options.itemHeight === 'function')
+
+	// Dynamic height prefix-sums when itemHeight is a function
+	const rowOffsets = computed<(number)[]>(() => {
+		if (!isDynamicHeight.value || colCount.value > 1) return []
+		const items = allItems.value
+		const offsets: number[] = new Array(items.length + 1)
+		offsets[0] = 0
+		let current = 0
+		for (let i = 0; i < items.length; i++) {
+			current += getItemHeight(items[i], i)
+			offsets[i + 1] = current
+		}
+		return offsets
+	})
+
 	// Total virtual rows in grid or list
 	const totalRows = computed(() => {
 		if (colCount.value <= 1) return totalCount.value
@@ -135,6 +152,24 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 	// Row-based index calculations
 	const startRowIndex = computed(() => {
 		if (!isVirtual.value) return 0
+		if (isDynamicHeight.value && colCount.value <= 1) {
+			const offsets = rowOffsets.value
+			const top = Math.max(0, scrollTop.value)
+			// Binary search for row containing top
+			let low = 0
+			let high = totalRows.value - 1
+			let idx = 0
+			while (low <= high) {
+				const mid = (low + high) >> 1
+				if (offsets[mid + 1] > top) {
+					idx = mid
+					high = mid - 1
+				} else {
+					low = mid + 1
+				}
+			}
+			return Math.max(0, idx - buf.value)
+		}
 		const rawRow = Math.floor(scrollTop.value / baseItemHeight.value)
 		return Math.max(0, rawRow - buf.value)
 	})
@@ -147,6 +182,23 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 
 	const endRowIndex = computed(() => {
 		if (!isVirtual.value) return totalRows.value
+		if (isDynamicHeight.value && colCount.value <= 1) {
+			const offsets = rowOffsets.value
+			const bottom = scrollTop.value + viewportHeight.value
+			let low = startRowIndex.value
+			let high = totalRows.value - 1
+			let idx = totalRows.value
+			while (low <= high) {
+				const mid = (low + high) >> 1
+				if (offsets[mid] >= bottom) {
+					idx = mid
+					high = mid - 1
+				} else {
+					low = mid + 1
+				}
+			}
+			return Math.min(totalRows.value, idx + buf.value)
+		}
 		return Math.min(totalRows.value, startRowIndex.value + visibleRowsCount.value)
 	})
 
@@ -168,17 +220,28 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 
 	const topSpacerHeight = computed(() => {
 		if (!isVirtual.value) return 0
+		if (isDynamicHeight.value && colCount.value <= 1) {
+			return rowOffsets.value[startRowIndex.value] || 0
+		}
 		return Math.max(0, startRowIndex.value * baseItemHeight.value)
+	})
+
+	const totalHeight = computed(() => {
+		if (isDynamicHeight.value && colCount.value <= 1) {
+			const offsets = rowOffsets.value
+			return offsets.length > 0 ? offsets[offsets.length - 1] : 0
+		}
+		return totalRows.value * baseItemHeight.value
 	})
 
 	const bottomSpacerHeight = computed(() => {
 		if (!isVirtual.value) return 0
+		if (isDynamicHeight.value && colCount.value <= 1) {
+			const endOffset = rowOffsets.value[endRowIndex.value] || totalHeight.value
+			return Math.max(0, totalHeight.value - endOffset)
+		}
 		const remainingRows = Math.max(0, totalRows.value - endRowIndex.value)
 		return remainingRows * baseItemHeight.value
-	})
-
-	const totalHeight = computed(() => {
-		return totalRows.value * baseItemHeight.value
 	})
 
 	watch(totalHeight, (newTotal) => {
@@ -195,7 +258,7 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		'--virtual-spacer-bottom': `${bottomSpacerHeight.value}px`,
 		'--virtual-total-height': `${totalHeight.value}px`,
 		'--virtual-item-height': `${baseItemHeight.value}px`,
-		'--virtual-container-height': `${viewportHeight.value}px`,
+		'--virtual-container-height': `${configuredContainerHeight.value}px`,
 	}))
 
 	const scrollThreshold = options.scrollThreshold ?? 100
@@ -215,9 +278,20 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		}
 	}
 
-	const scrollToIndex = (index: number, behavior: ScrollBehavior = 'auto') => {
+	const scrollToIndex = (index: number, behavior: ScrollBehavior = 'auto', offset: number = 0) => {
+		if (isDynamicHeight.value && colCount.value <= 1) {
+			const targetScrollTop = Math.max(0, (rowOffsets.value[index] || 0) - offset)
+			scrollTop.value = targetScrollTop
+			if (containerRef.value) {
+				containerRef.value.scrollTo({
+					top: targetScrollTop,
+					behavior
+				})
+			}
+			return
+		}
 		const targetRow = colCount.value <= 1 ? index : Math.floor(index / colCount.value)
-		const targetScrollTop = targetRow * baseItemHeight.value
+		const targetScrollTop = Math.max(0, targetRow * baseItemHeight.value - offset)
 		scrollTop.value = targetScrollTop
 		if (containerRef.value) {
 			containerRef.value.scrollTo({

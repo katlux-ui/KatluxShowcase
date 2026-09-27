@@ -23,7 +23,7 @@ export function getApplicableRows(
 	}
 
 	// 1. Check if action is explicitly bulk or declares bulk arity (rows, selectAll)
-	const isBulkAction = (action as any).isBulk || (typeof action.visible === 'function' && action.visible.length >= 2)
+	const isBulkAction = (action as any).isBulk || (action as any).bulk || (typeof action.visible === 'function' && action.visible.length >= 2)
 	if (isBulkAction) {
 		try {
 			const isVisible = action.visible(selectedRows, selectAll)
@@ -33,15 +33,22 @@ export function getApplicableRows(
 		}
 	}
 
-	// 2. Check if visible is a per-row predicate
+	// 2. Check if visible is a single-parameter bulk predicate (rows) or per-row predicate (row)
 	let isPerRowPredicate = false
-	try {
-		const testResult = action.visible(selectedRows[0])
-		if (typeof testResult === 'boolean') {
-			isPerRowPredicate = true
+	if (typeof action.visible === 'function') {
+		try {
+			const arrayResult = action.visible(selectedRows)
+			const singleResult = action.visible(selectedRows[0])
+			if (typeof arrayResult === 'boolean' && typeof singleResult !== 'boolean') {
+				// Function expects the full array of selected rows
+				return arrayResult ? selectedRows : []
+			}
+			if (typeof singleResult === 'boolean') {
+				isPerRowPredicate = true
+			}
+		} catch {
+			isPerRowPredicate = false
 		}
-	} catch {
-		isPerRowPredicate = false
 	}
 
 	if (isPerRowPredicate) {

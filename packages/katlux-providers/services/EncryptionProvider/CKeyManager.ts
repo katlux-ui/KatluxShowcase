@@ -92,6 +92,11 @@ export class CKeyManager {
 
 	/**
 	 * Generates a random AES CryptoKey suitable for AES-GCM or AES-CBC.
+	 *
+	 * E2EE Threat Model Note: Focuses on protecting GDPR/tenant data against database and
+	 * server-side leaks. Keys remain extractable by default to enable role-based key sharing,
+	 * wrapping, and transfer between authorized client sessions in multi-user SaaS apps.
+	 * Client-side malware/trojan protection is out of scope.
 	 */
 	static async generateAESKey(
 		length: 128 | 256 = 256,

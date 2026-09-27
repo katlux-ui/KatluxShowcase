@@ -71,11 +71,13 @@ const props = withDefaults(defineProps<{
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	gap?: number
 }>(), {
 	virtualScroll: false,
 	itemHeight: 60,
 	viewportHeight: 500,
-	buffer: 5
+	buffer: 5,
+	gap: 10
 })
 
 const emit = defineEmits<{
@@ -93,7 +95,7 @@ const selectAll = computed({
 	set: (val) => emit('update:selectAll', val)
 })
 
-const { pageData, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+const { pageData, virtualRows, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
 // Virtual scroll data source
@@ -101,12 +103,20 @@ const iteratorItems = computed(() => {
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
+		if (Array.isArray(dp?.rowMap)) return dp.rowMap
+		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
+		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
+		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
+		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
 		if (Array.isArray(dp?.allData)) return dp.allData
 		if (Array.isArray(dp?.data)) return dp.data
 	}
 	return currentRows
 })
+
+// Pitch height includes gap between items
+const effectivePitchHeight = computed(() => (props.itemHeight || 60) + (props.gap ?? 10))
 
 const {
 	visibleItems,
@@ -120,7 +130,7 @@ const {
 	containerCssVars
 } = useVirtualScroll({
 	items: iteratorItems,
-	itemHeight: props.itemHeight || 60,
+	itemHeight: effectivePitchHeight,
 	containerHeight: props.viewportHeight || 500,
 	buffer: props.buffer ?? 5,
 	virtualScroll: computed(() => !!props.virtualScroll),
@@ -143,13 +153,13 @@ const displayRows = computed(() => {
 
 const onKeyDownDown = () => {
 	if (containerRef.value) {
-		containerRef.value.scrollTop += (props.itemHeight || 60)
+		containerRef.value.scrollTop += effectivePitchHeight.value
 	}
 }
 
 const onKeyDownUp = () => {
 	if (containerRef.value) {
-		containerRef.value.scrollTop = Math.max(0, containerRef.value.scrollTop - (props.itemHeight || 60))
+		containerRef.value.scrollTop = Math.max(0, containerRef.value.scrollTop - effectivePitchHeight.value)
 	}
 }
 
@@ -190,11 +200,15 @@ const getRowKey = (row: any, index: number): string | number => {
 		position: relative;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 0;
 
 		&:focus-visible {
 			outline: 2px solid var(--primary-color, #3b82f6);
 			outline-offset: -2px;
+		}
+
+		.k-data-iterator-item {
+			margin-bottom: 10px;
 		}
 
 		.k-virtual-spacer {

@@ -99,6 +99,8 @@ export interface FieldBinding<T = any> {
 	validation: 'error' | 'warning' | 'success' | null
 	validationText: string
 	onBlur: () => void
+	'aria-invalid'?: boolean
+	'aria-describedby'?: string
 }
 
 /**
@@ -171,6 +173,24 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 	const isDirty = computed(() => Object.values(dirtyFields.value).some(Boolean))
 	const isValid = computed(() => Object.keys(errors.value).length === 0)
 
+	function registerErrorPaths(errorMap: Record<string, string>, pathStr: string, message: string) {
+		if (!pathStr) {
+			errorMap[''] = message
+			return
+		}
+		errorMap[pathStr] = message
+		// If path contains dot notation with digits like items.0.name, also index items[0].name
+		const bracketPath = pathStr.replace(/\.(\d+)(?=\.|$)/g, '[$1]')
+		if (bracketPath !== pathStr && !errorMap[bracketPath]) {
+			errorMap[bracketPath] = message
+		}
+		// If path contains bracket notation like items[0].name, also index items.0.name
+		const dotPath = pathStr.replace(/\[(\d+)\]/g, '.$1')
+		if (dotPath !== pathStr && !errorMap[dotPath]) {
+			errorMap[dotPath] = message
+		}
+	}
+
 	function parseValidationResult(
 		rawResult: any,
 		schemaType: 'standard' | 'zod' | 'custom',
@@ -183,9 +203,7 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 					const pathStr = issue.path && issue.path.length > 0
 						? issue.path.map((seg: any) => typeof seg === 'object' && seg !== null && 'key' in seg ? seg.key : seg).join('.')
 						: ''
-					if (!errorMap[pathStr]) {
-						errorMap[pathStr] = issue.message
-					}
+					registerErrorPaths(errorMap, pathStr, issue.message)
 				}
 				return { valid: false, output: dataToValidate, errors: errorMap }
 			}
@@ -197,9 +215,7 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 				const errorMap: Record<string, string> = {}
 				for (const issue of rawResult.error.issues) {
 					const pathStr = issue.path ? issue.path.join('.') : ''
-					if (!errorMap[pathStr]) {
-						errorMap[pathStr] = issue.message
-					}
+					registerErrorPaths(errorMap, pathStr, issue.message)
 				}
 				return { valid: false, output: dataToValidate, errors: errorMap }
 			}
@@ -207,7 +223,11 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 		}
 
 		if (schemaType === 'custom') {
-			const errorMap = rawResult || {}
+			const errorMap: Record<string, string> = {}
+			const rawErrors = rawResult || {}
+			for (const [key, msg] of Object.entries(rawErrors)) {
+				registerErrorPaths(errorMap, key, String(msg))
+			}
 			const valid = Object.keys(errorMap).length === 0
 			return { valid, output: dataToValidate, errors: errorMap }
 		}
@@ -258,12 +278,17 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 
 	function applyErrors(targetPath: string | undefined, newErrors: Record<string, string>): boolean {
 		if (targetPath) {
-			if (newErrors[targetPath]) {
-				errors.value = { ...errors.value, [targetPath]: newErrors[targetPath] }
+			const bracketPath = targetPath.replace(/\.(\d+)(?=\.|$)/g, '[$1]')
+			const dotPath = targetPath.replace(/\[(\d+)\]/g, '.$1')
+			const err = newErrors[targetPath] || newErrors[bracketPath] || newErrors[dotPath]
+			if (err) {
+				errors.value = { ...errors.value, [targetPath]: err }
 				return false
 			} else {
 				const nextErrors = { ...errors.value }
 				delete nextErrors[targetPath]
+				delete nextErrors[bracketPath]
+				delete nextErrors[dotPath]
 				errors.value = nextErrors
 				return true
 			}
@@ -273,13 +298,22 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 		}
 	}
 
+	let validationSeq = 0
+
 	/**
 	 * Validate entire form or a specific field path (supports sync and async)
 	 */
 	function validate(targetPath?: string): boolean | Promise<boolean> {
+		const seq = ++validationSeq
 		const result = runValidation(values)
 		if (result && typeof (result as any).then === 'function') {
-			return (result as Promise<any>).then(({ errors: newErrors }) => applyErrors(targetPath, newErrors))
+			return (result as Promise<any>).then(({ errors: newErrors }) => {
+				if (seq !== validationSeq) {
+					// Discard stale async validation result
+					return Object.keys(errors.value).length === 0
+				}
+				return applyErrors(targetPath, newErrors)
+			})
 		}
 		return applyErrors(targetPath, (result as any).errors)
 	}
@@ -358,9 +392,18 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 				return getByPath(values, path)
 			},
 			'onUpdate:modelValue': (newVal: any) => {
-				const transformed = regOptions.transform ? regOptions.transform(newVal) : newVal
+				let transformed = newVal
+				if (regOptions.transform) {
+					if (regOptions.transform === Number) {
+						transformed = (newVal === '' || newVal === null || newVal === undefined) ? '' : Number(newVal)
+					} else {
+						transformed = regOptions.transform(newVal)
+					}
+				}
 				setByPath(values, path, transformed)
-				dirtyFields.value = { ...dirtyFields.value, [path]: true }
+				const initialVal = getByPath(initialValues, path)
+				const isFieldDirty = JSON.stringify(transformed) !== JSON.stringify(initialVal)
+				dirtyFields.value = { ...dirtyFields.value, [path]: isFieldDirty }
 
 				const hasActiveError = !!errors.value[path]
 				if (mode === 'onChange' || (hasActiveError && reValidateMode === 'onChange')) {
@@ -378,6 +421,12 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 					return regOptions.validationText
 				}
 				return errors.value[path] || ''
+			},
+			get 'aria-invalid'() {
+				return !!errors.value[path]
+			},
+			get 'aria-describedby'() {
+				return errors.value[path] ? `${path}-error` : undefined
 			},
 			onBlur: () => {
 				touched.value = { ...touched.value, [path]: true }
@@ -415,6 +464,7 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 		onInvalid?: (errors: Record<string, string>, values: TValues) => any | Promise<any>
 	) {
 		return async (event?: Event) => {
+			if (isSubmitting.value) return
 			if (event && typeof event.preventDefault === 'function') {
 				event.preventDefault()
 			}

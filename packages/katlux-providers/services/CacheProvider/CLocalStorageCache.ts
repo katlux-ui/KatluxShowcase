@@ -5,6 +5,7 @@ import { CMemoryCache } from './CMemoryCache'
 
 export class CLocalStorageCache extends ACacheProvider {
 	private static instance: CLocalStorageCache | null = null
+	private static _writeCount = 0
 
 	public static getInstance(): CLocalStorageCache {
 		if (!this.instance) {
@@ -246,14 +247,23 @@ export class CLocalStorageCache extends ACacheProvider {
 
 		// LocalStorage is client-only.
 		if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-			// Proactive quota check: if near limits, proactively evict LRU items
-			try {
-				const usage = this.estimateStorageUsage()
-				if (usage.isNearQuota) {
-					this.evictLRU(0.25)
+			// Proactive quota guard:
+			// 1) O(1) entry count check using localStorage.length against maxEntries * quotaThresholdRatio
+			// 2) Periodic byte size scan every 50 writes (or when entry count triggers) to avoid heavy getItem scan on every write
+			const nearEntriesLimit = Boolean(
+				this.quotaOptions.maxEntries &&
+				localStorage.length >= (this.quotaOptions.maxEntries * this.quotaOptions.quotaThresholdRatio)
+			)
+
+			if (nearEntriesLimit || ++CLocalStorageCache._writeCount % 50 === 0) {
+				try {
+					const usage = this.estimateStorageUsage()
+					if (usage.isNearQuota) {
+						this.evictLRU(0.25)
+					}
+				} catch (e) {
+					// Quota estimation non-fatal
 				}
-			} catch (e) {
-				// Quota estimation non-fatal
 			}
 
 			const serialized = JSON.stringify(entry)

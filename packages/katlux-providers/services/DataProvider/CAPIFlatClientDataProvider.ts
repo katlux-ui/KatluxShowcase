@@ -15,9 +15,13 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
 	encryption?: IProviderEncryptionOptions
+	private _isAccumulating: boolean = false
+	private _inFlightLoadMore: boolean = false
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
+		if (options?.apiUrl) this.apiUrl = options.apiUrl
+		if ((options as any)?.url) this.apiUrl = (options as any).url
 		if (options?.cacheStrategy) {
 			this.cacheStrategy = options.cacheStrategy
 			this.requestProvider.setCacheProvider(options.cacheStrategy)
@@ -37,9 +41,43 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		this.requestProvider.onDataReceived((data: any) => {
 			if (data) {
 				const normalized = normalizeDataResult<TRow>(data)
-				this.setData(normalized ? normalized.rows : ((data.rows || data) as TRow[]))
+				const rows = normalized ? normalized.rows : ((data.rows || data) as TRow[])
+				if (this._isAccumulating) {
+					this.allData = [...this.allData, ...rows]
+					this.loadPageData()
+				} else {
+					this.setData(rows)
+				}
+				if (normalized?.rowCount !== undefined) {
+					this.rowCount = normalized.rowCount
+				}
 			}
 		})
+	}
+
+	override async loadMore(): Promise<void> {
+		if (!this.hasMore || this.loading || this._inFlightLoadMore) return
+		this._inFlightLoadMore = true
+		this._isAccumulating = true
+		try {
+			if (this.apiUrl) {
+				const nextPage = this.currentPage + 1
+				await this.requestProvider.registerRequest<any>(this.apiUrl, {
+					query: {
+						pageNumber: nextPage,
+						pageSize: this.pageSize
+					},
+					deduplicate: this.deduplicate,
+					context: this.context
+				})
+				this.setCurrentPage(nextPage)
+			} else {
+				await this.setCurrentPage(this.currentPage + 1)
+			}
+		} finally {
+			this._isAccumulating = false
+			this._inFlightLoadMore = false
+		}
 	}
 
 	setEncryption(encryption?: IProviderEncryptionOptions): void {
@@ -124,6 +162,11 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			}
 			try {
 				const result = await fetchWithSSR<any>(key, fetcher, this.context)
+				// Major 6: If result is an encrypted envelope on SSR, do not fail or reset rows.
+				// It is serialized in Nuxt hydration state for client-side zero-knowledge decryption.
+				if (result && typeof result === 'object' && (result.__encrypted === true || result.ciphertext)) {
+					return
+				}
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					this.setData(normalized.rows)
@@ -249,7 +292,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		if (this.refreshOnMutation) {
 			await this.refresh(true)
 		} else {
-			const index = this.allData.findIndex(row => row[this.idKey] === item[this.idKey])
+			const index = this.allData.findIndex(row => (row as any)[this.idKey] === item[this.idKey])
 			if (index !== -1) {
 				if (result && (result as any).item) {
 					this.allData[index] = (result as any).item
@@ -297,7 +340,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		} else {
 			// Optimization: Remove deleted items locally instead of refetching
 			const idsToDelete = new Set(ids)
-			this.allData = this.allData.filter(row => !idsToDelete.has(row[this.idKey]))
+			this.allData = this.allData.filter(row => !idsToDelete.has((row as any)[this.idKey]))
 			this.loadPageData()
 
 			// Clear the cache for this provider to prevent stale data on reload
