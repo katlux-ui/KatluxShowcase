@@ -168,7 +168,6 @@ function toggleNode(id: string | number) {
 
 function onNodeClick(row: TTreeRow) {
 	if (!props.disabled) {
-		props.selectNode?.(row)
 		emit('select', row)
 	}
 }
