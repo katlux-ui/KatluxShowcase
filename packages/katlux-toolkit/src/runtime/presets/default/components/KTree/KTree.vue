@@ -1,5 +1,6 @@
 <template lang="pug">
 .KTree(
+	ref="treeRootRef"
 	role="tree" 
 	:aria-label="t('Hierarchical Tree')"
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
@@ -66,7 +67,7 @@
 	//- Traditional standard tree list
 	.tree-list(v-else)
 		.tree-node(
-			v-for="row in visibleRows"
+			v-for="(row, idx) in visibleRows"
 			:key="row[idKey] || row.id"
 			:class="{ 'has-children': row.__treeNode?.hasChildren }"
 			:style="{ '--tree-depth': row.__treeNode?.depth || 0 }"
@@ -130,6 +131,7 @@ const props = withDefaults(
 		multiSelect?: boolean
 		isNodeSelected?: (node: any) => boolean
 		toggleNode: (id: string | number) => void
+		selectNode?: (node: any) => void
 		selectable?: boolean
 		dataProvider?: any
 		searchtext?: string
@@ -156,7 +158,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{
 	(e: 'select', row: TTreeRow): void
-	(e: 'node-click', row: TTreeRow): void
 	(e: 'node-toggle', id: string | number): void
 }>()
 
@@ -167,8 +168,8 @@ function toggleNode(id: string | number) {
 
 function onNodeClick(row: TTreeRow) {
 	if (!props.disabled) {
+		props.selectNode?.(row)
 		emit('select', row)
-		emit('node-click', row)
 	}
 }
 
@@ -244,13 +245,15 @@ const onNodeFocus = (row: TTreeRow, idx: number) => {
 	focusedNodeId.value = getNodeKey(row, idx)
 }
 
+const treeRootRef = ref<HTMLElement | null>(null)
+
 const focusNextNode = (currentIdx: number) => {
 	const rows = props.virtualScroll ? displayRows.value : (props.visibleRows || [])
 	if (currentIdx < rows.length - 1) {
 		const nextRow = rows[currentIdx + 1]
 		focusedNodeId.value = getNodeKey(nextRow, currentIdx + 1)
 		nextTick(() => {
-			const activeEl = document.querySelector<HTMLElement>(`.KTree .tree-node[tabindex="0"]`)
+			const activeEl = (treeRootRef.value || containerRef.value)?.querySelector<HTMLElement>(`.tree-node[tabindex="0"]`)
 			activeEl?.focus()
 		})
 	}
@@ -263,7 +266,7 @@ const focusPrevNode = (currentIdx: number) => {
 		const prevRow = rows[currentIdx - 1]
 		focusedNodeId.value = getNodeKey(prevRow, currentIdx - 1)
 		nextTick(() => {
-			const activeEl = document.querySelector<HTMLElement>(`.KTree .tree-node[tabindex="0"]`)
+			const activeEl = (treeRootRef.value || containerRef.value)?.querySelector<HTMLElement>(`.tree-node[tabindex="0"]`)
 			activeEl?.focus()
 		})
 	}

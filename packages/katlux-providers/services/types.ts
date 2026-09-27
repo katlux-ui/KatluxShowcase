@@ -163,6 +163,7 @@ export interface IDataResult<TRow = TDataRow> {
 export type TPageDataHandler<TRow = TDataRow> = (currentPage: number, pageSize: number, filter: IDataFilter, sortList: IDataSort[], options?: { disableCache?: boolean; signal?: AbortSignal }) => IDataResult<TRow> | Promise<IDataResult<TRow>>;
 
 export interface IDataProviderOptions {
+	apiUrl?: string
 	idKey?: string
 	filter?: IDataFilter
 	sortList?: IDataSort[]

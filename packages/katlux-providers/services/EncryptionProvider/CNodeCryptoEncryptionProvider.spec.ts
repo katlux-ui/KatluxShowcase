@@ -655,6 +655,36 @@ describe('CNodeCryptoEncryptionProvider', () => {
 		expect(decrypted.secret).toBe('hidden')
 		expect((Object.prototype as any).pollutedAsync).toBeUndefined()
 	})
+
+	it('Security: rejects truncated authentication tags (12, 8, 4 bytes) to prevent forgery', () => {
+		const provider = new CNodeCryptoEncryptionProvider(testSecret)
+		const payload = { account: 'ACC-12345', amount: 1000000 }
+		const encrypted = provider.encryptSync(payload)
+
+		// Create envelope with external tag field
+		const fullCiphertext = Buffer.from(encrypted.ciphertext, 'base64')
+		const actualCiphertext = fullCiphertext.subarray(0, fullCiphertext.length - 16)
+		const actualTag = fullCiphertext.subarray(fullCiphertext.length - 16)
+
+		// 1. Valid 16-byte tag passes
+		const validPayload: IEncryptedPayload = {
+			...encrypted,
+			ciphertext: actualCiphertext.toString('base64'),
+			tag: actualTag.toString('base64')
+		}
+		expect(provider.decryptSync(validPayload)).toEqual(payload)
+
+		// 2. Truncated tags (4, 8, 12 bytes) must all be rejected
+		for (const len of [4, 8, 12, 15]) {
+			const truncatedTag = actualTag.subarray(0, len)
+			const forgedPayload: IEncryptedPayload = {
+				...encrypted,
+				ciphertext: actualCiphertext.toString('base64'),
+				tag: truncatedTag.toString('base64')
+			}
+			expect(() => provider.decryptSync(forgedPayload)).toThrow(/Authentication tag must be exactly 16 bytes/)
+		}
+	})
 })
 
 

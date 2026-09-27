@@ -110,7 +110,7 @@ export class CIndexedDBCache extends ACacheProvider {
 					quota = estimate.quota || 0
 					usage = estimate.usage || 0
 					ratio = quota > 0 ? usage / quota : 0
-					if (ratio >= this.quotaOptions.quotaThresholdRatio) {
+					if (ratio >= this.quotaOptions.quotaThresholdRatio || (this.quotaOptions.maxSizeBytes > 0 && usage >= this.quotaOptions.maxSizeBytes * this.quotaOptions.quotaThresholdRatio)) {
 						isNearQuota = true
 					}
 				} catch {

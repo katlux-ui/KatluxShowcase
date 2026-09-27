@@ -1075,11 +1075,12 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 Pre-built, responsive SVG charting components supporting animation, zoom, pan, tooltips, legends, and direct data provider integration.
 
 > [!IMPORTANT]
-> **DataProviders with Charts (Pagination vs Full Data)**:
-> By design, Server DataProviders (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`) paginate data according to their configured `pageSize` (default: 10 rows), and charts visualize the active page of data (`pageData`).
-> If your chart requires the complete, unpaginated dataset:
-> 1. Use a client-side DataProvider such as `CFlatClientDataProvider` or `CAPIFlatClientDataProvider` with `pageSize: -1`.
-> 2. Alternatively, explicitly configure the `pageSize` parameter on your server DataProvider to the desired dataset size (e.g. `new CAPIFlatServerDataProvider({ pageSize: 500 })`).
+> **DataProviders with Charts (Single-Page Architecture & Full Data Access)**:
+> Server-side DataProviders (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`) intentionally draw **one page at a time** (`pageData`). This deliberate architecture supports future developments such as chart-level pagination, deep interactive zooming in/out, and virtual windowing over massive time-series/scatter datasets.
+> - **Full Dataset Plotting**: To render the entire unpaginated dataset in a chart, developers should:
+>   1. Configure `pageSize: -1` on the DataProvider (e.g. `new CAPIFlatClientDataProvider({ pageSize: -1 })`), OR
+>   2. Use client-side DataProviders (`CFlatClientDataProvider`) loaded with complete rows.
+> - **Paginated / Windowed Plotting**: For paginated or segmented charts, adjust `pageSize` to the desired window size (e.g. `pageSize: 50` or `pageSize: 100`).
 
 #### `KLineChart`
 - **Purpose**: Interactive multi-series line chart with optional smooth curves, markers, tooltips, and wheel navigation.
@@ -1340,7 +1341,8 @@ const { currentPage, pageSize, filter, sortList, selectedRows, selectAll } = sto
 
 // Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks) and recursion-safe two-way syncing:
 const {
-    pageData,        // ShallowRef<T[]>
+    pageData,        // ShallowRef<T[]> (current page data)
+    virtualRows,     // ShallowRef<T[]> (full ordered array of visible rows for virtual scroll)
     rowCount,        // Ref<number>
     loading,         // Ref<boolean>
     error,           // Ref<any>
@@ -1679,6 +1681,13 @@ Centralized IndexedDB singleton (`DB_NAME = 'KatluxDB'`, `DB_VERSION = 3`) that 
 #### `EncryptionProvider` (`CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CRSAEncryptionProvider`, `CECDHEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CKeyManager`, `AEncryptionProvider`)
 Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-flight, and server-side encryption/decryption using native Web Crypto API (`crypto.subtle`) and `node:crypto`. Zero WASM, zero npm dependencies.
 
+> [!IMPORTANT]
+> **E2EE Architecture & Threat Model Boundary**:
+> - **Primary Objective**: Provide robust **End-to-End Encryption (E2EE)** to prevent catastrophic server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (`__encrypted: true`).
+> - **Multi-User Role-Based Key Sharing**: Users with appropriate roles (defined in database permissions) can encrypt and decrypt shared tenant data. Roles may contain symmetric keys or wrapped/encrypted keys. Keys may exist in memory or be wrapped for secure transport across the network to client sessions.
+> - **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).
+> - **Explicit Non-Goals (Client Endpoint Security)**: The encryption system does **not** protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, or malicious browser extensions). Once data is legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the user's/device owner's responsibility.
+
 > **Showcase Pages**:
 > - **Overview & SSR**: `/providers/request/encryption`
 > - **Symmetric**: `/providers/classes/CWebCryptoEncryptionProvider` (AES-GCM) · `/providers/classes/CWebCryptoAESCBCProvider` (AES-CBC) · `/providers/classes/CNodeCryptoEncryptionProvider` (Node Sync)
@@ -1693,7 +1702,7 @@ Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-fli
   - `CECDHEncryptionProvider`: Forward-secure Elliptic Curve Diffie-Hellman (P-256/384/521) + HKDF + AES-GCM. Ephemeral key per encryption. Ideal for multi-user role sharing (e.g. Kazan Ledger Account Symmetric Key wrapping).
   - `CNodeCryptoEncryptionProvider`: Server-side synchronous AES-GCM via `node:crypto` (`encryptSync`/`decryptSync`). 100% binary-interoperable with `CWebCryptoEncryptionProvider`.
 - **Provider Methods (`IEncryptionProvider` / `AEncryptionProvider`)**:
-  - `encrypt(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload | any>`: Encrypts data into an envelope or field-encrypted record (strictly idempotent; already-encrypted fields/envelopes are never double-encrypted).
+  - `encrypt(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload | any>`: Encrypts data into an envelope or field-encrypted record (strictly idempotent; already-encrypted fields/envelopes are never double-encrypted). Attaches `kid` when specified.
   - `decrypt(payload: any, options?: IEncryptionContext): Promise<any>`: Decrypts envelope back into original data, immediately zeroing plaintext byte buffers in memory. Automatically leverages record-level DEK caching across multi-field records for up to 90% latency reduction.
   - `warmupKey(options?: IEncryptionContext): Promise<void>`: Pre-derives and caches CryptoKey / Buffer in memory. Supported on `CWebCrypto`, `CWebCryptoAESCBC`, and `CNodeCrypto`.
   - `isEncrypted(payload: any): boolean`: Polymorphic check if given object is an encrypted envelope. Also available as static `AEncryptionProvider.isEncrypted(payload)`.
@@ -1711,10 +1720,11 @@ interface IEncryptedPayload {
   __encrypted: true
   ciphertext: string      // Base64 ciphertext (always present)
   alg: string             // 'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'
+  kid?: string            // Key identifier / version for key rotation tracking
   iv?: string             // Base64 IV
   salt?: string           // Base64 KDF salt
   kdf?: string            // 'PBKDF2' | 'HKDF'
-  iter?: number           // PBKDF2 iteration count (default: 310,000)
+  iter?: number           // PBKDF2 iteration count (default: 310,000, clamped [1,000, 600,000])
   tag?: string            // Explicit HMAC tag (AES-CBC)
   wrappedKey?: string     // Base64 RSA-wrapped AES key (RSA hybrid)
   sharedKey?: boolean     // Shared DEK marker for field-level encryption
@@ -1727,12 +1737,16 @@ interface IEncryptedPayload {
 interface IProviderEncryptionOptions {
   enabled?: boolean           // Master toggle (default: false)
   key?: TKeyProvider          // string | Uint8Array | ArrayBuffer | CryptoKey | (() => Promise<...>)
-  decryptOnSSR?: boolean      // default: true. Set false to prevent SSR plaintext leakage
+  kid?: string                // Key identifier / version (e.g. 'v1', 'tenant-a-key-2026')
+  decryptOnSSR?: boolean      // default: false. Prevents SSR decryption unless explicitly enabled with server secrets
   fields?: string[]           // Field-level encryption: only encrypt listed fields
   algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'
   customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
-  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy (default: 'none')
-  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP)
+  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
+                              // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
+                              // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
+                              // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
+  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP, clamped [1,000, 600,000])
   kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
   kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
   publicKey?: CryptoKey       // Optional public key for asymmetric encryption
@@ -1743,7 +1757,6 @@ interface IProviderEncryptionOptions {
   info?: string               // Optional context/info string for HKDF
 }
 ```
-
 
 - **Factory & Provider Creation**:
   - `createEncryptionProvider(options: IProviderEncryptionOptions): IEncryptionProvider`: Unified factory that instantiates and configures the appropriate cipher provider based on `options.algorithm` (`'AES-GCM'`, `'AES-CBC'`, `'RSA-OAEP'`, `'ECDH'`) or returns `options.customProvider`. Supports `IKeyPair` or individual keys, HKDF info, curve configuration, and KDF options.
@@ -1756,12 +1769,13 @@ const customerProvider = new CAPIFlatClientDataProvider({
   encryption: {
     enabled: true,
     key: () => fetchUserSessionKey(),
+    kid: 'user-key-v1',
     decryptOnSSR: false // Prevents plaintext leakage into server memory & SSR HTML
   }
 })
 
 // Dynamically reconfigure or rotate key:
-customerProvider.setEncryption({ enabled: true, key: newKey })
+customerProvider.setEncryption({ enabled: true, key: newKey, kid: 'user-key-v2' })
 
 // Upon user logout / session termination:
 customerProvider.clearEncryption() // Clears keys, zeroes memory, and disables encryption
@@ -1770,11 +1784,11 @@ customerProvider.clearEncryption() // Clears keys, zeroes memory, and disables e
 - **Usage with RequestProvider**:
 ```ts
 const rp = new RequestProvider()
-rp.setEncryption({ enabled: true, key: 'my-secret-32-char-key!!!' })
+rp.setEncryption({ enabled: true, key: 'my-secret-32-char-key!!!', kid: 'tenant-key-2026' })
 // Outbound POST/PUT/PATCH bodies encrypted; encrypted responses auto-decrypted
 
 // Upon user logout:
-rp.clearEncryption() // Safely clears cached cipher instance and zeroes keys
+rp.clearEncryption() // Safely clears cached cipher instance, scoped WeakMap instances, and zeroes keys
 ```
 
 #### `CacheProvider` (Interface: `ACacheProvider`)

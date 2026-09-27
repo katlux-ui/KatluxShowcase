@@ -9,6 +9,7 @@
 		@click.stop="textboxClicked" 
 		:showClear="showClear" 
 		@clear="onClear"
+		@blur="emit('blur', $event)"
 		:validation="validation"
 		:validationText="validationText"
 	)
@@ -39,7 +40,7 @@ const props = defineProps<{
 	dateSelected: (date: Date) => void
 	teleportTo?: string
 	placeholder?: string
-	validation?: 'success' | 'warning' | 'error' | null
+	validation?: 'success' | 'warning' | null | 'error'
 	validationText?: string
 	align?: 'left' | 'right'
 }>()
@@ -47,6 +48,7 @@ const props = defineProps<{
 const emit = defineEmits<{
 	(e: 'update:maskedModel', value: string): void
 	(e: 'update:calendarShow', value: boolean): void
+	(e: 'blur', event: FocusEvent): void
 }>()
 
 const maskedModel = computed({

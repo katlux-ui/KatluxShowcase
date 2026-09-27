@@ -1,5 +1,5 @@
 import { type IDataResult, CServerSessionCache } from '@katlux/providers'
-import { generateETag } from '~/server/utils/hash'
+import { generateETag } from '../../utils/hash'
 
 function generateTimeseries(count: number) {
 	const rows: any[] = []
@@ -31,7 +31,9 @@ export default defineEventHandler(async (event) => {
 	try {
 		const cacheProvider = CServerSessionCache.getInstance()
 		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
-	} catch (e) {}
+	} catch (e) {
+		console.warn('[API/charts] timeseries.get - Cache get error:', e)
+	}
 
 	if (!resultData) {
 		const allData = size === 'large' ? LARGE_DATA : SMALL_DATA
@@ -47,7 +49,9 @@ export default defineEventHandler(async (event) => {
 		try {
 			const cacheProvider = CServerSessionCache.getInstance()
 			if (cacheProvider) await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
-		} catch (e) {}
+		} catch (e) {
+			console.warn('[API/charts] timeseries.get - Cache set error:', e)
+		}
 	}
 
 	const etag = generateETag(resultData)

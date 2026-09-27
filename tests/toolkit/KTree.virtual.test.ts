@@ -145,4 +145,45 @@ describe('KTree Virtualization Unit Tests', () => {
 		await container.trigger('keydown.up')
 		expect(container.element.scrollTop).toBeGreaterThanOrEqual(0)
 	})
+
+	it('supports keyboard navigation and tabindex 0 on standard non-virtual KTree', async () => {
+		const nodes = [
+			{ id: 1, parentId: null, name: 'Root 1' },
+			{ id: 2, parentId: 1, name: 'Child 1.1' },
+			{ id: 3, parentId: null, name: 'Root 2' }
+		]
+		const dp = new CTreeClientDataProvider({
+			idKey: 'id',
+			parentKey: 'parentId',
+			expandedByDefault: true
+		})
+		dp.setData(nodes)
+
+		const wrapper = mount(KTree, {
+			props: {
+				dataProvider: dp,
+				virtualScroll: false,
+				selectable: true
+			},
+			global: defaultGlobal
+		})
+
+		await wrapper.vm.$nextTick()
+
+		const treeNodes = wrapper.findAll('.tree-list .tree-node')
+		expect(treeNodes.length).toBe(3)
+
+		// First node must have tabindex="0" so Tab key can focus into the tree
+		expect(treeNodes[0].attributes('tabindex')).toBe('0')
+		// Subsequent nodes must have tabindex="-1"
+		expect(treeNodes[1].attributes('tabindex')).toBe('-1')
+		expect(treeNodes[2].attributes('tabindex')).toBe('-1')
+
+		// Trigger focus on second node -> second node becomes focused (tabindex="0")
+		await treeNodes[1].trigger('focus')
+		await wrapper.vm.$nextTick()
+
+		expect(treeNodes[1].attributes('tabindex')).toBe('0')
+		expect(treeNodes[0].attributes('tabindex')).toBe('-1')
+	})
 })

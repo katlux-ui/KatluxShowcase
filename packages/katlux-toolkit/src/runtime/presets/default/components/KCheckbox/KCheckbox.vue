@@ -6,6 +6,7 @@
 		:aria-disabled="isDisabled"
 		tabindex="0"
 		@keydown.space.prevent="handleSpaceKey"
+		@blur="emit('blur', $event)"
 	)
 		input(type="checkbox" :checked="isChecked" :disabled="isDisabled" tabindex="-1" @change="toggleCheckbox")
 		.icon-container(:class="validation ? `is-${validation}` : ''")
@@ -28,10 +29,12 @@ const props = defineProps<{
 	label?: string
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
+	idKey?: string
 }>()
 
 const emit = defineEmits<{
 	(e: 'update:model', value: any): void
+	(e: 'blur', event: FocusEvent): void
 }>()
 
 const internalModel = computed({
@@ -41,6 +44,10 @@ const internalModel = computed({
 
 const getId = (item: any) => {
 	if (item && typeof item === 'object') {
+		const key = props.idKey
+		if (key && item[key] !== undefined && item[key] !== null) {
+			return item[key]
+		}
 		return item.id ?? item._id ?? item
 	}
 	return item

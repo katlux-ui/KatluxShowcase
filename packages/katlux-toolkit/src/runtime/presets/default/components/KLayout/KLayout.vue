@@ -1,5 +1,5 @@
 <template lang="pug">
-.KLayout(:class="{ 'has-aside': Boolean($slots.aside) }")
+.KLayout(:class="layoutClasses")
 	header.KLayout__header(v-if="$slots.header")
 		slot(name="header")
 	aside.KLayout__aside(v-if="$slots.aside")
@@ -12,15 +12,27 @@
 </template>
 
 <script lang="ts" setup>
+import { computed, useSlots } from 'vue'
+
+const slots = useSlots()
 // Default preset component for KLayout
+const props = withDefaults(defineProps<{
+	scrollMode?: 'window' | 'container'
+}>(), {
+	scrollMode: 'container'
+})
+
+const layoutClasses = computed(() => [
+	{ 'has-aside': Boolean(slots.aside) },
+	`is-scroll-${props.scrollMode || 'container'}`
+])
 </script>
 
 <style lang="scss" scoped>
 .KLayout {
 	display: grid;
-	height: 100vh;
-	max-height: 100vh;
-	overflow: hidden;
+	min-height: 100vh;
+	min-height: 100dvh;
 	grid-template-rows: auto minmax(0, 1fr) auto;
 	grid-template-columns: 1fr;
 	grid-template-areas:
@@ -30,6 +42,27 @@
 	background-color: var(--layout-content-bg, #f8fafc);
 	color: var(--text-color, inherit);
 	box-sizing: border-box;
+
+	&.is-scroll-container {
+		height: 100vh;
+		height: 100dvh;
+		max-height: 100dvh;
+		overflow: hidden;
+
+		.KLayout__main {
+			overflow-y: auto;
+		}
+	}
+
+	&.is-scroll-window {
+		min-height: 100vh;
+		min-height: 100dvh;
+		overflow: visible;
+
+		.KLayout__main {
+			overflow-y: visible;
+		}
+	}
 
 	&.has-aside {
 		grid-template-columns: var(--layout-sidebar-width, 240px) 1fr;
@@ -57,7 +90,6 @@
 	&__main {
 		grid-area: main;
 		min-width: 0;
-		overflow-y: auto;
 		box-sizing: border-box;
 	}
 

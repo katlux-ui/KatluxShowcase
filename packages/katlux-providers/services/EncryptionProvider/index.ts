@@ -9,6 +9,7 @@ export * from './CRSAEncryptionProvider'
 export * from './CECDHEncryptionProvider'
 export * from './CNodeCryptoEncryptionProvider'
 export * from './encryptionFactory'
+export * from './cryptoUtils'
 
 /**
  * Universal helper that verifies whether an arbitrary object is a Katlux encrypted payload envelope.

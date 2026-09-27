@@ -170,7 +170,7 @@ KTabs
 <script lang="ts" setup>
 import { onMounted } from 'vue'
 import { EQueueStorage } from '@katlux/providers'
-import { useRequestQueue } from '@katlux/toolkit/composables/useRequestQueue'
+import { useRequestQueue } from '#toolkit/composables/useRequestQueue'
 
 const {
 	queue: pendingQueue,

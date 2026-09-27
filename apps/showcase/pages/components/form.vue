@@ -299,9 +299,9 @@ const formSchema = {
 		}
 
 		if (issues.length > 0) {
-			return { success: false, error: { issues } }
+			return { success: false as const, error: { issues } }
 		}
-		return { success: true, data }
+		return { success: true as const, data }
 	}
 }
 
@@ -352,10 +352,12 @@ function fillSampleData() {
 	setValue('acceptTerms', true)
 }
 
-const submitForm = handleSubmit(async (output) => {
-	await new Promise((r) => setTimeout(r, 600))
-	submittedData.value = output
-})
+const submitForm = (e?: Event) => {
+	return handleSubmit(async (output) => {
+		await new Promise((r) => setTimeout(r, 600))
+		submittedData.value = output
+	})(e)
+}
 </script>
 
 <style lang="scss" scoped>

@@ -455,10 +455,6 @@ export class RequestQueue {
 			}
 		}
 
-		if (typeof document !== 'undefined' && document.cookie && !headers['cookie'] && !headers['Cookie']) {
-			headers['cookie'] = document.cookie
-		}
-
 		if (this._headerProvider) {
 			try {
 				const dynamicHeaders = await this._headerProvider()
@@ -468,6 +464,10 @@ export class RequestQueue {
 			} catch (err) {
 				console.error('[RequestQueue] Header provider failed:', err)
 			}
+		}
+
+		if (typeof document !== 'undefined' && document.cookie && !headers['cookie'] && !headers['Cookie']) {
+			headers['cookie'] = document.cookie
 		}
 
 		return headers
@@ -501,6 +501,8 @@ export class RequestQueue {
 
 		// Evict oldest dead-letter item if dead letter store reaches capacity
 		if (this.deadLetterQueue.length >= this.MAX_DEAD_LETTER_SIZE) {
+			const evicted = this.deadLetterQueue[0]
+			console.warn(`[RequestQueue] Dead-letter queue reached capacity (${this.MAX_DEAD_LETTER_SIZE}). Evicting oldest item: ${evicted?.id}`)
 			this.deadLetterQueue = this.deadLetterQueue.slice(1)
 		}
 

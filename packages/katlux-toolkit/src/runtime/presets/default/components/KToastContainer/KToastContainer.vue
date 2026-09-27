@@ -7,7 +7,6 @@ Teleport(to="body" :disabled="!teleport")
 			:class="[`pos-${pos}`]"
 			role="region"
 			aria-label="Notifications"
-			aria-live="polite"
 			@mouseenter="handleMouseEnter"
 			@mouseleave="handleMouseLeave"
 		)

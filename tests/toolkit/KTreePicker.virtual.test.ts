@@ -313,4 +313,41 @@ describe('KTreePicker Virtualization Unit Tests', () => {
 		expect(dp.allVisibleRows.length).toBe(6)
 		expect(treeContainer.attributes('style')).toContain('height: 256px')
 	})
+
+	it('multi-select retains selected item on click without double-firing or immediate deselect', async () => {
+		const nodes = [
+			{ id: 1, parentId: null, name: 'Item 1' },
+			{ id: 2, parentId: null, name: 'Item 2' }
+		]
+		const dp = new CTreeClientDataProvider({
+			idKey: 'id',
+			parentKey: 'parentId',
+			expandedByDefault: true
+		})
+		dp.setData(nodes)
+
+		const wrapper = mount(KTreePicker, {
+			props: {
+				dataProvider: dp,
+				labelField: 'name',
+				multiSelect: true
+			},
+			global: defaultGlobal
+		})
+
+		await wrapper.vm.$nextTick()
+
+		// Trigger select on KTree child
+		const tree = wrapper.findComponent(KTree)
+		expect(tree.exists()).toBe(true)
+
+		tree.vm.$emit('select', nodes[0])
+		await wrapper.vm.$nextTick()
+
+		// The update:modelValue event must have been emitted with [1]
+		const modelValueEmits = wrapper.emitted('update:modelValue')
+		expect(modelValueEmits).toBeDefined()
+		expect(modelValueEmits!.length).toBe(1)
+		expect(modelValueEmits![0][0]).toEqual([1])
+	})
 })

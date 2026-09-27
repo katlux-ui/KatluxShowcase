@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { RequestQueue, SENSITIVE_HEADER_KEYS } from './RequestQueue'
+import { RequestProvider } from './RequestProvider'
 import { EQueueStorage, type IQueuedOperation } from '../types'
 import { QueueStorageFactory } from './QueueStorageFactory'
 
@@ -139,6 +140,65 @@ describe('RequestQueue Security & Sensitive Headers', () => {
 			expect(calledOptions.headers['Content-Type']).toBe('application/json')
 			expect(calledOptions.headers['Authorization']).toBe('Bearer fresh-runtime-jwt-token')
 			expect(calledOptions.headers['X-CSRF-Token']).toBe('fresh-csrf-token')
+		} finally {
+			delete (globalThis as any).$fetch
+		}
+	})
+
+	it('encrypts mutation body before persisting to queue storage when encryption is enabled', async () => {
+		const fetchMock = vi.fn().mockResolvedValue({ success: true })
+		;(globalThis as any).$fetch = fetchMock
+
+		try {
+			const rp = new RequestProvider()
+			rp.setQueue(true)
+			rp.setEncryption({
+				enabled: true,
+				key: 'test-secret-key-32-chars-long!!'
+			})
+
+			await rp.registerRequest('/api/patients/records', {
+				method: 'POST',
+				body: {
+					patientName: 'Jane Doe',
+					ssn: '123-45-6789',
+					diagnosis: 'Confidential Diagnosis'
+				},
+				tags: ['patients']
+			})
+
+			const queue = RequestQueue.getQueue('patients')
+			expect(queue).toHaveLength(1)
+
+			const queuedItem = queue[0]
+			const queuedBody = queuedItem.options.body
+
+			// Plaintext PII must NOT exist in the queued body!
+			expect(queuedBody).toBeDefined()
+			expect(queuedBody.patientName).toBeUndefined()
+			expect(queuedBody.ssn).toBeUndefined()
+			expect(queuedBody.diagnosis).toBeUndefined()
+
+			// Must be encrypted envelope
+			expect(queuedBody.__encrypted).toBe(true)
+			expect(typeof queuedBody.ciphertext).toBe('string')
+			expect(typeof queuedBody.iv).toBe('string')
+
+			// Verify underlying storage does not contain any plaintext PII
+			const adapter = QueueStorageFactory.getAdapter(EQueueStorage.Memory)
+			const savedQueue = await adapter.loadQueue()
+			const serialized = JSON.stringify(savedQueue)
+			expect(serialized).not.toContain('Jane Doe')
+			expect(serialized).not.toContain('123-45-6789')
+			expect(serialized).not.toContain('Confidential Diagnosis')
+
+			// Verify that flushing sends the encrypted body over the wire
+			await RequestQueue.flushAll()
+			expect(fetchMock).toHaveBeenCalledTimes(1)
+			const [calledUrl, calledOptions] = fetchMock.mock.calls[0]
+			expect(calledUrl).toBe('/api/patients/records')
+			expect(calledOptions.body.__encrypted).toBe(true)
+			expect(calledOptions.body.ciphertext).toBe(queuedBody.ciphertext)
 		} finally {
 			delete (globalThis as any).$fetch
 		}

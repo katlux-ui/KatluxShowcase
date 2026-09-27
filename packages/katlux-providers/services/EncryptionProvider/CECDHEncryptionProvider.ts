@@ -27,6 +27,12 @@ const CURVE_BIT_LENGTH: Record<TECDHCurve, number> = {
  * 4. Payload is encrypted with AES-GCM.
  * 5. Ephemeral public key (JWK) is attached to the envelope (`epk`).
  * 6. Only the recipient with the matching private key can agree with `epk` and decrypt.
+ *
+ * Security Advisory (Sender Authenticity): ECDH ephemeral-static hybrid encryption guarantees confidentiality
+ * for the recipient, but does NOT authenticate the identity of the sender. Any party with the recipient's
+ * public key can generate an ephemeral keypair and send encrypted envelopes. In multi-user / multi-tenant
+ * SaaS environments requiring sender authenticity, sign payloads with a digital signature (ECDSA/Ed25519)
+ * or use authenticated symmetric role keys (AES-GCM) managed via database role permissions.
  */
 export class CECDHEncryptionProvider extends AEncryptionProvider {
 	private recipientPublicKey?: CryptoKey
@@ -157,7 +163,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		return await CKeyManager.exportPrivateKeyToPEM(key)
 	}
 
-	static isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: any): boolean {
 		if (!payload || typeof payload !== 'object') return false
 		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string' && !!payload.epk && typeof payload.epk === 'object'
 	}
@@ -235,6 +241,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 
 		// 5. Export ephemeral public key
 		const epkJwk = await subtle.exportKey('jwk', ephemeralPair.publicKey)
+		const kid = options?.kid || options?.keyId
 
 		return {
 			__encrypted: true,
@@ -242,7 +249,8 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			iv: CKeyManager.toBase64(iv),
 			epk: epkJwk,
 			salt: CKeyManager.toBase64(saltBytes),
-			alg: `ECDH-${curve}+AES-GCM-256`
+			alg: `ECDH-${curve}+AES-GCM-256`,
+			...(kid ? { kid } : {})
 		}
 	}
 
@@ -326,13 +334,15 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 				textEncoder.encode(jsonString)
 			)
 
+			const kid = options?.kid || options?.keyId
 			safeSetProperty(result, field, {
 				__encrypted: true,
 				ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 				iv: CKeyManager.toBase64(iv),
 				epk: epkJwk,
 				salt: saltBase64,
-				alg
+				alg,
+				...(kid ? { kid } : {})
 			})
 		}
 		return result

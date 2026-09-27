@@ -10,6 +10,10 @@ export interface IEncryptedPayload {
 	wrappedKey?: string
 	sharedKey?: boolean
 	epk?: JsonWebKey
+	/** Optional Key Identifier for role-based key routing and key rotation */
+	kid?: string
+	/** True if AEAD additionalData was bound during encryption */
+	aad?: boolean
 }
 
 
@@ -23,6 +27,13 @@ export interface IEncryptionContext {
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
 	key?: TKeyProvider | IKeyPair
+	/** Optional Key Identifier for multi-role key routing and rotation */
+	kid?: string
+	keyId?: string
+	/** Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping */
+	aad?: string | Uint8Array | ArrayBuffer
+	/** Internal flag indicating that key derivation has already been warmed for this batch */
+	_warmedKey?: any
 	/** Whether to encrypt/decrypt individual values while preserving JSON keys (default: true) */
 	valueEncryption?: boolean
 	// Asymmetric provider overrides (passed through options):
@@ -56,6 +67,11 @@ export interface IProviderEncryptionOptions {
 	enabled?: boolean
 	/** Secret key, passphrase, CryptoKey, key pair, or async key provider function */
 	key?: TKeyProvider | IKeyPair
+	/** Optional Key Identifier for multi-role key routing and key rotation */
+	kid?: string
+	keyId?: string
+	/** Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping */
+	aad?: string | Uint8Array | ArrayBuffer
 	/**
 	 * Whether decryption is permitted during Server-Side Rendering (SSR).
 	 * In an End-to-End (E2E) zero-trust model, defaults to false to prevent
@@ -70,11 +86,16 @@ export interface IProviderEncryptionOptions {
 	fields?: string[]
 	/** Cryptographic algorithm identifier (defaults to 'AES-GCM') */
 	algorithm?: 'AES-GCM' | string
+	/** Custom cipher adapter implementing IEncryptionProvider (e.g. CRSAEncryptionProvider, CECDHEncryptionProvider, CWebCryptoAESCBCProvider) */
+	customProvider?: IEncryptionProvider
 	/** Whether to use synchronous Node.js crypto provider (CNodeCryptoEncryptionProvider) */
 	sync?: boolean
-	/** Custom encryption provider instance implementing IEncryptionProvider */
-	customProvider?: IEncryptionProvider
-	/** Key Derivation Function strategy ('none' | 'pbkdf2' | 'hkdf'). Defaults to 'pbkdf2'. */
+	/**
+	 * Key Derivation Function strategy ('none' | 'pbkdf2' | 'hkdf'). Defaults to 'pbkdf2'.
+	 * - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended with work factor iterations).
+	 * - 'hkdf': For deriving subkeys from high-entropy cryptographic keys or secrets (not for low-entropy human passwords).
+	 * - 'none': Direct key import for raw high-entropy 256-bit symmetric keys or CryptoKeys.
+	 */
 	kdf?: 'none' | 'pbkdf2' | 'hkdf'
 	/** Number of PBKDF2 iterations (default: 310,000 per OWASP recommendation) */
 	kdfIterations?: number
