@@ -13,6 +13,7 @@ export interface IUseDataProviderOptions<TRow = any> {
 export interface IUseDataProviderReturn<T = TDataRow> {
 	rawProvider: any
 	pageData: Ref<T[]>
+	virtualRows: Ref<T[]>
 	rowCount: Ref<number>
 	currentPage: Ref<number>
 	pageSize: Ref<number>
@@ -75,6 +76,23 @@ export function useDataProvider<T = TDataRow>(
 				: (Array.isArray(activeProvider.pageData) ? activeProvider.pageData : extractVal(activeProvider.pageData, [])))
 			: []
 	)
+	const getFullData = (): T[] => {
+		if (!activeProvider) return []
+		if (Array.isArray(activeProvider.allVisibleRows) && activeProvider.allVisibleRows.length > 0) return activeProvider.allVisibleRows
+		if (Array.isArray(activeProvider.allVisibleRows?.value) && activeProvider.allVisibleRows.value.length > 0) return activeProvider.allVisibleRows.value
+		if (Array.isArray(activeProvider.rowMap) && activeProvider.rowMap.length > 0) return activeProvider.rowMap as unknown as T[]
+		if (Array.isArray(activeProvider.rowMap?.value) && activeProvider.rowMap.value.length > 0) return activeProvider.rowMap.value as unknown as T[]
+		if (Array.isArray(activeProvider.allVisibleNodes) && activeProvider.allVisibleNodes.length > 0) return activeProvider.allVisibleNodes
+		if (Array.isArray(activeProvider.allVisibleNodes?.value) && activeProvider.allVisibleNodes.value.length > 0) return activeProvider.allVisibleNodes.value
+		if (Array.isArray(activeProvider.allData) && activeProvider.allData.length > 0) return activeProvider.allData
+		if (Array.isArray(activeProvider.allData?.value) && activeProvider.allData.value.length > 0) return activeProvider.allData.value
+		if (Array.isArray(activeProvider.data) && activeProvider.data.length > 0) return activeProvider.data
+		if (Array.isArray(activeProvider.rowMap)) return activeProvider.rowMap as unknown as T[]
+		if (Array.isArray(activeProvider.allVisibleRows)) return activeProvider.allVisibleRows
+		return pageData.value
+	}
+
+	const virtualRows = shallowRef<T[]>(activeProvider ? getFullData() : [])
 	const rowCount = ref<number>(activeProvider ? extractVal(activeProvider.rowCount, 0) : 0)
 	const currentPage = options?.currentPage || ref<number>(activeProvider ? extractVal(activeProvider.currentPage, 1) : 1)
 	const pageSize = options?.pageSize || ref<number>(activeProvider ? extractVal(activeProvider.pageSize, 10) : 10)
@@ -92,6 +110,7 @@ export function useDataProvider<T = TDataRow>(
 	const syncFromProvider = () => {
 		if (!activeProvider) {
 			pageData.value = []
+			virtualRows.value = []
 			rowCount.value = 0
 			currentPage.value = 1
 			pageSize.value = 10
@@ -111,6 +130,7 @@ export function useDataProvider<T = TDataRow>(
 				? activeProvider.pageData.value
 				: (Array.isArray(activeProvider.pageData) ? activeProvider.pageData : extractVal(activeProvider.pageData, []))
 			rowCount.value = extractVal(activeProvider.rowCount, 0)
+			virtualRows.value = getFullData()
 
 			const newPage = extractVal(activeProvider.currentPage, 1)
 			if (currentPage.value !== newPage) {
@@ -165,6 +185,7 @@ export function useDataProvider<T = TDataRow>(
 	}
 
 	attachListener()
+	syncFromProvider()
 
 	try {
 		onScopeDispose(() => {
@@ -408,6 +429,7 @@ export function useDataProvider<T = TDataRow>(
 			return activeProvider
 		},
 		pageData,
+		virtualRows,
 		rowCount,
 		currentPage,
 		pageSize,

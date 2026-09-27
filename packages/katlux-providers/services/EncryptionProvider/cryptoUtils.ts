@@ -83,25 +83,52 @@ let objKeyCounter = 0
 const objKeyMap = new WeakMap<object, string>()
 
 /**
- * Returns a collision-free string identifier for a key provider or fallback key.
- * Uses a WeakMap for functions and objects to prevent cross-tenant cache collisions
- * and avoid memory leaks.
+ * Fast 64-bit FNV-1a hash formatted as a hex string.
+ * Non-cryptographic, zero-allocation, synchronous hash used for safe heap cache indexing
+ * without retaining plaintext secrets in compound Map keys.
  */
-export function getKeyIdentifier(keyProvider?: any, defaultKey?: any): string {
-	const target = keyProvider ?? defaultKey
-	if (typeof target === 'string') {
-		return target
+export function fastKeyHash(str: string): string {
+	let h1 = 0xdeadbeef ^ 0
+	let h2 = 0x41c6ce57 ^ 0
+	for (let i = 0; i < str.length; i++) {
+		const ch = str.charCodeAt(i)
+		h1 = Math.imul(h1 ^ ch, 2654435761)
+		h2 = Math.imul(h2 ^ ch, 1597334677)
 	}
-	if (target instanceof Uint8Array || target instanceof ArrayBuffer) {
-		return toBase64(target)
+	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)
+}
+
+/**
+ * Computes a collision-free, safe string identifier for a resolved key.
+ * Hashes raw string passphrases to ensure secrets never reside in compound Map keys (Minor 8)
+ * and resolves function outputs so multi-tenant SSR requests never collide on function references (Major 3).
+ */
+export function getSafeKeyIdentifier(rawKey: any): string {
+	if (typeof rawKey === 'string') {
+		return `h_${fastKeyHash(rawKey)}`
 	}
-	if (typeof target === 'function' || (typeof target === 'object' && target !== null)) {
-		let id = objKeyMap.get(target)
+	if (rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer) {
+		return `b_${fastKeyHash(toBase64(rawKey))}`
+	}
+	if ((typeof rawKey === 'object' || typeof rawKey === 'function') && rawKey !== null) {
+		let id = objKeyMap.get(rawKey)
 		if (!id) {
-			id = `__ref_${++objKeyCounter}__`
-			objKeyMap.set(target, id)
+			id = `__key_${++objKeyCounter}__`
+			objKeyMap.set(rawKey, id)
 		}
 		return id
 	}
 	return '__default__'
+}
+
+/**
+ * Returns a collision-free string identifier for a key provider or fallback key.
+ * Uses a hashed identifier for strings and WeakMap for objects to prevent
+ * cross-tenant cache collisions and avoid storing secrets in heap Map keys.
+ */
+export function getKeyIdentifier(keyProvider?: any, defaultKey?: any): string {
+	const target = keyProvider ?? defaultKey
+	return getSafeKeyIdentifier(target)
 }

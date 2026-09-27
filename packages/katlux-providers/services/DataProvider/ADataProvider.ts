@@ -134,6 +134,21 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.setSortList(s)
 	}
 
+	get hasMore(): boolean {
+		if (this._rowCount <= 0) return false
+		return (this._currentPage * this._pageSize) < this._rowCount
+	}
+
+	async nextPage(): Promise<void> {
+		if (this.hasMore && !this._loading) {
+			await this.setCurrentPage(this._currentPage + 1)
+		}
+	}
+
+	async loadMore(): Promise<void> {
+		await this.nextPage()
+	}
+
 	private _listeners: Set<TDataProviderListener<any>> = new Set()
 	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
 	private _pendingChangedKeys: Set<keyof IDataProviderState<TRow>> = new Set()
@@ -444,11 +459,13 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.notify()
 	}
 
-	setPageSize(pageSize: number) {
+	setPageSize(pageSize: number, resetPage = true) {
 		this._pageSize = pageSize
-		this._currentPage = 1
+		if (resetPage) {
+			this._currentPage = 1
+			this._pendingChangedKeys.add('currentPage')
+		}
 		this._pendingChangedKeys.add('pageSize')
-		this._pendingChangedKeys.add('currentPage')
 		this.loadPageData()
 		this.notify()
 	}

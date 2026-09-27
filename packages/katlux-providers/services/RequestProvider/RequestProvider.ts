@@ -8,6 +8,7 @@ import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
+import { fastKeyHash } from '../EncryptionProvider/cryptoUtils'
 import { $fetch } from 'ofetch'
 
 interface IQueuedRequest {
@@ -113,17 +114,41 @@ export class RequestProvider {
 		this.deduplicate = deduplicate
 	}
 
+	setQueue(queue: boolean): void {
+		this.queue = queue
+	}
+
 	encryption?: IProviderEncryptionOptions
 	private _cachedCipherProvider?: IEncryptionProvider
 	private _lastEncryptionConfig?: IProviderEncryptionOptions
+	private _scopedCipherProviders = new WeakMap<IProviderEncryptionOptions, IEncryptionProvider>()
+
+	/**
+	 * Configures E2EE payload encryption for outbound mutations and inbound responses.
+	 *
+	 * Threat Model: Protects sensitive SaaS tenant data against backend/database breaches.
+	 * Multi-user sharing is supported by role-based session keys passed dynamically.
+	 * Local client endpoint compromise (malware, trojans, keyloggers) is out of scope.
+	 */
+	private disposeCipherInstance(provider?: IEncryptionProvider): void {
+		if (!provider) return
+		if (typeof provider.dispose === 'function') {
+			try { provider.dispose() } catch {}
+		} else if (typeof provider.clearKeys === 'function') {
+			try { provider.clearKeys() } catch {}
+		}
+	}
 
 	setEncryption(encryption?: IProviderEncryptionOptions): void {
-		if (this._cachedCipherProvider && this._lastEncryptionConfig !== encryption) {
-			if (typeof this._cachedCipherProvider.dispose === 'function') {
-				try { this._cachedCipherProvider.dispose() } catch {}
-			} else if (typeof this._cachedCipherProvider.clearKeys === 'function') {
-				try { this._cachedCipherProvider.clearKeys() } catch {}
+		if (this._lastEncryptionConfig && this._lastEncryptionConfig !== encryption) {
+			const scopedOld = this._scopedCipherProviders.get(this._lastEncryptionConfig)
+			if (scopedOld && scopedOld !== this._cachedCipherProvider) {
+				this.disposeCipherInstance(scopedOld)
 			}
+			this._scopedCipherProviders.delete(this._lastEncryptionConfig)
+		}
+		if (this._cachedCipherProvider && this._lastEncryptionConfig !== encryption) {
+			this.disposeCipherInstance(this._cachedCipherProvider)
 		}
 		this.encryption = encryption
 		this._cachedCipherProvider = undefined
@@ -131,12 +156,22 @@ export class RequestProvider {
 	}
 
 	clearEncryption(): void {
-		if (this._cachedCipherProvider) {
-			if (typeof this._cachedCipherProvider.dispose === 'function') {
-				try { this._cachedCipherProvider.dispose() } catch {}
-			} else if (typeof this._cachedCipherProvider.clearKeys === 'function') {
-				try { this._cachedCipherProvider.clearKeys() } catch {}
+		if (this.encryption) {
+			const scoped = this._scopedCipherProviders.get(this.encryption)
+			if (scoped && scoped !== this._cachedCipherProvider) {
+				this.disposeCipherInstance(scoped)
 			}
+			this._scopedCipherProviders.delete(this.encryption)
+		}
+		if (this._lastEncryptionConfig) {
+			const scopedLast = this._scopedCipherProviders.get(this._lastEncryptionConfig)
+			if (scopedLast && scopedLast !== this._cachedCipherProvider) {
+				this.disposeCipherInstance(scopedLast)
+			}
+			this._scopedCipherProviders.delete(this._lastEncryptionConfig)
+		}
+		if (this._cachedCipherProvider) {
+			this.disposeCipherInstance(this._cachedCipherProvider)
 		}
 		this.encryption = undefined
 		this._cachedCipherProvider = undefined
@@ -210,11 +245,13 @@ export class RequestProvider {
 				}
 				return event.context.__katluxRequestsInFlight
 			}
+			// When on server without event context, isolate in-flight requests per call to prevent cross-user deduplication leaks
+			return new Map<string, Promise<any>>()
 		}
 		return RequestProvider.requestsInFlight
 	}
 
-	private getUniqueKey(url: string, options?: IRequestOptions): string {
+	getUniqueKey(url: string, options?: IRequestOptions): string {
 		const namespace = options?.cacheKey || this.cacheKey
 		const { query, body, headers, method } = options || {}
 
@@ -247,12 +284,6 @@ export class RequestProvider {
 			serverAuthIdentity = authHeader || authCookies || ''
 		}
 
-		if (options?.key) {
-			const authSuffix = serverAuthIdentity ? `|${hashIdentity(serverAuthIdentity)}` : ''
-			const fullKey = `${options.key}${authSuffix}`
-			return namespace ? `${namespace}:${fullKey}` : fullKey
-		}
-
 		let headersForCache = headers || {}
 		if (headers) {
 			// Strip authorization, cookie, and sensitive headers on both server and client (Issue 5 & 2)
@@ -265,9 +296,14 @@ export class RequestProvider {
 			}
 		}
 
+		const encOptions = options?.encryption || this.encryption
+		const encSuffix = encOptions?.enabled
+			? `|enc_${encOptions.keyId || encOptions.kid || (typeof encOptions.key === 'string' ? fastKeyHash(encOptions.key) : '1')}`
+			: ''
+
 		if (options?.key) {
 			const authSuffix = serverAuthIdentity ? `|${hashIdentity(serverAuthIdentity)}` : ''
-			const fullKey = `${options.key}${authSuffix}`
+			const fullKey = `${options.key}${encSuffix}${authSuffix}`
 			return namespace ? `${namespace}:${fullKey}` : fullKey
 		}
 
@@ -276,11 +312,14 @@ export class RequestProvider {
 			stableStringify(query || {}),
 			stableStringify(body || null),
 			stableStringify(headersForCache),
+			method || 'GET'
 		]
 		if (serverAuthIdentity) {
 			parts.push(hashIdentity(serverAuthIdentity))
 		}
-		parts.push(method || 'GET')
+		if (encSuffix) {
+			parts.push(encSuffix.slice(1))
+		}
 
 		const baseKey = parts.join('|')
 
@@ -300,13 +339,36 @@ export class RequestProvider {
 
 		// If queue mode is enabled and this is a mutation — enqueue instead of sending
 		if (shouldQueue && method !== 'GET') {
-			return RequestQueue.enqueue({
-				url,
-				method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-				options: options || {},
-				tags,
-				label
-			}) as unknown as Promise<T>
+			const enqueuePromise = (async () => {
+				const encOptions = effectiveOptions.encryption
+				let effectiveBody = effectiveOptions.body
+				const isBinaryOrFormBody = effectiveBody !== undefined && effectiveBody !== null && (
+					(typeof FormData !== 'undefined' && effectiveBody instanceof FormData) ||
+					(typeof Blob !== 'undefined' && effectiveBody instanceof Blob) ||
+					(typeof URLSearchParams !== 'undefined' && effectiveBody instanceof URLSearchParams) ||
+					(typeof ArrayBuffer !== 'undefined' && (effectiveBody instanceof ArrayBuffer || ArrayBuffer.isView(effectiveBody)))
+				)
+				if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null && !isBinaryOrFormBody) {
+					const cipherProvider = this.getCipherProvider(encOptions)
+					const isServer = typeof window === 'undefined'
+					effectiveBody = await cipherProvider.encrypt(
+						effectiveBody,
+						this.buildEncryptionContext(encOptions, url, method, isServer)
+					)
+				}
+				const queuedOptions: IRequestOptions = {
+					...effectiveOptions,
+					body: effectiveBody
+				}
+				return RequestQueue.enqueue({
+					url,
+					method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+					options: queuedOptions,
+					tags,
+					label
+				})
+			})()
+			return enqueuePromise as unknown as Promise<T>
 		}
 
 		const inFlightMap = this.getInFlightMap(options)
@@ -403,7 +465,11 @@ export class RequestProvider {
 		if (encOptions === this.encryption && this._cachedCipherProvider) {
 			return this._cachedCipherProvider
 		}
-		const provider = createEncryptionProvider(encOptions)
+		let provider = this._scopedCipherProviders.get(encOptions)
+		if (!provider) {
+			provider = createEncryptionProvider(encOptions)
+			this._scopedCipherProviders.set(encOptions, provider)
+		}
 		if (encOptions === this.encryption) {
 			this._cachedCipherProvider = provider
 			this._lastEncryptionConfig = encOptions
@@ -411,19 +477,29 @@ export class RequestProvider {
 		return provider
 	}
 
-	private isDataEncrypted(provider: IEncryptionProvider, data: any, visited: WeakSet<object> = new WeakSet()): boolean {
+	private isDataEncrypted(provider: IEncryptionProvider, data: any): boolean {
 		if (!data || typeof data !== 'object') return false
-		if (visited.has(data)) return false
-		visited.add(data)
+		if (data.__encrypted === true) return true
 		if (typeof provider.isEncrypted === 'function' && provider.isEncrypted(data)) {
 			return true
 		}
 		if (Array.isArray(data)) {
-			return data.some(item => this.isDataEncrypted(provider, item, visited))
+			if (data.length === 0) return false
+			const first = data[0]
+			return first !== null && typeof first === 'object' && (first.__encrypted === true || (typeof provider.isEncrypted === 'function' && provider.isEncrypted(first)) || this.isDataEncrypted(provider, first))
+		}
+		if (data.data && typeof data.data === 'object') {
+			return this.isDataEncrypted(provider, data.data)
+		}
+		if (data.items && typeof data.items === 'object') {
+			return this.isDataEncrypted(provider, data.items)
+		}
+		if (data.rows && typeof data.rows === 'object') {
+			return this.isDataEncrypted(provider, data.rows)
 		}
 		for (const key of Object.keys(data)) {
 			const val = data[key]
-			if (val && typeof val === 'object' && (val.__encrypted === true || this.isDataEncrypted(provider, val, visited))) {
+			if (val && typeof val === 'object' && val.__encrypted === true) {
 				return true
 			}
 		}
@@ -468,13 +544,21 @@ export class RequestProvider {
 			return data
 		}
 		const cipherProvider = this.getCipherProvider(encOptions)
-		if (this.isDataEncrypted(cipherProvider, data) || (encOptions.fields && encOptions.fields.length > 0)) {
-			return cipherProvider.decrypt(
-				data,
+		let result = data
+		if (this.isDataEncrypted(cipherProvider, result) || (encOptions.fields && encOptions.fields.length > 0)) {
+			result = await cipherProvider.decrypt(
+				result,
 				this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
 			)
+			// If cached as a full envelope wrapping a field-encrypted payload, unwrap inner fields as well
+			if (result && typeof result === 'object' && encOptions.fields && encOptions.fields.length > 0 && this.isDataEncrypted(cipherProvider, result)) {
+				result = await cipherProvider.decrypt(
+					result,
+					this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
+				)
+			}
 		}
-		return data
+		return result
 	}
 
 	async request<T>(url: string, options?: IRequestOptions): Promise<T> {
@@ -586,11 +670,16 @@ export class RequestProvider {
 			let dataToCache = responseData
 			if (encOptions?.enabled) {
 				const cipherProvider = this.getCipherProvider(encOptions)
-				if (!this.isDataEncrypted(cipherProvider, dataToCache)) {
-					dataToCache = await cipherProvider.encrypt(
-						dataToCache,
-						this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
-					)
+				// Major 1: Cache-at-rest full envelope: wrap whole payload in ciphertext
+				// so unlisted/meta fields are never exposed in plaintext in local storage / IndexedDB
+				const isFullEnvelope = dataToCache && typeof dataToCache === 'object' && dataToCache.__encrypted === true
+				if (!isFullEnvelope) {
+					const cacheContext: IEncryptionContext = {
+						...this.buildEncryptionContext(encOptions, url, requestMethod, isServer),
+						fields: undefined,
+						valueEncryption: false
+					}
+					dataToCache = await cipherProvider.encrypt(dataToCache, cacheContext)
 				}
 			}
 			await provider.set(uniqueKey, dataToCache, cacheLifetime, context)

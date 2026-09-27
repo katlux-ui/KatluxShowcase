@@ -6,12 +6,12 @@ This document records completed and verified engineering tasks for Milestone `v0
 
 ## Package Shipment Manifest
 *Versions released across packages during the v0.2.0-alpha wave:*
-- `@katlux/toolkit`: `0.1.1-alpha.119`
-- `@katlux/providers`: `0.1.1-alpha.105`
-- `@katlux/preset-modern`: `0.1.1-alpha.96`
-- `@katlux/preset-dark`: `0.1.1-alpha.27`
-- `@katlux/block-ecommerce`: `0.1.1-alpha.96`
-- `@katlux/block-charts`: `0.1.1-alpha.96`
+- `@katlux/toolkit`: `0.1.1-alpha.120`
+- `@katlux/providers`: `0.1.1-alpha.106`
+- `@katlux/preset-modern`: `0.1.1-alpha.97`
+- `@katlux/preset-dark`: `0.1.1-alpha.28`
+- `@katlux/block-ecommerce`: `0.1.1-alpha.97`
+- `@katlux/block-charts`: `0.1.1-alpha.97`
 
 ---
 
@@ -469,6 +469,7 @@ This document records completed and verified engineering tasks for Milestone `v0
 - **Pagination Active Page Click Guard**: Guarded against redundant data fetches when clicking the currently active page in `KPagination.logic.ts`.
 - **Combobox Falsy Handling**: Allowed `0` and `""` values without reset; added Space key handling in `KCombobox.logic.ts`.
 - **Tree Roving Tabindex**: Implemented WAI-ARIA roving tabindex and ArrowUp/ArrowDown navigation in `KTree.vue`.
+- **KTree Single-Click Selection Bug**: Fixed duplicate `@select` events firing during click selections by removing direct `selectNode` invocation in the preset (`KTree.vue`) preventing double-toggling in `KTreePicker`.
 - **TabItem ARIA Role**: Added `role="tabpanel"` in `KTabItem.vue`.
 - **Modal Escape Cancellation**: Handled native `<dialog>` `@cancel` with `event.preventDefault()` when `closeOnOutsideClick` is false in `KModal.vue`.
 - **Layout Independent Scrolling**: Constrained container height to `100vh; overflow: hidden;` with independent child scroll in `KLayout.vue`.

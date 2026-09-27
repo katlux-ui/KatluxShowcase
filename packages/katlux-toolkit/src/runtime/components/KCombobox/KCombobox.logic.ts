@@ -40,6 +40,7 @@ export interface KComboboxEmits {
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'scroll-state-change', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
+	(e: 'blur', event: FocusEvent): void
 }
 
 export const KComboboxDefaultProps = {

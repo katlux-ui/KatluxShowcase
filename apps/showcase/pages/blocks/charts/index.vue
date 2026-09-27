@@ -4,8 +4,8 @@
 	p A suite of interactive, data-provider-driven chart components with zoom, pan, tooltip, and export.
 
 	.provider-notice
-		strong 💡 DataProvider Integration Note:
-		span  Server DataProviders (e.g. <code>CFlatServerDataProvider</code>, <code>CAPIFlatServerDataProvider</code>) paginate records and feed the active page (default: 10 rows) to charts. If full, unpaginated dataset visualization is desired, use a client-side DataProvider (<code>CFlatClientDataProvider</code>, <code>CAPIFlatClientDataProvider</code> with <code>pageSize: -1</code>) or explicitly set the <code>pageSize</code> parameter on your server provider.
+		strong 💡 DataProvider Integration Architecture:
+		span  Server DataProviders (e.g. <code>CFlatServerDataProvider</code>, <code>CAPIFlatServerDataProvider</code>) intentionally draw one page of records at a time (<code>pageData</code>). This architecture accommodates future developments such as chart pagination, interactive zooming in/out, and virtual scrolling over large datasets. For full unpaginated charting, configure <code>pageSize: -1</code> or use client-side providers (<code>CFlatClientDataProvider</code>).
 
 	.chart-grid
 		nuxt-link.chart-card(to="/blocks/charts/line")

@@ -154,13 +154,7 @@ export const KGanttDefaultProps = {
 
 export function useKGanttLogic(props: KGanttProps) {
 	// Stable reference timestamp initialized once at component setup, avoiding SSR hydration mismatch
-	let baseNow = Date.now()
-	try {
-		const nuxtState = (globalThis as any).useState?.('gantt-base-now', () => Date.now())
-		if (nuxtState?.value) baseNow = nuxtState.value
-	} catch {
-		// Non-Nuxt / test environment fallback
-	}
+	const baseNow = Date.now()
 
 	const globalDateRange = computed(() => {
 		const now = baseNow

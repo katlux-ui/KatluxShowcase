@@ -6,6 +6,7 @@
 			:id="comboboxId"
 			@click.stop="toggleDropdown"
 			@keydown="onKeyDown"
+			@blur="emit('blur', $event)"
 			role="combobox"
 			:aria-expanded="isOptionsOpen"
 			aria-haspopup="listbox"
@@ -104,6 +105,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:isOptionsOpen', value: boolean): void
+	(e: 'blur', event: FocusEvent): void
 }>()
 
 const searchtextModel = computed({

@@ -6,15 +6,7 @@ import KTreeDefault from '../../presets/default/components/KTree/KTree.vue'
 
 const props = defineProps(KTreeDefaultProps)
 
-const emit = defineEmits<{
-	(e: 'update:searchtext', val: string): void
-	(e: 'update:modelValue', val: any): void
-	(e: 'update:selectedNode', val: any): void
-	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
-	(e: 'select', node: any): void
-	(e: 'node-click', node: any): void
-	(e: 'node-toggle', nodeId: string | number): void
-}>()
+const emit = defineEmits<KTreeEmits>()
 
 const {
 	visibleRows,
@@ -58,7 +50,6 @@ component(
 	:is="presetComponent" 
 	v-bind="templateProps"
 	@select="selectNode"
-	@node-click="selectNode"
 )
 	// Passes slots from parent to template (for custom node content)
 	template(v-for="(_, slot) in $slots" v-slot:[slot]="scope")
