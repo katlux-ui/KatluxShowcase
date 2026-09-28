@@ -3,44 +3,96 @@ KLayout.layout
 	template(#header)
 		AppHeader
 	template(#aside v-if="currentMenu")
-		.sidebar-mobile-bar(@click="isSidebarMobileOpen = !isSidebarMobileOpen")
-			.sidebar-mobile-info
-				span.sidebar-icon 📄
-				span.sidebar-title Section Menu: {{ activeNodeLabel || 'Navigation' }}
-			.sidebar-mobile-chevron
-				KIcon(iconname="chevron" :width="12" :height="12" :rotate="isSidebarMobileOpen ? '90' : '0'")
+		.sidebar-mobile-wrapper
+			.sidebar-mobile-bar(
+				role="button"
+				tabindex="0"
+				:aria-expanded="isSidebarMobileOpen"
+				aria-label="Section navigation menu"
+				@click="toggleMobileMenu"
+				@keydown.enter.prevent="toggleMobileMenu"
+				@keydown.space.prevent="toggleMobileMenu"
+			)
+				.sidebar-mobile-info
+					.sidebar-mobile-badge
+						KIcon(iconname="folder" :width="13" :height="13")
+						span.badge-text {{ currentSectionLabel }}
+					span.sidebar-mobile-separator /
+					span.sidebar-active-label {{ activeNodeLabel || 'Navigation' }}
+				.sidebar-mobile-action
+					span.action-label {{ isSidebarMobileOpen ? 'Close' : 'Select' }}
+					.sidebar-mobile-chevron
+						KIcon(iconname="chevron" :width="12" :height="12" :rotate="isSidebarMobileOpen ? '90' : '0'")
 
-		nav.tree-nav(:class="{ 'mobile-collapsed': !isSidebarMobileOpen }")
-			template(v-for="node in treeNodes" :key="node.id")
-				// Group header (has children, no path)
-				.tree-group(
-					v-if="node.hasChildren"
-					v-show="isVisible(node)"
-					@click="toggleGroup(node.id)"
-					:style="{ paddingLeft: `${node.depth * 16 + 4}px` }"
+			transition(name="fade")
+				.sidebar-mobile-backdrop(
+					v-if="isSidebarMobileOpen"
+					@click="isSidebarMobileOpen = false"
 				)
-					.tree-toggle(:class="{ expanded: isExpanded(node.id) }")
-						KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded(node.id) ? '90' : '0'")
-					span.tree-group-label {{ node.label }}
 
-				// Leaf link (child of a group)
-				NuxtLink.tree-link(
-					v-else-if="node.path && node.parentId"
-					v-show="isVisible(node)"
-					:to="node.path"
-					:class="{ active: isCurrentRoute(node.path) }"
-					:style="{ paddingLeft: `${(node.depth * 16) + 26}px` }"
-					@click="isSidebarMobileOpen = false"
-				) {{ node.label }}
+		nav.tree-nav(:class="{ 'is-mobile-open': isSidebarMobileOpen }")
+			.mobile-search-box
+				KIcon(iconname="search" :width="14" :height="14")
+				input.mobile-search-input(
+					v-model="mobileSearchQuery"
+					:placeholder="`Search ${currentSectionLabel}...`"
+					@click.stop
+				)
+				button.mobile-search-clear(
+					v-if="mobileSearchQuery"
+					type="button"
+					aria-label="Clear search"
+					@click.stop="mobileSearchQuery = ''"
+				) ✕
 
-				// Root-level link (no parent group)
-				NuxtLink.tree-link.tree-root-link(
-					v-else-if="node.path && !node.parentId"
-					v-show="isVisible(node)"
-					:to="node.path"
-					:class="{ active: isCurrentRoute(node.path) }"
-					@click="isSidebarMobileOpen = false"
-				) {{ node.label }}
+			.tree-nav-content
+				// Search results when searching on mobile
+				template(v-if="mobileSearchQuery.trim()")
+					.search-results-list
+						NuxtLink.tree-link.search-result-link(
+							v-for="item in searchResults"
+							:key="item.path"
+							:to="item.path"
+							:class="{ active: isCurrentRoute(item.path) }"
+							@click="isSidebarMobileOpen = false; mobileSearchQuery = ''"
+						)
+							span.search-result-label {{ item.label }}
+							span.search-result-parent(v-if="item.parentLabel") {{ item.parentLabel }}
+						.no-results(v-if="searchResults.length === 0")
+							span No components match "{{ mobileSearchQuery }}"
+
+				// Standard tree hierarchy
+				template(v-else)
+					template(v-for="node in treeNodes" :key="node.id")
+						// Group header (has children, no path)
+						.tree-group(
+							v-if="node.hasChildren"
+							v-show="isVisible(node)"
+							@click="toggleGroup(node.id)"
+							:style="{ paddingLeft: `${node.depth * 16 + 4}px` }"
+						)
+							.tree-toggle(:class="{ expanded: isExpanded(node.id) }")
+								KIcon(iconname="chevron" :width="12" :height="12" :rotate="isExpanded(node.id) ? '90' : '0'")
+							span.tree-group-label {{ node.label }}
+
+						// Leaf link (child of a group)
+						NuxtLink.tree-link(
+							v-else-if="node.path && node.parentId"
+							v-show="isVisible(node)"
+							:to="node.path"
+							:class="{ active: isCurrentRoute(node.path) }"
+							:style="{ paddingLeft: `${(node.depth * 16) + 26}px` }"
+							@click="isSidebarMobileOpen = false"
+						) {{ node.label }}
+
+						// Root-level link (no parent group)
+						NuxtLink.tree-link.tree-root-link(
+							v-else-if="node.path && !node.parentId"
+							v-show="isVisible(node)"
+							:to="node.path"
+							:class="{ active: isCurrentRoute(node.path) }"
+							@click="isSidebarMobileOpen = false"
+						) {{ node.label }}
 
 	template(#main)
 		.content
@@ -54,6 +106,7 @@ import navigation from '@/assets/data/navigation.json'
 
 const route = useRoute()
 const isSidebarMobileOpen = ref(false)
+const mobileSearchQuery = ref('')
 
 const currentSection = computed(() => {
 	if (route.path === '/' || route.path.startsWith('/home')) return 'home'
@@ -63,6 +116,17 @@ const currentSection = computed(() => {
 	if (route.path.startsWith('/presetting')) return 'presetting'
 	if (route.path.startsWith('/developers')) return 'developers'
 	return null
+})
+
+const currentSectionLabel = computed(() => {
+	switch (currentSection.value) {
+		case 'components': return 'Components'
+		case 'blocks': return 'Blocks'
+		case 'providers': return 'Providers'
+		case 'presetting': return 'Presetting'
+		case 'developers': return 'Developers'
+		default: return 'Menu'
+	}
 })
 
 const currentMenu = computed(() => {
@@ -77,6 +141,29 @@ const activeNodeLabel = computed(() => {
 	const active = treeNodes.value.find(n => n.path && isCurrentRoute(n.path))
 	return active ? active.label : null
 })
+
+const leafNodes = computed(() => {
+	return treeNodes.value.filter(n => n.path)
+})
+
+const searchResults = computed(() => {
+	const q = mobileSearchQuery.value.trim().toLowerCase()
+	if (!q) return []
+	return leafNodes.value
+		.filter(n => n.label && n.label.toLowerCase().includes(q))
+		.map(n => {
+			let parentLabel: string | null = null
+			if (n.parentId) {
+				const parent = treeNodes.value.find(p => p.id === n.parentId)
+				if (parent) parentLabel = parent.label
+			}
+			return { ...n, parentLabel }
+		})
+})
+
+function toggleMobileMenu() {
+	isSidebarMobileOpen.value = !isSidebarMobileOpen.value
+}
 
 function transformMenuToTree(menuItems: any[]) {
 	const nodes: any[] = []
@@ -154,63 +241,38 @@ watch(currentMenu, (newMenu) => {
 watch(() => route.path, () => {
 	autoExpandActive(treeNodes.value)
 	isSidebarMobileOpen.value = false
+	mobileSearchQuery.value = ''
 })
 </script>
 
 
 <style lang="scss">
 .layout {
-	display: flex;
-	flex-direction: column;
 	min-height: 100vh;
 	max-width: 100vw;
 	overflow-x: hidden;
 
-	.content-wrapper {
-		display: flex;
-		flex: 1;
-		flex-direction: row;
-		position: relative;
-		min-width: 0;
-	}
-	
+	.KLayout__aside,
 	aside {
-		width: var(--layout-sidebar-width);
-		flex-shrink: 0;
 		padding: 20px;
 		box-sizing: border-box;
 		background-color: var(--layout-sidebar-bg);
 		border-right: 1px solid var(--border-color-light);
 		overflow-y: auto;
-		max-height: calc(100vh - var(--layout-header-height)); // Subtract header height
+		max-height: calc(100vh - var(--layout-header-height, 60px));
 		position: sticky;
-		top: var(--layout-header-height);
+		top: var(--layout-header-height, 60px);
 
-		.sidebar-mobile-bar {
+		.sidebar-mobile-wrapper {
 			display: none;
-			align-items: center;
-			justify-content: space-between;
-			padding: 8px 12px;
-			background-color: var(--background-color-medium, #1e293b);
-			border: 1px solid var(--border-color-medium, #334155);
-			border-radius: 8px;
-			cursor: pointer;
-			user-select: none;
+		}
 
-			.sidebar-mobile-info {
-				display: flex;
-				align-items: center;
-				gap: 8px;
-				font-size: 0.85rem;
-				font-weight: 600;
-				color: var(--font-color-heading);
-			}
+		.mobile-search-box {
+			display: none;
+		}
 
-			.sidebar-mobile-chevron {
-				display: inline-flex;
-				align-items: center;
-				transition: transform 0.2s ease;
-			}
+		.search-results-list {
+			display: none;
 		}
 
 		.tree-nav {
@@ -226,7 +288,12 @@ watch(() => route.path, () => {
 			padding: 6px 4px;
 			cursor: pointer;
 			user-select: none;
-			&:hover { background-color: var(--border-color-light); border-radius: 4px; }
+			border-radius: 4px;
+			transition: background-color 0.15s ease;
+
+			&:hover {
+				background-color: var(--border-color-light);
+			}
 
 			.tree-toggle {
 				display: inline-flex;
@@ -250,26 +317,37 @@ watch(() => route.path, () => {
 			color: var(--font-color-secondary, inherit);
 			display: flex;
 			align-items: center;
-			padding: 5px 8px 5px 26px;
-			border-radius: 4px;
+			padding: 6px 8px 6px 26px;
+			border-radius: 6px;
 			font-size: 0.9rem;
-			&:hover { color: var(--primary-500); background-color: var(--border-color-light); }
-			&.active { color: var(--primary-500); font-weight: 500; background-color: var(--neutral-200); }
+			transition: color 0.15s ease, background-color 0.15s ease;
+
+			&:hover {
+				color: var(--primary-500);
+				background-color: var(--border-color-light);
+			}
+
+			&.active {
+				color: var(--primary-500);
+				font-weight: 600;
+				background-color: var(--neutral-200);
+			}
 		}
 
 		.tree-root-link {
 			padding-left: 8px;
 		}
-	} // end aside
+	}
 
+	.KLayout__main,
 	main {
 		flex: 1;
-		min-width: 0; // prevent flex overflow
+		min-width: 0;
 		padding: 40px;
 		box-sizing: border-box;
 		background-color: var(--layout-content-bg);
 		overflow-x: hidden;
-		
+
 		h1 {
 			margin-top: 0;
 			color: var(--font-color-heading);
@@ -278,38 +356,242 @@ watch(() => route.path, () => {
 	}
 
 	@media (max-width: 900px) {
-		.content-wrapper {
-			flex-direction: column;
-		}
-
+		.KLayout__aside,
 		aside {
 			width: 100%;
 			max-height: none;
-			position: relative;
-			top: 0;
+			position: sticky;
+			top: var(--layout-header-height, 60px);
+			z-index: 30;
 			border-right: none;
 			border-bottom: 1px solid var(--border-color-light);
-			padding: 10px 16px;
+			padding: 8px 16px;
+			background-color: var(--layout-sidebar-bg);
+			overflow: visible;
+
+			.sidebar-mobile-wrapper {
+				display: block;
+				position: relative;
+			}
 
 			.sidebar-mobile-bar {
 				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 8px 14px;
+				min-height: 42px;
+				background-color: var(--input-bg, var(--background-color-medium));
+				border: 1px solid var(--border-color-medium);
+				border-radius: 10px;
+				cursor: pointer;
+				user-select: none;
+				box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+				transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+				&:hover,
+				&:focus-visible {
+					border-color: var(--primary-500);
+					box-shadow: 0 0 0 2px var(--primary-200, rgba(59, 130, 246, 0.15));
+					outline: none;
+				}
+
+				.sidebar-mobile-info {
+					display: flex;
+					align-items: center;
+					gap: 8px;
+					min-width: 0;
+					flex: 1;
+
+					.sidebar-mobile-badge {
+						display: inline-flex;
+						align-items: center;
+						gap: 4px;
+						padding: 2px 7px;
+						background-color: var(--neutral-100, rgba(0, 0, 0, 0.05));
+						border-radius: 5px;
+						font-size: 0.72rem;
+						font-weight: 600;
+						color: var(--font-color-secondary);
+						text-transform: uppercase;
+						letter-spacing: 0.5px;
+						flex-shrink: 0;
+					}
+
+					.sidebar-mobile-separator {
+						color: var(--font-color-secondary);
+						opacity: 0.4;
+						font-size: 0.85rem;
+						flex-shrink: 0;
+					}
+
+					.sidebar-active-label {
+						font-size: 0.9rem;
+						font-weight: 600;
+						color: var(--font-color-heading);
+						white-space: nowrap;
+						overflow: hidden;
+						text-overflow: ellipsis;
+					}
+				}
+
+				.sidebar-mobile-action {
+					display: flex;
+					align-items: center;
+					gap: 6px;
+					flex-shrink: 0;
+					margin-left: 8px;
+
+					.action-label {
+						font-size: 0.78rem;
+						font-weight: 600;
+						color: var(--primary-500);
+					}
+
+					.sidebar-mobile-chevron {
+						display: inline-flex;
+						align-items: center;
+						color: var(--primary-500);
+						transition: transform 0.2s ease;
+					}
+				}
 			}
 
-			.tree-nav.mobile-collapsed {
-				display: none;
+			.sidebar-mobile-backdrop {
+				position: fixed;
+				top: var(--layout-header-height, 60px);
+				left: 0;
+				right: 0;
+				bottom: 0;
+				background-color: rgba(0, 0, 0, 0.45);
+				backdrop-filter: blur(2px);
+				z-index: 35;
 			}
 
 			.tree-nav {
-				margin-top: 10px;
+				display: none;
+
+				&.is-mobile-open {
+					display: flex;
+					flex-direction: column;
+					position: absolute;
+					top: calc(100% + 6px);
+					left: 16px;
+					right: 16px;
+					z-index: 40;
+					background-color: var(--layout-sidebar-bg, #ffffff);
+					border: 1px solid var(--border-color-medium);
+					border-radius: 12px;
+					box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2), 0 4px 10px rgba(0, 0, 0, 0.08);
+					max-height: min(450px, calc(100dvh - var(--layout-header-height, 60px) - 80px));
+					overflow: hidden;
+				}
+
+				.mobile-search-box {
+					display: flex;
+					align-items: center;
+					gap: 8px;
+					padding: 8px 12px;
+					background-color: var(--background-color-medium, rgba(0, 0, 0, 0.03));
+					border-bottom: 1px solid var(--border-color-light);
+
+					.mobile-search-input {
+						flex: 1;
+						border: none;
+						outline: none;
+						background: transparent;
+						font-size: 0.88rem;
+						color: var(--font-color-heading);
+
+						&::placeholder {
+							color: var(--font-color-secondary);
+							opacity: 0.7;
+						}
+					}
+
+					.mobile-search-clear {
+						background: none;
+						border: none;
+						padding: 2px 6px;
+						cursor: pointer;
+						font-size: 0.8rem;
+						color: var(--font-color-secondary);
+					}
+				}
+
+				.tree-nav-content {
+					flex: 1;
+					overflow-y: auto;
+					padding: 6px;
+					-webkit-overflow-scrolling: touch;
+				}
+
+				.search-results-list {
+					display: flex;
+					flex-direction: column;
+					gap: 2px;
+
+					.search-result-link {
+						display: flex;
+						align-items: center;
+						justify-content: space-between;
+						padding: 10px 12px;
+						min-height: 40px;
+
+						.search-result-label {
+							font-weight: 500;
+							color: var(--font-color-heading);
+						}
+
+						.search-result-parent {
+							font-size: 0.75rem;
+							color: var(--font-color-secondary);
+							background-color: var(--neutral-100, rgba(0, 0, 0, 0.05));
+							padding: 2px 6px;
+							border-radius: 4px;
+						}
+					}
+
+					.no-results {
+						padding: 20px;
+						text-align: center;
+						font-size: 0.85rem;
+						color: var(--font-color-secondary);
+					}
+				}
+
+				.tree-group {
+					padding: 8px 6px;
+					min-height: 38px;
+				}
+
+				.tree-link {
+					padding: 8px 10px 8px 28px;
+					min-height: 38px;
+					font-size: 0.92rem;
+				}
+
+				.tree-root-link {
+					padding-left: 10px;
+				}
 			}
 		}
 
+		.KLayout__main,
 		main {
 			padding: 20px 16px;
 		}
 	}
 }
 
+.fade-enter-active,
+.fade-leave-active {
+	transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+	opacity: 0;
+}
 
 .app-footer {
 	margin-top: auto;

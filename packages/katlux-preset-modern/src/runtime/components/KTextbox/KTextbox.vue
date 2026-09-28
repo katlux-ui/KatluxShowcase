@@ -51,7 +51,7 @@ const inputAttrs = computed(() => {
 	display: flex;
 	flex-direction: column;
 	flex: 1;
-	min-width: 0;
+	min-width: var(--input-min-width, 140px);
 }
 
 .KTextbox.modern-textbox {

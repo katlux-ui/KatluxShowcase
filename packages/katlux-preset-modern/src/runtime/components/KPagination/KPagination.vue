@@ -1,7 +1,7 @@
 <template lang="pug">
 nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 	ul.pagination-list
-		li(v-if="showPrevButton")
+		li.nav-prev(v-if="showPrevButton")
 			KButton.nav-btn(
 				@click="goToPrev"
 				:disabled="!showPrevButton"
@@ -11,7 +11,7 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 				:aria-label="t('Previous Page')"
 			) ‹
 
-		li(v-if="showFirstEllipsis")
+		li.nav-first(v-if="showFirstEllipsis")
 			KButton.page-btn(
 				@click="goToFirst"
 				:href="getPageHref(1)"
@@ -20,10 +20,10 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 				:aria-label="t('Go to Page 1')"
 			) 1
 		
-		li(v-if="showFirstEllipsis")
+		li.nav-ellipsis.first-ellipsis(v-if="showFirstEllipsis")
 			span.ellipsis ...
 
-		li(v-for="item in visiblePages" :key="item")
+		li.nav-page(v-for="item in visiblePages" :key="item" :class="{ 'is-active': item === currentPage }")
 			KButton.page-btn(
 				@click="() => pageClicked(item)"
 				:href="getPageHref(item)"
@@ -33,10 +33,10 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 				:aria-label="t('Page') + ' ' + item"
 			) {{ item }}
 
-		li(v-if="showLastEllipsis")
+		li.nav-ellipsis.last-ellipsis(v-if="showLastEllipsis")
 			span.ellipsis ...
 
-		li(v-if="showLastEllipsis")
+		li.nav-last(v-if="showLastEllipsis")
 			KButton.page-btn(
 				@click="goToLast"
 				:href="getPageHref(totalPages)"
@@ -45,7 +45,7 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 				:aria-label="t('Go to Page') + ' ' + totalPages"
 			) {{ totalPages }}
 
-		li(v-if="showNextButton")
+		li.nav-next(v-if="showNextButton")
 			KButton.nav-btn(
 				@click="goToNext"
 				:disabled="!showNextButton"
@@ -92,6 +92,7 @@ defineProps<{
 		padding: 0;
 		margin: 0;
 		align-items: center;
+		flex-wrap: wrap;
 
 		li {
 			display: flex;
@@ -103,6 +104,24 @@ defineProps<{
 		padding: 0 4px;
 		color: var(--neutral-400);
 		font-size: var(--font-size-sm);
+	}
+
+	@media (max-width: 640px) {
+		justify-content: center;
+
+		.pagination-list {
+			justify-content: center;
+		}
+	}
+
+	@media (max-width: 480px) {
+		.pagination-list {
+			li.nav-first,
+			li.nav-last,
+			li.nav-ellipsis {
+				display: none;
+			}
+		}
 	}
 }
 </style>

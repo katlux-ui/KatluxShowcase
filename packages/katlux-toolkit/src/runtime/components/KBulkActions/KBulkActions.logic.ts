@@ -18,7 +18,7 @@ export function getApplicableRows(
 	if (!action.visible) {
 		return selectedRows || []
 	}
-	if (!selectedRows || selectedRows.length === 0) {
+	if (!selectAll && (!selectedRows || selectedRows.length === 0)) {
 		return []
 	}
 
@@ -26,16 +26,21 @@ export function getApplicableRows(
 	const isBulkAction = (action as any).isBulk || (action as any).bulk || (typeof action.visible === 'function' && action.visible.length >= 2)
 	if (isBulkAction) {
 		try {
-			const isVisible = action.visible(selectedRows, selectAll)
-			return isVisible ? selectedRows : []
+			const isVisible = action.visible(selectedRows || [], selectAll)
+			return isVisible ? (selectedRows || []) : []
 		} catch {
-			return selectedRows
+			return selectedRows || []
 		}
+	}
+
+	// If selectAll is true and no selected rows, action is applicable
+	if (selectAll && (!selectedRows || selectedRows.length === 0)) {
+		return []
 	}
 
 	// 2. Check if visible is a single-parameter bulk predicate (rows) or per-row predicate (row)
 	let isPerRowPredicate = false
-	if (typeof action.visible === 'function') {
+	if (typeof action.visible === 'function' && selectedRows && selectedRows.length > 0) {
 		try {
 			const arrayResult = action.visible(selectedRows)
 			const singleResult = action.visible(selectedRows[0])
@@ -52,7 +57,7 @@ export function getApplicableRows(
 	}
 
 	if (isPerRowPredicate) {
-		return selectedRows.filter(row => {
+		return (selectedRows || []).filter(row => {
 			try {
 				return Boolean(action.visible!(row))
 			} catch {
@@ -63,10 +68,10 @@ export function getApplicableRows(
 
 	// 3. Fallback: treat visible as bulk predicate (rows, selectAll)
 	try {
-		const isVisible = action.visible(selectedRows, selectAll)
-		return isVisible ? selectedRows : []
+		const isVisible = action.visible(selectedRows || [], selectAll)
+		return isVisible ? (selectedRows || []) : []
 	} catch {
-		return selectedRows
+		return selectedRows || []
 	}
 }
 
@@ -77,7 +82,7 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 	const visibleBulkActions = computed(() => {
 		return props.bulkActions.filter(action => {
 			if (!action.visible) return true
-			if (!props.selectedRows || props.selectedRows.length === 0) {
+			if (!props.selectAll && (!props.selectedRows || props.selectedRows.length === 0)) {
 				try {
 					return Boolean(action.visible([], props.selectAll))
 				} catch {
@@ -85,7 +90,7 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 				}
 			}
 			const applicable = getApplicableRows(action, props.selectedRows, props.selectAll)
-			return applicable.length > 0
+			return props.selectAll || applicable.length > 0
 		})
 	})
 
