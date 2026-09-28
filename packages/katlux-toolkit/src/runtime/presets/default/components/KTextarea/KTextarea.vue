@@ -42,6 +42,7 @@ const textareaAttrs = computed(() => {
 	resize: vertical;
 	outline: none;
 	width: 100%;
+	min-width: var(--input-min-width, 140px);
 	box-sizing: border-box;
 
 	&::placeholder {

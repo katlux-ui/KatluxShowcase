@@ -20,9 +20,6 @@ header.app-header
 	Teleport(to="body")
 		Transition(name="fade")
 			.mobile-drawer(v-if="isMobileOpen" @click.self="isMobileOpen = false")
-				.mobile-preset-section
-					span.mobile-preset-label Active Preset:
-					KCombobox.mobile-preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
 				nav.mobile-navigation
 					NuxtLink.mobile-link(to="/" :class="{ active: isCurrentSection('home') }" @click="isMobileOpen = false") Home
 					NuxtLink.mobile-link(to="/components" :class="{ active: isCurrentSection('components') }" @click="isMobileOpen = false") Components
@@ -257,24 +254,6 @@ function isCurrentSection(section: string) {
 		overflow-y: auto;
 		border-top: 1px solid var(--border-color-medium);
 
-		.mobile-preset-section {
-			display: flex;
-			flex-direction: column;
-			gap: 6px;
-			margin-bottom: 16px;
-			padding-bottom: 16px;
-			border-bottom: 1px solid var(--border-color-light);
-
-			.mobile-preset-label {
-				font-size: 0.85rem;
-				font-weight: 600;
-				color: var(--font-color-secondary);
-			}
-
-			.mobile-preset-combobox {
-				width: 100%;
-			}
-		}
 
 		.mobile-navigation {
 			display: flex;

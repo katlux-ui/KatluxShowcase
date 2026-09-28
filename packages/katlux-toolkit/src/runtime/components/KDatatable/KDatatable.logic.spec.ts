@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useKDatatableLogic } from './KDatatable.logic'
 
 describe('useKDatatableLogic Unit Tests', () => {
-	it('syncs selectAll state with selectedRows', async () => {
+	it('manages selectAll as a boolean flag without populating selectedRows array', async () => {
 		const pageData = ref([{ id: 1, name: 'Row 1' }, { id: 2, name: 'Row 2' }])
 		const selectedRows = ref<any[]>([])
 		const selectAll = ref(false)
@@ -17,18 +17,18 @@ describe('useKDatatableLogic Unit Tests', () => {
 		useKDatatableLogic({ dataProvider: mockProvider })
 
 		expect(selectedRows.value.length).toBe(0)
+		expect(selectAll.value).toBe(false)
 
-		// Toggle selectAll
+		// Toggle selectAll to true (fast flag without row duplication)
 		selectAll.value = true
 		await new Promise(r => setTimeout(r, 10))
-		expect(selectedRows.value.length).toBe(2)
+		expect(selectAll.value).toBe(true)
+		expect(selectedRows.value.length).toBe(0)
 
-		// Page change: new page items are not selected, selectAll must update to false
+		// Page change: selectAll flag is preserved across pages for client/server providers
 		pageData.value = [{ id: 3, name: 'Row 3' }, { id: 4, name: 'Row 4' }]
 		await new Promise(r => setTimeout(r, 10))
-		expect(selectAll.value).toBe(false)
-		// Selected rows from previous page are preserved
-		expect(selectedRows.value.map(r => r.id)).toEqual([1, 2])
+		expect(selectAll.value).toBe(true)
 	})
 
 	it('getRowKey extracts id, custom idKey, or fallback index', () => {
@@ -90,7 +90,7 @@ describe('useKDatatableLogic Unit Tests', () => {
 		expect(emitFn).toHaveBeenCalledWith('page-change', 2)
 	})
 
-	it('unchecking a single row when selectAll is true does not wipe out remaining selected rows', async () => {
+	it('maintains explicit selectedRows array when individual rows are selected', async () => {
 		const row1 = { id: 1, name: 'Row 1' }
 		const row2 = { id: 2, name: 'Row 2' }
 		const row3 = { id: 3, name: 'Row 3' }
@@ -106,19 +106,11 @@ describe('useKDatatableLogic Unit Tests', () => {
 
 		useKDatatableLogic({ dataProvider: mockProvider })
 
-		// Step 1: User checks selectAll
-		selectAll.value = true
-		await new Promise(r => setTimeout(r, 20))
-		expect(selectAll.value).toBe(true)
-		expect(selectedRows.value.length).toBe(3)
-
-		// Step 2: User unchecks row 1 (simulating single row toggle)
+		// Step 1: User selects row2 and row3
 		selectedRows.value = [row2, row3]
 		await new Promise(r => setTimeout(r, 20))
 
-		// selectAll should transition to false because not all rows are selected
 		expect(selectAll.value).toBe(false)
-		// Crucial assertion: row2 and row3 MUST remain selected!
 		expect(selectedRows.value).toHaveLength(2)
 		expect(selectedRows.value.map(r => r.id)).toEqual([2, 3])
 	})

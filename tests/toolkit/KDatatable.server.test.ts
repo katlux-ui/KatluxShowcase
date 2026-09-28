@@ -100,7 +100,7 @@ describe('KDatatable Server Provider Integration Tests (DEBT-005)', () => {
 		expect(pageData.value[0].name).toBe('Filtered Alice')
 	})
 
-	it('synchronizes selectAll across server page data', async () => {
+	it('synchronizes selectAll across server page data as a boolean flag', async () => {
 		const dp = new CFlatServerDataProvider()
 		await dp.setPageDataHandler(async () => ({
 			rowCount: 2,
@@ -116,8 +116,8 @@ describe('KDatatable Server Provider Integration Tests (DEBT-005)', () => {
 		selectAll.value = true
 		await new Promise(r => setTimeout(r, 10))
 
-		expect(selectedRows.value.length).toBe(2)
-		expect(selectedRows.value.map((r: any) => r.id)).toEqual([101, 102])
-		expect(dp.selectedRows.length).toBe(2)
+		expect(selectAll.value).toBe(true)
+		expect(dp.selectAll).toBe(true)
+		expect(selectedRows.value.length).toBe(0)
 	})
 })

@@ -1,16 +1,16 @@
 <template lang="pug">
 nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 	ul
-		li(v-if="showPrevButton")
+		li.nav-prev(v-if="showPrevButton")
 			KButton(@click="goToPrev" :href="getPageHref(currentPage - 1)" size="small" variant="outline" :aria-label="t('Previous Page')") ‹
 		
-		li(v-if="showFirstEllipsis")
+		li.nav-first(v-if="showFirstEllipsis")
 			KButton(@click="goToFirst" :href="getPageHref(1)" size="small" variant="outline" :aria-label="t('Go to Page 1')") 1
 		
-		li(v-if="showFirstEllipsis")
+		li.nav-ellipsis.first-ellipsis(v-if="showFirstEllipsis")
 			span.ellipsis ...
 		
-		li(v-for="item in visiblePages" :key="item")
+		li.nav-page(v-for="item in visiblePages" :key="item" :class="{ 'is-active': item === currentPage }")
 			KButton(
 				@click="pageClicked(item)"
 				:href="getPageHref(item)"
@@ -20,13 +20,13 @@ nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 				:aria-label="t('Page') + ' ' + item"
 			) {{item}}
 		
-		li(v-if="showLastEllipsis")
+		li.nav-ellipsis.last-ellipsis(v-if="showLastEllipsis")
 			span.ellipsis ...
 		
-		li(v-if="showLastEllipsis")
+		li.nav-last(v-if="showLastEllipsis")
 			KButton(@click="goToLast" :href="getPageHref(totalPages)" size="small" variant="outline" :aria-label="t('Go to Page') + ' ' + totalPages") {{totalPages}}
 		
-		li(v-if="showNextButton")
+		li.nav-next(v-if="showNextButton")
 			KButton(@click="goToNext" :href="getPageHref(currentPage + 1)" size="small" variant="outline" :aria-label="t('Next Page')") ›
 </template>
 
@@ -76,6 +76,28 @@ const props = defineProps<{
 				color: #666;
 				font-weight: bold;
 				user-select: none;
+			}
+		}
+	}
+
+	@media (max-width: 640px) {
+		text-align: center;
+		ul {
+			justify-content: center;
+			gap: 4px;
+
+			li .ellipsis {
+				padding: 4px 6px;
+			}
+		}
+	}
+
+	@media (max-width: 480px) {
+		ul {
+			li.nav-first,
+			li.nav-last,
+			li.nav-ellipsis {
+				display: none;
 			}
 		}
 	}
