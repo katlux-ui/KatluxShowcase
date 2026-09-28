@@ -45,7 +45,7 @@
 						:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index), 'alt-row': (props.virtualScroll ? (startIndex + index) % 2 === 1 : index % 2 === 1) }"
 					)
 						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
-							KCheckbox(:value="row" v-model="selectedRows" :idKey="rowIdKey")
+							KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 						td(
 							v-for="visibleField in visibleFields || props.dataProvider.fields"
 							:key="visibleField"
@@ -168,9 +168,33 @@ const selectedRowIds = computed(() => {
 })
 
 const isRowSelected = (row: any) => {
+	if (selectAll.value) return true
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
 	return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
+}
+
+const toggleRow = (row: any) => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
+	if (selectAll.value) {
+		selectAll.value = false
+		const activeRows = displayRows.value || pageRows.value
+		selectedRows.value = activeRows.filter((r: any) => {
+			const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
+			return rId !== rowId && r !== row
+		})
+	} else {
+		const isSelected = isRowSelected(row)
+		if (isSelected) {
+			selectedRows.value = (selectedRows.value || []).filter((r: any) => {
+				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
+				return rId !== rowId && r !== row
+			})
+		} else {
+			selectedRows.value = [...(selectedRows.value || []), row]
+		}
+	}
 }
 
 const getCellSlot = (fieldName: string) => {
@@ -304,9 +328,13 @@ const handleKeyDown = (e: KeyboardEvent) => {
 	.datatable-container {
 		min-height: calc(var(--page-height) * (var(--page-size) + 1));
 		position: relative; // Ensure loader overlay is contained
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		width: 100%;
 	}
 	table {
 		width: 100%;
+		min-width: 100%;
 		border-collapse: collapse;
 		border: 1px solid var(--table-border-color, #e2e8f0);
 		thead {
@@ -317,7 +345,8 @@ const handleKeyDown = (e: KeyboardEvent) => {
 					color: var(--table-header-color, #334155);
 					border-bottom: 1px solid var(--table-border-color, #e2e8f0);
 					border-left: 1px solid var(--table-border-color, #e2e8f0);
-					padding: 5px;
+					padding: 6px 8px;
+					white-space: nowrap;
 					&:first-child {
 						border-left: none;
 					}
@@ -340,9 +369,10 @@ const handleKeyDown = (e: KeyboardEvent) => {
 					outline-offset: -2px;
 				}
 				td {
-					padding: 5px;
+					padding: 6px 8px;
 					border-bottom: 1px solid var(--table-border-color, #e2e8f0);
 					border-left: 1px solid var(--table-border-color, #e2e8f0);
+					white-space: nowrap;
 					&:first-child {
 						border-left: none;
 					}
@@ -351,6 +381,7 @@ const handleKeyDown = (e: KeyboardEvent) => {
 					text-align: center;
 					padding: 20px;
 					color: var(--font-color-secondary, #64748b);
+					white-space: normal;
 				}
 			}
 		}
@@ -376,13 +407,31 @@ const handleKeyDown = (e: KeyboardEvent) => {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+		gap: var(--spacing-md, 1rem);
+		margin-top: var(--spacing-sm, 0.5rem);
+
 		.pagination {
 			flex: 1;
+		}
+
+		@media (max-width: 768px) {
+			flex-direction: column;
+			align-items: stretch;
+			gap: var(--spacing-sm, 0.75rem);
+
+			.bulk-actions {
+				width: 100%;
+			}
+
+			.pagination {
+				width: 100%;
+			}
 		}
 	}
 
 	&.is-virtual-scroll {
 		.datatable-container {
+			overflow-x: auto;
 			overflow-y: auto;
 			max-height: var(--k-datatable-viewport-height, 500px);
 			min-height: 0;

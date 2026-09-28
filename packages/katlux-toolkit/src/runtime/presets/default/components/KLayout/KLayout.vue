@@ -96,5 +96,21 @@ const layoutClasses = computed(() => [
 	&__footer {
 		grid-area: footer;
 	}
+
+	@media (max-width: 900px) {
+		&.has-aside {
+			grid-template-columns: 100%;
+			grid-template-rows: auto auto minmax(0, 1fr) auto;
+			grid-template-areas:
+				"header"
+				"aside"
+				"main"
+				"footer";
+		}
+
+		&__aside {
+			overflow-y: visible;
+		}
+	}
 }
 </style>

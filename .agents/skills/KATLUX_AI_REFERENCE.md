@@ -685,11 +685,12 @@ KButton(type="primary" @click="submitForm") Submit
 | `@update:pageSize` | `(size: number)` | Emitted when page size changes |
 | `@update:filter` | `(filter: IDataFilter \| null)` | Emitted when filter changes |
 | `@update:sortList` | `(sortList: IDataSort[])` | Emitted when sorting changes |
-| `@update:selectedRows` | `(rows: any[])` | Emitted when selected rows array changes |
 | `@update:selectAll` | `(all: boolean)` | Emitted when selectAll state changes |
 
 > [!NOTE]
 > **Row Selection & Checkboxes**: Multi-selection checkboxes on rows and the header select-all toggle are automatically activated whenever `:bulkActions` is passed with one or more action items. Selection state is automatically bound and synced to `dataProvider.selectedRows` and `dataProvider.selectAll`.
+>
+> **Mobile Responsiveness**: The datatable container provides native horizontal scrolling with touch scrolling support (`-webkit-overflow-scrolling: touch`) and `white-space: nowrap` on cells to prevent columns from collapsing awkwardly on small screens. Below `768px`, the table footer automatically stacks vertically to keep bulk actions and pagination cleanly separated.
 
 - **Slots**:
 | Slot | Scope | Description |
@@ -751,6 +752,9 @@ KButton(type="primary" @click="submitForm") Submit
 | `v-model:pageSize` / `pageSize` | `number` | `10` | Items per page (standalone or override) |
 | `totalItems` | `number` | `undefined` | Total record count (required for standalone mode without `dataProvider`) |
 | `maxVisiblePages` | `number` | `10` | Maximum numeric page buttons shown |
+
+> [!NOTE]
+> **Mobile Pagination**: On viewports `<= 640px`, pagination controls automatically center. On viewports `<= 480px`, distant page numbers and ellipses are hidden, keeping only the active window and navigation arrows to avoid multi-line button wrapping.
 
 - **Events / Emits**:
 | Event | Payload | Description |
@@ -2471,6 +2475,7 @@ Katlux Toolkit uses CSS Custom Properties (`var(--variable-name)`) scoped to `[d
 | **Font Sizes** | `--font-size-xs`, `--font-size-sm`, `--font-size-md`, `--font-size-lg`, `--font-size-xl` | Text sizes (`10px` / `12px` / `14px` / `16px` / `18px` default) |
 | **Font Weights** | `--font-weight-normal`, `--font-weight-medium`, `--font-weight-semibold`, `--font-weight-bold` | Font weights (`400` / `500` / `600` / `700`) |
 | **Gaps & Spacing** | `--gap-sm`, `--gap-md`, `--gap-lg`, `--gap-xl`, `--grid-gap`, `--component-gap` | Uniform layout and component spacing |
+| **Transitions** | `--transition-fast`, `--transition-normal`, `--transition-slow`, `--transition-bounce` | Standard micro-animation transition curves |
 | **Layout** | `--layout-header-height`, `--layout-header-bg`, `--layout-sidebar-width`, `--layout-sidebar-bg`, `--layout-content-bg` | Core layout container geometry and backgrounds |
 
 ### 5.3. Component-Specific Tokens
@@ -2478,9 +2483,9 @@ Katlux Toolkit uses CSS Custom Properties (`var(--variable-name)`) scoped to `[d
 | Category | Variable Name | Description |
 | --- | --- | --- |
 | **Radii & Shadows** | `--border-radius-sm`, `--border-radius-md`, `--border-radius-lg`, `--border-radius-xl`, `--border-radius-full`, `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--shadow-xl` | Border rounding and depth elevation shadows |
-| **Buttons** | `--button-bg-default`, `--button-text-default`, `--button-hover-bg-default`, `--button-bg-primary`, `--button-text-primary`, `--button-hover-bg-primary`, `--button-bg-success`, `--button-bg-warning`, `--button-bg-danger`, `--button-bg-info`, `--button-bg-light`, `--button-bg-dark` (and corresponding `--button-text-*`, `--button-hover-bg-*`) | Button variants and states |
-| **Panels & Modals** | `--panel-bg-default`, `--panel-header-bg-default`, `--panel-footer-bg-default`, `--panel-bg-primary`, `--panel-bg-success`, `--panel-bg-warning`, `--panel-bg-danger`, `--panel-bg-info`, `--component-overlay-bg`, `--table-overlay-bg`, `--modal-overlay-bg` | Panel headers/footers, component/datatable overlays, and modal backdrops |
-| **Form Inputs** | `--input-bg`, `--input-border-color`, `--input-hover-border-color`, `--input-focus-border-color`, `--input-height`, `--input-button-bg`, `--checkbox-bg`, `--checkbox-checked-bg`, `--checkbox-border-color` | Textboxes, textareas, comboboxes, and checkboxes |
+| **Buttons** | `--button-border-radius`, `--button-font-size-sm`, `--button-font-size-md`, `--button-font-size-lg`, `--button-bg-default`, `--button-text-default`, `--button-hover-bg-default`, `--button-bg-primary`, `--button-text-primary`, `--button-hover-bg-primary`, `--button-bg-success`, `--button-bg-warning`, `--button-bg-danger`, `--button-bg-info`, `--button-bg-light`, `--button-bg-dark` (and corresponding `--button-text-*`, `--button-hover-bg-*`) | Button dimensions, typography, variants, and interactive states |
+| **Panels & Modals** | `--panel-bg-default`, `--panel-header-bg-default`, `--panel-footer-bg-default`, `--panel-bg-primary`, `--panel-bg-success`, `--panel-bg-warning`, `--panel-bg-danger`, `--panel-bg-info`, `--panel-bg-opacity`, `--panel-blur`, `--component-overlay-bg`, `--table-overlay-bg`, `--modal-overlay-bg`, `--modal-backdrop-blur` | Panel headers/footers, component/datatable overlays, and modal backdrops |
+| **Form Inputs** | `--input-bg`, `--input-border-radius`, `--input-border-color`, `--input-border`, `--input-hover-border-color`, `--input-focus-border-color`, `--input-focus-shadow`, `--input-height`, `--input-min-width`, `--input-label-color`, `--input-button-bg`, `--checkbox-bg`, `--checkbox-checked-bg`, `--checkbox-border-color`, `--checkbox-border-radius` | Textboxes, textareas, comboboxes, pickers, and checkboxes (including `--input-min-width` to prevent mobile squishing) |
 | **Datatables** | `--table-border-color`, `--table-header-bg`, `--table-header-color`, `--table-row-bg`, `--table-row-alt-bg`, `--table-row-hover-bg`, `--table-row-selected-bg`, `--table-row-text-color` | Datatable headers, rows, alternating row colors, and selections |
 
 ### 5.4. Overriding Design Tokens

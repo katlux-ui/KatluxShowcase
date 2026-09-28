@@ -1,8 +1,8 @@
 <template lang="pug">
 .k-bulk-actions
 	template(v-if="props.bulkActions.length>3")
-		KCombobox(:dataProvider="dp" v-model="internalSelected" labelField="label" closeOnSelect :disabled="props.selectedRows.length === 0" :placeholder="t('Select an action')")
-		KButton(@click="doAction(internalSelected)" size="small" :disabled="props.selectedRows.length === 0 || internalSelected == undefined") {{ t('Apply') }}
+		KCombobox(:dataProvider="dp" v-model="internalSelected" labelField="label" closeOnSelect :disabled="!props.selectAll && props.selectedRows.length === 0" :placeholder="t('Select an action')")
+		KButton(@click="doAction(internalSelected)" size="small" :disabled="(!props.selectAll && props.selectedRows.length === 0) || internalSelected == undefined") {{ t('Apply') }}
 	template(v-else-if="props.bulkActions.length<=3" v-for="(action, index) in props.bulkActions")
 		KTooltip(
 			:text="action.label"
@@ -14,12 +14,12 @@
 				:type="action.type || 'default'" 
 				:iconOnly="action.iconOnly || !!action.icon"
 				:aria-label="action.label"
-				:disabled="props.selectedRows.length === 0"
+				:disabled="!props.selectAll && props.selectedRows.length === 0"
 			)
 				template(#icon v-if="action.icon")
 					KIcon(:iconname="action.icon" :width="16" :height="16")
 				template(#default v-if="!action.iconOnly && !action.icon") {{action.label}}
-	.info {{ t('Selected {count} items').replace('{count}', props.selectedRows.length.toString()) }}
+	.info {{ props.selectAll ? t('All items selected') : t('Selected {count} items').replace('{count}', props.selectedRows.length.toString()) }}
 </template>
 
 <script setup lang="ts">

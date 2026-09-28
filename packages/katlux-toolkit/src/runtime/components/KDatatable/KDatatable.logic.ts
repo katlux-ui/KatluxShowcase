@@ -182,69 +182,22 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 
 	let lastSyncedSelectAll: boolean = Boolean(selectAll.value)
 
-	const getTargetRows = (): any[] => {
-		if (props.virtualScroll) {
-			const dp = props.dataProvider as any
-			if (Array.isArray(dp?.rowMap)) return dp.rowMap
-			if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-			if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
-			if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
-			if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
-			if (Array.isArray(dp?.allData?.value)) return dp.allData.value
-			if (Array.isArray(dp?.allData)) return dp.allData
-			if (Array.isArray(dp?.data)) return dp.data
-		}
-		return pageRows.value
-	}
-
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
 		if (isInternalUpdating || newVal === lastSyncedSelectAll) return
 		lastSyncedSelectAll = newVal
-		const currentRows = getTargetRows()
-		if (newVal === false) {
-			// Deselect all items in active scope (page or virtual set)
-			const pageIds = new Set(currentRows.map(getRowId))
-			selectedRows.value = selectedRows.value.filter((r: any) => !pageIds.has(getRowId(r)))
-		} else {
-			// Select all items in active scope (page or virtual set) without duplicating
-			const currentSelectedIds = new Set(selectedRows.value.map(getRowId))
-			const newSelections = currentRows.filter((r: any) => !currentSelectedIds.has(getRowId(r)))
-			selectedRows.value = [...selectedRows.value, ...newSelections]
-		}
+		selectedRows.value = []
 		emit?.('update:selectedRows', selectedRows.value)
 		emit?.('update:selectAll', newVal)
 		syncToProvider()
 	})
 
-	// When pageData or selectedRows change, update selectAll to match current page selection state
-	watch([pageRows, () => selectedRows.value], () => {
-		const currentRows = getTargetRows()
-		if (currentRows.length === 0) {
-			if (selectAll.value) {
-				lastSyncedSelectAll = false
-				isInternalUpdating = true
-				selectAll.value = false
-				isInternalUpdating = false
-				emit?.('update:selectAll', false)
-				syncToProvider()
-			}
-			return
-		}
-
-		const selectedIds = new Set(selectedRows.value.map(getRowId))
-		const allCurrentSelected = currentRows.every((r: any) => selectedIds.has(getRowId(r)))
-
-		if (selectAll.value !== allCurrentSelected) {
-			lastSyncedSelectAll = allCurrentSelected
-			isInternalUpdating = true
-			selectAll.value = allCurrentSelected
-			isInternalUpdating = false
-			emit?.('update:selectAll', allCurrentSelected)
-		}
-		emit?.('update:selectedRows', selectedRows.value)
+	// When selectedRows change, emit and sync to provider
+	watch(() => selectedRows.value, (newVal) => {
+		if (isInternalUpdating) return
+		emit?.('update:selectedRows', newVal || [])
 		syncToProvider()
-	}, { immediate: true })
+	}, { deep: true })
 
 	return {
 		selectedRows,
