@@ -43,6 +43,7 @@
 						v-for="(row, index) in displayRows"
 						:key="getRowKey(row, index)"
 						:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index), 'alt-row': (props.virtualScroll ? (startIndex + index) % 2 === 1 : index % 2 === 1) }"
+					)
 						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
 							KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 						td(
