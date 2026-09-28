@@ -296,6 +296,33 @@ describe('KPagination currentPage highlight regression', () => {
     expect(pageButtons.length).toBe(1)
     expect(pageButtons[0].text().trim()).toBe('3')
   })
+
+  it('should render mobile-ready navigation elements and datatable container', async () => {
+    const dataProvider = new CFlatClientDataProvider({ pageSize: 5 })
+    dataProvider.setData(Array.from({ length: 50 }, (_, i) => ({ id: i + 1, name: `User ${i + 1}` })))
+
+    const tableWrapper = mount(KDatatable, {
+      props: {
+        dataProvider,
+        visibleFields: ['id', 'name']
+      },
+      global: {
+        components: { KPagination, KButton },
+        stubs: {
+          KCheckbox: true,
+          KIcon: true
+        }
+      }
+    })
+
+    const container = tableWrapper.find('.datatable-container')
+    expect(container.exists()).toBe(true)
+
+    const pagination = tableWrapper.find('.k-pagination')
+    expect(pagination.exists()).toBe(true)
+    expect(pagination.findAll('li.nav-page').length).toBeGreaterThan(0)
+    expect(pagination.find('li.nav-page.is-active').exists()).toBe(true)
+  })
 })
 
 describe('useChartHitTest findNearestX argument order regression', () => {

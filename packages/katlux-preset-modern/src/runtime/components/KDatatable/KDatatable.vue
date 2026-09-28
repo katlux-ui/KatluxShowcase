@@ -349,7 +349,8 @@ const handleKeyDown = (e: KeyboardEvent) => {
 		border-radius: var(--border-radius-lg);
 		box-shadow: var(--shadow-md);
 		background: var(--background-color);
-		overflow: hidden;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
 		border: 1px solid var(--table-border-color);
 
 		.loading-overlay {
@@ -421,6 +422,7 @@ const handleKeyDown = (e: KeyboardEvent) => {
 					border-bottom: 1px solid var(--table-border-color);
 					color: var(--table-row-text-color);
 					font-size: var(--font-size-md);
+					white-space: nowrap;
 
 					&.check-cell {
 						text-align: center;
@@ -440,6 +442,7 @@ const handleKeyDown = (e: KeyboardEvent) => {
 						text-align: center;
 						padding: var(--gap-xl);
 						color: var(--font-color-secondary);
+						white-space: normal;
 					}
 				}
 
@@ -454,10 +457,23 @@ const handleKeyDown = (e: KeyboardEvent) => {
 		display: flex;
 		justify-content: flex-end;
 		align-items: center;
+		gap: var(--gap-md);
+		margin-top: var(--gap-sm);
+
+		@media (max-width: 768px) {
+			flex-direction: column;
+			align-items: stretch;
+			gap: var(--gap-sm);
+
+			.pagination {
+				width: 100%;
+			}
+		}
 	}
 
 	&.is-virtual-scroll {
 		.k-datatable-wrapper {
+			overflow-x: auto;
 			overflow-y: auto;
 			max-height: var(--k-datatable-viewport-height, 500px);
 			outline: none;

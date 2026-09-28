@@ -86,6 +86,67 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
+### [TASK-021] KDatatable Mobile Responsive Card / Stacked Layout Mode
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern` / `KDatatable`
+- **Assignee**: Unassigned
+- **Description**:
+  Provide an opt-in or breakpoint-driven mobile card layout mode for `KDatatable` across all presets. On narrow mobile viewports (`<= 640px` or `<= 768px`), dense multi-column tabular grids can be difficult to read when requiring extensive horizontal scrolling. Card mode transforms each row into an independent, elevated vertical card with key-value pairs for visible fields, clear row selection affordances, and a dedicated action button bar at the bottom.
+- **Acceptance Criteria**:
+  - [ ] Implement across all presets featuring `KDatatable` (`@katlux/toolkit` default preset and `@katlux/preset-modern`).
+  - [ ] Add `mobileLayout?: 'scroll' | 'card' | 'auto'` prop to `KDatatable` (default: `'scroll'` for backwards compatibility):
+    - `'scroll'`: Preserves standard horizontal table scrolling with responsive container and stacked footer.
+    - `'card'`: Always renders rows as individual stacked cards.
+    - `'auto'`: Automatically switches to card layout on viewports below `--breakpoint-md` (768px) or customizable `cardBreakpoint`.
+  - [ ] Card Layout Structure & Semantics:
+    - Retains accessible table roles (`role="table"`, `role="row"`, `role="cell"`) or provides appropriate accessible list markup with `aria-label`.
+    - Card Header: Displays primary identifier / title column and row selection checkbox (when `bulkActions` are enabled).
+    - Card Body: Formats each column as a clean label-value pair (`<dt>` / `<dd>` or CSS grid key-value display) utilizing `columnHeaders` for labels.
+    - Card Footer: Renders `rowActions` aligned neatly across the bottom of the card with touch-friendly tap targets (`min-height: 36px`).
+  - [ ] Full slot compatibility: Named cell slots (`#cell-[fieldName]`) render transparently inside card value regions.
+  - [ ] State synchronization: Full bi-directional binding with `dataProvider`, pagination, selection (`selectedRows`, `selectAll`), and sorting.
+  - [ ] Showcase documentation: Add interactive mobile layout toggle in `/components/datatable` with live viewport simulation.
+  - [ ] Comprehensive unit tests verifying prop switching, slot rendering, and selection inside card mode.
+- **Technical Notes**:
+  - Maintain zero layout shift during pagination transitions.
+  - Rely on CSS custom properties for styling: `--table-card-bg`, `--table-card-border`, `--table-card-radius`, `--table-card-shadow`.
+- **Verification**:
+  - Command: `npx vitest run tests/pages/components/datatable.test.ts`
+  - Showcase page: `/components/datatable`
+
+---
+
+### [TASK-022] KDatatable Mobile Master-Detail & Expandable Row Details Mode
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.2.0-beta`
+- **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern` / `KDatatable`
+- **Assignee**: Unassigned
+- **Description**:
+  Implement master-detail and expandable row capabilities for `KDatatable`. On space-constrained screens or mobile viewports, displaying every column simultaneously creates information overload. Master-Detail mode allows displaying only primary columns (e.g. ID, Title, Status) in the compact master row, while non-primary or secondary fields collapse into an expandable accordion panel beneath each row, or open into a slide-over / bottom sheet upon tapping a row.
+- **Acceptance Criteria**:
+  - [ ] Add `expandable?: boolean` and `mobileDetailMode?: 'accordion' | 'sheet' | 'none'` props to `KDatatable`.
+  - [ ] Add `#row-details="{ row, index, close }"` template slot for custom rich detail views (e.g. embedded sub-tables, detailed metadata forms, activity histories).
+  - [ ] Automatic fallback accordion: If `#row-details` is not provided, automatically renders non-primary columns (or fields flagged as secondary via `secondaryFields?: string[]`) inside an animated expansion drawer.
+  - [ ] Interactive expand/collapse controls:
+    - Accessible chevron toggle button on each row with `aria-expanded="true|false"` and `aria-controls`.
+    - Opt-in `expandOnRowClick?: boolean` enabling entire row clicks to toggle expansion.
+  - [ ] Smooth expand/collapse transition animations adhering to `--transition-normal`.
+  - [ ] Keyboard accessibility: `Enter` / `Space` on row or toggle button toggles expansion; `Escape` collapses expanded row.
+  - [ ] Works across both default preset and `preset-modern`.
+  - [ ] Documentation and interactive showcase example in `/components/datatable`.
+  - [ ] Unit tests for expansion state tracking, slot binding, keyboard triggers, and event emissions (`@row-expand`, `@row-collapse`).
+- **Technical Notes**:
+  - Maintain independent expansion state (`expandedRowIds: Set<any>`) or single-expansion accordion mode (`accordionSingle?: boolean`).
+  - Seamless integration with virtual scrolling (`itemHeight` recalculation or fixed expansion heights).
+- **Verification**:
+  - Command: `npx vitest run tests/pages/components/datatable.test.ts`
+  - Showcase page: `/components/datatable`
+
+---
+
 ## 2. Providers & Caching (`@katlux/providers`)
 
 ### [TASK-006] WebSocket / SSE Real-time Reactive Provider

@@ -293,6 +293,7 @@ const tokenSections = [
 			{ name: '--input-hover-border-color', type: 'color', description: 'Input hover border color' },
 			{ name: '--input-focus-border-color', type: 'color', description: 'Input focus border color' },
 			{ name: '--input-height', type: 'spacing', description: 'Standard input height' },
+			{ name: '--input-min-width', type: 'spacing', description: 'Minimum responsive width for inputs' },
 			{ name: '--input-button-bg', type: 'color', description: 'Input action button bg' },
 			{ name: '--checkbox-bg', type: 'color', description: 'Unchecked checkbox bg' },
 			{ name: '--checkbox-checked-bg', type: 'color', description: 'Checked checkbox bg' },

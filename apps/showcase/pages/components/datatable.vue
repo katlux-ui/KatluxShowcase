@@ -515,6 +515,7 @@ KTabs
 <style lang="scss" scoped>
 	.combobox-filter {
 		width: 500px;
+		max-width: 100%;
 	}
 	.description {
 		margin-bottom: 12px;
