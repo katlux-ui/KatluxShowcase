@@ -16,7 +16,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 - [Component Enhancements (@katlux/toolkit)](#1-component-enhancements-katluxtoolkit)
 - [Providers & Caching (@katlux/providers)](#2-providers--caching-katluxproviders)
 - [Presets & Styling (@katlux/presets, @katlux/toolkit)](#3-presets--styling-katluxpresets-katluxtoolkit)
-- [Developer Experience & Showcase (@katlux/showcase)](#4-developer-experience--showcase)
+- [Developer Experience & AI Tooling](#4-developer-experience--ai-tooling)
 - [Architecture & Framework Independence](#5-architecture--framework-independence)
 
 ---
@@ -210,9 +210,39 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 
 ---
 
-## 4. Developer Experience & Showcase
+## 4. Developer Experience & AI Tooling
 
-*(All currently scheduled tasks completed. See `todo/completed/milestone-v0.2.0-alpha.md`)*
+### [TASK-023] Katlux MCP Server for AI-Assisted Development
+- **Status**: `[ ] TODO`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.3.0`
+- **Component / Package**: `@katlux/toolkit` / new `@katlux/mcp` package
+- **Assignee**: Unassigned
+- **Description**:
+  Build an MCP (Model Context Protocol) server that gives AI coding assistants surgical, on-demand access to Katlux APIs — replacing bulk skill file loading with targeted tool calls. Instead of an agent loading a 42KB component reference to find one prop table, it calls `get_component_api("KDatatable")` and gets ~800 tokens of exactly what it needs.
+
+  This is the highest-leverage AI optimization available after the skill file split, and the foundation for a future Katlux-trained model (the tool outputs become training data).
+
+- **Acceptance Criteria**:
+  - [ ] Implement MCP server as `@katlux/mcp` (standalone package, zero Nuxt dependency).
+  - [ ] **`get_component_api(componentName)`**: Returns props, slots, events, and a usage example for a single component. Sourced from the skill files / a structured component manifest.
+  - [ ] **`get_provider_examples(providerType)`**: Returns targeted usage examples for a specific `ADataProvider` subclass (e.g. `CAPIFlatServerDataProvider`, `CFlatClientDataProvider`).
+  - [ ] **`list_icons()`**: Returns the full list of available `KIcon` icon names. Eliminates AI guessing icon names.
+  - [ ] **`get_design_tokens(category?)`**: Returns CSS custom properties for a given token category (color, spacing, buttons, inputs, etc.) or all tokens if no category given.
+  - [ ] **`scaffold_page(type, options)`**: Generates a boilerplate Nuxt page with the correct Katlux structure for common patterns (`datatable`, `form`, `dashboard`, `tree`). Reduces AI generation to business-logic customization only.
+  - [ ] **`validate_katlux_code(code)`**: Validates a Pug/Vue snippet against known Katlux component APIs — catches wrong prop names, missing required props, hardcoded values that should be CSS vars. Returns structured errors with fix suggestions.
+  - [ ] **`search_showcase(query)`**: Semantic search over KatluxShowcase source pages — returns real code patterns from real implementations rather than documentation abstractions.
+  - [ ] Expose the MCP server via `npx @katlux/toolkit mcp` CLI command and document setup for Cursor, Claude Desktop, Antigravity IDE, and VS Code agent mode.
+  - [ ] MCP server tool outputs are structured for dual use: immediate agent consumption + future fine-tuning dataset generation.
+- **Notes**:
+  - The existing skill files (`.agents/skills/katlux-*/SKILL.md`) serve as the data source for tools like `get_component_api`. The MCP server is the runtime layer on top of them.
+  - Expected token reduction per task: ~85–95% vs. skill file loading; ~60–80% vs. NuxtUI/PrimeVue alternatives that rely on training data alone.
+  - The `validate_katlux_code` tool closes the debug loop — agents self-correct before hitting the filesystem, eliminating a full write→error→fix round trip.
+  - Tool outputs from `scaffold_page` and `get_component_api` form a natural Q→A training corpus for a future Katlux fine-tuned model.
+- **Verification**:
+  - MCP server connects successfully in Cursor, Claude Desktop, and Antigravity IDE.
+  - Agent can build a full datatable + server-side provider page using only MCP tool calls, without loading any skill files.
+  - `validate_katlux_code` catches at least: wrong prop names, missing `dataProvider`, hardcoded hex colors.
 
 ---
 

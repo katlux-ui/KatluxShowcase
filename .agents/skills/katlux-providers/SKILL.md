@@ -153,15 +153,20 @@ export function useDataProvider(provider) {
 ## 3.3. Client-Side Data Providers
 
 ### `CFlatClientDataProvider`
-Manages local arrays with client-side logic.
-- **`setData(data: any[])`**: Loads the raw dataset into the provider.
-- **`allData`**: `Ref<any[]>` - The complete, unfiltered source dataset.
+Manages local arrays with client-side logic, extending `AEncryptedClientProvider`.
+- **`setData(data: any[]): Promise<void> | void`**: Ingests dataset into provider. When encryption is enabled, eagerly encrypts designated `fields` before storing in `allData`. Plaintext never persists in `allData`. Pre-encrypted envelopes (`__encrypted: true`) pass through unchanged (idempotent).
+- **`setDataChunked(data: any[], options?: ISetDataChunkedOptions): Promise<void>`**: Ingests massive datasets in batches, yielding between chunks to keep the browser UI responsive (`chunkSize`, `onProgress`, `yieldStrategy`).
+- **`setEncryption(options)` / `clearEncryption()`**: Dynamically updates, rotates, or wipes cryptographic keys and cached ciphers at runtime.
+- **`allData`**: `Ref<any[]>` - Complete source dataset (retains ciphertext for encrypted fields in JS memory).
+- **`pageData`**: `Ref<any[]>` - Active visible page slice (lazily decrypted into plaintext on active page render).
 - **`rowMap`**: `readonly TRow[]` - Reference map array maintaining the active filtered & sorted row references.
 - **`updateMap()`**: Explicitly forces recalculation of the `rowMap` if items inside `allData` were modified in-place.
-- **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Applies a structured filter to the local dataset. Resets to page 1.
+- **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Applies structured filter. With `encryption.searchIndex: true`, performs exact match (`==`, `!=`) and substring search (`in`) on encrypted fields using HMAC-SHA256 blind index tokens and trigram sets via `CSearchIndex`.
 
 ### `CTreeClientDataProvider`
-Builds and manages reactive trees from flat arrays.
+Builds and manages reactive trees from flat arrays, extending `CFlatClientDataProvider`.
+- **`setData(data: any[]): Promise<void> | void`**: Ingests hierarchical items. Encrypts sensitive fields eagerly while preserving structural keys (`idKey`, `parentKey`) in plaintext.
+- **`setDataChunked(data: any[], options?)`**: Chunked ingestion for large trees.
 - **Constructor Options (`ITreeDataProviderOptions`)**:
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -169,7 +174,8 @@ Builds and manages reactive trees from flat arrays.
 | `parentKey` | `string` | `'parentId'`| Parent reference field |
 | `expandedByDefault`| `boolean` | `false` | Initial node state |
 | `paginateBy` | `string` | `'all'` | `'all'` (flat) or `'root'` (hierarchical) |
-- **`setFilter(filter: IDataFilter | null)`**: Filters tree nodes client-side. Matching child nodes automatically expand their parent ancestors.
+| `encryption` | `IProviderEncryptionOptions` | `undefined` | AES-GCM encryption configuration |
+- **`setFilter(filter: IDataFilter | null)`**: Filters tree nodes client-side. When `searchIndex: true`, matches on encrypted fields and expands parent ancestors.
 
 ### `CAPIFlatClientDataProvider` / `CAPITreeClientDataProvider`
 Fetch a dataset **once** from an API and manage it locally.

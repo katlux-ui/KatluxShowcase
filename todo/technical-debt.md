@@ -21,7 +21,7 @@ This document tracks architectural technical debt, code health targets, performa
 
 
 ### [DEBT-005] Encryption Support for Non-API (Local) DataProviders
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P0 (Blocker)`
 - **Target Milestone**: `v1.0.0-GA`
 - **Area**: `@katlux/providers` — `CFlatClientDataProvider`, `CTreeClientDataProvider`
@@ -87,19 +87,19 @@ This document tracks architectural technical debt, code health targets, performa
   > **Do not filter on encrypted fields until an explicit filtering solution is implemented and documented.** Keep filterable metadata as plaintext fields. For text/PII search on encrypted fields, use the server-side HMAC blind index + trigram Bloom filter pattern. Do not attempt client-side workarounds.
 
 - **Tasks**:
-  - [ ] Evaluate and decide on the shared base class / mixin pattern (`AEncryptedClientProvider<TRow>` or equivalent) before touching `CFlatClientDataProvider` or `CTreeClientDataProvider` — the pattern must be agreed before implementation begins.
-  - [ ] Extract shared encryption helpers (`getCipherProvider`, `clearCachedCipherProvider`, `decryptPageRows`, `buildEncryptionContext`) from `AAPIDataProvider.ts` into a standalone `encryptionHelpers.ts` module. Update existing API providers to import from there.
-  - [ ] Wire `encryption?: IProviderEncryptionOptions` into `CFlatClientDataProvider` via the agreed pattern.
-  - [ ] Override `setData()` in `CFlatClientDataProvider`: detect plaintext fields → encrypt with `fields` filter → store ciphertext in `allData`; detect already-encrypted envelopes → pass through unchanged (idempotent).
-  - [ ] Override `loadPageData()` in `CFlatClientDataProvider`: call `decryptPageRows(this.pageData, this.encryption, ...)` on the current page slice after the base implementation.
-  - [ ] Expose `setEncryption(options)` and `clearEncryption()` on `CFlatClientDataProvider`.
-  - [ ] Apply all changes to `CTreeClientDataProvider`.
-  - [ ] Design and implement `setDataChunked(rows, options?)` on both providers — evaluate yielding chunk processor vs. Web Worker pre-encryption path.
-  - [ ] Research and prototype the blind index + Bloom filter approach for encrypted-field filtering on client-side providers. Document findings and implement if feasible.
-  - [ ] Add unit tests for `CFlatClientDataProvider` + encryption: plaintext ingest (encrypts), pre-encrypted ingest (no double-encrypt), field-level encryption (only `fields` encrypted), page-level decryption, key rotation via `setEncryption()`, `clearEncryption()` zeroes cached keys.
-  - [ ] Add equivalent unit tests for `CTreeClientDataProvider`.
-  - [ ] Update Katlux Showcase documentation pages: encryption section covering local provider usage, `setData()` encrypt-on-ingest model, chunked API, filtering trade-offs.
-  - [ ] Update `KATLUX_AI_REFERENCE.md` with all of the above.
+  - [x] Evaluate and decide on the shared base class / mixin pattern (`AEncryptedClientProvider<TRow>` or equivalent) before touching `CFlatClientDataProvider` or `CTreeClientDataProvider` — the pattern must be agreed before implementation begins.
+  - [x] Extract shared encryption helpers (`getCipherProvider`, `clearCachedCipherProvider`, `decryptPageRows`, `buildEncryptionContext`) from `AAPIDataProvider.ts` into a standalone `encryptionHelpers.ts` module. Update existing API providers to import from there.
+  - [x] Wire `encryption?: IProviderEncryptionOptions` into `CFlatClientDataProvider` via the agreed pattern.
+  - [x] Override `setData()` in `CFlatClientDataProvider`: detect plaintext fields → encrypt with `fields` filter → store ciphertext in `allData`; detect already-encrypted envelopes → pass through unchanged (idempotent).
+  - [x] Override `loadPageData()` in `CFlatClientDataProvider`: call `decryptPageRows(this.pageData, this.encryption, ...)` on the current page slice after the base implementation.
+  - [x] Expose `setEncryption(options)` and `clearEncryption()` on `CFlatClientDataProvider`.
+  - [x] Apply all changes to `CTreeClientDataProvider`.
+  - [x] Design and implement `setDataChunked(rows, options?)` on both providers — evaluate yielding chunk processor vs. Web Worker pre-encryption path.
+  - [x] Research and prototype the blind index + Bloom filter approach for encrypted-field filtering on client-side providers. Document findings and implement if feasible.
+  - [x] Add unit tests for `CFlatClientDataProvider` + encryption: plaintext ingest (encrypts), pre-encrypted ingest (no double-encrypt), field-level encryption (only `fields` encrypted), page-level decryption, key rotation via `setEncryption()`, `clearEncryption()` zeroes cached keys.
+  - [x] Add equivalent unit tests for `CTreeClientDataProvider`.
+  - [x] Update Katlux Showcase documentation pages: encryption section covering local provider usage, `setData()` encrypt-on-ingest model, chunked API, filtering trade-offs.
+  - [x] Update `KATLUX_AI_REFERENCE.md` with all of the above.
 
 
 
