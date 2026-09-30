@@ -5,6 +5,9 @@
  * Supported commands:
  *   npx @katlux/toolkit create-preset <preset-name> [--base=<base>]
  *   npx @katlux/toolkit katlux-add-ref
+ *
+ * katlux-add-ref installs 5 focused AI skill files under .agents/skills/katlux-*
+ * and scaffolds AGENTS.md + .agents/rules/rules.md if they don't exist.
  */
 
 import { spawn } from 'child_process'
@@ -34,7 +37,8 @@ ${BOLD}Commands:${RESET}
       Any preset can be token-only. Base presets leverage cascading inheritance without copying files.
 
   ${CYAN}katlux-add-ref${RESET}
-      Download or update the Katlux AI Reference Guide at .agents/skills/KATLUX_AI_REFERENCE.md.
+      Download or update 5 focused Katlux AI skill files into .agents/skills/katlux-*/SKILL.md.
+      Also scaffolds AGENTS.md and .agents/rules/rules.md if they don't already exist.
 
 ${BOLD}Examples:${RESET}
   npx @katlux/toolkit create-preset cyber-brand --base=modern

@@ -23,7 +23,11 @@
    - Do not use deep relative imports (e.g., `../../../../composables/...`). Use defined framework or workspace module aliases (such as `#toolkit/composables/...`, `#toolkit/components/...`, etc.) for clean import paths.
 
 **Documentation & Synchronization Rules**:
-- **Continuous Reference Sync**: Whenever the project is updated, a component/preset/block is added, core logic is refactored, or NPM packages are published/bumped, update the reference documentation in [KATLUX AI REFERENCE](../skills/KATLUX_AI_REFERENCE.md) to keep all package versions, component APIs, design tokens, and instructions accurate and up-to-date.
+- **Continuous Reference Sync**: Whenever the project is updated, a component/preset/block is added, core logic is refactored, or NPM packages are published/bumped, update the relevant split skill file(s) to keep all package versions, component APIs, design tokens, and instructions accurate and up-to-date.
 
-Please refer to the Katlux UI Reference file for specific component APIs, styling guidelines, and best practices:
-- [KATLUX AI REFERENCE](../skills/KATLUX_AI_REFERENCE.md)
+Please refer to the Katlux skill files for specific APIs, styling guidelines, and best practices. **Load only the skill(s) relevant to your current task**:
+- [katlux-config](../skills/katlux-config/SKILL.md) — project setup, packages, dev standards
+- [katlux-components](../skills/katlux-components/SKILL.md) — UI component APIs
+- [katlux-providers](../skills/katlux-providers/SKILL.md) — data management, providers, composables
+- [katlux-presets](../skills/katlux-presets/SKILL.md) — preset system, theming, custom layouts
+- [katlux-tokens](../skills/katlux-tokens/SKILL.md) — CSS custom properties and design tokens
