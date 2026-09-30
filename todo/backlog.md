@@ -75,7 +75,7 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
     - Full keyboard navigation support (`Tab`, `Enter`, `Space`).
   - [ ] Documentation Updates:
     - Update `/components/datatable` in showcase explaining `allowSortButtons` and the direct-state replacement behavior.
-    - Update `KATLUX_AI_REFERENCE.md` with `allowSortButtons` prop and usage pattern.
+    - Update `.agents/skills/katlux-components/SKILL.md` with `allowSortButtons` prop and usage pattern.
   - [ ] Comprehensive unit tests verifying prop toggling, button activation, neutral reset, provider sync, and keyboard triggers in all presets.
 - **Technical Notes**:
   - Zero shadow state in `KDatatable`: `dataProvider.sortList` remains the single source of truth.

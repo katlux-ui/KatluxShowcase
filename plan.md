@@ -32,7 +32,7 @@ This document provides the exhaustive verification matrix and phase-by-phase imp
 | **D3** | `CTreeClientDataProvider` | **O(k²) sibling sorting**: Inner loop performs `find` and `includes` over arrays for each row, resulting in ~2.5 billion operations on 50k nodes upon sorting. | **STILL EXISTS** | [`CTreeClientDataProvider.ts:204-208`](packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts#L204-L208) |
 | **D4** | `KProductList` · `ADataProvider` | **Dual immediate watcher reset race**: Passing `currentPage` and `pageSize` resets `currentPage` back to `1` because `setPageSize` forcibly calls `this._currentPage = 1`. | **STILL EXISTS** | [`KProductList.logic.ts:96-106`](packages/katlux-block-ecommerce/src/runtime/components/KProductList/KProductList.logic.ts#L96-L106), [`ADataProvider.ts:462-469`](packages/katlux-providers/services/DataProvider/ADataProvider.ts#L462-L469) |
 | **D5** | `RequestProvider` · Cache Providers | **21 September carryovers**: Server auth hash pushed before `|GET` preventing client SSR hydration reuse; `CAPITreeClientDataProvider` ignores `cacheStrategy`/`cacheLifetime`; `CIndexedDBCache` does not enforce `maxSizeBytes`; `CLocalStorageCache` reads all keys on every `set()`. | **STILL EXISTS** | [`RequestProvider.ts:320-324`](packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L320-L324), [`CAPITreeClientDataProvider.ts:20-28`](packages/katlux-providers/services/DataProvider/CAPITreeClientDataProvider.ts#L20-L28), [`CLocalStorageCache.ts:75-84, 251`](packages/katlux-providers/services/CacheProvider/CLocalStorageCache.ts#L75-L84) |
-| **D6** | Server Data Providers & Charts | **Chart single-page drawing**: Server providers draw 1 page. **Architectural confirmation by User**: By design, server providers draw 1 page to support future charting features (pagination, zooming/virtual navigation). To fetch entire dataset, use `pageSize: -1` or client-side providers. | **BY DESIGN** (Document in AI ref & docs) | [`scatter.get.ts`](apps/showcase/server/api/charts/scatter.get.ts), [`KATLUX_AI_REFERENCE.md`](.agents/skills/KATLUX_AI_REFERENCE.md) |
+| **D6** | Server Data Providers & Charts | **Chart single-page drawing**: Server providers draw 1 page. **Architectural confirmation by User**: By design, server providers draw 1 page to support future charting features (pagination, zooming/virtual navigation). To fetch entire dataset, use `pageSize: -1` or client-side providers. | **BY DESIGN** (Document in skills & docs) | [`scatter.get.ts`](apps/showcase/server/api/charts/scatter.get.ts), [`katlux-components`](.agents/skills/katlux-components/SKILL.md), [`katlux-providers`](.agents/skills/katlux-providers/SKILL.md) |
 
 ---
 
@@ -142,10 +142,10 @@ This document provides the exhaustive verification matrix and phase-by-phase imp
 
 ---
 
-### Phase 4: Showcase Demos, Documentation & AI Reference Sync
+### Phase 4: Showcase Demos, Documentation & AI Skills Sync
 
 1. **Document Chart Server-Side Provider Behavior (`D6`)**:
-   - In `.agents/skills/KATLUX_AI_REFERENCE.md` and chart showcase pages:
+   - In `.agents/skills/katlux-components/SKILL.md`, `.agents/skills/katlux-providers/SKILL.md`, and chart showcase pages:
      - Document developer instruction: "Server-side data providers draw one page by design to accommodate future zooming, virtual navigation, and pagination. For full unpaginated charting, configure `pageSize: -1` or use client-side providers (`CFlatClientDataProvider`)."
 2. **Fix Showcase Demo Pages & Types (`M4`, `S4`)**:
    - In `apps/showcase/pages/blocks/charts/scatter.vue`: Fix line 196 `i < 25 ? 'Alpha' : 'Beta'`.
@@ -182,5 +182,5 @@ This document provides the exhaustive verification matrix and phase-by-phase imp
    - Execute `npm run build:packages` (all 6 packages built successfully).
 4. **Full Regression Suite**:
    - Execute `npm test` (all 179+ test files, 1034+ tests passing).
-5. **AI Reference Guide**:
-   - Verify `.agents/skills/KATLUX_AI_REFERENCE.md` is updated with chart provider single-page architecture and `pageSize: -1` guidance.
+5. **AI Skills & Reference Guides**:
+   - Verify `.agents/skills/katlux-components/SKILL.md` and `katlux-providers/SKILL.md` are updated with chart provider single-page architecture and `pageSize: -1` guidance.

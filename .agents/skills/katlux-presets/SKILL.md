@@ -182,8 +182,13 @@ appConfig.katluxToolkit.activePreset = ['dark', 'modern']
 
 > [!WARNING]
 > **Container Swapping and Subtree Unmounting in Vue 3**:
-> When a parent component's root template is swapped via `:is="presetComponent"`, Vue treats it as a completely new component type. The entire slotted VNode subtree is **unmounted** and new instances are mounted.
-> **State Persistence Best Practice**: If UI state (e.g., active tabs, table selections, filters) must survive dynamic preset switching, hold that state in an **external state store** (Pinia or `useState()`), or synchronize to URL query parameters.
+> In Vue 3's virtual DOM reconciliation, when a parent component's root template is swapped via `:is="presetComponent"` (which occurs whenever switching to a preset that overrides a structural container component like `KLayout`, `KPanel`, or `KGrid`), Vue treats the template as a completely new component type.
+> 
+> As a consequence:
+> 1. **Component Lifecycle**: The previous container instance and its entire slotted VNode subtree are completely **unmounted** (`onUnmounted` fires for all slotted children) and new instances are mounted.
+> 2. **Ephemeral State Loss**: Any reactive state held strictly in local component `ref()` or `reactive()` variables inside slotted components (such as an open accordion index, selected tab index in `KTabs`, or selected row IDs in a `KDatatable`) will reset to their default initial state.
+> 3. **Design Contract**: This is an accepted and intended architectural behavior of dynamic preset template swapping in Katlux. Presets favor CSS token customizations for 99% of visual theming (which cause zero DOM unmounting). When a structural Vue template override is applied, template remounting occurs.
+> 4. **State Persistence Best Practice**: If an application requires UI state (e.g., active tabs, table selections, filters) to survive dynamic preset switching, that state **must be held in an external state store** (such as **Pinia** or Nuxt's `useState()`), or synchronized to URL query parameters, rather than kept solely in ephemeral local component refs.
 
 ---
 
@@ -316,3 +321,23 @@ const activeStructure = computed(() => {
   </component>
 </template>
 ```
+
+---
+
+## Presetting Composables
+
+### `usePresetComponent(name, defaultComponent)`
+Resolves which preset component implementation to render for a given component name across the active preset cascade. Used internally by all global components.
+- **Fast-path**: Evaluates `'default'` preset synchronously with zero glob scanning or iterations.
+- **Instance Caching**: Caches `defineAsyncComponent` instances in a module-level `Map` to preserve component identity and avoid re-wrapping across re-renders.
+- **Synchronous & Asynchronous Support**: Accepts both pre-bundled Vue component objects (zero async suspense boundary overhead) and dynamic loader functions registered via `registerPresetComponents`.
+
+### `useTemplate(options)`
+Reactive template resolution for components.
+```typescript
+const { metadata, isCustomTemplate, templateName, refreshTemplate } = useTemplate({
+  componentName: 'KButton',
+  fallbackToDefault: true
+})
+```
+

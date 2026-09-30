@@ -78,7 +78,7 @@ This document tracks architectural technical debt, code health targets, performa
 - **Documentation Requirement**:
   All encryption capabilities, architecture decisions, trade-offs, and usage patterns must be documented in:
   - The Katlux Showcase documentation pages (encryption section under Providers)
-  - `KATLUX_AI_REFERENCE.md` — encryption option for local providers, the `setData()` encrypt-on-ingest model, filtering limitations and candidate solutions, the chunked `setData` API, and the developer guidance on never implementing custom encryption logic in consumer code.
+  - `.agents/skills/katlux-providers/SKILL.md` — encryption option for local providers, the `setData()` encrypt-on-ingest model, filtering limitations and candidate solutions, the chunked `setData` API, and the developer guidance on never implementing custom encryption logic in consumer code.
 
 - **AI Agent Guidance** *(to prevent recurrence)*:
   > **Never implement custom encryption or decryption logic in consumer code.**
@@ -99,7 +99,7 @@ This document tracks architectural technical debt, code health targets, performa
   - [x] Add unit tests for `CFlatClientDataProvider` + encryption: plaintext ingest (encrypts), pre-encrypted ingest (no double-encrypt), field-level encryption (only `fields` encrypted), page-level decryption, key rotation via `setEncryption()`, `clearEncryption()` zeroes cached keys.
   - [x] Add equivalent unit tests for `CTreeClientDataProvider`.
   - [x] Update Katlux Showcase documentation pages: encryption section covering local provider usage, `setData()` encrypt-on-ingest model, chunked API, filtering trade-offs.
-  - [x] Update `KATLUX_AI_REFERENCE.md` with all of the above.
+  - [x] Update `.agents/skills/katlux-providers/SKILL.md` with all of the above.
 
 
 

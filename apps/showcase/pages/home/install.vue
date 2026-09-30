@@ -128,20 +128,20 @@
 
 	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration (Optional)
-		p If you use AI coding assistants to build your application, you can install the Katlux AI Reference Guide directly into your project with a single command.
-		p This guide gives your AI assistant authoritative knowledge of every component API, data provider, design token, and preset — so it writes correct Katlux code without hallucinating.
+		p If you use AI coding assistants to build your application, you can install the Katlux AI Skills directly into your project with a single command.
+		p These skills give your AI assistant authoritative knowledge of every component API, data provider, design token, and preset — so it writes correct Katlux code without hallucinating.
 
 		CodeBlock(lang="bash")
 			pre.
 				npx @katlux/toolkit katlux-add-ref
 
-		p This installs the reference guide at #[code .agents/skills/KATLUX_AI_REFERENCE.md] in your project. Re-run at any time to pull the latest version from the showcase.
+		p This installs the Katlux skill files at #[code .agents/skills/katlux-*] and the skill index at #[code .agents/skills/KATLUX_INDEX.md] in your project. Re-run at any time to pull the latest version from the showcase.
 
 		.info-banner.sub-section
-			p #[strong Always up-to-date:] The reference guide is served directly from the Katlux Showcase, so you always get the latest version matching the currently deployed toolkit — not a snapshot frozen at install time.
+			p #[strong Always up-to-date:] The skill files are served directly from the Katlux Showcase, so you always get the latest version matching the currently deployed toolkit — not a snapshot frozen at install time.
 
 		.info-banner.sub-section
-			p #[strong IDE Configuration:] After installing the reference, configure your AI assistant to read it automatically on every interaction.
+			p #[strong IDE Configuration:] After installing the skills, configure your AI assistant to read #[code AGENTS.md] and #[code .agents/skills/KATLUX_INDEX.md] automatically on every interaction.
 
 		KTabs.sub-tabs
 			KTabItem(title="Antigravity" :isOpen="true")
@@ -154,8 +154,8 @@
 						This file serves as the main entry point for AI agents to understand the workspace structure and guidelines. 
 						All AI interactions should automatically parse and adhere to the following references:
 						
-						- [Antigravity Agent Rules](.agents/rules/rules.md)
-						- [KATLUX AI REFERENCE](.agents/skills/KATLUX_AI_REFERENCE.md)
+						- [Project Rules](.agents/rules/rules.md)
+						- [Katlux Skills Index](.agents/skills/KATLUX_INDEX.md)
 						&lt;/RULE[AGENTS.md]&gt;
 
 			KTabItem(title="Cursor")
@@ -163,14 +163,14 @@
 				CodeBlock(lang="markdown")
 					pre.
 						# Katlux Toolkit Reference
-						Always read and adhere to the guidelines defined in `AGENTS.md` and `.agents/skills/KATLUX_AI_REFERENCE.md` before making code changes.
+						Always read and adhere to the guidelines defined in `AGENTS.md` and `.agents/skills/KATLUX_INDEX.md` before making code changes.
 
 			KTabItem(title="GitHub Copilot")
 				p Create a #[code .github/copilot-instructions.md] file in your project root to provide context:
 				CodeBlock(lang="markdown")
 					pre.
 						# Katlux UI Guidelines
-						Please refer to `AGENTS.md` and `.agents/skills/KATLUX_AI_REFERENCE.md` for Katlux component APIs, styling guidelines, and best practices.
+						Please refer to `AGENTS.md` and `.agents/skills/KATLUX_INDEX.md` for Katlux component APIs, styling guidelines, and best practices.
 
 	KPanel.section-panel
 		template(#header) 🛠️ Developer Guide & Contributing

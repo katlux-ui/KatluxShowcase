@@ -55,7 +55,10 @@ KLayout
 | `noGap` | `boolean` | `false` | `true`, `false` | Remove default grid gaps |
 | `gap` | `string` | `'1rem'` | Any CSS gap value | Custom gap between items |
 | `columns` | `number \| string` | `undefined` | e.g. `4` or `'repeat(12, 1fr)'` | Grid columns layout |
-- **Slots**: `default` (Primary content grid items)
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `default` | None | Primary content grid items |
 
 ### `KPanel`
 - **Purpose**: Content container with structured regions.
@@ -213,7 +216,7 @@ KTabs(v-model="activeTab")
 | `iconOnly` | `boolean` | `false` | Renders square 1:1 aspect-ratio icon button |
 | `href` | `string` | `undefined` | Renders as `<a>` tag if provided |
 - **Events**: `@click`
-- **Slots**: `default` (Button label/content), `icon` (Optional custom icon slot)
+- **Slots**: `default` (Button label/content), `icon` (Optional custom icon slot, positioned inside the button or as icon-only content)
 
 ### `KTextbox` / `KTextarea`
 - **Props**:
@@ -242,10 +245,10 @@ KTabs(v-model="activeTab")
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below input |
 - **Slots**:
-| Slot | Description |
-| --- | --- |
-| `label` | Custom content for the checkbox label (overrides the `label` prop) |
-| `default` | Fallback for the label area |
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `label` | None | Custom content for the checkbox label (overrides the `label` prop) |
+| `default` | None | Fallback for the label area |
 
 ### `KSlider` / `KRangeSlider`
 - **KSlider Props & Events**:
@@ -253,11 +256,13 @@ KTabs(v-model="activeTab")
 | --- | --- | --- | --- |
 | `label` | `string` | `''` | Slider label |
 | `v-model` / `modelValue` | `number` | `0` | Primary two-way binding value |
+| `v-model:value` / `value` | `number` | `undefined` | Legacy two-way binding value |
 | `min` | `number` | `0` | Minimum possible value |
 | `max` | `number` | `100` | Maximum possible value |
 | `step` | `number` | `1` | Increment step |
 | `disabled` | `boolean` | `false` | Disables slider |
 | `@update:modelValue` | `(val: number)` | - | Emitted when slider value changes |
+| `@update:value` | `(val: number)` | - | Emitted when slider value changes |
 
 - **KRangeSlider Props & Events**:
 | Prop / Event | Type | Default | Description |
@@ -270,6 +275,9 @@ KTabs(v-model="activeTab")
 | `max` | `number` | `100` | Maximum possible value |
 | `step` | `number` | `1` | Increment step |
 | `disabled` | `boolean` | `false` | Disables range slider |
+| `@update:modelValue` | `(val: [number, number])` | - | Emitted when either handle moves |
+| `@update:minValue` | `(val: number)` | - | Emitted when lower handle moves |
+| `@update:maxValue` | `(val: number)` | - | Emitted when upper handle moves |
 
 ### `KMaskTextbox`
 - **Props**:
@@ -299,7 +307,7 @@ KTabs(v-model="activeTab")
 | `searchPlaceholder` | `string` | `'Search...'` | Placeholder for the search input |
 | `v-model:searchtext` / `searchtext` | `string` | `''` | Live search input text with two-way binding |
 | `closeOnSelect` | `boolean` | `false` | Auto-close dropdown on selection |
-| `maxSelectedDisplay`| `number \| string \| boolean` | `false` | Max items to show in chip format |
+| `maxSelectedDisplay`| `number \| string \| boolean` | `false` | Max items to show in chip format (useful in `multiSelect` to limit chip layout growth and prevent UI overflow; displays `+N` for overflow items) |
 | `disabled` | `boolean` | `false` | Disable interaction |
 | `placeholder` | `string` | `'select'` | Ghost text |
 | `visibleFields` | `string[]` | `null` | Fields to display in dropdown |
@@ -315,15 +323,19 @@ KTabs(v-model="activeTab")
 | --- | --- | --- |
 | `@update:modelValue` | `(val: any)` | Emitted when selection changes |
 | `@update:isOptionsOpen` | `(open: boolean)` | Emitted when dropdown visibility changes |
-| `@update:searchtext` | `(text: string)` | Emitted when search input changes |
-| `@scroll-state-change` | `(state: IVirtualScrollState)` | Emitted when virtual scroll window updates |
+| `@update:searchtext` | `(text: string)` | Emitted when search input changes (`v-model:searchtext`) |
+| `@scroll-state-change` | `(state: IVirtualScrollState)` | Emitted when virtual scroll window updates (`{ startIndex, endIndex, visibleCount, totalCount, scrollTop }`) |
 | `@change` | `(val: any)` | Emitted on option selection |
+- **Exposed Properties (via `ref`)**:
+| Property | Type | Description |
+| --- | --- | --- |
+| `virtualScrollState` | `ComputedRef<IVirtualScrollState>` | Active windowing indices and scroll offset for virtual state tracking/Pinia persistence |
 
 > [!TIP]
-> **Virtual Scrolling & Virtual Pagination**: `KCombobox` automatically handles pagination when bound to a paginated `ADataProvider` (`pageSize > 0`). As the user scrolls down, nearing the bottom automatically triggers `dataProvider.setCurrentPage(currentPage + 1)` and appends the incoming page seamlessly.
+> **Virtual Scrolling & Virtual Pagination**: `KCombobox` automatically handles pagination when bound to a paginated `ADataProvider` (`pageSize > 0`). As the user scrolls down the dropdown list, nearing the bottom automatically triggers `dataProvider.setCurrentPage(currentPage + 1)` and appends the incoming page to the option list seamlessly. Only visible items (plus buffer) are rendered in the DOM, keeping DOM node count minimal and scrolling at 60fps even with thousands of items. Searching via `searchbox` resets pagination to page 1 automatically.
 
 ### `KCompositeInput`
-- **Purpose**: Combines a selection `KCombobox` with a secondary input element. Each selection item can define its own input component type and configuration via `inputConfig`.
+- **Purpose**: Combines a selection `KCombobox` with a secondary input element. Each selection item can define its own input component type and configuration via `inputConfig`, enabling use cases like contact type selectors, cascading comboboxes, and per-language inputs.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -332,25 +344,48 @@ KTabs(v-model="activeTab")
 | `inputValue` | `any` | `''` | Input value for the active selection |
 | `modelValue` | `ICompositeItem[]` | `[]` | Collection of active selection-value pairs |
 | `dataProvider` | `ADataProvider` | **Required** | Data source for the selection combobox |
-| `type` | `string` | `'textbox'` | Default input type: `'textbox'`, `'textarea'`, `'maskedtextbox'`, `'combobox'`, `'datepicker'`, `'datetimepicker'`, `'hourpicker'`. |
+| `type` | `string` | `'textbox'` | Default input type: `'textbox'`, `'textarea'`, `'maskedtextbox'`, `'combobox'`, `'datepicker'`, `'datetimepicker'`, `'hourpicker'`. Can be overridden per-selection via `inputConfig`. |
 | `selectionSide` | `string` | `'left'` | `'left'` or `'right'` |
+| `inputType` | `string` | `'text'` | Default HTML input type (for `textbox` only). Per-selection `inputConfig.inputType` takes priority. |
+| `mask` | `string` | `''` | Default mask pattern (for `maskedtextbox` only). Per-selection `inputConfig.mask` takes priority. |
 | `labelField` | `string` | `'label'` | Combobox label field |
 | `valueField` | `string` | `'value'` | Combobox value field |
-| `singleValue` | `boolean` | `false` | When true, maintains a single unified input value instead of per-selection values. |
-| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Global validation state |
-| `validationText`| `string` | `''` | Global validation message |
+| `placeholder` | `string` | `'Select...'` | Combobox placeholder |
+| `inputPlaceholder`| `string` | `''` | Default main input placeholder. Per-selection `inputConfig.placeholder` takes priority. |
+| `searchbox` | `boolean` | `false` | Enable searchbox for the selection combobox |
+| `inputFormat` | `string` | `undefined` | Default format for date/time pickers. Per-selection `inputConfig.inputFormat` takes priority. |
+| `showClear` | `boolean` | `false` | Default show clear icon. Per-selection `inputConfig.showClear` takes priority. |
+| `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
+| `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
+| `inputConfigField`| `string` | `'inputConfig'` | Field name on selection items that contains `ICompositeInputConfig` |
+| `validateAll` | `boolean` | `false` | When false, only the active selection's input is validated. When true, all items are validated. |
+| `singleValue` | `boolean` | `false` | When true, the component maintains a single unified input value instead of managing independent values per selection item. |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Global validation state. Per-selection `inputConfig.validation` takes priority. |
+| `validationText`| `string` | `''` | Global validation message. Per-selection `inputConfig.validationText` takes priority. |
 
-- **Per-Selection Config (`ICompositeInputConfig`)**: Each item in the `dataProvider` can include an `inputConfig` field with these properties:
+- **Per-Selection Config (`ICompositeInputConfig`)**: Each item in the `dataProvider` can include an `inputConfig` field (configurable via `inputConfigField` prop) with these properties:
 | Property | Type | Description |
 | --- | --- | --- |
 | `type` | `CompositeInputType` | Input component to render (`'textbox'`, `'combobox'`, `'maskedtextbox'`, etc.) |
 | `inputType` | `string` | HTML input type for textbox (`'email'`, `'tel'`, `'number'`, etc.) |
 | `mask` | `string` | Mask pattern for maskedtextbox |
 | `placeholder` | `string` | Input placeholder text |
+| `showClear` | `boolean` | Show clear button |
 | `inputDataProvider` | `ADataProvider` | For combobox type: separate data source for the secondary input |
 | `inputLabelField` | `string` | For combobox type: label field for the secondary combobox |
+| `inputValueField` | `string` | For combobox type: value field for the secondary combobox |
+| `inputSearchbox` | `boolean` | For combobox type: enable searchbox |
+| `inputFormat` | `string` | For date/time pickers: date or time format pattern |
 | `validation` | `string` | Per-selection validation state |
 | `validationText` | `string` | Per-selection validation message |
+
+- **Config Resolution**: Per-item `inputConfig` → component-level props → defaults.
+- **Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `update:selectionValue`| `any` | Fired when the active selection changes |
+| `update:inputValue` | `any` | Fired when the active input value changes |
+| `update:modelValue` | `ICompositeItem[]` | Fired when the multi-value collection updates |
 
 - **Usage Examples**:
 ```typescript
@@ -368,16 +403,23 @@ const countries = [
 ```
 
 ### `KDropdown`
-- **Purpose**: Floating dropdown panel with smart viewport-aware positioning.
+- **Purpose**: Floating dropdown panel with smart viewport-aware positioning. Teleports its content to the target portal to escape overflow-hidden ancestors.
 - **Props**:
 | Prop | Type | Default | Accepted Values | Description |
 | --- | --- | --- | --- | --- |
 | `v-model:isOpen` | `boolean` | `false` | `true`, `false` | Controls open/closed state |
 | `fullWidth` | `boolean` | `false` | `true`, `false` | Sets min-width to match anchor element width |
 | `anchorEl` | `HTMLElement` | `undefined` | Any element ref | The element the dropdown is positioned relative to |
-| `teleportTo` | `string` | `'body'` | CSS selector | Override teleport target |
-| `direction` | `string` | `'auto'` | `'auto'`, `'bottom'`, `'top'`, `'left'`, `'right'` | Preferred opening direction |
-| `align` | `string` | `'left'` | `'left'`, `'right'`, `'top'`, `'bottom'` | Secondary cross-axis alignment |
+| `teleportTo` | `string` | `'body'` | CSS selector | Override teleport target (auto-detects modal portals) |
+| `direction` | `string` | `'auto'` | `'auto'`, `'bottom'`, `'top'`, `'left'`, `'right'` | Preferred opening direction. `'auto'` measures available space and picks the best fit (prefers bottom → top → right → left). Forced values fall back gracefully if space is insufficient. |
+| `align` | `string` | `'left'` | `'left'`, `'right'` (for vertical dirs); `'top'`, `'bottom'` (for horizontal dirs) | Secondary cross-axis alignment. For top/bottom directions: aligns the dropdown's left or right edge with the anchor. For left/right directions: aligns the dropdown's top or bottom edge with the anchor. |
+
+- **Direction & Align Combinations**:
+  - `direction="bottom"` (default): opens below anchor. `align="left"` (default) left-aligns to anchor; `align="right"` right-aligns to anchor.
+  - `direction="top"`: opens above anchor. Same left/right align semantics.
+  - `direction="right"`: opens to the right of the anchor. `align="top"` (default for horizontal) top-aligns; `align="bottom"` bottom-aligns.
+  - `direction="left"`: opens to the left of the anchor. Same top/bottom align semantics.
+  - `direction="auto"`: measures viewport space at open time and picks best direction automatically.
 
 ### `KDatePicker` / `KHourPicker` / `KDateTimePicker`
 - **Common Props**:
@@ -385,6 +427,7 @@ const countries = [
 | --- | --- | --- | --- |
 | `label` | `string` | `''` | There will be a label. |
 | `v-model` | `any` | `undefined` | Primary value binding |
+| `v-model:day` | `any` | `undefined` | Alias for `v-model` (Date/Time) |
 | `v-model:isOpen` | `boolean` | `false` | Controls dropdown visibility |
 | `format` | `string` | *Varies* | Display and mask format |
 | `showClear` | `boolean` | `false` | Show clear icon in the textbox |
@@ -398,43 +441,140 @@ const countries = [
 - **Component Specific Props**:
 | Component | Prop | Type | Default | Description |
 | --- | --- | --- | --- | --- |
+| `KDatePicker` | `v-model:day` | `any` | `undefined` | Alias for `v-model` |
 | `KHourPicker` | `step` | `number` | `30` | Minute selection interval |
 | `KHourPicker` | `startHour` | `string` | `'00:00'` | Earliest selectable time |
 | `KHourPicker` | `endHour` | `string` | `undefined` | Latest selectable time |
 | `KDateTimePicker` | `timeFormat` | `string` | `'HH:mm'` | Internal time list format |
 | `KDateTimePicker` | `timeStep` | `number` | `30` | Minute selection interval |
 
-### 2.2.2 Form & Input Validation Architecture
+### 2.2.1 Unified Calendar Customization Props (`markedDays` & `definedDays`)
+All calendar-based components (`KCalendar`, `KDatePicker`, and `KDateTimePicker`) share a unified prop interface:
+- **`markedDays`**: `IMarkedDay[]` *(default: `[]`)* — Highlighting specific dates with dots/badges.
+- **`definedDays`**: `IDefinedDay[]` *(default: `[]`)* — Applying custom styles (e.g., coloring weekends) or disabling specific dates.
 
+*(Note: `KHourPicker` is a time-only selector and does not accept calendar day props).*
+
+### 2.2.2 Form & Input Validation Architecture
+Katlux provides a standardized, reactive validation system built directly into all form components (`KTextbox`, `KMaskTextbox`, `KTextarea`, `KCombobox`, `KRadiobox`, `KCheckbox`, `KDatePicker`, `KDateTimePicker`, `KTreePicker`, `KCompositeInput`).
+
+#### Universal Validation Props
 Every input component accepts:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Applies thematic border classes via active preset CSS variables. |
-| `validationText` | `string` | `''` | User-facing feedback message displayed immediately below the input. |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state. Applies thematic border classes (`is-success`, `is-warning`, `is-error`) via active preset CSS variables. |
+| `validationText` | `string` | `''` | User-facing feedback message displayed immediately below the input. Only visible when `validation` is `'success'`, `'warning'`, or `'error'`. |
 
-**Semantic States**: `null` = neutral, `'success'` = `var(--success-500)`, `'warning'` = `var(--warning-500)`, `'error'` = `var(--danger-500)`.
+#### Semantic States & Design Tokens
+- **`null` (Clean / Default)**: Neutral state. Default input borders (`var(--border-color)`), no validation text rendered.
+- **`'success'`**: Constraint met / verified. Accented with `var(--success-500)` and green feedback text.
+- **`'warning'`**: Advisory condition (e.g. approaching character limit, weak password, or asynchronous check pending). Accented with `var(--warning-500)`.
+- **`'error'`**: Constraint violated (e.g. required field empty, format failure, server conflict). Accented with `var(--danger-500)`.
 
-**Standard Implementation Patterns**:
+#### Standard Implementation Patterns
 
 1. **Reactive Computed Rules (Real-Time)**:
 ```typescript
+const email = ref('')
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 const emailValidation = computed(() => {
   if (!email.value) return null
   if (emailRegex.test(email.value)) return 'success'
+  if (email.value.includes('@') && !email.value.includes('.')) return 'warning'
   return 'error'
+})
+
+const emailValidationText = computed(() => {
+  if (!email.value) return ''
+  if (emailRegex.test(email.value)) return 'Valid email format'
+  if (email.value.includes('@') && !email.value.includes('.')) return 'Incomplete domain extension'
+  return 'Please enter a valid email address'
+})
+```
+```pug
+KTextbox(
+  v-model="email"
+  type="email"
+  placeholder="user@example.com"
+  :validation="emailValidation"
+  :validationText="emailValidationText"
+  showClear
+)
+```
+
+2. **Debounced Asynchronous / Remote Validation**:
+```typescript
+const username = ref('')
+const asyncValidation = ref<'success' | 'warning' | 'error' | null>(null)
+const asyncValidationText = ref('')
+let timer: ReturnType<typeof setTimeout> | null = null
+
+watch(username, (val) => {
+  if (timer) clearTimeout(timer)
+  const clean = val.trim()
+  if (!clean) {
+    asyncValidation.value = null
+    asyncValidationText.value = ''
+    return
+  }
+  // Set in-flight warning state
+  asyncValidation.value = 'warning'
+  asyncValidationText.value = `Checking availability for "${clean}"...`
+
+  timer = setTimeout(async () => {
+    const isTaken = ['admin', 'root', 'support'].includes(clean.toLowerCase())
+    if (isTaken) {
+      asyncValidation.value = 'error'
+      asyncValidationText.value = `Username "${clean}" is already taken`
+    } else {
+      asyncValidation.value = 'success'
+      asyncValidationText.value = `Username "${clean}" is available!`
+    }
+  }, 400)
 })
 ```
 
-2. **Debounced Asynchronous Validation**:
+3. **Complete Form Submission Handling**:
 ```typescript
-watch(username, (val) => {
-  asyncValidation.value = 'warning'
-  asyncValidationText.value = `Checking availability...`
-  timer = setTimeout(async () => {
-    const isTaken = await checkUsername(val)
-    asyncValidation.value = isTaken ? 'error' : 'success'
-  }, 400)
+const form = reactive({ name: '', email: '', terms: false })
+const submitted = ref(false)
+
+const formErrors = computed(() => {
+  const errs: string[] = []
+  if (!form.name.trim()) errs.push('Full Name is required')
+  if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.push('Valid Email is required')
+  if (!form.terms) errs.push('You must accept the terms of service')
+  return errs
 })
+
+function getFieldState(field: keyof typeof form) {
+  if (!submitted.value) return null
+  if (field === 'name') return form.name.trim() ? 'success' : 'error'
+  if (field === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) ? 'success' : 'error'
+  if (field === 'terms') return form.terms ? 'success' : 'error'
+  return null
+}
+
+function submitForm() {
+  submitted.value = true
+  if (formErrors.value.length === 0) {
+    // Dispatch validated payload to backend
+  }
+}
+```
+```pug
+KAlert(v-if="submitted && formErrors.length > 0" type="danger" title="Validation Errors")
+  ul
+    li(v-for="err in formErrors" :key="err") {{ err }}
+
+KTextbox(
+  v-model="form.name"
+  :validation="getFieldState('name')"
+  validationText="Full Name is required"
+  placeholder="Name"
+)
+KButton(type="primary" @click="submitForm") Submit
 ```
 
 ---
@@ -450,16 +590,31 @@ watch(username, (val) => {
 | `columnHeaders` | `Record<string, string>` | `{}` | Maps field keys to human-readable labels |
 | `columnWidths` | `Record<string, string>` | `{}` | Maps field keys to CSS widths |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
-| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows. **Automatically enables multi-selection checkboxes** |
-| `cellSlots` | `Record<string, any>` | `undefined` | Custom cell slots map |
-| `headerSlots` | `Record<string, any>` | `undefined` | Custom header slots map |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows. **Automatically enables multi-selection checkboxes** on rows and the header select-all toggle when provided |
+| `cellSlots` | `Record<string, any>` | `undefined` | Custom cell slots map (alternative to template slots) |
+| `headerSlots` | `Record<string, any>` | `undefined` | Custom header slots map (alternative to template slots) |
 | `emptyStateText` | `string` | `'no result'` | Message when dataset is empty |
-| `v-model:currentPage` / `currentPage` | `number` | `undefined` | Current page number with two-way sync |
-| `v-model:pageSize` / `pageSize` | `number` | `undefined` | Page size number with two-way sync |
+| `emptyFilterStateText`| `string` | `'no result found for filter'` | Message when filtered dataset is empty |
+| `v-model:currentPage` / `currentPage` | `number` | `undefined` | Current page number with two-way sync to provider |
+| `v-model:pageSize` / `pageSize` | `number` | `undefined` | Page size number with two-way sync to provider |
 | `v-model:filter` / `filter` | `IDataFilter \| null` | `undefined` | Active filter object with two-way sync |
 | `v-model:sortList` / `sortList` | `IDataSort[]` | `undefined` | Active sort definitions with two-way sync |
 | `v-model:selectedRows` / `selectedRows`| `any[]` | `undefined` | Array of currently selected row objects |
 | `v-model:selectAll` / `selectAll` | `boolean` | `undefined` | Header select-all boolean state |
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:currentPage` | `(page: number)` | Emitted when page changes |
+| `@update:pageSize` | `(size: number)` | Emitted when page size changes |
+| `@update:filter` | `(filter: IDataFilter \| null)` | Emitted when filter changes |
+| `@update:sortList` | `(sortList: IDataSort[])` | Emitted when sorting changes |
+| `@update:selectAll` | `(all: boolean)` | Emitted when selectAll state changes |
+
+> [!NOTE]
+> **Row Selection & Checkboxes**: Multi-selection checkboxes on rows and the header select-all toggle are automatically activated whenever `:bulkActions` is passed with one or more action items. Selection state is automatically bound and synced to `dataProvider.selectedRows` and `dataProvider.selectAll`.
+>
+> **Mobile Responsiveness**: The datatable container provides native horizontal scrolling with touch scrolling support (`-webkit-overflow-scrolling: touch`) and `white-space: nowrap` on cells to prevent columns from collapsing awkwardly on small screens. Below `768px`, the table footer automatically stacks vertically to keep bulk actions and pagination cleanly separated.
 
 - **Slots**:
 | Slot | Scope | Description |
@@ -472,14 +627,17 @@ watch(username, (val) => {
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `v-model` / `modelValue` | `Date \| string` | `undefined` | Selected date with two-way data binding |
+| `v-model:selectedDay` / `selectedDay` | `Date \| string` | `null` | Selected date (legacy two-way binding) |
 | `view` | `string` | `'month'` | `'month'` or `'week'` |
 | `viewCount` | `number` | `1` | Number of months/weeks shown |
+| `day` | `Date \| string`| `new Date()` | Active focus date |
 | `markedDays` | `IMarkedDay[]` | `[]` | Events/Dots config |
 | `definedDays` | `IDefinedDay[]` | `[]` | Styling for specific days |
 - **Events**:
 | Event | Payload | Description |
 | --- | --- | --- |
-| `@update:modelValue` | `(date: Date \| string)` | Emitted when selected date changes |
+| `@update:modelValue` | `(date: Date \| string)` | Emitted when selected date changes (for `v-model`) |
+| `@update:selectedDay` | `(date: Date \| string)` | Emitted when selected date changes (for `v-model:selectedDay`) |
 | `@dayClicked` | `(date: Date, marked: IMarkedDay[])` | Emitted when a calendar day is clicked |
 
 ### `KGantt`
@@ -488,27 +646,47 @@ watch(username, (val) => {
 | --- | --- | --- | --- |
 | `dataProvider` | `ADataProvider` | **Required** | Resource data source |
 | `columns` | `ITreeViewColumn[]`| **Required** | Left-side resource columns |
+| `treeColumnIndex` | `number` | `0` | Column index displaying the hierarchical tree expander |
 | `startDate` | `Date \| string` | Now - 15d | Timeline start date (date mode) |
 | `endDate` | `Date \| string` | Now + 45d | Timeline end date (date mode) |
+| `startingPoint` | `number` | `undefined` | Timeline starting integer (numeric mode) |
+| `endingPoint` | `number` | `undefined` | Timeline ending integer (numeric mode) |
 | `mode` | `string` | `'date'` | Timeline mode: `'date'` or `'numeric'` |
 | `snapTo` | `string` | `'day'` | Drag snapping unit |
 | `editable` | `boolean` | `true` | Enables interactive dragging and resizing of tasks |
+| `taskMapping` | `any` | `undefined` | Custom mapping definition for task data structure |
+| `resourceTypeField`| `string` | `undefined` | Field identifying resource row classification |
+| `taskTypeField` | `string` | `undefined` | Field identifying individual task classifications |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
+| `idKey` | `string` | `'id'` | Unique identifier field |
 | `v-model:selectedRows` / `selectedRows` | `any[]` | `[]` | Selected resource rows |
+| `v-model:selectAll` / `selectAll` | `boolean` | `false` | Global select all |
 | `v-model:task` | `any` | `null` | Selected task |
 
 ### `KPagination`
-- **Purpose**: Pagination controls. Operates connected to an `ADataProvider` or in standalone mode.
+- **Purpose**: Pagination controls. Operates either connected directly to an `ADataProvider` or in standalone mode with two-way `v-model` binding.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `dataProvider` | `ADataProvider` | `undefined` | Optional data provider |
-| `v-model` / `modelValue` | `number` | `1` | Active page number |
-| `v-model:pageSize` / `pageSize` | `number` | `10` | Items per page |
-| `totalItems` | `number` | `undefined` | Total record count (required for standalone mode) |
+| `dataProvider` | `ADataProvider` | `undefined` | Optional data provider. When provided, automatically synchronizes with provider page and page size |
+| `v-model` / `modelValue` | `number` | `1` | Active page number (standalone or override) |
+| `v-model:currentPage` / `currentPage` | `number` | `1` | Explicit named prop for active page number |
+| `v-model:pageSize` / `pageSize` | `number` | `10` | Items per page (standalone or override) |
+| `totalItems` | `number` | `undefined` | Total record count (required for standalone mode without `dataProvider`) |
 | `maxVisiblePages` | `number` | `10` | Maximum numeric page buttons shown |
+
+> [!NOTE]
+> **Mobile Pagination**: On viewports `<= 640px`, pagination controls automatically center. On viewports `<= 480px`, distant page numbers and ellipses are hidden, keeping only the active window and navigation arrows to avoid multi-line button wrapping.
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(page: number)` | Emitted when page changes (`v-model`) |
+| `@update:currentPage` | `(page: number)` | Emitted when page changes (`v-model:currentPage`) |
+| `@update:pageSize` | `(size: number)` | Emitted when page size changes (`v-model:pageSize`) |
+| `@change` | `(page: number)` | Emitted when page changes |
 
 ### `KDataIterator`
 - **Purpose**: Flexible list iterator with support for custom row templates, pagination, and bulk actions.
@@ -518,11 +696,29 @@ watch(username, (val) => {
 | `dataProvider` | `ADataProvider` | **Required** | Reactive data engine |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `visibleFields` | `string[]` | `null` | Array of keys to expose |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `v-model:search` / `search` | `string` | `''` | Search string with two-way binding |
-| `v-model:page` / `v-model:currentPage` | `number` | `1` | Current page with two-way binding |
-| `v-model:itemsPerPage` / `v-model:pageSize` | `number` | `10` | Items per page with two-way binding |
+| `v-model:page` / `v-model:currentPage` / `page` | `number` | `1` | Current page with two-way binding |
+| `v-model:itemsPerPage` / `v-model:pageSize` / `itemsPerPage` | `number` | `10` | Items per page with two-way binding |
 | `v-model:selectedRows` / `selectedRows` | `any[]` | `[]` | Selected rows array with two-way binding |
+| `v-model:selectAll` / `selectAll` | `boolean` | `false` | Select-all boolean state with two-way binding |
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:page` | `(page: number)` | Emitted when page changes |
+| `@update:currentPage` | `(page: number)` | Emitted when page changes |
+| `@update:itemsPerPage`| `(size: number)` | Emitted when page size changes |
+| `@update:pageSize` | `(size: number)` | Emitted when page size changes |
+| `@update:search` | `(search: string)` | Emitted when search changes |
+| `@update:selectedRows`| `(rows: any[])` | Emitted when selection changes |
+| `@update:selectAll` | `(all: boolean)` | Emitted when selectAll toggles |
+
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#row` | `{ row: any, rowActions: any[] }` | Custom template for each data item |
 
 ---
 
@@ -541,8 +737,18 @@ watch(username, (val) => {
 | `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Array of expanded node IDs with two-way binding |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `selectedRows` | `any[]` | `[]` | Currently selected rows (supports `v-model:selectedRows`) |
+| `selectAll` | `boolean` | `false` | Header select-all state (supports `v-model:selectAll`) |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
+| `selectable` | `boolean` | `false` | Enable node clicking for selection |
+| `searchtext` | `string` | `''` | Live filtering text |
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:expandedNodes` | `value: (string \| number)[]` | Emitted when node expansion changes (`v-model:expandedNodes`) |
+| `@update:selectedRows` | `value: any[]` | Emitted when row selection changes (`v-model:selectedRows`) |
+| `@update:selectAll` | `value: boolean` | Emitted when select-all state toggles (`v-model:selectAll`) |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -557,15 +763,25 @@ watch(username, (val) => {
 | `dataProvider` | `ADataProvider` | **Required** | Must be a tree-capable provider |
 | `labelField` | `string` | `'name'` | Field to display as label |
 | `iconField` | `string` | `'icon'` | Field for node icon name |
+| `disabled` | `boolean` | `false` | Disable interactions |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
+| `isNodeSelected`| `Function` | `() => false` | Custom selection logic handler |
 | `selectable` | `boolean` | `false` | Enable node clicking for selection |
-| `v-model` / `v-model:selectedNode` | `any` | `null` | Selected node with two-way binding |
+| `v-model` / `v-model:selectedNode` / `selectedNode` | `any` | `null` | Selected node with two-way binding |
 | `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Array of expanded node IDs with two-way binding |
 | `v-model:searchtext` / `searchtext` | `string` | `''` | Live filtering search text with two-way binding |
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `node: any` | Emitted when selected node changes (`v-model`) |
+| `@update:selectedNode` | `node: any` | Emitted when selected node changes (`v-model:selectedNode`) |
+| `@update:expandedNodes`| `nodes: (string \| number)[]` | Emitted when node expands or collapses (`v-model:expandedNodes`) |
+| `@update:searchtext` | `text: string` | Emitted when search text changes (`v-model:searchtext`) |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
 | `#item` | `{ node: ITreeNode, data: any }` | Custom content for EACH node |
+| `#default` | `{ node: ITreeNode, data: any }` | Fallback for `#item` slot |
 
 ### `KTreePicker`
 - **Purpose**: Dropdown component containing a searchable `KTree`.
@@ -574,28 +790,49 @@ watch(username, (val) => {
 | --- | --- | --- | --- |
 | `label` | `string` | `''` | There will be a label. |
 | `v-model` | `any` | `null` | Selected node(s) |
+| `v-model:isOptionsOpen` | `boolean` | `false` | Controls the visibility of the dropdown |
+| `v-model:searchtext` / `searchtext` | `string` | `''` | Live search text with two-way binding |
+| `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Expanded node IDs with two-way binding |
 | `dataProvider` | `ADataProvider` | **Required** | Tree data provider |
 | `labelField` | `string` | **Required** | Field to display as label |
 | `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive). Falls back to `idKey`. |
 | `placeholder` | `string` | `'Select...'` | Input placeholder text |
+| `disabled` | `boolean` | `false` | Disable interactions |
+| `idKey` | `string` | `'id'` | Unique ID field |
+| `parentKey` | `string` | `'parentId'` | Parent reference field |
+| `iconField` | `string` | `undefined` | Field for node icon name |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
 | `searchbox` | `boolean` | `false` | Enable live search |
+| `searchPlaceholder` | `string` | `'Search...'` | Placeholder for the search input |
+| `closeOnSelect` | `boolean` | `true` | Auto-close dropdown |
+| `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
+| `loading` | `boolean` | `false` | Manual loading state toggle |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below the picker |
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `value: any` | Emitted when selected node changes |
+| `@update:isOptionsOpen` | `open: boolean` | Emitted when dropdown opens/closes |
+| `@update:searchtext` | `text: string` | Emitted when search changes (`v-model:searchtext`) |
+| `@update:expandedNodes` | `nodes: (string \| number)[]` | Emitted when expansion changes (`v-model:expandedNodes`) |
+| `@change` | `node: any` | Emitted on selection change |
+- **Slots**: Forwards all slots to its internal `KTree` (e.g., `#item`, `#default`).
 
 ### `KHourSelect`
 - **Purpose**: Scrollable time-slot picker (non-dropdown, inline list).
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `label` | `string` | `''` | There will be a label. |
 | `v-model` | `string` | `''` | Selected time value |
 | `step` | `number` | `30` | Minute interval between time slots |
-| `format` | `string` | `'HH:mm'` | Display format. Tokens: `HH` (24h), `hh` (12h), `mm` (minutes), `A` (AM/PM) |
+| `format` | `string` | `'HH:mm'` | Display format. Tokens: `HH` (24h), `hh` (12h), `mm` (minutes), `A` (AM/PM), `a` (am/pm) |
 | `startHour` | `string` | `'00:00'` | Earliest time slot |
-| `endHour` | `string` | `undefined` | Latest time slot |
+| `endHour` | `string` | `undefined` | Latest time slot (defaults to one step before midnight) |
 
 ### `KContextMenu`
-- **Purpose**: Right-click popup actions positioned at specific coordinates.
+- **Purpose**: Right-click popup actions positioned at specific coordinates. Teleports its content to avoid overflow issues.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -603,7 +840,13 @@ watch(username, (val) => {
 | `x` | `number` | `0` | The horizontal coordinate (clientX) where the menu should open |
 | `y` | `number` | `0` | The vertical coordinate (clientY) where the menu should open |
 | `teleportTo` | `string` | `undefined` | Target element for dropdown teleportation |
-- **Keyboard Navigation**: `ArrowDown` / `ArrowUp` roving focus, `Escape` / `Tab` dismisses.
+- **Slots**: `default` (List of actions or content to display).
+- **Keyboard Navigation & WAI-ARIA**:
+  - Menu container is rendered with `role="menu"`, `aria-orientation="vertical"`, and `tabindex="-1"`.
+  - Automatically focuses the first interactive item (`a`, `button`, `[role="menuitem"]`) upon opening.
+  - `ArrowDown` / `ArrowUp`: Focus roving between menu items with cyclic wrapping.
+  - `Home` / `End`: Focuses the first / last interactive menu item.
+  - `Escape` / `Tab`: Dismisses the context menu and restores focus.
 
 ---
 
@@ -612,9 +855,11 @@ watch(username, (val) => {
 ### `KIcon`
 - **Props**: `iconname` (Required), `width`, `height`, `rotate`.
 - **Available Icons**: `'close'`, `'search'`, `'chevron'`, `'calendar'`, `'folder'`, `'file'`, `'home'`, `'arrow-left'`, `'arrow-right'`, `'arrow-up'`, `'arrow-down'`, `'plus'`, `'minus'`, `'multiply'`, `'divide'`, `'info'`, `'mail'`, `'type'`, `'hash'`, `'user'`, `'check'`, `'settings'`, `'trash'`, `'edit'`, `'menu'`, `'more-vertical'`, `'warning'`, `'eye'`, `'eye-off'`, `'logout'`, `'refresh'`, `'download'`, `'upload'`, `'link'`, `'bell'`, `'phone'`, `'message-square'`, `'star'`, `'heart'`, `'shopping-bag'`, `'share'`, `'lock'`, `'map-pin'`, `'copy'`, `'external-link'`, `'clock'`, `'camera'`, `'image'`.
-- **Styling**: Icons inherit color from `currentColor`. For secondary layers, define `--icon-secondary` CSS variable.
+- **Styling**: Icons inherit their primary color from `currentColor` (set via CSS `color`). For complex icons with secondary layers (e.g. `calendar`), define the `--icon-secondary` CSS variable (e.g., `--icon-secondary: var(--primary-900);`).
+- **Testing Note**: `KIcon` resolves SVG components at runtime via Vite's `import.meta.glob`. In headless Vitest test environments, `import.meta.glob` is Vite-specific and resolves empty without a running dev server; unit tests (`KIcon.logic.spec.ts`) therefore validate pure sizing, dimension formatting, and default properties. Full SVG rendering is verified in browser E2E tests.
 
 ### `KAlert`
+- **Purpose**: Informational and feedback banner component supporting 4 semantic states, two-way visibility binding (`v-model`), and dismissible controls.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -624,15 +869,20 @@ watch(username, (val) => {
 | `dismissible` | `boolean` | `false` | When true, renders a dismiss button |
 | `icon` | `string` | `undefined` | Custom icon name overriding default type icon |
 | `hideIcon` | `boolean` | `false` | When true, suppresses leading icon |
-- **Events**: `@update:modelValue`, `@dismiss`
+- **Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(value: boolean)` | Emitted when alert visibility changes (e.g. dismissed) |
+| `@dismiss` | `()` | Emitted after the dismiss button is clicked |
 - **Slots**: `default` (alert body content).
 - **Example**:
   ```pug
-  KAlert(v-model="showAlert" type="warning" title="Warning" :dismissible="true")
+  KAlert(v-model="showAlert" type="warning" title="Warning" :dismissible="true" @dismiss="onAlertDismiss")
     span Your session is about to expire.
   ```
 
 ### `KToast`
+- **Purpose**: Temporary notification or informative message that can auto-hide.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -643,16 +893,22 @@ watch(username, (val) => {
 | `teleport` | `boolean` | `false` | Teleport to body (fixed top-right) |
 | `type` | `string` | `'info'` | `'primary'`, `'success'`, `'warning'`, `'danger'`, `'info'`, `'error'`, `'default'` |
 | `pauseOnHover` | `boolean` | `true` | Pauses the auto-dismiss timer while hovered |
+- **Slots**: `default` (overrides `text` prop).
+- **Events**: `@close`, `@update:modelValue`.
 
 ### Global Notification Queue (`useToast()`)
+Imperative notification composable accessible across any component, store, or composable:
 ```ts
 const toast = useToast()
 
+// Variant shortcuts
 toast.success('Record created!')
 toast.error('Failed to update')
 toast.warning('Check connection')
 toast.info('New message received')
+toast.primary('System announcement')
 
+// Custom configuration and positions
 toast.show('Custom Alert', {
   title: 'Network Sync',
   position: 'bottom-right', // 'top-right' | 'top-left' | 'top-center' | 'bottom-right' | 'bottom-left' | 'bottom-center'
@@ -661,13 +917,15 @@ toast.show('Custom Alert', {
   onClose: () => console.log('Closed')
 })
 
+// Dismissal
 toast.dismiss(id)
-toast.clear()
-toast.clear('top-right')
+toast.clear() // Clear all toasts
+toast.clear('top-right') // Clear specific position
 ```
-- **Auto-Mounting**: `KToastContainer` is mounted automatically to `document.body` by `@katlux/toolkit`.
+- **Auto-Mounting**: `KToastContainer` is mounted automatically to `document.body` by `@katlux/toolkit`, requiring zero boilerplate in consumer projects.
 
 ### `KBulkActions`
+- **Purpose**: Container for performing operations on multiple selected rows.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -675,9 +933,13 @@ toast.clear('top-right')
 | `selectedRows` | `any[]` | **Required** | Current selection array |
 | `selectAll` | `boolean` | `false` | Global selection state |
 
+- **Feature — Interchangeable Row & Bulk Actions**:
+  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions. If a developer uses the same action definition with a row-level `visible(row)` predicate, `KBulkActions` evaluates the predicate across selected rows. If at least one selected row satisfies the predicate, the bulk action button becomes active; when clicked, the action callback is executed exclusively with the subset of selected rows that are eligible for that action.
+
 ---
 
 ## 2.6. Customizing with Scoped Slots (Pug Examples)
+Many components expose data to their slots using scoped variables.
 
 ### `KTree` Item Customization
 ```pug
@@ -705,7 +967,7 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 ## 2.7. eCommerce Block Components (`@katlux/block-ecommerce`)
 
 ### `KProductList`
-- **Purpose**: Paginated, responsive product catalog display supporting grid and list layouts.
+- **Purpose**: Paginated, responsive product catalog display supporting grid and list layouts, item actions, skeleton loading, and two-way pagination synchronization.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -713,13 +975,23 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `layout` | `'grid' \| 'list'` | `'grid'` | Display mode: grid or list |
 | `gridColumns` | `number \| string` | `4` | Number of columns in grid layout |
 | `gap` | `string` | `'1rem'` | CSS gap between product cards |
+| `locale` | `string` | `undefined` | Locale for currency/text formatting |
+| `emptyText` | `string` | `undefined` | Custom empty state message |
 | `rowActions` | `KProductRowAction[]`| `[]` | Action buttons (e.g. Add to Cart, Quick View) |
 | `v-model:currentPage` / `currentPage` | `number` | `undefined` | Active page with two-way binding |
 | `v-model:pageSize` / `pageSize` | `number` | `undefined` | Page size with two-way binding |
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:currentPage` | `(page: number)` | Emitted when page changes |
+| `@update:pageSize` | `(size: number)` | Emitted when page size changes |
+| `@page-change` | `(page: number)` | Emitted on page transition |
+
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
-| `#default` | `{ item: KProductItemData, index: number }` | Custom card template |
+| `#default` | `{ item: KProductItemData, index: number }` | Custom card template (replaces `KProductListItem`) |
 | `#loading` | `{ loading: boolean }` | Custom loading skeleton state |
 | `#empty` | None | Custom empty results view |
 
@@ -730,7 +1002,12 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 Pre-built, responsive SVG charting components supporting animation, zoom, pan, tooltips, legends, and direct data provider integration.
 
 > [!IMPORTANT]
-> **Full Dataset Plotting**: To render the entire unpaginated dataset, configure `pageSize: -1` on the DataProvider, OR use client-side DataProviders (`CFlatClientDataProvider`) loaded with complete rows.
+> **DataProviders with Charts (Single-Page Architecture & Full Data Access)**:
+> Server-side DataProviders (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`) intentionally draw **one page at a time** (`pageData`). This deliberate architecture supports future developments such as chart-level pagination, deep interactive zooming in/out, and virtual windowing over massive time-series/scatter datasets.
+> - **Full Dataset Plotting**: To render the entire unpaginated dataset in a chart, developers should:
+>   1. Configure `pageSize: -1` on the DataProvider (e.g. `new CAPIFlatClientDataProvider({ pageSize: -1 })`), OR
+>   2. Use client-side DataProviders (`CFlatClientDataProvider`) loaded with complete rows.
+> - **Paginated / Windowed Plotting**: For paginated or segmented charts, adjust `pageSize` to the desired window size (e.g. `pageSize: 50` or `pageSize: 100`).
 
 ### `KLineChart`
 - **Purpose**: Interactive multi-series line chart with optional smooth curves, markers, tooltips, and wheel navigation.
@@ -744,17 +1021,32 @@ Pre-built, responsive SVG charting components supporting animation, zoom, pan, t
 | `animated` | `boolean` | `true` | Enables path entrance animations |
 | `zoomable` | `boolean` | `true` | Enables drag-box and interactive zooming |
 | `wheelNavigation` | `boolean` | `true` | Enables scroll-wheel zooming and panning |
+| `maxZoom` | `number` | `10` | Maximum zoom magnification factor |
 | `colors` | `string[]` | `undefined` | Array of theme color hex/CSS codes |
+| `backgroundColor` | `string` | `undefined` | Chart canvas background |
 | `showLegend` | `boolean` | `true` | Displays color-coded legend |
 | `xAxisTitle` | `string` | `undefined` | Label displayed on X axis |
 | `yAxisTitle` | `string` | `undefined` | Label displayed on Y axis |
 
 ### `KAreaChart`
-- **Purpose**: Area chart displaying volume/trends beneath lines with stacked and unstacked modes.
-- **Props**: Same as `KLineChart` plus:
+- **Purpose**: Area chart component displaying volume/trends beneath lines with support for stacked and unstacked modes.
+- **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data provider or raw data array |
+| `xField` | `string` | `'x'` | Key for horizontal X-axis values |
+| `yField` | `string` | `'y'` | Key for vertical Y-axis values |
+| `seriesField` | `string` | `undefined` | Key for multi-series grouping |
 | `stacked` | `boolean` | `false` | When true, stacks series areas cumulatively |
+| `animated` | `boolean` | `true` | Enables path entrance animations |
+| `zoomable` | `boolean` | `true` | Enables interactive zooming |
+| `wheelNavigation` | `boolean` | `true` | Enables mouse-wheel zoom & pan |
+| `maxZoom` | `number` | `10` | Maximum zoom magnification factor |
+| `colors` | `string[]` | `undefined` | Color palette array |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
+| `showLegend` | `boolean` | `true` | Displays legend |
+| `xAxisTitle` | `string` | `undefined` | Label displayed on X axis |
+| `yAxisTitle` | `string` | `undefined` | Label displayed on Y axis |
 
 ### `KBarChart`
 - **Purpose**: Versatile bar chart supporting simple, clustered, stacked, vertical, and horizontal orientations.
@@ -767,7 +1059,15 @@ Pre-built, responsive SVG charting components supporting animation, zoom, pan, t
 | `groupField` | `string` | `undefined` | Key for clustering or stacking subgroups |
 | `orientation` | `'vertical' \| 'horizontal'` | `'vertical'` | Bar orientation direction |
 | `mode` | `'simple' \| 'clustered' \| 'stacked'` | `'simple'` | Grouping display mode |
+| `animated` | `boolean` | `true` | Bar height growth animation |
+| `zoomable` | `boolean` | `true` | Interactive zoom support |
+| `wheelNavigation` | `boolean` | `true` | Wheel zoom/pan support |
+| `maxZoom` | `number` | `10` | Max zoom factor |
+| `colors` | `string[]` | `undefined` | Color palette array |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
 | `showLegend` | `boolean` | `true` | Displays legend |
+| `xAxisTitle` | `string` | `undefined` | Label on X axis |
+| `yAxisTitle` | `string` | `undefined` | Label on Y axis |
 
 ### `KPieChart`
 - **Purpose**: Pie and donut chart with animated arcs, slice highlights, percentages, and legend.
@@ -778,6 +1078,11 @@ Pre-built, responsive SVG charting components supporting animation, zoom, pan, t
 | `labelField` | `string` | `'label'` | Slice category label key |
 | `valueField` | `string` | `'value'` | Numeric slice magnitude key |
 | `donut` | `boolean` | `false` | When true, renders with an inner cutout ring |
+| `animated` | `boolean` | `true` | Arc expansion animation |
+| `colors` | `string[]` | `undefined` | Slice color palette |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
+| `showLegend` | `boolean` | `true` | Displays legend |
+| `title` | `string` | `undefined` | Chart title |
 
 ### `KScatterChart`
 - **Purpose**: Scatter and bubble chart plotting multi-dimensional coordinates with variable bubble sizes.
@@ -789,6 +1094,16 @@ Pre-built, responsive SVG charting components supporting animation, zoom, pan, t
 | `yField` | `string` | `'y'` | Vertical coordinate key |
 | `seriesField` | `string` | `undefined` | Series group key |
 | `sizeField` | `string` | `undefined` | Optional bubble diameter scale key |
+| `labelField` | `string` | `undefined` | Point tooltip label key |
+| `animated` | `boolean` | `true` | Point entrance animation |
+| `zoomable` | `boolean` | `true` | Interactive zoom support |
+| `wheelNavigation` | `boolean` | `true` | Wheel zoom/pan support |
+| `maxZoom` | `number` | `10` | Max zoom factor |
+| `colors` | `string[]` | `undefined` | Series color palette |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
+| `showLegend` | `boolean` | `true` | Displays legend |
+| `xAxisTitle` | `string` | `undefined` | Label on X axis |
+| `yAxisTitle` | `string` | `undefined` | Label on Y axis |
 
 ### `KHeatMap`
 - **Purpose**: Two-dimensional matrix heat grid visualizing values with continuous color gradients.
@@ -801,7 +1116,11 @@ Pre-built, responsive SVG charting components supporting animation, zoom, pan, t
 | `valueField` | `string` | `'value'` | Numeric matrix cell value key |
 | `colorLow` | `string` | `undefined` | Minimum intensity gradient color |
 | `colorHigh` | `string` | `undefined` | Maximum intensity gradient color |
+| `colors` | `string[]` | `undefined` | Custom multi-stop gradient array |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
 | `showLegend` | `boolean` | `true` | Gradient legend bar |
+| `xAxisTitle` | `string` | `undefined` | Label on horizontal axis |
+| `yAxisTitle` | `string` | `undefined` | Label on vertical axis |
 
 - **Example Chart Usage (Pug)**:
 ```pug
@@ -820,11 +1139,12 @@ KLineChart(
 ## 2.9. Directives Reference
 
 ### `v-click-outside`
-- **Purpose**: Detects click events outside the host element. Supports standalone function callbacks and options objects with `extraInside` exceptions.
+- **Purpose**: Detects click events outside the host element. Supports standalone function callbacks as well as options objects with `extraInside` exceptions (selectors, elements, or predicate functions).
 - **Usage (Pug)**:
 ```pug
 // Simple callback
 div(v-click-outside="closeDropdown")
+  p Dropdown Content
 
 // With extra inside exclusion (e.g., trigger button)
 div(v-click-outside="{ handler: closeDropdown, extraInside: '#open-btn' }")
@@ -835,3 +1155,4 @@ div(v-click-outside="{ handler: closeDropdown, extraInside: '#open-btn' }")
   - `is-success`: Border and focus rings use `var(--success-500)`.
   - `is-warning`: Border and focus rings use `var(--warning-500)`.
   - `is-error`: Border and focus rings use `var(--danger-500)`.
+- Use universal validation props (`:validation="state"` and `:validationText="msg"`) across all input components.
