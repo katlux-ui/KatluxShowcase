@@ -1,0 +1,187 @@
+import { Server } from '@modelcontextprotocol/sdk/server/index.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+
+import { getComponentSchema, handleGetComponent } from './tools/getComponent.js'
+import { listComponentsSchema, handleListComponents } from './tools/listComponents.js'
+import { getProviderSchema, handleGetProvider } from './tools/getProvider.js'
+import { listIconsSchema, handleListIcons } from './tools/listIcons.js'
+import { getTokensSchema, handleGetTokens } from './tools/getTokens.js'
+import { scaffoldSchema, handleScaffold } from './tools/scaffold.js'
+import { validateCodeSchema, handleValidateCode } from './tools/validateCode.js'
+
+export function createServer() {
+	const server = new Server(
+		{
+			name: 'katlux-mcp',
+			version: '0.1.0-alpha.1'
+		},
+		{
+			capabilities: {
+				tools: {}
+			}
+		}
+	)
+
+	// Register tools list
+	server.setRequestHandler(ListToolsRequestSchema, async () => {
+		return {
+			tools: [
+				{
+					name: 'katlux_get_component',
+					description: 'Returns the exact API schema (props, slots, events, example) for a single Katlux component.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							name: {
+								type: 'string',
+								description: "Exact or partial component name (e.g. 'KDatatable', 'KButton', 'Modal')"
+							}
+						},
+						required: ['name']
+					}
+				},
+				{
+					name: 'katlux_list_components',
+					description: 'Lists Katlux components filtered by category (form, data, layout, navigation, feedback, charts, ecommerce) or keyword search.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							category: {
+								type: 'string',
+								enum: ['form', 'data', 'layout', 'navigation', 'feedback', 'charts', 'ecommerce'],
+								description: 'Component category'
+							},
+							query: {
+								type: 'string',
+								description: 'Search filter'
+							}
+						}
+					}
+				},
+				{
+					name: 'katlux_get_provider',
+					description: 'Returns data provider architecture, constructor options, caching strategies, encryption, and recipe for ADataProvider subclasses.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							name: {
+								type: 'string',
+								description: "Provider class name, e.g. 'CFlatClientDataProvider', 'CAPIFlatServerDataProvider', 'RequestProvider'"
+							}
+						},
+						required: ['name']
+					}
+				},
+				{
+					name: 'katlux_list_icons',
+					description: 'Searches or lists available SVG icons for KIcon and icon props to eliminate guessing icon names.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							query: {
+								type: 'string',
+								description: "Fuzzy search term for icons, e.g. 'arrow', 'check', 'user', 'menu'"
+							}
+						}
+					}
+				},
+				{
+					name: 'katlux_get_tokens',
+					description: 'Returns Katlux CSS design tokens (variables) by category (color, surface, border, typography, button, input, table).',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							category: {
+								type: 'string',
+								enum: ['color', 'surface', 'border', 'typography', 'button', 'input', 'table', 'other'],
+								description: 'Token category filter'
+							}
+						}
+					}
+				},
+				{
+					name: 'katlux_scaffold',
+					description: 'Generates ready-to-use, pristine Pug template and TypeScript script boilerplate for common patterns (datatable-page, form-with-validation, tree-explorer, chart-dashboard).',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							template: {
+								type: 'string',
+								enum: ['datatable-page', 'form-with-validation', 'tree-explorer', 'chart-dashboard'],
+								description: 'Architectural pattern template to generate'
+							},
+							entityName: {
+								type: 'string',
+								description: "Singular name of entity, e.g. 'Customer', 'User', 'Product'"
+							},
+							useServerProvider: {
+								type: 'boolean',
+								description: 'Use server-side CAPIFlatServerDataProvider vs client-side CFlatClientDataProvider',
+								default: true
+							}
+						},
+						required: ['template', 'entityName']
+					}
+				},
+				{
+					name: 'katlux_validate_code',
+					description: 'Self-correction linter. Validates Pug/Vue snippets against Katlux component APIs, checking for wrong props, missing data providers, hardcoded hex colors, and inline styles.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							code: {
+								type: 'string',
+								description: 'Pug template or Vue single-file component code to validate'
+							}
+						},
+						required: ['code']
+					}
+				}
+			]
+		}
+	})
+
+	// Dispatch tool executions
+	server.setRequestHandler(CallToolRequestSchema, async (request) => {
+		const { name, arguments: args = {} } = request.params
+
+		switch (name) {
+			case 'katlux_get_component':
+				return handleGetComponent(args as any)
+			case 'katlux_list_components':
+				return handleListComponents(args as any)
+			case 'katlux_get_provider':
+				return handleGetProvider(args as any)
+			case 'katlux_list_icons':
+				return handleListIcons(args as any)
+			case 'katlux_get_tokens':
+				return handleGetTokens(args as any)
+			case 'katlux_scaffold':
+				return handleScaffold(args as any)
+			case 'katlux_validate_code':
+				return handleValidateCode(args as any)
+			default:
+				throw new Error(`Unknown tool: ${name}`)
+		}
+	})
+
+	return server
+}
+
+export async function startServer() {
+	const server = createServer()
+	const transport = new StdioServerTransport()
+	await server.connect(transport)
+	console.error('[katlux-mcp] Katlux MCP Server running on stdio')
+}
+
+// Re-export tools and helpers
+export * from './types.js'
+export { handleGetComponent } from './tools/getComponent.js'
+export { handleListComponents } from './tools/listComponents.js'
+export { handleGetProvider } from './tools/getProvider.js'
+export { handleListIcons } from './tools/listIcons.js'
+export { handleGetTokens } from './tools/getTokens.js'
+export { handleScaffold } from './tools/scaffold.js'
+export { handleValidateCode } from './tools/validateCode.js'

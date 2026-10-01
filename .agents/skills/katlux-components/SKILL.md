@@ -664,6 +664,10 @@ KButton(type="primary" @click="submitForm") Submit
 | `v-model:selectedRows` / `selectedRows` | `any[]` | `[]` | Selected resource rows |
 | `v-model:selectAll` / `selectAll` | `boolean` | `false` | Global select all |
 | `v-model:task` | `any` | `null` | Selected task |
+| `virtualScroll` | `boolean` | `false` | Enables DOM virtualization for large resource datasets |
+| `itemHeight` | `number` | `40` | Fixed height in px for each resource row |
+| `viewportHeight` | `number` | `500` | Height in px of the scrollable viewport |
+| `buffer` | `number` | `5` | Number of off-screen buffer rows rendered above/below |
 
 ### `KPagination`
 - **Purpose**: Pagination controls. Operates either connected directly to an `ADataProvider` or in standalone mode with two-way `v-model` binding.

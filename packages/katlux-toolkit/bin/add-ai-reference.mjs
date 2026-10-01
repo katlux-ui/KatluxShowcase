@@ -5,16 +5,16 @@
  * into the current project. Safe to re-run at any time to update to the latest.
  *
  * What it does:
- *   1. Downloads .agents/skills/KATLUX_INDEX.md   ← always overwritten (auto-maintained)
- *   2. Downloads .agents/skills/katlux-*/SKILL.md ← always overwritten (auto-maintained)
- *   3. Scaffolds AGENTS.md                        ← created once, never overwritten
- *   4. Scaffolds .agents/rules/rules.md           ← created once, never overwritten
+ *   1. Downloads .agents/skills/KATLUX_INDEX.md   (always overwritten, auto-maintained)
+ *   2. Downloads .agents/skills/katlux-[skill]/SKILL.md (always overwritten, auto-maintained)
+ *   3. Scaffolds AGENTS.md                        (created once, never overwritten)
+ *   4. Scaffolds .agents/rules/rules.md           (created once, never overwritten)
  *
  * Usage:
  *   npx @katlux/toolkit katlux-add-ref
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs'
 import { resolve, join } from 'path'
 
 const BASE_URL = 'https://katlux.dev/ai-reference'
@@ -140,12 +140,55 @@ if (!existsSync(rulesMdPath)) {
 	log(DIM, '  skipped', `.agents/rules/rules.md already exists`)
 }
 
+// ── 5. Auto-configure MCP (Model Context Protocol) ───────────────────────────
+// Enables surgical on-demand tool access for Cursor, Antigravity, and VS Code
+// with zero manual JSON configuration required from the developer.
+const localMcpPath = resolve(projectRoot, 'packages/katlux-mcp/bin/katlux-mcp.mjs')
+const isMonorepo = existsSync(localMcpPath)
+
+const KATLUX_MCP_SERVER = isMonorepo
+	? { command: 'node', args: ['packages/katlux-mcp/bin/katlux-mcp.mjs'] }
+	: { command: 'npx', args: ['-y', '@katlux/mcp'] }
+
+function updateMcpConfigFile(filePath) {
+	let config = {}
+	if (existsSync(filePath)) {
+		try {
+			config = JSON.parse(readFileSync(filePath, 'utf-8'))
+		} catch {
+			config = {}
+		}
+	}
+	if (!config.mcpServers) config.mcpServers = {}
+	config.mcpServers.katlux = KATLUX_MCP_SERVER
+	writeFileSync(filePath, JSON.stringify(config, null, 2), 'utf-8')
+}
+
+// 5a. Antigravity / Agents (.agents/mcp_config.json)
+updateMcpConfigFile(join(agentsDir, 'mcp_config.json'))
+log(GREEN, '  configured', '.agents/mcp_config.json (Antigravity MCP server enabled)')
+
+// 5b. Cursor (.cursor/mcp.json)
+const cursorDir = resolve(projectRoot, '.cursor')
+if (existsSync(cursorDir)) {
+	updateMcpConfigFile(join(cursorDir, 'mcp.json'))
+	log(GREEN, '  configured', '.cursor/mcp.json (Cursor MCP server enabled)')
+}
+
+// 5c. VS Code (.vscode/mcp.json)
+const vscodeDir = resolve(projectRoot, '.vscode')
+if (existsSync(vscodeDir)) {
+	updateMcpConfigFile(join(vscodeDir, 'mcp.json'))
+	log(GREEN, '  configured', '.vscode/mcp.json (VS Code MCP server enabled)')
+}
+
 // ── Done ─────────────────────────────────────────────────────────────────────
 console.log()
-log(GREEN, '[katlux-add-ref] ✔', `Done! ${SKILLS.length} skill files + index installed.`)
+log(GREEN, '[katlux-add-ref] ✔', `Done! ${SKILLS.length} skill files + index installed and MCP server configured.`)
 console.log()
 console.log(`  ${CYAN}Skills:${RESET} .agents/skills/katlux-*/SKILL.md`)
 console.log(`  ${CYAN}Index:${RESET}  .agents/skills/KATLUX_INDEX.md  ${DIM}(auto-updated each run)${RESET}`)
+console.log(`  ${CYAN}MCP:${RESET}    @katlux/mcp server ready on stdio`)
 console.log()
 console.log(`  ${YELLOW}Next:${RESET} Add your project-specific rules to ${CYAN}.agents/rules/rules.md${RESET}`)
 console.log()

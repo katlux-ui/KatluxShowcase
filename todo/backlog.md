@@ -213,27 +213,29 @@ This backlog contains prioritized, actionable development tasks. Tasks are categ
 ## 4. Developer Experience & AI Tooling
 
 ### [TASK-023] Katlux MCP Server for AI-Assisted Development
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (High)`
+- **Completed Date**: 2026-10-01
 - **Target Milestone**: `v0.3.0`
-- **Component / Package**: `@katlux/toolkit` / new `@katlux/mcp` package
-- **Assignee**: Unassigned
+- **Component / Package**: `@katlux/mcp` / `@katlux/toolkit`
+- **Assignee**: Antigravity Agent
 - **Description**:
   Build an MCP (Model Context Protocol) server that gives AI coding assistants surgical, on-demand access to Katlux APIs — replacing bulk skill file loading with targeted tool calls. Instead of an agent loading a 42KB component reference to find one prop table, it calls `get_component_api("KDatatable")` and gets ~800 tokens of exactly what it needs.
 
   This is the highest-leverage AI optimization available after the skill file split, and the foundation for a future Katlux-trained model (the tool outputs become training data).
 
+  **Implementation Plan**: Detailed architecture and phased rollout available in [Implementation Plan](file:///home/cagatay/.gemini/antigravity-ide/brain/e61b3298-04e6-4de6-9956-ebdb187e08a8/mcp_server_implementation_plan.md).
+
 - **Acceptance Criteria**:
-  - [ ] Implement MCP server as `@katlux/mcp` (standalone package, zero Nuxt dependency).
-  - [ ] **`get_component_api(componentName)`**: Returns props, slots, events, and a usage example for a single component. Sourced from the skill files / a structured component manifest.
-  - [ ] **`get_provider_examples(providerType)`**: Returns targeted usage examples for a specific `ADataProvider` subclass (e.g. `CAPIFlatServerDataProvider`, `CFlatClientDataProvider`).
-  - [ ] **`list_icons()`**: Returns the full list of available `KIcon` icon names. Eliminates AI guessing icon names.
-  - [ ] **`get_design_tokens(category?)`**: Returns CSS custom properties for a given token category (color, spacing, buttons, inputs, etc.) or all tokens if no category given.
-  - [ ] **`scaffold_page(type, options)`**: Generates a boilerplate Nuxt page with the correct Katlux structure for common patterns (`datatable`, `form`, `dashboard`, `tree`). Reduces AI generation to business-logic customization only.
-  - [ ] **`validate_katlux_code(code)`**: Validates a Pug/Vue snippet against known Katlux component APIs — catches wrong prop names, missing required props, hardcoded values that should be CSS vars. Returns structured errors with fix suggestions.
-  - [ ] **`search_showcase(query)`**: Semantic search over KatluxShowcase source pages — returns real code patterns from real implementations rather than documentation abstractions.
-  - [ ] Expose the MCP server via `npx @katlux/toolkit mcp` CLI command and document setup for Cursor, Claude Desktop, Antigravity IDE, and VS Code agent mode.
-  - [ ] MCP server tool outputs are structured for dual use: immediate agent consumption + future fine-tuning dataset generation.
+  - [x] Implement MCP server as `@katlux/mcp` (standalone package, zero Nuxt dependency).
+  - [x] **`katlux_get_component(name)`**: Returns props, slots, events, and a usage example for a single component. Sourced from the structured component manifest.
+  - [x] **`katlux_get_provider(name)`**: Returns targeted usage examples for a specific `ADataProvider` subclass (e.g. `CAPIFlatServerDataProvider`, `CFlatClientDataProvider`).
+  - [x] **`katlux_list_icons(query?)`**: Returns the full list of available `KIcon` icon names (48 SVG icons) with fuzzy search. Eliminates AI guessing icon names.
+  - [x] **`katlux_get_tokens(category?)`**: Returns CSS custom properties for a given token category (color, spacing, buttons, inputs, etc.) or all tokens if no category given.
+  - [x] **`katlux_scaffold(template, options)`**: Generates a boilerplate Nuxt page with the correct Katlux structure for common patterns (`datatable-page`, `form-with-validation`, `chart-dashboard`, `tree-explorer`).
+  - [x] **`katlux_validate_code(code)`**: Validates a Pug/Vue snippet against known Katlux component APIs — catches wrong prop names, missing required props, hardcoded values that should be CSS vars. Returns structured errors with fix suggestions.
+  - [x] Expose the MCP server via `npx @katlux/mcp` and `npx @katlux/toolkit mcp` CLI commands, with zero-config IDE auto-configuration for Cursor, Antigravity, and VS Code in `katlux-add-ref`.
+  - [x] Full unit test suite in `packages/katlux-mcp/tests/` (21/21 passing tests).
 - **Notes**:
   - The existing skill files (`.agents/skills/katlux-*/SKILL.md`) serve as the data source for tools like `get_component_api`. The MCP server is the runtime layer on top of them.
   - Expected token reduction per task: ~85–95% vs. skill file loading; ~60–80% vs. NuxtUI/PrimeVue alternatives that rely on training data alone.

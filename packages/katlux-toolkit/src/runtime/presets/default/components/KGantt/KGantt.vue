@@ -1,5 +1,5 @@
 <template lang="pug">
-.KGantt
+.KGantt(:class="{ 'is-virtual-scroll': virtualScroll }")
 	.KGantt__scroll-container(
 		ref="scrollContainer"
 		@wheel="onWheel"
@@ -16,6 +16,10 @@
 				:headerSlots="headerSlots"
 				:selectedRows="selectedRows"
 				:selectAll="selectAll"
+				:virtualScroll="virtualScroll"
+				:itemHeight="itemHeight"
+				:viewportHeight="viewportHeight"
+				:buffer="buffer"
 				@update:selectedRows="$emit('update:selectedRows', $event)"
 				@update:selectAll="$emit('update:selectAll', $event)"
 			)
@@ -87,6 +91,11 @@ const props = defineProps<{
 
 	endingPoint?: Date | string | number
 	mode?: 'date' | 'numeric'
+
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 
 	moveTime?: (amount: number) => void
 	zoom?: (factor: number) => void
@@ -328,7 +337,6 @@ onBeforeUnmount(() => {
 	}
 })
 
-// User columns shrink to content; timeline fills remaining space
 const ganttColumns = computed(() => {
 	const cols = props.columns.map(col => ({ ...col, width: col.width ?? '1%' }))
 	
@@ -368,6 +376,12 @@ const ganttColumns = computed(() => {
 		
 		&:active {
 			cursor: grabbing;
+		}
+	}
+
+	&.is-virtual-scroll {
+		.KGantt__scroll-container {
+			overflow-y: hidden;
 		}
 	}
 
