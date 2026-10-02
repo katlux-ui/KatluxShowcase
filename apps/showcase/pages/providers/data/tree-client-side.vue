@@ -89,6 +89,12 @@ KTabs
 							td boolean
 							td false
 							td Controls useAsyncData integration
+						tr
+							td encryption
+							td
+								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+							td undefined
+							td Optional AES-GCM encryption configuration. Encrypts node fields eagerly on setData() while keeping id and parentId in plaintext.
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Control methods for local hierarchy and state.
@@ -118,15 +124,27 @@ KTabs
 						tr
 							td pageData
 							td Ref&lt;any[]&gt;
-							td Currently visible slice of the hierarchy for the active page
+							td Currently visible slice of the hierarchy for the active page (lazily decrypted into plaintext)
 						tr
 							td refresh
 							td (hardRefresh?: boolean) => Promise&lt;void&gt;
 							td Re-applies internal data mechanisms
 						tr
 							td setData
-							td (data: any[]) => void
-							td Sets the source data and triggers hierarchical rebuilding
+							td (data: any[]) => Promise&lt;void&gt; | void
+							td Ingests tree nodes. When encryption is enabled, encrypts sensitive fields eagerly and stores ciphertext in allData.
+						tr
+							td setDataChunked
+							td (data: any[], options?: ISetDataChunkedOptions) => Promise&lt;void&gt;
+							td Ingests large tree datasets in chunks, yielding between batches to prevent main-thread freezing.
+						tr
+							td setEncryption
+							td (encryption?: IProviderEncryptionOptions) => void
+							td Updates or rotates the encryption configuration at runtime.
+						tr
+							td clearEncryption
+							td () => void
+							td Clears encryption and zeroes cached cipher keys.
 						tr
 							td getNode / getChildren
 							td

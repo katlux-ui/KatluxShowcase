@@ -212,6 +212,7 @@ export const filterData = (
 			idKey: string
 			parentKey: string
 		}
+		rowEvaluator?: (row: any) => boolean
 	}
 ): { results: any[]; expandedNodes?: Set<string | number> } => {
 	if (!filter || !filter.active) {
@@ -229,8 +230,12 @@ export const filterData = (
 
 	const len = data.length
 	const results: any[] = []
+	const evaluator = options?.rowEvaluator
+		? options.rowEvaluator
+		: (item: any) => evaluateFilter(filter, item)
+
 	for (let i = 0; i < len; i++) {
-		if (evaluateFilter(filter, data[i])) {
+		if (evaluator(data[i])) {
 			results.push(data[i])
 		}
 	}

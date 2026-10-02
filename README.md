@@ -49,22 +49,23 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
    })
    ```
 
-## AI Reference Guide
+## AI Skills & Reference Guide
 
-Katlux ships a comprehensive AI reference guide (`KATLUX_AI_REFERENCE.md`) that documents every component API, data provider, design token, and preset configuration. This file is designed to be added to your project so that AI coding assistants (such as Cursor, GitHub Copilot, or Antigravity) can understand the full Katlux API without hallucinating.
+Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that document every component API, data provider, design token, and preset configuration. These files are designed to be added to your project so that AI coding assistants (such as Cursor, GitHub Copilot, or Antigravity) can understand the full Katlux API without hallucinating.
 
-**Add the reference guide to your project with a single command:**
+**Add the AI skills to your project with a single command:**
 
 ```bash
 npx @katlux/toolkit katlux-add-ref
 ```
 
-This will create (or update) the file at:
+This installs 5 focused skill files and the skill routing index at:
 ```
-.agents/skills/KATLUX_AI_REFERENCE.md
+.agents/skills/KATLUX_INDEX.md
+.agents/skills/katlux-*/SKILL.md
 ```
 
-Re-run the command at any time to pull the latest version of the guide from the installed package.
+Re-run the command at any time to pull the latest version of the skills from the showcase.
 
 ## Developer Guide & Repository
 

@@ -1429,16 +1429,21 @@ export function UserTable() {
 ### 3.3. Client-Side Data Providers
 
 #### `CFlatClientDataProvider`
-Manages local arrays with client-side logic.
-- **`setData(data: any[])`**: Loads the raw dataset into the provider, updates `rowMap`, and triggers initial page slicing.
-- **`allData`**: `Ref<any[]>` - The complete, unfiltered source dataset.
+Manages local arrays with client-side logic, extending `AEncryptedClientProvider`.
+- **`setData(data: any[]): Promise<void> | void`**: Ingests dataset into provider. When encryption is enabled, eagerly encrypts designated `fields` before storing in `allData`. Plaintext never persists in `allData`. Pre-encrypted envelopes (`__encrypted: true`) pass through unchanged (idempotent). Zero overhead synchronous fast-path when encryption is disabled.
+- **`setDataChunked(data: any[], options?: ISetDataChunkedOptions): Promise<void>`**: Ingests massive datasets in batches, yielding to the event loop between chunks to keep the browser UI responsive (`chunkSize`, `onProgress`, `yieldStrategy`).
+- **`setEncryption(options)` / `clearEncryption()`**: Dynamically updates, rotates, or wipes cryptographic keys and cached ciphers at runtime.
+- **`allData`**: `Ref<any[]>` - The complete source dataset (holds ciphertext for encrypted fields in JS memory).
+- **`pageData`**: `Ref<any[]>` - Active visible page slice (lazily decrypted into plaintext on active page render). Only `pageSize` rows are plaintext in JS memory.
 - **`rowMap`**: `readonly TRow[]` - Reference map array maintaining the active filtered & sorted row references. When a page is requested, a portion of this array is served directly in $O(1)$ without re-evaluating filters or sorts.
 - **`updateMap()`**: Explicitly forces recalculation of the `rowMap` if items inside `allData` were modified in-place.
-- **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Applies a structured filter to the local dataset. Filtering is executed client-side using `evaluateFilter()` with zero-allocation performance. Resets to page 1.
+- **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Applies a structured filter. When `encryption.searchIndex: true`, performs exact match (`==`, `!=`) and substring search (`in`) on encrypted fields using HMAC-SHA256 blind index tokens and trigram sets via `CSearchIndex`. Resets to page 1.
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### `CTreeClientDataProvider`
-Builds and manages reactive trees from flat arrays.
+Builds and manages reactive trees from flat arrays, extending `CFlatClientDataProvider`.
+- **`setData(data: any[]): Promise<void> | void`**: Ingests hierarchical items. Encrypts sensitive fields eagerly while preserving structural keys (`idKey`, `parentKey`) in plaintext.
+- **`setDataChunked(data: any[], options?)`**: Non-blocking chunked ingestion for large trees.
 - **Constructor Options (`ITreeDataProviderOptions`)**:
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1446,7 +1451,8 @@ Builds and manages reactive trees from flat arrays.
 | `parentKey` | `string` | `'parentId'`| Parent reference field |
 | `expandedByDefault`| `boolean` | `false` | Initial node state |
 | `paginateBy` | `string` | `'all'` | `'all'` (flat) or `'root'` (hierarchical) |
-- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter across the tree nodes client-side. Matching child nodes automatically expand their parent ancestors. Resets to page 1.
+| `encryption` | `IProviderEncryptionOptions` | `undefined` | AES-GCM or custom cipher encryption configuration |
+- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter across tree nodes client-side. When `searchIndex: true`, matches on encrypted fields using blind index search and automatically expands parent ancestors of matching child nodes. Resets to page 1.
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### `CAPIFlatClientDataProvider` / `CAPITreeClientDataProvider`
@@ -1744,6 +1750,8 @@ interface IProviderEncryptionOptions {
   kid?: string                // Key identifier / version (e.g. 'v1', 'tenant-a-key-2026')
   decryptOnSSR?: boolean      // default: false. Prevents SSR decryption unless explicitly enabled with server secrets
   fields?: string[]           // Field-level encryption: only encrypt listed fields
+  searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
+  hmacKey?: TKeyProvider      // Optional dedicated HMAC key for search indexing (defaults to encryption key)
   algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'
   customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
   kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
@@ -1766,20 +1774,44 @@ interface IProviderEncryptionOptions {
   - `createEncryptionProvider(options: IProviderEncryptionOptions): IEncryptionProvider`: Unified factory that instantiates and configures the appropriate cipher provider based on `options.algorithm` (`'AES-GCM'`, `'AES-CBC'`, `'RSA-OAEP'`, `'ECDH'`) or returns `options.customProvider`. Supports `IKeyPair` or individual keys, HKDF info, curve configuration, and KDF options.
 
 - **Usage in DataProvider (Client & Server)**:
-Supported across `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`, `CAPIFlatServerDataProvider`, and `CAPITreeServerDataProvider`:
+Supported uniformly across **all** client and server data providers:
+- **Local (Non-API)**: `CFlatClientDataProvider`, `CTreeClientDataProvider` (via `AEncryptedClientProvider`)
+- **API Client-Side**: `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`
+- **Server-Side**: `CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`
+
+#### Local DataProvider Encryption Architecture
+- **Eager Encryption**: `setData(rows)` encrypts designated `fields` immediately before storing in `allData`. Plaintext never persists in `allData`.
+- **Non-blocking Ingestion**: `setDataChunked(rows, { chunkSize: 250, yieldStrategy: 'idle' })` yields between chunks to prevent main-thread freezing on large datasets.
+- **Idempotent Ingestion**: Pre-encrypted envelopes (`__encrypted: true`, e.g. from IndexedDB or Web Workers) pass through untouched without double-encryption.
+- **Lazy Page-Level Decryption**: `loadPageData()` slices `allData` and decrypts only the active page (`pageSize` rows) into `pageData`. Only visible rows are plaintext in memory.
+- **Blind Index Search (`CSearchIndex`)**: When `searchIndex: true`, exact match (`==`, `!=`) and substring search (`in`) operate directly on encrypted fields via deterministic HMAC-SHA256 blind tokens and trigram sets without full dataset decryption.
+- **Zero-Cost Path**: When `enabled` is false, `setData` runs 100% synchronously with zero microtask overhead.
+
 ```ts
-const customerProvider = new CAPIFlatClientDataProvider({
-  idKey: 'id',
+import { CFlatClientDataProvider } from '@katlux/providers'
+
+const customerProvider = new CFlatClientDataProvider({
+  pageSize: 20,
   encryption: {
     enabled: true,
-    key: () => fetchUserSessionKey(),
-    kid: 'user-key-v1',
-    decryptOnSSR: false // Prevents plaintext leakage into server memory & SSR HTML
+    key: 'secret-key-32-chars-long-12345!',
+    kid: 'tenant-key-v1',
+    fields: ['ssn', 'salary', 'creditCard'],
+    searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex
   }
 })
 
-// Dynamically reconfigure or rotate key:
-customerProvider.setEncryption({ enabled: true, key: newKey, kid: 'user-key-v2' })
+// Eagerly encrypts sensitive fields; leaves id, role, department in plaintext
+await customerProvider.setData(rawEmployees)
+
+// Large dataset ingestion with progress reporting:
+await customerProvider.setDataChunked(largeEmployees, {
+  chunkSize: 500,
+  onProgress: (p) => console.log(`Encryption progress: ${(p * 100).toFixed(0)}%`)
+})
+
+// Dynamically rotate key:
+customerProvider.setEncryption({ enabled: true, key: newKey, kid: 'tenant-key-v2', fields: ['ssn', 'salary'] })
 
 // Upon user logout / session termination:
 customerProvider.clearEncryption() // Clears keys, zeroes memory, and disables encryption

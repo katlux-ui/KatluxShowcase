@@ -1,16 +1,18 @@
-import { ADataProvider } from './ADataProvider'
+import { AEncryptedClientProvider } from './AEncryptedClientProvider'
 import type { TDataRow, IDataProviderOptions, IDataFilter, IDataSort } from '../types'
+import type { ISetDataChunkedOptions } from './encryptionHelpers'
 import { filterData } from '../utils/filterLogic'
 import { sortData } from '../utils/sortLogic'
 
-export class CFlatClientDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
+export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientProvider<TRow> {
 	private _allData: TRow[] = []
 	filteredData: TRow[] = []
 
 	// Reference map array holding active sorted & filtered row references
 	private _rowMap: TRow[] = []
-	private _filterDirty: boolean = true
-	private _sortDirty: boolean = true
+	protected _filterDirty: boolean = true
+	protected _sortDirty: boolean = true
+	protected _activeFilterEvaluator: ((row: any) => boolean) | null = null
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
@@ -30,9 +32,49 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		return this._rowMap
 	}
 
-	setData(data: TRow[]) {
-		this.allData = Array.isArray(data) ? data : []
-		this.loadPageData()
+	override setData(data: TRow[]): Promise<void> | void {
+		if (!this.isEncryptionEnabled) {
+			this.allData = Array.isArray(data) ? data : []
+			this.loadPageData()
+			return
+		}
+		return this._setDataEncrypted(data)
+	}
+
+	protected async _setDataEncrypted(data: TRow[]): Promise<void> {
+		this.loading = true
+		try {
+			const rows = Array.isArray(data) ? data : []
+			const encryptedRows = await this.encryptRows(rows)
+			this.allData = encryptedRows
+			await this.loadPageData()
+		} catch (err) {
+			this.error = err
+			console.warn('[Katlux Providers] CFlatClientDataProvider encryption error', err)
+		} finally {
+			this.loading = false
+		}
+	}
+
+	override async setDataChunked(data: TRow[], options?: ISetDataChunkedOptions): Promise<void> {
+		if (!this.isEncryptionEnabled) {
+			const ret = this.setData(data)
+			if (ret instanceof Promise) await ret
+			options?.onProgress?.({ processed: data.length, total: data.length, percent: 100 })
+			return
+		}
+		this.loading = true
+		try {
+			const rows = Array.isArray(data) ? data : []
+			const encryptedRows = await this.encryptRowsChunked(rows, options)
+			this.allData = encryptedRows
+			await this.loadPageData()
+		} catch (err) {
+			this.error = err
+			console.warn('[Katlux Providers] CFlatClientDataProvider setDataChunked error', err)
+		} finally {
+			this.loading = false
+		}
 	}
 
 	protected override onFilterUpdated(): void {
@@ -74,41 +116,87 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		await this.refreshData({ disableCache: hardRefresh })
 	}
 
+	private _computeFilteredAndSorted(): void {
+		// 1. Update filter if dirty
+		if (this._filterDirty) {
+			if (!this.filter || !this.filter.active) {
+				this.filteredData = this.allData
+			} else {
+				const filterOpts = this._activeFilterEvaluator
+					? { rowEvaluator: (row: any) => this._activeFilterEvaluator!(row) }
+					: undefined
+				const { results } = filterData(this.allData, this.filter, filterOpts)
+				this.filteredData = results as TRow[]
+			}
+			this.rowCount = this.filteredData.length
+			this._filterDirty = false
+			if (this.sortList.length > 0) {
+				this._sortDirty = true
+			} else {
+				this._rowMap = this.filteredData
+				this._sortDirty = false
+			}
+		}
+
+		// 2. Update sort & map array if dirty
+		if (this._sortDirty) {
+			if (this.sortList.length > 0) {
+				this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[]) as TRow[]
+			} else {
+				this._rowMap = this.filteredData
+			}
+			this._sortDirty = false
+		}
+
+		// 3. Serve a portion of the map array for the requested page
+		if (this.pageSize <= 0) {
+			this.pageData = this._rowMap
+		} else {
+			const startIndex = (this.currentPage - 1) * this.pageSize
+			const endIndex = startIndex + this.pageSize
+			this.pageData = this._rowMap.slice(startIndex, endIndex)
+		}
+	}
+
 	async loadPageData(): Promise<void> {
-		this.batchUpdates(() => {
+		if (this._filterDirty) {
+			if (this.searchIndex && this.filter && this.filter.active) {
+				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
+			} else {
+				this._activeFilterEvaluator = null
+			}
+		} else if (!this.filter || !this.filter.active) {
+			this._activeFilterEvaluator = null
+		}
+
+		if (!this.isEncryptionEnabled) {
+			this.batchUpdates(() => {
+				this.loading = true
+				this.error = null
+				try {
+					this._computeFilteredAndSorted()
+				} catch (err) {
+					this.error = err
+					console.warn('[Katlux Providers] CFlatClientDataProvider loadPageData error', err)
+				} finally {
+					this.loading = false
+					this.initialLoad = false
+				}
+			})
+			return
+		}
+
+		// Encrypted path: keep loading = true until decryption completes
+		await this.batchUpdates(async () => {
 			this.loading = true
 			this.error = null
 			try {
-				// 1. Update filter if dirty
-				if (this._filterDirty) {
-					if (!this.filter || !this.filter.active) {
-						this.filteredData = this.allData
-					} else {
-						const { results } = filterData(this.allData, this.filter)
-						this.filteredData = results as TRow[]
+				this._computeFilteredAndSorted()
+				if (this.pageData && this.pageData.length > 0) {
+					const { rows, decrypted } = await this.decryptRows(this.pageData)
+					if (decrypted) {
+						this.pageData = rows
 					}
-					this.rowCount = this.filteredData.length
-					this._filterDirty = false
-					this._sortDirty = true
-				}
-
-				// 2. Update sort & map array if dirty
-				if (this._sortDirty) {
-					if (this.sortList.length > 0) {
-						this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[]) as TRow[]
-					} else {
-						this._rowMap = this.filteredData
-					}
-					this._sortDirty = false
-				}
-
-				// 3. Serve a portion of the map array for the requested page
-				if (this.pageSize <= 0) {
-					this.pageData = this._rowMap
-				} else {
-					const startIndex = (this.currentPage - 1) * this.pageSize
-					const endIndex = startIndex + this.pageSize
-					this.pageData = this._rowMap.slice(startIndex, endIndex)
 				}
 			} catch (err) {
 				this.error = err

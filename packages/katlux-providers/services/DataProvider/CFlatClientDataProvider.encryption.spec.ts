@@ -1,0 +1,303 @@
+import { describe, it, expect, vi } from 'vitest'
+import { CFlatClientDataProvider } from './CFlatClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
+import { EDataFilterOperator } from '../types'
+
+describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
+	const secretKey = 'flat-client-provider-secret-key32!'
+	const cryptoProvider = new CWebCryptoEncryptionProvider(secretKey)
+
+	it('eagerly encrypts designated fields on setData() while keeping unlisted fields in plaintext', async () => {
+		const rawUsers = [
+			{ id: 1, name: 'Alice Smith', ssn: '000-11-2222', role: 'admin' },
+			{ id: 2, name: 'Bob Jones', ssn: '333-44-5555', role: 'user' }
+		]
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['name', 'ssn']
+			}
+		})
+
+		await provider.setData(rawUsers)
+
+		// 1. allData in memory MUST hold ciphertext for name and ssn
+		expect(provider.allData.length).toBe(2)
+		expect((provider.allData[0] as any).id).toBe(1)
+		expect((provider.allData[0] as any).role).toBe('admin')
+		expect((provider.allData[0] as any).name.__encrypted).toBe(true)
+		expect((provider.allData[0] as any).ssn.__encrypted).toBe(true)
+		expect((provider.allData[1] as any).id).toBe(2)
+		expect((provider.allData[1] as any).role).toBe('user')
+		expect((provider.allData[1] as any).name.__encrypted).toBe(true)
+		expect((provider.allData[1] as any).ssn.__encrypted).toBe(true)
+
+		// 2. pageData MUST be decrypted
+		expect(provider.pageData.length).toBe(2)
+		expect((provider.pageData[0] as any).name).toBe('Alice Smith')
+		expect((provider.pageData[0] as any).ssn).toBe('000-11-2222')
+		expect((provider.pageData[1] as any).name).toBe('Bob Jones')
+		expect((provider.pageData[1] as any).ssn).toBe('333-44-5555')
+	})
+
+	it('preserves pre-encrypted envelopes on setData() without double-encrypting (idempotency)', async () => {
+		const rawUsers = [
+			{ id: 1, name: 'PreEncrypted Alice', role: 'admin' }
+		]
+		// Pre-encrypt row with CWebCryptoEncryptionProvider (e.g. from Web Worker or IndexedDB)
+		const preEncrypted = await cryptoProvider.encrypt(rawUsers, { fields: ['name'] })
+		const initialCiphertext = preEncrypted[0].name.ciphertext
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 5,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['name']
+			}
+		})
+
+		await provider.setData(preEncrypted)
+
+		// Ciphertext should not be double-encrypted
+		expect((provider.allData[0] as any).name.ciphertext).toBe(initialCiphertext)
+		// Active page slice should decrypt correctly
+		expect((provider.pageData[0] as any).name).toBe('PreEncrypted Alice')
+	})
+
+	it('retains ciphertext in allData across pagination while lazily decrypting only active pageData', async () => {
+		const records = Array.from({ length: 6 }, (_, i) => ({
+			id: i + 1,
+			secretInfo: `Secret payload #${i + 1}`,
+			category: 'general'
+		}))
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 2, // 3 pages of 2 items each
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['secretInfo']
+			}
+		})
+
+		await provider.setData(records)
+
+		expect(provider.rowCount).toBe(6)
+		expect(provider.allData.length).toBe(6)
+
+		// All 6 items in allData must be ciphertext
+		for (let i = 0; i < 6; i++) {
+			expect((provider.allData[i] as any).secretInfo.__encrypted).toBe(true)
+		}
+
+		// Page 1: only rows 0 and 1 are plaintext
+		expect(provider.pageData.length).toBe(2)
+		expect((provider.pageData[0] as any).id).toBe(1)
+		expect((provider.pageData[0] as any).secretInfo).toBe('Secret payload #1')
+		expect((provider.pageData[1] as any).id).toBe(2)
+		expect((provider.pageData[1] as any).secretInfo).toBe('Secret payload #2')
+
+		// Navigate to Page 2
+		provider.setCurrentPage(2)
+		await provider.loadPageData()
+
+		expect(provider.pageData.length).toBe(2)
+		expect((provider.pageData[0] as any).id).toBe(3)
+		expect((provider.pageData[0] as any).secretInfo).toBe('Secret payload #3')
+		expect((provider.pageData[1] as any).id).toBe(4)
+		expect((provider.pageData[1] as any).secretInfo).toBe('Secret payload #4')
+
+		// allData rows still retain ciphertext!
+		expect((provider.allData[2] as any).secretInfo.__encrypted).toBe(true)
+		expect((provider.allData[3] as any).secretInfo.__encrypted).toBe(true)
+	})
+
+	it('supports runtime key rotation via setEncryption()', async () => {
+		const oldKey = 'old-flat-key-32-characters-v1!!'
+		const newKey = 'new-flat-key-32-characters-v2!!'
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 5,
+			encryption: {
+				enabled: true,
+				key: oldKey,
+				fields: ['note']
+			}
+		})
+
+		await provider.setData([{ id: 1, note: 'Initial Note' }])
+		expect((provider.pageData[0] as any).note).toBe('Initial Note')
+
+		// Rotate key
+		provider.setEncryption({
+			enabled: true,
+			key: newKey,
+			fields: ['note']
+		})
+
+		await provider.setData([{ id: 2, note: 'Rotated Note' }])
+		expect((provider.pageData[0] as any).note).toBe('Rotated Note')
+
+		// Decrypt directly with new key to verify it used the rotated key
+		const newCrypto = new CWebCryptoEncryptionProvider(newKey)
+		const decrypted = await newCrypto.decrypt((provider.allData[0] as any).note)
+		expect(decrypted).toBe('Rotated Note')
+	})
+
+	it('supports clearEncryption() to remove encryption and wipe cached cipher', async () => {
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 5,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['note']
+			}
+		})
+
+		await provider.setData([{ id: 1, note: 'Encrypted Note' }])
+		expect((provider.allData[0] as any).note.__encrypted).toBe(true)
+
+		provider.clearEncryption()
+		expect(provider.isEncryptionEnabled).toBe(false)
+		expect(provider.encryption).toBeUndefined()
+
+		// Setting data after clearEncryption stores plaintext directly
+		provider.setData([{ id: 2, note: 'Plaintext Note' }])
+		expect((provider.allData[0] as any).note).toBe('Plaintext Note')
+	})
+
+	it('supports chunked ingestion via setDataChunked() with progress tracking and yielding', async () => {
+		const items = Array.from({ length: 25 }, (_, i) => ({
+			id: i + 1,
+			content: `Item number ${i + 1}`
+		}))
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['content']
+			}
+		})
+
+		const progressReports: number[] = []
+		await provider.setDataChunked(items, {
+			chunkSize: 10,
+			onProgress: (p) => {
+				progressReports.push(p.percent)
+			},
+			yieldStrategy: 'microtask'
+		})
+
+		expect(provider.rowCount).toBe(25)
+		expect(provider.allData.length).toBe(25)
+		expect((provider.allData[0] as any).content.__encrypted).toBe(true)
+		expect((provider.pageData[0] as any).content).toBe('Item number 1')
+		expect(progressReports).toContain(100)
+		expect(progressReports.length).toBeGreaterThanOrEqual(3)
+	})
+
+	it('supports blind indexing and trigram filtering on encrypted fields via CSearchIndex', async () => {
+		const data = [
+			{ id: 1, name: 'Grace Hopper', department: 'Engineering' },
+			{ id: 2, name: 'Ada Lovelace', department: 'Mathematics' },
+			{ id: 3, name: 'Margaret Hamilton', department: 'Software' }
+		]
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['name'],
+				searchIndex: true
+			}
+		})
+
+		await provider.setData(data)
+
+		// 1. Exact match filter on encrypted field
+		provider.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { name: 'Ada Lovelace' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+
+		expect(provider.rowCount).toBe(1)
+		expect((provider.pageData[0] as any).name).toBe('Ada Lovelace')
+
+		// 2. Substring trigram search (contains) on encrypted field
+		provider.setFilter({
+			operator: EDataFilterOperator.In,
+			field: { name: 'Hopp' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+
+		expect(provider.rowCount).toBe(1)
+		expect((provider.pageData[0] as any).name).toBe('Grace Hopper')
+
+		// 3. Clear filter
+		provider.setFilter(null, true)
+		await provider.loadPageData()
+		expect(provider.rowCount).toBe(3)
+	})
+
+	it('supports distinct dedicated hmacKey for search indexing (MINOR-5)', async () => {
+		const data = [
+			{ id: 1, name: 'Grace Hopper', department: 'Engineering' },
+			{ id: 2, name: 'Ada Lovelace', department: 'Mathematics' }
+		]
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				hmacKey: 'dedicated-hmac-key-different-from-enc-secret!',
+				fields: ['name'],
+				searchIndex: true
+			}
+		})
+
+		await provider.setData(data)
+
+		provider.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { name: 'Ada Lovelace' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+
+		expect(provider.rowCount).toBe(1)
+		expect((provider.pageData[0] as any).name).toBe('Ada Lovelace')
+	})
+
+	it('operates synchronously and with zero overhead when encryption is not configured', () => {
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 5
+		})
+
+		const data = [{ id: 1, name: 'Zero Cost' }]
+		// Synchronous invocation without await
+		const ret = provider.setData(data)
+		expect(ret).toBeUndefined()
+		expect(provider.rowCount).toBe(1)
+		expect(provider.pageData[0].name).toBe('Zero Cost')
+	})
+})

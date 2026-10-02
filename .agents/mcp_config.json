@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "katlux": {
+      "command": "node",
+      "args": ["packages/katlux-mcp/bin/katlux-mcp.mjs"]
+    }
+  }
+}

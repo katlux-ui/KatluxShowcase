@@ -102,7 +102,7 @@ KLayout.layout
 </template>
 
 <script lang="ts" setup>
-import navigation from '@/assets/data/navigation.json'
+import navigation from '~/assets/data/navigation.json'
 
 const route = useRoute()
 const isSidebarMobileOpen = ref(false)
