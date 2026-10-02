@@ -67,7 +67,11 @@ const templateProps = computed(() => ({
 	zoom,
 	selectedRows: selectedRows.value,
 	selectAll: selectAll.value,
-	cellSlots: { ...slots, ...((props as any).cellSlots || {}) }
+	cellSlots: { ...slots, ...((props as any).cellSlots || {}) },
+	virtualScroll: props.virtualScroll,
+	itemHeight: props.itemHeight,
+	viewportHeight: props.viewportHeight,
+	buffer: props.buffer
 }))
 </script>
 

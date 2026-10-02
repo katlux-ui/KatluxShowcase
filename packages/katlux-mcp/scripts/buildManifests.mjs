@@ -1,0 +1,306 @@
+#!/usr/bin/env node
+/**
+ * buildManifests.mjs
+ * Generates JSON manifests for @katlux/mcp by scanning:
+ *   - Component skill reference (.agents/skills/katlux-components/SKILL.md)
+ *   - Provider skill reference (.agents/skills/katlux-providers/SKILL.md)
+ *   - SCSS design tokens (packages/katlux-preset-modern/src/runtime/assets/scss/css-variables.scss)
+ *   - SVG icons (packages/katlux-toolkit/src/runtime/presets/default/assets/svg/*.svg)
+ */
+
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
+import { resolve, join, basename, dirname } from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const PACKAGE_DIR = resolve(__dirname, '..')
+const ROOT_DIR = resolve(PACKAGE_DIR, '../..')
+const DATA_DIR = resolve(PACKAGE_DIR, 'src/data')
+
+if (!existsSync(DATA_DIR)) {
+	mkdirSync(DATA_DIR, { recursive: true })
+}
+
+console.log('[buildManifests] Generating Katlux MCP manifests...')
+
+// ── 1. ICONS MANIFEST ────────────────────────────────────────────────────────
+const svgDir = resolve(ROOT_DIR, 'packages/katlux-toolkit/src/runtime/presets/default/assets/svg')
+const iconFiles = existsSync(svgDir)
+	? readdirSync(svgDir).filter(f => f.endsWith('.svg')).map(f => basename(f, '.svg')).sort()
+	: []
+
+writeFileSync(
+	join(DATA_DIR, 'icons.manifest.json'),
+	JSON.stringify(iconFiles, null, 2),
+	'utf-8'
+)
+console.log(`  ✔ icons.manifest.json: ${iconFiles.length} SVG icons cataloged`)
+
+// ── 2. TOKENS MANIFEST ───────────────────────────────────────────────────────
+const scssPath = resolve(ROOT_DIR, 'packages/katlux-preset-modern/src/runtime/assets/scss/css-variables.scss')
+const scssContent = existsSync(scssPath) ? readFileSync(scssPath, 'utf-8') : ''
+
+const tokenCategories = {
+	color: { category: 'color', description: 'Primary, state, and neutral color scales', tokens: [] },
+	surface: { category: 'surface', description: 'Backgrounds, surfaces, and card layers', tokens: [] },
+	border: { category: 'border', description: 'Border colors and radii', tokens: [] },
+	typography: { category: 'typography', description: 'Font families, weights, and text colors', tokens: [] },
+	button: { category: 'button', description: 'Button backgrounds, borders, and states', tokens: [] },
+	input: { category: 'input', description: 'Input surfaces, borders, and focus rings', tokens: [] },
+	table: { category: 'table', description: 'Datatable headers, rows, alternating stripes, and selections', tokens: [] },
+	other: { category: 'other', description: 'General layout and miscellaneous variables', tokens: [] }
+}
+
+const cssVarRegex = /(--[a-zA-Z0-9_-]+)\s*:\s*([^;]+);/g
+let match
+while ((match = cssVarRegex.exec(scssContent)) !== null) {
+	const name = match[1].trim()
+	const value = match[2].trim()
+
+	let category = 'other'
+	if (name.includes('primary') || name.includes('color') || name.includes('success') || name.includes('danger') || name.includes('warning') || name.includes('info')) {
+		category = 'color'
+	} else if (name.includes('surface') || name.includes('bg') || name.includes('background')) {
+		category = 'surface'
+	} else if (name.includes('border') || name.includes('radius')) {
+		category = 'border'
+	} else if (name.includes('font') || name.includes('text') || name.includes('line-height')) {
+		category = 'typography'
+	} else if (name.includes('button')) {
+		category = 'button'
+	} else if (name.includes('input') || name.includes('checkbox') || name.includes('radio')) {
+		category = 'input'
+	} else if (name.includes('table')) {
+		category = 'table'
+	}
+
+	tokenCategories[category].tokens.push({ name, value })
+}
+
+writeFileSync(
+	join(DATA_DIR, 'tokens.manifest.json'),
+	JSON.stringify(Object.values(tokenCategories), null, 2),
+	'utf-8'
+)
+const totalTokens = Object.values(tokenCategories).reduce((acc, c) => acc + c.tokens.length, 0)
+console.log(`  ✔ tokens.manifest.json: ${totalTokens} design tokens across ${Object.keys(tokenCategories).length} categories`)
+
+// ── 3. COMPONENTS MANIFEST ───────────────────────────────────────────────────
+const compSkillPath = resolve(ROOT_DIR, '.agents/skills/katlux-components/SKILL.md')
+const compSkillContent = existsSync(compSkillPath) ? readFileSync(compSkillPath, 'utf-8') : ''
+
+// Parse markdown sections: ### `K...`
+const components = {}
+const compSections = compSkillContent.split(/\n(?=### `K)/)
+
+for (const section of compSections) {
+	// Skip sub-guides like "### `KTree` Item Customization" or "### `KDatatable` Cell Customization"
+	const firstLine = section.split('\n')[0]
+	if (firstLine.includes('Customization') || firstLine.includes('Guidance')) continue
+
+	const titleMatch = firstLine.match(/^###\s*`(K[a-zA-Z0-9]+)(?:`\s*\/\s*`?(K[a-zA-Z0-9]+))?`?/)
+	if (!titleMatch) continue
+
+	const primaryName = titleMatch[1]
+	const secondaryName = titleMatch[2]
+
+	// Determine category based on section heading above
+	let category = 'form'
+	if (['KLayout', 'KGrid', 'KPanel', 'KAccordion'].includes(primaryName)) category = 'layout'
+	else if (['KDatatable', 'KPagination', 'KDataIterator'].includes(primaryName)) category = 'data'
+	else if (['KTreeView', 'KTree', 'KTreePicker'].includes(primaryName)) category = 'data'
+	else if (['KTabs', 'KDropdown', 'KContextMenu'].includes(primaryName)) category = 'navigation'
+	else if (['KModal', 'KLoader', 'KTooltip', 'KAlert', 'KToast'].includes(primaryName)) category = 'feedback'
+	else if (['KLineChart', 'KAreaChart', 'KBarChart', 'KPieChart', 'KScatterChart', 'KHeatMap'].includes(primaryName)) category = 'charts'
+	else if (['KProductList', 'KBulkActions'].includes(primaryName)) category = 'ecommerce'
+
+	// Extract Purpose / Description
+	const purposeMatch = section.match(/\*\*Purpose\*\*:\s*([^\n]+)/)
+	const description = purposeMatch ? purposeMatch[1].trim() : `${primaryName} component`
+
+	// Extract Props from markdown tables (- **Props**: or ### Props)
+	const props = []
+	const propsTableMatch = section.match(/(?:-\s*\*\*Props\*\*|Props)[^\n]*\n\|([^\n]+)\|\n\|[-|\s]+\|\n([\s\S]*?)(?=\n\s*-\s*\*\*|\n\s*###|\n\s*```|$)/i)
+	if (propsTableMatch) {
+		const rows = propsTableMatch[2].split('\n')
+		for (const row of rows) {
+			const cols = row.split('|').map(c => c.trim()).filter(Boolean)
+			if (cols.length >= 3) {
+				props.push({
+					name: cols[0].replace(/[`*]/g, ''),
+					type: cols[1].replace(/[`*]/g, ''),
+					default: cols[2]?.replace(/[`*]/g, ''),
+					description: cols[cols.length - 1]?.replace(/[`*]/g, '')
+				})
+			}
+		}
+	}
+
+	// Extract Slots (- **Slots**: or ### Slots)
+	const slots = []
+	const slotsTableMatch = section.match(/(?:-\s*\*\*Slots\*\*|Slots)[^\n]*\n\|([^\n]+)\|\n\|[-|\s]+\|\n([\s\S]*?)(?=\n\s*-\s*\*\*|\n\s*###|\n\s*```|$)/i)
+	if (slotsTableMatch) {
+		const rows = slotsTableMatch[2].split('\n')
+		for (const row of rows) {
+			const cols = row.split('|').map(c => c.trim()).filter(Boolean)
+			if (cols.length >= 2) {
+				slots.push({
+					name: cols[0].replace(/[`*]/g, ''),
+					description: cols[cols.length - 1]?.replace(/[`*]/g, '')
+				})
+			}
+		}
+	}
+
+	// Extract Events (- **Events**: or ### Events)
+	const events = []
+	const eventsTableMatch = section.match(/(?:-\s*\*\*Events\*\*|Events)[^\n]*\n\|([^\n]+)\|\n\|[-|\s]+\|\n([\s\S]*?)(?=\n\s*-\s*\*\*|\n\s*###|\n\s*```|$)/i)
+	if (eventsTableMatch) {
+		const rows = eventsTableMatch[2].split('\n')
+		for (const row of rows) {
+			const cols = row.split('|').map(c => c.trim()).filter(Boolean)
+			if (cols.length >= 2) {
+				events.push({
+					name: cols[0].replace(/[`*@]/g, ''),
+					description: cols[cols.length - 1]?.replace(/[`*]/g, '')
+				})
+			}
+		}
+	}
+
+	// Extract Code Example
+	const codeExampleMatch = section.match(/```pug\n([\s\S]*?)```/)
+	const example = codeExampleMatch ? codeExampleMatch[1].trim() : `${primaryName}`
+
+	const compDef = {
+		name: primaryName,
+		description,
+		category,
+		props,
+		slots,
+		events,
+		example
+	}
+
+	components[primaryName] = compDef
+
+	if (secondaryName) {
+		components[secondaryName] = {
+			...compDef,
+			name: secondaryName,
+			description: `Subcomponent of ${primaryName}`
+		}
+	}
+}
+
+writeFileSync(
+	join(DATA_DIR, 'components.manifest.json'),
+	JSON.stringify(components, null, 2),
+	'utf-8'
+)
+console.log(`  ✔ components.manifest.json: ${Object.keys(components).length} components parsed`)
+
+// ── 4. PROVIDERS MANIFEST ────────────────────────────────────────────────────
+const providers = {
+	CFlatClientDataProvider: {
+		name: 'CFlatClientDataProvider',
+		description: 'In-memory client-side data provider for flat tabular datasets. Supports client-side sorting, filtering, pagination, field encryption on ingest, and chunked loading.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'pageSize', type: 'number', description: 'Default items per page (default: 10)' },
+			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'AES-GCM / Web Crypto client-side encryption options' },
+			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Client persistence (Memory, LocalStorage, IndexedDB)' },
+			{ name: 'cacheLifetime', type: 'number', description: 'Expiration in ms' }
+		],
+		methods: [
+			{ name: 'setData', signature: '(data: TDataRow[]) => Promise<void>', description: 'Ingests array of data rows with automatic eager encryption if encryption option configured' },
+			{ name: 'setDataChunked', signature: '(rows: TDataRow[], options?: { chunkSize?: number }) => Promise<void>', description: 'Ingests large datasets yielding to the event loop every chunk' },
+			{ name: 'setFilter', signature: '(filter: IDataFilter) => Promise<void>', description: 'Applies query filter condition' },
+			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Sets sort criteria' },
+			{ name: 'setCurrentPage', signature: '(page: number) => Promise<void>', description: 'Changes current page' },
+			{ name: 'setEncryption', signature: '(options: IProviderEncryptionOptions) => Promise<void>', description: 'Updates encryption keys or settings dynamically' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `const provider = new CFlatClientDataProvider({
+  pageSize: 20,
+  cacheStrategy: ECacheStrategy.LocalStorage,
+  cacheLifetime: 3600000
+})
+await provider.setData(items)`
+	},
+	CAPIFlatServerDataProvider: {
+		name: 'CAPIFlatServerDataProvider',
+		description: 'Remote HTTP REST API server-side data provider. Offloads filtering, sorting, and pagination to the backend endpoint.',
+		type: 'server',
+		constructorOptions: [
+			{ name: 'url', type: 'string', description: 'API endpoint URL (e.g. /api/users)' },
+			{ name: 'pageSize', type: 'number', description: 'Page size requested from server' },
+			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
+			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' }
+		],
+		methods: [
+			{ name: 'loadPageData', signature: '() => Promise<void>', description: 'Fetches current page from backend' },
+			{ name: 'setFilter', signature: '(filter: IDataFilter) => Promise<void>', description: 'Transmits serialized filter payload to server' },
+			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Transmits sort array to server' },
+			{ name: 'refresh', signature: '() => Promise<void>', description: 'Refetches current view from server' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `const provider = new CAPIFlatServerDataProvider({
+  url: '/api/customers',
+  pageSize: 15,
+  cacheStrategy: ECacheStrategy.ServerSession,
+  cacheLifetime: 300000
+})`
+	},
+	CTreeClientDataProvider: {
+		name: 'CTreeClientDataProvider',
+		description: 'Client-side hierarchical tree provider supporting parent-child node relationships, recursive expansion, and node selection.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'idKey', type: 'string', description: 'Key identifying node ID (default: id)' },
+			{ name: 'parentIdKey', type: 'string', description: 'Key identifying parent node (default: parentId)' }
+		],
+		methods: [
+			{ name: 'setData', signature: '(data: TDataRow[]) => Promise<void>', description: 'Loads flat array and builds tree node hierarchy' },
+			{ name: 'toggleNode', signature: '(nodeId: any) => void', description: 'Expands or collapses node' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `const provider = new CTreeClientDataProvider({
+  idKey: 'id',
+  parentIdKey: 'parentId'
+})
+await provider.setData(nodes)`
+	},
+	RequestProvider: {
+		name: 'RequestProvider',
+		description: 'Composable HTTP client with in-flight request deduplication, multi-tier caching, SSR hydration bridging, and offline mutation queue.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'baseURL', type: 'string', description: 'Base endpoint URL' },
+			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Default cache engine' }
+		],
+		methods: [
+			{ name: 'get', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Deduplicated GET request' },
+			{ name: 'post', signature: '<T>(url: string, body: any, options?: IRequestOptions) => Promise<T>', description: 'POST mutation' },
+			{ name: 'mutateOffline', signature: '<T>(url: string, body: any, options?: IRequestOptions) => Promise<T>', description: 'Queues mutation when offline' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const request = new RequestProvider({
+  cacheStrategy: ECacheStrategy.Memory,
+  cacheLifetime: 60000
+})
+const data = await request.get('/api/stats')`
+	}
+}
+
+writeFileSync(
+	join(DATA_DIR, 'providers.manifest.json'),
+	JSON.stringify(providers, null, 2),
+	'utf-8'
+)
+console.log(`  ✔ providers.manifest.json: ${Object.keys(providers).length} provider classes cataloged`)
+console.log('[buildManifests] All manifests generated successfully.')

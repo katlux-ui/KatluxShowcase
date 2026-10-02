@@ -132,7 +132,7 @@ This document records completed and verified engineering tasks for Milestone `v0
   - **`CacheProviderFactory`**: Updated `defaultLoaders` to register both new strategies.
   - **`index.ts`**: Exports updated — `CSessionCache` removed, `CServerSessionCache` and `CBrowserSessionCache` added.
   - **Consumer Migration**: All 10 server API files, 3 showcase pages, integration tests, and SSR isolation spec migrated from `CSessionCache` → `CServerSessionCache` and `ECacheStrategy.Session` → `ECacheStrategy.ServerSession`.
-  - **`KATLUX_AI_REFERENCE.md`**: Cache strategy documentation updated.
+  - **`.agents/skills/katlux-providers/SKILL.md`**: Cache strategy documentation updated.
 - **New Test Files**:
   - `CServerSessionCache.spec.ts` (server isolation, lazy TTL eviction, `__no_session__` guard)
   - `CServerSessionCache.cleanup.spec.ts` (watermark eviction, cleanup)
@@ -160,7 +160,7 @@ This document records completed and verified engineering tasks for Milestone `v0
     - Replace `:calendarMarkedDays="..."` with `:markedDays="..."`
   - **Documentation & Showcase**:
     - Showcase documentation pages (`datepicker.vue`, `datetimepicker.vue`, `calendar.vue`, `getting-started.vue`) updated to use the concise prop names.
-    - AI reference guide (`KATLUX_AI_REFERENCE.md`) and `CHANGELOG.md` updated.
+    - AI reference skills (`.agents/skills/katlux-components/SKILL.md`) and `CHANGELOG.md` updated.
 - **Verification**:
   - Unit tests: 90/90 files passed (453 tests).
   - Showcase page tests: 40/40 files passed (51 tests).
@@ -206,7 +206,7 @@ This document records completed and verified engineering tasks for Milestone `v0
   - [x] Implement default preset `KLayout.vue` with responsive semantic grid and presence-based `.has-aside` adaptation.
   - [x] Migrate `apps/showcase/layouts/default.vue` to use `<KLayout>`.
   - [x] Add dedicated showcase documentation page `/components/layout` and register in `navigation.json`.
-  - [x] Update presetting guide and `KATLUX_AI_REFERENCE.md` with API, code examples, dynamic slots, subcomponent switching, and slot unmounting/state explanation.
+  - [x] Update presetting guide and `.agents/skills/katlux-presets/SKILL.md` with API, code examples, dynamic slots, subcomponent switching, and slot unmounting/state explanation.
   - [x] Unit tests in `tests/toolkit/KLayout.unit.test.ts` and `tests/pages/components/layout.test.ts`.
 - **Verification**:
   - Test command: `npm run test` (143/143 test files passed, 589/589 tests)
@@ -236,7 +236,7 @@ This document records completed and verified engineering tasks for Milestone `v0
 - **Verification**:
   - Unit tests: `packages/katlux-toolkit/tests/cli/create-preset.spec.ts` (5/5 tests passing).
   - All workspace unit test suites: 94/94 passed (485 tests).
-  - Documentation updated: `apps/showcase/pages/presetting/starting/creating.vue`, `apps/showcase/pages/developers/presets.vue`, and `.agents/skills/KATLUX_AI_REFERENCE.md`.
+  - Documentation updated: `apps/showcase/pages/presetting/starting/creating.vue`, `apps/showcase/pages/developers/presets.vue`, and `.agents/skills/katlux-presets/SKILL.md`.
   - Feature spec renamed and updated: `docs/features/presetting/presets.feature`.
 
 ---

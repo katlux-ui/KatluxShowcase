@@ -1,7 +1,7 @@
 import type { IDataResult, IDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TDataRow } from '../types'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
-import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider, decryptPageRows } from './AAPIDataProvider';
+import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
@@ -14,9 +14,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
-	encryption?: IProviderEncryptionOptions
 	private _isAccumulating: boolean = false
 	private _inFlightLoadMore: boolean = false
+	private _lastDataReceivedPromise: Promise<void> | null = null
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
@@ -44,13 +44,15 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				const rows = normalized ? normalized.rows : ((data.rows || data) as TRow[])
 				if (this._isAccumulating) {
 					this.allData = [...this.allData, ...rows]
-					this.loadPageData()
 				} else {
-					this.setData(rows)
+					this.allData = Array.isArray(rows) ? rows : []
 				}
+				this._filterDirty = true
+				this._sortDirty = true
 				if (normalized?.rowCount !== undefined) {
 					this.rowCount = normalized.rowCount
 				}
+				this._lastDataReceivedPromise = this.loadPageData()
 			}
 		})
 	}
@@ -70,6 +72,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					deduplicate: this.deduplicate,
 					context: this.context
 				})
+				if (this._lastDataReceivedPromise) {
+					await this._lastDataReceivedPromise
+					this._lastDataReceivedPromise = null
+				}
 				this.setCurrentPage(nextPage)
 			} else {
 				await this.setCurrentPage(this.currentPage + 1)
@@ -80,19 +86,13 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 	}
 
-	setEncryption(encryption?: IProviderEncryptionOptions): void {
-		if (this.encryption && this.encryption !== encryption) {
-			clearCachedCipherProvider(this.encryption)
-		}
-		this.encryption = encryption
+	override setEncryption(encryption?: IProviderEncryptionOptions): void {
+		super.setEncryption(encryption)
 		this.requestProvider.setEncryption(encryption)
 	}
 
-	clearEncryption(): void {
-		if (this.encryption) {
-			clearCachedCipherProvider(this.encryption)
-		}
-		this.encryption = undefined
+	override clearEncryption(): void {
+		super.clearEncryption()
 		this.requestProvider.clearEncryption()
 	}
 
@@ -143,10 +143,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				}
 				const normalized = normalizeDataResult(result)
 				if (normalized) {
-					this.setData(normalized.rows)
-					if (shouldSkipDecryption) {
-						await this.loadPageData()
-					}
+					this.allData = normalized.rows
+					this._filterDirty = true
+					this._sortDirty = true
+					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false
 					this.notify()
@@ -169,7 +169,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				}
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
-					this.setData(normalized.rows)
+					this.allData = normalized.rows
+					this._filterDirty = true
+					this._sortDirty = true
+					await this.loadPageData()
 					return
 				}
 			} finally {
@@ -188,8 +191,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					disableCache,
 					skipDecryption: shouldSkipDecryption
 				})
-				if (shouldSkipDecryption) {
-					await this.loadPageData()
+				if (this._lastDataReceivedPromise) {
+					await this._lastDataReceivedPromise
+					this._lastDataReceivedPromise = null
 				}
 				this.error = null
 			} catch (err) {
@@ -205,6 +209,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		// 4. SSR client-side fallback: await the request
 		try {
 			await fetcher()
+			if (this._lastDataReceivedPromise) {
+				await this._lastDataReceivedPromise
+				this._lastDataReceivedPromise = null
+			}
 		} catch (err) {
 			this.error = err
 		} finally {
@@ -231,10 +239,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				}
 				const normalized = normalizeDataResult(ssrData)
 				if (normalized) {
-					this.setData(normalized.rows)
-					if (shouldSkipDecryption) {
-						await this.loadPageData()
-					}
+					this.allData = normalized.rows
+					this._filterDirty = true
+					this._sortDirty = true
+					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false
 					this.notify()

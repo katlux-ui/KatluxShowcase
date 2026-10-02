@@ -173,6 +173,75 @@ KTabs
 						const decryptedRecord = await providerB.decrypt(encryptedRecord, { fields: ['ssn', 'revenue'] })
 						// Result: ssn and revenue restored with 100% fidelity; id remains queryable plaintext
 
+	KTabItem(title="Local Providers (Non-API)")
+		ShowcaseViewer
+			template(#showcase)
+				KGrid(direction="column")
+					KPanel
+						template(#header) Non-API (Local) Provider Encryption Architecture (DEBT-005)
+						p
+							| Both #[NuxtLink(to="/providers/data/flat-client-side") CFlatClientDataProvider] and #[NuxtLink(to="/providers/data/tree-client-side") CTreeClientDataProvider] support native AES-GCM encryption for datasets loaded from non-HTTP sources (such as WebSockets, Web Workers, IndexedDB, or local files).
+						ul
+							li
+								strong Encrypt Eagerly on #[code setData()]: 
+								| Ingested rows with plaintext fields listed in #[code fields: [...]] are encrypted immediately upon ingest. #[code allData] always retains ciphertext in memory.
+							li
+								strong Idempotent Ingestion: 
+								| Rows arriving already encrypted (e.g. from an IndexedDB round-trip) are detected via #[code __encrypted: true] and stored as-is without double-encrypting.
+							li
+								strong Lazy Page Decryption in #[code loadPageData()]: 
+								| Only the visible page slice (#[code pageSize] rows) is decrypted into plaintext in #[code pageData].
+							li
+								strong Non-Blocking Chunked Ingestion (#[code setDataChunked]): 
+								| Ingests large datasets in batches, yielding between chunks to keep the browser UI responsive.
+							li
+								strong Encrypted Field Search (#[code searchIndex: true]): 
+								| Enables exact match and substring search on encrypted fields using HMAC-SHA256 blind index tokens and trigram sets via #[code CSearchIndex].
+
+					KPanel
+						template(#header) Developer Best Practice
+						p(style="color: var(--k-color-warning, #d97706); background: rgba(217, 119, 6, 0.1); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem;")
+							b ⚠️ Never implement custom crypto in consumer code: 
+							| When loading sensitive PII into client-side data providers, always configure the provider's native #[code encryption] options.
+
+			template(#code)
+				p.code-note Local provider encryption and chunked ingestion usage:
+				CodeBlock
+					pre.
+						import { CFlatClientDataProvider, CTreeClientDataProvider } from '@katlux/providers'
+
+						// 1. Local Flat Client DataProvider with Field-Level Encryption & Blind Index Search
+						const customerProvider = new CFlatClientDataProvider({
+						    idKey: 'id',
+						    pageSize: 10,
+						    encryption: {
+						        enabled: true,
+						        key: 'master-tenant-secret-key-32b!',
+						        fields: ['name', 'ssn'],
+						        searchIndex: true // Enables search/filter on encrypted fields
+						    }
+						})
+
+						// 2. Eager Encryption on Ingest: allData holds ciphertext, pageData is decrypted
+						await customerProvider.setData([
+						    { id: 1, name: 'Alice Smith', ssn: '123-45-6789', role: 'Admin' },
+						    { id: 2, name: 'Bob Jones',   ssn: '987-65-4321', role: 'User'  }
+						])
+
+						// 3. Chunked Ingestion for Large Datasets (Non-Blocking UI Thread)
+						await customerProvider.setDataChunked(tenThousandRecords, {
+						    chunkSize: 1000,
+						    onProgress: (p) => console.log(`Encrypted ${p.percent}%`)
+						})
+
+						// 4. Exact Match and Substring Search on Encrypted Fields
+						customerProvider.setFilter({
+						    operator: '==',
+						    field: { name: 'Alice Smith' },
+						    active: true
+						})
+						await customerProvider.loadPageData()
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel

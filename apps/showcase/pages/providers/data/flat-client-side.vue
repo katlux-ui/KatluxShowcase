@@ -96,6 +96,12 @@ KTabs
 							td number
 							td 0
 							td Debounce delay in milliseconds before re-sorting
+						tr
+							td encryption
+							td
+								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
+							td undefined
+							td Optional AES-GCM encryption configuration. When enabled, encrypts rows eagerly on setData() and decrypts lazily per page in loadPageData().
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for local data management.
@@ -109,7 +115,7 @@ KTabs
 						tr
 							td allData
 							td Ref&lt;any[]&gt;
-							td The complete, unfiltered dataset
+							td The complete, unfiltered dataset (always retains ciphertext in memory when encryption is enabled)
 						tr
 							td filteredData
 							td Ref&lt;any[]&gt;
@@ -121,7 +127,7 @@ KTabs
 						tr
 							td pageData
 							td Ref&lt;any[]&gt;
-							td The final slice of data for the current page
+							td The final slice of data for the current page (decrypted into plaintext on active page load)
 						tr
 							td pageSize
 							td Ref&lt;number&gt;
@@ -136,8 +142,20 @@ KTabs
 							td Total items in `filteredData`
 						tr
 							td setData
-							td (data: TDataRow[]) => void
-							td Sets the source data array and triggers re-processing
+							td (data: TDataRow[]) => Promise&lt;void&gt; | void
+							td Ingests rows. When encryption is enabled, encrypts designated fields eagerly and stores ciphertext in allData.
+						tr
+							td setDataChunked
+							td (data: TDataRow[], options?: ISetDataChunkedOptions) => Promise&lt;void&gt;
+							td Ingests large datasets in batches, yielding between chunks to keep the UI thread responsive.
+						tr
+							td setEncryption
+							td (encryption?: IProviderEncryptionOptions) => void
+							td Dynamically updates or rotates the active encryption configuration at runtime.
+						tr
+							td clearEncryption
+							td () => void
+							td Removes encryption configuration and clears all cached cryptographic keys.
 						tr
 							td updateMap
 							td () => void
@@ -162,8 +180,9 @@ KTabs
 							td Re-applies internal data mechanisms
 						tr
 							td loadPageData
-							td () => void
-							td Internal method that applies filtering/sorting/pagination
+							td () => Promise&lt;void&gt;
+							td Applies filtering, sorting, and pagination, lazily decrypting only the visible page slice.
+
 		p.api-description
 			b Note: 
 			| Unlike server-side providers, client-side providers do not use a 
