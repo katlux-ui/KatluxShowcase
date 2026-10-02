@@ -1,0 +1,185 @@
+{
+  "CFlatClientDataProvider": {
+    "name": "CFlatClientDataProvider",
+    "description": "In-memory client-side data provider for flat tabular datasets. Supports client-side sorting, filtering, pagination, field encryption on ingest, and chunked loading.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "pageSize",
+        "type": "number",
+        "description": "Default items per page (default: 10)"
+      },
+      {
+        "name": "encryption",
+        "type": "IProviderEncryptionOptions",
+        "description": "AES-GCM / Web Crypto client-side encryption options"
+      },
+      {
+        "name": "cacheStrategy",
+        "type": "ECacheStrategy",
+        "description": "Client persistence (Memory, LocalStorage, IndexedDB)"
+      },
+      {
+        "name": "cacheLifetime",
+        "type": "number",
+        "description": "Expiration in ms"
+      }
+    ],
+    "methods": [
+      {
+        "name": "setData",
+        "signature": "(data: TDataRow[]) => Promise<void>",
+        "description": "Ingests array of data rows with automatic eager encryption if encryption option configured"
+      },
+      {
+        "name": "setDataChunked",
+        "signature": "(rows: TDataRow[], options?: { chunkSize?: number }) => Promise<void>",
+        "description": "Ingests large datasets yielding to the event loop every chunk"
+      },
+      {
+        "name": "setFilter",
+        "signature": "(filter: IDataFilter) => Promise<void>",
+        "description": "Applies query filter condition"
+      },
+      {
+        "name": "setSortList",
+        "signature": "(sortList: IDataSort[]) => Promise<void>",
+        "description": "Sets sort criteria"
+      },
+      {
+        "name": "setCurrentPage",
+        "signature": "(page: number) => Promise<void>",
+        "description": "Changes current page"
+      },
+      {
+        "name": "setEncryption",
+        "signature": "(options: IProviderEncryptionOptions) => Promise<void>",
+        "description": "Updates encryption keys or settings dynamically"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const provider = new CFlatClientDataProvider({\n  pageSize: 20,\n  cacheStrategy: ECacheStrategy.LocalStorage,\n  cacheLifetime: 3600000\n})\nawait provider.setData(items)"
+  },
+  "CAPIFlatServerDataProvider": {
+    "name": "CAPIFlatServerDataProvider",
+    "description": "Remote HTTP REST API server-side data provider. Offloads filtering, sorting, and pagination to the backend endpoint.",
+    "type": "server",
+    "constructorOptions": [
+      {
+        "name": "url",
+        "type": "string",
+        "description": "API endpoint URL (e.g. /api/users)"
+      },
+      {
+        "name": "pageSize",
+        "type": "number",
+        "description": "Page size requested from server"
+      },
+      {
+        "name": "cacheStrategy",
+        "type": "ECacheStrategy",
+        "description": "Cache strategy (ServerSession, BrowserSession, Memory)"
+      },
+      {
+        "name": "cacheLifetime",
+        "type": "number",
+        "description": "Cache TTL in ms"
+      }
+    ],
+    "methods": [
+      {
+        "name": "loadPageData",
+        "signature": "() => Promise<void>",
+        "description": "Fetches current page from backend"
+      },
+      {
+        "name": "setFilter",
+        "signature": "(filter: IDataFilter) => Promise<void>",
+        "description": "Transmits serialized filter payload to server"
+      },
+      {
+        "name": "setSortList",
+        "signature": "(sortList: IDataSort[]) => Promise<void>",
+        "description": "Transmits sort array to server"
+      },
+      {
+        "name": "refresh",
+        "signature": "() => Promise<void>",
+        "description": "Refetches current view from server"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const provider = new CAPIFlatServerDataProvider({\n  url: '/api/customers',\n  pageSize: 15,\n  cacheStrategy: ECacheStrategy.ServerSession,\n  cacheLifetime: 300000\n})"
+  },
+  "CTreeClientDataProvider": {
+    "name": "CTreeClientDataProvider",
+    "description": "Client-side hierarchical tree provider supporting parent-child node relationships, recursive expansion, and node selection.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "idKey",
+        "type": "string",
+        "description": "Key identifying node ID (default: id)"
+      },
+      {
+        "name": "parentIdKey",
+        "type": "string",
+        "description": "Key identifying parent node (default: parentId)"
+      }
+    ],
+    "methods": [
+      {
+        "name": "setData",
+        "signature": "(data: TDataRow[]) => Promise<void>",
+        "description": "Loads flat array and builds tree node hierarchy"
+      },
+      {
+        "name": "toggleNode",
+        "signature": "(nodeId: any) => void",
+        "description": "Expands or collapses node"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const provider = new CTreeClientDataProvider({\n  idKey: 'id',\n  parentIdKey: 'parentId'\n})\nawait provider.setData(nodes)"
+  },
+  "RequestProvider": {
+    "name": "RequestProvider",
+    "description": "Composable HTTP client with in-flight request deduplication, multi-tier caching, SSR hydration bridging, and offline mutation queue.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "baseURL",
+        "type": "string",
+        "description": "Base endpoint URL"
+      },
+      {
+        "name": "cacheStrategy",
+        "type": "ECacheStrategy",
+        "description": "Default cache engine"
+      }
+    ],
+    "methods": [
+      {
+        "name": "get",
+        "signature": "<T>(url: string, options?: IRequestOptions) => Promise<T>",
+        "description": "Deduplicated GET request"
+      },
+      {
+        "name": "post",
+        "signature": "<T>(url: string, body: any, options?: IRequestOptions) => Promise<T>",
+        "description": "POST mutation"
+      },
+      {
+        "name": "mutateOffline",
+        "signature": "<T>(url: string, body: any, options?: IRequestOptions) => Promise<T>",
+        "description": "Queues mutation when offline"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": false,
+    "recipe": "const request = new RequestProvider({\n  cacheStrategy: ECacheStrategy.Memory,\n  cacheLifetime: 60000\n})\nconst data = await request.get('/api/stats')"
+  }
+}

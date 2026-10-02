@@ -58,6 +58,62 @@
 								editable
 								snapTo="hour"
 								)
+
+			ShowcaseViewer(title="Virtual Scrolling (High-Density 500+ Resources)")
+				template(#showcase)
+					p.description Renders 500+ nested hierarchical resource rows and thousands of timeline tasks using DOM virtualization, maintaining a lightweight DOM footprint (~15–20 rows mounted at a time).
+					.controls
+						.button-group
+							KButton(@click="virtualGanttRef?.zoom(0.1)") Zoom In
+							KButton(@click="virtualGanttRef?.zoom(-0.1)") Zoom Out
+						.button-group
+							KButton(@click="virtualGanttRef?.moveTime(-2 * 24 * 60 * 60 * 1000)") Reverse (2d)
+							KButton(@click="virtualGanttRef?.moveTime(2 * 24 * 60 * 60 * 1000)") Forward (2d)
+						.button-group
+							KButton(@click="toggleAllVirtualNodes") {{ allVirtualExpanded ? 'Collapse All' : 'Expand All' }}
+
+					KGantt(
+						ref="virtualGanttRef"
+						:dataProvider="virtualGanttProvider"
+						:columns="virtualColumns"
+						:treeColumnIndex="0"
+						v-model:startingPoint="virtualStartingPoint"
+						v-model:endingPoint="virtualEndingPoint"
+						mode="date"
+						:rowActions="rowActions"
+						:virtualScroll="true"
+						:itemHeight="40"
+						:viewportHeight="450"
+						:buffer="5"
+					)
+				template(#code)
+					CodeBlock
+						pre.
+								// 1. Setup Tree Data Provider with high-density dataset
+								const virtualGanttProvider = new CTreeClientDataProvider({
+								  idKey: 'id',
+								  parentKey: 'parentId',
+								  expandedByDefault: true
+								})
+								virtualGanttProvider.setData(massiveResourceData) // 500+ resources
+
+								// 2. Setup Columns for Resource List
+								const columns = [{ field: 'resource', header: 'Resource' }]
+
+								// 3. Component Usage with Virtual Scrolling
+								KGantt(
+								  :dataProvider="virtualGanttProvider"
+								  :columns="columns"
+								  :treeColumnIndex="0"
+								  v-model:startingPoint="startingPoint"
+								  v-model:endingPoint="endingPoint"
+								  mode="date"
+								  :rowActions="rowActions"
+								  :virtualScroll="true"
+								  :itemHeight="40"
+								  :viewportHeight="450"
+								  :buffer="5"
+								)
 		KTabItem(title="API Reference")
 			KGrid(direction="column")
 				KPanel
@@ -150,6 +206,26 @@
 									NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 								td []
 								td Global bulk actions for selected resource rows
+							tr
+								td virtualScroll
+								td boolean
+								td false
+								td Enables DOM virtualization for high-density datasets with thousands of resource rows
+							tr
+								td itemHeight
+								td number
+								td 40
+								td Fixed height of each resource row in pixels
+							tr
+								td viewportHeight
+								td number
+								td 500
+								td Viewport container height in pixels
+							tr
+								td buffer
+								td number
+								td 5
+								td Number of off-screen buffer rows rendered above and below the visible viewport
 				KPanel
 					template(#header) Slots
 					p.api-description Customize task bars and timeline headers.
@@ -596,6 +672,90 @@ const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 
 	expandAll()
 }
+
+// ── Virtual Gantt Dataset (500 Resources) ──────────────────────────
+const virtualGanttRef = ref<any>(null)
+const virtualStartingPoint = ref<any>('2026-03-01')
+const virtualEndingPoint = ref<any>('2026-03-10')
+const allVirtualExpanded = ref(true)
+
+const virtualColumns = [
+	{ field: 'resource', header: 'Resource' }
+]
+
+const generateVirtualGanttData = () => {
+	const data: any[] = []
+	const departments = ['Engineering', 'Product', 'Operations', 'Quality Assurance', 'Infrastructure', 'Security', 'Design', 'Data Science', 'DevOps', 'Mobile']
+	const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#64748b']
+	const appearances: Array<'filled' | 'bordered' | 'dashed' | 'shaded'> = ['filled', 'bordered', 'dashed', 'shaded']
+
+	let idCounter = 1
+
+	for (let d = 0; d < departments.length; d++) {
+		const deptId = idCounter++
+		data.push({
+			id: deptId,
+			parentId: null,
+			resource: `${departments[d]} Division`,
+			capacity: `${10 + (d % 5) * 5} FTE`,
+			tasks: [
+				{
+					id: `dept-sprint-${deptId}`,
+					title: `Sprint ${d + 1} Milestone`,
+					startDate: '2026-03-01',
+					endDate: '2026-03-15',
+					color: colors[d % colors.length],
+					appearance: 'shaded'
+				}
+			]
+		})
+
+		// 49 teams/engineers per department = 500 total resources
+		for (let r = 1; r <= 49; r++) {
+			const resId = idCounter++
+			const startDay = 1 + ((r * 3 + d) % 20)
+			const duration = 3 + ((r * 2) % 7)
+			const endDay = Math.min(30, startDay + duration)
+			const pad = (n: number) => String(n).padStart(2, '0')
+
+			data.push({
+				id: resId,
+				parentId: deptId,
+				resource: `${departments[d]} Unit ${r}`,
+				capacity: `${1 + (r % 3)} FTE`,
+				tasks: [
+					{
+						id: `task-${resId}-1`,
+						title: `Sprint Task ${resId}`,
+						startDate: `2026-03-${pad(startDay)}`,
+						endDate: `2026-03-${pad(endDay)}`,
+						color: colors[(r + d) % colors.length],
+						appearance: appearances[r % appearances.length]
+					}
+				]
+			})
+		}
+	}
+	return data
+}
+
+const virtualMockData = generateVirtualGanttData()
+const virtualGanttProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	expandedByDefault: true
+})
+virtualGanttProvider.setData([...virtualMockData])
+
+const toggleAllVirtualNodes = () => {
+	if (allVirtualExpanded.value) {
+		virtualGanttProvider.collapseAll()
+		allVirtualExpanded.value = false
+	} else {
+		virtualGanttProvider.expandAll()
+		allVirtualExpanded.value = true
+	}
+}
 </script>
 
 <style lang="scss" scoped>
@@ -641,5 +801,9 @@ const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 	}
 }
 
-
+.description {
+	margin-bottom: 1rem;
+	color: var(--font-color-secondary);
+	font-size: 0.875rem;
+}
 </style>

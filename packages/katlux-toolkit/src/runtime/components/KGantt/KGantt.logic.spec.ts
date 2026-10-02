@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ref } from 'vue'
-import { useKGanttLogic, getGanttMarkers, isTaskOverlapping } from './KGantt.logic'
+import { useKGanttLogic, getGanttMarkers, isTaskOverlapping, KGanttDefaultProps } from './KGantt.logic'
 
 describe('KGantt Logic & Math Unit Tests', () => {
 	it('calculates task bar position and width as percentage of timeline', () => {
@@ -81,5 +81,12 @@ describe('KGantt Logic & Math Unit Tests', () => {
 		expect(zoomed).not.toBeNull()
 		expect(new Date(zoomed!.startingPoint).getFullYear()).toBeGreaterThan(2020)
 		expect(new Date(zoomed!.endingPoint).getFullYear()).toBeGreaterThan(2020)
+	})
+
+	it('defines virtual scrolling props with standard defaults matching datatable', () => {
+		expect(KGanttDefaultProps.virtualScroll.default).toBe(false)
+		expect(KGanttDefaultProps.itemHeight.default).toBe(40)
+		expect(KGanttDefaultProps.viewportHeight.default).toBe(500)
+		expect(KGanttDefaultProps.buffer.default).toBe(5)
 	})
 })

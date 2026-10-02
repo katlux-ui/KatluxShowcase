@@ -210,7 +210,11 @@ const getHeaderSlot = (fieldName: string) => {
 const getColumnStyle = (field: string) => {
 	const w = props.columnWidths?.[field]
 	if (!w) return undefined
-	return { width: w, whiteSpace: 'nowrap' as const }
+	const style: Record<string, string> = { width: w, whiteSpace: 'nowrap' }
+	if (w !== '1%' && !w.endsWith('%')) {
+		style.minWidth = w
+	}
+	return style
 }
 
 const { pageData, virtualRows, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)

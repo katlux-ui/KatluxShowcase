@@ -5,9 +5,13 @@
  * Supported commands:
  *   npx @katlux/toolkit create-preset <preset-name> [--base=<base>]
  *   npx @katlux/toolkit katlux-add-ref
+ *
+ * katlux-add-ref installs 5 focused AI skill files under .agents/skills/katlux-*
+ * and scaffolds AGENTS.md + .agents/rules/rules.md if they don't exist.
  */
 
 import { spawn } from 'child_process'
+import { existsSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -34,12 +38,17 @@ ${BOLD}Commands:${RESET}
       Any preset can be token-only. Base presets leverage cascading inheritance without copying files.
 
   ${CYAN}katlux-add-ref${RESET}
-      Download or update the Katlux AI Reference Guide at .agents/skills/KATLUX_AI_REFERENCE.md.
+      Download or update 5 focused Katlux AI skill files into .agents/skills/katlux-*/SKILL.md.
+      Also scaffolds AGENTS.md, rules, and auto-configures MCP server for your IDE.
+
+  ${CYAN}mcp${RESET}
+      Start the Katlux Model Context Protocol (MCP) server over stdio for AI coding assistants.
 
 ${BOLD}Examples:${RESET}
   npx @katlux/toolkit create-preset cyber-brand --base=modern
   npx @katlux/toolkit create-preset my-theme
   npx @katlux/toolkit katlux-add-ref
+  npx @katlux/toolkit mcp
 `)
 }
 
@@ -57,6 +66,16 @@ if (command === 'create-preset') {
 } else if (command === 'katlux-add-ref' || command === 'add-ref') {
 	scriptPath = resolve(__dirname, 'add-ai-reference.mjs')
 	forwardedArgs = args.slice(1)
+} else if (command === 'mcp') {
+	const localMcpBin = resolve(__dirname, '../../katlux-mcp/bin/katlux-mcp.mjs')
+	if (existsSync(localMcpBin)) {
+		scriptPath = localMcpBin
+		forwardedArgs = args.slice(1)
+	} else {
+		const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+		const child = spawn(npxCmd, ['-y', '@katlux/mcp', ...args.slice(1)], { stdio: 'inherit' })
+		child.on('exit', (code) => process.exit(code ?? 0))
+	}
 } else {
 	console.log(`${RED}${BOLD}[katlux] ✖${RESET} Unknown command: "${command}"`)
 	printHelp()

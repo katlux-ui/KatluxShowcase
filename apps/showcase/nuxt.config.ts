@@ -65,7 +65,7 @@ export default defineNuxtConfig({
 			gzip: true,
 			brotli: true,
 		},
-		// Bundle the AI reference guide into the server output so it's accessible
+		// Bundle AI skill files into the server output so they are accessible
 		// in production deployments via useStorage('assets:ai-reference')
 		serverAssets: [
 			{

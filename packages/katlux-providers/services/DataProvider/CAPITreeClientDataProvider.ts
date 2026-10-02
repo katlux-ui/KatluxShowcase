@@ -1,7 +1,7 @@
 import type { TDataRow, IDataResult, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy } from '../types'
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
-import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider, decryptPageRows } from './AAPIDataProvider'
+import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
@@ -14,7 +14,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
-	encryption?: IProviderEncryptionOptions
+	private _lastDataReceivedPromise: Promise<void> | null = null
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -36,24 +36,20 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this.requestProvider.onDataReceived((data: any) => {
 			if (data) {
 				const normalized = normalizeDataResult(data)
-				this.setData(normalized ? normalized.rows : (data.rows || data))
+				const rows = normalized ? normalized.rows : (data.rows || data)
+				this._applyTreeData(Array.isArray(rows) ? rows : [])
+				this._lastDataReceivedPromise = this.loadPageData()
 			}
 		})
 	}
 
-	setEncryption(encryption?: IProviderEncryptionOptions): void {
-		if (this.encryption && this.encryption !== encryption) {
-			clearCachedCipherProvider(this.encryption)
-		}
-		this.encryption = encryption
+	override setEncryption(encryption?: IProviderEncryptionOptions): void {
+		super.setEncryption(encryption)
 		this.requestProvider.setEncryption(encryption)
 	}
 
-	clearEncryption(): void {
-		if (this.encryption) {
-			clearCachedCipherProvider(this.encryption)
-		}
-		this.encryption = undefined
+	override clearEncryption(): void {
+		super.clearEncryption()
 		this.requestProvider.clearEncryption()
 	}
 
@@ -118,10 +114,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				}
 				const normalized = normalizeDataResult(result)
 				if (normalized) {
-					this.setData(normalized.rows)
-					if (shouldSkipDecryption) {
-						await this.loadPageData()
-					}
+					this._applyTreeData(normalized.rows)
+					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false
 					this.notify()
@@ -139,7 +133,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				const result = await fetchWithSSR<any>(key, fetcher, this.context)
 				const normalized = normalizeDataResult(result)
 				if (normalized) {
-					this.setData(normalized.rows)
+					this._applyTreeData(normalized.rows)
+					await this.loadPageData()
 					return
 				}
 			} finally {
@@ -158,8 +153,9 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 					disableCache,
 					skipDecryption: shouldSkipDecryption
 				})
-				if (shouldSkipDecryption) {
-					await this.loadPageData()
+				if (this._lastDataReceivedPromise) {
+					await this._lastDataReceivedPromise
+					this._lastDataReceivedPromise = null
 				}
 				this.error = null
 			} catch (err) {
@@ -175,6 +171,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		// 4. SSR client-side fallback: await the request
 		try {
 			await fetcher()
+			if (this._lastDataReceivedPromise) {
+				await this._lastDataReceivedPromise
+				this._lastDataReceivedPromise = null
+			}
 		} catch (err) {
 			this.error = err
 		} finally {
@@ -201,10 +201,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				}
 				const normalized = normalizeDataResult(ssrData)
 				if (normalized) {
-					this.setData(normalized.rows)
-					if (shouldSkipDecryption) {
-						await this.loadPageData()
-					}
+					this._applyTreeData(normalized.rows)
+					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false
 					this.notify()

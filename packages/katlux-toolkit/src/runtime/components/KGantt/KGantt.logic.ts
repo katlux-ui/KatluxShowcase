@@ -71,6 +71,12 @@ export interface KGanttProps {
 
 	/** 'date' (Standard calendar) or 'numeric' (Plain numbers) */
 	mode?: 'date' | 'numeric'
+
+	// Virtual scrolling props
+	virtualScroll?: boolean
+	itemHeight?: number
+	viewportHeight?: number
+	buffer?: number
 }
 
 export const KGanttDefaultProps = {
@@ -149,6 +155,22 @@ export const KGanttDefaultProps = {
 	headerSlots: {
 		type: Object,
 		default: () => ({})
+	},
+	virtualScroll: {
+		type: Boolean,
+		default: false,
+	},
+	itemHeight: {
+		type: Number,
+		default: 40,
+	},
+	viewportHeight: {
+		type: Number,
+		default: 500,
+	},
+	buffer: {
+		type: Number,
+		default: 5,
 	}
 }
 

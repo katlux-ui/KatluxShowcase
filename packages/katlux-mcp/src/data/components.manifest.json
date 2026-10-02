@@ -1,0 +1,3235 @@
+{
+  "KLayout": {
+    "name": "KLayout",
+    "description": "Unified, slot-driven top-level application layout container. Adapts automatically based on slot presence (`header`, `aside`, `main`, `footer`) and dynamically forwards all slots to preset implementations.",
+    "category": "layout",
+    "props": [],
+    "slots": [
+      {
+        "name": "header",
+        "description": "Top application header, navigation bar, and branding"
+      },
+      {
+        "name": "aside",
+        "description": "Sidebar / navigation tree / contextual drawer. When omitted, aside column collapses automatically and main expands to 100% width"
+      },
+      {
+        "name": "main",
+        "description": "Main application content area. If #main is not explicitly named, the default slot falls back here"
+      },
+      {
+        "name": "footer",
+        "description": "Application footer, status bar, and legal notices"
+      },
+      {
+        "name": "[custom]",
+        "description": "Any custom slot (toolbar, statusbar, banner, etc.) dynamically forwarded to preset components"
+      }
+    ],
+    "events": [],
+    "example": "// Standard App Layout\nKLayout\n  template(#header)\n    AppHeader\n  template(#aside)\n    TreeNavigation\n  template(#main)\n    NuxtPage\n  template(#footer)\n    AppFooter\n\n// Checkout / Full-Width (omitting #aside)\nKLayout\n  template(#header)\n    CheckoutHeader\n  template(#main)\n    CheckoutForm\n  template(#footer)\n    CheckoutFooter"
+  },
+  "KGrid": {
+    "name": "KGrid",
+    "description": "Flexbox-based layout container.",
+    "category": "layout",
+    "props": [
+      {
+        "name": "direction",
+        "type": "string",
+        "default": "'row'",
+        "description": "Flex direction"
+      },
+      {
+        "name": "wrap",
+        "type": "string",
+        "default": "'wrap'",
+        "description": "Flex wrap"
+      },
+      {
+        "name": "flexChild",
+        "type": "boolean",
+        "default": "false",
+        "description": "Apply flex: 1 to child"
+      },
+      {
+        "name": "align",
+        "type": "string",
+        "default": "'start'",
+        "description": "Align items"
+      },
+      {
+        "name": "justify",
+        "type": "string",
+        "default": "'start'",
+        "description": "Justify content"
+      },
+      {
+        "name": "noGap",
+        "type": "boolean",
+        "default": "false",
+        "description": "Remove default grid gaps"
+      },
+      {
+        "name": "gap",
+        "type": "string",
+        "default": "'1rem'",
+        "description": "Custom gap between items"
+      },
+      {
+        "name": "columns",
+        "type": "number \\",
+        "default": "string",
+        "description": "Grid columns layout"
+      }
+    ],
+    "slots": [
+      {
+        "name": "default",
+        "description": "Primary content grid items"
+      }
+    ],
+    "events": [],
+    "example": "KGrid"
+  },
+  "KPanel": {
+    "name": "KPanel",
+    "description": "Content container with structured regions.",
+    "category": "layout",
+    "props": [
+      {
+        "name": "title",
+        "type": "string",
+        "default": "''",
+        "description": "Header title text"
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "default": "'default'",
+        "description": "Semantic color theme"
+      },
+      {
+        "name": "noGap",
+        "type": "boolean",
+        "default": "true",
+        "description": "Remove internal padding"
+      },
+      {
+        "name": "flexContent",
+        "type": "boolean",
+        "default": "false",
+        "description": "Make content area flex column"
+      },
+      {
+        "name": "scrollable",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable internal scrolling"
+      },
+      {
+        "name": "noBorder",
+        "type": "boolean",
+        "default": "false",
+        "description": "Hide panel border"
+      },
+      {
+        "name": "height",
+        "type": "string",
+        "default": "undefined",
+        "description": "Fixed panel height"
+      }
+    ],
+    "slots": [
+      {
+        "name": "header",
+        "description": "Replaces title in header"
+      },
+      {
+        "name": "default",
+        "description": "Main body content"
+      },
+      {
+        "name": "footer",
+        "description": "Bottom action/info area"
+      }
+    ],
+    "events": [],
+    "example": "KPanel"
+  },
+  "KAccordion": {
+    "name": "KAccordion",
+    "description": "Collapsible content sections with two-way data binding (`v-model`) support.",
+    "category": "layout",
+    "props": [
+      {
+        "name": "v-model / modelValue",
+        "type": "string \\",
+        "default": "string[] \\",
+        "description": "ID or array of IDs of active open panel(s) with two-way binding"
+      },
+      {
+        "name": "multiOpen",
+        "type": "boolean",
+        "default": "false",
+        "description": "Allow multiple items open simultaneously"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when open panel ID(s) change"
+      },
+      {
+        "name": "change",
+        "description": "Emitted when open panel ID(s) change"
+      }
+    ],
+    "example": "KAccordion(v-model=\"activeSection\")\n  KAccordionItem(id=\"general\" title=\"General Settings\")\n    p Settings content\n  KAccordionItem(id=\"security\" title=\"Security\")\n    p Security content"
+  },
+  "KAccordionItem": {
+    "name": "KAccordionItem",
+    "description": "Subcomponent of KAccordion",
+    "category": "layout",
+    "props": [
+      {
+        "name": "v-model / modelValue",
+        "type": "string \\",
+        "default": "string[] \\",
+        "description": "ID or array of IDs of active open panel(s) with two-way binding"
+      },
+      {
+        "name": "multiOpen",
+        "type": "boolean",
+        "default": "false",
+        "description": "Allow multiple items open simultaneously"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when open panel ID(s) change"
+      },
+      {
+        "name": "change",
+        "description": "Emitted when open panel ID(s) change"
+      }
+    ],
+    "example": "KAccordion(v-model=\"activeSection\")\n  KAccordionItem(id=\"general\" title=\"General Settings\")\n    p Settings content\n  KAccordionItem(id=\"security\" title=\"Security\")\n    p Security content"
+  },
+  "KTabs": {
+    "name": "KTabs",
+    "description": "Tabbed navigation container with built-in two-way binding support.",
+    "category": "navigation",
+    "props": [
+      {
+        "name": "v-model / modelValue",
+        "type": "number \\",
+        "default": "string",
+        "description": "Active tab value, name, title, or 0-based numeric index with two-way binding"
+      },
+      {
+        "name": "v-model:activeTab / activeTab",
+        "type": "number \\",
+        "default": "string",
+        "description": "Alternative explicit named property for two-way binding"
+      }
+    ],
+    "slots": [
+      {
+        "name": "#tab-[id]",
+        "description": "Render custom content for a specific tab by its ID."
+      },
+      {
+        "name": "#empty",
+        "description": "Fallback content shown in a pane when it contains no tabs."
+      }
+    ],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Fired when active tab changes (for v-model)"
+      },
+      {
+        "name": "update:activeTab",
+        "description": "Fired when active tab changes (for v-model:activeTab)"
+      },
+      {
+        "name": "change",
+        "description": "Fired whenever active tab is toggled"
+      }
+    ],
+    "example": "KTabs(v-model=\"activeTab\")\n  KTabItem(title=\"Profile\" value=\"profile\")\n    p Profile content\n  KTabItem(title=\"Settings\" value=\"settings\")\n    p Settings content"
+  },
+  "KTabItem": {
+    "name": "KTabItem",
+    "description": "Subcomponent of KTabs",
+    "category": "navigation",
+    "props": [
+      {
+        "name": "v-model / modelValue",
+        "type": "number \\",
+        "default": "string",
+        "description": "Active tab value, name, title, or 0-based numeric index with two-way binding"
+      },
+      {
+        "name": "v-model:activeTab / activeTab",
+        "type": "number \\",
+        "default": "string",
+        "description": "Alternative explicit named property for two-way binding"
+      }
+    ],
+    "slots": [
+      {
+        "name": "#tab-[id]",
+        "description": "Render custom content for a specific tab by its ID."
+      },
+      {
+        "name": "#empty",
+        "description": "Fallback content shown in a pane when it contains no tabs."
+      }
+    ],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Fired when active tab changes (for v-model)"
+      },
+      {
+        "name": "update:activeTab",
+        "description": "Fired when active tab changes (for v-model:activeTab)"
+      },
+      {
+        "name": "change",
+        "description": "Fired whenever active tab is toggled"
+      }
+    ],
+    "example": "KTabs(v-model=\"activeTab\")\n  KTabItem(title=\"Profile\" value=\"profile\")\n    p Profile content\n  KTabItem(title=\"Settings\" value=\"settings\")\n    p Settings content"
+  },
+  "KModal": {
+    "name": "KModal",
+    "description": "Centered overlay dialog supporting both two-way `v-model` visibility and programmatic template ref controls.",
+    "category": "feedback",
+    "props": [
+      {
+        "name": "v-model / modelValue",
+        "type": "boolean",
+        "default": "false",
+        "description": "Controls dialog visibility with two-way data binding"
+      },
+      {
+        "name": "closeOnOutsideClick",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to close when clicking the backdrop"
+      }
+    ],
+    "slots": [
+      {
+        "name": "#header",
+        "description": "Title or custom header content"
+      },
+      {
+        "name": "#content",
+        "description": "Main body content"
+      },
+      {
+        "name": "#footer",
+        "description": "Action buttons (Confirm, Cancel, etc.)"
+      }
+    ],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when modal visibility toggles"
+      }
+    ],
+    "example": "KModal"
+  },
+  "KLoader": {
+    "name": "KLoader",
+    "description": "KLoader component",
+    "category": "feedback",
+    "props": [
+      {
+        "name": "loading",
+        "type": "boolean",
+        "default": "false",
+        "description": "Toggle visibility"
+      },
+      {
+        "name": "overlay",
+        "type": "boolean",
+        "default": "false",
+        "description": "Cover parent container"
+      },
+      {
+        "name": "size",
+        "type": "string",
+        "default": "'medium'",
+        "description": "Spinner dimensions"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KLoader"
+  },
+  "KTooltip": {
+    "name": "KTooltip",
+    "description": "Hover-activated informational overlay.",
+    "category": "feedback",
+    "props": [
+      {
+        "name": "text",
+        "type": "string",
+        "default": "''",
+        "description": "Plain text contents of the tooltip"
+      },
+      {
+        "name": "position",
+        "type": "string",
+        "default": "'top'",
+        "description": "Tooltip placement relative to the trigger element"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable tooltip trigger"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KTooltip"
+  },
+  "KButton": {
+    "name": "KButton",
+    "description": "KButton component",
+    "category": "form",
+    "props": [
+      {
+        "name": "type",
+        "type": "string",
+        "default": "'default'",
+        "description": "'default', 'primary', 'danger', 'success', 'warning', 'info', 'light', 'dark'"
+      },
+      {
+        "name": "size",
+        "type": "string",
+        "default": "'medium'",
+        "description": "'small', 'medium', 'large'"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disables interaction"
+      },
+      {
+        "name": "loading",
+        "type": "boolean",
+        "default": "false",
+        "description": "Shows spinner and disables"
+      },
+      {
+        "name": "iconOnly",
+        "type": "boolean",
+        "default": "false",
+        "description": "Renders square 1:1 aspect-ratio icon button"
+      },
+      {
+        "name": "href",
+        "type": "string",
+        "default": "undefined",
+        "description": "Renders as <a> tag if provided"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KButton"
+  },
+  "KTextbox": {
+    "name": "KTextbox",
+    "description": "KTextbox component",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "v-model",
+        "type": "string",
+        "default": "''",
+        "description": "Input binding"
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "default": "'text'",
+        "description": "Input type (text, password, email, etc.)"
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "default": "''",
+        "description": "Ghost text"
+      },
+      {
+        "name": "showClear",
+        "type": "boolean",
+        "default": "false",
+        "description": "(Textbox only) Show clear icon"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable interactions"
+      },
+      {
+        "name": "readonly",
+        "type": "boolean",
+        "default": "false",
+        "description": "Make input read-only"
+      },
+      {
+        "name": "maxlength",
+        "type": "number",
+        "default": "undefined",
+        "description": "Character count limit"
+      },
+      {
+        "name": "rows",
+        "type": "number",
+        "default": "4",
+        "description": "(Textarea only) Initial height"
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Semantic validation state"
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "message to display below input"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KTextbox"
+  },
+  "KTextarea": {
+    "name": "KTextarea",
+    "description": "Subcomponent of KTextbox",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "v-model",
+        "type": "string",
+        "default": "''",
+        "description": "Input binding"
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "default": "'text'",
+        "description": "Input type (text, password, email, etc.)"
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "default": "''",
+        "description": "Ghost text"
+      },
+      {
+        "name": "showClear",
+        "type": "boolean",
+        "default": "false",
+        "description": "(Textbox only) Show clear icon"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable interactions"
+      },
+      {
+        "name": "readonly",
+        "type": "boolean",
+        "default": "false",
+        "description": "Make input read-only"
+      },
+      {
+        "name": "maxlength",
+        "type": "number",
+        "default": "undefined",
+        "description": "Character count limit"
+      },
+      {
+        "name": "rows",
+        "type": "number",
+        "default": "4",
+        "description": "(Textarea only) Initial height"
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Semantic validation state"
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "message to display below input"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KTextbox"
+  },
+  "KCheckbox": {
+    "name": "KCheckbox",
+    "description": "KCheckbox component",
+    "category": "form",
+    "props": [
+      {
+        "name": "v-model",
+        "type": "any",
+        "default": "null",
+        "description": "Binding state"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "Label text"
+      },
+      {
+        "name": "value",
+        "type": "any",
+        "default": "undefined",
+        "description": "Value when selected"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable input"
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Semantic validation state"
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "message to display below input"
+      }
+    ],
+    "slots": [
+      {
+        "name": "label",
+        "description": "Custom content for the checkbox label (overrides the label prop)"
+      },
+      {
+        "name": "default",
+        "description": "Fallback for the label area"
+      }
+    ],
+    "events": [],
+    "example": "KCheckbox"
+  },
+  "KRadiobox": {
+    "name": "KRadiobox",
+    "description": "Subcomponent of KCheckbox",
+    "category": "form",
+    "props": [
+      {
+        "name": "v-model",
+        "type": "any",
+        "default": "null",
+        "description": "Binding state"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "Label text"
+      },
+      {
+        "name": "value",
+        "type": "any",
+        "default": "undefined",
+        "description": "Value when selected"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable input"
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Semantic validation state"
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "message to display below input"
+      }
+    ],
+    "slots": [
+      {
+        "name": "label",
+        "description": "Custom content for the checkbox label (overrides the label prop)"
+      },
+      {
+        "name": "default",
+        "description": "Fallback for the label area"
+      }
+    ],
+    "events": [],
+    "example": "KCheckbox"
+  },
+  "KSlider": {
+    "name": "KSlider",
+    "description": "KSlider component",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "Slider label"
+      },
+      {
+        "name": "v-model / modelValue",
+        "type": "number",
+        "default": "0",
+        "description": "Primary two-way binding value"
+      },
+      {
+        "name": "v-model:value / value",
+        "type": "number",
+        "default": "undefined",
+        "description": "Legacy two-way binding value"
+      },
+      {
+        "name": "min",
+        "type": "number",
+        "default": "0",
+        "description": "Minimum possible value"
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "default": "100",
+        "description": "Maximum possible value"
+      },
+      {
+        "name": "step",
+        "type": "number",
+        "default": "1",
+        "description": "Increment step"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disables slider"
+      },
+      {
+        "name": "@update:modelValue",
+        "type": "(val: number)",
+        "default": "-",
+        "description": "Emitted when slider value changes"
+      },
+      {
+        "name": "@update:value",
+        "type": "(val: number)",
+        "default": "-",
+        "description": "Emitted when slider value changes"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "label",
+        "description": "Slider label"
+      },
+      {
+        "name": "v-model / modelValue",
+        "description": "Primary two-way binding value"
+      },
+      {
+        "name": "v-model:value / value",
+        "description": "Legacy two-way binding value"
+      },
+      {
+        "name": "min",
+        "description": "Minimum possible value"
+      },
+      {
+        "name": "max",
+        "description": "Maximum possible value"
+      },
+      {
+        "name": "step",
+        "description": "Increment step"
+      },
+      {
+        "name": "disabled",
+        "description": "Disables slider"
+      },
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when slider value changes"
+      },
+      {
+        "name": "update:value",
+        "description": "Emitted when slider value changes"
+      }
+    ],
+    "example": "KSlider"
+  },
+  "KRangeSlider": {
+    "name": "KRangeSlider",
+    "description": "Subcomponent of KSlider",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "Slider label"
+      },
+      {
+        "name": "v-model / modelValue",
+        "type": "number",
+        "default": "0",
+        "description": "Primary two-way binding value"
+      },
+      {
+        "name": "v-model:value / value",
+        "type": "number",
+        "default": "undefined",
+        "description": "Legacy two-way binding value"
+      },
+      {
+        "name": "min",
+        "type": "number",
+        "default": "0",
+        "description": "Minimum possible value"
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "default": "100",
+        "description": "Maximum possible value"
+      },
+      {
+        "name": "step",
+        "type": "number",
+        "default": "1",
+        "description": "Increment step"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disables slider"
+      },
+      {
+        "name": "@update:modelValue",
+        "type": "(val: number)",
+        "default": "-",
+        "description": "Emitted when slider value changes"
+      },
+      {
+        "name": "@update:value",
+        "type": "(val: number)",
+        "default": "-",
+        "description": "Emitted when slider value changes"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "label",
+        "description": "Slider label"
+      },
+      {
+        "name": "v-model / modelValue",
+        "description": "Primary two-way binding value"
+      },
+      {
+        "name": "v-model:value / value",
+        "description": "Legacy two-way binding value"
+      },
+      {
+        "name": "min",
+        "description": "Minimum possible value"
+      },
+      {
+        "name": "max",
+        "description": "Maximum possible value"
+      },
+      {
+        "name": "step",
+        "description": "Increment step"
+      },
+      {
+        "name": "disabled",
+        "description": "Disables slider"
+      },
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when slider value changes"
+      },
+      {
+        "name": "update:value",
+        "description": "Emitted when slider value changes"
+      }
+    ],
+    "example": "KSlider"
+  },
+  "KMaskTextbox": {
+    "name": "KMaskTextbox",
+    "description": "KMaskTextbox component",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "v-model",
+        "type": "string",
+        "default": "''",
+        "description": "Note: v-model emits the RAW (unmasked) value"
+      },
+      {
+        "name": "mask",
+        "type": "string",
+        "default": "Required",
+        "description": "Pattern (e.g., '99/99/9999')"
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "default": "''",
+        "description": "Ghost text"
+      },
+      {
+        "name": "showClear",
+        "type": "boolean",
+        "default": "false",
+        "description": "Toggle clear icon"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable interactions"
+      },
+      {
+        "name": "readonly",
+        "type": "boolean",
+        "default": "false",
+        "description": "Make input read-only"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KMaskTextbox"
+  },
+  "KCombobox": {
+    "name": "KCombobox",
+    "description": "KCombobox component",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Data source"
+      },
+      {
+        "name": "labelField",
+        "type": "string",
+        "default": "Required",
+        "description": "Field to display as label"
+      },
+      {
+        "name": "valueField",
+        "type": "string",
+        "default": "null",
+        "description": "Optional. Field to bind v-model with (primitive)"
+      },
+      {
+        "name": "v-model",
+        "type": "any",
+        "default": "null",
+        "description": "Selected item(s) (Object or Primitive if valueField is set)"
+      },
+      {
+        "name": "v-model:isOptionsOpen",
+        "type": "boolean",
+        "default": "undefined",
+        "description": "Controls dropdown visibility externally"
+      },
+      {
+        "name": "multiSelect",
+        "type": "boolean",
+        "default": "false",
+        "description": "Allow multiple selections"
+      },
+      {
+        "name": "searchbox",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable live search"
+      },
+      {
+        "name": "searchPlaceholder",
+        "type": "string",
+        "default": "'Search...'",
+        "description": "Placeholder for the search input"
+      },
+      {
+        "name": "v-model:searchtext / searchtext",
+        "type": "string",
+        "default": "''",
+        "description": "Live search input text with two-way binding"
+      },
+      {
+        "name": "closeOnSelect",
+        "type": "boolean",
+        "default": "false",
+        "description": "Auto-close dropdown on selection"
+      },
+      {
+        "name": "maxSelectedDisplay",
+        "type": "number \\",
+        "default": "string \\",
+        "description": "Max items to show in chip format (useful in multiSelect to limit chip layout growth and prevent UI overflow; displays +N for overflow items)"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable interaction"
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "default": "'select'",
+        "description": "Ghost text"
+      },
+      {
+        "name": "visibleFields",
+        "type": "string[]",
+        "default": "null",
+        "description": "Fields to display in dropdown"
+      },
+      {
+        "name": "teleportTo",
+        "type": "string",
+        "default": "undefined",
+        "description": "Target element for dropdown teleportation"
+      },
+      {
+        "name": "fullWidth",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the dropdown should match at least the anchor width"
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Semantic validation state"
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "message to display below input"
+      },
+      {
+        "name": "virtualScroll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Enables virtual DOM windowing and virtual pagination on scroll"
+      },
+      {
+        "name": "itemHeight",
+        "type": "number",
+        "default": "40",
+        "description": "Fixed height in pixels for each option item during virtual scrolling"
+      },
+      {
+        "name": "buffer",
+        "type": "number",
+        "default": "5",
+        "description": "Number of extra buffered items rendered outside visible viewport"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when selection changes"
+      },
+      {
+        "name": "update:isOptionsOpen",
+        "description": "Emitted when dropdown visibility changes"
+      },
+      {
+        "name": "update:searchtext",
+        "description": "Emitted when search input changes (v-model:searchtext)"
+      },
+      {
+        "name": "scroll-state-change",
+        "description": "Emitted when virtual scroll window updates ({ startIndex, endIndex, visibleCount, totalCount, scrollTop })"
+      },
+      {
+        "name": "change",
+        "description": "Emitted on option selection"
+      }
+    ],
+    "example": "KCombobox"
+  },
+  "KCompositeInput": {
+    "name": "KCompositeInput",
+    "description": "Combines a selection `KCombobox` with a secondary input element. Each selection item can define its own input component type and configuration via `inputConfig`, enabling use cases like contact type selectors, cascading comboboxes, and per-language inputs.",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "selectionValue",
+        "type": "any",
+        "default": "null",
+        "description": "Current selection (e.g., language code)"
+      },
+      {
+        "name": "inputValue",
+        "type": "any",
+        "default": "''",
+        "description": "Input value for the active selection"
+      },
+      {
+        "name": "modelValue",
+        "type": "ICompositeItem[]",
+        "default": "[]",
+        "description": "Collection of active selection-value pairs"
+      },
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Data source for the selection combobox"
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "default": "'textbox'",
+        "description": "Default input type: 'textbox', 'textarea', 'maskedtextbox', 'combobox', 'datepicker', 'datetimepicker', 'hourpicker'. Can be overridden per-selection via inputConfig."
+      },
+      {
+        "name": "selectionSide",
+        "type": "string",
+        "default": "'left'",
+        "description": "'left' or 'right'"
+      },
+      {
+        "name": "inputType",
+        "type": "string",
+        "default": "'text'",
+        "description": "Default HTML input type (for textbox only). Per-selection inputConfig.inputType takes priority."
+      },
+      {
+        "name": "mask",
+        "type": "string",
+        "default": "''",
+        "description": "Default mask pattern (for maskedtextbox only). Per-selection inputConfig.mask takes priority."
+      },
+      {
+        "name": "labelField",
+        "type": "string",
+        "default": "'label'",
+        "description": "Combobox label field"
+      },
+      {
+        "name": "valueField",
+        "type": "string",
+        "default": "'value'",
+        "description": "Combobox value field"
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "default": "'Select...'",
+        "description": "Combobox placeholder"
+      },
+      {
+        "name": "inputPlaceholder",
+        "type": "string",
+        "default": "''",
+        "description": "Default main input placeholder. Per-selection inputConfig.placeholder takes priority."
+      },
+      {
+        "name": "searchbox",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable searchbox for the selection combobox"
+      },
+      {
+        "name": "inputFormat",
+        "type": "string",
+        "default": "undefined",
+        "description": "Default format for date/time pickers. Per-selection inputConfig.inputFormat takes priority."
+      },
+      {
+        "name": "showClear",
+        "type": "boolean",
+        "default": "false",
+        "description": "Default show clear icon. Per-selection inputConfig.showClear takes priority."
+      },
+      {
+        "name": "teleportTo",
+        "type": "string",
+        "default": "undefined",
+        "description": "Target element for dropdown teleportation"
+      },
+      {
+        "name": "fullWidth",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the dropdown should match at least the anchor width"
+      },
+      {
+        "name": "inputConfigField",
+        "type": "string",
+        "default": "'inputConfig'",
+        "description": "Field name on selection items that contains ICompositeInputConfig"
+      },
+      {
+        "name": "validateAll",
+        "type": "boolean",
+        "default": "false",
+        "description": "When false, only the active selection's input is validated. When true, all items are validated."
+      },
+      {
+        "name": "singleValue",
+        "type": "boolean",
+        "default": "false",
+        "description": "When true, the component maintains a single unified input value instead of managing independent values per selection item."
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Global validation state. Per-selection inputConfig.validation takes priority."
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "Global validation message. Per-selection inputConfig.validationText takes priority."
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "update:selectionValue",
+        "description": "Fired when the active selection changes"
+      },
+      {
+        "name": "update:inputValue",
+        "description": "Fired when the active input value changes"
+      },
+      {
+        "name": "update:modelValue",
+        "description": "Fired when the multi-value collection updates"
+      }
+    ],
+    "example": "KCompositeInput"
+  },
+  "KDropdown": {
+    "name": "KDropdown",
+    "description": "Floating dropdown panel with smart viewport-aware positioning. Teleports its content to the target portal to escape overflow-hidden ancestors.",
+    "category": "navigation",
+    "props": [
+      {
+        "name": "v-model:isOpen",
+        "type": "boolean",
+        "default": "false",
+        "description": "Controls open/closed state"
+      },
+      {
+        "name": "fullWidth",
+        "type": "boolean",
+        "default": "false",
+        "description": "Sets min-width to match anchor element width"
+      },
+      {
+        "name": "anchorEl",
+        "type": "HTMLElement",
+        "default": "undefined",
+        "description": "The element the dropdown is positioned relative to"
+      },
+      {
+        "name": "teleportTo",
+        "type": "string",
+        "default": "'body'",
+        "description": "Override teleport target (auto-detects modal portals)"
+      },
+      {
+        "name": "direction",
+        "type": "string",
+        "default": "'auto'",
+        "description": "Preferred opening direction. 'auto' measures available space and picks the best fit (prefers bottom → top → right → left). Forced values fall back gracefully if space is insufficient."
+      },
+      {
+        "name": "align",
+        "type": "string",
+        "default": "'left'",
+        "description": "Secondary cross-axis alignment. For top/bottom directions: aligns the dropdown's left or right edge with the anchor. For left/right directions: aligns the dropdown's top or bottom edge with the anchor."
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KDropdown"
+  },
+  "KDatePicker": {
+    "name": "KDatePicker",
+    "description": "KDatePicker component",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "v-model",
+        "type": "any",
+        "default": "undefined",
+        "description": "Primary value binding"
+      },
+      {
+        "name": "v-model:day",
+        "type": "any",
+        "default": "undefined",
+        "description": "Alias for v-model (Date/Time)"
+      },
+      {
+        "name": "v-model:isOpen",
+        "type": "boolean",
+        "default": "false",
+        "description": "Controls dropdown visibility"
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "default": "Varies",
+        "description": "Display and mask format"
+      },
+      {
+        "name": "showClear",
+        "type": "boolean",
+        "default": "false",
+        "description": "Show clear icon in the textbox"
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "default": "''",
+        "description": "Placeholder text"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable interactions"
+      },
+      {
+        "name": "markedDays",
+        "type": "IMarkedDay[]",
+        "default": "[]",
+        "description": "Event dots on calendar"
+      },
+      {
+        "name": "definedDays",
+        "type": "IDefinedDay[]",
+        "default": "[]",
+        "description": "Styling for specific days"
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Semantic validation state"
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "message to display below input"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KTextbox(\n  v-model=\"email\"\n  type=\"email\"\n  placeholder=\"user@example.com\"\n  :validation=\"emailValidation\"\n  :validationText=\"emailValidationText\"\n  showClear\n)"
+  },
+  "KHourPicker": {
+    "name": "KHourPicker",
+    "description": "Subcomponent of KDatePicker",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "v-model",
+        "type": "any",
+        "default": "undefined",
+        "description": "Primary value binding"
+      },
+      {
+        "name": "v-model:day",
+        "type": "any",
+        "default": "undefined",
+        "description": "Alias for v-model (Date/Time)"
+      },
+      {
+        "name": "v-model:isOpen",
+        "type": "boolean",
+        "default": "false",
+        "description": "Controls dropdown visibility"
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "default": "Varies",
+        "description": "Display and mask format"
+      },
+      {
+        "name": "showClear",
+        "type": "boolean",
+        "default": "false",
+        "description": "Show clear icon in the textbox"
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "default": "''",
+        "description": "Placeholder text"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable interactions"
+      },
+      {
+        "name": "markedDays",
+        "type": "IMarkedDay[]",
+        "default": "[]",
+        "description": "Event dots on calendar"
+      },
+      {
+        "name": "definedDays",
+        "type": "IDefinedDay[]",
+        "default": "[]",
+        "description": "Styling for specific days"
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Semantic validation state"
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "message to display below input"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KTextbox(\n  v-model=\"email\"\n  type=\"email\"\n  placeholder=\"user@example.com\"\n  :validation=\"emailValidation\"\n  :validationText=\"emailValidationText\"\n  showClear\n)"
+  },
+  "KDatatable": {
+    "name": "KDatatable",
+    "description": "KDatatable component",
+    "category": "data",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Reactive data engine"
+      },
+      {
+        "name": "visibleFields",
+        "type": "string[]",
+        "default": "null",
+        "description": "Array of keys to show (null = all)"
+      },
+      {
+        "name": "columnHeaders",
+        "type": "Record<string, string>",
+        "default": "{}",
+        "description": "Maps field keys to human-readable labels"
+      },
+      {
+        "name": "columnWidths",
+        "type": "Record<string, string>",
+        "default": "{}",
+        "description": "Maps field keys to CSS widths"
+      },
+      {
+        "name": "rowActions",
+        "type": "IKDatatableAction[]",
+        "default": "[]",
+        "description": "Per-row action buttons"
+      },
+      {
+        "name": "bulkActions",
+        "type": "IKDatatableAction[]",
+        "default": "[]",
+        "description": "Global actions for selected rows. Automatically enables multi-selection checkboxes on rows and the header select-all toggle when provided"
+      },
+      {
+        "name": "cellSlots",
+        "type": "Record<string, any>",
+        "default": "undefined",
+        "description": "Custom cell slots map (alternative to template slots)"
+      },
+      {
+        "name": "headerSlots",
+        "type": "Record<string, any>",
+        "default": "undefined",
+        "description": "Custom header slots map (alternative to template slots)"
+      },
+      {
+        "name": "emptyStateText",
+        "type": "string",
+        "default": "'no result'",
+        "description": "Message when dataset is empty"
+      },
+      {
+        "name": "emptyFilterStateText",
+        "type": "string",
+        "default": "'no result found for filter'",
+        "description": "Message when filtered dataset is empty"
+      },
+      {
+        "name": "v-model:currentPage / currentPage",
+        "type": "number",
+        "default": "undefined",
+        "description": "Current page number with two-way sync to provider"
+      },
+      {
+        "name": "v-model:pageSize / pageSize",
+        "type": "number",
+        "default": "undefined",
+        "description": "Page size number with two-way sync to provider"
+      },
+      {
+        "name": "v-model:filter / filter",
+        "type": "IDataFilter \\",
+        "default": "null",
+        "description": "Active filter object with two-way sync"
+      },
+      {
+        "name": "v-model:sortList / sortList",
+        "type": "IDataSort[]",
+        "default": "undefined",
+        "description": "Active sort definitions with two-way sync"
+      },
+      {
+        "name": "v-model:selectedRows / selectedRows",
+        "type": "any[]",
+        "default": "undefined",
+        "description": "Array of currently selected row objects"
+      },
+      {
+        "name": "v-model:selectAll / selectAll",
+        "type": "boolean",
+        "default": "undefined",
+        "description": "Header select-all boolean state"
+      }
+    ],
+    "slots": [
+      {
+        "name": "#cell-[field]",
+        "description": "Custom cell renderer"
+      },
+      {
+        "name": "#header-[field]",
+        "description": "Custom header renderer"
+      }
+    ],
+    "events": [
+      {
+        "name": "update:currentPage",
+        "description": "Emitted when page changes"
+      },
+      {
+        "name": "update:pageSize",
+        "description": "Emitted when page size changes"
+      },
+      {
+        "name": "update:filter",
+        "description": "Emitted when filter changes"
+      },
+      {
+        "name": "update:sortList",
+        "description": "Emitted when sorting changes"
+      },
+      {
+        "name": "update:selectAll",
+        "description": "Emitted when selectAll state changes"
+      }
+    ],
+    "example": "KDatatable"
+  },
+  "KCalendar": {
+    "name": "KCalendar",
+    "description": "KCalendar component",
+    "category": "form",
+    "props": [
+      {
+        "name": "v-model / modelValue",
+        "type": "Date \\",
+        "default": "string",
+        "description": "Selected date with two-way data binding"
+      },
+      {
+        "name": "v-model:selectedDay / selectedDay",
+        "type": "Date \\",
+        "default": "string",
+        "description": "Selected date (legacy two-way binding)"
+      },
+      {
+        "name": "view",
+        "type": "string",
+        "default": "'month'",
+        "description": "'month' or 'week'"
+      },
+      {
+        "name": "viewCount",
+        "type": "number",
+        "default": "1",
+        "description": "Number of months/weeks shown"
+      },
+      {
+        "name": "day",
+        "type": "Date \\",
+        "default": "string",
+        "description": "Active focus date"
+      },
+      {
+        "name": "markedDays",
+        "type": "IMarkedDay[]",
+        "default": "[]",
+        "description": "Events/Dots config"
+      },
+      {
+        "name": "definedDays",
+        "type": "IDefinedDay[]",
+        "default": "[]",
+        "description": "Styling for specific days"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when selected date changes (for v-model)"
+      },
+      {
+        "name": "update:selectedDay",
+        "description": "Emitted when selected date changes (for v-model:selectedDay)"
+      },
+      {
+        "name": "dayClicked",
+        "description": "Emitted when a calendar day is clicked"
+      }
+    ],
+    "example": "KCalendar"
+  },
+  "KGantt": {
+    "name": "KGantt",
+    "description": "KGantt component",
+    "category": "form",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Resource data source"
+      },
+      {
+        "name": "columns",
+        "type": "ITreeViewColumn[]",
+        "default": "Required",
+        "description": "Left-side resource columns"
+      },
+      {
+        "name": "treeColumnIndex",
+        "type": "number",
+        "default": "0",
+        "description": "Column index displaying the hierarchical tree expander"
+      },
+      {
+        "name": "startDate",
+        "type": "Date \\",
+        "default": "string",
+        "description": "Timeline start date (date mode)"
+      },
+      {
+        "name": "endDate",
+        "type": "Date \\",
+        "default": "string",
+        "description": "Timeline end date (date mode)"
+      },
+      {
+        "name": "startingPoint",
+        "type": "number",
+        "default": "undefined",
+        "description": "Timeline starting integer (numeric mode)"
+      },
+      {
+        "name": "endingPoint",
+        "type": "number",
+        "default": "undefined",
+        "description": "Timeline ending integer (numeric mode)"
+      },
+      {
+        "name": "mode",
+        "type": "string",
+        "default": "'date'",
+        "description": "Timeline mode: 'date' or 'numeric'"
+      },
+      {
+        "name": "snapTo",
+        "type": "string",
+        "default": "'day'",
+        "description": "Drag snapping unit"
+      },
+      {
+        "name": "editable",
+        "type": "boolean",
+        "default": "true",
+        "description": "Enables interactive dragging and resizing of tasks"
+      },
+      {
+        "name": "taskMapping",
+        "type": "any",
+        "default": "undefined",
+        "description": "Custom mapping definition for task data structure"
+      },
+      {
+        "name": "resourceTypeField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Field identifying resource row classification"
+      },
+      {
+        "name": "taskTypeField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Field identifying individual task classifications"
+      },
+      {
+        "name": "rowActions",
+        "type": "IKDatatableAction[]",
+        "default": "[]",
+        "description": "Per-row action buttons"
+      },
+      {
+        "name": "bulkActions",
+        "type": "IKDatatableAction[]",
+        "default": "[]",
+        "description": "Global actions for selected rows"
+      },
+      {
+        "name": "loading",
+        "type": "boolean",
+        "default": "false",
+        "description": "Manual loading state toggle"
+      },
+      {
+        "name": "idKey",
+        "type": "string",
+        "default": "'id'",
+        "description": "Unique identifier field"
+      },
+      {
+        "name": "v-model:selectedRows / selectedRows",
+        "type": "any[]",
+        "default": "[]",
+        "description": "Selected resource rows"
+      },
+      {
+        "name": "v-model:selectAll / selectAll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Global select all"
+      },
+      {
+        "name": "v-model:task",
+        "type": "any",
+        "default": "null",
+        "description": "Selected task"
+      },
+      {
+        "name": "virtualScroll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enables DOM virtualization for large resource datasets"
+      },
+      {
+        "name": "itemHeight",
+        "type": "number",
+        "default": "40",
+        "description": "Fixed height in px for each resource row"
+      },
+      {
+        "name": "viewportHeight",
+        "type": "number",
+        "default": "500",
+        "description": "Height in px of the scrollable viewport"
+      },
+      {
+        "name": "buffer",
+        "type": "number",
+        "default": "5",
+        "description": "Number of off-screen buffer rows rendered above/below"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KGantt"
+  },
+  "KPagination": {
+    "name": "KPagination",
+    "description": "Pagination controls. Operates either connected directly to an `ADataProvider` or in standalone mode with two-way `v-model` binding.",
+    "category": "data",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "undefined",
+        "description": "Optional data provider. When provided, automatically synchronizes with provider page and page size"
+      },
+      {
+        "name": "v-model / modelValue",
+        "type": "number",
+        "default": "1",
+        "description": "Active page number (standalone or override)"
+      },
+      {
+        "name": "v-model:currentPage / currentPage",
+        "type": "number",
+        "default": "1",
+        "description": "Explicit named prop for active page number"
+      },
+      {
+        "name": "v-model:pageSize / pageSize",
+        "type": "number",
+        "default": "10",
+        "description": "Items per page (standalone or override)"
+      },
+      {
+        "name": "totalItems",
+        "type": "number",
+        "default": "undefined",
+        "description": "Total record count (required for standalone mode without dataProvider)"
+      },
+      {
+        "name": "maxVisiblePages",
+        "type": "number",
+        "default": "10",
+        "description": "Maximum numeric page buttons shown"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when page changes (v-model)"
+      },
+      {
+        "name": "update:currentPage",
+        "description": "Emitted when page changes (v-model:currentPage)"
+      },
+      {
+        "name": "update:pageSize",
+        "description": "Emitted when page size changes (v-model:pageSize)"
+      },
+      {
+        "name": "change",
+        "description": "Emitted when page changes"
+      }
+    ],
+    "example": "KPagination"
+  },
+  "KDataIterator": {
+    "name": "KDataIterator",
+    "description": "Flexible list iterator with support for custom row templates, pagination, and bulk actions.",
+    "category": "data",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Reactive data engine"
+      },
+      {
+        "name": "rowActions",
+        "type": "IKDatatableAction[]",
+        "default": "[]",
+        "description": "Per-row action buttons"
+      },
+      {
+        "name": "bulkActions",
+        "type": "IKDatatableAction[]",
+        "default": "[]",
+        "description": "Global actions for selected rows"
+      },
+      {
+        "name": "visibleFields",
+        "type": "string[]",
+        "default": "null",
+        "description": "Array of keys to expose"
+      },
+      {
+        "name": "loading",
+        "type": "boolean",
+        "default": "false",
+        "description": "Manual loading state toggle"
+      },
+      {
+        "name": "v-model:search / search",
+        "type": "string",
+        "default": "''",
+        "description": "Search string with two-way binding"
+      },
+      {
+        "name": "v-model:page / v-model:currentPage / page",
+        "type": "number",
+        "default": "1",
+        "description": "Current page with two-way binding"
+      },
+      {
+        "name": "v-model:itemsPerPage / v-model:pageSize / itemsPerPage",
+        "type": "number",
+        "default": "10",
+        "description": "Items per page with two-way binding"
+      },
+      {
+        "name": "v-model:selectedRows / selectedRows",
+        "type": "any[]",
+        "default": "[]",
+        "description": "Selected rows array with two-way binding"
+      },
+      {
+        "name": "v-model:selectAll / selectAll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Select-all boolean state with two-way binding"
+      }
+    ],
+    "slots": [
+      {
+        "name": "#row",
+        "description": "Custom template for each data item"
+      }
+    ],
+    "events": [
+      {
+        "name": "update:page",
+        "description": "Emitted when page changes"
+      },
+      {
+        "name": "update:currentPage",
+        "description": "Emitted when page changes"
+      },
+      {
+        "name": "update:itemsPerPage",
+        "description": "Emitted when page size changes"
+      },
+      {
+        "name": "update:pageSize",
+        "description": "Emitted when page size changes"
+      },
+      {
+        "name": "update:search",
+        "description": "Emitted when search changes"
+      },
+      {
+        "name": "update:selectedRows",
+        "description": "Emitted when selection changes"
+      },
+      {
+        "name": "update:selectAll",
+        "description": "Emitted when selectAll toggles"
+      }
+    ],
+    "example": "KDataIterator"
+  },
+  "KTreeView": {
+    "name": "KTreeView",
+    "description": "KTreeView component",
+    "category": "data",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Must be a Tree provider"
+      },
+      {
+        "name": "columns",
+        "type": "ITreeViewColumn[]",
+        "default": "Required",
+        "description": "Column definitions"
+      },
+      {
+        "name": "treeColumnIndex",
+        "type": "number",
+        "default": "0",
+        "description": "Which column gets the expander"
+      },
+      {
+        "name": "idKey",
+        "type": "string",
+        "default": "'id'",
+        "description": "Unique ID field"
+      },
+      {
+        "name": "parentKey",
+        "type": "string",
+        "default": "'parentId'",
+        "description": "Parent reference field"
+      },
+      {
+        "name": "expandedByDefault",
+        "type": "boolean",
+        "default": "false",
+        "description": "Whether branch nodes are expanded by default"
+      },
+      {
+        "name": "v-model:expandedNodes / expandedNodes",
+        "type": "(string \\",
+        "default": "number)[]",
+        "description": "Array of expanded node IDs with two-way binding"
+      },
+      {
+        "name": "rowActions",
+        "type": "IKDatatableAction[]",
+        "default": "[]",
+        "description": "Per-row action menu"
+      },
+      {
+        "name": "bulkActions",
+        "type": "IKDatatableAction[]",
+        "default": "[]",
+        "description": "Global actions for selected rows"
+      },
+      {
+        "name": "selectedRows",
+        "type": "any[]",
+        "default": "[]",
+        "description": "Currently selected rows (supports v-model:selectedRows)"
+      },
+      {
+        "name": "selectAll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Header select-all state (supports v-model:selectAll)"
+      },
+      {
+        "name": "loading",
+        "type": "boolean",
+        "default": "false",
+        "description": "Manual loading state toggle"
+      },
+      {
+        "name": "multiSelect",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable node checkboxes"
+      },
+      {
+        "name": "selectable",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable node clicking for selection"
+      },
+      {
+        "name": "searchtext",
+        "type": "string",
+        "default": "''",
+        "description": "Live filtering text"
+      }
+    ],
+    "slots": [
+      {
+        "name": "#cell-[field]",
+        "description": "Custom cell renderer for a column"
+      },
+      {
+        "name": "#header-[field]",
+        "description": "Custom header renderer for a column"
+      }
+    ],
+    "events": [
+      {
+        "name": "update:expandedNodes",
+        "description": "Emitted when node expansion changes (v-model:expandedNodes)"
+      },
+      {
+        "name": "update:selectedRows",
+        "description": "Emitted when row selection changes (v-model:selectedRows)"
+      },
+      {
+        "name": "update:selectAll",
+        "description": "Emitted when select-all state toggles (v-model:selectAll)"
+      }
+    ],
+    "example": "KTreeView"
+  },
+  "KTree": {
+    "name": "KTree",
+    "description": "Hierarchical data display with toggle and search support.",
+    "category": "data",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Must be a tree-capable provider"
+      },
+      {
+        "name": "labelField",
+        "type": "string",
+        "default": "'name'",
+        "description": "Field to display as label"
+      },
+      {
+        "name": "iconField",
+        "type": "string",
+        "default": "'icon'",
+        "description": "Field for node icon name"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable interactions"
+      },
+      {
+        "name": "multiSelect",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable node checkboxes"
+      },
+      {
+        "name": "isNodeSelected",
+        "type": "Function",
+        "default": "() => false",
+        "description": "Custom selection logic handler"
+      },
+      {
+        "name": "selectable",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable node clicking for selection"
+      },
+      {
+        "name": "v-model / v-model:selectedNode / selectedNode",
+        "type": "any",
+        "default": "null",
+        "description": "Selected node with two-way binding"
+      },
+      {
+        "name": "v-model:expandedNodes / expandedNodes",
+        "type": "(string \\",
+        "default": "number)[]",
+        "description": "Array of expanded node IDs with two-way binding"
+      },
+      {
+        "name": "v-model:searchtext / searchtext",
+        "type": "string",
+        "default": "''",
+        "description": "Live filtering search text with two-way binding"
+      }
+    ],
+    "slots": [
+      {
+        "name": "#item",
+        "description": "Custom content for EACH node"
+      },
+      {
+        "name": "#default",
+        "description": "Fallback for #item slot"
+      }
+    ],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when selected node changes (v-model)"
+      },
+      {
+        "name": "update:selectedNode",
+        "description": "Emitted when selected node changes (v-model:selectedNode)"
+      },
+      {
+        "name": "update:expandedNodes",
+        "description": "Emitted when node expands or collapses (v-model:expandedNodes)"
+      },
+      {
+        "name": "update:searchtext",
+        "description": "Emitted when search text changes (v-model:searchtext)"
+      }
+    ],
+    "example": "KTree"
+  },
+  "KTreePicker": {
+    "name": "KTreePicker",
+    "description": "Dropdown component containing a searchable `KTree`.",
+    "category": "data",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "v-model",
+        "type": "any",
+        "default": "null",
+        "description": "Selected node(s)"
+      },
+      {
+        "name": "v-model:isOptionsOpen",
+        "type": "boolean",
+        "default": "false",
+        "description": "Controls the visibility of the dropdown"
+      },
+      {
+        "name": "v-model:searchtext / searchtext",
+        "type": "string",
+        "default": "''",
+        "description": "Live search text with two-way binding"
+      },
+      {
+        "name": "v-model:expandedNodes / expandedNodes",
+        "type": "(string \\",
+        "default": "number)[]",
+        "description": "Expanded node IDs with two-way binding"
+      },
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Tree data provider"
+      },
+      {
+        "name": "labelField",
+        "type": "string",
+        "default": "Required",
+        "description": "Field to display as label"
+      },
+      {
+        "name": "valueField",
+        "type": "string",
+        "default": "null",
+        "description": "Optional. Field to bind v-model with (primitive). Falls back to idKey."
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "default": "'Select...'",
+        "description": "Input placeholder text"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "default": "false",
+        "description": "Disable interactions"
+      },
+      {
+        "name": "idKey",
+        "type": "string",
+        "default": "'id'",
+        "description": "Unique ID field"
+      },
+      {
+        "name": "parentKey",
+        "type": "string",
+        "default": "'parentId'",
+        "description": "Parent reference field"
+      },
+      {
+        "name": "iconField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Field for node icon name"
+      },
+      {
+        "name": "multiSelect",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable node checkboxes"
+      },
+      {
+        "name": "searchbox",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable live search"
+      },
+      {
+        "name": "searchPlaceholder",
+        "type": "string",
+        "default": "'Search...'",
+        "description": "Placeholder for the search input"
+      },
+      {
+        "name": "closeOnSelect",
+        "type": "boolean",
+        "default": "true",
+        "description": "Auto-close dropdown"
+      },
+      {
+        "name": "fullWidth",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the dropdown should match at least the anchor width"
+      },
+      {
+        "name": "loading",
+        "type": "boolean",
+        "default": "false",
+        "description": "Manual loading state toggle"
+      },
+      {
+        "name": "validation",
+        "type": "'success' \\",
+        "default": "'warning' \\",
+        "description": "Semantic validation state"
+      },
+      {
+        "name": "validationText",
+        "type": "string",
+        "default": "''",
+        "description": "message to display below the picker"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when selected node changes"
+      },
+      {
+        "name": "update:isOptionsOpen",
+        "description": "Emitted when dropdown opens/closes"
+      },
+      {
+        "name": "update:searchtext",
+        "description": "Emitted when search changes (v-model:searchtext)"
+      },
+      {
+        "name": "update:expandedNodes",
+        "description": "Emitted when expansion changes (v-model:expandedNodes)"
+      },
+      {
+        "name": "change",
+        "description": "Emitted on selection change"
+      }
+    ],
+    "example": "KTreePicker"
+  },
+  "KHourSelect": {
+    "name": "KHourSelect",
+    "description": "Scrollable time-slot picker (non-dropdown, inline list).",
+    "category": "form",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "default": "''",
+        "description": "There will be a label."
+      },
+      {
+        "name": "v-model",
+        "type": "string",
+        "default": "''",
+        "description": "Selected time value"
+      },
+      {
+        "name": "step",
+        "type": "number",
+        "default": "30",
+        "description": "Minute interval between time slots"
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "default": "'HH:mm'",
+        "description": "Display format. Tokens: HH (24h), hh (12h), mm (minutes), A (AM/PM), a (am/pm)"
+      },
+      {
+        "name": "startHour",
+        "type": "string",
+        "default": "'00:00'",
+        "description": "Earliest time slot"
+      },
+      {
+        "name": "endHour",
+        "type": "string",
+        "default": "undefined",
+        "description": "Latest time slot (defaults to one step before midnight)"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KHourSelect"
+  },
+  "KContextMenu": {
+    "name": "KContextMenu",
+    "description": "Right-click popup actions positioned at specific coordinates. Teleports its content to avoid overflow issues.",
+    "category": "navigation",
+    "props": [
+      {
+        "name": "v-model:isOpen",
+        "type": "boolean",
+        "default": "false",
+        "description": "Controls the visibility of the context menu"
+      },
+      {
+        "name": "x",
+        "type": "number",
+        "default": "0",
+        "description": "The horizontal coordinate (clientX) where the menu should open"
+      },
+      {
+        "name": "y",
+        "type": "number",
+        "default": "0",
+        "description": "The vertical coordinate (clientY) where the menu should open"
+      },
+      {
+        "name": "teleportTo",
+        "type": "string",
+        "default": "undefined",
+        "description": "Target element for dropdown teleportation"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KContextMenu"
+  },
+  "KIcon": {
+    "name": "KIcon",
+    "description": "KIcon component",
+    "category": "form",
+    "props": [],
+    "slots": [],
+    "events": [],
+    "example": "KIcon"
+  },
+  "KAlert": {
+    "name": "KAlert",
+    "description": "Informational and feedback banner component supporting 4 semantic states, two-way visibility binding (`v-model`), and dismissible controls.",
+    "category": "feedback",
+    "props": [
+      {
+        "name": "v-model / modelValue",
+        "type": "boolean",
+        "default": "true",
+        "description": "Controls alert visibility with two-way data binding"
+      },
+      {
+        "name": "type",
+        "type": "'info' \\",
+        "default": "'success' \\",
+        "description": "Semantic color variant and default icon"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "default": "undefined",
+        "description": "Optional title header"
+      },
+      {
+        "name": "dismissible",
+        "type": "boolean",
+        "default": "false",
+        "description": "When true, renders a dismiss button"
+      },
+      {
+        "name": "icon",
+        "type": "string",
+        "default": "undefined",
+        "description": "Custom icon name overriding default type icon"
+      },
+      {
+        "name": "hideIcon",
+        "type": "boolean",
+        "default": "false",
+        "description": "When true, suppresses leading icon"
+      }
+    ],
+    "slots": [],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "description": "Emitted when alert visibility changes (e.g. dismissed)"
+      },
+      {
+        "name": "dismiss",
+        "description": "Emitted after the dismiss button is clicked"
+      }
+    ],
+    "example": "KAlert(v-model=\"showAlert\" type=\"warning\" title=\"Warning\" :dismissible=\"true\" @dismiss=\"onAlertDismiss\")\n    span Your session is about to expire."
+  },
+  "KToast": {
+    "name": "KToast",
+    "description": "Temporary notification or informative message that can auto-hide.",
+    "category": "feedback",
+    "props": [
+      {
+        "name": "v-model",
+        "type": "boolean",
+        "default": "false",
+        "description": "Controls visibility"
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "default": "''",
+        "description": "Message content"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "default": "''",
+        "description": "Optional header/title"
+      },
+      {
+        "name": "timeout",
+        "type": "number",
+        "default": "3000",
+        "description": "Auto-hide delay (ms). 0 to disable."
+      },
+      {
+        "name": "teleport",
+        "type": "boolean",
+        "default": "false",
+        "description": "Teleport to body (fixed top-right)"
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "default": "'info'",
+        "description": "'primary', 'success', 'warning', 'danger', 'info', 'error', 'default'"
+      },
+      {
+        "name": "pauseOnHover",
+        "type": "boolean",
+        "default": "true",
+        "description": "Pauses the auto-dismiss timer while hovered"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KToast"
+  },
+  "KBulkActions": {
+    "name": "KBulkActions",
+    "description": "Container for performing operations on multiple selected rows.",
+    "category": "ecommerce",
+    "props": [
+      {
+        "name": "bulkActions",
+        "type": "IKDatatableAction[]",
+        "default": "Required",
+        "description": "Defined actions"
+      },
+      {
+        "name": "selectedRows",
+        "type": "any[]",
+        "default": "Required",
+        "description": "Current selection array"
+      },
+      {
+        "name": "selectAll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Global selection state"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KBulkActions"
+  },
+  "KProductList": {
+    "name": "KProductList",
+    "description": "Paginated, responsive product catalog display supporting grid and list layouts, item actions, skeleton loading, and two-way pagination synchronization.",
+    "category": "ecommerce",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider",
+        "default": "Required",
+        "description": "Reactive data provider delivering product items"
+      },
+      {
+        "name": "layout",
+        "type": "'grid' \\",
+        "default": "'list'",
+        "description": "Display mode: grid or list"
+      },
+      {
+        "name": "gridColumns",
+        "type": "number \\",
+        "default": "string",
+        "description": "Number of columns in grid layout"
+      },
+      {
+        "name": "gap",
+        "type": "string",
+        "default": "'1rem'",
+        "description": "CSS gap between product cards"
+      },
+      {
+        "name": "locale",
+        "type": "string",
+        "default": "undefined",
+        "description": "Locale for currency/text formatting"
+      },
+      {
+        "name": "emptyText",
+        "type": "string",
+        "default": "undefined",
+        "description": "Custom empty state message"
+      },
+      {
+        "name": "rowActions",
+        "type": "KProductRowAction[]",
+        "default": "[]",
+        "description": "Action buttons (e.g. Add to Cart, Quick View)"
+      },
+      {
+        "name": "v-model:currentPage / currentPage",
+        "type": "number",
+        "default": "undefined",
+        "description": "Active page with two-way binding"
+      },
+      {
+        "name": "v-model:pageSize / pageSize",
+        "type": "number",
+        "default": "undefined",
+        "description": "Page size with two-way binding"
+      }
+    ],
+    "slots": [
+      {
+        "name": "#default",
+        "description": "Custom card template (replaces KProductListItem)"
+      },
+      {
+        "name": "#loading",
+        "description": "Custom loading skeleton state"
+      },
+      {
+        "name": "#empty",
+        "description": "Custom empty results view"
+      }
+    ],
+    "events": [
+      {
+        "name": "update:currentPage",
+        "description": "Emitted when page changes"
+      },
+      {
+        "name": "update:pageSize",
+        "description": "Emitted when page size changes"
+      },
+      {
+        "name": "page-change",
+        "description": "Emitted on page transition"
+      }
+    ],
+    "example": "KProductList"
+  },
+  "KLineChart": {
+    "name": "KLineChart",
+    "description": "Interactive multi-series line chart with optional smooth curves, markers, tooltips, and wheel navigation.",
+    "category": "charts",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider \\",
+        "default": "any[]",
+        "description": "Data provider or raw array of data points"
+      },
+      {
+        "name": "xField",
+        "type": "string",
+        "default": "'x'",
+        "description": "Key for horizontal X-axis values"
+      },
+      {
+        "name": "yField",
+        "type": "string",
+        "default": "'y'",
+        "description": "Key for vertical Y-axis values"
+      },
+      {
+        "name": "seriesField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Key for multi-series grouping"
+      },
+      {
+        "name": "animated",
+        "type": "boolean",
+        "default": "true",
+        "description": "Enables path entrance animations"
+      },
+      {
+        "name": "zoomable",
+        "type": "boolean",
+        "default": "true",
+        "description": "Enables drag-box and interactive zooming"
+      },
+      {
+        "name": "wheelNavigation",
+        "type": "boolean",
+        "default": "true",
+        "description": "Enables scroll-wheel zooming and panning"
+      },
+      {
+        "name": "maxZoom",
+        "type": "number",
+        "default": "10",
+        "description": "Maximum zoom magnification factor"
+      },
+      {
+        "name": "colors",
+        "type": "string[]",
+        "default": "undefined",
+        "description": "Array of theme color hex/CSS codes"
+      },
+      {
+        "name": "backgroundColor",
+        "type": "string",
+        "default": "undefined",
+        "description": "Chart canvas background"
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "default": "true",
+        "description": "Displays color-coded legend"
+      },
+      {
+        "name": "xAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label displayed on X axis"
+      },
+      {
+        "name": "yAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label displayed on Y axis"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KLineChart"
+  },
+  "KAreaChart": {
+    "name": "KAreaChart",
+    "description": "Area chart component displaying volume/trends beneath lines with support for stacked and unstacked modes.",
+    "category": "charts",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider \\",
+        "default": "any[]",
+        "description": "Data provider or raw data array"
+      },
+      {
+        "name": "xField",
+        "type": "string",
+        "default": "'x'",
+        "description": "Key for horizontal X-axis values"
+      },
+      {
+        "name": "yField",
+        "type": "string",
+        "default": "'y'",
+        "description": "Key for vertical Y-axis values"
+      },
+      {
+        "name": "seriesField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Key for multi-series grouping"
+      },
+      {
+        "name": "stacked",
+        "type": "boolean",
+        "default": "false",
+        "description": "When true, stacks series areas cumulatively"
+      },
+      {
+        "name": "animated",
+        "type": "boolean",
+        "default": "true",
+        "description": "Enables path entrance animations"
+      },
+      {
+        "name": "zoomable",
+        "type": "boolean",
+        "default": "true",
+        "description": "Enables interactive zooming"
+      },
+      {
+        "name": "wheelNavigation",
+        "type": "boolean",
+        "default": "true",
+        "description": "Enables mouse-wheel zoom & pan"
+      },
+      {
+        "name": "maxZoom",
+        "type": "number",
+        "default": "10",
+        "description": "Maximum zoom magnification factor"
+      },
+      {
+        "name": "colors",
+        "type": "string[]",
+        "default": "undefined",
+        "description": "Color palette array"
+      },
+      {
+        "name": "backgroundColor",
+        "type": "string",
+        "default": "undefined",
+        "description": "Canvas background"
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "default": "true",
+        "description": "Displays legend"
+      },
+      {
+        "name": "xAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label displayed on X axis"
+      },
+      {
+        "name": "yAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label displayed on Y axis"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KAreaChart"
+  },
+  "KBarChart": {
+    "name": "KBarChart",
+    "description": "Versatile bar chart supporting simple, clustered, stacked, vertical, and horizontal orientations.",
+    "category": "charts",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider \\",
+        "default": "any[]",
+        "description": "Data source"
+      },
+      {
+        "name": "categoryField",
+        "type": "string",
+        "default": "'category'",
+        "description": "Key for categorical axis labels"
+      },
+      {
+        "name": "valueField",
+        "type": "string",
+        "default": "'value'",
+        "description": "Key for numeric bar lengths"
+      },
+      {
+        "name": "groupField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Key for clustering or stacking subgroups"
+      },
+      {
+        "name": "orientation",
+        "type": "'vertical' \\",
+        "default": "'horizontal'",
+        "description": "Bar orientation direction"
+      },
+      {
+        "name": "mode",
+        "type": "'simple' \\",
+        "default": "'clustered' \\",
+        "description": "Grouping display mode"
+      },
+      {
+        "name": "animated",
+        "type": "boolean",
+        "default": "true",
+        "description": "Bar height growth animation"
+      },
+      {
+        "name": "zoomable",
+        "type": "boolean",
+        "default": "true",
+        "description": "Interactive zoom support"
+      },
+      {
+        "name": "wheelNavigation",
+        "type": "boolean",
+        "default": "true",
+        "description": "Wheel zoom/pan support"
+      },
+      {
+        "name": "maxZoom",
+        "type": "number",
+        "default": "10",
+        "description": "Max zoom factor"
+      },
+      {
+        "name": "colors",
+        "type": "string[]",
+        "default": "undefined",
+        "description": "Color palette array"
+      },
+      {
+        "name": "backgroundColor",
+        "type": "string",
+        "default": "undefined",
+        "description": "Canvas background"
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "default": "true",
+        "description": "Displays legend"
+      },
+      {
+        "name": "xAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label on X axis"
+      },
+      {
+        "name": "yAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label on Y axis"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KBarChart"
+  },
+  "KPieChart": {
+    "name": "KPieChart",
+    "description": "Pie and donut chart with animated arcs, slice highlights, percentages, and legend.",
+    "category": "charts",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider \\",
+        "default": "any[]",
+        "description": "Data source"
+      },
+      {
+        "name": "labelField",
+        "type": "string",
+        "default": "'label'",
+        "description": "Slice category label key"
+      },
+      {
+        "name": "valueField",
+        "type": "string",
+        "default": "'value'",
+        "description": "Numeric slice magnitude key"
+      },
+      {
+        "name": "donut",
+        "type": "boolean",
+        "default": "false",
+        "description": "When true, renders with an inner cutout ring"
+      },
+      {
+        "name": "animated",
+        "type": "boolean",
+        "default": "true",
+        "description": "Arc expansion animation"
+      },
+      {
+        "name": "colors",
+        "type": "string[]",
+        "default": "undefined",
+        "description": "Slice color palette"
+      },
+      {
+        "name": "backgroundColor",
+        "type": "string",
+        "default": "undefined",
+        "description": "Canvas background"
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "default": "true",
+        "description": "Displays legend"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "default": "undefined",
+        "description": "Chart title"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KPieChart"
+  },
+  "KScatterChart": {
+    "name": "KScatterChart",
+    "description": "Scatter and bubble chart plotting multi-dimensional coordinates with variable bubble sizes.",
+    "category": "charts",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider \\",
+        "default": "any[]",
+        "description": "Data source"
+      },
+      {
+        "name": "xField",
+        "type": "string",
+        "default": "'x'",
+        "description": "Horizontal coordinate key"
+      },
+      {
+        "name": "yField",
+        "type": "string",
+        "default": "'y'",
+        "description": "Vertical coordinate key"
+      },
+      {
+        "name": "seriesField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Series group key"
+      },
+      {
+        "name": "sizeField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Optional bubble diameter scale key"
+      },
+      {
+        "name": "labelField",
+        "type": "string",
+        "default": "undefined",
+        "description": "Point tooltip label key"
+      },
+      {
+        "name": "animated",
+        "type": "boolean",
+        "default": "true",
+        "description": "Point entrance animation"
+      },
+      {
+        "name": "zoomable",
+        "type": "boolean",
+        "default": "true",
+        "description": "Interactive zoom support"
+      },
+      {
+        "name": "wheelNavigation",
+        "type": "boolean",
+        "default": "true",
+        "description": "Wheel zoom/pan support"
+      },
+      {
+        "name": "maxZoom",
+        "type": "number",
+        "default": "10",
+        "description": "Max zoom factor"
+      },
+      {
+        "name": "colors",
+        "type": "string[]",
+        "default": "undefined",
+        "description": "Series color palette"
+      },
+      {
+        "name": "backgroundColor",
+        "type": "string",
+        "default": "undefined",
+        "description": "Canvas background"
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "default": "true",
+        "description": "Displays legend"
+      },
+      {
+        "name": "xAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label on X axis"
+      },
+      {
+        "name": "yAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label on Y axis"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KScatterChart"
+  },
+  "KHeatMap": {
+    "name": "KHeatMap",
+    "description": "Two-dimensional matrix heat grid visualizing values with continuous color gradients.",
+    "category": "charts",
+    "props": [
+      {
+        "name": "dataProvider",
+        "type": "ADataProvider \\",
+        "default": "any[]",
+        "description": "Data source"
+      },
+      {
+        "name": "rowField",
+        "type": "string",
+        "default": "'row'",
+        "description": "Vertical matrix row key"
+      },
+      {
+        "name": "columnField",
+        "type": "string",
+        "default": "'column'",
+        "description": "Horizontal matrix column key"
+      },
+      {
+        "name": "valueField",
+        "type": "string",
+        "default": "'value'",
+        "description": "Numeric matrix cell value key"
+      },
+      {
+        "name": "colorLow",
+        "type": "string",
+        "default": "undefined",
+        "description": "Minimum intensity gradient color"
+      },
+      {
+        "name": "colorHigh",
+        "type": "string",
+        "default": "undefined",
+        "description": "Maximum intensity gradient color"
+      },
+      {
+        "name": "colors",
+        "type": "string[]",
+        "default": "undefined",
+        "description": "Custom multi-stop gradient array"
+      },
+      {
+        "name": "backgroundColor",
+        "type": "string",
+        "default": "undefined",
+        "description": "Canvas background"
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "default": "true",
+        "description": "Gradient legend bar"
+      },
+      {
+        "name": "xAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label on horizontal axis"
+      },
+      {
+        "name": "yAxisTitle",
+        "type": "string",
+        "default": "undefined",
+        "description": "Label on vertical axis"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KLineChart(\n  :dataProvider=\"salesProvider\"\n  xField=\"date\"\n  yField=\"revenue\"\n  seriesField=\"channel\"\n  :animated=\"true\"\n  :zoomable=\"true\"\n)"
+  }
+}

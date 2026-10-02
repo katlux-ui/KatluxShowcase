@@ -412,5 +412,42 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		expect(() => isDataEncrypted(cryptoProvider, circular)).not.toThrow()
 		expect(isDataEncrypted(cryptoProvider, circular)).toBe(false)
 	})
+
+	it('respects active filters and properly awaits pageData decryption on onDataReceived (BUG-1 & BUG-3)', async () => {
+		const rawRows = [
+			{ id: 1, name: 'Alice In Wonderland', category: 'books' },
+			{ id: 2, name: 'Bob The Builder', category: 'shows' },
+			{ id: 3, name: 'Charlie and Chocolate Factory', category: 'books' }
+		]
+		const encryptedRows = await cryptoProvider.encrypt(rawRows, { fields: ['name'] })
+
+		const mockFetch = vi.fn().mockResolvedValue(encryptedRows)
+		;(globalThis as any).$fetch = mockFetch
+
+		const provider = new CAPIFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['name']
+			}
+		})
+
+		// Set active filter BEFORE API data arrives
+		provider.filter = {
+			active: true,
+			operator: '==' as any,
+			field: { category: 'books' }
+		}
+
+		await provider.setAPIUrl('/api/filtered-items')
+
+		// Filter should be applied immediately on ingestion
+		expect(provider.rowCount).toBe(2)
+		expect(provider.pageData.length).toBe(2)
+		expect(provider.pageData[0].name).toBe('Alice In Wonderland')
+		expect(provider.pageData[1].name).toBe('Charlie and Chocolate Factory')
+	})
 })
 

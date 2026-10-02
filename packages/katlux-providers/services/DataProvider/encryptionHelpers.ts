@@ -1,0 +1,184 @@
+import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../types'
+import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
+import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
+
+export interface ISetDataChunkedOptions {
+	chunkSize?: number
+	onProgress?: (progress: { processed: number; total: number; percent: number }) => void
+	yieldStrategy?: 'microtask' | 'timeout'
+}
+
+const providerCache = new WeakMap<IProviderEncryptionOptions, IEncryptionProvider>()
+
+export function getCipherProvider(encryption?: IProviderEncryptionOptions): IEncryptionProvider | undefined {
+	if (!encryption?.enabled) return undefined
+	let cached = providerCache.get(encryption)
+	if (!cached) {
+		cached = createEncryptionProvider(encryption)
+		providerCache.set(encryption, cached)
+	}
+	return cached
+}
+
+export function clearCachedCipherProvider(encryption?: IProviderEncryptionOptions): void {
+	if (encryption && providerCache.has(encryption)) {
+		const provider = providerCache.get(encryption)
+		if (provider && typeof provider.dispose === 'function') {
+			try { provider.dispose() } catch {}
+		}
+		providerCache.delete(encryption)
+	}
+}
+
+export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boolean {
+	if (!data || typeof data !== 'object') return false
+	if (data.__encrypted === true) return true
+	if (provider && typeof provider.isEncrypted === 'function') {
+		if (provider.isEncrypted(data)) return true
+	} else if (CWebCryptoEncryptionProvider.isEncrypted(data)) {
+		return true
+	}
+	if (Array.isArray(data)) {
+		if (data.length === 0) return false
+		const first = data[0]
+		return first !== null && typeof first === 'object' && (first.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(first) : CWebCryptoEncryptionProvider.isEncrypted(first)))
+	}
+	if (data.data && typeof data.data === 'object') {
+		return isDataEncrypted(provider, data.data)
+	}
+	if (data.items && typeof data.items === 'object') {
+		return isDataEncrypted(provider, data.items)
+	}
+	if (data.rows && typeof data.rows === 'object') {
+		return isDataEncrypted(provider, data.rows)
+	}
+	for (const key of Object.keys(data)) {
+		const val = data[key]
+		if (val && typeof val === 'object' && val.__encrypted === true) {
+			return true
+		}
+	}
+	return false
+}
+
+export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, url?: string, _defaultIdKey?: string): IEncryptionContext {
+	return {
+		url,
+		key: encryption?.key,
+		valueEncryption: encryption?.valueEncryption,
+		fields: encryption?.fields,
+		publicKey: encryption?.publicKey,
+		privateKey: encryption?.privateKey,
+		recipientPublicKey: encryption?.recipientPublicKey,
+		recipientPrivateKey: encryption?.recipientPrivateKey,
+		curve: encryption?.curve,
+		kdf: encryption?.kdf,
+		kdfIterations: encryption?.kdfIterations,
+		kdfHash: encryption?.kdfHash,
+		kdfSalt: encryption?.kdfSalt,
+		info: encryption?.info
+	}
+}
+
+export async function decryptPageRows<T = any>(
+	rows: T[],
+	encryption?: IProviderEncryptionOptions,
+	apiUrl?: string,
+	idKey?: string
+): Promise<{ rows: T[]; decrypted: boolean }> {
+	if (!encryption?.enabled || !rows || rows.length === 0) {
+		return { rows, decrypted: false }
+	}
+	const cipherProvider = getCipherProvider(encryption)
+	if (!cipherProvider) {
+		return { rows, decrypted: false }
+	}
+	const hasEncryptedRows = rows.some(row => {
+		if (!row || typeof row !== 'object') return false
+		if ((row as any).__encrypted === true) return true
+		if (encryption?.fields && encryption.fields.length > 0) {
+			return encryption.fields.some(f => (row as any)[f]?.__encrypted === true)
+		}
+		return isDataEncrypted(cipherProvider, row)
+	})
+	if (!hasEncryptedRows) {
+		return { rows, decrypted: false }
+	}
+
+	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)
+	const decryptedRows = await cipherProvider.decrypt(rows, ctx)
+	return { rows: decryptedRows, decrypted: true }
+}
+
+export async function encryptRows<T = any>(
+	rows: T[],
+	encryption?: IProviderEncryptionOptions,
+	apiUrl?: string,
+	idKey?: string
+): Promise<T[]> {
+	if (!encryption?.enabled || !rows || rows.length === 0) {
+		return rows
+	}
+	const cipherProvider = getCipherProvider(encryption)
+	if (!cipherProvider) {
+		return rows
+	}
+	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)
+	if (typeof cipherProvider.warmupKey === 'function') {
+		await cipherProvider.warmupKey(ctx)
+	}
+	return await cipherProvider.encrypt(rows, ctx)
+}
+
+export async function encryptRowsChunked<T = any>(
+	rows: T[],
+	encryption: IProviderEncryptionOptions,
+	options?: ISetDataChunkedOptions,
+	apiUrl?: string,
+	idKey?: string,
+	onChunkEncrypted?: (chunkPlain: T[], chunkEncrypted: T[], chunkStartIndex: number) => Promise<void> | void
+): Promise<T[]> {
+	if (!encryption?.enabled || !rows || rows.length === 0) {
+		options?.onProgress?.({ processed: rows ? rows.length : 0, total: rows ? rows.length : 0, percent: 100 })
+		return rows
+	}
+	const cipherProvider = getCipherProvider(encryption)
+	if (!cipherProvider) {
+		options?.onProgress?.({ processed: rows.length, total: rows.length, percent: 100 })
+		return rows
+	}
+
+	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)
+	if (typeof cipherProvider.warmupKey === 'function') {
+		await cipherProvider.warmupKey(ctx)
+	}
+
+	const chunkSize = options?.chunkSize && options.chunkSize > 0 ? options.chunkSize : 1000
+	const total = rows.length
+	const yieldFn = options?.yieldStrategy === 'microtask'
+		? () => new Promise<void>(resolve => queueMicrotask(resolve))
+		: () => new Promise<void>(resolve => setTimeout(resolve, 0))
+
+	const result: T[] = new Array(total)
+	let processed = 0
+
+	for (let i = 0; i < total; i += chunkSize) {
+		const chunk = rows.slice(i, i + chunkSize)
+		const encryptedChunk = await cipherProvider.encrypt(chunk, ctx)
+		if (onChunkEncrypted) {
+			await onChunkEncrypted(chunk, encryptedChunk, i)
+		}
+		for (let j = 0; j < encryptedChunk.length; j++) {
+			result[i + j] = encryptedChunk[j]
+		}
+		processed += chunk.length
+		const percent = Math.min(100, Math.round((processed / total) * 100))
+		options?.onProgress?.({ processed, total, percent })
+
+		if (processed < total) {
+			await yieldFn()
+		}
+	}
+
+	return result
+}

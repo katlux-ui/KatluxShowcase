@@ -11,6 +11,7 @@ import type {
 	IDataFilter,
 	IDataSort
 } from '../types'
+import type { ISetDataChunkedOptions } from './encryptionHelpers'
 
 export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CFlatClientDataProvider<TRow> implements ITreeDataProvider<TRow> {
 	// Tree configuration
@@ -85,18 +86,66 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this.updatePageData()
 	}
 
-	override setData(data: TRow[]) {
+	protected _applyTreeData(rows: TRow[]): void {
 		this.invalidateStaticCache()
-		this.allData = Array.isArray(data) ? data : []
-		if (this.expandedByDefault && this.expandedNodes.size === 0) {
+		this.allData = rows
+		this._filterDirty = true
+		this._sortDirty = true
+		if (this.expandedByDefault) {
 			const parentIds = this._staticNodes.filter(n => n.hasChildren).map(n => n.id)
-			this.expandedNodes = new Set(parentIds)
+			const existingIds = new Set(this._staticNodes.map(n => n.id))
+			const validExisting = Array.from(this.expandedNodes).filter(id => existingIds.has(id))
+			this.expandedNodes = new Set([...validExisting, ...parentIds])
 		} else {
 			// Retain already-expanded nodes that still exist in the updated data
 			const existingIds = new Set(this._staticNodes.map(n => n.id))
 			this.expandedNodes = new Set(Array.from(this.expandedNodes).filter(id => existingIds.has(id)))
 		}
-		this.loadPageData()
+	}
+
+	override setData(data: TRow[]): Promise<void> | void {
+		if (!this.isEncryptionEnabled) {
+			this._applyTreeData(Array.isArray(data) ? data : [])
+			this.loadPageData()
+			return
+		}
+		return this._setDataEncrypted(data)
+	}
+
+	protected override async _setDataEncrypted(data: TRow[]): Promise<void> {
+		this.loading = true
+		try {
+			const rows = Array.isArray(data) ? data : []
+			const encryptedRows = await this.encryptRows(rows)
+			this._applyTreeData(encryptedRows)
+			await this.loadPageData()
+		} catch (err) {
+			this.error = err
+			console.warn('[Katlux Providers] CTreeClientDataProvider encryption error', err)
+		} finally {
+			this.loading = false
+		}
+	}
+
+	override async setDataChunked(data: TRow[], options?: ISetDataChunkedOptions): Promise<void> {
+		if (!this.isEncryptionEnabled) {
+			const ret = this.setData(data)
+			if (ret instanceof Promise) await ret
+			options?.onProgress?.({ processed: data.length, total: data.length, percent: 100 })
+			return
+		}
+		this.loading = true
+		try {
+			const rows = Array.isArray(data) ? data : []
+			const encryptedRows = await this.encryptRowsChunked(rows, options)
+			this._applyTreeData(encryptedRows)
+			await this.loadPageData()
+		} catch (err) {
+			this.error = err
+			console.warn('[Katlux Providers] CTreeClientDataProvider setDataChunked error', err)
+		} finally {
+			this.loading = false
+		}
 	}
 
 	private buildStaticNodes(): ITreeNodeStatic<TRow>[] {
@@ -362,7 +411,10 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		// Apply filtering if present
 		if (this.filter && this.filter.active) {
 			if (!this._filteredNodesCache) {
-				const matchingNodes = this._staticNodes.filter(node => evaluateFilter(this.filter!, node.data || (node as any)))
+				const filterEvaluator = this._activeFilterEvaluator
+					? (node: any) => this._activeFilterEvaluator!(node.data || node)
+					: (node: any) => evaluateFilter(this.filter!, node.data || (node as any))
+				const matchingNodes = this._staticNodes.filter(filterEvaluator)
 				const matchingIds = new Set(matchingNodes.map(node => node.id))
 
 				// Include matching nodes + all ancestors to keep hierarchy visible
@@ -431,18 +483,54 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	override async loadPageData(): Promise<void> {
-		this.loading = true
-		this.error = null
-		try {
-			this.updatePageData()
-		} catch (err) {
-			this.error = err
-			console.warn('[Katlux Providers] CTreeClientDataProvider loadPageData error', err)
-		} finally {
-			this.loading = false
-			this.initialLoad = false
-			this.notify()
+		if (this._filterDirty) {
+			if (this.searchIndex && this.filter && this.filter.active) {
+				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
+			} else {
+				this._activeFilterEvaluator = null
+			}
+		} else if (!this.filter || !this.filter.active) {
+			this._activeFilterEvaluator = null
 		}
+		this._filterDirty = false
+
+		if (!this.isEncryptionEnabled) {
+			this.batchUpdates(() => {
+				this.loading = true
+				this.error = null
+				try {
+					this.updatePageData()
+				} catch (err) {
+					this.error = err
+					console.warn('[Katlux Providers] CTreeClientDataProvider loadPageData error', err)
+				} finally {
+					this.loading = false
+					this.initialLoad = false
+				}
+			})
+			return
+		}
+
+		// Encrypted path: keep loading = true and batch updates until decryption completes
+		await this.batchUpdates(async () => {
+			this.loading = true
+			this.error = null
+			try {
+				this.updatePageData()
+				if (this.pageData && this.pageData.length > 0) {
+					const { rows, decrypted } = await this.decryptRows(this.pageData)
+					if (decrypted) {
+						this.pageData = rows
+					}
+				}
+			} catch (err) {
+				this.error = err
+				console.warn('[Katlux Providers] CTreeClientDataProvider loadPageData error', err)
+			} finally {
+				this.loading = false
+				this.initialLoad = false
+			}
+		})
 	}
 
 	// Public Tree API

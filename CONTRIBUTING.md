@@ -30,7 +30,7 @@ KatluxShowcase/
 │   ├── katlux-block-charts/   # Charting blocks (Line, Bar, Pie, etc.)
 │   └── katlux-block-ecommerce/# eCommerce blocks
 ├── tests/                     # Integration and Playwright E2E tests
-└── .agents/skills/            # AI reference documentation (KATLUX_AI_REFERENCE.md)
+└── .agents/skills/            # AI skill documentation (KATLUX_INDEX.md, katlux-*)
 ```
 
 ### Component Architecture
@@ -147,7 +147,7 @@ npx vitest packages/katlux-toolkit/src/runtime/components/KButton/KButton.logic.
    - `<ComponentName>.global.vue`: Global auto-register wrapper using `usePresetComponent`.
 3. Add the default template in `packages/katlux-toolkit/src/runtime/presets/default/components/<ComponentName>/<ComponentName>.vue`.
 4. Document props, events, slots, and examples in:
-   - `.agents/skills/KATLUX_AI_REFERENCE.md`
+   - Relevant skill file (e.g. `.agents/skills/katlux-components/SKILL.md`)
    - Showcase app under `apps/showcase/pages/components/`
 
 ### Styling & CSS Tokens

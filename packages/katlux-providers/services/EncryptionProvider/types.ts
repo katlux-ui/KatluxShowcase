@@ -84,6 +84,10 @@ export interface IProviderEncryptionOptions {
 	lazy?: boolean
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
+	/** Enable HMAC-SHA256 blind indexing and trigram search index on encrypted fields for local DataProviders */
+	searchIndex?: boolean
+	/** Optional dedicated HMAC key for search indexing (defaults to encryption key if omitted) */
+	hmacKey?: TKeyProvider
 	/** Cryptographic algorithm identifier (defaults to 'AES-GCM') */
 	algorithm?: 'AES-GCM' | string
 	/** Custom cipher adapter implementing IEncryptionProvider (e.g. CRSAEncryptionProvider, CECDHEncryptionProvider, CWebCryptoAESCBCProvider) */

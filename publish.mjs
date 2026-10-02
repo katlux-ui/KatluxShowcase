@@ -104,6 +104,9 @@ function suggestNextVersion(currentVersion, targetChannel) {
 }
 
 function createPrompt() {
+	if (process.stdin.isPaused()) {
+		process.stdin.resume()
+	}
 	const rl = readline.createInterface({
 		input: process.stdin,
 		output: process.stdout,
@@ -264,9 +267,10 @@ async function main() {
 	console.log(`─────────────────────────────────────────────────────────────────────────────\n`)
 
 	const confirm = await prompt.ask(`${c.bold}Proceed with release? (Y/n): ${c.reset}`)
+	prompt.close()
+
 	if (confirm.toLowerCase() === 'n' || confirm.toLowerCase() === 'no') {
 		console.log(`${c.yellow}Release cancelled.${c.reset}`)
-		prompt.close()
 		return
 	}
 
@@ -278,11 +282,11 @@ async function main() {
 	let otpFlag = ''
 	if (!isDryRun) {
 		console.log(`\n${c.green}✅ Pre-flight checks passed!${c.reset}`)
-		const otp = await prompt.ask(`🔑 Enter your npm 2FA OTP code (or press Enter to skip): `)
+		const otpPrompt = createPrompt()
+		const otp = await otpPrompt.ask(`🔑 Enter your npm 2FA OTP code (or press Enter to skip): `)
+		otpPrompt.close()
 		otpFlag = otp ? ` --otp=${otp}` : ''
 	}
-
-	prompt.close()
 
 	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
 	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
