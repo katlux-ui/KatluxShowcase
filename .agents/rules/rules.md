@@ -25,6 +25,7 @@
 **Documentation & Synchronization Rules**:
 - **Continuous Reference Sync**: Whenever the project is updated, a component/preset/block is added, core logic is refactored, or NPM packages are published/bumped, update the relevant split skill file(s) to keep all package versions, component APIs, design tokens, and instructions accurate and up-to-date.
 - **Task Management & Token Optimization**:
+  - **Single Centralized Location**: Keep **all** task and debt files unified in the root `todo/` directory (`todo/tasks/` and `todo/archive/`). Do not create scattered `todo` folders inside individual packages (`packages/*`).
   - Always read `todo/INDEX.md` first to check task statuses, priorities, or pick up a task (~500 tokens).
   - When working on a task, load **only** its specific atomic file in `todo/tasks/TASK-XXX-*.md` (~300 tokens).
   - Do **not** read or scan files in `todo/archive/` unless explicitly instructed to review historical release manifests.

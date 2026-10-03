@@ -41,5 +41,5 @@
 - **Milestone Shipment Archives**: [`todo/archive/milestones/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/milestones/)
   - `v0.1.1-alpha` Release Archive (`milestone-v0.1.1-alpha.md`)
   - `v0.2.0-alpha` Release Archive (`milestone-v0.2.0-alpha.md`)
-- **Architectural RFCs**: [`docs/rfcs/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/docs/rfcs/)
-  - `RFC-001` Encrypted Field Filtering & Search Architecture
+- **Architectural RFCs**: [`todo/rfcs/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/rfcs/)
+  - `RFC-001` Encrypted Field Filtering & Search Architecture (`RFC-001-encrypted-search-and-filtering.md`) — *Partially Implemented (Client CSearchIndex)*
