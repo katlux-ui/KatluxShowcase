@@ -12,6 +12,7 @@
 		"dev:packages": "npm run dev -w @katlux/toolkit && npm run dev -w @katlux/providers && npm run dev -w @katlux/preset-modern && npm run dev -w @katlux/preset-dark && npm run dev -w @katlux/block-ecommerce && npm run dev -w @katlux/block-charts && npm run dev -w @katlux/mcp",
 		"build": "npm run build:packages && npm run build:showcase",
 		"build:showcase": "npm run build --workspace=@katlux/showcase",
+		"analyze": "ANALYZE=true npm run build:showcase",
 		"build:packages": "npm run build -w @katlux/toolkit && npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/preset-dark && npm run build -w @katlux/block-ecommerce && npm run build -w @katlux/block-charts && npm run build -w @katlux/mcp",
 		"generate": "npm run generate --workspace=@katlux/showcase",
 		"preview": "npm run preview --workspace=@katlux/showcase",

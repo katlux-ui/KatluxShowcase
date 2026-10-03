@@ -66,7 +66,7 @@ if (!existsSync(rulesDir)) mkdirSync(rulesDir, { recursive: true })
 process.stdout.write(`  ${DIM}Fetching index...${RESET}`)
 let indexContent
 try {
-	indexContent = await fetchText(`${BASE_URL}/index`)
+	indexContent = await fetchText(BASE_URL).catch(() => fetchText(`${BASE_URL}/index`))
 	process.stdout.write(` ${GREEN}✔${RESET}\n`)
 } catch (err) {
 	process.stdout.write(` ${RED}✖${RESET}\n`)

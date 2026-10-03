@@ -6,8 +6,8 @@
 	:aria-label="t('Data Table')"
 )
 	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && (selectedRows.length > 0 || selectAll)")
-		.selected-count {{ selectAll ? t('All items selected') : t('{count} items selected').replace('{count}', (selectedRows?.length || 0).toString()) }}
-		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll")
+		.selected-count {{ selectAll ? (props.dataProvider.filter?.active ? t('All filtered items selected') : t('All items selected')) : t('{count} items selected').replace('{count}', (selectedRows?.length || 0).toString()) }}
+		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :filter="props.dataProvider.filter")
 	
 	.k-datatable-wrapper(
 		ref="containerRef"

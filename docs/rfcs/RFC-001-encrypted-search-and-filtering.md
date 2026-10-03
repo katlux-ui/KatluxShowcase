@@ -1,0 +1,49 @@
+# RFC-001: Encrypted Field Filtering and Search Architecture
+
+- **Status**: Draft / Evaluation
+- **Author**: Katlux Providers Working Group
+- **Package**: `@katlux/providers`
+- **Related Task**: `[DEBT-005]`
+
+---
+
+## 1. Context & Motivation
+
+Filtering on AES-GCM encrypted fields is currently unsupported in `@katlux/providers` because randomized Initialization Vectors (IVs) make ciphertext non-deterministic and non-comparable across records.
+
+This RFC evaluates candidate cryptographic approaches to enable query filtering and search operations without compromising encryption security guarantees.
+
+---
+
+## 2. Candidate Approaches
+
+### 2.1. Exact Match (`==`) and Set Membership (`in`) Filters
+- **Mechanism**: Compute and store a HMAC-SHA256 **blind index token** alongside each encrypted field:
+  ```
+  name_token = HMAC(normalize(name), hmacKey)
+  ```
+- **Query Resolution**: The query engine computes the HMAC token of the filter value and compares tokens rather than raw ciphertext.
+- **Key Separation**: The HMAC key is strictly isolated from the AES encryption key.
+- **Negation (`!=`)**: Derived directly from the blind index (`token != HMAC(value, hmacKey)`).
+
+### 2.2. Substring & Prefix Search (`contains`)
+- **Mechanism**: Store a **trigram Bloom filter** (set of HMAC-hashed 3-character slices) alongside the encrypted field.
+- **Query Resolution**: The search term is sliced into 3-character trigrams, and each trigram is verified against the Bloom filter.
+- **Trade-off**: Configurable false-positive rate vs. memory footprint.
+
+### 2.3. Range Queries (`<`, `<=`, `>`, `>=`) on Numeric & Date Fields
+- **Order-Preserving Encryption (OPE)**:
+  - Cryptographically complex with known security trade-offs (leakage of ordering).
+- **Plaintext Shadow Bucketing (Recommended)**:
+  - Store a coarse bucketed plaintext shadow value (e.g. year/quarter instead of exact timestamp, or salary tier instead of exact cents).
+  - Coarse range filtering is executed on the shadow bucket, followed by lazy client-side page decryption for fine-grained filtering.
+
+---
+
+## 3. Implementation Layering
+
+### Client-Side Providers (`CFlatClientDataProvider`, `CTreeClientDataProvider`)
+Index tokens and Bloom filter bitsets are computed during `setData()` ingest and stored in an in-memory index structure parallel to `allData`. The filtering engine consults this index before projecting slices.
+
+### Server-Side Providers (`CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`)
+The server holds the HMAC key, stores the token/bloom columns in the database, and rewrites incoming `IDataFilter` queries against token columns before executing SQL. A server middleware layer performs the token rewrite.
