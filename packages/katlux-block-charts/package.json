@@ -22,6 +22,11 @@
 		"./package.json": "./package.json",
 		"./components/*": "./dist/runtime/components/*"
 	},
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss",
+		"**/*.sass"
+	],
 	"dependencies": {
 		"@katlux/providers": "^0.1.1-alpha.109",
 		"@katlux/toolkit": "^0.1.1-alpha.121",

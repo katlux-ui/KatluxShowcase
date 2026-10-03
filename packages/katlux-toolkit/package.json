@@ -45,6 +45,11 @@
 			"default": "./bin/create-preset.mjs"
 		}
 	},
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss",
+		"**/*.sass"
+	],
 	"dependencies": {
 		"@katlux/providers": "^0.1.1-alpha.109",
 		"@nuxt/kit": "^3.12.0",

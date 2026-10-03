@@ -19,6 +19,11 @@
 		},
 		"./dist/runtime/assets/*": "./dist/runtime/assets/*"
 	},
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss",
+		"**/*.sass"
+	],
 	"dependencies": {
 		"@katlux/toolkit": "^0.1.1-alpha.121",
 		"@nuxt/kit": "^3.12.0"

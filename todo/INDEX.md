@@ -29,9 +29,7 @@
 
 ## 3. Active Technical Debt
 
-| ID | Priority | Target Milestone | Area | Title | Spec File |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `[DEBT-004]` | `P2` | `v1.0.0-GA` | `@katlux/toolkit` | Bundle Size Optimization & Tree-Shaking Validation | [DEBT-004](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-004-bundle-size-tree-shaking.md) |
+*Zero active technical debt items remaining.*
 
 ---
 
@@ -39,6 +37,7 @@
 
 - **Completed Task Specs**: [`todo/archive/completed-tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/)
   - `[TASK-023]` Katlux MCP Server (`TASK-023-mcp-server.md`)
+  - `[DEBT-004]` Bundle Size Optimization & Tree-Shaking Validation (`DEBT-004-bundle-size-tree-shaking.md`)
   - `[DEBT-005]` Local Provider Encryption (`DEBT-005-local-provider-encryption.md`)
 - **Milestone Shipment Archives**: [`todo/archive/milestones/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/milestones/)
   - `v0.1.1-alpha` Release Archive (`milestone-v0.1.1-alpha.md`)
