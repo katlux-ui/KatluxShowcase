@@ -81,3 +81,9 @@ export interface IScaffoldOptions {
 	useServerProvider?: boolean
 	title?: string
 }
+
+export interface ICreatePresetOptions {
+	name: string
+	base?: string
+	cwd?: string
+}

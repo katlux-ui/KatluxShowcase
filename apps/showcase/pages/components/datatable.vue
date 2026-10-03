@@ -168,7 +168,7 @@ KTabs
 							td 
 								NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 							td []
-							td Array of bulk action definitions { label, action(selectedRows, selectAll) }. When provided, multi-selection checkboxes on rows and the header select-all checkbox are automatically enabled.
+							td Array of bulk action definitions { label, action(selectedRows, selectAll, filter) }. When provided, multi-selection checkboxes on rows and the header select-all checkbox are automatically enabled.
 						tr
 							td emptyStateText
 							td string
@@ -330,8 +330,8 @@ KTabs
 			type: 'danger',
 			iconOnly: true,
 			visible: (row: TDataRow) => row.id % 2 === 0, // Example: Only show/apply for even IDs
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('delete', selectedRows, selectAll)
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+				console.log('delete', selectedRows, selectAll, filter)
 			},
 		},
 		{
@@ -339,8 +339,8 @@ KTabs
 			icon: 'edit',
 			type: 'primary',
 			iconOnly: true,
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('edit', selectedRows, selectAll)
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+				console.log('edit', selectedRows, selectAll, filter)
 			},
 		},
 		{
@@ -348,8 +348,8 @@ KTabs
 			icon: 'more-vertical',
 			type: 'default',
 			iconOnly: true,
-			action: (selectedRows: TDataRow[], selectAll: boolean) => {
-				console.log('more', selectedRows, selectAll)
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+				console.log('more', selectedRows, selectAll, filter)
 			},
 		},
 	]

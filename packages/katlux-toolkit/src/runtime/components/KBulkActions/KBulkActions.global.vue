@@ -9,11 +9,13 @@ interface Props {
 	bulkActions?: IKDatatableAction[]
 	selectedRows?: TDataRow[]
 	selectAll?: boolean
+	filter?: any
 }
 const props = withDefaults(defineProps<Props>(), {
 	selectAll: false,
 	bulkActions: () => [],
-	selectedRows: () => []
+	selectedRows: () => [],
+	filter: undefined
 })
 
 const { selected, dp, doAction, visibleBulkActions } = useKBulkActionsLogic(props as KBulkActionsProps)
@@ -24,6 +26,7 @@ const templateProps = computed(() => ({
 	bulkActions: visibleBulkActions.value,
 	selectedRows: props.selectedRows,
 	selectAll: props.selectAll,
+	filter: props.filter,
 	selected: selected.value,
 	dp,
 	doAction

@@ -79,6 +79,11 @@ KTabs
 							td #[code boolean]
 							td #[code false]
 							td Global selection state (e.g. when all items across all pages are selected).
+						tr
+							td filter
+							td #[code IDataFilter | null]
+							td #[code undefined]
+							td Active filter definition context passed down to action callbacks when selectAll is true.
 
 			KPanel
 				template(#header) Action Definition (IKDatatableAction)
@@ -95,8 +100,8 @@ KTabs
 							td Display name of the action button or dropdown option.
 						tr
 							td action
-							td #[code (rows: any[], selectAll: boolean) => void]
-							td Callback function executed when the action is triggered. Receives the subset of applicable selected rows.
+							td #[code (rows: any[], selectAll: boolean, filter?: any) => void]
+							td Callback function executed when the action is triggered. Receives applicable rows, global selectAll flag, and active filter context.
 						tr
 							td icon
 							td #[code string]

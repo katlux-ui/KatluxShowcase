@@ -101,6 +101,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
+	getSelectedRows(): TRow[] {
+		return this._selectAll ? this.pageData : this._selectedRows
+	}
+
 	protected _currentPage: number = 1
 	protected _pageSize: number = 10
 	protected _filter: IDataFilter | null = null
@@ -197,6 +201,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 		this._debouncedFilterLoad = useDebounce(() => {
 			this._currentPage = 1
+			this._selectAll = false
+			this._selectedRows = []
+			this._pendingChangedKeys.add('selectAll')
+			this._pendingChangedKeys.add('selectedRows')
 			this.loadPageData()
 		}, filterDebounceTime)
 
@@ -407,8 +415,12 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._filter = filter
 		this.onFilterUpdated()
 		this._currentPage = 1
+		this._selectAll = false
+		this._selectedRows = []
 		this._pendingChangedKeys.add('filter')
 		this._pendingChangedKeys.add('currentPage')
+		this._pendingChangedKeys.add('selectAll')
+		this._pendingChangedKeys.add('selectedRows')
 		if (immediate) {
 			this._debouncedFilterLoad?.cancel?.()
 			this.loadPageData()

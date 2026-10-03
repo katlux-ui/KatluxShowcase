@@ -30,13 +30,14 @@ describe('KBulkActions Logic', () => {
 		expect(visibleBulkActions.value[0].label).toBe('Always visible')
 	})
 
-	it('doAction calls the action function with selectedRows and selectAll', () => {
+	it('doAction calls the action function with selectedRows, selectAll, and filter', () => {
 		const action = vi.fn()
 		const rows = [{ id: 1 }, { id: 2 }]
-		const props = { bulkActions: [makeBulkAction('Test', action)], selectedRows: rows, selectAll: false }
+		const filter = { active: true, value: 'test' }
+		const props = { bulkActions: [makeBulkAction('Test', action)], selectedRows: rows, selectAll: false, filter }
 		const { doAction } = useKBulkActionsLogic(props)
 		doAction({ label: 'Test', action })
-		expect(action).toHaveBeenCalledWith(rows, false)
+		expect(action).toHaveBeenCalledWith(rows, false, filter)
 	})
 
 	it('doAction is safe when action is undefined', () => {
@@ -91,6 +92,6 @@ describe('KBulkActions Logic', () => {
 		}
 		const { doAction } = useKBulkActionsLogic(props)
 		doAction(bulkAction)
-		expect(action).toHaveBeenCalledWith([{ id: 2 }, { id: 4 }], false)
+		expect(action).toHaveBeenCalledWith([{ id: 2 }, { id: 4 }], false, undefined)
 	})
 })
