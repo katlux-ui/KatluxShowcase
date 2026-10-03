@@ -7,6 +7,10 @@ export default defineEventHandler(async (event) => {
 	//   /ai-reference/katlux-tokens      → katlux-tokens/SKILL.md
 	const skill = getRouterParam(event, 'skill')
 
+	if (skill === 'index') {
+		return sendRedirect(event, '/ai-reference', 307)
+	}
+
 	const SKILL_MAP: Record<string, string> = {
 		'katlux-config': 'katlux-config/SKILL.md',
 		'katlux-components': 'katlux-components/SKILL.md',
