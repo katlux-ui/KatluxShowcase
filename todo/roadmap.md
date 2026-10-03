@@ -68,9 +68,9 @@ gantt
 ## 🌟 Milestone v1.0.0-GA (General Availability - Target: Q1 2027)
 *Goal: Enterprise-ready production release, zero technical debt, comprehensive presets & design systems, and official npm distribution.*
 
-- [ ] **Complete Multi-Preset Styling Library**:
-  - Default (Enterprise clean), Modern (SaaS rounded/elevated), Dark, and Cyber-Brand presets.
-  - 100% tokenized CSS Custom Properties with zero style leakage.
+- [x] **Complete Multi-Preset Styling Library (`[TASK-017]`)**:
+  - Built-in Default (Enterprise clean), `@katlux/preset-modern` (SaaS rounded/elevated), and `@katlux/preset-dark` presets, plus `create-preset` CLI scaffolding for custom consumer presets.
+  - 100% tokenized CSS Custom Properties with zero style leakage across priority cascade.
 - [ ] **Enterprise Data Provider & Distributed Cache Extensions (`[TASK-013]`)**:
   - Redis, Key-Value database, and Nitro `unstorage` drivers for horizontal multi-node scaling across stateless/clustered deployments.
   - GraphQL provider adapter.

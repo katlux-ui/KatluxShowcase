@@ -1,6 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
+import { visualizer } from 'rollup-plugin-visualizer'
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
@@ -47,7 +48,18 @@ export default defineNuxtConfig({
 		transpile: ['@katlux/providers']
 	},
 	vite: {
-		plugins: []
+		plugins: [
+			...(process.env.ANALYZE === 'true' ? [
+				visualizer({
+					filename: resolve(__dirname, '../../bundle-report.html'),
+					title: 'Katlux Showcase Bundle Analysis',
+					gzipSize: true,
+					brotliSize: true,
+					template: 'treemap',
+					open: false
+				})
+			] : [])
+		]
 	},
 	// Top-level alias is respected by both Vite (client) and Nitro (server)
 	alias: process.env.NODE_ENV === 'production' ? {} : {

@@ -9,6 +9,7 @@ import { listIconsSchema, handleListIcons } from './tools/listIcons.js'
 import { getTokensSchema, handleGetTokens } from './tools/getTokens.js'
 import { scaffoldSchema, handleScaffold } from './tools/scaffold.js'
 import { validateCodeSchema, handleValidateCode } from './tools/validateCode.js'
+import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
 
 export function createServer() {
 	const server = new Server(
@@ -137,6 +138,28 @@ export function createServer() {
 						},
 						required: ['code']
 					}
+				},
+				{
+					name: 'katlux_create_preset',
+					description: 'Scaffolds a new Katlux visual preset using the single-source-of-truth createPreset engine, generating directory structure, css-variables.scss token overrides, and app.config.ts configuration snippet.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							name: {
+								type: 'string',
+								description: 'Name of your new preset in kebab-case (e.g. "cyber-brand", "my-theme")'
+							},
+							base: {
+								type: 'string',
+								description: 'Base preset to inherit from with zero-copy fallback (e.g. "modern", "dark")'
+							},
+							cwd: {
+								type: 'string',
+								description: 'Target working directory / project root path'
+							}
+						},
+						required: ['name']
+					}
 				}
 			]
 		}
@@ -161,6 +184,8 @@ export function createServer() {
 				return handleScaffold(args as any)
 			case 'katlux_validate_code':
 				return handleValidateCode(args as any)
+			case 'katlux_create_preset':
+				return handleCreatePreset(args as any)
 			default:
 				throw new Error(`Unknown tool: ${name}`)
 		}
@@ -185,3 +210,4 @@ export { handleListIcons } from './tools/listIcons.js'
 export { handleGetTokens } from './tools/getTokens.js'
 export { handleScaffold } from './tools/scaffold.js'
 export { handleValidateCode } from './tools/validateCode.js'
+export { handleCreatePreset } from './tools/createPreset.js'
