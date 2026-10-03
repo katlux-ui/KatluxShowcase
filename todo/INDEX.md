@@ -21,9 +21,7 @@
 
 ## 2. Active Bugs & Defects
 
-| ID | Priority | Target Milestone | Component / Package | Title | Spec File |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-001]` | `P1` | `v0.2.0-beta` | `@katlux/toolkit`, `@katlux/providers` | Bulk Actions & Select All Active Filter Context | [BUG-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-001-bulk-actions-active-filter-context.md) |
+*Zero active bugs remaining.*
 
 ---
 
@@ -36,6 +34,7 @@
 ## 4. Cold Storage & Archives
 
 - **Completed Task Specs**: [`todo/archive/completed-tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/)
+  - `[BUG-001]` Bulk Actions & Select All Active Filter Context (`BUG-001-bulk-actions-active-filter-context.md`)
   - `[TASK-023]` Katlux MCP Server (`TASK-023-mcp-server.md`)
   - `[DEBT-004]` Bundle Size Optimization & Tree-Shaking Validation (`DEBT-004-bundle-size-tree-shaking.md`)
   - `[DEBT-005]` Local Provider Encryption (`DEBT-005-local-provider-encryption.md`)

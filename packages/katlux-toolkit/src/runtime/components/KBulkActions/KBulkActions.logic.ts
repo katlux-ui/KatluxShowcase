@@ -6,6 +6,7 @@ export interface KBulkActionsProps {
 	bulkActions: IKDatatableAction[]
 	selectedRows: TDataRow[]
 	selectAll: boolean
+	filter?: any
 }
 
 export const KBulkActionsDefaultProps = {}
@@ -106,7 +107,7 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 		const act = action as IKDatatableAction
 		if (act && act.action) {
 			const applicableRows = getApplicableRows(act, props.selectedRows, props.selectAll)
-			act.action(applicableRows, props.selectAll)
+			act.action(applicableRows, props.selectAll, props.filter)
 		}
 	}
 

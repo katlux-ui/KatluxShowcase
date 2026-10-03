@@ -1,6 +1,6 @@
 # [BUG-001] Bulk Actions & Select All Missing Active Filter Context & Selection Reset on Filter Changes
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.2.0-beta`
 - **Component / Package**: `@katlux/toolkit` (`KDatatable`, `KBulkActions`), `@katlux/providers` (`ADataProvider`, `CFlatClientDataProvider`)

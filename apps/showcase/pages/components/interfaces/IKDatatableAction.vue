@@ -27,8 +27,8 @@ KTabs
 									td Textual description binding automatically locally
 								tr
 									td action
-									td Function
-									td Functional callback inherently passing local state targets natively
+									td (target: any, selectAll?: boolean, filter?: any) => void
+									td Callback executed on action trigger. Row Action: `(row) => void`. Bulk Action: `(selectedRows, selectAll, filter) => void`.
 								tr
 									td icon?
 									td string
