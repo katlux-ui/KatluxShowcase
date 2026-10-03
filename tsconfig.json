@@ -8,6 +8,7 @@
       "~/*": ["./apps/showcase/*"],
       "@/*": ["./apps/showcase/*"],
       "#toolkit/*": ["./packages/katlux-toolkit/src/runtime/*"],
+      "@katlux/toolkit/cli": ["./packages/katlux-toolkit/bin/create-preset.mjs"],
       "@katlux/toolkit": ["./packages/katlux-toolkit/src/runtime/index.ts"],
       "@katlux/toolkit/*": ["./packages/katlux-toolkit/src/runtime/*"],
       "#providers": ["./packages/katlux-providers"],

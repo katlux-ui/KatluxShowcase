@@ -5,6 +5,10 @@ import { handleGetProvider } from '../src/tools/getProvider.js'
 import { handleListIcons } from '../src/tools/listIcons.js'
 import { handleGetTokens } from '../src/tools/getTokens.js'
 import { handleScaffold } from '../src/tools/scaffold.js'
+import { handleCreatePreset } from '../src/tools/createPreset.js'
+import { mkdtempSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
 
 describe('Katlux MCP Tools', () => {
 	describe('katlux_get_component', () => {
@@ -155,6 +159,34 @@ describe('Katlux MCP Tools', () => {
 			const code = res.content[0].text
 			expect(code).toContain('KTextbox(')
 			expect(code).toContain('isSubmitting')
+		})
+	})
+
+	describe('katlux_create_preset', () => {
+		it('scaffolds a preset with base preset cascade snippet via MCP tool', () => {
+			const testDir = mkdtempSync(join(tmpdir(), 'katlux-mcp-preset-'))
+			try {
+				const res = handleCreatePreset({
+					name: 'test-cyber',
+					base: 'modern',
+					cwd: testDir
+				})
+				expect(res.isError).toBeUndefined()
+				const payload = JSON.parse(res.content[0].text)
+				expect(payload.presetName).toBe('test-cyber')
+				expect(payload.basePreset).toBe('modern')
+				expect(payload.configSnippet).toContain("activePreset: ['test-cyber', 'modern']")
+			} finally {
+				rmSync(testDir, { recursive: true, force: true })
+			}
+		})
+
+		it('returns error result for invalid preset names', () => {
+			const res = handleCreatePreset({
+				name: 'Invalid Name'
+			})
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toContain('Failed to scaffold preset')
 		})
 	})
 })

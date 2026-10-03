@@ -38,7 +38,12 @@
 			"default": "./dist/compiled/utils/*.mjs"
 		},
 		"./presets/*": "./dist/runtime/presets/*",
-		"./dist/runtime/presets/*": "./dist/runtime/presets/*"
+		"./dist/runtime/presets/*": "./dist/runtime/presets/*",
+		"./cli": {
+			"types": "./bin/create-preset.d.ts",
+			"import": "./bin/create-preset.mjs",
+			"default": "./bin/create-preset.mjs"
+		}
 	},
 	"dependencies": {
 		"@katlux/providers": "^0.1.1-alpha.109",
