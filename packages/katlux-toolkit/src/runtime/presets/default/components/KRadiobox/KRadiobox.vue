@@ -6,6 +6,7 @@
 		:aria-disabled="disabled"
 		tabindex="0"
 		@keydown.space.prevent="model = value"
+		@click="!disabled && (model = value)"
 	)
 		input(type="radio" v-model="model" :disabled="disabled" :value="value" tabindex="-1")
 		.icon-container(:class="validation ? `is-${validation}` : ''")

@@ -122,7 +122,7 @@ KTabs
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
 									|  | any&gt;
 							td
-								| Encrypts the provided data using AES-256-GCM. Generates a fresh 96-bit random IV for every call. If PBKDF2/HKDF is enabled, embeds the generated salt and KDF type into the envelope.
+								| Encrypts the provided data using AES-256-GCM. Generates a fresh 96-bit random IV for every call. Automatically binds Authenticated Additional Data (AAD) for record and field contexts to prevent transposition tampering. If PBKDF2/HKDF is enabled, embeds the generated salt and KDF type into the envelope.
 						tr
 							td decrypt
 							td
@@ -133,7 +133,7 @@ KTabs
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
 									| ): Promise&lt;any&gt;
 							td
-								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope. Reads embedded #[code salt] and #[code kdf] fields to re-derive the key automatically.
+								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope. Validates Authenticated Additional Data (AAD) for tamper detection, with automatic backward compatibility fallback for legacy envelopes without field AAD. Reads embedded #[code salt] and #[code kdf] fields to re-derive the key automatically.
 						tr
 							td warmupKey
 							td

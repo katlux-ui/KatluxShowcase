@@ -213,7 +213,13 @@ export class CServerSessionCache extends ACacheProvider {
 				CServerSessionCache._opCounter = 0
 				CServerSessionCache.purgeExpiredServerSessions(50)
 			} else if (CServerSessionCache.storage.size >= CServerSessionCache.MAX_SERVER_SESSIONS) {
-				CServerSessionCache.purgeExpiredServerSessions()
+				CServerSessionCache.purgeExpiredServerSessions(50)
+				
+				// Fallback if still at capacity
+				if (CServerSessionCache.storage.size >= CServerSessionCache.MAX_SERVER_SESSIONS) {
+					const oldestKey = CServerSessionCache.storage.keys().next().value
+					if (oldestKey !== undefined) CServerSessionCache.storage.delete(oldestKey)
+				}
 			}
 
 			let sessionData = CServerSessionCache.storage.get(sessionId)

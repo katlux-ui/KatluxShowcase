@@ -2145,14 +2145,14 @@
   },
   "KTree": {
     "name": "KTree",
-    "description": "Hierarchical data display with toggle and search support.",
+    "description": "Hierarchical data display with toggle, live search, full WAI-ARIA Tree View compliance, and high-performance virtual scrolling.",
     "category": "data",
     "props": [
       {
         "name": "dataProvider",
         "type": "ADataProvider",
         "default": "Required",
-        "description": "Must be a tree-capable provider"
+        "description": "Must be a tree-capable provider (e.g. CTreeClientDataProvider)"
       },
       {
         "name": "labelField",
@@ -2198,21 +2198,49 @@
       },
       {
         "name": "v-model:expandedNodes / expandedNodes",
-        "type": "(string \\",
-        "default": "number)[]",
-        "description": "Array of expanded node IDs with two-way binding"
+        "type": "Set<string \\",
+        "default": "number> \\",
+        "description": "Expanded node IDs with two-way binding"
       },
       {
         "name": "v-model:searchtext / searchtext",
         "type": "string",
         "default": "''",
         "description": "Live filtering search text with two-way binding"
+      },
+      {
+        "name": "virtualScroll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enable virtual windowing for massive hierarchies (5,000+ nodes)"
+      },
+      {
+        "name": "itemHeight",
+        "type": "number",
+        "default": "32",
+        "description": "Height of each tree node in pixels when virtualized"
+      },
+      {
+        "name": "viewportHeight",
+        "type": "number",
+        "default": "400",
+        "description": "Viewport container height in pixels when virtualized"
+      },
+      {
+        "name": "buffer",
+        "type": "number",
+        "default": "5",
+        "description": "Buffer rows rendered above and below virtual viewport"
       }
     ],
     "slots": [
       {
+        "name": "#node",
+        "description": "Top-priority slot for custom node content"
+      },
+      {
         "name": "#item",
-        "description": "Custom content for EACH node"
+        "description": "Custom content for node (falls back to #node)"
       },
       {
         "name": "#default",
@@ -2229,8 +2257,20 @@
         "description": "Emitted when selected node changes (v-model:selectedNode)"
       },
       {
+        "name": "select",
+        "description": "Emitted when a node is selected / clicked"
+      },
+      {
+        "name": "node-click",
+        "description": "Emitted when a node is clicked"
+      },
+      {
+        "name": "node-toggle",
+        "description": "Emitted when a node's chevron is toggled"
+      },
+      {
         "name": "update:expandedNodes",
-        "description": "Emitted when node expands or collapses (v-model:expandedNodes)"
+        "description": "Emitted when expansion state changes (v-model:expandedNodes)"
       },
       {
         "name": "update:searchtext",

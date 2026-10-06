@@ -511,6 +511,8 @@ export class RequestProvider {
 			url,
 			method,
 			isServer,
+			aad: encOptions.aad,
+			bindRequestContextAad: encOptions.bindRequestContextAad,
 			key: encOptions.key as any,
 			valueEncryption: encOptions.valueEncryption,
 			fields: encOptions.fields,

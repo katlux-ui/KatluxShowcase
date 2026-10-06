@@ -120,6 +120,26 @@ KTabs
 								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
 							td undefined
 							td Per-request encryption override. Enables AES-256-GCM payload encryption for outbound mutation bodies and automatic decryption of inbound encrypted responses. See #[NuxtLink(to="/providers/request/encryption") Encryption & SSR Security Guide].
+						tr
+							td queue
+							td boolean
+							td false
+							td When #[code true] for non-GET mutations, enqueues the operation into #[NuxtLink(to="/providers/request/request-queue") RequestQueue] for offline persistence and FIFO dispatch instead of sending immediately.
+						tr
+							td tags
+							td string[]
+							td —
+							td Invalidation tags. When a mutation completes, #[NuxtLink(to="/providers/request/request-provider-registry") RequestProviderRegistry] automatically refreshes any registered providers subscribed to these tags.
+						tr
+							td label
+							td string
+							td —
+							td Human-readable label displayed in the offline queue manager UI (e.g. "Saving Invoice #1024").
+						tr
+							td credentials
+							td RequestCredentials
+							td 'include'
+							td Controls cookie credential transmission policy for the underlying fetch dispatch.
 
 			KPanel
 				template(#header) Related Classes, Interfaces &amp; Documentation

@@ -71,14 +71,28 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre.
-						import { RequestQueue, EQueueStorage, RequestProviderRegistry } from '@katlux/providers'
+						import { RequestQueue, EQueueStorage } from '@katlux/providers'
 
-						// 1. Initialize queue with storage backend
+						// 1. Initialize queue with storage backend (IndexedDB, LocalStorage, Memory)
 						RequestQueue.setStorageBackend(EQueueStorage.IndexedDB)
 						await RequestQueue.init()
 
-						// 2. Enqueue mutation
-						await RequestQueue.enqueue({
+						// 2. Configure lifecycle hooks (set once in app setup)
+						RequestQueue.onDeadLetter((item, err) => {
+						  console.error(`Permanent failure (4xx/5xx): ${item.label}`, err)
+						})
+						RequestQueue.onNetworkError((item) => {
+						  console.warn(`Device offline — mutation queued for retry: ${item.label}`)
+						})
+						RequestQueue.onError((fatalErr) => {
+						  console.error('Queue capacity or persistence error:', fatalErr)
+						})
+						RequestQueue.onFlushComplete((succeededTags) => {
+						  console.log('Successfully synced tags:', succeededTags)
+						})
+
+						// 3. Enqueue mutation
+						const id = await RequestQueue.enqueue({
 						  url: '/api/v1/invoices',
 						  method: 'POST',
 						  options: { method: 'POST', body: { customerId: 42, amount: 150.00 } },
@@ -86,19 +100,14 @@ KTabs
 						  label: 'Create Invoice 1004'
 						})
 
-						// 3. Reactive state bindings
-						const pendingQueue = RequestQueue.queue
-						const deadLetters  = RequestQueue.deadLetterQueue
-						const isFlushing   = RequestQueue.isFlushing
+						// 4. Flush queued operations (FIFO order, stops on first failure)
+						await RequestQueue.flushAll()
 
-						// 4. Flush queued operations
-						await RequestQueue.flushAll() // Stops on error, updates registry on success
-
-						// 5. Manual queue operations
+						// 5. Single-item controls
 						await RequestQueue.flushOne(id)    // Flush single item
 						await RequestQueue.retryOne(id)    // Move dead-letter back to pending (front)
 						await RequestQueue.discard(id)     // Permanently delete item
-						RequestQueue.reorder([id3, id1, id2]) // Reorder pending queue
+						RequestQueue.reorder([id])         // Reorder pending queue
 
 	KTabItem(title="API Reference")
 		KGrid(direction="column" gap="md")
@@ -148,7 +157,7 @@ KTabs
 						tr
 							td flushAll
 							td (options?: { tag?: string })
-							td Flushes queued operations in FIFO order. Stops on first error.
+							td Flushes queued operations in FIFO order. Stops on first error. Catches capacity errors safely.
 						tr
 							td flushOne
 							td (id: string)
@@ -165,6 +174,38 @@ KTabs
 							td reorder
 							td (ids: string[])
 							td Reorders pending queue operations according to the provided ID array.
+						tr
+							td setMaxQueueSize
+							td (limit: number)
+							td Sets maximum pending queue capacity (default: 500).
+						tr
+							td setMaxDeadLetterSize
+							td (limit: number)
+							td Sets maximum dead-letter queue capacity before halting to prevent data loss (default: 200).
+						tr
+							td setMaxPayloadSize
+							td (bytes: number)
+							td Sets maximum allowed mutation payload size in bytes (default: 5MB).
+						tr
+							td onError
+							td (cb: (err: Error) => void)
+							td Event listener fired when a fatal queue capacity or storage error occurs.
+						tr
+							td onQueueFatalError
+							td (cb: (err: Error) => void)
+							td Alias for onError.
+						tr
+							td onDeadLetter
+							td (cb: (item: IDeadLetterItem, err: Error) => void)
+							td Event listener fired when an operation permanently fails and moves to dead-letter.
+						tr
+							td onFlushComplete
+							td (cb: (tags: string[]) => void)
+							td Event listener fired when a flush successfully processes mutations.
+						tr
+							td onNetworkError
+							td (cb: (item: IQueuedOperation) => void)
+							td Event listener fired when a flush halts due to device going offline.
 </template>
 
 <script lang="ts" setup>

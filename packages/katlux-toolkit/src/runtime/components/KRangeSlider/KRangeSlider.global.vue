@@ -56,7 +56,7 @@ const handleUpdateMax = (val: number) => {
 <template lang="pug">
 component(
 	:is="presetComponent" 
-	v-bind="templateProps" 
+	v-bind="{ ...templateProps, ...$attrs }" 
 	@update:minValue="handleUpdateMin" 
 	@update:maxValue="handleUpdateMax"
 )

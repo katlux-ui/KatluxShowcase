@@ -1,0 +1,23 @@
+# [TASK-015] Calendar Prop Standardization (markedDays & definedDays)
+- **Status**: `[x] DONE`
+- **Priority**: `P2 (Medium)`
+- **Completed Date**: 2026-09-16
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit` / `KDatePicker`, `KDateTimePicker`
+- **Description**:
+  Eliminated the redundant and unnecessarily long `calendarDefinedDays` and `calendarMarkedDays` props across `KDatePicker` and `KDateTimePicker` to unify naming directly with `KCalendar`'s concise `definedDays` and `markedDays`.
+- **Key Implementation Details**:
+  - Removed `calendarDefinedDays` and `calendarMarkedDays` from `KDatePickerProps` and `KDatePickerDefaultProps`.
+  - Removed `calendarDefinedDays` and `calendarMarkedDays` from `KDateTimePickerProps` and `KDateTimePickerDefaultProps`.
+  - Updated default presets (`KDatePicker.vue` and `KDateTimePicker.vue`) to bind `:definedDays` and `:markedDays` directly to `KCalendar`.
+  - Removed legacy alias computeds and fallbacks.
+  - **Consumer Migration**:
+    - Replace `:calendarDefinedDays="..."` with `:definedDays="..."`
+    - Replace `:calendarMarkedDays="..."` with `:markedDays="..."`
+  - **Documentation & Showcase**:
+    - Showcase documentation pages (`datepicker.vue`, `datetimepicker.vue`, `calendar.vue`, `getting-started.vue`) updated to use the concise prop names.
+    - AI reference skills (`.agents/skills/katlux-components/SKILL.md`) and `CHANGELOG.md` updated.
+- **Verification**:
+  - Unit tests: 90/90 files passed (453 tests).
+  - Showcase page tests: 40/40 files passed (51 tests).
+  - Full package build (`npm run build:packages`): clean.

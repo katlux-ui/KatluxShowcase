@@ -1,0 +1,24 @@
+# [TASK-001] KTreeView, KTree & KTreePicker Virtualization for Massive Hierarchies
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-21
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit` (`KTreeView`, `KTree`, `KTreePicker`)
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Projected expanded hierarchical tree structures into a flattened indexed virtual window to render 5,000–50,000+ nodes using only ~15–30 DOM elements across tree tables (`KTreeView`), standalone trees (`KTree`), and dropdown tree pickers (`KTreePicker`).
+- **Key Implementation Details**:
+  - **Flat Projection Engine**: `CTreeClientDataProvider` exposes `allVisibleNodes` and `allVisibleRows` representing visible nodes according to current expansion state, mapping data and tree properties directly (`{ ...node.data, ...node, __treeNode: node }`).
+  - **KTreeView Dynamic Virtual Window**: Forwarded `virtualScroll`, `itemHeight`, `viewportHeight`, and `buffer` from `KTreeView` down to `<KDatatable>`, rendering only the slice of nodes currently within view with sticky headers.
+  - **KTree Standalone Virtualization**: Added parametric `virtualScroll` (default: `false`), `itemHeight`, `viewportHeight`, and `buffer`. Replaced full node rendering with sliding window (`useVirtualScroll`), top/bottom spacers driven by `--virtual-spacer-top` and `--virtual-spacer-bottom`, ARIA attributes, and ArrowUp/ArrowDown keyboard scrolling.
+  - **KTreePicker Dropdown Virtualization**: Forwarded virtual scrolling props through `KTreePicker.global.vue` down to preset `KTreePicker.vue` and `<KTree>`. Applied `.is-virtual` class to eliminate nested scrollbars while preserving combobox single/multi-selection.
+  - **Reactivity & Selection**: Subscribed to expansion toggle events (`toggleNode()`), tracking `props.visibleRows` to reactively recompute virtual window bounds upon node expansion and preserved checkbox selections.
+- **Verification**:
+  - Unit tests:
+    - `tests/toolkit/KTreeView.virtual.test.ts` (3/3 tests passed: 50,000 nodes rendered in ~20-30 DOM elements, expand/collapse toggles update window reactively, checkbox selection preserved).
+    - `tests/toolkit/KTree.virtual.test.ts` (3/3 tests passed: 5,000 nodes windowed to ~15-30 DOM nodes, dynamic expansion updates, keyboard navigation).
+    - `tests/toolkit/KTreePicker.virtual.test.ts` (2/2 tests passed: virtual prop forwarding, windowing 5,000 nodes inside dropdown, node selection emission).
+  - Showcase pages:
+    - `apps/showcase/pages/components/treeview.vue`: Interactive 50,000-node virtual tree table.
+    - `apps/showcase/pages/components/tree.vue`: Interactive 5,000-node virtual tree with updated API documentation table.
+    - `apps/showcase/pages/components/treepicker.vue`: Interactive 5,000-node virtual tree picker with updated API documentation table.

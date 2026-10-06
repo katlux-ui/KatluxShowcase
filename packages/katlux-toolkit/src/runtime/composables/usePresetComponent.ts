@@ -113,7 +113,7 @@ export function usePresetComponent(
 			const externalLoaders = _loadersRegistry[presetName]
 			if (externalLoaders) {
 				const key = `./components/${componentBaseName}/${componentBaseName}.vue`
-				const candidate = externalLoaders[key]
+				const candidate = externalLoaders[key] || externalLoaders[componentBaseName] || externalLoaders[`${componentBaseName}.vue`]
 				if (candidate) {
 					// If already a direct component (pre-bundled tenant component), return immediately
 					if (isDirectComponent(candidate)) {

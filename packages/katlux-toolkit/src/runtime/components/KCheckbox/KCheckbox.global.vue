@@ -13,8 +13,9 @@ const { isDisabled, checkboxValue } = useKCheckboxLogic(props as KCheckboxProps,
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KCheckbox', KCheckboxDefault)
 
-defineEmits<{
+const emit = defineEmits<{
 	(e: 'blur', event: FocusEvent): void
+	(e: 'update:indeterminate', value: boolean): void
 }>()
 
 // Prepare props to pass to preset component
@@ -26,11 +27,12 @@ const templateProps = computed(() => ({
 	validationText: props.validationText,
 	label: props.label,
 	idKey: props.idKey,
+	indeterminate: props.indeterminate,
 }))
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps" @update:model="model = $event" @blur="$emit('blur', $event)")
+component(:is="presetComponent" v-bind="{ ...templateProps, ...$attrs }" @update:model="model = $event" @update:indeterminate="emit('update:indeterminate', $event)" @blur="emit('blur', $event)")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

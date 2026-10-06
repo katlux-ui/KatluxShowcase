@@ -43,6 +43,32 @@ KTabs
 
 						// Disabled State
 						KCheckbox(disabled label="Checkbox disabled")
+
+		ShowcaseViewer(title="Indeterminate State")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					div
+						h3 Tri-State Checkbox
+						KCheckbox(
+							v-model="indeterminateChecked"
+							:indeterminate="isIndeterminateState"
+							@update:indeterminate="isIndeterminateState = $event"
+							label="Partially Selected"
+						)
+						.indeterminate-controls(style="margin-top: 1rem; display: flex; align-items: center; gap: 1rem;")
+							KButton(@click="toggleIndeterminate" size="small") Reset to Indeterminate
+							span(style="font-size: 13px; color: var(--font-color-secondary, #666);")
+								| State: {{ isIndeterminateState ? 'Indeterminate (-)' : (indeterminateChecked ? 'Checked (✓)' : 'Unchecked') }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// With v-model or @update:indeterminate
+						KCheckbox(
+						  v-model="checked"
+						  :indeterminate="isIndeterminate"
+						  @update:indeterminate="isIndeterminate = $event"
+						  label="Partially Selected"
+						)
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -72,6 +98,11 @@ KTabs
 							td ''
 							td The text to display next to the checkbox
 						tr
+							td indeterminate
+							td boolean
+							td false
+							td Displays the checkbox in a tri-state (dash icon) indicating a partially selected state.
+						tr
 							td validation
 							td 'success' | 'warning' | 'error' | null
 							td null
@@ -95,6 +126,10 @@ KTabs
 									td update:modelValue
 									td any
 									td Emitted when checked state changes (for v-model).
+								tr
+									td update:indeterminate
+									td boolean
+									td Emitted when indeterminate state drops to false upon user interaction.
 								tr
 									td change
 									td any
@@ -125,6 +160,14 @@ const checkbox2Checked = ref(false)
 const validState = ref<any>(null)
 const validText = ref('You must agree to continue')
 const validCheck = ref(false)
+
+const indeterminateChecked = ref(false)
+const isIndeterminateState = ref(true)
+
+const toggleIndeterminate = () => {
+	isIndeterminateState.value = true
+	indeterminateChecked.value = false
+}
 
 const validationStatesProvider = new CFlatClientDataProvider()
 validationStatesProvider.setData([

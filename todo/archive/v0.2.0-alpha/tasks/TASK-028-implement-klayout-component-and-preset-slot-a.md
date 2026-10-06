@@ -1,0 +1,24 @@
+# [TASK-028] Implement KLayout Component and Preset Slot Architecture
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit` / `KLayout`
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Introduce a new `KLayout` component providing a flexible, slot-driven layout container for Katlux applications and presets:
+  - **Clean Standard Semantic Slots**: `#header`, `#aside`, `#main`, `#footer`.
+  - **Presence-Based Adaptation**: The layout dynamically adjusts its CSS grid based on which slots are provided (`v-if="$slots.aside"`, `.has-aside`). Omitting `#aside` expands `#main` to full width automatically (ideal for checkout, login, or canvas pages).
+  - **Dynamic Slot Forwarding**: Uses `template(v-for="(_, slot) in $slots" #[slot]="scope")` so preset authors can add any custom slots (`#toolbar`, `#statusbar`, `#subnav`, etc.) to their own `KLayout.vue` without altering the core library.
+  - **Preset Customization & Subcomponent Switching**: Document how developers can create custom `KLayout.vue` presets, switch internal subcomponents/structures via props or route metadata, and document the component unmounting and state reset behavior when switching presets for components that wrap slots.
+- **Acceptance Criteria**:
+  - [x] Implement `KLayout.global.vue` with dynamic preset resolution (`usePresetComponent`) and dynamic slot forwarding.
+  - [x] Implement default preset `KLayout.vue` with responsive semantic grid and presence-based `.has-aside` adaptation.
+  - [x] Migrate `apps/showcase/layouts/default.vue` to use `<KLayout>`.
+  - [x] Add dedicated showcase documentation page `/components/layout` and register in `navigation.json`.
+  - [x] Update presetting guide and `.agents/skills/katlux-presets/SKILL.md` with API, code examples, dynamic slots, subcomponent switching, and slot unmounting/state explanation.
+  - [x] Unit tests in `tests/toolkit/KLayout.unit.test.ts` and `tests/pages/components/layout.test.ts`.
+- **Verification**:
+  - Test command: `npm run test` (143/143 test files passed, 589/589 tests)
+  - Page tests: `npm run test:pages` (40/40 test files passed, 51/51 tests)
+  - Typecheck: `npm run typecheck` (0 errors)
+  - Showcase page: `/components/layout`

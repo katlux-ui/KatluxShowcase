@@ -1,0 +1,33 @@
+# [TASK-010] Comprehensive Edge-Case & Worst-Case Scenario Test Suite Expansion
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-21
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: All Packages (`@katlux/toolkit`, `@katlux/providers`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/presets`)
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Significantly expanded automated test coverage across all packages with dedicated edge-case, boundary-value, and worst-case stress test suites.
+- **Key Implementation Details**:
+  - **Network Failures & Extreme Boundaries** (`packages/katlux-providers/services/DataProvider/network-failures-and-extreme-boundaries.spec.ts`):
+    - Abrupt network disconnects and offline events (`TypeError: Failed to fetch`).
+    - Gateway errors: HTTP 500, 502, 504 timeouts.
+    - Malformed and truncated JSON response handling without process crashes.
+    - Stale / out-of-order asynchronous responses and concurrent search/filter sequence guards.
+    - Extreme boundary datasets: empty payloads (0 rows), 1,000,000 synthetic rows, single-record edge cases, and missing required record IDs.
+  - **Cache Worst Cases** (`packages/katlux-providers/services/CacheProvider/cache-worst-cases.spec.ts`):
+    - Corrupt / non-JSON data in storage handled gracefully with self-healing deletion.
+    - Expired, `NaN`, infinite, and negative timestamps handled cleanly.
+    - Rapid concurrent read/write stress testing.
+  - **UI Component & Form Worst Cases** (`tests/toolkit/component-worst-cases.test.ts`):
+    - Rapid asynchronous toggling and immediate unmount while promises and animations are in-flight (zero dangling listeners or memory leaks).
+    - Cyclic hierarchical structures in `KTree` (safe cycle detection preventing infinite loops).
+    - Extreme text inputs: 100,000+ character strings, Unicode surrogate pairs, emoji sequences, and XSS vector strings (`<script>`, `"><img onerror>`) across `KTextbox`, `KTextarea`, and `KCombobox`.
+    - Date boundaries: negative timestamps, year 9999, leap years, and invalid/NaN dates in `KDatePicker` and `KCalendar`.
+  - **Chart Robustness** (`packages/katlux-block-charts/src/runtime/composables/chart-worst-cases.spec.ts`):
+    - Empty arrays `[]`, datasets with `NaN`, `Infinity`, and `null` values.
+    - Flat zero-variance datasets (all values equal e.g. `[100, 100, 100]`) ensuring no division-by-zero errors in axis calculation.
+    - All-negative datasets (e.g. `[-10, -50, -20]`).
+    - 0x0 canvas bounds and component unmount during active animation frames.
+- **Verification**:
+  - `npm test`: 156/156 test files passed, 662/662 tests passed.
+  - `npm run typecheck`: clean (0 errors).

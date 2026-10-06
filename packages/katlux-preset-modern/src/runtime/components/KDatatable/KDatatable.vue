@@ -22,7 +22,11 @@
 			thead
 				tr
 					th.check-cell(v-if="props.bulkActions && props.bulkActions.length > 0")
-						KCheckbox(v-model="selectAll")
+						KCheckbox(
+							:model-value="isAllSelected"
+							:indeterminate="isIndeterminate"
+							@update:model-value="handleSelectAll"
+						)
 					th(v-for="field in visibleFields || props.dataProvider.fields" :key="field" :data-field="field" :style="getColumnStyle(field)")
 						component(v-if="getHeaderSlot(field)" :is="getHeaderSlot(field)" :field="field")
 						span(v-else) {{ columnHeaders?.[field] ?? field }}
@@ -45,7 +49,7 @@
 					:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index) }"
 				)
 					td.check-cell(v-if="props.bulkActions && props.bulkActions.length > 0")
-						KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)")
+						KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 					td(v-for="visibleField in visibleFields || props.dataProvider.fields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
 						component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 						span(v-else) {{ row[visibleField] }}
@@ -158,7 +162,7 @@ const getRowKey = (row: any, index: number): string | number => {
 	if (row && row._id !== undefined && row._id !== null) {
 		return row._id
 	}
-	return index
+	return props.virtualScroll ? startIndex.value + index : index
 }
 
 const selectedRowIds = computed(() => {
@@ -172,6 +176,53 @@ const selectedRowIds = computed(() => {
 	return set
 })
 
+const rowIdKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
+
+const selectedCount = computed(() => {
+	if (selectAll.value) return datatableItems.value.length
+	let count = 0
+	const ids = selectedRowIds.value
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	for (const r of datatableItems.value) {
+		const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
+		if (ids.has(id) || ids.has(r)) count++
+	}
+	return count
+})
+
+const isAllSelected = computed(() => {
+	const total = datatableItems.value.length
+	if (total === 0) return false
+	if (selectAll.value) return true
+	return selectedCount.value === total
+})
+
+const isIndeterminate = computed(() => {
+	const total = datatableItems.value.length
+	if (total === 0) return false
+	if (isAllSelected.value) return false
+	return selectedCount.value > 0 || (selectedRows.value && selectedRows.value.length > 0)
+})
+
+const handleSelectAll = () => {
+	const total = datatableItems.value.length
+	if (total === 0) return
+
+	if (isAllSelected.value) {
+		selectAll.value = false
+		selectedRows.value = []
+	} else {
+		const isFiltered = !!((dpFilter as any)?.active || (dpFilter as any)?.value?.active || (props.dataProvider as any)?.filter?.active || (props.dataProvider as any)?.filter?.value?.active)
+		if (isFiltered) {
+			selectAll.value = false
+			selectedRows.value = [...datatableItems.value]
+		} else {
+			selectAll.value = true
+			selectedRows.value = [...datatableItems.value]
+		}
+	}
+}
+
 const isRowSelected = (row: any) => {
 	if (selectAll.value) return true
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
@@ -184,7 +235,7 @@ const toggleRow = (row: any) => {
 	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
 	if (selectAll.value) {
 		selectAll.value = false
-		const activeRows = displayRows.value || pageRows.value
+		const activeRows = datatableItems.value
 		selectedRows.value = activeRows.filter((r: any) => {
 			const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
 			return rId !== rowId && r !== row
@@ -192,12 +243,17 @@ const toggleRow = (row: any) => {
 	} else {
 		const isSelected = isRowSelected(row)
 		if (isSelected) {
-			selectedRows.value = (selectedRows.value || []).filter((r: any) => {
+			const next = (selectedRows.value || []).filter((r: any) => {
 				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
 				return rId !== rowId && r !== row
 			})
+			selectedRows.value = next
 		} else {
-			selectedRows.value = [...(selectedRows.value || []), row]
+			const next = [...(selectedRows.value || []), row]
+			selectedRows.value = next
+			if (next.length === datatableItems.value.length && datatableItems.value.length > 0) {
+				selectAll.value = true
+			}
 		}
 	}
 }
@@ -230,9 +286,9 @@ const datatableItems = computed(() => {
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
+		if (Array.isArray(virtualRows?.value)) return virtualRows.value
 		if (Array.isArray(dp?.rowMap)) return dp.rowMap
 		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
 		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
@@ -253,12 +309,13 @@ const {
 	containerRef,
 	onScroll,
 	scrollToIndex,
-	containerCssVars
+	containerCssVars,
+	scrollTop
 } = useVirtualScroll({
 	items: datatableItems,
-	itemHeight: props.itemHeight || 50,
-	containerHeight: props.viewportHeight || 500,
-	buffer: props.buffer ?? 5,
+	itemHeight: computed(() => props.itemHeight || 50),
+	containerHeight: computed(() => props.viewportHeight || 500),
+	buffer: computed(() => props.buffer ?? 5),
 	virtualScroll: computed(() => !!props.virtualScroll),
 	onThresholdReach: () => {
 		const dp = props.dataProvider as any
@@ -285,29 +342,65 @@ const totalColspan = computed(() => {
 })
 
 const focusedIndex = ref<number>(-1)
+const theadStickyOffset = 40
 const handleKeyDown = (e: KeyboardEvent) => {
 	if (!props.virtualScroll) return
 	const total = datatableItems.value.length
 	if (total === 0) return
 
+	const itemH = props.itemHeight || 50
+	const vpH = props.viewportHeight || 500
+	const firstInView = Math.floor(scrollTop.value / itemH)
+	const lastInView = Math.min(total - 1, Math.floor((scrollTop.value + vpH) / itemH) - 1)
+
+	const ensureVisible = (index: number) => {
+		const rowTop = index * itemH
+		const rowBottom = rowTop + itemH
+		if (rowTop < scrollTop.value) {
+			scrollToIndex(index, 'auto', index > 0 ? theadStickyOffset : 0)
+		} else if (rowBottom > scrollTop.value + vpH) {
+			const targetScroll = Math.max(0, rowBottom - vpH)
+			scrollTop.value = targetScroll
+			if (containerRef.value) {
+				containerRef.value.scrollTop = targetScroll
+			}
+		}
+	}
+
 	if (e.key === 'ArrowDown') {
 		e.preventDefault()
-		focusedIndex.value = Math.min(total - 1, focusedIndex.value + 1)
-		scrollToIndex(focusedIndex.value)
+		if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
+			focusedIndex.value = Math.min(total - 1, firstInView)
+		} else {
+			focusedIndex.value = Math.min(total - 1, focusedIndex.value + 1)
+		}
+		ensureVisible(focusedIndex.value)
 	} else if (e.key === 'ArrowUp') {
 		e.preventDefault()
-		focusedIndex.value = Math.max(0, focusedIndex.value - 1)
-		scrollToIndex(focusedIndex.value)
+		if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
+			focusedIndex.value = Math.max(0, lastInView)
+		} else {
+			focusedIndex.value = Math.max(0, focusedIndex.value - 1)
+		}
+		ensureVisible(focusedIndex.value)
 	} else if (e.key === 'PageDown') {
 		e.preventDefault()
-		const step = Math.floor((props.viewportHeight || 500) / (props.itemHeight || 50))
-		focusedIndex.value = Math.min(total - 1, focusedIndex.value + step)
-		scrollToIndex(focusedIndex.value)
+		const step = Math.max(1, Math.floor(vpH / itemH))
+		if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
+			focusedIndex.value = Math.min(total - 1, firstInView + step)
+		} else {
+			focusedIndex.value = Math.min(total - 1, focusedIndex.value + step)
+		}
+		ensureVisible(focusedIndex.value)
 	} else if (e.key === 'PageUp') {
 		e.preventDefault()
-		const step = Math.floor((props.viewportHeight || 500) / (props.itemHeight || 50))
-		focusedIndex.value = Math.max(0, focusedIndex.value - step)
-		scrollToIndex(focusedIndex.value)
+		const step = Math.max(1, Math.floor(vpH / itemH))
+		if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
+			focusedIndex.value = Math.max(0, lastInView - step)
+		} else {
+			focusedIndex.value = Math.max(0, focusedIndex.value - step)
+		}
+		ensureVisible(focusedIndex.value)
 	} else if (e.key === 'Home') {
 		e.preventDefault()
 		focusedIndex.value = 0
@@ -315,7 +408,7 @@ const handleKeyDown = (e: KeyboardEvent) => {
 	} else if (e.key === 'End') {
 		e.preventDefault()
 		focusedIndex.value = total - 1
-		scrollToIndex(total - 1)
+		scrollToIndex(total - 1, 'auto', theadStickyOffset)
 	}
 }
 </script>

@@ -25,5 +25,5 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps" @update:text="text = $event")
+component(:is="presetComponent" v-bind="{ ...templateProps, ...$attrs }" @update:text="text = $event")
 </template>

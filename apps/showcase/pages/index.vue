@@ -1,13 +1,55 @@
 <template lang="pug">
 .page-home-introduction
 	.hero-banner
+		.ai-badge
+			span.ai-badge-dot
+			span.ai-badge-text Optimized for AI-Assisted Engineering
 		h1.hero-title Katlux
-		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3. Accelerate your enterprise Vue workflows using declarative component presetting, standard data providers, and production-ready blocks.
+		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3, tailored for #[strong AI-assisted engineering]. Build and scale enterprise Vue applications with component presetting, data providers, and production-ready blocks.
 		KGrid(gap="1.5rem" justify="center" align="center")
 			KButton(type="primary" href="/home/install" size="large") Install
 			KButton(type="light" href="/home/getting-started" size="large") Getting Started
 
 	KGrid(direction="column" gap="2.5rem")
+		//- AI-Tailored Highlights Section
+		section.ai-optimized-section
+			h2.section-heading Tailored for AI-Assisted Engineering
+			p.section-subheading Katlux provides clear abstractions and structured tooling designed to use AI tokens and context windows more efficiently when building and maintaining interfaces in your project.
+
+			.ai-features-grid
+				KPanel.ai-feature-card(:noGap="false")
+					template(#header)
+						.pillar-header
+							.pillar-icon.theme-bg-ai-mcp 🤖
+							h3.pillar-title Model Context Protocol (MCP)
+					p.pillar-desc Instead of pasting entire files into prompt context, #[code @katlux/mcp] lets your AI fetch only the exact schema, props, or design tokens it needs on-demand.
+					ul.features-list
+						li Targeted schema queries via #[code katlux_get_component]
+						li Token inspection via #[code katlux_get_tokens]
+						li Saves context tokens with on-demand tool calls
+
+				KPanel.ai-feature-card(:noGap="false")
+					template(#header)
+						.pillar-header
+							.pillar-icon.theme-bg-ai-tokens 📐
+							h3.pillar-title Token-Efficient AI References
+					p.pillar-desc Installable reference files give your AI assistant compact, modular cheatsheets that keep context consumption low and prevent context window exhaustion.
+					ul.features-list
+						li Quick install via #[code npx @katlux/toolkit katlux-add-ref]
+						li Modular reference at #[code .agents/skills/]
+						li Low token overhead per interaction
+
+				KPanel.ai-feature-card(:noGap="false")
+					template(#header)
+						.pillar-header
+							.pillar-icon.theme-bg-ai-design ⚡
+							h3.pillar-title Consistent, Reusable Patterns
+					p.pillar-desc Predictable interfaces across all components help AI assistants generate working code on the first attempt without burning tokens on trial-and-error corrections.
+					ul.features-list
+						li Unified #[code ADataProvider] for all data-driven components
+						li Clean separation of styling presets from markup
+						li Uniform event names and v-model bindings
+
 		//- Core Pillars Section
 		section.pillars-section
 			h2.section-heading The Three Core Pillars
@@ -122,17 +164,17 @@
 									urlPageParam: 'page'                   // Syncs ?page=X to browser history
 								})
 
-					KAccordionItem(title="🧱 Building with Blocks")
-						p Blocks assemble data providers, layout elements (#[code KGrid], #[code KPanel]), and controls to deliver full features. For example, a dashboard block might initialize multiple providers for sales and user metrics, then bind them to layout panels and charts.
-						CodeBlock(lang="vue")
+					KAccordionItem(title="🤖 Tooling for AI Assistants & MCP")
+						p Katlux provides tools tailored for AI-assisted workflows. Through the official #[code @katlux/mcp] server, AI assistants can look up component schemas, design tokens, and templates dynamically during development.
+						CodeBlock(lang="bash")
 							pre(v-pre).
-								&lt;template lang="pug"&gt;
-								KGrid(columns=2 gap="lg")
-									KPanel(title="Monthly revenue")
-										KLineChart(:dataProvider="revenueProvider")
-									KPanel(title="Top Products")
-										KEcommerceProductList(:dataProvider="productsProvider")
-								&lt;/template&gt;
+								# Start Katlux MCP server in Claude Desktop, Cursor, or Antigravity
+								npx @katlux/mcp@alpha
+						p AI assistants can query tools such as:
+						ul.provider-features
+							li #[code katlux_get_component]: Look up props, slots, events, and usage examples for any component.
+							li #[code katlux_get_tokens]: Discover design tokens and theme color palettes.
+							li #[code katlux_scaffold]: Generate boilerplate components and preset structures.
 </template>
 
 <script lang="ts" setup>
@@ -158,6 +200,34 @@
 		border: 1px solid var(--border-color-light);
 		box-shadow: var(--shadow-sm);
 
+		.ai-badge {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.5rem;
+			padding: 0.35rem 0.85rem;
+			background: var(--neutral-100, #f3f4f6);
+			border: 1px solid var(--border-color-light, #e5e7eb);
+			border-radius: 9999px;
+			margin-bottom: 1.25rem;
+			box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.05));
+
+			.ai-badge-dot {
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+				background-color: var(--success-color, #10b981);
+				box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+			}
+
+			.ai-badge-text {
+				font-size: 0.825rem;
+				font-weight: 600;
+				letter-spacing: 0.025em;
+				color: var(--font-color-primary, #374151);
+				text-transform: uppercase;
+			}
+		}
+
 		.hero-title {
 			font-size: 3.2rem;
 			font-weight: 800;
@@ -172,6 +242,10 @@
 			color: var(--font-color-secondary, #4b5563);
 			max-width: 800px;
 			margin: 0 auto 2.5rem auto;
+
+			strong {
+				color: var(--primary-600, #2563eb);
+			}
 		}
 
 		@media (max-width: 768px) {
@@ -216,6 +290,7 @@
 		}
 	}
 
+	.ai-features-grid,
 	.pillars-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -235,6 +310,7 @@
 		}
 	}
 
+	.ai-feature-card,
 	.pillar-card {
 		display: flex;
 		flex-direction: column;
@@ -279,6 +355,18 @@
 			&.theme-bg-blocks {
 				background-color: #e0f2fe;
 				color: #0284c7;
+			}
+			&.theme-bg-ai-mcp {
+				background-color: #eff6ff;
+				color: #2563eb;
+			}
+			&.theme-bg-ai-tokens {
+				background-color: #fef3c7;
+				color: #d97706;
+			}
+			&.theme-bg-ai-design {
+				background-color: #fdf2f8;
+				color: #db2777;
 			}
 		}
 

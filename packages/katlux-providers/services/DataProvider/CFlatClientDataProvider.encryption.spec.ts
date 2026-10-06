@@ -148,8 +148,8 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 
 		// Decrypt directly with new key to verify it used the rotated key
 		const newCrypto = new CWebCryptoEncryptionProvider(newKey)
-		const decrypted = await newCrypto.decrypt((provider.allData[0] as any).note)
-		expect(decrypted).toBe('Rotated Note')
+		const decrypted = await newCrypto.decrypt(provider.allData[0], { fields: ['note'] })
+		expect(decrypted.note).toBe('Rotated Note')
 	})
 
 	it('supports clearEncryption() to remove encryption and wipe cached cipher', async () => {

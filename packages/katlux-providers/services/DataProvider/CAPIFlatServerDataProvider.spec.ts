@@ -1,7 +1,13 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CAPIFlatServerDataProvider } from './CAPIFlatServerDataProvider'
 
 describe('CAPIFlatServerDataProvider Unit & Error Boundary Tests', () => {
+	beforeEach(() => {
+		vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }))
+	})
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
 	it('initializes options correctly', () => {
 		const provider = new CAPIFlatServerDataProvider({
 			cacheStrategy: 'IndexedDB' as any,

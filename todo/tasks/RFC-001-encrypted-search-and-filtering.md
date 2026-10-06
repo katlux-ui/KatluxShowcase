@@ -1,9 +1,19 @@
-# RFC-001: Encrypted Field Filtering and Search Architecture
+# [RFC-001] Encrypted Field Filtering and Search Architecture
 
-- **Status**: Draft / Evaluation
-- **Author**: Katlux Providers Working Group
-- **Package**: `@katlux/providers`
-- **Related Task**: `[DEBT-005]`
+- **Status**: `[~] IN PROGRESS` (Client-side Exact & Substring Search completed via `CSearchIndex`)
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v1.0.0-GA`
+- **Component / Package**: `@katlux/providers`
+- **Related Task**: `[DEBT-005]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/DEBT-005-local-provider-encryption.md)
+
+---
+
+## Implementation Progress
+- [x] **Client-side Blind Indexing (`CSearchIndex`)**: Deterministic HMAC-SHA256 blind indexing for exact match (`==`, `!=`, `in`).
+- [x] **Client-side Trigram Substring Search**: 3-character trigram extraction and evaluation in `CSearchIndex` for `contains` filtering without decrypting all rows upfront.
+- [x] **Client Data Provider Integration**: Ingested in `CFlatClientDataProvider` and `CTreeClientDataProvider`.
+- [ ] **Range Queries (`<`, `>`, `<=`, `>=`)**: Plaintext shadow bucketing for dates/numbers.
+- [ ] **Server-Side Data Providers Middleware**: Automated SQL/query rewriting layer for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`.
 
 ---
 

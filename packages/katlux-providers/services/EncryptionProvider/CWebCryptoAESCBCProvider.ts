@@ -7,7 +7,7 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { getSubtleCrypto, resolveInfoBytes, textEncoder, textDecoder, getKeyIdentifier } from './cryptoUtils'
+import { getSubtleCrypto, resolveInfoBytes, textEncoder, textDecoder, getKeyIdentifier, getSafeKeyIdentifier } from './cryptoUtils'
 
 export interface ICWebCryptoAESCBCOptions {
 	kdf?: 'none' | 'pbkdf2' | 'hkdf'
@@ -44,6 +44,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _cachedKdf?: string
 	private _cachedIter?: number
 	private _cachedHash?: string
+	private _cachedKeyId?: string
 	private _configuredKid?: string
 	private _kdfOptions?: IKDFOptions
 	private _decryptSaltCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
@@ -55,9 +56,9 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				this._configuredKid = options.kid || (options as any).keyId
 			}
 			this._defaultKdf = options.kdf || 'pbkdf2'
-			if (options.kdf && options.kdf !== 'none') {
+			if (this._defaultKdf !== 'none') {
 				this._kdfOptions = {
-					kdf: options.kdf,
+					kdf: this._defaultKdf,
 					iterations: options.kdfIterations,
 					hash: options.kdfHash,
 					salt: options.kdfSalt,
@@ -75,6 +76,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		this._cachedKdf = undefined
 		this._cachedIter = undefined
 		this._cachedHash = undefined
+		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
 	}
 
@@ -86,6 +88,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		this._cachedKdf = undefined
 		this._cachedIter = undefined
 		this._cachedHash = undefined
+		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
 	}
 
@@ -114,13 +117,15 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		iterationsOverride?: number
 	): Promise<IDerivedCBCKeys> {
 		if (saltOverride) {
+			const rawKey = await this.resolveRawKey(keyProvider)
 			const saltKey = typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride)
-			const keyId = getKeyIdentifier(keyProvider, this.defaultKey)
-			const compoundKey = `${keyId}:${kdfOverride || ''}:${iterationsOverride || ''}:${options?.kdfHash || ''}:${saltKey}`
+			const keyId = getSafeKeyIdentifier(rawKey)
+			const effectiveHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
+			const compoundKey = `${keyId}:${kdfOverride || ''}:${iterationsOverride || ''}:${effectiveHash}:${saltKey}`
 
 			let cached = this._decryptSaltCache.get(compoundKey)
 			if (!cached) {
-				cached = this._deriveCBCKeysInternal(keyProvider, kdfOverride, saltOverride, options, iterationsOverride).catch(err => {
+				cached = this._deriveCBCKeysInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride).catch(err => {
 					this._decryptSaltCache.delete(compoundKey)
 					throw err
 				})
@@ -148,21 +153,23 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		options?: IEncryptionContext,
 		iterationsOverride?: number
 	): Promise<IDerivedCBCKeys> {
+		const rawKey = await this.resolveRawKey(keyProvider)
+		const currentKeyId = getSafeKeyIdentifier(rawKey)
 		const subtle = getSubtleCrypto()
 
 		// Fast path: reuse pre-warmed / cached keys for encryption
-		const targetIter = iterationsOverride || options?.kdfIterations
-		const targetHash = options?.kdfHash
+		const targetIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations
+		const targetHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
 		const matchesIter = !targetIter || (this._cachedIter !== undefined && targetIter === this._cachedIter)
-		const matchesHash = !targetHash || (this._cachedHash !== undefined && targetHash.toLowerCase() === this._cachedHash.toLowerCase())
+		const matchesHash = this._cachedHash !== undefined && targetHash.toLowerCase() === this._cachedHash.toLowerCase()
 		const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'none').toLowerCase()
 		const matchesKdf = this._cachedKdf === 'raw' || this._cachedKdf === 'hkdf-direct' || (this._cachedKdf !== undefined && effectiveKdf === this._cachedKdf.toLowerCase())
 
-		if (!keyProvider && this._cachedEncKey && this._cachedMacKey && !saltOverride && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
-			return { encKey: this._cachedEncKey, macKey: this._cachedMacKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+		if (this._cachedEncKey && this._cachedMacKey && !saltOverride && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
+			if (this._cachedKeyId === currentKeyId) {
+				return { encKey: this._cachedEncKey, macKey: this._cachedMacKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+			}
 		}
-
-		const rawKey = await this.resolveRawKey(keyProvider)
 
 		// Direct CryptoKey handling: derive companion keys via HKDF with domain separation
 		if (typeof rawKey !== 'string' && (rawKey as CryptoKey).algorithm) {
@@ -197,6 +204,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				this._cachedEncKey = encKey
 				this._cachedMacKey = macKey
 				this._cachedKdf = 'hkdf-direct'
+				this._cachedKeyId = currentKeyId
 			}
 			return { encKey, macKey, kdf: 'hkdf-direct' }
 		}
@@ -233,6 +241,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 					this._cachedEncKey = encKey
 					this._cachedMacKey = macKey
 					this._cachedKdf = 'raw'
+					this._cachedKeyId = currentKeyId
 				}
 				return { encKey, macKey, kdf: 'raw' }
 			}
@@ -265,6 +274,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 					this._cachedEncKey = encKey
 					this._cachedMacKey = macKey
 					this._cachedKdf = 'raw'
+					this._cachedKeyId = currentKeyId
 				}
 				return { encKey, macKey, kdf: 'raw' }
 			}
@@ -385,6 +395,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			this._cachedKdf = kdfType || 'none'
 			this._cachedIter = iterNum
 			this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
+			this._cachedKeyId = currentKeyId
 		}
 
 		return {

@@ -1,4 +1,4 @@
-# [BUG-001] Bulk Actions & Select All Missing Active Filter Context & Selection Reset on Filter Changes
+# [BUG-016] Bulk Actions & Select All Missing Active Filter Context & Selection Reset on Filter Changes
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`

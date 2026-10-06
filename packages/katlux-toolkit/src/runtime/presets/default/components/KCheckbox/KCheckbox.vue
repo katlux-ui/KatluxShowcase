@@ -2,15 +2,15 @@
 .KCheckbox-wrapper
 	label.KCheckbox(
 		role="checkbox"
-		:aria-checked="isChecked"
+		:aria-checked="props.indeterminate ? 'mixed' : isChecked"
 		:aria-disabled="isDisabled"
 		tabindex="0"
 		@keydown.space.prevent="handleSpaceKey"
 		@blur="emit('blur', $event)"
 	)
-		input(type="checkbox" :checked="isChecked" :disabled="isDisabled" tabindex="-1" @change="toggleCheckbox")
-		.icon-container(:class="validation ? `is-${validation}` : ''")
-			KIcon.icon(iconname="check")
+		input(ref="inputRef" type="checkbox" :checked="isChecked" :indeterminate.prop="props.indeterminate" :disabled="isDisabled" tabindex="-1" @change="toggleCheckbox")
+		.icon-container(:class="[validation ? `is-${validation}` : '', { 'is-indeterminate': props.indeterminate }]")
+			KIcon.icon(:iconname="props.indeterminate ? 'minus' : 'check'")
 		span
 			slot(name="label")
 				slot
@@ -19,28 +19,42 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 // Default template for KCheckbox
 const props = defineProps<{
-	model: any
-	checkboxValue: any
-	isDisabled: boolean
+	model?: any
+	modelValue?: any
+	checkboxValue?: any
+	isDisabled?: boolean
 	label?: string
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 	idKey?: string
+	indeterminate?: boolean
 }>()
 
 const emit = defineEmits<{
 	(e: 'update:model', value: any): void
+	(e: 'update:modelValue', value: any): void
+	(e: 'update:indeterminate', value: boolean): void
 	(e: 'blur', event: FocusEvent): void
 }>()
 
 const internalModel = computed({
-	get: () => props.model,
-	set: (value) => emit('update:model', value)
+	get: () => (props.modelValue !== undefined ? props.modelValue : props.model),
+	set: (value) => {
+		emit('update:model', value)
+		emit('update:modelValue', value)
+	}
 })
+
+const inputRef = ref<HTMLInputElement | null>(null)
+watch(() => props.indeterminate, (val) => {
+	if (inputRef.value) {
+		inputRef.value.indeterminate = !!val
+	}
+}, { immediate: true, flush: 'post' })
 
 const getId = (item: any) => {
 	if (item && typeof item === 'object') {
@@ -77,6 +91,9 @@ const isChecked = computed(() => {
 
 function toggleCheckbox() {
 	if (props.isDisabled) return
+	if (props.indeterminate) {
+		emit('update:indeterminate', false)
+	}
 	if (Array.isArray(internalModel.value)) {
 		const val = props.checkboxValue
 		const arr = [...internalModel.value]
@@ -88,7 +105,11 @@ function toggleCheckbox() {
 		}
 		internalModel.value = arr
 	} else {
-		internalModel.value = !internalModel.value
+		if (props.indeterminate) {
+			internalModel.value = true
+		} else {
+			internalModel.value = !internalModel.value
+		}
 	}
 }
 
@@ -131,7 +152,9 @@ function handleSpaceKey() {
 		display: none;
 	}
 	
-	:checked + .icon-container > .icon {
+	:checked + .icon-container > .icon,
+	:indeterminate + .icon-container > .icon,
+	.icon-container.is-indeterminate > .icon {
 		display: block;
 	}
 }
