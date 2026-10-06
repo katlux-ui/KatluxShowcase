@@ -142,8 +142,8 @@ describe('CTreeClientDataProvider Encryption Suite (DEBT-005)', () => {
 		expect((provider.pageData[0] as any).name).toBe('V2 Node')
 
 		const newCrypto = new CWebCryptoEncryptionProvider(newKey)
-		const decrypted = await newCrypto.decrypt((provider.allData[0] as any).name)
-		expect(decrypted).toBe('V2 Node')
+		const decrypted = await newCrypto.decrypt(provider.allData[0], { fields: ['name'] })
+		expect(decrypted.name).toBe('V2 Node')
 	})
 
 	it('supports chunked tree ingestion via setDataChunked()', async () => {

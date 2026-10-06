@@ -25,7 +25,7 @@ const templateProps = computed(() => ({
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps" v-model="model")
+component(:is="presetComponent" v-bind="{ ...templateProps, ...$attrs }" v-model="model")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

@@ -114,6 +114,7 @@ function getMaskPatternDef(mask: string, position: number): MaskPatternDef | nul
 	const char = mask[position]
 	switch (char) {
 		case '9':
+		case '#':
 			return { pattern: /[0-9]/, length: 1 }
 		case 'A':
 			return {
@@ -156,6 +157,7 @@ function getPatternLength(mask: string, position: number): number {
  * Does NOT validate - just formats the input
  */
 export function applyMask(rawValue: string, mask: string): string {
+	if (!rawValue) return ''
 	let result = ''
 	let valueIndex = 0
 	let maskIndex = 0

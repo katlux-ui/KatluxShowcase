@@ -1658,6 +1658,7 @@ Static persistent queue manager for queuing mutations offline and flushing them 
   - Processed in **FIFO order** (first in, first out).
   - **Stop-on-first-error**: Execution halts immediately if an item fails to preserve queue dependency integrity.
   - **Dead-letter handling**: Server errors (4xx/5xx) move the failed operation to `deadLetterQueue` with `failedAt`, `lastError`, and `httpStatus`.
+  - **Dead-letter capacity guard**: When `deadLetterQueue` reaches `MAX_DEAD_LETTER_SIZE`, subsequent additions halt to prevent silent data loss, emitting to `onError` without unhandled promise rejections.
   - **Network errors**: If fetch fails due to connectivity (no HTTP response), the item remains in `queue` for subsequent retry.
   - **Partial refresh**: Successfully processed item tags trigger `RequestProviderRegistry.notifyMutation()` immediately.
 - **Static Methods**:
@@ -1673,10 +1674,12 @@ Static persistent queue manager for queuing mutations offline and flushing them 
 | `reorder(ids)` | `string[]` | Reorders pending operations by ID array |
 | `setMaxPayloadSize(bytes)` | `number` | Sets maximum allowed mutation payload size (default: 5MB) |
 | `setMaxQueueSize(limit)` | `number` | Sets maximum pending queue capacity with FIFO eviction (default: 500) |
-| `setMaxDeadLetterSize(limit)` | `number` | Sets maximum dead letter queue capacity with FIFO eviction (default: 200) |
+| `setMaxDeadLetterSize(limit)` | `number` | Sets maximum dead-letter queue capacity before halting (default: 200) |
 | `onDeadLetter(cb)` | `(item, err) => void` | Event listener fired when an item enters dead-letter |
 | `onFlushComplete(cb)` | `(succeededTags) => void` | Event listener fired when a flush finishes with successes |
 | `onNetworkError(cb)` | `(err) => void` | Event listener fired when a flush halts due to offline network error |
+| `onError(cb)` | `(err) => void` | Event listener fired on fatal queue or capacity errors |
+| `onQueueFatalError(cb)` | `(err) => void` | Alias for `onError` |
 
 #### `KatluxIndexedDB`
 Centralized IndexedDB singleton (`DB_NAME = 'KatluxDB'`, `DB_VERSION = 3`) that manages shared object stores (`cache`, `queue`, `dead_letter`). Prevents IndexedDB database versioning conflicts across Katlux modules.
@@ -1828,6 +1831,15 @@ rp.setEncryption({ enabled: true, key: 'my-secret-32-char-key!!!', kid: 'tenant-
 rp.clearEncryption() // Safely clears cached cipher instance, scoped WeakMap instances, and zeroes keys
 ```
 
+#### Authenticated Additional Data (AAD) & Column/Record Binding
+In multi-tenant or field-encrypted scenarios, AES-GCM envelopes bind cryptographic context into Authenticated Additional Data (`aad`):
+- **Field & Record Binding**: During value-level and field-level encryption, `AEncryptionProvider` and `CNodeCryptoEncryptionProvider` automatically bind:
+  `aad:${baseAad}|record:${recordId}|field:${fieldName}`
+  Where `recordId` is extracted from `record.id`, `record._id`, or `options.recordId`.
+- **Transposition Tamper Resistance**: Moving or swapping an encrypted envelope from one database row to another, or from one column (`ssn`) to another (`phone`), causes AES-GCM tag verification to immediately fail with an authentication error.
+- **Backward Compatibility**: If an incoming envelope was generated without field AAD (e.g. legacy ciphers), decryption automatically falls back to unauthenticated base context.
+- **Non-Extractable Tenant Keys**: `CKeyManager.generateAccountDataKey()` and `CKeyManager.unwrapAccountKeyForUser()` produce `CryptoKey` instances with `extractable: false` by default, safeguarding unwrapped symmetric tenant keys against exfiltration via developer tools or malicious extensions.
+
 #### `CacheProvider` (Interface: `ACacheProvider`)
 Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
 
@@ -1850,7 +1862,7 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
     - `Memory`: In-memory storage (`CMemoryCache`). Kept in client memory; cleared on page reload. On the server, strictly scoped to the per-request SSR payload for client hydration.
     - `LocalStorage`: Browser `localStorage` (`CLocalStorageCache`). Persistent across browser restarts and tabs.
     - `IndexedDB`: Large-scale browser storage (`CIndexedDBCache`, managed via `KatluxIndexedDB`).
-    - `Cookie`: Browser cookies with optional server-side read/write via `h3` (`CCookieCache`).
+    - `Cookie`: Browser cookies with optional server-side read/write via `h3` (`CCookieCache`). Configurable `sameSite`, `secure` (auto-detected), `httpOnly`, `path` — see *Cookie Security Options* below.
 - **Methods (All return `Promise`)**:
 | Method | Params | Description |
 | --- | --- | --- |
@@ -1861,6 +1873,28 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 | `getRemainingTime(key)`| `string` | Returns remaining TTL in ms |
 | `cleanupExpired()` | None | Purges stale entries |
 | `getKeyList()` | None | Returns all active cache keys |
+
+#### Cookie Security Options (`CCookieCache`)
+Cookie flags are plain constructor options on the cache itself; there is no separate session layer:
+
+```typescript
+import { CCookieCache } from '@katlux/providers'
+
+const cache = new CCookieCache({ sameSite: 'strict', path: '/app' })
+```
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `sameSite` | `'lax'` | `'strict' \| 'lax' \| 'none'`. First line of CSRF defense for cookie-authenticated requests. |
+| `secure` | auto | Follows the request protocol (https => `Secure`). On the server it uses h3 `getRequestProtocol` (honours `x-forwarded-proto`); on the client `location.protocol`. Set `true`/`false` to force. |
+| `httpOnly` | `true` | **Server-written cookies only.** Browsers do not let `document.cookie` set `HttpOnly`, so client writes ignore it. Because of this, a cookie written on the server is not readable by `CCookieCache.get()` in the browser. |
+| `path` | `'/'` | Cookie path scope. |
+
+> [!WARNING]
+> Do not keep auth tokens in `BrowserSession`, `LocalStorage`, `Memory`, or a client-written `Cookie`: any XSS can read them. Keep credentials in a server-set `HttpOnly` cookie. The cache strategies are for **application data** (query results, table pages, chart series), not identity. Cookies are also capped at ~4 KB and are sent on every request, so `CCookieCache` skips oversized writes.
+
+> [!NOTE]
+> CSRF tokens and Content Security Policy headers are application/server concerns and are intentionally not part of `@katlux/providers`. See the *Security* section in the `katlux-config` skill.
 
 #### Registering a Custom Cache Strategy
 

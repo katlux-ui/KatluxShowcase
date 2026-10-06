@@ -73,7 +73,10 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		expect(typeof capturedFetchOptions.body.ciphertext).toBe('string')
 
 		// Decrypt the captured body to verify integrity
-		const decryptedBody = await cryptoProvider.decrypt(capturedFetchOptions.body)
+		const decryptedBody = await cryptoProvider.decrypt(capturedFetchOptions.body, {
+			url: '/api/customers',
+			method: 'POST'
+		})
 		expect(decryptedBody).toEqual(sensitiveCustomer)
 	})
 
@@ -135,10 +138,12 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 			expect(result.ciphertext).toBe(encryptedEnvelope.ciphertext)
 
 			// Cached data on server must ALSO remain encrypted envelope
-			const cachedRaw = await cache.get<any>(cache.getKeyList()[0] || '')
-			if (cachedRaw) {
-				expect(cachedRaw.__encrypted).toBe(true)
-			}
+			const keys = await cache.getKeyList()
+			expect(keys.length).toBeGreaterThan(0)
+			const cachedRaw = await cache.get<any>(keys[0])
+			expect(cachedRaw).not.toBeNull()
+			expect(cachedRaw.__encrypted).toBe(true)
+			expect(JSON.stringify(cachedRaw)).not.toContain('CONFIDENTIAL-007')
 		})
 
 		it('permits decryption on server when decryptOnSSR is true (default behavior)', async () => {
@@ -223,7 +228,10 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 
 		expect(capturedFetchOptions.body.__encrypted).toBe(true)
 		const overrideCrypto = new CWebCryptoEncryptionProvider(perRequestKey)
-		const decrypted = await overrideCrypto.decrypt(capturedFetchOptions.body)
+		const decrypted = await overrideCrypto.decrypt(capturedFetchOptions.body, {
+			url: '/api/override',
+			method: 'POST'
+		})
 		expect(decrypted).toEqual(body)
 	})
 
@@ -245,13 +253,19 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		const putPayload = { id: 10, status: 'approved' }
 		await provider.request('/api/items/10', { method: 'PUT', body: putPayload })
 		expect(capturedBodies[0].__encrypted).toBe(true)
-		expect(await cryptoProvider.decrypt(capturedBodies[0])).toEqual(putPayload)
+		expect(await cryptoProvider.decrypt(capturedBodies[0], {
+			url: '/api/items/10',
+			method: 'PUT'
+		})).toEqual(putPayload)
 
 		// 2. PATCH request
 		const patchPayload = { status: 'archived' }
 		await provider.request('/api/items/10', { method: 'PATCH', body: patchPayload })
 		expect(capturedBodies[1].__encrypted).toBe(true)
-		expect(await cryptoProvider.decrypt(capturedBodies[1])).toEqual(patchPayload)
+		expect(await cryptoProvider.decrypt(capturedBodies[1], {
+			url: '/api/items/10',
+			method: 'PATCH'
+		})).toEqual(patchPayload)
 	})
 
 	it('safely passes through unencrypted error responses without throwing decryption errors', async () => {

@@ -18,7 +18,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
 	// Ensure appConfig stays synchronized with resolved initial preset (from cookie/SSR)
 	if (appConfig?.katluxToolkit && activePresetState.value) {
-		appConfig.katluxToolkit.activePreset = activePresetState.value
+		(appConfig.katluxToolkit as any).activePreset = activePresetState.value
 	}
 
 	// Derive the active preset string (join preset stack into space-separated string for [data-preset~="..."])
@@ -47,7 +47,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 		if (newPreset) {
 			currentPreset.value = resolvePresetString(newPreset)
 			if (appConfig?.katluxToolkit && JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(newPreset)) {
-				appConfig.katluxToolkit.activePreset = newPreset
+				(appConfig.katluxToolkit as any).activePreset = newPreset
 			}
 			nuxtApp.runWithContext(() => {
 				resolver.setActivePreset(newPreset)

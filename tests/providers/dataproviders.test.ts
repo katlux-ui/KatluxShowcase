@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   CFlatClientDataProvider,
   CAPIFlatServerDataProvider,
@@ -91,6 +91,13 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
   })
 
   describe('CAPIFlatServerDataProvider', () => {
+    beforeEach(() => {
+      vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }))
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
     it('should initialize server provider with cache options', () => {
       const provider = new CAPIFlatServerDataProvider({
         pageSize: 15,

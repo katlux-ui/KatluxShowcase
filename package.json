@@ -28,7 +28,10 @@
 		"test:e2e:ui": "playwright test --ui",
 		"bdd:gen": "bddgen -c playwright.bdd.config.ts",
 		"test:bdd": "bddgen -c playwright.bdd.config.ts && playwright test -c playwright.bdd.config.ts",
-		"typecheck": "vue-tsc --noEmit"
+		"typecheck": "vue-tsc --noEmit",
+		"typecheck:providers": "tsc -p packages/katlux-providers/tsconfig.json --noEmit",
+		"typecheck:showcase": "npx nuxi prepare apps/showcase && vue-tsc --noEmit -p apps/showcase/tsconfig.json",
+		"typecheck:all": "npm run typecheck && npm run typecheck:providers && npm run typecheck:showcase"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.13.0",
@@ -36,6 +39,7 @@
 		"@playwright/test": "^1.62.1",
 		"@vitejs/plugin-vue": "^6.0.8",
 		"@vue/test-utils": "^2.5.0",
+		"fake-indexeddb": "^6.2.5",
 		"happy-dom": "^20.11.2",
 		"playwright-bdd": "^9.2.1",
 		"sass": "^1.80.0",

@@ -41,7 +41,7 @@ const handleUpdateValue = (val: number) => {
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="templateProps" @update:value="handleUpdateValue")
+component(:is="presetComponent" v-bind="{ ...templateProps, ...$attrs }" @update:value="handleUpdateValue")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

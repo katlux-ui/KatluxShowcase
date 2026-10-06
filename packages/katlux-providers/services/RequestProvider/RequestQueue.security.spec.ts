@@ -65,7 +65,7 @@ describe('RequestQueue Security & Sensitive Headers', () => {
 		expect(serialized).not.toContain('csrf-12345')
 	})
 
-	it('regenerates cookies dynamically at flush execution time', async () => {
+	it('forwards cookies dynamically via credentials include at flush execution time', async () => {
 		const fetchMock = vi.fn().mockResolvedValue({ success: true })
 		;(globalThis as any).$fetch = fetchMock
 
@@ -96,8 +96,9 @@ describe('RequestQueue Security & Sensitive Headers', () => {
 			const [calledUrl, calledOptions] = fetchMock.mock.calls[0]
 			expect(calledUrl).toBe('/api/update-profile')
 			expect(calledOptions.headers['Content-Type']).toBe('application/json')
-			// Dynamic cookie was regenerated at flush execution time
-			expect(calledOptions.headers['cookie']).toBe('active_session=fresh_session_token_xyz')
+			// Dynamic cookie was regenerated at flush execution time natively via fetch credentials
+			expect(calledOptions.credentials).toBe('include')
+			expect(calledOptions.headers['cookie']).toBeUndefined()
 			// Stale token was not sent
 			expect(calledOptions.headers['Authorization']).toBeUndefined()
 		} finally {

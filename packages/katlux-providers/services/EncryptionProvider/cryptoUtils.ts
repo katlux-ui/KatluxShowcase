@@ -132,3 +132,29 @@ export function getKeyIdentifier(keyProvider?: any, defaultKey?: any): string {
 	const target = keyProvider ?? defaultKey
 	return getSafeKeyIdentifier(target)
 }
+
+/**
+ * Detects whether an error thrown during ciphertext decryption is an authentication failure
+ * (e.g. tag mismatch, invalid AAD, corrupted ciphertext) across Web Crypto and Node.js runtimes.
+ * Conforms to W3C Web Cryptography API specification (OperationError) and Node.js crypto error codes.
+ */
+export function isAuthOrDecryptionError(err: any): boolean {
+	if (!err) return false
+	// Standard W3C Web Cryptography API error for AES-GCM MAC validation failure
+	if (err.name === 'OperationError') return true
+	// Node.js crypto errors for auth tag validation failure
+	if (err.code === 'ERR_CRYPTO_OPERATION_FAILED' || err.code === 'ERR_OSSL_EVP_BAD_DECRYPT') return true
+	// Check underlying cause if wrapped
+	if (err.cause && isAuthOrDecryptionError(err.cause)) return true
+	// Fallback heuristic for various JS engines or custom wrapped messages
+	const msg = String(err.message || '').toLowerCase()
+	return (
+		msg.includes('operationerror') ||
+		msg.includes('decrypt') ||
+		msg.includes('tag') ||
+		msg.includes('aad') ||
+		msg.includes('authenticated additional data') ||
+		msg.includes('authenticate data') ||
+		msg.includes('mac')
+	)
+}

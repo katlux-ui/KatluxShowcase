@@ -160,7 +160,7 @@ describe('ADataProvider batchUpdates', () => {
 		let abortReceived = false
 		const flatServer = new CFlatServerDataProvider()
 		flatServer.setPageDataHandler(async (_p, _s, _f, _st, opts) => {
-			opts.signal?.addEventListener('abort', () => {
+			opts?.signal?.addEventListener('abort', () => {
 				abortReceived = true
 			})
 			return new Promise(() => {})
@@ -172,7 +172,7 @@ describe('ADataProvider batchUpdates', () => {
 		let treeAbortReceived = false
 		const treeServer = new CTreeServerDataProvider()
 		treeServer.setPageDataHandler(async (_p, _s, _f, _st, _t, opts) => {
-			opts.signal?.addEventListener('abort', () => {
+			opts?.signal?.addEventListener('abort', () => {
 				treeAbortReceived = true
 			})
 			return new Promise(() => {})

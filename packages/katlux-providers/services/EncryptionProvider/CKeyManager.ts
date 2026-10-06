@@ -459,11 +459,11 @@ export class CKeyManager {
 	 * Generates a high-entropy symmetric AES-GCM Account Data Encryption Key (ADEK).
 	 * Designed for multi-user table and field-level encryption.
 	 */
-	static async generateAccountDataKey(length: 128 | 192 | 256 = 256): Promise<CryptoKey> {
+	static async generateAccountDataKey(length: 128 | 192 | 256 = 256, extractable: boolean = false): Promise<CryptoKey> {
 		const subtle = getSubtleCrypto()
 		return await subtle.generateKey(
 			{ name: 'AES-GCM', length },
-			true,
+			extractable,
 			['encrypt', 'decrypt']
 		)
 	}
@@ -503,7 +503,8 @@ export class CKeyManager {
 	static async unwrapAccountKeyForUser(
 		wrappedKeyBase64: string,
 		userPrivateKey: CryptoKey,
-		unwrappedKeyAlgorithm: any = { name: 'AES-GCM', length: 256 }
+		unwrappedKeyAlgorithm: any = { name: 'AES-GCM', length: 256 },
+		extractable: boolean = false
 	): Promise<CryptoKey> {
 		const subtle = getSubtleCrypto()
 		if (userPrivateKey.algorithm.name === 'RSA-OAEP') {
@@ -524,7 +525,7 @@ export class CKeyManager {
 					'raw',
 					unwrappedRawKey,
 					unwrappedKeyAlgorithm,
-					true,
+					extractable,
 					['encrypt', 'decrypt']
 				)
 			} finally {

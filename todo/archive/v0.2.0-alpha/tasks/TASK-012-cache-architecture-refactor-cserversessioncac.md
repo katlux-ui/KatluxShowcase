@@ -1,0 +1,23 @@
+# [TASK-012] Cache Architecture Refactor: CServerSessionCache & CBrowserSessionCache
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-15
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/providers` / Cache
+- **Description**:
+  Formalized the distinction between server-side session cache and client-side browser session cache with a clean break (no backward-compatible aliases).
+- **Key Implementation Details**:
+  - **`CServerSessionCache`** (new file): Renamed from `CSessionCache`. Fully server-only — all `window.sessionStorage` client paths removed. Retains session-isolated in-memory `Map` keyed by H3 event session ID, lazy TTL eviction, and bounded LRU (`MAX_SERVER_SESSIONS = 5000`). Never writes to SSR payload.
+  - **`CBrowserSessionCache`** (new file): Client-only, backed by `window.sessionStorage` with `'bscache:'` prefix. Server-side `set()` writes exclusively to the SSR context payload for hydration transfer. On first client-side `get()` miss, promotes the entry from the SSR payload into `sessionStorage`. All other server-side methods are no-ops.
+  - **`ECacheStrategy` enum**: Removed `Session`. Added `ServerSession` (maps to `CServerSessionCache`) and `BrowserSession` (maps to `CBrowserSessionCache`).
+  - **`CacheProviderFactory`**: Updated `defaultLoaders` to register both new strategies.
+  - **`index.ts`**: Exports updated — `CSessionCache` removed, `CServerSessionCache` and `CBrowserSessionCache` added.
+  - **Consumer Migration**: All 10 server API files, 3 showcase pages, integration tests, and SSR isolation spec migrated from `CSessionCache` → `CServerSessionCache` and `ECacheStrategy.Session` → `ECacheStrategy.ServerSession`.
+  - **`.agents/skills/katlux-providers/SKILL.md`**: Cache strategy documentation updated.
+- **New Test Files**:
+  - `CServerSessionCache.spec.ts` (server isolation, lazy TTL eviction, `__no_session__` guard)
+  - `CServerSessionCache.cleanup.spec.ts` (watermark eviction, cleanup)
+  - `CBrowserSessionCache.spec.ts` (client roundtrip, TTL, SSR guard, hydration, factory integration)
+- **Verification**:
+  - Test command: `npm run test:unit`
+  - Result: **90 test files, 449 tests — all passing.**

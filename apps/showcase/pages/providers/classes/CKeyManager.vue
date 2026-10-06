@@ -85,8 +85,13 @@ KTabs
 						tr
 							td generateAESKey
 							td
-								code generateAESKey(length?: 128 | 256, algorithm?: 'AES-GCM' | 'AES-CBC' | 'AES-KW'): Promise&lt;CryptoKey&gt;
+								code generateAESKey(length?: 128 | 256, algorithm?: 'AES-GCM' | 'AES-CBC' | 'AES-KW', extractable?: boolean): Promise&lt;CryptoKey&gt;
 							td Generates an AES CryptoKey for encryption or key wrapping.
+						tr
+							td generateAccountDataKey
+							td
+								code generateAccountDataKey(extractable?: boolean): Promise&lt;CryptoKey&gt;
+							td Generates a 256-bit AES-GCM Account Data Encryption Key (ADEK) for multi-user tenant storage. Defaults to non-extractable (extractable: false) for defense against exfiltration.
 						tr
 							td exportAESKey
 							td
@@ -147,6 +152,16 @@ KTabs
 							td
 								code unwrapKey(wrappedBase64: string, unwrappingKey: CryptoKey): Promise&lt;CryptoKey&gt;
 							td Unwraps a base64 string back into an active CryptoKey.
+						tr
+							td wrapAccountKeyForUser
+							td
+								code wrapAccountKeyForUser(accountKey: CryptoKey, userPublicKey: CryptoKey): Promise&lt;string&gt;
+							td Wraps an Account Data Encryption Key (ADEK) using the recipient user's RSA-OAEP public key.
+						tr
+							td unwrapAccountKeyForUser
+							td
+								code unwrapAccountKeyForUser(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: any, extractable?: boolean): Promise&lt;CryptoKey&gt;
+							td Unwraps an ADEK using a user's private key. Yields a non-extractable (extractable: false default) AES-GCM CryptoKey.
 						tr
 							td deriveKey
 							td
