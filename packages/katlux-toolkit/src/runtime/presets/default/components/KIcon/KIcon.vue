@@ -1,13 +1,14 @@
 <template lang="pug">
 span.KIcon(
-	v-if="iconComponent"
+	v-if="sanitizedIcon"
 	:style="iconStyle"
-	v-html="iconComponent"
+	v-html="sanitizedIcon"
 )
 </template>
 
 <script lang="ts" setup>
 import { computed } from 'vue'
+import { sanitizeHtml } from '../../../../utils/sanitize'
 
 const props = defineProps<{
 	widthPx?: string
@@ -15,6 +16,8 @@ const props = defineProps<{
 	iconComponent: string | null
 	rotate: number | string
 }>()
+
+const sanitizedIcon = computed(() => sanitizeHtml(props.iconComponent))
 
 const iconStyle = computed(() => ({
 	width: props.widthPx,

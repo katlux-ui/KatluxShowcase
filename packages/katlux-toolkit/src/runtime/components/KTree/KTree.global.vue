@@ -28,6 +28,8 @@ const templateProps = computed(() => ({
 	isNodeSelected: props.isNodeSelected,
 	selectable: props.selectable,
 	searchtext: props.searchtext,
+	modelValue: props.modelValue,
+	selectedNode: props.selectedNode,
 	toggleNode,
 	selectNode,
 	dataProvider: props.dataProvider,

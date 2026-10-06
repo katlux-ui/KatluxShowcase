@@ -102,19 +102,32 @@ KLayout.layout
 </template>
 
 <script lang="ts" setup>
+import { ref, computed, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import navigation from '~/assets/data/navigation.json'
 
-const route = useRoute()
+const route = (() => {
+	if ((globalThis as any).useRoute) {
+		return (globalThis as any).useRoute()
+	}
+	try {
+		return useRoute()
+	} catch {
+		return { path: '/' }
+	}
+})()
+
 const isSidebarMobileOpen = ref(false)
 const mobileSearchQuery = ref('')
 
 const currentSection = computed(() => {
-	if (route.path === '/' || route.path.startsWith('/home')) return 'home'
-	if (route.path.startsWith('/components') || route.path.startsWith('/directives')) return 'components'
-	if (route.path.startsWith('/blocks')) return 'blocks'
-	if (route.path.startsWith('/providers')) return 'providers'
-	if (route.path.startsWith('/presetting')) return 'presetting'
-	if (route.path.startsWith('/developers')) return 'developers'
+	const p = route?.path || ''
+	if (p === '/' || p.startsWith('/home')) return 'home'
+	if (p.startsWith('/components') || p.startsWith('/directives')) return 'components'
+	if (p.startsWith('/blocks')) return 'blocks'
+	if (p.startsWith('/providers')) return 'providers'
+	if (p.startsWith('/presetting')) return 'presetting'
+	if (p.startsWith('/developers')) return 'developers'
 	return null
 })
 

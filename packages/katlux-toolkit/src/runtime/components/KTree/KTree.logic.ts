@@ -103,20 +103,40 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 
 	const visibleRows = computed<TTreeRow[]>(() => (pageData.value as TTreeRow[]) || [])
 
+	let isFirstSearchRun = true
 	watch(() => props.searchtext, (newVal) => {
-		if (newVal) {
-			setFilter({
-				operator: EDataFilterOperator.In,
-				field: { [props.labelField || 'name']: newVal },
-				active: true
-			})
+		const filterObj = newVal ? {
+			operator: EDataFilterOperator.In,
+			field: { [props.labelField || 'name']: newVal },
+			active: true
+		} : null
+
+		if (typeof (props.dataProvider as any)?.setFilter === 'function') {
+			(props.dataProvider as any).setFilter(filterObj, true)
 		} else {
-			setFilter(null)
+			setFilter(filterObj, true)
 		}
-		if (newVal !== undefined) {
+
+		if (!isFirstSearchRun && newVal !== undefined) {
 			emit?.('update:searchtext', newVal)
 		}
-	})
+		isFirstSearchRun = false
+	}, { immediate: true })
+
+	const syncProviderExpanded = (nodes: Set<string | number>) => {
+		if (props.dataProvider) {
+			props.dataProvider.expandedNodes = nodes
+			if ('_allVisibleRowsCache' in props.dataProvider) {
+				(props.dataProvider as any)._allVisibleRowsCache = null
+			}
+			if (typeof (props.dataProvider as any).updatePageData === 'function') {
+				(props.dataProvider as any).updatePageData()
+			}
+			if (typeof (props.dataProvider as any).notify === 'function') {
+				(props.dataProvider as any).notify()
+			}
+		}
+	}
 
 	const rawExpanded = props.dataProvider?.expandedNodes
 	const expandedNodes = ref<Set<string | number>>(
@@ -127,9 +147,15 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 				: new Set<string | number>())
 	)
 
+	if (props.expandedNodes) {
+		syncProviderExpanded(expandedNodes.value)
+	}
+
 	watch(() => props.expandedNodes, (val) => {
 		if (val !== undefined) {
-			expandedNodes.value = val instanceof Set ? val : new Set(val)
+			const setVal = val instanceof Set ? val : new Set(val)
+			expandedNodes.value = setVal
+			syncProviderExpanded(setVal)
 		}
 	}, { deep: true })
 
@@ -138,6 +164,9 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 
 		if (typeof props.dataProvider?.toggleNode === 'function') {
 			props.dataProvider.toggleNode(nodeId)
+			const raw = props.dataProvider.expandedNodes
+			const current = raw ? ('value' in (raw as any) ? (raw as any).value : raw) : []
+			expandedNodes.value = new Set(current)
 		} else {
 			if (expandedNodes.value.has(nodeId)) {
 				expandedNodes.value.delete(nodeId)
@@ -146,12 +175,16 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 			}
 		}
 
+		const emitted = Array.isArray(props.expandedNodes)
+			? Array.from(expandedNodes.value)
+			: expandedNodes.value
+
 		emit?.('node-toggle', nodeId)
-		emit?.('update:expandedNodes', expandedNodes.value)
+		emit?.('update:expandedNodes', emitted)
 	}
 
 	const selectNode = (node: any) => {
-		if (props.disabled || !props.selectable) return
+		if (props.disabled) return
 		emit?.('update:modelValue', node)
 		emit?.('update:selectedNode', node)
 		emit?.('select', node)

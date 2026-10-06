@@ -18,6 +18,7 @@ const activePresetAttr = computed(() => {
 })
 
 useHead(() => ({
+	title: 'Katlux UI Showcase',
 	htmlAttrs: {
 		'data-preset': activePresetAttr.value
 	}

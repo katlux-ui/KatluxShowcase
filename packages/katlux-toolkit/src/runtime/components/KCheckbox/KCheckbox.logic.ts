@@ -7,6 +7,7 @@ export interface KCheckboxProps {
 	validationText?: string
 	label?: string
 	idKey?: string
+	indeterminate?: boolean
 }
 
 /**
@@ -55,5 +56,9 @@ export const KCheckboxDefaultProps = {
 	idKey: {
 		type: String,
 		default: undefined
+	},
+	indeterminate: {
+		type: Boolean,
+		default: false
 	}
 }

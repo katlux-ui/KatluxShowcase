@@ -27,7 +27,10 @@
 			"require": "./dist/module.mjs"
 		},
 		"./package.json": "./package.json",
-		"./components/*": "./dist/runtime/components/*",
+		"./components/*": {
+			"types": "./dist/runtime/components/*.d.ts",
+			"default": "./dist/runtime/components/*"
+		},
 		"./composables/*": {
 			"types": "./dist/runtime/composables/*.d.ts",
 			"default": "./dist/compiled/composables/*.mjs"

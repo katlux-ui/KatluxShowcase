@@ -183,6 +183,9 @@ KTabs
 							th Description
 					tbody
 						tr
+							td node
+							td Primary slot for custom node content (Props: node, data)
+						tr
 							td item
 							td Custom render slot for nodes (Props: node, data)
 						tr
@@ -218,6 +221,36 @@ KTabs
 						tr
 							td @select
 							td Fired when a node or its checkbox is clicked (Payload: row)
+			KPanel
+				template(#header) Keyboard Navigation (WAI-ARIA Tree View)
+				p.api-description Complete keyboard support conforming to the WAI-ARIA Tree View design pattern with roving tabindex.
+				table.api-table
+					thead
+						tr
+							th Key
+							th Action
+					tbody
+						tr
+							td ArrowRight
+							td When closed, expands node without moving focus. When open, moves focus to the first child. On leaf, does nothing.
+						tr
+							td ArrowLeft
+							td When open, collapses node without moving focus. When child or closed, moves focus to parent node.
+						tr
+							td ArrowDown
+							td Moves focus to the next visible node.
+						tr
+							td ArrowUp
+							td Moves focus to the previous visible node.
+						tr
+							td Home
+							td Moves focus to the first visible node in the tree.
+						tr
+							td End
+							td Moves focus to the last visible node in the tree (auto-scrolls virtual viewport).
+						tr
+							td Enter / Space
+							td Selects or toggles the focused node.
 </template>
 
 <script lang="ts" setup>

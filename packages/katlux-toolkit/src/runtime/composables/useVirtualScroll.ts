@@ -244,9 +244,10 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		return remainingRows * baseItemHeight.value
 	})
 
-	watch(totalHeight, (newTotal) => {
-		if (scrollTop.value > newTotal) {
-			scrollTop.value = Math.max(0, newTotal - viewportHeight.value)
+	watch([totalHeight, viewportHeight], ([newTotal, newVp]) => {
+		const maxScroll = Math.max(0, newTotal - newVp)
+		if (scrollTop.value > maxScroll) {
+			scrollTop.value = maxScroll
 			if (containerRef.value) {
 				containerRef.value.scrollTop = scrollTop.value
 			}
@@ -283,10 +284,15 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 			const targetScrollTop = Math.max(0, (rowOffsets.value[index] || 0) - offset)
 			scrollTop.value = targetScrollTop
 			if (containerRef.value) {
-				containerRef.value.scrollTo({
-					top: targetScrollTop,
-					behavior
-				})
+				containerRef.value.scrollTop = targetScrollTop
+				if (typeof containerRef.value.scrollTo === 'function') {
+					try {
+						containerRef.value.scrollTo({
+							top: targetScrollTop,
+							behavior
+						})
+					} catch {}
+				}
 			}
 			return
 		}
@@ -294,10 +300,15 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		const targetScrollTop = Math.max(0, targetRow * baseItemHeight.value - offset)
 		scrollTop.value = targetScrollTop
 		if (containerRef.value) {
-			containerRef.value.scrollTo({
-				top: targetScrollTop,
-				behavior
-			})
+			containerRef.value.scrollTop = targetScrollTop
+			if (typeof containerRef.value.scrollTo === 'function') {
+				try {
+					containerRef.value.scrollTo({
+						top: targetScrollTop,
+						behavior
+					})
+				} catch {}
+			}
 		}
 	}
 
