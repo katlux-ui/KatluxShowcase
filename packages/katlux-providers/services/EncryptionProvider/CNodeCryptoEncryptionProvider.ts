@@ -8,7 +8,7 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { safeSetProperty } from './cryptoUtils'
+import { safeSetProperty, getSafeKeyIdentifier, isAuthOrDecryptionError } from './cryptoUtils'
 
 export interface ICNodeCryptoOptions {
 	kdf?: 'none' | 'pbkdf2' | 'hkdf'
@@ -38,6 +38,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	private _cachedKdf?: string
 	private _cachedIter?: number
 	private _cachedHash?: string
+	private _cachedKeyId?: string
 	private _configuredKid?: string
 
 	override setDefaultKey(key: TKeyProvider): void {
@@ -50,6 +51,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedKdf = undefined
 		this._cachedIter = undefined
 		this._cachedHash = undefined
+		this._cachedKeyId = undefined
 	}
 
 	override clearKeys(): void {
@@ -62,6 +64,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedKdf = undefined
 		this._cachedIter = undefined
 		this._cachedHash = undefined
+		this._cachedKeyId = undefined
 	}
 
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
@@ -72,6 +75,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			this._cachedKdf = res.kdf
 			this._cachedIter = res.iter
 			this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+			this._cachedKeyId = getSafeKeyIdentifier(await this.resolveRawKeyAsync(options?.key))
 		}
 	}
 
@@ -86,12 +90,13 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			this._cachedKdf = res.kdf
 			this._cachedIter = res.iter
 			this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+			this._cachedKeyId = getSafeKeyIdentifier(this.resolveRawKeySync(options?.key))
 		}
 	}
 
 	private resolveInfoBuffer(infoRaw?: string | Uint8Array | ArrayBuffer): Buffer {
 		if (!infoRaw) return Buffer.from('katlux-derived-aes-key')
-		if (Buffer.isBuffer(infoRaw)) return infoRaw
+		if (Buffer.isBuffer(infoRaw)) return infoRaw as Buffer
 		if (infoRaw instanceof Uint8Array) return Buffer.from(infoRaw.buffer, infoRaw.byteOffset, infoRaw.byteLength)
 		if (typeof infoRaw === 'string') return Buffer.from(infoRaw, 'utf8')
 		return Buffer.from(infoRaw as ArrayBuffer)
@@ -205,14 +210,16 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		iterationsOverride?: number
 	): { key: Buffer; salt?: string; kdf?: string; iter?: number } {
 		const raw = this.resolveRawKeySync(keyProvider)
+		const currentKeyId = getSafeKeyIdentifier(raw)
 		if (Buffer.isBuffer(raw)) {
 			if (raw.length === 32) {
 				if (!keyProvider) {
-					if (!this._cachedKey) {
+					if (!this._cachedKey || this._cachedKeyId !== currentKeyId) {
 						this._cachedKey = Buffer.from(raw)
 						this._cachedKdf = 'raw'
+						this._cachedKeyId = currentKeyId
 					}
-					return { key: this._cachedKey, kdf: 'raw' }
+					return { key: this._cachedKey!, kdf: 'raw' }
 				}
 				return { key: Buffer.from(raw), kdf: 'raw' }
 			}
@@ -233,8 +240,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		const matchesSalt = !saltOverride || (this._cachedSalt !== undefined && saltOverride === this._cachedSalt)
 
-		if (!keyProvider && this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
-			return { key: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
+			if (this._cachedKeyId === currentKeyId) {
+				return { key: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+			}
 		}
 
 		if (kdf === 'pbkdf2') {
@@ -253,6 +262,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				this._cachedKdf = 'PBKDF2'
 				this._cachedIter = iterations
 				this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+				this._cachedKeyId = currentKeyId
 			}
 
 			return {
@@ -283,6 +293,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				this._cachedSalt = saltBuf.toString('base64')
 				this._cachedKdf = 'HKDF'
 				this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+				this._cachedKeyId = currentKeyId
 			}
 
 			return {
@@ -300,7 +311,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			)
 		}
 
-		if (!keyProvider && this._cachedKey && this._cachedKdf === 'none') {
+		if (!keyProvider && this._cachedKey && this._cachedKdf === 'none' && this._cachedKeyId === currentKeyId) {
 			return { key: this._cachedKey, kdf: 'none' }
 		}
 
@@ -308,6 +319,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (!keyProvider) {
 			this._cachedKey = key
 			this._cachedKdf = 'none'
+			this._cachedKeyId = currentKeyId
 		}
 		return { key, kdf: 'none' }
 	}
@@ -320,14 +332,16 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		iterationsOverride?: number
 	): Promise<{ key: Buffer; salt?: string; kdf?: string; iter?: number }> {
 		const raw = await this.resolveRawKeyAsync(keyProvider)
+		const currentKeyId = getSafeKeyIdentifier(raw)
 		if (Buffer.isBuffer(raw)) {
 			if (raw.length === 32) {
 				if (!keyProvider) {
-					if (!this._cachedKey) {
+					if (!this._cachedKey || this._cachedKeyId !== currentKeyId) {
 						this._cachedKey = Buffer.from(raw)
 						this._cachedKdf = 'raw'
+						this._cachedKeyId = currentKeyId
 					}
-					return { key: this._cachedKey, kdf: 'raw' }
+					return { key: this._cachedKey!, kdf: 'raw' }
 				}
 				return { key: Buffer.from(raw), kdf: 'raw' }
 			}
@@ -348,8 +362,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		const matchesSalt = !saltOverride || (this._cachedSalt !== undefined && saltOverride === this._cachedSalt)
 
-		if (!keyProvider && this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
-			return { key: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
+			if (this._cachedKeyId === currentKeyId) {
+				return { key: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+			}
 		}
 
 		if (kdf === 'pbkdf2') {
@@ -373,6 +389,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				this._cachedKdf = 'PBKDF2'
 				this._cachedIter = iterations
 				this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+				this._cachedKeyId = currentKeyId
 			}
 
 			return {
@@ -408,6 +425,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				this._cachedSalt = saltBuf.toString('base64')
 				this._cachedKdf = 'HKDF'
 				this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+				this._cachedKeyId = currentKeyId
 			}
 
 			return {
@@ -425,7 +443,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			)
 		}
 
-		if (!keyProvider && this._cachedKey && this._cachedKdf === 'none') {
+		if (!keyProvider && this._cachedKey && this._cachedKdf === 'none' && this._cachedKeyId === currentKeyId) {
 			return { key: this._cachedKey, kdf: 'none' }
 		}
 
@@ -433,6 +451,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (!keyProvider) {
 			this._cachedKey = key
 			this._cachedKdf = 'none'
+			this._cachedKeyId = currentKeyId
 		}
 		return { key, kdf: 'none' }
 	}
@@ -466,7 +485,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			const iv = crypto.randomBytes(12)
 
 			const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
-			const aad = options?.aad
+			const aad = this._resolveEffectiveAad(options, false)
 			let hasAad = false
 			if (aad) {
 				const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
@@ -526,22 +545,43 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 		decipher.setAuthTag(authTag)
 
-		const aad = options?.aad
+		const aad = this._resolveEffectiveAad(options, true)
+		let hasAad = false
 		if (payload.aad || aad) {
 			if (aad) {
 				const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
 				if (aadBuffer.length > 0) {
 					decipher.setAAD(aadBuffer)
+					hasAad = true
 				}
 			} else if (payload.aad) {
 				throw new Error('[CNodeCryptoEncryptionProvider] Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.')
 			}
 		}
 
-		const decrypted = Buffer.concat([
-			decipher.update(ciphertext),
-			decipher.final()
-		])
+		let decrypted: Buffer
+		try {
+			decrypted = Buffer.concat([
+				decipher.update(ciphertext),
+				decipher.final()
+			])
+		} catch (firstErr: any) {
+			// Backwards-compatible fallback for legacy unbound envelopes lacking request context AAD
+			if (!payload.aad && hasAad) {
+				try {
+					const fallbackDecipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
+					fallbackDecipher.setAuthTag(authTag)
+					decrypted = Buffer.concat([
+						fallbackDecipher.update(ciphertext),
+						fallbackDecipher.final()
+					])
+				} catch {
+					throw firstErr
+				}
+			} else {
+				throw firstErr
+			}
+		}
 
 		try {
 			const jsonString = decrypted.toString('utf8')
@@ -605,7 +645,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				if (fieldsToEncrypt.length === 0) return { ...data }
 				const result = { ...data }
 				for (const field of fieldsToEncrypt) {
-					safeSetProperty(result, field, this.encryptValueSync(result[field], options))
+					const fieldOptions = this._bindFieldAad(data, field, options)
+					safeSetProperty(result, field, this.encryptValueSync(result[field], fieldOptions))
 				}
 				return result
 			}
@@ -614,7 +655,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				const result: Record<string, any> = { ...data }
 				for (const key of Object.keys(result)) {
 					if (result[key] !== undefined && result[key] !== null && !this.isEncrypted(result[key])) {
-						safeSetProperty(result, key, this.encryptValueSync(result[key], options))
+						const fieldOptions = this._bindFieldAad(data, key, options)
+						safeSetProperty(result, key, this.encryptValueSync(result[key], fieldOptions))
 					}
 				}
 				return result
@@ -661,7 +703,21 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 							derivedKey = derived.key
 							keyCache.set(salt, derivedKey)
 						}
-						safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, options))
+						const boundOptions = this._bindFieldAad(payload, key, options)
+						const hasBoundAad = boundOptions.aad !== options?.aad
+						try {
+							safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, boundOptions))
+						} catch (err: any) {
+							if (hasBoundAad && isAuthOrDecryptionError(err)) {
+								try {
+									safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, options))
+								} catch (fallbackErr) {
+									throw fallbackErr
+								}
+							} else {
+								throw err
+							}
+						}
 						mutated = true
 					}
 				}
@@ -708,7 +764,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			const jsonString = JSON.stringify(data)
 			const iv = crypto.randomBytes(12)
 			const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
-			const aad = options?.aad
+			const aad = this._resolveEffectiveAad(options, false)
 			let hasAad = false
 			if (aad) {
 				const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
@@ -808,7 +864,21 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 							derivedKey = derived.key
 							keyCache.set(salt, derivedKey)
 						}
-						safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, options))
+						const boundOptions = this._bindFieldAad(payload, key, options)
+						const hasBoundAad = boundOptions.aad !== options?.aad
+						try {
+							safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, boundOptions))
+						} catch (err: any) {
+							if (hasBoundAad && isAuthOrDecryptionError(err)) {
+								try {
+									safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, options))
+								} catch (fallbackErr) {
+									throw fallbackErr
+								}
+							} else {
+								throw err
+							}
+						}
 						mutated = true
 					}
 				}

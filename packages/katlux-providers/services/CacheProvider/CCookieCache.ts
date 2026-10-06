@@ -1,5 +1,7 @@
 import { ACacheProvider } from './ACacheProvider'
-import type { ICacheEntry } from '../types'
+import type { ICacheEntry, ICookieCacheOptions } from '../types'
+
+export type { ICookieCacheOptions }
 
 let h3Module: any = null
 async function getH3() {
@@ -20,14 +22,44 @@ export class CCookieCache extends ACacheProvider {
 	}
 
 	public type = 'Cookie'
+	public sameSite: 'strict' | 'lax' | 'none' = 'lax'
+	public secure: boolean | undefined = undefined
+	public httpOnly: boolean = true
+	public path: string = '/'
 
 	// Exposed constructor for testing & instantiation
-	public constructor() {
+	public constructor(options?: ICookieCacheOptions) {
 		super()
+		if (options) {
+			this.configure(options)
+		}
+	}
+
+	public configure(options: ICookieCacheOptions): void {
+		if (options.sameSite !== undefined) this.sameSite = options.sameSite
+		if (options.secure !== undefined) this.secure = options.secure
+		if (options.httpOnly !== undefined) this.httpOnly = options.httpOnly
+		if (options.path !== undefined) this.path = options.path
 	}
 
 	private getCookieKey(key: string): string {
 		return 'cache:' + encodeURIComponent(key)
+	}
+
+	/**
+	 * Resolves the `Secure` flag: an explicit option wins, otherwise follow the
+	 * actual protocol so cookies are not silently dropped by browsers over plain HTTP.
+	 */
+	private resolveSecure(getRequestProtocol?: (event: any) => string, event?: any): boolean {
+		if (this.secure !== undefined) return this.secure
+		if (event && getRequestProtocol) {
+			try {
+				return getRequestProtocol(event) === 'https'
+			} catch {
+				return false
+			}
+		}
+		return typeof location !== 'undefined' && location.protocol === 'https:'
 	}
 
 	private parseKeyFromCookieName(cookieName: string): string | null {
@@ -149,21 +181,24 @@ export class CCookieCache extends ACacheProvider {
 		}
 
 		const maxAge = Math.floor(lifetime / 1000)
+		const sameSiteFormatted = this.sameSite.charAt(0).toUpperCase() + this.sameSite.slice(1).toLowerCase()
 
 		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {
-				document.cookie = `${cookieKey}=${cookieValue}; Max-Age=${maxAge}; Path=/; SameSite=Lax`
+				const secureFlag = this.resolveSecure() ? '; Secure' : ''
+				document.cookie = `${cookieKey}=${cookieValue}; Max-Age=${maxAge}; Path=${this.path}; SameSite=${sameSiteFormatted}${secureFlag}`
 			}
 		} else if (context) {
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
 				try {
-					const { setCookie } = await getH3()
+					const { setCookie, getRequestProtocol } = await getH3()
 					setCookie(event, cookieKey, serialized, {
 						maxAge,
-						path: '/',
-						sameSite: 'lax',
-						httpOnly: true
+						path: this.path,
+						sameSite: this.sameSite,
+						httpOnly: this.httpOnly,
+						secure: this.resolveSecure(getRequestProtocol, event)
 					})
 				} catch {
 					// Silent in test or non-standard server environments
@@ -174,17 +209,19 @@ export class CCookieCache extends ACacheProvider {
 
 	async remove(key: string, context?: any): Promise<void> {
 		const cookieKey = this.getCookieKey(key)
+		const sameSiteFormatted = this.sameSite.charAt(0).toUpperCase() + this.sameSite.slice(1).toLowerCase()
 
 		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {
-				document.cookie = `${cookieKey}=; Max-Age=0; Path=/; SameSite=Lax`
+				const secureFlag = this.resolveSecure() ? '; Secure' : ''
+				document.cookie = `${cookieKey}=; Max-Age=0; Path=${this.path}; SameSite=${sameSiteFormatted}${secureFlag}`
 			}
 		} else if (context) {
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
 				try {
-					const { deleteCookie } = await getH3()
-					deleteCookie(event, cookieKey, { path: '/', sameSite: 'lax', httpOnly: true })
+					const { deleteCookie, getRequestProtocol } = await getH3()
+					deleteCookie(event, cookieKey, { path: this.path, sameSite: this.sameSite, httpOnly: this.httpOnly, secure: this.resolveSecure(getRequestProtocol, event) })
 				} catch {
 					// Silent in test or non-standard server environments
 				}

@@ -6,7 +6,7 @@ import type {
 	TKeyProvider,
 	TRawKey
 } from './types'
-import { safeSetProperty } from './cryptoUtils'
+import { safeSetProperty, isAuthOrDecryptionError, textDecoder } from './cryptoUtils'
 
 /**
  * Foundational abstract base class for all Katlux encryption provider implementations.
@@ -109,6 +109,70 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	/**
+	 * Resolves effective Authenticated Additional Data (AAD) for the operation:
+	 * 1. If options.bindRequestContextAad is explicitly false, returns options.aad directly without context binding.
+	 * 2. When encrypting (isDecrypt=false): binds request context `req:${method}:${url}` only if options.bindRequestContextAad === true.
+	 * 3. When decrypting (isDecrypt=true): derives request context `req:${method}:${url}` if url or method is provided.
+	 * 4. If explicit options.aad is provided: combines with request context if bound, or returns options.aad directly.
+	 * 5. Otherwise returns undefined.
+	 */
+	protected _resolveEffectiveAad(options?: IEncryptionContext, isDecrypt = false): string | Uint8Array | ArrayBuffer | undefined {
+		if (!options) return undefined
+		if (options.bindRequestContextAad === false) return options.aad
+
+		const hasReqContext = Boolean(options.url || options.method)
+		if (options.aad) {
+			if (options.bindRequestContextAad === true && hasReqContext) {
+				const m = (options.method || 'POST').toUpperCase()
+				const u = options.url || ''
+				const baseAad = typeof options.aad === 'string'
+					? options.aad
+					: (options.aad instanceof Uint8Array || options.aad instanceof ArrayBuffer)
+						? textDecoder.decode(options.aad)
+						: String(options.aad)
+				return `${baseAad}|req:${m}:${u}`
+			}
+			return options.aad
+		}
+
+		const shouldBindReq = isDecrypt ? hasReqContext : (options.bindRequestContextAad === true && hasReqContext)
+		if (shouldBindReq) {
+			const m = (options.method || 'POST').toUpperCase()
+			const u = options.url || ''
+			return `req:${m}:${u}`
+		}
+
+		return undefined
+	}
+
+	/**
+	 * Helper to deterministically bind record ID and field name into the AAD
+	 * to prevent ciphertext swapping between fields or records.
+	 */
+	protected _bindFieldAad(data: any, field: string, options?: IEncryptionContext): IEncryptionContext {
+		let baseAad = ''
+		if (options?.aad) {
+			if (typeof options.aad === 'string') baseAad = options.aad
+			else if (options.aad instanceof Uint8Array || options.aad instanceof ArrayBuffer) {
+				baseAad = textDecoder.decode(options.aad)
+			} else {
+				baseAad = String(options.aad)
+			}
+		}
+		const recordId = data && typeof data === 'object' && (data.id !== undefined || data._id !== undefined)
+			? String(data.id ?? data._id)
+			: ''
+		const recordPart = recordId ? `|record:${recordId}` : ''
+		const reqPart = (options?.bindRequestContextAad === true && (options?.url || options?.method))
+			? `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
+			: ''
+		return {
+			...options,
+			aad: `aad:${baseAad}${recordPart}${reqPart}|field:${field}`
+		}
+	}
+
+	/**
 	 * Encrypts a single value (string, object, primitive) into an IEncryptedPayload envelope.
 	 * Implemented by concrete cryptographic providers.
 	 */
@@ -165,7 +229,10 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				}
 				const result = { ...data }
 				const entries = await Promise.all(
-					fieldsToEncrypt.map(async field => [field, await this.encryptValue(result[field], options)] as const)
+					fieldsToEncrypt.map(async field => {
+						const fieldOptions = this._bindFieldAad(data, field, options)
+						return [field, await this.encryptValue(result[field], fieldOptions)] as const
+					})
 				)
 				for (const [field, encryptedVal] of entries) {
 					safeSetProperty(result, field, encryptedVal)
@@ -186,7 +253,10 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 					await this.warmupKey(options)
 				}
 				const entries = await Promise.all(
-					keysToEncrypt.map(async key => [key, await this.encryptValue(result[key], options)] as const)
+					keysToEncrypt.map(async key => {
+						const fieldOptions = this._bindFieldAad(data, key, options)
+						return [key, await this.encryptValue(result[key], fieldOptions)] as const
+					})
 				)
 				for (const [key, encryptedVal] of entries) {
 					safeSetProperty(result, key, encryptedVal)
@@ -231,7 +301,23 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				return payload
 			}
 			const entries = await Promise.all(
-				keysToDecrypt.map(async key => [key, await this.decryptValue(result[key], options)] as const)
+				keysToDecrypt.map(async key => {
+					const boundOptions = this._bindFieldAad(payload, key, options)
+					const hasBoundAad = boundOptions.aad !== options?.aad
+					try {
+						return [key, await this.decryptValue(result[key], boundOptions)] as const
+					} catch (err: any) {
+						// Fallback for backwards compatibility with older ciphertexts lacking field AAD bindings
+						if (hasBoundAad && isAuthOrDecryptionError(err)) {
+							try {
+								return [key, await this.decryptValue(result[key], options)] as const
+							} catch (fallbackErr) {
+								throw fallbackErr
+							}
+						}
+						throw err
+					}
+				})
 			)
 			for (const [key, decryptedVal] of entries) {
 				safeSetProperty(result, key, decryptedVal)

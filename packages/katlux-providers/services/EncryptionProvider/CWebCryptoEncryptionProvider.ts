@@ -8,7 +8,7 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { getSubtleCrypto, textEncoder, textDecoder, getKeyIdentifier } from './cryptoUtils'
+import { getSubtleCrypto, textEncoder, textDecoder, getKeyIdentifier, getSafeKeyIdentifier } from './cryptoUtils'
 
 export interface ICWebCryptoOptions {
 	kdf?: 'none' | 'pbkdf2' | 'hkdf'
@@ -99,13 +99,14 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (saltOverride) {
+			const rawKey = await this.resolveRawKey(keyProvider)
 			const saltKey = typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride)
-			const keyId = getKeyIdentifier(keyProvider, this.defaultKey)
+			const keyId = getSafeKeyIdentifier(rawKey)
 			const compoundKey = `${keyId}:${kdfOverride || ''}:${iterationsOverride || ''}:${options?.kdfHash || ''}:${saltKey}`
 
 			let cached = this._decryptSaltCache.get(compoundKey)
 			if (!cached) {
-				cached = this._resolveCryptoKeyInternal(keyProvider, kdfOverride, saltOverride, options, iterationsOverride).catch(err => {
+				cached = this._resolveCryptoKeyInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride).catch(err => {
 					this._decryptSaltCache.delete(compoundKey)
 					throw err
 				})
@@ -177,9 +178,9 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		const matchesKdf = this._cachedKdf !== undefined && kdf === this._cachedKdf.toLowerCase()
 		const matchesSalt = !saltOverride || (this._cachedSalt !== undefined && saltOverride === this._cachedSalt)
 
-		const currentKeyId = getKeyIdentifier(keyProvider, this.defaultKey)
+		const currentKeyId = getSafeKeyIdentifier(rawKey)
 		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
-			if (!this._cachedKeyId || this._cachedKeyId === currentKeyId) {
+			if (this._cachedKeyId === currentKeyId) {
 				return { cryptoKey: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
 			}
 		}
@@ -317,7 +318,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			name: 'AES-GCM',
 			iv: iv as BufferSource
 		}
-		const aad = options?.aad
+		const aad = this._resolveEffectiveAad(options, false)
 		let hasAad = false
 		if (aad) {
 			const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
@@ -388,23 +389,47 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				name: 'AES-GCM',
 				iv: iv as BufferSource
 			}
-			const aad = options?.aad
+			const aad = this._resolveEffectiveAad(options, true)
+			let hasAad = false
 			if (payload.aad || aad) {
 				if (aad) {
 					const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
 					if (aadBytes.byteLength > 0) {
 						decryptParams.additionalData = aadBytes as BufferSource
+						hasAad = true
 					}
 				} else if (payload.aad) {
 					throw new Error('[CWebCryptoEncryptionProvider] Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.')
 				}
 			}
 
-			const decryptedBuffer = await subtle.decrypt(
-				decryptParams,
-				cryptoKey,
-				ciphertextBytes as BufferSource
-			)
+			let decryptedBuffer: ArrayBuffer
+			try {
+				decryptedBuffer = await subtle.decrypt(
+					decryptParams,
+					cryptoKey,
+					ciphertextBytes as BufferSource
+				)
+			} catch (firstErr: any) {
+				// Backwards-compatible fallback for legacy unbound envelopes lacking request context AAD
+				if (!payload.aad && hasAad) {
+					try {
+						const fallbackParams: AesGcmParams = {
+							name: 'AES-GCM',
+							iv: iv as BufferSource
+						}
+						decryptedBuffer = await subtle.decrypt(
+							fallbackParams,
+							cryptoKey,
+							ciphertextBytes as BufferSource
+						)
+					} catch {
+						throw firstErr
+					}
+				} else {
+					throw firstErr
+				}
+			}
 
 			try {
 				const jsonString = textDecoder.decode(decryptedBuffer)
@@ -414,7 +439,12 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 		} catch (err: any) {
 			if (err instanceof SyntaxError) throw err
-			throw new Error(`[CWebCryptoEncryptionProvider] Decryption failed: ${err?.message || 'Authentication tag mismatch or corrupted ciphertext'}`)
+			const decryptError = new Error(`[CWebCryptoEncryptionProvider] Decryption failed: ${err?.message || 'Authentication tag mismatch or corrupted ciphertext'}`)
+			if (err?.name) {
+				decryptError.name = err.name
+			}
+			;(decryptError as any).cause = err
+			throw decryptError
 		}
 	}
 

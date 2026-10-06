@@ -56,6 +56,23 @@ export interface ICacheQuotaOptions {
 	fallbackToMemory?: boolean
 }
 
+export interface ICookieCacheOptions {
+	/** Default: 'lax'. */
+	sameSite?: 'strict' | 'lax' | 'none'
+	/**
+	 * Adds the `Secure` flag. Default: auto-detected from the request protocol
+	 * (https => true). Set explicitly to force it on or off.
+	 */
+	secure?: boolean
+	/**
+	 * Default: true. Only effective for cookies written on the server: browsers
+	 * do not allow `document.cookie` to set HttpOnly, so client writes ignore it.
+	 */
+	httpOnly?: boolean
+	/** Default: '/'. */
+	path?: string
+}
+
 // ============================================================================
 // Request Provider Types
 // ============================================================================
@@ -82,6 +99,7 @@ export interface IRequestOptions {
 	encryption?: IProviderEncryptionOptions
 	/** If true, returns raw response without decrypting, useful for DataProvider lazy page-level decryption */
 	skipDecryption?: boolean
+	credentials?: RequestCredentials
 }
 
 // ============================================================================
