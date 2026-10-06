@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/toolkit",
-	"version": "0.1.1-alpha.123",
+	"version": "0.1.1-alpha.124",
 	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -54,7 +54,7 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/providers": "^0.1.1-alpha.111",
+		"@katlux/providers": "^0.1.1-alpha.112",
 		"@nuxt/kit": "^3.12.0",
 		"@nuxtjs/i18n": "^10.4.0",
 		"pug": "^3.0.0",
