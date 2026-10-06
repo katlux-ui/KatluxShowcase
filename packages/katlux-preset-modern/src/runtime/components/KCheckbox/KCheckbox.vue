@@ -2,15 +2,15 @@
 .KCheckbox-wrapper
 	label.KCheckbox.modern-checkbox(
 		role="checkbox"
-		:aria-checked="isChecked"
+		:aria-checked="props.indeterminate ? 'mixed' : isChecked"
 		:aria-disabled="isDisabled"
 		tabindex="0"
 		@keydown.space.prevent="handleSpace"
 	)
-		input(type="checkbox" v-model="formattedModel" :value="checkboxValue" :disabled="isDisabled" tabindex="-1")
-		.checkbox-box(:class="validation ? `is-${validation}` : ''")
+		input(ref="inputRef" type="checkbox" :checked="isChecked" :indeterminate.prop="props.indeterminate" :value="checkboxValue" :disabled="isDisabled" tabindex="-1" @change="handleSpace")
+		.checkbox-box(:class="[validation ? `is-${validation}` : '', { 'is-indeterminate': props.indeterminate }]")
 			.checkbox-checkmark
-				KIcon.icon(iconname="check")
+				KIcon.icon(:iconname="props.indeterminate ? 'minus' : 'check'")
 		.checkbox-label(v-if="$slots.label || $slots.default || label")
 			slot(name="label")
 				slot
@@ -19,39 +19,62 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 // Modern template for KCheckbox
 const props = defineProps<{
-	model: any
-	checkboxValue: any
-	isDisabled: boolean
+	model?: any
+	modelValue?: any
+	checkboxValue?: any
+	isDisabled?: boolean
 	label?: string
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
+	idKey?: string
+	indeterminate?: boolean
 }>()
 
 const emit = defineEmits<{
 	(e: 'update:model', value: any): void
+	(e: 'update:modelValue', value: any): void
+	(e: 'update:indeterminate', value: boolean): void
 }>()
 
 const formattedModel = computed({
-	get: () => props.model,
-	set: (value) => emit('update:model', value)
+	get: () => (props.modelValue !== undefined ? props.modelValue : props.model),
+	set: (value) => {
+		emit('update:model', value)
+		emit('update:modelValue', value)
+	}
 })
+
+const inputRef = ref<HTMLInputElement | null>(null)
+watch(() => props.indeterminate, (val) => {
+	if (inputRef.value) {
+		inputRef.value.indeterminate = !!val
+	}
+}, { immediate: true, flush: 'post' })
+
+const getId = (item: any) => {
+	if (item && typeof item === 'object') {
+		const key = props.idKey
+		if (key && item[key] !== undefined && item[key] !== null) {
+			return item[key]
+		}
+		return item.id ?? item._id ?? item.key ?? item.value
+	}
+	return item
+}
 
 const findModelIndex = (arr: any[], value: any): number => {
 	const refIdx = arr.indexOf(value)
 	if (refIdx > -1) return refIdx
-	if (value && typeof value === 'object') {
-		const valId = value.id ?? value._id ?? value.key ?? value.value
-		if (valId !== undefined && valId !== null) {
-			return arr.findIndex((item: any) => {
-				if (!item || typeof item !== 'object') return false
-				const itemId = item.id ?? item._id ?? item.key ?? item.value
-				return itemId === valId
-			})
-		}
+	const targetId = getId(value)
+	if (targetId !== undefined && targetId !== null) {
+		return arr.findIndex((item: any) => {
+			const itemId = getId(item)
+			return itemId !== undefined && itemId !== null && itemId === targetId
+		})
 	}
 	return -1
 }
@@ -65,6 +88,9 @@ const isChecked = computed(() => {
 
 const handleSpace = () => {
 	if (props.isDisabled) return
+	if (props.indeterminate) {
+		emit('update:indeterminate', false)
+	}
 	if (Array.isArray(formattedModel.value)) {
 		const idx = findModelIndex(formattedModel.value, props.checkboxValue)
 		if (idx > -1) {
@@ -75,7 +101,11 @@ const handleSpace = () => {
 			formattedModel.value = [...formattedModel.value, props.checkboxValue]
 		}
 	} else {
-		formattedModel.value = !formattedModel.value
+		if (props.indeterminate) {
+			formattedModel.value = true
+		} else {
+			formattedModel.value = !formattedModel.value
+		}
 	}
 }
 </script>
@@ -88,6 +118,7 @@ const handleSpace = () => {
 	cursor: pointer;
 	user-select: none;
 	transition: all var(--transition-fast);
+	width: fit-content;
 
 	&:hover {
 		.checkbox-box {
@@ -149,8 +180,10 @@ const handleSpace = () => {
 		line-height: 1.5;
 	}
 	
-	// Checked state
-	input:checked + .checkbox-box {
+	// Checked and indeterminate states
+	input:checked + .checkbox-box,
+	input:indeterminate + .checkbox-box,
+	.checkbox-box.is-indeterminate {
 		border-color: var(--primary-500);
 		
 		&::before {

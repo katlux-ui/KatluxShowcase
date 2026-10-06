@@ -24,6 +24,8 @@ export interface IEncryptionContext {
 	url?: string
 	method?: string
 	isServer?: boolean
+	/** Whether to bind the request context (URL and method as `req:${method}:${url}`) into AEAD Authenticated Additional Data (AAD) */
+	bindRequestContextAad?: boolean
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
 	key?: TKeyProvider | IKeyPair
@@ -72,6 +74,12 @@ export interface IProviderEncryptionOptions {
 	keyId?: string
 	/** Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping */
 	aad?: string | Uint8Array | ArrayBuffer
+	/**
+	 * Whether to bind the request context (HTTP method and URL as `req:${method}:${url}`) into AEAD Authenticated Additional Data (AAD).
+	 * Defaults to true when URL or method is provided in context, mitigating replay and cross-endpoint confusion attacks (BUG-015).
+	 * Set to false to disable request context AAD binding.
+	 */
+	bindRequestContextAad?: boolean
 	/**
 	 * Whether decryption is permitted during Server-Side Rendering (SSR).
 	 * In an End-to-End (E2E) zero-trust model, defaults to false to prevent

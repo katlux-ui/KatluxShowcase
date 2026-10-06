@@ -26,7 +26,7 @@ export interface IUseDataProviderReturn<T = TDataRow> {
 	selectAll: Ref<boolean>
 	setCurrentPage: (page: number) => void
 	setPageSize: (size: number) => void
-	setFilter: (filter: IDataFilter | null) => void
+	setFilter: (filter: IDataFilter | null, immediate?: boolean) => void
 	setSortList: (sortList: IDataSort[]) => void
 	refresh: (hardRefresh?: boolean) => Promise<void>
 	loadPageData: (options?: { disableCache?: boolean }) => Promise<void> | void
@@ -80,10 +80,10 @@ export function useDataProvider<T = TDataRow>(
 		if (!activeProvider) return []
 		if (Array.isArray(activeProvider.allVisibleRows) && activeProvider.allVisibleRows.length > 0) return activeProvider.allVisibleRows
 		if (Array.isArray(activeProvider.allVisibleRows?.value) && activeProvider.allVisibleRows.value.length > 0) return activeProvider.allVisibleRows.value
-		if (Array.isArray(activeProvider.rowMap) && activeProvider.rowMap.length > 0) return activeProvider.rowMap as unknown as T[]
-		if (Array.isArray(activeProvider.rowMap?.value) && activeProvider.rowMap.value.length > 0) return activeProvider.rowMap.value as unknown as T[]
-		if (Array.isArray(activeProvider.allVisibleNodes) && activeProvider.allVisibleNodes.length > 0) return activeProvider.allVisibleNodes
-		if (Array.isArray(activeProvider.allVisibleNodes?.value) && activeProvider.allVisibleNodes.value.length > 0) return activeProvider.allVisibleNodes.value
+		if (Array.isArray(activeProvider.rowMap)) return activeProvider.rowMap as unknown as T[]
+		if (Array.isArray(activeProvider.rowMap?.value)) return activeProvider.rowMap.value as unknown as T[]
+		if (Array.isArray(activeProvider.allVisibleNodes)) return activeProvider.allVisibleNodes
+		if (Array.isArray(activeProvider.allVisibleNodes?.value)) return activeProvider.allVisibleNodes.value
 		if (Array.isArray(activeProvider.allData) && activeProvider.allData.length > 0) return activeProvider.allData
 		if (Array.isArray(activeProvider.allData?.value) && activeProvider.allData.value.length > 0) return activeProvider.allData.value
 		if (Array.isArray(activeProvider.data) && activeProvider.data.length > 0) return activeProvider.data
@@ -241,10 +241,10 @@ export function useDataProvider<T = TDataRow>(
 		pageSize.value = size
 	}
 
-	const setFilter = (f: IDataFilter | null) => {
+	const setFilter = (f: IDataFilter | null, immediate: boolean = false) => {
 		if (!activeProvider) return
 		if (typeof activeProvider.setFilter === 'function') {
-			activeProvider.setFilter(f)
+			activeProvider.setFilter(f, immediate)
 		} else if ('filter' in activeProvider) {
 			if (isRef(activeProvider.filter) || (typeof activeProvider.filter === 'object' && activeProvider.filter !== null && 'value' in activeProvider.filter)) {
 				activeProvider.filter.value = f

@@ -299,6 +299,7 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 	}
 
 	let validationSeq = 0
+	let submitSeq = 0
 
 	/**
 	 * Validate entire form or a specific field path (supports sync and async)
@@ -380,6 +381,8 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 		dirtyFields.value = {}
 		submitCount.value = 0
 		isSubmitting.value = false
+		submitSeq++
+		validationSeq++
 	}
 
 	/**
@@ -469,28 +472,46 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 				event.preventDefault()
 			}
 
+			const currentSubmitId = ++submitSeq
 			submitCount.value += 1
 			isSubmitting.value = true
 
 			try {
-				const res = await runValidation(values)
+				const snapshotValues = deepClone(values)
+				const res = await runValidation(snapshotValues)
+				if (currentSubmitId !== submitSeq) {
+					return
+				}
+
 				const { valid, output, errors: newErrors } = res
-				errors.value = newErrors
 
 				if (!valid) {
+					const errorsToApply: Record<string, string> = {}
+					for (const [errPath, errMsg] of Object.entries(newErrors)) {
+						const currentVal = getByPath(values, errPath)
+						const snapVal = getByPath(snapshotValues, errPath)
+						if (JSON.stringify(currentVal) === JSON.stringify(snapVal)) {
+							errorsToApply[errPath] = errMsg
+						}
+					}
+					errors.value = errorsToApply
+
 					const firstErrorKey = Object.keys(newErrors)[0]
 					if (focusOnError && firstErrorKey) {
 						focusFirstInvalid(firstErrorKey)
 					}
 					if (onInvalid) {
-						await onInvalid(newErrors, values as unknown as TValues)
+						await onInvalid(newErrors, snapshotValues as unknown as TValues)
 					}
 					return
 				}
 
+				errors.value = {}
 				await onValid(output, event)
 			} finally {
-				isSubmitting.value = false
+				if (currentSubmitId === submitSeq) {
+					isSubmitting.value = false
+				}
 			}
 		}
 	}

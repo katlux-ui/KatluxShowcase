@@ -575,7 +575,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	}
 
 	function resolveSelectedFromValue() {
-		if (props.modelValue === undefined || props.modelValue === null) {
+		if (props.modelValue === undefined || props.modelValue === null || props.modelValue === '') {
 			selectedItems.value = null
 			return
 		}
@@ -599,6 +599,8 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		} else if (typeof props.modelValue === 'object') {
 			// Fallback if modelValue is already an object but data hasn't matched yet
 			selectedItems.value = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]
+		} else {
+			selectedItems.value = null
 		}
 	}
 

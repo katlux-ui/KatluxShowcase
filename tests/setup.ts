@@ -85,16 +85,7 @@ const globalStateMap = new Map<string, any>()
 ;(globalThis as any).clearNuxtData = (_key?: string) => {}
 
 
-const mockResponse = { rows: [], rowCount: 0, success: true, data: [] }
-;(globalThis as any).$fetch = vi.fn().mockResolvedValue(mockResponse)
-if (typeof window !== 'undefined') {
-  ;(window as any).$fetch = (globalThis as any).$fetch
-  window.fetch = vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => mockResponse,
-    text: async () => JSON.stringify(mockResponse)
-  }) as any
-}
+
 
 // Register global $t macro helper and directives for Vue component template rendering
 config.global.mocks = {

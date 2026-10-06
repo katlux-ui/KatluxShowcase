@@ -3,19 +3,14 @@
 	"extends": "./.nuxt/tsconfig.json",
 	"compilerOptions": {
 		"allowArbitraryExtensions": true,
-		"skipLibCheck": true,
-		"paths": {
-			"@katlux/toolkit/utils/*": ["../../packages/katlux-toolkit/src/runtime/utils/*"],
-			"@katlux/toolkit/composables/*": ["../../packages/katlux-toolkit/src/runtime/composables/*"],
-			"@katlux/toolkit/components/*": ["../../packages/katlux-toolkit/src/runtime/components/*"],
-			"@katlux/toolkit/presets/*": ["../../packages/katlux-toolkit/src/runtime/presets/*"],
-			"@katlux/toolkit": ["../../packages/katlux-toolkit/src/module.ts"],
-			"#toolkit/*": ["../../packages/katlux-toolkit/src/runtime/*"]
-		}
+		"skipLibCheck": true
 	},
-	"vueCompilerOptions": {
-		"plugins": [
-			"@vue/language-plugin-pug"
-		]
-	}
+	"exclude": [
+		"../../packages/*/dist/**",
+		"../../packages/**/dist/**",
+		"../../packages/*/dist",
+		"../../packages/**/dist",
+		"dist",
+		".output"
+	]
 }

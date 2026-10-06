@@ -462,7 +462,7 @@ const drawLine = (c: CanvasRenderingContext2D, data: Array<{ item: any; index: n
 // React to animation ticks without deep traversal
 watch(progress, draw)
 // React to viewport changes and resizeTicks
-watch([scale, panOffset, resizeTick, width, height], draw)
+watch([scale, panOffset, resizeTick, width, height, hoveredIndex], draw)
 // React to dataset changes
 watch(items, () => {
 	if (props.animated) animate()

@@ -1,0 +1,30 @@
+# [TASK-002] Virtualization of All Paginated Components & Sticky Headers
+- **Status**: `[x] DONE`
+- **Priority**: `P1 (High)`
+- **Completed Date**: 2026-09-21
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern`, `@katlux/block-ecommerce` (`KDatatable`, `KDataIterator`, `KProductList`, `KTreeView`, `KTree`, `KTreePicker`)
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Implemented a unified, parametric virtual scrolling engine across all Katlux components that consume paginated or hierarchical datasets (`KDatatable`, `KDataIterator`, `KProductList`, `KTreeView`, `KTree`, `KTreePicker`) with full cross-preset parity and sticky headers.
+- **Key Implementation Details**:
+  - **Composable (`useVirtualScroll`)**: Built a reusable, standalone composable (`useVirtualScroll.ts`) providing sliding-window calculation for both linear lists and multi-column grids, continuous threshold loading (`onThresholdReach`), and CSS variable exports (`--virtual-spacer-top`, `--virtual-spacer-bottom`, `--virtual-container-height`, `--virtual-total-height`, `--virtual-item-height`).
+  - **Parametric Opt-in**: Added `virtualScroll: boolean` (default: `false`), `itemHeight`, `viewportHeight`, and `buffer` props. When `false`, traditional pagination and pagination controls remain fully active. When `true`, virtual windowing engages and `KPagination` is hidden.
+  - **Cross-Preset Parity**: Implemented virtual scrolling and sticky `thead` on both the default preset (`@katlux/toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue`) and the modern preset (`@katlux/preset-modern/src/runtime/components/KDatatable/KDatatable.vue`).
+  - **KDataIterator Virtualization**: Virtualized container for arbitrary custom templates with top/bottom spacers and keyboard navigation (`ArrowDown`/`ArrowUp`).
+  - **KProductList Virtualization**: Multi-column catalog grid virtualization with responsive columns, top/bottom spacers, and keyboard navigation. Converted template to idiomatic Pug.
+  - **KTree & KTreePicker Virtualization**: Flat projection windowing for standalone and combobox-embedded tree structures.
+  - **Keyboard Accessibility**: Maintained `ArrowUp`/`ArrowDown`/`PageUp`/`PageDown` keyboard navigation across virtualized viewports.
+  - **Zero Inline Styles**: Spacers and container constraints driven strictly via CSS custom properties.
+- **Verification**:
+  - Unit tests:
+    - `useVirtualScroll.spec.ts` (6/6 tests passed)
+    - `tests/toolkit/KDatatable.virtual.test.ts` (3/3 tests passed)
+    - `packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.spec.ts` (8/8 tests passed)
+    - `tests/toolkit/KTreeView.virtual.test.ts` (3/3 tests passed)
+    - `tests/toolkit/KDataIterator.virtual.test.ts` (3/3 tests passed)
+    - `tests/toolkit/KTree.virtual.test.ts` (3/3 tests passed)
+    - `tests/toolkit/KTreePicker.virtual.test.ts` (2/2 tests passed)
+    - `packages/katlux-block-ecommerce/src/runtime/components/KProductList/KProductList.virtual.spec.ts` (3/3 tests passed)
+  - Full test suite: 163/163 test files passed.
+  - TypeScript type check: `vue-tsc --noEmit` clean (0 errors).

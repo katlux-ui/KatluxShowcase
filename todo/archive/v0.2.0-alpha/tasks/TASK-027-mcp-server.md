@@ -1,4 +1,4 @@
-# [TASK-023] Katlux MCP Server for AI-Assisted Development
+# [TASK-027] Katlux MCP Server for AI-Assisted Development
 
 - **Status**: `[x] DONE`
 - **Priority**: `P1 (High)`

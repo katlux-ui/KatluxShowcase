@@ -50,7 +50,7 @@ export class PresetResolver {
 					this.activePreset = presetCookie.value as string
 				}
 				if (appConfig.katluxToolkit) {
-					appConfig.katluxToolkit.activePreset = this.activePreset
+					(appConfig.katluxToolkit as any).activePreset = this.activePreset
 				}
 			} else if (appConfig.katluxToolkit?.activePreset) {
 				this.activePreset = appConfig.katluxToolkit.activePreset as any
@@ -120,7 +120,7 @@ export class PresetResolver {
 			try {
 				const appConfig = useAppConfig()
 				if (appConfig?.katluxToolkit) {
-					appConfig.katluxToolkit.activePreset = presetName
+					(appConfig.katluxToolkit as any).activePreset = presetName
 				}
 			} catch {
 				// Outside active Nuxt context
