@@ -1,0 +1,22 @@
+# [TASK-005] KToast Queue with Configurable Placement & Timers
+- **Status**: `[x] DONE`
+- **Priority**: `P2 (Medium)`
+- **Completed Date**: 2026-09-20
+- **Target Milestone**: `v0.2.0-alpha`
+- **Component / Package**: `@katlux/toolkit` / `KToast`, `useToast`
+- **Assignee**: Antigravity Agent
+- **Description**:
+  Upgraded the standalone `KToast` component to support an imperative, global composable `useToast()` allowing programmatic triggering from anywhere in an application with multi-position anchoring, stacking animations, and pause-on-hover countdown timers.
+- **Key Implementation Details**:
+  - **Global Composable (`useToast()`)**: Singleton reactive toast queue with helper methods (`toast.success()`, `toast.error()`, `toast.warning()`, `toast.info()`, `toast.primary()`, `toast.danger()`, `toast.default()`), `toast.dismiss(id)`, `toast.clear(position?)`, and timer pause/resume.
+  - **6 Screen Positions**: Anchors toasts to `top-right`, `top-left`, `top-center`, `bottom-right`, `bottom-left`, and `bottom-center`.
+  - **Clean Stacking & Smooth Reordering**: `KToastContainer.vue` uses `<TransitionGroup name="k-toast-stack">` with `.k-toast-stack-move` smooth CSS translation when notifications are dismissed.
+  - **Pause on Hover**: Hovering over any active toast freezes the countdown timer and preserves the remaining duration; moving the mouse away smoothly resumes the countdown until expiration.
+  - **Zero-Boilerplate Auto-Mounting**: Toolkit client plugin (`toastPlugin.client.ts`) mounts `KToastContainer` automatically to `document.body`, requiring no manual template setup in consumer projects.
+  - **Backward Compatibility**: Standalone `<KToast v-model="show" text="..." />` remains 100% functional with newly added `pauseOnHover` and `title` props.
+- **Verification**:
+  - Unit tests: `useToast.spec.ts` (6 tests), `KToast.logic.spec.ts` (3 tests), `KToastContainer.spec.ts` (3 tests).
+  - Page tests: `tests/pages/components/toast.test.ts` (1 test).
+  - Full test suite: 150/150 test files passed (629 tests).
+  - Type check: `vue-tsc --noEmit` clean (0 errors).
+  - Package build: `@katlux/toolkit` built cleanly.

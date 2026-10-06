@@ -16,30 +16,27 @@
 | `[TASK-011]` | `P1` | `v0.3.0` | `@katlux/toolkit`, `@katlux/presets` | Investigation: Standalone Vue 3 Support (No Nuxt) | [TASK-011](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-011-standalone-vue3-support.md) |
 | `[TASK-006]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | WebSocket / SSE Real-time Reactive Provider | [TASK-006](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-006-websocket-sse-reactive-provider.md) |
 | `[TASK-013]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Server-Side Distributed Cache Integrations | [TASK-013](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-013-distributed-cache-integrations.md) |
+| `[RFC-001]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Encrypted Field Filtering & Search Architecture | [RFC-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md) |
 
 ---
 
 ## 2. Active Bugs & Defects
 
-*Zero active bugs remaining.*
+*(No active bug items currently pending)*
 
 ---
 
 ## 3. Active Technical Debt
 
-*Zero active technical debt items remaining.*
+*(No active technical debt items currently pending)*
 
 ---
 
 ## 4. Cold Storage & Archives
 
-- **Completed Task Specs**: [`todo/archive/completed-tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/)
-  - `[BUG-001]` Bulk Actions & Select All Active Filter Context (`BUG-001-bulk-actions-active-filter-context.md`)
-  - `[TASK-023]` Katlux MCP Server (`TASK-023-mcp-server.md`)
-  - `[DEBT-004]` Bundle Size Optimization & Tree-Shaking Validation (`DEBT-004-bundle-size-tree-shaking.md`)
-  - `[DEBT-005]` Local Provider Encryption (`DEBT-005-local-provider-encryption.md`)
-- **Milestone Shipment Archives**: [`todo/archive/milestones/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/milestones/)
-  - `v0.1.1-alpha` Release Archive (`milestone-v0.1.1-alpha.md`)
-  - `v0.2.0-alpha` Release Archive (`milestone-v0.2.0-alpha.md`)
-- **Architectural RFCs**: [`todo/rfcs/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/rfcs/)
-  - `RFC-001` Encrypted Field Filtering & Search Architecture (`RFC-001-encrypted-search-and-filtering.md`) — *Partially Implemented (Client CSearchIndex)*
+> **Archive Registry**: For full indexed catalogs of completed tasks, resolved bugs, technical debt items, and milestone release manifests, see the [Archive Master Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/INDEX.md).
+
+- **Archive Master Index**: [`todo/archive/INDEX.md`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/INDEX.md)
+- **Milestone Release Archives**:
+  - [v0.2.0-alpha Release Manifest & Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/INDEX.md) (with 65 closed specs in [`todo/archive/v0.2.0-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/))
+  - [v0.1.1-alpha Release Manifest & Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/INDEX.md) (with 4 closed specs in [`todo/archive/v0.1.1-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/tasks/))
