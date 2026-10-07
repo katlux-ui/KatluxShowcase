@@ -79,32 +79,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	urlPageParam: string = ''
 
-	protected _selectedRows: TRow[] = []
-	get selectedRows(): TRow[] {
-		return this._selectedRows
-	}
-	set selectedRows(val: TRow[]) {
-		this._selectedRows = Array.isArray(val) ? val : []
-		this._pendingChangedKeys.add('selectedRows')
-		this.notify()
-	}
-
-	protected _selectAll: boolean = false
-	get selectAll(): boolean {
-		return this._selectAll
-	}
-	set selectAll(val: boolean) {
-		if (this._selectAll !== val) {
-			this._selectAll = val
-			this._pendingChangedKeys.add('selectAll')
-			this.notify()
-		}
-	}
-
-	getSelectedRows(): TRow[] {
-		return this._selectAll ? this.pageData : this._selectedRows
-	}
-
 	protected _currentPage: number = 1
 	protected _pageSize: number = 10
 	protected _filter: IDataFilter | null = null
@@ -201,10 +175,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 		this._debouncedFilterLoad = useDebounce(() => {
 			this._currentPage = 1
-			this._selectAll = false
-			this._selectedRows = []
-			this._pendingChangedKeys.add('selectAll')
-			this._pendingChangedKeys.add('selectedRows')
 			this.loadPageData()
 		}, filterDebounceTime)
 
@@ -218,8 +188,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.setSortList = this.setSortList.bind(this)
 		this.setCurrentPage = this.setCurrentPage.bind(this)
 		this.setPageSize = this.setPageSize.bind(this)
-		this.setSelectedRows = this.setSelectedRows.bind(this)
-		this.setSelectAll = this.setSelectAll.bind(this)
 		this.loadPageData = this.loadPageData.bind(this)
 		this.refresh = this.refresh.bind(this)
 		this.subscribe = this.subscribe.bind(this)
@@ -329,9 +297,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			initialLoad: this.initialLoad,
 			error: this.error,
 			filter: this._filter,
-			sortList: this._sortList,
-			selectedRows: this.selectedRows,
-			selectAll: this.selectAll
+			sortList: this._sortList
 		}
 	}
 
@@ -364,14 +330,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 				this._pendingChangedKeys.add('currentPage')
 				needsLoad = true
 			}
-			if (partial.selectedRows !== undefined) {
-				this._selectedRows = Array.isArray(partial.selectedRows) ? partial.selectedRows : []
-				this._pendingChangedKeys.add('selectedRows')
-			}
-			if (partial.selectAll !== undefined && partial.selectAll !== this._selectAll) {
-				this._selectAll = partial.selectAll
-				this._pendingChangedKeys.add('selectAll')
-			}
 
 			if (needsLoad) {
 				if (options?.immediate) {
@@ -389,8 +347,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			currentPage: this._currentPage,
 			pageSize: this._pageSize,
 			filter: this._filter,
-			sortList: this._sortList,
-			selectAll: this._selectAll
+			sortList: this._sortList
 		}
 		return JSON.stringify(state)
 	}
@@ -415,12 +372,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._filter = filter
 		this.onFilterUpdated()
 		this._currentPage = 1
-		this._selectAll = false
-		this._selectedRows = []
 		this._pendingChangedKeys.add('filter')
 		this._pendingChangedKeys.add('currentPage')
-		this._pendingChangedKeys.add('selectAll')
-		this._pendingChangedKeys.add('selectedRows')
 		if (immediate) {
 			this._debouncedFilterLoad?.cancel?.()
 			this.loadPageData()
@@ -445,9 +398,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	setCurrentPage(currentPage: number) {
 		this._currentPage = currentPage
-		this._selectAll = false
 		this._pendingChangedKeys.add('currentPage')
-		this._pendingChangedKeys.add('selectAll')
 		this.loadPageData()
 
 		// URL-based pagination: update URL when page changes (client-side only)
@@ -480,14 +431,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('pageSize')
 		this.loadPageData()
 		this.notify()
-	}
-
-	setSelectedRows(rows: TRow[]) {
-		this.selectedRows = rows
-	}
-
-	setSelectAll(val: boolean) {
-		this.selectAll = val
 	}
 
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>

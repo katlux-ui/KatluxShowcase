@@ -94,4 +94,33 @@ describe('KBulkActions Logic', () => {
 		doAction(bulkAction)
 		expect(action).toHaveBeenCalledWith([{ id: 2 }, { id: 4 }], false, undefined)
 	})
+
+	it('passes selection context supporting destructuring of isAllSelected, selectedRowKeys, and unselectedRowKeys (BUG-017)', () => {
+		let receivedContext: any = null
+		const action = vi.fn(({ isAllSelected, selectedRowKeys, unselectedRowKeys, filter, unselectedRows }: any) => {
+			receivedContext = { isAllSelected, selectedRowKeys, unselectedRowKeys, filter, unselectedRows }
+		})
+
+		const props = {
+			bulkActions: [makeBulkAction('Bulk Delete', action)],
+			selectedRows: [{ id: 1 }, { id: 2 }],
+			selectAll: true,
+			unselectedRows: [{ id: 3 }],
+			filter: { search: 'test' },
+			idKey: 'id'
+		}
+
+		const { doAction } = useKBulkActionsLogic(props)
+		doAction(props.bulkActions[0])
+
+		expect(action).toHaveBeenCalled()
+		expect(receivedContext).toEqual({
+			isAllSelected: true,
+			selectedRowKeys: [1, 2],
+			unselectedRowKeys: [3],
+			unselectedRows: [{ id: 3 }],
+			filter: { search: 'test' }
+		})
+	})
 })
+

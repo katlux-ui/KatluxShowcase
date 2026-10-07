@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import DatatablePage from '~/pages/components/datatable.vue'
@@ -38,6 +39,11 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
 
     const datatables = wrapper.findAllComponents(KDatatable)
     expect(datatables.length).toBeGreaterThan(0)
+
+    const virtualTable = datatables.find(d => d.props('virtualScroll') === true)
+    expect(virtualTable).toBeDefined()
+    expect(virtualTable?.props('bulkActions')).toBeDefined()
+    expect(virtualTable?.props('bulkActions')?.length).toBeGreaterThan(0)
   })
 
   it('should handle pagination correctly and update rendered table rows', async () => {
@@ -220,8 +226,8 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
 
 // ─── Regression tests for __v_skip ADataProvider consumer fixes ─────────────
 
-describe('KDatatable selectAll regression (getPageRows computed fix)', () => {
-  it('should reset selectAll to false when navigating to a new page', async () => {
+describe('KDatatable multi-page selection retention', () => {
+  it('should retain selected rows when navigating across pages', async () => {
     const sampleData = Array.from({ length: 20 }, (_, i) => ({
       id: i + 1,
       name: `User ${i + 1}`
@@ -229,14 +235,16 @@ describe('KDatatable selectAll regression (getPageRows computed fix)', () => {
     const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
     dataProvider.setData(sampleData)
 
+    const selectedRows = ref<any[]>([])
+
     const wrapper = mount(KDatatable, {
       props: {
         dataProvider,
         visibleFields: ['id', 'name'],
         rowActions: [],
         bulkActions: [{ label: 'Delete', action: () => {} }],
-        selectedRows: [],
-        selectAll: false
+        selectedRows: selectedRows.value,
+        'onUpdate:selectedRows': (val: any[]) => { selectedRows.value = val }
       },
       global: {
         components: { KPagination, KButton },
@@ -253,17 +261,18 @@ describe('KDatatable selectAll regression (getPageRows computed fix)', () => {
 
     await wrapper.vm.$nextTick()
 
-    // Simulate selectAll on page 1
-    dataProvider.selectAll = true
-    dataProvider.notify()
+    // Select row 1 on page 1
+    selectedRows.value = [{ id: 1, name: 'User 1' }]
+    await wrapper.setProps({ selectedRows: selectedRows.value })
     await wrapper.vm.$nextTick()
 
     // Navigate to page 2
     dataProvider.setCurrentPage(2)
     await wrapper.vm.$nextTick()
 
-    // selectAll must reset — page 2 rows are not selected
-    expect(dataProvider.selectAll).toBe(false)
+    // Selection on page 1 must be retained!
+    expect(selectedRows.value).toHaveLength(1)
+    expect(selectedRows.value[0].id).toBe(1)
   })
 })
 

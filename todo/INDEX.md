@@ -22,7 +22,9 @@
 
 ## 2. Active Bugs & Defects
 
-*(No active bug items currently pending)*
+| ID | Priority | Target Milestone | Component / Package | Title | Spec File |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[BUG-017]` | `P1` | `v0.2.0-beta` | `@katlux/toolkit` | KDatatable Select-All Flag Architecture & Unselected Row Exclusions | [BUG-017](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-017-datatable-select-all-flag-and-unselected-rows.md) |
 
 ---
 
