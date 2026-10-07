@@ -453,11 +453,9 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 			await wrapper.vm.$nextTick()
 			await wrapper.vm.$nextTick()
 
-			// Must select ONLY the 15 filtered rows!
-			expect(selectedRows.value).toHaveLength(15)
-			for (const row of selectedRows.value) {
-				expect(row.department).toBe('security')
-			}
+			// In dataset-scope virtual mode, selectAll sets the boolean flag without duplicating rows
+			expect(selectAll.value).toBe(true)
+			expect(selectedRows.value).toHaveLength(0)
 		})
 	})
 })

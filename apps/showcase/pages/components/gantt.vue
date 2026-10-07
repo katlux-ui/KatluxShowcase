@@ -36,6 +36,7 @@
 						:snapTo="mode === 'date' ? 'hour' : 'none'"
 						resourceTypeField="type"
 						:rowActions="rowActions"
+						:bulkActions="bulkActions"
 						@update:task="onUpdateTask"
 					)
 				template(#code)
@@ -48,15 +49,23 @@
 								// 2. Setup Columns for Resource List
 								const columns = [{ field: 'resource', header: 'Resource' }]
 
-								// 3. Component Usage
+								// 3. Define Bulk and Row Actions
+								const bulkActions = [
+								  { label: 'Export Selected', icon: 'download', type: 'primary', action: (rows) => console.log('Export:', rows) },
+								  { label: 'Delete Selected', icon: 'trash', type: 'danger', action: (rows) => console.log('Delete:', rows) }
+								]
+
+								// 4. Component Usage
 								KGantt(
-								:dataProvider="ganttProvider"
-								:columns="columns"
-								v-model:startingPoint="startingPoint"
-								v-model:endingPoint="endingPoint"
-								mode="date"
-								editable
-								snapTo="hour"
+								  :dataProvider="ganttProvider"
+								  :columns="columns"
+								  v-model:startingPoint="startingPoint"
+								  v-model:endingPoint="endingPoint"
+								  mode="date"
+								  editable
+								  snapTo="hour"
+								  :bulkActions="bulkActions"
+								  :rowActions="rowActions"
 								)
 
 			ShowcaseViewer(title="Virtual Scrolling (High-Density 500+ Resources)")
@@ -81,6 +90,7 @@
 						v-model:endingPoint="virtualEndingPoint"
 						mode="date"
 						:rowActions="rowActions"
+						:bulkActions="virtualBulkActions"
 						:virtualScroll="true"
 						:itemHeight="40"
 						:viewportHeight="450"
@@ -100,7 +110,13 @@
 								// 2. Setup Columns for Resource List
 								const columns = [{ field: 'resource', header: 'Resource' }]
 
-								// 3. Component Usage with Virtual Scrolling
+								// 3. Define Virtual Bulk Actions
+								const bulkActions = [
+								  { label: 'Export Selected', icon: 'download', type: 'primary', action: (rows) => console.log('Export:', rows) },
+								  { label: 'Delete Selected', icon: 'trash', type: 'danger', action: (rows) => console.log('Delete:', rows) }
+								]
+
+								// 4. Component Usage with Virtual Scrolling
 								KGantt(
 								  :dataProvider="virtualGanttProvider"
 								  :columns="columns"
@@ -109,6 +125,7 @@
 								  v-model:endingPoint="endingPoint"
 								  mode="date"
 								  :rowActions="rowActions"
+								  :bulkActions="bulkActions"
 								  :virtualScroll="true"
 								  :itemHeight="40"
 								  :viewportHeight="450"
@@ -282,6 +299,7 @@
 <script lang="ts" setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { CTreeClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 // ── Modes Configuration ──────────────────────────────────────────
 const modes = [
@@ -628,6 +646,40 @@ const rowActions = [
 	{ label: 'Delete', action: (row: any) => alert('Delete ' + row.resource) } // Use simple type instead of danger, as it handles logic
 ]
 
+const bulkActions: IKDatatableAction[] = [
+	{
+		label: 'Export Selected',
+		icon: 'download',
+		type: 'primary',
+		action: (rows: any[], selectAll: boolean) => {
+			console.log('Export selected resources:', rows, selectAll)
+			alert(`Exporting ${rows.length} selected resource(s)`)
+		}
+	},
+	{
+		label: 'Delete Selected',
+		icon: 'trash',
+		type: 'danger',
+		action: (rows: any[]) => {
+			if (!confirm(`Delete ${rows.length} selected resource(s)?`)) return
+			const ids = new Set(rows.map(r => r.id ?? r.__treeNode?.id))
+			const isDateMode = mode.value === 'date'
+			const currentData = isDateMode ? dateMockData : numericMockData
+			const next = currentData.filter(r => !ids.has(r.id))
+			if (isDateMode) {
+				dateMockData.length = 0
+				dateMockData.push(...next)
+				ganttProvider.setData([...dateMockData])
+			} else {
+				numericMockData.length = 0
+				numericMockData.push(...next)
+				ganttProvider.setData([...numericMockData])
+			}
+			expandAll()
+		}
+	}
+]
+
 const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 	const isDateMode = mode.value === 'date'
 	const currentData = isDateMode ? dateMockData : numericMockData
@@ -746,6 +798,31 @@ const virtualGanttProvider = new CTreeClientDataProvider({
 	expandedByDefault: true
 })
 virtualGanttProvider.setData([...virtualMockData])
+
+const virtualBulkActions: IKDatatableAction[] = [
+	{
+		label: 'Export Selected',
+		icon: 'download',
+		type: 'primary',
+		action: (rows: any[], selectAll: boolean) => {
+			console.log('Exporting virtual resources:', rows.length, 'selectAll:', selectAll)
+			alert(`Exporting ${rows.length} virtual resource(s)`)
+		}
+	},
+	{
+		label: 'Delete Selected',
+		icon: 'trash',
+		type: 'danger',
+		action: (rows: any[]) => {
+			if (!confirm(`Delete ${rows.length} selected virtual resource(s)?`)) return
+			const ids = new Set(rows.map(r => r.id ?? r.__treeNode?.id))
+			const next = virtualMockData.filter(r => !ids.has(r.id))
+			virtualMockData.length = 0
+			virtualMockData.push(...next)
+			virtualGanttProvider.setData([...virtualMockData])
+		}
+	}
+]
 
 const toggleAllVirtualNodes = () => {
 	if (allVirtualExpanded.value) {

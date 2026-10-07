@@ -291,6 +291,44 @@ async function main() {
 	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
 	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
 
+/**
+ * Update version strings in skill documentation files (.agents/skills/)
+ */
+function syncSkillDocs(releasePlan, dryRun = false) {
+	const skillsDir = path.join(__dirname, '.agents', 'skills')
+	if (!fs.existsSync(skillsDir)) return
+
+	const targetFiles = [
+		path.join(skillsDir, 'katlux-config', 'SKILL.md'),
+		path.join(skillsDir, 'KATLUX_AI_REFERENCE.md')
+	]
+
+	for (const file of targetFiles) {
+		if (!fs.existsSync(file)) continue
+		let content = fs.readFileSync(file, 'utf-8')
+		let updated = false
+
+		for (const item of releasePlan) {
+			const escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+			const regex = new RegExp(`(\\|\\s*\`${escapedName}\`\\s*\\|\\s*\`)[^\`]+(\`\\s*\\|)`, 'g')
+			if (regex.test(content)) {
+				content = content.replace(regex, `$1${item.targetVersion}$2`)
+				updated = true
+			}
+		}
+
+		if (updated) {
+			const relPath = path.relative(__dirname, file)
+			if (dryRun) {
+				console.log(`   ${c.dim}[dry-run] Sync skill doc versions in ${relPath}${c.reset}`)
+			} else {
+				fs.writeFileSync(file, content, 'utf-8')
+				console.log(`   ${c.green}✅ Synced skill doc versions in ${relPath}${c.reset}`)
+			}
+		}
+	}
+}
+
 	// Execute release plan
 	for (const item of releasePlan) {
 		console.log(`\n🚀 Processing ${c.bold}${item.name}${c.reset} → ${c.green}${item.targetVersion}${c.reset} (${item.targetChannel})...`)
@@ -342,6 +380,9 @@ async function main() {
 			process.exit(1)
 		}
 	}
+
+	// Sync skill documentation versions automatically
+	syncSkillDocs(releasePlan, isDryRun)
 
 	console.log(`\n${c.bold}${c.green}🎉 Release process finished successfully!${c.reset}\n`)
 }

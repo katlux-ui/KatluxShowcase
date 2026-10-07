@@ -1591,14 +1591,26 @@
       {
         "name": "v-model:selectedRows / selectedRows",
         "type": "any[]",
-        "default": "undefined",
-        "description": "Array of currently selected row objects"
+        "default": "[]",
+        "description": "Array of currently selected row objects (preserved across page changes)"
       },
       {
         "name": "v-model:selectAll / selectAll",
         "type": "boolean",
-        "default": "undefined",
+        "default": "false",
         "description": "Header select-all boolean state"
+      },
+      {
+        "name": "v-model:unselectedRows / unselectedRows",
+        "type": "any[]",
+        "default": "[]",
+        "description": "Excluded row objects when selectAll: true in dataset scope"
+      },
+      {
+        "name": "selectAllScope",
+        "type": "'page' \\",
+        "default": "'dataset'",
+        "description": "Scope for header select-all toggle. Automatically defaults/overrides to 'dataset' when virtualScroll: true"
       }
     ],
     "slots": [
@@ -1629,8 +1641,24 @@
         "description": "Emitted when sorting changes"
       },
       {
+        "name": "update:selectedRows",
+        "description": "Emitted when selectedRows changes"
+      },
+      {
         "name": "update:selectAll",
         "description": "Emitted when selectAll state changes"
+      },
+      {
+        "name": "update:unselectedRows",
+        "description": "Emitted when unselectedRows changes"
+      },
+      {
+        "name": "update:selectAllScope",
+        "description": "Emitted when selectAllScope changes"
+      },
+      {
+        "name": "> - Select All Scope (selectAllScope: 'page'",
+        "description": "'dataset'):"
       }
     ],
     "example": "KDatatable"
@@ -2653,7 +2681,25 @@
         "name": "selectAll",
         "type": "boolean",
         "default": "false",
-        "description": "Global selection state"
+        "description": "Global dataset selection flag"
+      },
+      {
+        "name": "unselectedRows",
+        "type": "any[]",
+        "default": "[]",
+        "description": "Excluded rows when selectAll is true in dataset scope"
+      },
+      {
+        "name": "filter",
+        "type": "any",
+        "default": "undefined",
+        "description": "Active data provider filter to pass to bulk action callbacks"
+      },
+      {
+        "name": "idKey",
+        "type": "string",
+        "default": "'id'",
+        "description": "Unique identifier field for row key extraction"
       }
     ],
     "slots": [],

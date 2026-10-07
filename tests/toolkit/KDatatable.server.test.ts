@@ -107,7 +107,10 @@ describe('KDatatable Server Provider Integration Tests (DEBT-005)', () => {
 			rows: [{ id: 101, name: 'First' }, { id: 102, name: 'Second' }]
 		}))
 
-		const { selectedRows, selectAll } = useKDatatableLogic({ dataProvider: dp })
+		const { selectedRows, selectAll } = useKDatatableLogic({
+			dataProvider: dp,
+			selectAllScope: 'dataset'
+		})
 
 		expect(selectAll.value).toBe(false)
 		expect(selectedRows.value.length).toBe(0)
@@ -117,7 +120,6 @@ describe('KDatatable Server Provider Integration Tests (DEBT-005)', () => {
 		await new Promise(r => setTimeout(r, 10))
 
 		expect(selectAll.value).toBe(true)
-		expect(dp.selectAll).toBe(true)
 		expect(selectedRows.value.length).toBe(0)
 	})
 })

@@ -19,7 +19,7 @@
 				template(#icon v-if="action.icon")
 					KIcon(:iconname="action.icon" :width="16" :height="16")
 				template(#default v-if="!action.iconOnly && !action.icon") {{action.label}}
-	.info {{ props.selectAll ? (props.filter?.active ? t('All filtered items selected') : t('All items selected')) : t('Selected {count} items').replace('{count}', props.selectedRows.length.toString()) }}
+	.info {{ props.selectAll ? (props.unselectedRows && props.unselectedRows.length > 0 ? (props.filter?.active ? t('All filtered items selected ({count} excluded)').replace('{count}', props.unselectedRows.length.toString()) : t('All items selected ({count} excluded)').replace('{count}', props.unselectedRows.length.toString())) : (props.filter?.active ? t('All filtered items selected') : t('All items selected'))) : t('Selected {count} items').replace('{count}', props.selectedRows.length.toString()) }}
 </template>
 
 <script setup lang="ts">
@@ -34,6 +34,7 @@ const props = defineProps<{
 	bulkActions: IKDatatableAction[]
 	selectedRows: any[]
 	selectAll: boolean
+	unselectedRows?: any[]
 	filter?: any
 	selected: any
 	dp: CFlatClientDataProvider

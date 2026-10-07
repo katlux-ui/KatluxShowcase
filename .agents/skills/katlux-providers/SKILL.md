@@ -71,10 +71,10 @@ interface IDataResult<T = any> {
 - **`pageSize`**: `number` - Items per page.
 - **`filter`**: `IDataFilter | null` - Active filter configuration.
 - **`sortList`**: `IDataSort[]` - Active multi-column sort array.
-- **`selectedRows`**: `T[]` - Array of currently selected items.
-- **`selectAll`**: `boolean` - Global selection toggle state.
 - **`urlPageParam`**: `string` - URL query key for pagination (e.g., `'p'`).
 - **`SSR`**: `boolean` - Server-side rendering flag.
+
+> **Architecture Note (Headless Data Layer)**: Selection state (`selectedRows`, `selectAll`, `selectAllScope`, `unselectedRows`) is transient UI state owned exclusively by presentation components like `KDatatable`. DataProviders remain pure headless data engines (fetching, caching, sorting, filtering, pagination) with zero selection state, ensuring multiple components (e.g. Datatable + Combobox) can safely share the same provider without cross-component selection collisions.
 
 ### Methods
 - **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Updates filter and resets to page 1. Set `immediate: true` to bypass the 300ms debounce.
@@ -85,7 +85,7 @@ interface IDataResult<T = any> {
 - **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` is true.
 - **`subscribe(listener: (state) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
 - **`notify()`**: Dispatches current state to all active subscribers.
-- **`getState(): IDataProviderState<T>`**: Returns an immutable snapshot object of current state (`currentPage`, `pageSize`, `filter`, `sortList`, `selectedRows`, `selectAll`).
+- **`getState(): IDataProviderState<T>`**: Returns an immutable snapshot object of current state (`currentPage`, `pageSize`, `filter`, `sortList`).
 - **`setState(partial: Partial<IDataProviderState<T>>, options?: IDataProviderSetStateOptions): void`**: Atomically updates provider state. Supports `{ silent: true }` to avoid auto-triggering data loads.
 - **`onStateChange(listener: TDataProviderStateChangeListener<T>): () => void`**: Subscribes specifically to state change events, providing an array of changed keys. Returns unsubscribe function.
 - **`serializeState(): string`**: Serializes active pagination, filters, and sorts to a URL query string (e.g. `page=2&pageSize=25`).
@@ -108,7 +108,7 @@ provider.setData(users)
 
 // Optional: Pass external Pinia store refs for bidirectional synchronization
 const store = useCatalogStore()
-const { currentPage, pageSize, filter, sortList, selectedRows, selectAll } = storeToRefs(store)
+const { currentPage, pageSize, filter, sortList } = storeToRefs(store)
 
 // Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks) and recursion-safe two-way syncing:
 const {
@@ -121,8 +121,6 @@ const {
     pageSize,        // Ref<number> (synced with Pinia)
     filter,          // Ref<IDataFilter | null> (synced with Pinia)
     sortList,        // Ref<IDataSort[]> (synced with Pinia)
-    selectedRows,    // Ref<any[]> (synced with Pinia)
-    selectAll,       // Ref<boolean> (synced with Pinia)
     setCurrentPage,  // (page: number) => void
     setPageSize,     // (size: number) => void
     setFilter,       // (filter: IDataFilter | null) => void
@@ -135,9 +133,7 @@ const {
     currentPage,
     pageSize,
     filter,
-    sortList,
-    selectedRows,
-    selectAll
+    sortList
 })
 ```
 

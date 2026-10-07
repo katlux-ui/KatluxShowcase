@@ -6,8 +6,6 @@ export interface IUseDataProviderOptions<TRow = any> {
 	pageSize?: Ref<number> | WritableComputedRef<number>
 	filter?: Ref<IDataFilter | null> | WritableComputedRef<IDataFilter | null>
 	sortList?: Ref<IDataSort[]> | WritableComputedRef<IDataSort[]>
-	selectedRows?: Ref<TRow[]> | WritableComputedRef<TRow[]>
-	selectAll?: Ref<boolean> | WritableComputedRef<boolean>
 }
 
 export interface IUseDataProviderReturn<T = TDataRow> {
@@ -22,8 +20,6 @@ export interface IUseDataProviderReturn<T = TDataRow> {
 	error: Ref<any>
 	filter: Ref<IDataFilter | null>
 	sortList: Ref<IDataSort[]>
-	selectedRows: Ref<any[]>
-	selectAll: Ref<boolean>
 	setCurrentPage: (page: number) => void
 	setPageSize: (size: number) => void
 	setFilter: (filter: IDataFilter | null, immediate?: boolean) => void
@@ -101,8 +97,6 @@ export function useDataProvider<T = TDataRow>(
 	const error = ref<any>(activeProvider ? extractVal(activeProvider.error, null) : null)
 	const filter = options?.filter || ref<IDataFilter | null>(activeProvider ? extractVal(activeProvider.filter, null) : null)
 	const sortList = options?.sortList || ref<IDataSort[]>(activeProvider ? extractVal(activeProvider.sortList, []) : [])
-	const selectedRows = options?.selectedRows || ref<any[]>(activeProvider ? extractVal(activeProvider.selectedRows, []) : [])
-	const selectAll = options?.selectAll || ref<boolean>(activeProvider ? extractVal(activeProvider.selectAll, false) : false)
 
 	let isSyncingFromProvider = false
 	let isSyncingToProvider = false
@@ -119,8 +113,6 @@ export function useDataProvider<T = TDataRow>(
 			error.value = null
 			filter.value = null
 			sortList.value = []
-			selectedRows.value = []
-			selectAll.value = false
 			return
 		}
 
@@ -154,16 +146,6 @@ export function useDataProvider<T = TDataRow>(
 			const newSort = extractVal(activeProvider.sortList, [])
 			if (JSON.stringify(sortList.value) !== JSON.stringify(newSort)) {
 				sortList.value = newSort
-			}
-
-			const newSelected = extractVal(activeProvider.selectedRows, [])
-			if (selectedRows.value !== newSelected) {
-				selectedRows.value = newSelected
-			}
-
-			const newSelectAll = extractVal(activeProvider.selectAll, false)
-			if (selectAll.value !== newSelectAll) {
-				selectAll.value = newSelectAll
 			}
 		} finally {
 			isSyncingFromProvider = false
@@ -338,42 +320,6 @@ export function useDataProvider<T = TDataRow>(
 		}, { deep: true })
 	}
 
-	if (options?.selectedRows) {
-		watch(options.selectedRows, (newVal) => {
-			if (isSyncingFromProvider || isSyncingToProvider) return
-			if (activeProvider) {
-				isSyncingToProvider = true
-				try {
-					if (typeof activeProvider.setSelectedRows === 'function') {
-						activeProvider.setSelectedRows(newVal)
-					} else {
-						activeProvider.selectedRows = newVal
-					}
-				} finally {
-					isSyncingToProvider = false
-				}
-			}
-		}, { deep: true })
-	}
-
-	if (options?.selectAll) {
-		watch(options.selectAll, (newVal) => {
-			if (isSyncingFromProvider || isSyncingToProvider) return
-			if (activeProvider && extractVal(activeProvider.selectAll, false) !== newVal) {
-				isSyncingToProvider = true
-				try {
-					if (typeof activeProvider.setSelectAll === 'function') {
-						activeProvider.setSelectAll(newVal)
-					} else {
-						activeProvider.selectAll = newVal
-					}
-				} finally {
-					isSyncingToProvider = false
-				}
-			}
-		})
-	}
-
 	const refresh = async (hardRefresh: boolean = false) => {
 		if (!activeProvider) return
 		if (typeof activeProvider.refresh === 'function') {
@@ -405,9 +351,7 @@ export function useDataProvider<T = TDataRow>(
 			initialLoad: initialLoad.value,
 			error: error.value,
 			filter: filter.value,
-			sortList: sortList.value,
-			selectedRows: selectedRows.value,
-			selectAll: selectAll.value
+			sortList: sortList.value
 		}
 	}
 
@@ -419,8 +363,6 @@ export function useDataProvider<T = TDataRow>(
 			if (partial.pageSize !== undefined) setPageSize(partial.pageSize)
 			if (partial.filter !== undefined) setFilter(partial.filter)
 			if (partial.sortList !== undefined) setSortList(partial.sortList)
-			if (partial.selectedRows !== undefined) selectedRows.value = partial.selectedRows
-			if (partial.selectAll !== undefined) selectAll.value = partial.selectAll
 		}
 	}
 
@@ -438,8 +380,6 @@ export function useDataProvider<T = TDataRow>(
 		error,
 		filter,
 		sortList,
-		selectedRows,
-		selectAll,
 		setCurrentPage,
 		setPageSize,
 		setFilter,

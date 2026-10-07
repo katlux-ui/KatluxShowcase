@@ -298,13 +298,12 @@ export function useKGanttLogic(props: KGanttProps) {
 		}
 	}
 
-	const dpBridge = props.dataProvider ? useDataProvider(props.dataProvider) : null
 	const selectedRows = isRef(props.dataProvider?.selectedRows)
 		? props.dataProvider.selectedRows
-		: (dpBridge?.selectedRows ?? ref([]))
+		: ref([])
 	const selectAll = isRef(props.dataProvider?.selectAll)
 		? props.dataProvider.selectAll
-		: (dpBridge?.selectAll ?? ref(false))
+		: ref(false)
 
 	return {
 		globalDateRange,
