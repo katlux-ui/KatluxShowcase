@@ -400,11 +400,9 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 			await wrapper.vm.$nextTick()
 			await wrapper.vm.$nextTick()
 
-			// MUST select all 500 rows, not just the 10 rows in pageRows!
+			// In dataset-scope virtual mode, selectAll sets the boolean flag without duplicating rows
 			expect(selectAll.value).toBe(true)
-			expect(selectedRows.value).toHaveLength(totalRecords)
-			expect(selectedRows.value[0].id).toBe(1)
-			expect(selectedRows.value[totalRecords - 1].id).toBe(totalRecords)
+			expect(selectedRows.value).toHaveLength(0)
 
 			// Toggle again -> deselects all
 			await wrapper.setProps({ selectAll: false })

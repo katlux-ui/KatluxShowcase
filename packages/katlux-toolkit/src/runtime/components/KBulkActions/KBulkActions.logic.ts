@@ -6,7 +6,9 @@ export interface KBulkActionsProps {
 	bulkActions: IKDatatableAction[]
 	selectedRows: TDataRow[]
 	selectAll: boolean
+	unselectedRows?: TDataRow[]
 	filter?: any
+	idKey?: string
 }
 
 export const KBulkActionsDefaultProps = {}
@@ -107,7 +109,32 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 		const act = action as IKDatatableAction
 		if (act && act.action) {
 			const applicableRows = getApplicableRows(act, props.selectedRows, props.selectAll)
-			act.action(applicableRows, props.selectAll, props.filter)
+			const idKey = props.idKey || 'id'
+			const getRowKey = (r: any) => r?.[idKey] ?? r?.id ?? r?._id ?? r
+			const selectedRowKeys = (props.selectedRows || []).map(getRowKey)
+			const unselectedRowKeys = (props.unselectedRows || []).map(getRowKey)
+
+			const context = {
+				isAllSelected: Boolean(props.selectAll),
+				selectedRows: props.selectedRows || [],
+				selectedRowKeys,
+				unselectedRows: props.unselectedRows || [],
+				unselectedRowKeys,
+				filter: props.filter
+			}
+
+			// Attach context properties directly to applicableRows array for destructuring
+			const payload = [...applicableRows]
+			Object.defineProperties(payload, {
+				isAllSelected: { value: Boolean(props.selectAll), enumerable: false, configurable: true, writable: true },
+				selectedRows: { value: props.selectedRows || [], enumerable: false, configurable: true, writable: true },
+				selectedRowKeys: { value: selectedRowKeys, enumerable: false, configurable: true, writable: true },
+				unselectedRows: { value: props.unselectedRows || [], enumerable: false, configurable: true, writable: true },
+				unselectedRowKeys: { value: unselectedRowKeys, enumerable: false, configurable: true, writable: true },
+				filter: { value: props.filter, enumerable: false, configurable: true, writable: true }
+			})
+
+			act.action(payload, props.selectAll, props.filter)
 		}
 	}
 

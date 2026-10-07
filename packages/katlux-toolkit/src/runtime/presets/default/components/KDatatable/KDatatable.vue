@@ -82,10 +82,10 @@
 					)
 						td(:colspan="totalColspan")
 		.footer(v-if="!props.virtualScroll")
-			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length > 0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :filter="props.dataProvider.filter")
+			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length > 0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :filter="props.dataProvider.filter")
 			KPagination.pagination(:dataProvider="props.dataProvider" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 		.footer.virtual-footer(v-else-if="props.bulkActions && props.bulkActions.length > 0")
-			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :filter="props.dataProvider.filter")
+			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :filter="props.dataProvider.filter")
 </template>
 
 <script setup lang="ts">
@@ -105,6 +105,8 @@ const props = withDefaults(defineProps<{
 	bulkActions: Array<IKDatatableAction>
 	selectedRows: any[]
 	selectAll: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
 	currentPage?: number
 	pageSize?: number
 	cellSlots?: Record<string, any>
@@ -118,6 +120,8 @@ const props = withDefaults(defineProps<{
 	viewportHeight?: number
 	buffer?: number
 }>(), {
+	selectAllScope: undefined,
+	unselectedRows: () => [],
 	virtualScroll: false,
 	itemHeight: 40,
 	viewportHeight: 500,
@@ -129,6 +133,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'update:currentPage', value: number): void
 	(e: 'update:pageSize', value: number): void
 }>()
@@ -142,6 +148,21 @@ const selectedRows = computed({
 const selectAll = computed({
 	get: () => props.selectAll,
 	set: (val) => emit('update:selectAll', val)
+})
+
+const unselectedRows = computed({
+	get: () => props.unselectedRows || [],
+	set: (val) => emit('update:unselectedRows', val)
+})
+
+const effectiveSelectAllScope = computed<'page' | 'dataset'>(() => {
+	if (props.virtualScroll) {
+		if (props.selectAllScope === 'page') {
+			console.warn('[KDatatable] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
+		}
+		return 'dataset'
+	}
+	return props.selectAllScope || 'page'
 })
 
 const rowIdKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
@@ -171,15 +192,28 @@ const selectedRowIds = computed(() => {
 	return set
 })
 
+const unselectedRowIds = computed(() => {
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	const set = new Set<any>()
+	for (const r of unselectedRows.value || []) {
+		const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
+		set.add(id)
+		set.add(r)
+	}
+	return set
+})
+
 const isRowSelected = (row: any) => {
-	if (selectAll.value) return true
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
+	if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
+		return !unselectedRowIds.value.has(rowId) && !unselectedRowIds.value.has(row)
+	}
 	return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
 }
 
-const selectedCount = computed(() => {
-	if (selectAll.value) return datatableItems.value.length
+const pageSelectedCount = computed(() => {
+	if (!datatableItems.value || datatableItems.value.length === 0) return 0
 	let count = 0
 	const ids = selectedRowIds.value
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
@@ -193,61 +227,89 @@ const selectedCount = computed(() => {
 const isAllSelected = computed(() => {
 	const total = datatableItems.value.length
 	if (total === 0) return false
-	if (selectAll.value) return true
-	return selectedCount.value === total
+	if (effectiveSelectAllScope.value === 'dataset') {
+		return selectAll.value === true && unselectedRows.value.length === 0
+	}
+	return pageSelectedCount.value === total
 })
 
 const isIndeterminate = computed(() => {
 	const total = datatableItems.value.length
 	if (total === 0) return false
-	if (isAllSelected.value) return false
-	return selectedCount.value > 0 || (selectedRows.value && selectedRows.value.length > 0)
+	if (effectiveSelectAllScope.value === 'dataset') {
+		if (selectAll.value === true) {
+			return unselectedRows.value.length > 0
+		}
+		return (selectedRows.value && selectedRows.value.length > 0)
+	}
+	return pageSelectedCount.value > 0 && pageSelectedCount.value < total
 })
 
 const handleSelectAll = () => {
 	const total = datatableItems.value.length
 	if (total === 0) return
 
-	if (isAllSelected.value) {
-		selectAll.value = false
-		selectedRows.value = []
-	} else {
-		const isFiltered = !!((dpFilter as any)?.active || (dpFilter as any)?.value?.active || (props.dataProvider as any)?.filter?.active || (props.dataProvider as any)?.filter?.value?.active)
-		if (isFiltered) {
+	if (effectiveSelectAllScope.value === 'dataset') {
+		if (isAllSelected.value) {
 			selectAll.value = false
-			selectedRows.value = [...datatableItems.value]
+			unselectedRows.value = []
+			selectedRows.value = []
 		} else {
 			selectAll.value = true
-			selectedRows.value = [...datatableItems.value]
+			unselectedRows.value = []
+			selectedRows.value = []
 		}
+		return
+	}
+
+	// page scope: retain selections from other pages
+	const idKey = (props.dataProvider as any)?.idKey || 'id'
+	if (isAllSelected.value) {
+		const pageIdSet = new Set(datatableItems.value.map((r: any) => r?.[idKey] ?? r?.id ?? r?._id ?? r))
+		selectedRows.value = (selectedRows.value || []).filter((r: any) => {
+			const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
+			return !pageIdSet.has(id) && !pageIdSet.has(r)
+		})
+		unselectedRows.value = []
+		selectAll.value = false
+	} else {
+		const existingIds = selectedRowIds.value
+		const toAdd = datatableItems.value.filter((r: any) => {
+			const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
+			return !existingIds.has(id) && !existingIds.has(r)
+		})
+		selectedRows.value = [...(selectedRows.value || []), ...toAdd]
+		unselectedRows.value = []
+		selectAll.value = false
 	}
 }
 
 const toggleRow = (row: any) => {
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
-	if (selectAll.value) {
-		selectAll.value = false
-		const activeRows = datatableItems.value
-		selectedRows.value = activeRows.filter((r: any) => {
-			const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-			return rId !== rowId && r !== row
-		})
-	} else {
-		const isSelected = isRowSelected(row)
-		if (isSelected) {
-			const next = (selectedRows.value || []).filter((r: any) => {
+
+	if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
+		const isCurrentlyExcluded = unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)
+		if (isCurrentlyExcluded) {
+			unselectedRows.value = (unselectedRows.value || []).filter((r: any) => {
 				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
 				return rId !== rowId && r !== row
 			})
-			selectedRows.value = next
 		} else {
-			const next = [...(selectedRows.value || []), row]
-			selectedRows.value = next
-			if (next.length === datatableItems.value.length && datatableItems.value.length > 0) {
-				selectAll.value = true
-			}
+			unselectedRows.value = [...(unselectedRows.value || []), row]
 		}
+		return
+	}
+
+	const isSelected = isRowSelected(row)
+	if (isSelected) {
+		const next = (selectedRows.value || []).filter((r: any) => {
+			const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
+			return rId !== rowId && r !== row
+		})
+		selectedRows.value = next
+	} else {
+		selectedRows.value = [...(selectedRows.value || []), row]
 	}
 }
 

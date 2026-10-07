@@ -207,11 +207,5 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			}
 		})
 	}
-
-	override getSelectedRows(): TRow[] {
-		if (this.selectAll) {
-			return this.filteredData && this.filteredData.length > 0 ? this.filteredData : this.allData
-		}
-		return this.selectedRows
-	}
 }
+

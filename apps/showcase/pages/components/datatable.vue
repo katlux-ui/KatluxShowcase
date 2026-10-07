@@ -96,13 +96,14 @@ KTabs
 
 		ShowcaseViewer(title="Virtual Scrolling & Sticky Headers (10,000 Rows)")
 			template(#showcase)
-				p.description High-performance virtual scrolling with sticky table header rendering 10,000 items in ~20 visible DOM rows.
+				p.description High-performance virtual scrolling with sticky table header rendering 10,000 items in ~20 visible DOM rows, supporting global dataset selection and bulk actions.
 				KGrid(align="center")
 					KTextbox(v-model="virtualSearch" placeholder="Filter by Name..." showClear)
 					span Total Virtual Records: {{ virtualDatatableRows.length.toLocaleString() }}
 				KDatatable(
 					:dataProvider="virtualDatatableProvider"
 					:visibleFields="['id', 'name', 'email', 'role', 'city']"
+					:bulkActions="virtualBulkActions"
 					:virtualScroll="true"
 					:itemHeight="44"
 					:viewportHeight="420"
@@ -114,9 +115,29 @@ KTabs
 						const provider = new CFlatClientDataProvider()
 						provider.setData(tenThousandRecords)
 
+						const bulkActions: IKDatatableAction[] = [
+						  {
+						    label: 'Export Selected',
+						    icon: 'download',
+						    type: 'primary',
+						    action: (selectedRows, selectAll, filter) => {
+						      console.log('Export:', selectedRows, selectAll, filter)
+						    }
+						  },
+						  {
+						    label: 'Delete Selected',
+						    icon: 'trash',
+						    type: 'danger',
+						    action: (selectedRows, selectAll, filter) => {
+						      console.log('Delete:', selectedRows, selectAll, filter)
+						    }
+						  }
+						]
+
 						KDatatable(
 						  :dataProvider="provider"
 						  :visibleFields="['id', 'name', 'email', 'role', 'city']"
+						  :bulkActions="bulkActions"
 						  :virtualScroll="true"
 						  :itemHeight="44"
 						  :viewportHeight="420"
@@ -504,6 +525,25 @@ KTabs
 			virtualDatatableProvider.setFilter(null)
 		}
 	})
+
+	const virtualBulkActions: IKDatatableAction[] = [
+		{
+			label: 'Export Selected',
+			icon: 'download',
+			type: 'primary',
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+				console.log('Export virtual items:', { selectedRows, selectAll, filter })
+			},
+		},
+		{
+			label: 'Delete Selected',
+			icon: 'trash',
+			type: 'danger',
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+				console.log('Delete virtual items:', { selectedRows, selectAll, filter })
+			},
+		},
+	]
 
 	void visibleFields.value
 	void filteredCount.value

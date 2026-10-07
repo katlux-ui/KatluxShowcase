@@ -206,8 +206,6 @@ export interface IDataProviderState<TRow = TDataRow> {
 	pageSize: number
 	filter: IDataFilter | null
 	sortList: IDataSort[]
-	selectedRows: TRow[]
-	selectAll: boolean
 	rowCount?: number
 	loading?: boolean
 	initialLoad?: boolean
