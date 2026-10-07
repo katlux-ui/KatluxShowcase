@@ -22,9 +22,7 @@
 
 ## 2. Active Bugs & Defects
 
-| ID | Priority | Target Milestone | Component / Package | Title | Spec File |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-017]` | `P1` | `v0.2.0-beta` | `@katlux/toolkit` | KDatatable Select-All Flag Architecture & Unselected Row Exclusions | [BUG-017](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-017-datatable-select-all-flag-and-unselected-rows.md) |
+*(No active bugs currently pending)*
 
 ---
 
@@ -40,5 +38,6 @@
 
 - **Archive Master Index**: [`todo/archive/INDEX.md`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/INDEX.md)
 - **Milestone Release Archives**:
+  - [v0.2.0-beta WIP Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/INDEX.md) (with 1 closed spec in [`todo/archive/v0.2.0-beta/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/))
   - [v0.2.0-alpha Release Manifest & Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/INDEX.md) (with 65 closed specs in [`todo/archive/v0.2.0-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/))
   - [v0.1.1-alpha Release Manifest & Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/INDEX.md) (with 4 closed specs in [`todo/archive/v0.1.1-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/tasks/))
