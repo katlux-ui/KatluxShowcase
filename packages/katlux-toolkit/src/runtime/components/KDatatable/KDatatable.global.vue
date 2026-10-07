@@ -23,6 +23,8 @@ interface Props {
 	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
 	virtualScroll?: boolean
 	itemHeight?: number
 	viewportHeight?: number
@@ -44,6 +46,8 @@ const props = withDefaults(defineProps<Props>(), {
 	filter: undefined,
 	selectedRows: undefined,
 	selectAll: undefined,
+	selectAllScope: undefined,
+	unselectedRows: undefined,
 	virtualScroll: false,
 	itemHeight: 40,
 	viewportHeight: 500,
@@ -57,6 +61,8 @@ const emit = defineEmits<{
 	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'page-change', value: number): void
 	(e: 'sort-change', value: IDataSort[]): void
 	(e: 'filter-change', value: IDataFilter | null): void
@@ -65,6 +71,8 @@ const emit = defineEmits<{
 const {
 	selectedRows,
 	selectAll,
+	selectAllScope,
+	unselectedRows,
 	currentPage,
 	pageSize,
 	sortList,
@@ -94,6 +102,8 @@ const templateProps = computed(() => ({
 	bulkActions: props.bulkActions,
 	selectedRows: selectedRows.value,
 	selectAll: selectAll.value,
+	selectAllScope: selectAllScope.value,
+	unselectedRows: unselectedRows.value,
 	currentPage: currentPage.value,
 	pageSize: pageSize.value,
 	cellSlots: mergedCellSlots.value,
@@ -116,6 +126,14 @@ const updateSelectAll = (val: boolean) => {
 	selectAll.value = val
 	emit('update:selectAll', val)
 }
+const updateUnselectedRows = (val: any[]) => {
+	unselectedRows.value = val
+	emit('update:unselectedRows', val)
+}
+const updateSelectAllScope = (val: 'page' | 'dataset') => {
+	selectAllScope.value = val
+	emit('update:selectAllScope', val)
+}
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)
 	emit('update:currentPage', val)
@@ -133,6 +151,8 @@ component(
 	v-bind="templateProps"
 	@update:selectedRows="updateSelectedRows"
 	@update:selectAll="updateSelectAll"
+	@update:unselectedRows="updateUnselectedRows"
+	@update:selectAllScope="updateSelectAllScope"
 	@update:currentPage="updateCurrentPage"
 	@update:pageSize="updatePageSize"
 )

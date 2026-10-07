@@ -116,7 +116,7 @@
 					template(#header) Tier 1: Agnostic Provider State API
 					p Standalone methods on #[code ADataProvider] with zero UI framework dependencies. Ideal for vanilla TypeScript, testing, SSR hydration, and micro-frontend state persistence.
 					ul.guideline-list
-						li #[code getState()]: Returns a clean snapshot of pagination, filters, sorting, and row selection.
+						li #[code getState()]: Returns a clean snapshot of pagination, filters, and sorting.
 						li #[code setState(partial, options)]: Atomically updates provider state. Supports #[code silent: true] to suppress automatic re-fetching.
 						li #[code onStateChange(listener)]: Subscribes to targeted state changes, returning an unsubscribe function.
 						li #[code serializeState()] &amp; #[code deserializeState()]: URL-safe query string conversion for bookmarkable search/filter states.
@@ -124,7 +124,7 @@
 						pre.
 							// Pure TypeScript / Node / React / Pinia direct sync:
 							const state = provider.getState()
-							// { currentPage: 1, pageSize: 10, filter: null, sortList: [], selectedRows: [], selectAll: false }
+							// { currentPage: 1, pageSize: 10, filter: null, sortList: [] }
 
 							// Direct update:
 							provider.setState({ currentPage: 2, pageSize: 25 })
@@ -150,10 +150,8 @@
 							  const pageSize = ref(20)
 							  const filter = ref(null)
 							  const sortList = ref([])
-							  const selectedRows = ref([])
-							  const selectAll = ref(false)
 
-							  return { currentPage, pageSize, filter, sortList, selectedRows, selectAll }
+							  return { currentPage, pageSize, filter, sortList }
 							})
 
 							// 2. In your Vue / Nuxt Component:
@@ -162,16 +160,14 @@
 							import { storeToRefs } from 'pinia'
 
 							const store = useCatalogStore()
-							const { currentPage, pageSize, filter, sortList, selectedRows, selectAll } = storeToRefs(store)
+							const { currentPage, pageSize, filter, sortList } = storeToRefs(store)
 
 							// Provider automatically syncs two-way with Pinia:
 							const { pageData, loading } = useDataProvider(myProvider, {
 							  currentPage,
 							  pageSize,
 							  filter,
-							  sortList,
-							  selectedRows,
-							  selectAll
+							  sortList
 							})
 
 				KPanel

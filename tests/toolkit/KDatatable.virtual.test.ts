@@ -234,7 +234,8 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		await wrapper.vm.$nextTick()
 		await wrapper.vm.$nextTick()
 
-		// In virtual mode, selectAll must select all 50 items (not just 10 on page 1)
-		expect(selectedRows.value.length).toBe(50)
+		// In dataset mode (virtualScroll), selectAll is a fast boolean flag without row duplication
+		expect(selectAll.value).toBe(true)
+		expect(selectedRows.value.length).toBe(0)
 	})
 })

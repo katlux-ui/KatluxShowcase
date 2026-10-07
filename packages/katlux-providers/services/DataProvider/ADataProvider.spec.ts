@@ -14,8 +14,6 @@ describe('ADataProvider State Management & Two-Way Sync (Tier 1)', () => {
 		expect(state.currentPage).toBe(1)
 		expect(state.pageSize).toBe(5)
 		expect(state.rowCount).toBe(2)
-		expect(state.selectedRows).toEqual([])
-		expect(state.selectAll).toBe(false)
 		expect(state.filter).toBeNull()
 		expect(state.sortList).toEqual([])
 	})
@@ -33,14 +31,11 @@ describe('ADataProvider State Management & Two-Way Sync (Tier 1)', () => {
 
 		dp.setState({
 			currentPage: 2,
-			pageSize: 1,
-			selectedRows: [{ id: 3, group: 'A' }],
-			selectAll: false
+			pageSize: 1
 		}, { immediate: true })
 
 		expect(dp.currentPage).toBe(2)
 		expect(dp.pageSize).toBe(1)
-		expect(dp.selectedRows).toEqual([{ id: 3, group: 'A' }])
 		// Batched load: exactly 1 load call
 		expect(loadSpy).toHaveBeenCalledTimes(1)
 	})
@@ -95,3 +90,5 @@ describe('ADataProvider State Management & Two-Way Sync (Tier 1)', () => {
 		expect(dp2.sortList).toEqual([{ field: 'name', direction: 'desc' }])
 	})
 })
+
+

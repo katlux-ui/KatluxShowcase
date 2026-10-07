@@ -196,7 +196,7 @@ describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
 		expect(keyB).toContain('custom_cache_key|')
 	})
 
-	it('ADataProvider notifying setters trigger notify() on loading, error, selectedRows, and selectAll (Finding 8)', () => {
+	it('ADataProvider notifying setters trigger notify() on loading, error, and rowCount (Finding 8)', () => {
 		const provider = new CFlatClientDataProvider({ pageSize: 10 })
 		let notifyCount = 0
 
@@ -224,15 +224,5 @@ describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
 		provider.rowCount = 150
 		expect(notifyCount).toBe(4)
 		expect(provider.rowCount).toBe(150)
-
-		// 4. selectedRows
-		provider.selectedRows = [{ id: 1, name: 'Item 1' }]
-		expect(notifyCount).toBe(5)
-		expect(provider.selectedRows.length).toBe(1)
-
-		// 5. selectAll
-		provider.selectAll = true
-		expect(notifyCount).toBe(6)
-		expect(provider.selectAll).toBe(true)
 	})
 })

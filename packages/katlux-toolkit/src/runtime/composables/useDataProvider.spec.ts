@@ -142,14 +142,12 @@ describe('useDataProvider Composable Adapter', () => {
 		// Simulated Pinia store refs
 		const externalPage = ref(1)
 		const externalPageSize = ref(2)
-		const externalSelected = ref<any[]>([])
 
 		const scope = effectScope()
 		await scope.run(async () => {
 			const { pageData, currentPage, pageSize } = useDataProvider(provider, {
 				currentPage: externalPage,
 				pageSize: externalPageSize,
-				selectedRows: externalSelected
 			})
 
 			expect(currentPage.value).toBe(1)
@@ -167,12 +165,7 @@ describe('useDataProvider Composable Adapter', () => {
 			expect(externalPage.value).toBe(1)
 			expect(pageData.value[0].id).toBe(1)
 
-			// 3. Selection two-way sync
-			externalSelected.value = [{ id: 1, name: 'Item 1' }]
-			await nextTick()
-			expect(provider.selectedRows).toEqual([{ id: 1, name: 'Item 1' }])
-
-			// 4. Page size sync
+			// 3. Page size sync
 			externalPageSize.value = 4
 			await nextTick()
 			expect(provider.pageSize).toBe(4)

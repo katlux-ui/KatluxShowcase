@@ -41,9 +41,8 @@ describe('Strict TypeScript Generic Typing Tests (DEBT-003)', () => {
 		expect(firstUser.name).toBe('Alice')
 		expect(firstUser.role).toBe('admin')
 
-		// selectedRows typing
-		userProvider.setSelectedRows([firstUser])
-		expect(userProvider.selectedRows[0].email).toBe('alice@example.com')
+		// Typed row access
+		expect(firstUser.email).toBe('alice@example.com')
 	})
 
 	it('supports typed rows with CTreeClientDataProvider<ICategoryNode>', () => {

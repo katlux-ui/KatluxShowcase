@@ -35,10 +35,17 @@ KTabs
 						const treeProvider = new CAPITreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
 						treeProvider.setAPIUrl('/api/treeDataList')
 
+						const bulkActions: IKDatatableAction[] = [
+						  { label: 'Export Selected', icon: 'download', type: 'primary', action: (rows) => console.log('Export:', rows) },
+						  { label: 'Delete Selected', icon: 'trash', type: 'danger', action: (rows) => treeProvider.delete(rows) }
+						]
+
 						KTreeView(
 						  :dataProvider="treeProvider"
 						  :columns="columns"
 						  :treeColumnIndex="1"
+						  :bulkActions="bulkActions"
+						  :rowActions="rowActions"
 						)
 
 		ShowcaseViewer(title="2. CTreeClientDataProvider (Static Data)")
@@ -62,6 +69,7 @@ KTabs
 					:dataProvider="_treeClientProvider"
 					:columns="_columns"
 					:treeColumnIndex="1"
+					:bulkActions="_bulkActions2"
 					:rowActions="_rowActions2"
 				)
 			template(#code)
@@ -70,10 +78,17 @@ KTabs
 						const treeProvider = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
 						treeProvider.setData([...staticData])
 
+						const bulkActions: IKDatatableAction[] = [
+						  { label: 'Export Selected', icon: 'download', type: 'primary', action: (rows) => console.log('Export:', rows) },
+						  { label: 'Delete Selected', icon: 'trash', type: 'danger', action: (rows) => { /* delete logic */ } }
+						]
+
 						KTreeView(
 						  :dataProvider="treeProvider"
 						  :columns="columns"
 						  :treeColumnIndex="1"
+						  :bulkActions="bulkActions"
+						  :rowActions="rowActions"
 						)
 
 		ShowcaseViewer(title="3. CAPITreeServerDataProvider (Server-side Tree)")
@@ -105,19 +120,27 @@ KTabs
 						const treeProvider = new CAPITreeServerDataProvider({ idKey: 'id', parentKey: 'parentId' })
 						treeProvider.setAPIUrl('/api/treeDataList')
 
+						const bulkActions: IKDatatableAction[] = [
+						  { label: 'Export Selected', icon: 'download', type: 'primary', action: (rows) => console.log('Export:', rows) },
+						  { label: 'Delete Selected', icon: 'trash', type: 'danger', action: (rows) => treeProvider.delete(rows) }
+						]
+
 						KTreeView(
 						  :dataProvider="treeProvider"
 						  :columns="columns"
 						  :treeColumnIndex="1"
+						  :bulkActions="bulkActions"
+						  :rowActions="rowActions"
 						)
 
 		ShowcaseViewer(title="4. Massive Hierarchy Virtualization (5,000+ Nodes)")
 			template(#showcase)
-				p.description Demonstrates flat-index virtual scrolling with indentation preserved, rendering 5,000+ nodes using only ~20–30 mounted DOM elements.
+				p.description Demonstrates flat-index virtual scrolling with indentation preserved, rendering 5,000+ nodes using only ~20–30 mounted DOM elements, supporting bulk selection.
 				KTreeView(
 					:dataProvider="_virtualTreeProvider"
 					:columns="_virtualColumns"
 					:treeColumnIndex="0"
+					:bulkActions="_virtualBulkActions"
 					:virtualScroll="true"
 					:itemHeight="36"
 					:viewportHeight="420"
@@ -133,10 +156,16 @@ KTabs
 						})
 						treeProvider.setData(massiveHierarchyNodes)
 
+						const bulkActions: IKDatatableAction[] = [
+						  { label: 'Export Selected', icon: 'download', type: 'primary', action: (rows) => console.log('Export:', rows) },
+						  { label: 'Delete Selected', icon: 'trash', type: 'danger', action: (rows) => console.log('Delete:', rows) }
+						]
+
 						KTreeView(
 						  :dataProvider="treeProvider"
 						  :columns="columns"
 						  :treeColumnIndex="0"
+						  :bulkActions="bulkActions"
 						  :virtualScroll="true"
 						  :itemHeight="36"
 						  :viewportHeight="420"
@@ -635,7 +664,9 @@ const _rowActions1: IKDatatableAction[] = [
 ]
 const _bulkActions1: IKDatatableAction[] = [
 	{
-		label: 'Delete',
+		label: 'Delete Selected',
+		icon: 'trash',
+		type: 'danger',
 		action: async (rows: any[]) => {
 			if (!confirm(`Are you sure you want to delete ${rows.length} item(s)?`)) return
 			try {
@@ -645,6 +676,14 @@ const _bulkActions1: IKDatatableAction[] = [
 				console.error('Delete failed', e)
 				alert('Delete failed')
 			}
+		}
+	},
+	{
+		label: 'Export Selected',
+		icon: 'download',
+		type: 'primary',
+		action: (rows: any[]) => {
+			console.log('Exporting client tree items:', rows)
 		}
 	}
 ]
@@ -672,8 +711,31 @@ const _rowActions2: IKDatatableAction[] = [
 		}
 	}
 ]
-// Static usually doesn't need bulk actions in this demo but we can add
-const _bulkActions2 = undefined
+const _bulkActions2: IKDatatableAction[] = [
+	{
+		label: 'Delete Selected',
+		icon: 'trash',
+		type: 'danger',
+		action: (rows: any[]) => {
+			if (!confirm(`Are you sure you want to delete ${rows.length} item(s)?`)) return
+			const ids = rows.map(item => item.id)
+			const idSet = new Set(ids)
+			const newData = _staticTreeData.filter(item => !idSet.has(item.id))
+			_staticTreeData.length = 0
+			_staticTreeData.push(...newData)
+			_treeClientProvider.setData(_staticTreeData)
+			alert('Deleted from static data')
+		}
+	},
+	{
+		label: 'Export Selected',
+		icon: 'download',
+		type: 'primary',
+		action: (rows: any[]) => {
+			console.log('Exporting static tree items:', rows)
+		}
+	}
+]
 
 // --------------------------------------------------------
 // Example 3 ACTIONS (API Server)
@@ -699,7 +761,9 @@ const _rowActions3: IKDatatableAction[] = [
 ]
 const _bulkActions3: IKDatatableAction[] = [
 	{
-		label: 'Delete',
+		label: 'Delete Selected',
+		icon: 'trash',
+		type: 'danger',
 		action: async (rows: any[]) => {
 			if (!confirm(`Are you sure you want to delete ${rows.length} item(s)?`)) return
 			try {
@@ -709,6 +773,36 @@ const _bulkActions3: IKDatatableAction[] = [
 				console.error('Delete failed', e)
 				alert('Delete failed')
 			}
+		}
+	},
+	{
+		label: 'Export Selected',
+		icon: 'download',
+		type: 'primary',
+		action: (rows: any[]) => {
+			console.log('Exporting server tree items:', rows)
+		}
+	}
+]
+
+// --------------------------------------------------------
+// Example 4 ACTIONS (Virtual Scrolling)
+// --------------------------------------------------------
+const _virtualBulkActions: IKDatatableAction[] = [
+	{
+		label: 'Export Selected',
+		icon: 'download',
+		type: 'primary',
+		action: (rows: any[], selectAll: boolean) => {
+			console.log('Exporting virtual nodes:', rows.length, 'selectAll:', selectAll)
+		}
+	},
+	{
+		label: 'Delete Selected',
+		icon: 'trash',
+		type: 'danger',
+		action: (rows: any[], selectAll: boolean) => {
+			console.log('Deleting virtual nodes:', rows.length, 'selectAll:', selectAll)
 		}
 	}
 ]

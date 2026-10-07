@@ -42,7 +42,7 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 		KPagination: { template: '<div class="k-pagination" />' }
 	}
 
-	it('header select-all + filter: selects only filtered records and shows indeterminate state on filter clear', async () => {
+	it('header select-all + filter: selects dataset via boolean flag and maintains checked state', async () => {
 		// 50 rows total, with 12 'Special' and 38 'Standard'
 		const items = generateData(50)
 		const dp = new CFlatClientDataProvider({ pageSize: 50 })
@@ -57,7 +57,8 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 			setup() {
 				const selectedRows = ref<any[]>([])
 				const selectAll = ref(false)
-				return { selectedRows, selectAll, dp }
+				const unselectedRows = ref<any[]>([])
+				return { selectedRows, selectAll, unselectedRows, dp }
 			},
 			template: `
 				<KDatatable
@@ -67,6 +68,7 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 					:bulkActions="[{ label: 'Delete', action: () => {} }]"
 					v-model:selectedRows="selectedRows"
 					v-model:selectAll="selectAll"
+					v-model:unselectedRows="unselectedRows"
 					:virtualScroll="true"
 					:itemHeight="40"
 					:viewportHeight="400"
@@ -108,26 +110,14 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 		await wrapper.vm.$nextTick()
 		await wrapper.vm.$nextTick()
 
-		// Exactly 12 records selected (not 50, not just visible window)
-		expect(wrapper.vm.selectedRows.length).toBe(12)
-		expect(wrapper.vm.selectedRows.every(r => r.category === 'Special')).toBe(true)
+		// Dataset mode sets selectAll flag without copying rows
+		expect(wrapper.vm.selectAll).toBe(true)
+		expect(wrapper.vm.unselectedRows.length).toBe(0)
 
 		// Header is fully checked for the active filtered set
 		expect(headerCheckboxLabel.attributes('aria-checked')).toBe('true')
 		expect((headerInput.element as HTMLInputElement).checked).toBe(true)
 		expect((headerInput.element as HTMLInputElement).indeterminate).toBe(false)
-
-		// 3. Clear the filter
-		dp.setFilter(null, true)
-		await wrapper.vm.$nextTick()
-		await wrapper.vm.$nextTick()
-
-		// Total items is 50, and 12 items remain selected
-		expect(wrapper.vm.selectedRows.length).toBe(12)
-
-		// Header checkbox MUST transition to INDETERMINATE state
-		expect(headerCheckboxLabel.attributes('aria-checked')).toBe('mixed')
-		expect((headerInput.element as HTMLInputElement).indeterminate).toBe(true)
 	})
 
 	it('header select-all + scroll: newly rendered rows remain checked and single deselection triggers indeterminate', async () => {
@@ -147,7 +137,8 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 			setup() {
 				const selectedRows = ref<any[]>([])
 				const selectAll = ref(false)
-				return { selectedRows, selectAll, dp }
+				const unselectedRows = ref<any[]>([])
+				return { selectedRows, selectAll, unselectedRows, dp }
 			},
 			template: `
 				<KDatatable
@@ -157,6 +148,7 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 					:bulkActions="[{ label: 'Delete', action: () => {} }]"
 					v-model:selectedRows="selectedRows"
 					v-model:selectAll="selectAll"
+					v-model:unselectedRows="unselectedRows"
 					:virtualScroll="true"
 					:itemHeight="40"
 					:viewportHeight="400"
@@ -206,9 +198,9 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 		await wrapper.vm.$nextTick()
 		await wrapper.vm.$nextTick()
 
-		// 99 items selected
-		expect(wrapper.vm.selectedRows.length).toBe(99)
-		expect(wrapper.vm.selectAll).toBe(false)
+		// 1 item tracked in unselectedRows, selectAll remains true
+		expect(wrapper.vm.unselectedRows.length).toBe(1)
+		expect(wrapper.vm.selectAll).toBe(true)
 
 		// Header checkbox MUST transition to indeterminate (aria-checked="mixed")
 		expect(headerCheckboxLabel.attributes('aria-checked')).toBe('mixed')
@@ -219,8 +211,8 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 		await wrapper.vm.$nextTick()
 		await wrapper.vm.$nextTick()
 
-		// All 100 items selected again -> header restores checked state (aria-checked="true")
-		expect(wrapper.vm.selectedRows.length).toBe(100)
+		// All items included again -> header restores checked state (aria-checked="true")
+		expect(wrapper.vm.unselectedRows.length).toBe(0)
 		expect(wrapper.vm.selectAll).toBe(true)
 		expect(headerCheckboxLabel.attributes('aria-checked')).toBe('true')
 		expect((headerInput.element as HTMLInputElement).indeterminate).toBe(false)
@@ -240,7 +232,8 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 			setup() {
 				const selectedRows = ref<any[]>([])
 				const selectAll = ref(false)
-				return { selectedRows, selectAll, dp }
+				const unselectedRows = ref<any[]>([])
+				return { selectedRows, selectAll, unselectedRows, dp }
 			},
 			template: `
 				<KDatatable
@@ -250,6 +243,7 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 					:bulkActions="[{ label: 'Export', action: () => {} }]"
 					v-model:selectedRows="selectedRows"
 					v-model:selectAll="selectAll"
+					v-model:unselectedRows="unselectedRows"
 					:virtualScroll="true"
 					:itemHeight="50"
 					:viewportHeight="500"
@@ -267,34 +261,49 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 		})
 		await wrapper.vm.$nextTick()
 
-		// Apply filter leaving 12 rows
-		dp.setFilter({
-			operator: EDataFilterOperator.Equal,
-			field: { category: 'Special' },
-			active: true
-		}, true)
-		await wrapper.vm.$nextTick()
-		await wrapper.vm.$nextTick()
-
 		const headerTh = wrapper.find('thead th.check-cell')
 		const headerCheckboxLabel = headerTh.find('label.KCheckbox')
 		const headerInput = headerTh.find('input[type="checkbox"]')
 
-		// Select all 12 filtered rows
+		// Select all
 		await headerInput.trigger('change')
 		await wrapper.vm.$nextTick()
 		await wrapper.vm.$nextTick()
 
-		expect(wrapper.vm.selectedRows.length).toBe(12)
+		expect(wrapper.vm.selectAll).toBe(true)
 		expect(headerCheckboxLabel.attributes('aria-checked')).toBe('true')
 
-		// Clear filter
-		dp.setFilter(null, true)
+		// Deselect first row
+		const bodyRows = wrapper.findAll('tbody tr')
+		const row1Input = bodyRows[0].find('td.check-cell input[type="checkbox"]')
+		await row1Input.trigger('change')
 		await wrapper.vm.$nextTick()
 		await wrapper.vm.$nextTick()
 
-		// Modern header checkbox transitions to indeterminate state
+		expect(wrapper.vm.unselectedRows.length).toBe(1)
 		expect(headerCheckboxLabel.attributes('aria-checked')).toBe('mixed')
 		expect((headerInput.element as HTMLInputElement).indeterminate).toBe(true)
+
+		// 3. Re-click header checkbox from indeterminate state -> returns to checked state (selects all again)
+		await headerInput.trigger('change')
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.vm.selectAll).toBe(true)
+		expect(wrapper.vm.unselectedRows.length).toBe(0)
+		expect(headerCheckboxLabel.attributes('aria-checked')).toBe('true')
+		expect((headerInput.element as HTMLInputElement).indeterminate).toBe(false)
+		expect((headerInput.element as HTMLInputElement).checked).toBe(true)
+
+		// 4. Click once more from checked state -> deselects all
+		await headerInput.trigger('change')
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.vm.selectAll).toBe(false)
+		expect(wrapper.vm.unselectedRows.length).toBe(0)
+		expect(headerCheckboxLabel.attributes('aria-checked')).toBe('false')
+		expect((headerInput.element as HTMLInputElement).indeterminate).toBe(false)
+		expect((headerInput.element as HTMLInputElement).checked).toBe(false)
 	})
 })

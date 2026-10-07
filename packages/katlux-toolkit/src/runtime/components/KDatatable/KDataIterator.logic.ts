@@ -46,8 +46,6 @@ export const KDataIteratorDefaultProps = {
 export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIteratorEmits) {
 	const {
 		pageData,
-		selectedRows: dpSelectedRows,
-		selectAll: dpSelectAll,
 		currentPage: dpCurrentPage,
 		pageSize: dpPageSize,
 		loading: dpLoading,
@@ -57,56 +55,22 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		setFilter
 	} = useDataProvider(props.dataProvider)
 
-	const selectedRows: Ref<any[]> = isRef(props.dataProvider?.selectedRows)
-		? (props.dataProvider.selectedRows as Ref<any[]>)
-		: (props.selectedRows !== undefined ? ref(props.selectedRows) : dpSelectedRows)
-	const selectAll: Ref<boolean> = isRef(props.dataProvider?.selectAll)
-		? (props.dataProvider.selectAll as Ref<boolean>)
-		: (props.selectAll !== undefined ? ref(props.selectAll) : dpSelectAll)
+	const selectedRows: Ref<any[]> = props.selectedRows !== undefined
+		? ref(props.selectedRows)
+		: ref([])
+	const selectAll: Ref<boolean> = props.selectAll !== undefined
+		? ref(props.selectAll)
+		: ref(false)
 
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
-	let isInternalUpdating = false
 	const pageRows = computed<any[]>((): any[] => {
 		if (props.dataProvider?.pageData && isRef(props.dataProvider.pageData)) {
 			return (props.dataProvider.pageData.value as any[]) || []
 		}
 		return (pageData.value as any[]) || []
 	})
-
-	const syncToProvider = () => {
-		if (props.dataProvider) {
-			isInternalUpdating = true
-			const update = () => {
-				if (typeof (props.dataProvider as any).setSelectAll === 'function') {
-					(props.dataProvider as any).setSelectAll(selectAll.value)
-				} else if (isRef(props.dataProvider.selectAll)) {
-					props.dataProvider.selectAll.value = selectAll.value
-				} else {
-					props.dataProvider.selectAll = selectAll.value
-				}
-
-				if (typeof (props.dataProvider as any).setSelectedRows === 'function') {
-					(props.dataProvider as any).setSelectedRows(selectedRows.value)
-				} else if (isRef(props.dataProvider.selectedRows)) {
-					props.dataProvider.selectedRows.value = selectedRows.value
-				} else {
-					props.dataProvider.selectedRows = selectedRows.value
-				}
-			}
-
-			try {
-				if (typeof (props.dataProvider as any).batchUpdates === 'function') {
-					(props.dataProvider as any).batchUpdates(update)
-				} else {
-					update()
-				}
-			} finally {
-				isInternalUpdating = false
-			}
-		}
-	}
 
 	// Two-way sync: watch external props and sync to provider
 	watch([() => props.page, () => props.currentPage], ([p, cp]) => {
@@ -133,14 +97,12 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	watch(() => props.selectedRows, (val) => {
 		if (val !== undefined && val !== selectedRows.value) {
 			selectedRows.value = val
-			syncToProvider()
 		}
 	}, { deep: true })
 
 	watch(() => props.selectAll, (val) => {
 		if (val !== undefined && val !== selectAll.value) {
 			selectAll.value = val
-			syncToProvider()
 		}
 	})
 
@@ -160,19 +122,16 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
-		if (isInternalUpdating || newVal === lastSyncedSelectAll) return
+		if (newVal === lastSyncedSelectAll) return
 		lastSyncedSelectAll = newVal
 		selectedRows.value = []
 		emit?.('update:selectedRows', selectedRows.value)
 		emit?.('update:selectAll', newVal)
-		syncToProvider()
 	})
 
-	// When selectedRows change, emit and sync to provider
+	// When selectedRows change, emit
 	watch(() => selectedRows.value, (newVal) => {
-		if (isInternalUpdating) return
 		emit?.('update:selectedRows', newVal || [])
-		syncToProvider()
 	}, { deep: true })
 
 	return {

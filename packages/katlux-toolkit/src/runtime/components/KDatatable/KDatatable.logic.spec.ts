@@ -1,20 +1,23 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
 import { useKDatatableLogic } from './KDatatable.logic'
 
 describe('useKDatatableLogic Unit Tests', () => {
-	it('manages selectAll as a boolean flag without populating selectedRows array', async () => {
+	it('manages selectAll as a boolean flag without populating selectedRows array in dataset scope', async () => {
 		const pageData = ref([{ id: 1, name: 'Row 1' }, { id: 2, name: 'Row 2' }])
 		const selectedRows = ref<any[]>([])
 		const selectAll = ref(false)
 
 		const mockProvider = {
 			pageData,
-			selectedRows,
-			selectAll,
 		} as any
 
-		useKDatatableLogic({ dataProvider: mockProvider })
+		useKDatatableLogic({
+			dataProvider: mockProvider,
+			selectedRows: selectedRows as any,
+			selectAll: selectAll as any,
+			selectAllScope: 'dataset',
+		})
 
 		expect(selectedRows.value.length).toBe(0)
 		expect(selectAll.value).toBe(false)
@@ -34,8 +37,6 @@ describe('useKDatatableLogic Unit Tests', () => {
 	it('getRowKey extracts id, custom idKey, or fallback index', () => {
 		const mockProvider = {
 			pageData: ref([]),
-			selectedRows: ref([]),
-			selectAll: ref(false),
 			idKey: 'customKey'
 		} as any
 
@@ -64,7 +65,6 @@ describe('useKDatatableLogic Unit Tests', () => {
 
 	it('supports two-way binding for currentPage, pageSize, and sorting', async () => {
 		const { CFlatClientDataProvider } = await import('@katlux/providers')
-		const { vi } = await import('vitest')
 		const provider = new CFlatClientDataProvider({ pageSize: 2 })
 		provider.setData([
 			{ id: 1, name: 'A' },
@@ -90,28 +90,74 @@ describe('useKDatatableLogic Unit Tests', () => {
 		expect(emitFn).toHaveBeenCalledWith('page-change', 2)
 	})
 
-	it('maintains explicit selectedRows array when individual rows are selected', async () => {
-		const row1 = { id: 1, name: 'Row 1' }
-		const row2 = { id: 2, name: 'Row 2' }
-		const row3 = { id: 3, name: 'Row 3' }
-		const pageData = ref([row1, row2, row3])
-		const selectedRows = ref<any[]>([])
-		const selectAll = ref(false)
+	it('maintains explicit selectedRows array across page changes (multi-page retention)', async () => {
+		const { CFlatClientDataProvider } = await import('@katlux/providers')
+		const provider = new CFlatClientDataProvider({ pageSize: 2 })
+		provider.setData([
+			{ id: 1, name: 'Row 1' },
+			{ id: 2, name: 'Row 2' },
+			{ id: 3, name: 'Row 3' },
+			{ id: 4, name: 'Row 4' },
+		])
 
-		const mockProvider = {
-			pageData,
-			selectedRows,
-			selectAll,
-		} as any
+		const { selectedRows, setCurrentPage } = useKDatatableLogic({ dataProvider: provider })
 
-		useKDatatableLogic({ dataProvider: mockProvider })
+		// Step 1: User selects row 1 on page 1
+		selectedRows.value = [{ id: 1, name: 'Row 1' }]
+		expect(selectedRows.value).toHaveLength(1)
 
-		// Step 1: User selects row2 and row3
-		selectedRows.value = [row2, row3]
-		await new Promise(r => setTimeout(r, 20))
+		// Step 2: Navigate to page 2 - selections are retained!
+		setCurrentPage(2)
+		await new Promise(r => setTimeout(r, 10))
+		expect(selectedRows.value).toHaveLength(1)
+		expect(selectedRows.value[0].id).toBe(1)
 
-		expect(selectAll.value).toBe(false)
+		// Step 3: Select row 3 on page 2
+		selectedRows.value = [...selectedRows.value, { id: 3, name: 'Row 3' }]
 		expect(selectedRows.value).toHaveLength(2)
-		expect(selectedRows.value.map(r => r.id)).toEqual([2, 3])
+		expect(selectedRows.value.map(r => r.id)).toEqual([1, 3])
+	})
+
+	it('supports selectAllScope and unselectedRows synchronization (Option B)', async () => {
+		const { CFlatClientDataProvider } = await import('@katlux/providers')
+		const provider = new CFlatClientDataProvider()
+		provider.setData([
+			{ id: 1, name: 'A' },
+			{ id: 2, name: 'B' },
+		])
+
+		const emitFn = vi.fn()
+		const { selectAllScope, unselectedRows } = useKDatatableLogic({
+			dataProvider: provider,
+			selectAllScope: 'dataset',
+		}, emitFn as any)
+
+		expect(selectAllScope.value).toBe('dataset')
+		expect(unselectedRows.value).toEqual([])
+
+		unselectedRows.value = [{ id: 1, name: 'A' }]
+		await new Promise(r => setTimeout(r, 10))
+
+		expect(emitFn).toHaveBeenCalledWith('update:unselectedRows', [{ id: 1, name: 'A' }])
+		expect(unselectedRows.value).toEqual([{ id: 1, name: 'A' }])
+	})
+
+	it('overrides selectAllScope to "dataset" and warns when virtualScroll is true with selectAllScope="page"', async () => {
+		const { CFlatClientDataProvider } = await import('@katlux/providers')
+		const provider = new CFlatClientDataProvider()
+		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+		const { selectAllScope } = useKDatatableLogic({
+			dataProvider: provider,
+			virtualScroll: true,
+			selectAllScope: 'page',
+		})
+
+		expect(warnSpy).toHaveBeenCalledWith(
+			expect.stringContaining('virtualScroll is enabled with selectAllScope="page"')
+		)
+		expect(selectAllScope.value).toBe('dataset')
+		warnSpy.mockRestore()
 	})
 })
+

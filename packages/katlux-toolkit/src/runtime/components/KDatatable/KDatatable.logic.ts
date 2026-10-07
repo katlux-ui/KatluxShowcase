@@ -13,6 +13,8 @@ export interface KDatatableProps {
 	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
 	virtualScroll?: boolean
 	itemHeight?: number
 	viewportHeight?: number
@@ -26,6 +28,8 @@ export type KDatatableEmits = {
 	(e: 'update:filter', filter: IDataFilter | null): void
 	(e: 'update:selectedRows', rows: any[]): void
 	(e: 'update:selectAll', selectAll: boolean): void
+	(e: 'update:unselectedRows', rows: any[]): void
+	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
 	(e: 'page-change', page: number): void
 	(e: 'sort-change', sortList: IDataSort[]): void
 	(e: 'filter-change', filter: IDataFilter | null): void
@@ -45,8 +49,6 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 	const {
 		pageData,
 		virtualRows,
-		selectedRows: dpSelectedRows,
-		selectAll: dpSelectAll,
 		currentPage: dpCurrentPage,
 		pageSize: dpPageSize,
 		sortList: dpSortList,
@@ -57,17 +59,34 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		setFilter
 	} = useDataProvider(props.dataProvider)
 
-	const selectedRows: Ref<any[]> = isRef(props.dataProvider?.selectedRows)
-		? (props.dataProvider.selectedRows as Ref<any[]>)
-		: (props.selectedRows !== undefined ? ref(props.selectedRows) : dpSelectedRows)
-	const selectAll: Ref<boolean> = isRef(props.dataProvider?.selectAll)
-		? (props.dataProvider.selectAll as Ref<boolean>)
-		: (props.selectAll !== undefined ? ref(props.selectAll) : dpSelectAll)
+	const selectedRows: Ref<any[]> = isRef(props.selectedRows)
+		? (props.selectedRows as Ref<any[]>)
+		: ref(props.selectedRows !== undefined ? props.selectedRows : [])
+	const selectAll: Ref<boolean> = isRef(props.selectAll)
+		? (props.selectAll as Ref<boolean>)
+		: ref(props.selectAll !== undefined ? props.selectAll : false)
+
+	const rawScope = isRef(props.selectAllScope) ? (props.selectAllScope as Ref<'page' | 'dataset'>).value : props.selectAllScope
+	const effectiveInitialScope: 'page' | 'dataset' = props.virtualScroll
+		? (() => {
+			if (rawScope === 'page') {
+				console.warn('[KDatatable] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
+			}
+			return 'dataset' as const
+		})()
+		: (rawScope || 'page')
+
+	const selectAllScope: Ref<'page' | 'dataset'> = isRef(props.selectAllScope)
+		? (props.selectAllScope as Ref<'page' | 'dataset'>)
+		: ref(effectiveInitialScope)
+
+	const unselectedRows: Ref<any[]> = isRef(props.unselectedRows)
+		? (props.unselectedRows as Ref<any[]>)
+		: ref(props.unselectedRows !== undefined ? props.unselectedRows : [])
 
 	const idKey = (props.dataProvider as any)?.idKey || 'id'
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
-	let isInternalUpdating = false
 	const pageRows = computed<any[]>((): any[] => {
 		if (props.dataProvider?.pageData && isRef(props.dataProvider.pageData)) {
 			return (props.dataProvider.pageData.value as any[]) || []
@@ -86,39 +105,6 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 			return row._id
 		}
 		return index
-	}
-
-	const syncToProvider = () => {
-		if (props.dataProvider) {
-			isInternalUpdating = true
-			const update = () => {
-				if (typeof (props.dataProvider as any).setSelectAll === 'function') {
-					(props.dataProvider as any).setSelectAll(selectAll.value)
-				} else if (isRef(props.dataProvider.selectAll)) {
-					props.dataProvider.selectAll.value = selectAll.value
-				} else {
-					props.dataProvider.selectAll = selectAll.value
-				}
-
-				if (typeof (props.dataProvider as any).setSelectedRows === 'function') {
-					(props.dataProvider as any).setSelectedRows(selectedRows.value)
-				} else if (isRef(props.dataProvider.selectedRows)) {
-					props.dataProvider.selectedRows.value = selectedRows.value
-				} else {
-					props.dataProvider.selectedRows = selectedRows.value
-				}
-			}
-
-			try {
-				if (typeof (props.dataProvider as any).batchUpdates === 'function') {
-					(props.dataProvider as any).batchUpdates(update)
-				} else {
-					update()
-				}
-			} finally {
-				isInternalUpdating = false
-			}
-		}
 	}
 
 	// Two-way sync: watch external props and sync to provider
@@ -146,19 +132,42 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		}
 	}, { deep: true })
 
-	watch(() => props.selectedRows, (val) => {
-		if (val !== undefined && val !== selectedRows.value) {
-			selectedRows.value = val
-			syncToProvider()
-		}
-	}, { deep: true })
+	if (!isRef(props.selectedRows)) {
+		watch(() => props.selectedRows, (val) => {
+			if (val !== undefined && val !== selectedRows.value) {
+				selectedRows.value = val
+			}
+		}, { deep: true })
+	}
 
-	watch(() => props.selectAll, (val) => {
-		if (val !== undefined && val !== selectAll.value) {
-			selectAll.value = val
-			syncToProvider()
-		}
-	})
+	if (!isRef(props.selectAll)) {
+		watch(() => props.selectAll, (val) => {
+			if (val !== undefined && val !== selectAll.value) {
+				selectAll.value = val
+			}
+		})
+	}
+
+	if (!isRef(props.selectAllScope)) {
+		watch(() => props.selectAllScope, (val) => {
+			if (val !== undefined) {
+				if (props.virtualScroll && val === 'page') {
+					console.warn('[KDatatable] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
+					selectAllScope.value = 'dataset'
+				} else if (val !== selectAllScope.value) {
+					selectAllScope.value = val
+				}
+			}
+		})
+	}
+
+	if (!isRef(props.unselectedRows)) {
+		watch(() => props.unselectedRows, (val) => {
+			if (val !== undefined && val !== unselectedRows.value) {
+				unselectedRows.value = val
+			}
+		}, { deep: true })
+	}
 
 	// Two-way sync: provider changes emit update events to parent
 	watch(dpCurrentPage, (newVal) => {
@@ -199,9 +208,12 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
-		if (isInternalUpdating || newVal === lastSyncedSelectAll) return
+		if (newVal === lastSyncedSelectAll) return
 		lastSyncedSelectAll = newVal
-		if (props.virtualScroll) {
+		if (selectAllScope.value === 'dataset') {
+			unselectedRows.value = []
+			selectedRows.value = []
+		} else {
 			const currentRows = getTargetRows()
 			if (newVal === false) {
 				const pageIds = new Set(currentRows.map(getRowId))
@@ -211,24 +223,30 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 				const newSelections = currentRows.filter((r: any) => !currentSelectedIds.has(getRowId(r)))
 				selectedRows.value = [...selectedRows.value, ...newSelections]
 			}
-		} else {
-			selectedRows.value = []
 		}
 		emit?.('update:selectedRows', selectedRows.value)
 		emit?.('update:selectAll', newVal)
-		syncToProvider()
+		emit?.('update:unselectedRows', unselectedRows.value)
 	})
 
-	// When selectedRows change, emit and sync to provider
+	// When selectedRows change, emit
 	watch(() => selectedRows.value, (newVal) => {
-		if (isInternalUpdating) return
 		emit?.('update:selectedRows', newVal || [])
-		syncToProvider()
 	}, { deep: true })
+
+	watch(() => unselectedRows.value, (newVal) => {
+		emit?.('update:unselectedRows', newVal || [])
+	}, { deep: true })
+
+	watch(() => selectAllScope.value, (newVal) => {
+		emit?.('update:selectAllScope', newVal)
+	})
 
 	return {
 		selectedRows,
 		selectAll,
+		selectAllScope,
+		unselectedRows,
 		currentPage: dpCurrentPage,
 		pageSize: dpPageSize,
 		sortList: dpSortList,
