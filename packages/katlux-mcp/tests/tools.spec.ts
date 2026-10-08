@@ -6,6 +6,7 @@ import { handleListIcons } from '../src/tools/listIcons.js'
 import { handleGetTokens } from '../src/tools/getTokens.js'
 import { handleScaffold } from '../src/tools/scaffold.js'
 import { handleCreatePreset } from '../src/tools/createPreset.js'
+import { handleLookupProp } from '../src/tools/lookupProp.js'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -45,6 +46,64 @@ describe('Katlux MCP Tools', () => {
 			expect(propNames).toContain('itemHeight')
 			expect(propNames).toContain('viewportHeight')
 			expect(propNames).toContain('buffer')
+		})
+
+		it('filters props, slots, and events when filter argument is provided for token savings', () => {
+			const res = handleGetComponent({ name: 'KDatatable', filter: 'select' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.component).toBe('KDatatable')
+			expect(data.filter).toBe('select')
+			expect(data.matchedCount).toBeGreaterThan(0)
+			expect(Array.isArray(data.props)).toBe(true)
+			// Verified token-efficient subset: should not return all props
+			expect(data.props.length).toBeLessThan(15)
+			const names = data.props.map((p: any) => p.name)
+			expect(names.some((n: string) => n.toLowerCase().includes('select'))).toBe(true)
+		})
+	})
+
+	describe('katlux_lookup_prop', () => {
+		it('returns exact prop definition for KDatatable.selectAllScope', () => {
+			const res = handleLookupProp({ component: 'KDatatable', prop: 'selectAllScope' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.component).toBe('KDatatable')
+			expect(data.matchType).toBe('prop')
+			expect(data.definition.name).toBe('selectAllScope')
+			expect(data.definition.type).toContain('dataset')
+		})
+
+		it('auto-resolves component name without K prefix', () => {
+			const res = handleLookupProp({ component: 'datatable', prop: 'virtualScroll' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.component).toBe('KDatatable')
+			expect(data.matchType).toBe('prop')
+			expect(data.definition.name).toBe('virtualScroll')
+		})
+
+		it('finds events when event name is queried', () => {
+			const res = handleLookupProp({ component: 'KDatatable', prop: 'update:selectAllScope' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.component).toBe('KDatatable')
+			expect(data.matchType).toBe('event')
+			expect(data.definition.name).toBe('update:selectAllScope')
+		})
+
+		it('returns partial matches when exact name is not found', () => {
+			const res = handleLookupProp({ component: 'KDatatable', prop: 'select' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.component).toBe('KDatatable')
+			expect(data.partialMatches.props.length).toBeGreaterThan(0)
+		})
+
+		it('returns error with available prop suggestions when prop is totally unknown', () => {
+			const res = handleLookupProp({ component: 'KDatatable', prop: 'nonExistentProp123' })
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toContain('No prop, event, or slot matching "nonExistentProp123"')
 		})
 	})
 
