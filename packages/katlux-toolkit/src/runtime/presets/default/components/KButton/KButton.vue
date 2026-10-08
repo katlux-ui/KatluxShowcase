@@ -1,5 +1,5 @@
 <template lang="pug">
-NuxtLink.KButton(v-if="isLink" :to="href" @click.prevent="onClick" :class="buttonClasses")
+NuxtLink.KButton(v-if="isLink" :to="href" @click="onClick" :class="buttonClasses")
 	span.button-icon(v-if="$slots.icon")
 		slot(name="icon")
 	span.button-text(v-if="$slots.default")
@@ -19,7 +19,7 @@ defineProps<{
 	isLink: boolean
 	isDisabled: boolean
 	buttonClasses: any
-	onClick: () => void
+	onClick: (e?: MouseEvent) => void
 	href?: string
 	loading?: boolean
 }>()
