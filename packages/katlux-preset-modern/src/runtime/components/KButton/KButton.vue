@@ -1,5 +1,5 @@
 <template lang="pug">
-NuxtLink.KButton.modern-button(v-if="isLink" :to="href" @click.prevent="onClick" :class="buttonClasses")
+NuxtLink.KButton.modern-button(v-if="isLink" :to="href" @click="onClick" :class="buttonClasses")
 	.button-content
 		.button-icon(v-if="$slots.icon")
 			slot(name="icon")
@@ -23,7 +23,7 @@ defineProps<{
 	isLink: boolean
 	isDisabled: boolean
 	buttonClasses: any
-	onClick: () => void
+	onClick: (e?: MouseEvent) => void
 	href?: string
 	loading?: boolean
 }>()
@@ -31,6 +31,11 @@ defineProps<{
 
 <style lang="scss" scoped>
 .KButton.modern-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	vertical-align: middle;
+	box-sizing: border-box;
 	border-radius: var(--button-border-radius);
 	font-weight: var(--font-weight-semibold);
 	cursor: pointer;
@@ -41,13 +46,23 @@ defineProps<{
 	text-decoration: none;
 	box-shadow: var(--shadow-md);
 
+	&:hover, &:focus, &:active {
+		text-decoration: none;
+	}
+
+	&:visited {
+		color: inherit;
+	}
+
 	.button-content {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		gap: var(--gap-sm);
 		position: relative;
 		z-index: 1;
+		width: 100%;
+		height: 100%;
 	}
 
 	.button-icon {
