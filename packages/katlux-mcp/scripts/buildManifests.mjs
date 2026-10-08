@@ -86,8 +86,16 @@ const totalTokens = Object.values(tokenCategories).reduce((acc, c) => acc + c.to
 console.log(`  ✔ tokens.manifest.json: ${totalTokens} design tokens across ${Object.keys(tokenCategories).length} categories`)
 
 // ── 3. COMPONENTS MANIFEST ───────────────────────────────────────────────────
+const compDir = resolve(ROOT_DIR, '.agents/skills/katlux-components/components')
 const compSkillPath = resolve(ROOT_DIR, '.agents/skills/katlux-components/SKILL.md')
-const compSkillContent = existsSync(compSkillPath) ? readFileSync(compSkillPath, 'utf-8') : ''
+
+let compSkillContent = ''
+if (existsSync(compDir)) {
+	const files = readdirSync(compDir).filter(f => f.endsWith('.md'))
+	compSkillContent = files.map(f => readFileSync(join(compDir, f), 'utf-8')).join('\n\n')
+} else if (existsSync(compSkillPath)) {
+	compSkillContent = readFileSync(compSkillPath, 'utf-8')
+}
 
 // Parse markdown sections: ### `K...`
 const components = {}
@@ -124,7 +132,7 @@ for (const section of compSections) {
 	if (propsTableMatch) {
 		const rows = propsTableMatch[2].split('\n')
 		for (const row of rows) {
-			const cols = row.split('|').map(c => c.trim()).filter(Boolean)
+			const cols = row.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')).filter(Boolean)
 			if (cols.length >= 3) {
 				props.push({
 					name: cols[0].replace(/[`*]/g, ''),
@@ -142,7 +150,7 @@ for (const section of compSections) {
 	if (slotsTableMatch) {
 		const rows = slotsTableMatch[2].split('\n')
 		for (const row of rows) {
-			const cols = row.split('|').map(c => c.trim()).filter(Boolean)
+			const cols = row.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')).filter(Boolean)
 			if (cols.length >= 2) {
 				slots.push({
 					name: cols[0].replace(/[`*]/g, ''),
@@ -158,7 +166,7 @@ for (const section of compSections) {
 	if (eventsTableMatch) {
 		const rows = eventsTableMatch[2].split('\n')
 		for (const row of rows) {
-			const cols = row.split('|').map(c => c.trim()).filter(Boolean)
+			const cols = row.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')).filter(Boolean)
 			if (cols.length >= 2) {
 				events.push({
 					name: cols[0].replace(/[`*@]/g, ''),

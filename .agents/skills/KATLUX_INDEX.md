@@ -10,7 +10,8 @@ When the **Katlux MCP Server** (`katlux` / `@katlux/mcp`) is configured in your 
 
 | MCP Tool | Purpose & Usage | Token Advantage |
 | --- | --- | --- |
-| `katlux_get_component` | Exact API schema (props, slots, events, examples) for any Katlux component (e.g. `KDatatable`, `KButton`, `KSelect`) | ~200 tokens vs 28k in `katlux-components` |
+| `katlux_get_component` | Exact API schema (props, slots, events, examples) for any component. Supports optional `filter: "keyword"` to return only matching props/events | ~100-300 tokens vs 28k in `katlux-components` |
+| `katlux_lookup_prop` | Ultra-compact atomic lookup for a single prop, event, or slot on a component (e.g. `component: 'KDatatable', prop: 'selectAllScope'`) | **~40 tokens** (ideal for micro-edits & single property checks) |
 | `katlux_list_components` | Discover components filtered by category (`form`, `data`, `layout`, `navigation`, `feedback`, `charts`, `ecommerce`) or search query | ~150 tokens vs reading entire docs |
 | `katlux_get_provider` | Data provider architecture, constructor options, caching, encryption, and recipes for `ADataProvider`, `CFlatClientDataProvider`, `CAPIFlatServerDataProvider` | ~400 tokens vs 15k in `katlux-providers` |
 | `katlux_list_icons` | Fuzzy search available SVG icons for `KIcon` and `icon` props | ~100 tokens vs guessing icon names |
@@ -36,4 +37,4 @@ If the Katlux MCP server is unavailable in the environment, or when deep archite
 1. **MCP Tools First**: Query `katlux_get_component` or `katlux_get_provider` to verify prop types, slots, and events before writing or editing code.
 2. **Icon & Token Lookup**: Use `katlux_list_icons` to verify icon names and `katlux_get_tokens` for theme variables instead of guessing or hardcoding styles.
 3. **Self-Validation**: Run `katlux_validate_code` on newly generated Pug/Vue templates to self-correct issues before delivering code.
-4. **Fallback to Skills**: Only load full `SKILL.md` files when designing complex workflows, setting up new repositories (`katlux-config`), or when MCP tools are not registered in the environment.
+4. **Atomic Skills**: Component and Provider skills are divided into atomic, per-component and per-provider markdown files under `components/` and `providers/`. Read only the specific atomic spec required for your task to preserve tokens.

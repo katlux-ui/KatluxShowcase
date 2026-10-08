@@ -36,8 +36,11 @@ export function useKButtonLogic(props: KButtonProps, emit: KButtonEmits) {
 	])
 
 	// Event handlers
-	const onClick = () => {
-		if (isDisabled.value) return
+	const onClick = (e?: MouseEvent) => {
+		if (isDisabled.value) {
+			e?.preventDefault()
+			return
+		}
 		emit('click')
 	}
 
