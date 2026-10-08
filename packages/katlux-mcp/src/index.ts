@@ -10,6 +10,7 @@ import { getTokensSchema, handleGetTokens } from './tools/getTokens.js'
 import { scaffoldSchema, handleScaffold } from './tools/scaffold.js'
 import { validateCodeSchema, handleValidateCode } from './tools/validateCode.js'
 import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
+import { lookupPropSchema, handleLookupProp } from './tools/lookupProp.js'
 
 export function createServer() {
 	const server = new Server(
@@ -30,16 +31,38 @@ export function createServer() {
 			tools: [
 				{
 					name: 'katlux_get_component',
-					description: 'Returns the exact API schema (props, slots, events, example) for a single Katlux component.',
+					description: 'Returns the exact API schema (props, slots, events, example) for a single Katlux component. Supports optional filter to return only matching props/events to minimize tokens.',
 					inputSchema: {
 						type: 'object',
 						properties: {
 							name: {
 								type: 'string',
 								description: "Exact or partial component name (e.g. 'KDatatable', 'KButton', 'Modal')"
+							},
+							filter: {
+								type: 'string',
+								description: "Optional keyword filter to return only matching props, slots, or events (e.g. 'selection', 'virtual', 'modelValue') to minimize token consumption"
 							}
 						},
 						required: ['name']
+					}
+				},
+				{
+					name: 'katlux_lookup_prop',
+					description: 'Ultra-compact atomic lookup for a specific prop, event, or slot on a Katlux component (~40 tokens). Ideal for micro-edits and single property checks.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							component: {
+								type: 'string',
+								description: "Exact or partial component name (e.g. 'KDatatable', 'KButton', 'KCalendar')"
+							},
+							prop: {
+								type: 'string',
+								description: "Exact or partial prop, event, or slot name (e.g. 'selectAllScope', 'dataProvider', 'virtualScroll')"
+							}
+						},
+						required: ['component', 'prop']
 					}
 				},
 				{
@@ -186,6 +209,8 @@ export function createServer() {
 				return handleValidateCode(args as any)
 			case 'katlux_create_preset':
 				return handleCreatePreset(args as any)
+			case 'katlux_lookup_prop':
+				return handleLookupProp(args as any)
 			default:
 				throw new Error(`Unknown tool: ${name}`)
 		}
@@ -211,3 +236,4 @@ export { handleGetTokens } from './tools/getTokens.js'
 export { handleScaffold } from './tools/scaffold.js'
 export { handleValidateCode } from './tools/validateCode.js'
 export { handleCreatePreset } from './tools/createPreset.js'
+export { handleLookupProp } from './tools/lookupProp.js'
