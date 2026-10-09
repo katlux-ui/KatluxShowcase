@@ -54,6 +54,10 @@
 						:activeDrag="activeDragState && activeDragState.sourceRowId === row?.id ? activeDragState : null"
 						@task-dragstart="onTaskDragStart($event, row)"
 						@cell-mouseenter="onCellMouseEnter($event, row)"
+						@task-click="onTaskClick"
+						@task-dblclick="$emit('task-dblclick', $event)"
+						@task-contextmenu="$emit('task-contextmenu', $event)"
+						@task-rightclick="$emit('task-rightclick', $event)"
 					)
 </template>
 
@@ -105,6 +109,10 @@ const emit = defineEmits<{
 	(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'task-click', payload: { task: IGanttTask; row: any }): void
+	(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void
+	(e: 'task-contextmenu', payload: any): void
+	(e: 'task-rightclick', payload: any): void
 }>()
 
 // ── Drag state (owned here so all rows can share it) ─────────────
@@ -187,10 +195,18 @@ const onWheel = (e: WheelEvent) => {
 	// Let normal scroll through for vertical scrolling
 }
 
+let wasDragging = false
+
+const onTaskClick = (payload: { task: IGanttTask; row: any }) => {
+	if (wasDragging) return
+	emit('task-click', payload)
+}
+
 const onTaskDragStart = (
 	{ event, task, rowId, mode, wrapperEl }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperEl: HTMLElement | null },
 	row: any
 ) => {
+	wasDragging = false
 	if (!props.editable) { return }
 	event.preventDefault()
 
@@ -233,8 +249,11 @@ const onMouseMove = (e: MouseEvent) => {
 	if (!activeDragState.value) return
 
 	const state = activeDragState.value
-	const msPerPx = (props.globalDateRange.end - props.globalDateRange.start) / state.wrapperWidth
 	const deltaX = e.clientX - state.startX
+	if (Math.abs(deltaX) > 4) {
+		wasDragging = true
+	}
+	const msPerPx = (props.globalDateRange.end - props.globalDateRange.start) / state.wrapperWidth
 	const deltaMs = deltaX * msPerPx
 	const snapMs = getSnapMs(props.snapTo || 'day')
 
@@ -260,6 +279,12 @@ const onMouseMove = (e: MouseEvent) => {
 const onMouseUp = () => {
 	window.removeEventListener('mousemove', onMouseMove)
 	window.removeEventListener('mouseup', onMouseUp)
+
+	if (wasDragging) {
+		setTimeout(() => {
+			wasDragging = false
+		}, 60)
+	}
 
 	if (!activeDragState.value) { console.warn('[KGantt] onMouseUp: no activeDragState'); return }
 

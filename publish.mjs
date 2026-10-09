@@ -299,8 +299,7 @@ function syncSkillDocs(releasePlan, dryRun = false) {
 	if (!fs.existsSync(skillsDir)) return
 
 	const targetFiles = [
-		path.join(skillsDir, 'katlux-config', 'SKILL.md'),
-		path.join(skillsDir, 'KATLUX_AI_REFERENCE.md')
+		path.join(skillsDir, 'katlux-config', 'SKILL.md')
 	]
 
 	for (const file of targetFiles) {

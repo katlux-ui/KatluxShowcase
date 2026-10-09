@@ -9,8 +9,8 @@ export default defineEventHandler(async (event) => {
 	const files: Record<string, string> = {}
 
 	for (const rawKey of rawKeys) {
-		// Ignore deprecated legacy monolithic document and non-markdown files
-		if (rawKey === 'KATLUX_AI_REFERENCE.md' || rawKey.endsWith('.DS_Store') || !rawKey.endsWith('.md')) {
+		// Ignore non-markdown and hidden files
+		if (rawKey.endsWith('.DS_Store') || !rawKey.endsWith('.md')) {
 			continue
 		}
 

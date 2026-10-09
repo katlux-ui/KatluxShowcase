@@ -18,7 +18,17 @@ const {
 	selectAll
 } = useKGanttLogic(props as KGanttProps)
 
-const emit = defineEmits(['update:startingPoint', 'update:endingPoint', 'update:task', 'update:selectedRows', 'update:selectAll'])
+const emit = defineEmits([
+	'update:startingPoint',
+	'update:endingPoint',
+	'update:task',
+	'update:selectedRows',
+	'update:selectAll',
+	'task-click',
+	'task-dblclick',
+	'task-contextmenu',
+	'task-rightclick'
+])
 
 const moveTime = (amount: number) => {
 	const result = moveTimeLogic(amount, props.startingPoint, props.endingPoint)
@@ -82,5 +92,9 @@ component(
 	@update:task="$emit('update:task', $event)"
 	@update:selectedRows="$emit('update:selectedRows', $event)"
 	@update:selectAll="$emit('update:selectAll', $event)"
+	@task-click="$emit('task-click', $event)"
+	@task-dblclick="$emit('task-dblclick', $event)"
+	@task-contextmenu="$emit('task-contextmenu', $event)"
+	@task-rightclick="$emit('task-rightclick', $event)"
 )
 </template>

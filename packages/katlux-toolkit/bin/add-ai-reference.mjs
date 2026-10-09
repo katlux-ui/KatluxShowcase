@@ -53,7 +53,7 @@ function copyDirRecursive(src, dest) {
 		const destPath = join(dest, entry.name)
 		if (entry.isDirectory()) {
 			count += copyDirRecursive(srcPath, destPath)
-		} else if (entry.name.endsWith('.md') && entry.name !== 'KATLUX_AI_REFERENCE.md') {
+		} else if (entry.name.endsWith('.md')) {
 			writeFileSync(destPath, readFileSync(srcPath, 'utf-8'), 'utf-8')
 			count++
 		}
