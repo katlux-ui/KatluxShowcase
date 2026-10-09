@@ -1,11 +1,20 @@
 import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, addPluginTemplate, addServerHandler, createResolver, hasNuxtModule, installModule } from '@nuxt/kit'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { createRequire } from 'node:module'
 
-export default defineNuxtModule({
+export interface ModuleOptions {
+	autoAiReference?: boolean
+	[key: string]: any
+}
+
+export default defineNuxtModule<ModuleOptions>({
 	meta: {
 		name: '@katlux/toolkit',
 		configKey: 'katluxToolkit'
+	},
+	defaults: {
+		autoAiReference: true
 	},
 	async setup(options, nuxt) {
 		const { resolve } = createResolver(import.meta.url)
@@ -144,5 +153,146 @@ export default defineNuxtPlugin(() => {
 			options.tsConfig.compilerOptions = options.tsConfig.compilerOptions || {}
 			options.tsConfig.compilerOptions.allowArbitraryExtensions = true
 		})
+
+		// 7. Auto-sync Katlux AI Skills and MCP configuration in development
+		if (nuxt.options.dev && options.autoAiReference !== false) {
+			try {
+				const isMonorepo = existsSync(resolve(nuxt.options.rootDir, 'packages/katlux-toolkit')) ||
+					existsSync(resolve(nuxt.options.rootDir, '../../packages/katlux-toolkit'))
+
+				if (!isMonorepo) {
+					syncAiReference(nuxt.options.rootDir, resolve)
+				}
+			} catch (e) {
+				console.warn('[Katlux] Failed to auto-sync AI skills:', e)
+			}
+		}
 	}
 })
+
+function syncAiReference(rootDir: string, resolve: (...paths: string[]) => string) {
+	const possibleSkillsDirs = [
+		resolve('./skills'),
+		resolve('../dist/skills'),
+		resolve('../../.agents/skills')
+	]
+
+	let packagedSkillsDir: string | null = null
+	for (const dir of possibleSkillsDirs) {
+		if (existsSync(join(dir, 'KATLUX_INDEX.md'))) {
+			packagedSkillsDir = dir
+			break
+		}
+	}
+
+	if (!packagedSkillsDir) return
+
+	let packageVersion = '0.0.0'
+	try {
+		const pkgPath = resolve('../package.json')
+		if (existsSync(pkgPath)) {
+			packageVersion = JSON.parse(readFileSync(pkgPath, 'utf-8')).version || '0.0.0'
+		}
+	} catch {}
+
+	const agentsDir = resolve(rootDir, '.agents')
+	const skillsDir = resolve(agentsDir, 'skills')
+	const rulesDir = resolve(agentsDir, 'rules')
+	const versionFile = resolve(skillsDir, '.katlux-version')
+
+	// If already synced for this exact version and index exists, no-op
+	if (existsSync(versionFile) && existsSync(resolve(skillsDir, 'KATLUX_INDEX.md'))) {
+		try {
+			const recordedVersion = readFileSync(versionFile, 'utf-8').trim()
+			if (recordedVersion === packageVersion) {
+				return
+			}
+		} catch {}
+	}
+
+	if (!existsSync(skillsDir)) mkdirSync(skillsDir, { recursive: true })
+	if (!existsSync(rulesDir)) mkdirSync(rulesDir, { recursive: true })
+
+	function copyDirRecursive(src: string, dest: string) {
+		if (!existsSync(dest)) mkdirSync(dest, { recursive: true })
+		const entries = readdirSync(src, { withFileTypes: true })
+		let count = 0
+		for (const entry of entries) {
+			const srcPath = join(src, entry.name)
+			const destPath = join(dest, entry.name)
+			if (entry.isDirectory()) {
+				count += copyDirRecursive(srcPath, destPath)
+			} else if (entry.name.endsWith('.md')) {
+				writeFileSync(destPath, readFileSync(srcPath, 'utf-8'), 'utf-8')
+				count++
+			}
+		}
+		return count
+	}
+
+	const copied = copyDirRecursive(packagedSkillsDir, skillsDir)
+	writeFileSync(versionFile, packageVersion, 'utf-8')
+
+	// Scaffold AGENTS.md if missing
+	const agentsMdPath = resolve(rootDir, 'AGENTS.md')
+	if (!existsSync(agentsMdPath)) {
+		writeFileSync(agentsMdPath, `# Agent Context and Guidelines
+
+This file serves as the main entry point for AI agents to understand the workspace structure and guidelines.
+
+- [Project Rules](.agents/rules/rules.md)
+- [Katlux Skills Index](.agents/skills/KATLUX_INDEX.md)
+`, 'utf-8')
+	}
+
+	// Scaffold .agents/rules/rules.md if missing
+	const rulesMdPath = resolve(rulesDir, 'rules.md')
+	if (!existsSync(rulesMdPath)) {
+		writeFileSync(rulesMdPath, `# Agent Rules
+
+## Project-Specific Rules
+
+<!-- Add your own project rules here. -->
+<!-- Example: always use the "users" Pinia store for auth state. -->
+
+## Katlux Code Standards
+
+1. **Template**: Always use **Pug** (\`lang="pug"\`). Use **Tabs** for indentation.
+2. **Styling**: Use CSS variables (e.g. \`var(--primary-500)\`, \`var(--border-radius-md)\`). Never hardcode colors or sizes.
+3. **Preset Selectors**: Scope CSS rules under \`[data-preset~="preset-name"]\`. Avoid \`!important\`.
+4. **Imports**: Use workspace aliases (e.g. \`#toolkit/composables/...\`). Avoid deep relative imports.
+5. **i18n**: Use \`t('...')\` for all user-facing strings and ARIA labels.
+`, 'utf-8')
+	}
+
+	// Auto-configure MCP in .agents/mcp_config.json, .cursor/mcp.json, .vscode/mcp.json
+	const KATLUX_MCP_SERVER = { command: 'npx', args: ['-y', '@katlux/mcp'] }
+
+	function updateMcpConfig(filePath: string) {
+		let config: any = {}
+		if (existsSync(filePath)) {
+			try {
+				config = JSON.parse(readFileSync(filePath, 'utf-8'))
+			} catch {
+				config = {}
+			}
+		}
+		if (!config.mcpServers) config.mcpServers = {}
+		config.mcpServers.katlux = KATLUX_MCP_SERVER
+		writeFileSync(filePath, JSON.stringify(config, null, 2), 'utf-8')
+	}
+
+	updateMcpConfig(resolve(agentsDir, 'mcp_config.json'))
+
+	const cursorDir = resolve(rootDir, '.cursor')
+	if (existsSync(cursorDir)) {
+		updateMcpConfig(resolve(cursorDir, 'mcp.json'))
+	}
+
+	const vscodeDir = resolve(rootDir, '.vscode')
+	if (existsSync(vscodeDir)) {
+		updateMcpConfig(resolve(vscodeDir, 'mcp.json'))
+	}
+
+	console.log(`[Katlux] Auto-synced ${copied} AI skills and MCP server configuration to .agents/`)
+}

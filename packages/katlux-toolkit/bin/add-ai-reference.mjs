@@ -78,59 +78,65 @@ if (!existsSync(rulesDir)) mkdirSync(rulesDir, { recursive: true })
 let installedFilesCount = 0
 let bundleInstalled = false
 
-// ── 1. Fetch remote skills bundle (all skills + atomic specs in 1 fast roundtrip) ──
-process.stdout.write(`  ${DIM}Fetching skills bundle from ${BASE_URL}/bundle...${RESET}`)
-try {
-	const res = await fetch(`${BASE_URL}/bundle`)
-	if (res.ok) {
-		const bundle = await res.json()
-		if (bundle.files && typeof bundle.files === 'object') {
-			for (const [relPath, content] of Object.entries(bundle.files)) {
-				const destPath = join(skillsDir, relPath)
-				const fileDir = dirname(destPath)
-				if (!existsSync(fileDir)) mkdirSync(fileDir, { recursive: true })
-				writeFileSync(destPath, content, 'utf-8')
-				installedFilesCount++
-			}
-			process.stdout.write(` ${GREEN}✔ (${installedFilesCount} files)${RESET}\n`)
-			bundleInstalled = true
-		}
-	} else {
-		process.stdout.write(` ${YELLOW}HTTP ${res.status}${RESET}\n`)
-	}
-} catch {
-	process.stdout.write(` ${YELLOW}remote unavailable${RESET}\n`)
+// Check if user explicitly asked for remote fetch
+const forceRemote = process.argv.includes('--remote') || process.env.KATLUX_FORCE_REMOTE === 'true'
+
+// ── 1. Priority: Local packaged skills (strictly version-matched to installed @katlux/toolkit, offline, instant) ──
+if (hasPackagedSkills && !forceRemote) {
+	process.stdout.write(`  ${DIM}Installing version-matched skills from @katlux/toolkit package...${RESET}`)
+	installedFilesCount = copyDirRecursive(packagedSkillsDir, skillsDir)
+	process.stdout.write(` ${GREEN}✔ (${installedFilesCount} files)${RESET}\n`)
+	bundleInstalled = true
 }
 
-// ── 2. Fallback: Local packaged skills (works 100% offline or when remote bundle is unreachable) ──
+// ── 2. Fallback / Forced Remote: Fetch remote skills bundle from showcase ──
 if (!bundleInstalled) {
-	if (hasPackagedSkills) {
-		log(CYAN, '  local', `Installing bundled skills from @katlux/toolkit package...`)
-		installedFilesCount = copyDirRecursive(packagedSkillsDir, skillsDir)
-		log(GREEN, '  written', `${installedFilesCount} skill files installed from local toolkit`)
-	} else {
-		// ── 3. Fallback: Legacy individual HTTP fetch ────────────────────────────
-		log(YELLOW, '  fallback', `Fetching individual skills from ${BASE_URL}...`)
+	process.stdout.write(`  ${DIM}Fetching skills bundle from ${BASE_URL}/bundle...${RESET}`)
+	try {
+		const res = await fetch(`${BASE_URL}/bundle`)
+		if (res.ok) {
+			const bundle = await res.json()
+			if (bundle.files && typeof bundle.files === 'object') {
+				for (const [relPath, content] of Object.entries(bundle.files)) {
+					const destPath = join(skillsDir, relPath)
+					const fileDir = dirname(destPath)
+					if (!existsSync(fileDir)) mkdirSync(fileDir, { recursive: true })
+					writeFileSync(destPath, content, 'utf-8')
+					installedFilesCount++
+				}
+				process.stdout.write(` ${GREEN}✔ (${installedFilesCount} files)${RESET}\n`)
+				bundleInstalled = true
+			}
+		} else {
+			process.stdout.write(` ${YELLOW}HTTP ${res.status}${RESET}\n`)
+		}
+	} catch {
+		process.stdout.write(` ${YELLOW}remote unavailable${RESET}\n`)
+	}
+}
+
+// ── 3. Fallback: Legacy individual HTTP fetch ────────────────────────────
+if (!bundleInstalled) {
+	log(YELLOW, '  fallback', `Fetching individual skills from ${BASE_URL}...`)
+	try {
+		const indexContent = await fetchText(BASE_URL).catch(() => fetchText(`${BASE_URL}/index`))
+		writeFileSync(join(skillsDir, 'KATLUX_INDEX.md'), indexContent, 'utf-8')
+		installedFilesCount++
+	} catch (err) {
+		log(RED, '[katlux-add-ref] ✖', `Failed to fetch index: ${err.message}`)
+		process.exit(1)
+	}
+
+	const SKILLS = ['katlux-config', 'katlux-components', 'katlux-providers', 'katlux-presets', 'katlux-tokens']
+	for (const skill of SKILLS) {
 		try {
-			const indexContent = await fetchText(BASE_URL).catch(() => fetchText(`${BASE_URL}/index`))
-			writeFileSync(join(skillsDir, 'KATLUX_INDEX.md'), indexContent, 'utf-8')
+			const content = await fetchText(`${BASE_URL}/${skill}`)
+			const skillDir = join(skillsDir, skill)
+			if (!existsSync(skillDir)) mkdirSync(skillDir, { recursive: true })
+			writeFileSync(join(skillDir, 'SKILL.md'), content, 'utf-8')
 			installedFilesCount++
 		} catch (err) {
-			log(RED, '[katlux-add-ref] ✖', `Failed to fetch index: ${err.message}`)
-			process.exit(1)
-		}
-
-		const SKILLS = ['katlux-config', 'katlux-components', 'katlux-providers', 'katlux-presets', 'katlux-tokens']
-		for (const skill of SKILLS) {
-			try {
-				const content = await fetchText(`${BASE_URL}/${skill}`)
-				const skillDir = join(skillsDir, skill)
-				if (!existsSync(skillDir)) mkdirSync(skillDir, { recursive: true })
-				writeFileSync(join(skillDir, 'SKILL.md'), content, 'utf-8')
-				installedFilesCount++
-			} catch (err) {
-				log(RED, '[katlux-add-ref] ✖', `Failed to fetch ${skill}: ${err.message}`)
-			}
+			log(RED, '[katlux-add-ref] ✖', `Failed to fetch ${skill}: ${err.message}`)
 		}
 	}
 }
