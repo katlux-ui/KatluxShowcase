@@ -301,4 +301,38 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		// Bottom spacer exists for remaining items
 		expect(wrapper.find('tr.k-virtual-spacer.is-bottom').exists()).toBe(true)
 	})
+
+	it('activates virtual scrolling with default provider pageSize (10) over 10,000 items in modern preset', async () => {
+		const sampleData = Array.from({ length: 10000 }, (_, i) => ({ id: i + 1, name: `Modern Item ${i + 1}` }))
+		const dataProvider = new CFlatClientDataProvider()
+		dataProvider.setData(sampleData)
+		expect(dataProvider.pageData.length).toBe(10)
+		expect(dataProvider.allData.length).toBe(10000)
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name'],
+				virtualScroll: true,
+				itemHeight: 50,
+				viewportHeight: 500
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.classes()).toContain('is-virtual-scroll')
+		expect(wrapper.find('.k-pagination-stub').exists()).toBe(false)
+
+		// 10,000 items, DOM mounts virtual window slice (~21 rows)
+		const rows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		expect(rows.length).toBeLessThan(35)
+		expect(rows.length).toBeGreaterThan(15)
+
+		// Bottom spacer must exist and be computed from all 10,000 items
+		expect(wrapper.find('tr.k-virtual-spacer.is-bottom').exists()).toBe(true)
+	})
 })
