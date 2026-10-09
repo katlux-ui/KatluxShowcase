@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/preset-dark",
-	"version": "0.1.1-alpha.35",
+	"version": "0.1.1-alpha.36",
 	"description": "Sleek Dark Mode design preset and styling variables for Katlux components",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -25,7 +25,7 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/toolkit": "^0.1.1-alpha.128",
+		"@katlux/toolkit": "^0.1.1-alpha.129",
 		"@nuxt/kit": "^3.12.0"
 	},
 	"files": [
