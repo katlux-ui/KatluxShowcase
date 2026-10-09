@@ -1,6 +1,6 @@
 import { ref, computed, type PropType } from 'vue'
 
-export interface MultiTabsTab {
+export interface KMultiTabsTab {
   id: string
   title: string
   slotName?: string
@@ -9,24 +9,30 @@ export interface MultiTabsTab {
   isOpen?: boolean
 }
 
-export interface MultiTabsGroup {
+export interface KMultiTabsGroup {
   id: string
-  tabs: MultiTabsTab[]
+  tabs: KMultiTabsTab[]
 }
 
-export const MultiTabsDefaultProps = {
+// Backward-compatible type aliases
+export type MultiTabsTab = KMultiTabsTab
+export type MultiTabsGroup = KMultiTabsGroup
+
+export const KMultiTabsDefaultProps = {
   modelValue: {
-    type: Array as PropType<MultiTabsGroup[]>,
+    type: Array as PropType<KMultiTabsGroup[]>,
     default: undefined
   }
 }
 
-export function useMultiTabsLogic(props: any, emit: any) {
-  const internalGroups = ref<MultiTabsGroup[]>([{ id: 'default', tabs: [] }])
+export const MultiTabsDefaultProps = KMultiTabsDefaultProps
 
-  const groups = computed<MultiTabsGroup[]>({
+export function useKMultiTabsLogic(props: any, emit: any) {
+  const internalGroups = ref<KMultiTabsGroup[]>([{ id: 'default', tabs: [] }])
+
+  const groups = computed<KMultiTabsGroup[]>({
     get: () => props.modelValue || internalGroups.value,
-    set: (val: MultiTabsGroup[]) => {
+    set: (val: KMultiTabsGroup[]) => {
       emit('update:modelValue', val)
       if (props.modelValue === undefined) {
         internalGroups.value = val
@@ -34,14 +40,14 @@ export function useMultiTabsLogic(props: any, emit: any) {
     }
   })
 
-  const addTab = (tab: MultiTabsTab, groupId?: string) => {
+  const addTab = (tab: KMultiTabsTab, groupId?: string) => {
     const targetGroupId = groupId || groups.value[0]?.id
 
     const newGroups = groups.value.map(group => {
       if (group.id !== targetGroupId) return group
 
       const existingTabIndex = group.tabs.findIndex(t => t.id === tab.id)
-      let newTabs: MultiTabsTab[]
+      let newTabs: KMultiTabsTab[]
 
       if (existingTabIndex >= 0) {
         newTabs = group.tabs.map((t, idx) => ({
@@ -64,7 +70,7 @@ export function useMultiTabsLogic(props: any, emit: any) {
     groups.value = newGroups
   }
 
-  const splitScreen = (initialTab?: MultiTabsTab) => {
+  const splitScreen = (initialTab?: KMultiTabsTab) => {
     const newId = `group-${Date.now()}`
     const tabs = initialTab ? [{ ...initialTab, isOpen: true }] : []
     const newGroups = [
@@ -89,3 +95,5 @@ export function useMultiTabsLogic(props: any, emit: any) {
     closeSplit
   }
 }
+
+export const useMultiTabsLogic = useKMultiTabsLogic

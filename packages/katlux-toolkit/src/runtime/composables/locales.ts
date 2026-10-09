@@ -29,7 +29,8 @@ export const en: Record<string, string> = {
 	'Alert': 'Alert',
 	'Today': 'Today',
 	'Clear': 'Clear',
-	'No data found': 'No data found'
+	'No data found': 'No data found',
+	'No tabs open': 'No tabs open'
 }
 
 export const es: Record<string, string> = {
@@ -59,7 +60,8 @@ export const es: Record<string, string> = {
 	'Alert': 'Alerta',
 	'Today': 'Hoy',
 	'Clear': 'Limpiar',
-	'No data found': 'No se encontraron datos'
+	'No data found': 'No se encontraron datos',
+	'No tabs open': 'No hay pestañas abiertas'
 }
 
 export const fr: Record<string, string> = {
@@ -89,7 +91,8 @@ export const fr: Record<string, string> = {
 	'Alert': 'Alerte',
 	'Today': 'Aujourd\'hui',
 	'Clear': 'Effacer',
-	'No data found': 'Aucune donnée trouvée'
+	'No data found': 'Aucune donnée trouvée',
+	'No tabs open': 'Aucun onglet ouvert'
 }
 
 export const de: Record<string, string> = {
@@ -119,7 +122,8 @@ export const de: Record<string, string> = {
 	'Alert': 'Warnung',
 	'Today': 'Heute',
 	'Clear': 'Löschen',
-	'No data found': 'Keine Daten gefunden'
+	'No data found': 'Keine Daten gefunden',
+	'No tabs open': 'Keine Tabs geöffnet'
 }
 
 export const pt: Record<string, string> = {
@@ -149,7 +153,8 @@ export const pt: Record<string, string> = {
 	'Alert': 'Alerta',
 	'Today': 'Hoje',
 	'Clear': 'Limpar',
-	'No data found': 'Nenhum dado encontrado'
+	'No data found': 'Nenhum dado encontrado',
+	'No tabs open': 'Nenhuma aba aberta'
 }
 
 export const it: Record<string, string> = {
@@ -179,7 +184,8 @@ export const it: Record<string, string> = {
 	'Alert': 'Avviso',
 	'Today': 'Oggi',
 	'Clear': 'Cancella',
-	'No data found': 'Nessun dato trovato'
+	'No data found': 'Nessun dato trovato',
+	'No tabs open': 'Nessuna scheda aperta'
 }
 
 export const nl: Record<string, string> = {
@@ -209,7 +215,8 @@ export const nl: Record<string, string> = {
 	'Alert': 'Waarschuwing',
 	'Today': 'Vandaag',
 	'Clear': 'Wissen',
-	'No data found': 'Geen gegevens gevonden'
+	'No data found': 'Geen gegevens gevonden',
+	'No tabs open': 'Geen tabbladen geopend'
 }
 
 export const pl: Record<string, string> = {
@@ -239,7 +246,8 @@ export const pl: Record<string, string> = {
 	'Alert': 'Ostrzeżenie',
 	'Today': 'Dzisiaj',
 	'Clear': 'Wyczyść',
-	'No data found': 'Nie znaleziono danych'
+	'No data found': 'Nie znaleziono danych',
+	'No tabs open': 'Brak otwartych kart'
 }
 
 export const ru: Record<string, string> = {
@@ -269,7 +277,8 @@ export const ru: Record<string, string> = {
 	'Alert': 'Предупреждение',
 	'Today': 'Сегодня',
 	'Clear': 'Очистить',
-	'No data found': 'Данные не найдены'
+	'No data found': 'Данные не найдены',
+	'No tabs open': 'Нет открытых вкладок'
 }
 
 export const uk: Record<string, string> = {
@@ -299,7 +308,8 @@ export const uk: Record<string, string> = {
 	'Alert': 'Попередження',
 	'Today': 'Сьогодні',
 	'Clear': 'Очистити',
-	'No data found': 'Дані не знайдено'
+	'No data found': 'Дані не знайдено',
+	'No tabs open': 'Немає відкритих вкладок'
 }
 
 export const zh: Record<string, string> = {
@@ -329,7 +339,8 @@ export const zh: Record<string, string> = {
 	'Alert': '警告',
 	'Today': '今天',
 	'Clear': '清除',
-	'No data found': '未找到数据'
+	'No data found': '未找到数据',
+	'No tabs open': '没有打开的标签页'
 }
 
 export const ja: Record<string, string> = {
@@ -359,7 +370,8 @@ export const ja: Record<string, string> = {
 	'Alert': '警告',
 	'Today': '今日',
 	'Clear': 'クリア',
-	'No data found': 'データが見つかりません'
+	'No data found': 'データが見つかりません',
+	'No tabs open': '開いているタブはありません'
 }
 
 export const ko: Record<string, string> = {
@@ -389,7 +401,8 @@ export const ko: Record<string, string> = {
 	'Alert': '알림',
 	'Today': '오늘',
 	'Clear': '지우기',
-	'No data found': '데이터가 없습니다'
+	'No data found': '데이터가 없습니다',
+	'No tabs open': '열린 탭이 없습니다'
 }
 
 export const hi: Record<string, string> = {
@@ -419,7 +432,8 @@ export const hi: Record<string, string> = {
 	'Alert': 'चेतावनी',
 	'Today': 'आज',
 	'Clear': 'साफ़ करें',
-	'No data found': 'कोई डेटा नहीं मिला'
+	'No data found': 'कोई डेटा नहीं मिला',
+	'No tabs open': 'कोई टैब खुला नहीं है'
 }
 
 export const bn: Record<string, string> = {
@@ -449,7 +463,8 @@ export const bn: Record<string, string> = {
 	'Alert': 'সতর্কতা',
 	'Today': 'আজ',
 	'Clear': 'মুছুন',
-	'No data found': 'কোন তথ্য পাওয়া যায়নি'
+	'No data found': 'কোন তথ্য পাওয়া যায়নি',
+	'No tabs open': 'কোনো ট্যাব খোলা নেই'
 }
 
 export const id: Record<string, string> = {
@@ -479,7 +494,8 @@ export const id: Record<string, string> = {
 	'Alert': 'Peringatan',
 	'Today': 'Hari ini',
 	'Clear': 'Hapus',
-	'No data found': 'Data tidak ditemukan'
+	'No data found': 'Data tidak ditemukan',
+	'No tabs open': 'Tidak ada tab terbuka'
 }
 
 export const vi: Record<string, string> = {
@@ -509,7 +525,8 @@ export const vi: Record<string, string> = {
 	'Alert': 'Cảnh báo',
 	'Today': 'Hôm nay',
 	'Clear': 'Xóa',
-	'No data found': 'Không tìm thấy dữ liệu'
+	'No data found': 'Không tìm thấy dữ liệu',
+	'No tabs open': 'Không có tab nào đang mở'
 }
 
 export const th: Record<string, string> = {
@@ -539,7 +556,8 @@ export const th: Record<string, string> = {
 	'Alert': 'แจ้งเตือน',
 	'Today': 'วันนี้',
 	'Clear': 'ล้าง',
-	'No data found': 'ไม่พบข้อมูล'
+	'No data found': 'ไม่พบข้อมูล',
+	'No tabs open': 'ไม่มีแท็บที่เปิดอยู่'
 }
 
 export const sv: Record<string, string> = {
@@ -569,7 +587,8 @@ export const sv: Record<string, string> = {
 	'Alert': 'Varning',
 	'Today': 'Idag',
 	'Clear': 'Rensa',
-	'No data found': 'Inga data hittades'
+	'No data found': 'Inga data hittades',
+	'No tabs open': 'Inga flikar öppna'
 }
 
 export const da: Record<string, string> = {
@@ -599,7 +618,8 @@ export const da: Record<string, string> = {
 	'Alert': 'Advarsel',
 	'Today': 'I dag',
 	'Clear': 'Ryd',
-	'No data found': 'Ingen data fundet'
+	'No data found': 'Ingen data fundet',
+	'No tabs open': 'Ingen åbne faner'
 }
 
 export const fi: Record<string, string> = {
@@ -629,7 +649,8 @@ export const fi: Record<string, string> = {
 	'Alert': 'Varoitus',
 	'Today': 'Tänään',
 	'Clear': 'Tyhjennä',
-	'No data found': 'Tietoja ei löytynyt'
+	'No data found': 'Tietoja ei löytynyt',
+	'No tabs open': 'Ei avoimia välilehtiä'
 }
 
 export const cs: Record<string, string> = {
@@ -659,7 +680,8 @@ export const cs: Record<string, string> = {
 	'Alert': 'Upozornění',
 	'Today': 'Dnes',
 	'Clear': 'Vymazat',
-	'No data found': 'Nenalezena žádná data'
+	'No data found': 'Nenalezena žádná data',
+	'No tabs open': 'Žádné otevřené karty'
 }
 
 export const el: Record<string, string> = {
@@ -689,7 +711,8 @@ export const el: Record<string, string> = {
 	'Alert': 'Ειδοποίηση',
 	'Today': 'Σήμερα',
 	'Clear': 'Καθαρισμός',
-	'No data found': 'Δεν βρέθηκαν δεδομένα'
+	'No data found': 'Δεν βρέθηκαν δεδομένα',
+	'No tabs open': 'Δεν υπάρχουν ανοιχτές καρτέλες'
 }
 
 export const tr: Record<string, string> = {
@@ -719,7 +742,8 @@ export const tr: Record<string, string> = {
 	'Alert': 'Uyarı',
 	'Today': 'Bugün',
 	'Clear': 'Temizle',
-	'No data found': 'Veri bulunamadı'
+	'No data found': 'Veri bulunamadı',
+	'No tabs open': 'Açık sekme yok'
 }
 
 export const builtInLocales: Record<string, Record<string, string>> = {

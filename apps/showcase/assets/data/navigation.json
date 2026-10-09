@@ -111,8 +111,8 @@
 					"path": "/components/tabs"
 				},
 				{
-					"label": "MultiTabs",
-					"path": "/components/multitabs"
+					"label": "KMultiTabs",
+					"path": "/components/kmultitabs"
 				},
 				{
 					"label": "Panel",

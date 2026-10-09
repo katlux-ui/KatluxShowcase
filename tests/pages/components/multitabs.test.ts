@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import MultiTabsPage from '~/pages/components/multitabs.vue'
-import MultiTabs from '#toolkit/components/MultiTabs/MultiTabs.global.vue'
+import KMultiTabsPage from '~/pages/components/kmultitabs.vue'
+import KMultiTabs from '#toolkit/components/KMultiTabs/KMultiTabs.global.vue'
 
-describe('MultiTabs Component Page (apps/showcase/pages/components/multitabs.vue)', () => {
-  it('should render multitabs page and mount multi-tabs component interactively', async () => {
-    const wrapper = mount(MultiTabsPage, {
+describe('KMultiTabs Component Page (apps/showcase/pages/components/kmultitabs.vue)', () => {
+  it('should render kmultitabs page and mount KMultiTabs component interactively', async () => {
+    const wrapper = mount(KMultiTabsPage, {
       global: {
         components: {
-          MultiTabs
+          KMultiTabs
         },
         stubs: {
           KTabs: { template: '<div class="k-tabs-stub"><slot /></div>' },
@@ -25,10 +25,9 @@ describe('MultiTabs Component Page (apps/showcase/pages/components/multitabs.vue
     })
 
     expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('MultiTabs')
+    expect(wrapper.find('h1').text()).toContain('KMultiTabs')
 
-    const multiTabs = wrapper.findAllComponents(MultiTabs)
-    expect(multiTabs.length).toBeGreaterThan(0)
+    const kMultiTabsComponents = wrapper.findAllComponents(KMultiTabs)
+    expect(kMultiTabsComponents.length).toBeGreaterThan(0)
   })
 })
-

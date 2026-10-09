@@ -2048,6 +2048,31 @@
     ],
     "example": "KModal"
   },
+  "KMultiTabs": {
+    "name": "KMultiTabs",
+    "description": "Manage complex layouts involving multiple tabs and vertical split screens dynamically.",
+    "category": "layout",
+    "props": [
+      {
+        "name": "v-model",
+        "type": "KMultiTabsGroup[]",
+        "default": "Required",
+        "description": "The active groupings of tabs. Each group represents a vertical split pane."
+      }
+    ],
+    "slots": [
+      {
+        "name": "#tab-[id]",
+        "description": "Render custom content for a specific tab by its ID."
+      },
+      {
+        "name": "#empty",
+        "description": "Fallback content shown in a pane when it contains no tabs."
+      }
+    ],
+    "events": [],
+    "example": "KMultiTabs"
+  },
   "KPagination": {
     "name": "KPagination",
     "description": "Pagination controls. Operates either connected directly to an `ADataProvider` or in standalone mode with two-way `v-model` binding.",
@@ -3229,7 +3254,7 @@
   },
   "KTreeView": {
     "name": "KTreeView",
-    "description": "Manage complex layouts involving multiple tabs and vertical split screens dynamically.",
+    "description": "KTreeView component",
     "category": "data",
     "props": [
       {
