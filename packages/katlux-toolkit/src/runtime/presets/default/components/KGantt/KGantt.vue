@@ -207,7 +207,7 @@ const onTaskDragStart = (
 	row: any
 ) => {
 	wasDragging = false
-	if (!props.editable) { return }
+	if (!props.editable || event.button !== 0) { return }
 	event.preventDefault()
 
 	const wrapperRect = wrapperEl?.getBoundingClientRect()
@@ -283,15 +283,26 @@ const onMouseUp = () => {
 	if (wasDragging) {
 		setTimeout(() => {
 			wasDragging = false
-		}, 60)
+		}, 150)
 	}
 
-	if (!activeDragState.value) { console.warn('[KGantt] onMouseUp: no activeDragState'); return }
+	if (!activeDragState.value) { return }
 
 	const state = activeDragState.value
 	const startField = props.resolvedMapping?.startDate ?? 'startDate'
 	const endField = props.resolvedMapping?.endDate ?? 'endDate'
 	const tasksField = props.resolvedMapping?.tasksField ?? 'tasks'
+
+	// If the task was not actually moved or resized, do not emit update:task
+	const hasMoved = wasDragging ||
+		state.currentStartMs !== state.originalStartMs ||
+		state.currentEndMs !== state.originalEndMs ||
+		(state.currentHoverRow && state.currentHoverRow !== state.sourceRow)
+
+	if (!hasMoved) {
+		activeDragState.value = null
+		return
+	}
 
 	const updatedTask = {
 		...state.task,
@@ -344,7 +355,6 @@ const onMouseUp = () => {
 	}
 
 	emit('update:task', {
-
 		task: updatedTask,
 		sourceRow: state.sourceRow,
 		targetRow: targetRow !== state.sourceRow ? targetRow : undefined
