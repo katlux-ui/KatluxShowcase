@@ -238,4 +238,58 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		expect(selectAll.value).toBe(true)
 		expect(selectedRows.value.length).toBe(0)
 	})
+
+	it('renders decrypted plaintext in virtual mode when provider uses encryption without datatable needing encryption logic', async () => {
+		const rawTasks = [
+			{ id: 1, title: 'Task Alpha', description: 'Top Secret Payload 1' },
+			{ id: 2, title: 'Task Beta', description: 'Top Secret Payload 2' },
+			{ id: 3, title: 'Task Gamma', description: 'Top Secret Payload 3' }
+		]
+
+		const dp = new CFlatClientDataProvider({
+			pageSize: 0,
+			encryption: {
+				enabled: true,
+				key: 'virtual-scroll-secret-key-32-len!',
+				fields: ['description']
+			}
+		})
+
+		await dp.setData(rawTasks)
+
+		// Provider's internal storage has ciphertext
+		expect((dp.allData[0] as any).description.__encrypted).toBe(true)
+
+		// Provider's pageData has plaintext decrypted by the encryption provider
+		expect((dp.pageData[0] as any).description).toBe('Top Secret Payload 1')
+
+		const wrapper = mount(KDatatableDefault, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'title', 'description'],
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400
+			},
+			global: {
+				stubs: {
+					KGrid: { template: '<div><slot /></div>' },
+					KLoader: true,
+					KCheckbox: true
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+
+		// Datatable renders plaintext rows directly from pageRows without needing encryption awareness
+		const rows = wrapper.findAll('tbody tr:not(.k-virtual-spacer)')
+		expect(rows.length).toBe(3)
+		expect(rows[0].text()).toContain('Top Secret Payload 1')
+		expect(rows[1].text()).toContain('Top Secret Payload 2')
+		expect(rows[2].text()).toContain('Top Secret Payload 3')
+		// Ensure no __encrypted ciphertext object is displayed
+		expect(rows[0].text()).not.toContain('__encrypted')
+	})
 })

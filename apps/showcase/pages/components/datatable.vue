@@ -144,6 +144,67 @@ KTabs
 						  :buffer="5"
 						)
 
+		ShowcaseViewer(title="Client-Side Encrypted Dataset with On-Demand Page Decryption (100 Rows)")
+			template(#showcase)
+				p.description Demonstrates zero-trust in-memory security using #[code CFlatClientDataProvider]. All 100 employee records are stored strictly encrypted in provider memory (#[code allData]). Only the visible page rows (#[code pageData], 10 items) are decrypted on the fly as pages are navigated. The #[code KDatatable] component is completely encryption-agnostic.
+				KGrid(direction="column" gap="16px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="lock" :width="18" :height="18")
+							strong Zero-Trust In-Memory Security Console
+						.status-badges
+							span.badge.badge-encrypted Total In-Memory Rows: 100 (Encrypted)
+							span.badge.badge-decrypted Active Visible Page: {{ encryptedCurrentPage }} ({{ activePageRowsCount }} Rows Decrypted)
+							span.badge.badge-info Dataset at Rest: {{ 100 - activePageRowsCount }} Rows (Remain Encrypted in Memory)
+						.inspector-grid
+							.inspector-box
+								.inspector-title
+									span Inactive Row Memory (Row \#{{ inactiveSampleIndex + 1 }} from #[code allData])
+									span.status-tag.tag-encrypted AES-GCM Ciphertext
+								pre.inspector-code {{ sampleEncryptedRow }}
+							.inspector-box
+								.inspector-title
+									span Active Visible Row (Row \#1 on Current Page from #[code pageData])
+									span.status-tag.tag-decrypted Decrypted Plaintext
+								pre.inspector-code {{ sampleDecryptedRow }}
+					ClientOnly
+						KDatatable(
+							:dataProvider="encryptedDataProvider"
+							:visibleFields="['id', 'name', 'role', 'department', 'salary', 'secretCode']"
+							:columnHeaders="{ id: 'ID', name: 'Employee', role: 'Role', department: 'Department', salary: 'Salary (Decrypted on View)', secretCode: 'Access Key (Decrypted on View)' }"
+						)
+							template(#cell-salary="{ value }")
+								span.salary-cell {{ value }}
+							template(#cell-secretCode="{ value }")
+								code.key-cell {{ value }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// 1. Initialize client data provider with AES-GCM field encryption
+						const provider = new CFlatClientDataProvider({
+						  pageSize: 10,
+						  encryption: {
+						    enabled: true,
+						    key: 'katlux-client-secret-passphrase-32ch',
+						    fields: ['salary', 'secretCode']
+						  }
+						})
+
+						// 2. Ingest 100 rows: allData immediately converts to ciphertext in memory
+						await provider.setData(oneHundredRecords)
+
+						// 3. KDatatable is completely encryption-agnostic
+						// Only the visible page slice (10 rows) is decrypted on demand by the provider
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'role', 'department', 'salary', 'secretCode']"
+						  :columnHeaders="{
+						    salary: 'Salary (Decrypted on View)',
+						    secretCode: 'Access Key (Decrypted on View)'
+						  }"
+						)
+
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -304,9 +365,8 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-	import { ref, computed, watch } from 'vue'
-	import { CAPIFlatClientDataProvider } from '@katlux/providers'
-	import { CAPIFlatServerDataProvider } from '@katlux/providers'
+	import { ref, computed, watch, onMounted } from 'vue'
+	import { CAPIFlatClientDataProvider, CAPIFlatServerDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 	import type {
 		TDataRow,
 		IDataFilter,
@@ -502,7 +562,6 @@ KTabs
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 
 	// Virtual Scrolling Setup (10,000 items)
-	import { CFlatClientDataProvider } from '@katlux/providers'
 	const virtualSearch = ref('')
 	const virtualDatatableRows = Array.from({ length: 10000 }, (_, i) => ({
 		id: i + 1,
@@ -545,11 +604,82 @@ KTabs
 		},
 	]
 
+	// Encrypted Dataset Setup (100 rows with client-side field encryption)
+	const encryptedRowsData = Array.from({ length: 100 }, (_, i) => ({
+		id: i + 1,
+		name: ['Elena Rostova', 'Marcus Vance', 'Sarah Jenkins', 'David Chen', 'Amina Diallo', 'Lucas Meyer', 'Chloe Martin', 'Kenji Sato', 'Ingrid Lindholm', 'Carlos Santana'][i % 10] + ` (#${i + 1})`,
+		role: ['Security Analyst', 'Cryptographer', 'Lead Architect', 'DevOps Engineer', 'Compliance Officer'][i % 5],
+		department: ['Infosec', 'Core Engineering', 'Infrastructure', 'Risk & Audit', 'Identity & Access'][i % 5],
+		salary: `$${(85000 + (i * 1250)).toLocaleString()}`,
+		secretCode: `SEC-KTX-${String(i + 1).padStart(4, '0')}-${(1000 + i * 37) % 9999}`,
+	}))
+
+	const encryptedDataProvider = new CFlatClientDataProvider({
+		idKey: 'id',
+		pageSize: 10,
+		encryption: {
+			enabled: true,
+			key: 'katlux-client-secret-passphrase-32ch',
+			fields: ['salary', 'secretCode'],
+		},
+	})
+
+	const encryptedCurrentPage = ref(1)
+	const activePageRowsCount = ref(0)
+	const inactiveSampleIndex = ref(24)
+	const sampleEncryptedRow = ref('Encrypting in-memory rows...')
+	const sampleDecryptedRow = ref('Decrypting visible page slice...')
+
+	const syncEncryptionInspector = () => {
+		const curPage = encryptedDataProvider.currentPage || 1
+		encryptedCurrentPage.value = curPage
+		activePageRowsCount.value = encryptedDataProvider.pageData?.length || 0
+
+		// Sample an inactive row located on a different page to prove it remains ciphertext in memory
+		const activeStart = (curPage - 1) * encryptedDataProvider.pageSize
+		const sampleIdx = activeStart >= 20 ? 4 : 45
+		inactiveSampleIndex.value = sampleIdx
+
+		const inactive = encryptedDataProvider.allData?.[sampleIdx]
+		if (inactive) {
+			sampleEncryptedRow.value = JSON.stringify({
+				id: (inactive as any).id,
+				name: (inactive as any).name,
+				salary: (inactive as any).salary,
+				secretCode: (inactive as any).secretCode
+			}, null, 2)
+		}
+
+		const active = encryptedDataProvider.pageData?.[0]
+		if (active) {
+			sampleDecryptedRow.value = JSON.stringify({
+				id: (active as any).id,
+				name: (active as any).name,
+				salary: (active as any).salary,
+				secretCode: (active as any).secretCode
+			}, null, 2)
+		}
+	}
+
+	encryptedDataProvider.subscribe(() => {
+		syncEncryptionInspector()
+	})
+
+	onMounted(async () => {
+		await encryptedDataProvider.setData(encryptedRowsData)
+		syncEncryptionInspector()
+	})
+
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value
 	void selectedItem.value
 	void comboboxDataProvider
+	void encryptedCurrentPage.value
+	void activePageRowsCount.value
+	void inactiveSampleIndex.value
+	void sampleEncryptedRow.value
+	void sampleDecryptedRow.value
 </script>
 
 <style lang="scss" scoped>
@@ -586,5 +716,113 @@ KTabs
 		&:hover {
 			text-decoration: underline;
 		}
+	}
+
+	.encryption-status-card {
+		background: var(--surface-card, #ffffff);
+		border: 1px solid var(--border-color-default, #e2e8f0);
+		border-radius: var(--border-radius-lg, 12px);
+		padding: 16px 20px;
+		margin-bottom: 8px;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+	}
+	.status-header {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--font-color-primary, #0f172a);
+		font-size: 15px;
+	}
+	.status-badges {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 12px 0 16px;
+	}
+	.badge {
+		padding: 4px 10px;
+		border-radius: 9999px;
+		font-size: 12px;
+		font-weight: 600;
+		&.badge-encrypted {
+			background: rgba(239, 68, 68, 0.12);
+			color: #dc2626;
+			border: 1px solid rgba(239, 68, 68, 0.25);
+		}
+		&.badge-decrypted {
+			background: rgba(16, 185, 129, 0.12);
+			color: #059669;
+			border: 1px solid rgba(16, 185, 129, 0.25);
+		}
+		&.badge-info {
+			background: rgba(59, 130, 246, 0.12);
+			color: #2563eb;
+			border: 1px solid rgba(59, 130, 246, 0.25);
+		}
+	}
+	.inspector-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+		gap: 16px;
+	}
+	.inspector-box {
+		background: #0f172a;
+		border: 1px solid #1e293b;
+		border-radius: 8px;
+		padding: 12px 14px;
+	}
+	.inspector-title {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 11px;
+		font-weight: 600;
+		color: #94a3b8;
+		margin-bottom: 8px;
+		code {
+			background: #1e293b;
+			color: #38bdf8;
+			padding: 1px 4px;
+			border-radius: 4px;
+		}
+	}
+	.status-tag {
+		font-size: 10px;
+		font-weight: 700;
+		padding: 2px 6px;
+		border-radius: 4px;
+		text-transform: uppercase;
+		letter-spacing: 0.5px;
+		&.tag-encrypted {
+			background: #7f1d1d;
+			color: #fca5a5;
+		}
+		&.tag-decrypted {
+			background: #064e3b;
+			color: #6ee7b7;
+		}
+	}
+	.inspector-code {
+		margin: 0;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 11px;
+		line-height: 1.45;
+		color: #e2e8f0;
+		max-height: 160px;
+		overflow-y: auto;
+		white-space: pre-wrap;
+		word-break: break-all;
+	}
+	.salary-cell {
+		color: #059669;
+		font-weight: 600;
+	}
+	.key-cell {
+		background: var(--neutral-200, #f1f5f9);
+		color: var(--font-color-primary, #0f172a);
+		padding: 2px 6px;
+		border-radius: 4px;
+		font-family: monospace;
+		font-size: 12px;
 	}
 </style>
