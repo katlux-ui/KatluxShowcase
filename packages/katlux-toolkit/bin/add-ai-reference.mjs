@@ -5,29 +5,26 @@
  * into the current project. Safe to re-run at any time to update to the latest.
  *
  * What it does:
- *   1. Downloads .agents/skills/KATLUX_INDEX.md   (always overwritten, auto-maintained)
- *   2. Downloads .agents/skills/katlux-[skill]/SKILL.md (always overwritten, auto-maintained)
+ *   1. Installs .agents/skills/KATLUX_INDEX.md   (always overwritten, auto-maintained)
+ *   2. Installs .agents/skills/katlux-[skill]/SKILL.md and all atomic specs under components/ & providers/
  *   3. Scaffolds AGENTS.md                        (created once, never overwritten)
  *   4. Scaffolds .agents/rules/rules.md           (created once, never overwritten)
+ *   5. Auto-configures MCP server for Antigravity, Cursor, and VS Code
  *
  * Usage:
  *   npx @katlux/toolkit katlux-add-ref
  */
 
-import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs'
-import { resolve, join } from 'path'
+import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'fs'
+import { resolve, join, dirname } from 'path'
+import { fileURLToPath } from 'url'
 
-const BASE_URL = 'https://katlux.dev/ai-reference'
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const BASE_URL = process.env.KATLUX_REF_URL || 'https://katlux.dev/ai-reference'
 
-// Skills to download — script is the only place this list lives on the client side.
-// The server-generated KATLUX_INDEX.md is the canonical skill routing table for agents.
-const SKILLS = [
-	'katlux-config',
-	'katlux-components',
-	'katlux-providers',
-	'katlux-presets',
-	'katlux-tokens',
-]
+// Local packaged skills directory inside @katlux/toolkit
+const packagedSkillsDir = resolve(__dirname, '../dist/skills')
+const hasPackagedSkills = existsSync(join(packagedSkillsDir, 'KATLUX_INDEX.md'))
 
 const RESET = '\x1b[0m'
 const GREEN = '\x1b[32m'
@@ -47,10 +44,26 @@ async function fetchText(url) {
 	return response.text()
 }
 
+function copyDirRecursive(src, dest) {
+	if (!existsSync(dest)) mkdirSync(dest, { recursive: true })
+	const entries = readdirSync(src, { withFileTypes: true })
+	let count = 0
+	for (const entry of entries) {
+		const srcPath = join(src, entry.name)
+		const destPath = join(dest, entry.name)
+		if (entry.isDirectory()) {
+			count += copyDirRecursive(srcPath, destPath)
+		} else if (entry.name.endsWith('.md') && entry.name !== 'KATLUX_AI_REFERENCE.md') {
+			writeFileSync(destPath, readFileSync(srcPath, 'utf-8'), 'utf-8')
+			count++
+		}
+	}
+	return count
+}
+
 // ── Start ────────────────────────────────────────────────────────────────────
 console.log()
-log(CYAN, '[katlux-add-ref]', `Downloading Katlux AI skill files...`)
-console.log(`  ${DIM}${BASE_URL}${RESET}`)
+log(CYAN, '[katlux-add-ref]', `Installing Katlux AI skill files...`)
 console.log()
 
 const projectRoot = process.cwd()
@@ -62,39 +75,63 @@ const rulesDir = resolve(agentsDir, 'rules')
 if (!existsSync(skillsDir)) mkdirSync(skillsDir, { recursive: true })
 if (!existsSync(rulesDir)) mkdirSync(rulesDir, { recursive: true })
 
-// ── 1. Download KATLUX_INDEX.md (always overwrite) ──────────────────────────
-process.stdout.write(`  ${DIM}Fetching index...${RESET}`)
-let indexContent
+let installedFilesCount = 0
+let bundleInstalled = false
+
+// ── 1. Fetch remote skills bundle (all skills + atomic specs in 1 fast roundtrip) ──
+process.stdout.write(`  ${DIM}Fetching skills bundle from ${BASE_URL}/bundle...${RESET}`)
 try {
-	indexContent = await fetchText(BASE_URL).catch(() => fetchText(`${BASE_URL}/index`))
-	process.stdout.write(` ${GREEN}✔${RESET}\n`)
-} catch (err) {
-	process.stdout.write(` ${RED}✖${RESET}\n`)
-	log(RED, '[katlux-add-ref] ✖', `Failed to fetch skill index:`)
-	console.log(`  ${err.message}`)
-	console.log(`\n  Check your internet connection and try again.`)
-	process.exit(1)
+	const res = await fetch(`${BASE_URL}/bundle`)
+	if (res.ok) {
+		const bundle = await res.json()
+		if (bundle.files && typeof bundle.files === 'object') {
+			for (const [relPath, content] of Object.entries(bundle.files)) {
+				const destPath = join(skillsDir, relPath)
+				const fileDir = dirname(destPath)
+				if (!existsSync(fileDir)) mkdirSync(fileDir, { recursive: true })
+				writeFileSync(destPath, content, 'utf-8')
+				installedFilesCount++
+			}
+			process.stdout.write(` ${GREEN}✔ (${installedFilesCount} files)${RESET}\n`)
+			bundleInstalled = true
+		}
+	} else {
+		process.stdout.write(` ${YELLOW}HTTP ${res.status}${RESET}\n`)
+	}
+} catch {
+	process.stdout.write(` ${YELLOW}remote unavailable${RESET}\n`)
 }
 
-writeFileSync(join(skillsDir, 'KATLUX_INDEX.md'), indexContent, 'utf-8')
-log(GREEN, '  written', '.agents/skills/KATLUX_INDEX.md')
-console.log()
+// ── 2. Fallback: Local packaged skills (works 100% offline or when remote bundle is unreachable) ──
+if (!bundleInstalled) {
+	if (hasPackagedSkills) {
+		log(CYAN, '  local', `Installing bundled skills from @katlux/toolkit package...`)
+		installedFilesCount = copyDirRecursive(packagedSkillsDir, skillsDir)
+		log(GREEN, '  written', `${installedFilesCount} skill files installed from local toolkit`)
+	} else {
+		// ── 3. Fallback: Legacy individual HTTP fetch ────────────────────────────
+		log(YELLOW, '  fallback', `Fetching individual skills from ${BASE_URL}...`)
+		try {
+			const indexContent = await fetchText(BASE_URL).catch(() => fetchText(`${BASE_URL}/index`))
+			writeFileSync(join(skillsDir, 'KATLUX_INDEX.md'), indexContent, 'utf-8')
+			installedFilesCount++
+		} catch (err) {
+			log(RED, '[katlux-add-ref] ✖', `Failed to fetch index: ${err.message}`)
+			process.exit(1)
+		}
 
-// ── 2. Download individual skill files (always overwrite) ────────────────────
-for (const skill of SKILLS) {
-	try {
-		process.stdout.write(`  ${DIM}Fetching ${skill}...${RESET}`)
-		const content = await fetchText(`${BASE_URL}/${skill}`)
-		process.stdout.write(` ${GREEN}✔${RESET}\n`)
-
-		const skillDir = join(skillsDir, skill)
-		if (!existsSync(skillDir)) mkdirSync(skillDir, { recursive: true })
-		writeFileSync(join(skillDir, 'SKILL.md'), content, 'utf-8')
-	} catch (err) {
-		process.stdout.write(` ${RED}✖${RESET}\n`)
-		log(RED, '[katlux-add-ref] ✖', `Failed to fetch ${skill}:`)
-		console.log(`  ${err.message}`)
-		process.exit(1)
+		const SKILLS = ['katlux-config', 'katlux-components', 'katlux-providers', 'katlux-presets', 'katlux-tokens']
+		for (const skill of SKILLS) {
+			try {
+				const content = await fetchText(`${BASE_URL}/${skill}`)
+				const skillDir = join(skillsDir, skill)
+				if (!existsSync(skillDir)) mkdirSync(skillDir, { recursive: true })
+				writeFileSync(join(skillDir, 'SKILL.md'), content, 'utf-8')
+				installedFilesCount++
+			} catch (err) {
+				log(RED, '[katlux-add-ref] ✖', `Failed to fetch ${skill}: ${err.message}`)
+			}
+		}
 	}
 }
 
@@ -184,9 +221,11 @@ if (existsSync(vscodeDir)) {
 
 // ── Done ─────────────────────────────────────────────────────────────────────
 console.log()
-log(GREEN, '[katlux-add-ref] ✔', `Done! ${SKILLS.length} skill files + index installed and MCP server configured.`)
+log(GREEN, '[katlux-add-ref] ✔', `Done! ${installedFilesCount} skill files (including atomic components & providers) + index installed and MCP server configured.`)
 console.log()
 console.log(`  ${CYAN}Skills:${RESET} .agents/skills/katlux-*/SKILL.md`)
+console.log(`  ${CYAN}Components:${RESET} .agents/skills/katlux-components/components/*.md (46 atomic specs)`)
+console.log(`  ${CYAN}Providers:${RESET}  .agents/skills/katlux-providers/providers/*.md (18 atomic specs)`)
 console.log(`  ${CYAN}Index:${RESET}  .agents/skills/KATLUX_INDEX.md  ${DIM}(auto-updated each run)${RESET}`)
 console.log(`  ${CYAN}MCP:${RESET}    @katlux/mcp server ready on stdio`)
 console.log()

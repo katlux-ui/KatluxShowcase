@@ -2,7 +2,9 @@
   "mcpServers": {
     "katlux": {
       "command": "node",
-      "args": ["/home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/bin/katlux-mcp.mjs"]
+      "args": [
+        "packages/katlux-mcp/bin/katlux-mcp.mjs"
+      ]
     }
   }
 }
