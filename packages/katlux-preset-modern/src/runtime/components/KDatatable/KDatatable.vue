@@ -348,10 +348,6 @@ const datatableItems = computed(() => {
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
-		// In zero-trust encryption mode with page-level decryption (pageSize > 0), only pageRows is decrypted
-		if (dp?.isEncryptionEnabled && (dp?.pageSize > 0 || (isRef(dp?.pageSize) && dp.pageSize.value > 0))) {
-			return currentRows
-		}
 		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 		if (Array.isArray(dp?.rowMap)) return dp.rowMap
 		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value

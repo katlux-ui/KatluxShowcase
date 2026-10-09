@@ -340,4 +340,64 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		// Ensure no __encrypted ciphertext object is displayed
 		expect(rows[0].text()).not.toContain('__encrypted')
 	})
+
+	it('maintains virtual scrolling across the full dataset with decrypted rows from data provider without datatable knowing about encryption', async () => {
+		const rawTasks = Array.from({ length: 60 }, (_, i) => ({
+			id: i + 1,
+			title: `Task #${i + 1}`,
+			secretData: `Secret Info ${i + 1}`
+		}))
+
+		const dp = new CFlatClientDataProvider({
+			pageSize: 10, // Default page size: only first 10 rows are in pageData
+			encryption: {
+				enabled: true,
+				key: 'virtual-scroll-secret-key-32-len!',
+				fields: ['secretData']
+			}
+		})
+
+		await dp.setData(rawTasks)
+
+		// Provider's pageData only has 10 items initially
+		expect(dp.pageData.length).toBe(10)
+		// Provider's allData has all 60 items encrypted
+		expect(dp.allData.length).toBe(60)
+		expect((dp.allData[25] as any).secretData.__encrypted).toBe(true)
+
+		const wrapper = mount(KDatatableDefault, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'title', 'secretData'],
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 2
+			},
+			global: {
+				stubs: {
+					KGrid: { template: '<div><slot /></div>' },
+					KLoader: true,
+					KCheckbox: true
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+		await new Promise(resolve => setTimeout(resolve, 50))
+		await wrapper.vm.$nextTick()
+
+		// 1. Virtual scrolling DOES NOT disappear: bottom spacer exists representing remaining ~45 rows!
+		const bottomSpacer = wrapper.find('tr.k-virtual-spacer.is-bottom')
+		expect(bottomSpacer.exists()).toBe(true)
+
+		// 2. Window size is constrained to visible rows (~12-15), NOT all 60, and NOT locked to just 10
+		const visibleRows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		expect(visibleRows.length).toBeGreaterThanOrEqual(10)
+		expect(visibleRows.length).toBeLessThan(25)
+
+		// 3. Visible rows are decrypted plaintext, NOT ciphertext objects
+		expect(visibleRows[0].text()).toContain('Secret Info 1')
+		expect(visibleRows[0].text()).not.toContain('__encrypted')
+	})
 })

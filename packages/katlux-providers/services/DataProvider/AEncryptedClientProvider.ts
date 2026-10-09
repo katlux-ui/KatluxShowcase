@@ -121,7 +121,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		return await encryptRowsChunked(rows, this.encryption!, options, undefined, this.idKey, indexChunk)
 	}
 
-	protected async decryptRows(rows: TRow[]): Promise<{ rows: TRow[]; decrypted: boolean }> {
+	async decryptRows(rows: TRow[]): Promise<{ rows: TRow[]; decrypted: boolean }> {
 		if (!this.isEncryptionEnabled || !rows || rows.length === 0) {
 			return { rows, decrypted: false }
 		}
