@@ -9,7 +9,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	filteredData: TRow[] = []
 
 	// Reference map array holding active sorted & filtered row references
-	private _rowMap: TRow[] = []
+	protected _rowMap: TRow[] = []
 	protected _filterDirty: boolean = true
 	protected _sortDirty: boolean = true
 	protected _activeFilterEvaluator: ((row: any) => boolean) | null = null
@@ -196,6 +196,9 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 					const { rows, decrypted } = await this.decryptRows(this.pageData)
 					if (decrypted) {
 						this.pageData = rows
+						if (this.pageSize <= 0) {
+							this._rowMap = rows
+						}
 					}
 				}
 			} catch (err) {
