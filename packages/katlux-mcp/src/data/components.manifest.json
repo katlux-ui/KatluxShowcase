@@ -1588,8 +1588,33 @@
       }
     ],
     "slots": [],
-    "events": [],
-    "example": "KGantt"
+    "events": [
+      {
+        "name": "task-click",
+        "description": "Triggered when a timeline task bar is clicked (suppressed during drag/resize)"
+      },
+      {
+        "name": "task-dblclick",
+        "description": "Triggered when a timeline task bar is double-clicked"
+      },
+      {
+        "name": "task-contextmenu / task-rightclick",
+        "description": "Triggered on right-click over a timeline task bar. Includes full event and keyboard modifier flags for custom context menus or modifier actions."
+      },
+      {
+        "name": "update:task",
+        "description": "Triggered when a task bar is dragged, resized, or moved across rows and dropped"
+      },
+      {
+        "name": "update:selectedRows",
+        "description": "Triggered when row selection checkboxes change"
+      },
+      {
+        "name": "update:selectAll",
+        "description": "Triggered when global select all changes"
+      }
+    ],
+    "example": "KGantt(\n  :dataProvider=\"ganttProvider\"\n  :columns=\"columns\"\n  @task-click=\"handleTaskClick\"\n  @task-contextmenu=\"handleTaskRightClick\"\n)\n\n//- Custom Context Menu or Modal\nKContextMenu(v-model:isOpen=\"isContextMenuOpen\" :x=\"menuPos.x\" :y=\"menuPos.y\")\n  div Menu Content\n\nKModal(v-model=\"isModalOpen\" :title=\"activeTask?.title || 'Task Details'\")\n  p(v-if=\"activeTask\") Task ID: \\#{{ activeTask.id }}\n  p(v-if=\"activeTask\") Resource: \\#{{ activeRow?.name }}"
   },
   "KGrid": {
     "name": "KGrid",

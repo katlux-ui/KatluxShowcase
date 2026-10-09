@@ -18,6 +18,9 @@
 			:title="task[titleField] || ''"
 			:class="[{ 'is-dragging': isDraggingThisTask(task.id) }, 'gantt-bar--' + getTaskAppearance(task)]"
 			@mousedown="editable ? $emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'move', wrapperEl: wrapperRef }) : null"
+			@click.stop="$emit('task-click', { task, row })"
+			@dblclick.stop="$emit('task-dblclick', { task, row })"
+			@contextmenu.stop="onContextMenu($event, task)"
 		)
 			.gantt-resize-handle.left(
 				v-if="editable"
@@ -58,7 +61,27 @@ const props = defineProps<{
 const emit = defineEmits<{
 	(e: 'task-dragstart', payload: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperEl: HTMLElement | null }): void
 	(e: 'cell-mouseenter', rowId: any): void
+	(e: 'task-click', payload: { task: IGanttTask; row: any }): void
+	(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void
+	(e: 'task-contextmenu', payload: { event: MouseEvent; task: IGanttTask; row: any; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
+	(e: 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: any; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
 }>()
+
+const onContextMenu = (event: MouseEvent, task: IGanttTask) => {
+	const payload = {
+		event,
+		task,
+		row: props.row,
+		ctrlKey: event.ctrlKey,
+		shiftKey: event.shiftKey,
+		altKey: event.altKey,
+		metaKey: event.metaKey,
+		clientX: event.clientX,
+		clientY: event.clientY
+	}
+	emit('task-contextmenu', payload)
+	emit('task-rightclick', payload)
+}
 
 const wrapperRef = ref<HTMLElement | null>(null)
 
