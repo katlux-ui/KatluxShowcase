@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { CFlatClientDataProvider } from './CFlatClientDataProvider'
 import { CAPIFlatClientDataProvider } from './CAPIFlatClientDataProvider'
+import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import { CAPITreeClientDataProvider } from './CAPITreeClientDataProvider'
+import { CFlatServerDataProvider } from './CFlatServerDataProvider'
 import { CAPIFlatServerDataProvider } from './CAPIFlatServerDataProvider'
+import { CTreeServerDataProvider } from './CTreeServerDataProvider'
 import { CAPITreeServerDataProvider } from './CAPITreeServerDataProvider'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
@@ -448,6 +452,83 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		expect(provider.pageData.length).toBe(2)
 		expect(provider.pageData[0].name).toBe('Alice In Wonderland')
 		expect(provider.pageData[1].name).toBe('Charlie and Chocolate Factory')
+	})
+
+	it('validates native encryption across ALL 8 ADataProvider variants', async () => {
+		// 1. CFlatClientDataProvider (in-memory flat: Datatable, Combobox, Charts)
+		const flatClient = new CFlatClientDataProvider({
+			pageSize: 5,
+			encryption: { enabled: true, key: secretKey, fields: ['metric'] }
+		})
+		await flatClient.setData([{ id: 1, label: 'Sales', metric: '$50,000' }])
+		expect((flatClient.allData[0] as any).metric.__encrypted).toBe(true)
+		expect((flatClient.pageData[0] as any).metric).toBe('$50,000')
+
+		// 2. CTreeClientDataProvider (in-memory tree: Trees, Gantt, TreePickers)
+		const treeClient = new CTreeClientDataProvider({
+			parentKey: 'parentId',
+			pageSize: 5,
+			encryption: { enabled: true, key: secretKey, fields: ['cost'] }
+		})
+		await treeClient.setData([
+			{ id: 1, parentId: null, task: 'Phase 1', cost: '$10,000' },
+			{ id: 2, parentId: 1, task: 'Subtask 1.1', cost: '$4,000' }
+		])
+		expect((treeClient.allData[0] as any).cost.__encrypted).toBe(true)
+		expect((treeClient.pageData[0] as any).cost).toBe('$10,000')
+		expect(treeClient.getChildren(1).length).toBe(1)
+
+		// 3. CFlatServerDataProvider (custom handler server flat)
+		const encryptedFlatRow = await cryptoProvider.encrypt([{ id: 10, name: 'Server Report', revenue: 99999 }], { fields: ['revenue'] })
+		const serverFlat = new CFlatServerDataProvider({
+			encryption: { enabled: true, key: secretKey, fields: ['revenue'] }
+		})
+		serverFlat.setPageDataHandler(() => ({
+			rows: encryptedFlatRow,
+			rowCount: 1
+		}))
+		await serverFlat.loadPageData()
+		expect((serverFlat.pageData[0] as any).revenue).toBe(99999)
+
+		// 4. CTreeServerDataProvider (custom handler server tree/gantt)
+		const encryptedTreeRow = await cryptoProvider.encrypt([{ id: 20, parentId: null, label: 'Gantt Root', budget: 150000 }], { fields: ['budget'] })
+		const serverTree = new CTreeServerDataProvider({
+			encryption: { enabled: true, key: secretKey, fields: ['budget'] }
+		})
+		serverTree.setPageDataHandler(() => ({
+			rows: encryptedTreeRow,
+			rowCount: 1
+		}))
+		await serverTree.loadPageData()
+		expect((serverTree.pageData[0] as any).budget).toBe(150000)
+
+		// 5. CAPIFlatClientDataProvider (API client flat)
+		const apiFlatClient = new CAPIFlatClientDataProvider({
+			encryption: { enabled: true, key: secretKey, fields: ['val'] }
+		})
+		expect(apiFlatClient.isEncryptionEnabled).toBe(true)
+		expect(apiFlatClient.requestProvider.encryption?.enabled).toBe(true)
+
+		// 6. CAPITreeClientDataProvider (API client tree/gantt)
+		const apiTreeClient = new CAPITreeClientDataProvider({
+			encryption: { enabled: true, key: secretKey, fields: ['val'] }
+		})
+		expect(apiTreeClient.isEncryptionEnabled).toBe(true)
+		expect(apiTreeClient.requestProvider.encryption?.enabled).toBe(true)
+
+		// 7. CAPIFlatServerDataProvider (API server flat)
+		const apiFlatServer = new CAPIFlatServerDataProvider({
+			encryption: { enabled: true, key: secretKey, fields: ['val'] }
+		})
+		expect(apiFlatServer.encryption?.enabled).toBe(true)
+		expect(apiFlatServer.requestProvider.encryption?.enabled).toBe(true)
+
+		// 8. CAPITreeServerDataProvider (API server tree/gantt)
+		const apiTreeServer = new CAPITreeServerDataProvider({
+			encryption: { enabled: true, key: secretKey, fields: ['val'] }
+		})
+		expect(apiTreeServer.encryption?.enabled).toBe(true)
+		expect(apiTreeServer.requestProvider.encryption?.enabled).toBe(true)
 	})
 })
 
