@@ -300,4 +300,67 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 		expect(provider.rowCount).toBe(1)
 		expect(provider.pageData[0].name).toBe('Zero Cost')
 	})
+
+	it('validates 100-row dataset where allData rests encrypted and only visible page slice is decrypted', async () => {
+		const dataset = Array.from({ length: 100 }, (_, i) => ({
+			id: i + 1,
+			name: `Employee ${i + 1}`,
+			role: 'Engineer',
+			salary: `$${80000 + i * 1000}`,
+			secretCode: `SEC-${1000 + i}`
+		}))
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['salary', 'secretCode']
+			}
+		})
+
+		await provider.setData(dataset)
+
+		// 1. Total dataset count is 100
+		expect(provider.rowCount).toBe(100)
+		expect(provider.allData.length).toBe(100)
+
+		// 2. ALL 100 rows in allData MUST be encrypted in memory
+		for (let i = 0; i < 100; i++) {
+			const row = provider.allData[i] as any
+			expect(row.salary.__encrypted).toBe(true)
+			expect(row.secretCode.__encrypted).toBe(true)
+			expect(typeof row.salary.ciphertext).toBe('string')
+			expect(typeof row.secretCode.ciphertext).toBe('string')
+		}
+
+		// 3. ONLY visible pageData (10 rows) is decrypted
+		expect(provider.pageData.length).toBe(10)
+		for (let i = 0; i < 10; i++) {
+			const row = provider.pageData[i] as any
+			expect(row.id).toBe(i + 1)
+			expect(row.salary).toBe(`$${80000 + i * 1000}`)
+			expect(row.secretCode).toBe(`SEC-${1000 + i}`)
+			expect(row.salary.__encrypted).toBeUndefined()
+		}
+
+		// 4. Navigate to Page 2
+		provider.setCurrentPage(2)
+		await provider.loadPageData()
+
+		expect(provider.pageData.length).toBe(10)
+		// Page 2 rows (indices 10..19, id 11..20) are decrypted
+		for (let i = 0; i < 10; i++) {
+			const row = provider.pageData[i] as any
+			expect(row.id).toBe(11 + i)
+			expect(row.salary).toBe(`$${80000 + (10 + i) * 1000}`)
+			expect(row.secretCode).toBe(`SEC-${1000 + (10 + i)}`)
+		}
+
+		// 5. Inactive rows in allData (e.g. page 1 and page 3) STILL rest encrypted in memory
+		expect((provider.allData[0] as any).salary.__encrypted).toBe(true)
+		expect((provider.allData[50] as any).salary.__encrypted).toBe(true)
+		expect((provider.allData[99] as any).salary.__encrypted).toBe(true)
+	})
 })

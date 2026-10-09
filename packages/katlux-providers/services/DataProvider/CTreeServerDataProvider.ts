@@ -7,10 +7,12 @@ import type {
 	TreePaginationMode,
 	TTreePageDataHandler,
 	TDataRow,
-	ITreeDataProvider
+	ITreeDataProvider,
+	IProviderEncryptionOptions
 } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
+import { clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
 
 /**
  * Server-side Tree Data Provider
@@ -34,6 +36,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	// Server-side data handler
 	pageDataHandler: TTreePageDataHandler<TRow> | null = null
 	contextKey: string = ""
+	encryption?: IProviderEncryptionOptions
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -45,6 +48,21 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		if (options?.idKey) this.idKey = options.idKey
 		if (options?.expandedByDefault !== undefined) this.expandedByDefault = options.expandedByDefault
 		if (options?.paginateBy) this.paginateBy = options.paginateBy
+		if (options?.encryption) this.encryption = options.encryption
+	}
+
+	setEncryption(encryption?: IProviderEncryptionOptions): void {
+		if (this.encryption && this.encryption !== encryption) {
+			clearCachedCipherProvider(this.encryption)
+		}
+		this.encryption = encryption
+	}
+
+	clearEncryption(): void {
+		if (this.encryption) {
+			clearCachedCipherProvider(this.encryption)
+		}
+		this.encryption = undefined
 	}
 
 	setContextKey(key: string) {
@@ -141,14 +159,17 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 			if (returnedData) {
 				const normalized = normalizeDataResult<TRow>(returnedData)
+				let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
+				const rowCount: number = normalized ? normalized.rowCount : (returnedData.rowCount ?? 0)
+
+				if (this.encryption?.enabled && rows && rows.length > 0) {
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+					if (decrypted) rows = decRows
+				}
+
 				this.batchUpdates(() => {
-					if (normalized) {
-						this.pageData = normalized.rows
-						this.rowCount = normalized.rowCount
-					} else {
-						this.pageData = returnedData.rows || []
-						this.rowCount = returnedData.rowCount ?? 0
-					}
+					this.pageData = rows
+					this.rowCount = rowCount
 					this.initialLoad = false
 				})
 			} else {
