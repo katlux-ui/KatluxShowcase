@@ -18,7 +18,6 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = true // Default true for server
-	encryption?: IProviderEncryptionOptions
 	/** Incremented on every new request; stale onDataReceived callbacks are discarded. */
 	private _requestGeneration: number = 0
 

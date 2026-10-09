@@ -102,6 +102,54 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		expect(bottomSpacer.exists()).toBe(true)
 	})
 
+	it('activates virtual windowing with default provider pageSize (10) over 10,000 items', () => {
+		const items = generateData(10000)
+		// Default CFlatClientDataProvider has pageSize: 10, pageData.length is 10
+		const dp = new CFlatClientDataProvider()
+		dp.setData(items)
+		expect(dp.pageData.length).toBe(10)
+		expect(dp.allData.length).toBe(10000)
+
+		const wrapper = mount(KDatatableDefault, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'name', 'email', 'role'],
+				rowActions: [],
+				bulkActions: [],
+				selectedRows: [],
+				selectAll: false,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 5
+			},
+			global: {
+				stubs: {
+					KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
+					KLoader: { template: '<div class="k-loader-stub" />' },
+					KCheckbox: { template: '<input type="checkbox" />' },
+					KTooltip: { template: '<div><slot /></div>' },
+					KButton: { template: '<button><slot /></button>' },
+					KIcon: { template: '<i />' },
+					KBulkActions: { template: '<div class="k-bulk-actions-stub" />' },
+					KPagination: { template: '<div class="k-pagination-stub" />' }
+				}
+			}
+		})
+
+		expect(wrapper.classes()).toContain('is-virtual-scroll')
+		expect(wrapper.find('.k-pagination-stub').exists()).toBe(false)
+
+		// 10,000 items in dataset, DOM should mount the virtual window (~20-25 rows)
+		const dataRows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		expect(dataRows.length).toBeLessThan(35)
+		expect(dataRows.length).toBeGreaterThan(15)
+
+		// Bottom spacer must exist and be calculated from all 10,000 rows (not just the 10 pageData rows)
+		const bottomSpacer = wrapper.find('tr.k-virtual-spacer.is-bottom')
+		expect(bottomSpacer.exists()).toBe(true)
+	})
+
 	it('supports keyboard navigation via ArrowDown/ArrowUp in virtual mode', async () => {
 		const items = generateData(100)
 		const dp = new CFlatClientDataProvider({ pageSize: 100 })
