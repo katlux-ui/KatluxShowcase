@@ -36,13 +36,13 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		})
 	}
 
-	setEncryption(encryption?: IProviderEncryptionOptions): void {
-		this.encryption = encryption
+	override setEncryption(encryption?: IProviderEncryptionOptions): void {
+		super.setEncryption(encryption)
 		this.requestProvider.setEncryption(encryption)
 	}
 
-	clearEncryption(): void {
-		this.encryption = undefined
+	override clearEncryption(): void {
+		super.clearEncryption()
 		this.requestProvider.clearEncryption()
 	}
 

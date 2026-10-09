@@ -521,6 +521,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					const { rows, decrypted } = await this.decryptRows(this.pageData)
 					if (decrypted) {
 						this.pageData = rows
+						if (this.pageSize <= 0) {
+							this._rowMap = rows as any
+						}
 					}
 				}
 			} catch (err) {

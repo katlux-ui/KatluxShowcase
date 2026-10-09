@@ -345,23 +345,9 @@ const isLoading = computed(() => {
 	return dpLoading.value || dpInitialLoad.value || false
 })
 
-// Data source for virtualization: full items array when virtualScroll is true
+// Data source for datatable: pageRows contains the prepared, decrypted data from the provider
 const datatableItems = computed(() => {
-	const currentRows = pageRows.value
-	const dp = props.dataProvider as any
-	if (props.virtualScroll) {
-		if (Array.isArray(virtualRows?.value)) return virtualRows.value
-		if (Array.isArray(dp?.rowMap)) return dp.rowMap
-		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
-		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
-		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
-		if (Array.isArray(dp?.allVisibleNodes?.value)) return dp.allVisibleNodes.value
-		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
-		if (Array.isArray(dp?.allData)) return dp.allData
-		if (Array.isArray(dp?.data)) return dp.data
-	}
-	return currentRows
+	return pageRows.value
 })
 
 const {
