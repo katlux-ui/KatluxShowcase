@@ -26,3 +26,62 @@
 | `itemHeight` | `number` | `40` | Fixed height in px for each resource row |
 | `viewportHeight` | `number` | `500` | Height in px of the scrollable viewport |
 | `buffer` | `number` | `5` | Number of off-screen buffer rows rendered above/below |
+
+- **Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@task-click` | `{ task: IGanttTask, row: any }` | Triggered when a timeline task bar is clicked (suppressed during drag/resize) |
+| `@task-dblclick` | `{ task: IGanttTask, row: any }` | Triggered when a timeline task bar is double-clicked |
+| `@task-contextmenu` / `@task-rightclick` | `{ event: MouseEvent, task: IGanttTask, row: any, ctrlKey: boolean, shiftKey: boolean, altKey: boolean, metaKey: boolean, clientX: number, clientY: number }` | Triggered on right-click over a timeline task bar. Includes full `event` and keyboard modifier flags for custom context menus or modifier actions. |
+| `@update:task` | `{ task: IGanttTask, sourceRow: any, targetRow?: any }` | Triggered when a task bar is dragged, resized, or moved across rows and dropped |
+| `@update:selectedRows` | `any[]` | Triggered when row selection checkboxes change |
+| `@update:selectAll` | `boolean` | Triggered when global select all changes |
+
+- **Opening a Modal or Custom Context Menu on Task Click / Right-Click (Pug)**:
+```pug
+KGantt(
+  :dataProvider="ganttProvider"
+  :columns="columns"
+  @task-click="handleTaskClick"
+  @task-contextmenu="handleTaskRightClick"
+)
+
+//- Custom Context Menu or Modal
+KContextMenu(v-model:isOpen="isContextMenuOpen" :x="menuPos.x" :y="menuPos.y")
+  div Menu Content
+
+KModal(v-model="isModalOpen" :title="activeTask?.title || 'Task Details'")
+  p(v-if="activeTask") Task ID: \#{{ activeTask.id }}
+  p(v-if="activeTask") Resource: \#{{ activeRow?.name }}
+```
+```typescript
+const isModalOpen = ref(false)
+const isContextMenuOpen = ref(false)
+const menuPos = ref({ x: 0, y: 0 })
+const activeTask = ref(null)
+const activeRow = ref(null)
+
+const handleTaskClick = ({ task, row }: { task: any, row: any }) => {
+  activeTask.value = task
+  activeRow.value = row
+  isModalOpen.value = true
+}
+
+const handleTaskRightClick = ({ event, task, row, ctrlKey, shiftKey, clientX, clientY }: any) => {
+  event.preventDefault() // Suppress browser default context menu
+  activeTask.value = task
+  activeRow.value = row
+
+  if (ctrlKey || shiftKey) {
+    // Modifier-specific action (e.g. multi-select or quick inspect)
+    console.log('Modifier right click', { ctrlKey, shiftKey })
+    return
+  }
+
+  // Position and open custom context menu
+  menuPos.value = { x: clientX, y: clientY }
+  isContextMenuOpen.value = true
+}
+```
+
+
