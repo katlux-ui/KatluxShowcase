@@ -9,7 +9,6 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = true // Default true for server
-	encryption?: IProviderEncryptionOptions
 	/** Incremented on every new request; stale onDataReceived callbacks are discarded. */
 	private _requestGeneration: number = 0
 
