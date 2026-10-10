@@ -144,33 +144,35 @@ KTabs
 						  :buffer="5"
 						)
 
-		ShowcaseViewer(title="Client-Side Encrypted Dataset with On-Demand Page Decryption (100 Rows)")
+		ShowcaseViewer(title="Client-Side Encrypted Dataset with Virtual Scrolling (100 Rows)")
 			template(#showcase)
-				p.description Demonstrates zero-trust in-memory security using #[code CFlatClientDataProvider]. All 100 employee records are stored strictly encrypted in provider memory (#[code allData]). Only the visible page rows (#[code pageData], 10 items) are decrypted on the fly as pages are navigated. The #[code KDatatable] component is completely encryption-agnostic.
+				p.description Demonstrates zero-trust in-memory security with virtual scrolling using #[code CFlatClientDataProvider] in unpaged mode. All 100 employee records are stored strictly encrypted in provider memory (#[code allData]), while the full dataset is decrypted for seamless virtual scrolling. The #[code KDatatable] component remains completely encryption-agnostic.
 				KGrid(direction="column" gap="16px")
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
 							strong Zero-Trust In-Memory Security Console
 						.status-badges
-							span.badge.badge-encrypted Total In-Memory Rows: 100 (Encrypted)
-							span.badge.badge-decrypted Active Visible Page: {{ encryptedCurrentPage }} ({{ activePageRowsCount }} Rows Decrypted)
-							span.badge.badge-info Dataset at Rest: {{ 100 - activePageRowsCount }} Rows (Remain Encrypted in Memory)
+							span.badge.badge-encrypted Total In-Memory Rows: 100 (Ciphertext in allData)
+							span.badge.badge-decrypted Virtual Scroll View: {{ activePageRowsCount }} Rows Decrypted
+							span.badge.badge-info Security Model: AES-GCM Zero-Trust Storage
 						.inspector-grid
 							.inspector-box
 								.inspector-title
-									span Inactive Row Memory (Row \#{{ inactiveSampleIndex + 1 }} from #[code allData])
+									span Storage Memory (Row \#{{ inactiveSampleIndex + 1 }} from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
 								pre.inspector-code {{ sampleEncryptedRow }}
 							.inspector-box
 								.inspector-title
-									span Active Visible Row (Row \#1 on Current Page from #[code pageData])
+									span Viewport Data (Row \#1 from #[code pageData])
 									span.status-tag.tag-decrypted Decrypted Plaintext
 								pre.inspector-code {{ sampleDecryptedRow }}
 					ClientOnly
 						KDatatable(
 							:dataProvider="encryptedDataProvider"
 							virtualScroll
+							:itemHeight="44"
+							:viewportHeight="400"
 							:visibleFields="['id', 'name', 'role', 'department', 'salary', 'secretCode']"
 							:columnHeaders="{ id: 'ID', name: 'Employee', role: 'Role', department: 'Department', salary: 'Salary (Decrypted on View)', secretCode: 'Access Key (Decrypted on View)' }"
 						)
@@ -181,9 +183,9 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre(v-pre).
-						// 1. Initialize client data provider with AES-GCM field encryption
+						// 1. Initialize client data provider with AES-GCM field encryption in unpaged mode (pageSize: 0)
 						const provider = new CFlatClientDataProvider({
-						  pageSize: 10,
+						  pageSize: 0,
 						  encryption: {
 						    enabled: true,
 						    key: 'katlux-client-secret-passphrase-32ch',
@@ -194,10 +196,12 @@ KTabs
 						// 2. Ingest 100 rows: allData immediately converts to ciphertext in memory
 						await provider.setData(oneHundredRecords)
 
-						// 3. KDatatable is completely encryption-agnostic
-						// Only the visible page slice (10 rows) is decrypted on demand by the provider
+						// 3. KDatatable is completely encryption-agnostic and scrolls with virtualScroll
 						KDatatable(
 						  :dataProvider="provider"
+						  virtualScroll
+						  :itemHeight="44"
+						  :viewportHeight="400"
 						  :visibleFields="['id', 'name', 'role', 'department', 'salary', 'secretCode']"
 						  :columnHeaders="{
 						    salary: 'Salary (Decrypted on View)',
@@ -617,7 +621,7 @@ KTabs
 
 	const encryptedDataProvider = new CFlatClientDataProvider({
 		idKey: 'id',
-		pageSize: 10,
+		pageSize: 0,
 		encryption: {
 			enabled: true,
 			key: 'katlux-client-secret-passphrase-32ch',
@@ -625,20 +629,16 @@ KTabs
 		},
 	})
 
-	const encryptedCurrentPage = ref(1)
 	const activePageRowsCount = ref(0)
-	const inactiveSampleIndex = ref(24)
+	const inactiveSampleIndex = ref(45)
 	const sampleEncryptedRow = ref('Encrypting in-memory rows...')
-	const sampleDecryptedRow = ref('Decrypting visible page slice...')
+	const sampleDecryptedRow = ref('Decrypting dataset for virtual scroll...')
 
 	const syncEncryptionInspector = () => {
-		const curPage = encryptedDataProvider.currentPage || 1
-		encryptedCurrentPage.value = curPage
 		activePageRowsCount.value = encryptedDataProvider.pageData?.length || 0
 
-		// Sample an inactive row located on a different page to prove it remains ciphertext in memory
-		const activeStart = (curPage - 1) * encryptedDataProvider.pageSize
-		const sampleIdx = activeStart >= 20 ? 4 : 45
+		// Sample an in-memory row from allData to prove it remains ciphertext at rest in memory
+		const sampleIdx = 45
 		inactiveSampleIndex.value = sampleIdx
 
 		const inactive = encryptedDataProvider.allData?.[sampleIdx]
@@ -676,7 +676,6 @@ KTabs
 	void totalCount.value
 	void selectedItem.value
 	void comboboxDataProvider
-	void encryptedCurrentPage.value
 	void activePageRowsCount.value
 	void inactiveSampleIndex.value
 	void sampleEncryptedRow.value

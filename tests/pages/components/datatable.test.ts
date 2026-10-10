@@ -1,35 +1,74 @@
-import { describe, it, expect } from 'vitest'
-import { ref } from 'vue'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { ref, h } from 'vue'
+import { mount, config } from '@vue/test-utils'
+import { routeLocationKey } from 'vue-router'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import DatatablePage from '~/pages/components/datatable.vue'
 import KDatatable from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KPagination from '#toolkit/components/KPagination/KPagination.global.vue'
 import KButton from '#toolkit/components/KButton/KButton.global.vue'
 
+config.global.provide = {
+  ...config.global.provide,
+  [routeLocationKey as symbol]: {
+    path: '/components/datatable',
+    query: {},
+    hash: '',
+    fullPath: '/components/datatable',
+    matched: [],
+    params: {},
+    meta: {}
+  }
+}
+
+beforeAll(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+afterAll(() => {
+  vi.restoreAllMocks()
+})
+
 describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue)', () => {
+
   it('should render datatable page and display data tables interactively', async () => {
     const wrapper = mount(DatatablePage, {
       global: {
+        provide: {
+          [routeLocationKey as symbol]: {
+            path: '/components/datatable',
+            query: {},
+            hash: '',
+            fullPath: '/components/datatable',
+            matched: [],
+            params: {},
+            meta: {}
+          }
+        },
         components: {
           KDatatable,
           KPagination,
-          KButton
+          KButton,
+          ClientOnly: {
+            render(this: any) { return this.$slots.default?.() }
+          }
         },
         stubs: {
-          KTabs: { template: '<div class="k-tabs-stub"><slot /></div>' },
-          KTabItem: { template: '<div class="k-tab-item-stub"><slot /></div>' },
-          ShowcaseViewer: { template: '<div class="showcase-viewer-stub"><slot name="showcase" /><slot name="code" /></div>' },
-          CodeBlock: { template: '<div class="code-block-stub"><slot /></div>' },
-          KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
-          KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
-          KTextbox: { template: '<input class="k-textbox-stub" />' },
-          KCombobox: { template: '<div class="k-combobox-stub"></div>' },
-          KLoader: { template: '<div class="k-loader-stub"></div>' },
-          KTooltip: { template: '<div class="k-tooltip-stub"><slot /></div>' },
-          KCheckbox: { template: '<input type="checkbox" />' },
-          KIcon: { template: '<span class="k-icon-stub"></span>' },
-          NuxtLink: { template: '<a><slot /></a>' }
+          KTabs: { render(this: any) { return h('div', this.$slots.default?.()) } },
+          KTabItem: { render(this: any) { return h('div', this.$slots.default?.()) } },
+          ShowcaseViewer: { render(this: any) { return h('div', [this.$slots.showcase?.(), this.$slots.code?.()]) } },
+          CodeBlock: { render(this: any) { return h('div', this.$slots.default?.()) } },
+          KGrid: { render(this: any) { return h('div', this.$slots.default?.()) } },
+          KPanel: { render(this: any) { return h('div', [this.$slots.header?.(), this.$slots.default?.()]) } },
+          KTooltip: { render(this: any) { return h('div', this.$slots.default?.()) } },
+          KTextbox: true,
+          KCombobox: true,
+          KLoader: true,
+          KCheckbox: true,
+          KIcon: true,
+          KBulkActions: true,
+          NuxtLink: true
         }
       }
     })
@@ -319,7 +358,9 @@ describe('KPagination currentPage highlight regression', () => {
         components: { KPagination, KButton },
         stubs: {
           KCheckbox: true,
-          KIcon: true
+          KIcon: true,
+          KBulkActions: true,
+          KLoader: true
         }
       }
     })
