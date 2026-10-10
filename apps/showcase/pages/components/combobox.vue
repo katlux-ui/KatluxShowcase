@@ -75,6 +75,73 @@ KTabs
 							placeholder="Scroll to load more pages..."
 						)
 
+		ShowcaseViewer(title="Zero-Trust Encrypted Options (Client-Side Field Encryption)")
+			template(#showcase)
+				p.api-description Demonstrates selecting sensitive records from a client data provider where fields like secret API keys and tokens are stored encrypted with AES-GCM in memory. The #[code KCombobox] remains completely encryption-agnostic, receiving decrypted options on the fly.
+				KGrid(direction="column" gap="16px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="lock" :width="18" :height="18")
+							strong Zero-Trust In-Memory Security Console
+						.status-badges
+							span.badge.badge-encrypted Total Options in Memory: {{ encryptedComboboxItems.length }} (Encrypted)
+							span.badge.badge-decrypted Selected Option ID: {{ selectedEncryptedOption ?? 'None' }}
+							span.badge.badge-info Algorithm: AES-GCM (Hardware Accelerated)
+						.inspector-grid
+							.inspector-box
+								.inspector-title
+									span Inactive Option Memory (from #[code allData])
+									span.status-tag.tag-encrypted AES-GCM Ciphertext
+								pre.inspector-code {{ sampleEncryptedComboboxRow }}
+							.inspector-box
+								.inspector-title
+									span Active Option (Decrypted by Provider for #[code KCombobox])
+									span.status-tag.tag-decrypted Decrypted Plaintext
+								pre.inspector-code {{ sampleDecryptedComboboxRow }}
+					KCombobox.single-select(
+						label="Select Sensitive API Credential"
+						:dataProvider="encryptedComboboxProvider"
+						labelField="label"
+						valueField="id"
+						v-model="selectedEncryptedOption"
+						searchbox
+						searchPlaceholder="Search credentials..."
+						closeOnSelect
+						placeholder="Choose encrypted API key..."
+					)
+					p(v-if="selectedEncryptedOption")
+						strong Selected Key ID:
+						|  {{ selectedEncryptedOption }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// 1. Initialize data provider with AES-GCM field encryption
+						const provider = new CFlatClientDataProvider({
+						  idKey: 'id',
+						  encryption: {
+						    enabled: true,
+						    key: 'katlux-client-secret-passphrase-32ch',
+						    fields: ['label', 'secretToken']
+						  }
+						})
+
+						// 2. Ingest credentials: allData holds AES-GCM ciphertext in memory
+						await provider.setData([
+						  { id: 1, label: 'Stripe Production Key', secretToken: 'sk_live_9481948194' },
+						  { id: 2, label: 'AWS KMS Master Key', secretToken: 'arn:aws:kms:us-east-1:...' }
+						])
+
+						// 3. KCombobox is completely encryption-agnostic
+						KCombobox(
+						  label="Select Credential"
+						  :dataProvider="provider"
+						  labelField="label"
+						  valueField="id"
+						  v-model="selectedId"
+						  searchbox
+						  closeOnSelect
+						)
+
 		ShowcaseViewer(title="Validation States")
 			template(#showcase)
 				KGrid(direction="column")
@@ -239,7 +306,7 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-	import { ref } from 'vue'
+	import { ref, onMounted } from 'vue'
 	import { CFlatClientDataProvider } from '@katlux/providers'
 	const items = [
 		{ label: 'Apple' },
@@ -278,6 +345,59 @@ KTabs
 	const largePaginatedDataProvider = new CFlatClientDataProvider({ pageSize: 20 })
 	largePaginatedDataProvider.setData(largeItems)
 	const selectedVirtualItem = ref<any>(null)
+
+	// Encrypted Combobox DataProvider
+	const encryptedComboboxItems = [
+		{ id: 1, label: 'Stripe Production Secret Key', secretToken: 'sk_live_9481948194a8f902', environment: 'Production' },
+		{ id: 2, label: 'AWS KMS Master Encryption Key', secretToken: 'arn:aws:kms:us-east-1:012345678901:key/prod-vault', environment: 'Cloud Vault' },
+		{ id: 3, label: 'GitHub Organization Deployment Token', secretToken: 'ghp_7x90KLPqwerTYUIOP1234567890abcdef', environment: 'CI/CD Pipeline' },
+		{ id: 4, label: 'Database Replication Passphrase', secretToken: 'pg_sec_cluster_991823_prod_ro', environment: 'Database Tier' },
+		{ id: 5, label: 'OAuth2 Client Secret (Single Sign-On)', secretToken: 'sec_oauth_client_48123984028', environment: 'Identity & Access' }
+	]
+
+	const encryptedComboboxProvider = new CFlatClientDataProvider({
+		idKey: 'id',
+		pageSize: 20,
+		encryption: {
+			enabled: true,
+			key: 'katlux-client-secret-passphrase-32ch',
+			fields: ['secretToken', 'label']
+		}
+	})
+
+	const selectedEncryptedOption = ref<any>(1)
+	const sampleEncryptedComboboxRow = ref('Encrypting in-memory options...')
+	const sampleDecryptedComboboxRow = ref('Decrypting selected option...')
+
+	const syncComboboxEncryptionInspector = () => {
+		const inactive = encryptedComboboxProvider.allData?.[1]
+		if (inactive) {
+			sampleEncryptedComboboxRow.value = JSON.stringify({
+				id: (inactive as any).id,
+				label: (inactive as any).label,
+				secretToken: (inactive as any).secretToken,
+				environment: (inactive as any).environment
+			}, null, 2)
+		}
+		const active = encryptedComboboxProvider.pageData?.[0]
+		if (active) {
+			sampleDecryptedComboboxRow.value = JSON.stringify({
+				id: (active as any).id,
+				label: (active as any).label,
+				secretToken: (active as any).secretToken,
+				environment: (active as any).environment
+			}, null, 2)
+		}
+	}
+
+	encryptedComboboxProvider.subscribe(() => {
+		syncComboboxEncryptionInspector()
+	})
+
+	onMounted(async () => {
+		await encryptedComboboxProvider.setData(encryptedComboboxItems)
+		syncComboboxEncryptionInspector()
+	})
 </script>
 
 <style lang="scss">
@@ -286,5 +406,105 @@ KTabs
 	}
 	.multi-select {
 		width: 500px;
+	}
+
+	.encryption-status-card {
+		background: var(--surface-card, #ffffff);
+		border: 1px solid var(--border-color-default, #e2e8f0);
+		border-radius: var(--border-radius-lg, 12px);
+		padding: 16px 20px;
+		margin-bottom: 8px;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+	}
+	.status-header {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--font-color-primary, #0f172a);
+		font-size: 15px;
+	}
+	.status-badges {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 12px 0 16px;
+	}
+	.badge {
+		padding: 4px 10px;
+		border-radius: 9999px;
+		font-size: 12px;
+		font-weight: 600;
+		&.badge-encrypted {
+			background: rgba(239, 68, 68, 0.12);
+			color: #dc2626;
+			border: 1px solid rgba(239, 68, 68, 0.25);
+		}
+		&.badge-decrypted {
+			background: rgba(16, 185, 129, 0.12);
+			color: #059669;
+			border: 1px solid rgba(16, 185, 129, 0.25);
+		}
+		&.badge-info {
+			background: rgba(59, 130, 246, 0.12);
+			color: #2563eb;
+			border: 1px solid rgba(59, 130, 246, 0.25);
+		}
+	}
+	.inspector-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+		gap: 16px;
+	}
+	.inspector-box {
+		background: #0f172a;
+		border: 1px solid #1e293b;
+		border-radius: 8px;
+		padding: 12px 14px;
+	}
+	.inspector-title {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 11px;
+		font-weight: 600;
+		color: #94a3b8;
+		margin-bottom: 8px;
+		code {
+			background: #1e293b;
+			color: #38bdf8;
+			padding: 1px 4px;
+			border-radius: 4px;
+		}
+	}
+	.status-tag {
+		font-size: 10px;
+		font-weight: 700;
+		padding: 2px 6px;
+		border-radius: 4px;
+		text-transform: uppercase;
+		letter-spacing: 0.5px;
+		&.tag-encrypted {
+			background: #7f1d1d;
+			color: #fca5a5;
+		}
+		&.tag-decrypted {
+			background: #064e3b;
+			color: #6ee7b7;
+		}
+	}
+	.inspector-code {
+		margin: 0;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 11px;
+		line-height: 1.45;
+		background: #090d16 !important;
+		color: #f1f5f9 !important;
+		border: 1px solid #1e293b;
+		border-radius: 6px;
+		padding: 10px 12px;
+		max-height: 160px;
+		overflow-y: auto;
+		white-space: pre-wrap;
+		word-break: break-all;
 	}
 </style>

@@ -19,6 +19,7 @@ export interface KTreeProps {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	loading?: boolean
 }
 
 export type KTreeEmits = {
@@ -95,11 +96,22 @@ export const KTreeDefaultProps = {
 	buffer: {
 		type: Number,
 		default: 5,
+	},
+	loading: {
+		type: Boolean,
+		default: undefined,
 	}
 }
 
 export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
-	const { pageData, setFilter } = useDataProvider(props.dataProvider)
+	const { pageData, setFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+
+	const isLoading = computed(() => {
+		if (typeof props.loading === 'boolean') {
+			return props.loading
+		}
+		return Boolean(dpLoading.value || dpInitialLoad.value)
+	})
 
 	const visibleRows = computed<TTreeRow[]>(() => (pageData.value as TTreeRow[]) || [])
 
@@ -195,6 +207,7 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 		visibleRows,
 		expandedNodes,
 		toggleNode,
-		selectNode
+		selectNode,
+		loading: isLoading
 	}
 }

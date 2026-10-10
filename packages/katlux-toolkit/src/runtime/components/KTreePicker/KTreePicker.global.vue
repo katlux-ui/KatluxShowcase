@@ -26,7 +26,8 @@ const {
 	toggleDropdown,
 	closeDropdown,
 	filteredOptions, 
-	loading
+	loading,
+	initialLoading
 } = useKTreePickerLogic(props as KTreePickerProps, emit)
 
 watch(isOptionsOpen, (newVal) => {
@@ -63,7 +64,7 @@ const templateProps = computed(() => ({
 	closeDropdown,
 	selectItem,
 	isSelected,
-	loading: loading.value || props.loading,
+	loading: Boolean(loading.value || initialLoading?.value || props.loading),
 	closeOnSelect: props.closeOnSelect,
 	valueField: props.valueField || props.idKey,
 	validation: props.validation,

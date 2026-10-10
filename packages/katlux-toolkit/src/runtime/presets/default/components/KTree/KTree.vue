@@ -112,6 +112,7 @@ const props = withDefaults(
 		itemHeight?: number
 		viewportHeight?: number
 		buffer?: number
+		loading?: boolean
 	}>(),
 	{
 		labelField: 'name',
@@ -126,6 +127,7 @@ const props = withDefaults(
 		itemHeight: 32,
 		viewportHeight: 400,
 		buffer: 5,
+		loading: undefined,
 	}
 )
 
@@ -159,6 +161,9 @@ const isSelected = (row: TTreeRow): boolean => {
 }
 
 const isLoading = computed(() => {
+	if (typeof props.loading === 'boolean') {
+		return props.loading
+	}
 	const l = props.dataProvider?.loading
 	const init = props.dataProvider?.initialLoad
 	const loadingVal = isRef(l) ? l.value : (l?.value ?? l ?? false)

@@ -276,16 +276,29 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	}
 
 	function getSelectedContent() {
-		if (selectedItems.value && selectedItems.value.length > 0)
+		if (selectedItems.value && selectedItems.value.length > 0) {
+			const sanitizedItems = selectedItems.value.map(item => {
+				if (item && item[props.labelField] && typeof item[props.labelField] === 'object' && item[props.labelField].__encrypted) {
+					const val = props.valueField ? item[props.valueField] : item.id
+					const decryptedCandidate = loadedOptions.value.find(opt => (props.valueField ? opt[props.valueField] : opt.id) === val)
+						|| (unref((props.dataProvider as any)?.rowMap) || []).find((opt: any) => (props.valueField ? opt[props.valueField] : opt.id) === val)
+						|| (dpPageData.value || []).find(opt => (props.valueField ? opt[props.valueField] : opt.id) === val)
+					if (decryptedCandidate && (typeof decryptedCandidate[props.labelField] === 'string' || !decryptedCandidate[props.labelField]?.__encrypted)) {
+						return decryptedCandidate
+					}
+				}
+				return item
+			})
+
 			if (props.multiSelect) {
-				if (!props.maxSelectedDisplay) return selectedItems.value
+				if (!props.maxSelectedDisplay) return sanitizedItems
 				else if (
-					selectedItems.value.length <=
+					sanitizedItems.length <=
 					Number(props.maxSelectedDisplay)
 				) {
-					return selectedItems.value
+					return sanitizedItems
 				} else {
-					const maxDisplay = selectedItems.value.slice(
+					const maxDisplay = sanitizedItems.slice(
 						0,
 						Number(props.maxSelectedDisplay)
 					)
@@ -293,14 +306,14 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 						[props.labelField]:
 							'+' +
 							String(
-								selectedItems.value.length -
+								sanitizedItems.length -
 								Number(props.maxSelectedDisplay)
 							),
 					})
 					return maxDisplay
 				}
-			} else return selectedItems.value
-		else return []
+			} else return sanitizedItems
+		} else return []
 	}
 
 	function toggleDropdown() {
@@ -587,11 +600,35 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			return
 		}
 
+		const values = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]
+
+		// If current selectedItems already matches modelValue and has decrypted labelField, retain it
+		if (selectedItems.value && selectedItems.value.length === values.length) {
+			const currentMatches = values.every(v =>
+				selectedItems.value!.some(item => {
+					const itemVal = item[props.valueField!]
+					const labelVal = item[props.labelField]
+					const isDecrypted = typeof labelVal === 'string' || (labelVal && typeof labelVal === 'object' && !labelVal.__encrypted)
+					return itemVal === v && Boolean(isDecrypted)
+				})
+			)
+			if (currentMatches) {
+				return
+			}
+		}
+
 		const provider = props.dataProvider as any
-		const data = unref(provider?.allData) || loadedOptions.value || dpPageData.value || []
+		const rowMap = unref(provider?.rowMap)
+		const pageData = dpPageData.value || unref(provider?.pageData)
+		const data = (Array.isArray(loadedOptions.value) && loadedOptions.value.length > 0)
+			? loadedOptions.value
+			: (Array.isArray(rowMap) && rowMap.length > 0)
+				? rowMap
+				: (Array.isArray(pageData) && pageData.length > 0)
+					? pageData
+					: unref(provider?.allData) || []
 		if (data.length === 0) return // Wait for data to load
 
-		const values = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]
 		const matchedItems = data.filter((item: any) => values.includes(item[props.valueField!]))
 
 		if (matchedItems.length > 0) {
@@ -618,7 +655,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	watch(
 		() => [unref((props.dataProvider as any)?.allData), unref(props.dataProvider?.pageData), loadedOptions.value.length],
 		() => {
-			if (props.modelValue !== undefined && props.modelValue !== null && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField])) {
+			if (props.modelValue !== undefined && props.modelValue !== null && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField] || selectedItems.value[0]?.[props.labelField]?.__encrypted)) {
 				resolveSelectedFromValue()
 			}
 		}

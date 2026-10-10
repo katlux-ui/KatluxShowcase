@@ -12,7 +12,8 @@ const {
 	visibleRows,
 	expandedNodes,
 	toggleNode,
-	selectNode
+	selectNode,
+	loading
 } = useKTreeLogic(props as KTreeProps, emit)
 
 const presetComponent = usePresetComponent('KTree', KTreeDefault)
@@ -36,14 +37,16 @@ const templateProps = computed(() => ({
 	virtualScroll: props.virtualScroll,
 	itemHeight: props.itemHeight,
 	viewportHeight: props.viewportHeight,
-	buffer: props.buffer
+	buffer: props.buffer,
+	loading: loading.value
 }))
 
 defineExpose({
 	visibleRows,
 	expandedNodes,
 	toggleNode,
-	selectNode
+	selectNode,
+	loading
 })
 </script>
 

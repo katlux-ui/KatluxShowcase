@@ -170,6 +170,7 @@ KTabs
 					ClientOnly
 						KDatatable(
 							:dataProvider="encryptedDataProvider"
+							virtualScroll
 							:visibleFields="['id', 'name', 'role', 'department', 'salary', 'secretCode']"
 							:columnHeaders="{ id: 'ID', name: 'Employee', role: 'Role', department: 'Department', salary: 'Salary (Decrypted on View)', secretCode: 'Access Key (Decrypted on View)' }"
 						)
@@ -807,7 +808,11 @@ KTabs
 		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		font-size: 11px;
 		line-height: 1.45;
-		color: #e2e8f0;
+		background: #090d16 !important;
+		color: #f1f5f9 !important;
+		border: 1px solid #1e293b;
+		border-radius: 6px;
+		padding: 10px 12px;
 		max-height: 160px;
 		overflow-y: auto;
 		white-space: pre-wrap;
