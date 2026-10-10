@@ -300,6 +300,13 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 * - If payload is an array of objects: decrypts each row.
 	 * - If payload is an object: decrypts any encrypted value cells across fields.
 	 */
+	/**
+	 * Top-level polymorphic decryption method.
+	 * Automatically performs value-level decryption:
+	 * - If payload is an encrypted envelope: decrypts directly via decryptValue.
+	 * - If payload is an array of objects: decrypts each row (batched with local memoization).
+	 * - If payload is an object: decrypts any encrypted value cells across fields.
+	 */
 	async decrypt(payload: any, options?: IEncryptionContext): Promise<any> {
 		if (payload === undefined || payload === null) return payload
 
@@ -310,7 +317,83 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 		// 2. Array of items (e.g. table rows)
 		if (Array.isArray(payload)) {
-			return Promise.all(payload.map(item => this.decrypt(item, options)))
+			if (payload.length === 0) return payload
+
+			// Local memoization map scoped strictly to this operation (prevents cross-tenant leaks while deduplicating identical envelopes)
+			const localMemo = new Map<string, Promise<any>>()
+
+			const decryptRow = async (item: any) => {
+				if (!item) return item
+				if (this.isEncrypted(item)) {
+					const ct = item.ciphertext
+					const iv = item.iv || ''
+					const aadPart = options?.aad ? (typeof options.aad === 'string' ? options.aad : '') : ''
+					const memoKey = `${ct}:${iv}:${aadPart}`
+					if (!localMemo.has(memoKey)) {
+						localMemo.set(memoKey, this.decryptValue(item, options))
+					}
+					return localMemo.get(memoKey)!
+				}
+
+				if (typeof item === 'object' && !ArrayBuffer.isView(item) && !(item instanceof ArrayBuffer)) {
+					const targetKeys = (options?.fields && options.fields.length > 0)
+						? options.fields.filter(f => Object.prototype.hasOwnProperty.call(item, f))
+						: Object.keys(item)
+					const keysToDecrypt = targetKeys.filter(key => this.isEncrypted(item[key]))
+					if (keysToDecrypt.length === 0) {
+						return item
+					}
+					const proto = Object.getPrototypeOf(item)
+					const result: Record<string, any> = proto && proto !== Object.prototype
+						? Object.assign(Object.create(proto), item)
+						: { ...item }
+
+					await Promise.all(
+						keysToDecrypt.map(async key => {
+							const env = item[key]
+							const boundOptions = this._bindFieldAad(item, key, options)
+							const hasBoundAad = boundOptions.aad !== options?.aad
+							const ct = env.ciphertext
+							const iv = env.iv || ''
+							const aadPart = boundOptions.aad ? (typeof boundOptions.aad === 'string' ? boundOptions.aad : '') : ''
+							const memoKey = `${ct}:${iv}:${aadPart}`
+
+							if (!localMemo.has(memoKey)) {
+								const decryptPromise = this.decryptValue(env, boundOptions).catch(err => {
+									if (hasBoundAad && isAuthOrDecryptionError(err)) {
+										return this.decryptValue(env, options)
+									}
+									throw err
+								})
+								localMemo.set(memoKey, decryptPromise)
+							}
+
+							const decryptedVal = await localMemo.get(memoKey)!
+							safeSetProperty(result, key, decryptedVal)
+						})
+					)
+					return result
+				}
+				return item
+			}
+
+			if (payload.length <= 100) {
+				return Promise.all(payload.map(decryptRow))
+			}
+			const batchSize = 1000
+			const results = new Array(payload.length)
+			for (let i = 0; i < payload.length; i += batchSize) {
+				const end = Math.min(i + batchSize, payload.length)
+				const chunk = payload.slice(i, end)
+				const chunkRes = await Promise.all(chunk.map(decryptRow))
+				for (let j = 0; j < chunkRes.length; j++) {
+					results[i + j] = chunkRes[j]
+				}
+				if (end < payload.length && (i > 0 && i % 5000 === 0)) {
+					await new Promise(r => setTimeout(r, 0))
+				}
+			}
+			return results
 		}
 
 		// 3. Object containing encrypted values / fields
