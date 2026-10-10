@@ -123,6 +123,26 @@ export async function encryptRows<T = any>(
 	if (!cipherProvider) {
 		return rows
 	}
+	if (encryption.fields && encryption.fields.length > 0) {
+		let allEncrypted = true
+		const fields = encryption.fields
+		for (let i = 0; i < rows.length; i++) {
+			const item = rows[i] as any
+			if (item && typeof item === 'object') {
+				for (let f = 0; f < fields.length; f++) {
+					const val = item[fields[f]]
+					if (val !== undefined && val !== null && !cipherProvider.isEncrypted(val)) {
+						allEncrypted = false
+						break
+					}
+				}
+				if (!allEncrypted) break
+			}
+		}
+		if (allEncrypted) {
+			return rows
+		}
+	}
 	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)
 	if (typeof cipherProvider.warmupKey === 'function') {
 		await cipherProvider.warmupKey(ctx)
@@ -146,6 +166,28 @@ export async function encryptRowsChunked<T = any>(
 	if (!cipherProvider) {
 		options?.onProgress?.({ processed: rows.length, total: rows.length, percent: 100 })
 		return rows
+	}
+
+	if (!onChunkEncrypted && encryption.fields && encryption.fields.length > 0) {
+		let allEncrypted = true
+		const fields = encryption.fields
+		for (let i = 0; i < rows.length; i++) {
+			const item = rows[i] as any
+			if (item && typeof item === 'object') {
+				for (let f = 0; f < fields.length; f++) {
+					const val = item[fields[f]]
+					if (val !== undefined && val !== null && !cipherProvider.isEncrypted(val)) {
+						allEncrypted = false
+						break
+					}
+				}
+				if (!allEncrypted) break
+			}
+		}
+		if (allEncrypted) {
+			options?.onProgress?.({ processed: rows.length, total: rows.length, percent: 100 })
+			return rows
+		}
 	}
 
 	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)

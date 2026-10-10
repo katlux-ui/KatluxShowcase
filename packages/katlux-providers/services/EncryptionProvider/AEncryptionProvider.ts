@@ -203,7 +203,31 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 		// 1. Array of items (e.g. table rows)
 		if (Array.isArray(data)) {
-			if ((options?.fields && options.fields.length > 0) || options?.valueEncryption === true) {
+			if (data.length === 0) return data
+			if (options?.fields && options.fields.length > 0) {
+				const fields = options.fields
+				let hasUnencrypted = false
+				for (let i = 0; i < data.length; i++) {
+					const item = data[i]
+					if (item && typeof item === 'object') {
+						for (let f = 0; f < fields.length; f++) {
+							const val = item[fields[f]]
+							if (val !== undefined && val !== null && !this.isEncrypted(val)) {
+								hasUnencrypted = true
+								break
+							}
+						}
+						if (hasUnencrypted) break
+					}
+				}
+				if (!hasUnencrypted) {
+					return data
+				}
+				await this.warmupKey(options)
+				const itemOptions = { ...options, _warmed: true }
+				return Promise.all(data.map(item => this.encrypt(item, itemOptions)))
+			}
+			if (options?.valueEncryption === true) {
 				await this.warmupKey(options)
 				const itemOptions = { ...options, _warmed: true }
 				return Promise.all(data.map(item => this.encrypt(item, itemOptions)))
@@ -222,7 +246,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 						!this.isEncrypted(data[field])
 				)
 				if (fieldsToEncrypt.length === 0) {
-					return { ...data }
+					return data
 				}
 				if (!(options as any)?._warmed) {
 					await this.warmupKey(options)
@@ -291,15 +315,18 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 		// 3. Object containing encrypted values / fields
 		if (typeof payload === 'object' && !ArrayBuffer.isView(payload) && !(payload instanceof ArrayBuffer)) {
-			const result: Record<string, any> = { ...payload }
 			const targetKeys = (options?.fields && options.fields.length > 0)
-				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
-				: Object.keys(result)
+				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(payload, f))
+				: Object.keys(payload)
 
-			const keysToDecrypt = targetKeys.filter(key => this.isEncrypted(result[key]))
+			const keysToDecrypt = targetKeys.filter(key => this.isEncrypted(payload[key]))
 			if (keysToDecrypt.length === 0) {
 				return payload
 			}
+			const proto = Object.getPrototypeOf(payload)
+			const result: Record<string, any> = proto && proto !== Object.prototype
+				? Object.assign(Object.create(proto), payload)
+				: { ...payload }
 			const entries = await Promise.all(
 				keysToDecrypt.map(async key => {
 					const boundOptions = this._bindFieldAad(payload, key, options)

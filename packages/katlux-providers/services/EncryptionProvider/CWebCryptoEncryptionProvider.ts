@@ -391,16 +391,15 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 			const aad = this._resolveEffectiveAad(options, true)
 			let hasAad = false
-			if (payload.aad || aad) {
-				if (aad) {
-					const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-					if (aadBytes.byteLength > 0) {
-						decryptParams.additionalData = aadBytes as BufferSource
-						hasAad = true
-					}
-				} else if (payload.aad) {
-					throw new Error('[CWebCryptoEncryptionProvider] Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.')
+			const shouldApplyAad = payload.aad === true || (payload.aad === undefined && (options?.bindRequestContextAad === true || options?.aad !== undefined))
+			if (shouldApplyAad && aad) {
+				const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+				if (aadBytes.byteLength > 0) {
+					decryptParams.additionalData = aadBytes as BufferSource
+					hasAad = true
 				}
+			} else if (payload.aad && !aad) {
+				throw new Error('[CWebCryptoEncryptionProvider] Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.')
 			}
 
 			let decryptedBuffer: ArrayBuffer
