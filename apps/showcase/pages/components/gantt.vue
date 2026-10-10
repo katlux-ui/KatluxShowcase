@@ -47,7 +47,7 @@
 								ganttProvider.setData([...tasksData])
 
 								// 2. Setup Columns for Resource List
-								const columns = [{ field: 'resource', header: 'Resource' }]
+								const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 
 								// 3. Define Bulk and Row Actions
 								const bulkActions = [
@@ -108,7 +108,7 @@
 								virtualGanttProvider.setData(massiveResourceData) // 500+ resources
 
 								// 2. Setup Columns for Resource List
-								const columns = [{ field: 'resource', header: 'Resource' }]
+								const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 
 								// 3. Define Virtual Bulk Actions
 								const bulkActions = [
@@ -220,7 +220,7 @@
 								td 
 									NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
 								td -
-								td Required. Column configuration for the left-side resource tree
+								td Required. Column configuration for the left-side resource tree. Specify 'width' (e.g. '260px') to preserve stable column widths across timeline zoom operations.
 							tr
 								td treeColumnIndex
 								td number
@@ -705,7 +705,7 @@ onMounted(() => {
 	expandAll()
 })
 
-const columns = [{ field: 'resource', header: 'Resource' }]
+const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 
 const rowActions = [
 	{ label: 'Edit', action: (row: any) => alert('Edit ' + row.resource) },
@@ -799,7 +799,7 @@ const virtualEndingPoint = ref<any>('2026-03-10')
 const allVirtualExpanded = ref(true)
 
 const virtualColumns = [
-	{ field: 'resource', header: 'Resource' }
+	{ field: 'resource', header: 'Resource', width: '260px' }
 ]
 
 const generateVirtualGanttData = () => {

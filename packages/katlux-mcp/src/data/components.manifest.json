@@ -405,7 +405,7 @@
   "KCalendar": {
     "name": "KCalendar",
     "description": "KCalendar component",
-    "category": "form",
+    "category": "data",
     "props": [
       {
         "name": "v-model / modelValue",
@@ -1440,7 +1440,7 @@
   "KGantt": {
     "name": "KGantt",
     "description": "KGantt component",
-    "category": "form",
+    "category": "data",
     "props": [
       {
         "name": "dataProvider",
@@ -1452,7 +1452,7 @@
         "name": "columns",
         "type": "ITreeViewColumn[]",
         "default": "Required",
-        "description": "Left-side resource columns"
+        "description": "Left-side resource columns (specify width like '260px' to maintain a fixed, stable column width across timeline zoom operations)"
       },
       {
         "name": "treeColumnIndex",
@@ -1587,7 +1587,24 @@
         "description": "Number of off-screen buffer rows rendered above/below"
       }
     ],
-    "slots": [],
+    "slots": [
+      {
+        "name": "#task",
+        "description": "Custom template for timeline task bars (Props: task, resource)"
+      },
+      {
+        "name": "#timeline-header",
+        "description": "Custom template for the timeline ruler/header"
+      },
+      {
+        "name": "#cell-[fieldName]",
+        "description": "Custom cell renderer for resource columns (e.g. #cell-resource)"
+      },
+      {
+        "name": "#header-[fieldName]",
+        "description": "Custom header renderer for resource columns"
+      }
+    ],
     "events": [
       {
         "name": "task-click",

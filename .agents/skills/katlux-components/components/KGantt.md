@@ -3,7 +3,7 @@
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `dataProvider` | `ADataProvider` | **Required** | Resource data source |
-| `columns` | `ITreeViewColumn[]`| **Required** | Left-side resource columns |
+| `columns` | `ITreeViewColumn[]`| **Required** | Left-side resource columns (specify `width` like `'260px'` to maintain a fixed, stable column width across timeline zoom operations) |
 | `treeColumnIndex` | `number` | `0` | Column index displaying the hierarchical tree expander |
 | `startDate` | `Date \| string` | Now - 15d | Timeline start date (date mode) |
 | `endDate` | `Date \| string` | Now + 45d | Timeline end date (date mode) |
@@ -26,6 +26,14 @@
 | `itemHeight` | `number` | `40` | Fixed height in px for each resource row |
 | `viewportHeight` | `number` | `500` | Height in px of the scrollable viewport |
 | `buffer` | `number` | `5` | Number of off-screen buffer rows rendered above/below |
+
+- **Slots**:
+| Slot | Description |
+| --- | --- |
+| `#task` | Custom template for timeline task bars (Props: `task`, `resource`) |
+| `#timeline-header` | Custom template for the timeline ruler/header |
+| `#cell-[fieldName]` | Custom cell renderer for resource columns (e.g. `#cell-resource`) |
+| `#header-[fieldName]` | Custom header renderer for resource columns |
 
 - **Events**:
 | Event | Payload | Description |
@@ -55,6 +63,7 @@ KModal(v-model="isModalOpen" :title="activeTask?.title || 'Task Details'")
   p(v-if="activeTask") Resource: \#{{ activeRow?.name }}
 ```
 ```typescript
+const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 const isModalOpen = ref(false)
 const isContextMenuOpen = ref(false)
 const menuPos = ref({ x: 0, y: 0 })

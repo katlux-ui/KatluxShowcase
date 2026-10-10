@@ -427,6 +427,7 @@ const ganttColumns = computed(() => {
 	:deep(th[data-field="ganttTimeline"]),
 	:deep(td[data-field="ganttTimeline"]) {
 		padding: 0;
+		width: 100% !important;
 	}
 
 	.gantt-actions {

@@ -115,7 +115,7 @@ for (const section of compSections) {
 	// Determine category based on section heading above
 	let category = 'form'
 	if (['KLayout', 'KGrid', 'KPanel', 'KAccordion', 'KMultiTabs'].includes(primaryName)) category = 'layout'
-	else if (['KDatatable', 'KPagination', 'KDataIterator'].includes(primaryName)) category = 'data'
+	else if (['KDatatable', 'KPagination', 'KDataIterator', 'KGantt', 'KCalendar'].includes(primaryName)) category = 'data'
 	else if (['KTreeView', 'KTree', 'KTreePicker'].includes(primaryName)) category = 'data'
 	else if (['KTabs', 'KDropdown', 'KContextMenu'].includes(primaryName)) category = 'navigation'
 	else if (['KModal', 'KLoader', 'KTooltip', 'KAlert', 'KToast'].includes(primaryName)) category = 'feedback'
