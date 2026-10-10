@@ -521,8 +521,11 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					const { rows, decrypted } = await this.decryptRows(this.pageData)
 					if (decrypted) {
 						this.pageData = rows
-						if (this.pageSize <= 0) {
-							this._rowMap = rows as any
+						const startIndex = this.pageSize <= 0 ? 0 : (this.currentPage - 1) * this.pageSize
+						if (this._allVisibleRowsCache) {
+							for (let i = 0; i < rows.length; i++) {
+								this._allVisibleRowsCache[startIndex + i] = rows[i] as any
+							}
 						}
 					}
 				}
@@ -534,6 +537,14 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				this.initialLoad = false
 			}
 		})
+	}
+
+	override clearEncryption(): void {
+		super.clearEncryption()
+		this._filterDirty = true
+		this._sortDirty = true
+		this._filteredNodesCache = null
+		this._allVisibleRowsCache = null
 	}
 
 	// Public Tree API
@@ -572,7 +583,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		return visibleNodes
 	}
 
-	override get rowMap(): readonly (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
+	get rowMap(): readonly (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
 		return this.allVisibleRows
 	}
 
@@ -583,6 +594,12 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				...node,
 				__treeNode: node
 			}))
+			if (this.isEncryptionEnabled && this.pageData && this.pageData.length > 0) {
+				const startIndex = this.pageSize <= 0 ? 0 : (this.currentPage - 1) * this.pageSize
+				for (let i = 0; i < this.pageData.length; i++) {
+					this._allVisibleRowsCache[startIndex + i] = this.pageData[i] as any
+				}
+			}
 		}
 		return this._allVisibleRowsCache
 	}

@@ -131,8 +131,13 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					if (requestId !== this.latestRequestId) return
+					let rows = normalized.rows
+					if (this.encryption?.enabled && rows && rows.length > 0) {
+						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+						if (decrypted) rows = decRows
+					}
 					this.batchUpdates(() => {
-						this.pageData = normalized.rows
+						this.pageData = rows
 						this.rowCount = normalized.rowCount
 						this.initialLoad = false
 					})
@@ -145,8 +150,13 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					if (requestId !== this.latestRequestId) return
+					let rows = normalized.rows
+					if (this.encryption?.enabled && rows && rows.length > 0) {
+						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+						if (decrypted) rows = decRows
+					}
 					this.batchUpdates(() => {
-						this.pageData = normalized.rows
+						this.pageData = rows
 						this.rowCount = normalized.rowCount
 						this.initialLoad = false
 					})

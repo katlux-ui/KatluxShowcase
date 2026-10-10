@@ -97,6 +97,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		super.setSortList(sortList, immediate)
 	}
 
+	override clearEncryption(): void {
+		super.clearEncryption()
+		this._filterDirty = true
+		this._sortDirty = true
+	}
+
 	/**
 	 * Explicitly rebuilds the reference map array if row properties inside allData were mutated in-place.
 	 */
@@ -133,7 +139,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			if (this.sortList.length > 0) {
 				this._sortDirty = true
 			} else {
-				this._rowMap = this.filteredData
+				this._rowMap = this.isEncryptionEnabled ? [...this.filteredData] : this.filteredData
 				this._sortDirty = false
 			}
 		}
@@ -143,7 +149,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			if (this.sortList.length > 0) {
 				this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[]) as TRow[]
 			} else {
-				this._rowMap = this.filteredData
+				this._rowMap = this.isEncryptionEnabled ? [...this.filteredData] : this.filteredData
 			}
 			this._sortDirty = false
 		}
@@ -192,18 +198,15 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			this.error = null
 			try {
 				this._computeFilteredAndSorted()
-				if (this._rowMap && this._rowMap.length > 0) {
-					const { rows, decrypted } = await this.decryptRows(this._rowMap)
+				if (this.pageData && this.pageData.length > 0) {
+					const { rows, decrypted } = await this.decryptRows(this.pageData)
 					if (decrypted) {
-						this._rowMap = rows
+						this.pageData = rows
+						const startIndex = this.pageSize <= 0 ? 0 : (this.currentPage - 1) * this.pageSize
+						for (let i = 0; i < rows.length; i++) {
+							this._rowMap[startIndex + i] = rows[i]
+						}
 					}
-				}
-				if (this.pageSize <= 0) {
-					this.pageData = this._rowMap
-				} else {
-					const startIndex = (this.currentPage - 1) * this.pageSize
-					const endIndex = startIndex + this.pageSize
-					this.pageData = this._rowMap.slice(startIndex, endIndex)
 				}
 			} catch (err) {
 				this.error = err

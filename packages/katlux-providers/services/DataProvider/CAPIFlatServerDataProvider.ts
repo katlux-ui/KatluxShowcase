@@ -2,6 +2,7 @@ import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProvid
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
+import { decryptPageRows } from './encryptionHelpers';
 
 export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider {
 	apiUrl: string = ""
@@ -22,12 +23,17 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			this.requestProvider.setEncryption(options.encryption)
 		}
 
-		this.requestProvider.onDataReceived((data: any, generation?: number) => {
+		this.requestProvider.onDataReceived(async (data: any, generation?: number) => {
 			// Discard stale responses: if a newer request was fired since this one
 			// started, its generation will be higher. Drop this result silently.
 			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
-				this.pageData = data.rows || data;
+				let rows = data.rows || data;
+				if (this.encryption?.enabled && Array.isArray(rows) && rows.length > 0) {
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+					if (decrypted) rows = decRows
+				}
+				this.pageData = rows;
 				if (data.rowCount !== undefined) {
 					this.rowCount = data.rowCount;
 				}

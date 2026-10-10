@@ -125,7 +125,8 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		if (!this.isEncryptionEnabled || !rows || rows.length === 0) {
 			return { rows, decrypted: false }
 		}
-		return await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+		const url = (this as any).apiUrl || undefined
+		return await decryptPageRows(rows, this.encryption, url, this.idKey)
 	}
 
 	abstract setData(data: TRow[]): Promise<void> | void
