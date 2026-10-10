@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/block-charts",
-	"version": "0.1.1-alpha.108",
+	"version": "0.1.1-alpha.109",
 	"description": "Pre-built charting block components for Katlux toolkit",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -28,8 +28,8 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/providers": "^0.1.1-alpha.120",
-		"@katlux/toolkit": "^0.1.1-alpha.133",
+		"@katlux/providers": "^0.1.1-alpha.121",
+		"@katlux/toolkit": "^0.1.1-alpha.134",
 		"@nuxt/kit": "^3.12.0",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
