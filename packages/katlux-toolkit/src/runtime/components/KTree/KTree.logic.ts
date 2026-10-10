@@ -144,7 +144,9 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 			if (typeof (props.dataProvider as any).updatePageData === 'function') {
 				(props.dataProvider as any).updatePageData()
 			}
-			if (typeof (props.dataProvider as any).notify === 'function') {
+			if ((props.dataProvider as any).isEncryptionEnabled && typeof (props.dataProvider as any).loadPageData === 'function') {
+				(props.dataProvider as any).loadPageData()
+			} else if (typeof (props.dataProvider as any).notify === 'function') {
 				(props.dataProvider as any).notify()
 			}
 		}

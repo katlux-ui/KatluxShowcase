@@ -460,15 +460,25 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			const filteredNodes = this._filteredNodesCache
 			this.filteredData = filteredNodes as unknown as TRow[]
 			const paginated = this.paginateNodes(filteredNodes)
-			this.pageData = paginated.map(node => {
-				const decrypted = this.isEncryptionEnabled ? this._decryptedNodeMap.get(node.id) : undefined
-				const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
-				return {
-					...nodeData,
-					...node,
-					__treeNode: node
-				}
-			}) as unknown as TRow[]
+			if (this.pageSize <= 0) {
+				this.pageData = paginated.map(node => {
+					const decrypted = this.isEncryptionEnabled ? this._decryptedNodeMap.get(node.id) : undefined
+					const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
+					return {
+						...nodeData,
+						...node,
+						__treeNode: node
+					}
+				}) as unknown as TRow[]
+			} else if (!this.isEncryptionEnabled) {
+				this.pageData = paginated.map(node => {
+					return {
+						...node.data,
+						...node,
+						__treeNode: node
+					}
+				}) as unknown as TRow[]
+			}
 			if (this.allData.length > 0) {
 				this.initialLoad = false
 			}
@@ -477,15 +487,25 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 		// Standard rendering: calculate visible nodes based on expansion
 		const visible = this.visibleRows
-		this.pageData = visible.map(node => {
-			const decrypted = this.isEncryptionEnabled ? this._decryptedNodeMap.get(node.id) : undefined
-			const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
-			return {
-				...nodeData,
-				...node,
-				__treeNode: node
-			}
-		}) as unknown as TRow[]
+		if (this.pageSize <= 0) {
+			this.pageData = visible.map(node => {
+				const decrypted = this.isEncryptionEnabled ? this._decryptedNodeMap.get(node.id) : undefined
+				const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
+				return {
+					...nodeData,
+					...node,
+					__treeNode: node
+				}
+			}) as unknown as TRow[]
+		} else if (!this.isEncryptionEnabled) {
+			this.pageData = visible.map(node => {
+				return {
+					...node.data,
+					...node,
+					__treeNode: node
+				}
+			}) as unknown as TRow[]
+		}
 
 		if (this.allData.length > 0) {
 			this.initialLoad = false
@@ -550,7 +570,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					} else {
 						this._allVisibleRowsCache = []
 					}
-					this.pageData = [...this._allVisibleRowsCache]
+					this.pageData = [...(this._allVisibleRowsCache ?? [])]
 				} else {
 					this._allVisibleRowsCache = null
 					const startIndex = (this.currentPage - 1) * this.pageSize
@@ -676,8 +696,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.expandedNodes.add(nodeId)
 		}
 		this.updatePageData()
-		this.notify()
-		if (this.isEncryptionEnabled) {
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
 			this.loadPageData()
 		}
 	}
@@ -689,8 +710,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._allVisibleRowsCache = null
 		this.expandedNodes.add(nodeId)
 		this.updatePageData()
-		this.notify()
-		if (this.isEncryptionEnabled) {
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
 			this.loadPageData()
 		}
 	}
@@ -702,8 +724,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._allVisibleRowsCache = null
 		this.expandedNodes.delete(nodeId)
 		this.updatePageData()
-		this.notify()
-		if (this.isEncryptionEnabled) {
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
 			this.loadPageData()
 		}
 	}
@@ -724,8 +747,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		const allIds = this._staticNodes.filter(n => n.hasChildren).map(n => n.id)
 		this.expandedNodes = new Set(allIds)
 		this.updatePageData()
-		this.notify()
-		if (this.isEncryptionEnabled) {
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
 			this.loadPageData()
 		}
 	}
@@ -737,8 +761,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._allVisibleRowsCache = null
 		this.expandedNodes = new Set()
 		this.updatePageData()
-		this.notify()
-		if (this.isEncryptionEnabled) {
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
 			this.loadPageData()
 		}
 	}

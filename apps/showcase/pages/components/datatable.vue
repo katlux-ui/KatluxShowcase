@@ -183,9 +183,9 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre(v-pre).
-						// 1. Initialize client data provider with AES-GCM field encryption in unpaged mode (pageSize: 0)
+						// 1. Initialize client data provider with AES-GCM field encryption (pageSize: 10)
 						const provider = new CFlatClientDataProvider({
-						  pageSize: 0,
+						  pageSize: 10,
 						  encryption: {
 						    enabled: true,
 						    key: 'katlux-client-secret-passphrase-32ch',
@@ -197,6 +197,7 @@ KTabs
 						await provider.setData(oneHundredRecords)
 
 						// 3. KDatatable is completely encryption-agnostic and scrolls with virtualScroll
+						// Only the visible page slice (10 rows) is decrypted on demand by the provider
 						KDatatable(
 						  :dataProvider="provider"
 						  virtualScroll
@@ -621,7 +622,7 @@ KTabs
 
 	const encryptedDataProvider = new CFlatClientDataProvider({
 		idKey: 'id',
-		pageSize: 0,
+		pageSize: 10,
 		encryption: {
 			enabled: true,
 			key: 'katlux-client-secret-passphrase-32ch',
@@ -632,7 +633,7 @@ KTabs
 	const activePageRowsCount = ref(0)
 	const inactiveSampleIndex = ref(45)
 	const sampleEncryptedRow = ref('Encrypting in-memory rows...')
-	const sampleDecryptedRow = ref('Decrypting dataset for virtual scroll...')
+	const sampleDecryptedRow = ref('Decrypting visible page slice...')
 
 	const syncEncryptionInspector = () => {
 		activePageRowsCount.value = encryptedDataProvider.pageData?.length || 0

@@ -131,7 +131,8 @@ export async function encryptRows<T = any>(
 			if (item && typeof item === 'object') {
 				for (let f = 0; f < fields.length; f++) {
 					const val = item[fields[f]]
-					if (val !== undefined && val !== null && !cipherProvider.isEncrypted(val)) {
+					const isEnc = cipherProvider.isEncrypted?.(val) ?? CWebCryptoEncryptionProvider.isEncrypted(val)
+					if (val !== undefined && val !== null && !isEnc) {
 						allEncrypted = false
 						break
 					}
@@ -176,7 +177,8 @@ export async function encryptRowsChunked<T = any>(
 			if (item && typeof item === 'object') {
 				for (let f = 0; f < fields.length; f++) {
 					const val = item[fields[f]]
-					if (val !== undefined && val !== null && !cipherProvider.isEncrypted(val)) {
+					const isEnc = cipherProvider.isEncrypted?.(val) ?? CWebCryptoEncryptionProvider.isEncrypted(val)
+					if (val !== undefined && val !== null && !isEnc) {
 						allEncrypted = false
 						break
 					}

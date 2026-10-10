@@ -400,4 +400,73 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		expect(visibleRows[0].text()).toContain('Secret Info 1')
 		expect(visibleRows[0].text()).not.toContain('__encrypted')
 	})
+
+	it('dynamically decrypts new pages on virtual scroll with pageSize > 0 and keeps previous pages decrypted', async () => {
+		const rawTasks = Array.from({ length: 60 }, (_, i) => ({
+			id: i + 1,
+			title: `Task #${i + 1}`,
+			secretData: `Secret Info ${i + 1}`
+		}))
+
+		const dp = new CFlatClientDataProvider({
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: 'virtual-scroll-secret-key-32-len!',
+				fields: ['secretData']
+			}
+		})
+
+		await dp.setData(rawTasks)
+
+		// Page 1 is initially decrypted (10 items)
+		expect(dp.pageData.length).toBe(10)
+		expect(dp.pageData[0].secretData).toBe('Secret Info 1')
+
+		const wrapper = mount(KDatatableDefault, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'title', 'secretData'],
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 2
+			},
+			global: {
+				stubs: {
+					KGrid: { template: '<div><slot /></div>' },
+					KLoader: true,
+					KCheckbox: true
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+		await new Promise(resolve => setTimeout(resolve, 50))
+		await wrapper.vm.$nextTick()
+
+		// Initial visible rows are decrypted
+		const initialRows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		expect(initialRows[0].text()).toContain('Secret Info 1')
+		expect(initialRows[0].text()).not.toContain('__encrypted')
+
+		// Simulate scroll down to row 10 (Page 2)
+		const container = wrapper.find('.datatable-container')
+		expect(container.exists()).toBe(true)
+		container.element.scrollTop = 400 // row 10
+		await container.trigger('scroll')
+
+		await wrapper.vm.$nextTick()
+		await new Promise(resolve => setTimeout(resolve, 100))
+		await wrapper.vm.$nextTick()
+
+		// Verify new page rows are decrypted!
+		const scrolledRows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		const rowsText = scrolledRows.map(r => r.text()).join(' ')
+		expect(rowsText).toContain('Secret Info 11')
+		expect(rowsText).not.toContain('__encrypted')
+
+		// Memory at rest beyond loaded pages remains encrypted
+		expect((dp.allData[55] as any).secretData.__encrypted).toBe(true)
+	})
 })

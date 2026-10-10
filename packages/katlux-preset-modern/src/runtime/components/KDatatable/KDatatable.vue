@@ -82,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, isRef } from 'vue'
+import { ref, computed, isRef, watch, shallowRef } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
@@ -389,9 +389,98 @@ const {
 	}
 })
 
+const deliveredRowsCache = shallowRef<Map<any, any>>(new Map())
+const requestedPages = new Set<number>()
+
+// Track delivered page rows in persistent cache so previously loaded pages stay decrypted
+watch(pageRows, (rows) => {
+	if (Array.isArray(rows) && rows.length > 0) {
+		const idKey = rowIdKey.value
+		const nextCache = new Map(deliveredRowsCache.value)
+		for (const r of rows) {
+			const id = (r as any)?.[idKey] ?? (r as any)?.id
+			if (id !== undefined && id !== null) {
+				nextCache.set(id, r)
+			}
+		}
+		deliveredRowsCache.value = nextCache
+	}
+}, { immediate: true, deep: true })
+
+// Reset cache on filter or sort updates
+watch([dpFilter, () => (props.dataProvider as any)?.sortList], () => {
+	deliveredRowsCache.value = new Map()
+	requestedPages.clear()
+	const curPage = (props.dataProvider as any)?.currentPage || 1
+	requestedPages.add(curPage)
+}, { deep: true })
+
+let isFetchingPage = false
+const pageQueue: number[] = []
+
+const processPageQueue = async () => {
+	if (isFetchingPage || pageQueue.length === 0) return
+	const nextPage = pageQueue.shift()!
+	const dp = props.dataProvider as any
+	if (dp && typeof dp.setCurrentPage === 'function') {
+		isFetchingPage = true
+		try {
+			dp.setCurrentPage(nextPage)
+			if (typeof dp.loadPageData === 'function') {
+				const res = dp.loadPageData()
+				if (res instanceof Promise) await res
+			}
+		} finally {
+			isFetchingPage = false
+			if (pageQueue.length > 0) {
+				processPageQueue()
+			}
+		}
+	}
+}
+
+const queuePage = (page: number) => {
+	if (!requestedPages.has(page)) {
+		requestedPages.add(page)
+		pageQueue.push(page)
+		processPageQueue()
+	}
+}
+
+const ensureVisiblePagesLoaded = () => {
+	if (!props.virtualScroll) return
+	const ps = dpPageSize?.value ?? props.pageSize ?? (props.dataProvider as any)?.pageSize ?? 10
+	if (!ps || ps <= 0) return
+
+	const start = startIndex.value
+	const end = endIndex.value
+	const startPage = Math.floor(start / ps) + 1
+	const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
+
+	for (let p = startPage; p <= endPage; p++) {
+		queuePage(p)
+	}
+}
+
+watch([startIndex, endIndex], () => {
+	ensureVisiblePagesLoaded()
+}, { immediate: true })
+
 const displayRows = computed(() => {
 	if (props.virtualScroll) {
-		return visibleItems.value
+		const items = visibleItems.value
+		const cache = deliveredRowsCache.value
+		if (cache.size > 0) {
+			const idKey = rowIdKey.value
+			return items.map(item => {
+				const id = (item as any)?.[idKey] ?? (item as any)?.id
+				if (id !== undefined && id !== null && cache.has(id)) {
+					return cache.get(id)
+				}
+				return item
+			})
+		}
+		return items
 	}
 	return pageRows.value
 })

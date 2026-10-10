@@ -278,6 +278,130 @@ describe('User Reported Bug Fixes Verification', () => {
 		expect(provider.allVisibleRows[29].name).toBe('Tree Node 30')
 		expect((provider.allVisibleRows[29] as any).name.__encrypted).toBeUndefined()
 	})
+
+	it('Issue 8: CAPIFlatClientDataProvider only decrypts active page slice when pageSize > 0, and decrypts _rowMap when pageSize <= 0', async () => {
+		const items = Array.from({ length: 30 }, (_, i) => ({
+			id: i + 1,
+			name: `API Customer ${i + 1}`,
+			secretData: `API Secret ${i + 1}`
+		}))
+
+		const key = 'katlux-client-secret-passphrase-32ch'
+		const { encryptRows } = await import('../packages/katlux-providers/services/DataProvider/encryptionHelpers')
+		const encryptedItems = await encryptRows(items, { enabled: true, key, fields: ['name', 'secretData'] })
+
+		const mockFetch = vi.fn().mockResolvedValue(encryptedItems)
+		;(globalThis as any).$fetch = mockFetch
+
+		const { CAPIFlatClientDataProvider } = await import('../packages/katlux-providers')
+		const provider = new CAPIFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key,
+				fields: ['name', 'secretData']
+			}
+		})
+
+		await provider.setAPIUrl('/api/test-clientside-flat')
+
+		// 1. In paged mode (pageSize = 10):
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].name).toBe('API Customer 1')
+		expect(provider.pageData[0].secretData).toBe('API Secret 1')
+		expect((provider.pageData[0] as any).name.__encrypted).toBeUndefined()
+
+		// allData and _rowMap MUST retain ciphertext in memory
+		expect(provider.allData.length).toBe(30)
+		expect(provider.rowMap.length).toBe(30)
+		expect((provider.allData[0] as any).name).toHaveProperty('__encrypted', true)
+		expect((provider.allData[15] as any).name).toHaveProperty('__encrypted', true)
+		expect((provider.rowMap[15] as any).name).toHaveProperty('__encrypted', true)
+
+		// Navigate to Page 2
+		provider.setCurrentPage(2)
+		await provider.loadPageData()
+
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].name).toBe('API Customer 11')
+		expect(provider.pageData[0].secretData).toBe('API Secret 11')
+		expect((provider.allData[15] as any).name).toHaveProperty('__encrypted', true)
+
+		// 2. In unpaged mode (pageSize <= 0):
+		provider.setPageSize(0)
+		await provider.loadPageData()
+
+		expect(provider.pageData.length).toBe(30)
+		expect(provider.rowMap.length).toBe(30)
+		expect(provider.pageData[0].name).toBe('API Customer 1')
+		expect(provider.rowMap[0].name).toBe('API Customer 1')
+		expect((provider.rowMap[0] as any).name.__encrypted).toBeUndefined()
+		expect(provider.rowMap[15].name).toBe('API Customer 16')
+		expect((provider.rowMap[15] as any).name.__encrypted).toBeUndefined()
+	})
+
+	it('Issue 9: CAPITreeClientDataProvider only decrypts active page slice when pageSize > 0, and decrypts all visible nodes when pageSize <= 0', async () => {
+		const treeItems = Array.from({ length: 30 }, (_, i) => ({
+			id: i + 1,
+			parentId: null,
+			name: `API Tree ${i + 1}`,
+			secretData: `API Secret ${i + 1}`
+		}))
+
+		const key = 'katlux-client-secret-passphrase-32ch'
+		const { encryptRows } = await import('../packages/katlux-providers/services/DataProvider/encryptionHelpers')
+		const encryptedItems = await encryptRows(treeItems, { enabled: true, key, fields: ['name', 'secretData'] })
+
+		const mockFetch = vi.fn().mockResolvedValue(encryptedItems)
+		;(globalThis as any).$fetch = mockFetch
+
+		const { CAPITreeClientDataProvider } = await import('../packages/katlux-providers')
+		const provider = new CAPITreeClientDataProvider({
+			idKey: 'id',
+			parentKey: 'parentId',
+			pageSize: 10,
+			expandedByDefault: true,
+			encryption: {
+				enabled: true,
+				key,
+				fields: ['name', 'secretData']
+			}
+		})
+
+		await provider.setAPIUrl('/api/test-clientside-tree')
+
+		// 1. In paged mode (pageSize = 10):
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].name).toBe('API Tree 1')
+		expect(provider.pageData[0].secretData).toBe('API Secret 1')
+		expect((provider.pageData[0] as any).name.__encrypted).toBeUndefined()
+
+		// Nodes outside active page slice (e.g. index 15) MUST retain ciphertext in memory
+		expect((provider.allData[15] as any).name).toHaveProperty('__encrypted', true)
+		expect((provider.allVisibleRows[15] as any).name).toHaveProperty('__encrypted', true)
+
+		// Navigate to Page 2
+		provider.setCurrentPage(2)
+		await provider.loadPageData()
+
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].name).toBe('API Tree 11')
+		expect(provider.pageData[0].secretData).toBe('API Secret 11')
+		expect((provider.allData[15] as any).name).toHaveProperty('__encrypted', true)
+
+		// 2. In unpaged mode (pageSize <= 0):
+		provider.setPageSize(0)
+		await provider.loadPageData()
+
+		expect(provider.pageData.length).toBe(30)
+		expect(provider.allVisibleRows.length).toBe(30)
+		expect(provider.pageData[0].name).toBe('API Tree 1')
+		expect(provider.allVisibleRows[0].name).toBe('API Tree 1')
+		expect((provider.allVisibleRows[0] as any).name.__encrypted).toBeUndefined()
+		expect(provider.allVisibleRows[15].name).toBe('API Tree 16')
+		expect((provider.allVisibleRows[15] as any).name.__encrypted).toBeUndefined()
+	})
 })
 
 

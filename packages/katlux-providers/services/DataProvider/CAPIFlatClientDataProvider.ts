@@ -64,13 +64,15 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		try {
 			if (this.apiUrl) {
 				const nextPage = this.currentPage + 1
+				const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
 				await this.requestProvider.registerRequest<any>(this.apiUrl, {
 					query: {
 						pageNumber: nextPage,
 						pageSize: this.pageSize
 					},
 					deduplicate: this.deduplicate,
-					context: this.context
+					context: this.context,
+					skipDecryption: shouldSkipDecryption
 				})
 				if (this._lastDataReceivedPromise) {
 					await this._lastDataReceivedPromise

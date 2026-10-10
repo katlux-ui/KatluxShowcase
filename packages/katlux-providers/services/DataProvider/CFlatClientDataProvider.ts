@@ -157,7 +157,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		// 3. Serve a portion of the map array for the requested page
 		if (this.pageSize <= 0) {
 			this.pageData = this._rowMap
-		} else {
+		} else if (!this.isEncryptionEnabled) {
 			const startIndex = (this.currentPage - 1) * this.pageSize
 			const endIndex = startIndex + this.pageSize
 			this.pageData = this._rowMap.slice(startIndex, endIndex)
