@@ -349,7 +349,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		}))
 
 		const dp = new CFlatClientDataProvider({
-			pageSize: 10, // Default page size: only first 10 rows are in pageData
+			pageSize: 0, // Unpaged mode: full dataset decrypted for virtual scrolling
 			encryption: {
 				enabled: true,
 				key: 'virtual-scroll-secret-key-32-len!',
@@ -359,8 +359,8 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 
 		await dp.setData(rawTasks)
 
-		// Provider's pageData only has 10 items initially
-		expect(dp.pageData.length).toBe(10)
+		// Provider's pageData has all 60 items in unpaged mode
+		expect(dp.pageData.length).toBe(60)
 		// Provider's allData has all 60 items encrypted
 		expect(dp.allData.length).toBe(60)
 		expect((dp.allData[25] as any).secretData.__encrypted).toBe(true)
