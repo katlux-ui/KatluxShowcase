@@ -198,18 +198,24 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			this.error = null
 			try {
 				this._computeFilteredAndSorted()
-				if (this._rowMap && this._rowMap.length > 0) {
-					const { rows, decrypted } = await this.decryptRows(this._rowMap)
-					if (decrypted) {
-						this._rowMap = rows
-					}
-				}
 				if (this.pageSize <= 0) {
+					if (this._rowMap && this._rowMap.length > 0) {
+						const { rows, decrypted } = await this.decryptRows(this._rowMap)
+						if (decrypted) {
+							this._rowMap = rows
+						}
+					}
 					this.pageData = this._rowMap
 				} else {
 					const startIndex = (this.currentPage - 1) * this.pageSize
 					const endIndex = startIndex + this.pageSize
-					this.pageData = this._rowMap.slice(startIndex, endIndex)
+					const pageSlice = this._rowMap.slice(startIndex, endIndex)
+					if (pageSlice && pageSlice.length > 0) {
+						const { rows, decrypted } = await this.decryptRows(pageSlice)
+						this.pageData = decrypted ? rows : pageSlice
+					} else {
+						this.pageData = []
+					}
 				}
 			} catch (err) {
 				this.error = err

@@ -181,12 +181,12 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 		if (props.dataProvider && typeof props.dataProvider === 'object') {
 			// Handle ADataProvider
 			const provider = props.dataProvider as any
-			const rowMap = unref(provider.rowMap)
 			const pageData = unref(provider.pageData)
-			const data = (Array.isArray(rowMap) && rowMap.length > 0)
-				? rowMap
-				: (Array.isArray(pageData) && pageData.length > 0)
-					? pageData
+			const rowMap = unref(provider.rowMap)
+			const data = (Array.isArray(pageData) && pageData.length > 0)
+				? pageData
+				: (Array.isArray(rowMap) && rowMap.length > 0)
+					? rowMap
 					: unref(provider.allData) || []
 			return data.find((item: any) => getSelectionKey(item) === props.selectionValue) || props.selectionValue
 		}
@@ -226,12 +226,12 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 	const resolvedValidation = computed(() => {
 		if (props.validateAll) {
 			const provider = props.dataProvider as any
-			const rowMap = unref(provider?.rowMap)
 			const pageData = unref(provider?.pageData)
-			const data = (Array.isArray(rowMap) && rowMap.length > 0)
-				? rowMap
-				: (Array.isArray(pageData) && pageData.length > 0)
-					? pageData
+			const rowMap = unref(provider?.rowMap)
+			const data = (Array.isArray(pageData) && pageData.length > 0)
+				? pageData
+				: (Array.isArray(rowMap) && rowMap.length > 0)
+					? rowMap
 					: unref(provider?.allData) || []
 			const configField = props.inputConfigField || 'inputConfig'
 			
@@ -268,12 +268,12 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 	const resolvedValidationText = computed(() => {
 		if (props.validateAll) {
 			const provider = props.dataProvider as any
-			const rowMap = unref(provider?.rowMap)
 			const pageData = unref(provider?.pageData)
-			const data = (Array.isArray(rowMap) && rowMap.length > 0)
-				? rowMap
-				: (Array.isArray(pageData) && pageData.length > 0)
-					? pageData
+			const rowMap = unref(provider?.rowMap)
+			const data = (Array.isArray(pageData) && pageData.length > 0)
+				? pageData
+				: (Array.isArray(rowMap) && rowMap.length > 0)
+					? rowMap
 					: unref(provider?.allData) || []
 			const configField = props.inputConfigField || 'inputConfig'
 			

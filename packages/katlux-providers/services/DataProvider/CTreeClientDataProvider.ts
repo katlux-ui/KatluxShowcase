@@ -535,26 +535,40 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 						__treeNode: node
 					}
 				})
-				if (visibleNodes.length > 0) {
-					const { rows, decrypted } = await this.decryptRows(visibleNodes as any)
-					if (decrypted) {
-						for (const r of rows) {
-							const id = (r as any)[this.idKey] ?? (r as any).id
-							if (id !== undefined && id !== null) {
-								this._decryptedNodeMap.set(id, r)
+				if (this.pageSize <= 0) {
+					if (visibleNodes.length > 0) {
+						const { rows, decrypted } = await this.decryptRows(visibleNodes as any)
+						if (decrypted) {
+							for (const r of rows) {
+								const id = (r as any)[this.idKey] ?? (r as any).id
+								if (id !== undefined && id !== null) {
+									this._decryptedNodeMap.set(id, r)
+								}
 							}
 						}
+						this._allVisibleRowsCache = (decrypted ? rows : visibleNodes) as any
+					} else {
+						this._allVisibleRowsCache = []
 					}
-					this._allVisibleRowsCache = (decrypted ? rows : visibleNodes) as any
-				} else {
-					this._allVisibleRowsCache = []
-				}
-
-				if (this.pageSize <= 0) {
 					this.pageData = [...this._allVisibleRowsCache]
 				} else {
+					this._allVisibleRowsCache = null
 					const startIndex = (this.currentPage - 1) * this.pageSize
-					this.pageData = this._allVisibleRowsCache.slice(startIndex, startIndex + this.pageSize)
+					const pageSlice = visibleNodes.slice(startIndex, startIndex + this.pageSize)
+					if (pageSlice.length > 0) {
+						const { rows, decrypted } = await this.decryptRows(pageSlice as any)
+						if (decrypted) {
+							for (const r of rows) {
+								const id = (r as any)[this.idKey] ?? (r as any).id
+								if (id !== undefined && id !== null) {
+									this._decryptedNodeMap.set(id, r)
+								}
+							}
+						}
+						this.pageData = (decrypted ? rows : pageSlice) as any
+					} else {
+						this.pageData = []
+					}
 				}
 				if (this.allData.length > 0) {
 					this.initialLoad = false

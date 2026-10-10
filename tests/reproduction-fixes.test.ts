@@ -169,4 +169,115 @@ describe('User Reported Bug Fixes Verification', () => {
 		expect(treeProvider.initialLoad).toBe(false)
 		expect(logic.loading.value).toBe(false)
 	})
+
+	it('Issue 6: CFlatClientDataProvider only decrypts active page slice when pageSize > 0, and decrypts _rowMap when pageSize <= 0', async () => {
+		const items = Array.from({ length: 50 }, (_, i) => ({
+			id: i + 1,
+			name: `Task Item ${i + 1}`,
+			secretData: `Sensitive payload ${i + 1}`
+		}))
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: 'katlux-client-secret-passphrase-32ch',
+				fields: ['name', 'secretData']
+			}
+		})
+
+		await provider.setData(items)
+
+		// 1. In paged mode (pageSize = 10):
+		// Active pageData (10 items) MUST be decrypted
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].name).toBe('Task Item 1')
+		expect(provider.pageData[0].secretData).toBe('Sensitive payload 1')
+		expect((provider.pageData[0] as any).name.__encrypted).toBeUndefined()
+
+		// _rowMap MUST NOT be decrypted (retains encrypted ciphertext for zero-trust at rest)
+		expect(provider.rowMap.length).toBe(50)
+		expect((provider.rowMap[0] as any).name).toHaveProperty('__encrypted', true)
+		expect((provider.rowMap[15] as any).name).toHaveProperty('__encrypted', true)
+		expect((provider.rowMap[49] as any).name).toHaveProperty('__encrypted', true)
+
+		// Navigate to Page 2
+		provider.setCurrentPage(2)
+		await provider.loadPageData()
+
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].name).toBe('Task Item 11')
+		expect(provider.pageData[0].secretData).toBe('Sensitive payload 11')
+		expect((provider.pageData[0] as any).name.__encrypted).toBeUndefined()
+
+		// _rowMap still remains encrypted
+		expect((provider.rowMap[15] as any).name).toHaveProperty('__encrypted', true)
+
+		// 2. In unpaged mode (pageSize <= 0):
+		// Switch to unpaged mode
+		provider.setPageSize(0)
+		await provider.loadPageData()
+
+		// Both pageData and _rowMap MUST now be fully decrypted
+		expect(provider.pageData.length).toBe(50)
+		expect(provider.rowMap.length).toBe(50)
+		expect(provider.pageData[0].name).toBe('Task Item 1')
+		expect(provider.rowMap[0].name).toBe('Task Item 1')
+		expect((provider.rowMap[0] as any).name.__encrypted).toBeUndefined()
+		expect(provider.rowMap[15].name).toBe('Task Item 16')
+		expect((provider.rowMap[15] as any).name.__encrypted).toBeUndefined()
+		expect(provider.rowMap[49].name).toBe('Task Item 50')
+		expect((provider.rowMap[49] as any).name.__encrypted).toBeUndefined()
+	})
+
+	it('Issue 7: CTreeClientDataProvider only decrypts active page slice when pageSize > 0, and decrypts all visible nodes when pageSize <= 0', async () => {
+		const treeItems = Array.from({ length: 30 }, (_, i) => ({
+			id: i + 1,
+			parentId: null,
+			name: `Tree Node ${i + 1}`,
+			secretData: `Secret Payload ${i + 1}`
+		}))
+
+		const provider = new CTreeClientDataProvider({
+			idKey: 'id',
+			parentKey: 'parentId',
+			pageSize: 10,
+			expandedByDefault: true,
+			encryption: {
+				enabled: true,
+				key: 'katlux-client-secret-passphrase-32ch',
+				fields: ['name', 'secretData']
+			}
+		})
+
+		await provider.setData(treeItems)
+
+		// 1. In paged mode (pageSize = 10):
+		// Active pageData (10 items) MUST be decrypted
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].name).toBe('Tree Node 1')
+		expect(provider.pageData[0].secretData).toBe('Secret Payload 1')
+		expect((provider.pageData[0] as any).name.__encrypted).toBeUndefined()
+
+		// Nodes outside active page slice (e.g. index 15) MUST NOT be decrypted in allData or allVisibleNodes
+		expect((provider.allData[15] as any).name).toHaveProperty('__encrypted', true)
+		expect((provider.allVisibleRows[15] as any).name).toHaveProperty('__encrypted', true)
+
+		// 2. In unpaged mode (pageSize <= 0):
+		provider.setPageSize(0)
+		await provider.loadPageData()
+
+		expect(provider.pageData.length).toBe(30)
+		expect(provider.allVisibleRows.length).toBe(30)
+		expect(provider.pageData[0].name).toBe('Tree Node 1')
+		expect(provider.allVisibleRows[0].name).toBe('Tree Node 1')
+		expect((provider.allVisibleRows[0] as any).name.__encrypted).toBeUndefined()
+		expect(provider.allVisibleRows[15].name).toBe('Tree Node 16')
+		expect((provider.allVisibleRows[15] as any).name.__encrypted).toBeUndefined()
+		expect(provider.allVisibleRows[29].name).toBe('Tree Node 30')
+		expect((provider.allVisibleRows[29] as any).name.__encrypted).toBeUndefined()
+	})
 })
+
+
