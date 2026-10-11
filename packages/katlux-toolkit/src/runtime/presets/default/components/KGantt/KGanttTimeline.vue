@@ -25,11 +25,13 @@
 			.gantt-resize-handle.left(
 				v-if="editable"
 				@mousedown.left.stop="$emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'resize-left', wrapperEl: wrapperRef })"
+				@click.stop
 			)
 			span.gantt-title {{ task[titleField] || '' }}
 			.gantt-resize-handle.right(
 				v-if="editable"
 				@mousedown.left.stop="$emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'resize-right', wrapperEl: wrapperRef })"
+				@click.stop
 			)
 </template>
 

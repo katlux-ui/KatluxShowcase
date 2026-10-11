@@ -22,6 +22,7 @@ const emit = defineEmits([
 	'update:startingPoint',
 	'update:endingPoint',
 	'update:task',
+	'task-change',
 	'update:selectedRows',
 	'update:selectAll',
 	'task-click',
@@ -73,6 +74,7 @@ const templateProps = computed(() => ({
 	startingPoint: props.startingPoint,
 	endingPoint: props.endingPoint,
 	mode: props.mode,
+	inclusiveEndDate: props.inclusiveEndDate,
 	moveTime,
 	zoom,
 	selectedRows: selectedRows.value,
@@ -90,6 +92,7 @@ component(
 	:is="presetComponent" 
 	v-bind="templateProps" 
 	@update:task="$emit('update:task', $event)"
+	@task-change="$emit('task-change', $event)"
 	@update:selectedRows="$emit('update:selectedRows', $event)"
 	@update:selectAll="$emit('update:selectAll', $event)"
 	@task-click="$emit('task-click', $event)"

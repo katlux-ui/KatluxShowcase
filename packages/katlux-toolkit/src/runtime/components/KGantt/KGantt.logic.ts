@@ -72,6 +72,9 @@ export interface KGanttProps {
 	/** 'date' (Standard calendar) or 'numeric' (Plain numbers) */
 	mode?: 'date' | 'numeric'
 
+	/** When true in date mode, date-only string end dates span the full day (+24h) and single-day tasks remain visible */
+	inclusiveEndDate?: boolean
+
 	// Virtual scrolling props
 	virtualScroll?: boolean
 	itemHeight?: number
@@ -148,6 +151,10 @@ export const KGanttDefaultProps = {
 		type: String,
 		default: 'date', // 'date' | 'numeric'
 	},
+	inclusiveEndDate: {
+		type: Boolean,
+		default: true,
+	},
 	cellSlots: {
 		type: Object,
 		default: () => ({})
@@ -215,8 +222,16 @@ export function useKGanttLogic(props: KGanttProps) {
 	const getTaskStyle = (task: any) => {
 		const m = resolvedMapping.value
 		const isDate = props.mode === 'date'
-		const startMs = isDate ? new Date(task[m.startDate!]).getTime() : Number(task[m.startDate!])
-		const endMs = isDate ? new Date(task[m.endDate!]).getTime() : Number(task[m.endDate!])
+		const rawStart = task[m.startDate!]
+		const rawEnd = task[m.endDate!]
+		const startMs = isDate ? new Date(rawStart).getTime() : Number(rawStart)
+		let endMs = isDate ? new Date(rawEnd).getTime() : Number(rawEnd)
+
+		const isDateOnly = typeof rawEnd === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawEnd)
+		const inclusive = props.inclusiveEndDate !== false
+		if (isDate && inclusive && (isDateOnly || endMs === startMs)) {
+			endMs += 24 * 60 * 60 * 1000
+		}
 
 		const rangeStart = globalDateRange.value.start
 		const totalMs = totalDuration.value
@@ -451,13 +466,28 @@ export function getSnapMs(snapTo: string): number {
 	}
 }
 
-export function isTaskOverlapping(task: any, tasks: any[], startDateField: string, endDateField: string): boolean {
-	const tStart = new Date(task[startDateField]).getTime()
-	const tEnd = new Date(task[endDateField]).getTime()
+export function isTaskOverlapping(
+	task: any,
+	tasks: any[],
+	startDateField: string,
+	endDateField: string,
+	inclusiveEndDate: boolean = false
+): boolean {
+	const isDateOnly = (val: any) => typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)
+	const getMs = (val: any, isEnd: boolean) => {
+		const ms = new Date(val).getTime()
+		if (inclusiveEndDate && isEnd && isDateOnly(val)) {
+			return ms + 24 * 60 * 60 * 1000
+		}
+		return ms
+	}
+	const tStart = getMs(task[startDateField], false)
+	const tEnd = getMs(task[endDateField], true)
+
 	return tasks.some(other => {
 		if (other.id === task.id) return false
-		const oStart = new Date(other[startDateField]).getTime()
-		const oEnd = new Date(other[endDateField]).getTime()
+		const oStart = getMs(other[startDateField], false)
+		const oEnd = getMs(other[endDateField], true)
 		return tStart < oEnd && tEnd > oStart // Strict overlap
 	})
 }

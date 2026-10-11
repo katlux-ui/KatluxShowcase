@@ -95,6 +95,7 @@ const props = defineProps<{
 
 	endingPoint?: Date | string | number
 	mode?: 'date' | 'numeric'
+	inclusiveEndDate?: boolean
 
 	virtualScroll?: boolean
 	itemHeight?: number
@@ -107,6 +108,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
+	(e: 'task-change', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'task-click', payload: { task: IGanttTask; row: any }): void
@@ -124,6 +126,7 @@ interface ActiveDrag {
 	currentHoverRow: any
 	mode: 'move' | 'resize-left' | 'resize-right'
 	startX: number
+	startY: number
 	wrapperWidth: number
 	originalStartMs: number
 	originalEndMs: number
@@ -202,6 +205,22 @@ const onTaskClick = (payload: { task: IGanttTask; row: any }) => {
 	emit('task-click', payload)
 }
 
+function formatTaskDate(originalValue: any, ms: number, mode?: 'date' | 'numeric') {
+	if (mode === 'numeric' || typeof originalValue === 'number') return ms
+	if (originalValue instanceof Date) return new Date(ms)
+	if (typeof originalValue === 'string') {
+		if (/^\d{4}-\d{2}-\d{2}$/.test(originalValue)) {
+			const d = new Date(ms)
+			const year = d.getFullYear()
+			const month = String(d.getMonth() + 1).padStart(2, '0')
+			const day = String(d.getDate()).padStart(2, '0')
+			return `${year}-${month}-${day}`
+		}
+		return new Date(ms).toISOString()
+	}
+	return ms
+}
+
 const onTaskDragStart = (
 	{ event, task, rowId, mode, wrapperEl }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperEl: HTMLElement | null },
 	row: any
@@ -226,6 +245,7 @@ const onTaskDragStart = (
 		currentHoverRow: row,
 		mode: mode as ActiveDrag['mode'],
 		startX: event.clientX,
+		startY: event.clientY,
 		wrapperWidth,
 		originalStartMs,
 		originalEndMs,
@@ -250,7 +270,8 @@ const onMouseMove = (e: MouseEvent) => {
 
 	const state = activeDragState.value
 	const deltaX = e.clientX - state.startX
-	if (Math.abs(deltaX) > 4) {
+	const deltaY = e.clientY - state.startY
+	if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4) {
 		wasDragging = true
 	}
 	const msPerPx = (props.globalDateRange.end - props.globalDateRange.start) / state.wrapperWidth
@@ -280,12 +301,6 @@ const onMouseUp = () => {
 	window.removeEventListener('mousemove', onMouseMove)
 	window.removeEventListener('mouseup', onMouseUp)
 
-	if (wasDragging) {
-		setTimeout(() => {
-			wasDragging = false
-		}, 150)
-	}
-
 	if (!activeDragState.value) { return }
 
 	const state = activeDragState.value
@@ -299,6 +314,22 @@ const onMouseUp = () => {
 		state.currentEndMs !== state.originalEndMs ||
 		(state.currentHoverRow && state.currentHoverRow !== state.sourceRow)
 
+	if (hasMoved || wasDragging) {
+		wasDragging = true
+		// Intercept and prevent the browser's subsequent click event in the capture phase
+		const captureClick = (e: MouseEvent) => {
+			e.stopPropagation()
+			e.stopImmediatePropagation()
+			e.preventDefault()
+			window.removeEventListener('click', captureClick, true)
+		}
+		window.addEventListener('click', captureClick, true)
+		setTimeout(() => {
+			window.removeEventListener('click', captureClick, true)
+			wasDragging = false
+		}, 100)
+	}
+
 	if (!hasMoved) {
 		activeDragState.value = null
 		return
@@ -306,8 +337,8 @@ const onMouseUp = () => {
 
 	const updatedTask = {
 		...state.task,
-		[startField]: state.currentStartMs,
-		[endField]: state.currentEndMs
+		[startField]: formatTaskDate(state.task[startField], state.currentStartMs, props.mode),
+		[endField]: formatTaskDate(state.task[endField], state.currentEndMs, props.mode)
 	}
 
 	let targetRow = state.sourceRow
@@ -347,18 +378,27 @@ const onMouseUp = () => {
 		? props.getTasksForRow(targetRow)
 		: (targetRow?.[tasksField] || [])
 
-	const overlapping = isTaskOverlapping(updatedTask, targetTasks, startField, endField)
+	const overlapping = isTaskOverlapping(
+		updatedTask,
+		targetTasks,
+		startField,
+		endField,
+		props.inclusiveEndDate ?? (props.mode === 'date')
+	)
 
 	if (overlapping) {
 		activeDragState.value = null
 		return
 	}
 
-	emit('update:task', {
+	const emitPayload = {
 		task: updatedTask,
 		sourceRow: state.sourceRow,
 		targetRow: targetRow !== state.sourceRow ? targetRow : undefined
-	})
+	}
+
+	emit('update:task', emitPayload)
+	emit('task-change', emitPayload)
 
 	activeDragState.value = null
 }
