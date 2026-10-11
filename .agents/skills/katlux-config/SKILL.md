@@ -105,7 +105,7 @@ export default defineAppConfig({
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
 | `@katlux/toolkit` | `0.1.1-alpha.138` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.125` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.126` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
 | `@katlux/preset-modern` | `0.1.1-alpha.113` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
 | `@katlux/preset-dark` | `0.1.1-alpha.44` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
 | `@katlux/block-charts` | `0.1.1-alpha.113` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
