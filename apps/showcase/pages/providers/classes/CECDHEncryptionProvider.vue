@@ -50,7 +50,7 @@ KTabs
 					pre.
 						import { CECDHEncryptionProvider, CKeyManager } from '@katlux/providers'
 
-						// ── Kazan Multi-User Role Pattern ────────────────────────
+						// ── Enterprise Multi-User Role Pattern ───────────────────
 						// Scenario: An Account has an Account Symmetric Key (ASK).
 						// Any authorized user with a role on the account can decrypt the ASK.
 

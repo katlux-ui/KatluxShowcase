@@ -334,7 +334,7 @@ KTabs
 								NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
 							td AES-GCM-256 + #[code kdf: 'hkdf'] (High-throughput key expansion)
 						tr
-							td Multi-user role sharing (e.g. Kazan Ledger)
+							td Multi-user role sharing (Account Key wrapping)
 							td
 								NuxtLink(to="/providers/classes/CECDHEncryptionProvider") CECDHEncryptionProvider
 							td ECDH P-256 + HKDF + AES-GCM (Sender-ephemeral Account Key wrapping)
