@@ -110,7 +110,7 @@ export default defineAppConfig({
 | `@katlux/preset-dark` | `0.1.1-alpha.44` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
 | `@katlux/block-charts` | `0.1.1-alpha.113` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
 | `@katlux/block-ecommerce` | `0.1.1-alpha.113` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
-| `@katlux/mcp` | `0.1.0-alpha.17` | Model Context Protocol server for AI assistant integration | `npm install @katlux/mcp@alpha` |
+| `@katlux/mcp` | `0.1.0-alpha.18` | Model Context Protocol server for AI assistant integration | `npm install @katlux/mcp@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
