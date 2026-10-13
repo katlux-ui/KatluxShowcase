@@ -11,6 +11,7 @@ import { scaffoldSchema, handleScaffold } from './tools/scaffold.js'
 import { validateCodeSchema, handleValidateCode } from './tools/validateCode.js'
 import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
 import { lookupPropSchema, handleLookupProp } from './tools/lookupProp.js'
+import { getEncryptionSchema, handleGetEncryption } from './tools/getEncryption.js'
 
 export function createServer() {
 	const server = new Server(
@@ -183,6 +184,28 @@ export function createServer() {
 						},
 						required: ['name']
 					}
+				},
+				{
+					name: 'katlux_get_encryption',
+					description: 'Returns cryptographic architectures, cipher provider APIs, E2EE recipes, field-level encryption, tenant key wrapping, blind search indexing, and security instructions.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							topic: {
+								type: 'string',
+								description: "Topic, cipher class, or integration (e.g. 'overview', 'CWebCryptoEncryptionProvider', 'CECDHEncryptionProvider', 'CRSAEncryptionProvider', 'CNodeCryptoEncryptionProvider', 'CKeyManager', 'dataprovider', 'searchIndex', 'requestProvider', 'threatModel', 'securityGuarantees', 'keyManagement')"
+							},
+							section: {
+								type: 'string',
+								enum: ['all', 'reference', 'examples', 'instructions'],
+								description: "Filter response to 'reference' (APIs & options), 'examples' (code snippets & recipes), or 'instructions' (threat model, AAD, guidelines) to minimize token consumption"
+							},
+							query: {
+								type: 'string',
+								description: "Fuzzy or keyword search query (e.g. 'AAD', 'wrappedKey', 'blind index', 'P-256', 'PBKDF2')"
+							}
+						}
+					}
 				}
 			]
 		}
@@ -211,6 +234,8 @@ export function createServer() {
 				return handleCreatePreset(args as any)
 			case 'katlux_lookup_prop':
 				return handleLookupProp(args as any)
+			case 'katlux_get_encryption':
+				return handleGetEncryption(args as any)
 			default:
 				throw new Error(`Unknown tool: ${name}`)
 		}
@@ -237,3 +262,4 @@ export { handleScaffold } from './tools/scaffold.js'
 export { handleValidateCode } from './tools/validateCode.js'
 export { handleCreatePreset } from './tools/createPreset.js'
 export { handleLookupProp } from './tools/lookupProp.js'
+export { handleGetEncryption } from './tools/getEncryption.js'

@@ -1,0 +1,247 @@
+{
+  "overview": {
+    "title": "Katlux Cryptographic & E2EE Suite (@katlux/providers)",
+    "description": "Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-flight, and server-side encryption/decryption using native Web Crypto API (crypto.subtle) and Node.js node:crypto. Zero WASM, zero npm dependencies.",
+    "envelopeContract": {
+      "__encrypted": "true (boolean discriminator)",
+      "ciphertext": "Base64 encoded ciphertext payload (always present)",
+      "alg": "'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'",
+      "kid": "Optional key identifier/version (e.g. 'v1', 'tenant-a-key-2026')",
+      "iv": "Base64 initialization vector (12 bytes for GCM, 16 bytes for CBC)",
+      "salt": "Base64 KDF salt (PBKDF2 / HKDF)",
+      "kdf": "'PBKDF2' | 'HKDF' | undefined",
+      "iter": "PBKDF2 iteration count (default: 310,000, clamped [1,000, 600,000])",
+      "tag": "Explicit HMAC-SHA256 authentication tag (AES-CBC)",
+      "wrappedKey": "Base64 RSA-wrapped AES-256 key (RSA hybrid cipher)",
+      "epk": "JsonWebKey ephemeral public key (ECDH forward-secure cipher)",
+      "sharedKey": "boolean marker for multi-field shared DEK caching"
+    },
+    "threatModel": {
+      "primaryObjective": "Provide robust End-to-End Encryption (E2EE) to prevent server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (__encrypted: true).",
+      "asymmetricAuthenticityBoundary": "Hybrid asymmetric ciphers (CRSAEncryptionProvider, CECDHEncryptionProvider) provide recipient confidentiality (only holder of recipient private key can decrypt), but do NOT provide sender authenticity on their own. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).",
+      "nonGoals": "The encryption system does NOT protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, malicious browser extensions). Once legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the device owner's responsibility."
+    },
+    "keyDerivation": {
+      "pbkdf2": "Recommended for human passphrases/passwords with OWASP recommended 310,000 rounds of SHA-256.",
+      "hkdf": "Recommended for high-entropy secrets, subkey derivation, and Diffie-Hellman shared secret expansion.",
+      "none": "Zero overhead when supplying pre-derived 256-bit raw keys, byte arrays, Buffers, or CryptoKey instances."
+    }
+  },
+  "providers": {
+    "CWebCryptoEncryptionProvider": {
+      "name": "CWebCryptoEncryptionProvider",
+      "algorithm": "AES-GCM-256",
+      "category": "symmetric",
+      "description": "High-performance symmetric AEAD cipher using native Web Crypto API (crypto.subtle). Built-in tamper resistance, PBKDF2/HKDF key derivation, AAD field/record binding, and binary interoperability with CNodeCrypto.",
+      "features": [
+        "AES-GCM-256 AEAD authenticated encryption",
+        "PBKDF2 (310,000 rounds) & HKDF key derivation",
+        "AAD Field & Record Transposition Tamper Resistance",
+        "Record-level DEK caching for up to 90% latency reduction across multi-field records",
+        "Automatic memory zeroing of plaintext byte buffers",
+        "100% binary interoperable with CNodeCryptoEncryptionProvider"
+      ],
+      "options": [
+        { "name": "key", "type": "TKeyProvider", "description": "Passphrase string, Uint8Array (32 bytes), ArrayBuffer, or CryptoKey" },
+        { "name": "kid", "type": "string", "description": "Key version or ID (e.g. 'v1', 'tenant-2026')" },
+        { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "Key derivation strategy (default: 'pbkdf2' for strings, 'none' for keys/buffers)" },
+        { "name": "kdfIterations", "type": "number", "description": "PBKDF2 iteration rounds (default: 310,000)" },
+        { "name": "kdfHash", "type": "'SHA-256' | 'SHA-512'", "description": "KDF hash algorithm" },
+        { "name": "kdfSalt", "type": "string | Uint8Array", "description": "Static salt or random per envelope if omitted" }
+      ],
+      "methods": [
+        { "name": "encrypt", "signature": "(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data into standard envelope. Idempotent." },
+        { "name": "decrypt", "signature": "(payload: any, options?: IEncryptionContext) => Promise<any>", "description": "Decrypts envelope back into original object/primitive." },
+        { "name": "warmupKey", "signature": "(options?: IEncryptionContext) => Promise<void>", "description": "Pre-derives and caches CryptoKey in memory." },
+        { "name": "isEncrypted", "signature": "(payload: any) => boolean", "description": "Checks if object has __encrypted: true envelope." },
+        { "name": "clearKeys", "signature": "() => void", "description": "Wipes cached keys and zeroes memory buffers." }
+      ],
+      "recipe": "import { CWebCryptoEncryptionProvider } from '@katlux/providers'\n\nconst cipher = new CWebCryptoEncryptionProvider({\n  key: 'my-super-secret-passphrase-or-key',\n  kid: 'tenant-key-v1',\n  kdf: 'pbkdf2',\n  kdfIterations: 310000\n})\n\n// Encrypt payload\nconst envelope = await cipher.encrypt({ ssn: '123-45-6789', email: 'user@example.com' })\n\n// Decrypt payload\nconst decrypted = await cipher.decrypt(envelope)\n\n// Session end\ncipher.clearKeys()"
+    },
+    "CECDHEncryptionProvider": {
+      "name": "CECDHEncryptionProvider",
+      "algorithm": "ECDH (P-256 / P-384 / P-521) + HKDF + AES-GCM-256",
+      "category": "hybrid",
+      "description": "Forward-secure Elliptic Curve Diffie-Hellman asymmetric hybrid cipher. Generates an ephemeral keypair per encryption, derives a shared AES-GCM DEK via HKDF, and embeds the ephemeral public key (epk) into the envelope. Ideal for multi-user role sharing and tenant Account Symmetric Key wrapping.",
+      "features": [
+        "Elliptic Curve Diffie-Hellman key agreement",
+        "Curves supported: P-256 (default), P-384, P-521",
+        "Ephemeral keypair generated per encryption (forward secrecy)",
+        "HKDF key derivation with optional context info",
+        "Tenant Account Symmetric Key (ADK) wrapping for team members",
+        "SPKI/PKCS#8 PEM key import and export"
+      ],
+      "options": [
+        { "name": "curve", "type": "'P-256' | 'P-384' | 'P-521'", "description": "Elliptic curve (default: 'P-256')" },
+        { "name": "publicKey", "type": "CryptoKey", "description": "Own public key for key agreement" },
+        { "name": "privateKey", "type": "CryptoKey", "description": "Own private key for decryption" },
+        { "name": "recipientPublicKey", "type": "CryptoKey", "description": "Target recipient public key for hybrid encryption" },
+        { "name": "info", "type": "string", "description": "HKDF context string" }
+      ],
+      "methods": [
+        { "name": "encrypt", "signature": "(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data using recipient public key and ephemeral ECDH keypair." },
+        { "name": "decrypt", "signature": "(payload: any, options?: IEncryptionContext) => Promise<any>", "description": "Decrypts envelope using private key and epk from envelope." },
+        { "name": "generateKeyPair", "signature": "(curve?: string) => Promise<IKeyPair>", "description": "Generates ECDH public/private keypair." },
+        { "name": "exportPublicKeyToPEM", "signature": "(key: CryptoKey) => Promise<string>", "description": "Exports public key to SPKI PEM string." },
+        { "name": "importPublicKeyFromPEM", "signature": "(pem: string) => Promise<CryptoKey>", "description": "Imports SPKI PEM string to CryptoKey." }
+      ],
+      "recipe": "import { CECDHEncryptionProvider, CKeyManager } from '@katlux/providers'\n\n// 1. Recipient generates keypair\nconst recipientKeys = await CKeyManager.generateKeyPair({ algorithm: 'ECDH', curve: 'P-256' })\n\n// 2. Sender encrypts data for recipient\nconst senderCipher = new CECDHEncryptionProvider({\n  recipientPublicKey: recipientKeys.publicKey\n})\nconst envelope = await senderCipher.encrypt({ accountSymmetricKey: 'raw-aes-256-key' })\n\n// 3. Recipient decrypts with private key\nconst recipientCipher = new CECDHEncryptionProvider({\n  privateKey: recipientKeys.privateKey\n})\nconst data = await recipientCipher.decrypt(envelope)"
+    },
+    "CRSAEncryptionProvider": {
+      "name": "CRSAEncryptionProvider",
+      "algorithm": "RSA-OAEP-4096 + AES-GCM-256",
+      "category": "hybrid",
+      "description": "Asymmetric hybrid cipher for arbitrary-sized single-recipient payloads. Generates a fresh random 256-bit AES DEK, wraps the DEK with the recipient's RSA-OAEP 4096-bit public key, and encrypts the payload with AES-GCM.",
+      "features": [
+        "RSA-OAEP 4096-bit asymmetric key wrapping",
+        "Arbitrary payload size via AES-GCM hybrid data encryption key",
+        "Zero plaintext DEK persistence",
+        "Standard SPKI and PKCS#8 PEM import/export"
+      ],
+      "options": [
+        { "name": "recipientPublicKey", "type": "CryptoKey", "description": "Recipient RSA public key for encryption" },
+        { "name": "privateKey", "type": "CryptoKey", "description": "Recipient RSA private key for decryption" },
+        { "name": "kid", "type": "string", "description": "Key identifier" }
+      ],
+      "methods": [
+        { "name": "encrypt", "signature": "(data: any) => Promise<IEncryptedPayload>", "description": "Encrypts data, returning envelope with wrappedKey." },
+        { "name": "decrypt", "signature": "(payload: any) => Promise<any>", "description": "Unwraps AES key with RSA private key and decrypts ciphertext." }
+      ],
+      "recipe": "import { CRSAEncryptionProvider, CKeyManager } from '@katlux/providers'\n\nconst keyPair = await CKeyManager.generateKeyPair({ algorithm: 'RSA-OAEP', modulusLength: 4096 })\n\nconst rsaCipher = new CRSAEncryptionProvider({\n  recipientPublicKey: keyPair.publicKey,\n  privateKey: keyPair.privateKey\n})\n\nconst envelope = await rsaCipher.encrypt({ contractId: 'CTR-998', confidentialNotes: '...' })\nconst original = await rsaCipher.decrypt(envelope)"
+    },
+    "CWebCryptoAESCBCProvider": {
+      "name": "CWebCryptoAESCBCProvider",
+      "algorithm": "AES-CBC-256 + HMAC-SHA-256",
+      "category": "legacy",
+      "description": "Authenticated AES-CBC-256 with Encrypt-then-MAC (HMAC-SHA-256) for legacy system compatibility and architectures requiring explicit independent MAC tags.",
+      "features": [
+        "AES-CBC-256 encryption",
+        "HMAC-SHA-256 authentication tag verification (Encrypt-then-MAC)",
+        "PBKDF2 key derivation",
+        "Legacy API and database compatibility"
+      ],
+      "options": [
+        { "name": "key", "type": "TKeyProvider", "description": "Encryption passphrase or key" },
+        { "name": "hmacKey", "type": "TKeyProvider", "description": "Dedicated HMAC key (defaults to encryption key)" }
+      ],
+      "methods": [
+        { "name": "encrypt", "signature": "(data: any) => Promise<IEncryptedPayload>", "description": "Encrypts data, attaching IV and explicit HMAC tag." },
+        { "name": "decrypt", "signature": "(payload: any) => Promise<any>", "description": "Verifies HMAC tag before CBC decryption." }
+      ],
+      "recipe": "import { CWebCryptoAESCBCProvider } from '@katlux/providers'\n\nconst cbc = new CWebCryptoAESCBCProvider({\n  key: 'my-32-character-secret-key-12345'\n})\nconst envelope = await cbc.encrypt('Confidential string')\nconst plaintext = await cbc.decrypt(envelope)"
+    },
+    "CNodeCryptoEncryptionProvider": {
+      "name": "CNodeCryptoEncryptionProvider",
+      "algorithm": "AES-GCM-256 (node:crypto)",
+      "category": "node",
+      "description": "Server-side synchronous/asynchronous AES-GCM engine utilizing native node:crypto. Zero microtask overhead via encryptSync/decryptSync. Enforces strict 16-byte authentication tag verification. 100% binary interoperable with CWebCrypto.",
+      "features": [
+        "Synchronous execution: encryptSync & decryptSync",
+        "Zero microtask overhead for high-throughput server APIs",
+        "Strict 16-byte (128-bit) GCM authentication tag enforcement",
+        "AAD field and record binding",
+        "100% envelope interoperability with browser CWebCrypto"
+      ],
+      "options": [
+        { "name": "key", "type": "string | Buffer | Uint8Array", "description": "Raw 32-byte key or passphrase string" },
+        { "name": "kid", "type": "string", "description": "Key version identifier" },
+        { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "KDF strategy (default: 'none' for 32-byte Buffers)" }
+      ],
+      "methods": [
+        { "name": "encryptSync", "signature": "(data: any, options?: IEncryptionContext) => IEncryptedPayload", "description": "Synchronous payload encryption." },
+        { "name": "decryptSync", "signature": "(payload: any, options?: IEncryptionContext) => any", "description": "Synchronous payload decryption." },
+        { "name": "encrypt", "signature": "(data: any) => Promise<IEncryptedPayload>", "description": "Asynchronous encryption." },
+        { "name": "decrypt", "signature": "(payload: any) => Promise<any>", "description": "Asynchronous decryption." }
+      ],
+      "recipe": "import { CNodeCryptoEncryptionProvider } from '@katlux/providers'\n\nconst nodeCipher = new CNodeCryptoEncryptionProvider({\n  key: process.env.SERVER_ENCRYPTION_KEY,\n  kid: 'server-v1'\n})\n\n// Fast synchronous server route handling\nexport default defineEventHandler(async (event) => {\n  const body = await readBody(event)\n  const encryptedEnvelope = nodeCipher.encryptSync(body, { recordId: 'REC-123', field: 'taxId' })\n  return encryptedEnvelope\n})"
+    },
+    "CKeyManager": {
+      "name": "CKeyManager",
+      "algorithm": "Key Derivation & Multi-User Key Management",
+      "category": "manager",
+      "description": "Cryptographic key lifecycle and tenant key wrapping manager. Generates non-extractable CryptoKeys (extractable: false), wraps symmetric Account Data Keys (ADKs) for authorized tenant users via ECDH/RSA, and handles standard SPKI/PKCS#8 PEM import/export.",
+      "features": [
+        "Non-extractable CryptoKey generation (extractable: false by default)",
+        "Tenant Account Data Key (ADK) generation and role wrapping",
+        "ECDH and RSA-OAEP asymmetric keypair generation",
+        "SPKI/PKCS#8 PEM key import and export",
+        "HKDF key expansion and subkey derivation"
+      ],
+      "options": [],
+      "methods": [
+        { "name": "generateAccountDataKey", "signature": "(options?: { extractable?: boolean }) => Promise<CryptoKey>", "description": "Generates 256-bit AES-GCM tenant account key." },
+        { "name": "wrapAccountKeyForUser", "signature": "(accountKey: CryptoKey, userPublicKey: CryptoKey) => Promise<IEncryptedPayload>", "description": "Wraps tenant symmetric key with user public key." },
+        { "name": "unwrapAccountKeyForUser", "signature": "(wrappedKeyEnvelope: IEncryptedPayload, userPrivateKey: CryptoKey, options?: { extractable?: boolean }) => Promise<CryptoKey>", "description": "Unwraps tenant key into non-extractable CryptoKey." },
+        { "name": "generateKeyPair", "signature": "(options: { algorithm: 'ECDH' | 'RSA-OAEP', curve?: string, modulusLength?: number }) => Promise<IKeyPair>", "description": "Generates ECDH or RSA keypair." },
+        { "name": "exportPublicKeyToPEM", "signature": "(key: CryptoKey) => Promise<string>", "description": "Exports public key to SPKI PEM." },
+        { "name": "importPublicKeyFromPEM", "signature": "(pem: string, algorithm: string) => Promise<CryptoKey>", "description": "Imports SPKI PEM to CryptoKey." }
+      ],
+      "recipe": "import { CKeyManager } from '@katlux/providers'\n\n// 1. Admin generates tenant symmetric key\nconst tenantKey = await CKeyManager.generateAccountDataKey({ extractable: false })\n\n// 2. Admin wraps tenant key for employee using employee's public key\nconst wrappedEnvelope = await CKeyManager.wrapAccountKeyForUser(tenantKey, employeePublicKey)\n\n// 3. Employee unwraps key upon login into non-extractable session key\nconst userTenantKey = await CKeyManager.unwrapAccountKeyForUser(\n  wrappedEnvelope,\n  employeePrivateKey,\n  { extractable: false }\n)"
+    },
+    "AEncryptionProvider": {
+      "name": "AEncryptionProvider",
+      "algorithm": "Base Class & Contracts",
+      "category": "base",
+      "description": "Abstract base class for all Katlux cipher providers. Enforces common envelope contracts, idempotent encryption, automatic memory buffer zeroing, polymorphic isEncrypted, and AAD construction.",
+      "features": [
+        "Polymorphic isEncrypted check",
+        "AAD construction: aad:${baseAad}|record:${recordId}|field:${fieldName}",
+        "Idempotent encryption guard (never double-encrypts __encrypted envelopes)",
+        "Zero-knowledge byte buffer cleanup"
+      ],
+      "options": [],
+      "methods": [
+        { "name": "encrypt", "signature": "(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Abstract encrypt method." },
+        { "name": "decrypt", "signature": "(payload: any, options?: IEncryptionContext) => Promise<any>", "description": "Abstract decrypt method." },
+        { "name": "isEncrypted", "signature": "(payload: any) => boolean", "description": "Envelope discriminator check." }
+      ],
+      "recipe": "// Extend AEncryptionProvider to implement custom HSM or KMS cipher adapters:\nimport { AEncryptionProvider, type IEncryptedPayload } from '@katlux/providers'\n\nclass CustomKmsProvider extends AEncryptionProvider {\n  async encrypt(data: any) { /* custom KMS logic */ }\n  async decrypt(payload: IEncryptedPayload) { /* custom KMS logic */ }\n}"
+    }
+  },
+  "integrations": {
+    "dataprovider": {
+      "title": "Local & Server DataProvider Field-Level Encryption",
+      "description": "Eager field-level encryption on ingest (setData, setDataChunked), lazy page decryption (loadPageData), non-blocking chunked ingestion with progress reporting, and deterministic blind indexing.",
+      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst customerProvider = new CFlatClientDataProvider({\n  pageSize: 20,\n  encryption: {\n    enabled: true,\n    key: 'secret-key-32-chars-long-12345!',\n    kid: 'tenant-key-v1',\n    fields: ['ssn', 'salary', 'creditCard'],\n    searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex\n  }\n})\n\n// Eagerly encrypts sensitive fields; leaves id, name, role in plaintext\nawait customerProvider.setData(rawEmployees)\n\n// Large dataset ingestion with progress reporting (non-blocking):\nawait customerProvider.setDataChunked(largeEmployees, {\n  chunkSize: 500,\n  onProgress: (p) => console.log(`Encryption progress: ${(p * 100).toFixed(0)}%`)\n})\n\n// Lazy decryption: only rows rendered on the active page are decrypted in memory\nconst visibleRows = customerProvider.pageData.value\n\n// Dynamic key rotation:\ncustomerProvider.setEncryption({ enabled: true, key: newKey, kid: 'tenant-key-v2', fields: ['ssn', 'salary'] })\n\n// Session end / logout:\ncustomerProvider.clearEncryption()"
+    },
+    "searchIndex": {
+      "title": "Blind Indexing & Trigram Search on Encrypted Fields (CSearchIndex)",
+      "description": "Enables exact matching (==, !=) and substring searching (in) over ciphertext without full dataset decryption or server access to plaintext keys, using HMAC-SHA256 blind tokens and trigram hashes.",
+      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst provider = new CFlatClientDataProvider({\n  encryption: {\n    enabled: true,\n    key: 'tenant-secret-encryption-key-32b',\n    hmacKey: 'dedicated-hmac-index-key-32bytes',\n    fields: ['email', 'phone'],\n    searchIndex: true // Blind index enabled\n  }\n})\n\nawait provider.setData(records)\n\n// Substring search operates directly on ciphertext trigram hashes!\nprovider.setFilter({\n  field: 'email',\n  operator: 'in',\n  value: 'alice@'\n})\nawait provider.loadPageData()"
+    },
+    "requestProvider": {
+      "title": "In-Flight HTTP Request/Response Payload Encryption",
+      "description": "Transparently encrypts outbound POST/PUT/PATCH bodies and automatically decrypts inbound server envelopes. Wraps cached responses in full envelopes at rest.",
+      "example": "import { RequestProvider } from '@katlux/providers'\n\nconst rp = new RequestProvider()\nrp.setEncryption({\n  enabled: true,\n  key: 'my-in-flight-secret-key-32-bytes',\n  kid: 'transit-v1'\n})\n\n// Outbound body is encrypted into envelope before network transmission;\n// Encrypted response envelopes are automatically decrypted:\nconst result = await rp.post('/api/gdpr/submit-contact', { phone: '+123456789', address: 'Private St.' })\n\n// Session end / logout:\nrp.clearEncryption()"
+    }
+  },
+  "instructions": {
+    "threatModel": {
+      "title": "E2EE Threat Model & Trust Boundaries",
+      "points": [
+        "Primary Goal: Protect data against server-side breaches, database dumps, cloud infra compromise, and rogue admin access.",
+        "GDPR Compliance: Sensitive and contact data (SSN, emails, phone numbers, financial records) is stored exclusively as ciphertext envelopes (__encrypted: true).",
+        "Non-Goals: Client endpoint compromises (trojans, OS keyloggers, screen grabbers, malicious browser extensions). Once decrypted in authorized user DOM/memory, local device security is the device owner's responsibility.",
+        "Asymmetric Authenticity Boundary: Hybrid ciphers (ECDH, RSA) provide recipient confidentiality, NOT sender authenticity. Pair with ECDSA/Ed25519 digital signatures or symmetric role keys when write authenticity must be proven."
+      ]
+    },
+    "securityGuarantees": {
+      "title": "Authenticated Additional Data (AAD) & Tamper Resistance",
+      "points": [
+        "Transposition Tamper Resistance: Automatically binds aad:${baseAad}|record:${recordId}|field:${fieldName} into the AES-GCM tag. Moving ciphertext between columns or rows fails authentication.",
+        "16-Byte Tag Verification: CNodeCrypto strictly enforces 16-byte (128-bit) tags, rejecting truncated 12, 8, or 4-byte tags.",
+        "Nonce Uniqueness: Every encryption generates a cryptographically fresh 12-byte IV (GCM) or 16-byte IV (CBC) via crypto.getRandomValues(). IV reuse is mathematically impossible.",
+        "Non-Extractable Keys: CKeyManager produces CryptoKeys with extractable: false by default, preventing exfiltration from devtools or third-party scripts.",
+        "SSR Zero-Knowledge: decryptOnSSR: false is the default. SSR rendering never decrypts ciphertext or leaks plaintext into HTML hydration script tags. Requests with auth headers bypass shared server caches."
+      ]
+    },
+    "keyManagement": {
+      "title": "Key Derivation, Rotation & Session Lifecycle",
+      "points": [
+        "PBKDF2 vs HKDF: Use PBKDF2 (310,000 OWASP rounds) for human passphrases/passwords. Use HKDF for high-entropy secret derivation or subkeys. Use kdf: 'none' for pre-derived 256-bit CryptoKeys or Buffers.",
+        "Key Rotation: Tag envelopes with kid ('v1', 'tenant-key-2026'). Providers accept updated kid and key options dynamically via provider.setEncryption().",
+        "Session Logout Cleanup: Always call provider.clearEncryption() or cipher.clearKeys() upon user logout to wipe cached CryptoKeys, mutable Buffer bytes, and scoped WeakMap entries from memory."
+      ]
+    }
+  }
+}

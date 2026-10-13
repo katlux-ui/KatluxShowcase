@@ -7,6 +7,7 @@ import { handleGetTokens } from '../src/tools/getTokens.js'
 import { handleScaffold } from '../src/tools/scaffold.js'
 import { handleCreatePreset } from '../src/tools/createPreset.js'
 import { handleLookupProp } from '../src/tools/lookupProp.js'
+import { handleGetEncryption } from '../src/tools/getEncryption.js'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -248,4 +249,70 @@ describe('Katlux MCP Tools', () => {
 			expect(res.content[0].text).toContain('Failed to scaffold preset')
 		})
 	})
+
+	describe('katlux_get_encryption', () => {
+		it('returns overview catalog with available providers, integrations, and instructions when called with no args', () => {
+			const res = handleGetEncryption({})
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.title).toContain('Cryptographic')
+			expect(data.availableProviders.length).toBeGreaterThanOrEqual(6)
+			expect(data.availableIntegrations.length).toBeGreaterThanOrEqual(3)
+			expect(data.availableInstructions.length).toBeGreaterThanOrEqual(3)
+			expect(data.envelopeContract).toBeDefined()
+		})
+
+		it('returns CWebCryptoEncryptionProvider details and recipe with symmetric alias', () => {
+			const res = handleGetEncryption({ topic: 'symmetric' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.provider).toBe('CWebCryptoEncryptionProvider')
+			expect(data.algorithm).toBe('AES-GCM-256')
+			expect(data.methods.some((m: any) => m.name === 'encrypt')).toBe(true)
+			expect(data.recipe).toContain('new CWebCryptoEncryptionProvider')
+		})
+
+		it('returns CECDHEncryptionProvider for hybrid tenant key wrapping', () => {
+			const res = handleGetEncryption({ topic: 'ecdh' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.provider).toBe('CECDHEncryptionProvider')
+			expect(data.algorithm).toContain('ECDH')
+			expect(data.recipe).toContain('CECDHEncryptionProvider')
+		})
+
+		it('returns CKeyManager for role key wrapping and PEM imports', () => {
+			const res = handleGetEncryption({ topic: 'keymanager' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.provider).toBe('CKeyManager')
+			expect(data.methods.some((m: any) => m.name === 'wrapAccountKeyForUser')).toBe(true)
+		})
+
+		it('returns examples only when section: examples is specified to save tokens', () => {
+			const res = handleGetEncryption({ topic: 'dataprovider', section: 'examples' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.integration).toBe('dataprovider')
+			expect(data.example).toContain('CFlatClientDataProvider')
+			expect(data.description).toBeUndefined()
+		})
+
+		it('returns instructions only when section: instructions is specified', () => {
+			const res = handleGetEncryption({ topic: 'threatModel', section: 'instructions' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.title).toContain('Threat Model')
+			expect(data.points.some((p: string) => p.includes('GDPR'))).toBe(true)
+		})
+
+		it('fuzzy searches across encryption data with query parameter', () => {
+			const res = handleGetEncryption({ query: 'aad' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.results.length).toBeGreaterThan(0)
+			expect(data.results.some((r: any) => r.type === 'instruction' && r.name === 'securityGuarantees')).toBe(true)
+		})
+	})
 })
+

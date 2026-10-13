@@ -87,3 +87,28 @@ export interface ICreatePresetOptions {
 	base?: string
 	cwd?: string
 }
+
+export type EncryptionTopic =
+	| 'overview'
+	| 'symmetric'
+	| 'hybrid'
+	| 'ecdh'
+	| 'rsa'
+	| 'legacy'
+	| 'node'
+	| 'manager'
+	| 'base'
+	| 'dataprovider'
+	| 'requestprovider'
+	| 'searchIndex'
+	| 'threatModel'
+	| 'securityGuarantees'
+	| 'keyManagement'
+	| string
+
+export interface IGetEncryptionOptions {
+	topic?: EncryptionTopic
+	section?: 'all' | 'reference' | 'examples' | 'instructions'
+	query?: string
+}
+

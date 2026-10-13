@@ -181,5 +181,194 @@
     "cachingSupported": true,
     "encryptionSupported": false,
     "recipe": "const request = new RequestProvider({\n  cacheStrategy: ECacheStrategy.Memory,\n  cacheLifetime: 60000\n})\nconst data = await request.get('/api/stats')"
+  },
+  "EncryptionProvider": {
+    "name": "EncryptionProvider",
+    "description": "Zero-dependency native cryptographic provider suite. Factory and unified entry for AES-GCM, RSA-OAEP, ECDH, and Node sync ciphers.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "algorithm",
+        "type": "'AES-GCM' | 'AES-CBC' | 'RSA-OAEP' | 'ECDH'",
+        "description": "Cryptographic algorithm suite (default: AES-GCM)"
+      },
+      {
+        "name": "key",
+        "type": "TKeyProvider",
+        "description": "Passphrase, raw key buffer, or CryptoKey"
+      },
+      {
+        "name": "kid",
+        "type": "string",
+        "description": "Key version identifier (e.g. tenant-key-2026)"
+      },
+      {
+        "name": "fields",
+        "type": "string[]",
+        "description": "Field-level encryption target field list"
+      },
+      {
+        "name": "searchIndex",
+        "type": "boolean",
+        "description": "Enables deterministic HMAC blind indexing and trigram search sets"
+      }
+    ],
+    "methods": [
+      {
+        "name": "encrypt",
+        "signature": "(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>",
+        "description": "Encrypts payload or fields into authenticated envelope"
+      },
+      {
+        "name": "decrypt",
+        "signature": "(payload: any, options?: IEncryptionContext) => Promise<any>",
+        "description": "Decrypts envelope back into original object"
+      },
+      {
+        "name": "clearKeys",
+        "signature": "() => void",
+        "description": "Wipes cached keys and zeroes memory buffers upon session termination"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "import { createEncryptionProvider } from '@katlux/providers'\n\nconst cipher = createEncryptionProvider({\n  algorithm: 'AES-GCM',\n  key: 'my-32-byte-secret-key-string!!',\n  kid: 'v1'\n})\nconst envelope = await cipher.encrypt({ ssn: '000-11-2222' })"
+  },
+  "CWebCryptoEncryptionProvider": {
+    "name": "CWebCryptoEncryptionProvider",
+    "description": "Native Web Crypto API AES-GCM-256 authenticated encryption engine. Built-in PBKDF2/HKDF key derivation, AAD field/record binding, and DEK caching.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "key",
+        "type": "TKeyProvider",
+        "description": "Key string, Buffer, or CryptoKey"
+      },
+      {
+        "name": "kid",
+        "type": "string",
+        "description": "Key version identifier"
+      },
+      {
+        "name": "kdf",
+        "type": "'pbkdf2' | 'hkdf' | 'none'",
+        "description": "Key derivation mode"
+      }
+    ],
+    "methods": [
+      {
+        "name": "encrypt",
+        "signature": "(data: any) => Promise<IEncryptedPayload>",
+        "description": "AES-GCM 256-bit encryption"
+      },
+      {
+        "name": "decrypt",
+        "signature": "(payload: any) => Promise<any>",
+        "description": "AES-GCM decryption with memory zeroing"
+      },
+      {
+        "name": "clearKeys",
+        "signature": "() => void",
+        "description": "Clears cached keys and zeroes buffers"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const cipher = new CWebCryptoEncryptionProvider({ key: 'secret', kid: 'v1' })\nconst envelope = await cipher.encrypt({ sensitive: 'data' })"
+  },
+  "CECDHEncryptionProvider": {
+    "name": "CECDHEncryptionProvider",
+    "description": "Forward-secure Elliptic Curve Diffie-Hellman (P-256/384/521) + HKDF + AES-GCM hybrid cipher. Ideal for tenant Account Symmetric Key wrapping.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "curve",
+        "type": "'P-256' | 'P-384' | 'P-521'",
+        "description": "Curve identifier"
+      },
+      {
+        "name": "recipientPublicKey",
+        "type": "CryptoKey",
+        "description": "Recipient public key for encryption"
+      },
+      {
+        "name": "privateKey",
+        "type": "CryptoKey",
+        "description": "Recipient private key for decryption"
+      }
+    ],
+    "methods": [
+      {
+        "name": "encrypt",
+        "signature": "(data: any) => Promise<IEncryptedPayload>",
+        "description": "Encrypts payload with ephemeral ECDH keypair"
+      },
+      {
+        "name": "decrypt",
+        "signature": "(payload: any) => Promise<any>",
+        "description": "Decrypts payload using private key and envelope epk"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const cipher = new CECDHEncryptionProvider({ recipientPublicKey })\nconst envelope = await cipher.encrypt({ sharedTenantKey })"
+  },
+  "CNodeCryptoEncryptionProvider": {
+    "name": "CNodeCryptoEncryptionProvider",
+    "description": "Server-side synchronous AES-GCM via node:crypto (encryptSync/decryptSync). Strict 16-byte tag enforcement.",
+    "type": "server",
+    "constructorOptions": [
+      {
+        "name": "key",
+        "type": "string | Buffer",
+        "description": "32-byte key or passphrase"
+      },
+      {
+        "name": "kid",
+        "type": "string",
+        "description": "Key version identifier"
+      }
+    ],
+    "methods": [
+      {
+        "name": "encryptSync",
+        "signature": "(data: any) => IEncryptedPayload",
+        "description": "Synchronous AES-GCM encryption"
+      },
+      {
+        "name": "decryptSync",
+        "signature": "(payload: any) => any",
+        "description": "Synchronous AES-GCM decryption"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const nodeCipher = new CNodeCryptoEncryptionProvider({ key: process.env.KEY })\nconst envelope = nodeCipher.encryptSync(payload)"
+  },
+  "CKeyManager": {
+    "name": "CKeyManager",
+    "description": "Key management, non-extractable CryptoKey generation (extractable: false), tenant key wrapping, and PEM SPKI/PKCS#8 import/export.",
+    "type": "client",
+    "constructorOptions": [],
+    "methods": [
+      {
+        "name": "generateAccountDataKey",
+        "signature": "() => Promise<CryptoKey>",
+        "description": "Generates 256-bit AES-GCM tenant key"
+      },
+      {
+        "name": "wrapAccountKeyForUser",
+        "signature": "(key: CryptoKey, pub: CryptoKey) => Promise<IEncryptedPayload>",
+        "description": "Wraps tenant key with user public key"
+      },
+      {
+        "name": "unwrapAccountKeyForUser",
+        "signature": "(env: IEncryptedPayload, priv: CryptoKey) => Promise<CryptoKey>",
+        "description": "Unwraps tenant key into non-extractable CryptoKey"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const tenantKey = await CKeyManager.generateAccountDataKey()\nconst wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)"
   }
 }
