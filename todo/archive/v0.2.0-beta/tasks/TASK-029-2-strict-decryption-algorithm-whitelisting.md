@@ -1,11 +1,11 @@
 # [TASK-029-2] Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Reporting
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
+- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.2.0-beta`
 - **Component / Package**: `@katlux/providers` (`AEncryptionProvider`, `types.ts`, `DataProvider`)
-- **Assignee**: Unassigned
+- **Assignee**: Completed
 - **Source Reference**: Security Review Item K2
 
 ---
@@ -91,12 +91,12 @@ export interface IProviderEncryptionOptions {
 ---
 
 ## Acceptance Criteria
-- [ ] In `strict: true` mode, plain unencrypted values in configured `fields` are flagged as security violations and do NOT pass through as valid data.
-- [ ] Envelope with `alg` not in `allowedAlgorithms` is rejected immediately.
-- [ ] Envelope with `kid` not in `allowedKids` is rejected immediately.
-- [ ] Per-field `onDecryptError` callback receives accurate `{ record, field, value, error, index }`.
-- [ ] Tampered cells populate `__decryptErrors[field]` and safe placeholder without crashing the rest of the valid rows in `CFlatClientDataProvider` and `CAPIFlatServerDataProvider`.
-- [ ] Unit & integration tests in `packages/katlux-providers/services/EncryptionProvider/strict-decryption.spec.ts`.
+- [x] In `strict: true` mode, plain unencrypted values in configured `fields` are flagged as security violations and do NOT pass through as valid data.
+- [x] Envelope with `alg` not in `allowedAlgorithms` is rejected immediately.
+- [x] Envelope with `kid` not in `allowedKids` is rejected immediately.
+- [x] Per-field `onDecryptError` callback receives accurate `{ record, field, value, error, index }`.
+- [x] Tampered cells populate `__decryptErrors[field]` and safe placeholder without crashing the rest of the valid rows in `CFlatClientDataProvider` and `CAPIFlatServerDataProvider`.
+- [x] Unit & integration tests in `packages/katlux-providers/services/EncryptionProvider/strict-decryption.spec.ts`.
 
 ---
 

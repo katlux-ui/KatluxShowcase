@@ -90,8 +90,18 @@ const TOPIC_ALIASES: Record<string, string> = {
 
 	keymanagement: 'keyManagement',
 	rotation: 'keyManagement',
+	keyring: 'keyManagement',
 	lifecycle: 'keyManagement',
-	kdf: 'keyManagement'
+	kdf: 'keyManagement',
+
+	strict: 'securityGuarantees',
+	whitelisting: 'securityGuarantees',
+	signing: 'CKeyManager',
+	grants: 'CKeyManager',
+	jcs: 'CKeyManager',
+	canonical: 'CKeyManager',
+	rewrap: 'CKeyManager',
+	derivation: 'keyManagement'
 }
 
 export function handleGetEncryption(args: IGetEncryptionOptions = {}) {

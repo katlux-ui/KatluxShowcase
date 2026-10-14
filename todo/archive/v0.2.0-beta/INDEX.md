@@ -15,3 +15,11 @@
 | ID | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- |
 | `[BUG-017]` | `@katlux/toolkit` | KDatatable Select-All Flag Architecture | [BUG-017](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/BUG-017-datatable-select-all-flag-and-unselected-rows.md) |
+| `[TASK-029]` | `@katlux/providers` | Epic: Rogue-Admin Hardening & Cryptographic Defenses (Security Audit Feedback) | [TASK-029](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md) |
+| ↳ `[TASK-029-1]` | `@katlux/providers` | Context-Bound AEAD & Dynamic AAD Extensions (`aadFields`, `aad` callback) | [TASK-029-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-1-aad-context-binding-extensions.md) |
+| ↳ `[TASK-029-2]` | `@katlux/providers` | Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Reporting | [TASK-029-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-2-strict-decryption-algorithm-whitelisting.md) |
+| ↳ `[TASK-029-3]` | `@katlux/providers` | Built-in Keyring & Multi-Key Rotation Manager (`keys`, `activeKid`, `allowedKids`) | [TASK-029-3](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-3-builtin-keyring-key-rotation.md) |
+| ↳ `[TASK-029-4]` | `@katlux/providers` | Atomic Account Key Re-wrapping Helper (`CKeyManager.rewrapAccountKeyForUser`) | [TASK-029-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-4-atomic-account-key-rewrapping.md) |
+| ↳ `[TASK-029-5]` | `@katlux/providers` | Signing Helpers, Canonical JSON (JCS) & Access Grant Verification | [TASK-029-5](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-5-signing-helpers-canonical-json-grants.md) |
+| ↳ `[TASK-029-6]` | `@katlux/providers` | Domain-Separated Key Derivation Helper (`deriveAuthAndEncryptionKeys`) | [TASK-029-6](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-6-domain-separated-key-derivation.md) |
+

@@ -1,8 +1,8 @@
 # [TASK-029-5] Signing Helpers, Canonical JSON (JCS) & Access Grant Verification
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P3 (Low / Optional)`
-- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
+- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.2.0-beta`
 - **Component / Package**: `@katlux/providers` (`CKeyManager.ts`, `cryptoUtils.ts`, `types.ts`)
 - **Assignee**: Unassigned
@@ -89,11 +89,11 @@ export class CKeyManager {
 ---
 
 ## Acceptance Criteria
-- [ ] `canonicalizeJson()` deterministically produces identical string representations regardless of property declaration order in nested objects.
-- [ ] `sign()` and `verify()` pass round-trip verification across primitives, arrays, and complex nested objects using ECDSA P-256 (SHA-256).
-- [ ] Any modification to signed grant fields (tampering with `granteeUserId`, `wrappedKey`, or `permissions`) fails verification immediately.
-- [ ] `getKeyFingerprint()` generates standardized, stable SHA-256 fingerprints for public keys.
-- [ ] Comprehensive unit tests added to `packages/katlux-providers/services/EncryptionProvider/signing-helpers.spec.ts`.
+- [x] `canonicalizeJson()` deterministically produces identical string representations regardless of property declaration order in nested objects.
+- [x] `sign()` and `verify()` pass round-trip verification across primitives, arrays, and complex nested objects using ECDSA P-256 (SHA-256).
+- [x] Any modification to signed grant fields (tampering with `granteeUserId`, `wrappedKey`, or `permissions`) fails verification immediately.
+- [x] `getKeyFingerprint()` generates standardized, stable SHA-256 fingerprints for public keys.
+- [x] Comprehensive unit tests added to `packages/katlux-providers/services/EncryptionProvider/signing-helpers.spec.ts`.
 
 ---
 

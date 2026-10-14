@@ -1,5 +1,14 @@
-import type { IKeyPair, IKDFOptions, IHKDFFromSecretOptions } from './types'
-import { getSubtleCrypto, getRandomValues, resolveInfoBytes, textEncoder, toBase64 } from './cryptoUtils'
+import type {
+	IKeyPair,
+	IKDFOptions,
+	IHKDFFromSecretOptions,
+	IAccessGrant,
+	ISignedGrant,
+	IVerifyGrantOptions,
+	IDomainDerivedKeys,
+	IDeriveAuthAndEncryptionOptions
+} from './types'
+import { getSubtleCrypto, getRandomValues, resolveInfoBytes, textEncoder, toBase64, canonicalizeJson } from './cryptoUtils'
 
 /**
  * Static cryptographic key lifecycle management utility.
@@ -538,6 +547,67 @@ export class CKeyManager {
 		)
 	}
 
+	/**
+	 * Atomically re-wraps an Account Data Encryption Key (ADEK) for a new recipient
+	 * without exposing the raw extractable symmetric key to caller application code.
+	 *
+	 * @param wrappedKeyBase64 - The existing ADEK envelope wrapped with current user's public key
+	 * @param myPrivateKey - Current user's RSA-OAEP private key
+	 * @param recipientPublicKey - New recipient's RSA-OAEP public key
+	 * @returns Base64-encoded wrapped key envelope for the recipient
+	 */
+	static async rewrapAccountKeyForUser(
+		wrappedKeyBase64: string,
+		myPrivateKey: CryptoKey,
+		recipientPublicKey: CryptoKey
+	): Promise<string> {
+		const subtle = getSubtleCrypto()
+
+		if (
+			!myPrivateKey ||
+			!myPrivateKey.algorithm ||
+			myPrivateKey.algorithm.name !== 'RSA-OAEP' ||
+			!recipientPublicKey ||
+			!recipientPublicKey.algorithm ||
+			recipientPublicKey.algorithm.name !== 'RSA-OAEP'
+		) {
+			throw new Error(`[CKeyManager] rewrapAccountKeyForUser requires RSA-OAEP keys.`)
+		}
+
+		if (myPrivateKey.type === 'public' || recipientPublicKey.type === 'private') {
+			throw new Error(
+				`[CKeyManager] rewrapAccountKeyForUser requires an RSA-OAEP private key for decryption and an RSA-OAEP public key for encryption.`
+			)
+		}
+
+		const wrappedBytes = CKeyManager.fromBase64(wrappedKeyBase64)
+		let rawKeyBuffer: ArrayBuffer | undefined
+
+		try {
+			// 1. Decrypt raw ADEK bytes using current user's private key
+			rawKeyBuffer = await subtle.decrypt(
+				{ name: 'RSA-OAEP' },
+				myPrivateKey,
+				wrappedBytes as BufferSource
+			)
+
+			// 2. Immediately re-encrypt raw bytes using recipient's public key
+			const rewrappedBuffer = await subtle.encrypt(
+				{ name: 'RSA-OAEP' },
+				recipientPublicKey,
+				rawKeyBuffer
+			)
+
+			return CKeyManager.toBase64(rewrappedBuffer)
+		} finally {
+			// 3. Guarantee memory zeroization of raw intermediate key material
+			wrappedBytes.fill(0)
+			if (rawKeyBuffer) {
+				new Uint8Array(rawKeyBuffer).fill(0)
+			}
+		}
+	}
+
 	// ── Key Derivation Functions (PBKDF2 & HKDF) ──────────────────────────────
 
 	/**
@@ -670,6 +740,390 @@ export class CKeyManager {
 			extractable,
 			['encrypt', 'decrypt']
 		)
+	}
+
+	/**
+	 * Derives two domain-separated, cryptographically isolated keys from a user password and salt:
+	 * 1. `authKey`: For client authentication, SRP, or server challenge proofs.
+	 * 2. `encryptionKey`: For AES-GCM local and field-level data encryption.
+	 *
+	 * Stage 1 (Password Stretching): PBKDF2-HMAC-SHA256 stretches low-entropy password into master secret.
+	 * Stage 2 (Domain Expansion): HKDF-Expand derives subkeys using domain-separated context info tags.
+	 * Immediate memory zeroization of intermediate master secret buffer is guaranteed.
+	 *
+	 * @param password - Master user password or passphrase
+	 * @param salt - Salt (or omitted to generate a secure random 16-byte salt)
+	 * @param options - PBKDF2 and HKDF configuration options
+	 */
+	static async deriveAuthAndEncryptionKeys(
+		password: string | Uint8Array | ArrayBuffer,
+		salt?: Uint8Array | ArrayBuffer | string,
+		options: IDeriveAuthAndEncryptionOptions = {}
+	): Promise<IDomainDerivedKeys> {
+		if (
+			!password ||
+			(typeof password === 'string' && password.trim().length === 0) ||
+			(typeof password === 'object' && 'byteLength' in password && (password as any).byteLength === 0)
+		) {
+			throw new Error('[CKeyManager] Password cannot be empty or undefined for key derivation.')
+		}
+
+		const subtle = getSubtleCrypto()
+
+		// Resolve salt (Uint8Array) deterministically or generate fresh 16-byte random salt
+		let saltBytes: Uint8Array
+		if (salt !== undefined) {
+			saltBytes = CKeyManager.resolveSalt(salt)
+		} else {
+			saltBytes = CKeyManager.randomBytes(16)
+		}
+		const saltBase64 = CKeyManager.toBase64(saltBytes)
+
+		const iterations = options.iterations || 310_000
+		const hash = options.hash || 'SHA-256'
+		const authKeyLength = options.authKeyLength || 256
+		const encryptionKeyLength = options.encryptionKeyLength || 256
+		const authAlgorithm = options.authAlgorithm || 'HMAC'
+		const authInfo = resolveInfoBytes(options.authInfo, 'katlux-auth-key-v1')
+		const encryptionInfo = resolveInfoBytes(options.encryptionInfo, 'katlux-encryption-key-v1')
+		const extractable = options.extractable === true
+
+		const rawPasswordBytes = typeof password === 'string'
+			? textEncoder.encode(password)
+			: (password instanceof Uint8Array ? new Uint8Array(password.buffer, password.byteOffset, password.byteLength) : new Uint8Array(password))
+
+		let masterBits: ArrayBuffer | undefined
+
+		try {
+			// Stage 1 (Password Stretching): PBKDF2 stretches password + salt into high-entropy master secret
+			const baseKey = await subtle.importKey(
+				'raw',
+				rawPasswordBytes as BufferSource,
+				'PBKDF2',
+				false,
+				['deriveBits']
+			)
+
+			const bitsLength = hash === 'SHA-512' ? 512 : 256
+			masterBits = await subtle.deriveBits(
+				{
+					name: 'PBKDF2',
+					salt: saltBytes as BufferSource,
+					iterations,
+					hash
+				},
+				baseKey,
+				bitsLength
+			)
+
+			// Stage 2 (Domain Expansion): Import master secret into HKDF and derive isolated subkeys
+			const hkdfKey = await subtle.importKey(
+				'raw',
+				masterBits as BufferSource,
+				'HKDF',
+				false,
+				['deriveKey']
+			)
+
+			// 2a. Derive authKey (HMAC or AES-GCM)
+			const authDerivedAlgorithm = authAlgorithm === 'AES-GCM'
+				? { name: 'AES-GCM', length: authKeyLength }
+				: { name: 'HMAC', hash: { name: hash }, length: authKeyLength }
+			const authUsages: KeyUsage[] = authAlgorithm === 'AES-GCM'
+				? ['encrypt', 'decrypt']
+				: ['sign', 'verify']
+
+			const authKey = await subtle.deriveKey(
+				{
+					name: 'HKDF',
+					hash,
+					salt: new Uint8Array(0),
+					info: authInfo as BufferSource
+				},
+				hkdfKey,
+				authDerivedAlgorithm,
+				extractable,
+				authUsages
+			)
+
+			// 2b. Derive encryptionKey (AES-GCM)
+			const encryptionKey = await subtle.deriveKey(
+				{
+					name: 'HKDF',
+					hash,
+					salt: new Uint8Array(0),
+					info: encryptionInfo as BufferSource
+				},
+				hkdfKey,
+				{ name: 'AES-GCM', length: encryptionKeyLength },
+				extractable,
+				['encrypt', 'decrypt']
+			)
+
+			return {
+				authKey,
+				encryptionKey,
+				salt: saltBase64
+			}
+		} finally {
+			if (typeof password === 'string') {
+				rawPasswordBytes.fill(0)
+			}
+			if (masterBits) {
+				new Uint8Array(masterBits).fill(0)
+			}
+		}
+	}
+
+	// ── Digital Signatures, Fingerprints & Access Grants ─────────────────────
+
+
+	/**
+	 * Generates an ECDSA P-256 signing key pair.
+	 */
+	static async generateSigningKeyPair(
+		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
+		extractable: boolean = true
+	): Promise<IKeyPair> {
+		const subtle = getSubtleCrypto()
+		const pair = (await subtle.generateKey(
+			{
+				name: 'ECDSA',
+				namedCurve: curve
+			},
+			extractable,
+			['sign', 'verify']
+		)) as CryptoKeyPair
+
+		return {
+			publicKey: pair.publicKey,
+			privateKey: pair.privateKey
+		}
+	}
+
+	/**
+	 * Generates a deterministic SHA-256 fingerprint for a public key (SPKI or raw).
+	 * Formatted as `SHA256:<base64url>`.
+	 */
+	static async getKeyFingerprint(
+		publicKey: CryptoKey | Uint8Array | ArrayBuffer | string
+	): Promise<string> {
+		const subtle = getSubtleCrypto()
+		let rawBytes: Uint8Array | ArrayBuffer
+
+		if (typeof publicKey === 'object' && publicKey !== null && 'algorithm' in publicKey) {
+			const cryptoKey = publicKey as CryptoKey
+			rawBytes = await subtle.exportKey('spki', cryptoKey)
+		} else if (publicKey instanceof Uint8Array) {
+			rawBytes = publicKey
+		} else if (publicKey instanceof ArrayBuffer) {
+			rawBytes = publicKey
+		} else if (typeof publicKey === 'string') {
+			const trimmed = publicKey.trim()
+			if (trimmed.startsWith('-----BEGIN')) {
+				// PEM format: strip headers and whitespace
+				const b64 = trimmed.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')
+				rawBytes = CKeyManager.fromBase64(b64)
+			} else {
+				// Base64 or plain string
+				try {
+					rawBytes = CKeyManager.fromBase64(trimmed)
+				} catch {
+					rawBytes = textEncoder.encode(trimmed)
+				}
+			}
+		} else {
+			throw new Error(
+				'[CKeyManager] Invalid key input for getKeyFingerprint: expected CryptoKey, Uint8Array, ArrayBuffer, or string.'
+			)
+		}
+
+		const hashBuffer = await subtle.digest('SHA-256', rawBytes as BufferSource)
+		const b64 = CKeyManager.toBase64(hashBuffer)
+		const b64url = b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+		return `SHA256:${b64url}`
+	}
+
+	/**
+	 * Signs arbitrary data or JSON objects using an ECDSA P-256 private key.
+	 * Objects are automatically serialized via canonicalizeJson() before hashing.
+	 */
+	static async sign(
+		data: any | string | Uint8Array,
+		privateKey: CryptoKey
+	): Promise<string> {
+		const subtle = getSubtleCrypto()
+
+		if (!privateKey || !privateKey.algorithm || privateKey.algorithm.name !== 'ECDSA') {
+			throw new Error('[CKeyManager] sign requires an ECDSA private key.')
+		}
+
+		let dataBytes: Uint8Array
+		if (data instanceof Uint8Array) {
+			dataBytes = data
+		} else if (ArrayBuffer.isView(data)) {
+			dataBytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+		} else if (data instanceof ArrayBuffer) {
+			dataBytes = new Uint8Array(data)
+		} else if (typeof data === 'string') {
+			dataBytes = textEncoder.encode(data)
+		} else {
+			const canonical = canonicalizeJson(data)
+			dataBytes = textEncoder.encode(canonical)
+		}
+
+		const namedCurve = (privateKey.algorithm as any).namedCurve || 'P-256'
+		const hashName = namedCurve === 'P-384' ? 'SHA-384' : namedCurve === 'P-521' ? 'SHA-512' : 'SHA-256'
+
+		const signatureBuffer = await subtle.sign(
+			{
+				name: 'ECDSA',
+				hash: { name: hashName }
+			},
+			privateKey,
+			dataBytes as BufferSource
+		)
+
+		return CKeyManager.toBase64(signatureBuffer)
+	}
+
+	/**
+	 * Verifies an ECDSA P-256 signature against original data or JSON object.
+	 */
+	static async verify(
+		data: any | string | Uint8Array,
+		signature: string,
+		publicKey: CryptoKey
+	): Promise<boolean> {
+		const subtle = getSubtleCrypto()
+
+		if (!publicKey || !publicKey.algorithm || publicKey.algorithm.name !== 'ECDSA') {
+			throw new Error('[CKeyManager] verify requires an ECDSA public key.')
+		}
+		if (typeof signature !== 'string' || !signature.trim()) {
+			return false
+		}
+
+		try {
+			const signatureBytes = CKeyManager.fromBase64(signature)
+
+			let dataBytes: Uint8Array
+			if (data instanceof Uint8Array) {
+				dataBytes = data
+			} else if (ArrayBuffer.isView(data)) {
+				dataBytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+			} else if (data instanceof ArrayBuffer) {
+				dataBytes = new Uint8Array(data)
+			} else if (typeof data === 'string') {
+				dataBytes = textEncoder.encode(data)
+			} else {
+				const canonical = canonicalizeJson(data)
+				dataBytes = textEncoder.encode(canonical)
+			}
+
+			const namedCurve = (publicKey.algorithm as any).namedCurve || 'P-256'
+			const hashName = namedCurve === 'P-384' ? 'SHA-384' : namedCurve === 'P-521' ? 'SHA-512' : 'SHA-256'
+
+			return await subtle.verify(
+				{
+					name: 'ECDSA',
+					hash: { name: hashName }
+				},
+				publicKey,
+				signatureBytes as BufferSource,
+				dataBytes as BufferSource
+			)
+		} catch {
+			return false
+		}
+	}
+
+	/**
+	 * Signs a structured access grant, embedding signature and granter key fingerprint.
+	 */
+	static async signGrant(
+		grant: IAccessGrant,
+		granterPrivateKey: CryptoKey,
+		granterPublicKey?: CryptoKey
+	): Promise<ISignedGrant> {
+		if (!grant || typeof grant !== 'object') {
+			throw new Error('[CKeyManager] signGrant requires a valid grant object.')
+		}
+
+		let fingerprint: string
+		if (granterPublicKey) {
+			fingerprint = await CKeyManager.getKeyFingerprint(granterPublicKey)
+		} else {
+			// Attempt to derive fingerprint from extractable private key
+			const subtle = getSubtleCrypto()
+			try {
+				const jwk = await subtle.exportKey('jwk', granterPrivateKey)
+				const pubJwk: JsonWebKey = {
+					kty: jwk.kty,
+					crv: jwk.crv,
+					x: jwk.x,
+					y: jwk.y,
+					ext: true,
+					key_ops: ['verify']
+				}
+				const pubKey = await subtle.importKey(
+					'jwk',
+					pubJwk,
+					{ name: 'ECDSA', namedCurve: jwk.crv || 'P-256' },
+					true,
+					['verify']
+				)
+				fingerprint = await CKeyManager.getKeyFingerprint(pubKey)
+			} catch {
+				throw new Error(
+					'[CKeyManager] signGrant requires granterPublicKey when granterPrivateKey is non-extractable.'
+				)
+			}
+		}
+
+		const signature = await CKeyManager.sign(grant, granterPrivateKey)
+
+		return {
+			grant: { ...grant },
+			signature,
+			fingerprint
+		}
+	}
+
+	/**
+	 * Verifies the authenticity and integrity of a signed access grant against granter public key.
+	 */
+	static async verifyGrant(
+		signedGrant: ISignedGrant,
+		granterPublicKey: CryptoKey,
+		options?: IVerifyGrantOptions
+	): Promise<boolean> {
+		if (
+			!signedGrant ||
+			!signedGrant.grant ||
+			!signedGrant.signature ||
+			!signedGrant.fingerprint ||
+			!granterPublicKey
+		) {
+			return false
+		}
+
+		// 1. Verify key fingerprint matches granterPublicKey (prevents key-substitution attack)
+		const expectedFingerprint = await CKeyManager.getKeyFingerprint(granterPublicKey)
+		if (signedGrant.fingerprint !== expectedFingerprint) {
+			return false
+		}
+
+		// 2. Check expiration if opted in
+		if (options?.checkExpiry && signedGrant.grant.expiresAt !== undefined) {
+			const now = options.now ?? Date.now()
+			if (now > signedGrant.grant.expiresAt) {
+				return false
+			}
+		}
+
+		// 3. Verify digital signature against canonical grant data
+		return await CKeyManager.verify(signedGrant.grant, signedGrant.signature, granterPublicKey)
 	}
 }
 

@@ -101,7 +101,7 @@ KTabs
 							td
 								code ICWebCryptoOptions
 								span  (optional)
-							td Key Derivation Function options: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations], #[code kdfHash], #[code kdfSalt].
+							td Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict], #[code aadFields], #[code baseAad], and #[code onDecryptError].
 
 			KPanel
 				template(#header) Instance Methods
@@ -122,7 +122,7 @@ KTabs
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
 									|  | any&gt;
 							td
-								| Encrypts the provided data using AES-256-GCM. Generates a fresh 96-bit random IV for every call. Automatically binds Authenticated Additional Data (AAD) for record and field contexts to prevent transposition tampering. If PBKDF2/HKDF is enabled, embeds the generated salt and KDF type into the envelope.
+								| Encrypts the provided data using AES-256-GCM. Generates a fresh 96-bit random IV for every call. Automatically binds Authenticated Additional Data (AAD) for record and field contexts (including #[code aadFields]) to prevent transposition tampering. If PBKDF2/HKDF is enabled, embeds the generated salt and KDF type into the envelope.
 						tr
 							td decrypt
 							td
@@ -133,12 +133,22 @@ KTabs
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
 									| ): Promise&lt;any&gt;
 							td
-								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope. Validates Authenticated Additional Data (AAD) for tamper detection, with automatic backward compatibility fallback for legacy envelopes without field AAD. Reads embedded #[code salt] and #[code kdf] fields to re-derive the key automatically.
+								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope. Enforces strict mode, allowed algorithms, and allowed kids whitelisting. Validates Authenticated Additional Data (AAD) for tamper detection, with automatic backward compatibility fallback for legacy envelopes without field AAD.
 						tr
 							td warmupKey
 							td
 								code warmupKey(options?: IEncryptionContext): Promise&lt;void&gt;
-							td Pre-derives and caches the underlying native #[code CryptoKey] instance to eliminate derivation latency on high-throughput calls.
+							td Pre-derives and caches the underlying native #[code CryptoKey] instance to eliminate derivation latency on high-throughput calls. Warms all keyring keys concurrently when configured with #[code keys].
+						tr
+							td setKeyring
+							td
+								code setKeyring(keys: Record&lt;string, TKeyProvider | IKeyPair&gt;, activeKid?: string): void
+							td Registers or updates the multi-key dictionary for zero-downtime key rotation.
+						tr
+							td setActiveKid
+							td
+								code setActiveKid(kid: string): void
+							td Designates which key identifier from the registered keyring is used for all outbound encryption envelopes.
 						tr
 							td setDefaultKey
 							td

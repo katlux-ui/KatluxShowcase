@@ -88,7 +88,7 @@ KTabs
 							td
 								code ICNodeCryptoOptions
 								span  (optional)
-							td Options for KDF: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations], #[code kdfHash], #[code kdfSalt].
+							td Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict] (strict injection checks), and #[code onDecryptError].
 
 			KPanel
 				template(#header) Instance Methods
@@ -108,7 +108,12 @@ KTabs
 							td decryptSync
 							td
 								code decryptSync(payload: any, options?: IEncryptionContext): any
-							td Synchronously verifies authentication tag and decrypts payload.
+							td Synchronously verifies authentication tag and decrypts payload. Respects strict mode and algorithm whitelisting.
+						tr
+							td warmupKeySync
+							td
+								code warmupKeySync(): void
+							td Synchronously pre-derives and caches all keys in the keyring to eliminate derivation overhead in Node request cycles.
 						tr
 							td encrypt
 							td

@@ -67,6 +67,31 @@ KTabs
 									    fields: ['ssn', 'balance', 'fullName']
 									  }
 									})
+						KGrid(:columns="2")
+							KPanel
+								template(#header) 5 · Multi-Key Rotation Keyring
+								pre.code-preview.
+									const provider = new CAPIFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    keys: { 'k2025': oldKey, 'k2026': newKey },
+									    activeKid: 'k2026',
+									    fields: ['ssn']
+									  }
+									})
+							KPanel
+								template(#header) 6 · Strict Decryption &amp; AAD Context Binding
+								pre.code-preview.
+									const provider = new CAPIFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: 'secret',
+									    fields: ['email'],
+									    aadFields: ['contact_id', 'version'],
+									    strict: true,
+									    onDecryptError: true
+									  }
+									})
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
@@ -120,6 +145,46 @@ KTabs
 							td string | CryptoKey | (() => Promise&lt;string | CryptoKey&gt;)
 							td undefined
 							td Secret key, passphrase string, native #[code CryptoKey], or an async callback function returning any of the above. The callback is resolved fresh on every encrypt/decrypt call, enabling session-scoped or KMS-sourced keys.
+						tr
+							td keys
+							td Record&lt;string, TKeyProvider | IKeyPair&gt;
+							td undefined
+							td Built-in Keyring dictionary mapping key identifiers (kid) to keys or keypairs. Enables zero-downtime key rotation across historical and active keys.
+						tr
+							td activeKid
+							td string
+							td undefined
+							td Active key identifier from #[code keys] used for outbound encryption. All new envelopes are stamped with this kid.
+						tr
+							td allowedKids
+							td string[]
+							td undefined
+							td Whitelist of permitted Key Identifiers. Envelopes carrying unauthorized or unrecognized kids are rejected. Defaults to #[code Object.keys(keys)].
+						tr
+							td allowedAlgorithms
+							td string[]
+							td undefined
+							td Whitelist of permitted decryption algorithms (e.g. #[code ['AES-GCM']]). Protects against cipher downgrade attacks.
+						tr
+							td strict
+							td boolean
+							td false
+							td When #[code true], enables strict decryption enforcement: unencrypted plain values in configured #[code fields] throw an injection violation instead of passing through, and #[code allowedAlgorithms] defaults to #[code ['AES-GCM']].
+						tr
+							td aadFields
+							td string[]
+							td undefined
+							td Sibling record fields (e.g. #[code ['tenant_id', 'contact_id', 'version']]) deterministically bound into AES-GCM Authenticated Additional Data to prevent cross-row and cross-parent transposition tampering.
+						tr
+							td baseAad
+							td string
+							td undefined
+							td Base domain prefix prepended to Authenticated Additional Data context strings.
+						tr
+							td onDecryptError
+							td ((info: IDecryptErrorInfo) =&gt; any) | boolean | string
+							td undefined
+							td Per-field decryption error handler. Can be a custom callback returning fallback data, a safe placeholder string, or #[code true] to yield #[code '[⚠ Decryption Error]']. Prevents single corrupted fields from crashing entire table views.
 						tr
 							td decryptOnSSR
 							td boolean

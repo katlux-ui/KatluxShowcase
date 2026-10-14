@@ -20,6 +20,16 @@ export interface IEncryptedPayload {
 export type TRawKey = string | CryptoKey | Uint8Array | ArrayBuffer
 export type TKeyProvider = TRawKey | (() => TRawKey | Promise<TRawKey>)
 
+export interface IDecryptErrorInfo {
+	record: any
+	field: string
+	value: any
+	error: Error
+	index?: number
+}
+
+export const DECRYPT_ERROR_SENTINEL = Symbol.for('katlux.decrypt_error')
+
 export interface IEncryptionContext {
 	url?: string
 	method?: string
@@ -28,12 +38,39 @@ export interface IEncryptionContext {
 	bindRequestContextAad?: boolean
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
+	/**
+	 * Enforces strict encryption validation. When true:
+	 * 1. Any field in `fields` that is NOT an encrypted envelope triggers a decryption error.
+	 * 2. Envelope algorithm MUST match `allowedAlgorithms` (defaults to ['AES-GCM']).
+	 * 3. Envelope `kid` (if present) MUST match `allowedKids`.
+	 */
+	strict?: boolean
+	/** Whitelist of permitted cryptographic algorithms (e.g. ['AES-GCM']). Defaults to ['AES-GCM'] in strict mode. */
+	allowedAlgorithms?: string[]
+	/** Whitelist of allowed Key Identifiers (kid). */
+	allowedKids?: string[]
+	/** Built-in Keyring dictionary mapping Key Identifiers (kid) to keys or key provider functions */
+	keys?: Record<string, TKeyProvider | IKeyPair>
+	/** Active key identifier from `keys` to use for all outbound encryption operations */
+	activeKid?: string
+	/**
+	 * Hook invoked whenever decryption fails for an individual field or row.
+	 * Can return a fallback cell value (e.g. sentinel or marker), or string/boolean.
+	 */
+	onDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string
 	key?: TKeyProvider | IKeyPair
 	/** Optional Key Identifier for multi-role key routing and rotation */
 	kid?: string
 	keyId?: string
-	/** Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping */
-	aad?: string | Uint8Array | ArrayBuffer
+	/**
+	 * Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping.
+	 * Can be static string/buffer or dynamic callback evaluated per record and field.
+	 */
+	aad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)
+	/** Sibling record fields to deterministically bind into AEAD additional data (e.g. ['contact_id', 'version']) */
+	aadFields?: string[]
+	/** Optional base AAD prefix when aadFields or dynamic aad is enabled */
+	baseAad?: string
 	/** Internal flag indicating that key derivation has already been warmed for this batch */
 	_warmedKey?: any
 	/** Whether to encrypt/decrypt individual values while preserving JSON keys (default: true) */
@@ -58,6 +95,10 @@ export interface IEncryptionProvider {
 	warmupKey?(options?: IEncryptionContext): Promise<void>
 	isEncrypted?(payload: any): boolean
 	setDefaultKey?(key: TKeyProvider | IKeyPair): void
+	setKeyring?(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void
+	getKeyring?(): Record<string, TKeyProvider | IKeyPair> | undefined
+	setActiveKid?(kid: string): void
+	getActiveKid?(): string | undefined
 	clearKeys?(): void
 	dispose?(): void
 	[Symbol.dispose]?(): void
@@ -69,11 +110,22 @@ export interface IProviderEncryptionOptions {
 	enabled?: boolean
 	/** Secret key, passphrase, CryptoKey, key pair, or async key provider function */
 	key?: TKeyProvider | IKeyPair
+	/** Built-in Keyring dictionary mapping Key Identifiers (kid) to keys or key provider functions */
+	keys?: Record<string, TKeyProvider | IKeyPair>
+	/** Active key identifier from `keys` to use for all outbound encryption operations */
+	activeKid?: string
 	/** Optional Key Identifier for multi-role key routing and key rotation */
 	kid?: string
 	keyId?: string
-	/** Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping */
-	aad?: string | Uint8Array | ArrayBuffer
+	/**
+	 * Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping.
+	 * Can be static string/buffer or dynamic callback evaluated per record and field.
+	 */
+	aad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)
+	/** Sibling record fields to deterministically bind into AEAD additional data (e.g. ['contact_id', 'version']) */
+	aadFields?: string[]
+	/** Optional base AAD prefix when aadFields or dynamic aad is enabled */
+	baseAad?: string
 	/**
 	 * Whether to bind the request context (HTTP method and URL as `req:${method}:${url}`) into AEAD Authenticated Additional Data (AAD).
 	 * Defaults to true when URL or method is provided in context, mitigating replay and cross-endpoint confusion attacks (BUG-015).
@@ -92,6 +144,22 @@ export interface IProviderEncryptionOptions {
 	lazy?: boolean
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
+	/**
+	 * Enforces strict encryption validation. When true:
+	 * 1. Any field in `fields` that is NOT an encrypted envelope triggers a decryption error.
+	 * 2. Envelope algorithm MUST match `allowedAlgorithms` (defaults to ['AES-GCM']).
+	 * 3. Envelope `kid` (if present) MUST match `allowedKids`.
+	 */
+	strict?: boolean
+	/** Whitelist of permitted cryptographic algorithms (e.g. ['AES-GCM']). Defaults to ['AES-GCM'] in strict mode. */
+	allowedAlgorithms?: string[]
+	/** Whitelist of allowed Key Identifiers (kid). */
+	allowedKids?: string[]
+	/**
+	 * Hook invoked whenever decryption fails for an individual field or row.
+	 * Can return a fallback cell value (e.g. sentinel or marker), or string/boolean.
+	 */
+	onDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string
 	/** Enable HMAC-SHA256 blind indexing and trigram search index on encrypted fields for local DataProviders */
 	searchIndex?: boolean
 	/** Optional dedicated HMAC key for search indexing (defaults to encryption key if omitted) */
@@ -168,6 +236,63 @@ export interface IHKDFFromSecretOptions {
 	keyLength?: 128 | 256
 	extractable?: boolean
 }
+
+/**
+ * Structured organization access grant for role-based key sharing.
+ */
+export interface IAccessGrant {
+	grantId: string
+	accountId: string
+	granteeUserId: string
+	granterUserId: string
+	wrappedKey: string
+	expiresAt?: number
+	permissions?: string[]
+}
+
+/**
+ * Digitally signed access grant container with granter key fingerprint.
+ */
+export interface ISignedGrant {
+	grant: IAccessGrant
+	signature: string
+	fingerprint: string
+}
+
+/**
+ * Options for verifying access grant validity.
+ */
+export interface IVerifyGrantOptions {
+	/** If true, checks whether grant.expiresAt is past the current timestamp */
+	checkExpiry?: boolean
+	/** Optional reference timestamp for expiration checking (defaults to Date.now()) */
+	now?: number
+}
+
+/**
+ * Result container for domain-separated key derivation.
+ */
+export interface IDomainDerivedKeys {
+	authKey: CryptoKey
+	encryptionKey: CryptoKey
+	salt: string
+}
+
+/**
+ * Configuration options for domain-separated key derivation.
+ */
+export interface IDeriveAuthAndEncryptionOptions {
+	iterations?: number
+	hash?: 'SHA-256' | 'SHA-512'
+	authKeyLength?: 128 | 256
+	encryptionKeyLength?: 128 | 256
+	authAlgorithm?: 'HMAC' | 'AES-GCM'
+	authInfo?: string
+	encryptionInfo?: string
+	extractable?: boolean
+}
+
+
 
 
 

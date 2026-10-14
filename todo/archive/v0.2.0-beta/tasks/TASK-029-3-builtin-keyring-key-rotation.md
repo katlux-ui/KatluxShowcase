@@ -1,8 +1,8 @@
 # [TASK-029-3] Built-in Keyring & Multi-Key Rotation Manager (`keys`, `activeKid`, `allowedKids`)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P2 (Medium / Recommended)`
-- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
+- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.2.0-beta`
 - **Component / Package**: `@katlux/providers` (`EncryptionProvider`, `AEncryptionProvider`, `types.ts`)
 - **Assignee**: Unassigned
@@ -71,12 +71,12 @@ export interface IProviderEncryptionOptions {
 ---
 
 ## Acceptance Criteria
-- [ ] Specifying `keys: { [kid]: key }` and `activeKid` automatically tags outbound encrypted envelopes with `kid: activeKid`.
-- [ ] Payloads encrypted with legacy `kid` (e.g. `kid: 'v1'`) decrypt successfully using the corresponding key from `keys`.
-- [ ] Envelopes carrying an unknown or unregistered `kid` are rejected with a clear security error.
-- [ ] Multi-key warmup resolves all keys concurrently without race conditions.
-- [ ] Works identically across `CWebCryptoEncryptionProvider` and `CNodeCryptoEncryptionProvider`.
-- [ ] Unit & integration tests in `packages/katlux-providers/services/EncryptionProvider/builtin-keyring.spec.ts`.
+- [x] Specifying `keys: { [kid]: key }` and `activeKid` automatically tags outbound encrypted envelopes with `kid: activeKid`.
+- [x] Payloads encrypted with legacy `kid` (e.g. `kid: 'v1'`) decrypt successfully using the corresponding key from `keys`.
+- [x] Envelopes carrying an unknown or unregistered `kid` are rejected with a clear security error.
+- [x] Multi-key warmup resolves all keys concurrently without race conditions.
+- [x] Works identically across `CWebCryptoEncryptionProvider` and `CNodeCryptoEncryptionProvider`.
+- [x] Unit & integration tests in `packages/katlux-providers/services/EncryptionProvider/builtin-keyring.spec.ts`.
 
 ---
 

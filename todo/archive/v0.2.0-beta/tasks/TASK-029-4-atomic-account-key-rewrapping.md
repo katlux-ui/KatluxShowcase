@@ -1,8 +1,8 @@
 # [TASK-029-4] Atomic Account Key Re-wrapping Helper (`CKeyManager.rewrapAccountKeyForUser`)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P2 (Medium / Recommended)`
-- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
+- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.2.0-beta`
 - **Component / Package**: `@katlux/providers` (`CKeyManager.ts`)
 - **Assignee**: Unassigned
@@ -89,11 +89,11 @@ export class CKeyManager {
 ---
 
 ## Acceptance Criteria
-- [ ] `CKeyManager.rewrapAccountKeyForUser()` decrypts an existing user envelope and produces a valid envelope for a second user.
-- [ ] The recipient user can successfully unwrap the returned envelope via `unwrapAccountKeyForUser()` and decrypt table data encrypted with the original ADEK.
-- [ ] Immediate memory zeroization (`fill(0)`) is guaranteed via `finally` block even if re-encryption throws.
-- [ ] Rejects mismatched or unsupported key types (e.g. non-RSA-OAEP) with descriptive errors.
-- [ ] Comprehensive unit tests added to `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`.
+- [x] `CKeyManager.rewrapAccountKeyForUser()` decrypts an existing user envelope and produces a valid envelope for a second user.
+- [x] The recipient user can successfully unwrap the returned envelope via `unwrapAccountKeyForUser()` and decrypt table data encrypted with the original ADEK.
+- [x] Immediate memory zeroization (`fill(0)`) is guaranteed via `finally` block even if re-encryption throws.
+- [x] Rejects mismatched or unsupported key types (e.g. non-RSA-OAEP) with descriptive errors.
+- [x] Comprehensive unit tests added to `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`.
 
 ---
 

@@ -43,6 +43,14 @@
       ],
       "options": [
         { "name": "key", "type": "TKeyProvider", "description": "Passphrase string, Uint8Array (32 bytes), ArrayBuffer, or CryptoKey" },
+        { "name": "keys", "type": "Record<string, TKeyProvider>", "description": "Built-in Keyring dictionary mapping kid to keys for multi-key rotation" },
+        { "name": "activeKid", "type": "string", "description": "Active key identifier used for outbound encryption" },
+        { "name": "allowedKids", "type": "string[]", "description": "Whitelist of permitted key identifiers" },
+        { "name": "allowedAlgorithms", "type": "string[]", "description": "Whitelist of permitted decryption algorithms (e.g. ['AES-GCM'])" },
+        { "name": "strict", "type": "boolean", "description": "Enforces strict decryption against unencrypted plaintext injection" },
+        { "name": "aadFields", "type": "string[]", "description": "Sibling record fields bound into AAD context" },
+        { "name": "baseAad", "type": "string", "description": "Base domain prefix for AAD" },
+        { "name": "onDecryptError", "type": "((info: any) => any) | boolean | string", "description": "Per-field decryption error callback or safe placeholder" },
         { "name": "kid", "type": "string", "description": "Key version or ID (e.g. 'v1', 'tenant-2026')" },
         { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "Key derivation strategy (default: 'pbkdf2' for strings, 'none' for keys/buffers)" },
         { "name": "kdfIterations", "type": "number", "description": "PBKDF2 iteration rounds (default: 310,000)" },
@@ -52,7 +60,9 @@
       "methods": [
         { "name": "encrypt", "signature": "(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data into standard envelope. Idempotent." },
         { "name": "decrypt", "signature": "(payload: any, options?: IEncryptionContext) => Promise<any>", "description": "Decrypts envelope back into original object/primitive." },
-        { "name": "warmupKey", "signature": "(options?: IEncryptionContext) => Promise<void>", "description": "Pre-derives and caches CryptoKey in memory." },
+        { "name": "warmupKey", "signature": "(options?: IEncryptionContext) => Promise<void>", "description": "Pre-derives and caches CryptoKey in memory (warms all keys concurrently if keyring configured)." },
+        { "name": "setKeyring", "signature": "(keys: Record<string, TKeyProvider>, activeKid?: string) => void", "description": "Registers multi-key dictionary for zero-downtime rotation." },
+        { "name": "setActiveKid", "signature": "(kid: string) => void", "description": "Sets the active outbound key identifier." },
         { "name": "isEncrypted", "signature": "(payload: any) => boolean", "description": "Checks if object has __encrypted: true envelope." },
         { "name": "clearKeys", "signature": "() => void", "description": "Wipes cached keys and zeroes memory buffers." }
       ],
@@ -144,12 +154,21 @@
       ],
       "options": [
         { "name": "key", "type": "string | Buffer | Uint8Array", "description": "Raw 32-byte key or passphrase string" },
+        { "name": "keys", "type": "Record<string, string | Buffer | Uint8Array>", "description": "Built-in Keyring dictionary mapping kid to keys" },
+        { "name": "activeKid", "type": "string", "description": "Active key identifier used for outbound encryption" },
+        { "name": "allowedKids", "type": "string[]", "description": "Whitelist of permitted key identifiers" },
+        { "name": "allowedAlgorithms", "type": "string[]", "description": "Whitelist of permitted decryption algorithms" },
+        { "name": "strict", "type": "boolean", "description": "Enforces strict decryption against plaintext injection" },
+        { "name": "aadFields", "type": "string[]", "description": "Sibling record fields bound into AAD context" },
+        { "name": "baseAad", "type": "string", "description": "Base domain prefix for AAD" },
+        { "name": "onDecryptError", "type": "((info: any) => any) | boolean | string", "description": "Per-field decryption error callback or placeholder" },
         { "name": "kid", "type": "string", "description": "Key version identifier" },
         { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "KDF strategy (default: 'none' for 32-byte Buffers)" }
       ],
       "methods": [
         { "name": "encryptSync", "signature": "(data: any, options?: IEncryptionContext) => IEncryptedPayload", "description": "Synchronous payload encryption." },
         { "name": "decryptSync", "signature": "(payload: any, options?: IEncryptionContext) => any", "description": "Synchronous payload decryption." },
+        { "name": "warmupKeySync", "signature": "() => void", "description": "Synchronously pre-derives and warms all keys in keyring." },
         { "name": "encrypt", "signature": "(data: any) => Promise<IEncryptedPayload>", "description": "Asynchronous encryption." },
         { "name": "decrypt", "signature": "(payload: any) => Promise<any>", "description": "Asynchronous decryption." }
       ],
@@ -159,33 +178,44 @@
       "name": "CKeyManager",
       "algorithm": "Key Derivation & Multi-User Key Management",
       "category": "manager",
-      "description": "Cryptographic key lifecycle and tenant key wrapping manager. Generates non-extractable CryptoKeys (extractable: false), wraps symmetric Account Data Keys (ADKs) for authorized tenant users via ECDH/RSA, and handles standard SPKI/PKCS#8 PEM import/export.",
+      "description": "Cryptographic key lifecycle and tenant key wrapping manager. Generates non-extractable CryptoKeys (extractable: false), atomically re-wraps Account Data Keys (ADKs) without exposing extractable keys, produces RFC 8785 canonical JSON and digital access grants, and derives domain-separated authentication/encryption keys.",
       "features": [
         "Non-extractable CryptoKey generation (extractable: false by default)",
-        "Tenant Account Data Key (ADK) generation and role wrapping",
-        "ECDH and RSA-OAEP asymmetric keypair generation",
+        "Zero-leak atomic ADEK re-wrapping (rewrapAccountKeyForUser)",
+        "RFC 8785 JSON Canonicalization Scheme (canonicalizeJson)",
+        "ECDSA P-256 digital signing and access grant verification (signGrant, verifyGrant)",
+        "Domain-separated key derivation pipeline (deriveAuthAndEncryptionKeys)",
         "SPKI/PKCS#8 PEM key import and export",
         "HKDF key expansion and subkey derivation"
       ],
       "options": [],
       "methods": [
         { "name": "generateAccountDataKey", "signature": "(options?: { extractable?: boolean }) => Promise<CryptoKey>", "description": "Generates 256-bit AES-GCM tenant account key." },
-        { "name": "wrapAccountKeyForUser", "signature": "(accountKey: CryptoKey, userPublicKey: CryptoKey) => Promise<IEncryptedPayload>", "description": "Wraps tenant symmetric key with user public key." },
-        { "name": "unwrapAccountKeyForUser", "signature": "(wrappedKeyEnvelope: IEncryptedPayload, userPrivateKey: CryptoKey, options?: { extractable?: boolean }) => Promise<CryptoKey>", "description": "Unwraps tenant key into non-extractable CryptoKey." },
+        { "name": "wrapAccountKeyForUser", "signature": "(accountKey: CryptoKey, userPublicKey: CryptoKey) => Promise<string>", "description": "Wraps tenant symmetric key with user RSA-OAEP public key." },
+        { "name": "unwrapAccountKeyForUser", "signature": "(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: any, extractable?: boolean) => Promise<CryptoKey>", "description": "Unwraps tenant key into non-extractable CryptoKey." },
+        { "name": "rewrapAccountKeyForUser", "signature": "(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey) => Promise<string>", "description": "Atomically re-wraps ADEK for recipient without exposing raw extractable key to caller memory." },
+        { "name": "deriveAuthAndEncryptionKeys", "signature": "(password: string, salt?: Uint8Array | string, options?: any) => Promise<IDomainDerivedKeys>", "description": "Derives domain-separated authKey and encryptionKey via PBKDF2 + HKDF-Expand." },
+        { "name": "canonicalizeJson", "signature": "(value: any) => string", "description": "RFC 8785 deterministic JSON canonicalization." },
+        { "name": "generateSigningKeyPair", "signature": "(curve?: string, extractable?: boolean) => Promise<IKeyPair>", "description": "Generates ECDSA signing keypair." },
+        { "name": "getKeyFingerprint", "signature": "(publicKey: CryptoKey) => Promise<string>", "description": "Calculates SHA256:<base64url> public key fingerprint." },
+        { "name": "signGrant", "signature": "(grant: IAccessGrant, granterPrivateKey: CryptoKey, granterPublicKey?: CryptoKey) => Promise<ISignedGrant>", "description": "Signs access grant with embedded signature and key fingerprint." },
+        { "name": "verifyGrant", "signature": "(signedGrant: ISignedGrant, granterPublicKey: CryptoKey, options?: any) => Promise<boolean>", "description": "Verifies signature and granter key fingerprint of an access grant." },
         { "name": "generateKeyPair", "signature": "(options: { algorithm: 'ECDH' | 'RSA-OAEP', curve?: string, modulusLength?: number }) => Promise<IKeyPair>", "description": "Generates ECDH or RSA keypair." },
         { "name": "exportPublicKeyToPEM", "signature": "(key: CryptoKey) => Promise<string>", "description": "Exports public key to SPKI PEM." },
         { "name": "importPublicKeyFromPEM", "signature": "(pem: string, algorithm: string) => Promise<CryptoKey>", "description": "Imports SPKI PEM to CryptoKey." }
       ],
-      "recipe": "import { CKeyManager } from '@katlux/providers'\n\n// 1. Admin generates tenant symmetric key\nconst tenantKey = await CKeyManager.generateAccountDataKey({ extractable: false })\n\n// 2. Admin wraps tenant key for employee using employee's public key\nconst wrappedEnvelope = await CKeyManager.wrapAccountKeyForUser(tenantKey, employeePublicKey)\n\n// 3. Employee unwraps key upon login into non-extractable session key\nconst userTenantKey = await CKeyManager.unwrapAccountKeyForUser(\n  wrappedEnvelope,\n  employeePrivateKey,\n  { extractable: false }\n)"
+      "recipe": "import { CKeyManager } from '@katlux/providers'\n\n// 1. Admin generates tenant symmetric key\nconst tenantKey = await CKeyManager.generateAccountDataKey({ extractable: false })\n\n// 2. Admin wraps tenant key for employee using employee's public key\nconst wrappedKey = await CKeyManager.wrapAccountKeyForUser(tenantKey, employeePublicKey)\n\n// 3. Employee atomically re-wraps for colleague without exposing raw key bytes\nconst colleagueWrapped = await CKeyManager.rewrapAccountKeyForUser(wrappedKey, employeePrivateKey, colleaguePublicKey)"
     },
     "AEncryptionProvider": {
       "name": "AEncryptionProvider",
       "algorithm": "Base Class & Contracts",
       "category": "base",
-      "description": "Abstract base class for all Katlux cipher providers. Enforces common envelope contracts, idempotent encryption, automatic memory buffer zeroing, polymorphic isEncrypted, and AAD construction.",
+      "description": "Abstract base class for all Katlux cipher providers. Enforces common envelope contracts, idempotent encryption, automatic memory buffer zeroing, polymorphic isEncrypted, multi-key keyring management, and AAD construction.",
       "features": [
         "Polymorphic isEncrypted check",
-        "AAD construction: aad:${baseAad}|record:${recordId}|field:${fieldName}",
+        "AAD construction: aad:${baseAad}|record:${recordId}|field:${fieldName} with dynamic aadFields",
+        "Built-in keyring management (setKeyring, setActiveKid, clearKeyring)",
+        "Strict decryption mode and algorithm whitelisting",
         "Idempotent encryption guard (never double-encrypts __encrypted envelopes)",
         "Zero-knowledge byte buffer cleanup"
       ],
@@ -193,6 +223,8 @@
       "methods": [
         { "name": "encrypt", "signature": "(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Abstract encrypt method." },
         { "name": "decrypt", "signature": "(payload: any, options?: IEncryptionContext) => Promise<any>", "description": "Abstract decrypt method." },
+        { "name": "setKeyring", "signature": "(keys: Record<string, TKeyProvider>, activeKid?: string) => void", "description": "Registers keyring for zero-downtime rotation." },
+        { "name": "setActiveKid", "signature": "(kid: string) => void", "description": "Sets active outbound key identifier." },
         { "name": "isEncrypted", "signature": "(payload: any) => boolean", "description": "Envelope discriminator check." }
       ],
       "recipe": "// Extend AEncryptionProvider to implement custom HSM or KMS cipher adapters:\nimport { AEncryptionProvider, type IEncryptedPayload } from '@katlux/providers'\n\nclass CustomKmsProvider extends AEncryptionProvider {\n  async encrypt(data: any) { /* custom KMS logic */ }\n  async decrypt(payload: IEncryptedPayload) { /* custom KMS logic */ }\n}"
@@ -201,8 +233,8 @@
   "integrations": {
     "dataprovider": {
       "title": "Local & Server DataProvider Field-Level Encryption",
-      "description": "Eager field-level encryption on ingest (setData, setDataChunked), lazy page decryption (loadPageData), non-blocking chunked ingestion with progress reporting, and deterministic blind indexing.",
-      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst customerProvider = new CFlatClientDataProvider({\n  pageSize: 20,\n  encryption: {\n    enabled: true,\n    key: 'secret-key-32-chars-long-12345!',\n    kid: 'tenant-key-v1',\n    fields: ['ssn', 'salary', 'creditCard'],\n    searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex\n  }\n})\n\n// Eagerly encrypts sensitive fields; leaves id, name, role in plaintext\nawait customerProvider.setData(rawEmployees)\n\n// Large dataset ingestion with progress reporting (non-blocking):\nawait customerProvider.setDataChunked(largeEmployees, {\n  chunkSize: 500,\n  onProgress: (p) => console.log(`Encryption progress: ${(p * 100).toFixed(0)}%`)\n})\n\n// Lazy decryption: only rows rendered on the active page are decrypted in memory\nconst visibleRows = customerProvider.pageData.value\n\n// Dynamic key rotation:\ncustomerProvider.setEncryption({ enabled: true, key: newKey, kid: 'tenant-key-v2', fields: ['ssn', 'salary'] })\n\n// Session end / logout:\ncustomerProvider.clearEncryption()"
+      "description": "Eager field-level encryption on ingest (setData, setDataChunked), lazy page decryption (loadPageData), non-blocking chunked ingestion with progress reporting, built-in keyring rotation, strict decryption, and deterministic blind indexing.",
+      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst customerProvider = new CFlatClientDataProvider({\n  pageSize: 20,\n  encryption: {\n    enabled: true,\n    keys: { 'k2025': oldKey, 'k2026': newKey },\n    activeKid: 'k2026',\n    fields: ['ssn', 'salary', 'creditCard'],\n    aadFields: ['tenant_id', 'contact_id'],\n    strict: true,\n    searchIndex: true\n  }\n})\n\n// Eagerly encrypts sensitive fields with dynamic AAD binding\nawait customerProvider.setData(rawEmployees)\n\n// Dynamic key rotation without recreating provider:\ncustomerProvider.setEncryption({ enabled: true, keys: { ...newKeys }, activeKid: 'k2027', fields: ['ssn', 'salary'] })\n\n// Session end / logout:\ncustomerProvider.clearEncryption()"
     },
     "searchIndex": {
       "title": "Blind Indexing & Trigram Search on Encrypted Fields (CSearchIndex)",
@@ -222,13 +254,16 @@
         "Primary Goal: Protect data against server-side breaches, database dumps, cloud infra compromise, and rogue admin access.",
         "GDPR Compliance: Sensitive and contact data (SSN, emails, phone numbers, financial records) is stored exclusively as ciphertext envelopes (__encrypted: true).",
         "Non-Goals: Client endpoint compromises (trojans, OS keyloggers, screen grabbers, malicious browser extensions). Once decrypted in authorized user DOM/memory, local device security is the device owner's responsibility.",
-        "Asymmetric Authenticity Boundary: Hybrid ciphers (ECDH, RSA) provide recipient confidentiality, NOT sender authenticity. Pair with ECDSA/Ed25519 digital signatures or symmetric role keys when write authenticity must be proven."
+        "Asymmetric Authenticity Boundary: Hybrid ciphers (ECDH, RSA) provide recipient confidentiality, NOT sender authenticity. Pair with ECDSA/Ed25519 digital signatures (CKeyManager.signGrant) or symmetric role keys when write authenticity must be proven."
       ]
     },
     "securityGuarantees": {
       "title": "Authenticated Additional Data (AAD) & Tamper Resistance",
       "points": [
-        "Transposition Tamper Resistance: Automatically binds aad:${baseAad}|record:${recordId}|field:${fieldName} into the AES-GCM tag. Moving ciphertext between columns or rows fails authentication.",
+        "Transposition Tamper Resistance: Automatically binds aad:${baseAad}|record:${recordId}|field:${fieldName} and configured aadFields into the AES-GCM tag. Moving child rows across parents or modifying plaintext metadata triggers authentication failure.",
+        "Strict Decryption Mode: With strict: true, plain values in encrypted columns trigger an injection violation rather than passing through unauthenticated. Algorithmic whitelisting rejects downgrade attacks.",
+        "Atomic Key Re-wrapping: CKeyManager.rewrapAccountKeyForUser safely transfers ADEKs without leaving extractable keys in caller application memory.",
+        "Deterministic JSON Signing: RFC 8785 canonical JSON serialization ensures tamper-proof digital signature verification across diverse JS runtimes.",
         "16-Byte Tag Verification: CNodeCrypto strictly enforces 16-byte (128-bit) tags, rejecting truncated 12, 8, or 4-byte tags.",
         "Nonce Uniqueness: Every encryption generates a cryptographically fresh 12-byte IV (GCM) or 16-byte IV (CBC) via crypto.getRandomValues(). IV reuse is mathematically impossible.",
         "Non-Extractable Keys: CKeyManager produces CryptoKeys with extractable: false by default, preventing exfiltration from devtools or third-party scripts.",
@@ -238,8 +273,10 @@
     "keyManagement": {
       "title": "Key Derivation, Rotation & Session Lifecycle",
       "points": [
+        "Built-in Keyring Rotation: Define keys: { 'k2025': key1, 'k2026': key2 } and activeKid: 'k2026' for zero-downtime key rotation. Legacy envelopes decrypt seamlessly under historical keys while outbound writes use the active key.",
+        "Domain-Separated Derivation: Use CKeyManager.deriveAuthAndEncryptionKeys to generate cryptographically isolated authentication and encryption keys from a single master secret, preventing cross-protocol key reuse.",
         "PBKDF2 vs HKDF: Use PBKDF2 (310,000 OWASP rounds) for human passphrases/passwords. Use HKDF for high-entropy secret derivation or subkeys. Use kdf: 'none' for pre-derived 256-bit CryptoKeys or Buffers.",
-        "Key Rotation: Tag envelopes with kid ('v1', 'tenant-key-2026'). Providers accept updated kid and key options dynamically via provider.setEncryption().",
+        "Key Whitelisting: allowedKids restricts decryption to approved keys, preventing rogue key injection.",
         "Session Logout Cleanup: Always call provider.clearEncryption() or cipher.clearKeys() upon user logout to wipe cached CryptoKeys, mutable Buffer bytes, and scoped WeakMap entries from memory."
       ]
     }

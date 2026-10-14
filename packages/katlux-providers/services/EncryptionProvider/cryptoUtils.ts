@@ -158,3 +158,74 @@ export function isAuthOrDecryptionError(err: any): boolean {
 		msg.includes('mac')
 	)
 }
+
+/**
+ * Serializes a JavaScript value to a deterministic, canonical JSON string conforming to RFC 8785 (JCS).
+ * Guarantees consistent property sorting by UTF-16 code units, omission of undefined/symbol/function values,
+ * standard ECMAScript number formatting (-0 serialized as 0), and detection of circular references.
+ */
+export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string {
+	if (value === undefined) {
+		return ''
+	}
+	if (value === null || typeof value === 'boolean') {
+		return JSON.stringify(value)
+	}
+	if (typeof value === 'number') {
+		if (!Number.isFinite(value)) return 'null'
+		if (Object.is(value, -0)) return '0'
+		return JSON.stringify(value)
+	}
+	if (typeof value === 'string') {
+		return JSON.stringify(value)
+	}
+	if (typeof value === 'bigint') {
+		throw new TypeError('Do not know how to serialize a BigInt')
+	}
+	if (typeof value === 'symbol' || typeof value === 'function') {
+		return ''
+	}
+
+	if (typeof value === 'object') {
+		if (typeof value.toJSON === 'function') {
+			return canonicalizeJson(value.toJSON(), seen)
+		}
+		if (seen.has(value)) {
+			throw new TypeError('Converting circular structure to JSON')
+		}
+		seen.add(value)
+
+		try {
+			if (Array.isArray(value)) {
+				const items = value.map(item => {
+					if (item === undefined || typeof item === 'function' || typeof item === 'symbol') {
+						return 'null'
+					}
+					const res = canonicalizeJson(item, seen)
+					return res === '' ? 'null' : res
+				})
+				return `[${items.join(',')}]`
+			}
+
+			// Sort object keys by UTF-16 code unit values (RFC 8785 section 3.2.2)
+			const keys = Object.keys(value).sort()
+			const entries: string[] = []
+			for (const key of keys) {
+				const val = value[key]
+				if (val === undefined || typeof val === 'function' || typeof val === 'symbol') {
+					continue
+				}
+				const serialized = canonicalizeJson(val, seen)
+				if (serialized !== '') {
+					entries.push(`${JSON.stringify(key)}:${serialized}`)
+				}
+			}
+			return `{${entries.join(',')}}`
+		} finally {
+			seen.delete(value)
+		}
+	}
+
+	return JSON.stringify(value)
+}
+

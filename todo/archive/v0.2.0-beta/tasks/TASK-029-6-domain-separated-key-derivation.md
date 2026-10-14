@@ -1,8 +1,8 @@
 # [TASK-029-6] Domain-Separated Key Derivation Helper (`CKeyManager.deriveAuthAndEncryptionKeys`)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P3 (Low / Optional)`
-- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
+- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.2.0-beta`
 - **Component / Package**: `@katlux/providers` (`CKeyManager.ts`, `types.ts`)
 - **Assignee**: Unassigned
@@ -67,12 +67,12 @@ export class CKeyManager {
 ---
 
 ## Acceptance Criteria
-- [ ] `deriveAuthAndEncryptionKeys()` derives both an `authKey` and an `encryptionKey` from a single password input.
-- [ ] The derived keys are mathematically independent (assert distinct raw key bytes).
-- [ ] Intermediate master key buffer is zeroized in memory immediately following derivation.
-- [ ] Generates a cryptographically secure 16-byte salt when `salt` is not provided, returning it as Base64.
-- [ ] Both keys are functional in their respective crypto algorithms (e.g. `authKey` for HMAC/import, `encryptionKey` for AES-GCM encrypt/decrypt).
-- [ ] Unit tests in `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`.
+- [x] `deriveAuthAndEncryptionKeys()` derives both an `authKey` and an `encryptionKey` from a single password input.
+- [x] The derived keys are mathematically independent (assert distinct raw key bytes).
+- [x] Intermediate master key buffer is zeroized in memory immediately following derivation.
+- [x] Generates a cryptographically secure 16-byte salt when `salt` is not provided, returning it as Base64.
+- [x] Both keys are functional in their respective crypto algorithms (e.g. `authKey` for HMAC/import, `encryptionKey` for AES-GCM encrypt/decrypt).
+- [x] Unit tests in `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`.
 
 ---
 

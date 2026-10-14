@@ -4,7 +4,8 @@ import type {
 	IEncryptionContext,
 	IKeyPair,
 	TKeyProvider,
-	TRawKey
+	TRawKey,
+	IDecryptErrorInfo
 } from './types'
 import { safeSetProperty, isAuthOrDecryptionError, textDecoder } from './cryptoUtils'
 
@@ -15,10 +16,30 @@ import { safeSetProperty, isAuthOrDecryptionError, textDecoder } from './cryptoU
  */
 export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected defaultKey?: TKeyProvider | IKeyPair
+	protected keys?: Record<string, TKeyProvider | IKeyPair>
+	protected activeKid?: string
+	protected allowedKids?: string[]
 
-	constructor(key?: TKeyProvider | IKeyPair) {
+	constructor(
+		key?: TKeyProvider | IKeyPair,
+		options?: {
+			keys?: Record<string, TKeyProvider | IKeyPair>
+			activeKid?: string
+			allowedKids?: string[]
+			[key: string]: any
+		}
+	) {
 		if (key !== undefined) {
 			this.defaultKey = key
+		}
+		if (options?.keys) {
+			this.keys = options.keys
+		}
+		if (options?.activeKid) {
+			this.activeKid = options.activeKid
+		}
+		if (options?.allowedKids) {
+			this.allowedKids = options.allowedKids
 		}
 	}
 
@@ -37,6 +58,37 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	/**
+	 * Configures a keyring dictionary of keys with an optional active key identifier.
+	 */
+	setKeyring(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void {
+		this.keys = keys
+		if (activeKid !== undefined) {
+			this.activeKid = activeKid
+		}
+	}
+
+	/**
+	 * Retrieves the currently configured keyring dictionary.
+	 */
+	getKeyring(): Record<string, TKeyProvider | IKeyPair> | undefined {
+		return this.keys
+	}
+
+	/**
+	 * Sets the active Key Identifier (kid) to use for outbound encryption.
+	 */
+	setActiveKid(kid: string): void {
+		this.activeKid = kid
+	}
+
+	/**
+	 * Retrieves the active Key Identifier (kid).
+	 */
+	getActiveKid(): string | undefined {
+		return this.activeKid
+	}
+
+	/**
 	 * Pre-derives and caches the native CryptoKey for subsequent cryptographic operations.
 	 * Subclasses should override this with a dedicated, non-side-effecting implementation.
 	 */
@@ -48,7 +100,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 * Resolves raw key from keyProvider callback or defaultKey.
 	 */
 	protected async resolveRawKey(keyProvider?: TKeyProvider | IKeyPair | any): Promise<TRawKey> {
-		const target = keyProvider || this.defaultKey
+		const target = keyProvider || (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
 		if (!target) {
 			throw new Error(
 				`[${this.constructor.name}] No encryption key or keyProvider was supplied. Key cannot be empty or undefined. ` +
@@ -88,6 +140,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 */
 	clearKeys(): void {
 		this.defaultKey = undefined
+		this.keys = undefined
+		this.activeKid = undefined
+		this.allowedKids = undefined
 	}
 
 	/**
@@ -118,21 +173,33 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 */
 	protected _resolveEffectiveAad(options?: IEncryptionContext, isDecrypt = false): string | Uint8Array | ArrayBuffer | undefined {
 		if (!options) return undefined
-		if (options.bindRequestContextAad === false) return options.aad
+
+		let rawAad = options.aad
+		if (typeof rawAad === 'function') {
+			rawAad = rawAad(undefined, '')
+		}
+		if (rawAad === undefined && options.baseAad) {
+			rawAad = options.baseAad
+		}
+
+		if (options.bindRequestContextAad === false) return rawAad
 
 		const hasReqContext = Boolean(options.url || options.method)
-		if (options.aad) {
+		if (rawAad) {
 			if (options.bindRequestContextAad === true && hasReqContext) {
 				const m = (options.method || 'POST').toUpperCase()
 				const u = options.url || ''
-				const baseAad = typeof options.aad === 'string'
-					? options.aad
-					: (options.aad instanceof Uint8Array || options.aad instanceof ArrayBuffer)
-						? textDecoder.decode(options.aad)
-						: String(options.aad)
+				const baseAad = typeof rawAad === 'string'
+					? rawAad
+					: (rawAad instanceof Uint8Array || rawAad instanceof ArrayBuffer)
+						? textDecoder.decode(rawAad)
+						: String(rawAad)
+				if (baseAad.includes(`|req:${m}:${u}`)) {
+					return baseAad
+				}
 				return `${baseAad}|req:${m}:${u}`
 			}
-			return options.aad
+			return rawAad
 		}
 
 		const shouldBindReq = isDecrypt ? hasReqContext : (options.bindRequestContextAad === true && hasReqContext)
@@ -146,30 +213,204 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	/**
-	 * Helper to deterministically bind record ID and field name into the AAD
-	 * to prevent ciphertext swapping between fields or records.
+	 * Helper to deterministically bind record ID, contextual sibling fields (aadFields),
+	 * dynamic AAD callbacks, and field name into the AAD to prevent ciphertext swapping
+	 * between fields, records, or parent entities.
 	 */
 	protected _bindFieldAad(data: any, field: string, options?: IEncryptionContext): IEncryptionContext {
 		let baseAad = ''
+		if (options?.baseAad) {
+			baseAad = options.baseAad
+		}
 		if (options?.aad) {
-			if (typeof options.aad === 'string') baseAad = options.aad
-			else if (options.aad instanceof Uint8Array || options.aad instanceof ArrayBuffer) {
-				baseAad = textDecoder.decode(options.aad)
+			if (typeof options.aad === 'function') {
+				const dynamicRes = options.aad(data, field)
+				if (typeof dynamicRes === 'string') {
+					baseAad = baseAad ? `${baseAad}|${dynamicRes}` : dynamicRes
+				} else if (dynamicRes instanceof Uint8Array || dynamicRes instanceof ArrayBuffer) {
+					const decoded = textDecoder.decode(dynamicRes)
+					baseAad = baseAad ? `${baseAad}|${decoded}` : decoded
+				} else if (dynamicRes !== undefined && dynamicRes !== null) {
+					const str = String(dynamicRes)
+					baseAad = baseAad ? `${baseAad}|${str}` : str
+				}
+			} else if (typeof options.aad === 'string') {
+				baseAad = baseAad ? `${baseAad}|${options.aad}` : options.aad
+			} else if (options.aad instanceof Uint8Array || options.aad instanceof ArrayBuffer) {
+				const decoded = textDecoder.decode(options.aad)
+				baseAad = baseAad ? `${baseAad}|${decoded}` : decoded
 			} else {
-				baseAad = String(options.aad)
+				const str = String(options.aad)
+				baseAad = baseAad ? `${baseAad}|${str}` : str
 			}
 		}
+
 		const recordId = data && typeof data === 'object' && (data.id !== undefined || data._id !== undefined)
 			? String(data.id ?? data._id)
 			: ''
 		const recordPart = recordId ? `|record:${recordId}` : ''
+
+		let contextPart = ''
+		if (options?.aadFields && options.aadFields.length > 0 && data && typeof data === 'object') {
+			const sortedFields = [...options.aadFields].sort()
+			const parts: string[] = []
+			for (const f of sortedFields) {
+				const val = data[f]
+				let serializedVal = ''
+				if (val === null) {
+					serializedVal = 'null'
+				} else if (val !== undefined) {
+					serializedVal = typeof val === 'object' ? JSON.stringify(val) : String(val)
+				}
+				parts.push(`${f}=${serializedVal}`)
+			}
+			contextPart = `|ctx:${parts.join(',')}`
+		}
+
 		const reqPart = (options?.bindRequestContextAad === true && (options?.url || options?.method))
 			? `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
 			: ''
+
 		return {
 			...options,
-			aad: `aad:${baseAad}${recordPart}${reqPart}|field:${field}`
+			bindRequestContextAad: false,
+			aad: `aad:${baseAad}${recordPart}${contextPart}${reqPart}|field:${field}`
 		}
+	}
+
+	/**
+	 * Validates envelope metadata against algorithm whitelists and key identifiers (kid).
+	 * In strict mode, allowedAlgorithms defaults to ['AES-GCM'].
+	 */
+	protected _validateEnvelopeMetadata(payload: any, options?: IEncryptionContext): Error | undefined {
+		if (!payload || typeof payload !== 'object') return undefined
+
+		const allowedAlgorithms = options?.allowedAlgorithms ?? (options?.strict ? ['AES-GCM'] : undefined)
+		if (allowedAlgorithms && allowedAlgorithms.length > 0) {
+			const alg = payload.alg
+			if (!alg || !allowedAlgorithms.includes(alg)) {
+				return new Error(`[AEncryptionProvider] Algorithm mismatch: algorithm '${alg || 'unknown'}' is not in allowedAlgorithms.`)
+			}
+		}
+
+		const effectiveKeys = options?.keys || this.keys
+		const effectiveAllowedKids = options?.allowedKids || this.allowedKids
+		const allowedKids = effectiveAllowedKids ?? (effectiveKeys ? Object.keys(effectiveKeys) : undefined)
+		if (allowedKids && allowedKids.length > 0) {
+			if (payload.kid && !allowedKids.includes(payload.kid)) {
+				return new Error(`[AEncryptionProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
+			}
+		}
+
+		return undefined
+	}
+
+	/**
+	 * Normalizes encryption options with active keyring parameters:
+	 * If `keys` and `activeKid` are configured, selects `key = keys[activeKid]` and sets `kid = activeKid`.
+	 */
+	protected _resolveOutboundKeyringOptions(options?: IEncryptionContext): IEncryptionContext {
+		const effectiveKeys = options?.keys || this.keys
+		const effectiveActiveKid = options?.activeKid || (options?.kid ? options.kid : this.activeKid)
+		let effectiveKey = options?.key
+		let effectiveKid = options?.kid || effectiveActiveKid
+
+		if (effectiveKeys && effectiveActiveKid) {
+			if (effectiveKeys[effectiveActiveKid]) {
+				effectiveKey = options?.key || effectiveKeys[effectiveActiveKid]
+				effectiveKid = effectiveActiveKid
+			} else if (!options?.key) {
+				throw new Error(`[${this.constructor.name}] Active kid '${effectiveActiveKid}' not found in keyring keys.`)
+			}
+		} else if (effectiveKeys && !effectiveKey) {
+			const kids = Object.keys(effectiveKeys)
+			if (kids.length > 0) {
+				effectiveKid = kids[0]
+				effectiveKey = effectiveKeys[kids[0]]
+			}
+		}
+
+		if (effectiveKeys || effectiveActiveKid || effectiveKey !== options?.key || effectiveKid !== options?.kid) {
+			return {
+				...options,
+				...(effectiveKeys ? { keys: effectiveKeys } : {}),
+				...(effectiveActiveKid ? { activeKid: effectiveActiveKid } : {}),
+				...(effectiveKey !== undefined ? { key: effectiveKey } : {}),
+				...(effectiveKid !== undefined ? { kid: effectiveKid } : {})
+			}
+		}
+
+		return options || {}
+	}
+
+	/**
+	 * Resolves the appropriate decryption key for a specific payload envelope based on its `kid`
+	 * and the configured keyring (`keys`, `activeKid`, or fallback `key`).
+	 */
+	protected _resolveDecryptionKeyForEnvelope(
+		payload: any,
+		options?: IEncryptionContext
+	): TKeyProvider | IKeyPair | undefined {
+		const effectiveKeys = options?.keys || this.keys
+		const effectiveActiveKid = options?.activeKid || this.activeKid
+
+		if (payload && typeof payload === 'object' && payload.kid && effectiveKeys) {
+			if (effectiveKeys[payload.kid]) {
+				return effectiveKeys[payload.kid]
+			}
+		}
+
+		if (effectiveKeys && effectiveActiveKid && effectiveKeys[effectiveActiveKid]) {
+			return effectiveKeys[effectiveActiveKid]
+		}
+
+		return options?.key || this.defaultKey
+	}
+
+	/**
+	 * Handles a per-field or per-payload decryption error according to configured options:
+	 * - Invokes onDecryptError callback if provided
+	 * - Attaches error metadata (__decryptErrors) to the record object
+	 * - Returns fallback cell placeholder ('[⚠ Decryption Error]') or rethrows
+	 */
+	protected _handleDecryptError(
+		err: Error,
+		record: any,
+		field: string,
+		value: any,
+		index: number | undefined,
+		options?: IEncryptionContext
+	): any {
+		if (record && typeof record === 'object' && record !== value) {
+			record.__decryptErrors = {
+				...(record.__decryptErrors || {}),
+				[field || '__payload']: err
+			}
+		}
+
+		if (options?.onDecryptError === false || options?.onDecryptError === undefined) {
+			throw err
+		}
+
+		if (typeof options.onDecryptError === 'function') {
+			return options.onDecryptError({
+				record,
+				field,
+				value,
+				error: err,
+				index
+			})
+		}
+
+		if (typeof options.onDecryptError === 'string') {
+			return options.onDecryptError
+		}
+
+		if (options.onDecryptError === true) {
+			return '[⚠ Decryption Error]'
+		}
+
+		throw err
 	}
 
 	/**
@@ -195,6 +436,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	async encrypt(data: any, options?: IEncryptionContext): Promise<any> {
 		if (data === undefined || data === null) return data
 		if (this.isEncrypted(data)) return data
+
+		options = this._resolveOutboundKeyringOptions(options)
 
 		// Whole-envelope encryption fallback if explicitly requested without field constraints
 		if (options?.valueEncryption === false && (!options.fields || options.fields.length === 0)) {
@@ -296,23 +539,30 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	/**
 	 * Top-level polymorphic decryption method.
 	 * Automatically performs value-level decryption:
-	 * - If payload is an encrypted envelope: decrypts directly via decryptValue.
-	 * - If payload is an array of objects: decrypts each row.
-	 * - If payload is an object: decrypts any encrypted value cells across fields.
-	 */
-	/**
-	 * Top-level polymorphic decryption method.
-	 * Automatically performs value-level decryption:
-	 * - If payload is an encrypted envelope: decrypts directly via decryptValue.
+	 * - If payload is an encrypted envelope: validates metadata and decrypts directly via decryptValue.
 	 * - If payload is an array of objects: decrypts each row (batched with local memoization).
 	 * - If payload is an object: decrypts any encrypted value cells across fields.
+	 * In strict mode:
+	 * - Unencrypted plaintext in configured `fields` triggers a decryption error.
+	 * - Envelopes are validated against `allowedAlgorithms` and `allowedKids`.
+	 * - Errors are routed through `onDecryptError` or populated into `__decryptErrors`.
 	 */
 	async decrypt(payload: any, options?: IEncryptionContext): Promise<any> {
 		if (payload === undefined || payload === null) return payload
 
 		// 1. Single encrypted envelope
 		if (this.isEncrypted(payload)) {
-			return this.decryptValue(payload, options)
+			const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
+			const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
+			const metaErr = this._validateEnvelopeMetadata(payload, envelopeOptions)
+			if (metaErr) {
+				return this._handleDecryptError(metaErr, payload, '', payload, undefined, envelopeOptions)
+			}
+			try {
+				return await this.decryptValue(payload, envelopeOptions)
+			} catch (err: any) {
+				return this._handleDecryptError(err, payload, '', payload, undefined, envelopeOptions)
+			}
 		}
 
 		// 2. Array of items (e.g. table rows)
@@ -322,17 +572,27 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			// Local memoization map scoped strictly to this operation (prevents cross-tenant leaks while deduplicating identical envelopes)
 			const localMemo = new Map<string, Promise<any>>()
 
-			const decryptRow = async (item: any) => {
+			const decryptRow = async (item: any, rowIndex?: number) => {
 				if (!item) return item
 				if (this.isEncrypted(item)) {
+					const envelopeKey = this._resolveDecryptionKeyForEnvelope(item, options)
+					const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
+					const metaErr = this._validateEnvelopeMetadata(item, envelopeOptions)
+					if (metaErr) {
+						return this._handleDecryptError(metaErr, item, '', item, rowIndex, envelopeOptions)
+					}
 					const ct = item.ciphertext
 					const iv = item.iv || ''
 					const aadPart = options?.aad ? (typeof options.aad === 'string' ? options.aad : '') : ''
-					const memoKey = `${ct}:${iv}:${aadPart}`
-					if (!localMemo.has(memoKey)) {
-						localMemo.set(memoKey, this.decryptValue(item, options))
+					const memoKey = `${ct}:${iv}:${aadPart}:${item.kid || ''}`
+					try {
+						if (!localMemo.has(memoKey)) {
+							localMemo.set(memoKey, this.decryptValue(item, envelopeOptions))
+						}
+						return await localMemo.get(memoKey)!
+					} catch (err: any) {
+						return this._handleDecryptError(err, item, '', item, rowIndex, envelopeOptions)
 					}
-					return localMemo.get(memoKey)!
 				}
 
 				if (typeof item === 'object' && !ArrayBuffer.isView(item) && !(item instanceof ArrayBuffer)) {
@@ -340,7 +600,11 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 						? options.fields.filter(f => Object.prototype.hasOwnProperty.call(item, f))
 						: Object.keys(item)
 					const keysToDecrypt = targetKeys.filter(key => this.isEncrypted(item[key]))
-					if (keysToDecrypt.length === 0) {
+					const strictViolationKeys = (options?.strict === true && options?.fields && options.fields.length > 0)
+						? targetKeys.filter(key => item[key] !== undefined && item[key] !== null && !this.isEncrypted(item[key]))
+						: []
+
+					if (keysToDecrypt.length === 0 && strictViolationKeys.length === 0) {
 						return item
 					}
 					const proto = Object.getPrototypeOf(item)
@@ -348,28 +612,55 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 						? Object.assign(Object.create(proto), item)
 						: { ...item }
 
+					// Process strict plaintext injection violations
+					for (const key of strictViolationKeys) {
+						const err = new Error(`[AEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
+						const fallbackVal = this._handleDecryptError(err, result, key, item[key], rowIndex, options)
+						safeSetProperty(result, key, fallbackVal)
+					}
+
 					await Promise.all(
 						keysToDecrypt.map(async key => {
 							const env = item[key]
-							const boundOptions = this._bindFieldAad(item, key, options)
-							const hasBoundAad = boundOptions.aad !== options?.aad
+							const envelopeKey = this._resolveDecryptionKeyForEnvelope(env, options)
+							const baseOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
+							const boundOptions = this._bindFieldAad(item, key, baseOptions)
+							const hasBoundAad = boundOptions.aad !== baseOptions?.aad
+
+							const metaErr = this._validateEnvelopeMetadata(env, boundOptions)
+							if (metaErr) {
+								const fallbackVal = this._handleDecryptError(metaErr, result, key, env, rowIndex, boundOptions)
+								safeSetProperty(result, key, fallbackVal)
+								return
+							}
+
 							const ct = env.ciphertext
 							const iv = env.iv || ''
 							const aadPart = boundOptions.aad ? (typeof boundOptions.aad === 'string' ? boundOptions.aad : '') : ''
-							const memoKey = `${ct}:${iv}:${aadPart}`
+							const memoKey = `${ct}:${iv}:${aadPart}:${env.kid || ''}`
 
-							if (!localMemo.has(memoKey)) {
-								const decryptPromise = this.decryptValue(env, boundOptions).catch(err => {
-									if (hasBoundAad && isAuthOrDecryptionError(err)) {
-										return this.decryptValue(env, options)
-									}
-									throw err
-								})
-								localMemo.set(memoKey, decryptPromise)
+							try {
+								if (!localMemo.has(memoKey)) {
+									const decryptPromise = (async () => {
+										try {
+											return await this.decryptValue(env, boundOptions)
+										} catch (err: any) {
+											const canFallback = hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
+											if (canFallback && isAuthOrDecryptionError(err)) {
+												return await this.decryptValue(env, baseOptions)
+											}
+											throw err
+										}
+									})()
+									localMemo.set(memoKey, decryptPromise)
+								}
+
+								const decryptedVal = await localMemo.get(memoKey)!
+								safeSetProperty(result, key, decryptedVal)
+							} catch (err: any) {
+								const fallbackVal = this._handleDecryptError(err, result, key, env, rowIndex, boundOptions)
+								safeSetProperty(result, key, fallbackVal)
 							}
-
-							const decryptedVal = await localMemo.get(memoKey)!
-							safeSetProperty(result, key, decryptedVal)
 						})
 					)
 					return result
@@ -378,14 +669,14 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			}
 
 			if (payload.length <= 100) {
-				return Promise.all(payload.map(decryptRow))
+				return Promise.all(payload.map((item, index) => decryptRow(item, index)))
 			}
 			const batchSize = 1000
 			const results = new Array(payload.length)
 			for (let i = 0; i < payload.length; i += batchSize) {
 				const end = Math.min(i + batchSize, payload.length)
 				const chunk = payload.slice(i, end)
-				const chunkRes = await Promise.all(chunk.map(decryptRow))
+				const chunkRes = await Promise.all(chunk.map((item, localIdx) => decryptRow(item, i + localIdx)))
 				for (let j = 0; j < chunkRes.length; j++) {
 					results[i + j] = chunkRes[j]
 				}
@@ -403,35 +694,60 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				: Object.keys(payload)
 
 			const keysToDecrypt = targetKeys.filter(key => this.isEncrypted(payload[key]))
-			if (keysToDecrypt.length === 0) {
+			const strictViolationKeys = (options?.strict === true && options?.fields && options.fields.length > 0)
+				? targetKeys.filter(key => payload[key] !== undefined && payload[key] !== null && !this.isEncrypted(payload[key]))
+				: []
+
+			if (keysToDecrypt.length === 0 && strictViolationKeys.length === 0) {
 				return payload
 			}
 			const proto = Object.getPrototypeOf(payload)
 			const result: Record<string, any> = proto && proto !== Object.prototype
 				? Object.assign(Object.create(proto), payload)
 				: { ...payload }
-			const entries = await Promise.all(
+
+			// Process strict plaintext injection violations
+			for (const key of strictViolationKeys) {
+				const err = new Error(`[AEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
+				const fallbackVal = this._handleDecryptError(err, result, key, payload[key], undefined, options)
+				safeSetProperty(result, key, fallbackVal)
+			}
+
+			await Promise.all(
 				keysToDecrypt.map(async key => {
-					const boundOptions = this._bindFieldAad(payload, key, options)
-					const hasBoundAad = boundOptions.aad !== options?.aad
+					const env = payload[key]
+					const envelopeKey = this._resolveDecryptionKeyForEnvelope(env, options)
+					const baseOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
+					const boundOptions = this._bindFieldAad(payload, key, baseOptions)
+					const hasBoundAad = boundOptions.aad !== baseOptions?.aad
+
+					const metaErr = this._validateEnvelopeMetadata(env, boundOptions)
+					if (metaErr) {
+						const fallbackVal = this._handleDecryptError(metaErr, result, key, env, undefined, boundOptions)
+						safeSetProperty(result, key, fallbackVal)
+						return
+					}
+
 					try {
-						return [key, await this.decryptValue(result[key], boundOptions)] as const
-					} catch (err: any) {
-						// Fallback for backwards compatibility with older ciphertexts lacking field AAD bindings
-						if (hasBoundAad && isAuthOrDecryptionError(err)) {
-							try {
-								return [key, await this.decryptValue(result[key], options)] as const
-							} catch (fallbackErr) {
-								throw fallbackErr
+						let decryptedVal: any
+						try {
+							decryptedVal = await this.decryptValue(env, boundOptions)
+						} catch (err: any) {
+							// Fallback for backwards compatibility with older ciphertexts lacking field AAD bindings
+							const canFallback = hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
+							if (canFallback && isAuthOrDecryptionError(err)) {
+								decryptedVal = await this.decryptValue(env, baseOptions)
+							} else {
+								throw err
 							}
 						}
-						throw err
+						safeSetProperty(result, key, decryptedVal)
+					} catch (err: any) {
+						const fallbackVal = this._handleDecryptError(err, result, key, env, undefined, boundOptions)
+						safeSetProperty(result, key, fallbackVal)
 					}
 				})
 			)
-			for (const [key, decryptedVal] of entries) {
-				safeSetProperty(result, key, decryptedVal)
-			}
 			return result
 		}
 

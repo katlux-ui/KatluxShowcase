@@ -18,6 +18,9 @@ export interface ICWebCryptoOptions {
 	info?: string | Uint8Array | ArrayBuffer
 	kid?: string
 	keyId?: string
+	keys?: Record<string, TKeyProvider | IKeyPair>
+	activeKid?: string
+	allowedKids?: string[]
 }
 
 /**
@@ -42,6 +45,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _cachedKeyId?: string
 	private _configuredKid?: string
 	private _decryptSaltCache: Map<string, Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }>> = new Map()
+	private _keyringCache: Map<string, { cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> = new Map()
 
 	override setDefaultKey(key: TKeyProvider): void {
 		super.setDefaultKey(key)
@@ -52,6 +56,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedHash = undefined
 		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
+		this._keyringCache.clear()
 	}
 
 	override clearKeys(): void {
@@ -63,10 +68,11 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedHash = undefined
 		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
+		this._keyringCache.clear()
 	}
 
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoOptions) {
-		super(key)
+		super(key, options)
 		if (options) {
 			if (options.kid || (options as any).keyId) {
 				this._configuredKid = options.kid || (options as any).keyId
@@ -133,17 +139,24 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		iterationsOverride?: number
 	): Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> {
 		const rawKey = await this.resolveRawKey(keyProvider)
+		const currentKeyId = getSafeKeyIdentifier(rawKey)
 
 		// Direct CryptoKey provided
 		if (typeof rawKey !== 'string' && (rawKey as CryptoKey).algorithm) {
-			if (!keyProvider) {
+			const res = { cryptoKey: rawKey as CryptoKey, kdf: 'direct' }
+			this._keyringCache.set(currentKeyId, res)
+			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._cachedKey = rawKey as CryptoKey
 				this._cachedKdf = 'direct'
 			}
-			return { cryptoKey: rawKey as CryptoKey, kdf: 'direct' }
+			return res
 		}
 
 		if (rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer) {
+			const cached = this._keyringCache.get(currentKeyId)
+			if (cached) {
+				return cached
+			}
 			if (!keyProvider && this._cachedKey && this._cachedKdf === 'raw') {
 				return { cryptoKey: this._cachedKey, kdf: 'raw' }
 			}
@@ -160,11 +173,13 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				false,
 				['encrypt', 'decrypt']
 			)
-			if (!keyProvider) {
+			const res = { cryptoKey, kdf: 'raw' }
+			this._keyringCache.set(currentKeyId, res)
+			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._cachedKey = cryptoKey
 				this._cachedKdf = 'raw'
 			}
-			return { cryptoKey, kdf: 'raw' }
+			return res
 		}
 
 		const passphrase = rawKey as string
@@ -178,10 +193,21 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		const matchesKdf = this._cachedKdf !== undefined && kdf === this._cachedKdf.toLowerCase()
 		const matchesSalt = !saltOverride || (this._cachedSalt !== undefined && saltOverride === this._cachedSalt)
 
-		const currentKeyId = getSafeKeyIdentifier(rawKey)
 		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
 			if (this._cachedKeyId === currentKeyId) {
 				return { cryptoKey: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+			}
+		}
+
+		// Check multi-key keyring cache if no saltOverride or options.kdfSalt
+		if (!saltOverride && !options?.kdfSalt) {
+			const cached = this._keyringCache.get(currentKeyId)
+			if (cached) {
+				const cMatchesKdf = !cached.kdf || cached.kdf.toLowerCase() === kdf
+				const cMatchesIter = !targetIter || cached.iter === targetIter
+				if (cMatchesKdf && cMatchesIter) {
+					return cached
+				}
 			}
 		}
 
@@ -197,15 +223,19 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				iterations,
 				hash
 			})
+			const res = { cryptoKey: derived.key, salt: derived.salt, kdf: 'PBKDF2', iter: iterations }
 			if (!saltOverride && !options?.kdfSalt) {
-				this._cachedKey = derived.key
-				this._cachedSalt = derived.salt
-				this._cachedKdf = 'PBKDF2'
-				this._cachedIter = iterations
-				this._cachedHash = hash
-				this._cachedKeyId = currentKeyId
+				this._keyringCache.set(currentKeyId, res)
+				if (!keyProvider || keyProvider === this.defaultKey) {
+					this._cachedKey = derived.key
+					this._cachedSalt = derived.salt
+					this._cachedKdf = 'PBKDF2'
+					this._cachedIter = iterations
+					this._cachedHash = hash
+					this._cachedKeyId = currentKeyId
+				}
 			}
-			return { cryptoKey: derived.key, salt: derived.salt, kdf: 'PBKDF2', iter: iterations }
+			return res
 		}
 
 		// 2. HKDF
@@ -225,14 +255,18 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				hash,
 				info
 			})
+			const res = { cryptoKey: derived.key, salt: derived.salt, kdf: 'HKDF' }
 			if (!saltOverride && !options?.kdfSalt) {
-				this._cachedKey = derived.key
-				this._cachedSalt = derived.salt
-				this._cachedKdf = 'HKDF'
-				this._cachedHash = hash
-				this._cachedKeyId = currentKeyId
+				this._keyringCache.set(currentKeyId, res)
+				if (!keyProvider || keyProvider === this.defaultKey) {
+					this._cachedKey = derived.key
+					this._cachedSalt = derived.salt
+					this._cachedKdf = 'HKDF'
+					this._cachedHash = hash
+					this._cachedKeyId = currentKeyId
+				}
 			}
-			return { cryptoKey: derived.key, salt: derived.salt, kdf: 'HKDF' }
+			return res
 		}
 
 		// 3. Fallback: SHA-256 digest directly (Backward compatible, zero salt)
@@ -270,12 +304,14 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			new Uint8Array(keyHash).fill(0)
 		}
 
-		if (!keyProvider) {
+		const res = { cryptoKey, kdf: 'none' }
+		this._keyringCache.set(currentKeyId, res)
+		if (!keyProvider || keyProvider === this.defaultKey) {
 			this._cachedKey = cryptoKey
 			this._cachedKdf = 'none'
 		}
 
-		return { cryptoKey, kdf: 'none' }
+		return res
 	}
 
 	static override isEncrypted(payload: any): boolean {
@@ -288,6 +324,30 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
+		const effectiveKeys = options?.keys || this.keys
+		if (effectiveKeys && Object.keys(effectiveKeys).length > 0) {
+			const promises = Object.entries(effectiveKeys).map(async ([kid, keyProv]) => {
+				const res = await this.resolveCryptoKey(keyProv, undefined, undefined, { ...options, key: keyProv, kid })
+				const rawKey = await this.resolveRawKey(keyProv)
+				const keyId = getSafeKeyIdentifier(rawKey)
+				this._keyringCache.set(keyId, res)
+				this._keyringCache.set(`kid:${kid}`, res)
+				return { kid, res }
+			})
+			const results = await Promise.all(promises)
+			const effectiveActiveKid = options?.activeKid || this.activeKid
+			const primary = (effectiveActiveKid && results.find(r => r.kid === effectiveActiveKid)?.res) || results[0]?.res
+			if (primary) {
+				this._cachedKey = primary.cryptoKey
+				this._cachedSalt = primary.salt
+				this._cachedKdf = primary.kdf
+				this._cachedIter = primary.iter
+				this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+				this._cachedKeyId = getKeyIdentifier(options?.key, this.defaultKey)
+			}
+			return
+		}
+
 		const res = await this.resolveCryptoKey(options?.key, undefined, undefined, options)
 		this._cachedKey = res.cryptoKey
 		this._cachedSalt = res.salt
@@ -334,7 +394,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			textEncoder.encode(jsonString)
 		)
 
-		const kid = options?.kid || options?.keyId || this._configuredKid
+		const kid = options?.kid || options?.keyId || this.activeKid || this._configuredKid
 
 		return {
 			__encrypted: true,

@@ -159,7 +159,22 @@ KTabs
 							td warmupKey
 							td
 								code warmupKey(options?: IEncryptionContext): Promise&lt;void&gt;
-							td Pre-warms the key cache slot (#[code _cachedKey]) for subsequent high-throughput operations. Default implementation invokes #[code encrypt('')].
+							td Pre-warms the key cache slot (#[code _cachedKey]) for subsequent high-throughput operations. Default implementation invokes #[code encrypt('')]. When configured with #[code keys], warms all keyring keys concurrently.
+						tr
+							td setKeyring
+							td
+								code setKeyring(keys: Record&lt;string, TKeyProvider | IKeyPair&gt;, activeKid?: string): void
+							td Registers or updates the multi-key dictionary for zero-downtime key rotation, automatically setting #[code allowedKids] to the provided key identifiers.
+						tr
+							td setActiveKid
+							td
+								code setActiveKid(kid: string): void
+							td Designates which key identifier from the registered keyring is used for all outbound encryption envelopes.
+						tr
+							td clearKeyring
+							td
+								code clearKeyring(): void
+							td Wipes the multi-key dictionary, allowed kids list, and active kid from memory.
 
 			KPanel
 				template(#header) Related Classes &amp; Interfaces

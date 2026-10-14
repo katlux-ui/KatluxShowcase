@@ -64,7 +64,19 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, url?: string, _defaultIdKey?: string): IEncryptionContext {
 	return {
 		url,
+		aad: encryption?.aad,
+		aadFields: encryption?.aadFields,
+		baseAad: encryption?.baseAad,
+		bindRequestContextAad: encryption?.bindRequestContextAad,
+		strict: encryption?.strict,
+		allowedAlgorithms: encryption?.allowedAlgorithms,
+		allowedKids: encryption?.allowedKids,
+		onDecryptError: encryption?.onDecryptError,
 		key: encryption?.key,
+		kid: encryption?.kid,
+		keyId: encryption?.keyId,
+		keys: encryption?.keys,
+		activeKid: encryption?.activeKid,
 		valueEncryption: encryption?.valueEncryption,
 		fields: encryption?.fields,
 		publicKey: encryption?.publicKey,
@@ -101,7 +113,7 @@ export async function decryptPageRows<T = any>(
 		}
 		return isDataEncrypted(cipherProvider, row)
 	})
-	if (!hasEncryptedRows) {
+	if (!hasEncryptedRows && !encryption?.strict) {
 		return { rows, decrypted: false }
 	}
 
