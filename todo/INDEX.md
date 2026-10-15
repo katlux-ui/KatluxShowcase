@@ -17,6 +17,8 @@
 | `[TASK-006]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | WebSocket / SSE Real-time Reactive Provider | [TASK-006](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-006-websocket-sse-reactive-provider.md) |
 | `[TASK-013]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Server-Side Distributed Cache Integrations | [TASK-013](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-013-distributed-cache-integrations.md) |
 | `[RFC-001]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Encrypted Field Filtering & Search Architecture | [RFC-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md) |
+| `[TASK-031]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Encrypted Range Queries & Shadow Bucketing | [TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md) |
+| `[TASK-032]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Server Data Providers Encrypted Query Middleware | [TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md) |
 
 ---
 

@@ -12,8 +12,8 @@
 - [x] **Client-side Blind Indexing (`CSearchIndex`)**: Deterministic HMAC-SHA256 blind indexing for exact match (`==`, `!=`, `in`).
 - [x] **Client-side Trigram Substring Search**: 3-character trigram extraction and evaluation in `CSearchIndex` for `contains` filtering without decrypting all rows upfront.
 - [x] **Client Data Provider Integration**: Ingested in `CFlatClientDataProvider` and `CTreeClientDataProvider`.
-- [ ] **Range Queries (`<`, `>`, `<=`, `>=`)**: Plaintext shadow bucketing for dates/numbers.
-- [ ] **Server-Side Data Providers Middleware**: Automated SQL/query rewriting layer for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`.
+- [ ] **Range Queries (`<`, `>`, `<=`, `>=`)**: Plaintext shadow bucketing for dates/numbers. ([TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md))
+- [ ] **Server-Side Data Providers Middleware**: Automated persistence query rewriting layer for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`. ([TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md))
 
 ---
 
@@ -56,4 +56,4 @@ This RFC evaluates candidate cryptographic approaches to enable query filtering 
 Index tokens and Bloom filter bitsets are computed during `setData()` ingest and stored in an in-memory index structure parallel to `allData`. The filtering engine consults this index before projecting slices.
 
 ### Server-Side Providers (`CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`)
-The server holds the HMAC key, stores the token/bloom columns in the database, and rewrites incoming `IDataFilter` queries against token columns before executing SQL. A server middleware layer performs the token rewrite.
+The server holds the HMAC key, stores the token/bloom columns in the persistence datatable storage, and rewrites incoming `IDataFilter` queries against token columns before executing backend persistence queries. A server middleware layer performs the token rewrite.
