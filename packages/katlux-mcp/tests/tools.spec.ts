@@ -314,20 +314,24 @@ describe('Katlux MCP Tools', () => {
 			expect(data.results.some((r: any) => r.type === 'instruction' && r.name === 'securityGuarantees')).toBe(true)
 		})
 
-		it('returns PostgreSQL database search architecture when topic: databaseSearch is requested', () => {
-			const res = handleGetEncryption({ topic: 'databaseSearch' })
+		it('returns persistence search architecture when topic: persistenceSearch is requested', () => {
+			const res = handleGetEncryption({ topic: 'persistenceSearch' })
 			expect(res.isError).toBeUndefined()
 			const data = JSON.parse(res.content[0].text)
-			expect(data.title).toContain('PostgreSQL')
-			expect(data.points.some((p: string) => p.includes('GIN'))).toBe(true)
+			expect(data.title).toContain('Persistence')
 			expect(data.points.some((p: string) => p.includes('B-Tree'))).toBe(true)
 		})
 
-		it('resolves databaseSearch via postgres alias', () => {
-			const res = handleGetEncryption({ topic: 'postgres' })
-			expect(res.isError).toBeUndefined()
-			const data = JSON.parse(res.content[0].text)
-			expect(data.title).toContain('PostgreSQL')
+		it('resolves persistenceSearch via datatable and persistence aliases', () => {
+			const res1 = handleGetEncryption({ topic: 'persistence' })
+			expect(res1.isError).toBeUndefined()
+			const data1 = JSON.parse(res1.content[0].text)
+			expect(data1.title).toContain('Persistence')
+
+			const res2 = handleGetEncryption({ topic: 'datatable' })
+			expect(res2.isError).toBeUndefined()
+			const data2 = JSON.parse(res2.content[0].text)
+			expect(data2.title).toContain('Persistence')
 		})
 	})
 })

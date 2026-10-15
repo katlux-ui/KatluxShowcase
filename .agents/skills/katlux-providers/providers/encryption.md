@@ -199,13 +199,13 @@ In multi-tenant, field-encrypted, and SSR scenarios, Katlux cryptographic provid
 - **Concurrent Multi-Key Warmup**: Calling `warmupKey()` (or `warmupKeySync()` on Node) resolves and primes all cryptographic keys across the entire keyring concurrently using `Promise.all`, preventing runtime latency spikes or race conditions during rotation periods.
 - **Dynamic Runtime Keyring Management**: Keyrings can be rotated dynamically at runtime using `provider.setKeyring(newKeys, newActiveKid)` or `provider.setActiveKid(newKid)` without recreating provider instances or dropping existing session caches.
 
-#### PostgreSQL & Relational Database Encrypted Search Architecture
-To enable fast exact-match and substring search across AES-256-GCM encrypted records in a relational database like PostgreSQL without decrypting rows or leaking plaintext to the database server:
+#### Backend Persistence & Datatable Encrypted Search Architecture
+To enable fast exact-match and substring search across AES-256-GCM encrypted records in persisted storage and server-side datatables without decrypting rows or leaking plaintext to the persistence server:
 
 1. **Schema Column Mapping**:
    - **Ciphertext (`JSONB` or `TEXT`)**: Holds the complete Katlux envelope `{ __encrypted: true, ciphertext, iv, tag, v: 1 }`.
-   - **Blind Index (`CHAR(64)`)**: Deterministic HMAC-SHA256 hash of normalized plaintext, indexed with a PostgreSQL **B-Tree** for $O(\log N)$ point lookups (`=` / `IN`).
-   - **Trigram Array (`TEXT[]` or `BIGINT[]`)**: Set of hashed 3-character slices, indexed with a PostgreSQL **GIN (Generalized Inverted Index)** for substring queries.
+   - **Blind Index (`CHAR(64)`)**: Deterministic HMAC-SHA256 hash of normalized plaintext, indexed with a **B-Tree** for $O(\log N)$ point lookups (`=` / `IN`).
+   - **Trigram Array (`TEXT[]` or `BIGINT[]`)**: Set of hashed 3-character slices, indexed with an **inverted index (e.g. GIN / array index)** for substring queries.
 
 ```sql
 CREATE TABLE contacts (
@@ -226,7 +226,7 @@ CREATE TABLE contacts (
 CREATE INDEX idx_contacts_name_bidx ON contacts (name_bidx);
 CREATE INDEX idx_contacts_email_bidx ON contacts (email_bidx);
 
--- GIN for fast array containment substring search:
+-- Inverted index for fast array containment substring search:
 CREATE INDEX idx_contacts_name_trigrams ON contacts USING GIN (name_trigrams);
 CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
 ```
@@ -236,7 +236,7 @@ CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
    - Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)` or `searchIndex.computeToken(plain)`.
    - Extract 3-character slices via `extractTrigrams(plain)` and hash each trigram with `searchIndex.computeTrigramTokens(plain)`.
    - Encrypt sensitive columns with `cipher.encryptField(plain, { recordId: id, fieldName: 'name' })`.
-   - Persist encrypted envelopes and token arrays into PostgreSQL.
+   - Persist encrypted envelopes and token arrays into the persistence datatable storage.
 
 3. **Query Execution**:
    - **Exact Match (`name = $1`)**:
@@ -246,7 +246,7 @@ CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
      ```
    - **Substring Search (`name CONTAINS $1`)**:
      ```sql
-     -- Extract & hash search query trigrams, then query via GIN array containment operator (@>):
+     -- Extract & hash search query trigrams, then query via array containment operator (@>):
      SELECT id, name_encrypted, email_encrypted, role
      FROM contacts
      WHERE name_trigrams @> $1::text[]
@@ -260,7 +260,7 @@ CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
      ```
 
 4. **Security & Production Best Practices**:
-   - **Strict Key Isolation**: Isolate `DATA_ENCRYPTION_KEY` (AES-256-GCM) from `BLIND_INDEX_HMAC_KEY`. Database compromise cannot decrypt plaintext; cipher key exposure cannot reverse blind indices.
+   - **Strict Key Isolation**: Isolate `DATA_ENCRYPTION_KEY` (AES-256-GCM) from `BLIND_INDEX_HMAC_KEY`. Persistence storage compromise cannot decrypt plaintext; cipher key exposure cannot reverse blind indices.
    - **Short Queries (< 3 chars)**: Substring search requires at least 3 characters to form a valid trigram. Enforce a 3-character minimum in client UI.
    - **Low-Cardinality Isolation**: Never blind index low-cardinality fields (boolean flags, binary status) to avoid frequency analysis leakage.
    - **Client Decryption Pipeline**: API responses return encrypted envelopes (`__encrypted: true`). Frontend `CAPIFlatServerDataProvider` decrypts only the received page slice via `decryptPageRows()` on arrival.

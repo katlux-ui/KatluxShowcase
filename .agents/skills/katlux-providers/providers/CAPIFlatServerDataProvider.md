@@ -21,7 +21,7 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `delete(items)` | `any[]` | Async batch deletion via endpoint |
 
 #### Server-Side Encrypted Datatable & Search Integration
-When querying backend endpoints (e.g. PostgreSQL or Cloudflare stateless edge workers) that store and return encrypted records:
+When querying backend persistence endpoints (e.g. server-side datatable backends or Cloudflare stateless edge workers) that store and return encrypted records:
 ```ts
 const provider = new CAPIFlatServerDataProvider({
   pageSize: 10,

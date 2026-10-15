@@ -7,7 +7,7 @@ export const getEncryptionSchema = {
 		.string()
 		.optional()
 		.describe(
-			"Topic or cipher to inspect. Options: 'overview', 'CWebCryptoEncryptionProvider' (symmetric AES-GCM), 'CECDHEncryptionProvider' (ECDH forward-secure hybrid), 'CRSAEncryptionProvider' (RSA hybrid), 'CNodeCryptoEncryptionProvider' (Node sync), 'CWebCryptoAESCBCProvider' (legacy CBC), 'CKeyManager' (key wrapping/PEM), 'dataprovider' (table field-level encryption), 'searchIndex' (blind search index), 'databaseSearch' (PostgreSQL B-Tree & GIN trigram indexing), 'requestProvider' (in-flight HTTP encryption), 'threatModel' (GDPR & trust boundaries), 'securityGuarantees' (AAD & tamper resistance), or 'keyManagement' (PBKDF2/HKDF & rotation)"
+			"Topic or cipher to inspect. Options: 'overview', 'CWebCryptoEncryptionProvider' (symmetric AES-GCM), 'CECDHEncryptionProvider' (ECDH forward-secure hybrid), 'CRSAEncryptionProvider' (RSA hybrid), 'CNodeCryptoEncryptionProvider' (Node sync), 'CWebCryptoAESCBCProvider' (legacy CBC), 'CKeyManager' (key wrapping/PEM), 'dataprovider' (table field-level encryption), 'searchIndex' (blind search index), 'persistenceSearch' (Backend persistence B-Tree & inverted trigram indexing for server-side datatables), 'requestProvider' (in-flight HTTP encryption), 'threatModel' (GDPR & trust boundaries), 'securityGuarantees' (AAD & tamper resistance), or 'keyManagement' (PBKDF2/HKDF & rotation)"
 		),
 	section: z
 		.enum(['all', 'reference', 'examples', 'instructions'])
@@ -74,14 +74,15 @@ const TOPIC_ALIASES: Record<string, string> = {
 	trigram: 'searchIndex',
 	bidx: 'searchIndex',
 
-	database: 'databaseSearch',
-	databasesearch: 'databaseSearch',
-	postgres: 'databaseSearch',
-	postgresql: 'databaseSearch',
-	sql: 'databaseSearch',
-	gin: 'databaseSearch',
-	pg: 'databaseSearch',
-	rds: 'databaseSearch',
+	persistence: 'persistenceSearch',
+	persistencesearch: 'persistenceSearch',
+	datatable: 'persistenceSearch',
+	datatablesserver: 'persistenceSearch',
+	storage: 'persistenceSearch',
+	database: 'persistenceSearch',
+	databasesearch: 'persistenceSearch',
+	sql: 'persistenceSearch',
+	gin: 'persistenceSearch',
 
 	request: 'requestProvider',
 	requestprovider: 'requestProvider',
