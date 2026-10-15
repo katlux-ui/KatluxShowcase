@@ -42,17 +42,26 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			if (data) {
 				const normalized = normalizeDataResult<TRow>(data)
 				const rows = normalized ? normalized.rows : ((data.rows || data) as TRow[])
+				const incomingRows = Array.isArray(rows) ? rows : []
 				if (this._isAccumulating) {
-					this.allData = [...this.allData, ...rows]
+					this.allData = [...this.allData, ...incomingRows]
 				} else {
-					this.allData = Array.isArray(rows) ? rows : []
+					this.allData = incomingRows
 				}
 				this._filterDirty = true
 				this._sortDirty = true
 				if (normalized?.rowCount !== undefined) {
 					this.rowCount = normalized.rowCount
 				}
-				this._lastDataReceivedPromise = this.loadPageData()
+				this._lastDataReceivedPromise = (async () => {
+					if (this.isEncryptionEnabled && this.searchIndex && incomingRows.length > 0) {
+						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, incomingRows)
+						if (isPreEnc) {
+							await this.indexPreEncryptedRows(incomingRows)
+						}
+					}
+					await this.loadPageData()
+				})()
 			}
 		})
 	}
@@ -148,6 +157,12 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this.allData = normalized.rows
 					this._filterDirty = true
 					this._sortDirty = true
+					if (this.isEncryptionEnabled && this.searchIndex && this.allData.length > 0) {
+						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, this.allData)
+						if (isPreEnc) {
+							await this.indexPreEncryptedRows(this.allData)
+						}
+					}
 					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false

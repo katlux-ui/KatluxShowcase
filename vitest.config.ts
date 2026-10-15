@@ -16,7 +16,7 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.ts', 'packages/**/*.spec.ts', '!**/dist/**'],
+    include: ['tests/**/*.test.ts', 'packages/**/*.spec.ts', 'apps/**/*.spec.ts', '!**/dist/**'],
     exclude: ['**/dist/**', '**/node_modules/**'],
     alias: {
       '~': path.resolve(__dirname, './apps/showcase'),

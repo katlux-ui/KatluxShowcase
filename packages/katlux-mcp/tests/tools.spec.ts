@@ -313,6 +313,22 @@ describe('Katlux MCP Tools', () => {
 			expect(data.results.length).toBeGreaterThan(0)
 			expect(data.results.some((r: any) => r.type === 'instruction' && r.name === 'securityGuarantees')).toBe(true)
 		})
+
+		it('returns PostgreSQL database search architecture when topic: databaseSearch is requested', () => {
+			const res = handleGetEncryption({ topic: 'databaseSearch' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.title).toContain('PostgreSQL')
+			expect(data.points.some((p: string) => p.includes('GIN'))).toBe(true)
+			expect(data.points.some((p: string) => p.includes('B-Tree'))).toBe(true)
+		})
+
+		it('resolves databaseSearch via postgres alias', () => {
+			const res = handleGetEncryption({ topic: 'postgres' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.title).toContain('PostgreSQL')
+		})
 	})
 })
 

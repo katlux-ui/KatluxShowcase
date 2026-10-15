@@ -89,9 +89,29 @@ export interface IEncryptionContext {
 	info?: string | Uint8Array | ArrayBuffer
 }
 
+/**
+ * Context options for single scalar field encryption/decryption with bound AAD.
+ */
+export interface IFieldEncryptionContext extends Omit<IEncryptionContext, 'aadFields'> {
+	/** Record identifier to bind into AAD */
+	recordId?: string | number
+	/** Target field name being encrypted/decrypted */
+	fieldName?: string
+	/** Sibling record fields (map or array of keys) to deterministically bind into AEAD */
+	aadFields?: Record<string, any> | string[]
+	/** Optional base AAD prefix */
+	baseAad?: string
+}
+
 export interface IEncryptionProvider {
 	encrypt(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload | any>
 	decrypt(payload: IEncryptedPayload | any, options?: IEncryptionContext): Promise<any>
+	/** Encrypts a single scalar value with contextual AAD binding */
+	encryptField?(value: any, context?: IFieldEncryptionContext): Promise<IEncryptedPayload>
+	/** Decrypts a single scalar field envelope with contextual AAD */
+	decryptField?(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<any>
+	/** Computes deterministic HMAC-SHA256 blind index hash */
+	computeBlindIndex?(value: any, hmacKey?: CryptoKey | TKeyProvider): Promise<string>
 	warmupKey?(options?: IEncryptionContext): Promise<void>
 	isEncrypted?(payload: any): boolean
 	setDefaultKey?(key: TKeyProvider | IKeyPair): void
@@ -162,6 +182,11 @@ export interface IProviderEncryptionOptions {
 	onDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string
 	/** Enable HMAC-SHA256 blind indexing and trigram search index on encrypted fields for local DataProviders */
 	searchIndex?: boolean
+	/**
+	 * Set to true if API endpoints or data sources return pre-encrypted ciphertext envelopes.
+	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.
+	 */
+	preEncrypted?: boolean
 	/** Optional dedicated HMAC key for search indexing (defaults to encryption key if omitted) */
 	hmacKey?: TKeyProvider
 	/** Cryptographic algorithm identifier (defaults to 'AES-GCM') */

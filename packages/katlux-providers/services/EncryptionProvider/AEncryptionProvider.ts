@@ -2,12 +2,14 @@ import type {
 	IEncryptionProvider,
 	IEncryptedPayload,
 	IEncryptionContext,
+	IFieldEncryptionContext,
 	IKeyPair,
 	TKeyProvider,
 	TRawKey,
 	IDecryptErrorInfo
 } from './types'
-import { safeSetProperty, isAuthOrDecryptionError, textDecoder } from './cryptoUtils'
+import { safeSetProperty, isAuthOrDecryptionError, textDecoder, getSubtleCrypto } from './cryptoUtils'
+import { CKeyManager } from './CKeyManager'
 
 /**
  * Foundational abstract base class for all Katlux encryption provider implementations.
@@ -16,6 +18,7 @@ import { safeSetProperty, isAuthOrDecryptionError, textDecoder } from './cryptoU
  */
 export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected defaultKey?: TKeyProvider | IKeyPair
+	protected _hmacKey?: TKeyProvider
 	protected keys?: Record<string, TKeyProvider | IKeyPair>
 	protected activeKid?: string
 	protected allowedKids?: string[]
@@ -26,6 +29,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			keys?: Record<string, TKeyProvider | IKeyPair>
 			activeKid?: string
 			allowedKids?: string[]
+			hmacKey?: TKeyProvider
 			[key: string]: any
 		}
 	) {
@@ -40,6 +44,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		}
 		if (options?.allowedKids) {
 			this.allowedKids = options.allowedKids
+		}
+		if (options?.hmacKey) {
+			this._hmacKey = options.hmacKey
 		}
 	}
 
@@ -86,6 +93,53 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 */
 	getActiveKid(): string | undefined {
 		return this.activeKid
+	}
+
+	/**
+	 * Sets or updates the dedicated HMAC key or key provider callback for blind indexing.
+	 */
+	setHmacKey(key: TKeyProvider): void {
+		this._hmacKey = key || undefined
+	}
+
+	/**
+	 * Retrieves the currently configured HMAC key or key provider callback.
+	 */
+	getHmacKey(): TKeyProvider | undefined {
+		return this._hmacKey
+	}
+
+	/**
+	 * Computes a deterministic HMAC-SHA256 blind index hash for an arbitrary term.
+	 * If no hmacKey is explicitly provided, uses the provider's configured hmacKey or default key.
+	 */
+	async computeBlindIndex(value: any, hmacKey?: CryptoKey | TKeyProvider): Promise<string> {
+		if (value === null || value === undefined) return ''
+		const keyMaterial = hmacKey || this._hmacKey || this.defaultKey
+		if (!keyMaterial) {
+			throw new Error('[AEncryptionProvider] computeBlindIndex requires an HMAC key. Configure hmacKey or pass a key directly.')
+		}
+
+		const resolvedKey: any = typeof keyMaterial === 'function' ? await (keyMaterial as Function)() : keyMaterial
+
+		if (resolvedKey && typeof resolvedKey !== 'string' && (resolvedKey as CryptoKey).algorithm) {
+			return CKeyManager.computeBlindIndex(value, resolvedKey as CryptoKey)
+		}
+
+		// Import string or byte buffer as HMAC CryptoKey
+		const subtle = getSubtleCrypto()
+		const keyBytes = typeof resolvedKey === 'string'
+			? new TextEncoder().encode(resolvedKey)
+			: (resolvedKey instanceof Uint8Array ? resolvedKey : new Uint8Array(resolvedKey as any))
+
+		const importedHmacKey = await subtle.importKey(
+			'raw',
+			keyBytes as BufferSource,
+			{ name: 'HMAC', hash: 'SHA-256' },
+			false,
+			['sign']
+		)
+		return CKeyManager.computeBlindIndex(value, importedHmacKey)
 	}
 
 	/**
@@ -424,6 +478,75 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 * Implemented by concrete cryptographic providers.
 	 */
 	abstract decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any>
+
+	/**
+	 * Encrypts a single scalar value with contextual AAD binding into an IEncryptedPayload envelope.
+	 * Binds recordId, fieldName, and sibling aadFields deterministically to protect against ciphertext swapping.
+	 *
+	 * @param value - Scalar value (string, number, boolean, object) to encrypt.
+	 * @param context - Field encryption context with recordId, fieldName, and optional sibling aadFields.
+	 */
+	async encryptField(value: any, context?: IFieldEncryptionContext): Promise<IEncryptedPayload> {
+		if (value === undefined || value === null) return value as any
+		if (this.isEncrypted(value)) return value
+
+		const field = context?.fieldName || 'field'
+		const dummyData: any = {}
+		if (context?.recordId !== undefined) {
+			dummyData.id = context.recordId
+		}
+
+		const { aadFields, ...restContext } = context || {}
+		let boundOptions: IEncryptionContext = { ...restContext }
+		if (aadFields) {
+			if (!Array.isArray(aadFields) && typeof aadFields === 'object') {
+				Object.assign(dummyData, aadFields)
+				boundOptions.aadFields = Object.keys(aadFields)
+			} else if (Array.isArray(aadFields)) {
+				boundOptions.aadFields = aadFields
+				if ((context as any)?.record) {
+					Object.assign(dummyData, (context as any).record)
+				}
+			}
+		}
+
+		const resolvedOptions = this._bindFieldAad(dummyData, field, boundOptions)
+		return this.encryptValue(value, resolvedOptions)
+	}
+
+	/**
+	 * Decrypts a single IEncryptedPayload envelope back into its scalar plaintext value using contextual AAD.
+	 * Validates recordId, fieldName, and sibling aadFields integrity.
+	 *
+	 * @param envelope - The IEncryptedPayload envelope to decrypt.
+	 * @param context - Field encryption context matching the encryption parameters.
+	 */
+	async decryptField(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<any> {
+		if (!this.isEncrypted(envelope)) return envelope
+
+		const field = context?.fieldName || 'field'
+		const dummyData: any = {}
+		if (context?.recordId !== undefined) {
+			dummyData.id = context.recordId
+		}
+
+		const { aadFields, ...restContext } = context || {}
+		let boundOptions: IEncryptionContext = { ...restContext }
+		if (aadFields) {
+			if (!Array.isArray(aadFields) && typeof aadFields === 'object') {
+				Object.assign(dummyData, aadFields)
+				boundOptions.aadFields = Object.keys(aadFields)
+			} else if (Array.isArray(aadFields)) {
+				boundOptions.aadFields = aadFields
+				if ((context as any)?.record) {
+					Object.assign(dummyData, (context as any).record)
+				}
+			}
+		}
+
+		const resolvedOptions = this._bindFieldAad(dummyData, field, boundOptions)
+		return this.decryptValue(envelope, resolvedOptions)
+	}
 
 	/**
 	 * Top-level polymorphic encryption method.

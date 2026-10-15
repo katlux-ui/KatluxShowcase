@@ -1,0 +1,113 @@
+import { describe, it, expect } from 'vitest'
+import handler, { DEMO_ENCRYPTION_KEY } from './encryptedDataList.get'
+import { CWebCryptoEncryptionProvider, decryptPageRows } from '@katlux/providers'
+
+describe('encryptedDataList.get API endpoint', () => {
+	it('generates 100 records and returns encrypted envelopes over the wire', async () => {
+		const mockEvent: any = {
+			node: {
+				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=10' },
+				res: { setHeader: () => {} }
+			}
+		}
+
+		const result: any = await handler(mockEvent)
+		expect(result).toBeDefined()
+		expect(result.rowCount).toBe(100)
+		expect(result.rows).toHaveLength(10)
+
+		const firstRow = result.rows[0]
+		expect(firstRow.id).toBe(1)
+		// Verify name, email, and salary are encrypted envelopes
+		expect(firstRow.name.__encrypted).toBe(true)
+		expect(typeof firstRow.name.ciphertext).toBe('string')
+		expect(firstRow.email.__encrypted).toBe(true)
+		expect(typeof firstRow.email.ciphertext).toBe('string')
+		expect(firstRow.salary.__encrypted).toBe(true)
+		expect(typeof firstRow.salary.ciphertext).toBe('string')
+
+		// Verify unencrypted fields are plain
+		expect(typeof firstRow.role).toBe('string')
+		expect(typeof firstRow.department).toBe('string')
+		expect(typeof firstRow.status).toBe('string')
+
+		// Decrypt using client cipher to verify plaintext integrity
+		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
+		const decName = await clientCipher.decryptField(firstRow.name, { recordId: firstRow.id, fieldName: 'name' })
+		expect(typeof decName).toBe('string')
+		expect(decName.length).toBeGreaterThan(0)
+	})
+
+	it('searches across encrypted names and emails using blind index and trigram filtering', async () => {
+		const mockEvent: any = {
+			node: {
+				req: { url: '/api/encryptedDataList?search=Sophia' },
+				res: { setHeader: () => {} }
+			}
+		}
+
+		const result: any = await handler(mockEvent)
+		expect(result.rowCount).toBeGreaterThan(0)
+		expect(result.rowCount).toBeLessThan(100)
+
+		// Decrypt all returned rows to confirm every returned row actually contains 'Sophia'
+		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
+		for (const row of result.rows) {
+			const decName = await clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
+			const decEmail = await clientCipher.decryptField(row.email, { recordId: row.id, fieldName: 'email' })
+			const matches = decName.toLowerCase().includes('sophia') || decEmail.toLowerCase().includes('sophia')
+			expect(matches).toBe(true)
+		}
+	})
+
+	it('supports structured IDataFilter queries on encrypted fields', async () => {
+		const filter = JSON.stringify({
+			operator: 'in',
+			field: { name: 'Elena' },
+			active: true
+		})
+
+		const mockEvent: any = {
+			node: {
+				req: { url: `/api/encryptedDataList?filter=${encodeURIComponent(filter)}` },
+				res: { setHeader: () => {} }
+			}
+		}
+
+		const result: any = await handler(mockEvent)
+		expect(result.rowCount).toBeGreaterThan(0)
+
+		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
+		for (const row of result.rows) {
+			const decName = await clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
+			expect(decName.toLowerCase()).toContain('elena')
+		}
+	})
+
+	it('integrates with decryptPageRows to seamlessly decrypt page data', async () => {
+		const mockEvent: any = {
+			node: {
+				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=5' },
+				res: { setHeader: () => {} }
+			}
+		}
+
+		const apiResponse: any = await handler(mockEvent)
+		expect(apiResponse.rows).toHaveLength(5)
+		expect(apiResponse.rows[0].name.__encrypted).toBe(true)
+
+		const decResult = await decryptPageRows(apiResponse.rows, {
+			enabled: true,
+			key: DEMO_ENCRYPTION_KEY,
+			fields: ['name', 'email', 'salary']
+		})
+
+		expect(decResult.decrypted).toBe(true)
+		expect(decResult.rows).toHaveLength(5)
+		expect(typeof decResult.rows[0].name).toBe('string')
+		expect(decResult.rows[0].name.__encrypted).toBeUndefined()
+		expect(typeof decResult.rows[0].email).toBe('string')
+		expect(typeof decResult.rows[0].salary).toBe('string')
+		expect(apiResponse.rowCount).toBe(100)
+	})
+})

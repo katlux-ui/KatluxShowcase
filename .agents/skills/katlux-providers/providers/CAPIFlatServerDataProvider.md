@@ -9,6 +9,7 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `cacheStrategy` | `ECacheStrategy`| Persistence engine for this provider |
 | `cacheLifetime` | `number` | Expiration in milliseconds |
 | `refreshOnMutation`| `boolean` | Reload data after `delete`/`update` (Default: true) |
+| `encryption` | `IProviderEncryptionOptions` | Client-side decryption config (`fields: string[]`, `key`, `strict`). Automatically decrypts received page slices on-the-fly via `decryptPageRows()`. |
 
 - **Methods**:
 | Method | Params | Description |
@@ -18,3 +19,27 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `create(item)` | `any` | Async POST request to creation endpoint |
 | `update(item)` | `any` | Async PUT request to update endpoint |
 | `delete(items)` | `any[]` | Async batch deletion via endpoint |
+
+#### Server-Side Encrypted Datatable & Search Integration
+When querying backend endpoints (e.g. PostgreSQL or Cloudflare stateless edge workers) that store and return encrypted records:
+```ts
+const provider = new CAPIFlatServerDataProvider({
+  pageSize: 10,
+  cacheStrategy: ECacheStrategy.IndexedDB,
+  encryption: {
+    enabled: true,
+    key: 'user-secret-encryption-key',
+    fields: ['name', 'email', 'salary']
+  }
+})
+provider.setAPIUrl('/api/encryptedDataList')
+
+// Filtering triggers structured queries to the server;
+// The server matches queries against HMAC blind indices / GIN trigrams and returns encrypted envelopes.
+// CAPIFlatServerDataProvider automatically decrypts the 10 received page rows for KDatatable.
+provider.setFilter({
+  operator: EDataFilterOperator.In,
+  field: { name: 'Elena' },
+  active: true
+})
+```

@@ -1,0 +1,302 @@
+import {
+	ECacheStrategy,
+	EDataFilterOperator,
+	type IDataFilter,
+	type IDataResult,
+	type IDataSort,
+	type TDataRow,
+	CServerSessionCache,
+	CWebCryptoEncryptionProvider,
+	CSearchIndex,
+	useFilterLogic,
+	useSortLogic
+} from '@katlux/providers'
+import { defineEventHandler, getQuery, setResponseHeader } from 'h3'
+import { globalStorage } from '../utils/memoryStorage'
+import { generateETag } from '../utils/hash'
+
+const { filterData } = useFilterLogic()
+const { sortData } = useSortLogic()
+
+export const DEMO_ENCRYPTION_KEY = 'katlux-demo-aes-256-secret-passphrase'
+export const DEMO_HMAC_KEY = 'katlux-demo-hmac-blind-index-key-32ch'
+
+const FIRST_NAMES = [
+	'Alexander', 'Elena', 'Sophia', 'Liam', 'Marcus', 'Aria', 'Julian', 'Isabella',
+	'Gabriel', 'Nora', 'Darius', 'Chloe', 'Adrian', 'Zoe', 'Lucas', 'Maya',
+	'Viktor', 'Amara', 'Sebastian', 'Leila', 'Roman', 'Freya', 'Kaelen', 'Sienna',
+	'Elias', 'Mira', 'Damian', 'Naomi', 'Cassian', 'Talia', 'Tobias', 'Camila',
+	'Soren', 'Alina', 'Felix', 'Rowan', 'Dominic', 'Giselle', 'Orion', 'Valerie'
+]
+
+const LAST_NAMES = [
+	'Vance', 'Sterling', 'Blackwood', 'Chen', 'O\'Connor', 'Moreau', 'Hawthorne', 'Rostova',
+	'Kovacs', 'Mercer', 'Nakamura', 'Sinclair', 'Winter', 'Alvarez', 'Lindqvist', 'De Vries',
+	'Ashford', 'Serrano', 'Castillo', 'Vargas', 'Holt', 'Cross', 'Barrett', 'Donovan',
+	'Kaufman', 'Solomon', 'Novak', 'Reyes', 'Monroe', 'Holloway', 'Sloan', 'Carver'
+]
+
+const ROLES = [
+	'Chief Information Security Officer',
+	'Principal Security Architect',
+	'Lead Cryptographic Engineer',
+	'Senior DevSecOps Specialist',
+	'Threat Intelligence Researcher',
+	'Cloud Compliance Officer',
+	'Penetration Tester',
+	'Incident Response Lead',
+	'Security Operations Analyst',
+	'Zero-Trust Systems Engineer'
+]
+
+const DEPARTMENTS = [
+	'Information Security',
+	'Cryptographic Engineering',
+	'Cloud Infrastructure',
+	'Governance & Risk',
+	'Threat Defense'
+]
+
+const STATUSES = ['Active', 'Active', 'Active', 'Remote', 'Remote', 'On Leave']
+
+/**
+ * Deterministically generates exactly 100 enterprise records with encrypted fields
+ * and pre-computed HMAC-SHA256 blind indices and trigram search sets.
+ */
+async function _generateEncryptedRecords(count: number = 100): Promise<{ rows: TDataRow[]; searchIndex: CSearchIndex }> {
+	const cipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
+	const searchIndex = new CSearchIndex(DEMO_HMAC_KEY, ['name', 'email'])
+
+	const plainRecords: Array<{
+		id: number
+		name: string
+		email: string
+		role: string
+		department: string
+		salary: string
+		status: string
+	}> = []
+
+	for (let i = 1; i <= count; i++) {
+		const firstName = FIRST_NAMES[(i * 7 + 3) % FIRST_NAMES.length]
+		const lastName = LAST_NAMES[(i * 11 + 5) % LAST_NAMES.length]
+		const name = `${firstName} ${lastName}`
+		const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@cybersec.corp`
+		const role = ROLES[(i * 3 + 1) % ROLES.length]
+		const department = DEPARTMENTS[(i * 2) % DEPARTMENTS.length]
+		const salaryNum = 120000 + ((i * 3821) % 95000)
+		const salary = `$${salaryNum.toLocaleString('en-US')}`
+		const status = STATUSES[(i * 5) % STATUSES.length]
+
+		plainRecords.push({
+			id: i,
+			name,
+			email,
+			role,
+			department,
+			salary,
+			status
+		})
+	}
+
+	const encryptedRows: TDataRow[] = []
+
+	for (const plain of plainRecords) {
+		// Encrypt sensitive fields with AES-256-GCM
+		const encName = await cipher.encryptField(plain.name, { recordId: plain.id, fieldName: 'name' })
+		const encEmail = await cipher.encryptField(plain.email, { recordId: plain.id, fieldName: 'email' })
+		const encSalary = await cipher.encryptField(plain.salary, { recordId: plain.id, fieldName: 'salary' })
+
+		const encryptedRow: TDataRow = {
+			id: plain.id,
+			name: encName,
+			email: encEmail,
+			role: plain.role,
+			department: plain.department,
+			salary: encSalary,
+			status: plain.status
+		}
+
+		// Index the decrypted plaintext into the blind search index (token + trigrams)
+		await searchIndex.indexRowDecrypted(encryptedRow, {
+			name: plain.name,
+			email: plain.email
+		})
+
+		encryptedRows.push(encryptedRow)
+	}
+
+	return { rows: encryptedRows, searchIndex }
+}
+
+export default defineEventHandler(async (event) => {
+	let query = (typeof getQuery === 'function' ? getQuery(event) : null) || (event as any).query || {}
+	if ((!query || Object.keys(query).length === 0) && (event as any)?.node?.req?.url?.includes('?')) {
+		const urlStr = (event as any).node.req.url
+		const searchParams = new URLSearchParams(urlStr.slice(urlStr.indexOf('?')))
+		const parsedQuery: Record<string, any> = {}
+		searchParams.forEach((val, key) => {
+			parsedQuery[key] = val
+		})
+		query = parsedQuery
+	}
+	const cacheKey = '/api/encryptedDataList' + JSON.stringify(query)
+
+	let resultData: any = null
+
+	// Safe cache lookup (compatible with Cloudflare stateless environments)
+	try {
+		const cacheProvider = CServerSessionCache.getInstance()
+		if (cacheProvider) {
+			const cacheData = await cacheProvider.get(cacheKey, event)
+			if (cacheData) {
+				resultData = cacheData
+			}
+		}
+	} catch (e) {
+		console.warn('[API] encryptedDataList.get - Cache lookup skipped:', e)
+	}
+
+	if (!resultData) {
+		// Ensure data exists (lazy initialization for stateless/serverless Cloudflare workers)
+		if (!globalStorage.encryptedDatatable || globalStorage.encryptedDatatable.length === 0 || !globalStorage.encryptedSearchIndex) {
+			const { rows, searchIndex } = await _generateEncryptedRecords(100)
+			globalStorage.encryptedDatatable = rows
+			globalStorage.encryptedSearchIndex = searchIndex
+		}
+
+		const allRows = globalStorage.encryptedDatatable
+		const searchIndex: CSearchIndex = globalStorage.encryptedSearchIndex
+
+		// Parse pagination parameters
+		const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string, 10) : 1
+		const pageSize = query.pageSize ? parseInt(query.pageSize as string, 10) : 10
+
+		// Parse optional filter
+		let filter: IDataFilter | undefined = undefined
+		if (query.filter && typeof query.filter === 'string' && query.filter.trim() !== '' && query.filter !== 'null' && query.filter !== 'undefined') {
+			try {
+				const parsed = JSON.parse(query.filter)
+				if (parsed && typeof parsed === 'object' && parsed.operator) {
+					filter = parsed as IDataFilter
+				}
+			} catch (e) {
+				console.warn('[API] encryptedDataList.get - Failed to parse filter:', e)
+			}
+		}
+
+		// Parse optional sortList
+		let sortList: IDataSort[] | undefined = undefined
+		if (query.sortList) {
+			try {
+				const rawSort = Array.isArray(query.sortList) ? query.sortList : [query.sortList]
+				const parsedSort: IDataSort[] = []
+				for (const item of rawSort) {
+					if (typeof item === 'string' && item.trim() !== '') {
+						parsedSort.push(JSON.parse(item) as IDataSort)
+					} else if (typeof item === 'object' && item !== null) {
+						parsedSort.push(item as IDataSort)
+					}
+				}
+				if (parsedSort.length > 0) {
+					sortList = parsedSort
+				}
+			} catch (e) {
+				console.warn('[API] encryptedDataList.get - Failed to parse sortList:', e)
+			}
+		}
+
+		// Optional direct search parameter
+		const directSearch = query.search && typeof query.search === 'string' ? query.search.trim() : undefined
+
+		let filteredRows: TDataRow[] = allRows
+
+		// Apply structured IDataFilter
+		if (filter && filter.active !== false) {
+			const encryptedEvaluator = await searchIndex.createFilterEvaluator(filter)
+			if (encryptedEvaluator) {
+				filteredRows = filteredRows.filter(row => encryptedEvaluator(row))
+			} else {
+				// Fallback to unencrypted filter evaluation for plain fields (e.g. role, department, status)
+				const { results } = filterData(filteredRows, filter)
+				filteredRows = results
+			}
+		}
+
+		// Apply direct search across encrypted fields (name, email) and plain fields (role, department)
+		if (directSearch) {
+			const nameFilter: IDataFilter = {
+				operator: EDataFilterOperator.In,
+				field: { name: directSearch },
+				active: true
+			}
+			const emailFilter: IDataFilter = {
+				operator: EDataFilterOperator.In,
+				field: { email: directSearch },
+				active: true
+			}
+
+			const nameEvaluator = await searchIndex.createFilterEvaluator(nameFilter)
+			const emailEvaluator = await searchIndex.createFilterEvaluator(emailFilter)
+
+			const searchLower = directSearch.toLowerCase()
+
+			filteredRows = filteredRows.filter(row => {
+				const nameMatch = nameEvaluator ? nameEvaluator(row) : false
+				const emailMatch = emailEvaluator ? emailEvaluator(row) : false
+				const roleMatch = typeof row.role === 'string' && row.role.toLowerCase().includes(searchLower)
+				const deptMatch = typeof row.department === 'string' && row.department.toLowerCase().includes(searchLower)
+				return nameMatch || emailMatch || roleMatch || deptMatch
+			})
+		}
+
+		// Apply sort on unencrypted columns (id, role, department, status)
+		if (sortList && sortList.length > 0) {
+			filteredRows = sortData(sortList, filteredRows)
+		}
+
+		// Apply pagination
+		const startIndex = (pageNumber - 1) * pageSize
+		const endIndex = startIndex + pageSize
+		const paginatedRows = filteredRows.slice(startIndex, endIndex)
+
+		// Sanitize output rows: strictly expose only encrypted envelopes and public fields.
+		// Never leak in-memory search token metadata or plaintext.
+		const cleanRows = paginatedRows.map(r => ({
+			id: r.id,
+			name: r.name,
+			email: r.email,
+			role: r.role,
+			department: r.department,
+			salary: r.salary,
+			status: r.status
+		}))
+
+		resultData = {
+			rows: cleanRows,
+			rowCount: filteredRows.length
+		} as IDataResult
+
+		// Cloudflare stateless session caching
+		try {
+			const cacheProvider = CServerSessionCache.getInstance()
+			if (cacheProvider) {
+				await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+			}
+		} catch (e) {
+			console.warn('[API] encryptedDataList.get - Cache set skipped:', e)
+		}
+	}
+
+	// Generate ETag by hashing the result data
+	const etag = generateETag(resultData)
+
+	try {
+		if (typeof setResponseHeader === 'function') {
+			setResponseHeader(event, 'ETag', etag)
+			setResponseHeader(event, 'Cache-Control', 'no-cache')
+		}
+	} catch {}
+
+	return resultData
+})

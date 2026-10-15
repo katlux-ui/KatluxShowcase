@@ -22,4 +22,5 @@
 | ↳ `[TASK-029-4]` | `@katlux/providers` | Atomic Account Key Re-wrapping Helper (`CKeyManager.rewrapAccountKeyForUser`) | [TASK-029-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-4-atomic-account-key-rewrapping.md) |
 | ↳ `[TASK-029-5]` | `@katlux/providers` | Signing Helpers, Canonical JSON (JCS) & Access Grant Verification | [TASK-029-5](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-5-signing-helpers-canonical-json-grants.md) |
 | ↳ `[TASK-029-6]` | `@katlux/providers` | Domain-Separated Key Derivation Helper (`deriveAuthAndEncryptionKeys`) | [TASK-029-6](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-6-domain-separated-key-derivation.md) |
+| `[TASK-030]` | `@katlux/providers` | Cryptographic Key Management, Field-Level Ciphers & Pre-Encrypted Provider Ingestion | [TASK-030](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-030-key-management-field-encryption-preencrypted-provider-ingest.md) |
 

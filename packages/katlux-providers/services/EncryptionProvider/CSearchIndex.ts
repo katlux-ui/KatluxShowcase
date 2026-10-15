@@ -96,6 +96,14 @@ export class CSearchIndex {
 	}
 
 	/**
+	 * Computes a deterministic HMAC-SHA256 blind index hash for a term using the configured HMAC key.
+	 * Performs Unicode NFKC normalization, trimming, and lowercasing.
+	 */
+	async computeBlindIndex(term: any): Promise<string> {
+		return this.computeToken(term)
+	}
+
+	/**
 	 * Computes HMAC-SHA256 tokens for all trigrams of a term.
 	 */
 	async computeTrigramTokens(term: any): Promise<Set<string>> {
@@ -133,8 +141,22 @@ export class CSearchIndex {
 				const token = await this.computeToken(rawVal)
 				const trigrams = await this.computeTrigramTokens(rawVal)
 				fieldMap.set(field, { token, trigrams })
+			} else if (rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true) {
+				// Check for pre-computed blind index token columns on the row (e.g. tin_bidx or tin_token)
+				const precomputedToken = row[`${field}_bidx`] || row[`${field}_token`]
+				if (typeof precomputedToken === 'string' && precomputedToken) {
+					fieldMap.set(field, { token: precomputedToken, trigrams: new Set() })
+				}
 			}
 		}
+	}
+
+	/**
+	 * Indexes a row using pre-decrypted plaintext field values.
+	 * Allows indexing rows that contain pre-encrypted ciphertext envelopes in allData.
+	 */
+	async indexRowDecrypted(row: any, decryptedPlaintext: Record<string, any>): Promise<void> {
+		return this.indexRow(row, decryptedPlaintext)
 	}
 
 	/**
@@ -193,7 +215,7 @@ export class CSearchIndex {
 			return true
 		}
 
-		if (operator === EDataFilterOperator.NotIn || operator === 'notIn' as any) {
+		if (operator === EDataFilterOperator.NotIn || operator === 'notIn' as any || operator === 'nin' as any) {
 			const queryTrigramTokens = await this.computeTrigramTokens(filterValue)
 			if (queryTrigramTokens.size === 0) return false
 			for (const tok of queryTrigramTokens) {
@@ -282,7 +304,7 @@ export class CSearchIndex {
 						}
 						return true
 					})
-				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn') {
+				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin') {
 					const queryTrigrams = await this.computeTrigramTokens(filterValue)
 					checks.push((row: any) => {
 						const entry = this.getEntry(row, key)

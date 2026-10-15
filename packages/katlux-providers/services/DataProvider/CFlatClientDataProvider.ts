@@ -1,6 +1,6 @@
 import { AEncryptedClientProvider } from './AEncryptedClientProvider'
 import type { TDataRow, IDataProviderOptions, IDataFilter, IDataSort } from '../types'
-import type { ISetDataChunkedOptions } from './encryptionHelpers'
+import { isDataEncrypted, type ISetDataChunkedOptions } from './encryptionHelpers'
 import { filterData } from '../utils/filterLogic'
 import { sortData } from '../utils/sortLogic'
 
@@ -45,6 +45,15 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		this.loading = true
 		try {
 			const rows = Array.isArray(data) ? data : []
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+			if (isPreEnc) {
+				this.allData = rows
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(rows)
+				}
+				await this.loadPageData()
+				return
+			}
 			const encryptedRows = await this.encryptRows(rows)
 			this.allData = encryptedRows
 			await this.loadPageData()
@@ -66,6 +75,16 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		this.loading = true
 		try {
 			const rows = Array.isArray(data) ? data : []
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+			if (isPreEnc) {
+				this.allData = rows
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(rows)
+				}
+				options?.onProgress?.({ processed: rows.length, total: rows.length, percent: 100 })
+				await this.loadPageData()
+				return
+			}
 			const encryptedRows = await this.encryptRowsChunked(rows, options)
 			this.allData = encryptedRows
 			await this.loadPageData()

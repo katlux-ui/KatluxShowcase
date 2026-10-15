@@ -210,6 +210,78 @@ KTabs
 						  }"
 						)
 
+		ShowcaseViewer(title="Searchable API Server-Side Datatable with Encrypted Data (100 Rows)")
+			template(#showcase)
+				p.description Demonstrates an end-to-end server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted with AES-256-GCM. When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
+				KGrid(direction="column" gap="16px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="lock" :width="18" :height="18")
+							strong Cloudflare Stateless Encrypted Pipeline Console
+						.status-badges
+							span.badge.badge-encrypted Server Storage: 100 Rows Encrypted (AES-GCM)
+							span.badge.badge-info Wire Transport: Zero Plaintext Over HTTP
+							span.badge.badge-decrypted Client Viewport: 10 Page Rows Decrypted
+							span.badge.badge-cloudflare Cloudflare Worker: Stateless & Lazy Hydrated
+						.inspector-grid
+							.inspector-box
+								.inspector-title
+									span Wire Payload (HTTP Response from #[code /api/encryptedDataList])
+									span.status-tag.tag-encrypted AES-GCM Ciphertext
+								pre.inspector-code {{ sampleServerWireRow }}
+							.inspector-box
+								.inspector-title
+									span Client Viewport (Rendered #[code pageData[0]] in Datatable)
+									span.status-tag.tag-decrypted Decrypted Plaintext
+								pre.inspector-code {{ sampleServerDecryptedRow }}
+
+					KGrid(align="center")
+						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name, email or role/dept..." showClear style="width: 320px;")
+						KButton(@click="serverSideEncryptedDataProvider.refresh(true)") Hard Refresh (Bust Cache)
+						KButton(@click="serverSideEncryptedDataProvider.refresh()") Soft Refresh
+						span.count-badge Filtered: {{ encryptedServerFilteredCount }} / Total: {{ encryptedServerTotalCount }}
+
+					ClientOnly
+						KDatatable(
+							:dataProvider="serverSideEncryptedDataProvider"
+							:visibleFields="['id', 'name', 'email', 'role', 'department', 'salary', 'status']"
+							:columnHeaders="{ id: 'ID', name: 'Employee (Encrypted)', email: 'Email (Encrypted)', role: 'Role', department: 'Department', salary: 'Salary (Encrypted)', status: 'Status' }"
+						)
+							template(#cell-salary="{ value }")
+								span.salary-cell {{ value }}
+							template(#cell-status="{ value }")
+								span.status-pill(:class="`status-${String(value).toLowerCase().replace(/\\s+/g, '-')}`") {{ value }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// 1. Configure Server-Side DataProvider with client decryption key & fields
+						const provider = new CAPIFlatServerDataProvider({
+						  pageSize: 10,
+						  cacheStrategy: ECacheStrategy.IndexedDB,
+						  cacheLifetime: 60 * 60 * 1000,
+						  encryption: {
+						    enabled: true,
+						    key: 'katlux-demo-aes-256-secret-passphrase',
+						    fields: ['name', 'email', 'salary']
+						  }
+						})
+						provider.setAPIUrl('/api/encryptedDataList')
+
+						// 2. Perform search: provider sends structured filter query to stateless Cloudflare endpoint
+						watch(searchQuery, (q) => {
+						  provider.setFilter(q ? {
+						    operator: EDataFilterOperator.In,
+						    field: { name: q },
+						    active: true
+						  } : null)
+						})
+
+						// 3. KDatatable renders decrypted plaintext while network payload remains strictly ciphertext
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email', 'role', 'department', 'salary', 'status']"
+						)
+
 
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
@@ -672,6 +744,76 @@ KTabs
 		syncEncryptionInspector()
 	})
 
+	// Searchable API Server-Side Datatable with Encrypted Data (100 Rows)
+	const encryptedServerSearch = ref('')
+	const encryptedServerFilteredCount = ref(100)
+	const encryptedServerTotalCount = ref(100)
+	const sampleServerWireRow = ref('Fetching wire payload from /api/encryptedDataList...')
+	const sampleServerDecryptedRow = ref('Decrypting visible page slice...')
+
+	const serverSideEncryptedDataProvider = new CAPIFlatServerDataProvider({
+		idKey: 'id',
+		pageSize: 10,
+		SSR: true,
+		cacheStrategy: ECacheStrategy.IndexedDB,
+		cacheLifetime: 60 * 60 * 1000,
+		deduplicate: false,
+		urlPageParam: 'pageEnc',
+		encryption: {
+			enabled: true,
+			key: 'katlux-demo-aes-256-secret-passphrase',
+			fields: ['name', 'email', 'salary']
+		}
+	})
+	serverSideEncryptedDataProvider.setAPIUrl('/api/encryptedDataList')
+
+	serverSideEncryptedDataProvider.requestProvider.onDataReceived((data: any) => {
+		if (data) {
+			if (data.rowCount !== undefined) {
+				encryptedServerFilteredCount.value = data.rowCount
+			}
+			const firstWire = data.rows?.[0]
+			if (firstWire) {
+				sampleServerWireRow.value = JSON.stringify({
+					id: firstWire.id,
+					name: firstWire.name,
+					email: firstWire.email,
+					role: firstWire.role,
+					salary: firstWire.salary
+				}, null, 2)
+			}
+		}
+	})
+
+	serverSideEncryptedDataProvider.subscribe(() => {
+		const firstDec = serverSideEncryptedDataProvider.pageData?.[0]
+		if (firstDec) {
+			sampleServerDecryptedRow.value = JSON.stringify({
+				id: (firstDec as any).id,
+				name: (firstDec as any).name,
+				email: (firstDec as any).email,
+				role: (firstDec as any).role,
+				salary: (firstDec as any).salary
+			}, null, 2)
+		}
+		if (serverSideEncryptedDataProvider.rowCount !== undefined) {
+			encryptedServerFilteredCount.value = serverSideEncryptedDataProvider.rowCount
+		}
+	})
+
+	watch(encryptedServerSearch, (query) => {
+		const q = query?.trim()
+		if (q) {
+			serverSideEncryptedDataProvider.setFilter({
+				operator: EDataFilterOperator.In,
+				field: { name: q },
+				active: true
+			})
+		} else {
+			serverSideEncryptedDataProvider.setFilter(null)
+		}
+	})
+
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value
@@ -681,6 +823,12 @@ KTabs
 	void inactiveSampleIndex.value
 	void sampleEncryptedRow.value
 	void sampleDecryptedRow.value
+	void encryptedServerSearch.value
+	void encryptedServerFilteredCount.value
+	void encryptedServerTotalCount.value
+	void sampleServerWireRow.value
+	void sampleServerDecryptedRow.value
+	void serverSideEncryptedDataProvider
 </script>
 
 <style lang="scss" scoped>
@@ -829,5 +977,35 @@ KTabs
 		border-radius: 4px;
 		font-family: monospace;
 		font-size: 12px;
+	}
+
+	.badge-cloudflare {
+		background: rgba(249, 115, 22, 0.12);
+		color: #ea580c;
+		border: 1px solid rgba(249, 115, 22, 0.25);
+	}
+	.count-badge {
+		font-size: 13px;
+		color: var(--font-color-secondary, #64748b);
+		font-weight: 500;
+	}
+	.status-pill {
+		display: inline-block;
+		padding: 2px 8px;
+		border-radius: 9999px;
+		font-size: 11px;
+		font-weight: 600;
+		&.status-active {
+			background: rgba(16, 185, 129, 0.12);
+			color: #059669;
+		}
+		&.status-remote {
+			background: rgba(59, 130, 246, 0.12);
+			color: #2563eb;
+		}
+		&.status-on-leave {
+			background: rgba(234, 179, 8, 0.12);
+			color: #ca8a04;
+		}
 	}
 </style>

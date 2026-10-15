@@ -21,6 +21,7 @@ export interface ICWebCryptoOptions {
 	keys?: Record<string, TKeyProvider | IKeyPair>
 	activeKid?: string
 	allowedKids?: string[]
+	hmacKey?: TKeyProvider
 }
 
 /**

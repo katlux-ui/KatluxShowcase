@@ -301,7 +301,7 @@ export class CKeyManager {
 	 */
 	static async importPublicKeyFromPEM(
 		pem: string,
-		algorithm: 'RSA-OAEP' | 'ECDH' = 'RSA-OAEP',
+		algorithm: 'RSA-OAEP' | 'ECDH' | 'ECDSA' = 'RSA-OAEP',
 		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
 		hash: 'SHA-256' | 'SHA-512' = 'SHA-256'
 	): Promise<CryptoKey> {
@@ -318,6 +318,9 @@ export class CKeyManager {
 		if (algorithm === 'ECDH') {
 			importAlgorithm = { name: 'ECDH', namedCurve: curve }
 			usages = []
+		} else if (algorithm === 'ECDSA') {
+			importAlgorithm = { name: 'ECDSA', namedCurve: curve }
+			usages = ['verify']
 		} else {
 			importAlgorithm = { name: 'RSA-OAEP', hash }
 			usages = ['encrypt', 'wrapKey']
@@ -331,11 +334,21 @@ export class CKeyManager {
 	}
 
 	/**
+	 * Imports an ECDSA public key from PEM (SPKI) or base64 SPKI string for signature verification.
+	 */
+	static async importECDSAPublicKeyFromPEM(
+		pem: string,
+		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256'
+	): Promise<CryptoKey> {
+		return CKeyManager.importPublicKeyFromPEM(pem, 'ECDSA', curve)
+	}
+
+	/**
 	 * Imports a private key from a PEM (PKCS#8) or base64 PKCS#8 string.
 	 */
 	static async importPrivateKeyFromPEM(
 		pem: string,
-		algorithm: 'RSA-OAEP' | 'ECDH' = 'RSA-OAEP',
+		algorithm: 'RSA-OAEP' | 'ECDH' | 'ECDSA' = 'RSA-OAEP',
 		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
 		hash: 'SHA-256' | 'SHA-512' = 'SHA-256'
 	): Promise<CryptoKey> {
@@ -360,6 +373,9 @@ export class CKeyManager {
 		if (algorithm === 'ECDH') {
 			importAlgorithm = { name: 'ECDH', namedCurve: curve }
 			usages = ['deriveKey', 'deriveBits']
+		} else if (algorithm === 'ECDSA') {
+			importAlgorithm = { name: 'ECDSA', namedCurve: curve }
+			usages = ['sign']
 		} else {
 			importAlgorithm = { name: 'RSA-OAEP', hash }
 			usages = ['decrypt', 'unwrapKey']
@@ -370,6 +386,16 @@ export class CKeyManager {
 		} finally {
 			pkcs8Bytes.fill(0)
 		}
+	}
+
+	/**
+	 * Imports an ECDSA private key from PEM (PKCS#8) or base64 PKCS#8 string for signing.
+	 */
+	static async importECDSAPrivateKeyFromPEM(
+		pem: string,
+		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256'
+	): Promise<CryptoKey> {
+		return CKeyManager.importPrivateKeyFromPEM(pem, 'ECDSA', curve)
 	}
 
 	/**
@@ -543,6 +569,76 @@ export class CKeyManager {
 		}
 		throw new Error(
 			`[CKeyManager] Unsupported user key algorithm for unwrapAccountKeyForUser: '${userPrivateKey.algorithm.name}'. ` +
+			`Expected 'RSA-OAEP'.`
+		)
+	}
+
+	/**
+	 * Wraps an HMAC blind indexing key for a specific recipient user using their RSA-OAEP public key.
+	 * Returns a Base64-encoded wrapped key string suitable for storage in role-map / access tables.
+	 */
+	static async wrapHMACKeyForUser(
+		hmacKey: CryptoKey,
+		userPublicKey: CryptoKey
+	): Promise<string> {
+		const subtle = getSubtleCrypto()
+		if (userPublicKey.algorithm.name === 'RSA-OAEP') {
+			const rawKey = await subtle.exportKey('raw', hmacKey)
+			try {
+				const wrappedBuffer = await subtle.encrypt(
+					{ name: 'RSA-OAEP' },
+					userPublicKey,
+					rawKey
+				)
+				return CKeyManager.toBase64(wrappedBuffer)
+			} finally {
+				new Uint8Array(rawKey).fill(0)
+			}
+		}
+		throw new Error(
+			`[CKeyManager] Unsupported user key algorithm for wrapHMACKeyForUser: '${userPublicKey.algorithm.name}'. ` +
+			`Expected 'RSA-OAEP'.`
+		)
+	}
+
+	/**
+	 * Unwraps a Base64-encoded HMAC key using a recipient's RSA-OAEP private key.
+	 * Restores the CryptoKey configured for HMAC signing and verification in search indexing.
+	 */
+	static async unwrapHMACKeyForUser(
+		wrappedKeyBase64: string,
+		userPrivateKey: CryptoKey,
+		hash: 'SHA-256' | 'SHA-384' | 'SHA-512' = 'SHA-256',
+		extractable: boolean = false
+	): Promise<CryptoKey> {
+		const subtle = getSubtleCrypto()
+		if (userPrivateKey.algorithm.name === 'RSA-OAEP') {
+			const wrappedBytes = CKeyManager.fromBase64(wrappedKeyBase64)
+			let unwrappedRawKey: ArrayBuffer
+			try {
+				unwrappedRawKey = await subtle.decrypt(
+					{ name: 'RSA-OAEP' },
+					userPrivateKey,
+					wrappedBytes as BufferSource
+				)
+			} finally {
+				wrappedBytes.fill(0)
+			}
+
+			try {
+				return await subtle.importKey(
+					'raw',
+					unwrappedRawKey,
+					{ name: 'HMAC', hash: { name: hash } },
+					extractable,
+					['sign', 'verify']
+				)
+			} finally {
+				new Uint8Array(unwrappedRawKey).fill(0)
+			}
+		}
+		throw new Error(
+			`[CKeyManager] Unsupported user key algorithm for unwrapHMACKeyForUser: '${userPrivateKey.algorithm.name}'. ` +
 			`Expected 'RSA-OAEP'.`
 		)
 	}
@@ -902,6 +998,16 @@ export class CKeyManager {
 	}
 
 	/**
+	 * Generates an ECDSA signing key pair. Alias for generateSigningKeyPair.
+	 */
+	static async generateECDSAKeyPair(
+		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
+		extractable: boolean = true
+	): Promise<IKeyPair> {
+		return CKeyManager.generateSigningKeyPair(curve, extractable)
+	}
+
+	/**
 	 * Generates a deterministic SHA-256 fingerprint for a public key (SPKI or raw).
 	 * Formatted as `SHA256:<base64url>`.
 	 */
@@ -1036,6 +1142,26 @@ export class CKeyManager {
 		} catch {
 			return false
 		}
+	}
+
+	/**
+	 * Computes a deterministic HMAC-SHA256 blind index hash for an arbitrary term using the supplied CryptoKey.
+	 * Performs Unicode NFKC normalization, trimming, and lowercasing before computing the signature.
+	 *
+	 * @param value - The input string, number, or object to compute the blind index for.
+	 * @param hmacKey - CryptoKey configured for HMAC signing.
+	 * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash.
+	 */
+	static async computeBlindIndex(value: any, hmacKey: CryptoKey): Promise<string> {
+		if (value === null || value === undefined) return ''
+		const normalized = String(value).normalize('NFKC').trim().toLowerCase()
+		if (!normalized) return ''
+		if (!hmacKey || !hmacKey.algorithm || hmacKey.algorithm.name !== 'HMAC') {
+			throw new Error('[CKeyManager] computeBlindIndex requires an HMAC CryptoKey.')
+		}
+		const subtle = getSubtleCrypto()
+		const signature = await subtle.sign('HMAC', hmacKey, textEncoder.encode(normalized) as BufferSource)
+		return Array.from(new Uint8Array(signature)).map(b => b.toString(16).padStart(2, '0')).join('')
 	}
 
 	/**

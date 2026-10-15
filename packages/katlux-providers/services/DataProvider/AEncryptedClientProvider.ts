@@ -121,6 +121,39 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		return await encryptRowsChunked(rows, this.encryption!, options, undefined, this.idKey, indexChunk)
 	}
 
+	/**
+	 * Indexes pre-encrypted rows by performing a transient in-memory decryption pass
+	 * on search fields to populate CSearchIndex without mutating underlying encrypted records in allData.
+	 */
+	async indexPreEncryptedRows(rows: TRow[]): Promise<void> {
+		if (!this.isEncryptionEnabled || !this._searchIndex || !rows || rows.length === 0) {
+			return
+		}
+		const cipher = getCipherProvider(this.encryption)
+		if (!cipher) return
+
+		const ctx = buildEncryptionContext(this.encryption, (this as any).apiUrl, this.idKey)
+		let decryptedRows: any[] = []
+		try {
+			const decResult = await cipher.decrypt(rows, ctx)
+			decryptedRows = Array.isArray(decResult) ? decResult : [decResult]
+		} catch (err) {
+			console.warn('[Katlux Providers] indexPreEncryptedRows: Decryption failed during search index build', err)
+			return
+		}
+
+		await Promise.all(rows.map((row, idx) => {
+			const decRow = decryptedRows[idx]
+			const plainFields: Record<string, any> = {}
+			for (const f of this.encryption?.fields || Object.keys(decRow || {})) {
+				if (decRow && decRow[f] !== undefined) {
+					plainFields[f] = decRow[f]
+				}
+			}
+			return this._searchIndex!.indexRow(row, plainFields)
+		}))
+	}
+
 	async decryptRows(rows: TRow[]): Promise<{ rows: TRow[]; decrypted: boolean }> {
 		if (!this.isEncryptionEnabled || !rows || rows.length === 0) {
 			return { rows, decrypted: false }

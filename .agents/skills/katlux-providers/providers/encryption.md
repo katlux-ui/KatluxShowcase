@@ -24,6 +24,9 @@ Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-fli
 - **Provider Methods (`IEncryptionProvider` / `AEncryptionProvider`)**:
   - `encrypt(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload | any>`: Encrypts data into an envelope or field-encrypted record (strictly idempotent; already-encrypted fields/envelopes are never double-encrypted). Attaches `kid` when specified or uses `activeKid`.
   - `decrypt(payload: any, options?: IEncryptionContext): Promise<any>`: Decrypts envelope back into original data, immediately zeroing plaintext byte buffers in memory. Dynamically routes decryption through `keys[envelope.kid]` or fallback keys, validating against `allowedKids`. Automatically leverages record-level DEK caching across multi-field records for up to 90% latency reduction.
+  - `encryptField(value: any, context?: IFieldEncryptionContext): Promise<IEncryptedPayload>`: Atomically encrypts a single scalar value with contextual AAD binding (`recordId`, `fieldName`, sibling `aadFields`) into an `IEncryptedPayload` envelope without requiring dummy object allocation.
+  - `decryptField(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<any>`: Symmetrically decrypts a single scalar field envelope, verifying contextual AAD integrity and tamper resistance.
+  - `computeBlindIndex(value: any, hmacKey?: CryptoKey | TKeyProvider): Promise<string>`: Computes deterministic HMAC-SHA256 blind index hex hash with Unicode NFKC normalization and lowercasing for exact-match database lookups.
   - `warmupKey(options?: IEncryptionContext): Promise<void>`: Pre-derives and caches CryptoKey / Buffer in memory. When a keyring (`keys`) is configured, resolves and warms up all keys concurrently via `Promise.all`. Supported on `CWebCrypto`, `CWebCryptoAESCBC`, and `CNodeCrypto` (`warmupKeySync` also available on Node).
   - `setKeyring(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void`: Replaces or updates the active keyring dictionary and optionally sets the active outbound key identifier.
   - `getKeyring(): Record<string, TKeyProvider | IKeyPair>`: Returns the currently configured keyring dictionary.
@@ -33,17 +36,25 @@ Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-fli
   - `clearKeys() / dispose()`: Wipes in-memory key caches, zeroes mutable Buffer bytes and keyring caches, and clears sensitive asymmetric keys upon logout/session end.
   - `resolveRawKey(keyProvider?: TKeyProvider)`: (Protected on `AEncryptionProvider`) Resolves key or async keyProvider callback. Supports `string`, `Uint8Array`, `ArrayBuffer`, and `CryptoKey` without byte corruption.
   - **PEM Import/Export (`CKeyManager` / `CRSA` / `CECDH`)**:
-    - `importPublicKeyFromPEM(pem, ...)`: Imports SPKI PEM string to `CryptoKey`.
-    - `importPrivateKeyFromPEM(pem, ...)`: Imports PKCS#8 PEM string to `CryptoKey`.
+    - `importPublicKeyFromPEM(pem, algorithm?, curve?, hash?)`: Imports SPKI PEM string to `CryptoKey` (`RSA-OAEP`, `ECDH`, or `ECDSA`).
+    - `importPrivateKeyFromPEM(pem, algorithm?, curve?, hash?)`: Imports PKCS#8 PEM string to `CryptoKey` (`RSA-OAEP`, `ECDH`, or `ECDSA`).
+    - `importECDSAPublicKeyFromPEM(pem, curve?): Promise<CryptoKey>`: Imports an ECDSA public key from PEM SPKI for signature verification.
+    - `importECDSAPrivateKeyFromPEM(pem, curve?): Promise<CryptoKey>`: Imports an ECDSA private key from PEM PKCS#8 for signing.
     - `exportPublicKeyToPEM(key)`: Exports `CryptoKey` to standard SPKI PEM string.
     - `exportPrivateKeyToPEM(key)`: Exports `CryptoKey` to standard PKCS#8 PEM string.
-  - **Account Key Wrapping & Re-Wrapping (`CKeyManager`)**:
+  - **Account & HMAC Key Wrapping (`CKeyManager`)**:
     - `wrapAccountKeyForUser(adek, userPublicKey): Promise<string>`: Wraps an ADEK for a user using RSA-OAEP.
     - `unwrapAccountKeyForUser(wrappedKeyBase64, userPrivateKey, unwrappedKeyAlgorithm?, extractable?): Promise<CryptoKey>`: Restores an unextractable AES-GCM ADEK from envelope using RSA-OAEP.
+    - `wrapHMACKeyForUser(hmacKey, userPublicKey): Promise<string>`: Wraps an HMAC blind indexing key for a user using RSA-OAEP.
+    - `unwrapHMACKeyForUser(wrappedKeyBase64, userPrivateKey, hash?, extractable?): Promise<CryptoKey>`: Restores an HMAC search key using recipient RSA-OAEP private key.
     - `rewrapAccountKeyForUser(wrappedKeyBase64, myPrivateKey, recipientPublicKey): Promise<string>`: Atomically re-wraps an ADEK envelope for a new recipient without exposing raw extractable keys to application memory, guaranteeing memory zeroization via `finally`.
+  - **Blind Index & Token Utilities (`CKeyManager` / `CSearchIndex`)**:
+    - `CKeyManager.computeBlindIndex(value, hmacKey): Promise<string>`: Computes deterministic HMAC-SHA256 blind index hash for arbitrary values.
+    - `searchIndex.computeBlindIndex(term): Promise<string>`: Computes blind index using configured search HMAC key.
+    - `searchIndex.indexRowDecrypted(row, decryptedPlaintext): Promise<void>`: Indexes a row using pre-decrypted plaintext fields while preserving raw ciphertext in data tables.
   - **Digital Signatures & Access Grants (`CKeyManager` / `canonicalizeJson`)**:
     - `canonicalizeJson(value): string`: Serializes a JavaScript value to a deterministic, canonical JSON string conforming to RFC 8785 (JCS).
-    - `generateSigningKeyPair(curve?, extractable?): Promise<IKeyPair>`: Generates an ECDSA P-256 signing key pair.
+    - `generateSigningKeyPair(curve?, extractable?): Promise<IKeyPair>` / `generateECDSAKeyPair()`: Generates an ECDSA signing key pair (`P-256`, `P-384`, `P-521`).
     - `getKeyFingerprint(publicKey): Promise<string>`: Generates a deterministic SHA-256 fingerprint for a public key formatted as `SHA256:<base64url>`.
     - `sign(data, privateKey): Promise<string>`: Signs arbitrary data or JSON objects using an ECDSA P-256 private key (objects automatically canonicalized via RFC 8785).
     - `verify(data, signature, publicKey): Promise<boolean>`: Verifies an ECDSA P-256 signature against original data or JSON object.
@@ -90,6 +101,7 @@ interface IProviderEncryptionOptions {
   allowedKids?: string[]      // Whitelist of permitted Key Identifiers (kid); defaults to Object.keys(keys)
   onDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string // Per-field error hook, safe fallback marker, or true for '[⚠ Decryption Error]'
   searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
+  preEncrypted?: boolean      // Set to true if API endpoints return pre-encrypted ciphertext envelopes; enables in-memory index decryption
   hmacKey?: TKeyProvider      // Optional dedicated HMAC key for search indexing (defaults to encryption key)
   algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'
   customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
@@ -120,6 +132,7 @@ Supported uniformly across **all** client and server data providers:
 
 #### Local DataProvider Encryption Architecture
 - **Eager Encryption**: `setData(rows)` encrypts designated `fields` immediately before storing in `allData`. Plaintext never persists in `allData`.
+- **Pre-Encrypted Ingest & Search**: When datasets arrive already encrypted (`preEncrypted: true`), data providers (`CFlatClientDataProvider`, `CAPIFlatClientDataProvider`) perform a transient in-memory decryption pass on indexed fields to populate `CSearchIndex` without modifying or leaking the persistent ciphertext rows in `allData`.
 - **Non-blocking Ingestion**: `setDataChunked(rows, { chunkSize: 250, yieldStrategy: 'idle' })` yields between chunks to prevent main-thread freezing on large datasets.
 - **Idempotent Ingestion**: Pre-encrypted envelopes (`__encrypted: true`, e.g. from IndexedDB or Web Workers) pass through untouched without double-encryption.
 - **Lazy Page-Level Decryption**: `loadPageData()` slices `allData` and decrypts only the active page (`pageSize` rows) into `pageData`. Only visible rows are plaintext in memory.
@@ -185,4 +198,70 @@ In multi-tenant, field-encrypted, and SSR scenarios, Katlux cryptographic provid
 - **Automatic Whitelisting & Untrusted `kid` Protection**: `allowedKids` automatically defaults to `Object.keys(keys)` when `keys` is provided. Incoming envelopes carrying an unknown or unregistered `kid` are immediately rejected with an unauthorized key security error (`Unauthorized key: kid '${payload.kid}' is not in allowedKids.`).
 - **Concurrent Multi-Key Warmup**: Calling `warmupKey()` (or `warmupKeySync()` on Node) resolves and primes all cryptographic keys across the entire keyring concurrently using `Promise.all`, preventing runtime latency spikes or race conditions during rotation periods.
 - **Dynamic Runtime Keyring Management**: Keyrings can be rotated dynamically at runtime using `provider.setKeyring(newKeys, newActiveKid)` or `provider.setActiveKid(newKid)` without recreating provider instances or dropping existing session caches.
+
+#### PostgreSQL & Relational Database Encrypted Search Architecture
+To enable fast exact-match and substring search across AES-256-GCM encrypted records in a relational database like PostgreSQL without decrypting rows or leaking plaintext to the database server:
+
+1. **Schema Column Mapping**:
+   - **Ciphertext (`JSONB` or `TEXT`)**: Holds the complete Katlux envelope `{ __encrypted: true, ciphertext, iv, tag, v: 1 }`.
+   - **Blind Index (`CHAR(64)`)**: Deterministic HMAC-SHA256 hash of normalized plaintext, indexed with a PostgreSQL **B-Tree** for $O(\log N)$ point lookups (`=` / `IN`).
+   - **Trigram Array (`TEXT[]` or `BIGINT[]`)**: Set of hashed 3-character slices, indexed with a PostgreSQL **GIN (Generalized Inverted Index)** for substring queries.
+
+```sql
+CREATE TABLE contacts (
+    id SERIAL PRIMARY KEY,
+    name_encrypted      JSONB NOT NULL,
+    email_encrypted     JSONB NOT NULL,
+    salary_encrypted    JSONB,
+    name_bidx           CHAR(64) NOT NULL,
+    email_bidx          CHAR(64) NOT NULL,
+    name_trigrams       TEXT[] NOT NULL,
+    email_trigrams      TEXT[] NOT NULL,
+    role                VARCHAR(100),
+    department          VARCHAR(100),
+    status              VARCHAR(50) DEFAULT 'Active'
+);
+
+-- B-Tree for exact lookups:
+CREATE INDEX idx_contacts_name_bidx ON contacts (name_bidx);
+CREATE INDEX idx_contacts_email_bidx ON contacts (email_bidx);
+
+-- GIN for fast array containment substring search:
+CREATE INDEX idx_contacts_name_trigrams ON contacts USING GIN (name_trigrams);
+CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
+```
+
+2. **Ingestion Pipeline**:
+   - Normalize plaintext (`NFKC` + lowercase).
+   - Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)` or `searchIndex.computeToken(plain)`.
+   - Extract 3-character slices via `extractTrigrams(plain)` and hash each trigram with `searchIndex.computeTrigramTokens(plain)`.
+   - Encrypt sensitive columns with `cipher.encryptField(plain, { recordId: id, fieldName: 'name' })`.
+   - Persist encrypted envelopes and token arrays into PostgreSQL.
+
+3. **Query Execution**:
+   - **Exact Match (`name = $1`)**:
+     ```sql
+     -- Compute HMAC token in API, then point-lookup using B-Tree:
+     SELECT id, name_encrypted, email_encrypted, role FROM contacts WHERE name_bidx = $1;
+     ```
+   - **Substring Search (`name CONTAINS $1`)**:
+     ```sql
+     -- Extract & hash search query trigrams, then query via GIN array containment operator (@>):
+     SELECT id, name_encrypted, email_encrypted, role
+     FROM contacts
+     WHERE name_trigrams @> $1::text[]
+     ORDER BY id ASC
+     LIMIT 10 OFFSET 0;
+     ```
+   - **Compound Filtering**:
+     Combine plain columns with encrypted token clauses:
+     ```sql
+     WHERE name_trigrams @> $1::text[] AND department = 'Security'
+     ```
+
+4. **Security & Production Best Practices**:
+   - **Strict Key Isolation**: Isolate `DATA_ENCRYPTION_KEY` (AES-256-GCM) from `BLIND_INDEX_HMAC_KEY`. Database compromise cannot decrypt plaintext; cipher key exposure cannot reverse blind indices.
+   - **Short Queries (< 3 chars)**: Substring search requires at least 3 characters to form a valid trigram. Enforce a 3-character minimum in client UI.
+   - **Low-Cardinality Isolation**: Never blind index low-cardinality fields (boolean flags, binary status) to avoid frequency analysis leakage.
+   - **Client Decryption Pipeline**: API responses return encrypted envelopes (`__encrypted: true`). Frontend `CAPIFlatServerDataProvider` decrypts only the received page slice via `decryptPageRows()` on arrival.
 
