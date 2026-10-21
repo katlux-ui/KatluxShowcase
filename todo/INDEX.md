@@ -19,6 +19,12 @@
 | `[RFC-001]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Encrypted Field Filtering & Search Architecture | [RFC-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md) |
 | `[TASK-031]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Encrypted Range Queries & Shadow Bucketing | [TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md) |
 | `[TASK-032]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Server Data Providers Encrypted Query Middleware | [TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md) |
+| `[TASK-033]` | `P2` | `v0.2.0-beta` | `@katlux/toolkit`, `@katlux/presets`, `@katlux/showcase` | Katlux Brand Identity: Custom Logo, Favicon, & Theme Integration | [TASK-033](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-033-katlux-logo-and-favicon.md) |
+| `[TASK-036]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Web Streams Chunked AEAD Encryption for Large Payloads | [TASK-036](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-036-web-streams-chunked-aead-encryption.md) |
+| `[TASK-037]` | `P1` | `v1.0.0-GA` | `@katlux/providers` | Master Passphrase Re-Keying & Asymmetric Keypair Lifecycle Pipeline | [TASK-037](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-037-passphrase-rekeying-and-keypair-lifecycle.md) |
+| `[TASK-038]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol | [TASK-038](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-038-cryptographic-key-pinning-and-attestations.md) |
+| `[TASK-039]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Multi-KID Blind Index Search & Query Resolution | [TASK-039](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-039-multi-kid-blind-index-search-and-resolution.md) |
+| `[TASK-044]` | `P2` | `v1.0.0-GA` | `@katlux/providers` | Pluggable Batch Re-Encryption & Key Migration Orchestrator | [TASK-044](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-044-batch-reencryption-migration-orchestrator.md) |
 
 ---
 
