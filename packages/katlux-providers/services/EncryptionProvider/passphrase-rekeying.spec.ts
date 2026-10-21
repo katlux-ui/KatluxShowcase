@@ -324,12 +324,12 @@ describe('CKeyManager: Passphrase Re-Keying & Asymmetric Keypair Lifecycle', () 
 			const testPlain = new TextEncoder().encode('tenant-record-content')
 			const testIv = CKeyManager.randomBytes(12)
 			const testCipher = await subtle.encrypt(
-				{ name: 'AES-GCM', iv: testIv },
+				{ name: 'AES-GCM', iv: testIv as BufferSource },
 				unwrappedAdek,
 				testPlain
 			)
 			const testDec = await subtle.decrypt(
-				{ name: 'AES-GCM', iv: testIv },
+				{ name: 'AES-GCM', iv: testIv as BufferSource },
 				adek,
 				testCipher
 			)

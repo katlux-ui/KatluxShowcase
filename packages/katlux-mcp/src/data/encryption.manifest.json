@@ -187,7 +187,9 @@
         "Domain-separated key derivation pipeline (deriveAuthAndEncryptionKeys)",
         "SPKI/PKCS#8 PEM key import and export",
         "HKDF key expansion and subkey derivation",
-        "Zero-knowledge master passphrase re-keying (rekeyUserKeypair, rekeyEncryptedPayload)"
+        "Zero-knowledge master passphrase re-keying (rekeyUserKeypair, rekeyEncryptedPayload)",
+        "Trust-On-First-Use (TOFU) key pinning and signed reset attestation protocol (verifyAndPinKey, signKeyResetAttestation)",
+        "Key pinning storage adapters: CMemoryKeyPinningStore, CLocalStorageKeyPinningStore, and CIndexedDBKeyPinningStore"
       ],
       "options": [],
       "methods": [
@@ -198,6 +200,8 @@
         { "name": "rekeyEncryptedPayload", "signature": "(payload: IEncryptedPayload, oldKey: CryptoKey, newKey: CryptoKey, options?: IRekeyPayloadOptions) => Promise<IEncryptedPayload>", "description": "Atomically re-keys an AES-GCM payload with a fresh IV and AAD." },
         { "name": "rekeyUserKeypair", "signature": "(params: IRekeyKeypairParams) => Promise<IRekeyedKeypairResult>", "description": "Zero-knowledge client-side user keypair re-keying pipeline with failure atomicity and self-check." },
         { "name": "deriveAuthAndEncryptionKeys", "signature": "(password: string, salt?: Uint8Array | string, options?: any) => Promise<IDomainDerivedKeys>", "description": "Derives domain-separated authKey and encryptionKey via PBKDF2 + HKDF-Expand." },
+        { "name": "signKeyResetAttestation", "signature": "(attestation: any, authorityPrivateKey: CryptoKey, authorityPublicKey?: CryptoKey) => Promise<ISignedKeyResetAttestation>", "description": "Creates and signs a key-reset attestation certifying that an entity public key was legitimately replaced." },
+        { "name": "verifyAndPinKey", "signature": "(entityId: string, publicKey: any, options: IVerifyAndPinOptions) => Promise<IVerifyAndPinResult>", "description": "Verifies incoming public key against TOFU pinning store, securely accepting replacements accompanied by valid reset attestations." },
         { "name": "canonicalizeJson", "signature": "(value: any) => string", "description": "RFC 8785 deterministic JSON canonicalization." },
         { "name": "generateSigningKeyPair", "signature": "(curve?: string, extractable?: boolean) => Promise<IKeyPair>", "description": "Generates ECDSA signing keypair." },
         { "name": "getKeyFingerprint", "signature": "(publicKey: CryptoKey) => Promise<string>", "description": "Calculates SHA256:<base64url> public key fingerprint." },

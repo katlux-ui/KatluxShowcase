@@ -375,8 +375,145 @@ export interface IRekeyedKeypairResult {
 	newKeys: IDomainDerivedKeys
 }
 
+// ── Cryptographic Key Pinning & Reset Attestation Protocol ───────────────────
 
+/**
+ * Stored cryptographic public key pin record.
+ */
+export interface IKeyPin {
+	/** Unique identifier of the peer / entity */
+	entityId: string
+	/** Deterministic public key fingerprint formatted as `SHA256:<base64url>` */
+	fingerprint: string
+	/** Timestamp (epoch ms) when this pin was established */
+	pinnedAt: number
+	/** Last accepted reset sequence number (0 for initial TOFU pin) */
+	attestationSequence: number
+}
 
+/**
+ * Storage adapter interface for public key pinning records.
+ */
+export interface IKeyPinningStore {
+	/**
+	 * Retrieves an existing key pin for the specified entityId, or null if none exists.
+	 */
+	get(entityId: string): Promise<IKeyPin | null>
+
+	/**
+	 * Atomic compare-and-set: writes only if current pinned fingerprint equals expectedFingerprint (null = no pin).
+	 * Returns true if the record was written/updated, false if condition failed.
+	 */
+	compareAndSet(entityId: string, expectedFingerprint: string | null, next: IKeyPin): Promise<boolean>
+
+	/**
+	 * Removes a pinned entity key record.
+	 */
+	delete(entityId: string): Promise<void>
+
+	/**
+	 * Clears all key pins in the store.
+	 */
+	clear(): Promise<void>
+}
+
+/**
+ * Unsigned key-reset attestation payload.
+ */
+export interface IKeyResetAttestation {
+	/** Schema version, strictly 1 */
+	version: 1
+	/** Unique identifier of the entity whose key is being replaced */
+	entityId: string
+	/** Currently pinned public key fingerprint */
+	oldFingerprint: string
+	/** Newly issued public key fingerprint */
+	newFingerprint: string
+	/** Strictly increasing sequence number per entity */
+	sequence: number
+	/** Timestamp (epoch ms) when attestation was created */
+	issuedAt: number
+	/** Timestamp (epoch ms) when attestation expires */
+	expiresAt: number
+	/** Public key fingerprint of the signing recovery authority */
+	authorityFingerprint: string
+	/** Optional human-readable or audit reason for reset */
+	reason?: string
+}
+
+/**
+ * Digitally signed key-reset attestation.
+ */
+export interface ISignedKeyResetAttestation {
+	/** Canonical attestation payload */
+	attestation: IKeyResetAttestation
+	/** Base64-encoded ECDSA P-256 signature */
+	signature: string
+}
+
+/**
+ * Audit event dispatched when a public key pin is created or updated.
+ */
+export interface IKeyPinChangeEvent {
+	/** Identifier of the entity */
+	entityId: string
+	/** Previous pinned fingerprint, or null on initial TOFU */
+	previousFingerprint: string | null
+	/** New pinned fingerprint */
+	newFingerprint: string
+	/** Sequence number (0 for TOFU, > 0 for attested resets) */
+	sequence: number
+	/** Type of change */
+	type: 'tofu' | 'attested_reset'
+	/** Epoch timestamp in ms */
+	timestamp: number
+}
+
+/**
+ * Authority input type for verifyAndPinKey: CryptoKey, key object with fingerprint, Record, or Map.
+ */
+export type TTrustedAuthorities =
+	| Array<CryptoKey | { key: CryptoKey; fingerprint?: string }>
+	| Record<string, CryptoKey>
+	| Map<string, CryptoKey>
+
+/**
+ * Options for CKeyManager.verifyAndPinKey.
+ */
+export interface IVerifyAndPinOptions {
+	/** Storage adapter for persisting key pins */
+	store: IKeyPinningStore
+	/** Provisioned out-of-band authority public keys */
+	trustedAuthorities: TTrustedAuthorities
+	/** Optional resolver for fetching signed reset attestation when pin mismatch occurs */
+	fetchAttestation?: (
+		entityId: string,
+		oldFingerprint: string,
+		newFingerprint: string
+	) => Promise<ISignedKeyResetAttestation | null | undefined>
+	/** Allowed clock skew in milliseconds (defaults to 5 minutes = 300,000ms) */
+	clockSkewMs?: number
+	/** Maximum allowable validity window between issuedAt and expiresAt (defaults to 7 days = 604,800,000ms) */
+	maxExpirationWindowMs?: number
+	/** Current epoch timestamp in ms (defaults to Date.now(), useful for testing) */
+	now?: number
+	/** Audit hook invoked whenever a pin is created or modified */
+	onPinChange?: (event: IKeyPinChangeEvent) => void | Promise<void> | any
+}
+
+/**
+ * Verification result returned by CKeyManager.verifyAndPinKey.
+ */
+export interface IVerifyAndPinResult {
+	/** True if the key is trusted and pinned */
+	trusted: boolean
+	/** True if this is the first contact (Trust On First Use) */
+	firstUse?: boolean
+	/** True if a key-reset attestation was verified to update an existing pin */
+	resetVerified?: boolean
+	/** Public key fingerprint of the verified key */
+	fingerprint: string
+}
 
 
 

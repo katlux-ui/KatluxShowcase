@@ -72,10 +72,33 @@ Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-fli
       - Performs self-check before returning: decrypts re-keyed payloads with new KEK, and if `publicKeys` is provided, transiently verifies RSA encrypt/decrypt round-trip and ECDSA sign/verify consistency, throwing `ERR_REKEY_KEYPAIR_MISMATCH` on any mismatch.
       - **Persistence Contract**: The caller must persist `encryptedPrivateKey`, `encryptedSigningKey`, `newSalt`, and the server auth verifier **atomically** (within a single database transaction / API request). Partial persistence locks the user out permanently.
       - **Zeroization Notice**: JavaScript memory zeroization (`fill(0)`) is best-effort due to garbage collector copies, string immutability, and engine internals; it strictly zeroes typed array buffers allocated under Katlux control.
-
-
-
-
+  - **Cryptographic Key Pinning (TOFU) & Reset Attestation Protocol (`CKeyManager.verifyAndPinKey`, `CKeyManager.signKeyResetAttestation`, `IKeyPinningStore`)**:
+    - **Threat Model**:
+      - ✅ **Protects against**: Substituted public keys from a compromised, malicious, or rogue key directory (server API) *after* first contact.
+      - ❌ **Does not protect against**: First-contact substitution (TOFU attack), malicious JavaScript served by the same origin, or client-side storage tampering via XSS. Same-origin script can rewrite `localStorage` or `IndexedDB` pins. Pinning in a web application is defense-in-depth, not a complete endpoint compromise guarantee.
+    - **Out-of-Band Authority Distribution**:
+      - The `trustedAuthorities` list MUST be provisioned **out-of-band** (embedded in application bundle, environment build flags, or secure administrative configuration). It must **NEVER** be fetched dynamically from the key server being protected.
+    - **Storage Adapters (`IKeyPinningStore`)**:
+      - `CMemoryKeyPinningStore`: Ephemeral in-memory Map store for unit tests and server-side runtimes.
+      - `CLocalStorageKeyPinningStore`: Browser Web Storage with namespaced keys (`katlux:pin:<namespace>:<entityId>`).
+      - `CIndexedDBKeyPinningStore`: Persistent browser storage using shared `KatluxIndexedDB` singleton (`key_pins` store). Executes atomic `compareAndSet` inside a single `readwrite` transaction to prevent race conditions.
+    - **Key-Reset Attestation Schema & Authority Signing (`CKeyManager.signKeyResetAttestation`)**:
+      - `IKeyResetAttestation`: Structure containing `version: 1`, `entityId`, `oldFingerprint`, `newFingerprint`, `sequence`, `issuedAt`, `expiresAt`, `authorityFingerprint`, and optional `reason`.
+      - `ISignedKeyResetAttestation`: Canonicalized JSON payload signed with authority ECDSA P-256 private key via RFC 8785.
+    - **Verification & Pinning Pipeline (`CKeyManager.verifyAndPinKey`)**:
+      - **TOFU**: If no existing pin is found, establishes initial pin with sequence `0`, returning `{ trusted: true, firstUse: true }` and firing `onPinChange` with type `'tofu'`.
+      - **Pin Match**: If incoming key fingerprint matches current pin, returns `{ trusted: true, firstUse: false }`.
+      - **Pin Mismatch (MITM Detection)**: If fingerprints differ and no attestation is provided, throws `ERR_KEY_PINNING_MISMATCH`.
+      - **Attestation Verification (6 Strict Rules)**: If attestation is provided, validates all 6 conditions before accepting new key (else throws `ERR_KEY_ATTESTATION_INVALID`):
+        1. Authority fingerprint matches `trustedAuthorities` and ECDSA signature verifies.
+        2. `entityId` strictly matches target peer.
+        3. `oldFingerprint` strictly matches current pin fingerprint.
+        4. `newFingerprint` strictly matches presented key fingerprint.
+        5. Time validity: `issuedAt - clockSkewMs <= now <= expiresAt + clockSkewMs` and window does not exceed `maxExpirationWindowMs` (default 7 days).
+        6. `sequence > currentPin.attestationSequence` (strictly increasing replay/rollback protection).
+      - On acceptance: Atomically updates pin via `compareAndSet` and dispatches `onPinChange` audit hook with type `'attested_reset'`.
+    - **Passphrase Change Continuity**:
+      - User master passphrase re-keying (`rekeyUserKeypair`, `TASK-037`) modifies the local Key-Encrypting Key (KEK) wrapping the private keys, but leaves public keys and fingerprints completely unchanged. Existing peers continue communicating without hitting key-pin mismatches or needing reset attestations.
 - **Envelope Contract (`IEncryptedPayload`)**:
 ```ts
 interface IEncryptedPayload {

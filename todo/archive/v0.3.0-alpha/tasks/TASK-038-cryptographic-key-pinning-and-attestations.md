@@ -1,11 +1,12 @@
 # [TASK-038] @katlux/providers: Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CKeyManager`, `IKeyPinningStore`, `verifyKeyResetAttestation`
 - **Related Tasks**: `[TASK-037]` (re-keying keeps public keys stable, so pins survive passphrase changes)
-- **Assignee**: Unassigned
+- **Assignee**: AI Agent
+- **Completion Date**: 2026-10-21
 
 ---
 
@@ -24,7 +25,7 @@ Pinning detects a key directory (server API) handing out a substituted public ke
 ## Acceptance Criteria
 
 ### 1. Pin Store (`IKeyPinningStore`)
-- [ ] Store structured records instead of bare strings, so replay protection has state:
+- [x] Store structured records instead of bare strings, so replay protection has state:
   ```ts
   export interface IKeyPin {
     entityId: string
@@ -41,13 +42,13 @@ Pinning detects a key directory (server API) handing out a substituted public ke
     clear(): Promise<void>
   }
   ```
-- [ ] Adapters:
+- [x] Adapters:
   - `CMemoryKeyPinningStore`: tests and server-side use.
   - `CLocalStorageKeyPinningStore`: namespaced keys (`katlux:pin:<namespace>:<entityId>`).
   - `CIndexedDBKeyPinningStore`: reuses the existing `KatluxIndexedDB` helper. `compareAndSet` runs inside a single `readwrite` transaction.
 
 ### 2. Attestation Schema
-- [ ] Define the signed attestation (signed with the existing `CKeyManager.sign`, which uses ECDSA P-256 over `canonicalizeJson`):
+- [x] Define the signed attestation (signed with the existing `CKeyManager.sign`, which uses ECDSA P-256 over `canonicalizeJson`):
   ```ts
   export interface IKeyResetAttestation {
     version: 1
@@ -68,7 +69,7 @@ Pinning detects a key directory (server API) handing out a substituted public ke
   ```
 
 ### 3. Verification (`CKeyManager.verifyAndPinKey`)
-- [ ] `verifyAndPinKey(entityId, publicKey, { store, trustedAuthorities, fetchAttestation?, clockSkewMs?, onPinChange? })`:
+- [x] `verifyAndPinKey(entityId, publicKey, { store, trustedAuthorities, fetchAttestation?, clockSkewMs?, onPinChange? })`:
   - `trustedAuthorities`: authority public keys provisioned **out-of-band** (app config/bundle), never fetched from the key directory being protected.
   - No pin → TOFU: `compareAndSet(null, …)` → `{ trusted: true, firstUse: true }`.
   - Pin matches → `{ trusted: true }`.
@@ -83,18 +84,18 @@ Pinning detects a key directory (server API) handing out a substituted public ke
       6. `sequence > pin.attestationSequence` (replay / rollback protection).
     - On success: `compareAndSet(oldFingerprint, …)` with the new sequence → `{ trusted: true, resetVerified: true }`.
   - `onPinChange(event)` audit hook fires on TOFU pin and on attested reset.
-- [ ] Authority-side helper `CKeyManager.signKeyResetAttestation(attestation, authorityPrivateKey, authorityPublicKey)`.
+- [x] Authority-side helper `CKeyManager.signKeyResetAttestation(attestation, authorityPrivateKey, authorityPublicKey)`.
 
 ### 4. Documentation
-- [ ] Update the providers encryption skill file with the threat model above and the out-of-band authority key requirement.
+- [x] Update the providers encryption skill file with the threat model above and the out-of-band authority key requirement.
 
 ---
 
 ## Verification
 
-- [ ] MITM: a substituted key with no attestation throws `ERR_KEY_PINNING_MISMATCH`.
-- [ ] Legitimate reset: a valid attestation updates the pin and increments `attestationSequence`.
-- [ ] Rejection matrix (one test each): untrusted authority, bad signature, wrong `entityId`, `oldFingerprint` ≠ current pin, `newFingerprint` ≠ presented key, expired, not-yet-valid, and replayed/lower `sequence`.
-- [ ] Concurrency: two parallel `verifyAndPinKey` calls for the same new entity produce exactly one TOFU pin. `compareAndSet` loses cleanly in the race.
-- [ ] Adapters: the shared contract test suite passes for Memory, LocalStorage (jsdom), and IndexedDB (`fake-indexeddb`).
-- [ ] Passphrase change (TASK-037) does not trigger a pin mismatch.
+- [x] MITM: a substituted key with no attestation throws `ERR_KEY_PINNING_MISMATCH`.
+- [x] Legitimate reset: a valid attestation updates the pin and increments `attestationSequence`.
+- [x] Rejection matrix (one test each): untrusted authority, bad signature, wrong `entityId`, `oldFingerprint` ≠ current pin, `newFingerprint` ≠ presented key, expired, not-yet-valid, and replayed/lower `sequence`.
+- [x] Concurrency: two parallel `verifyAndPinKey` calls for the same new entity produce exactly one TOFU pin. `compareAndSet` loses cleanly in the race.
+- [x] Adapters: the shared contract test suite passes for Memory, LocalStorage (jsdom), and IndexedDB (`fake-indexeddb`).
+- [x] Passphrase change (TASK-037) does not trigger a pin mismatch.

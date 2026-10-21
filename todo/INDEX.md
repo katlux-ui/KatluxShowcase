@@ -15,7 +15,6 @@
 | `[TASK-008]` | `P2` | `v0.3.0-alpha` | `@katlux/presets`, `@katlux/showcase` | Preset Visual Playground & Live Token Export | [TASK-008](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-008-preset-visual-playground.md) |
 | `[TASK-011]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Investigation: Standalone Vue 3 Support (No Nuxt) | [TASK-011](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-011-standalone-vue3-support.md) |
 | `[TASK-033]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets`, `@katlux/showcase` | Katlux Brand Identity: Custom Logo, Favicon, & Theme Integration | [TASK-033](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-033-katlux-logo-and-favicon.md) |
-| `[TASK-038]` | `P2` | `v0.3.0-alpha` | `@katlux/providers` | Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol | [TASK-038](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-038-cryptographic-key-pinning-and-attestations.md) |
 | `[TASK-039]` | `P2` | `v0.3.0-alpha` | `@katlux/providers` | Multi-KID Blind Index Search & Query Resolution | [TASK-039](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-039-multi-kid-blind-index-search-and-resolution.md) |
 | `[TASK-044]` | `P2` | `v0.3.0-alpha` | `@katlux/providers` | Pluggable Batch Re-Encryption & Key Migration Orchestrator | [TASK-044](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-044-batch-reencryption-migration-orchestrator.md) |
 | `[TASK-006]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | WebSocket / SSE Real-time Reactive Provider | [TASK-006](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-006-websocket-sse-reactive-provider.md) |
@@ -44,6 +43,6 @@
 
 - **Archive Master Index**: [`todo/archive/INDEX.md`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/INDEX.md)
 - **Milestone Release Archives**:
-  - [v0.3.0-alpha WIP Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/INDEX.md) (with 11 closed specs in [`todo/archive/v0.3.0-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/))
+  - [v0.3.0-alpha WIP Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/INDEX.md) (with 12 closed specs in [`todo/archive/v0.3.0-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/))
   - [v0.2.0-alpha Release Manifest & Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/INDEX.md) (with 65 closed specs in [`todo/archive/v0.2.0-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/))
   - [v0.1.1-alpha Release Manifest & Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/INDEX.md) (with 4 closed specs in [`todo/archive/v0.1.1-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/tasks/))

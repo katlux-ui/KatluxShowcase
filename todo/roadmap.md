@@ -83,7 +83,7 @@ gantt
   - Domain-separated subkey derivation (`HKDF`), deterministic incremental IV counters, authenticated chunk length headers, and final chunk tagging.
 - [x] **Master Passphrase Re-Keying & Asymmetric Keypair Lifecycle (`[TASK-037]`)**:
   - Zero-touch re-wrapping of account master key under a new user password without re-encrypting ciphertext payload records.
-- [ ] **Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol (`[TASK-038]`)**:
+- [x] **Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol (`[TASK-038]`)**:
   - Client-side Trust-On-First-Use key verification against rogue admin injection.
 - [ ] **Multi-KID Blind Index Search & Query Resolution (`[TASK-039]`)**:
   - HMAC-SHA256 blind indexing across multi-key rotation lifecycles.
