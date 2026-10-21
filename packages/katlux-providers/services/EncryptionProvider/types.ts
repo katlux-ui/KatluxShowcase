@@ -515,5 +515,89 @@ export interface IVerifyAndPinResult {
 	fingerprint: string
 }
 
+// ── Multi-KID Blind Index Search & Query Resolution (TASK-039) ───────────────
+
+/**
+ * Lifecycle status for blind-index HMAC keys in a multi-KID keyring.
+ */
+export type TBlindIndexKeyStatus = 'active' | 'search-only' | 'retired'
+
+/**
+ * Keyring mapping key IDs to HMAC CryptoKeys and their lifecycle status.
+ * Exactly one key must be 'active', matching activeKid.
+ */
+export interface IBlindIndexKeyring {
+	/** Active key identifier used for all write-time blind index token generation */
+	activeKid: string
+	/** Dictionary of key descriptors and their lifecycle statuses */
+	keys: Record<string, { key: CryptoKey; status: TBlindIndexKeyStatus }>
+}
+
+/**
+ * Abstract persistence filter clause emitted by rewriteEncryptedFilters.
+ */
+export interface IAbstractPersistenceClause {
+	/** Target column name (e.g. 'email_bidx') */
+	column: string
+	/** Abstract operator ('in' or 'notIn') */
+	op: 'in' | 'notIn' | 'eq' | 'neq' | 'raw'
+	/** Candidate values / token list */
+	values: string[] | any[]
+}
+
+/**
+ * Supported SQL / persistence dialects for query rendering.
+ */
+export type TPersistenceDialect = 'postgres' | 'postgresql' | 'sqlite' | 'mysql'
+
+/**
+ * Blind-index field configuration options.
+ */
+export interface IBlindIndexFieldConfig {
+	/** Custom target persistence column name (defaults to `${fieldName}_bidx`) */
+	column?: string
+	/** Blind index keyring */
+	keyring: IBlindIndexKeyring
+}
+
+/**
+ * Options for rewriteEncryptedFilters.
+ */
+export interface IEncryptedFilterRewriteOptions {
+	/** Map of field names to their blind-index column configuration or keyring */
+	blindIndexFields?: Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>
+	/** Maximum allowable candidate tokens across all expanded values (defaults to 500) */
+	maxCandidateTokens?: number
+	/** Target database dialect for SQL clause rendering (defaults to 'postgres') */
+	dialect?: TPersistenceDialect
+	/** Parameter index offset for parameterized queries (defaults to 1) */
+	paramOffset?: number
+	/** Maximum parameter limit before chunking (defaults: SQLite 999, MySQL 65535, Postgres unlimited) */
+	maxParametersPerClause?: number
+}
+
+/**
+ * Rendered SQL fragment with parameterized bindings.
+ */
+export interface IRenderedSqlClause {
+	sql: string
+	params: any[]
+}
+
+/**
+ * Result returned by rewriteEncryptedFilters.
+ */
+export interface IRewrittenPersistenceQuery {
+	/** Abstract dialect-agnostic persistence clauses */
+	clauses: IAbstractPersistenceClause[]
+	/** Total candidate tokens generated across all filters */
+	totalCandidateTokens: number
+	/** Formats the abstract clauses into a dialect-specific SQL string and parameter array */
+	format(
+		dialect?: TPersistenceDialect,
+		options?: { paramOffset?: number; maxParametersPerClause?: number }
+	): IRenderedSqlClause
+}
+
 
 

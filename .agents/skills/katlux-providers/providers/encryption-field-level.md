@@ -141,3 +141,120 @@ CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
 - **Short Queries (< 3 chars)**: Substring search requires at least 3 characters to form a valid trigram. Enforce a 3-character minimum in client UI.
 - **Low-Cardinality Isolation**: Never blind index low-cardinality fields (boolean flags, binary status) to prevent frequency analysis leakage.
 - **Client Decryption Pipeline**: API responses return encrypted envelopes (`__encrypted: true`). Frontend `CAPIFlatServerDataProvider` decrypts only the received page slice via `decryptPageRows()` on arrival.
+
+---
+
+## 6. Multi-KID Blind Index Search & Query Resolution (`IBlindIndexKeyring`)
+
+In production environments with periodic cryptographic key rotation, records in storage will be indexed under different key versions (`v1`, `v2`, etc.). Blind index HMAC tokens are deterministic with respect to their key, meaning searching for an exact value under only the active key would fail to find records created before the rotation.
+
+Katlux solves this using `IBlindIndexKeyring` and multi-token query expansion (`computeMultiBlindIndex` and `rewriteEncryptedFilters`).
+
+### Keyring Schema & Lifecycle Statuses
+
+```ts
+import type { IBlindIndexKeyring, TBlindIndexKeyStatus } from '@katlux/providers'
+
+const keyring: IBlindIndexKeyring = {
+  activeKid: 'bidx-v2',
+  keys: {
+    'bidx-v2': {
+      key: activeHmacKey,
+      status: 'active', // Exactly ONE key must be active
+      algorithm: 'HMAC'
+    },
+    'bidx-v1': {
+      key: oldHmacKey,
+      status: 'search-only', // Historical key used for querying existing rows
+      algorithm: 'HMAC'
+    },
+    'bidx-v0': {
+      key: retiredHmacKey,
+      status: 'retired', // Completely ignored; rows must already be re-indexed
+      algorithm: 'HMAC'
+    }
+  }
+}
+```
+
+- `'active'`: Used for all outbound writes (`computeWriteBlindIndex`) and included first in search tokens.
+- `'search-only'`: Used during queries (`computeMultiBlindIndex`) to match rows created under historical key versions.
+- `'retired'`: Excluded from all token generation. Zero candidate tokens are generated.
+
+### Candidate Token Generation
+
+```ts
+import { CKeyManager } from '@katlux/providers'
+
+// Multi-token generation for search (returns tokens for active + search-only keys):
+const tokens = await CKeyManager.computeMultiBlindIndex('user@example.com', keyring)
+// Output: [token_v2, token_v1] (active key token is always first, de-duplicated)
+
+// Single-token generation for record insertion / update:
+const writeToken = await CKeyManager.computeWriteBlindIndex('user@example.com', keyring)
+// Output: token_v2
+```
+
+### Encrypted Query Rewriting (`rewriteEncryptedFilters`)
+
+When an application receives datatable or ORM filter criteria targeting encrypted fields, `rewriteEncryptedFilters` expands the filter predicates into database clauses:
+
+```ts
+import { rewriteEncryptedFilters } from '@katlux/providers'
+
+const rewritten = await rewriteEncryptedFilters(
+  [
+    { field: 'email', operator: '==', value: 'user@example.com' },
+    { field: 'status', operator: '==', value: 'Active' } // unencrypted passthrough
+  ],
+  {
+    dialect: 'postgres',
+    fields: {
+      email: {
+        encrypted: true,
+        blindIndex: true,
+        keyring: emailKeyring,
+        column: 'email_bidx'
+      }
+    },
+    maxCandidateTokens: 500
+  }
+)
+
+// SQL Generation:
+// email_bidx = ANY($1::text[]) AND status = 'Active'
+// Parameters: [['bidx_hash_v2', 'bidx_hash_v1']]
+```
+
+#### Operator Mapping & Negation Semantics
+- **Equality (`==`) / Set Membership (`in`)**: Expands to an abstract `in` clause over candidate tokens generated from active and `search-only` keys.
+- **Negation (`!=`) / Exclusion (`nin` / `not in`)**: Expands to an abstract `notIn` clause requiring the column to not match *any* active or `search-only` tokens. For PostgreSQL: `!= ALL($1::text[])`. For SQLite/MySQL: `NOT IN (?, ?)`.
+- **Pass-through**: Unencrypted fields (e.g. `status = 'Active'`) pass through unmodified.
+
+#### Guard Rails
+- `maxCandidateTokens` (default: 500): Prevents query explosion from large `in` lists combined with multiple key versions. Throws `ERR_BIDX_TOO_MANY_CANDIDATES` if exceeded.
+- Parameter Chunking: SQLite/MySQL dialect chunking breaks down long `IN` lists when exceeding parameter limits.
+
+---
+
+## 7. Key Rotation Runbook for Blind-Indexed Fields
+
+When rotating a blind index HMAC key:
+
+1. **Step 1: Introduce New Key**:
+   - Generate a new HMAC key (`v2`).
+   - Add `v2` to the keyring with `status: 'active'`.
+   - Demote `v1` from `'active'` to `'search-only'`.
+   - Deploy backend/client updates. Queries will now check both `v2` and `v1` tokens; new/updated rows will receive `v2` tokens.
+
+2. **Step 2: Background Re-Indexing**:
+   - Run a background migration job iterating over records that still have `v1` blind indexes.
+   - For each record, recompute the blind index using `computeWriteBlindIndex` (`v2`) and update the row's `_bidx` column.
+
+3. **Step 3: Retire Old Key**:
+   - Once all rows have been updated to `v2`, update `v1` to `status: 'retired'`.
+   - Remove `v1` key material in the subsequent release.
+
+> [!TIP]
+> **Information Leakage Trade-off**: Keeping historical keys in `'search-only'` mode expands SQL queries to test multiple HMAC hashes per search term. To minimize index leakage and maintain optimal query performance, complete Step 2 (background re-indexing) promptly so older keys can be transitioned to `'retired'`.
+

@@ -26,4 +26,5 @@
 | `[TASK-036]` | `@katlux/providers` | Web Streams Chunked AEAD Encryption for Large Payloads | [TASK-036](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-036-web-streams-chunked-aead-encryption.md) |
 | `[TASK-037]` | `@katlux/providers` | Master Passphrase Re-Keying & Asymmetric Keypair Lifecycle Pipeline | [TASK-037](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-037-passphrase-rekeying-and-keypair-lifecycle.md) |
 | `[TASK-038]` | `@katlux/providers` | Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol | [TASK-038](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-038-cryptographic-key-pinning-and-attestations.md) |
+| `[TASK-039]` | `@katlux/providers` | Multi-KID Blind Index Search & Query Resolution | [TASK-039](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-039-multi-kid-blind-index-search-and-resolution.md) |
 

@@ -85,8 +85,8 @@ gantt
   - Zero-touch re-wrapping of account master key under a new user password without re-encrypting ciphertext payload records.
 - [x] **Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol (`[TASK-038]`)**:
   - Client-side Trust-On-First-Use key verification against rogue admin injection.
-- [ ] **Multi-KID Blind Index Search & Query Resolution (`[TASK-039]`)**:
-  - HMAC-SHA256 blind indexing across multi-key rotation lifecycles.
+- [x] **Multi-KID Blind Index Search & Query Resolution (`[TASK-039]`)**:
+  - HMAC-SHA256 blind indexing across multi-key rotation lifecycles, active/search-only candidate generation, abstract `in`/`notIn` query rewriting, and dialect formatting.
 - [ ] **Pluggable Batch Re-Encryption & Key Migration Orchestrator (`[TASK-044]`)**:
   - Engine-agnostic streaming batch migrator for bulk database and cache records.
 - [ ] **KDatePicker Range Selection Mode (`[TASK-004]`)**:
