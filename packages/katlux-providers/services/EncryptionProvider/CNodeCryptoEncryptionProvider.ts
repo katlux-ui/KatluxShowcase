@@ -689,7 +689,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			])
 		} catch (firstErr: any) {
 			// Backwards-compatible fallback for legacy unbound envelopes lacking request context AAD
-			if (!payload.aad && hasAad) {
+			if (!payload.aad && hasAad && !options?.strict) {
 				try {
 					const fallbackDecipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 					fallbackDecipher.setAuthTag(authTag)

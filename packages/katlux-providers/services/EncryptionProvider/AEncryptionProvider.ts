@@ -768,7 +768,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 										try {
 											return await this.decryptValue(env, boundOptions)
 										} catch (err: any) {
-											const canFallback = hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
+											const canFallback = !options?.strict && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
 											if (canFallback && isAuthOrDecryptionError(err)) {
 												return await this.decryptValue(env, baseOptions)
 											}
@@ -857,7 +857,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 							decryptedVal = await this.decryptValue(env, boundOptions)
 						} catch (err: any) {
 							// Fallback for backwards compatibility with older ciphertexts lacking field AAD bindings
-							const canFallback = hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
+							const canFallback = !options?.strict && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
 							if (canFallback && isAuthOrDecryptionError(err)) {
 								decryptedVal = await this.decryptValue(env, baseOptions)
 							} else {

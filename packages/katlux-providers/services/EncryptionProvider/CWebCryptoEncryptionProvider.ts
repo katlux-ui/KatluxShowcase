@@ -472,7 +472,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				)
 			} catch (firstErr: any) {
 				// Backwards-compatible fallback for legacy unbound envelopes lacking request context AAD
-				if (!payload.aad && hasAad) {
+				if (!payload.aad && hasAad && !options?.strict) {
 					try {
 						const fallbackParams: AesGcmParams = {
 							name: 'AES-GCM',

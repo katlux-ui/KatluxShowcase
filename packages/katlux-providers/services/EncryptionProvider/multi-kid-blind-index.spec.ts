@@ -474,5 +474,41 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 			expect(formattedNeq.sql).toBe('(email_bidx NOT IN (?, ?) AND email_bidx NOT IN (?, ?) AND email_bidx NOT IN (?, ?))')
 			expect(formattedNeq.params).toHaveLength(6)
 		})
+
+		it('rejects unsafe column identifiers with ERR_INVALID_COLUMN_IDENTIFIER', async () => {
+			const maliciousFilters: IDataFilter[] = [
+				{
+					operator: EDataFilterOperator.Equal,
+					field: { 'email; DROP TABLE users; --': 'alice@example.com' },
+					active: true
+				}
+			]
+
+			const rewritten = await rewriteEncryptedFilters(maliciousFilters, {
+				blindIndexFields: {}
+			})
+
+			expect(() => rewritten.format('postgres')).toThrow('ERR_INVALID_COLUMN_IDENTIFIER')
+			expect(() => rewritten.format('sqlite')).toThrow('ERR_INVALID_COLUMN_IDENTIFIER')
+			expect(() => rewritten.format('mysql')).toThrow('ERR_INVALID_COLUMN_IDENTIFIER')
+		})
+
+		it('allows valid qualified table column identifiers', async () => {
+			const filter: IDataFilter = {
+				operator: EDataFilterOperator.Equal,
+				field: { 'users.email': 'alice@example.com' },
+				active: true
+			}
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				blindIndexFields: {
+					'users.email': { keyring, column: 'users.email_bidx' }
+				}
+			})
+
+			const formatted = rewritten.format('postgres')
+			expect(formatted.sql).toBe('users.email_bidx = ANY($1::text[])')
+		})
 	})
 })
+

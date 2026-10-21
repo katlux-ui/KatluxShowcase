@@ -88,6 +88,16 @@ function filtersList(filter: IDataFilter | IDataFilter[]): IDataFilter[] {
 	return Array.isArray(filter) ? filter : [filter]
 }
 
+const SAFE_IDENTIFIER_REGEX = /^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$/
+
+function assertSafeIdentifier(identifier: string): void {
+	if (!identifier || typeof identifier !== 'string' || !SAFE_IDENTIFIER_REGEX.test(identifier)) {
+		throw new Error(
+			`[rewriteEncryptedFilters] ERR_INVALID_COLUMN_IDENTIFIER: Invalid or unsafe column identifier '${identifier}'. Identifiers must be alphanumeric and cannot contain special characters or SQL operators.`
+		)
+	}
+}
+
 /**
  * Formats abstract persistence clauses into a dialect-specific SQL string with parameterized bindings.
  */
@@ -106,6 +116,7 @@ function formatClausesToSql(
 	const allParams: any[] = []
 
 	for (const clause of clauses) {
+		assertSafeIdentifier(clause.column)
 		if (clause.op === 'in') {
 			if (!clause.values || clause.values.length === 0) {
 				sqlParts.push('1 = 0')
