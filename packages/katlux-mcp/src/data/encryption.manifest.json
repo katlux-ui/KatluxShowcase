@@ -257,6 +257,11 @@
       "title": "In-Flight HTTP Request/Response Payload Encryption",
       "description": "Transparently encrypts outbound POST/PUT/PATCH bodies and automatically decrypts inbound server envelopes. Wraps cached responses in full envelopes at rest.",
       "example": "import { RequestProvider } from '@katlux/providers'\n\nconst rp = new RequestProvider()\nrp.setEncryption({\n  enabled: true,\n  key: 'my-in-flight-secret-key-32-bytes',\n  kid: 'transit-v1'\n})\n\n// Outbound body is encrypted into envelope before network transmission;\n// Encrypted response envelopes are automatically decrypted:\nconst result = await rp.post('/api/gdpr/submit-contact', { phone: '+123456789', address: 'Private St.' })\n\n// Session end / logout:\nrp.clearEncryption()"
+    },
+    "batchMigration": {
+      "title": "Pluggable Batch Re-Encryption & Key Migration Orchestrator (reencryptDataset)",
+      "description": "Storage-agnostic, memory-bounded batch re-encryption orchestrator with optimistic concurrency protection, selective field migration, blind index synchronization, cursor resumption, and dry-run mode.",
+      "example": "import { reencryptDataset } from '@katlux/providers'\n\nconst summary = await reencryptDataset({\n  targetKid: 'v2',\n  keyring: { v1: oldKey, v2: newKey },\n  encryptedFields: ['ssn', 'email'],\n  blindIndex: { fields: ['email'], keyring: blindKeyring },\n  fetchBatch: async (cursor, limit) => ({ rows, nextCursor }),\n  updateRow: async (id, patch, expectedVersion) => true\n})"
     }
   },
   "instructions": {

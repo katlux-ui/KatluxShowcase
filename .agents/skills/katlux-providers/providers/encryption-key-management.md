@@ -128,3 +128,69 @@ const { encryptedPrivateKey, encryptedSigningKey, newSalt, newKeys } = result
 - **Cryptographic Self-Check**: Performs a transient test decrypt and verifies consistency against `publicKeys` before returning.
 - **Persistence Contract**: The caller must persist `encryptedPrivateKey`, `encryptedSigningKey`, `newSalt`, and the server auth verifier within a single atomic transaction.
 - **Key Pin Continuity**: Because the underlying public keys do not change, existing peers holding public key pins continue without interruption.
+
+---
+
+## 6. Batch Re-Encryption & Key Migration Orchestrator (`reencryptDataset`, `reencryptBatch`)
+
+When rotating persistence data encryption keys (e.g. retiring `v1` in favor of `v2`) or rotating HMAC blind index keys, rows already in persistence retain old ciphertext envelopes and deprecated blind index tokens until rewritten.
+
+`reencryptDataset` provides a storage-agnostic, memory-bounded batch migration orchestrator:
+
+```ts
+import { reencryptDataset } from '@katlux/providers'
+
+const summary = await reencryptDataset({
+  targetKid: 'v2',
+  keyring: {
+    v1: oldKey,
+    v2: newKey
+  },
+  encryptedFields: ['ssn', 'salary', 'email'],
+  blindIndex: {
+    fields: ['email'],
+    keyring: blindKeyring // Automatically computes and updates email_bidx to active HMAC key!
+  },
+  batchSize: 100,
+  versionField: 'updatedAt',
+  maxRetries: 3,
+
+  // 1. Adapter: fetch batch by cursor
+  fetchBatch: async (cursor, limit) => {
+    const records = await db.select().from(users)
+      .where(cursor ? gt(users.id, cursor) : undefined)
+      .limit(limit)
+      .orderBy(users.id)
+    return {
+      rows: records,
+      nextCursor: records.length === limit ? records[records.length - 1].id : undefined
+    }
+  },
+
+  // 2. Adapter: update with optimistic concurrency verification
+  updateRow: async (id, patch, expectedVersion) => {
+    const result = await db.update(users)
+      .set(patch)
+      .where(and(eq(users.id, id), eq(users.updatedAt, expectedVersion)))
+    return result.rowCount > 0 // returns false on concurrency conflict
+  },
+
+  // 3. Adapter: refetch single row on optimistic lock conflict
+  refetchRow: async (id) => {
+    return await db.select().from(users).where(eq(users.id, id)).first()
+  },
+
+  onProgress: (progress) => {
+    console.log(`Progress: ${progress.migratedRows} migrated, ${progress.skippedRows} skipped`)
+  }
+})
+```
+
+### Key Capabilities:
+- **Zero Database Coupling**: Pure callback adapters compatible with Drizzle, Kysely, Prisma, TypeORM, Mongo, or REST endpoints.
+- **Selective Migration & Idempotency**: Automatically skips fields that are already on `targetKid` or unencrypted, resulting in 0 updates on already-migrated datasets.
+- **Optimistic Concurrency Protection**: Verifies `expectedVersion` before updating. If a concurrent writer modifies the row, `refetchRow` pulls the latest version, re-applies re-encryption, and retries up to `maxRetries`.
+- **Blind Index Synchronization**: Simultaneously generates fresh blind index tokens using `computeWriteBlindIndex` from the active HMAC key and updates `<field>_bidx`.
+- **Bounded Memory & Resumability**: Cursor pagination guarantees flat memory footprint even over millions of rows. Supports `AbortSignal` for graceful pause and resume from `lastProcessedCursor`.
+- **Dry-Run Mode (`dryRun: true`)**: Validates key availability, decodes headers, and simulates re-encryption without invoking `updateRow`.
+

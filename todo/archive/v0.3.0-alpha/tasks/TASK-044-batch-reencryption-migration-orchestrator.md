@@ -1,11 +1,12 @@
 # [TASK-044] @katlux/providers: Pluggable Batch Re-Encryption & Key Migration Orchestrator
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `reencryptDataset`, `reencryptBatch`
 - **Depends On**: `[TASK-039]` (Blind index keyring and write token generation)
-- **Assignee**: Unassigned
+- **Assignee**: AI Agent
+- **Completed**: 2026-10-21
 
 ---
 
@@ -29,7 +30,7 @@ To complete key deprecation without service downtime, data loss, or out-of-memor
 ## Acceptance Criteria
 
 ### 1. Adapter Contract & Options
-- [ ] Define universal orchestrator options:
+- [x] Define universal orchestrator options:
   ```ts
   export interface IReencryptDatasetOptions<TRow = any> {
     /** Target Key Identifier to migrate payloads to */
@@ -92,7 +93,7 @@ To complete key deprecation without service downtime, data loss, or out-of-memor
   ```
 
 ### 2. Selective Field Processing & Blind Index Updates
-- [ ] Implement `reencryptBatch(rows, options)`:
+- [x] Implement `reencryptBatch(rows, options)`:
   - For each row, inspects fields in `encryptedFields`.
   - If field is not an envelope or already has `kid === targetKid`, marks as skipped.
   - Decrypts envelope using appropriate key from `keyring` matching envelope's `kid`.
@@ -102,7 +103,7 @@ To complete key deprecation without service downtime, data loss, or out-of-memor
   - Zeroes intermediate plaintext buffers immediately after encryption.
 
 ### 3. Concurrency, Retries & State Resumability
-- [ ] Implement `reencryptDataset(options)`:
+- [x] Implement `reencryptDataset(options)`:
   - Pulls rows via `fetchBatch` using cursor pagination.
   - Processes each batch through `reencryptBatch`.
   - Commits updates via `updateRow(id, patch, expectedVersion)`.
@@ -114,16 +115,16 @@ To complete key deprecation without service downtime, data loss, or out-of-memor
   - Emits `onProgress` updates after every batch.
 
 ### 4. Dry-Run Mode
-- [ ] If `dryRun: true`, runs through batches, decodes headers, performs trial decryption and candidate re-encryption, validates key availability across all rows, but never invokes `updateRow`.
-- [ ] Generates migration preview detailing how many rows require updates and flags any missing historical keys before touching persistent storage.
+- [x] If `dryRun: true`, runs through batches, decodes headers, performs trial decryption and candidate re-encryption, validates key availability across all rows, but never invokes `updateRow`.
+- [x] Generates migration preview detailing how many rows require updates and flags any missing historical keys before touching persistent storage.
 
 ---
 
 ## Verification
 
-- [ ] Idempotency test: Running migration on an already migrated dataset results in 0 row updates and 100% skipped count.
-- [ ] Concurrency test: Simulating concurrent row updates triggers retry; succeeds when re-applied to fresh row version.
-- [ ] Memory ceiling test: Processing 10,000 mock rows with `batchSize: 50` processes in 200 iterations with flat memory footprint.
-- [ ] Blind index update test: Re-encrypting customer table updates `email` envelope to `targetKid` and updates `email_bidx` to token from active HMAC key.
-- [ ] Resumption test: Canceling mid-stream via `AbortSignal` returns `lastProcessedCursor`; resuming with that cursor processes remainder without re-processing earlier rows.
-- [ ] Dry-run test: `dryRun: true` returns correct summary and never calls `updateRow`.
+- [x] Idempotency test: Running migration on an already migrated dataset results in 0 row updates and 100% skipped count.
+- [x] Concurrency test: Simulating concurrent row updates triggers retry; succeeds when re-applied to fresh row version.
+- [x] Memory ceiling test: Processing 10,000 mock rows with `batchSize: 50` processes in 200 iterations with flat memory footprint.
+- [x] Blind index update test: Re-encrypting customer table updates `email` envelope to `targetKid` and updates `email_bidx` to token from active HMAC key.
+- [x] Resumption test: Canceling mid-stream via `AbortSignal` returns `lastProcessedCursor`; resuming with that cursor processes remainder without re-processing earlier rows.
+- [x] Dry-run test: `dryRun: true` returns correct summary and never calls `updateRow`.

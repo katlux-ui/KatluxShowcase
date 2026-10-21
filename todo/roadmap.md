@@ -87,8 +87,8 @@ gantt
   - Client-side Trust-On-First-Use key verification against rogue admin injection.
 - [x] **Multi-KID Blind Index Search & Query Resolution (`[TASK-039]`)**:
   - HMAC-SHA256 blind indexing across multi-key rotation lifecycles, active/search-only candidate generation, abstract `in`/`notIn` query rewriting, and dialect formatting.
-- [ ] **Pluggable Batch Re-Encryption & Key Migration Orchestrator (`[TASK-044]`)**:
-  - Engine-agnostic streaming batch migrator for bulk database and cache records.
+- [x] **Pluggable Batch Re-Encryption & Key Migration Orchestrator (`[TASK-044]`)**:
+  - Engine-agnostic streaming batch migrator for bulk database records, memory-bounded pagination, optimistic concurrency protection, and blind index synchronization.
 - [ ] **KDatePicker Range Selection Mode (`[TASK-004]`)**:
   - Dual date picker with range highlighting and preset quick-picks.
 - [ ] **KDatatable Column Sorting UI & Mobile View Modes (`[TASK-020]`, `[TASK-021]`, `[TASK-022]`)**:

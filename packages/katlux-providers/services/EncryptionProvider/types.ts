@@ -530,7 +530,7 @@ export interface IBlindIndexKeyring {
 	/** Active key identifier used for all write-time blind index token generation */
 	activeKid: string
 	/** Dictionary of key descriptors and their lifecycle statuses */
-	keys: Record<string, { key: CryptoKey; status: TBlindIndexKeyStatus }>
+	keys: Record<string, { key: CryptoKey; status: TBlindIndexKeyStatus; algorithm?: string }>
 }
 
 /**
@@ -598,6 +598,111 @@ export interface IRewrittenPersistenceQuery {
 		options?: { paramOffset?: number; maxParametersPerClause?: number }
 	): IRenderedSqlClause
 }
+
+/**
+ * Options for reencryptBatch.
+ */
+export interface IReencryptBatchOptions<TRow = any> {
+	/** Target Key Identifier to migrate payloads to */
+	targetKid: string
+	/** Keyring containing source keys and target key */
+	keyring: Record<string, CryptoKey | string | Uint8Array | (() => Promise<CryptoKey>)>
+	/** Model fields containing IEncryptedPayload envelopes */
+	encryptedFields: string[]
+	/** Optional blind index configuration for sensitive fields */
+	blindIndex?: {
+		fields: string[]
+		keyring: IBlindIndexKeyring
+		/** Optional mapping from field name to persistence column name (defaults to `${fieldName}_bidx`) */
+		columnMap?: Record<string, string>
+	}
+	/** Concurrency version field name on row (default: 'updatedAt') */
+	versionField?: string
+	/** Primary key extractor callback (defaults to (row) => row.id) */
+	getRowId?: (row: TRow) => string | number
+	/** Force re-encryption even if kid === targetKid (default: false) */
+	force?: boolean
+	/** Optional base AAD or contextual fields for AEAD binding */
+	baseAad?: string
+	aadFields?: string[]
+	buildAad?: (row: TRow, fieldName: string) => string | Uint8Array | undefined
+}
+
+/**
+ * Result returned by reencryptBatch.
+ */
+export interface IReencryptBatchResult<TRow = any> {
+	rows: Array<{
+		row: TRow
+		id: string | number
+		needsUpdate: boolean
+		patch: Partial<TRow>
+		expectedVersion: any
+		updatedFields: string[]
+		skippedFields: string[]
+	}>
+	scannedCount: number
+	migratedCount: number
+	skippedCount: number
+}
+
+/**
+ * Universal orchestrator options for dataset re-encryption.
+ */
+export interface IReencryptDatasetOptions<TRow = any> extends IReencryptBatchOptions<TRow> {
+	/** Size of each chunk fetched into memory (default: 100) */
+	batchSize?: number
+	/** Starting cursor for resuming an interrupted migration */
+	cursor?: string | number
+	/** Maximum retry attempts when an optimistic lock conflict occurs (default: 3) */
+	maxRetries?: number
+	/** Dry run mode: executes decryption and validation without committing writes */
+	dryRun?: boolean
+	/** Callback to fetch a batch of rows ordered by cursor/primary key */
+	fetchBatch: (
+		cursor: string | number | undefined,
+		limit: number
+	) => Promise<{ rows: TRow[]; nextCursor?: string | number; totalCount?: number }>
+	/** Callback to persist updated row with optimistic lock verification. Returns false on conflict. */
+	updateRow: (
+		rowId: string | number,
+		patch: Partial<TRow>,
+		expectedVersion: any
+	) => Promise<boolean>
+	/** Callback to refetch a single conflicting record during optimistic concurrency retries */
+	refetchRow?: (rowId: string | number) => Promise<TRow | null>
+	/** Progress telemetry callback */
+	onProgress?: (progress: IMigrationProgress) => void
+	/** Cancellation signal for cooperative abort */
+	signal?: AbortSignal
+}
+
+/**
+ * Telemetry emitted by reencryptDataset during migration.
+ */
+export interface IMigrationProgress {
+	scannedRows: number
+	migratedRows: number
+	skippedRows: number
+	conflictRows: number
+	currentCursor?: string | number
+	percentComplete?: number
+}
+
+/**
+ * Final execution report returned by reencryptDataset.
+ */
+export interface IMigrationSummary {
+	success: boolean
+	scannedRows: number
+	migratedRows: number
+	skippedRows: number
+	conflictRows: number
+	lastProcessedCursor?: string | number
+	completed: boolean
+	durationMs: number
+}
+
 
 
 
