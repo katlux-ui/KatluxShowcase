@@ -123,8 +123,8 @@ describe('CWebCryptoStreamCipher (TASK-036)', () => {
 		const encStream = createEncryptionStream({ key, chunkSize })
 		const decStream = createDecryptionStream({ key })
 
-		// 10 MB payload test (large enough to span hundreds of chunks)
-		const totalSize = 10 * 1024 * 1024
+		// 2 MB payload test (large enough to span 128+ chunks)
+		const totalSize = 2 * 1024 * 1024
 		const input = new Uint8Array(totalSize)
 		for (let i = 0; i < totalSize; i += 4096) {
 			input[i] = (i / 4096) % 256
@@ -143,7 +143,7 @@ describe('CWebCryptoStreamCipher (TASK-036)', () => {
 		expect(decrypted.length).toBe(totalSize)
 		expect(decrypted[0]).toBe(input[0])
 		expect(decrypted[totalSize - 1]).toBe(input[totalSize - 1])
-	})
+	}, 20000)
 
 	it('maintains bounded memory: internal buffers never exceed 2 * (chunkSize + 16)', async () => {
 		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)

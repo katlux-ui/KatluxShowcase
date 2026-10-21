@@ -315,7 +315,66 @@ export interface IDeriveAuthAndEncryptionOptions {
 	authInfo?: string
 	encryptionInfo?: string
 	extractable?: boolean
+	/** Optional flag specifying whether encryptionKey should be extractable (defaults to extractable) */
+	encryptionKeyExtractable?: boolean
 }
+
+/**
+ * Options for re-keying an existing AES-GCM encrypted envelope.
+ */
+export interface IRekeyPayloadOptions {
+	/** Original Authenticated Additional Data (AAD) bound to the envelope */
+	aad?: string | Uint8Array | ArrayBuffer
+	/** New AAD to bind to the re-encrypted envelope (defaults to options.aad) */
+	newAad?: string | Uint8Array | ArrayBuffer
+	/** New Key Identifier (kid) to associate with the re-encrypted envelope */
+	newKid?: string
+}
+
+/**
+ * Parameters for zero-knowledge client-side user keypair re-keying pipeline.
+ */
+export interface IRekeyKeypairParams {
+	/** RSA-OAEP PKCS#8 private key envelope, encrypted under current KEK */
+	encryptedPrivateKey: IEncryptedPayload
+	/** ECDSA PKCS#8 signing private key envelope, encrypted under current KEK */
+	encryptedSigningKey: IEncryptedPayload
+	/** Current user master passphrase */
+	currentPassphrase: string
+	/** New user master passphrase */
+	newPassphrase: string
+	/** Current salt used for PBKDF2 stretching */
+	currentSalt: string | Uint8Array
+	/** KDF options for stretching current passphrase (defaults to 310,000 iterations, SHA-256) */
+	kdfOptions?: IDeriveAuthAndEncryptionOptions
+	/** Optional upgraded KDF options for stretching new passphrase (e.g. higher iteration count) */
+	newKdfOptions?: IDeriveAuthAndEncryptionOptions
+	/** Optional public keys to verify keypair consistency (RSA encrypt/decrypt roundtrip & ECDSA sign/verify) */
+	publicKeys?: { encryption?: CryptoKey; signing?: CryptoKey }
+	/** Optional AAD bound to current encryptedPrivateKey */
+	privateKeyAad?: string | Uint8Array | ArrayBuffer
+	/** Optional AAD bound to current encryptedSigningKey */
+	signingKeyAad?: string | Uint8Array | ArrayBuffer
+	/** Optional new AAD to bind to re-encrypted privateKey (defaults to privateKeyAad) */
+	newPrivateKeyAad?: string | Uint8Array | ArrayBuffer
+	/** Optional new AAD to bind to re-encrypted signingKey (defaults to signingKeyAad) */
+	newSigningKeyAad?: string | Uint8Array | ArrayBuffer
+}
+
+/**
+ * Result of zero-knowledge user keypair re-keying pipeline.
+ */
+export interface IRekeyedKeypairResult {
+	/** RSA-OAEP private key re-encrypted under the new KEK */
+	encryptedPrivateKey: IEncryptedPayload
+	/** ECDSA signing private key re-encrypted under the new KEK */
+	encryptedSigningKey: IEncryptedPayload
+	/** Fresh Base64-encoded salt generated for the new passphrase */
+	newSalt: string
+	/** Fresh domain-separated subkeys derived from the new passphrase and new salt */
+	newKeys: IDomainDerivedKeys
+}
+
 
 
 

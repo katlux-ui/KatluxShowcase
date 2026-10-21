@@ -1,10 +1,11 @@
 # [TASK-037] @katlux/providers: Master Passphrase Re-Keying & Asymmetric Keypair Lifecycle Pipeline
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (High)`
+- **Completed Date**: 2026-10-21
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CKeyManager`
-- **Assignee**: Unassigned
+- **Assignee**: Antigravity Agent
 
 ---
 
@@ -26,7 +27,7 @@ When the passphrase changes:
 ## Acceptance Criteria
 
 ### 1. Payload Re-Keying (`rekeyEncryptedPayload`)
-- [ ] Implement `CKeyManager.rekeyEncryptedPayload(payload: IEncryptedPayload, oldKey: CryptoKey, newKey: CryptoKey, options?)`:
+- [x] Implement `CKeyManager.rekeyEncryptedPayload(payload: IEncryptedPayload, oldKey: CryptoKey, newKey: CryptoKey, options?)`:
   - Validates the payload shape.
   - Decrypts with `oldKey` using the payload's original AAD (`options.aad`). Tag failure throws `ERR_REKEY_DECRYPT_FAILED`.
   - Re-encrypts with `newKey`, a fresh random 96-bit IV, and `options.newAad ?? options.aad`.
@@ -34,7 +35,7 @@ When the passphrase changes:
   - Zeroes intermediate plaintext buffers it allocated (`fill(0)` in `finally`).
 
 ### 2. User Keypair Re-Keying (`rekeyUserKeypair`)
-- [ ] Implement `CKeyManager.rekeyUserKeypair(params): Promise<IRekeyedKeypairResult>`:
+- [x] Implement `CKeyManager.rekeyUserKeypair(params): Promise<IRekeyedKeypairResult>`:
   ```ts
   export interface IRekeyKeypairParams {
     encryptedPrivateKey: IEncryptedPayload   // RSA-OAEP PKCS8, encrypted under old KEK
@@ -60,23 +61,23 @@ When the passphrase changes:
   - Pure function: performs no I/O and mutates no inputs.
 
 ### 3. Error Handling
-- [ ] A wrong `currentPassphrase` throws `ERR_INVALID_CURRENT_PASSPHRASE` before any new salt or keys are generated.
-- [ ] `newPassphrase === currentPassphrase` throws `ERR_REKEY_SAME_PASSPHRASE`.
-- [ ] All derived KEKs are non-extractable. `authKey` extractability follows `newKdfOptions.extractable` (some apps must export it to compute a server verifier). Document this explicitly.
+- [x] A wrong `currentPassphrase` throws `ERR_INVALID_CURRENT_PASSPHRASE` before any new salt or keys are generated.
+- [x] `newPassphrase === currentPassphrase` throws `ERR_REKEY_SAME_PASSPHRASE`.
+- [x] All derived KEKs are non-extractable. `authKey` extractability follows `newKdfOptions.extractable` (some apps must export it to compute a server verifier). Document this explicitly.
 
 ### 4. Documentation
-- [ ] Document the persistence contract: the caller must swap `encryptedPrivateKey`, `encryptedSigningKey`, `salt`, and the server auth verifier **atomically** (single transaction / single API call). Partial persistence locks the user out.
-- [ ] Document that JS zeroization is best-effort (GC copies, string immutability, engine internals) and only covers buffers Katlux allocates.
-- [ ] Update the providers encryption skill file and MCP encryption reference.
+- [x] Document the persistence contract: the caller must swap `encryptedPrivateKey`, `encryptedSigningKey`, `salt`, and the server auth verifier **atomically** (single transaction / single API call). Partial persistence locks the user out.
+- [x] Document that JS zeroization is best-effort (GC copies, string immutability, engine internals) and only covers buffers Katlux allocates.
+- [x] Update the providers encryption skill file and MCP encryption reference.
 
 ---
 
 ## Verification
 
-- [ ] Re-key round-trip: new passphrase decrypts both payloads; old passphrase fails with `ERR_INVALID_CURRENT_PASSPHRASE`.
-- [ ] Public key continuity: data encrypted to the original RSA public key before re-keying decrypts with the re-keyed private key. Signatures from the re-keyed ECDSA key verify against the original public key. `getKeyFingerprint` values are unchanged.
-- [ ] Account key continuity: an ADEK wrapped with `wrapAccountKeyForUser` before re-keying unwraps after re-keying.
-- [ ] IV freshness: re-keyed payload IVs differ from the originals.
-- [ ] Zeroization: a spy on the internal buffers confirms `fill(0)` runs on success and failure paths.
-- [ ] Failure atomicity: wrong passphrase leaves inputs untouched and calls neither `randomBytes` for the new salt nor `deriveAuthAndEncryptionKeys` for the new keys.
-- [ ] KDF upgrade: re-keying with higher `newKdfOptions.iterations` produces payloads that decrypt only with the upgraded parameters.
+- [x] Re-key round-trip: new passphrase decrypts both payloads; old passphrase fails with `ERR_INVALID_CURRENT_PASSPHRASE`.
+- [x] Public key continuity: data encrypted to the original RSA public key before re-keying decrypts with the re-keyed private key. Signatures from the re-keyed ECDSA key verify against the original public key. `getKeyFingerprint` values are unchanged.
+- [x] Account key continuity: an ADEK wrapped with `wrapAccountKeyForUser` before re-keying unwraps after re-keying.
+- [x] IV freshness: re-keyed payload IVs differ from the originals.
+- [x] Zeroization: a spy on the internal buffers confirms `fill(0)` runs on success and failure paths.
+- [x] Failure atomicity: wrong passphrase leaves inputs untouched and calls neither `randomBytes` for the new salt nor `deriveAuthAndEncryptionKeys` for the new keys.
+- [x] KDF upgrade: re-keying with higher `newKdfOptions.iterations` produces payloads that decrypt only with the upgraded parameters.

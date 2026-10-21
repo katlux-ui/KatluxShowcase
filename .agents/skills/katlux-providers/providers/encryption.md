@@ -62,6 +62,17 @@ Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-fli
     - `verifyGrant(signedGrant: ISignedGrant, granterPublicKey, options?): Promise<boolean>`: Verifies authenticity, integrity, and granter key fingerprint of an access grant, defeating key-substitution attacks.
   - **Domain-Separated Key Derivation (`CKeyManager.deriveAuthAndEncryptionKeys`)**:
     - `deriveAuthAndEncryptionKeys(password, salt?, options?): Promise<IDomainDerivedKeys>`: Hardened two-stage derivation pipeline. PBKDF2 stretches low-entropy user password and salt, then HKDF-Expand produces two cryptographically isolated keys (`authKey` for authentication challenges and `encryptionKey` for AES-GCM data encryption) using domain-separated context tags (`katlux-auth-key-v1` and `katlux-encryption-key-v1`). Full compromise of `authKey` reveals zero mathematical information about `encryptionKey`. Intermediate master secret buffers are immediately zeroized in memory.
+  - **Passphrase Re-Keying & Asymmetric Keypair Lifecycle (`CKeyManager.rekeyUserKeypair` / `CKeyManager.rekeyEncryptedPayload`)**:
+    - `rekeyEncryptedPayload(payload, oldKey, newKey, options?): Promise<IEncryptedPayload>`: Atomically re-keys an existing AES-GCM encrypted envelope (e.g. PKCS#8 private key) from `oldKey` to `newKey`. Uses original AAD, fresh 96-bit random IV, and guarantees memory zeroization (`fill(0)`) of intermediate buffers. Throws `ERR_REKEY_DECRYPT_FAILED` on tag failure.
+    - `rekeyUserKeypair(params): Promise<IRekeyedKeypairResult>`: Zero-knowledge master passphrase re-keying pipeline for user keypairs.
+      - Handles RSA-OAEP decryption private keys and ECDSA signing private keys as opaque PKCS#8 byte payloads without importing as `CryptoKey` inside the pipeline.
+      - Enforces failure atomicity: invalid current passphrase throws `ERR_INVALID_CURRENT_PASSPHRASE` before generating any new salt or keys.
+      - Disallows same passphrase (`ERR_REKEY_SAME_PASSPHRASE`).
+      - All derived Key-Encrypting Keys (KEKs) are strictly non-extractable (`extractable: false`).
+      - Performs self-check before returning: decrypts re-keyed payloads with new KEK, and if `publicKeys` is provided, transiently verifies RSA encrypt/decrypt round-trip and ECDSA sign/verify consistency, throwing `ERR_REKEY_KEYPAIR_MISMATCH` on any mismatch.
+      - **Persistence Contract**: The caller must persist `encryptedPrivateKey`, `encryptedSigningKey`, `newSalt`, and the server auth verifier **atomically** (within a single database transaction / API request). Partial persistence locks the user out permanently.
+      - **Zeroization Notice**: JavaScript memory zeroization (`fill(0)`) is best-effort due to garbage collector copies, string immutability, and engine internals; it strictly zeroes typed array buffers allocated under Katlux control.
+
 
 
 

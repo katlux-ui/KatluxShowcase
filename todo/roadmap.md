@@ -81,7 +81,7 @@ gantt
 - [x] **Web Streams Chunked AEAD Encryption for Large Payloads (`[TASK-036]`)**:
   - Constant memory streaming encryption/decryption using standard `TransformStream` and `AES-GCM` chunk framing.
   - Domain-separated subkey derivation (`HKDF`), deterministic incremental IV counters, authenticated chunk length headers, and final chunk tagging.
-- [ ] **Master Passphrase Re-Keying & Asymmetric Keypair Lifecycle (`[TASK-037]`)**:
+- [x] **Master Passphrase Re-Keying & Asymmetric Keypair Lifecycle (`[TASK-037]`)**:
   - Zero-touch re-wrapping of account master key under a new user password without re-encrypting ciphertext payload records.
 - [ ] **Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol (`[TASK-038]`)**:
   - Client-side Trust-On-First-Use key verification against rogue admin injection.

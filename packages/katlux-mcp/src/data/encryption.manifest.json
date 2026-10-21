@@ -186,7 +186,8 @@
         "ECDSA P-256 digital signing and access grant verification (signGrant, verifyGrant)",
         "Domain-separated key derivation pipeline (deriveAuthAndEncryptionKeys)",
         "SPKI/PKCS#8 PEM key import and export",
-        "HKDF key expansion and subkey derivation"
+        "HKDF key expansion and subkey derivation",
+        "Zero-knowledge master passphrase re-keying (rekeyUserKeypair, rekeyEncryptedPayload)"
       ],
       "options": [],
       "methods": [
@@ -194,6 +195,8 @@
         { "name": "wrapAccountKeyForUser", "signature": "(accountKey: CryptoKey, userPublicKey: CryptoKey) => Promise<string>", "description": "Wraps tenant symmetric key with user RSA-OAEP public key." },
         { "name": "unwrapAccountKeyForUser", "signature": "(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: any, extractable?: boolean) => Promise<CryptoKey>", "description": "Unwraps tenant key into non-extractable CryptoKey." },
         { "name": "rewrapAccountKeyForUser", "signature": "(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey) => Promise<string>", "description": "Atomically re-wraps ADEK for recipient without exposing raw extractable key to caller memory." },
+        { "name": "rekeyEncryptedPayload", "signature": "(payload: IEncryptedPayload, oldKey: CryptoKey, newKey: CryptoKey, options?: IRekeyPayloadOptions) => Promise<IEncryptedPayload>", "description": "Atomically re-keys an AES-GCM payload with a fresh IV and AAD." },
+        { "name": "rekeyUserKeypair", "signature": "(params: IRekeyKeypairParams) => Promise<IRekeyedKeypairResult>", "description": "Zero-knowledge client-side user keypair re-keying pipeline with failure atomicity and self-check." },
         { "name": "deriveAuthAndEncryptionKeys", "signature": "(password: string, salt?: Uint8Array | string, options?: any) => Promise<IDomainDerivedKeys>", "description": "Derives domain-separated authKey and encryptionKey via PBKDF2 + HKDF-Expand." },
         { "name": "canonicalizeJson", "signature": "(value: any) => string", "description": "RFC 8785 deterministic JSON canonicalization." },
         { "name": "generateSigningKeyPair", "signature": "(curve?: string, extractable?: boolean) => Promise<IKeyPair>", "description": "Generates ECDSA signing keypair." },
