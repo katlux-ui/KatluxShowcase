@@ -1,0 +1,115 @@
+# Katlux Encryption Architecture: Key Pinning Store (TOFU) & Reset Attestation Protocol
+
+> Part of the Katlux Cryptographic Architecture (`@katlux/providers`).
+> See [encryption.md](encryption.md) for the master index.
+
+---
+
+## 1. Threat Model & Overview
+
+Public key pinning detects key directories (server APIs) handing out substituted public keys for peers after first contact. When an authorized admin or recovery flow legitimately replaces a user's keypair, a digitally signed attestation from a trusted authority allows peers holding the old pin to update safely.
+
+- ✅ **Protects against**: Substituted public keys from a compromised, rogue, or untrusted key directory *after* initial contact.
+- ❌ **Does not protect against**: First-contact substitution (TOFU attack), malicious JavaScript served by the same origin, or client-side storage tampering via XSS. Pinning in a web application is defense-in-depth.
+
+> [!IMPORTANT]
+> **Out-of-Band Authority Distribution**:
+> The `trustedAuthorities` public keys MUST be provisioned **out-of-band** (embedded in application bundle or administrative configuration), and **NEVER** fetched dynamically from the key server being protected.
+
+---
+
+## 2. Storage Adapters (`IKeyPinningStore`)
+
+All adapters implement atomic compare-and-set semantics:
+
+```ts
+export interface IKeyPin {
+  entityId: string
+  fingerprint: string        // CKeyManager.getKeyFingerprint() → "SHA256:<base64url>"
+  pinnedAt: number
+  attestationSequence: number // Sequence counter (0 for TOFU, > 0 for resets)
+}
+
+export interface IKeyPinningStore {
+  get(entityId: string): Promise<IKeyPin | null>
+  compareAndSet(entityId: string, expectedFingerprint: string | null, next: IKeyPin): Promise<boolean>
+  delete(entityId: string): Promise<void>
+  clear(): Promise<void>
+}
+```
+
+### Available Adapters
+1. `CMemoryKeyPinningStore`: In-memory `Map` store for tests, ephemeral sessions, and server runtimes.
+2. `CLocalStorageKeyPinningStore`: Browser `localStorage` with namespaced keys (`katlux:pin:<namespace>:<entityId>`).
+3. `CIndexedDBKeyPinningStore`: Browser `IndexedDB` using the shared `KatluxIndexedDB` singleton (`key_pins` store). Executes `compareAndSet` within a single `readwrite` transaction to ensure strict concurrency isolation.
+
+---
+
+## 3. Key-Reset Attestation Schema
+
+When an entity's keypair is legitimately replaced, a recovery authority creates and signs an attestation:
+
+```ts
+export interface IKeyResetAttestation {
+  version: 1
+  entityId: string
+  oldFingerprint: string
+  newFingerprint: string
+  sequence: number           // Strictly increasing integer per entity
+  issuedAt: number           // Epoch timestamp in ms
+  expiresAt: number          // Epoch timestamp in ms (default max window: 7 days)
+  authorityFingerprint: string
+  reason?: string
+}
+
+export interface ISignedKeyResetAttestation {
+  attestation: IKeyResetAttestation
+  signature: string          // Base64 ECDSA P-256 signature
+}
+```
+
+### Authority Helper: `CKeyManager.signKeyResetAttestation`
+```ts
+const signedAttestation = await CKeyManager.signKeyResetAttestation(
+  {
+    entityId: 'peer-alice',
+    oldFingerprint: 'SHA256:old-key-fingerprint',
+    newFingerprint: 'SHA256:new-key-fingerprint',
+    sequence: 1,
+    expiresAt: Date.now() + 86400000,
+    reason: 'Hardware token recovery'
+  },
+  authorityPrivateKey,
+  authorityPublicKey
+)
+```
+
+---
+
+## 4. Verification Pipeline: `CKeyManager.verifyAndPinKey`
+
+```ts
+const result = await CKeyManager.verifyAndPinKey('peer-alice', peerPublicKey, {
+  store: keyPinningStore,
+  trustedAuthorities: [authorityPublicKey], // Or Map / Record of authorities
+  fetchAttestation: async (entityId, oldFp, newFp) => {
+    return await api.getResetAttestation(entityId, oldFp, newFp)
+  },
+  onPinChange: (event) => {
+    console.log(`Pin updated for ${event.entityId}: ${event.type}`)
+  }
+})
+```
+
+### Verification Flow & 6 Strict Rules:
+1. **TOFU (First Use)**: If no pin exists, establishes initial pin with sequence `0`, returns `{ trusted: true, firstUse: true }`, and dispatches `onPinChange` with type `'tofu'`.
+2. **Pin Matches**: Returns `{ trusted: true, firstUse: false }`.
+3. **Pin Mismatch (MITM Guard)**: If fingerprints differ and no attestation is returned, throws `ERR_KEY_PINNING_MISMATCH`.
+4. **Attestation Validation**: Accepts new key only if **all 6 rules** pass (otherwise throws `ERR_KEY_ATTESTATION_INVALID`):
+   1. `authorityFingerprint` matches an authority in `trustedAuthorities`, and the digital signature verifies.
+   2. `entityId` matches target peer.
+   3. `oldFingerprint` matches current pinned fingerprint.
+   4. `newFingerprint` matches presented key fingerprint.
+   5. Time validity: `issuedAt - clockSkewMs <= now <= expiresAt + clockSkewMs` and validity window $\le$ `maxExpirationWindowMs`.
+   6. `sequence > currentPin.attestationSequence` (replay/rollback protection).
+5. **Atomic Update**: On success, updates the pin via `compareAndSet` and dispatches `onPinChange` with type `'attested_reset'`.

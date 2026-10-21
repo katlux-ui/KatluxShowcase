@@ -1,0 +1,130 @@
+# Katlux Encryption Architecture: Key Lifecycle, Wrapping & Derivation (`CKeyManager`)
+
+> Part of the Katlux Cryptographic Architecture (`@katlux/providers`).
+> See [encryption.md](encryption.md) for the master index.
+
+---
+
+## 1. Overview of `CKeyManager`
+
+`CKeyManager` is a static cryptographic utility that manages key generation, tenant key wrapping, RFC 8785 canonical JSON serialization, ECDSA P-256 access grants, domain-separated key derivation, and master passphrase re-keying.
+
+---
+
+## 2. Non-Extractable Tenant Keys & ADEK Wrapping
+
+To prevent database-wide key exposure in multi-user SaaS architectures:
+- An **Account Data Encryption Key (ADEK)** is generated for a tenant.
+- The ADEK is wrapped for authorized users using their individual RSA-OAEP public keys.
+- When an authorized user logs in, the ADEK is unwrapped as a **non-extractable** `CryptoKey` (`extractable: false`), preventing key exfiltration via browser memory or extensions.
+
+### Workflow
+```ts
+import { CKeyManager } from '@katlux/providers'
+
+// 1. Admin generates tenant account key (extractable: false for security):
+const adek = await CKeyManager.generateAccountDataKey({ extractable: false })
+
+// 2. Admin wraps ADEK for employee using employee's RSA public key:
+const wrappedForAlice = await CKeyManager.wrapAccountKeyForUser(adek, alicePublicKey)
+
+// 3. Alice unwraps ADEK in her session:
+const aliceAdek = await CKeyManager.unwrapAccountKeyForUser(wrappedForAlice, alicePrivateKey)
+```
+
+### Zero-Leak Atomic Key Re-Wrapping (`rewrapAccountKeyForUser`)
+When an existing user shares access with a colleague:
+```ts
+// Atomically decrypts ADEK and re-encrypts for Bob without exposing raw key bytes:
+const wrappedForBob = await CKeyManager.rewrapAccountKeyForUser(
+  wrappedForAlice,
+  alicePrivateKey,
+  bobPublicKey
+)
+```
+- Immediate memory zeroization (`.fill(0)`) is guaranteed in `finally` blocks.
+
+---
+
+## 3. RFC 8785 Canonical JSON & Access Grants
+
+### Deterministic JSON Canonicalization (`canonicalizeJson`)
+Eliminates cross-platform formatting differences (whitespace, property order) to produce identical cryptographic hashes:
+```ts
+import { canonicalizeJson } from '@katlux/providers'
+
+const canonical = canonicalizeJson({ b: 2, a: 1 })
+// Guaranteed: '{"a":1,"b":2}'
+```
+
+### Digital Access Grants (`signGrant` / `verifyGrant`)
+Protects against key-substitution attacks by embedding the granter's key fingerprint:
+```ts
+const grant = {
+  version: 1,
+  tenantId: 'tenant-42',
+  granteeId: 'user-bob',
+  scope: 'read:records',
+  issuedAt: Date.now(),
+  expiresAt: Date.now() + 3600000
+}
+
+// 1. Granter signs the grant:
+const signedGrant = await CKeyManager.signGrant(grant, adminPrivateKey, adminPublicKey)
+
+// 2. Verifier checks signature and key fingerprint:
+const isValid = await CKeyManager.verifyGrant(signedGrant, adminPublicKey, {
+  checkExpiry: true
+})
+```
+
+---
+
+## 4. Domain-Separated Key Derivation (`deriveAuthAndEncryptionKeys`)
+
+Derives two cryptographically isolated keys from a single master passphrase and salt using a hardened two-stage PBKDF2 & HKDF-Expand pipeline:
+1. **PBKDF2** stretches the low-entropy passphrase into a high-entropy intermediate master key.
+2. **HKDF-Expand** derives two cryptographically isolated keys using context tags:
+   - `authKey`: For authentication challenges (`katlux-auth-key-v1`).
+   - `encryptionKey`: For AES-GCM data encryption (`katlux-encryption-key-v1`).
+
+```ts
+const derived = await CKeyManager.deriveAuthAndEncryptionKeys(passphrase, salt, {
+  iterations: 310000,
+  hash: 'SHA-256'
+})
+
+// Compromise of authKey reveals zero mathematical information about encryptionKey:
+const authKey = derived.authKey
+const dataKey = derived.encryptionKey
+```
+
+---
+
+## 5. Master Passphrase Re-Keying & Keypair Lifecycle (`rekeyUserKeypair`)
+
+Zero-knowledge client-side user keypair re-keying pipeline that updates the user's master passphrase without changing their underlying RSA decryption or ECDSA signing keys.
+
+```ts
+const result = await CKeyManager.rekeyUserKeypair({
+  encryptedPrivateKey: userEncryptedRsaKey,
+  encryptedSigningKey: userEncryptedEcdsaKey,
+  currentPassphrase: 'OldPassphrase123!',
+  newPassphrase: 'NewStrongPassphrase456!',
+  currentSalt: oldSaltBase64,
+  publicKeys: {
+    encryption: rsaPublicKey,
+    signing: ecdsaPublicKey
+  }
+})
+
+// Returns re-encrypted private key envelopes, fresh salt, and newly derived keys:
+const { encryptedPrivateKey, encryptedSigningKey, newSalt, newKeys } = result
+```
+
+### Security Guarantees:
+- **Failure Atomicity**: Invalid current passphrase throws `ERR_INVALID_CURRENT_PASSPHRASE` before generating any new salt or keys.
+- **Passphrase Identity Guard**: Disallows identical passphrase (`ERR_REKEY_SAME_PASSPHRASE`).
+- **Cryptographic Self-Check**: Performs a transient test decrypt and verifies consistency against `publicKeys` before returning.
+- **Persistence Contract**: The caller must persist `encryptedPrivateKey`, `encryptedSigningKey`, `newSalt`, and the server auth verifier within a single atomic transaction.
+- **Key Pin Continuity**: Because the underlying public keys do not change, existing peers holding public key pins continue without interruption.
