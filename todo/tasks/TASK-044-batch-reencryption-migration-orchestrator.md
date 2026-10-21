@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v1.0.0-GA`
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `reencryptDataset`, `reencryptBatch`
 - **Depends On**: `[TASK-039]` (Blind index keyring and write token generation)
 - **Assignee**: Unassigned

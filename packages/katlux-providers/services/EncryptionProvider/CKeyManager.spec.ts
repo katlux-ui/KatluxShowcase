@@ -420,6 +420,25 @@ describe('CKeyManager', () => {
 		expect(unwrapped.algorithm.name).toBe('AES-GCM')
 	})
 
+	it('TASK-036: wraps and unwraps key using AES-GCM wrapping key', async () => {
+		const subtle = getSubtleCrypto()
+		const gcmWrapKey = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['wrapKey', 'unwrapKey'])
+		const targetKey = await CKeyManager.generateAESKey(256, 'AES-GCM', true)
+
+		const wrappedB64 = await CKeyManager.wrapKey(targetKey, gcmWrapKey)
+		expect(typeof wrappedB64).toBe('string')
+
+		const unwrapped = await CKeyManager.unwrapKey(wrappedB64, gcmWrapKey)
+		expect(unwrapped).toBeDefined()
+		expect(unwrapped.algorithm.name).toBe('AES-GCM')
+
+		// Verify key functionality
+		const testIv = CKeyManager.randomBytes(12)
+		const ciphertext = await subtle.encrypt({ name: 'AES-GCM', iv: testIv as BufferSource }, targetKey, new TextEncoder().encode('stream test') as BufferSource)
+		const decrypted = await subtle.decrypt({ name: 'AES-GCM', iv: testIv as BufferSource }, unwrapped, ciphertext as BufferSource)
+		expect(new TextDecoder().decode(decrypted)).toBe('stream test')
+	})
+
 	it('Pass 13 #3: resolveSalt isolates subarray with non-zero byteOffset and prevents shared memory mutation', () => {
 		const masterBuffer = new Uint8Array([0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 99, 99])
 		// Subarray starting at offset 4 with length 16

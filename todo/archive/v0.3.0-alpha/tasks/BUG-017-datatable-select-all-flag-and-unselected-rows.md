@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`KDatatable`, `useKDatatableLogic`, `KBulkActions`), `@katlux/providers` (`ADataProvider`, `CFlatClientDataProvider`)
 - **Reported**: 2026-10-07
 - **Resolved**: 2026-10-07

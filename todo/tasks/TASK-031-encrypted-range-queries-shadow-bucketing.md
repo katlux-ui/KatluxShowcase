@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v1.0.0-GA`
+- **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CSearchIndex`, `ADataProvider`, `CFlatClientDataProvider`
 - **Related RFC**: `[RFC-001]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md)
 - **Assignee**: Unassigned

@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v1.0.0-GA`
+- **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / Cache
 - **Assignee**: Unassigned
 

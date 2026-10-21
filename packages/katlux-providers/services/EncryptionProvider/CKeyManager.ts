@@ -445,6 +445,14 @@ export class CKeyManager {
 			wrapAlgorithm = { name: 'RSA-OAEP' }
 		} else if (wrappingKey.algorithm.name === 'AES-KW') {
 			wrapAlgorithm = 'AES-KW'
+		} else if (wrappingKey.algorithm.name === 'AES-GCM') {
+			const iv = getRandomValues(new Uint8Array(12))
+			wrapAlgorithm = { name: 'AES-GCM', iv }
+			const wrappedBuffer = await subtle.wrapKey(format, keyToWrap, wrappingKey, wrapAlgorithm)
+			const combined = new Uint8Array(iv.length + wrappedBuffer.byteLength)
+			combined.set(iv, 0)
+			combined.set(new Uint8Array(wrappedBuffer), iv.length)
+			return CKeyManager.toBase64(combined)
 		} else {
 			// Fallback to AES-KW format
 			wrapAlgorithm = 'AES-KW'
@@ -455,7 +463,7 @@ export class CKeyManager {
 	}
 
 	/**
-	 * Unwraps a base64-encoded wrapped key using an unwrapping key (AES-KW or RSA-OAEP).
+	 * Unwraps a base64-encoded wrapped key using an unwrapping key (AES-KW, AES-GCM, or RSA-OAEP).
 	 */
 	static async unwrapKey(
 		wrappedBase64: string,
@@ -469,8 +477,17 @@ export class CKeyManager {
 		const wrappedBytes = CKeyManager.fromBase64(wrappedBase64)
 
 		let unwrapAlgorithm: any
+		let bytesToUnwrap: Uint8Array = wrappedBytes
+
 		if (unwrappingKey.algorithm.name === 'RSA-OAEP') {
 			unwrapAlgorithm = { name: 'RSA-OAEP' }
+		} else if (unwrappingKey.algorithm.name === 'AES-GCM') {
+			if (wrappedBytes.length < 12 + 16) {
+				throw new Error('[CKeyManager] Invalid wrapped AES-GCM payload: too short.')
+			}
+			const iv = wrappedBytes.slice(0, 12)
+			bytesToUnwrap = wrappedBytes.slice(12)
+			unwrapAlgorithm = { name: 'AES-GCM', iv }
 		} else {
 			unwrapAlgorithm = 'AES-KW'
 		}
@@ -478,7 +495,7 @@ export class CKeyManager {
 		try {
 			return await subtle.unwrapKey(
 				format,
-				wrappedBytes as BufferSource,
+				bytesToUnwrap as BufferSource,
 				unwrappingKey,
 				unwrapAlgorithm,
 				unwrappedKeyAlgorithm,

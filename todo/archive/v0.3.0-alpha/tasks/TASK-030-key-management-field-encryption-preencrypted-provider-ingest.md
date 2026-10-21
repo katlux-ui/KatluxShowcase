@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CKeyManager`, `AEncryptionProvider`, `CSearchIndex`, `CAPIFlatClientDataProvider`, `types.ts`)
 - **Assignee**: Antigravity
 - **Origin**: E2EE Production Architecture Feedback (Zero-Trust Contact & Financial Data Protection in KazanLedger)

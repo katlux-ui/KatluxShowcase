@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v1.0.0-GA`
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CKeyManager`, `rewriteEncryptedFilters`
 - **Depends On**: `[TASK-032]` (introduces `rewriteEncryptedFilters` and the abstract persistence clause format)
 - **Related RFC**: `[RFC-001]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md)

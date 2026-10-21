@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.2.0-beta`
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/presets`, `@katlux/preset-modern` / `KDatatable`
 - **Assignee**: Unassigned
 

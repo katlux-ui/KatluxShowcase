@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v1.0.0-GA`
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CKeyManager`
 - **Assignee**: Unassigned
 

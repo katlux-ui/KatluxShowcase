@@ -1,0 +1,405 @@
+import { describe, it, expect } from 'vitest'
+import {
+	createEncryptionStream,
+	createDecryptionStream,
+	encryptBlob,
+	decryptBlob
+} from './CWebCryptoStreamCipher'
+import { CKeyManager } from './CKeyManager'
+
+describe('CWebCryptoStreamCipher (TASK-036)', () => {
+	// Helper to pipe a stream or feed chunks into a TransformStream
+	async function runStream(
+		inputChunks: Uint8Array[],
+		transformStream: TransformStream<Uint8Array, Uint8Array>
+	): Promise<Uint8Array> {
+		const reader = transformStream.readable.getReader()
+		const writer = transformStream.writable.getWriter()
+
+		const writePromise = (async () => {
+			for (const chunk of inputChunks) {
+				await writer.write(chunk)
+			}
+			await writer.close()
+		})().catch(() => {
+			// Catch error here so writer failure doesn't trigger unhandledRejection
+		})
+
+		const outputChunks: Uint8Array[] = []
+		while (true) {
+			const { done, value } = await reader.read()
+			if (done) break
+			if (value) outputChunks.push(value)
+		}
+
+		await writePromise
+
+		const totalLength = outputChunks.reduce((acc, c) => acc + c.length, 0)
+		const out = new Uint8Array(totalLength)
+		let offset = 0
+		for (const c of outputChunks) {
+			out.set(c, offset)
+			offset += c.length
+		}
+		return out
+	}
+
+	// Helper to slice buffer into random slices
+	function sliceIntoRandomChunks(data: Uint8Array, minSize = 1, maxSize = 1024): Uint8Array[] {
+		const chunks: Uint8Array[] = []
+		let offset = 0
+		while (offset < data.length) {
+			const size = Math.floor(Math.random() * (maxSize - minSize + 1)) + minSize
+			const end = Math.min(offset + size, data.length)
+			chunks.push(data.slice(offset, end))
+			offset = end
+		}
+		return chunks
+	}
+
+	it('round-trips 0 bytes payload', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const encStream = createEncryptionStream({ key, chunkSize: 4096 })
+		const decStream = createDecryptionStream({ key })
+
+		const encrypted = await runStream([], encStream)
+		expect(encrypted.length).toBeGreaterThan(0) // Has header + final chunk auth tag (16 bytes)
+
+		const decrypted = await runStream([encrypted], decStream)
+		expect(decrypted.length).toBe(0)
+	})
+
+	it('round-trips 1 byte payload', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const encStream = createEncryptionStream({ key, chunkSize: 4096 })
+		const decStream = createDecryptionStream({ key })
+
+		const input = new Uint8Array([42])
+		const encrypted = await runStream([input], encStream)
+		const decrypted = await runStream([encrypted], decStream)
+
+		expect(decrypted).toEqual(input)
+	})
+
+	it('round-trips exactly chunkSize payload', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 4096
+		const encStream = createEncryptionStream({ key, chunkSize })
+		const decStream = createDecryptionStream({ key })
+
+		const input = new Uint8Array(chunkSize)
+		for (let i = 0; i < chunkSize; i++) input[i] = i % 256
+
+		const encrypted = await runStream([input], encStream)
+		const decrypted = await runStream([encrypted], decStream)
+
+		expect(decrypted).toEqual(input)
+	})
+
+	it('round-trips chunkSize - 1 and chunkSize + 1 payloads with random slice feeds', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 4096
+
+		for (const size of [chunkSize - 1, chunkSize + 1]) {
+			const encStream = createEncryptionStream({ key, chunkSize })
+			const decStream = createDecryptionStream({ key })
+
+			const input = new Uint8Array(size)
+			for (let i = 0; i < size; i++) input[i] = (i * 7) % 256
+
+			const inputSlices = sliceIntoRandomChunks(input, 1, 512)
+			const encrypted = await runStream(inputSlices, encStream)
+
+			const encryptedSlices = sliceIntoRandomChunks(encrypted, 1, 512)
+			const decrypted = await runStream(encryptedSlices, decStream)
+
+			expect(decrypted).toEqual(input)
+		}
+	})
+
+	it('round-trips large multi-megabyte payload under constant streaming', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 16384 // 16 KiB
+		const encStream = createEncryptionStream({ key, chunkSize })
+		const decStream = createDecryptionStream({ key })
+
+		// 10 MB payload test (large enough to span hundreds of chunks)
+		const totalSize = 10 * 1024 * 1024
+		const input = new Uint8Array(totalSize)
+		for (let i = 0; i < totalSize; i += 4096) {
+			input[i] = (i / 4096) % 256
+		}
+
+		// Feed in 32 KiB chunks
+		const inputSlices: Uint8Array[] = []
+		const sliceSize = 32768
+		for (let i = 0; i < totalSize; i += sliceSize) {
+			inputSlices.push(input.subarray(i, Math.min(i + sliceSize, totalSize)))
+		}
+
+		const encrypted = await runStream(inputSlices, encStream)
+		const decrypted = await runStream([encrypted], decStream)
+
+		expect(decrypted.length).toBe(totalSize)
+		expect(decrypted[0]).toBe(input[0])
+		expect(decrypted[totalSize - 1]).toBe(input[totalSize - 1])
+	})
+
+	it('maintains bounded memory: internal buffers never exceed 2 * (chunkSize + 16)', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 8192
+
+		const encStream = createEncryptionStream({ key, chunkSize })
+		const decStream = createDecryptionStream({ key })
+
+		const maxEncThreshold = 2 * chunkSize
+		const maxDecThreshold = 2 * (chunkSize + 16)
+
+		let encMaxObserved = 0
+		let decMaxObserved = 0
+
+		// Generate 256 KiB of data
+		const input = new Uint8Array(256 * 1024)
+		for (let i = 0; i < input.length; i++) input[i] = i % 256
+
+		// Monitor encStream buffered bytes
+		const writer = encStream.writable.getWriter()
+		const reader = encStream.readable.getReader()
+
+		const encryptedChunks: Uint8Array[] = []
+
+		const writePromise = (async () => {
+			// Write in variable slice sizes (from 1 byte to 32 KiB)
+			let offset = 0
+			while (offset < input.length) {
+				const size = Math.min(Math.floor(Math.random() * 32768) + 1, input.length - offset)
+				await writer.write(input.subarray(offset, offset + size))
+				encMaxObserved = Math.max(encMaxObserved, encStream.getBufferedBytes())
+				offset += size
+			}
+			await writer.close()
+		})()
+
+		while (true) {
+			const { done, value } = await reader.read()
+			encMaxObserved = Math.max(encMaxObserved, encStream.getBufferedBytes())
+			if (done) break
+			if (value) encryptedChunks.push(value)
+		}
+		await writePromise
+
+		expect(encMaxObserved).toBeLessThanOrEqual(maxEncThreshold)
+
+		// Monitor decStream buffered bytes
+		const decWriter = decStream.writable.getWriter()
+		const decReader = decStream.readable.getReader()
+
+		const decryptedChunks: Uint8Array[] = []
+
+		const decWritePromise = (async () => {
+			for (const chunk of encryptedChunks) {
+				// Feed into decWriter in small slices to check decryptBuffer behavior
+				let offset = 0
+				while (offset < chunk.length) {
+					const size = Math.min(1024, chunk.length - offset)
+					await decWriter.write(chunk.subarray(offset, offset + size))
+					decMaxObserved = Math.max(decMaxObserved, decStream.getBufferedBytes())
+					offset += size
+				}
+			}
+			await decWriter.close()
+		})()
+
+		while (true) {
+			const { done, value } = await decReader.read()
+			decMaxObserved = Math.max(decMaxObserved, decStream.getBufferedBytes())
+			if (done) break
+			if (value) decryptedChunks.push(value)
+		}
+		await decWritePromise
+
+		expect(decMaxObserved).toBeLessThanOrEqual(maxDecThreshold)
+	})
+
+	it('truncation defense: dropping final chunk fails with ERR_STREAM_TRUNCATED', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 4096
+		const encStream = createEncryptionStream({ key, chunkSize })
+
+		// Generate 2 chunks of data
+		const input = new Uint8Array(chunkSize * 2)
+		const encrypted = await runStream([input], encStream)
+
+		// Ciphertext layout: Header + Chunk 0 (chunkSize + 16) + Chunk 1 (final: chunkSize + 16)
+		// Cut off Chunk 1 entirely, presenting only Header + Chunk 0
+		const truncated = encrypted.slice(0, encrypted.length - (chunkSize + 16))
+
+		const decStream = createDecryptionStream({ key })
+		await expect(runStream([truncated], decStream)).rejects.toThrow('ERR_STREAM_TRUNCATED')
+	})
+
+	it('truncation defense: cutting stream mid-chunk fails with ERR_STREAM_TRUNCATED', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 4096
+		const encStream = createEncryptionStream({ key, chunkSize })
+
+		const input = new Uint8Array(chunkSize * 2)
+		const encrypted = await runStream([input], encStream)
+
+		// Truncate halfway through the first chunk
+		const truncated = encrypted.slice(0, 100)
+
+		const decStream = createDecryptionStream({ key })
+		await expect(runStream([truncated], decStream)).rejects.toThrow('ERR_STREAM_TRUNCATED')
+	})
+
+	it('extension defense: appending valid chunk from another stream fails with ERR_STREAM_AUTH_FAILED', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 4096
+
+		const encStream1 = createEncryptionStream({ key, chunkSize })
+		const encStream2 = createEncryptionStream({ key, chunkSize })
+
+		const encrypted1 = await runStream([new Uint8Array(chunkSize)], encStream1)
+		const encrypted2 = await runStream([new Uint8Array(chunkSize)], encStream2)
+
+		// Header length is encrypted2.length - (chunkSize + 16)
+		const headerLen = encrypted2.length - (chunkSize + 16)
+		const chunkFromStream2 = encrypted2.slice(headerLen)
+
+		// Append valid chunk from stream 2 to stream 1
+		const extended = new Uint8Array(encrypted1.length + chunkFromStream2.length)
+		extended.set(encrypted1, 0)
+		extended.set(chunkFromStream2, encrypted1.length)
+
+		const decStream = createDecryptionStream({ key })
+		await expect(runStream([extended], decStream)).rejects.toThrow('ERR_STREAM_AUTH_FAILED')
+	})
+
+	it('tamper defense: modifying any byte in chunk or header fails with ERR_STREAM_AUTH_FAILED', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 4096
+		const encStream = createEncryptionStream({ key, chunkSize })
+
+		const input = new Uint8Array(chunkSize * 2)
+		const encrypted = await runStream([input], encStream)
+
+		// Tamper with header byte (e.g. at offset 15 in nonce prefix)
+		const tamperedHeader = new Uint8Array(encrypted)
+		tamperedHeader[15] ^= 0xff
+		await expect(runStream([tamperedHeader], createDecryptionStream({ key }))).rejects.toThrow(
+			'ERR_STREAM_AUTH_FAILED'
+		)
+
+		// Tamper with ciphertext byte in chunk 0 (offset 100 is within chunk 0)
+		const tamperedChunk = new Uint8Array(encrypted)
+		tamperedChunk[100] ^= 0x01
+		await expect(runStream([tamperedChunk], createDecryptionStream({ key }))).rejects.toThrow(
+			'ERR_STREAM_AUTH_FAILED'
+		)
+	})
+
+	it('reorder defense: swapping two chunks fails with ERR_STREAM_AUTH_FAILED', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const chunkSize = 4096
+		const encStream = createEncryptionStream({ key, chunkSize })
+
+		// Plaintext spanning 3 chunks
+		const input = new Uint8Array(chunkSize * 2 + 500)
+		const encrypted = await runStream([input], encStream)
+
+		// Header length = 22 + 0 + 2 + 40 = 64 bytes
+		// Chunk 0: 64 .. 64 + 4096 + 16 (4176)
+		// Chunk 1: 4176 .. 4176 + 4096 + 16 (8288)
+		// Chunk 2 (final): 8288 .. 8288 + 500 + 16 (8804)
+		const headerLen = encrypted.length - (chunkSize + 16) - (chunkSize + 16) - (500 + 16)
+		const chunk0 = encrypted.slice(headerLen, headerLen + chunkSize + 16)
+		const chunk1 = encrypted.slice(headerLen + chunkSize + 16, headerLen + 2 * (chunkSize + 16))
+		const chunk2 = encrypted.slice(headerLen + 2 * (chunkSize + 16))
+
+		// Swap chunk0 and chunk1
+		const swapped = new Uint8Array(encrypted.length)
+		swapped.set(encrypted.slice(0, headerLen), 0)
+		swapped.set(chunk1, headerLen)
+		swapped.set(chunk0, headerLen + chunk1.length)
+		swapped.set(chunk2, headerLen + chunk1.length + chunk0.length)
+
+		const decStream = createDecryptionStream({ key })
+		await expect(runStream([swapped], decStream)).rejects.toThrow('ERR_STREAM_AUTH_FAILED')
+	})
+
+	it('guarantees nonce uniqueness: encrypting identical input twice yields different headers and nonces', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const input = new Uint8Array([1, 2, 3, 4, 5])
+
+		const encStream1 = createEncryptionStream({ key })
+		const encStream2 = createEncryptionStream({ key })
+
+		const encrypted1 = await runStream([input], encStream1)
+		const encrypted2 = await runStream([input], encStream2)
+
+		expect(encrypted1).not.toEqual(encrypted2)
+
+		// Extract nonce prefixes (bytes 14..20)
+		const nonce1 = encrypted1.slice(14, 21)
+		const nonce2 = encrypted2.slice(14, 21)
+		expect(nonce1).not.toEqual(nonce2)
+	})
+
+	it('supports key rotation via keyring and kid', async () => {
+		const keyV1 = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const keyV2 = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+
+		const keyring = {
+			v1: keyV1,
+			v2: keyV2
+		}
+
+		// Encrypt with kid: "v2"
+		const encStream = createEncryptionStream({ key: keyV2, kid: 'v2' })
+		const input = new TextEncoder().encode('Payload encrypted with key v2')
+		const encrypted = await runStream([input], encStream)
+
+		// Decrypt using keyring
+		const decStream = createDecryptionStream({ keyring })
+		const decrypted = await runStream([encrypted], decStream)
+
+		expect(new TextDecoder().decode(decrypted)).toBe('Payload encrypted with key v2')
+
+		// Fails if keyring does not have the key
+		const emptyKeyringDecStream = createDecryptionStream({ keyring: { v1: keyV1 } })
+		await expect(runStream([encrypted], emptyKeyringDecStream)).rejects.toThrow('ERR_STREAM_UNSUPPORTED')
+	})
+
+	it('supports encryptBlob and decryptBlob helpers', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+		const content = 'Test blob payload for streaming encryption helpers'
+		const originalBlob = new Blob([content], { type: 'text/plain' })
+
+		const encryptedBlob = await encryptBlob(originalBlob, { key })
+		expect(encryptedBlob.size).toBeGreaterThan(originalBlob.size)
+
+		const decryptedBlob = await decryptBlob(encryptedBlob, { key }, 'text/plain')
+		const text = await decryptedBlob.text()
+
+		expect(text).toBe(content)
+		expect(decryptedBlob.type).toBe('text/plain')
+	})
+
+	it('rejects unsupported magic or invalid chunk sizes with ERR_STREAM_UNSUPPORTED', async () => {
+		const key = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+
+		// Invalid chunkSize in createEncryptionStream
+		expect(() => createEncryptionStream({ key, chunkSize: 100 })).toThrow()
+		expect(() => createEncryptionStream({ key, chunkSize: 10 * 1024 * 1024 })).toThrow()
+
+		// Corrupt magic bytes in header
+		const validEncrypted = await runStream([new Uint8Array([1])], createEncryptionStream({ key }))
+		const badMagic = new Uint8Array(validEncrypted)
+		badMagic[0] = 0x58 // Change 'K' to 'X'
+
+		await expect(runStream([badMagic], createDecryptionStream({ key }))).rejects.toThrow(
+			'ERR_STREAM_UNSUPPORTED'
+		)
+	})
+})

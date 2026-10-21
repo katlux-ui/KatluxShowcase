@@ -11,6 +11,7 @@ export * from './CNodeCryptoEncryptionProvider'
 export * from './encryptionFactory'
 export * from './cryptoUtils'
 export * from './CSearchIndex'
+export * from './CWebCryptoStreamCipher'
 
 /**
  * Universal helper that verifies whether an arbitrary object is a Katlux encrypted payload envelope.

@@ -2,8 +2,8 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P3 (Low / Optional)`
-- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-beta/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
-- **Target Milestone**: `v0.2.0-beta`
+- **Parent Epic**: `[TASK-029]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md)
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CKeyManager.ts`, `cryptoUtils.ts`, `types.ts`)
 - **Assignee**: Unassigned
 - **Source Reference**: Security Review Item K5

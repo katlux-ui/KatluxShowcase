@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v1.0.0-GA`
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CKeyManager`, `IKeyPinningStore`, `verifyKeyResetAttestation`
 - **Related Tasks**: `[TASK-037]` (re-keying keeps public keys stable, so pins survive passphrase changes)
 - **Assignee**: Unassigned

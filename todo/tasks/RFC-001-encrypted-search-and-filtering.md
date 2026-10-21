@@ -2,7 +2,7 @@
 
 - **Status**: `[~] IN PROGRESS` (Client-side Exact & Substring Search completed via `CSearchIndex`)
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v1.0.0-GA`
+- **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers`
 - **Related Task**: `[DEBT-005]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/DEBT-005-local-provider-encryption.md)
 
