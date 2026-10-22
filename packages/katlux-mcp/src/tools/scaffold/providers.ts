@@ -1,0 +1,204 @@
+import { z } from 'zod'
+import type { IScaffoldProviderOptions, ProviderFeature } from '../../types.js'
+
+export const scaffoldProviderSchema = {
+	provider: z
+		.string()
+		.min(1)
+		.describe("Provider class name, e.g. 'CAPIFlatServerDataProvider', 'CFlatClientDataProvider', 'RequestProvider', 'CWebCryptoEncryptionProvider', 'CTreeClientDataProvider'"),
+	entityName: z
+		.string()
+		.optional()
+		.describe("Entity name for route/model conventions, e.g. 'Invoice', 'Customer', 'Product'"),
+	features: z
+		.array(z.enum(['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation']))
+		.optional()
+		.describe('Enabled feature presets')
+}
+
+export function handleScaffoldProvider(args: IScaffoldProviderOptions) {
+	const providerName = args.provider.trim()
+	const entity = (args.entityName || 'Item').trim()
+	const entityLower = entity.toLowerCase()
+	const entityPlural = entity.endsWith('s') ? entity : `${entity}s`
+	const entityPluralLower = entityPlural.toLowerCase()
+	const features = new Set<ProviderFeature>(args.features || [])
+
+	let snippet = ''
+
+	switch (providerName) {
+		case 'CAPIFlatServerDataProvider': {
+			const imports = ['CAPIFlatServerDataProvider']
+			if (features.has('caching')) {
+				imports.push('ECacheStrategy')
+			}
+			if (features.has('encryption')) {
+				imports.push('type IProviderEncryptionOptions')
+			}
+
+			const optionsLines: string[] = [
+				`  url: '/api/${entityPluralLower}',`,
+				`  pageSize: ${features.has('pagination') ? 25 : 15},`
+			]
+
+			if (features.has('caching')) {
+				optionsLines.push(`  cacheStrategy: ECacheStrategy.ServerSession,`)
+				optionsLines.push(`  cacheLifetime: 300000, // 5 minutes`)
+			}
+
+			if (features.has('encryption')) {
+				optionsLines.push(`  encryption: {`)
+				optionsLines.push(`    key: 'tenant-secret-passphrase',`)
+				optionsLines.push(`    kid: 'v1'`)
+				optionsLines.push(`  }`)
+			}
+
+			snippet = `import { ${imports.join(', ')} } from '@katlux/providers'
+
+export interface I${entity}Record {
+  id: string | number
+  name: string
+  createdAt: string
+  [key: string]: unknown
+}
+
+export const ${entityLower}DataProvider = new CAPIFlatServerDataProvider<I${entity}Record>({
+${optionsLines.join('\n')}
+})`
+			break
+		}
+
+		case 'CFlatClientDataProvider': {
+			const imports = ['CFlatClientDataProvider']
+			if (features.has('caching')) {
+				imports.push('ECacheStrategy')
+			}
+			if (features.has('encryption')) {
+				imports.push('type IProviderEncryptionOptions')
+			}
+
+			const optionsLines: string[] = [
+				`  pageSize: ${features.has('pagination') ? 25 : 20}`
+			]
+
+			if (features.has('caching')) {
+				optionsLines.push(`  cacheStrategy: ECacheStrategy.LocalStorage,`)
+				optionsLines.push(`  cacheLifetime: 3600000 // 1 hour`)
+			}
+
+			if (features.has('encryption')) {
+				optionsLines.push(`  encryption: {`)
+				optionsLines.push(`    key: 'user-passphrase-2026',`)
+				optionsLines.push(`    strict: true`)
+				optionsLines.push(`  }`)
+			}
+
+			let ingestMethod = `await ${entityLower}DataProvider.setData(dataset)`
+			if (features.has('chunked')) {
+				ingestMethod = `// Non-blocking chunked ingestion for large datasets
+await ${entityLower}DataProvider.setDataChunked(dataset, { chunkSize: 250 })`
+			}
+
+			snippet = `import { ${imports.join(', ')} } from '@katlux/providers'
+
+export interface I${entity}Record {
+  id: string | number
+  name: string
+  [key: string]: unknown
+}
+
+export const ${entityLower}DataProvider = new CFlatClientDataProvider<I${entity}Record>({
+${optionsLines.join('\n')}
+})
+
+export async function load${entityPlural}Data(dataset: I${entity}Record[]): Promise<void> {
+  ${ingestMethod}
+}`
+			break
+		}
+
+		case 'RequestProvider': {
+			const invalidateSnippet = features.has('tag-invalidation')
+				? `\n// Invalidate queries sharing cache tags\nrequestProvider.invalidateByTag('${entityLower}-list')`
+				: ''
+
+			snippet = `import { RequestProvider } from '@katlux/providers'
+
+export const requestProvider = new RequestProvider({
+  baseURL: '/api'
+})
+
+export async function fetch${entityPlural}() {
+  return await requestProvider.request({
+    url: '/${entityPluralLower}',
+    method: 'GET',
+    cache: ${features.has('caching') ? 'true' : 'false'},
+    cacheTTL: 60000${features.has('tag-invalidation') ? `,\n    cacheTags: ['${entityLower}-list']` : ''}
+  })
+}${invalidateSnippet}`
+			break
+		}
+
+		case 'CWebCryptoEncryptionProvider': {
+			snippet = `import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+
+export const cipherProvider = new CWebCryptoEncryptionProvider({
+  key: 'secure-tenant-passphrase',
+  kid: 'v1',
+  kdf: 'pbkdf2',
+  kdfIterations: 310000,
+  strict: true,
+  baseAad: 'tenant:42'
+})
+
+export async function encryptSensitiveField(plaintext: string): Promise<Record<string, unknown>> {
+  return (await cipherProvider.encrypt(plaintext)) as unknown as Record<string, unknown>
+}
+
+export async function decryptSensitiveField(envelope: Record<string, unknown>): Promise<string> {
+  return (await cipherProvider.decrypt(envelope)) as string
+}`
+			break
+		}
+
+		case 'CTreeClientDataProvider': {
+			snippet = `import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
+
+export interface I${entity}TreeNode extends ITreeNode {
+  name: string
+  [key: string]: unknown
+}
+
+export const ${entityLower}TreeProvider = new CTreeClientDataProvider<I${entity}TreeNode>({
+  idKey: 'id',
+  parentIdKey: 'parentId'
+})
+
+export async function load${entity}Hierarchy(nodes: I${entity}TreeNode[]): Promise<void> {
+  await ${entityLower}TreeProvider.setData(nodes)
+}`
+			break
+		}
+
+		default: {
+			return {
+				isError: true,
+				content: [
+					{
+						type: 'text' as const,
+						text: `Provider '${providerName}' not supported. Supported providers: CAPIFlatServerDataProvider, CFlatClientDataProvider, RequestProvider, CWebCryptoEncryptionProvider, CTreeClientDataProvider.`
+					}
+				]
+			}
+		}
+	}
+
+	return {
+		content: [
+			{
+				type: 'text' as const,
+				text: snippet
+			}
+		]
+	}
+}

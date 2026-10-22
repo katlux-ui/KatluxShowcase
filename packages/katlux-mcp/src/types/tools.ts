@@ -5,12 +5,33 @@ export type ScaffoldTemplateType =
 	| 'form-with-validation'
 	| 'tree-explorer'
 	| 'chart-dashboard'
+	| 'empty-page'
+	| 'datatable-with-filters'
+	| 'datatable-bulk-actions'
+	| 'modal-crud-form'
+	| 'tree-master-detail'
 
 export interface IScaffoldOptions {
-	template: ScaffoldTemplateType
+	template?: ScaffoldTemplateType
+	pattern?: ScaffoldTemplateType
 	entityName: string
 	useServerProvider?: boolean
 	title?: string
+	format?: 'pug' | 'html'
+}
+
+export interface IScaffoldComponentOptions {
+	component: string
+	variant?: string
+	format?: 'pug' | 'html'
+}
+
+export type ProviderFeature = 'caching' | 'encryption' | 'chunked' | 'pagination' | 'tag-invalidation'
+
+export interface IScaffoldProviderOptions {
+	provider: string
+	entityName?: string
+	features?: ProviderFeature[]
 }
 
 export interface ICreatePresetOptions {

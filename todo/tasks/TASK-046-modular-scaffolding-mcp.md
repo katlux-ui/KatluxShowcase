@@ -1,10 +1,10 @@
 # [TASK-046] @katlux/mcp: Decomposed & Modular Scaffolding Engine (Atomic Components, Providers & Composite Snippets)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/mcp`
-- **Assignee**: Unassigned
+- **Assignee**: Antigravity Agent
 
 ---
 
@@ -151,12 +151,12 @@ All code emitted by the scaffolding suite must adhere strictly to repository rul
 
 ## 5. Acceptance Criteria
 
-- [ ] `katlux_scaffold_component` implemented for all core Katlux components with Pug and HTML formats.
-- [ ] `katlux_scaffold_provider` implemented supporting `CAPIFlatServerDataProvider`, `CFlatClientDataProvider`, `RequestProvider`, and cipher providers.
-- [ ] `katlux_scaffold` enhanced with composite patterns: `empty-page`, `datatable-with-filters`, `datatable-bulk-actions`, and `modal-crud-form`.
-- [ ] Legacy template names (`datatable-page`, `form-with-validation`, etc.) remain fully backwards compatible.
-- [ ] All generated code conforms to repository rules: zero `any` and zero inline styles.
-- [ ] Unit tests covering all tools and patterns pass with 100% success rate.
+- [x] `katlux_scaffold_component` implemented for all core Katlux components with Pug and HTML formats.
+- [x] `katlux_scaffold_provider` implemented supporting `CAPIFlatServerDataProvider`, `CFlatClientDataProvider`, `RequestProvider`, and cipher providers.
+- [x] `katlux_scaffold` enhanced with composite patterns: `empty-page`, `datatable-with-filters`, `datatable-bulk-actions`, and `modal-crud-form`.
+- [x] Legacy template names (`datatable-page`, `form-with-validation`, etc.) remain fully backwards compatible.
+- [x] All generated code conforms to repository rules: zero `any` and zero inline styles.
+- [x] Unit tests covering all tools and patterns pass with 100% success rate.
 
 ---
 

@@ -7,11 +7,19 @@ import { listComponentsSchema, handleListComponents } from './tools/listComponen
 import { getProviderSchema, handleGetProvider } from './tools/getProvider.js'
 import { listIconsSchema, handleListIcons } from './tools/listIcons.js'
 import { getTokensSchema, handleGetTokens } from './tools/getTokens.js'
-import { scaffoldSchema, handleScaffold } from './tools/scaffold.js'
+import {
+	scaffoldSchema,
+	handleScaffold,
+	scaffoldComponentSchema,
+	handleScaffoldComponent,
+	scaffoldProviderSchema,
+	handleScaffoldProvider
+} from './tools/scaffold.js'
 import { validateCodeSchema, handleValidateCode } from './tools/validateCode.js'
 import { lookupPropSchema, handleLookupProp } from './tools/lookupProp.js'
 import { getEncryptionSchema, handleGetEncryption } from './tools/getEncryption.js'
 import { getTypeSchema, handleGetType } from './tools/getType.js'
+import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
 import type {
 	IGetComponentArgs,
 	IListComponentsArgs,
@@ -19,6 +27,8 @@ import type {
 	IListIconsArgs,
 	IGetTokensArgs,
 	IScaffoldOptions,
+	IScaffoldComponentOptions,
+	IScaffoldProviderOptions,
 	IValidateCodeArgs,
 	ICreatePresetOptions,
 	ILookupPropArgs,
@@ -99,7 +109,7 @@ export function createServer() {
 				},
 				{
 					name: 'katlux_get_provider',
-					description: 'Returns data provider architecture, constructor options, caching strategies, encryption, and recipe for ADataProvider subclasses.',
+					description: 'Returns constructor options, method signatures, features, and code recipes for a Katlux DataProvider or CipherProvider.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -113,20 +123,20 @@ export function createServer() {
 				},
 				{
 					name: 'katlux_list_icons',
-					description: 'Searches or lists available SVG icons for KIcon and icon props to eliminate guessing icon names.',
+					description: 'Lists all available SVG icon names in the Katlux Toolkit (e.g. "arrow-up", "check", "trash", "search", "pencil", "gear") for use in KIcon or component icon props. Zero external font dependencies.',
 					inputSchema: {
 						type: 'object',
 						properties: {
 							query: {
 								type: 'string',
-								description: "Fuzzy search term for icons, e.g. 'arrow', 'check', 'user', 'menu'"
+								description: 'Optional search keyword to filter icon names (e.g. "arrow", "check", "edit", "user")'
 							}
 						}
 					}
 				},
 				{
 					name: 'katlux_get_tokens',
-					description: 'Returns Katlux CSS design tokens (variables) by category (color, surface, border, typography, button, input, table).',
+					description: 'Lists available CSS custom properties and design tokens for colors, surfaces, borders, typography, buttons, inputs, tables, and spacing. Use to ensure compliance with design system tokens.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -139,15 +149,90 @@ export function createServer() {
 					}
 				},
 				{
+					name: 'katlux_scaffold_component',
+					description: 'Generates ready-to-use atomic component template (Pug or HTML) and script logic for any Katlux component with strict TypeScript types.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							component: {
+								type: 'string',
+								description: "Component name, e.g. 'KDatatable', 'KCombobox', 'KModal', 'KGantt', 'KDatePicker', 'KTabs', 'KButton'"
+							},
+							variant: {
+								type: 'string',
+								description: "Optional pattern variant, e.g. 'default', 'virtual', 'remote-search', 'range-mode', 'custom-cells'"
+							},
+							format: {
+								type: 'string',
+								enum: ['pug', 'html'],
+								description: "Template syntax: 'pug' (default) or 'html'",
+								default: 'pug'
+							}
+						},
+						required: ['component']
+					}
+				},
+				{
+					name: 'katlux_scaffold_provider',
+					description: 'Generates isolated data or cipher provider instantiation code with feature presets (caching, encryption, chunked, pagination, tag-invalidation).',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							provider: {
+								type: 'string',
+								description: "Provider class name, e.g. 'CAPIFlatServerDataProvider', 'CFlatClientDataProvider', 'RequestProvider', 'CWebCryptoEncryptionProvider', 'CTreeClientDataProvider'"
+							},
+							entityName: {
+								type: 'string',
+								description: "Entity name for route/model conventions, e.g. 'Invoice', 'Customer', 'Product'"
+							},
+							features: {
+								type: 'array',
+								items: {
+									type: 'string',
+									enum: ['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation']
+								},
+								description: 'Enabled feature presets'
+							}
+						},
+						required: ['provider']
+					}
+				},
+				{
 					name: 'katlux_scaffold',
-					description: 'Generates ready-to-use, pristine Pug template and TypeScript script boilerplate for common patterns (datatable-page, form-with-validation, tree-explorer, chart-dashboard).',
+					description: 'Generates ready-to-use, composite architectural blocks and page layouts (empty-page, datatable-with-filters, datatable-bulk-actions, modal-crud-form, tree-master-detail, chart-dashboard) with Pug/HTML support.',
 					inputSchema: {
 						type: 'object',
 						properties: {
 							template: {
 								type: 'string',
-								enum: ['datatable-page', 'form-with-validation', 'tree-explorer', 'chart-dashboard'],
+								enum: [
+									'datatable-page',
+									'form-with-validation',
+									'tree-explorer',
+									'chart-dashboard',
+									'empty-page',
+									'datatable-with-filters',
+									'datatable-bulk-actions',
+									'modal-crud-form',
+									'tree-master-detail'
+								],
 								description: 'Architectural pattern template to generate'
+							},
+							pattern: {
+								type: 'string',
+								enum: [
+									'datatable-page',
+									'form-with-validation',
+									'tree-explorer',
+									'chart-dashboard',
+									'empty-page',
+									'datatable-with-filters',
+									'datatable-bulk-actions',
+									'modal-crud-form',
+									'tree-master-detail'
+								],
+								description: 'Alias for template: composite pattern name'
 							},
 							entityName: {
 								type: 'string',
@@ -157,9 +242,15 @@ export function createServer() {
 								type: 'boolean',
 								description: 'Use server-side CAPIFlatServerDataProvider vs client-side CFlatClientDataProvider',
 								default: true
+							},
+							format: {
+								type: 'string',
+								enum: ['pug', 'html'],
+								description: "Template syntax: 'pug' (default) or 'html'",
+								default: 'pug'
 							}
 						},
-						required: ['template', 'entityName']
+						required: ['entityName']
 					}
 				},
 				{
@@ -258,6 +349,10 @@ export function createServer() {
 				return handleListIcons(args as unknown as IListIconsArgs)
 			case 'katlux_get_tokens':
 				return handleGetTokens(args as unknown as IGetTokensArgs)
+			case 'katlux_scaffold_component':
+				return handleScaffoldComponent(args as unknown as IScaffoldComponentOptions)
+			case 'katlux_scaffold_provider':
+				return handleScaffoldProvider(args as unknown as IScaffoldProviderOptions)
 			case 'katlux_scaffold':
 				return handleScaffold(args as unknown as IScaffoldOptions)
 			case 'katlux_validate_code':
@@ -292,7 +387,7 @@ export { handleListComponents } from './tools/listComponents.js'
 export { handleGetProvider } from './tools/getProvider.js'
 export { handleListIcons } from './tools/listIcons.js'
 export { handleGetTokens } from './tools/getTokens.js'
-export { handleScaffold } from './tools/scaffold.js'
+export { handleScaffold, handleScaffoldComponent, handleScaffoldProvider } from './tools/scaffold.js'
 export { handleValidateCode } from './tools/validateCode.js'
 export { handleCreatePreset } from './tools/createPreset.js'
 export { handleLookupProp } from './tools/lookupProp.js'

@@ -4,7 +4,7 @@ import { handleListComponents } from '../src/tools/listComponents.js'
 import { handleGetProvider } from '../src/tools/getProvider.js'
 import { handleListIcons } from '../src/tools/listIcons.js'
 import { handleGetTokens } from '../src/tools/getTokens.js'
-import { handleScaffold } from '../src/tools/scaffold.js'
+import { handleScaffold, handleScaffoldComponent, handleScaffoldProvider } from '../src/tools/scaffold.js'
 import { handleCreatePreset } from '../src/tools/createPreset.js'
 import { handleLookupProp } from '../src/tools/lookupProp.js'
 import { handleGetEncryption } from '../src/tools/getEncryption.js'
@@ -220,6 +220,168 @@ describe('Katlux MCP Tools', () => {
 			const code = res.content[0].text
 			expect(code).toContain('KTextbox(')
 			expect(code).toContain('isSubmitting')
+		})
+
+		it('scaffolds empty-page pattern in Pug and HTML', () => {
+			const resPug = handleScaffold({
+				pattern: 'empty-page',
+				entityName: 'Project',
+				format: 'pug'
+			})
+			expect(resPug.content[0].text).toContain('KPanel(title="Projects")')
+			expect(resPug.content[0].text).not.toContain('style="')
+
+			const resHtml = handleScaffold({
+				pattern: 'empty-page',
+				entityName: 'Project',
+				format: 'html'
+			})
+			expect(resHtml.content[0].text).toContain('<KPanel title="Projects">')
+		})
+
+		it('scaffolds datatable-with-filters pattern', () => {
+			const res = handleScaffold({
+				pattern: 'datatable-with-filters',
+				entityName: 'Invoice',
+				useServerProvider: true
+			})
+			const code = res.content[0].text
+			expect(code).toContain('KTextbox(')
+			expect(code).toContain('KCombobox(')
+			expect(code).toContain('KDatePicker(')
+			expect(code).toContain('dataProvider.setFilter')
+			expect(code).not.toContain('style="')
+		})
+
+		it('scaffolds datatable-bulk-actions pattern', () => {
+			const res = handleScaffold({
+				pattern: 'datatable-bulk-actions',
+				entityName: 'Order'
+			})
+			const code = res.content[0].text
+			expect(code).toContain('KBulkActions(')
+			expect(code).toContain(':bulkActions="bulkActions"')
+			expect(code).toContain('v-model:selectedRows="selectedRows"')
+		})
+
+		it('scaffolds modal-crud-form pattern', () => {
+			const res = handleScaffold({
+				pattern: 'modal-crud-form',
+				entityName: 'Device'
+			})
+			const code = res.content[0].text
+			expect(code).toContain('KModal(')
+			expect(code).toContain('modalId="create-device-modal"')
+			expect(code).toContain('submitForm')
+		})
+
+		it('scaffolds tree-master-detail pattern', () => {
+			const res = handleScaffold({
+				pattern: 'tree-master-detail',
+				entityName: 'Category'
+			})
+			const code = res.content[0].text
+			expect(code).toContain('CTreeClientDataProvider')
+			expect(code).toContain('selectedNode')
+		})
+	})
+
+	describe('katlux_scaffold_component', () => {
+		it('generates atomic snippet for KDatatable (default and virtual variants)', () => {
+			const resDef = handleScaffoldComponent({ component: 'KDatatable' })
+			expect(resDef.content[0].text).toContain('KDatatable(')
+			expect(resDef.content[0].text).toContain('CAPIFlatServerDataProvider')
+
+			const resVirtual = handleScaffoldComponent({
+				component: 'KDatatable',
+				variant: 'virtual'
+			})
+			expect(resVirtual.content[0].text).toContain(':virtualScroll="true"')
+			expect(resVirtual.content[0].text).toContain(':itemHeight="40"')
+		})
+
+		it('generates atomic snippet in HTML format', () => {
+			const res = handleScaffoldComponent({
+				component: 'KModal',
+				format: 'html'
+			})
+			expect(res.content[0].text).toContain('<KModal')
+			expect(res.content[0].text).toContain('modalId="item-modal"')
+		})
+
+		it('generates atomic snippet for KCombobox with remote-search variant', () => {
+			const res = handleScaffoldComponent({
+				component: 'KCombobox',
+				variant: 'remote-search'
+			})
+			expect(res.content[0].text).toContain(':dataProvider="comboboxProvider"')
+		})
+
+		it('generates atomic snippet for KDatePicker with range-mode variant', () => {
+			const res = handleScaffoldComponent({
+				component: 'KDatePicker',
+				variant: 'range-mode'
+			})
+			expect(res.content[0].text).toContain('startDate')
+			expect(res.content[0].text).toContain('endDate')
+		})
+
+		it('returns error when component does not exist', () => {
+			const res = handleScaffoldComponent({ component: 'UnknownWidgetXYZ' })
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toContain('not recognized')
+		})
+	})
+
+	describe('katlux_scaffold_provider', () => {
+		it('generates CAPIFlatServerDataProvider with caching and encryption features', () => {
+			const res = handleScaffoldProvider({
+				provider: 'CAPIFlatServerDataProvider',
+				entityName: 'Product',
+				features: ['caching', 'encryption', 'pagination']
+			})
+			const code = res.content[0].text
+			expect(code).toContain('ECacheStrategy.ServerSession')
+			expect(code).toContain('tenant-secret-passphrase')
+			expect(code).toContain('pageSize: 25')
+		})
+
+		it('generates CFlatClientDataProvider with chunked ingest', () => {
+			const res = handleScaffoldProvider({
+				provider: 'CFlatClientDataProvider',
+				entityName: 'Member',
+				features: ['chunked', 'caching']
+			})
+			const code = res.content[0].text
+			expect(code).toContain('setDataChunked(dataset, { chunkSize: 250 })')
+			expect(code).toContain('ECacheStrategy.LocalStorage')
+		})
+
+		it('generates RequestProvider with tag-invalidation', () => {
+			const res = handleScaffoldProvider({
+				provider: 'RequestProvider',
+				entityName: 'Invoice',
+				features: ['caching', 'tag-invalidation']
+			})
+			const code = res.content[0].text
+			expect(code).toContain('invalidateByTag(\'invoice-list\')')
+		})
+
+		it('generates CWebCryptoEncryptionProvider setup', () => {
+			const res = handleScaffoldProvider({
+				provider: 'CWebCryptoEncryptionProvider'
+			})
+			const code = res.content[0].text
+			expect(code).toContain('CWebCryptoEncryptionProvider')
+			expect(code).toContain('kdfIterations: 310000')
+		})
+
+		it('returns error for unsupported provider', () => {
+			const res = handleScaffoldProvider({
+				provider: 'InvalidDataProvider'
+			})
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toContain('not supported')
 		})
 	})
 

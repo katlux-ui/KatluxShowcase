@@ -1,0 +1,566 @@
+import { z } from 'zod'
+import type { IScaffoldComponentOptions } from '../../types.js'
+import componentsData from '../../data/components.manifest.json' with { type: 'json' }
+
+export const scaffoldComponentSchema = {
+	component: z
+		.string()
+		.min(1)
+		.describe("Component name, e.g. 'KDatatable', 'KCombobox', 'KModal', 'KGantt', 'KDatePicker', 'KTabs', 'KButton'"),
+	variant: z
+		.string()
+		.optional()
+		.describe("Optional pattern variant, e.g. 'default', 'virtual', 'remote-search', 'range-mode', 'custom-cells'"),
+	format: z
+		.enum(['pug', 'html'])
+		.optional()
+		.default('pug')
+		.describe("Template syntax: 'pug' (default) or 'html'")
+}
+
+interface ComponentSnippetDef {
+	templatePug: string
+	templateHtml: string
+	script: string
+}
+
+type SnippetBuilder = (variant?: string) => ComponentSnippetDef
+
+const snippetBuilders: Record<string, SnippetBuilder> = {
+	KDatatable: (variant = 'default') => {
+		if (variant === 'virtual') {
+			return {
+				templatePug: `KDatatable(
+  :dataProvider="dataProvider"
+  :visibleFields="visibleFields"
+  :columnHeaders="columnHeaders"
+  :virtualScroll="true"
+  :itemHeight="40"
+  :viewportHeight="500"
+)`,
+				templateHtml: `<KDatatable
+  :dataProvider="dataProvider"
+  :visibleFields="visibleFields"
+  :columnHeaders="columnHeaders"
+  :virtualScroll="true"
+  :itemHeight="40"
+  :viewportHeight="500"
+/>`,
+				script: `import { CAPIFlatServerDataProvider } from '@katlux/providers'
+
+const dataProvider = new CAPIFlatServerDataProvider({
+  url: '/api/items',
+  pageSize: 50
+})
+
+const visibleFields: string[] = ['id', 'name', 'status', 'createdAt']
+const columnHeaders: Record<string, string> = {
+  id: 'ID',
+  name: 'Name',
+  status: 'Status',
+  createdAt: 'Created'
+}`
+			}
+		}
+
+		if (variant === 'custom-cells') {
+			return {
+				templatePug: `KDatatable(
+  :dataProvider="dataProvider"
+  :visibleFields="visibleFields"
+  :columnHeaders="columnHeaders"
+  :rowActions="rowActions"
+)
+  template(#cell-status="{ value }")
+    KBadge(:value="String(value)")
+  template(#cell-actions="{ row }")
+    KButton(size="small" type="primary" @click="handleEdit(row)") Edit`,
+				templateHtml: `<KDatatable
+  :dataProvider="dataProvider"
+  :visibleFields="visibleFields"
+  :columnHeaders="columnHeaders"
+  :rowActions="rowActions"
+>
+  <template #cell-status="{ value }">
+    <KBadge :value="String(value)" />
+  </template>
+  <template #cell-actions="{ row }">
+    <KButton size="small" type="primary" @click="handleEdit(row)">Edit</KButton>
+  </template>
+</KDatatable>`,
+				script: `import { CAPIFlatServerDataProvider, type IKDatatableAction } from '@katlux/providers'
+
+interface ItemRecord {
+  id: string | number
+  name: string
+  status: string
+}
+
+const dataProvider = new CAPIFlatServerDataProvider({
+  url: '/api/items',
+  pageSize: 15
+})
+
+const visibleFields: string[] = ['id', 'name', 'status', 'actions']
+const columnHeaders: Record<string, string> = {
+  id: 'ID',
+  name: 'Name',
+  status: 'Status',
+  actions: 'Actions'
+}
+
+const rowActions: IKDatatableAction[] = [
+  { label: 'Edit', icon: 'edit', action: (row: Record<string, unknown>) => handleEdit(row as unknown as ItemRecord) }
+]
+
+function handleEdit(row: ItemRecord): void {
+  console.log('Editing row:', row.id)
+}`
+			}
+		}
+
+		return {
+			templatePug: `KDatatable(
+  :dataProvider="dataProvider"
+  :visibleFields="visibleFields"
+  :columnHeaders="columnHeaders"
+  :rowActions="rowActions"
+)`,
+			templateHtml: `<KDatatable
+  :dataProvider="dataProvider"
+  :visibleFields="visibleFields"
+  :columnHeaders="columnHeaders"
+  :rowActions="rowActions"
+/>`,
+			script: `import { CAPIFlatServerDataProvider, type IKDatatableAction } from '@katlux/providers'
+
+const dataProvider = new CAPIFlatServerDataProvider({
+  url: '/api/items',
+  pageSize: 15
+})
+
+const visibleFields: string[] = ['id', 'name', 'createdAt']
+const columnHeaders: Record<string, string> = {
+  id: 'ID',
+  name: 'Name',
+  createdAt: 'Created At'
+}
+
+const rowActions: IKDatatableAction[] = [
+  { label: 'View', icon: 'eye', action: (row: Record<string, unknown>) => console.log('View', row) }
+]`
+		}
+	},
+
+	KCombobox: (variant = 'default') => {
+		if (variant === 'remote-search') {
+			return {
+				templatePug: `KCombobox(
+  v-model="selectedItem"
+  label="Search Items"
+  placeholder="Type to search..."
+  :dataProvider="comboboxProvider"
+  labelField="name"
+  closeOnSelect
+)`,
+				templateHtml: `<KCombobox
+  v-model="selectedItem"
+  label="Search Items"
+  placeholder="Type to search..."
+  :dataProvider="comboboxProvider"
+  labelField="name"
+  closeOnSelect
+/>`,
+				script: `import { ref } from 'vue'
+import { CAPIFlatServerDataProvider } from '@katlux/providers'
+
+const selectedItem = ref<Record<string, unknown> | null>(null)
+
+const comboboxProvider = new CAPIFlatServerDataProvider({
+  url: '/api/items/search',
+  pageSize: 10
+})`
+			}
+		}
+
+		return {
+			templatePug: `KCombobox(
+  v-model="selectedValue"
+  label="Select Option"
+  placeholder="Choose an item..."
+  :options="options"
+)`,
+			templateHtml: `<KCombobox
+  v-model="selectedValue"
+  label="Select Option"
+  placeholder="Choose an item..."
+  :options="options"
+/>`,
+			script: `import { ref } from 'vue'
+
+interface SelectOption {
+  label: string
+  value: string | number
+}
+
+const selectedValue = ref<string | number>('')
+
+const options: SelectOption[] = [
+  { label: 'Option A', value: 'a' },
+  { label: 'Option B', value: 'b' },
+  { label: 'Option C', value: 'c' }
+]`
+		}
+	},
+
+	KModal: (_variant = 'default') => {
+		return {
+			templatePug: `KModal(
+  modalId="item-modal"
+  :opened="isModalOpen"
+  :closeOnOutsideClick="true"
+  :closeModal="closeModal"
+)
+  template(#header)
+    h3.modal-title Item Details
+  template(#content)
+    p Modal body content goes here.
+  template(#footer)
+    KGrid(direction="row" justify="end" gap="0.75rem")
+      KButton(type="secondary" @click="closeModal") Cancel
+      KButton(type="primary" @click="handleConfirm") Confirm`,
+			templateHtml: `<KModal
+  modalId="item-modal"
+  :opened="isModalOpen"
+  :closeOnOutsideClick="true"
+  :closeModal="closeModal"
+>
+  <template #header>
+    <h3 class="modal-title">Item Details</h3>
+  </template>
+  <template #content>
+    <p>Modal body content goes here.</p>
+  </template>
+  <template #footer>
+    <KGrid direction="row" justify="end" gap="0.75rem">
+      <KButton type="secondary" @click="closeModal">Cancel</KButton>
+      <KButton type="primary" @click="handleConfirm">Confirm</KButton>
+    </KGrid>
+  </template>
+</KModal>`,
+			script: `import { ref } from 'vue'
+
+const isModalOpen = ref<boolean>(false)
+
+function openModal(): void {
+  isModalOpen.value = true
+}
+
+function closeModal(): void {
+  isModalOpen.value = false
+}
+
+function handleConfirm(): void {
+  isModalOpen.value = false
+}`
+		}
+	},
+
+	KGantt: (variant = 'default') => {
+		const isVirtual = variant === 'virtual'
+		return {
+			templatePug: `KGantt(
+  :dataProvider="ganttProvider"
+  :columns="columns"
+  :mode="ganttMode"
+  :virtualScroll="${isVirtual}"
+  @task-click="handleTaskClick"
+)`,
+			templateHtml: `<KGantt
+  :dataProvider="ganttProvider"
+  :columns="columns"
+  :mode="ganttMode"
+  :virtualScroll="${isVirtual}"
+  @task-click="handleTaskClick"
+/>`,
+			script: `import { ref } from 'vue'
+import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
+
+const ganttMode = ref<'day' | 'week' | 'month'>('month')
+
+const ganttProvider = new CTreeClientDataProvider({
+  idKey: 'id',
+  parentIdKey: 'parentId'
+})
+
+const columns = [
+  { field: 'name', label: 'Task Name', width: '220px' },
+  { field: 'progress', label: 'Progress', width: '100px' }
+]
+
+function handleTaskClick(event: { task: Record<string, unknown>; row: ITreeNode }): void {
+  console.log('Task clicked:', event.task)
+}`
+		}
+	},
+
+	KDatePicker: (variant = 'default') => {
+		if (variant === 'range-mode') {
+			return {
+				templatePug: `KGrid(direction="row" gap="1rem" align="center")
+  KDatePicker(
+    v-model="startDate"
+    label="Start Date"
+    placeholder="YYYY-MM-DD"
+    format="####-##-##"
+    :showClear="true"
+  )
+  KDatePicker(
+    v-model="endDate"
+    label="End Date"
+    placeholder="YYYY-MM-DD"
+    format="####-##-##"
+    :showClear="true"
+  )`,
+				templateHtml: `<KGrid direction="row" gap="1rem" align="center">
+  <KDatePicker
+    v-model="startDate"
+    label="Start Date"
+    placeholder="YYYY-MM-DD"
+    format="####-##-##"
+    :showClear="true"
+  />
+  <KDatePicker
+    v-model="endDate"
+    label="End Date"
+    placeholder="YYYY-MM-DD"
+    format="####-##-##"
+    :showClear="true"
+  />
+</KGrid>`,
+				script: `import { ref } from 'vue'
+
+const startDate = ref<string>('')
+const endDate = ref<string>('')`
+			}
+		}
+
+		return {
+			templatePug: `KDatePicker(
+  v-model="selectedDate"
+  label="Select Date"
+  placeholder="YYYY-MM-DD"
+  format="####-##-##"
+  :showClear="true"
+)`,
+			templateHtml: `<KDatePicker
+  v-model="selectedDate"
+  label="Select Date"
+  placeholder="YYYY-MM-DD"
+  format="####-##-##"
+  :showClear="true"
+/>`,
+			script: `import { ref } from 'vue'
+
+const selectedDate = ref<string>('')`
+		}
+	},
+
+	KTabs: (_variant = 'default') => {
+		return {
+			templatePug: `KTabs
+  KTabItem(title="Overview" :isOpen="true")
+    p Overview tab panel content.
+  KTabItem(title="Details")
+    p Detailed metrics and settings.
+  KTabItem(title="History")
+    p Activity log and audit trail.`,
+			templateHtml: `<KTabs>
+  <KTabItem title="Overview" :isOpen="true">
+    <p>Overview tab panel content.</p>
+  </KTabItem>
+  <KTabItem title="Details">
+    <p>Detailed metrics and settings.</p>
+  </KTabItem>
+  <KTabItem title="History">
+    <p>Activity log and audit trail.</p>
+  </KTabItem>
+</KTabs>`,
+			script: `// KTabs manages active tab indexing internally via slot distribution`
+		}
+	},
+
+	KTree: (variant = 'default') => {
+		const isVirtual = variant === 'virtual'
+		return {
+			templatePug: `KTree(
+  :dataProvider="treeProvider"
+  :selectable="true"
+  :virtualScroll="${isVirtual}"
+  @select="handleSelect"
+)`,
+			templateHtml: `<KTree
+  :dataProvider="treeProvider"
+  :selectable="true"
+  :virtualScroll="${isVirtual}"
+  @select="handleSelect"
+/>`,
+			script: `import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
+
+const treeProvider = new CTreeClientDataProvider({
+  idKey: 'id',
+  parentIdKey: 'parentId'
+})
+
+function handleSelect(node: ITreeNode): void {
+  console.log('Selected tree node:', node)
+}`
+		}
+	},
+
+	KButton: (_variant = 'default') => {
+		return {
+			templatePug: `KButton(
+  type="primary"
+  icon="check"
+  :busy="isLoading"
+  @click="handleClick"
+) Save Changes`,
+			templateHtml: `<KButton
+  type="primary"
+  icon="check"
+  :busy="isLoading"
+  @click="handleClick"
+>Save Changes</KButton>`,
+			script: `import { ref } from 'vue'
+
+const isLoading = ref<boolean>(false)
+
+function handleClick(): void {
+  isLoading.value = true
+  setTimeout(() => {
+    isLoading.value = false
+  }, 1000)
+}`
+		}
+	},
+
+	KBulkActions: (_variant = 'default') => {
+		return {
+			templatePug: `KBulkActions(
+  :bulkActions="bulkActions"
+  :selectedRows="selectedRows"
+  :selectAll="selectAll"
+)`,
+			templateHtml: `<KBulkActions
+  :bulkActions="bulkActions"
+  :selectedRows="selectedRows"
+  :selectAll="selectAll"
+/>`,
+			script: `import { ref } from 'vue'
+import type { IKDatatableAction } from '@katlux/providers'
+
+interface RowItem {
+  id: string | number
+  name: string
+}
+
+const selectedRows = ref<RowItem[]>([])
+const selectAll = ref<boolean>(false)
+
+const bulkActions: IKDatatableAction[] = [
+  {
+    label: 'Export',
+    icon: 'download',
+    type: 'primary',
+    action: (rows: RowItem[]) => console.log('Exporting', rows.length)
+  },
+  {
+    label: 'Archive',
+    icon: 'folder',
+    type: 'warning',
+    action: (rows: RowItem[]) => console.log('Archiving', rows.length)
+  },
+  {
+    label: 'Delete',
+    icon: 'trash',
+    type: 'danger',
+    action: (rows: RowItem[]) => console.log('Deleting', rows.length)
+  }
+]`
+		}
+	},
+
+	KPanel: (_variant = 'default') => {
+		return {
+			templatePug: `KPanel(title="Card Header")
+  template(#header)
+    KGrid(direction="row" justify="space-between" align="center")
+      h3.panel-title Dashboard Insights
+      KButton(size="small" type="primary" icon="refresh") Refresh
+  p Panel content and analytics metrics.`,
+			templateHtml: `<KPanel title="Card Header">
+  <template #header>
+    <KGrid direction="row" justify="space-between" align="center">
+      <h3 class="panel-title">Dashboard Insights</h3>
+      <KButton size="small" type="primary" icon="refresh">Refresh</KButton>
+    </KGrid>
+  </template>
+  <p>Panel content and analytics metrics.</p>
+</KPanel>`,
+			script: `// KPanel provides styled card framing and header/footer slot hooks`
+		}
+	}
+}
+
+export function handleScaffoldComponent(args: IScaffoldComponentOptions) {
+	const rawName = args.component.trim()
+	const compName = rawName.startsWith('K') ? rawName : `K${rawName}`
+	const format = args.format || 'pug'
+	const variant = args.variant || 'default'
+
+	// If tailored builder exists, use it
+	const builder = snippetBuilders[compName]
+	if (builder) {
+		const snippet = builder(variant)
+		const template = format === 'pug' ? `<template lang="pug">\n${snippet.templatePug}\n</template>` : `<template>\n${snippet.templateHtml}\n</template>`
+		const script = snippet.script ? `\n\n<script setup lang="ts">\n${snippet.script}\n</script>` : ''
+
+		return {
+			content: [
+				{
+					type: 'text' as const,
+					text: `${template}${script}`
+				}
+			]
+		}
+	}
+
+	// Dynamic fallback from components.manifest.json
+	const manifest = componentsData as Record<string, { name: string; example?: string; props?: Array<{ name: string; type: string }> }>
+	const matchKey = Object.keys(manifest).find(k => k.toLowerCase() === compName.toLowerCase())
+	if (matchKey && manifest[matchKey]) {
+		const entry = manifest[matchKey]
+		const example = entry.example || `${entry.name}`
+		const template = format === 'pug' ? `<template lang="pug">\n${example}\n</template>` : `<template>\n<${entry.name} />\n</template>`
+
+		return {
+			content: [
+				{
+					type: 'text' as const,
+					text: `${template}\n\n<script setup lang="ts">\n// Scaffolded snippet for ${entry.name}\n</script>`
+				}
+			]
+		}
+	}
+
+	return {
+		isError: true,
+		content: [
+			{
+				type: 'text' as const,
+				text: `Component '${rawName}' not recognized. Available components include: KDatatable, KCombobox, KModal, KGantt, KDatePicker, KTabs, KTree, KButton, KBulkActions, KPanel.`
+			}
+		]
+	}
+}
