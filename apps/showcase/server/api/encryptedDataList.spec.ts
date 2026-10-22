@@ -1,17 +1,24 @@
 import { describe, it, expect } from 'vitest'
 import handler, { DEMO_ENCRYPTION_KEY } from './encryptedDataList.get'
-import { CWebCryptoEncryptionProvider, decryptPageRows } from '@katlux/providers'
+import { CWebCryptoEncryptionProvider, decryptPageRows, type IDataResult } from '@katlux/providers'
+
+interface IMockH3Event {
+	node: {
+		req: { url: string }
+		res: { setHeader: (name?: string, val?: string) => void }
+	}
+}
 
 describe('encryptedDataList.get API endpoint', () => {
 	it('generates 100 records and returns encrypted envelopes over the wire', async () => {
-		const mockEvent: any = {
+		const mockEvent: IMockH3Event = {
 			node: {
 				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=10' },
 				res: { setHeader: () => {} }
 			}
 		}
 
-		const result: any = await handler(mockEvent)
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
 		expect(result).toBeDefined()
 		expect(result.rowCount).toBe(100)
 		expect(result.rows).toHaveLength(10)
@@ -39,14 +46,14 @@ describe('encryptedDataList.get API endpoint', () => {
 	})
 
 	it('searches across encrypted names and emails using blind index and trigram filtering', async () => {
-		const mockEvent: any = {
+		const mockEvent: IMockH3Event = {
 			node: {
 				req: { url: '/api/encryptedDataList?search=Sophia' },
 				res: { setHeader: () => {} }
 			}
 		}
 
-		const result: any = await handler(mockEvent)
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
 		expect(result.rowCount).toBeGreaterThan(0)
 		expect(result.rowCount).toBeLessThan(100)
 
@@ -67,14 +74,14 @@ describe('encryptedDataList.get API endpoint', () => {
 			active: true
 		})
 
-		const mockEvent: any = {
+		const mockEvent: IMockH3Event = {
 			node: {
 				req: { url: `/api/encryptedDataList?filter=${encodeURIComponent(filter)}` },
 				res: { setHeader: () => {} }
 			}
 		}
 
-		const result: any = await handler(mockEvent)
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
 		expect(result.rowCount).toBeGreaterThan(0)
 
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
@@ -85,14 +92,14 @@ describe('encryptedDataList.get API endpoint', () => {
 	})
 
 	it('integrates with decryptPageRows to seamlessly decrypt page data', async () => {
-		const mockEvent: any = {
+		const mockEvent: IMockH3Event = {
 			node: {
 				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=5' },
 				res: { setHeader: () => {} }
 			}
 		}
 
-		const apiResponse: any = await handler(mockEvent)
+		const apiResponse = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
 		expect(apiResponse.rows).toHaveLength(5)
 		expect(apiResponse.rows[0].name.__encrypted).toBe(true)
 

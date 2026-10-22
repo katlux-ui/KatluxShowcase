@@ -64,13 +64,14 @@ export function handleCreatePreset(args: ICreatePresetOptions) {
 				}
 			]
 		}
-	} catch (err: any) {
+	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err)
 		return {
 			isError: true,
 			content: [
 				{
 					type: 'text' as const,
-					text: `Failed to scaffold preset: ${err.message}`
+					text: `Failed to scaffold preset: ${message}`
 				}
 			]
 		}

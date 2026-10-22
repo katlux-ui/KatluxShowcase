@@ -15,7 +15,7 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 - **Reactive Properties**:
 | Property | Type | Description |
 | --- | --- | --- |
-| `pageData` | `Ref<any[]>` | Current page slice of records |
+| `pageData` | `Ref<TRow[]>` | Current page slice of records |
 | `rowCount` | `Ref<number>` | Total matching record count returned by the handler |
 | `loading` | `Ref<boolean>` | Reactive fetching indicator |
 | `currentPage` | `Ref<number>` | Current page index (triggers reload when modified) |

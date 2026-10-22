@@ -8,17 +8,17 @@
 | `columnWidths` | `Record<string, string>` | `{}` | Maps field keys to CSS widths |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows. **Automatically enables multi-selection checkboxes** on rows and the header select-all toggle when provided |
-| `cellSlots` | `Record<string, any>` | `undefined` | Custom cell slots map (alternative to template slots) |
-| `headerSlots` | `Record<string, any>` | `undefined` | Custom header slots map (alternative to template slots) |
+| `cellSlots` | `Record<string, Slot | Component | Function>` | `undefined` | Custom cell slots map (alternative to template slots) |
+| `headerSlots` | `Record<string, Slot | Component | Function>` | `undefined` | Custom header slots map (alternative to template slots) |
 | `emptyStateText` | `string` | `'no result'` | Message when dataset is empty |
 | `emptyFilterStateText`| `string` | `'no result found for filter'` | Message when filtered dataset is empty |
 | `v-model:currentPage` / `currentPage` | `number` | `undefined` | Current page number with two-way sync to provider |
 | `v-model:pageSize` / `pageSize` | `number` | `undefined` | Page size number with two-way sync to provider |
 | `v-model:filter` / `filter` | `IDataFilter \| null` | `undefined` | Active filter object with two-way sync |
 | `v-model:sortList` / `sortList` | `IDataSort[]` | `undefined` | Active sort definitions with two-way sync |
-| `v-model:selectedRows` / `selectedRows`| `any[]` | `[]` | Array of currently selected row objects (preserved across page changes) |
+| `v-model:selectedRows` / `selectedRows`| `Record<string, unknown>[]` | `[]` | Array of currently selected row objects (preserved across page changes) |
 | `v-model:selectAll` / `selectAll` | `boolean` | `false` | Header select-all boolean state |
-| `v-model:unselectedRows` / `unselectedRows` | `any[]` | `[]` | Excluded row objects when `selectAll: true` in dataset scope |
+| `v-model:unselectedRows` / `unselectedRows` | `Record<string, unknown>[]` | `[]` | Excluded row objects when `selectAll: true` in dataset scope |
 | `selectAllScope` | `'page' \| 'dataset'` | `'page'` | Scope for header select-all toggle. Automatically defaults/overrides to `'dataset'` when `virtualScroll: true` |
 | `virtualScroll` | `boolean` | `false` | Enables virtual DOM windowing and sticky headers for large datasets |
 | `itemHeight` | `number` | `40` | Row height in pixels for virtual scroll window calculations |
@@ -32,9 +32,9 @@
 | `@update:pageSize` | `(size: number)` | Emitted when page size changes |
 | `@update:filter` | `(filter: IDataFilter \| null)` | Emitted when filter changes |
 | `@update:sortList` | `(sortList: IDataSort[])` | Emitted when sorting changes |
-| `@update:selectedRows` | `(rows: any[])` | Emitted when selectedRows changes |
+| `@update:selectedRows` | `(rows: Record<string, unknown>[])` | Emitted when selectedRows changes |
 | `@update:selectAll` | `(all: boolean)` | Emitted when selectAll state changes |
-| `@update:unselectedRows` | `(rows: any[])` | Emitted when unselectedRows changes |
+| `@update:unselectedRows` | `(rows: Record<string, unknown>[])` | Emitted when unselectedRows changes |
 | `@update:selectAllScope` | `(scope: 'page' \| 'dataset')` | Emitted when selectAllScope changes |
 
 > [!NOTE]
@@ -51,5 +51,5 @@
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
-| `#cell-[field]` | `{ row: any, value: any }` | Custom cell renderer |
+| `#cell-[field]` | `{ row: Record<string, unknown>, value: unknown }` | Custom cell renderer |
 | `#header-[field]`| `{ field: string }` | Custom header renderer |

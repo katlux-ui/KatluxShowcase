@@ -182,7 +182,7 @@ KTabs
 							td Base domain prefix prepended to Authenticated Additional Data context strings.
 						tr
 							td onDecryptError
-							td ((info: IDecryptErrorInfo) =&gt; any) | boolean | string
+							td ((info: IDecryptErrorInfo) =&gt; unknown) | boolean | string
 							td undefined
 							td Per-field decryption error handler. Can be a custom callback returning fallback data, a safe placeholder string, or #[code true] to yield #[code '[⚠ Decryption Error]']. Prevents single corrupted fields from crashing entire table views.
 						tr
@@ -237,7 +237,7 @@ KTabs
 							td Key Identifier tag embedded into ciphertext envelopes to facilitate multi-key rotation and KMS lookups.
 						tr
 							td aad
-							td string | Uint8Array | Record&lt;string, any&gt;
+							td string | Uint8Array | Record&lt;string, unknown&gt;
 							td undefined
 							td Additional Authenticated Data (AAD) cryptographically bound to AES-GCM tags for tamper-proofing context metadata.
 						tr

@@ -116,22 +116,22 @@ KTabs
 							td encrypt
 							td
 								code
-									| encrypt(data: any, options?: 
+									| encrypt&lt;T = unknown&gt;(data: T, options?: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
 									| ): Promise&lt;
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
-									|  | any&gt;
+									|  | T&gt;
 							td
 								| Encrypts the provided data using AES-256-GCM. Generates a fresh 96-bit random IV for every call. Automatically binds Authenticated Additional Data (AAD) for record and field contexts (including #[code aadFields]) to prevent transposition tampering. If PBKDF2/HKDF is enabled, embeds the generated salt and KDF type into the envelope.
 						tr
 							td decrypt
 							td
 								code
-									| decrypt(payload: 
+									| decrypt&lt;T = unknown&gt;(payload: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
-									|  | any, options?: 
+									|  | T, options?: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
-									| ): Promise&lt;any&gt;
+									| ): Promise&lt;T&gt;
 							td
 								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope. Enforces strict mode, allowed algorithms, and allowed kids whitelisting. Validates Authenticated Additional Data (AAD) for tamper detection, with automatic backward compatibility fallback for legacy envelopes without field AAD.
 						tr
@@ -178,7 +178,7 @@ KTabs
 					tbody
 						tr
 							td isEncrypted
-							td: code static isEncrypted(payload: any): boolean
+							td: code static isEncrypted(payload: unknown): boolean
 							td Utility function that inspects a payload and returns #[code true] if it conforms to the #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope format (#[code __encrypted === true]).
 
 			KPanel

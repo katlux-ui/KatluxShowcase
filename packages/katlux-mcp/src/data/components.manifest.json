@@ -335,13 +335,13 @@
       },
       {
         "name": "unselectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Excluded rows when selectAll is true in dataset scope"
       },
       {
         "name": "filter",
-        "type": "any",
+        "type": "IDataFilter | IDataFilterGroup",
         "default": "undefined",
         "description": "Active data provider filter to pass to bulk action callbacks"
       },
@@ -474,7 +474,7 @@
     "props": [
       {
         "name": "v-model",
-        "type": "any",
+        "type": "boolean | string | number | unknown[]",
         "default": "null",
         "description": "Binding state"
       },
@@ -486,7 +486,7 @@
       },
       {
         "name": "value",
-        "type": "any",
+        "type": "string | number | boolean | Record<string, unknown>",
         "default": "undefined",
         "description": "Value when selected"
       },
@@ -529,7 +529,7 @@
     "props": [
       {
         "name": "v-model",
-        "type": "any",
+        "type": "string | number | boolean",
         "default": "null",
         "description": "Binding state"
       },
@@ -541,7 +541,7 @@
       },
       {
         "name": "value",
-        "type": "any",
+        "type": "string | number | boolean",
         "default": "undefined",
         "description": "Value when selected"
       },
@@ -608,7 +608,7 @@
       },
       {
         "name": "v-model",
-        "type": "any",
+        "type": "string | number | Record<string, unknown> | Array<string | number | Record<string, unknown>> | null",
         "default": "null",
         "description": "Selected item(s) (Object or Primitive if valueField is set)"
       },
@@ -753,13 +753,13 @@
       },
       {
         "name": "selectionValue",
-        "type": "any",
+        "type": "string | number | null",
         "default": "null",
         "description": "Current selection (e.g., language code)"
       },
       {
         "name": "inputValue",
-        "type": "any",
+        "type": "string | number | boolean | Record<string, unknown> | null",
         "default": "''",
         "description": "Input value for the active selection"
       },
@@ -1240,13 +1240,13 @@
       },
       {
         "name": "v-model",
-        "type": "any",
+        "type": "string | Date | number | [Date, Date] | null",
         "default": "undefined",
         "description": "Primary value binding"
       },
       {
         "name": "v-model:day",
-        "type": "any",
+        "type": "string | Date | number | null",
         "default": "undefined",
         "description": "Alias for v-model (Date/Time)"
       },
@@ -1322,13 +1322,13 @@
       },
       {
         "name": "v-model",
-        "type": "any",
+        "type": "string | Date | null",
         "default": "undefined",
         "description": "Primary value binding"
       },
       {
         "name": "v-model:day",
-        "type": "any",
+        "type": "string | Date | null",
         "default": "undefined",
         "description": "Alias for v-model (Date/Time)"
       },
@@ -1504,7 +1504,7 @@
       },
       {
         "name": "taskMapping",
-        "type": "any",
+        "type": "IGanttTaskMapping",
         "default": "undefined",
         "description": "Custom mapping definition for task data structure"
       },
@@ -1546,7 +1546,7 @@
       },
       {
         "name": "v-model:selectedRows / selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Selected resource rows"
       },
@@ -1558,7 +1558,7 @@
       },
       {
         "name": "v-model:task",
-        "type": "any",
+        "type": "IGanttTask | null",
         "default": "null",
         "description": "Selected task"
       },
@@ -3025,7 +3025,7 @@
       },
       {
         "name": "v-model / v-model:selectedNode / selectedNode",
-        "type": "any",
+        "type": "ITreeNode | string | number | null",
         "default": "null",
         "description": "Selected node with two-way binding"
       },
@@ -3125,7 +3125,7 @@
       },
       {
         "name": "v-model",
-        "type": "any",
+        "type": "ITreeNode | string | number | null",
         "default": "null",
         "description": "Selected node(s)"
       },

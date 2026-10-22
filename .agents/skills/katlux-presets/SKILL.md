@@ -163,7 +163,7 @@ button.KButton.my-brand(:class="buttonClasses" @click="onClick")
 
 <script lang="ts" setup>
 defineProps<{
-  buttonClasses: any
+  buttonClasses: string | string[] | Record<string, boolean>
   onClick: (e: MouseEvent) => void
   // ... same props as the default KButton template
 }>()

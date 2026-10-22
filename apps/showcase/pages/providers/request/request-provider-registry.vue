@@ -113,7 +113,7 @@ KTabs
 import { ref, onMounted } from 'vue'
 import { RequestProvider, RequestProviderRegistry } from '@katlux/providers'
 
-const entries    = ref<any[]>([])
+const entries    = ref<ReturnType<typeof RequestProviderRegistry.getEntries>>([])
 const refreshLog = ref<Record<number, string>>({})
 
 const updateEntries = () => {

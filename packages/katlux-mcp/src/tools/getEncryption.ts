@@ -115,8 +115,46 @@ const TOPIC_ALIASES: Record<string, string> = {
 	derivation: 'keyManagement'
 }
 
+interface IEncryptionProviderManifest {
+	name: string
+	category: string
+	algorithm: string
+	description: string
+	features?: string[]
+	options?: Record<string, unknown>
+	methods?: Record<string, unknown>
+	recipe?: string
+}
+
+interface IEncryptionIntegrationManifest {
+	title: string
+	description: string
+	example?: string
+}
+
+interface IEncryptionInstructionManifest {
+	title: string
+	points?: string[]
+	guidelines?: string[]
+}
+
+interface IEncryptionOverviewManifest {
+	title: string
+	description: string
+	envelopeContract?: Record<string, unknown>
+	threatModel?: Record<string, unknown>
+	keyDerivation?: Record<string, unknown>
+}
+
+interface IEncryptionManifest {
+	overview: IEncryptionOverviewManifest
+	providers: Record<string, IEncryptionProviderManifest>
+	integrations: Record<string, IEncryptionIntegrationManifest>
+	instructions: Record<string, IEncryptionInstructionManifest>
+}
+
 export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
-	const data = encryptionData as any
+	const data = encryptionData as unknown as IEncryptionManifest
 	const rawTopic = (args.topic || '').trim().toLowerCase()
 	const section = args.section || 'all'
 	const query = (args.query || '').trim().toLowerCase()
@@ -140,10 +178,10 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
 
 	// 2. Perform query search if query is specified
 	if (query) {
-		const matches: any = { query, results: [] }
+		const matches: { query: string; results: Record<string, unknown>[] } = { query, results: [] }
 
 		// Search providers
-		for (const [key, prov] of Object.entries<any>(data.providers)) {
+		for (const [key, prov] of Object.entries(data.providers)) {
 			const str = JSON.stringify(prov).toLowerCase()
 			if (str.includes(query)) {
 				matches.results.push({
@@ -156,7 +194,7 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
 		}
 
 		// Search integrations
-		for (const [key, intg] of Object.entries<any>(data.integrations)) {
+		for (const [key, intg] of Object.entries(data.integrations)) {
 			const str = JSON.stringify(intg).toLowerCase()
 			if (str.includes(query)) {
 				matches.results.push({
@@ -169,14 +207,14 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
 		}
 
 		// Search instructions
-		for (const [key, inst] of Object.entries<any>(data.instructions)) {
+		for (const [key, inst] of Object.entries(data.instructions)) {
 			const str = JSON.stringify(inst).toLowerCase()
 			if (str.includes(query)) {
 				matches.results.push({
 					type: 'instruction',
 					name: key,
 					title: inst.title,
-					points: inst.points.filter((p: string) => p.toLowerCase().includes(query))
+					points: (inst.points || []).filter((p: string) => p.toLowerCase().includes(query))
 				})
 			}
 		}
@@ -196,7 +234,7 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
 		// Is it a provider?
 		if (data.providers[resolvedTopic]) {
 			const prov = data.providers[resolvedTopic]
-			let result: any = { provider: prov.name, algorithm: prov.algorithm }
+			let result: Record<string, unknown> = { provider: prov.name, algorithm: prov.algorithm }
 
 			if (section === 'all' || section === 'reference') {
 				result.description = prov.description
@@ -224,7 +262,7 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
 		// Is it an integration?
 		if (data.integrations[resolvedTopic]) {
 			const intg = data.integrations[resolvedTopic]
-			let result: any = { integration: resolvedTopic, title: intg.title }
+			let result: Record<string, unknown> = { integration: resolvedTopic, title: intg.title }
 
 			if (section === 'all' || section === 'reference') {
 				result.description = intg.description
@@ -261,7 +299,7 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
 
 		// Overview
 		if (resolvedTopic === 'overview') {
-			let result: any = { ...data.overview }
+			let result: Record<string, unknown> = { ...data.overview }
 			if (section === 'reference') {
 				result = { envelopeContract: data.overview.envelopeContract }
 			} else if (section === 'instructions') {
@@ -300,7 +338,7 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
 		envelopeContract: section === 'reference' || section === 'all' ? data.overview.envelopeContract : undefined,
 		instructionsSummary:
 			section === 'instructions' || section === 'all'
-				? Object.values(data.instructions).map((i: any) => ({ title: i.title, points: i.points }))
+				? Object.values(data.instructions).map((i: IEncryptionInstructionManifest) => ({ title: i.title, points: i.points }))
 				: undefined
 	}
 

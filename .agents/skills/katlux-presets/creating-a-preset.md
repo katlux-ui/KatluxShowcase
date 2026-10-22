@@ -127,7 +127,7 @@ button.KButton.my-brand(
 <script lang="ts" setup>
 interface ButtonProps {
   type?: 'button' | 'submit' | 'reset'
-  buttonClasses?: any
+  buttonClasses?: string | string[] | Record<string, boolean>
   disabled?: boolean
   loading?: boolean
   customClasses?: string

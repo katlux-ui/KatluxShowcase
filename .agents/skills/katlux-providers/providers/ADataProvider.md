@@ -23,15 +23,15 @@
 | `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
 | `filterDebounce` | `number` | `300` | Debounce time in ms for `setFilter` |
 | `sortDebounce` | `number` | `200` | Debounce time in ms for `setSortList` |
-| `context` | `any` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
-| `nuxtApp` | `any` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
+| `context` | `Record<string, unknown>` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
+| `nuxtApp` | `unknown` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
 
 ### State Properties (Pure native TypeScript properties)
 - **`pageData`**: `T[]` - Current visible slice of data.
 - **`rowCount`**: `number` - Total results (filtered count or server total).
 - **`loading`**: `boolean` - Active data operation status.
-- **`error`**: `any` - Last error encountered during fetch.
+- **`error`**: `Error | unknown` - Last error encountered during fetch.
 - **`currentPage`**: `number` - Active page index (1-based).
 - **`pageSize`**: `number` - Items per page.
 - **`filter`**: `IDataFilter | null` - Active filter configuration.

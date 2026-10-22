@@ -236,7 +236,7 @@ export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
 	const cacheKey = '/api/exampleDataList' + JSON.stringify(query)
 
-	let resultData: any = null
+	let resultData: IDataResult | null = null
 
 	// Safe cache lookup (compatible with Cloudflare stateless environments)
 	try {

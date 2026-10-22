@@ -223,7 +223,9 @@ KTabs
 
 						// IDataFilter shape
 						interface IDataFilter {
-						    [key: string]: any  // key-value pairs matching your data model fields
+						    field?: string | IDataFilter | IDataFilter[]
+						    operator?: string
+						    value?: unknown
 						}
 			KPanel
 				template(#header) Expected Row Structure

@@ -1,11 +1,10 @@
-import type { TDataRow } from '@katlux/providers';
-
+import type { TDataRow, CSearchIndex } from '@katlux/providers';
 
 interface IGlobalStorage {
 	datatable: TDataRow[]
 	treeData: TDataRow[]
 	encryptedDatatable: TDataRow[]
-	encryptedSearchIndex?: any
+	encryptedSearchIndex?: CSearchIndex
 }
 export const globalStorage: IGlobalStorage = {
 	datatable: [],

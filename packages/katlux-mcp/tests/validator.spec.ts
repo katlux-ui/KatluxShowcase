@@ -26,7 +26,7 @@ KPanel(title="Dashboard")
 		const res = handleValidateCode({ code: snippet })
 		const result = JSON.parse(res.content[0].text)
 		expect(result.valid).toBe(false)
-		expect(result.issues.some((i: any) => i.message.includes('Inline style'))).toBe(true)
+		expect(result.issues.some((i: { message: string }) => i.message.includes('Inline style'))).toBe(true)
 	})
 
 	it('flags hardcoded hex colors with token recommendations', () => {
@@ -37,7 +37,7 @@ KPanel(title="Dashboard")
 `
 		const res = handleValidateCode({ code: snippet })
 		const result = JSON.parse(res.content[0].text)
-		expect(result.issues.some((i: any) => i.message.includes('Hardcoded hex color'))).toBe(true)
+		expect(result.issues.some((i: { message: string }) => i.message.includes('Hardcoded hex color'))).toBe(true)
 		expect(result.issues[0].suggestion).toContain('var(--')
 	})
 
@@ -46,7 +46,7 @@ KPanel(title="Dashboard")
 		const res = handleValidateCode({ code: snippet })
 		const result = JSON.parse(res.content[0].text)
 		expect(result.valid).toBe(false)
-		expect(result.issues.some((i: any) => i.message.includes('Deep relative import'))).toBe(true)
+		expect(result.issues.some((i: { message: string }) => i.message.includes('Deep relative import'))).toBe(true)
 	})
 
 	it('flags :loading prop on KButton and suggests :busy', () => {
@@ -54,7 +54,7 @@ KPanel(title="Dashboard")
 		const res = handleValidateCode({ code: snippet })
 		const result = JSON.parse(res.content[0].text)
 		expect(result.valid).toBe(false)
-		expect(result.issues.some((i: any) => i.message.includes('":busy"'))).toBe(true)
+		expect(result.issues.some((i: { message: string }) => i.message.includes('":busy"'))).toBe(true)
 	})
 
 	it('flags KDatatable without :dataProvider', () => {
@@ -62,6 +62,6 @@ KPanel(title="Dashboard")
 		const res = handleValidateCode({ code: snippet })
 		const result = JSON.parse(res.content[0].text)
 		expect(result.valid).toBe(false)
-		expect(result.issues.some((i: any) => i.message.includes(':dataProvider'))).toBe(true)
+		expect(result.issues.some((i: { message: string }) => i.message.includes(':dataProvider'))).toBe(true)
 	})
 })

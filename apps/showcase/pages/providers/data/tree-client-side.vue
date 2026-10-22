@@ -131,11 +131,11 @@ KTabs
 							td Re-applies internal data mechanisms
 						tr
 							td setData
-							td (data: any[]) => Promise&lt;void&gt; | void
+							td (data: TRow[]) => Promise&lt;void&gt; | void
 							td Ingests tree nodes. When encryption is enabled, encrypts sensitive fields eagerly and stores ciphertext in allData.
 						tr
 							td setDataChunked
-							td (data: any[], options?: ISetDataChunkedOptions) => Promise&lt;void&gt;
+							td (data: TRow[], options?: ISetDataChunkedOptions) => Promise&lt;void&gt;
 							td Ingests large tree datasets in chunks, yielding between batches to prevent main-thread freezing.
 						tr
 							td setEncryption

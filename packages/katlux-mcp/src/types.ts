@@ -112,3 +112,34 @@ export interface IGetEncryptionOptions {
 	query?: string
 }
 
+export interface IGetComponentArgs {
+	name: string
+	filter?: string
+}
+
+export interface IListComponentsArgs {
+	category?: ComponentCategory
+	query?: string
+}
+
+export interface IGetProviderArgs {
+	name: string
+}
+
+export interface IListIconsArgs {
+	query?: string
+}
+
+export interface IGetTokensArgs {
+	category?: string
+}
+
+export interface IValidateCodeArgs {
+	code: string
+}
+
+export interface ILookupPropArgs {
+	component: string
+	prop: string
+}
+

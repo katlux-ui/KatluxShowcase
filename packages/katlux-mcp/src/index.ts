@@ -9,9 +9,20 @@ import { listIconsSchema, handleListIcons } from './tools/listIcons.js'
 import { getTokensSchema, handleGetTokens } from './tools/getTokens.js'
 import { scaffoldSchema, handleScaffold } from './tools/scaffold.js'
 import { validateCodeSchema, handleValidateCode } from './tools/validateCode.js'
-import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
 import { lookupPropSchema, handleLookupProp } from './tools/lookupProp.js'
 import { getEncryptionSchema, handleGetEncryption } from './tools/getEncryption.js'
+import type {
+	IGetComponentArgs,
+	IListComponentsArgs,
+	IGetProviderArgs,
+	IListIconsArgs,
+	IGetTokensArgs,
+	IScaffoldOptions,
+	IValidateCodeArgs,
+	ICreatePresetOptions,
+	ILookupPropArgs,
+	IGetEncryptionOptions
+} from './types.js'
 
 export function createServer() {
 	const server = new Server(
@@ -217,25 +228,25 @@ export function createServer() {
 
 		switch (name) {
 			case 'katlux_get_component':
-				return handleGetComponent(args as any)
+				return handleGetComponent(args as unknown as IGetComponentArgs)
 			case 'katlux_list_components':
-				return handleListComponents(args as any)
+				return handleListComponents(args as unknown as IListComponentsArgs)
 			case 'katlux_get_provider':
-				return handleGetProvider(args as any)
+				return handleGetProvider(args as unknown as IGetProviderArgs)
 			case 'katlux_list_icons':
-				return handleListIcons(args as any)
+				return handleListIcons(args as unknown as IListIconsArgs)
 			case 'katlux_get_tokens':
-				return handleGetTokens(args as any)
+				return handleGetTokens(args as unknown as IGetTokensArgs)
 			case 'katlux_scaffold':
-				return handleScaffold(args as any)
+				return handleScaffold(args as unknown as IScaffoldOptions)
 			case 'katlux_validate_code':
-				return handleValidateCode(args as any)
+				return handleValidateCode(args as unknown as IValidateCodeArgs)
 			case 'katlux_create_preset':
-				return handleCreatePreset(args as any)
+				return handleCreatePreset(args as unknown as ICreatePresetOptions)
 			case 'katlux_lookup_prop':
-				return handleLookupProp(args as any)
+				return handleLookupProp(args as unknown as ILookupPropArgs)
 			case 'katlux_get_encryption':
-				return handleGetEncryption(args as any)
+				return handleGetEncryption(args as unknown as IGetEncryptionOptions)
 			default:
 				throw new Error(`Unknown tool: ${name}`)
 		}

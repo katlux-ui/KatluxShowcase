@@ -27,15 +27,15 @@ KTabs
 						import type { IEncryptionProvider, IEncryptedPayload } from '@katlux/providers'
 
 						class MyHSMEncryptionProvider implements IEncryptionProvider {
-						  async encrypt(data: any): Promise&lt;IEncryptedPayload&gt; {
+						  async encrypt&lt;T = unknown&gt;(data: T): Promise&lt;IEncryptedPayload&gt; {
 						    const json = JSON.stringify(data)
 						    const { ciphertext, iv } = await callHSMApi('encrypt', json)
 						    return { __encrypted: true, ciphertext, iv, alg: 'HSM-AES256' }
 						  }
 
-						  async decrypt(payload: IEncryptedPayload): Promise&lt;any&gt; {
+						  async decrypt&lt;T = unknown&gt;(payload: IEncryptedPayload): Promise&lt;T&gt; {
 						    const json = await callHSMApi('decrypt', payload.ciphertext, payload.iv)
-						    return JSON.parse(json)
+						    return JSON.parse(json) as T
 						  }
 						}
 
@@ -53,23 +53,24 @@ KTabs
 
 						// Implement the interface
 						class MyEncryptionProvider implements IEncryptionProvider {
-						    async encrypt(
-						        data: any,
+						    async encrypt&lt;T = unknown&gt;(
+						        data: T,
 						        context?: IEncryptionContext
-						    ): Promise&lt;IEncryptedPayload | any&gt; {
+						    ): Promise&lt;IEncryptedPayload | T&gt; {
 						        // Serialize, encrypt, return envelope
 						        const json = JSON.stringify(data)
 						        const { ciphertext, iv } = await myEncryptFn(json)
 						        return { __encrypted: true, ciphertext, iv, alg: 'MY-ALGO' }
 						    }
 
-						    async decrypt(
-						        payload: IEncryptedPayload | any,
+						    async decrypt&lt;T = unknown&gt;(
+						        payload: IEncryptedPayload | T,
 						        context?: IEncryptionContext
-						    ): Promise&lt;any&gt; {
-						        if (!payload?.__encrypted) return payload
-						        const json = await myDecryptFn(payload.ciphertext, payload.iv)
-						        return JSON.parse(json)
+						    ): Promise&lt;T&gt; {
+						        if (!payload || typeof payload !== 'object' || !('__encrypted' in payload)) return payload as T
+						        const envelope = payload as IEncryptedPayload
+						        const json = await myDecryptFn(envelope.ciphertext, envelope.iv)
+						        return JSON.parse(json) as T
 						    }
 						}
 
@@ -98,21 +99,21 @@ KTabs
 							td encrypt
 							td
 								code
-									| (data: any, context?: 
+									| &lt;T = unknown&gt;(data: T, context?: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
 									| ) =&gt; Promise&lt;
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
-									|  | any&gt;
+									|  | T&gt;
 							td Encrypts the given data. Must return an #[code IEncryptedPayload] envelope object when encryption is active.
 						tr
 							td decrypt
 							td
 								code
-									| (payload: 
+									| &lt;T = unknown&gt;(payload: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
-									|  | any, context?: 
+									|  | T, context?: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
-									| ) =&gt; Promise&lt;any&gt;
+									| ) =&gt; Promise&lt;T&gt;
 							td Decrypts the given payload. Should return the original data unchanged if the payload is not an encrypted envelope (#[code __encrypted !== true]).
 						tr
 							td warmupKey

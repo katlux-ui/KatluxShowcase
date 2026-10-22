@@ -219,7 +219,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 	}
 
-	async create(item: any): Promise<void> {
+	async create(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 
 		// Use RequestProvider for the create request
@@ -233,8 +233,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			await this.refresh(true)
 		} else {
 			// Optimistic UI update or fetch fresh data
-			if (result && (result as any).item) {
-				this.allData.push((result as any).item)
+			if (result && typeof result === 'object' && 'item' in result) {
+				this.allData.push((result as { item: TRow }).item)
 				this.invalidateStaticCache()
 				this.loadPageData()
 			} else {
@@ -252,7 +252,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 	}
 
-	async update(item: any): Promise<void> {
+	async update(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 
 		// Use RequestProvider for the update request
@@ -266,10 +266,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			await this.refresh(true)
 		} else {
 			// Local update
-			const index = this.allData.findIndex(row => row[this.idKey] === item[this.idKey])
+			const index = this.allData.findIndex(row => (row as Record<string, unknown>)[this.idKey] === (item as Record<string, unknown>)[this.idKey])
 			if (index !== -1) {
-				if (result && (result as any).item) {
-					this.allData[index] = (result as any).item
+				if (result && typeof result === 'object' && 'item' in result) {
+					this.allData[index] = (result as { item: TRow }).item
 				} else {
 					if (this.encryption?.enabled) {
 						const cipher = getCipherProvider(this.encryption)
@@ -297,11 +297,11 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 	}
 
-	async delete(items: any[]): Promise<void> {
+	async delete(items: TRow[]): Promise<void> {
 		if (!this.apiUrl) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => i[this.idKey] ?? i.id)
+		const ids = items.map(i => (i as Record<string, unknown>)[this.idKey] ?? (i as Record<string, unknown>).id)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl, {

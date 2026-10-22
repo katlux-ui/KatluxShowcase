@@ -7,7 +7,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
-| `onDataReceived(cb)` | `(data: any, generation?: number) => void` | Registers a callback triggered when data is successfully received (passes request generation if available) |
+| `onDataReceived(cb)` | `<T = unknown>(data: T, generation?: number) => void` | Registers a callback triggered when data is successfully received (passes request generation if available) |
 | `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?, tags?)`
@@ -20,8 +20,8 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | Property | Type | Description |
 | --- | --- | --- |
 | `method` | `string` | HTTP method (`'GET'`, `'POST'`, `'PUT'`, `'DELETE'`, `'PATCH'`. Default: `'GET'`) |
-| `body` | `any` | Request body data |
-| `query` | `Record<string, any>` | URL query parameters |
+| `body` | `any` | Request body data (transport payload) |
+| `query` | `Record<string, unknown>` | URL query parameters |
 | `headers` | `Record<string, string>` | Custom HTTP headers |
 | `cacheStrategy` | `ECacheStrategy` | Override global strategy for this request |
 | `lifetime` | `number` | Override global expiration for this request |
@@ -32,7 +32,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `tags` | `string[]` | Associated tags for invalidation / auto-refresh upon mutation |
 | `queue` | `boolean` | When true (for non-GET requests), enqueues the mutation into `RequestQueue` instead of dispatching immediately |
 | `label` | `string` | Human-readable description for queued mutation display in UI |
-| `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
+| `nuxtApp` | `unknown` | Nuxt app instance — enables SSR cookie forwarding via h3 |
 | `_generation` | `number` | Internal request generation counter to discard stale responses |
 
 ### `RequestProviderRegistry`

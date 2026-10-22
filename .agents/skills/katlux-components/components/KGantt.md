@@ -12,16 +12,16 @@
 | `mode` | `string` | `'date'` | Timeline mode: `'date'` or `'numeric'` |
 | `snapTo` | `string` | `'day'` | Drag snapping unit |
 | `editable` | `boolean` | `true` | Enables interactive dragging and resizing of tasks |
-| `taskMapping` | `any` | `undefined` | Custom mapping definition for task data structure |
+| `taskMapping` | `Record<string, string>` | `undefined` | Custom mapping definition for task data structure |
 | `resourceTypeField`| `string` | `undefined` | Field identifying resource row classification |
 | `taskTypeField` | `string` | `undefined` | Field identifying individual task classifications |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `idKey` | `string` | `'id'` | Unique identifier field |
-| `v-model:selectedRows` / `selectedRows` | `any[]` | `[]` | Selected resource rows |
+| `v-model:selectedRows` / `selectedRows` | `Record<string, unknown>[]` | `[]` | Selected resource rows |
 | `v-model:selectAll` / `selectAll` | `boolean` | `false` | Global select all |
-| `v-model:task` | `any` | `null` | Selected task |
+| `v-model:task` | `IGanttTask | null` | `null` | Selected task |
 | `virtualScroll` | `boolean` | `false` | Enables DOM virtualization for large resource datasets |
 | `itemHeight` | `number` | `40` | Fixed height in px for each resource row |
 | `viewportHeight` | `number` | `500` | Height in px of the scrollable viewport |
@@ -38,11 +38,11 @@
 - **Events**:
 | Event | Payload | Description |
 | --- | --- | --- |
-| `@task-click` | `{ task: IGanttTask, row: any }` | Triggered when a timeline task bar is clicked (suppressed during drag/resize) |
-| `@task-dblclick` | `{ task: IGanttTask, row: any }` | Triggered when a timeline task bar is double-clicked |
-| `@task-contextmenu` / `@task-rightclick` | `{ event: MouseEvent, task: IGanttTask, row: any, ctrlKey: boolean, shiftKey: boolean, altKey: boolean, metaKey: boolean, clientX: number, clientY: number }` | Triggered on right-click over a timeline task bar. Includes full `event` and keyboard modifier flags for custom context menus or modifier actions. |
-| `@update:task` | `{ task: IGanttTask, sourceRow: any, targetRow?: any }` | Triggered when a task bar is dragged, resized, or moved across rows and dropped |
-| `@update:selectedRows` | `any[]` | Triggered when row selection checkboxes change |
+| `@task-click` | `{ task: IGanttTask, row: Record<string, unknown> }` | Triggered when a timeline task bar is clicked (suppressed during drag/resize) |
+| `@task-dblclick` | `{ task: IGanttTask, row: Record<string, unknown> }` | Triggered when a timeline task bar is double-clicked |
+| `@task-contextmenu` / `@task-rightclick` | `{ event: MouseEvent, task: IGanttTask, row: Record<string, unknown>, ctrlKey: boolean, shiftKey: boolean, altKey: boolean, metaKey: boolean, clientX: number, clientY: number }` | Triggered on right-click over a timeline task bar. Includes full `event` and keyboard modifier flags for custom context menus or modifier actions. |
+| `@update:task` | `{ task: IGanttTask, sourceRow: Record<string, unknown>, targetRow?: Record<string, unknown> }` | Triggered when a task bar is dragged, resized, or moved across rows and dropped |
+| `@update:selectedRows` | `Record<string, unknown>[]` | Triggered when row selection checkboxes change |
 | `@update:selectAll` | `boolean` | Triggered when global select all changes |
 
 - **Opening a Modal or Custom Context Menu on Task Click / Right-Click (Pug)**:
@@ -67,16 +67,16 @@ const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 const isModalOpen = ref(false)
 const isContextMenuOpen = ref(false)
 const menuPos = ref({ x: 0, y: 0 })
-const activeTask = ref(null)
-const activeRow = ref(null)
+const activeTask = ref<IGanttTask | null>(null)
+const activeRow = ref<Record<string, unknown> | null>(null)
 
-const handleTaskClick = ({ task, row }: { task: any, row: any }) => {
+const handleTaskClick = ({ task, row }: { task: IGanttTask, row: Record<string, unknown> }) => {
   activeTask.value = task
   activeRow.value = row
   isModalOpen.value = true
 }
 
-const handleTaskRightClick = ({ event, task, row, ctrlKey, shiftKey, clientX, clientY }: any) => {
+const handleTaskRightClick = ({ event, task, row, ctrlKey, shiftKey, clientX, clientY }: { event: MouseEvent, task: IGanttTask, row: Record<string, unknown>, ctrlKey: boolean, shiftKey: boolean, clientX: number, clientY: number }) => {
   event.preventDefault() // Suppress browser default context menu
   activeTask.value = task
   activeRow.value = row

@@ -204,11 +204,11 @@ KTabs
 							td Updates the active sorting and resets pagination (pass immediate=true to bypass debounce)
 						tr
 							td create / update
-							td (item: any) => Promise&lt;void&gt;
+							td (item: TRow) => Promise&lt;void&gt;
 							td Performs API mutations (POST/PUT)
 						tr
 							td delete
-							td (items: any[]) => Promise&lt;void&gt;
+							td (items: TRow[]) => Promise&lt;void&gt;
 							td Performs API deletion (DELETE)
 		p.api-description
 			b Note: 

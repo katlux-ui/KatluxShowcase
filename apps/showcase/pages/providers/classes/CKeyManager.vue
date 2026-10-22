@@ -160,12 +160,12 @@ KTabs
 						tr
 							td unwrapAccountKeyForUser
 							td
-								code unwrapAccountKeyForUser(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: any, extractable?: boolean): Promise&lt;CryptoKey&gt;
+								code unwrapAccountKeyForUser(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: RsaHashedImportParams | AlgorithmIdentifier, extractable?: boolean): Promise&lt;CryptoKey&gt;
 							td Unwraps an ADEK using a user's private key. Yields a non-extractable (extractable: false default) AES-GCM CryptoKey.
 						tr
 							td rewrapAccountKeyForUser
 							td
-								code rewrapAccountKeyForUser(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey, algorithm?: any): Promise&lt;string&gt;
+								code rewrapAccountKeyForUser(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey, algorithm?: RsaHashedImportParams | AlgorithmIdentifier): Promise&lt;string&gt;
 							td Atomically decrypts and re-wraps an Account Data Encryption Key (ADEK) for a new user without ever exposing the raw extractable symmetric key to caller application memory. Guarantees memory zeroization via #[code finally].
 						tr
 							td deriveKey
@@ -180,7 +180,7 @@ KTabs
 						tr
 							td deriveAuthAndEncryptionKeys
 							td
-								code deriveAuthAndEncryptionKeys(password: string, salt?: Uint8Array | string, options?: any): Promise&lt;IDomainDerivedKeys&gt;
+								code deriveAuthAndEncryptionKeys(password: string, salt?: Uint8Array | string, options?: IDerivationOptions): Promise&lt;IDomainDerivedKeys&gt;
 							td Two-stage domain-separated key derivation pipeline. PBKDF2 stretches password, then HKDF-Expand produces two mathematically isolated keys: #[code authKey] for authentication challenges and #[code encryptionKey] for AES-GCM data encryption.
 
 			KPanel
@@ -205,17 +205,17 @@ KTabs
 						tr
 							td canonicalizeJson
 							td
-								code canonicalizeJson(value: any): string
+								code canonicalizeJson(value: unknown): string
 							td Serializes JavaScript objects to a deterministic canonical JSON string conforming to RFC 8785 (JSON Canonicalization Scheme / JCS).
 						tr
 							td sign
 							td
-								code sign(data: any, privateKey: CryptoKey): Promise&lt;string&gt;
+								code sign(data: string | Uint8Array | Record&lt;string, unknown&gt;, privateKey: CryptoKey): Promise&lt;string&gt;
 							td Signs arbitrary data or JSON objects using ECDSA P-256. Automatically canonicalizes objects using RFC 8785 JCS before signing.
 						tr
 							td verify
 							td
-								code verify(data: any, signatureBase64: string, publicKey: CryptoKey): Promise&lt;boolean&gt;
+								code verify(data: string | Uint8Array | Record&lt;string, unknown&gt;, signatureBase64: string, publicKey: CryptoKey): Promise&lt;boolean&gt;
 							td Verifies an ECDSA P-256 digital signature against arbitrary data or canonicalized JSON object.
 						tr
 							td signGrant

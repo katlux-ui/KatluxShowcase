@@ -11,7 +11,7 @@
 | `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Array of expanded node IDs with two-way binding |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
-| `selectedRows` | `any[]` | `[]` | Currently selected rows (supports `v-model:selectedRows`) |
+| `selectedRows` | `Record<string, unknown>[]` | `[]` | Currently selected rows (supports `v-model:selectedRows`) |
 | `selectAll` | `boolean` | `false` | Header select-all state (supports `v-model:selectAll`) |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
@@ -21,10 +21,10 @@
 | Event | Payload | Description |
 | --- | --- | --- |
 | `@update:expandedNodes` | `value: (string \| number)[]` | Emitted when node expansion changes (`v-model:expandedNodes`) |
-| `@update:selectedRows` | `value: any[]` | Emitted when row selection changes (`v-model:selectedRows`) |
+| `@update:selectedRows` | `value: Record<string, unknown>[]` | Emitted when row selection changes (`v-model:selectedRows`) |
 | `@update:selectAll` | `value: boolean` | Emitted when select-all state toggles (`v-model:selectAll`) |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
-| `#cell-[field]` | `{ row: any, field: string, value: any }` | Custom cell renderer for a column |
+| `#cell-[field]` | `{ row: Record<string, unknown>, field: string, value: unknown }` | Custom cell renderer for a column |
 | `#header-[field]` | `{ field: string }` | Custom header renderer for a column |

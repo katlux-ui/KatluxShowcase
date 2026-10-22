@@ -38,7 +38,7 @@ KTabs
 						        }
 						    })
 
-						    // Expected return format: { rows: any[], rowCount: number }
+						    // Expected return format: { rows: Record<string, unknown>[], rowCount: number }
 						    return {
 						        rows: response.rows,
 						        rowCount: response.rowCount

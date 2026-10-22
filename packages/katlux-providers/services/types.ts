@@ -5,7 +5,7 @@ import type { IProviderEncryptionOptions } from './EncryptionProvider/types'
 // Standalone Provider & Subscriber Types (Zero Framework Dependencies)
 // ============================================================================
 
-export type TDataProviderListener<T = any> = (provider: T) => void
+export type TDataProviderListener<T = unknown> = (provider: T) => void
 export type TUnsubscribe = () => void
 
 // ============================================================================
@@ -85,9 +85,9 @@ export interface IRequestOptions {
 	lifetime?: number // milliseconds
 	key?: string // Unique key for caching, required if cacheStrategy is used
 	cacheKey?: string // context/namespace key for shared cache storage
-	query?: Record<string, any>
+	query?: Record<string, unknown>
 	deduplicate?: boolean
-	context?: any
+	context?: Record<string, unknown>
 	disableCache?: boolean
 	// Offline queue options
 	queue?: boolean      // If true, enqueue this request instead of sending immediately
@@ -157,11 +157,10 @@ export interface IKDatatableAction {
 // DataRow is a map for a data row
 export type TDataRow = { [key: string]: any }
 
-
 // DataFilter interface for filtering data
 export interface IDataFilter {
 	operator: EDataFilterOperator
-	field: TDataRow | IDataFilter[]
+	field: TDataRow | IDataFilter | IDataFilter[]
 	active: boolean
 }
 
@@ -192,7 +191,7 @@ export interface IDataProviderOptions {
 	cacheStrategy?: ECacheStrategy
 	cacheLifetime?: number
 	deduplicate?: boolean
-	context?: any
+	context?: Record<string, unknown>
 	contextKey?: string
 	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
 	refreshOnMutation?: boolean
@@ -209,7 +208,7 @@ export interface IDataProviderState<TRow = TDataRow> {
 	rowCount?: number
 	loading?: boolean
 	initialLoad?: boolean
-	error?: any
+	error?: Error | unknown
 	pageData?: TRow[]
 }
 
@@ -323,7 +322,7 @@ export interface KProductItemData {
 	price?: number
 	currency?: string
 	description?: string
-	[key: string]: any
+	[key: string]: unknown
 }
 
 export interface KProductRowAction {

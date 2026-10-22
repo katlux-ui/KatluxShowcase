@@ -4,7 +4,7 @@
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `label` | `string` | `''` | There will be a label. |
-| `v-model` | `any` | `null` | Selected node(s) |
+| `v-model` | `ITreeNode \| string \| number \| null` | `null` | Selected node(s) |
 | `v-model:isOptionsOpen` | `boolean` | `false` | Controls the visibility of the dropdown |
 | `v-model:searchtext` / `searchtext` | `string` | `''` | Live search text with two-way binding |
 | `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Expanded node IDs with two-way binding |
@@ -27,9 +27,9 @@
 - **Events / Emits**:
 | Event | Payload | Description |
 | --- | --- | --- |
-| `@update:modelValue` | `value: any` | Emitted when selected node changes |
+| `@update:modelValue` | `value: ITreeNode \| string \| number \| null` | Emitted when selected node changes |
 | `@update:isOptionsOpen` | `open: boolean` | Emitted when dropdown opens/closes |
 | `@update:searchtext` | `text: string` | Emitted when search changes (`v-model:searchtext`) |
 | `@update:expandedNodes` | `nodes: (string \| number)[]` | Emitted when expansion changes (`v-model:expandedNodes`) |
-| `@change` | `node: any` | Emitted on selection change |
+| `@change` | `node: ITreeNode \| null` | Emitted on selection change |
 - **Slots**: Forwards all slots to its internal `KTree` (e.g., `#item`, `#default`).

@@ -122,11 +122,11 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		)
 	}
 
-	async delete(items: any[]): Promise<void> {
+	async delete(items: TRow[]): Promise<void> {
 		if (!this.apiUrl) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => i[this.idKey] ?? i.id)
+		const ids = items.map(i => (i as Record<string, unknown>)[this.idKey] ?? (i as Record<string, unknown>).id)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl, {
@@ -147,7 +147,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		}
 	}
 
-	async create(item: any): Promise<void> {
+	async create(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
@@ -162,7 +162,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		}
 	}
 
-	async update(item: any): Promise<void> {
+	async update(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',

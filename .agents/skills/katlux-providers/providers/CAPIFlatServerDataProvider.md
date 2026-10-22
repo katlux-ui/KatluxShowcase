@@ -16,9 +16,9 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | --- | --- | --- |
 | `refresh(hardRefresh?)`| `boolean` | Manual trigger for reload. Cache will only be overridden if `hardRefresh` parameter is true. |
 | `loadPageData(opts)` | `{ disableCache?: boolean }` | Core logic for data retrieval |
-| `create(item)` | `any` | Async POST request to creation endpoint |
-| `update(item)` | `any` | Async PUT request to update endpoint |
-| `delete(items)` | `any[]` | Async batch deletion via endpoint |
+| `create(item)` | `TRow` | Async POST request to creation endpoint |
+| `update(item)` | `TRow` | Async PUT request to update endpoint |
+| `delete(items)` | `TRow[]` | Async batch deletion via endpoint |
 
 #### Server-Side Encrypted Datatable & Search Integration
 When querying backend persistence endpoints (e.g. server-side datatable backends or Cloudflare stateless edge workers) that store and return encrypted records:

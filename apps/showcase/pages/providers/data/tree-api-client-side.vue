@@ -153,7 +153,7 @@ KTabs
 							td Re-fetches the dataset from the API. Cache will only be overridden if hardRefresh is true.
 						tr
 							td create / update / delete
-							td (item: any) => Promise&lt;void&gt;
+							td (item: TRow) => Promise&lt;void&gt;
 							td API mutations that maintain hierarchy markers
 			p.api-description
 				b Note: 

@@ -6,7 +6,7 @@
 | `dataProvider` | `ADataProvider` | **Required** | Data source |
 | `labelField` | `string` | **Required** | Field to display as label |
 | `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive) |
-| `v-model` | `any` | `null` | Selected item(s) (Object or Primitive if valueField is set) |
+| `v-model` | `string \| number \| Record<string, unknown> \| (string \| number \| Record<string, unknown>)[] \| null` | `null` | Selected item(s) (Object or Primitive if valueField is set) |
 | `v-model:isOptionsOpen` | `boolean` | `undefined` | Controls dropdown visibility externally |
 | `multiSelect` | `boolean` | `false` | Allow multiple selections |
 | `searchbox` | `boolean` | `false` | Enable live search |
@@ -27,11 +27,11 @@
 - **Events / Emits**:
 | Event | Payload | Description |
 | --- | --- | --- |
-| `@update:modelValue` | `(val: any)` | Emitted when selection changes |
+| `@update:modelValue` | `(val: string \| number \| Record<string, unknown> \| (string \| number \| Record<string, unknown>)[] \| null)` | Emitted when selection changes |
 | `@update:isOptionsOpen` | `(open: boolean)` | Emitted when dropdown visibility changes |
 | `@update:searchtext` | `(text: string)` | Emitted when search input changes (`v-model:searchtext`) |
 | `@scroll-state-change` | `(state: IVirtualScrollState)` | Emitted when virtual scroll window updates (`{ startIndex, endIndex, visibleCount, totalCount, scrollTop }`) |
-| `@change` | `(val: any)` | Emitted on option selection |
+| `@change` | `(val: string \| number \| Record<string, unknown> \| null)` | Emitted on option selection |
 - **Exposed Properties (via `ref`)**:
 | Property | Type | Description |
 | --- | --- | --- |

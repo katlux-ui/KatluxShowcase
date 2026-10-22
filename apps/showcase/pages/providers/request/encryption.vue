@@ -437,7 +437,7 @@ KTabs
 
 <script lang="ts" setup>
 	import { ref, reactive } from 'vue'
-	import { CKeyManager, CWebCryptoEncryptionProvider } from '@katlux/providers'
+	import { CKeyManager, CWebCryptoEncryptionProvider, type IEncryptedPayload } from '@katlux/providers'
 
 	const secretKey = ref('secure-passphrase-32-characters!')
 	const sampleData = reactive({
@@ -446,8 +446,8 @@ KTabs
 		accountNumber: 'ACC-98234-X'
 	})
 
-	const encryptedEnvelope = ref<any>(null)
-	const decryptedResult = ref<any>(null)
+	const encryptedEnvelope = ref<IEncryptedPayload | null>(null)
+	const decryptedResult = ref<unknown>(null)
 
 	const handleEncrypt = async () => {
 		const cipher = new CWebCryptoEncryptionProvider(secretKey.value)
@@ -464,8 +464,8 @@ KTabs
 	// Multi-User Envelope Simulation State
 	const simulating = ref(false)
 	const simLog = ref<string[]>([])
-	const simInsertedRecord = ref<any>(null)
-	const simDecryptedRecord = ref<any>(null)
+	const simInsertedRecord = ref<Record<string, unknown> | null>(null)
+	const simDecryptedRecord = ref<Record<string, unknown> | null>(null)
 
 	const runMultiUserSimulation = async () => {
 		simulating.value = true
@@ -512,12 +512,12 @@ KTabs
 			try {
 				await CKeyManager.unwrapAccountKeyForUser(wrappedB, userCPair.privateKey)
 				simLog.value.push('   - CRITICAL ERROR: Charlie unwrapped the key!')
-			} catch (err: any) {
-				simLog.value.push(`   - [ACCESS DENIED] Decryption rejected: ${err.message}`)
+			} catch (err: unknown) {
+				simLog.value.push(`   - [ACCESS DENIED] Decryption rejected: ${(err as Error).message}`)
 			}
 			simLog.value.push('✔ Multi-user envelope encryption lifecycle completed successfully!')
-		} catch (err: any) {
-			simLog.value.push(`Error: ${err.message}`)
+		} catch (err: unknown) {
+			simLog.value.push(`Error: ${(err as Error).message}`)
 		} finally {
 			simulating.value = false
 		}

@@ -4,10 +4,10 @@
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `bulkActions` | `IKDatatableAction[]` | **Required** | Defined actions |
-| `selectedRows` | `any[]` | **Required** | Current selection array |
+| `selectedRows` | `Record<string, unknown>[]` | **Required** | Current selection array |
 | `selectAll` | `boolean` | `false` | Global dataset selection flag |
-| `unselectedRows` | `any[]` | `[]` | Excluded rows when selectAll is true in dataset scope |
-| `filter` | `any` | `undefined` | Active data provider filter to pass to bulk action callbacks |
+| `unselectedRows` | `Record<string, unknown>[]` | `[]` | Excluded rows when selectAll is true in dataset scope |
+| `filter` | `IDataFilter \| IDataFilterGroup` | `undefined` | Active data provider filter to pass to bulk action callbacks |
 | `idKey` | `string` | `'id'` | Unique identifier field for row key extraction |
 
 - **Feature — Interchangeable Row & Bulk Actions & Rich Context**:

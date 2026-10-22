@@ -1,4 +1,4 @@
-import { ECacheStrategy, type IDataResult, CServerSessionCache, useFilterLogic, type IDataFilter } from '@katlux/providers'
+import { ECacheStrategy, type IDataResult, type TDataRow, CServerSessionCache, useFilterLogic, type IDataFilter } from '@katlux/providers'
 import { globalStorage } from '../utils/memoryStorage';
 import { generateETag } from '../utils/hash'
 
@@ -67,7 +67,7 @@ globalStorage.treeData = _generateTreeData()
 
 // Tree node structure for server-side processing
 interface ITreeNodeServer {
-	data: any
+	data: TDataRow
 	id: string | number
 	parentId: string | number | null
 	depth: number
@@ -77,14 +77,14 @@ interface ITreeNodeServer {
 
 // Build tree structure and compute visibility server-side
 function buildTreeWithVisibility(
-	allData: any[],
+	allData: TDataRow[],
 	expandedNodes: (string | number)[],
 	parentKey: string,
 	idKey: string,
 	expandedByDefault: boolean
 ): ITreeNodeServer[] {
 	const nodeMap = new Map<string | number, ITreeNodeServer>()
-	const childrenMap = new Map<string | number, any[]>()
+	const childrenMap = new Map<string | number, TDataRow[]>()
 	const expandedSet = new Set(expandedNodes)
 
 	// First pass: create nodes and map children
@@ -176,7 +176,7 @@ function paginateTreeNodes(
 	currentPage: number,
 	pageSize: number,
 	paginateBy: 'all' | 'root'
-): { rows: any[], rowCount: number } {
+): { rows: ITreeNodeServer[], rowCount: number } {
 	if (paginateBy === 'root') {
 		// Paginate by root nodes
 		const rootNodes = visibleNodes.filter(n => n.parentId === null)
@@ -218,14 +218,14 @@ export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
 	const cacheKey = '/api/treeDataList' + JSON.stringify(query)
 
-	let resultData: any = null
+	let resultData: IDataResult | null = null
 
 	try {
 		const cacheProvider = CServerSessionCache.getInstance()
 		if (cacheProvider) {
 			const cacheData = await cacheProvider.get(cacheKey, event)
 			if (cacheData) {
-				resultData = cacheData
+				resultData = cacheData as IDataResult
 			}
 		}
 	} catch (e) {
@@ -247,10 +247,10 @@ export default defineEventHandler(async (event) => {
 		const expandedByDefault = query.expandedByDefault === 'true' || query.expandedByDefault === true
 		const pageNumber = parseInt(query.pageNumber as string) || 1
 		const pageSize = parseInt(query.pageSize as string) || 10
-		let filter = query.filter as any
+		let filter = query.filter as unknown as IDataFilter | string | undefined
 		if (typeof filter === 'string' && filter.trim() !== '') {
 			try {
-				filter = JSON.parse(filter)
+				filter = JSON.parse(filter) as IDataFilter
 			} catch (e) {
 				console.error('[API] treeDataList.get - Failed to parse filter:', e)
 				filter = { active: false, field: {}, operator: 'and' } as IDataFilter
@@ -272,7 +272,7 @@ export default defineEventHandler(async (event) => {
 				try {
 					const parsed = JSON.parse(expandedNodes)
 					if (Array.isArray(parsed)) {
-						parsedExpandedNodes = parsed.map((n: any) => isNaN(Number(n)) ? n : Number(n))
+						parsedExpandedNodes = parsed.map((n: unknown) => isNaN(Number(n)) ? (n as string | number) : Number(n))
 					}
 				} catch {
 					parsedExpandedNodes = expandedNodes.split(',').map(n => isNaN(Number(n)) ? n.trim() : Number(n))

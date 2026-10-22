@@ -102,12 +102,12 @@ KTabs
 						tr
 							td encryptSync
 							td
-								code encryptSync(data: any, options?: IEncryptionContext): IEncryptedPayload | any
+								code encryptSync&lt;T = unknown&gt;(data: T, options?: IEncryptionContext): IEncryptedPayload | T
 							td Synchronously encrypts data using #[code aes-256-gcm]. Appends the 16-byte auth tag to the ciphertext for direct Web Crypto compatibility.
 						tr
 							td decryptSync
 							td
-								code decryptSync(payload: any, options?: IEncryptionContext): any
+								code decryptSync&lt;T = unknown&gt;(payload: IEncryptedPayload | T, options?: IEncryptionContext): T
 							td Synchronously verifies authentication tag and decrypts payload. Respects strict mode and algorithm whitelisting.
 						tr
 							td warmupKeySync
@@ -117,12 +117,12 @@ KTabs
 						tr
 							td encrypt
 							td
-								code encrypt(data: any, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | any&gt;
+								code encrypt&lt;T = unknown&gt;(data: T, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | T&gt;
 							td Asynchronous wrapper fulfilling the #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider] contract.
 						tr
 							td decrypt
 							td
-								code decrypt(payload: any, options?: IEncryptionContext): Promise&lt;any&gt;
+								code decrypt&lt;T = unknown&gt;(payload: IEncryptedPayload | T, options?: IEncryptionContext): Promise&lt;T&gt;
 							td Asynchronous wrapper fulfilling the #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider] contract.
 </template>
 

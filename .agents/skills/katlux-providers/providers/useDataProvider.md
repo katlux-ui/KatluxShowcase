@@ -21,7 +21,7 @@ const {
     virtualRows,     // ShallowRef<T[]> (full ordered array of visible rows for virtual scroll)
     rowCount,        // Ref<number>
     loading,         // Ref<boolean>
-    error,           // Ref<any>
+    error,           // Ref<Error | unknown>
     currentPage,     // Ref<number> (synced with Pinia)
     pageSize,        // Ref<number> (synced with Pinia)
     filter,          // Ref<IDataFilter | null> (synced with Pinia)

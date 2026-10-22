@@ -42,7 +42,7 @@ describe('Katlux MCP Tools', () => {
 			expect(res.isError).toBeUndefined()
 			const data = JSON.parse(res.content[0].text)
 			expect(data.name).toBe('KGantt')
-			const propNames = data.props.map((p: any) => p.name)
+			const propNames = data.props.map((p: { name: string }) => p.name)
 			expect(propNames).toContain('virtualScroll')
 			expect(propNames).toContain('itemHeight')
 			expect(propNames).toContain('viewportHeight')
@@ -59,7 +59,7 @@ describe('Katlux MCP Tools', () => {
 			expect(Array.isArray(data.props)).toBe(true)
 			// Verified token-efficient subset: should not return all props
 			expect(data.props.length).toBeLessThan(15)
-			const names = data.props.map((p: any) => p.name)
+			const names = data.props.map((p: { name: string }) => p.name)
 			expect(names.some((n: string) => n.toLowerCase().includes('select'))).toBe(true)
 		})
 	})
@@ -118,15 +118,15 @@ describe('Katlux MCP Tools', () => {
 		it('filters components by category', () => {
 			const res = handleListComponents({ category: 'charts' })
 			const list = JSON.parse(res.content[0].text)
-			expect(list.every((c: any) => c.category === 'charts')).toBe(true)
-			expect(list.some((c: any) => c.name === 'KLineChart')).toBe(true)
+			expect(list.every((c: { category: string; name: string }) => c.category === 'charts')).toBe(true)
+			expect(list.some((c: { category: string; name: string }) => c.name === 'KLineChart')).toBe(true)
 		})
 
 		it('filters components by search query', () => {
 			const res = handleListComponents({ query: 'picker' })
 			const list = JSON.parse(res.content[0].text)
 			expect(list.length).toBeGreaterThan(0)
-			expect(list.some((c: any) => c.name.toLowerCase().includes('picker'))).toBe(true)
+			expect(list.some((c: { name: string }) => c.name.toLowerCase().includes('picker'))).toBe(true)
 		})
 	})
 
@@ -137,7 +137,7 @@ describe('Katlux MCP Tools', () => {
 			const data = JSON.parse(res.content[0].text)
 			expect(data.name).toBe('CFlatClientDataProvider')
 			expect(data.type).toBe('client')
-			expect(data.methods.some((m: any) => m.name === 'setDataChunked')).toBe(true)
+			expect(data.methods.some((m: { name: string }) => m.name === 'setDataChunked')).toBe(true)
 			expect(data.recipe).toContain('new CFlatClientDataProvider')
 		})
 
@@ -182,7 +182,7 @@ describe('Katlux MCP Tools', () => {
 			expect(res.isError).toBeUndefined()
 			const data = JSON.parse(res.content[0].text)
 			expect(data.category).toBe('color')
-			expect(data.tokens.some((t: any) => t.name === '--primary-500')).toBe(true)
+			expect(data.tokens.some((t: { name: string }) => t.name === '--primary-500')).toBe(true)
 		})
 	})
 
@@ -268,7 +268,7 @@ describe('Katlux MCP Tools', () => {
 			const data = JSON.parse(res.content[0].text)
 			expect(data.provider).toBe('CWebCryptoEncryptionProvider')
 			expect(data.algorithm).toBe('AES-GCM-256')
-			expect(data.methods.some((m: any) => m.name === 'encrypt')).toBe(true)
+			expect(data.methods.some((m: { name: string }) => m.name === 'encrypt')).toBe(true)
 			expect(data.recipe).toContain('new CWebCryptoEncryptionProvider')
 		})
 
@@ -286,7 +286,7 @@ describe('Katlux MCP Tools', () => {
 			expect(res.isError).toBeUndefined()
 			const data = JSON.parse(res.content[0].text)
 			expect(data.provider).toBe('CKeyManager')
-			expect(data.methods.some((m: any) => m.name === 'wrapAccountKeyForUser')).toBe(true)
+			expect(data.methods.some((m: { name: string }) => m.name === 'wrapAccountKeyForUser')).toBe(true)
 		})
 
 		it('returns examples only when section: examples is specified to save tokens', () => {
@@ -311,7 +311,7 @@ describe('Katlux MCP Tools', () => {
 			expect(res.isError).toBeUndefined()
 			const data = JSON.parse(res.content[0].text)
 			expect(data.results.length).toBeGreaterThan(0)
-			expect(data.results.some((r: any) => r.type === 'instruction' && r.name === 'securityGuarantees')).toBe(true)
+			expect(data.results.some((r: { type: string; name: string }) => r.type === 'instruction' && r.name === 'securityGuarantees')).toBe(true)
 		})
 
 		it('returns persistence search architecture when topic: persistenceSearch is requested', () => {

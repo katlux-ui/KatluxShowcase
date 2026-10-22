@@ -3,19 +3,19 @@
 | Interface / Enum | Purpose | Key Properties / Values |
 | --- | --- | --- |
 | `EDataFilterOperator` | Available filter operators | `Equal` (`==`), `NotEqual` (`!=`), `GreaterThan` (`>`), `LessThan` (`<`), `GreaterThanOrEqual` (`>=`), `LessThanOrEqual` (`<=`), `In`, `NotIn`, `And`, `Or`, `Nand`, `Nor` |
-| `IDataFilter` | Structured filter query | `{ operator: EDataFilterOperator, field: string \| IDataFilter[], active: boolean }` |
+| `IDataFilter` | Structured filter query | `{ operator: EDataFilterOperator, field: string \| TDataRow \| IDataFilter \| IDataFilter[], active: boolean }` |
 | `IDataSort` | Sorting configuration | `{ field: string, direction: 'asc' \| 'desc' }` |
-| `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
+| `IDataResult` | Standardized API response | `{ rowCount: number, rows: T[] }` |
 | `ECacheStrategy` | Caching persistence tiers | `Memory`, `ServerSession`, `BrowserSession`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
 | `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
 | `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function, icon?: string, iconOnly?: boolean, type?: string, visible?: Function }` |
-| `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
-| `ICompositeItem`| Composite input pair | `{ selection: any, value: any }` (e.g. `{ selection: 'en', value: 'Hello' }`) |
+| `ITreeNode` | Tree node wrapper | `{ data: Record<string, unknown>, id: string \| number, parentId: string \| number \| null, depth: number, hasChildren: boolean, isExpanded: boolean }` |
+| `ICompositeItem`| Composite input pair | `{ selection: string \| number \| null, value: unknown }` (e.g. `{ selection: 'en', value: 'Hello' }`) |
 
 ### Standard Data Structure (`IDataResult`)
 All Katlux DataProviders (and components consuming them, such as `KDatatable`, `KLineChart`, `KBarChart`, `KPieChart`, `KCombobox`, etc.) use `IDataResult` as the standard payload format:
 ```typescript
-interface IDataResult<T = any> {
+interface IDataResult<T = unknown> {
     rowCount: number // Total record count (for pagination math)
     rows: T[]       // Array of row item objects
 }

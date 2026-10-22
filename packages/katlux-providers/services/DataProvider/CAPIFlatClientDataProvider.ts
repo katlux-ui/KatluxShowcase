@@ -276,7 +276,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 	}
 
-	async create(item: any): Promise<void> {
+	async create(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 
 		const result = await this.requestProvider.registerRequest(this.apiUrl, {
@@ -288,8 +288,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		if (this.refreshOnMutation) {
 			await this.refresh(true)
 		} else {
-			if (result && (result as any).item) {
-				this.allData = [...this.allData, (result as any).item]
+			if (result && typeof result === 'object' && 'item' in result) {
+				this.allData = [...this.allData, (result as { item: TRow }).item]
 				this.loadPageData() // Refresh view
 			} else {
 				// Fallback if no item returned
@@ -305,7 +305,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 	}
 
-	async update(item: any): Promise<void> {
+	async update(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 
 		const result = await this.requestProvider.registerRequest(this.apiUrl, {
@@ -317,10 +317,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		if (this.refreshOnMutation) {
 			await this.refresh(true)
 		} else {
-			const index = this.allData.findIndex(row => (row as any)[this.idKey] === item[this.idKey])
+			const index = this.allData.findIndex(row => (row as Record<string, unknown>)[this.idKey] === (item as Record<string, unknown>)[this.idKey])
 			if (index !== -1) {
-				if (result && (result as any).item) {
-					this.allData[index] = (result as any).item
+				if (result && typeof result === 'object' && 'item' in result) {
+					this.allData[index] = (result as { item: TRow }).item
 				} else {
 					if (this.encryption?.enabled) {
 						const cipher = getCipherProvider(this.encryption)
@@ -346,11 +346,11 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 	}
 
-	async delete(items: any[]): Promise<void> {
+	async delete(items: TRow[]): Promise<void> {
 		if (!this.apiUrl) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => i[this.idKey] ?? i.id)
+		const ids = items.map(i => (i as Record<string, unknown>)[this.idKey] ?? (i as Record<string, unknown>).id)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl, {

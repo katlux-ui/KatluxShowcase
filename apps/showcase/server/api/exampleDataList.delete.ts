@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
 		if (Array.isArray(body.id)) {
 			filter = {
 				operator: EDataFilterOperator.Or,
-				field: body.id.map((id: any) => ({
+				field: body.id.map((id: string | number) => ({
 					operator: EDataFilterOperator.Equal,
 					field: { id: id },
 					active: true

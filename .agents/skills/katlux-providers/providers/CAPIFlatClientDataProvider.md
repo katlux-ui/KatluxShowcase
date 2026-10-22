@@ -7,9 +7,9 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
 | `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
 | `refresh(hardRefresh?)`| `boolean` | Manually refetch the entire dataset. Cache will only be overridden if `hardRefresh` parameter is true. |
 | `setFilter(filter)` | `IDataFilter \| null` | Applies a structured filter to the locally cached dataset. Filtering runs client-side via `useFilterLogic()`. Resets to page 1. |
-| `create(item)` | `any` | POST to API and update local state |
-| `update(item)` | `any` | PUT to API and update local item |
-| `delete(items)` | `any[]` | DELETE from API and remove locally |
+| `create(item)` | `TRow` | POST to API and update local state |
+| `update(item)` | `TRow` | PUT to API and update local item |
+| `delete(items)` | `TRow[]` | DELETE from API and remove locally |
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 ### Tree-Specific methods (Client Providers)

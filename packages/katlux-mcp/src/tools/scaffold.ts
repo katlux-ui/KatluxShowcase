@@ -64,19 +64,19 @@ const columnHeaders = {
 }
 
 const rowActions = [
-  { label: 'Edit', icon: 'edit', action: (row: any) => handleEdit(row) },
-  { label: 'Delete', icon: 'trash', type: 'danger', action: (row: any) => handleDelete(row) }
+  { label: 'Edit', icon: 'edit', action: (row: Record<string, unknown>) => handleEdit(row) },
+  { label: 'Delete', icon: 'trash', type: 'danger', action: (row: Record<string, unknown>) => handleDelete(row) }
 ]
 
 function handleCreate() {
   // Navigation or modal trigger
 }
 
-function handleEdit(row: any) {
+function handleEdit(row: Record<string, unknown>) {
   // Edit action
 }
 
-function handleDelete(row: any) {
+function handleDelete(row: Record<string, unknown>) {
   // Delete action
 }
 </script>
@@ -123,7 +123,7 @@ const columnHeaders = {
 onMounted(async () => {
   const { data } = await useFetch('/api/${entityPluralLower}')
   if (data.value) {
-    await dataProvider.setData(data.value as any[])
+    await dataProvider.setData(data.value as Record<string, unknown>[])
   }
 })
 
@@ -227,7 +227,7 @@ KPanel(title="${entity} Hierarchy")
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { CTreeClientDataProvider } from '@katlux/providers'
+import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
 
 const treeProvider = new CTreeClientDataProvider({
   idKey: 'id',
@@ -237,11 +237,11 @@ const treeProvider = new CTreeClientDataProvider({
 onMounted(async () => {
   const { data } = await useFetch('/api/${entityPluralLower}/tree')
   if (data.value) {
-    await treeProvider.setData(data.value as any[])
+    await treeProvider.setData(data.value as Record<string, unknown>[])
   }
 })
 
-function handleSelect(node: any) {
+function handleSelect(node: ITreeNode) {
   console.log('Selected node:', node)
 }
 </script>`

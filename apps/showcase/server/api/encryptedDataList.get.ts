@@ -130,11 +130,12 @@ async function _generateEncryptedRecords(count: number = 100): Promise<{ rows: T
 }
 
 export default defineEventHandler(async (event) => {
-	let query = (typeof getQuery === 'function' ? getQuery(event) : null) || (event as any).query || {}
-	if ((!query || Object.keys(query).length === 0) && (event as any)?.node?.req?.url?.includes('?')) {
-		const urlStr = (event as any).node.req.url
+	const eventWithQuery = event as { query?: Record<string, unknown>, node?: { req?: { url?: string } } }
+	let query = (typeof getQuery === 'function' ? getQuery(event) : null) || eventWithQuery.query || {}
+	if ((!query || Object.keys(query).length === 0) && eventWithQuery.node?.req?.url?.includes('?')) {
+		const urlStr = eventWithQuery.node.req.url
 		const searchParams = new URLSearchParams(urlStr.slice(urlStr.indexOf('?')))
-		const parsedQuery: Record<string, any> = {}
+		const parsedQuery: Record<string, string> = {}
 		searchParams.forEach((val, key) => {
 			parsedQuery[key] = val
 		})
@@ -142,7 +143,7 @@ export default defineEventHandler(async (event) => {
 	}
 	const cacheKey = '/api/encryptedDataList' + JSON.stringify(query)
 
-	let resultData: any = null
+	let resultData: IDataResult | null = null
 
 	// Safe cache lookup (compatible with Cloudflare stateless environments)
 	try {
@@ -150,7 +151,7 @@ export default defineEventHandler(async (event) => {
 		if (cacheProvider) {
 			const cacheData = await cacheProvider.get(cacheKey, event)
 			if (cacheData) {
-				resultData = cacheData
+				resultData = cacheData as IDataResult
 			}
 		}
 	} catch (e) {

@@ -3,7 +3,7 @@
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data source |
+| `dataProvider` | `ADataProvider \| Record<string, unknown>[]` | `undefined` | Data source |
 | `xField` | `string` | `'x'` | Horizontal coordinate key |
 | `yField` | `string` | `'y'` | Vertical coordinate key |
 | `seriesField` | `string` | `undefined` | Series group key |
