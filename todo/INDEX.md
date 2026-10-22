@@ -15,6 +15,8 @@
 | `[TASK-008]` | `P2` | `v0.3.0-alpha` | `@katlux/presets`, `@katlux/showcase` | Preset Visual Playground & Live Token Export | [TASK-008](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-008-preset-visual-playground.md) |
 | `[TASK-011]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Investigation: Standalone Vue 3 Support (No Nuxt) | [TASK-011](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-011-standalone-vue3-support.md) |
 | `[TASK-033]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets`, `@katlux/showcase` | Katlux Brand Identity: Custom Logo, Favicon, & Theme Integration | [TASK-033](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-033-katlux-logo-and-favicon.md) |
+| `[TASK-045]` | `P2` | `v0.3.0-alpha` | `@katlux/mcp` | `katlux_get_type` MCP Tool: On-Demand TypeScript Interface & Type Serving | [TASK-045](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-045-mcp-get-type-server.md) |
+| `[TASK-046]` | `P2` | `v0.3.0-alpha` | `@katlux/mcp` | Decomposed & Modular Scaffolding MCP Suite (Components, Providers, Patterns) | [TASK-046](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-046-modular-scaffolding-mcp.md) |
 | `[TASK-006]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | WebSocket / SSE Real-time Reactive Provider | [TASK-006](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-006-websocket-sse-reactive-provider.md) |
 | `[TASK-013]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | Server-Side Distributed Cache Integrations | [TASK-013](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-013-distributed-cache-integrations.md) |
 | `[RFC-001]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | Encrypted Field Filtering & Search Architecture | [RFC-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md) |
@@ -31,7 +33,9 @@
 
 ## 3. Active Technical Debt
 
-*(No active technical debt items currently pending)*
+| ID | Priority | Target Milestone | Component / Package | Title | Spec File |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[DEBT-016]` | `P2` | `v0.3.0-alpha` | Skills, MCP, Showcase Docs, Core Types | Eliminate `any`/`unknown` Across Skills, MCP Tools, and Documentation for Token-Efficient AI & Strict Type Safety | [DEBT-016](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-016-strict-typesafety-eliminate-any-unknown.md) |
 
 ---
 
