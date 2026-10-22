@@ -1,0 +1,62 @@
+import type { ECacheStrategy } from './cache'
+import type { IProviderEncryptionOptions } from '../EncryptionProvider/types'
+
+export interface IRequestOptions {
+	method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
+	body?: any
+	headers?: Record<string, string>
+	cacheStrategy?: ECacheStrategy
+	lifetime?: number // milliseconds
+	key?: string // Unique key for caching, required if cacheStrategy is used
+	cacheKey?: string // context/namespace key for shared cache storage
+	query?: Record<string, unknown>
+	deduplicate?: boolean
+	context?: Record<string, unknown>
+	disableCache?: boolean
+	// Offline queue options
+	queue?: boolean      // If true, enqueue this request instead of sending immediately
+	queueLabel?: string  // Human-readable label for queue UI: "Saving Invoice #1024"
+	label?: string
+	tags?: string[]
+	signal?: AbortSignal
+	_generation?: number
+	encryption?: IProviderEncryptionOptions
+	/** If true, returns raw response without decrypting, useful for DataProvider lazy page-level decryption */
+	skipDecryption?: boolean
+	credentials?: RequestCredentials
+}
+
+/** Queue persistence backend with automatic fallback: IndexedDB → LocalStorage → Memory */
+export enum EQueueStorage {
+	Memory       = 'Memory',
+	LocalStorage = 'LocalStorage',
+	IndexedDB    = 'IndexedDB'
+}
+
+/** Status of an item currently in the pending queue */
+export type TQueueItemStatus = 'pending' | 'flushing'
+
+/** A single mutation operation waiting to be sent */
+export interface IQueuedOperation {
+	id: string                     // Stable UUID — used for flushOne / discard / reorder
+	url: string
+	method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+	options: IRequestOptions       // Full request options (body, headers, query, etc.)
+	tags: string[]                 // Registry tags for post-flush refresh
+	label?: string                 // Human-readable: "Saving Invoice #1024"
+	createdAt: number              // Unix timestamp ms
+	flushAttempts: number          // How many flush runs this item has survived (for UI display)
+	status: TQueueItemStatus
+}
+
+/** An operation that failed permanently and was moved to the dead-letter store */
+export interface IDeadLetterItem extends IQueuedOperation {
+	failedAt: number               // Unix timestamp ms
+	lastError: string              // Error message or HTTP status description
+	httpStatus?: number            // HTTP status code if available (undefined for network errors)
+}
+
+/** Options for flush operations */
+export interface IFlushOptions {
+	tag?: string                   // Only flush items whose tags include this value
+}

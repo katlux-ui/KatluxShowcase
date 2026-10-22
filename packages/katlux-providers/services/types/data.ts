@@ -1,0 +1,84 @@
+import type { IDataFilter, IDataSort } from './filter'
+import type { ECacheStrategy } from './cache'
+import type { IProviderEncryptionOptions } from '../EncryptionProvider/types'
+
+export type TDataProviderListener<T = unknown> = (provider: T) => void
+export type TUnsubscribe = () => void
+
+export interface IKDatatableAction {
+	action: Function
+	label: string
+	icon?: string
+	iconOnly?: boolean
+	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
+	visible?: Function
+}
+
+// DataRow is a map for a data row
+export type TDataRow = { [key: string]: any }
+
+// DataResult interface for the result
+export interface IDataResult<TRow = TDataRow> {
+	rowCount: number
+	rows: TRow[]
+}
+
+// Function type for getting a page of data
+export type TPageDataHandler<TRow = TDataRow> = (
+	currentPage: number,
+	pageSize: number,
+	filter: IDataFilter,
+	sortList: IDataSort[],
+	options?: { disableCache?: boolean; signal?: AbortSignal }
+) => IDataResult<TRow> | Promise<IDataResult<TRow>>
+
+export interface IDataProviderOptions {
+	apiUrl?: string
+	idKey?: string
+	filter?: IDataFilter
+	sortList?: IDataSort[]
+	pageSize?: number
+	currentPage?: number
+	SSR?: boolean
+	initialLoad?: boolean
+	cacheStrategy?: ECacheStrategy
+	cacheLifetime?: number
+	deduplicate?: boolean
+	context?: Record<string, unknown>
+	contextKey?: string
+	urlPageParam?: string  // URL query param key for page sync (e.g., 'page', 'p')
+	refreshOnMutation?: boolean
+	filterDebounce?: number // Debounce time in ms for setFilter (defaults to 300)
+	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
+	encryption?: IProviderEncryptionOptions
+}
+
+export interface IDataProviderState<TRow = TDataRow> {
+	currentPage: number
+	pageSize: number
+	filter: IDataFilter | null
+	sortList: IDataSort[]
+	rowCount?: number
+	loading?: boolean
+	initialLoad?: boolean
+	error?: Error | unknown
+	pageData?: TRow[]
+}
+
+export interface IDataProviderSetStateOptions {
+	immediate?: boolean
+	silent?: boolean
+}
+
+export type TDataProviderStateChangeListener<TRow = TDataRow> = (
+	state: IDataProviderState<TRow>,
+	changedKeys: Array<keyof IDataProviderState<TRow>>
+) => void
+
+export interface IVirtualScrollState {
+	startIndex: number
+	endIndex: number
+	scrollTop: number
+	totalItems: number
+	itemHeight: number
+}

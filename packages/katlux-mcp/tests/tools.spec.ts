@@ -8,6 +8,7 @@ import { handleScaffold } from '../src/tools/scaffold.js'
 import { handleCreatePreset } from '../src/tools/createPreset.js'
 import { handleLookupProp } from '../src/tools/lookupProp.js'
 import { handleGetEncryption } from '../src/tools/getEncryption.js'
+import { handleGetType } from '../src/tools/getType.js'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -332,6 +333,53 @@ describe('Katlux MCP Tools', () => {
 			expect(res2.isError).toBeUndefined()
 			const data2 = JSON.parse(res2.content[0].text)
 			expect(data2.title).toContain('Persistence')
+		})
+	})
+
+	describe('katlux_get_type', () => {
+		it('returns exact type definition and import statement for IDataFilter', () => {
+			const res = handleGetType({ name: 'IDataFilter' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.name).toBe('IDataFilter')
+			expect(data.package).toBe('@katlux/providers')
+			expect(data.kind).toBe('interface')
+			expect(data.importStatement).toBe("import type { IDataFilter } from '@katlux/providers'")
+			expect(data.definition).toContain('operator: EDataFilterOperator')
+			expect(data.definition).toContain('field: TDataRow | IDataFilter | IDataFilter[]')
+			// Token economy: verify ultra-compact footprint
+			expect(res.content[0].text.length).toBeLessThan(600)
+		})
+
+		it('performs case-insensitive lookup for type names', () => {
+			const res = handleGetType({ name: 'itreenode' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.name).toBe('ITreeNode')
+			expect(data.definition).toContain('hasChildren: boolean')
+		})
+
+		it('returns disambiguation candidate list for ambiguous queries', () => {
+			const res = handleGetType({ name: 'Filter' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.matches).toBeDefined()
+			expect(data.matches.length).toBeGreaterThan(1)
+			expect(data.hint).toContain("Re-call katlux_get_type with the exact 'name'")
+		})
+
+		it('filters types by category', () => {
+			const res = handleGetType({ name: 'IEncryptedPayload', category: 'encryption' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.category).toBe('encryption')
+			expect(data.definition).toContain('__encrypted: true')
+		})
+
+		it('returns a clean error for unknown types', () => {
+			const res = handleGetType({ name: 'NonExistentTypeFooBar' })
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toContain("Type 'NonExistentTypeFooBar' not found")
 		})
 	})
 })

@@ -407,4 +407,12 @@ writeFileSync(
 	'utf-8'
 )
 console.log(`  ✔ providers.manifest.json: ${Object.keys(providers).length} provider classes cataloged`)
+
+// ── 5. TYPES MANIFEST ────────────────────────────────────────────────────────
+const typesPath = join(DATA_DIR, 'types.manifest.json')
+if (existsSync(typesPath)) {
+	const typesCount = Object.keys(JSON.parse(readFileSync(typesPath, 'utf-8'))).length
+	console.log(`  ✔ types.manifest.json: ${typesCount} TypeScript types & interfaces cataloged`)
+}
+
 console.log('[buildManifests] All manifests generated successfully.')

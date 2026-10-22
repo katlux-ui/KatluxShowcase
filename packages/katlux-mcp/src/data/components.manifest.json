@@ -123,7 +123,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data provider or raw data array"
       },
@@ -217,7 +217,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
       },
@@ -323,7 +323,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "Required",
         "description": "Current selection array"
       },
@@ -529,7 +529,7 @@
     "props": [
       {
         "name": "v-model",
-        "type": "string | number | boolean",
+        "type": "boolean | string | number | unknown[]",
         "default": "null",
         "description": "Binding state"
       },
@@ -541,7 +541,7 @@
       },
       {
         "name": "value",
-        "type": "string | number | boolean",
+        "type": "string | number | boolean | Record<string, unknown>",
         "default": "undefined",
         "description": "Value when selected"
       },
@@ -608,7 +608,7 @@
       },
       {
         "name": "v-model",
-        "type": "string | number | Record<string, unknown> | Array<string | number | Record<string, unknown>> | null",
+        "type": "string | number | Record<string, unknown> | (string | number | Record<string, unknown>)[] | null",
         "default": "null",
         "description": "Selected item(s) (Object or Primitive if valueField is set)"
       },
@@ -759,7 +759,7 @@
       },
       {
         "name": "inputValue",
-        "type": "string | number | boolean | Record<string, unknown> | null",
+        "type": "unknown",
         "default": "''",
         "description": "Input value for the active selection"
       },
@@ -990,7 +990,7 @@
       },
       {
         "name": "v-model:selectedRows / selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Selected rows array with two-way binding"
       },
@@ -1082,14 +1082,14 @@
       },
       {
         "name": "cellSlots",
-        "type": "Record<string, any>",
-        "default": "undefined",
+        "type": "Record<string, Slot",
+        "default": "Component",
         "description": "Custom cell slots map (alternative to template slots)"
       },
       {
         "name": "headerSlots",
-        "type": "Record<string, any>",
-        "default": "undefined",
+        "type": "Record<string, Slot",
+        "default": "Component",
         "description": "Custom header slots map (alternative to template slots)"
       },
       {
@@ -1130,7 +1130,7 @@
       },
       {
         "name": "v-model:selectedRows / selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Array of currently selected row objects (preserved across page changes)"
       },
@@ -1142,7 +1142,7 @@
       },
       {
         "name": "v-model:unselectedRows / unselectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Excluded row objects when selectAll: true in dataset scope"
       },
@@ -1322,13 +1322,13 @@
       },
       {
         "name": "v-model",
-        "type": "string | Date | null",
+        "type": "string | Date | number | [Date, Date] | null",
         "default": "undefined",
         "description": "Primary value binding"
       },
       {
         "name": "v-model:day",
-        "type": "string | Date | null",
+        "type": "string | Date | number | null",
         "default": "undefined",
         "description": "Alias for v-model (Date/Time)"
       },
@@ -1504,7 +1504,7 @@
       },
       {
         "name": "taskMapping",
-        "type": "IGanttTaskMapping",
+        "type": "Record<string, string>",
         "default": "undefined",
         "description": "Custom mapping definition for task data structure"
       },
@@ -1558,7 +1558,7 @@
       },
       {
         "name": "v-model:task",
-        "type": "IGanttTask | null",
+        "type": "IGanttTask",
         "default": "null",
         "description": "Selected task"
       },
@@ -1703,7 +1703,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
       },
@@ -1864,7 +1864,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data provider or raw array of data points"
       },
@@ -2225,7 +2225,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
       },
@@ -2379,7 +2379,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
       },
@@ -3330,7 +3330,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Currently selected rows (supports v-model:selectedRows)"
       },

@@ -11,6 +11,7 @@ import { scaffoldSchema, handleScaffold } from './tools/scaffold.js'
 import { validateCodeSchema, handleValidateCode } from './tools/validateCode.js'
 import { lookupPropSchema, handleLookupProp } from './tools/lookupProp.js'
 import { getEncryptionSchema, handleGetEncryption } from './tools/getEncryption.js'
+import { getTypeSchema, handleGetType } from './tools/getType.js'
 import type {
 	IGetComponentArgs,
 	IListComponentsArgs,
@@ -21,7 +22,8 @@ import type {
 	IValidateCodeArgs,
 	ICreatePresetOptions,
 	ILookupPropArgs,
-	IGetEncryptionOptions
+	IGetEncryptionOptions,
+	IGetTypeOptions
 } from './types.js'
 
 export function createServer() {
@@ -217,6 +219,25 @@ export function createServer() {
 							}
 						}
 					}
+				},
+				{
+					name: 'katlux_get_type',
+					description: 'Returns the exact, compile-safe TypeScript interface, type alias, or enum definition and import statement on demand to eliminate context bloat and hallucination.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							name: {
+								type: 'string',
+								description: "Name of the interface, type, or enum (e.g. 'IDataFilter', 'ITreeNode', 'IEncryptedPayload', 'ECacheStrategy', 'UseKatluxFormOptions')"
+							},
+							category: {
+								type: 'string',
+								enum: ['providers', 'encryption', 'toolkit', 'charts', 'ecommerce', 'all'],
+								description: "Optional domain category filter ('providers', 'encryption', 'toolkit', 'charts', 'ecommerce', 'all')"
+							}
+						},
+						required: ['name']
+					}
 				}
 			]
 		}
@@ -247,6 +268,8 @@ export function createServer() {
 				return handleLookupProp(args as unknown as ILookupPropArgs)
 			case 'katlux_get_encryption':
 				return handleGetEncryption(args as unknown as IGetEncryptionOptions)
+			case 'katlux_get_type':
+				return handleGetType(args as unknown as IGetTypeOptions)
 			default:
 				throw new Error(`Unknown tool: ${name}`)
 		}
@@ -274,3 +297,4 @@ export { handleValidateCode } from './tools/validateCode.js'
 export { handleCreatePreset } from './tools/createPreset.js'
 export { handleLookupProp } from './tools/lookupProp.js'
 export { handleGetEncryption } from './tools/getEncryption.js'
+export { handleGetType } from './tools/getType.js'

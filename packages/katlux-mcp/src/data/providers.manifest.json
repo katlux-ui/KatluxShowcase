@@ -137,7 +137,7 @@
       },
       {
         "name": "toggleNode",
-        "signature": "(nodeId: string | number) => void",
+        "signature": "(nodeId: any) => void",
         "description": "Expands or collapses node"
       }
     ],
@@ -164,17 +164,17 @@
     "methods": [
       {
         "name": "get",
-        "signature": "<T = unknown>(url: string, options?: IRequestOptions) => Promise<T>",
+        "signature": "<T>(url: string, options?: IRequestOptions) => Promise<T>",
         "description": "Deduplicated GET request"
       },
       {
         "name": "post",
-        "signature": "<T = unknown>(url: string, body?: unknown, options?: IRequestOptions) => Promise<T>",
+        "signature": "<T>(url: string, body: any, options?: IRequestOptions) => Promise<T>",
         "description": "POST mutation"
       },
       {
         "name": "mutateOffline",
-        "signature": "<T = unknown>(url: string, body?: unknown, options?: IRequestOptions) => Promise<T>",
+        "signature": "<T>(url: string, body: any, options?: IRequestOptions) => Promise<T>",
         "description": "Queues mutation when offline"
       }
     ],
@@ -216,12 +216,12 @@
     "methods": [
       {
         "name": "encrypt",
-        "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => Promise<IEncryptedPayload>",
+        "signature": "(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>",
         "description": "Encrypts payload or fields into authenticated envelope"
       },
       {
         "name": "decrypt",
-        "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>, options?: IEncryptionContext) => Promise<T>",
+        "signature": "(payload: any, options?: IEncryptionContext) => Promise<any>",
         "description": "Decrypts envelope back into original object"
       },
       {
@@ -258,12 +258,12 @@
     "methods": [
       {
         "name": "encrypt",
-        "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>",
+        "signature": "(data: any) => Promise<IEncryptedPayload>",
         "description": "AES-GCM 256-bit encryption"
       },
       {
         "name": "decrypt",
-        "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>) => Promise<T>",
+        "signature": "(payload: any) => Promise<any>",
         "description": "AES-GCM decryption with memory zeroing"
       },
       {
@@ -300,12 +300,12 @@
     "methods": [
       {
         "name": "encrypt",
-        "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>",
+        "signature": "(data: any) => Promise<IEncryptedPayload>",
         "description": "Encrypts payload with ephemeral ECDH keypair"
       },
       {
         "name": "decrypt",
-        "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>) => Promise<T>",
+        "signature": "(payload: any) => Promise<any>",
         "description": "Decrypts payload using private key and envelope epk"
       }
     ],
@@ -332,12 +332,12 @@
     "methods": [
       {
         "name": "encryptSync",
-        "signature": "<T = unknown>(data: T) => IEncryptedPayload",
+        "signature": "(data: any) => IEncryptedPayload",
         "description": "Synchronous AES-GCM encryption"
       },
       {
         "name": "decryptSync",
-        "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>) => T",
+        "signature": "(payload: any) => any",
         "description": "Synchronous AES-GCM decryption"
       }
     ],
