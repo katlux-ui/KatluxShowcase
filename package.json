@@ -28,6 +28,7 @@
 		"test:e2e:ui": "playwright test --ui",
 		"bdd:gen": "bddgen -c playwright.bdd.config.ts",
 		"test:bdd": "bddgen -c playwright.bdd.config.ts && playwright test -c playwright.bdd.config.ts",
+		"ai:check": "node scripts/ai-check.mjs",
 		"typecheck": "vue-tsc --noEmit",
 		"typecheck:providers": "tsc -p packages/katlux-providers/tsconfig.json --noEmit",
 		"typecheck:showcase": "npx nuxi prepare apps/showcase && vue-tsc --noEmit -p apps/showcase/tsconfig.json",

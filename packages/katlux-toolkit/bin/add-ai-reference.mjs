@@ -225,6 +225,22 @@ if (existsSync(vscodeDir)) {
 	log(GREEN, '  configured', '.vscode/mcp.json (VS Code MCP server enabled)')
 }
 
+// ── 6. Inject AI-Condensed Typechecker Script (`npm run ai:check`) ─────────────
+const pkgJsonPath = resolve(projectRoot, 'package.json')
+if (existsSync(pkgJsonPath)) {
+	try {
+		const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
+		if (!pkg.scripts) pkg.scripts = {}
+		if (!pkg.scripts['ai:check']) {
+			pkg.scripts['ai:check'] = "vue-tsc --noEmit --pretty false | grep -E 'error TS' | head -n 15"
+			writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
+			log(GREEN, '  injected', 'package.json "ai:check" script (token-efficient typechecker)')
+		}
+	} catch {
+		// Ignore package.json read/parse errors
+	}
+}
+
 // ── Done ─────────────────────────────────────────────────────────────────────
 console.log()
 log(GREEN, '[katlux-add-ref] ✔', `Done! ${installedFilesCount} skill files (including atomic components & providers) + index installed and MCP server configured.`)

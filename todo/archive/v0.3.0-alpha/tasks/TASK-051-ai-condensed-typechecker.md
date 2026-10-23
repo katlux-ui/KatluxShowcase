@@ -1,6 +1,6 @@
 # [TASK-051] AI-Condensed Typechecker & Diagnostic Script (`npm run ai:check`) for Monorepo & Katlux Ecosystem
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/mcp`, `apps/showcase`
@@ -125,9 +125,9 @@ To ensure any project using Katlux gets this capability automatically:
 
 ## 5. Acceptance Criteria
 
-- [ ] `scripts/ai-check.mjs` implemented and added to root `package.json`.
-- [ ] Returns `✔ Typecheck passed (0 errors)` in under 10 tokens on success.
-- [ ] Returns only concise `file(line,col): error TSXXXX:` lines on failure (capped at top 15).
-- [ ] Preserves non-zero exit code on errors so CI/CD and AI tools detect failure correctly.
-- [ ] Ecosystem CLI / starters updated to include `ai:check`.
-- [ ] Documented in `.agents/rules/rules.md`.
+- [x] `scripts/ai-check.mjs` implemented and added to root `package.json`.
+- [x] Returns `✔ Typecheck passed (0 errors)` in under 10 tokens on success.
+- [x] Returns only concise `file(line,col): error TSXXXX:` lines on failure (capped at top 15).
+- [x] Preserves non-zero exit code on errors so CI/CD and AI tools detect failure correctly.
+- [x] Ecosystem CLI / starters updated to include `ai:check`.
+- [x] Documented in `.agents/rules/rules.md`.

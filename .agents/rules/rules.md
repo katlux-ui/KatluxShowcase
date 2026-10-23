@@ -30,6 +30,8 @@
   - When working on a task, load **only** its specific atomic file in `todo/tasks/TASK-XXX-*.md` (~300 tokens).
   - Do **not** read or scan files in `todo/archive/` unless explicitly instructed to review historical release manifests.
   - When completing a task, update its checkbox to `[x] DONE` in `todo/tasks/`, move the file to `todo/archive/<milestone>/tasks/`, and update `todo/archive/<milestone>/INDEX.md` and `todo/INDEX.md`.
+- **AI-Condensed Diagnostics**:
+  - Always use `npm run ai:check` (or `npx -y vue-tsc --noEmit --pretty false | grep -E 'error TS'`) to verify TypeScript compilations. NEVER run raw verbose typechecks (`npx nuxi typecheck`, verbose `tsc`) that dump thousands of terminal tokens into conversation history.
 
 Please refer to the Katlux skill files for specific APIs, styling guidelines, and best practices. **Load only the skill(s) relevant to your current task**:
 - [katlux-config](../skills/katlux-config/SKILL.md) — project setup, packages, dev standards

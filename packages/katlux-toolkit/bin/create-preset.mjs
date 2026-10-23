@@ -10,7 +10,7 @@
  *   npx @katlux/toolkit create-preset cyber-brand --base=modern
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs'
 import { resolve, join, relative } from 'path'
 
 const RESET = '\x1b[0m'
@@ -438,6 +438,21 @@ export function createPreset({ name, base = null, cwd = process.cwd() }) {
 
 	writeFileSync(cssVarsFile, scssContent, 'utf-8')
 
+	// Optionally ensure ai:check is present in consumer package.json for token-efficient typechecking
+	let injectedAiCheck = false
+	const pkgJsonPath = resolve(cwd, 'package.json')
+	if (existsSync(pkgJsonPath)) {
+		try {
+			const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
+			if (!pkg.scripts) pkg.scripts = {}
+			if (!pkg.scripts['ai:check']) {
+				pkg.scripts['ai:check'] = "vue-tsc --noEmit --pretty false | grep -E 'error TS' | head -n 15"
+				writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
+				injectedAiCheck = true
+			}
+		} catch {}
+	}
+
 	return {
 		presetName: trimmedName,
 		basePreset: base ? base.trim().toLowerCase() : null,
@@ -446,6 +461,7 @@ export function createPreset({ name, base = null, cwd = process.cwd() }) {
 		componentsDir,
 		cssVarsFile,
 		hasAppDir,
+		injectedAiCheck,
 	}
 }
 
@@ -521,6 +537,9 @@ ${BOLD}Examples:${RESET}
 		console.log(`  ${CYAN}Directory:${RESET} ${relTarget}`)
 		console.log(`  ${CYAN}Tokens File:${RESET} ${relFile}`)
 		console.log(`  ${CYAN}Components:${RESET}  ${relComponents} (empty for custom overrides)`)
+		if (result.injectedAiCheck) {
+			console.log(`  ${CYAN}Diagnostics:${RESET} Injected "ai:check" script into package.json (token-efficient typechecker)`)
+		}
 		console.log()
 
 		const presetTitle = toTitleCase(result.presetName)

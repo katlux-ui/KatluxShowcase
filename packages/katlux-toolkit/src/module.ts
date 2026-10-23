@@ -294,5 +294,18 @@ This file serves as the main entry point for AI agents to understand the workspa
 		updateMcpConfig(resolve(vscodeDir, 'mcp.json'))
 	}
 
+	// Auto-inject ai:check in consumer package.json if absent
+	const pkgJsonPath = resolve(rootDir, 'package.json')
+	if (existsSync(pkgJsonPath)) {
+		try {
+			const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
+			if (!pkg.scripts) pkg.scripts = {}
+			if (!pkg.scripts['ai:check']) {
+				pkg.scripts['ai:check'] = "vue-tsc --noEmit --pretty false | grep -E 'error TS' | head -n 15"
+				writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
+			}
+		} catch {}
+	}
+
 	console.log(`[Katlux] Auto-synced ${copied} AI skills and MCP server configuration to .agents/`)
 }

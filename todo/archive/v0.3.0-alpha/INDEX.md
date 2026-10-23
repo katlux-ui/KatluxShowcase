@@ -33,4 +33,5 @@
 | `[TASK-046]` | `@katlux/mcp` | Decomposed & Modular Scaffolding MCP Suite (Components, Providers, Patterns) | [TASK-046](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-046-modular-scaffolding-mcp.md) |
 | `[TASK-047]` | `@katlux/mcp` | Batch Tool Invocation & Array Input for Extreme AI Token Efficiency | [TASK-047](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-047-batch-mcp-tools.md) |
 | `[TASK-049]` | `@katlux/mcp` | Scaffolding Density Modes (`minimal` vs `full`) for Maximum Token Pruning | [TASK-049](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-049-scaffolding-density-modes.md) |
+| `[TASK-051]` | `@katlux/toolkit`, `@katlux/mcp`, `apps/showcase` | AI-Condensed Typechecker & Diagnostic Script (`npm run ai:check`) for Monorepo & Katlux Ecosystem | [TASK-051](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-051-ai-condensed-typechecker.md) |
 
