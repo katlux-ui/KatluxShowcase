@@ -285,6 +285,35 @@ describe('Katlux MCP Tools', () => {
 			expect(code).toContain('CTreeClientDataProvider')
 			expect(code).toContain('selectedNode')
 		})
+
+		it('scaffolds datatable page with minimal density by default, omitting columnHeaders and handler stubs', () => {
+			const res = handleScaffold({
+				template: 'datatable-page',
+				entityName: 'Invoice',
+				useServerProvider: true
+			})
+			const code = res.content[0].text
+			expect(code).toContain('KDatatable(')
+			expect(code).toContain(':visibleFields="visibleFields"')
+			expect(code).not.toContain('columnHeaders')
+			expect(code).not.toContain('handleCreate')
+			expect(code).not.toContain('handleDelete')
+		})
+
+		it('scaffolds datatable page with full density, emitting complete columnHeaders, rowActions, and handler stubs', () => {
+			const res = handleScaffold({
+				template: 'datatable-page',
+				entityName: 'Invoice',
+				useServerProvider: true,
+				density: 'full'
+			})
+			const code = res.content[0].text
+			expect(code).toContain('columnHeaders')
+			expect(code).toContain('rowActions')
+			expect(code).toContain('handleCreate')
+			expect(code).toContain('handleEdit')
+			expect(code).toContain('handleDelete')
+		})
 	})
 
 	describe('katlux_scaffold_component', () => {
@@ -331,6 +360,42 @@ describe('Katlux MCP Tools', () => {
 			const res = handleScaffoldComponent({ component: 'UnknownWidgetXYZ' })
 			expect(res.isError).toBe(true)
 			expect(res.content[0].text).toContain('not recognized')
+		})
+
+		it('scaffolds KDatatable with minimal density by default (~25 tokens)', () => {
+			const res = handleScaffoldComponent({ component: 'KDatatable' })
+			const code = res.content[0].text
+			expect(code).toContain(":visibleFields=\"['id', 'name', 'status']\"")
+			expect(code).not.toContain('columnHeaders')
+			expect(code).not.toContain('rowActions')
+			expect(code).not.toContain('handleEdit')
+		})
+
+		it('scaffolds KDatatable with full density (~110 tokens)', () => {
+			const res = handleScaffoldComponent({ component: 'KDatatable', density: 'full' })
+			const code = res.content[0].text
+			expect(code).toContain('columnHeaders')
+			expect(code).toContain('rowActions')
+			expect(code).toContain('const columnHeaders: Record<string, string>')
+		})
+
+		it('scaffolds KModal with minimal density by default, omitting slots and stubs', () => {
+			const res = handleScaffoldComponent({ component: 'KModal' })
+			const code = res.content[0].text
+			expect(code).toContain('KModal(modalId="item-modal" :opened="isModalOpen" :closeModal="closeModal")')
+			expect(code).not.toContain('#header')
+			expect(code).not.toContain('#footer')
+			expect(code).not.toContain(':closeOnOutsideClick="true"')
+			expect(code).not.toContain('handleConfirm')
+		})
+
+		it('scaffolds KModal with full density, emitting dialog footer buttons and confirm handlers', () => {
+			const res = handleScaffoldComponent({ component: 'KModal', density: 'full' })
+			const code = res.content[0].text
+			expect(code).toContain('template(#header)')
+			expect(code).toContain('template(#footer)')
+			expect(code).toContain(':closeOnOutsideClick="true"')
+			expect(code).toContain('handleConfirm')
 		})
 	})
 
@@ -383,6 +448,28 @@ describe('Katlux MCP Tools', () => {
 			})
 			expect(res.isError).toBe(true)
 			expect(res.content[0].text).toContain('not supported')
+		})
+
+		it('scaffolds CAPIFlatServerDataProvider with minimal density by default, omitting record interface', () => {
+			const res = handleScaffoldProvider({
+				provider: 'CAPIFlatServerDataProvider',
+				entityName: 'Invoice'
+			})
+			const code = res.content[0].text
+			expect(code).toContain('new CAPIFlatServerDataProvider')
+			expect(code).toContain("url: '/api/invoices'")
+			expect(code).not.toContain('export interface IInvoiceRecord')
+		})
+
+		it('scaffolds CAPIFlatServerDataProvider with full density, emitting typed row interfaces', () => {
+			const res = handleScaffoldProvider({
+				provider: 'CAPIFlatServerDataProvider',
+				entityName: 'Invoice',
+				density: 'full'
+			})
+			const code = res.content[0].text
+			expect(code).toContain('export interface IInvoiceRecord')
+			expect(code).toContain('new CAPIFlatServerDataProvider<IInvoiceRecord>')
 		})
 	})
 
@@ -631,6 +718,27 @@ describe('Katlux MCP Tools', () => {
 
 			expect(payload.results[1].status).toBe('success')
 			expect(payload.results[1].data.name).toBe('KButton')
+		})
+
+		it('supports density parameter in batch calls for both minimal and full scaffolding', () => {
+			const res = handleBatch({
+				calls: [
+					{
+						tool: 'katlux_scaffold_component',
+						args: { component: 'KDatatable', density: 'minimal' }
+					},
+					{
+						tool: 'katlux_scaffold_component',
+						args: { component: 'KDatatable', density: 'full' }
+					}
+				]
+			})
+
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.successful).toBe(2)
+			expect(payload.results[0].data).not.toContain('columnHeaders')
+			expect(payload.results[1].data).toContain('columnHeaders')
 		})
 	})
 })

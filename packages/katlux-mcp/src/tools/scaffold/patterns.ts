@@ -1,6 +1,59 @@
-import type { IScaffoldOptions } from '../../types.js'
+import type { IScaffoldOptions, ScaffoldDensity } from '../../types.js'
 
-export function renderEmptyPage(entity: string, entityPlural: string, format: 'pug' | 'html'): string {
+export function renderEmptyPage(
+	entity: string,
+	entityPlural: string,
+	format: 'pug' | 'html',
+	density: ScaffoldDensity = 'minimal'
+): string {
+	if (density === 'minimal') {
+		if (format === 'html') {
+			return `<template>
+  <KPanel title="${entityPlural}">
+    <div class="empty-state-wrapper">
+      <p class="empty-text">No ${entityPlural.toLowerCase()} recorded yet.</p>
+    </div>
+  </KPanel>
+</template>
+
+<style lang="scss" scoped>
+.empty-state-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+}
+
+.empty-text {
+  color: var(--primary-600);
+  margin: 0;
+}
+</style>`
+		}
+
+		return `<template lang="pug">
+KPanel(title="${entityPlural}")
+  .empty-state-wrapper
+    p.empty-text No ${entityPlural.toLowerCase()} recorded yet.
+</template>
+
+<style lang="scss" scoped>
+.empty-state-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+}
+
+.empty-text {
+  color: var(--primary-600);
+  margin: 0;
+}
+</style>`
+	}
+
 	if (format === 'html') {
 		return `<template>
   <KPanel title="${entityPlural}">
@@ -95,8 +148,197 @@ export function renderDatatableWithFilters(
 	entityPlural: string,
 	entityPluralLower: string,
 	useServer: boolean,
-	format: 'pug' | 'html'
+	format: 'pug' | 'html',
+	density: ScaffoldDensity = 'minimal'
 ): string {
+	if (density === 'minimal') {
+		if (format === 'html') {
+			return `<template>
+  <KPanel title="${entityPlural} Management">
+    <template #header>
+      <KGrid direction="column" gap="1rem">
+        <h2 class="title">${entityPlural}</h2>
+
+        <!-- Top Filter Toolbar -->
+        <KGrid direction="row" gap="1rem" align="center" wrap="wrap">
+          <KTextbox
+            v-model="searchQuery"
+            placeholder="Search by name..."
+            prefixIcon="search"
+            @input="applyFilters"
+          />
+          <KCombobox
+            v-model="selectedCategory"
+            label="Category"
+            :options="categoryOptions"
+            @change="applyFilters"
+          />
+          <KDatePicker
+            v-model="dateFilter"
+            placeholder="Created date"
+            format="####-##-##"
+            :showClear="true"
+            @change="applyFilters"
+          />
+          <KButton size="small" type="secondary" @click="resetFilters">Reset</KButton>
+        </KGrid>
+      </KGrid>
+    </template>
+
+    <KDatatable
+      :dataProvider="dataProvider"
+      :visibleFields="visibleFields"
+    />
+  </KPanel>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy' : 'CFlatClientDataProvider'}, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
+
+const searchQuery = ref<string>('')
+const selectedCategory = ref<string>('')
+const dateFilter = ref<string>('')
+
+const dataProvider = new ${useServer ? `CAPIFlatServerDataProvider({
+  url: '/api/${entityPluralLower}',
+  pageSize: 15,
+  cacheStrategy: ECacheStrategy.ServerSession
+})` : `CFlatClientDataProvider({
+  pageSize: 15
+})`}
+
+const visibleFields: string[] = ['id', 'name', 'category', 'status', 'createdAt']
+
+const categoryOptions = [
+  { label: 'All Categories', value: '' },
+  { label: 'Electronics', value: 'electronics' },
+  { label: 'Software', value: 'software' }
+]
+
+function applyFilters(): void {
+  const filterGroup: IDataFilter[] = []
+
+  if (searchQuery.value.trim()) {
+    filterGroup.push({
+      operator: EDataFilterOperator.Equal,
+      field: { name: searchQuery.value.trim() },
+      active: true
+    })
+  }
+
+  dataProvider.setFilter(filterGroup.length > 0 ? filterGroup[0] : null)
+}
+
+function resetFilters(): void {
+  searchQuery.value = ''
+  selectedCategory.value = ''
+  dateFilter.value = ''
+  dataProvider.setFilter(null)
+}
+</script>
+
+<style lang="scss" scoped>
+.title {
+  color: var(--primary-900);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+}
+</style>`
+		}
+
+		return `<template lang="pug">
+KPanel(title="${entityPlural} Management")
+  template(#header)
+    KGrid(direction="column" gap="1rem")
+      h2.title ${entityPlural}
+
+      //- Top Filter Toolbar
+      KGrid(direction="row" gap="1rem" align="center" wrap="wrap")
+        KTextbox(
+          v-model="searchQuery"
+          placeholder="Search by name..."
+          prefixIcon="search"
+          @input="applyFilters"
+        )
+        KCombobox(
+          v-model="selectedCategory"
+          label="Category"
+          :options="categoryOptions"
+          @change="applyFilters"
+        )
+        KDatePicker(
+          v-model="dateFilter"
+          placeholder="Created date"
+          format="####-##-##"
+          :showClear="true"
+          @change="applyFilters"
+        )
+        KButton(size="small" type="secondary" @click="resetFilters") Reset
+
+  KDatatable(
+    :dataProvider="dataProvider"
+    :visibleFields="visibleFields"
+  )
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy' : 'CFlatClientDataProvider'}, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
+
+const searchQuery = ref<string>('')
+const selectedCategory = ref<string>('')
+const dateFilter = ref<string>('')
+
+const dataProvider = new ${useServer ? `CAPIFlatServerDataProvider({
+  url: '/api/${entityPluralLower}',
+  pageSize: 15,
+  cacheStrategy: ECacheStrategy.ServerSession
+})` : `CFlatClientDataProvider({
+  pageSize: 15
+})`}
+
+const visibleFields: string[] = ['id', 'name', 'category', 'status', 'createdAt']
+
+const categoryOptions = [
+  { label: 'All Categories', value: '' },
+  { label: 'Electronics', value: 'electronics' },
+  { label: 'Software', value: 'software' }
+]
+
+function applyFilters(): void {
+  const filterGroup: IDataFilter[] = []
+
+  if (searchQuery.value.trim()) {
+    filterGroup.push({
+      operator: EDataFilterOperator.Equal,
+      field: { name: searchQuery.value.trim() },
+      active: true
+    })
+  }
+
+  dataProvider.setFilter(filterGroup.length > 0 ? filterGroup[0] : null)
+}
+
+function resetFilters(): void {
+  searchQuery.value = ''
+  selectedCategory.value = ''
+  dateFilter.value = ''
+  dataProvider.setFilter(null)
+}
+</script>
+
+<style lang="scss" scoped>
+.title {
+  color: var(--primary-900);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+}
+</style>`
+	}
+
 	if (format === 'html') {
 		return `<template>
   <KPanel title="${entityPlural} Management">
@@ -326,31 +568,24 @@ export function renderDatatableBulkActions(
 	entityPlural: string,
 	entityPluralLower: string,
 	useServer: boolean,
-	format: 'pug' | 'html'
+	format: 'pug' | 'html',
+	density: ScaffoldDensity = 'minimal'
 ): string {
-	if (format === 'html') {
-		return `<template>
+	if (density === 'minimal') {
+		if (format === 'html') {
+			return `<template>
   <KPanel title="${entityPlural} Operations">
     <template #header>
-      <KGrid direction="column" gap="1rem">
-        <KGrid direction="row" justify="space-between" align="center">
-          <h2 class="title">${entityPlural}</h2>
-          <KButton type="primary" icon="plus">Add ${entity}</KButton>
-        </KGrid>
-
-        <!-- Bulk Actions Control -->
-        <KBulkActions
-          :bulkActions="bulkActions"
-          :selectedRows="selectedRows"
-          :selectAll="selectAll"
-        />
-      </KGrid>
+      <KBulkActions
+        :bulkActions="bulkActions"
+        :selectedRows="selectedRows"
+        :selectAll="selectAll"
+      />
     </template>
 
     <KDatatable
       :dataProvider="dataProvider"
       :visibleFields="visibleFields"
-      :columnHeaders="columnHeaders"
       :bulkActions="bulkActions"
       v-model:selectedRows="selectedRows"
       v-model:selectAll="selectAll"
@@ -380,11 +615,79 @@ const dataProvider = new ${useServer ? `CAPIFlatServerDataProvider<${entity}Reco
 })`}
 
 const visibleFields: string[] = ['id', 'name', 'status']
-const columnHeaders: Record<string, string> = {
-  id: 'ID',
-  name: 'Name',
-  status: 'Status'
+
+const bulkActions: IKDatatableAction[] = [
+  {
+    label: 'Export',
+    icon: 'download',
+    type: 'primary',
+    action: (rows: ${entity}Record[]) => console.log('Exporting', rows.length)
+  },
+  {
+    label: 'Archive',
+    icon: 'folder',
+    type: 'warning',
+    action: (rows: ${entity}Record[]) => console.log('Archiving', rows.length)
+  },
+  {
+    label: 'Delete',
+    icon: 'trash',
+    type: 'danger',
+    action: (rows: ${entity}Record[]) => console.log('Deleting', rows.length)
+  }
+]
+</script>
+
+<style lang="scss" scoped>
+.title {
+  color: var(--primary-900);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
 }
+</style>`
+		}
+
+		return `<template lang="pug">
+KPanel(title="${entityPlural} Operations")
+  template(#header)
+    KBulkActions(
+      :bulkActions="bulkActions"
+      :selectedRows="selectedRows"
+      :selectAll="selectAll"
+    )
+
+  KDatatable(
+    :dataProvider="dataProvider"
+    :visibleFields="visibleFields"
+    :bulkActions="bulkActions"
+    v-model:selectedRows="selectedRows"
+    v-model:selectAll="selectAll"
+  )
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { ${useServer ? 'CAPIFlatServerDataProvider' : 'CFlatClientDataProvider'}, type IKDatatableAction } from '@katlux/providers'
+
+interface ${entity}Record {
+  id: string | number
+  name: string
+  status: string
+  [key: string]: unknown
+}
+
+const selectedRows = ref<${entity}Record[]>([])
+const selectAll = ref<boolean>(false)
+
+const dataProvider = new ${useServer ? `CAPIFlatServerDataProvider<${entity}Record>({
+  url: '/api/${entityPluralLower}',
+  pageSize: 15
+})` : `CFlatClientDataProvider<${entity}Record>({
+  pageSize: 15
+})`}
+
+const visibleFields: string[] = ['id', 'name', 'status']
 
 const bulkActions: IKDatatableAction[] = [
   {
@@ -417,97 +720,17 @@ const bulkActions: IKDatatableAction[] = [
 }
 </style>`
 	}
-
-	return `<template lang="pug">
-KPanel(title="${entityPlural} Operations")
-  template(#header)
-    KGrid(direction="column" gap="1rem")
-      KGrid(direction="row" justify="space-between" align="center")
-        h2.title ${entityPlural}
-        KButton(type="primary" icon="plus") Add ${entity}
-
-      //- Bulk Actions Control
-      KBulkActions(
-        :bulkActions="bulkActions"
-        :selectedRows="selectedRows"
-        :selectAll="selectAll"
-      )
-
-  KDatatable(
-    :dataProvider="dataProvider"
-    :visibleFields="visibleFields"
-    :columnHeaders="columnHeaders"
-    :bulkActions="bulkActions"
-    v-model:selectedRows="selectedRows"
-    v-model:selectAll="selectAll"
-  )
-</template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider' : 'CFlatClientDataProvider'}, type IKDatatableAction } from '@katlux/providers'
-
-interface ${entity}Record {
-  id: string | number
-  name: string
-  status: string
-  [key: string]: unknown
-}
-
-const selectedRows = ref<${entity}Record[]>([])
-const selectAll = ref<boolean>(false)
-
-const dataProvider = new ${useServer ? `CAPIFlatServerDataProvider<${entity}Record>({
-  url: '/api/${entityPluralLower}',
-  pageSize: 15
-})` : `CFlatClientDataProvider<${entity}Record>({
-  pageSize: 15
-})`}
-
-const visibleFields: string[] = ['id', 'name', 'status']
-const columnHeaders: Record<string, string> = {
-  id: 'ID',
-  name: 'Name',
-  status: 'Status'
-}
-
-const bulkActions: IKDatatableAction[] = [
-  {
-    label: 'Export',
-    icon: 'download',
-    type: 'primary',
-    action: (rows: ${entity}Record[]) => console.log('Exporting', rows.length)
-  },
-  {
-    label: 'Archive',
-    icon: 'folder',
-    type: 'warning',
-    action: (rows: ${entity}Record[]) => console.log('Archiving', rows.length)
-  },
-  {
-    label: 'Delete',
-    icon: 'trash',
-    type: 'danger',
-    action: (rows: ${entity}Record[]) => console.log('Deleting', rows.length)
-  }
-]
-</script>
-
-<style lang="scss" scoped>
-.title {
-  color: var(--primary-900);
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin: 0;
-}
-</style>`
 }
 
 export function renderModalCrudForm(
 	entity: string,
 	entityPluralLower: string,
-	format: 'pug' | 'html'
+	format: 'pug' | 'html',
+	density: ScaffoldDensity = 'minimal'
 ): string {
+	const closeProp = density === 'minimal' ? '' : '\n      :closeOnOutsideClick="true"'
+	const closePropPug = density === 'minimal' ? '' : '\n    :closeOnOutsideClick="true"'
+
 	if (format === 'html') {
 		return `<template>
   <div>
@@ -515,8 +738,7 @@ export function renderModalCrudForm(
 
     <KModal
       modalId="create-${entity.toLowerCase()}-modal"
-      :opened="isModalOpen"
-      :closeOnOutsideClick="true"
+      :opened="isModalOpen"${closeProp}
       :closeModal="closeModal"
     >
       <template #header>
@@ -621,8 +843,7 @@ div
 
   KModal(
     modalId="create-${entity.toLowerCase()}-modal"
-    :opened="isModalOpen"
-    :closeOnOutsideClick="true"
+    :opened="isModalOpen"${closePropPug}
     :closeModal="closeModal"
   )
     template(#header)

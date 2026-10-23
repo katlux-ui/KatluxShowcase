@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IScaffoldComponentOptions } from '../../types.js'
+import type { IScaffoldComponentOptions, ScaffoldDensity } from '../../types.js'
 import componentsData from '../../data/components.manifest.json' with { type: 'json' }
 
 export const scaffoldComponentSchema = {
@@ -15,7 +15,12 @@ export const scaffoldComponentSchema = {
 		.enum(['pug', 'html'])
 		.optional()
 		.default('pug')
-		.describe("Template syntax: 'pug' (default) or 'html'")
+		.describe("Template syntax: 'pug' (default) or 'html'"),
+	density: z
+		.enum(['minimal', 'full'])
+		.optional()
+		.default('minimal')
+		.describe("Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with handlers, slots, and footers)")
 }
 
 interface ComponentSnippetDef {
@@ -24,11 +29,34 @@ interface ComponentSnippetDef {
 	script: string
 }
 
-type SnippetBuilder = (variant?: string) => ComponentSnippetDef
+type SnippetBuilder = (variant?: string, density?: ScaffoldDensity) => ComponentSnippetDef
 
 const snippetBuilders: Record<string, SnippetBuilder> = {
-	KDatatable: (variant = 'default') => {
+	KDatatable: (variant = 'default', density = 'minimal') => {
 		if (variant === 'virtual') {
+			if (density === 'minimal') {
+				return {
+					templatePug: `KDatatable(
+  :dataProvider="dataProvider"
+  :visibleFields="['id', 'name', 'status']"
+  :virtualScroll="true"
+  :itemHeight="40"
+)`,
+					templateHtml: `<KDatatable
+  :dataProvider="dataProvider"
+  :visibleFields="['id', 'name', 'status']"
+  :virtualScroll="true"
+  :itemHeight="40"
+/>`,
+					script: `import { CAPIFlatServerDataProvider } from '@katlux/providers'
+
+const dataProvider = new CAPIFlatServerDataProvider({
+  url: '/api/items',
+  pageSize: 50
+})`
+				}
+			}
+
 			return {
 				templatePug: `KDatatable(
   :dataProvider="dataProvider"
@@ -64,6 +92,31 @@ const columnHeaders: Record<string, string> = {
 		}
 
 		if (variant === 'custom-cells') {
+			if (density === 'minimal') {
+				return {
+					templatePug: `KDatatable(
+  :dataProvider="dataProvider"
+  :visibleFields="['id', 'name', 'status']"
+)
+  template(#cell-status="{ value }")
+    KBadge(:value="String(value)")`,
+					templateHtml: `<KDatatable
+  :dataProvider="dataProvider"
+  :visibleFields="['id', 'name', 'status']"
+>
+  <template #cell-status="{ value }">
+    <KBadge :value="String(value)" />
+  </template>
+</KDatatable>`,
+					script: `import { CAPIFlatServerDataProvider } from '@katlux/providers'
+
+const dataProvider = new CAPIFlatServerDataProvider({
+  url: '/api/items',
+  pageSize: 15
+})`
+				}
+			}
+
 			return {
 				templatePug: `KDatatable(
   :dataProvider="dataProvider"
@@ -119,6 +172,24 @@ function handleEdit(row: ItemRecord): void {
 			}
 		}
 
+		if (density === 'minimal') {
+			return {
+				templatePug: `KDatatable(
+  :dataProvider="dataProvider"
+  :visibleFields="['id', 'name', 'status']"
+)`,
+				templateHtml: `<KDatatable
+  :dataProvider="dataProvider"
+  :visibleFields="['id', 'name', 'status']"
+/>`,
+				script: `import { CAPIFlatServerDataProvider } from '@katlux/providers'
+
+const dataProvider = new CAPIFlatServerDataProvider({
+  url: '/api/items'
+})`
+			}
+		}
+
 		return {
 			templatePug: `KDatatable(
   :dataProvider="dataProvider"
@@ -152,8 +223,34 @@ const rowActions: IKDatatableAction[] = [
 		}
 	},
 
-	KCombobox: (variant = 'default') => {
+	KCombobox: (variant = 'default', density = 'minimal') => {
 		if (variant === 'remote-search') {
+			if (density === 'minimal') {
+				return {
+					templatePug: `KCombobox(
+  v-model="selectedItem"
+  label="Search Items"
+  placeholder="Type to search..."
+  :dataProvider="comboboxProvider"
+)`,
+					templateHtml: `<KCombobox
+  v-model="selectedItem"
+  label="Search Items"
+  placeholder="Type to search..."
+  :dataProvider="comboboxProvider"
+/>`,
+					script: `import { ref } from 'vue'
+import { CAPIFlatServerDataProvider } from '@katlux/providers'
+
+const selectedItem = ref<Record<string, unknown> | null>(null)
+
+const comboboxProvider = new CAPIFlatServerDataProvider({
+  url: '/api/items/search',
+  pageSize: 10
+})`
+				}
+			}
+
 			return {
 				templatePug: `KCombobox(
   v-model="selectedItem"
@@ -180,6 +277,29 @@ const comboboxProvider = new CAPIFlatServerDataProvider({
   url: '/api/items/search',
   pageSize: 10
 })`
+			}
+		}
+
+		if (density === 'minimal') {
+			return {
+				templatePug: `KCombobox(
+  v-model="selectedValue"
+  label="Select Option"
+  :options="options"
+)`,
+				templateHtml: `<KCombobox
+  v-model="selectedValue"
+  label="Select Option"
+  :options="options"
+/>`,
+				script: `import { ref } from 'vue'
+
+const selectedValue = ref('')
+
+const options = [
+  { label: 'Option A', value: 'a' },
+  { label: 'Option B', value: 'b' }
+]`
 			}
 		}
 
@@ -213,7 +333,21 @@ const options: SelectOption[] = [
 		}
 	},
 
-	KModal: (_variant = 'default') => {
+	KModal: (_variant = 'default', density = 'minimal') => {
+		if (density === 'minimal') {
+			return {
+				templatePug: `KModal(modalId="item-modal" :opened="isModalOpen" :closeModal="closeModal")
+  p Modal body content`,
+				templateHtml: `<KModal modalId="item-modal" :opened="isModalOpen" :closeModal="closeModal">
+  <p>Modal body content</p>
+</KModal>`,
+				script: `import { ref } from 'vue'
+
+const isModalOpen = ref(false)
+const closeModal = () => { isModalOpen.value = false }`
+			}
+		}
+
 		return {
 			templatePug: `KModal(
   modalId="item-modal"
@@ -266,8 +400,32 @@ function handleConfirm(): void {
 		}
 	},
 
-	KGantt: (variant = 'default') => {
+	KGantt: (variant = 'default', density = 'minimal') => {
 		const isVirtual = variant === 'virtual'
+		if (density === 'minimal') {
+			const virtualProp = isVirtual ? '\n  :virtualScroll="true"' : ''
+			return {
+				templatePug: `KGantt(
+  :dataProvider="ganttProvider"
+  :columns="columns"${virtualProp}
+)`,
+				templateHtml: `<KGantt
+  :dataProvider="ganttProvider"
+  :columns="columns"${virtualProp}
+/>`,
+				script: `import { CTreeClientDataProvider } from '@katlux/providers'
+
+const ganttProvider = new CTreeClientDataProvider({
+  idKey: 'id',
+  parentIdKey: 'parentId'
+})
+
+const columns = [
+  { field: 'name', label: 'Task Name', width: '220px' }
+]`
+			}
+		}
+
 		return {
 			templatePug: `KGantt(
   :dataProvider="ganttProvider"
@@ -304,8 +462,24 @@ function handleTaskClick(event: { task: Record<string, unknown>; row: ITreeNode 
 		}
 	},
 
-	KDatePicker: (variant = 'default') => {
+	KDatePicker: (variant = 'default', density = 'minimal') => {
 		if (variant === 'range-mode') {
+			if (density === 'minimal') {
+				return {
+					templatePug: `KGrid(direction="row" gap="1rem" align="center")
+  KDatePicker(v-model="startDate" label="Start Date")
+  KDatePicker(v-model="endDate" label="End Date")`,
+					templateHtml: `<KGrid direction="row" gap="1rem" align="center">
+  <KDatePicker v-model="startDate" label="Start Date" />
+  <KDatePicker v-model="endDate" label="End Date" />
+</KGrid>`,
+					script: `import { ref } from 'vue'
+
+const startDate = ref('')
+const endDate = ref('')`
+				}
+			}
+
 			return {
 				templatePug: `KGrid(direction="row" gap="1rem" align="center")
   KDatePicker(
@@ -345,6 +519,16 @@ const endDate = ref<string>('')`
 			}
 		}
 
+		if (density === 'minimal') {
+			return {
+				templatePug: `KDatePicker(v-model="selectedDate" label="Select Date")`,
+				templateHtml: `<KDatePicker v-model="selectedDate" label="Select Date" />`,
+				script: `import { ref } from 'vue'
+
+const selectedDate = ref('')`
+			}
+		}
+
 		return {
 			templatePug: `KDatePicker(
   v-model="selectedDate"
@@ -366,7 +550,26 @@ const selectedDate = ref<string>('')`
 		}
 	},
 
-	KTabs: (_variant = 'default') => {
+	KTabs: (_variant = 'default', density = 'minimal') => {
+		if (density === 'minimal') {
+			return {
+				templatePug: `KTabs
+  KTabItem(title="Tab 1")
+    p Content 1
+  KTabItem(title="Tab 2")
+    p Content 2`,
+				templateHtml: `<KTabs>
+  <KTabItem title="Tab 1">
+    <p>Content 1</p>
+  </KTabItem>
+  <KTabItem title="Tab 2">
+    <p>Content 2</p>
+  </KTabItem>
+</KTabs>`,
+				script: ''
+			}
+		}
+
 		return {
 			templatePug: `KTabs
   KTabItem(title="Overview" :isOpen="true")
@@ -390,8 +593,28 @@ const selectedDate = ref<string>('')`
 		}
 	},
 
-	KTree: (variant = 'default') => {
+	KTree: (variant = 'default', density = 'minimal') => {
 		const isVirtual = variant === 'virtual'
+		if (density === 'minimal') {
+			const virtualProp = isVirtual ? '\n  :virtualScroll="true"' : ''
+			return {
+				templatePug: `KTree(
+  :dataProvider="treeProvider"
+  :selectable="true"${virtualProp}
+)`,
+				templateHtml: `<KTree
+  :dataProvider="treeProvider"
+  :selectable="true"${virtualProp}
+/>`,
+				script: `import { CTreeClientDataProvider } from '@katlux/providers'
+
+const treeProvider = new CTreeClientDataProvider({
+  idKey: 'id',
+  parentIdKey: 'parentId'
+})`
+			}
+		}
+
 		return {
 			templatePug: `KTree(
   :dataProvider="treeProvider"
@@ -418,7 +641,15 @@ function handleSelect(node: ITreeNode): void {
 		}
 	},
 
-	KButton: (_variant = 'default') => {
+	KButton: (_variant = 'default', density = 'minimal') => {
+		if (density === 'minimal') {
+			return {
+				templatePug: `KButton(type="primary" @click="handleClick") Save`,
+				templateHtml: `<KButton type="primary" @click="handleClick">Save</KButton>`,
+				script: `function handleClick(): void {}`
+			}
+		}
+
 		return {
 			templatePug: `KButton(
   type="primary"
@@ -445,7 +676,31 @@ function handleClick(): void {
 		}
 	},
 
-	KBulkActions: (_variant = 'default') => {
+	KBulkActions: (_variant = 'default', density = 'minimal') => {
+		if (density === 'minimal') {
+			return {
+				templatePug: `KBulkActions(
+  :bulkActions="bulkActions"
+  :selectedRows="selectedRows"
+  :selectAll="selectAll"
+)`,
+				templateHtml: `<KBulkActions
+  :bulkActions="bulkActions"
+  :selectedRows="selectedRows"
+  :selectAll="selectAll"
+/>`,
+				script: `import { ref } from 'vue'
+import type { IKDatatableAction } from '@katlux/providers'
+
+const selectedRows = ref<Record<string, unknown>[]>([])
+const selectAll = ref(false)
+
+const bulkActions: IKDatatableAction[] = [
+  { label: 'Delete', icon: 'trash', type: 'danger', action: (rows: Record<string, unknown>[]) => console.log('Deleting', rows) }
+]`
+			}
+		}
+
 		return {
 			templatePug: `KBulkActions(
   :bulkActions="bulkActions"
@@ -491,7 +746,18 @@ const bulkActions: IKDatatableAction[] = [
 		}
 	},
 
-	KPanel: (_variant = 'default') => {
+	KPanel: (_variant = 'default', density = 'minimal') => {
+		if (density === 'minimal') {
+			return {
+				templatePug: `KPanel(title="Panel Title")
+  p Panel content goes here.`,
+				templateHtml: `<KPanel title="Panel Title">
+  <p>Panel content goes here.</p>
+</KPanel>`,
+				script: ''
+			}
+		}
+
 		return {
 			templatePug: `KPanel(title="Card Header")
   template(#header)
@@ -518,11 +784,12 @@ export function handleScaffoldComponent(args: IScaffoldComponentOptions) {
 	const compName = rawName.startsWith('K') ? rawName : `K${rawName}`
 	const format = args.format || 'pug'
 	const variant = args.variant || 'default'
+	const density = args.density || 'minimal'
 
 	// If tailored builder exists, use it
 	const builder = snippetBuilders[compName]
 	if (builder) {
-		const snippet = builder(variant)
+		const snippet = builder(variant, density)
 		const template = format === 'pug' ? `<template lang="pug">\n${snippet.templatePug}\n</template>` : `<template>\n${snippet.templateHtml}\n</template>`
 		const script = snippet.script ? `\n\n<script setup lang="ts">\n${snippet.script}\n</script>` : ''
 
@@ -543,12 +810,15 @@ export function handleScaffoldComponent(args: IScaffoldComponentOptions) {
 		const entry = manifest[matchKey]
 		const example = entry.example || `${entry.name}`
 		const template = format === 'pug' ? `<template lang="pug">\n${example}\n</template>` : `<template>\n<${entry.name} />\n</template>`
+		const script = density === 'minimal'
+			? ''
+			: `\n\n<script setup lang="ts">\n// Scaffolded snippet for ${entry.name}\n</script>`
 
 		return {
 			content: [
 				{
 					type: 'text' as const,
-					text: `${template}\n\n<script setup lang="ts">\n// Scaffolded snippet for ${entry.name}\n</script>`
+					text: `${template}${script}`
 				}
 			]
 		}

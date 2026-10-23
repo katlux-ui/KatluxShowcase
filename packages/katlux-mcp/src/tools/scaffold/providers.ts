@@ -13,7 +13,12 @@ export const scaffoldProviderSchema = {
 	features: z
 		.array(z.enum(['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation']))
 		.optional()
-		.describe('Enabled feature presets')
+		.describe('Enabled feature presets'),
+	density: z
+		.enum(['minimal', 'full'])
+		.optional()
+		.default('minimal')
+		.describe("Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with interfaces and helpers)")
 }
 
 export function handleScaffoldProvider(args: IScaffoldProviderOptions) {
@@ -23,6 +28,7 @@ export function handleScaffoldProvider(args: IScaffoldProviderOptions) {
 	const entityPlural = entity.endsWith('s') ? entity : `${entity}s`
 	const entityPluralLower = entityPlural.toLowerCase()
 	const features = new Set<ProviderFeature>(args.features || [])
+	const density = args.density || 'minimal'
 
 	let snippet = ''
 
@@ -34,6 +40,27 @@ export function handleScaffoldProvider(args: IScaffoldProviderOptions) {
 			}
 			if (features.has('encryption')) {
 				imports.push('type IProviderEncryptionOptions')
+			}
+
+			if (density === 'minimal') {
+				const optionsLines: string[] = [
+					`  url: '/api/${entityPluralLower}'`
+				]
+				if (features.has('pagination')) {
+					optionsLines.push(`  pageSize: 25`)
+				}
+				if (features.has('caching')) {
+					optionsLines.push(`  cacheStrategy: ECacheStrategy.ServerSession`)
+				}
+				if (features.has('encryption')) {
+					optionsLines.push(`  encryption: {\n    key: 'tenant-secret-passphrase'\n  }`)
+				}
+
+				const optionsBlock = optionsLines.length > 0 ? `{\n${optionsLines.join(',\n')}\n}` : '{}'
+				snippet = `import { ${imports.join(', ')} } from '@katlux/providers'
+
+export const ${entityLower}DataProvider = new CAPIFlatServerDataProvider(${optionsBlock})`
+				break
 			}
 
 			const optionsLines: string[] = [
@@ -77,6 +104,30 @@ ${optionsLines.join('\n')}
 				imports.push('type IProviderEncryptionOptions')
 			}
 
+			if (density === 'minimal') {
+				const optionsLines: string[] = []
+				if (features.has('pagination')) {
+					optionsLines.push(`  pageSize: 25`)
+				}
+				if (features.has('caching')) {
+					optionsLines.push(`  cacheStrategy: ECacheStrategy.LocalStorage`)
+				}
+				if (features.has('encryption')) {
+					optionsLines.push(`  encryption: {\n    key: 'user-passphrase-2026'\n  }`)
+				}
+
+				const optionsBlock = optionsLines.length > 0 ? `{\n${optionsLines.join(',\n')}\n}` : '{}'
+				let ingestChunk = ''
+				if (features.has('chunked')) {
+					ingestChunk = `\n\nexport async function load${entityPlural}Data(dataset: Record<string, unknown>[]): Promise<void> {\n  await ${entityLower}DataProvider.setDataChunked(dataset, { chunkSize: 250 })\n}`
+				}
+
+				snippet = `import { ${imports.join(', ')} } from '@katlux/providers'
+
+export const ${entityLower}DataProvider = new CFlatClientDataProvider(${optionsBlock})${ingestChunk}`
+				break
+			}
+
 			const optionsLines: string[] = [
 				`  pageSize: ${features.has('pagination') ? 25 : 20}`
 			]
@@ -118,6 +169,19 @@ export async function load${entityPlural}Data(dataset: I${entity}Record[]): Prom
 		}
 
 		case 'RequestProvider': {
+			if (density === 'minimal') {
+				const invalidateSnippet = features.has('tag-invalidation')
+					? `\nrequestProvider.invalidateByTag('${entityLower}-list')`
+					: ''
+
+				snippet = `import { RequestProvider } from '@katlux/providers'
+
+export const requestProvider = new RequestProvider({
+  baseURL: '/api'
+})${invalidateSnippet}`
+				break
+			}
+
 			const invalidateSnippet = features.has('tag-invalidation')
 				? `\n// Invalidate queries sharing cache tags\nrequestProvider.invalidateByTag('${entityLower}-list')`
 				: ''
@@ -140,6 +204,16 @@ export async function fetch${entityPlural}() {
 		}
 
 		case 'CWebCryptoEncryptionProvider': {
+			if (density === 'minimal') {
+				snippet = `import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+
+export const cipherProvider = new CWebCryptoEncryptionProvider({
+  key: 'secure-tenant-passphrase',
+  kdfIterations: 310000
+})`
+				break
+			}
+
 			snippet = `import { CWebCryptoEncryptionProvider } from '@katlux/providers'
 
 export const cipherProvider = new CWebCryptoEncryptionProvider({
@@ -162,6 +236,16 @@ export async function decryptSensitiveField(envelope: Record<string, unknown>): 
 		}
 
 		case 'CTreeClientDataProvider': {
+			if (density === 'minimal') {
+				snippet = `import { CTreeClientDataProvider } from '@katlux/providers'
+
+export const ${entityLower}TreeProvider = new CTreeClientDataProvider({
+  idKey: 'id',
+  parentIdKey: 'parentId'
+})`
+				break
+			}
+
 			snippet = `import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
 
 export interface I${entity}TreeNode extends ITreeNode {

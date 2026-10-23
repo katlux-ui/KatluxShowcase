@@ -50,7 +50,12 @@ export const scaffoldSchema = {
 		.enum(['pug', 'html'])
 		.optional()
 		.default('pug')
-		.describe("Template syntax: 'pug' (default) or 'html'")
+		.describe("Template syntax: 'pug' (default) or 'html'"),
+	density: z
+		.enum(['minimal', 'full'])
+		.optional()
+		.default('minimal')
+		.describe("Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with handlers, slots, and footers)")
 }
 
 export function handleScaffold(args: IScaffoldOptions) {
@@ -60,27 +65,28 @@ export function handleScaffold(args: IScaffoldOptions) {
 	const entityPluralLower = entityPlural.toLowerCase()
 	const useServer = args.useServerProvider !== false
 	const format = args.format || 'pug'
+	const density = args.density || 'minimal'
 
 	let code = ''
 
 	switch (rawTemplate) {
 		case 'empty-page': {
-			code = renderEmptyPage(entity, entityPlural, format)
+			code = renderEmptyPage(entity, entityPlural, format, density)
 			break
 		}
 
 		case 'datatable-with-filters': {
-			code = renderDatatableWithFilters(entity, entityPlural, entityPluralLower, useServer, format)
+			code = renderDatatableWithFilters(entity, entityPlural, entityPluralLower, useServer, format, density)
 			break
 		}
 
 		case 'datatable-bulk-actions': {
-			code = renderDatatableBulkActions(entity, entityPlural, entityPluralLower, useServer, format)
+			code = renderDatatableBulkActions(entity, entityPlural, entityPluralLower, useServer, format, density)
 			break
 		}
 
 		case 'modal-crud-form': {
-			code = renderModalCrudForm(entity, entityPluralLower, format)
+			code = renderModalCrudForm(entity, entityPluralLower, format, density)
 			break
 		}
 
@@ -95,7 +101,7 @@ export function handleScaffold(args: IScaffoldOptions) {
 		}
 
 		case 'form-with-validation': {
-			code = renderModalCrudForm(entity, entityPluralLower, format)
+			code = renderModalCrudForm(entity, entityPluralLower, format, density)
 			break
 		}
 
@@ -107,7 +113,48 @@ export function handleScaffold(args: IScaffoldOptions) {
 		case 'datatable-page':
 		default: {
 			if (useServer) {
-				if (format === 'html') {
+				if (density === 'minimal') {
+					if (format === 'html') {
+						code = `<template>
+  <KPanel title="${entityPlural} Management">
+    <KDatatable
+      :dataProvider="dataProvider"
+      :visibleFields="visibleFields"
+    />
+  </KPanel>
+</template>
+
+<script setup lang="ts">
+import { CAPIFlatServerDataProvider } from '@katlux/providers'
+
+const dataProvider = new CAPIFlatServerDataProvider({
+  url: '/api/${entityPluralLower}',
+  pageSize: 15
+})
+
+const visibleFields: string[] = ['id', 'name', 'status']
+</script>`
+					} else {
+						code = `<template lang="pug">
+KPanel(title="${entityPlural} Management")
+  KDatatable(
+    :dataProvider="dataProvider"
+    :visibleFields="visibleFields"
+  )
+</template>
+
+<script setup lang="ts">
+import { CAPIFlatServerDataProvider } from '@katlux/providers'
+
+const dataProvider = new CAPIFlatServerDataProvider({
+  url: '/api/${entityPluralLower}',
+  pageSize: 15
+})
+
+const visibleFields: string[] = ['id', 'name', 'status']
+</script>`
+					}
+				} else if (format === 'html') {
 					code = `<template>
   <KPanel title="${entityPlural} Management">
     <template #header>
@@ -232,6 +279,61 @@ function handleDelete(row: Record<string, unknown>): void {
   margin: 0;
 }
 </style>`
+				}
+			} else if (density === 'minimal') {
+				if (format === 'html') {
+					code = `<template>
+  <KPanel title="${entityPlural} Overview">
+    <KDatatable
+      :dataProvider="dataProvider"
+      :visibleFields="visibleFields"
+    />
+  </KPanel>
+</template>
+
+<script setup lang="ts">
+import { onMounted } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
+
+const dataProvider = new CFlatClientDataProvider({
+  pageSize: 20
+})
+
+const visibleFields: string[] = ['id', 'name', 'category']
+
+onMounted(async () => {
+  const { data } = await useFetch('/api/${entityPluralLower}')
+  if (data.value) {
+    await dataProvider.setData(data.value as Record<string, unknown>[])
+  }
+})
+</script>`
+				} else {
+					code = `<template lang="pug">
+KPanel(title="${entityPlural} Overview")
+  KDatatable(
+    :dataProvider="dataProvider"
+    :visibleFields="visibleFields"
+  )
+</template>
+
+<script setup lang="ts">
+import { onMounted } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
+
+const dataProvider = new CFlatClientDataProvider({
+  pageSize: 20
+})
+
+const visibleFields: string[] = ['id', 'name', 'category']
+
+onMounted(async () => {
+  const { data } = await useFetch('/api/${entityPluralLower}')
+  if (data.value) {
+    await dataProvider.setData(data.value as Record<string, unknown>[])
+  }
+})
+</script>`
 				}
 			} else {
 				if (format === 'html') {

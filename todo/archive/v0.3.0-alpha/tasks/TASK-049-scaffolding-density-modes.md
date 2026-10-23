@@ -1,10 +1,10 @@
 # [TASK-049] @katlux/mcp: Scaffolding Density Modes (`minimal` vs `full`) for Maximum Token Pruning
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/mcp`
-- **Assignee**: Unassigned
+- **Assignee**: AI Agent
 
 ---
 
@@ -137,10 +137,10 @@ interface ScaffoldingCommonOptions {
 
 ## 5. Acceptance Criteria
 
-- [ ] `density: 'minimal' | 'full'` accepted across `katlux_scaffold_component`, `katlux_scaffold_provider`, and `katlux_scaffold`.
-- [ ] Default density is `'minimal'`.
-- [ ] `minimal` mode cuts emitted tokens by 50–70% by omitting redundant defaults, empty stubs, and optional maps.
-- [ ] `full` mode remains available for complete boilerplate generation.
-- [ ] All generated code maintains zero `any` and zero inline styles.
-- [ ] 100% backward compatible for existing callers.
-- [ ] Vitest test suite passes with 100% success rate.
+- [x] `density: 'minimal' | 'full'` accepted across `katlux_scaffold_component`, `katlux_scaffold_provider`, and `katlux_scaffold`.
+- [x] Default density is `'minimal'`.
+- [x] `minimal` mode cuts emitted tokens by 50–70% by omitting redundant defaults, empty stubs, and optional maps.
+- [x] `full` mode remains available for complete boilerplate generation.
+- [x] All generated code maintains zero `any` and zero inline styles.
+- [x] 100% backward compatible for existing callers.
+- [x] Vitest test suite passes with 100% success rate.

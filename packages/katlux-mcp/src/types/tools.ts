@@ -11,6 +11,8 @@ export type ScaffoldTemplateType =
 	| 'modal-crud-form'
 	| 'tree-master-detail'
 
+export type ScaffoldDensity = 'minimal' | 'full'
+
 export interface IScaffoldOptions {
 	template?: ScaffoldTemplateType
 	pattern?: ScaffoldTemplateType
@@ -18,12 +20,14 @@ export interface IScaffoldOptions {
 	useServerProvider?: boolean
 	title?: string
 	format?: 'pug' | 'html'
+	density?: ScaffoldDensity
 }
 
 export interface IScaffoldComponentOptions {
 	component: string
 	variant?: string
 	format?: 'pug' | 'html'
+	density?: ScaffoldDensity
 }
 
 export type ProviderFeature = 'caching' | 'encryption' | 'chunked' | 'pagination' | 'tag-invalidation'
@@ -32,6 +36,7 @@ export interface IScaffoldProviderOptions {
 	provider: string
 	entityName?: string
 	features?: ProviderFeature[]
+	density?: ScaffoldDensity
 }
 
 export interface ICreatePresetOptions {

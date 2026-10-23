@@ -169,6 +169,12 @@ export function createServer() {
 								enum: ['pug', 'html'],
 								description: "Template syntax: 'pug' (default) or 'html'",
 								default: 'pug'
+							},
+							density: {
+								type: 'string',
+								enum: ['minimal', 'full'],
+								description: "Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with handlers, slots, and footers)",
+								default: 'minimal'
 							}
 						},
 						required: ['component']
@@ -195,6 +201,12 @@ export function createServer() {
 									enum: ['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation']
 								},
 								description: 'Enabled feature presets'
+							},
+							density: {
+								type: 'string',
+								enum: ['minimal', 'full'],
+								description: "Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with interfaces and helpers)",
+								default: 'minimal'
 							}
 						},
 						required: ['provider']
@@ -250,6 +262,12 @@ export function createServer() {
 								enum: ['pug', 'html'],
 								description: "Template syntax: 'pug' (default) or 'html'",
 								default: 'pug'
+							},
+							density: {
+								type: 'string',
+								enum: ['minimal', 'full'],
+								description: "Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with handlers, slots, and footers)",
+								default: 'minimal'
 							}
 						},
 						required: ['entityName']
