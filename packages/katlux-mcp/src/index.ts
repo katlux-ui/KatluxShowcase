@@ -20,6 +20,7 @@ import { lookupPropSchema, handleLookupProp } from './tools/lookupProp.js'
 import { getEncryptionSchema, handleGetEncryption } from './tools/getEncryption.js'
 import { getTypeSchema, handleGetType } from './tools/getType.js'
 import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
+import { batchSchema, handleBatch } from './tools/batch.js'
 import type {
 	IGetComponentArgs,
 	IListComponentsArgs,
@@ -33,7 +34,8 @@ import type {
 	ICreatePresetOptions,
 	ILookupPropArgs,
 	IGetEncryptionOptions,
-	IGetTypeOptions
+	IGetTypeOptions,
+	IKatluxBatchArgs
 } from './types.js'
 
 export function createServer() {
@@ -313,13 +315,16 @@ export function createServer() {
 				},
 				{
 					name: 'katlux_get_type',
-					description: 'Returns the exact, compile-safe TypeScript interface, type alias, or enum definition and import statement on demand to eliminate context bloat and hallucination.',
+					description: 'Returns the exact, compile-safe TypeScript interface, type alias, or enum definition and import statement on demand to eliminate context bloat and hallucination. Supports single name or array of names for batch retrieval.',
 					inputSchema: {
 						type: 'object',
 						properties: {
 							name: {
-								type: 'string',
-								description: "Name of the interface, type, or enum (e.g. 'IDataFilter', 'ITreeNode', 'IEncryptedPayload', 'ECacheStrategy', 'UseKatluxFormOptions')"
+								oneOf: [
+									{ type: 'string', description: "Single type name (e.g. 'IDataFilter')" },
+									{ type: 'array', items: { type: 'string' }, description: "List of type names for batch retrieval (e.g. ['IDataFilter', 'ECacheStrategy', 'ITreeNode'])" }
+								],
+								description: "Name or array of names of the interface, type, or enum"
 							},
 							category: {
 								type: 'string',
@@ -328,6 +333,46 @@ export function createServer() {
 							}
 						},
 						required: ['name']
+					}
+				},
+				{
+					name: 'katlux_batch',
+					description: 'Executes multiple Katlux MCP tool calls in a single round-trip (e.g. get_type + lookup_prop + scaffold_component) to minimize conversation turns and reduce context token ingestion.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							calls: {
+								type: 'array',
+								items: {
+									type: 'object',
+									properties: {
+										tool: {
+											type: 'string',
+											enum: [
+												'katlux_get_type',
+												'katlux_get_component',
+												'katlux_lookup_prop',
+												'katlux_get_provider',
+												'katlux_get_tokens',
+												'katlux_list_icons',
+												'katlux_scaffold_component',
+												'katlux_scaffold_provider',
+												'katlux_scaffold',
+												'katlux_validate_code'
+											],
+											description: 'Target tool to invoke'
+										},
+										args: {
+											type: 'object',
+											description: 'Arguments payload for the target tool'
+										}
+									},
+									required: ['tool', 'args']
+								},
+								description: 'List of tool calls to execute sequentially in memory'
+							}
+						},
+						required: ['calls']
 					}
 				}
 			]
@@ -365,6 +410,8 @@ export function createServer() {
 				return handleGetEncryption(args as unknown as IGetEncryptionOptions)
 			case 'katlux_get_type':
 				return handleGetType(args as unknown as IGetTypeOptions)
+			case 'katlux_batch':
+				return handleBatch(args as unknown as IKatluxBatchArgs)
 			default:
 				throw new Error(`Unknown tool: ${name}`)
 		}
@@ -393,3 +440,4 @@ export { handleCreatePreset } from './tools/createPreset.js'
 export { handleLookupProp } from './tools/lookupProp.js'
 export { handleGetEncryption } from './tools/getEncryption.js'
 export { handleGetType } from './tools/getType.js'
+export { handleBatch } from './tools/batch.js'

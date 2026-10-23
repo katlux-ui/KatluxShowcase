@@ -4,39 +4,31 @@ import typesData from '../data/types.manifest.json' with { type: 'json' }
 
 export const getTypeSchema = {
 	name: z
-		.string()
-		.min(1)
-		.describe("Name of the TypeScript interface, type alias, or enum to inspect (e.g. 'IDataFilter', 'ITreeNode', 'IEncryptedPayload', 'ECacheStrategy')"),
+		.union([
+			z.string().min(1),
+			z.array(z.string().min(1)).min(1)
+		])
+		.describe("Name or list of names of the TypeScript interface, type alias, or enum to inspect (e.g. 'IDataFilter', ['IDataFilter', 'ECacheStrategy', 'ITreeNode'])"),
 	category: z
 		.enum(['providers', 'encryption', 'toolkit', 'charts', 'ecommerce', 'all'])
 		.optional()
 		.describe("Optional category to filter results ('providers', 'encryption', 'toolkit', 'charts', 'ecommerce', 'all')")
 }
 
-export function handleGetType(args: IGetTypeOptions) {
-	const query = (args.name || '').trim()
-	const queryLower = query.toLowerCase()
-	const category = args.category && args.category !== 'all' ? args.category : undefined
-
-	const manifest = typesData as unknown as Record<string, ITypeDefinition>
+function resolveSingleType(query: string, category: string | undefined, manifest: Record<string, ITypeDefinition>) {
+	const queryClean = query.trim()
+	const queryLower = queryClean.toLowerCase()
 
 	// 1. Exact match (case-insensitive)
 	const exactKey = Object.keys(manifest).find(k => k.toLowerCase() === queryLower)
 	if (exactKey) {
 		const entry = manifest[exactKey]
 		if (!category || entry.category === category) {
-			return {
-				content: [
-					{
-						type: 'text' as const,
-						text: JSON.stringify(entry, null, 2)
-					}
-				]
-			}
+			return { status: 'found' as const, entry }
 		}
 	}
 
-	// 2. Filter candidate matches by name substring or category
+	// 2. Filter candidates by name substring or category
 	const candidateKeys = Object.keys(manifest).filter(k => {
 		const entry = manifest[k]
 		if (category && entry.category !== category) return false
@@ -44,15 +36,7 @@ export function handleGetType(args: IGetTypeOptions) {
 	})
 
 	if (candidateKeys.length === 1) {
-		const entry = manifest[candidateKeys[0]]
-		return {
-			content: [
-				{
-					type: 'text' as const,
-					text: JSON.stringify(entry, null, 2)
-				}
-			]
-		}
+		return { status: 'found' as const, entry: manifest[candidateKeys[0]] }
 	}
 
 	if (candidateKeys.length > 1) {
@@ -68,14 +52,50 @@ export function handleGetType(args: IGetTypeOptions) {
 		})
 
 		return {
+			status: 'multiple' as const,
+			query: queryClean,
+			matches,
+			hint: "Multiple types matched. Re-call katlux_get_type with the exact 'name'."
+		}
+	}
+
+	return {
+		status: 'not_found' as const,
+		query: queryClean
+	}
+}
+
+export function handleGetType(args: IGetTypeOptions) {
+	const category = args.category && args.category !== 'all' ? args.category : undefined
+	const manifest = typesData as unknown as Record<string, ITypeDefinition>
+
+	// Array input (Batch type query)
+	if (Array.isArray(args.name)) {
+		const results: ITypeDefinition[] = []
+		const notFound: string[] = []
+		const ambiguous: Array<{ query: string; matches: Array<{ name: string; kind: string; package: string }> }> = []
+
+		for (const rawName of args.name) {
+			const res = resolveSingleType(rawName, category, manifest)
+			if (res.status === 'found') {
+				results.push(res.entry)
+			} else if (res.status === 'multiple') {
+				ambiguous.push({ query: res.query, matches: res.matches })
+			} else {
+				notFound.push(res.query)
+			}
+		}
+
+		return {
 			content: [
 				{
 					type: 'text' as const,
 					text: JSON.stringify(
 						{
-							query,
-							matches,
-							hint: "Multiple types matched. Re-call katlux_get_type with the exact 'name'."
+							count: results.length,
+							results,
+							...(notFound.length > 0 ? { notFound } : {}),
+							...(ambiguous.length > 0 ? { ambiguous } : {})
 						},
 						null,
 						2
@@ -85,13 +105,45 @@ export function handleGetType(args: IGetTypeOptions) {
 		}
 	}
 
-	// 3. Not found
+	// Single item query
+	const singleRes = resolveSingleType(args.name || '', category, manifest)
+
+	if (singleRes.status === 'found') {
+		return {
+			content: [
+				{
+					type: 'text' as const,
+					text: JSON.stringify(singleRes.entry, null, 2)
+				}
+			]
+		}
+	}
+
+	if (singleRes.status === 'multiple') {
+		return {
+			content: [
+				{
+					type: 'text' as const,
+					text: JSON.stringify(
+						{
+							query: singleRes.query,
+							matches: singleRes.matches,
+							hint: singleRes.hint
+						},
+						null,
+						2
+					)
+				}
+			]
+		}
+	}
+
 	return {
 		isError: true,
 		content: [
 			{
 				type: 'text' as const,
-				text: `Type '${query}' not found. Available types include: ${Object.keys(manifest).slice(0, 15).join(', ')}...`
+				text: `Type '${singleRes.query}' not found. Available types include: ${Object.keys(manifest).slice(0, 15).join(', ')}...`
 			}
 		]
 	}

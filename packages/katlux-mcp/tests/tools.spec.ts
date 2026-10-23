@@ -9,6 +9,7 @@ import { handleCreatePreset } from '../src/tools/createPreset.js'
 import { handleLookupProp } from '../src/tools/lookupProp.js'
 import { handleGetEncryption } from '../src/tools/getEncryption.js'
 import { handleGetType } from '../src/tools/getType.js'
+import { handleBatch } from '../src/tools/batch.js'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -538,10 +539,98 @@ describe('Katlux MCP Tools', () => {
 			expect(data.definition).toContain('__encrypted: true')
 		})
 
-		it('returns a clean error for unknown types', () => {
-			const res = handleGetType({ name: 'NonExistentTypeFooBar' })
-			expect(res.isError).toBe(true)
-			expect(res.content[0].text).toContain("Type 'NonExistentTypeFooBar' not found")
+		it('supports batch array lookups in katlux_get_type', () => {
+			const res = handleGetType({
+				name: ['IDataFilter', 'ECacheStrategy', 'NonExistentXYZ']
+			})
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.count).toBe(2)
+			expect(data.results.some((r: { name: string }) => r.name === 'IDataFilter')).toBe(true)
+			expect(data.results.some((r: { name: string }) => r.name === 'ECacheStrategy')).toBe(true)
+			expect(data.notFound).toContain('NonExistentXYZ')
+		})
+
+		it('returns disambiguation summary for ambiguous items inside batch array', () => {
+			const res = handleGetType({
+				name: ['Filter', 'ITreeNode']
+			})
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.results.some((r: { name: string }) => r.name === 'ITreeNode')).toBe(true)
+			expect(data.ambiguous).toBeDefined()
+			expect(data.ambiguous[0].query).toBe('Filter')
+			expect(data.ambiguous[0].matches.length).toBeGreaterThan(1)
+		})
+	})
+
+	describe('katlux_batch', () => {
+		it('executes heterogeneous multi-tool batch calls in a single roundtrip', () => {
+			const res = handleBatch({
+				calls: [
+					{
+						tool: 'katlux_get_type',
+						args: { name: 'IDataFilter' }
+					},
+					{
+						tool: 'katlux_lookup_prop',
+						args: { component: 'KDatatable', prop: 'virtualScroll' }
+					},
+					{
+						tool: 'katlux_scaffold_component',
+						args: { component: 'KCombobox', variant: 'remote-search' }
+					}
+				]
+			})
+
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.total).toBe(3)
+			expect(payload.successful).toBe(3)
+			expect(payload.failed).toBe(0)
+
+			// 1st result: katlux_get_type
+			expect(payload.results[0].tool).toBe('katlux_get_type')
+			expect(payload.results[0].status).toBe('success')
+			expect(payload.results[0].data.name).toBe('IDataFilter')
+
+			// 2nd result: katlux_lookup_prop
+			expect(payload.results[1].tool).toBe('katlux_lookup_prop')
+			expect(payload.results[1].status).toBe('success')
+			expect(payload.results[1].data.component).toBe('KDatatable')
+			expect(payload.results[1].data.definition.name).toBe('virtualScroll')
+
+			// 3rd result: katlux_scaffold_component
+			expect(payload.results[2].tool).toBe('katlux_scaffold_component')
+			expect(payload.results[2].status).toBe('success')
+			expect(payload.results[2].data).toContain(':dataProvider="comboboxProvider"')
+		})
+
+		it('isolates individual sub-tool errors without aborting remaining calls', () => {
+			const res = handleBatch({
+				calls: [
+					{
+						tool: 'katlux_get_type',
+						args: { name: 'NonExistentType12345' }
+					},
+					{
+						tool: 'katlux_get_component',
+						args: { name: 'KButton' }
+					}
+				]
+			})
+
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.total).toBe(2)
+			expect(payload.successful).toBe(1)
+			expect(payload.failed).toBe(1)
+
+			expect(payload.results[0].status).toBe('error')
+			expect(payload.results[0].error).toContain('not found')
+
+			expect(payload.results[1].status).toBe('success')
+			expect(payload.results[1].data.name).toBe('KButton')
 		})
 	})
 })

@@ -96,6 +96,27 @@ export interface ILookupPropArgs {
 }
 
 export interface IGetTypeOptions {
-	name: string
+	name: string | string[]
 	category?: TypeCategory | 'all'
+}
+
+export type KatluxBatchToolName =
+	| 'katlux_get_type'
+	| 'katlux_get_component'
+	| 'katlux_lookup_prop'
+	| 'katlux_get_provider'
+	| 'katlux_get_tokens'
+	| 'katlux_list_icons'
+	| 'katlux_scaffold_component'
+	| 'katlux_scaffold_provider'
+	| 'katlux_scaffold'
+	| 'katlux_validate_code'
+
+export interface IKatluxBatchCall {
+	tool: KatluxBatchToolName
+	args: Record<string, unknown>
+}
+
+export interface IKatluxBatchArgs {
+	calls: IKatluxBatchCall[]
 }

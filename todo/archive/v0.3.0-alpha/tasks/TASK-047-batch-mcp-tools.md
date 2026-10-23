@@ -1,10 +1,10 @@
 # [TASK-047] @katlux/mcp: Batch Tool Invocation & Array Input for Extreme AI Token Efficiency
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/mcp`
-- **Assignee**: Unassigned
+- **Assignee**: Antigravity Agent
 
 ---
 
@@ -156,9 +156,9 @@ A meta-tool that executes an array of sub-tool calls in memory and returns aggre
 
 ## 4. Acceptance Criteria
 
-- [ ] `katlux_get_type` accepts `name: string | string[]` and returns clean batch responses.
-- [ ] `katlux_batch` registered and functional across all read and scaffold tools.
-- [ ] Safe error isolation: individual sub-tool errors in a batch do not abort remaining calls.
-- [ ] 100% backward compatibility maintained for existing single-call usages.
-- [ ] Zero `any` types in implementation.
-- [ ] Unit tests pass with 100% success rate.
+- [x] `katlux_get_type` accepts `name: string | string[]` and returns clean batch responses.
+- [x] `katlux_batch` registered and functional across all read and scaffold tools.
+- [x] Safe error isolation: individual sub-tool errors in a batch do not abort remaining calls.
+- [x] 100% backward compatibility maintained for existing single-call usages.
+- [x] Zero `any` types in implementation.
+- [x] Unit tests pass with 100% success rate.

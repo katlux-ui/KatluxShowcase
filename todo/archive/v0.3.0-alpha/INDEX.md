@@ -31,4 +31,5 @@
 | `[DEBT-016]` | Skills, MCP, Showcase, Providers, Toolkit | Strict Type Safety: Eliminate `any` and `unknown` for AI Token Efficiency & Zero-Drift Contracts | [DEBT-016](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/DEBT-016-strict-typesafety-eliminate-any-unknown.md) |
 | `[TASK-045]` | `@katlux/mcp`, `@katlux/providers` | MCP Type Server & Domain-Atomic Types Refactoring (`katlux_get_type`) | [TASK-045](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-045-mcp-get-type-server.md) |
 | `[TASK-046]` | `@katlux/mcp` | Decomposed & Modular Scaffolding MCP Suite (Components, Providers, Patterns) | [TASK-046](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-046-modular-scaffolding-mcp.md) |
+| `[TASK-047]` | `@katlux/mcp` | Batch Tool Invocation & Array Input for Extreme AI Token Efficiency | [TASK-047](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-047-batch-mcp-tools.md) |
 
