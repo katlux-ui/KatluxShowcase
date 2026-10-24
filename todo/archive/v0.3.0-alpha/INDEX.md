@@ -37,6 +37,7 @@
 | `[TASK-050]` | `@katlux/toolkit`, `@katlux/providers`, `@katlux/mcp` | Zero-Import Nuxt Auto-Registration for Providers & Enums (`@katlux/providers`) | [TASK-050](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-050-zero-import-nuxt-auto-registration.md) |
 | `[TASK-051]` | `@katlux/toolkit`, `@katlux/mcp`, `apps/showcase` | AI-Condensed Typechecker & Diagnostic Script (`npm run ai:check`) for Monorepo & Katlux Ecosystem | [TASK-051](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-051-ai-condensed-typechecker.md) |
 | `[TASK-052]` | `@katlux/mcp` | Polymorphic Tool Consolidation (`katlux_query`) to Stop Passive System-Prompt Drain | [TASK-052](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-052-polymorphic-tool-consolidation.md) |
+| `[TASK-053]` | `Scripts / Build / Workspace` | AI Token Efficiency: Ultra-Compact Test Runner (`ai:test`), Git-Delta Testing & Build Optimization | [TASK-053](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-053-ai-compact-test-runner-and-build-optimization.md) |
 
 
 

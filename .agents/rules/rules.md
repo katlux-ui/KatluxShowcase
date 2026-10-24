@@ -33,8 +33,11 @@
   - When working on a task, load **only** its specific atomic file in `todo/tasks/TASK-XXX-*.md` (~300 tokens).
   - Do **not** read or scan files in `todo/archive/` unless explicitly instructed to review historical release manifests.
   - When completing a task, update its checkbox to `[x] DONE` in `todo/tasks/`, move the file to `todo/archive/<milestone>/tasks/`, and update `todo/archive/<milestone>/INDEX.md` and `todo/INDEX.md`.
-- **AI-Condensed Diagnostics**:
-  - Always use `npm run ai:check` (or `npx -y vue-tsc --noEmit --pretty false | grep -E 'error TS'`) to verify TypeScript compilations. NEVER run raw verbose typechecks (`npx nuxi typecheck`, verbose `tsc`) that dump thousands of terminal tokens into conversation history.
+- **AI-Condensed Testing & Diagnostics**:
+  - Always use `npm run ai:check` to verify TypeScript compilations (<30 tokens). NEVER run raw verbose typechecks (`npx nuxi typecheck`, verbose `tsc`) that dump thousands of terminal tokens into conversation history.
+  - Always use `npm run ai:test` (e.g. `npm run ai:test -- packages/katlux-mcp/tests/tools.spec.ts` or `npm run ai:test:changed`) to execute unit tests (<25 tokens on pass). NEVER run verbose test commands (`npm test`, `--reporter=verbose`) which output 150,000+ lines.
+  - Target specific files during iterations: `npx vitest run <path/to/spec.ts>` or `npm run test:changed`.
+  - NEVER execute full Playwright end-to-end suites (`npm run test:e2e`, `npm run test:bdd`) during pairing unless explicitly requested by the user.
 
 Please refer to the Katlux skill files for specific APIs, styling guidelines, and best practices. **Load only the skill(s) relevant to your current task**:
 - [katlux-config](../skills/katlux-config/SKILL.md) — project setup, packages, dev standards
