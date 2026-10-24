@@ -41,10 +41,15 @@ ${BOLD}Commands:${RESET}
       Download or update 5 focused Katlux AI skill files into .agents/skills/katlux-*/SKILL.md.
       Also scaffolds AGENTS.md, rules, and auto-configures MCP server for your IDE.
 
+  ${CYAN}tokens [--report] [-w <week>] [-p <page>]${RESET}
+      Analyze AI conversation token usage, week-by-week trends, and session logs.
+
   ${CYAN}mcp${RESET}
       Start the Katlux Model Context Protocol (MCP) server over stdio for AI coding assistants.
 
 ${BOLD}Examples:${RESET}
+  npx @katlux/toolkit tokens --report
+  npx @katlux/toolkit tokens -p 1
   npx @katlux/toolkit create-preset cyber-brand --base=modern
   npx @katlux/toolkit create-preset my-theme
   npx @katlux/toolkit katlux-add-ref
@@ -65,6 +70,9 @@ if (command === 'create-preset') {
 	forwardedArgs = args.slice(1)
 } else if (command === 'katlux-add-ref' || command === 'add-ref') {
 	scriptPath = resolve(__dirname, 'add-ai-reference.mjs')
+	forwardedArgs = args.slice(1)
+} else if (command === 'tokens' || command === 'ai-tokens') {
+	scriptPath = resolve(__dirname, 'ai-tokens.mjs')
 	forwardedArgs = args.slice(1)
 } else if (command === 'mcp') {
 	const localMcpBin = resolve(__dirname, '../../katlux-mcp/bin/katlux-mcp.mjs')

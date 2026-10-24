@@ -33,6 +33,8 @@
 		"ai:check": "node scripts/ai-check.mjs",
 		"ai:test": "node scripts/ai-test.mjs",
 		"ai:test:changed": "node scripts/ai-test.mjs --changed",
+		"ai:tokens": "node packages/katlux-toolkit/bin/ai-tokens.mjs",
+		"ai:tokens:report": "node packages/katlux-toolkit/bin/ai-tokens.mjs --report",
 		"typecheck": "vue-tsc --noEmit",
 		"typecheck:providers": "tsc -p packages/katlux-providers/tsconfig.json --noEmit",
 		"typecheck:showcase": "npx nuxi prepare apps/showcase && vue-tsc --noEmit -p apps/showcase/tsconfig.json",

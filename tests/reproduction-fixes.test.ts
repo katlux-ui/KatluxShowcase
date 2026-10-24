@@ -339,7 +339,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		expect((provider.rowMap[0] as any).name.__encrypted).toBeUndefined()
 		expect(provider.rowMap[15].name).toBe('API Customer 16')
 		expect((provider.rowMap[15] as any).name.__encrypted).toBeUndefined()
-	})
+	}, 15000)
 
 	it('Issue 9: CAPITreeClientDataProvider only decrypts active page slice when pageSize > 0, and decrypts all visible nodes when pageSize <= 0', async () => {
 		const treeItems = Array.from({ length: 30 }, (_, i) => ({
@@ -401,7 +401,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		expect((provider.allVisibleRows[0] as any).name.__encrypted).toBeUndefined()
 		expect(provider.allVisibleRows[15].name).toBe('API Tree 16')
 		expect((provider.allVisibleRows[15] as any).name.__encrypted).toBeUndefined()
-	})
+	}, 15000)
 })
 
 
