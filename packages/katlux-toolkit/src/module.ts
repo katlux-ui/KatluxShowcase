@@ -464,5 +464,6 @@ This file serves as the main entry point for AI agents to understand the workspa
 		} catch {}
 	}
 
-	console.log(`[Katlux] Auto-synced ${copied} AI skills and MCP server configuration to .agents/`)
+	console.log(`[Katlux] Auto-synced ${copied} AI skills and MCP server configuration (v${packageVersion}) to .agents/`)
+	console.log(`[Katlux] 💡 AI Token Tip: When AI pairing, use compact test reporters (e.g. Vitest --reporter=agent, Jest --reporters=summary) or git-changed flags (-o / --changed) to prevent log noise and save context tokens.`)
 }

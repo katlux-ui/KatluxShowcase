@@ -252,7 +252,7 @@ console.log(`  ${CYAN}Index:${RESET}  .agents/skills/KATLUX_INDEX.md  ${DIM}(aut
 console.log(`  ${CYAN}MCP:${RESET}    @katlux/mcp server ready on stdio`)
 console.log()
 console.log(`  ${YELLOW}Next:${RESET} Add your project-specific rules to ${CYAN}.agents/rules/rules.md${RESET}`)
-console.log(`  ${YELLOW}💡 AI Token Tip:${RESET} If using Vitest, run with ${CYAN}--reporter=agent${RESET} or ${CYAN}--changed${RESET} during AI pairing to suppress passing logs and save context tokens.`)
+console.log(`  ${YELLOW}💡 AI Token Tip:${RESET} When AI pairing, use compact test reporters (e.g. Vitest ${CYAN}--reporter=agent${RESET}, Jest ${CYAN}--reporters=summary${RESET}) or git-changed flags (${CYAN}-o${RESET} / ${CYAN}--changed${RESET}) to prevent log noise and save context tokens.`)
 console.log()
 console.log(`  Re-run any time to update to the latest version:`)
 console.log(`  ${CYAN}npx @katlux/toolkit katlux-add-ref${RESET}`)
