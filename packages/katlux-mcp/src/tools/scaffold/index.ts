@@ -125,8 +125,6 @@ export function handleScaffold(args: IScaffoldOptions) {
 </template>
 
 <script setup lang="ts">
-import { CAPIFlatServerDataProvider } from '@katlux/providers'
-
 const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/${entityPluralLower}',
   pageSize: 15
@@ -144,8 +142,6 @@ KPanel(title="${entityPlural} Management")
 </template>
 
 <script setup lang="ts">
-import { CAPIFlatServerDataProvider } from '@katlux/providers'
-
 const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/${entityPluralLower}',
   pageSize: 15
@@ -293,7 +289,6 @@ function handleDelete(row: Record<string, unknown>): void {
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const dataProvider = new CFlatClientDataProvider({
   pageSize: 20
@@ -319,7 +314,6 @@ KPanel(title="${entityPlural} Overview")
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const dataProvider = new CFlatClientDataProvider({
   pageSize: 20

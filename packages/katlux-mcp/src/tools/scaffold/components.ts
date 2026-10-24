@@ -48,9 +48,7 @@ const snippetBuilders: Record<string, SnippetBuilder> = {
   :virtualScroll="true"
   :itemHeight="40"
 />`,
-					script: `import { CAPIFlatServerDataProvider } from '@katlux/providers'
-
-const dataProvider = new CAPIFlatServerDataProvider({
+					script: `const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/items',
   pageSize: 50
 })`
@@ -108,9 +106,7 @@ const columnHeaders: Record<string, string> = {
     <KBadge :value="String(value)" />
   </template>
 </KDatatable>`,
-					script: `import { CAPIFlatServerDataProvider } from '@katlux/providers'
-
-const dataProvider = new CAPIFlatServerDataProvider({
+					script: `const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/items',
   pageSize: 15
 })`
@@ -182,9 +178,7 @@ function handleEdit(row: ItemRecord): void {
   :dataProvider="dataProvider"
   :visibleFields="['id', 'name', 'status']"
 />`,
-				script: `import { CAPIFlatServerDataProvider } from '@katlux/providers'
-
-const dataProvider = new CAPIFlatServerDataProvider({
+				script: `const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/items'
 })`
 			}
@@ -240,7 +234,6 @@ const rowActions: IKDatatableAction[] = [
   :dataProvider="comboboxProvider"
 />`,
 					script: `import { ref } from 'vue'
-import { CAPIFlatServerDataProvider } from '@katlux/providers'
 
 const selectedItem = ref<Record<string, unknown> | null>(null)
 
@@ -413,9 +406,7 @@ function handleConfirm(): void {
   :dataProvider="ganttProvider"
   :columns="columns"${virtualProp}
 />`,
-				script: `import { CTreeClientDataProvider } from '@katlux/providers'
-
-const ganttProvider = new CTreeClientDataProvider({
+				script: `const ganttProvider = new CTreeClientDataProvider({
   idKey: 'id',
   parentIdKey: 'parentId'
 })
@@ -606,9 +597,7 @@ const selectedDate = ref<string>('')`
   :dataProvider="treeProvider"
   :selectable="true"${virtualProp}
 />`,
-				script: `import { CTreeClientDataProvider } from '@katlux/providers'
-
-const treeProvider = new CTreeClientDataProvider({
+				script: `const treeProvider = new CTreeClientDataProvider({
   idKey: 'id',
   parentIdKey: 'parentId'
 })`
@@ -690,7 +679,6 @@ function handleClick(): void {
   :selectAll="selectAll"
 />`,
 				script: `import { ref } from 'vue'
-import type { IKDatatableAction } from '@katlux/providers'
 
 const selectedRows = ref<Record<string, unknown>[]>([])
 const selectAll = ref(false)

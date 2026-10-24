@@ -1069,8 +1069,6 @@ export function renderChartDashboard(
 </template>
 
 <script setup lang="ts">
-import { CAPIFlatServerDataProvider } from '@katlux/providers'
-
 const chartProvider = new CAPIFlatServerDataProvider({
   url: '/api/charts/${entityPluralLower}',
   pageSize: -1
@@ -1098,8 +1096,6 @@ KPanel(title="${entity} Analytics")
 </template>
 
 <script setup lang="ts">
-import { CAPIFlatServerDataProvider } from '@katlux/providers'
-
 const chartProvider = new CAPIFlatServerDataProvider({
   url: '/api/charts/${entityPluralLower}',
   pageSize: -1

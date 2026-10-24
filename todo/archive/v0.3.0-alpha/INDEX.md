@@ -34,6 +34,7 @@
 | `[TASK-047]` | `@katlux/mcp` | Batch Tool Invocation & Array Input for Extreme AI Token Efficiency | [TASK-047](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-047-batch-mcp-tools.md) |
 | `[TASK-048]` | `@katlux/toolkit`, `@katlux/mcp` | Strictly-Typed `keyof T` Polymorphic Column & Form Shorthand Overloads (`defineColumns`) | [TASK-048](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-048-keyof-t-shorthand-overloads.md) |
 | `[TASK-049]` | `@katlux/mcp` | Scaffolding Density Modes (`minimal` vs `full`) for Maximum Token Pruning | [TASK-049](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-049-scaffolding-density-modes.md) |
+| `[TASK-050]` | `@katlux/toolkit`, `@katlux/providers`, `@katlux/mcp` | Zero-Import Nuxt Auto-Registration for Providers & Enums (`@katlux/providers`) | [TASK-050](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-050-zero-import-nuxt-auto-registration.md) |
 | `[TASK-051]` | `@katlux/toolkit`, `@katlux/mcp`, `apps/showcase` | AI-Condensed Typechecker & Diagnostic Script (`npm run ai:check`) for Monorepo & Katlux Ecosystem | [TASK-051](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-051-ai-condensed-typechecker.md) |
 
 

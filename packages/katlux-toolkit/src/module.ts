@@ -1,4 +1,4 @@
-import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, addPluginTemplate, addServerHandler, createResolver, hasNuxtModule, installModule } from '@nuxt/kit'
+import { defineNuxtModule, addComponentsDir, addImports, addImportsDir, addServerImports, addPlugin, addPluginTemplate, addServerHandler, addTypeTemplate, createResolver, resolvePath, resolveModule, hasNuxtModule, installModule } from '@nuxt/kit'
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -54,6 +54,157 @@ export default defineNuxtModule<ModuleOptions>({
 
 		// 2. Auto-import composables
 		addImportsDir(resolve('./runtime/composables'))
+
+		// 2.1 Auto-import @katlux/providers classes, ciphers, and runtime enums
+		const providerRuntimeExports = [
+			// Data Providers
+			'CFlatClientDataProvider',
+			'CFlatServerDataProvider',
+			'CAPIFlatClientDataProvider',
+			'CAPIFlatServerDataProvider',
+			'CTreeClientDataProvider',
+			'CTreeServerDataProvider',
+			'CAPITreeClientDataProvider',
+			'CAPITreeServerDataProvider',
+			'ADataProvider',
+			'AEncryptedClientProvider',
+			'AAPIDataProvider',
+			// Encryption & Security
+			'CWebCryptoEncryptionProvider',
+			'CWebCryptoAESCBCProvider',
+			'CECDHEncryptionProvider',
+			'CRSAEncryptionProvider',
+			'CNodeCryptoEncryptionProvider',
+			'AEncryptionProvider',
+			'CKeyManager',
+			'CSearchIndex',
+			'CWebCryptoStreamCipher',
+			'CKeyPinningStore',
+			'isEncrypted',
+			'createEncryptionProvider',
+			'rewriteEncryptedFilters',
+			'reencryptDataset',
+			// HTTP, Cache & Queue Providers
+			'RequestProvider',
+			'RequestQueue',
+			'RequestProviderRegistry',
+			'QueueStorageFactory',
+			'CApplicationCache',
+			'CBrowserSessionCache',
+			'CServerSessionCache',
+			'CMemoryCache',
+			'CLocalStorageCache',
+			'CIndexedDBCache',
+			'CCookieCache',
+			'CacheProviderFactory',
+			'KatluxIndexedDB',
+			// Runtime Enums
+			'ECacheStrategy',
+			'EDataFilterOperator',
+			'EQueueStorage'
+		]
+
+		let providersImportPath = '@katlux/providers'
+		try {
+			providersImportPath = await resolvePath('@katlux/providers')
+		} catch {
+			try {
+				providersImportPath = resolveModule('@katlux/providers')
+			} catch {}
+		}
+
+		addImports(
+			providerRuntimeExports.map((name) => ({
+				name,
+				as: name,
+				from: providersImportPath
+			}))
+		)
+
+		// 2.2 Server auto-imports for Nitro server routes
+		addServerImports(
+			providerRuntimeExports.map((name) => ({
+				name,
+				as: name,
+				from: '@katlux/providers'
+			}))
+		)
+
+		// 2.3 Global ambient types for @katlux/providers
+		addTypeTemplate({
+			filename: 'types/katlux-providers-global.d.ts',
+			getContents: () => `
+import type {
+	IDataFilter as _IDataFilter,
+	IDataSort as _IDataSort,
+	IDataResult as _IDataResult,
+	IDataProviderOptions as _IDataProviderOptions,
+	IDataProviderState as _IDataProviderState,
+	TDataRow as _TDataRow,
+	TPageDataHandler as _TPageDataHandler,
+	TDataProviderListener as _TDataProviderListener,
+	TUnsubscribe as _TUnsubscribe,
+	ITreeNode as _ITreeNode,
+	ITreeNodeStatic as _ITreeNodeStatic,
+	ITreeDataProvider as _ITreeDataProvider,
+	ITreeDataProviderOptions as _ITreeDataProviderOptions,
+	TreePaginationMode as _TreePaginationMode,
+	TTreeRow as _TTreeRow,
+	IKDatatableAction as _IKDatatableAction,
+	KProductItemData as _KProductItemData,
+	KProductRowAction as _KProductRowAction,
+	ICacheEntry as _ICacheEntry,
+	ICacheQuotaOptions as _ICacheQuotaOptions,
+	ICookieCacheOptions as _ICookieCacheOptions,
+	IRequestOptions as _IRequestOptions,
+	IQueuedOperation as _IQueuedOperation,
+	IDeadLetterItem as _IDeadLetterItem,
+	IFlushOptions as _IFlushOptions,
+	IEncryptedPayload as _IEncryptedPayload,
+	IEncryptionContext as _IEncryptionContext,
+	IFieldEncryptionConfig as _IFieldEncryptionConfig,
+	IHybridKeyExport as _IHybridKeyExport,
+	IExportedKeyStore as _IExportedKeyStore,
+	ISearchIndexDump as _ISearchIndexDump
+} from '@katlux/providers'
+
+declare global {
+	type IDataFilter = _IDataFilter
+	type IDataSort = _IDataSort
+	type IDataResult<TRow = _TDataRow> = _IDataResult<TRow>
+	type IDataProviderOptions<TRow = _TDataRow> = _IDataProviderOptions
+	type IDataProviderState<TRow = _TDataRow> = _IDataProviderState<TRow>
+	type TDataRow = _TDataRow
+	type TPageDataHandler<TRow = _TDataRow> = _TPageDataHandler<TRow>
+	type TDataProviderListener<T = unknown> = _TDataProviderListener<T>
+	type TUnsubscribe = _TUnsubscribe
+	type ITreeNode<TRow = _TDataRow> = _ITreeNode<TRow>
+	type ITreeNodeStatic<TRow = _TDataRow> = _ITreeNodeStatic<TRow>
+	type ITreeDataProvider<TRow = _TDataRow> = _ITreeDataProvider<TRow>
+	type ITreeDataProviderOptions = _ITreeDataProviderOptions
+	type TreePaginationMode = _TreePaginationMode
+	type TTreeRow<TRow = _TDataRow> = _TTreeRow<TRow>
+	type IKDatatableAction = _IKDatatableAction
+	type KProductItemData = _KProductItemData
+	type KProductRowAction = _KProductRowAction
+	type ICacheEntry<T = any> = _ICacheEntry<T>
+	type ICacheQuotaOptions = _ICacheQuotaOptions
+	type ICookieCacheOptions = _ICookieCacheOptions
+	type IRequestOptions = _IRequestOptions
+	type IQueuedOperation = _IQueuedOperation
+	type IDeadLetterItem = _IDeadLetterItem
+	type IFlushOptions = _IFlushOptions
+	type IEncryptedPayload = _IEncryptedPayload
+	type IEncryptionContext = _IEncryptionContext
+	type IFieldEncryptionConfig = _IFieldEncryptionConfig
+	type IHybridKeyExport = _IHybridKeyExport
+	type IExportedKeyStore = _IExportedKeyStore
+	type ISearchIndexDump = _ISearchIndexDump
+}
+
+export {}
+`
+		})
 
 		// 3. Register plugins
 		addPlugin(resolve('./runtime/plugins/registerDirectives'))
@@ -147,11 +298,16 @@ export default defineNuxtPlugin(() => {
 			})
 		}
 
-		// 6. Inject TypeScript compilerOptions into the generated tsconfig.json 
-		// so users don't have to manually configure 'allowArbitraryExtensions'
+		// 6. Inject TypeScript compilerOptions and global type references into generated tsconfig.json
 		nuxt.hook('prepare:types', (options) => {
 			options.tsConfig.compilerOptions = options.tsConfig.compilerOptions || {}
 			options.tsConfig.compilerOptions.allowArbitraryExtensions = true
+			if (!options.references.some((ref: any) => ref?.types === '@katlux/providers/global')) {
+				options.references.push({ types: '@katlux/providers/global' })
+			}
+			if (!options.references.some((ref: any) => ref?.path?.includes('katlux-providers-global.d.ts'))) {
+				options.references.push({ path: './types/katlux-providers-global.d.ts' })
+			}
 		})
 
 		// 7. Auto-sync Katlux AI Skills and MCP configuration in development
@@ -257,11 +413,12 @@ This file serves as the main entry point for AI agents to understand the workspa
 
 ## Katlux Code Standards
 
-1. **Template**: Always use **Pug** (\`lang="pug"\`). Use **Tabs** for indentation.
-2. **Styling**: Use CSS variables (e.g. \`var(--primary-500)\`, \`var(--border-radius-md)\`). Never hardcode colors or sizes.
-3. **Preset Selectors**: Scope CSS rules under \`[data-preset~="preset-name"]\`. Avoid \`!important\`.
-4. **Imports**: Use workspace aliases (e.g. \`#toolkit/composables/...\`). Avoid deep relative imports.
-5. **i18n**: Use \`t('...')\` for all user-facing strings and ARIA labels.
+1. **Zero-Import Standard**: All \`K*\` components (\`KDatatable\`, \`KModal\`, etc.), \`C*\` provider classes (\`CAPIFlatServerDataProvider\`, \`CFlatClientDataProvider\`, etc.), and \`E*\` enums (\`ECacheStrategy\`, \`EDataFilterOperator\`) are globally auto-imported by the Nuxt module. **DO NOT generate top-level import statements for Katlux components, providers, or enums in Vue SFC files.**
+2. **Template**: Always use **Pug** (\`lang="pug"\`). Use **Tabs** for indentation.
+3. **Styling**: Use CSS variables (e.g. \`var(--primary-500)\`, \`var(--border-radius-md)\`). Never hardcode colors or sizes.
+4. **Preset Selectors**: Scope CSS rules under \`[data-preset~="preset-name"]\`. Avoid \`!important\`.
+5. **Imports**: Use workspace aliases (e.g. \`#toolkit/composables/...\`). Avoid deep relative imports.
+6. **i18n**: Use \`t('...')\` for all user-facing strings and ARIA labels.
 `, 'utf-8')
 	}
 

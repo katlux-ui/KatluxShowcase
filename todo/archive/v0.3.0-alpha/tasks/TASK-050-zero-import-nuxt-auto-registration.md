@@ -1,6 +1,6 @@
 # [TASK-050] Zero-Import Nuxt Auto-Registration for Providers & Enums (`@katlux/providers`)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/providers`, `@katlux/mcp`
@@ -115,9 +115,9 @@ Update `.agents/rules/rules.md` and MCP system instructions with the explicit in
 ---
 
 ## 4. Acceptance Criteria
-
-- [ ] All `C*` data and cipher providers are auto-imported in Nuxt without manual import statements.
-- [ ] Runtime enums (`ECacheStrategy`, `EDataFilterOperator`) are auto-imported.
-- [ ] TypeScript compiler (`tsc`) resolves auto-imported symbols in Vue SFCs without error.
-- [ ] Agent rules documented to instruct AI agents against emitting unnecessary top-level imports.
-- [ ] Existing code with explicit imports remains 100% backward compatible (no duplicate identifier conflicts).
+ 
+- [x] All `C*` data and cipher providers are auto-imported in Nuxt without manual import statements.
+- [x] Runtime enums (`ECacheStrategy`, `EDataFilterOperator`) are auto-imported.
+- [x] TypeScript compiler (`tsc`) resolves auto-imported symbols in Vue SFCs without error.
+- [x] Agent rules documented to instruct AI agents against emitting unnecessary top-level imports.
+- [x] Existing code with explicit imports remains 100% backward compatible (no duplicate identifier conflicts).

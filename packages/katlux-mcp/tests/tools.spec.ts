@@ -369,6 +369,7 @@ describe('Katlux MCP Tools', () => {
 			expect(code).not.toContain('columnHeaders')
 			expect(code).not.toContain('rowActions')
 			expect(code).not.toContain('handleEdit')
+			expect(code).not.toContain("from '@katlux/providers'")
 		})
 
 		it('scaffolds KDatatable with full density (~110 tokens)', () => {
