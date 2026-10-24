@@ -36,6 +36,7 @@
 | `[TASK-049]` | `@katlux/mcp` | Scaffolding Density Modes (`minimal` vs `full`) for Maximum Token Pruning | [TASK-049](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-049-scaffolding-density-modes.md) |
 | `[TASK-050]` | `@katlux/toolkit`, `@katlux/providers`, `@katlux/mcp` | Zero-Import Nuxt Auto-Registration for Providers & Enums (`@katlux/providers`) | [TASK-050](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-050-zero-import-nuxt-auto-registration.md) |
 | `[TASK-051]` | `@katlux/toolkit`, `@katlux/mcp`, `apps/showcase` | AI-Condensed Typechecker & Diagnostic Script (`npm run ai:check`) for Monorepo & Katlux Ecosystem | [TASK-051](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-051-ai-condensed-typechecker.md) |
+| `[TASK-052]` | `@katlux/mcp` | Polymorphic Tool Consolidation (`katlux_query`) to Stop Passive System-Prompt Drain | [TASK-052](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-052-polymorphic-tool-consolidation.md) |
 
 
 

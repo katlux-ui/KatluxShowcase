@@ -1,6 +1,6 @@
 # [TASK-052] @katlux/mcp: Polymorphic Tool Consolidation (`katlux_query`) to Stop Passive System-Prompt Drain
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/mcp`
@@ -138,9 +138,9 @@ interface KatluxQueryArgs {
 
 ## 5. Acceptance Criteria
 
-- [ ] `katlux_query` implemented supporting all 7 inspection domains (`type`, `component`, `prop`, `provider`, `token`, `icon`, `crypto`).
-- [ ] Rich, detailed descriptions maintained so AI pairs have clear instructions and usage examples.
-- [ ] Smart auto-routing resolves unprefixed queries (`IDataFilter`, `KDatatable`, `CWebCryptoEncryptionProvider`).
-- [ ] Existing individual tool names continue to function without breaking legacy callers.
-- [ ] Tool registration order remains deterministic for static prompt prefix caching.
-- [ ] Vitest unit tests pass with 100% success rate.
+- [x] `katlux_query` implemented supporting all 7 inspection domains (`type`, `component`, `prop`, `provider`, `token`, `icon`, `crypto`).
+- [x] Rich, detailed descriptions maintained so AI pairs have clear instructions and usage examples.
+- [x] Smart auto-routing resolves unprefixed queries (`IDataFilter`, `KDatatable`, `CWebCryptoEncryptionProvider`).
+- [x] Existing individual tool names continue to function without breaking legacy callers.
+- [x] Tool registration order remains deterministic for static prompt prefix caching.
+- [x] Vitest unit tests pass with 100% success rate.

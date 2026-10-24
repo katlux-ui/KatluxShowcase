@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IGetEncryptionOptions } from '../types.js'
+import type { IGetEncryptionOptions, IMcpToolResult } from '../types.js'
 import encryptionData from '../data/encryption.manifest.json' with { type: 'json' }
 
 export const getEncryptionSchema = {
@@ -153,7 +153,7 @@ interface IEncryptionManifest {
 	instructions: Record<string, IEncryptionInstructionManifest>
 }
 
-export function handleGetEncryption(args: IGetEncryptionOptions = {}) {
+export function handleGetEncryption(args: IGetEncryptionOptions = {}): IMcpToolResult {
 	const data = encryptionData as unknown as IEncryptionManifest
 	const rawTopic = (args.topic || '').trim().toLowerCase()
 	const section = args.section || 'all'

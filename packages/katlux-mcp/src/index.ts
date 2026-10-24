@@ -21,6 +21,7 @@ import { getEncryptionSchema, handleGetEncryption } from './tools/getEncryption.
 import { getTypeSchema, handleGetType } from './tools/getType.js'
 import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
 import { batchSchema, handleBatch } from './tools/batch.js'
+import { querySchema, handleQuery } from './tools/query.js'
 import type {
 	IGetComponentArgs,
 	IListComponentsArgs,
@@ -35,7 +36,8 @@ import type {
 	ILookupPropArgs,
 	IGetEncryptionOptions,
 	IGetTypeOptions,
-	IKatluxBatchArgs
+	IKatluxBatchArgs,
+	IKatluxQueryArgs
 } from './types.js'
 
 export function createServer() {
@@ -56,98 +58,24 @@ export function createServer() {
 		return {
 			tools: [
 				{
-					name: 'katlux_get_component',
-					description: 'Returns the exact API schema (props, slots, events, example) for a single Katlux component. Supports optional filter to return only matching props/events to minimize tokens.',
+					name: 'katlux_query',
+					description:
+						"Polymorphic inspection tool for Katlux UI toolkit. Consolidates type, component, prop, provider, design token, SVG icon, and encryption lookups into a single high-efficiency query. Supports prefixes: 'type:<Name>' (e.g. 'type:IDataFilter', 'type:ECacheStrategy'), 'component:<Name>' (e.g. 'component:KDatatable', 'component:KModal'), 'prop:<Comp>.<Prop>' (e.g. 'prop:KDatatable.virtualScroll'), 'provider:<Name>' (e.g. 'provider:CAPIFlatServerDataProvider'), 'token:<Category>' (e.g. 'token:color'), 'icon:<Name>' (e.g. 'icon:arrow', 'icon:all'), 'crypto:<Topic>' (e.g. 'crypto:overview', 'crypto:symmetric'). Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider') are automatically resolved by smart domain matching.",
 					inputSchema: {
 						type: 'object',
 						properties: {
-							name: {
+							query: {
 								type: 'string',
-								description: "Exact or partial component name (e.g. 'KDatatable', 'KButton', 'Modal')"
+								description:
+									"Domain-prefixed query string or keyword to inspect. Supported prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain names without prefix are auto-resolved."
 							},
 							filter: {
 								type: 'string',
-								description: "Optional keyword filter to return only matching props, slots, or events (e.g. 'selection', 'virtual', 'modelValue') to minimize token consumption"
+								description:
+									"Optional filter or sub-section to narrow down results: for components (filters props, slots, or events), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
 							}
 						},
-						required: ['name']
-					}
-				},
-				{
-					name: 'katlux_lookup_prop',
-					description: 'Ultra-compact atomic lookup for a specific prop, event, or slot on a Katlux component (~40 tokens). Ideal for micro-edits and single property checks.',
-					inputSchema: {
-						type: 'object',
-						properties: {
-							component: {
-								type: 'string',
-								description: "Exact or partial component name (e.g. 'KDatatable', 'KButton', 'KCalendar')"
-							},
-							prop: {
-								type: 'string',
-								description: "Exact or partial prop, event, or slot name (e.g. 'selectAllScope', 'dataProvider', 'virtualScroll')"
-							}
-						},
-						required: ['component', 'prop']
-					}
-				},
-				{
-					name: 'katlux_list_components',
-					description: 'Lists Katlux components filtered by category (form, data, layout, navigation, feedback, charts, ecommerce) or keyword search.',
-					inputSchema: {
-						type: 'object',
-						properties: {
-							category: {
-								type: 'string',
-								enum: ['form', 'data', 'layout', 'navigation', 'feedback', 'charts', 'ecommerce'],
-								description: 'Component category'
-							},
-							query: {
-								type: 'string',
-								description: 'Search filter'
-							}
-						}
-					}
-				},
-				{
-					name: 'katlux_get_provider',
-					description: 'Returns constructor options, method signatures, features, and code recipes for a Katlux DataProvider or CipherProvider.',
-					inputSchema: {
-						type: 'object',
-						properties: {
-							name: {
-								type: 'string',
-								description: "Provider class name, e.g. 'CFlatClientDataProvider', 'CAPIFlatServerDataProvider', 'RequestProvider'"
-							}
-						},
-						required: ['name']
-					}
-				},
-				{
-					name: 'katlux_list_icons',
-					description: 'Lists all available SVG icon names in the Katlux Toolkit (e.g. "arrow-up", "check", "trash", "search", "pencil", "gear") for use in KIcon or component icon props. Zero external font dependencies.',
-					inputSchema: {
-						type: 'object',
-						properties: {
-							query: {
-								type: 'string',
-								description: 'Optional search keyword to filter icon names (e.g. "arrow", "check", "edit", "user")'
-							}
-						}
-					}
-				},
-				{
-					name: 'katlux_get_tokens',
-					description: 'Lists available CSS custom properties and design tokens for colors, surfaces, borders, typography, buttons, inputs, tables, and spacing. Use to ensure compliance with design system tokens.',
-					inputSchema: {
-						type: 'object',
-						properties: {
-							category: {
-								type: 'string',
-								enum: ['color', 'surface', 'border', 'typography', 'button', 'input', 'table', 'other'],
-								description: 'Token category filter'
-							}
-						}
+						required: ['query']
 					}
 				},
 				{
@@ -309,50 +237,7 @@ export function createServer() {
 						required: ['name']
 					}
 				},
-				{
-					name: 'katlux_get_encryption',
-					description: 'Returns cryptographic architectures, cipher provider APIs, E2EE recipes, field-level encryption, tenant key wrapping, blind search indexing, and security instructions.',
-					inputSchema: {
-						type: 'object',
-						properties: {
-							topic: {
-								type: 'string',
-								description: "Topic, cipher class, or integration (e.g. 'overview', 'CWebCryptoEncryptionProvider', 'CECDHEncryptionProvider', 'CRSAEncryptionProvider', 'CNodeCryptoEncryptionProvider', 'CKeyManager', 'dataprovider', 'searchIndex', 'requestProvider', 'threatModel', 'securityGuarantees', 'keyManagement')"
-							},
-							section: {
-								type: 'string',
-								enum: ['all', 'reference', 'examples', 'instructions'],
-								description: "Filter response to 'reference' (APIs & options), 'examples' (code snippets & recipes), or 'instructions' (threat model, AAD, guidelines) to minimize token consumption"
-							},
-							query: {
-								type: 'string',
-								description: "Fuzzy or keyword search query (e.g. 'AAD', 'wrappedKey', 'blind index', 'P-256', 'PBKDF2')"
-							}
-						}
-					}
-				},
-				{
-					name: 'katlux_get_type',
-					description: 'Returns the exact, compile-safe TypeScript interface, type alias, or enum definition and import statement on demand to eliminate context bloat and hallucination. Supports single name or array of names for batch retrieval.',
-					inputSchema: {
-						type: 'object',
-						properties: {
-							name: {
-								oneOf: [
-									{ type: 'string', description: "Single type name (e.g. 'IDataFilter')" },
-									{ type: 'array', items: { type: 'string' }, description: "List of type names for batch retrieval (e.g. ['IDataFilter', 'ECacheStrategy', 'ITreeNode'])" }
-								],
-								description: "Name or array of names of the interface, type, or enum"
-							},
-							category: {
-								type: 'string',
-								enum: ['providers', 'encryption', 'toolkit', 'charts', 'ecommerce', 'all'],
-								description: "Optional domain category filter ('providers', 'encryption', 'toolkit', 'charts', 'ecommerce', 'all')"
-							}
-						},
-						required: ['name']
-					}
-				},
+
 				{
 					name: 'katlux_batch',
 					description: 'Executes multiple Katlux MCP tool calls in a single round-trip (e.g. get_type + lookup_prop + scaffold_component) to minimize conversation turns and reduce context token ingestion.',
@@ -402,6 +287,8 @@ export function createServer() {
 		const { name, arguments: args = {} } = request.params
 
 		switch (name) {
+			case 'katlux_query':
+				return handleQuery(args as unknown as IKatluxQueryArgs)
 			case 'katlux_get_component':
 				return handleGetComponent(args as unknown as IGetComponentArgs)
 			case 'katlux_list_components':
@@ -459,3 +346,4 @@ export { handleLookupProp } from './tools/lookupProp.js'
 export { handleGetEncryption } from './tools/getEncryption.js'
 export { handleGetType } from './tools/getType.js'
 export { handleBatch } from './tools/batch.js'
+export { handleQuery } from './tools/query.js'

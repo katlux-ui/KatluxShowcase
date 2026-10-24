@@ -11,8 +11,12 @@ import type {
 	IScaffoldComponentOptions,
 	IScaffoldProviderOptions,
 	IScaffoldOptions,
-	IValidateCodeArgs
+	IValidateCodeArgs,
+	IKatluxQueryArgs,
+	IMcpToolResult
 } from '../types/index.js'
+
+import { handleQuery } from './query.js'
 
 import { handleGetType } from './getType.js'
 import { handleGetComponent } from './getComponent.js'
@@ -28,6 +32,7 @@ export const batchSchema = {
 		.array(
 			z.object({
 				tool: z.enum([
+					'katlux_query',
 					'katlux_get_type',
 					'katlux_get_component',
 					'katlux_lookup_prop',
@@ -53,7 +58,7 @@ export interface IBatchCallResult {
 	error?: string
 }
 
-export function handleBatch(args: IKatluxBatchArgs) {
+export function handleBatch(args: IKatluxBatchArgs): IMcpToolResult {
 	const calls: IKatluxBatchCall[] = Array.isArray(args.calls) ? args.calls : []
 	const results: IBatchCallResult[] = []
 
@@ -65,6 +70,9 @@ export function handleBatch(args: IKatluxBatchArgs) {
 			let response: { content: Array<{ type: 'text'; text: string }>; isError?: boolean }
 
 			switch (tool) {
+				case 'katlux_query':
+					response = handleQuery(toolArgs as unknown as IKatluxQueryArgs)
+					break
 				case 'katlux_get_type':
 					response = handleGetType(toolArgs as unknown as IGetTypeOptions)
 					break

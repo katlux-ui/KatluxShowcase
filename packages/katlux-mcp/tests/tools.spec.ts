@@ -10,6 +10,7 @@ import { handleLookupProp } from '../src/tools/lookupProp.js'
 import { handleGetEncryption } from '../src/tools/getEncryption.js'
 import { handleGetType } from '../src/tools/getType.js'
 import { handleBatch } from '../src/tools/batch.js'
+import { handleQuery } from '../src/tools/query.js'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -743,6 +744,142 @@ describe('Katlux MCP Tools', () => {
 			expect(payload.successful).toBe(2)
 			expect(payload.results[0].data).not.toContain('columnHeaders')
 			expect(payload.results[1].data).toContain('columnHeaders')
+		})
+	})
+
+	describe('katlux_query', () => {
+		it('handles prefixed type query (type:IDataFilter)', () => {
+			const res = handleQuery({ query: 'type:IDataFilter' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('type')
+			expect(payload.result.name).toBe('IDataFilter')
+			expect(payload.result.package).toBe('@katlux/providers')
+		})
+
+		it('handles prefixed component query (component:KDatatable)', () => {
+			const res = handleQuery({ query: 'component:KDatatable' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('component')
+			expect(payload.result.name).toBe('KDatatable')
+		})
+
+		it('handles prefixed prop query (prop:KDatatable.virtualScroll)', () => {
+			const res = handleQuery({ query: 'prop:KDatatable.virtualScroll' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('prop')
+			expect(payload.result.component).toBe('KDatatable')
+			expect(payload.result.prop).toBe('virtualScroll')
+			expect(payload.result.type).toBe('boolean')
+		})
+
+		it('handles prefixed provider query (provider:CFlatClientDataProvider)', () => {
+			const res = handleQuery({ query: 'provider:CFlatClientDataProvider' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('provider')
+			expect(payload.result.name).toBe('CFlatClientDataProvider')
+		})
+
+		it('handles prefixed token query (token:color)', () => {
+			const res = handleQuery({ query: 'token:color' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('token')
+			expect(payload.result.category).toBe('color')
+		})
+
+		it('handles prefixed icon query (icon:arrow)', () => {
+			const res = handleQuery({ query: 'icon:arrow' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('icon')
+			expect(payload.result.icons.length).toBeGreaterThan(0)
+		})
+
+		it('handles prefixed crypto query (crypto:overview)', () => {
+			const res = handleQuery({ query: 'crypto:overview' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('crypto')
+			expect(payload.result).toBeDefined()
+		})
+
+		it('auto-detects unprefixed type (IDataFilter)', () => {
+			const res = handleQuery({ query: 'IDataFilter' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('type')
+			expect(payload.result.name).toBe('IDataFilter')
+		})
+
+		it('auto-detects unprefixed component (KButton)', () => {
+			const res = handleQuery({ query: 'KButton' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('component')
+			expect(payload.result.name).toBe('KButton')
+		})
+
+		it('auto-detects unprefixed prop (KDatatable.virtualScroll)', () => {
+			const res = handleQuery({ query: 'KDatatable.virtualScroll' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('prop')
+			expect(payload.result.component).toBe('KDatatable')
+			expect(payload.result.prop).toBe('virtualScroll')
+		})
+
+		it('auto-detects unprefixed data provider (CAPIFlatServerDataProvider)', () => {
+			const res = handleQuery({ query: 'CAPIFlatServerDataProvider' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('provider')
+			expect(payload.result.name).toBe('CAPIFlatServerDataProvider')
+		})
+
+		it('auto-detects unprefixed encryption provider (CWebCryptoEncryptionProvider)', () => {
+			const res = handleQuery({ query: 'CWebCryptoEncryptionProvider' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('provider')
+			expect(payload.result.name).toBe('CWebCryptoEncryptionProvider')
+		})
+
+		it('supports optional filter to narrow component props', () => {
+			const res = handleQuery({ query: 'component:KDatatable', filter: 'virtual' })
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.domain).toBe('component')
+			expect(payload.result.props.some((p: any) => p.name.includes('virtual') || p.description?.includes('virtual'))).toBe(true)
+		})
+
+		it('returns helpful error when query matches no domain', () => {
+			const res = handleQuery({ query: 'CompletelyBogusUnknownThingXYZ99' })
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toContain('Could not resolve query')
+		})
+
+		it('supports katlux_query inside katlux_batch', () => {
+			const res = handleBatch({
+				calls: [
+					{
+						tool: 'katlux_query',
+						args: { query: 'type:IDataFilter' }
+					},
+					{
+						tool: 'katlux_query',
+						args: { query: 'prop:KDatatable.virtualScroll' }
+					}
+				]
+			})
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.successful).toBe(2)
+			expect(payload.results[0].data.domain).toBe('type')
+			expect(payload.results[1].data.domain).toBe('prop')
 		})
 	})
 })

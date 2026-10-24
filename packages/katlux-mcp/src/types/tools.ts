@@ -105,7 +105,13 @@ export interface IGetTypeOptions {
 	category?: TypeCategory | 'all'
 }
 
+export interface IKatluxQueryArgs {
+	query: string
+	filter?: string
+}
+
 export type KatluxBatchToolName =
+	| 'katlux_query'
 	| 'katlux_get_type'
 	| 'katlux_get_component'
 	| 'katlux_lookup_prop'
@@ -124,4 +130,9 @@ export interface IKatluxBatchCall {
 
 export interface IKatluxBatchArgs {
 	calls: IKatluxBatchCall[]
+}
+
+export interface IMcpToolResult {
+	content: Array<{ type: 'text'; text: string }>
+	isError?: boolean
 }
