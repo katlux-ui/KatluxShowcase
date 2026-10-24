@@ -379,6 +379,7 @@ describe('Katlux MCP Tools', () => {
 			expect(code).toContain('const columnHeaders: Record<string, string>')
 		})
 
+
 		it('scaffolds KModal with minimal density by default, omitting slots and stubs', () => {
 			const res = handleScaffoldComponent({ component: 'KModal' })
 			const code = res.content[0].text
@@ -470,6 +471,8 @@ describe('Katlux MCP Tools', () => {
 			const code = res.content[0].text
 			expect(code).toContain('export interface IInvoiceRecord')
 			expect(code).toContain('new CAPIFlatServerDataProvider<IInvoiceRecord>')
+			expect(code).toContain('export const invoiceVisibleFields: (keyof IInvoiceRecord)[]')
+			expect(code).toContain('export const invoiceColumnHeaders: Partial<Record<keyof IInvoiceRecord, string>>')
 		})
 	})
 

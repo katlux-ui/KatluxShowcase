@@ -91,7 +91,19 @@ export interface I${entity}Record {
 
 export const ${entityLower}DataProvider = new CAPIFlatServerDataProvider<I${entity}Record>({
 ${optionsLines.join('\n')}
-})`
+})
+
+export const ${entityLower}VisibleFields: (keyof I${entity}Record)[] = [
+  'id',
+  'name',
+  'createdAt'
+]
+
+export const ${entityLower}ColumnHeaders: Partial<Record<keyof I${entity}Record, string>> = {
+  id: 'ID',
+  name: 'Name',
+  createdAt: 'Created At'
+}`
 			break
 		}
 
@@ -161,6 +173,16 @@ export interface I${entity}Record {
 export const ${entityLower}DataProvider = new CFlatClientDataProvider<I${entity}Record>({
 ${optionsLines.join('\n')}
 })
+
+export const ${entityLower}VisibleFields: (keyof I${entity}Record)[] = [
+  'id',
+  'name'
+]
+
+export const ${entityLower}ColumnHeaders: Partial<Record<keyof I${entity}Record, string>> = {
+  id: 'ID',
+  name: 'Name'
+}
 
 export async function load${entityPlural}Data(dataset: I${entity}Record[]): Promise<void> {
   ${ingestMethod}
