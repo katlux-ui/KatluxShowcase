@@ -56,6 +56,13 @@ export function formatBytes(bytes) {
 	return (bytes || 0) + ' B'
 }
 
+export function formatDateTime(d) {
+	if (!d) return '-'
+	const dateStr = d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
+	const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+	return `${dateStr} ${timeStr}`
+}
+
 function cleanString(val) {
 	if (!val) return ''
 	return String(val).replace(/^["']|["']$/g, '').trim()
@@ -169,10 +176,24 @@ export function getConversations() {
 		.filter(e => e.isDirectory() && e.name !== 'tempmediaStorage' && !e.name.startsWith('.'))
 		.map(e => {
 			const dirPath = join(BRAIN_DIR, e.name)
-			const stats = statSync(dirPath)
-			return { id: e.name, path: dirPath, mtime: stats.mtime, weekKey: getWeekKey(stats.mtime) }
+			const transcriptPath = join(dirPath, '.system_generated/logs/transcript.jsonl')
+			const dirStat = statSync(dirPath)
+			let lastActive = dirStat.mtime
+			if (existsSync(transcriptPath)) {
+				try {
+					lastActive = statSync(transcriptPath).mtime
+				} catch {}
+			}
+			return {
+				id: e.name,
+				path: dirPath,
+				createdAt: dirStat.mtime,
+				lastActive,
+				mtime: lastActive,
+				weekKey: getWeekKey(lastActive)
+			}
 		})
-		.sort((a, b) => b.mtime.getTime() - a.mtime.getTime())
+		.sort((a, b) => b.lastActive.getTime() - a.lastActive.getTime())
 }
 
 export function parseTranscript(conversationDir) {
@@ -241,7 +262,8 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 			const match = content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/)
 			const promptText = (match ? match[1] : content).replace(/[\r\n\t]+/g, ' ').trim()
 			if (!sessionTitle) sessionTitle = promptText
-			userPrompts.push({ step: step.step_index, text: promptText })
+			const timeStr = step.created_at ? formatDateTime(new Date(step.created_at)) : ''
+			userPrompts.push({ step: step.step_index, text: promptText, time: timeStr })
 		}
 
 		// Track tool call targets
@@ -728,13 +750,14 @@ if ((isExplicitList && !targetIndex) || (searchQuery && !targetIndex)) {
 		process.exit(0)
 	}
 
-	console.log(`  ${'#'.padStart(4)} ${'ID'.padEnd(9)} ${'PROJECT'.padEnd(16)} ${'WEEK'.padEnd(6)} ${'TOPIC / PROMPT'.padEnd(36)} ${'TOKENS'.padStart(9)}  DATE`)
-	console.log(`  ${'─'.repeat(4)} ${'─'.repeat(9)} ${'─'.repeat(16)} ${'─'.repeat(6)} ${'─'.repeat(36)} ${'─'.repeat(9)}  ${'─'.repeat(16)}`)
+	console.log(`  ${'#'.padStart(4)} ${'ID'.padEnd(9)} ${'PROJECT'.padEnd(16)} ${'WEEK'.padEnd(6)} ${'TOPIC / PROMPT'.padEnd(34)} ${'TOKENS'.padStart(8)}  ${'LAST ACTIVE'.padEnd(19)}  STARTED`)
+	console.log(`  ${'─'.repeat(4)} ${'─'.repeat(9)} ${'─'.repeat(16)} ${'─'.repeat(6)} ${'─'.repeat(34)} ${'─'.repeat(8)}  ${'─'.repeat(19)}  ${'─'.repeat(19)}`)
 
 	pageItems.forEach(conv => {
 		const preview = conv.preview
 		const shortId = conv.id.slice(0, 8)
-		const dateStr = conv.mtime.toLocaleDateString() + ' ' + conv.mtime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+		const lastActiveStr = formatDateTime(conv.lastActive)
+		const createdStr = formatDateTime(conv.createdAt)
 		const shortWeek = conv.weekKey.replace('2026-', '')
 		const prjStr = (preview.project || 'Unknown').slice(0, 15)
 
@@ -744,9 +767,10 @@ if ((isExplicitList && !targetIndex) || (searchQuery && !targetIndex)) {
 			`${shortId.padEnd(9)} ` +
 			`${YELLOW}${prjStr.padEnd(16)}${RESET} ` +
 			`${DIM}${shortWeek.padEnd(6)}${RESET} ` +
-			`${preview.title.padEnd(36)} ` +
-			`${BOLD}${formatTokens(preview.estimatedTokens).padStart(9)}${RESET}  ` +
-			`${DIM}${dateStr}${RESET}`
+			`${preview.title.padEnd(34)} ` +
+			`${BOLD}${formatTokens(preview.estimatedTokens).padStart(8)}${RESET}  ` +
+			`${GREEN}${lastActiveStr.padEnd(19)}${RESET}  ` +
+			`${DIM}${createdStr}${RESET}`
 		)
 	})
 
@@ -801,6 +825,8 @@ console.log(`  ${BOLD}Conversation Index:${RESET} ${GREEN}#${convIndex}${RESET} 
 console.log(`  ${BOLD}Project:${RESET}            ${YELLOW}${data.project}${RESET} (${CYAN}${data.weekKey}${RESET})`)
 console.log(`  ${BOLD}Conversation ID:${RESET}    ${CYAN}${data.conversationId}${RESET}`)
 console.log(`  ${BOLD}Topic / Prompt:${RESET}     ${YELLOW}"${data.sessionTitle}"${RESET}`)
+console.log(`  ${BOLD}Started:${RESET}            ${formatDateTime(selectedConv.createdAt)}`)
+console.log(`  ${BOLD}Last Active:${RESET}        ${GREEN}${formatDateTime(selectedConv.lastActive)}${RESET}`)
 console.log(`  ${BOLD}Total Steps:${RESET}        ${data.totalSteps} recorded steps`)
 console.log(`  ${BOLD}Transcript Size:${RESET}    ${formatBytes(data.totalChars)} total characters\n`)
 
@@ -820,14 +846,26 @@ console.log(`  GPT-4o               : ${CYAN}$${gptCost}${RESET}\n`)
 // User turns / questions in this conversation
 if (data.userPrompts.length > 0) {
 	console.log(`${BOLD}Conversation Turns (${data.userPrompts.length} User Requests):${RESET}`)
-	const displayPrompts = data.userPrompts.slice(0, 6)
-	displayPrompts.forEach((p, idx) => {
-		console.log(`  ${CYAN}Turn ${idx + 1}${RESET} [Step #${p.step}]: ${p.text.slice(0, 90)}${p.text.length > 90 ? '...' : ''}`)
-	})
-	if (data.userPrompts.length > 6) {
-		console.log(`  ${DIM}... and ${data.userPrompts.length - 6} more turns (run with -d to see all steps)${RESET}`)
+	if (data.userPrompts.length <= 8) {
+		data.userPrompts.forEach((p, idx) => {
+			const timeLabel = p.time ? `${DIM}(${p.time})${RESET} ` : ''
+			console.log(`  ${CYAN}Turn ${idx + 1}${RESET} [Step #${p.step}] ${timeLabel}${p.text.slice(0, 85)}${p.text.length > 85 ? '...' : ''}`)
+		})
+	} else {
+		data.userPrompts.slice(0, 2).forEach((p, idx) => {
+			const timeLabel = p.time ? `${DIM}(${p.time})${RESET} ` : ''
+			console.log(`  ${CYAN}Turn ${idx + 1}${RESET} [Step #${p.step}] ${timeLabel}${p.text.slice(0, 85)}${p.text.length > 85 ? '...' : ''}`)
+		})
+		console.log(`  ${DIM}... and ${data.userPrompts.length - 8} earlier turns ...${RESET}`)
+		const lastTurns = data.userPrompts.slice(-6)
+		const startIdx = data.userPrompts.length - 6
+		lastTurns.forEach((p, i) => {
+			const idx = startIdx + i
+			const timeLabel = p.time ? `${GREEN}(${p.time})${RESET} ` : ''
+			console.log(`  ${CYAN}Turn ${idx + 1}${RESET} [Step #${p.step}] ${timeLabel}${p.text.slice(0, 85)}${p.text.length > 85 ? '...' : ''}`)
+		})
 	}
-	console.log()
+	console.log(`  ${DIM}Tip: Run with -d to see full chronology of every turn and tool call.${RESET}\n`)
 }
 
 console.log(`${BOLD}Token Breakdown by Event Category:${RESET}`)
