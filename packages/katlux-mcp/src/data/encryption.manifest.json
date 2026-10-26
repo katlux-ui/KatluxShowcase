@@ -191,7 +191,7 @@
         "Trust-On-First-Use (TOFU) key pinning and signed reset attestation protocol (verifyAndPinKey, signKeyResetAttestation)",
         "Key pinning storage adapters: CMemoryKeyPinningStore, CLocalStorageKeyPinningStore, and CIndexedDBKeyPinningStore",
         "Multi-KID blind index resolution across key rotation lifecycles (computeMultiBlindIndex, computeWriteBlindIndex)",
-        "Automated encrypted filter query rewriting with PostgreSQL and SQLite/MySQL dialect rendering (rewriteEncryptedFilters)"
+        "Automated encrypted filter query rewriting to pure IDataFilter AST without ORM or SQL generator (rewriteEncryptedFilters)"
       ],
       "options": [],
       "methods": [
@@ -306,7 +306,7 @@
         "Compound Query Rewriting: Transparently combine unencrypted persistence conditions (e.g. department = 'Security') with encrypted trigram array containment clauses.",
         "Key Isolation: Maintain strict domain separation between AES-256-GCM data encryption keys and blind index HMAC keys so persistence storage compromises never expose plaintext.",
         "Client-Side Decryption: API endpoints return ciphertext envelopes (__encrypted: true); CAPIFlatServerDataProvider decrypts only the received page slice via decryptPageRows() on arrival for datatable rendering.",
-        "Multi-KID Keyring Resolution: Use IBlindIndexKeyring with 'active', 'search-only', and 'retired' statuses. rewriteEncryptedFilters expands equality to PostgreSQL = ANY($1::text[]) or SQLite/MySQL chunked IN (?, ...) to match rows across key rotations seamlessly, while computeWriteBlindIndex writes strictly under the active key."
+        "Multi-KID Keyring Resolution: Use IBlindIndexKeyring with 'active', 'search-only', and 'retired' statuses. rewriteEncryptedFilters expands equality and negation into candidate tokens in a pure IDataFilter AST while preserving compound trees (and, or, nor, nand) without SQL or ORM dependencies, while computeWriteBlindIndex writes strictly under the active key."
       ]
     }
   }

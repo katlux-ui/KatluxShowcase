@@ -247,7 +247,7 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 			}
 		})
 
-		it('expands equality (==) on blind-indexed field to an abstract "in" clause over candidate tokens', async () => {
+		it('expands equality (==) on blind-indexed field to an "in" filter over candidate tokens', async () => {
 			const filter: IDataFilter = {
 				operator: EDataFilterOperator.Equal,
 				field: { email: 'alice@example.com' },
@@ -260,12 +260,14 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				}
 			})
 
-			expect(rewritten.clauses).toHaveLength(1)
-			expect(rewritten.clauses[0]).toMatchObject({
-				column: 'email_bidx',
-				op: 'in'
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				},
+				active: true
 			})
-			expect(rewritten.clauses[0].values).toHaveLength(2)
+			expect(((rewritten.filters as IDataFilter).field as any).email_bidx).toHaveLength(2)
 			expect(rewritten.totalCandidateTokens).toBe(2)
 		})
 
@@ -280,15 +282,18 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				blindIndexFields: { email: keyring }
 			})
 
-			expect(rewritten.clauses).toHaveLength(1)
-			expect(rewritten.clauses[0].column).toBe('email_bidx')
-			expect(rewritten.clauses[0].op).toBe('in')
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
 			// 2 values * 2 keys = 4 candidate tokens
-			expect(rewritten.clauses[0].values).toHaveLength(4)
+			expect(((rewritten.filters as IDataFilter).field as any).email_bidx).toHaveLength(4)
 			expect(rewritten.totalCandidateTokens).toBe(4)
 		})
 
-		it('expands negation (!= and nin) to abstract "notIn" clause over all non-retired tokens', async () => {
+		it('expands negation (!= and nin) to "nin" filter over all non-retired tokens', async () => {
 			const filterNeq: IDataFilter = {
 				operator: EDataFilterOperator.NotEqual,
 				field: { email: 'charlie@example.com' },
@@ -299,12 +304,13 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				blindIndexFields: { email: keyring }
 			})
 
-			expect(rewrittenNeq.clauses).toHaveLength(1)
-			expect(rewrittenNeq.clauses[0]).toMatchObject({
-				column: 'email_bidx',
-				op: 'notIn'
+			expect(rewrittenNeq.filters).toMatchObject({
+				operator: EDataFilterOperator.NotIn,
+				field: {
+					email_bidx: expect.any(Array)
+				}
 			})
-			expect(rewrittenNeq.clauses[0].values).toHaveLength(2)
+			expect(((rewrittenNeq.filters as IDataFilter).field as any).email_bidx).toHaveLength(2)
 
 			const filterNin: IDataFilter = {
 				operator: EDataFilterOperator.NotIn,
@@ -316,11 +322,16 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				blindIndexFields: { email: keyring }
 			})
 
-			expect(rewrittenNin.clauses[0].op).toBe('notIn')
-			expect(rewrittenNin.clauses[0].values).toHaveLength(4)
+			expect(rewrittenNin.filters).toMatchObject({
+				operator: EDataFilterOperator.NotIn,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+			expect(((rewrittenNin.filters as IDataFilter).field as any).email_bidx).toHaveLength(4)
 		})
 
-		it('passes through unencrypted fields as raw clauses', async () => {
+		it('passes through unencrypted fields unchanged in their tree positions', async () => {
 			const filters: IDataFilter[] = [
 				{
 					operator: EDataFilterOperator.Equal,
@@ -338,16 +349,21 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				blindIndexFields: { email: keyring }
 			})
 
-			expect(rewritten.clauses).toHaveLength(2)
-			expect(rewritten.clauses[0]).toMatchObject({
-				column: 'department',
-				op: 'raw',
-				values: ['Engineering']
+			expect(Array.isArray(rewritten.filters)).toBe(true)
+			const res = rewritten.filters as IDataFilter[]
+			expect(res).toHaveLength(2)
+			expect(res[0]).toEqual({
+				operator: EDataFilterOperator.Equal,
+				field: { department: 'Engineering' },
+				active: true
 			})
-			expect(rewritten.clauses[1]).toMatchObject({
-				column: 'email_bidx',
-				op: 'in'
+			expect(res[1]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
 			})
+			expect((res[1].field as any).email_bidx).toHaveLength(2)
 		})
 
 		it('throws ERR_BIDX_TOO_MANY_CANDIDATES when total tokens exceed maxCandidateTokens', async () => {
@@ -405,11 +421,10 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				blindIndexFields: { email: keyring }
 			})
 
-			expect(rewritten.clauses).toHaveLength(1)
-			expect(rewritten.clauses[0]).toMatchObject({
-				column: 'age',
-				op: 'raw',
-				values: [25]
+			expect(rewritten.filters).toEqual({
+				operator: EDataFilterOperator.GreaterThan,
+				field: { age: 25 },
+				active: true
 			})
 		})
 
@@ -429,14 +444,17 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				}
 			} as any)
 
-			expect(rewritten.clauses).toHaveLength(1)
-			expect(rewritten.clauses[0].column).toBe('email_bidx')
-			expect(rewritten.clauses[0].op).toBe('in')
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
 		})
 	})
 
-	// ── 5. Dialect Formatting (PostgreSQL, SQLite, MySQL) ────────────────────
-	describe('Dialect SQL Formatting', () => {
+	// ── 5. Compound Tree Preservation (No ORM / No Flattening) ───────────────
+	describe('Compound Tree Preservation (No ORM / No Flattening)', () => {
 		let keyring: IBlindIndexKeyring
 
 		beforeEach(() => {
@@ -449,41 +467,21 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 			}
 		})
 
-		it('formats PostgreSQL queries with = ANY($1::text[]) and != ALL($1::text[])', async () => {
+		it('preserves OR compound filters without flattening into AND', async () => {
 			const filter: IDataFilter = {
-				operator: EDataFilterOperator.Equal,
-				field: { email: 'alice@example.com' },
-				active: true
-			}
-
-			const rewritten = await rewriteEncryptedFilters(filter, {
-				blindIndexFields: { email: keyring },
-				dialect: 'postgres'
-			})
-
-			const formatted = rewritten.format('postgres')
-			expect(formatted.sql).toBe('email_bidx = ANY($1::text[])')
-			expect(formatted.params).toHaveLength(1)
-			expect(Array.isArray(formatted.params[0])).toBe(true)
-			expect(formatted.params[0]).toHaveLength(2)
-
-			// Negation
-			const filterNeq: IDataFilter = {
-				operator: EDataFilterOperator.NotEqual,
-				field: { email: 'alice@example.com' },
-				active: true
-			}
-			const rewrittenNeq = await rewriteEncryptedFilters(filterNeq, {
-				blindIndexFields: { email: keyring }
-			})
-			const formattedNeq = rewrittenNeq.format('postgres')
-			expect(formattedNeq.sql).toBe('email_bidx != ALL($1::text[])')
-		})
-
-		it('formats MySQL / SQLite queries with IN (?, ...) and NOT IN (?, ...)', async () => {
-			const filter: IDataFilter = {
-				operator: EDataFilterOperator.Equal,
-				field: { email: 'alice@example.com' },
+				operator: EDataFilterOperator.Or,
+				field: [
+					{
+						operator: EDataFilterOperator.Equal,
+						field: { email: 'alice@example.com' },
+						active: true
+					},
+					{
+						operator: EDataFilterOperator.Equal,
+						field: { email: 'bob@example.com' },
+						active: true
+					}
+				],
 				active: true
 			}
 
@@ -491,90 +489,203 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				blindIndexFields: { email: keyring }
 			})
 
-			const formattedSqlite = rewritten.format('sqlite')
-			expect(formattedSqlite.sql).toBe('email_bidx IN (?, ?)')
-			expect(formattedSqlite.params).toHaveLength(2)
-
-			const formattedMysql = rewritten.format('mysql')
-			expect(formattedMysql.sql).toBe('email_bidx IN (?, ?)')
-			expect(formattedMysql.params).toHaveLength(2)
-
-			// Negation
-			const filterNeq: IDataFilter = {
-				operator: EDataFilterOperator.NotEqual,
-				field: { email: 'alice@example.com' },
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.Or,
 				active: true
-			}
-			const rewrittenNeq = await rewriteEncryptedFilters(filterNeq, {
-				blindIndexFields: { email: keyring }
 			})
-			const formattedNeq = rewrittenNeq.format('sqlite')
-			expect(formattedNeq.sql).toBe('email_bidx NOT IN (?, ?)')
-		})
-
-		it('chunks IN (?, ...) clauses in SQLite when parameter count exceeds threshold', async () => {
-			const filter: IDataFilter = {
+			const children = (rewritten.filters as IDataFilter).field as IDataFilter[]
+			expect(children).toHaveLength(2)
+			expect(children[0]).toMatchObject({
 				operator: EDataFilterOperator.In,
-				field: { email: ['u1@a.com', 'u2@a.com', 'u3@a.com'] },
-				active: true
-			}
-
-			const rewritten = await rewriteEncryptedFilters(filter, {
-				blindIndexFields: { email: keyring }
-			})
-
-			// 3 values * 2 keys = 6 tokens. Set maxParametersPerClause to 2
-			const formatted = rewritten.format('sqlite', { maxParametersPerClause: 2 })
-			expect(formatted.sql).toBe('(email_bidx IN (?, ?) OR email_bidx IN (?, ?) OR email_bidx IN (?, ?))')
-			expect(formatted.params).toHaveLength(6)
-
-			// Negation chunks with AND
-			const filterNeq: IDataFilter = {
-				operator: EDataFilterOperator.NotIn,
-				field: { email: ['u1@a.com', 'u2@a.com', 'u3@a.com'] },
-				active: true
-			}
-			const rewrittenNeq = await rewriteEncryptedFilters(filterNeq, {
-				blindIndexFields: { email: keyring }
-			})
-			const formattedNeq = rewrittenNeq.format('sqlite', { maxParametersPerClause: 2 })
-			expect(formattedNeq.sql).toBe('(email_bidx NOT IN (?, ?) AND email_bidx NOT IN (?, ?) AND email_bidx NOT IN (?, ?))')
-			expect(formattedNeq.params).toHaveLength(6)
-		})
-
-		it('rejects unsafe column identifiers with ERR_INVALID_COLUMN_IDENTIFIER', async () => {
-			const maliciousFilters: IDataFilter[] = [
-				{
-					operator: EDataFilterOperator.Equal,
-					field: { 'email; DROP TABLE users; --': 'alice@example.com' },
-					active: true
+				field: {
+					email_bidx: expect.any(Array)
 				}
-			]
-
-			const rewritten = await rewriteEncryptedFilters(maliciousFilters, {
-				blindIndexFields: {}
 			})
-
-			expect(() => rewritten.format('postgres')).toThrow('ERR_INVALID_COLUMN_IDENTIFIER')
-			expect(() => rewritten.format('sqlite')).toThrow('ERR_INVALID_COLUMN_IDENTIFIER')
-			expect(() => rewritten.format('mysql')).toThrow('ERR_INVALID_COLUMN_IDENTIFIER')
+			expect((children[0].field as any).email_bidx).toHaveLength(2)
+			expect(children[1]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+			expect((children[1].field as any).email_bidx).toHaveLength(2)
+			expect(rewritten.totalCandidateTokens).toBe(4)
 		})
 
-		it('allows valid qualified table column identifiers', async () => {
+		it('preserves nested AND + OR structures and keeps unencrypted leaves in place', async () => {
 			const filter: IDataFilter = {
-				operator: EDataFilterOperator.Equal,
-				field: { 'users.email': 'alice@example.com' },
+				operator: EDataFilterOperator.And,
+				field: [
+					{
+						operator: EDataFilterOperator.Equal,
+						field: { department: 'Engineering' },
+						active: true
+					},
+					{
+						operator: EDataFilterOperator.Or,
+						field: [
+							{
+								operator: EDataFilterOperator.Equal,
+								field: { email: 'alice@example.com' },
+								active: true
+							},
+							{
+								operator: EDataFilterOperator.Equal,
+								field: { email: 'bob@example.com' },
+								active: true
+							}
+						],
+						active: true
+					}
+				],
 				active: true
 			}
 
 			const rewritten = await rewriteEncryptedFilters(filter, {
-				blindIndexFields: {
-					'users.email': { keyring, column: 'users.email_bidx' }
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.And,
+				active: true
+			})
+			const andChildren = (rewritten.filters as IDataFilter).field as IDataFilter[]
+			expect(andChildren).toHaveLength(2)
+			// Unencrypted field untouched
+			expect(andChildren[0]).toEqual({
+				operator: EDataFilterOperator.Equal,
+				field: { department: 'Engineering' },
+				active: true
+			})
+			// OR branch preserved
+			expect(andChildren[1]).toMatchObject({
+				operator: EDataFilterOperator.Or,
+				active: true
+			})
+			const orChildren = andChildren[1].field as IDataFilter[]
+			expect(orChildren).toHaveLength(2)
+			expect(orChildren[0]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+			expect(orChildren[1]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+		})
+
+		it('preserves NAND and NOR compound filters without inverting operators', async () => {
+			const filterNor: IDataFilter = {
+				operator: EDataFilterOperator.Nor,
+				field: [
+					{
+						operator: EDataFilterOperator.Equal,
+						field: { email: 'alice@example.com' },
+						active: true
+					},
+					{
+						operator: EDataFilterOperator.Equal,
+						field: { email: 'bob@example.com' },
+						active: true
+					}
+				],
+				active: true
+			}
+
+			const rewrittenNor = await rewriteEncryptedFilters(filterNor, {
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewrittenNor.filters).toMatchObject({
+				operator: EDataFilterOperator.Nor,
+				active: true
+			})
+			const norChildren = (rewrittenNor.filters as IDataFilter).field as IDataFilter[]
+			expect(norChildren).toHaveLength(2)
+			expect(norChildren[0]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+			expect(norChildren[1]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
 				}
 			})
 
-			const formatted = rewritten.format('postgres')
-			expect(formatted.sql).toBe('users.email_bidx = ANY($1::text[])')
+			const filterNand: IDataFilter = {
+				operator: EDataFilterOperator.Nand,
+				field: [
+					{
+						operator: EDataFilterOperator.Equal,
+						field: { email: 'alice@example.com' },
+						active: true
+					}
+				],
+				active: true
+			}
+
+			const rewrittenNand = await rewriteEncryptedFilters(filterNand, {
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewrittenNand.filters).toMatchObject({
+				operator: EDataFilterOperator.Nand,
+				active: true
+			})
+			const nandChildren = (rewrittenNand.filters as IDataFilter).field as IDataFilter[]
+			expect(nandChildren[0]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+		})
+
+		it('preserves dictionary-mapped compound filters', async () => {
+			const filter: IDataFilter = {
+				operator: EDataFilterOperator.Or,
+				field: {
+					cond1: {
+						operator: EDataFilterOperator.Equal,
+						field: { email: 'alice@example.com' },
+						active: true
+					},
+					cond2: {
+						operator: EDataFilterOperator.Equal,
+						field: { department: 'Finance' },
+						active: true
+					}
+				} as any,
+				active: true
+			}
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.Or,
+				active: true
+			})
+			const fieldObj = (rewritten.filters as IDataFilter).field as Record<string, IDataFilter>
+			expect(fieldObj.cond1).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+			expect(fieldObj.cond2).toEqual({
+				operator: EDataFilterOperator.Equal,
+				field: { department: 'Finance' },
+				active: true
+			})
 		})
 	})
 })

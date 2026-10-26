@@ -14,22 +14,7 @@ export interface IBlindIndexKeyring {
 	keys: Record<string, { key: CryptoKey; status: TBlindIndexKeyStatus; algorithm?: string }>
 }
 
-/**
- * Abstract persistence filter clause emitted by rewriteEncryptedFilters.
- */
-export interface IAbstractPersistenceClause {
-	/** Target column name (e.g. 'email_bidx') */
-	column: string
-	/** Abstract operator ('in' or 'notIn') */
-	op: 'in' | 'notIn' | 'eq' | 'neq' | 'raw'
-	/** Candidate values / token list */
-	values: string[] | any[]
-}
-
-/**
- * Supported SQL / persistence dialects for query rendering.
- */
-export type TPersistenceDialect = 'postgres' | 'postgresql' | 'sqlite' | 'mysql'
+import type { IDataFilter } from '../../types/filter'
 
 /**
  * Blind-index field configuration options.
@@ -49,36 +34,22 @@ export interface IEncryptedFilterRewriteOptions {
 	blindIndexFields?: Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>
 	/** Maximum allowable candidate tokens across all expanded values (defaults to 500) */
 	maxCandidateTokens?: number
-	/** Target database dialect for SQL clause rendering (defaults to 'postgres') */
-	dialect?: TPersistenceDialect
-	/** Parameter index offset for parameterized queries (defaults to 1) */
-	paramOffset?: number
-	/** Maximum parameter limit before chunking (defaults: SQLite 999, MySQL 65535, Postgres unlimited) */
-	maxParametersPerClause?: number
-}
-
-/**
- * Rendered SQL fragment with parameterized bindings.
- */
-export interface IRenderedSqlClause {
-	sql: string
-	params: any[]
 }
 
 /**
  * Result returned by rewriteEncryptedFilters.
  */
-export interface IRewrittenPersistenceQuery {
-	/** Abstract dialect-agnostic persistence clauses */
-	clauses: IAbstractPersistenceClause[]
+export interface IRewrittenEncryptedFilters {
+	/** Transformed filter or array of filters with expanded blind-index candidate tokens */
+	filters: IDataFilter | IDataFilter[]
 	/** Total candidate tokens generated across all filters */
 	totalCandidateTokens: number
-	/** Formats the abstract clauses into a dialect-specific SQL string and parameter array */
-	format(
-		dialect?: TPersistenceDialect,
-		options?: { paramOffset?: number; maxParametersPerClause?: number }
-	): IRenderedSqlClause
 }
+
+/**
+ * Alias for IRewrittenEncryptedFilters for backward compatibility.
+ */
+export type IRewrittenPersistenceQuery = IRewrittenEncryptedFilters
 
 /**
  * Options for reencryptBatch.

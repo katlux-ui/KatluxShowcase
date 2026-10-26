@@ -1,6 +1,6 @@
 # [BUG-019] Remove In-House SQL Generator from `rewriteEncryptedFilters` & Preserve Native `IDataFilter` Tree (No ORM)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P0 (Critical / Architecture & Security)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `rewriteEncryptedFilters.ts`, `types/search.ts`

@@ -197,10 +197,10 @@ const writeToken = await CKeyManager.computeWriteBlindIndex('user@example.com', 
 
 ### Encrypted Query Rewriting (`rewriteEncryptedFilters`)
 
-When an application receives datatable or ORM filter criteria targeting encrypted fields, `rewriteEncryptedFilters` expands the filter predicates into database clauses:
+When an application receives datatable filter criteria targeting encrypted fields, `rewriteEncryptedFilters` acts as a pure `IDataFilter` AST transformation function (No ORM / No SQL generation), expanding equality and negation predicates into candidate tokens across multi-KID keyrings while preserving compound logical hierarchies (`and`, `or`, `nor`, `nand`):
 
 ```ts
-import { rewriteEncryptedFilters } from '@katlux/providers'
+import { rewriteEncryptedFilters, type IDataFilter } from '@katlux/providers'
 
 const rewritten = await rewriteEncryptedFilters(
   [
@@ -208,7 +208,6 @@ const rewritten = await rewriteEncryptedFilters(
     { field: 'status', operator: '==', value: 'Active' } // unencrypted passthrough
   ],
   {
-    dialect: 'postgres',
     blindIndexFields: {
       email: {
         keyring: emailKeyring,
@@ -219,20 +218,23 @@ const rewritten = await rewriteEncryptedFilters(
   }
 )
 
-// SQL Generation:
-// email_bidx = ANY($1::text[]) AND status = 'Active'
-// Parameters: [['bidx_hash_v2', 'bidx_hash_v1']]
+// Output AST (Pure IDataFilter[]):
+// [
+//   { operator: EDataFilterOperator.In, field: { email_bidx: ['bidx_v2', 'bidx_v1'] }, active: true },
+//   { operator: EDataFilterOperator.Equal, field: { status: 'Active' }, active: true }
+// ]
+// Total tokens generated: rewritten.totalCandidateTokens
 ```
 
 #### Operator Mapping & Security Guards
-- **Equality (`==`) / Set Membership (`in`)**: Expands to an abstract `in` clause over candidate tokens generated from active and `search-only` keys.
-- **Negation (`!=`) / Exclusion (`nin` / `not in`)**: Expands to an abstract `notIn` clause requiring the column to not match *any* active or `search-only` tokens. For PostgreSQL: `!= ALL($1::text[])`. For SQLite/MySQL: `NOT IN (?, ?)`.
-- **Unsupported Operators Guard (`ERR_BIDX_UNSUPPORTED_OPERATOR`)**: Querying a blind-indexed column with unsupported operators (e.g. `>`, `<`, `>=`, `<=`, `contains`, `startsWith`, `endsWith`, `like`) immediately throws `ERR_BIDX_UNSUPPORTED_OPERATOR`. Plaintext fallback values are never leaked to database query parameters.
-- **Pass-through**: Unencrypted fields (e.g. `status = 'Active'`) pass through unmodified.
+- **Equality (`==`) / Set Membership (`in`)**: Expands to `{ operator: EDataFilterOperator.In, field: { [col_bidx]: tokenCandidates }, active: true }` over candidate tokens generated from active and `search-only` keys.
+- **Negation (`!=`) / Exclusion (`nin` / `not in`)**: Expands to `{ operator: EDataFilterOperator.NotIn, field: { [col_bidx]: tokenCandidates }, active: true }`.
+- **Compound Hierarchies**: Fully preserves logical groupings (`or`, `and`, `nor`, `nand`) without flattening into `AND`.
+- **Unsupported Operators Guard (`ERR_BIDX_UNSUPPORTED_OPERATOR`)**: Querying a blind-indexed column with unsupported operators (e.g. `>`, `<`, `>=`, `<=`, `contains`, `startsWith`, `endsWith`, `like`) immediately throws `ERR_BIDX_UNSUPPORTED_OPERATOR`. Plaintext fallback values are never leaked.
+- **Pass-through**: Unencrypted fields (e.g. `status = 'Active'`) pass through unmodified in their tree positions.
 
 #### Guard Rails
 - `maxCandidateTokens` (default: 500): Prevents query explosion from large `in` lists combined with multiple key versions. Throws `ERR_BIDX_TOO_MANY_CANDIDATES` if exceeded.
-- Parameter Chunking: SQLite/MySQL dialect chunking breaks down long `IN` lists when exceeding parameter limits.
 
 ---
 

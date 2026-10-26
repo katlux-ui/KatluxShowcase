@@ -1,217 +1,41 @@
 import type { IDataFilter } from '../types'
 import { EDataFilterOperator } from '../types'
 import type {
-	IAbstractPersistenceClause,
 	IBlindIndexFieldConfig,
 	IBlindIndexKeyring,
 	IEncryptedFilterRewriteOptions,
-	IRenderedSqlClause,
-	IRewrittenPersistenceQuery,
-	TPersistenceDialect
+	IRewrittenEncryptedFilters
 } from './types'
 import { CKeyManager } from './CKeyManager'
 
-interface IUnpackedLeafFilter {
-	field: string
-	operator: string | EDataFilterOperator
-	value: any
-}
-
-/**
- * Recursively unpacks nested compound or scalar IDataFilter structures into flat leaf descriptors.
- */
-function unpackFilters(filter: IDataFilter | IDataFilter[]): IUnpackedLeafFilter[] {
-	const results: IUnpackedLeafFilter[] = []
-
-	const traverse = (item: any) => {
-		if (!item) return
-
-		if (Array.isArray(item)) {
-			item.forEach(traverse)
-			return
-		}
-
-		if (typeof item !== 'object') return
-		if (item.active === false) return
-
-		const op = item.operator
-
-		// Handle logical compound filters (and, or, etc.)
-		if (
-			op === EDataFilterOperator.And ||
-			op === EDataFilterOperator.Or ||
-			op === EDataFilterOperator.Nand ||
-			op === EDataFilterOperator.Nor ||
-			op === 'and' ||
-			op === 'or'
-		) {
-			if (Array.isArray(item.field)) {
-				item.field.forEach(traverse)
-			} else if (item.field && typeof item.field === 'object') {
-				Object.values(item.field).forEach(traverse)
-			}
-			return
-		}
-
-		// Handle nested filter object: { operator: '==', field: { operator: ... } }
-		if (item.field && typeof item.field === 'object' && 'operator' in item.field) {
-			traverse(item.field)
-			return
-		}
-
-		// Standard Katlux filter: { operator: '==', field: { email: 'alice@example.com' } }
-		if (item.field && typeof item.field === 'object') {
-			for (const key of Object.keys(item.field)) {
-				results.push({
-					field: key,
-					operator: op,
-					value: item.field[key]
-				})
-			}
-			return
-		}
-
-		// Direct field descriptor: { field: 'email', operator: '==', value: 'alice@example.com' }
-		if (typeof item.field === 'string') {
-			results.push({
-				field: item.field,
-				operator: op,
-				value: item.value
-			})
-		}
-	}
-
-	traverse(filtersList(filter))
-	return results
-}
-
-function filtersList(filter: IDataFilter | IDataFilter[]): IDataFilter[] {
-	return Array.isArray(filter) ? filter : [filter]
-}
-
-const SAFE_IDENTIFIER_REGEX = /^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$/
-
-function assertSafeIdentifier(identifier: string): void {
-	if (!identifier || typeof identifier !== 'string' || !SAFE_IDENTIFIER_REGEX.test(identifier)) {
-		throw new Error(
-			`[rewriteEncryptedFilters] ERR_INVALID_COLUMN_IDENTIFIER: Invalid or unsafe column identifier '${identifier}'. Identifiers must be alphanumeric and cannot contain special characters or SQL operators.`
-		)
-	}
-}
-
-/**
- * Formats abstract persistence clauses into a dialect-specific SQL string with parameterized bindings.
- */
-function formatClausesToSql(
-	clauses: IAbstractPersistenceClause[],
-	dialect: TPersistenceDialect = 'postgres',
-	formatOptions?: { paramOffset?: number; maxParametersPerClause?: number }
-): IRenderedSqlClause {
-	const normDialect = dialect.toLowerCase() as TPersistenceDialect
-	let paramIndex = formatOptions?.paramOffset ?? 1
-	const maxParams =
-		formatOptions?.maxParametersPerClause ??
-		(normDialect === 'sqlite' ? 999 : 65535)
-
-	const sqlParts: string[] = []
-	const allParams: any[] = []
-
-	for (const clause of clauses) {
-		assertSafeIdentifier(clause.column)
-		if (clause.op === 'in') {
-			if (!clause.values || clause.values.length === 0) {
-				sqlParts.push('1 = 0')
-				continue
-			}
-
-			if (normDialect === 'postgres' || normDialect === 'postgresql') {
-				// PostgreSQL native ANY array operator: col = ANY($1::text[])
-				sqlParts.push(`${clause.column} = ANY($${paramIndex}::text[])`)
-				allParams.push(clause.values)
-				paramIndex++
-			} else {
-				// MySQL / SQLite standard IN (?, ...) with chunking guard
-				if (clause.values.length <= maxParams) {
-					const placeholders = clause.values.map(() => '?').join(', ')
-					sqlParts.push(`${clause.column} IN (${placeholders})`)
-					allParams.push(...clause.values)
-					paramIndex += clause.values.length
-				} else {
-					const subClauses: string[] = []
-					for (let i = 0; i < clause.values.length; i += maxParams) {
-						const chunk = clause.values.slice(i, i + maxParams)
-						const placeholders = chunk.map(() => '?').join(', ')
-						subClauses.push(`${clause.column} IN (${placeholders})`)
-						allParams.push(...chunk)
-						paramIndex += chunk.length
-					}
-					sqlParts.push(`(${subClauses.join(' OR ')})`)
-				}
-			}
-		} else if (clause.op === 'notIn') {
-			if (!clause.values || clause.values.length === 0) {
-				sqlParts.push('1 = 1')
-				continue
-			}
-
-			if (normDialect === 'postgres' || normDialect === 'postgresql') {
-				// PostgreSQL native != ALL($1::text[])
-				sqlParts.push(`${clause.column} != ALL($${paramIndex}::text[])`)
-				allParams.push(clause.values)
-				paramIndex++
-			} else {
-				// MySQL / SQLite standard NOT IN (?, ...) with chunking guard
-				if (clause.values.length <= maxParams) {
-					const placeholders = clause.values.map(() => '?').join(', ')
-					sqlParts.push(`${clause.column} NOT IN (${placeholders})`)
-					allParams.push(...clause.values)
-					paramIndex += clause.values.length
-				} else {
-					const subClauses: string[] = []
-					for (let i = 0; i < clause.values.length; i += maxParams) {
-						const chunk = clause.values.slice(i, i + maxParams)
-						const placeholders = chunk.map(() => '?').join(', ')
-						subClauses.push(`${clause.column} NOT IN (${placeholders})`)
-						allParams.push(...chunk)
-						paramIndex += chunk.length
-					}
-					sqlParts.push(`(${subClauses.join(' AND ')})`)
-				}
-			}
-		} else if (clause.op === 'raw') {
-			// Unencrypted field passthrough
-			if (normDialect === 'postgres' || normDialect === 'postgresql') {
-				sqlParts.push(`${clause.column} = $${paramIndex}`)
-				allParams.push(clause.values[0])
-				paramIndex++
-			} else {
-				sqlParts.push(`${clause.column} = ?`)
-				allParams.push(clause.values[0])
-				paramIndex++
-			}
-		}
-	}
-
-	return {
-		sql: sqlParts.length > 0 ? sqlParts.join(' AND ') : '',
-		params: allParams
-	}
+function isCompoundOperator(op: any): boolean {
+	return (
+		op === EDataFilterOperator.And ||
+		op === EDataFilterOperator.Or ||
+		op === EDataFilterOperator.Nand ||
+		op === EDataFilterOperator.Nor ||
+		op === 'and' ||
+		op === 'or' ||
+		op === 'nand' ||
+		op === 'nor'
+	)
 }
 
 /**
  * Server query rewriter utility for encrypted and blind-indexed columns.
  *
- * Automatically expands high-level filters on blind-indexed fields into candidate tokens
- * across multi-KID keyrings (active and search-only keys), emitting abstract persistence
- * clauses that format cleanly into PostgreSQL (= ANY), MySQL and SQLite (IN (?, ...)).
+ * Operates strictly as an IDataFilter AST transformation function (No ORM / No SQL generation).
+ * Automatically expands high-level equality and negation filters on blind-indexed fields into
+ * candidate tokens across multi-KID keyrings (active and search-only keys), returning an
+ * updated IDataFilter tree that preserves the exact logical compound hierarchy (and, or, nand, nor).
  *
  * @param filters - Single IDataFilter or array of filters
- * @param options - Configuration mapping fields to blind index keyrings and dialect formatting
+ * @param options - Configuration mapping fields to blind index keyrings or column options
  */
 export async function rewriteEncryptedFilters(
 	filters: IDataFilter | IDataFilter[],
 	options: IEncryptedFilterRewriteOptions
-): Promise<IRewrittenPersistenceQuery> {
+): Promise<IRewrittenEncryptedFilters> {
 	if (!options || typeof options !== 'object') {
 		throw new Error('[rewriteEncryptedFilters] options must be provided.')
 	}
@@ -228,23 +52,22 @@ export async function rewriteEncryptedFilters(
 			}
 		}
 	}
-	const defaultDialect = options.dialect ?? 'postgres'
 
-	const unpacked = unpackFilters(filters)
-	const abstractClauses: IAbstractPersistenceClause[] = []
 	let totalCandidatesCount = 0
 
-	for (const leaf of unpacked) {
-		const config = blindIndexFields[leaf.field]
-
-		// Non-blind-indexed field: pass through as raw abstract clause
+	async function rewriteLeaf(
+		fieldName: string,
+		op: any,
+		rawValue: any,
+		active?: boolean
+	): Promise<IDataFilter> {
+		const config = blindIndexFields[fieldName]
 		if (!config) {
-			abstractClauses.push({
-				column: leaf.field,
-				op: 'raw',
-				values: Array.isArray(leaf.value) ? leaf.value : [leaf.value]
-			})
-			continue
+			return {
+				operator: op,
+				field: { [fieldName]: rawValue },
+				active: active !== false
+			}
 		}
 
 		const keyring: IBlindIndexKeyring =
@@ -255,94 +78,166 @@ export async function rewriteEncryptedFilters(
 		const targetColumn =
 			typeof config === 'object' && 'column' in config && config.column
 				? config.column
-				: `${leaf.field}_bidx`
+				: `${fieldName}_bidx`
 
-		const op = leaf.operator
-
-		// ── Positive Equality / Set Inclusion: ==, in ──────────────────────────
-		if (
+		const isEquality =
 			op === EDataFilterOperator.Equal ||
 			op === '==' ||
 			op === EDataFilterOperator.In ||
 			op === 'in'
-		) {
-			const rawValues: any[] = Array.isArray(leaf.value) ? leaf.value : [leaf.value]
-			const tokenCandidates: string[] = []
-			const seen = new Set<string>()
 
-			for (const val of rawValues) {
-				const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring)
-				for (const t of tokens) {
-					if (!seen.has(t)) {
-						seen.add(t)
-						tokenCandidates.push(t)
-					}
-				}
-			}
-
-			totalCandidatesCount += tokenCandidates.length
-			if (totalCandidatesCount > maxCandidateTokens) {
-				throw new Error(
-					`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
-				)
-			}
-
-			abstractClauses.push({
-				column: targetColumn,
-				op: 'in',
-				values: tokenCandidates
-			})
-		}
-		// ── Negative Equality / Exclusion: !=, nin, not in ──────────────────────
-		else if (
+		const isNegation =
 			op === EDataFilterOperator.NotEqual ||
 			op === '!=' ||
 			op === EDataFilterOperator.NotIn ||
 			op === 'nin' ||
 			op === 'not in'
-		) {
-			const rawValues: any[] = Array.isArray(leaf.value) ? leaf.value : [leaf.value]
-			const tokenCandidates: string[] = []
-			const seen = new Set<string>()
 
-			for (const val of rawValues) {
-				const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring)
-				for (const t of tokens) {
-					if (!seen.has(t)) {
-						seen.add(t)
-						tokenCandidates.push(t)
-					}
+		if (!isEquality && !isNegation) {
+			throw new Error(
+				`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on blind index field '${fieldName}'. Blind indexes only support exact equality and set membership ('==', '!=', 'in', 'nin'). Plaintext fallback queries on blind-indexed columns are prohibited.`
+			)
+		}
+
+		const rawValues: any[] = Array.isArray(rawValue) ? rawValue : [rawValue]
+		const tokenCandidates: string[] = []
+		const seen = new Set<string>()
+
+		for (const val of rawValues) {
+			const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring)
+			for (const t of tokens) {
+				if (!seen.has(t)) {
+					seen.add(t)
+					tokenCandidates.push(t)
 				}
 			}
+		}
 
-			totalCandidatesCount += tokenCandidates.length
-			if (totalCandidatesCount > maxCandidateTokens) {
-				throw new Error(
-					`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
-				)
-			}
-
-			abstractClauses.push({
-				column: targetColumn,
-				op: 'notIn',
-				values: tokenCandidates
-			})
-		} else {
+		totalCandidatesCount += tokenCandidates.length
+		if (totalCandidatesCount > maxCandidateTokens) {
 			throw new Error(
-				`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on blind index field '${leaf.field}'. Blind indexes only support exact equality and set membership ('==', '!=', 'in', 'nin'). Plaintext fallback queries on blind-indexed columns are prohibited.`
+				`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
 			)
+		}
+
+		return {
+			operator: isEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn,
+			field: {
+				[targetColumn]: tokenCandidates
+			},
+			active: active !== false
 		}
 	}
 
-	return {
-		clauses: abstractClauses,
-		totalCandidateTokens: totalCandidatesCount,
-		format(dialect = defaultDialect, formatOpts) {
-			return formatClausesToSql(abstractClauses, dialect, {
-				paramOffset: formatOpts?.paramOffset ?? options.paramOffset,
-				maxParametersPerClause:
-					formatOpts?.maxParametersPerClause ?? options.maxParametersPerClause
-			})
+	async function rewriteFilterNode(item: any): Promise<any> {
+		if (!item || typeof item !== 'object') {
+			return item
 		}
+
+		if (Array.isArray(item)) {
+			return Promise.all(item.map(child => rewriteFilterNode(child)))
+		}
+
+		const op = item.operator
+
+		// ── Logical Compound Filter (and, or, nand, nor) ───────────────────────
+		if (isCompoundOperator(op)) {
+			if (Array.isArray(item.field)) {
+				const rewrittenChildren = await Promise.all(
+					item.field.map((child: any) => rewriteFilterNode(child))
+				)
+				return {
+					...item,
+					field: rewrittenChildren
+				}
+			}
+
+			if (item.field && typeof item.field === 'object') {
+				// Sub-filter dictionary: { f1: filterA, f2: filterB }
+				const isSubFilterMap = Object.values(item.field).some(
+					v => v && typeof v === 'object' && ('operator' in v || 'field' in v)
+				)
+
+				if (isSubFilterMap) {
+					const rewrittenField: Record<string, any> = {}
+					for (const [key, sub] of Object.entries(item.field)) {
+						rewrittenField[key] = await rewriteFilterNode(sub)
+					}
+					return {
+						...item,
+						field: rewrittenField
+					}
+				}
+
+				// Key-value pairs of criteria under a compound operator
+				const rewrittenLeaves: any[] = []
+				for (const [key, val] of Object.entries(item.field)) {
+					const rewrittenLeaf = await rewriteLeaf(key, op, val, item.active)
+					rewrittenLeaves.push(rewrittenLeaf)
+				}
+				return {
+					...item,
+					field: rewrittenLeaves
+				}
+			}
+
+			return item
+		}
+
+		// ── Nested Filter Object: { operator: '==', field: { operator: ... } } ──
+		if (item.field && typeof item.field === 'object' && 'operator' in item.field) {
+			return {
+				...item,
+				field: await rewriteFilterNode(item.field)
+			}
+		}
+
+		// ── Direct Field Descriptor: { field: 'email', operator: '==', value: ... }
+		if (typeof item.field === 'string') {
+			if (!blindIndexFields[item.field]) {
+				// Unencrypted field: pass through unchanged
+				return item
+			}
+			return rewriteLeaf(item.field, op, item.value, item.active)
+		}
+
+		// ── Standard Katlux Filter: { operator: '==', field: { email: ... } } ───
+		if (item.field && typeof item.field === 'object') {
+			const keys = Object.keys(item.field)
+			if (keys.length === 1) {
+				const key = keys[0]
+				if (!blindIndexFields[key]) {
+					// Unencrypted field: pass through unchanged
+					return item
+				}
+				return rewriteLeaf(key, op, item.field[key], item.active)
+			} else if (keys.length > 1) {
+				const hasEncryptedKey = keys.some(k => Boolean(blindIndexFields[k]))
+				if (!hasEncryptedKey) {
+					// Unencrypted fields: pass through unchanged
+					return item
+				}
+				// Expand multi-key fields into an AND compound filter
+				const rewrittenChildren = await Promise.all(
+					keys.map(k => rewriteLeaf(k, op, item.field[k], item.active))
+				)
+				return {
+					operator: EDataFilterOperator.And,
+					field: rewrittenChildren,
+					active: item.active !== false
+				}
+			}
+		}
+
+		return item
+	}
+
+	const rewritten = Array.isArray(filters)
+		? await Promise.all(filters.map(f => rewriteFilterNode(f)))
+		: await rewriteFilterNode(filters)
+
+	return {
+		filters: rewritten,
+		totalCandidateTokens: totalCandidatesCount
 	}
 }
