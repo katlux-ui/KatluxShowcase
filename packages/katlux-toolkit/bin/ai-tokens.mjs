@@ -16,7 +16,7 @@
  *   npx @katlux/toolkit tokens -r --save             # Saves week-by-week report to token-report.md
  *   npx @katlux/toolkit tokens -r --md               # Outputs pure Markdown
  *   npx @katlux/toolkit tokens -p 1                  # Paginated session browser (100 per page)
- *   npx @katlux/toolkit tokens -p 1 -P KazanLedger   # Browse sessions of a specific project
+ *   npx @katlux/toolkit tokens -p 1 -P <ProjectName> # Browse sessions of a specific project
  *   npx @katlux/toolkit tokens <#|id>                # Inspect details of a specific conversation
  *   npx @katlux/toolkit tokens <#|id> -d             # Full step-by-step chronology
  */

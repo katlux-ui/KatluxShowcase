@@ -2,6 +2,7 @@
 
 **Core Identity**: 
 - **This is a UI toolkit.** All code written should be generic, reusable, and structured for a UI component library.
+- **Strict Project Isolation & Confidentiality**: Never ever mention or reference any other user project, client repository, or internal application name in this codebase, documentation, commit messages, or comments. Katlux is an independent open toolkit.
 
 **Component Development Standards (Toolkit, Presets, Blocks)**:
 1. **Unit & Edge-Case Testing**:

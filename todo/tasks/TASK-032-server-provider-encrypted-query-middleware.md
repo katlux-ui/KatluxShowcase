@@ -21,27 +21,27 @@ The backend persistence queries retrieve matching encrypted envelopes (`__encryp
 
 ## Acceptance Criteria
 
-- [ ] **Server Query Rewriter Utility (`rewriteEncryptedFilters`)**:
-  - Implement reusable server middleware helper in `@katlux/providers`:
+- [ ] **Server Query Rewriter Utility (`rewriteEncryptedFilters`) (No ORM / Pure `IDataFilter`)**:
+  - Implement reusable server middleware helper in `@katlux/providers` that operates strictly on Katlux filter structures (never generates SQL strings or acts as an ORM):
     ```ts
     export function rewriteEncryptedFilters(
-      filters: IDataFilter[],
+      filters: IDataFilter | IDataFilter[],
       options: IEncryptedFilterRewriteOptions
-    ): IRewrittenPersistenceQuery
+    ): Promise<{ filters: IDataFilter | IDataFilter[]; totalCandidateTokens: number }>
     ```
-  - **Exact Match (`==`, `!=`, `in`)**:
-    - Translates filter target to blind index column (e.g. `name` -> `name_bidx`).
-    - Computes deterministic HMAC-SHA256 token using server HMAC key.
-    - Generates equality clause: `name_bidx = ?` or `name_bidx IN (...)`.
+  - **Exact Match (`==`, `!=`, `in`, `nin`)**:
+    - Translates filter target to blind index column (e.g. `field: 'name_bidx'`).
+    - Computes deterministic HMAC-SHA256 candidate tokens across active and search-only keys.
+    - Emits rewritten `IDataFilter`: `{ field: 'name_bidx', operator: 'in', value: tokenCandidates }`.
   - **Substring Search (`contains`)**:
-    - Translates filter target to trigram array column (e.g. `name` -> `name_trigrams`).
+    - Translates filter target to trigram column (e.g. `field: 'name_trigrams'`).
     - Extracts 3-character slices from search query and hashes each trigram.
-    - Generates array containment clause: `name_trigrams CONTAINS ?` (or persistence inverted index containment).
+    - Emits rewritten `IDataFilter`: `{ field: 'name_trigrams', operator: 'contains', value: trigramCandidates }`.
   - **Range Filtering (`<`, `<=`, `>`, `>=`)**:
-    - Translates filter target to shadow bucket column (e.g. `salary` -> `salary_bucket`).
-    - Generates bucket membership clause: `salary_bucket IN (...)`.
+    - Translates filter target to shadow bucket column (e.g. `field: 'salary_bucket'`).
+    - Emits rewritten `IDataFilter`: `{ field: 'salary_bucket', operator: 'in', value: bucketCandidates }`.
   - **Compound Query Combination**:
-    - Seamlessly combines unencrypted persistence columns (e.g. `department = 'Security'`, `status = 'Active'`) with encrypted index clauses using standard `AND`/`OR` conjunctions.
+    - Seamlessly preserves `and`, `or`, `nor`, `nand` compound trees so the consumer's ORM/database layer can execute the query directly.
 - [ ] **Stateless Edge & Serverless Support**:
   - Zero server session cache dependency: works natively in stateless environments (Cloudflare Workers, serverless functions, Node HTTP).
   - Domain separation between persistence data keys and blind index HMAC keys.
