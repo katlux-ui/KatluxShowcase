@@ -27,7 +27,6 @@
 
 | ID | Priority | Target Milestone | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-020]` | `P1` | `v0.3.0-alpha` | `@katlux/providers` | Field-Level Encryption Cache Hit Yields Empty Table on Subsequent Renders | [BUG-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-020-field-encryption-cache-hit-empty-table.md) |
 | `[BUG-021]` | `P1` | `v0.3.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | API Client Provider Virtual Scroll Fails on Page 2 and Server Provider Desync | [BUG-021](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-021-api-provider-virtual-scroll-page2-and-server-desync.md) |
 | `[BUG-022]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Virtual Scrolling Calls `setCurrentPage` Per Viewport Page Triggering URL Rewrites | [BUG-022](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-022-virtual-scroll-current-page-url-rewrite-storm.md) |
 | `[BUG-023]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit` | Nuxt Dev Module Unprompted Repository File Injections & Outdated MCP Registration | [BUG-023](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-023-nuxt-dev-repo-pollution-unapproved-mcp.md) |

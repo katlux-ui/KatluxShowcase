@@ -350,4 +350,54 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 		expect(res2.text).toBe('Payload under Key 2')
 		expect(mockFetch).toHaveBeenCalledTimes(2)
 	})
+
+	it('unwraps outer cache envelope when requested with skipDecryption: true (BUG-020)', async () => {
+		const cache = CMemoryCache.getInstance()
+		const cipher = new CWebCryptoEncryptionProvider(secretKey)
+
+		// Row with per-field ciphertext envelope (as returned by field-encrypted APIs)
+		const innerSsnEnvelope = await cipher.encrypt('000-11-2222', {
+			aad: 'aad:|record:rec-101|field:ssn'
+		})
+		const serverResponse = [
+			{ id: 'rec-101', name: 'Alice', ssn: innerSsnEnvelope },
+			{ id: 'rec-102', name: 'Bob', ssn: 'plain-ssn' }
+		]
+
+		const mockFetch = vi.fn().mockResolvedValue(serverResponse)
+		;(globalThis as any).$fetch = mockFetch
+
+		const rp = new RequestProvider(cache, 60_000)
+		rp.setEncryption({
+			enabled: true,
+			key: secretKey,
+			fields: ['ssn']
+		})
+
+		// 1. Initial request with skipDecryption: true populates cache with outer cache envelope
+		const initialRes = await rp.request<any[]>('/api/records', { skipDecryption: true })
+		expect(mockFetch).toHaveBeenCalledTimes(1)
+		expect(Array.isArray(initialRes)).toBe(true)
+		expect(initialRes).toHaveLength(2)
+		expect(initialRes[0].ssn).toEqual(innerSsnEnvelope)
+
+		// 2. Verify raw storage at rest contains outer ciphertext envelope
+		const raw = JSON.stringify([...(CMemoryCache as any).storage.values()])
+		expect(raw).toContain('__encrypted')
+		expect(raw).not.toContain('Alice')
+
+		// 3. Subsequent request from cache with skipDecryption: true
+		// MUST unwrap the outer cache-at-rest envelope and return the array of rows with inner ciphertexts intact
+		mockFetch.mockRejectedValue(new Error('Network offline — forced cache read'))
+		const cachedRes = await rp.request<any[]>('/api/records', { skipDecryption: true })
+		expect(Array.isArray(cachedRes)).toBe(true)
+		expect(cachedRes).toHaveLength(2)
+		expect(cachedRes[0].id).toBe('rec-101')
+		expect(cachedRes[0].name).toBe('Alice')
+		// Critical: inner per-field ciphertext envelope remains intact for lazy DataProvider decryption
+		expect(cachedRes[0].ssn).toEqual(innerSsnEnvelope)
+		expect(cachedRes[1].id).toBe('rec-102')
+		expect(cachedRes[1].name).toBe('Bob')
+	})
 })
+

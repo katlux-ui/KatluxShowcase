@@ -547,7 +547,7 @@ export class RequestProvider {
 		requestMethod: string,
 		isServer: boolean
 	): Promise<any> {
-		if (!encOptions?.enabled || skipDecryption || data === undefined || data === null) {
+		if (!encOptions?.enabled || data === undefined || data === null) {
 			return data
 		}
 		const decryptOnSSR = encOptions.decryptOnSSR ?? false
@@ -557,19 +557,34 @@ export class RequestProvider {
 		}
 		const cipherProvider = this.getCipherProvider(encOptions)
 		let result = data
-		if (this.isDataEncrypted(cipherProvider, result) || (encOptions.fields && encOptions.fields.length > 0)) {
+
+		// 1. Unwrap outer cache-at-rest or transport envelope if present
+		const isEnvelope = Boolean(
+			result &&
+			typeof result === 'object' &&
+			(result.__encrypted === true || (typeof cipherProvider.isEncrypted === 'function' && cipherProvider.isEncrypted(result)))
+		)
+
+		if (isEnvelope) {
 			result = await cipherProvider.decrypt(
 				result,
 				this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
 			)
-			// If cached as a full envelope wrapping a field-encrypted payload, unwrap inner fields as well
-			if (result && typeof result === 'object' && encOptions.fields && encOptions.fields.length > 0 && this.isDataEncrypted(cipherProvider, result)) {
-				result = await cipherProvider.decrypt(
-					result,
-					this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
-				)
-			}
 		}
+
+		// 2. If skipDecryption is requested, stop here (returns HTTP response body with inner field ciphertexts intact)
+		if (skipDecryption) {
+			return result
+		}
+
+		// 3. Otherwise, unwrap inner field-level encryption or nested envelopes if configured/present
+		if (result && typeof result === 'object' && (this.isDataEncrypted(cipherProvider, result) || (encOptions.fields && encOptions.fields.length > 0))) {
+			result = await cipherProvider.decrypt(
+				result,
+				this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
+			)
+		}
+
 		return result
 	}
 

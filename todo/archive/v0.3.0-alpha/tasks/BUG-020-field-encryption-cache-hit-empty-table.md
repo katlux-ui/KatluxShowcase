@@ -1,6 +1,6 @@
 # [BUG-020] Field-Level Encryption Cache Hit Yields Empty Table on Subsequent Renders
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (Critical / Functional)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatClientDataProvider.ts`, `RequestProvider.ts`
