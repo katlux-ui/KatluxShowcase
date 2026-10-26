@@ -15,6 +15,7 @@
 | ID | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- |
 | `[BUG-017]` | `@katlux/toolkit` | KDatatable Select-All Flag Architecture | [BUG-017](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/BUG-017-datatable-select-all-flag-and-unselected-rows.md) |
+| `[BUG-018]` | `@katlux/providers` | Unsupported Operators on Blind Index Fields Leak Plaintext & Must Throw Error | [BUG-018](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/BUG-018-bidx-unsupported-operator-sql-plaintext-leak.md) |
 | `[TASK-029]` | `@katlux/providers` | Epic: Rogue-Admin Hardening & Cryptographic Defenses (Security Audit Feedback) | [TASK-029](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md) |
 | ↳ `[TASK-029-1]` | `@katlux/providers` | Context-Bound AEAD & Dynamic AAD Extensions (`aadFields`, `aad` callback) | [TASK-029-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-029-1-aad-context-binding-extensions.md) |
 | ↳ `[TASK-029-2]` | `@katlux/providers` | Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Reporting | [TASK-029-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-029-2-strict-decryption-algorithm-whitelisting.md) |

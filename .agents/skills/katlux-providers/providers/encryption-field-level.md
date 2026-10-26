@@ -209,10 +209,8 @@ const rewritten = await rewriteEncryptedFilters(
   ],
   {
     dialect: 'postgres',
-    fields: {
+    blindIndexFields: {
       email: {
-        encrypted: true,
-        blindIndex: true,
         keyring: emailKeyring,
         column: 'email_bidx'
       }
@@ -226,9 +224,10 @@ const rewritten = await rewriteEncryptedFilters(
 // Parameters: [['bidx_hash_v2', 'bidx_hash_v1']]
 ```
 
-#### Operator Mapping & Negation Semantics
+#### Operator Mapping & Security Guards
 - **Equality (`==`) / Set Membership (`in`)**: Expands to an abstract `in` clause over candidate tokens generated from active and `search-only` keys.
 - **Negation (`!=`) / Exclusion (`nin` / `not in`)**: Expands to an abstract `notIn` clause requiring the column to not match *any* active or `search-only` tokens. For PostgreSQL: `!= ALL($1::text[])`. For SQLite/MySQL: `NOT IN (?, ?)`.
+- **Unsupported Operators Guard (`ERR_BIDX_UNSUPPORTED_OPERATOR`)**: Querying a blind-indexed column with unsupported operators (e.g. `>`, `<`, `>=`, `<=`, `contains`, `startsWith`, `endsWith`, `like`) immediately throws `ERR_BIDX_UNSUPPORTED_OPERATOR`. Plaintext fallback values are never leaked to database query parameters.
 - **Pass-through**: Unencrypted fields (e.g. `status = 'Active'`) pass through unmodified.
 
 #### Guard Rails

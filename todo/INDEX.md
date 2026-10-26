@@ -27,7 +27,6 @@
 
 | ID | Priority | Target Milestone | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-018]` | `P0` | `v0.3.0-alpha` | `@katlux/providers` | Unsupported Operators on Blind Index Fields Leak Plaintext & Must Throw Error | [BUG-018](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-018-bidx-unsupported-operator-sql-plaintext-leak.md) |
 | `[BUG-019]` | `P0` | `v0.3.0-alpha` | `@katlux/providers` | Remove In-House SQL Generator from `rewriteEncryptedFilters` (No ORM Standard) | [BUG-019](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-019-sql-rewriter-or-nand-nor-flattening.md) |
 | `[BUG-020]` | `P1` | `v0.3.0-alpha` | `@katlux/providers` | Field-Level Encryption Cache Hit Yields Empty Table on Subsequent Renders | [BUG-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-020-field-encryption-cache-hit-empty-table.md) |
 | `[BUG-021]` | `P1` | `v0.3.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | API Client Provider Virtual Scroll Fails on Page 2 and Server Provider Desync | [BUG-021](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-021-api-provider-virtual-scroll-page2-and-server-desync.md) |
@@ -84,6 +83,6 @@
 
 - **Archive Master Index**: [`todo/archive/INDEX.md`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/INDEX.md)
 - **Milestone Release Archives**:
-  - [v0.3.0-alpha WIP Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/INDEX.md) (with 24 closed specs in [`todo/archive/v0.3.0-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/))
+  - [v0.3.0-alpha WIP Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/INDEX.md) (with 25 closed specs in [`todo/archive/v0.3.0-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/))
   - [v0.2.0-alpha Release Manifest & Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/INDEX.md) (with 65 closed specs in [`todo/archive/v0.2.0-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/))
   - [v0.1.1-alpha Release Manifest & Task Index](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/INDEX.md) (with 4 closed specs in [`todo/archive/v0.1.1-alpha/tasks/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/tasks/))

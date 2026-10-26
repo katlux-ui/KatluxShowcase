@@ -366,6 +366,73 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				})
 			).rejects.toThrow('ERR_BIDX_TOO_MANY_CANDIDATES')
 		})
+
+		it('throws ERR_BIDX_UNSUPPORTED_OPERATOR on unsupported operators for blind-indexed columns', async () => {
+			const unsupportedOps = [
+				EDataFilterOperator.GreaterThan,
+				EDataFilterOperator.LessThan,
+				EDataFilterOperator.GreaterThanOrEqual,
+				EDataFilterOperator.LessThanOrEqual,
+				'contains' as any,
+				'like' as any,
+				'startsWith' as any,
+				'endsWith' as any
+			]
+
+			for (const op of unsupportedOps) {
+				const filter: IDataFilter = {
+					operator: op,
+					field: { email: 'alice@example.com' },
+					active: true
+				}
+
+				await expect(
+					rewriteEncryptedFilters(filter, {
+						blindIndexFields: { email: keyring }
+					})
+				).rejects.toThrow('ERR_BIDX_UNSUPPORTED_OPERATOR')
+			}
+		})
+
+		it('allows unsupported operators on unencrypted fields without throwing', async () => {
+			const filter: IDataFilter = {
+				operator: EDataFilterOperator.GreaterThan,
+				field: { age: 25 },
+				active: true
+			}
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewritten.clauses).toHaveLength(1)
+			expect(rewritten.clauses[0]).toMatchObject({
+				column: 'age',
+				op: 'raw',
+				values: [25]
+			})
+		})
+
+		it('supports options.fields backward-compatible signature without falling back to raw', async () => {
+			const filter: IDataFilter = {
+				operator: EDataFilterOperator.Equal,
+				field: { email: 'alice@example.com' },
+				active: true
+			}
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				fields: {
+					email: {
+						keyring,
+						column: 'email_bidx'
+					}
+				}
+			} as any)
+
+			expect(rewritten.clauses).toHaveLength(1)
+			expect(rewritten.clauses[0].column).toBe('email_bidx')
+			expect(rewritten.clauses[0].op).toBe('in')
+		})
 	})
 
 	// ── 5. Dialect Formatting (PostgreSQL, SQLite, MySQL) ────────────────────

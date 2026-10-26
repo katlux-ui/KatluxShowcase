@@ -2,6 +2,7 @@ import type { IDataFilter } from '../types'
 import { EDataFilterOperator } from '../types'
 import type {
 	IAbstractPersistenceClause,
+	IBlindIndexFieldConfig,
 	IBlindIndexKeyring,
 	IEncryptedFilterRewriteOptions,
 	IRenderedSqlClause,
@@ -216,7 +217,17 @@ export async function rewriteEncryptedFilters(
 	}
 
 	const maxCandidateTokens = options.maxCandidateTokens ?? 500
-	const blindIndexFields = options.blindIndexFields ?? {}
+	const rawFields = (options as any).fields
+	const blindIndexFields: Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring> = {
+		...(options.blindIndexFields ?? {})
+	}
+	if (rawFields && typeof rawFields === 'object') {
+		for (const [key, val] of Object.entries<any>(rawFields)) {
+			if (val && (val.blindIndex || val.keyring) && !blindIndexFields[key]) {
+				blindIndexFields[key] = val
+			}
+		}
+	}
 	const defaultDialect = options.dialect ?? 'postgres'
 
 	const unpacked = unpackFilters(filters)
@@ -317,12 +328,9 @@ export async function rewriteEncryptedFilters(
 				values: tokenCandidates
 			})
 		} else {
-			// Unhandled operator on blind index field: fallback to raw
-			abstractClauses.push({
-				column: targetColumn,
-				op: 'raw',
-				values: Array.isArray(leaf.value) ? leaf.value : [leaf.value]
-			})
+			throw new Error(
+				`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on blind index field '${leaf.field}'. Blind indexes only support exact equality and set membership ('==', '!=', 'in', 'nin'). Plaintext fallback queries on blind-indexed columns are prohibited.`
+			)
 		}
 	}
 
