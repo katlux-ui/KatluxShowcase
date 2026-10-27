@@ -32,6 +32,19 @@ export type TPageDataHandler<TRow = TDataRow> = (
 	options?: { disableCache?: boolean; signal?: AbortSignal }
 ) => IDataResult<TRow> | Promise<IDataResult<TRow>>
 
+export interface IBatchProgress {
+	loaded: number
+	total: number
+	percent: number
+}
+
+export interface IBatchLoadedEvent<TRow = any> {
+	pageNumber: number
+	rows: TRow[]
+	totalLoaded: number
+	rowCount: number
+}
+
 export interface IDataProviderOptions {
 	apiUrl?: string
 	idKey?: string
@@ -51,6 +64,9 @@ export interface IDataProviderOptions {
 	filterDebounce?: number // Debounce time in ms for setFilter (defaults to 300)
 	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
 	encryption?: IProviderEncryptionOptions
+	batchSize?: number | false
+	batchLoad?: 'initially' | 'onDemand'
+	onBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void
 }
 
 export interface IDataProviderState<TRow = TDataRow> {
@@ -63,6 +79,8 @@ export interface IDataProviderState<TRow = TDataRow> {
 	initialLoad?: boolean
 	error?: Error | unknown
 	pageData?: TRow[]
+	isBatchLoading?: boolean
+	batchProgress?: IBatchProgress
 }
 
 export interface IDataProviderSetStateOptions {

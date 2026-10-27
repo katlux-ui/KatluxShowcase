@@ -126,7 +126,7 @@ export function createServer() {
 								type: 'array',
 								items: {
 									type: 'string',
-									enum: ['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation']
+									enum: ['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation', 'batch']
 								},
 								description: 'Enabled feature presets'
 							},

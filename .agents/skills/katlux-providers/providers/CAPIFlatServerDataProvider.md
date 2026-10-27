@@ -19,6 +19,7 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `create(item)` | `TRow` | Async POST request to creation endpoint |
 | `update(item)` | `TRow` | Async PUT request to update endpoint |
 | `delete(items)` | `TRow[]` | Async batch deletion via endpoint |
+| `batchUpdates(fn)` | `() => R` | Inherited from `ADataProvider`. Groups multiple mutations or state changes so `notify()` fires once. |
 
 #### Server-Side Encrypted Datatable & Search Integration
 When querying backend persistence endpoints (e.g. server-side datatable backends or Cloudflare stateless edge workers) that store and return encrypted records:

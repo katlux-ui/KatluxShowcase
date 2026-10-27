@@ -30,7 +30,7 @@ export interface IScaffoldComponentOptions {
 	density?: ScaffoldDensity
 }
 
-export type ProviderFeature = 'caching' | 'encryption' | 'chunked' | 'pagination' | 'tag-invalidation'
+export type ProviderFeature = 'caching' | 'encryption' | 'chunked' | 'pagination' | 'tag-invalidation' | 'batch'
 
 export interface IScaffoldProviderOptions {
 	provider: string

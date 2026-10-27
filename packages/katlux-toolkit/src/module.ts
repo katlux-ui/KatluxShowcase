@@ -121,6 +121,12 @@ export default defineNuxtModule<ModuleOptions>({
 			}))
 		)
 
+		// Prevent auto-import transform from injecting imports into internal library source files
+		nuxt.options.imports = nuxt.options.imports || {}
+		nuxt.options.imports.transform = nuxt.options.imports.transform || {}
+		nuxt.options.imports.transform.exclude = nuxt.options.imports.transform.exclude || []
+		nuxt.options.imports.transform.exclude.push(/[\\/]packages[\\/]katlux-providers[\\/]/)
+
 		// 2.2 Server auto-imports for Nitro server routes
 		addServerImports(
 			providerRuntimeExports.map((name) => ({
@@ -271,7 +277,7 @@ export {}
 				getContents() {
 					return `
 import { defineNuxtPlugin } from '#app'
-import { registerPresetComponents } from '#imports'
+import { registerPresetComponents } from '#toolkit/composables/usePresetComponent'
 
 export default defineNuxtPlugin(() => {
   const userPresetLoaders = import.meta.glob([

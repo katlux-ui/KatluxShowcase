@@ -31,6 +31,7 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | `refresh(hardRefresh?)` | `boolean` | Re-runs the handler; overrides cache if `hardRefresh = true` |
 | `setFilter(filter)` | `IDataFilter \| null` | Updates active filter criteria and resets to page 1 |
 | `setSortList(sorts)` | `IDataSort[]` | Updates sort order and resets to page 1 |
+| `batchUpdates(fn)` | `() => R` | Inherited from `ADataProvider`. Groups multiple mutations or state changes so `notify()` fires once. |
 
 - **Example Usage**:
   ```ts

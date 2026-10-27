@@ -65,9 +65,9 @@
     "package": "@katlux/providers",
     "category": "providers",
     "importStatement": "import type { IDataProviderOptions } from '@katlux/providers'",
-    "definition": "export interface IDataProviderOptions {\n\tapiUrl?: string\n\tidKey?: string\n\tfilter?: IDataFilter\n\tsortList?: IDataSort[]\n\tpageSize?: number\n\tcurrentPage?: number\n\tSSR?: boolean\n\tinitialLoad?: boolean\n\tcacheStrategy?: ECacheStrategy\n\tcacheLifetime?: number\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tcontextKey?: string\n\turlPageParam?: string\n\trefreshOnMutation?: boolean\n\tfilterDebounce?: number\n\tsortDebounce?: number\n\tencryption?: IProviderEncryptionOptions\n}",
+    "definition": "export interface IDataProviderOptions {\n\tapiUrl?: string\n\tidKey?: string\n\tfilter?: IDataFilter\n\tsortList?: IDataSort[]\n\tpageSize?: number\n\tcurrentPage?: number\n\tSSR?: boolean\n\tinitialLoad?: boolean\n\tcacheStrategy?: ECacheStrategy\n\tcacheLifetime?: number\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tcontextKey?: string\n\turlPageParam?: string\n\trefreshOnMutation?: boolean\n\tfilterDebounce?: number\n\tsortDebounce?: number\n\tencryption?: IProviderEncryptionOptions\n\tbatchSize?: number | false\n\tbatchLoad?: 'initially' | 'onDemand'\n\tonBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void\n}",
     "description": "Constructor options for configuring ADataProvider and its subclasses",
-    "relatedTypes": ["IDataFilter", "IDataSort", "ECacheStrategy", "IProviderEncryptionOptions"]
+    "relatedTypes": ["IDataFilter", "IDataSort", "ECacheStrategy", "IProviderEncryptionOptions", "IBatchLoadedEvent"]
   },
   "IDataProviderState": {
     "name": "IDataProviderState",
@@ -75,9 +75,29 @@
     "package": "@katlux/providers",
     "category": "providers",
     "importStatement": "import type { IDataProviderState } from '@katlux/providers'",
-    "definition": "export interface IDataProviderState<TRow = TDataRow> {\n\tcurrentPage: number\n\tpageSize: number\n\tfilter: IDataFilter | null\n\tsortList: IDataSort[]\n\trowCount?: number\n\tloading?: boolean\n\tinitialLoad?: boolean\n\terror?: Error | unknown\n\tpageData?: TRow[]\n}",
+    "definition": "export interface IDataProviderState<TRow = TDataRow> {\n\tcurrentPage: number\n\tpageSize: number\n\tfilter: IDataFilter | null\n\tsortList: IDataSort[]\n\trowCount?: number\n\tloading?: boolean\n\tinitialLoad?: boolean\n\terror?: Error | unknown\n\tpageData?: TRow[]\n\tisBatchLoading?: boolean\n\tbatchProgress?: IBatchProgress\n}",
     "description": "Reactive state snapshot representing current DataProvider query and status",
-    "relatedTypes": ["IDataFilter", "IDataSort", "TDataRow"]
+    "relatedTypes": ["IDataFilter", "IDataSort", "TDataRow", "IBatchProgress"]
+  },
+  "IBatchProgress": {
+    "name": "IBatchProgress",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IBatchProgress } from '@katlux/providers'",
+    "definition": "export interface IBatchProgress {\n\tloaded: number\n\ttotal: number\n\tpercent: number\n}",
+    "description": "Progress telemetry tracking sequential batch ingestion status",
+    "relatedTypes": ["IDataProviderState", "IBatchLoadedEvent"]
+  },
+  "IBatchLoadedEvent": {
+    "name": "IBatchLoadedEvent",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IBatchLoadedEvent } from '@katlux/providers'",
+    "definition": "export interface IBatchLoadedEvent<TRow = any> {\n\tpageNumber: number\n\trows: TRow[]\n\ttotalLoaded: number\n\trowCount: number\n}",
+    "description": "Event emitted whenever a sequential background batch is ingested into provider memory",
+    "relatedTypes": ["IBatchProgress", "IDataProviderOptions"]
   },
   "TDataProviderListener": {
     "name": "TDataProviderListener",

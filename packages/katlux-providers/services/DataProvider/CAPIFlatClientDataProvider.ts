@@ -14,8 +14,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
-	private _isAccumulating: boolean = false
-	private _inFlightLoadMore: boolean = false
+	protected _isAccumulating: boolean = false
 	private _lastDataReceivedPromise: Promise<void> | null = null
 
 	constructor(options?: IDataProviderOptions) {
@@ -44,13 +43,26 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				const rows = normalized ? normalized.rows : ((data.rows || data) as TRow[])
 				const incomingRows = Array.isArray(rows) ? rows : []
 				if (this._isAccumulating) {
-					this.allData = [...this.allData, ...incomingRows]
+					const idKey = this.idKey || 'id'
+					const existingIds = new Set(
+						this.allData
+							.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+							.filter(id => id !== undefined && id !== null)
+					)
+					const uniqueIncoming = existingIds.size > 0
+						? incomingRows.filter((r: any) => {
+							const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+							return id === undefined || id === null || !existingIds.has(id)
+						})
+						: incomingRows
+					this.allData = [...this.allData, ...uniqueIncoming]
 				} else {
 					this.allData = incomingRows
 				}
 				this._filterDirty = true
 				this._sortDirty = true
 				if (normalized?.rowCount !== undefined) {
+					this._expectedRowCount = normalized.rowCount
 					this.rowCount = normalized.rowCount
 				}
 				this._lastDataReceivedPromise = (async () => {
@@ -66,36 +78,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		})
 	}
 
-	override async loadMore(): Promise<void> {
-		if (!this.hasMore || this.loading || this._inFlightLoadMore) return
-		this._inFlightLoadMore = true
-		this._isAccumulating = true
-		try {
-			if (this.apiUrl) {
-				const nextPage = this.currentPage + 1
-				const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
-				await this.requestProvider.registerRequest<any>(this.apiUrl, {
-					query: {
-						pageNumber: nextPage,
-						pageSize: this.pageSize
-					},
-					deduplicate: this.deduplicate,
-					context: this.context,
-					skipDecryption: shouldSkipDecryption
-				})
-				if (this._lastDataReceivedPromise) {
-					await this._lastDataReceivedPromise
-					this._lastDataReceivedPromise = null
-				}
-				this.setCurrentPage(nextPage)
-			} else {
-				await this.setCurrentPage(this.currentPage + 1)
-			}
-		} finally {
-			this._isAccumulating = false
-			this._inFlightLoadMore = false
-		}
-	}
+
 
 	override setEncryption(encryption?: IProviderEncryptionOptions): void {
 		super.setEncryption(encryption)
@@ -122,12 +105,21 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	}
 
 	override async refreshData(options?: { disableCache?: boolean }): Promise<void> {
+		const batchGen = ++this._batchGeneration
+		this._isAccumulating = false
 		this.loading = true
 		this.error = null
 		this.notify()
 
 		const disableCache = options?.disableCache ?? false
 		const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
+
+		// If batchSize is configured as a positive number:
+		if (typeof this.batchSize === 'number' && this.batchSize > 0) {
+			await this._fetchBatched(batchGen, disableCache, shouldSkipDecryption)
+			return
+		}
+
 		const fetcher = async (): Promise<any> => {
 			const promise = this.requestProvider.registerRequest<any>(this.apiUrl, {
 				deduplicate: this.deduplicate,
@@ -157,6 +149,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this.allData = normalized.rows
 					this._filterDirty = true
 					this._sortDirty = true
+					if (normalized.rowCount !== undefined) {
+						this.rowCount = normalized.rowCount
+					}
 					if (this.isEncryptionEnabled && this.searchIndex && this.allData.length > 0) {
 						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, this.allData)
 						if (isPreEnc) {
@@ -189,6 +184,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this.allData = normalized.rows
 					this._filterDirty = true
 					this._sortDirty = true
+					if (normalized.rowCount !== undefined) {
+						this.rowCount = normalized.rowCount
+					}
 					await this.loadPageData()
 					return
 				}
@@ -239,7 +237,235 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 	}
 
+	protected async _fetchBatched(batchGen: number, disableCache: boolean, shouldSkipDecryption: boolean): Promise<void> {
+		const batchSize = this.batchSize as number
+		const key = `${this.contextKey}`
+
+		// 1. Hydration: use already-fetched SSR data on client if available
+		if (this.contextKey && this.initialLoad && !disableCache) {
+			let result = getSSRData<any>(key, this.context)
+			if (result) {
+				const cipherProvider = getCipherProvider(this.encryption)
+				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, result) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+				}
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
+					this.allData = normalized.rows
+					this._filterDirty = true
+					this._sortDirty = true
+					if (normalized.rowCount !== undefined) {
+						this.rowCount = normalized.rowCount
+					}
+					if (this.isEncryptionEnabled && this.searchIndex && this.allData.length > 0) {
+						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, this.allData)
+						if (isPreEnc) {
+							await this.indexPreEncryptedRows(this.allData)
+						}
+					}
+					await this.loadPageData()
+					this.initialLoad = false
+					this.loading = false
+					this.notify()
+
+					if (this.batchLoad !== 'onDemand' && this.allData.length < this.rowCount && normalized.rows.length >= batchSize) {
+						this._streamRemainingBatches(batchGen, batchSize, disableCache, shouldSkipDecryption, 2)
+					}
+					return
+				}
+			}
+		}
+
+		// 2. Server-side SSR: only fetch Batch 1 to minimize SSR payload
+		if (typeof window === 'undefined' && this.contextKey) {
+			if (disableCache) {
+				clearSSRData(key, this.context)
+			}
+			try {
+				const result = await fetchWithSSR<any>(key, async () => {
+					return this.requestProvider.registerRequest<any>(this.apiUrl, {
+						query: { pageNumber: 1, pageSize: batchSize },
+						deduplicate: this.deduplicate,
+						context: this.context,
+						disableCache,
+						skipDecryption: shouldSkipDecryption
+					})
+				}, this.context)
+
+				if (result && typeof result === 'object' && (result.__encrypted === true || result.ciphertext)) {
+					return
+				}
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
+					this.allData = normalized.rows
+					this._filterDirty = true
+					this._sortDirty = true
+					if (normalized.rowCount !== undefined) {
+						this.rowCount = normalized.rowCount
+					}
+					await this.loadPageData()
+					return
+				}
+			} finally {
+				this.initialLoad = false
+				this.loading = false
+				this.notify()
+			}
+			return
+		}
+
+		// 3. Client: Fetch Batch 1
+		let batch1Result: any
+		try {
+			batch1Result = await this.requestProvider.registerRequest<any>(this.apiUrl, {
+				query: { pageNumber: 1, pageSize: batchSize },
+				deduplicate: this.deduplicate,
+				context: this.context,
+				disableCache,
+				skipDecryption: shouldSkipDecryption
+			})
+			if (this._lastDataReceivedPromise) {
+				await this._lastDataReceivedPromise
+				this._lastDataReceivedPromise = null
+			}
+			this.error = null
+		} catch (err) {
+			if (batchGen === this._batchGeneration) {
+				this.error = err
+				this.initialLoad = false
+				this.loading = false
+				this.isBatchLoading = false
+				this.notify()
+			}
+			return
+		}
+
+		if (batchGen !== this._batchGeneration) return
+
+		// Batch 1 is rendered! Set initial loading flags to false
+		this.initialLoad = false
+		this.loading = false
+		const norm1 = normalizeDataResult<TRow>(batch1Result)
+		const batch1Rows = norm1 ? norm1.rows : ((batch1Result?.rows || batch1Result) as TRow[]) || []
+
+		if (this.onBatchLoaded) {
+			try {
+				this.onBatchLoaded({
+					pageNumber: 1,
+					rows: batch1Rows,
+					totalLoaded: this.allData.length,
+					rowCount: this.rowCount
+				})
+			} catch (e) {
+				console.error('[Katlux Providers] onBatchLoaded error:', e)
+			}
+		}
+
+		// Check if everything is loaded or onDemand
+		if (this.allData.length >= this.rowCount || batch1Rows.length < batchSize || this.batchLoad === 'onDemand') {
+			this.isBatchLoading = false
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total: this.rowCount,
+				percent: 100
+			}
+			this.notify()
+			return
+		}
+
+		// 4. Stream remaining batches sequentially in background
+		await this._streamRemainingBatches(batchGen, batchSize, disableCache, shouldSkipDecryption, 2)
+	}
+
+	protected async _streamRemainingBatches(
+		batchGen: number,
+		batchSize: number,
+		disableCache: boolean,
+		shouldSkipDecryption: boolean,
+		startPage: number = 2
+	): Promise<void> {
+		this.isBatchLoading = true
+		this._isAccumulating = true
+		this.batchProgress = {
+			loaded: this.allData.length,
+			total: this.rowCount,
+			percent: Math.min(99, Math.round((this.allData.length / this.rowCount) * 100))
+		}
+		this.notify()
+
+		let currentPageNumber = startPage
+		while (
+			this._isAccumulating &&
+			batchGen === this._batchGeneration &&
+			this.allData.length < this.rowCount
+		) {
+			try {
+				const batchRes = await this.requestProvider.registerRequest<any>(this.apiUrl, {
+					query: { pageNumber: currentPageNumber, pageSize: batchSize },
+					deduplicate: this.deduplicate,
+					context: this.context,
+					disableCache,
+					skipDecryption: shouldSkipDecryption
+				})
+				if (batchGen !== this._batchGeneration) return
+				if (this._lastDataReceivedPromise) {
+					await this._lastDataReceivedPromise
+					this._lastDataReceivedPromise = null
+				}
+				const normBatch = normalizeDataResult<TRow>(batchRes)
+				const batchRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
+
+				if (this.onBatchLoaded) {
+					try {
+						this.onBatchLoaded({
+							pageNumber: currentPageNumber,
+							rows: batchRows,
+							totalLoaded: this.allData.length,
+							rowCount: this.rowCount
+						})
+					} catch (e) {
+						console.error('[Katlux Providers] onBatchLoaded error:', e)
+					}
+				}
+
+				this.batchProgress = {
+					loaded: this.allData.length,
+					total: this.rowCount,
+					percent: Math.min(100, Math.round((this.allData.length / this.rowCount) * 100))
+				}
+				this.notify()
+
+				if (batchRows.length === 0 || batchRows.length < batchSize) {
+					break
+				}
+				currentPageNumber++
+			} catch (err) {
+				if (batchGen === this._batchGeneration) {
+					console.warn(`[Katlux Providers] Background batch ${currentPageNumber} failed:`, err)
+					this.isBatchLoading = false
+					this._isAccumulating = false
+					this.notify()
+				}
+				return
+			}
+		}
+
+		if (batchGen === this._batchGeneration) {
+			this.isBatchLoading = false
+			this._isAccumulating = false
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total: this.rowCount,
+				percent: 100
+			}
+			this.notify()
+		}
+	}
+
 	async setAPIUrl(url: string) {
+		this._batchGeneration++
+		this._isAccumulating = false
+		this.isBatchLoading = false
 		this.apiUrl = url
 		if (!this.contextKey) {
 			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
@@ -259,6 +485,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this.allData = normalized.rows
 					this._filterDirty = true
 					this._sortDirty = true
+					if (normalized.rowCount !== undefined) {
+						this.rowCount = normalized.rowCount
+					}
 					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false

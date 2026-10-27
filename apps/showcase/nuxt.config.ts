@@ -47,6 +47,11 @@ export default defineNuxtConfig({
 	build: {
 		transpile: ['@katlux/providers']
 	},
+	imports: {
+		transform: {
+			exclude: [/[\\/]packages[\\/]katlux-providers[\\/]/]
+		}
+	},
 	vite: {
 		plugins: [
 			...(process.env.ANALYZE === 'true' ? [

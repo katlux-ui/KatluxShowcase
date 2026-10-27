@@ -1,5 +1,14 @@
 import { AEncryptedClientProvider } from './AEncryptedClientProvider'
-import type { TDataRow, IDataProviderOptions, IDataFilter, IDataSort } from '../types'
+import type {
+	TDataRow,
+	IDataProviderOptions,
+	IDataFilter,
+	IDataSort,
+	IBatchProgress,
+	IBatchLoadedEvent,
+	IDataProviderState,
+	IDataProviderSetStateOptions
+} from '../types'
 import { isDataEncrypted, type ISetDataChunkedOptions } from './encryptionHelpers'
 import { filterData } from '../utils/filterLogic'
 import { sortData } from '../utils/sortLogic'
@@ -13,9 +22,47 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	protected _filterDirty: boolean = true
 	protected _sortDirty: boolean = true
 	protected _activeFilterEvaluator: ((row: any) => boolean) | null = null
+	protected _expectedRowCount?: number
+
+	batchSize: number | false = false
+	batchLoad: 'initially' | 'onDemand' = 'initially'
+	onBatchLoaded?: (batch: IBatchLoadedEvent<TRow>) => void
+
+	protected _isBatchLoading: boolean = false
+	get isBatchLoading(): boolean {
+		return this._isBatchLoading
+	}
+	set isBatchLoading(val: boolean) {
+		if (this._isBatchLoading !== val) {
+			this._isBatchLoading = val
+			this._pendingChangedKeys.add('isBatchLoading')
+			this.notify()
+		}
+	}
+
+	protected _batchProgress?: IBatchProgress
+	get batchProgress(): IBatchProgress | undefined {
+		return this._batchProgress
+	}
+	set batchProgress(val: IBatchProgress | undefined) {
+		this._batchProgress = val
+		this._pendingChangedKeys.add('batchProgress')
+		this.notify()
+	}
+
+	protected _batchGeneration: number = 0
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
+		if (options?.batchSize !== undefined) {
+			this.batchSize = options.batchSize
+		}
+		if (options?.batchLoad) {
+			this.batchLoad = options.batchLoad
+		}
+		if (options?.onBatchLoaded) {
+			this.onBatchLoaded = options.onBatchLoaded
+		}
 	}
 
 	get allData(): TRow[] {
@@ -33,12 +80,123 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	}
 
 	override setData(data: TRow[]): Promise<void> | void {
+		if (typeof this.batchSize === 'number' && this.batchSize > 0 && Array.isArray(data) && data.length > this.batchSize) {
+			return this._setDataBatched(data)
+		}
 		if (!this.isEncryptionEnabled) {
 			this.allData = Array.isArray(data) ? data : []
 			this.loadPageData()
 			return
 		}
 		return this._setDataEncrypted(data)
+	}
+
+	protected async _setDataBatched(data: TRow[]): Promise<void> {
+		const batchGen = ++this._batchGeneration
+		const batchSize = this.batchSize as number
+		const total = data.length
+		this._expectedRowCount = total
+		this.rowCount = total
+
+		// Batch 1: Immediate ingestion and render
+		const batch1 = data.slice(0, batchSize)
+		if (this.isEncryptionEnabled) {
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, batch1)
+			if (isPreEnc) {
+				this.allData = batch1
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(batch1)
+				}
+			} else {
+				this.allData = await this.encryptRows(batch1)
+			}
+		} else {
+			this.allData = batch1
+		}
+		this.isBatchLoading = this.batchLoad !== 'onDemand' && total > batchSize
+		this.batchProgress = {
+			loaded: batch1.length,
+			total,
+			percent: Math.min(99, Math.round((batch1.length / total) * 100))
+		}
+		if (this.onBatchLoaded) {
+			try {
+				this.onBatchLoaded({
+					pageNumber: 1,
+					rows: batch1,
+					totalLoaded: batch1.length,
+					rowCount: total
+				})
+			} catch (e) {
+				console.error('[Katlux Providers] onBatchLoaded error:', e)
+			}
+		}
+		await this.loadPageData()
+
+		if (this.batchLoad === 'onDemand' || this.allData.length >= total) {
+			this.isBatchLoading = false
+			this.batchProgress = { loaded: this.allData.length, total, percent: Math.round((this.allData.length / total) * 100) }
+			this.notify()
+			return
+		}
+
+		// Sequential background chunking with event loop yields
+		this.isBatchLoading = true
+		this.batchProgress = {
+			loaded: this.allData.length,
+			total,
+			percent: Math.min(99, Math.round((this.allData.length / total) * 100))
+		}
+		this.notify()
+
+		let pageNum = 2
+		for (let i = batchSize; i < total; i += batchSize) {
+			await new Promise(resolve => setTimeout(resolve, 0))
+			if (batchGen !== this._batchGeneration) return
+
+			const nextChunk = data.slice(i, i + batchSize)
+			let processedChunk = nextChunk
+			if (this.isEncryptionEnabled) {
+				const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, nextChunk)
+				if (isPreEnc) {
+					if (this.searchIndex) {
+						await this.indexPreEncryptedRows(nextChunk)
+					}
+				} else {
+					processedChunk = await this.encryptRows(nextChunk)
+				}
+			}
+
+			this.allData = [...this.allData, ...processedChunk]
+			await this.loadPageData()
+
+			if (this.onBatchLoaded) {
+				try {
+					this.onBatchLoaded({
+						pageNumber: pageNum,
+						rows: nextChunk,
+						totalLoaded: this.allData.length,
+						rowCount: total
+					})
+				} catch (e) {
+					console.error('[Katlux Providers] onBatchLoaded error:', e)
+				}
+			}
+
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total,
+				percent: Math.min(100, Math.round((this.allData.length / total) * 100))
+			}
+			this.notify()
+			pageNum++
+		}
+
+		if (batchGen === this._batchGeneration) {
+			this.isBatchLoading = false
+			this.batchProgress = { loaded: this.allData.length, total, percent: 100 }
+			this.notify()
+		}
 	}
 
 	protected async _setDataEncrypted(data: TRow[]): Promise<void> {
@@ -105,15 +263,15 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		this._sortDirty = true
 	}
 
-	override setFilter(filter: IDataFilter | null, immediate: boolean = false) {
+	override setFilter(filter: IDataFilter | null, immediate: boolean = false): void | Promise<void> {
 		this._filterDirty = true
 		this._sortDirty = true
-		super.setFilter(filter, immediate)
+		return super.setFilter(filter, immediate)
 	}
 
-	override setSortList(sortList: IDataSort[], immediate: boolean = false) {
+	override setSortList(sortList: IDataSort[], immediate: boolean = false): void | Promise<void> {
 		this._sortDirty = true
-		super.setSortList(sortList, immediate)
+		return super.setSortList(sortList, immediate)
 	}
 
 	override clearEncryption(): void {
@@ -146,14 +304,19 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		if (this._filterDirty) {
 			if (!this.filter || !this.filter.active) {
 				this.filteredData = this.allData
+				if (this._expectedRowCount !== undefined && this._expectedRowCount > this.filteredData.length) {
+					this.rowCount = this._expectedRowCount
+				} else {
+					this.rowCount = this.filteredData.length
+				}
 			} else {
 				const filterOpts = this._activeFilterEvaluator
 					? { rowEvaluator: (row: any) => this._activeFilterEvaluator!(row) }
 					: undefined
 				const { results } = filterData(this.allData, this.filter, filterOpts)
 				this.filteredData = results as TRow[]
+				this.rowCount = this.filteredData.length
 			}
-			this.rowCount = this.filteredData.length
 			this._filterDirty = false
 			if (this.sortList.length > 0) {
 				this._sortDirty = true
@@ -243,6 +406,28 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				this.loading = false
 				this.initialLoad = false
 			}
+		})
+	}
+
+	override getState(): IDataProviderState<TRow> {
+		return {
+			...super.getState(),
+			isBatchLoading: this._isBatchLoading,
+			batchProgress: this._batchProgress
+		}
+	}
+
+	override setState(partial: Partial<IDataProviderState<TRow>>, options?: IDataProviderSetStateOptions): void {
+		this.batchUpdates(() => {
+			if (partial.isBatchLoading !== undefined && partial.isBatchLoading !== this._isBatchLoading) {
+				this._isBatchLoading = partial.isBatchLoading
+				this._pendingChangedKeys.add('isBatchLoading')
+			}
+			if (partial.batchProgress !== undefined) {
+				this._batchProgress = partial.batchProgress
+				this._pendingChangedKeys.add('batchProgress')
+			}
+			super.setState(partial, options)
 		})
 	}
 }

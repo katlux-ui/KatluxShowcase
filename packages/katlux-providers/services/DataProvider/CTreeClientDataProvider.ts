@@ -106,12 +106,106 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	override setData(data: TRow[]): Promise<void> | void {
+		if (typeof this.batchSize === 'number' && this.batchSize > 0 && Array.isArray(data) && data.length > this.batchSize) {
+			return this._setDataBatchedTree(data)
+		}
 		if (!this.isEncryptionEnabled) {
 			this._applyTreeData(Array.isArray(data) ? data : [])
 			this.loadPageData()
 			return
 		}
 		return this._setDataEncrypted(data)
+	}
+
+	protected async _setDataBatchedTree(data: TRow[]): Promise<void> {
+		const batchGen = ++this._batchGeneration
+		const batchSize = this.batchSize as number
+		const total = data.length
+		this.rowCount = total
+
+		// Batch 1: Immediate ingestion and render
+		const batch1 = data.slice(0, batchSize)
+		let processedBatch1 = batch1
+		if (this.isEncryptionEnabled) {
+			processedBatch1 = await this.encryptRows(batch1)
+		}
+		this.isBatchLoading = this.batchLoad !== 'onDemand' && total > batchSize
+		this.batchProgress = {
+			loaded: batch1.length,
+			total,
+			percent: Math.min(99, Math.round((batch1.length / total) * 100))
+		}
+		if (this.onBatchLoaded) {
+			try {
+				this.onBatchLoaded({
+					pageNumber: 1,
+					rows: batch1,
+					totalLoaded: batch1.length,
+					rowCount: total
+				})
+			} catch (e) {
+				console.error('[Katlux Providers] onBatchLoaded error:', e)
+			}
+		}
+		this._applyTreeData(processedBatch1)
+		await this.loadPageData()
+
+		if (this.batchLoad === 'onDemand' || this.allData.length >= total) {
+			this.isBatchLoading = false
+			this.batchProgress = { loaded: this.allData.length, total, percent: Math.round((this.allData.length / total) * 100) }
+			this.notify()
+			return
+		}
+
+		this.isBatchLoading = true
+		this.batchProgress = {
+			loaded: this.allData.length,
+			total,
+			percent: Math.min(99, Math.round((this.allData.length / total) * 100))
+		}
+		this.notify()
+
+		let pageNum = 2
+		for (let i = batchSize; i < total; i += batchSize) {
+			await new Promise(resolve => setTimeout(resolve, 0))
+			if (batchGen !== this._batchGeneration) return
+
+			const nextChunk = data.slice(i, i + batchSize)
+			let processedChunk = nextChunk
+			if (this.isEncryptionEnabled) {
+				processedChunk = await this.encryptRows(nextChunk)
+			}
+
+			this._applyTreeData([...this.allData, ...processedChunk])
+			await this.loadPageData()
+
+			if (this.onBatchLoaded) {
+				try {
+					this.onBatchLoaded({
+						pageNumber: pageNum,
+						rows: nextChunk,
+						totalLoaded: this.allData.length,
+						rowCount: total
+					})
+				} catch (e) {
+					console.error('[Katlux Providers] onBatchLoaded error:', e)
+				}
+			}
+
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total,
+				percent: Math.min(100, Math.round((this.allData.length / total) * 100))
+			}
+			this.notify()
+			pageNum++
+		}
+
+		if (batchGen === this._batchGeneration) {
+			this.isBatchLoading = false
+			this.batchProgress = { loaded: this.allData.length, total, percent: 100 }
+			this.notify()
+		}
 	}
 
 	protected override async _setDataEncrypted(data: TRow[]): Promise<void> {

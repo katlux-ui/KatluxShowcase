@@ -472,6 +472,14 @@
 							"path": "/providers/types/IDataProviderOptions"
 						},
 						{
+							"label": "IBatchProgress",
+							"path": "/providers/types/IBatchProgress"
+						},
+						{
+							"label": "IBatchLoadedEvent",
+							"path": "/providers/types/IBatchLoadedEvent"
+						},
+						{
 							"label": "TPageDataHandler",
 							"path": "/providers/types/TPageDataHandler"
 						},

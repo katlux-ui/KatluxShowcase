@@ -53,3 +53,37 @@
 | --- | --- | --- |
 | `#cell-[field]` | `{ row: Record<string, unknown>, value: unknown }` | Custom cell renderer |
 | `#header-[field]`| `{ field: string }` | Custom header renderer |
+
+---
+
+### Example: Progressive Batch Ingestion (`batchSize: 50`)
+Load large datasets progressively in chunks while displaying Batch 1 immediately to ensure zero UI delay:
+
+```vue
+<template lang="pug">
+.batch-status-panel(v-if="provider.isBatchLoading")
+  span.badge Loading batches in background...
+  span.progress {{ provider.batchProgress?.loaded }} / {{ provider.batchProgress?.total }} rows ({{ provider.batchProgress?.percent }}%)
+
+KDatatable(
+  :dataProvider="provider"
+  :visibleFields="['id', 'name', 'email', 'role', 'city']"
+  :columnHeaders="{ id: 'ID', name: 'Full Name', email: 'Email', role: 'Role', city: 'City' }"
+)
+</template>
+
+<script setup lang="ts">
+import { CAPIFlatClientDataProvider, ECacheStrategy } from '@katlux/providers'
+
+// Client-side provider with sequential batch streaming
+const provider = new CAPIFlatClientDataProvider({
+  pageSize: 10,
+  batchSize: 50, // Fetches ?pageNumber=1&pageSize=50 immediately, then streams remaining batches
+  cacheStrategy: ECacheStrategy.ServerSession,
+  onBatchLoaded: (event) => {
+    console.log(`Batch ${event.pageNumber} ingested: ${event.totalLoaded}/${event.rowCount} rows`)
+  }
+})
+provider.setAPIUrl('/api/exampleDataList')
+</script>
+```

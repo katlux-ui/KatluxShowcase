@@ -33,7 +33,25 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
 					if (decrypted) rows = decRows
 				}
-				this.pageData = rows;
+				if (this._isAccumulating) {
+					const idKey = this.idKey || 'id'
+					const existingIds = new Set(
+						this._allData
+							.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+							.filter(id => id !== undefined && id !== null)
+					)
+					const uniqueIncoming = existingIds.size > 0
+						? rows.filter((r: any) => {
+							const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+							return id === undefined || id === null || !existingIds.has(id)
+						})
+						: rows
+					this._allData = [...this._allData, ...uniqueIncoming]
+					this.pageData = this._allData
+				} else {
+					this._allData = rows
+					this.pageData = rows
+				}
 				if (data.rowCount !== undefined) {
 					this.rowCount = data.rowCount;
 				}

@@ -103,19 +103,9 @@ KLayout.layout
 
 <script lang="ts" setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
 import navigation from '~/assets/data/navigation.json'
 
-const route = (() => {
-	if ((globalThis as any).useRoute) {
-		return (globalThis as any).useRoute()
-	}
-	try {
-		return useRoute()
-	} catch {
-		return { path: '/' }
-	}
-})()
+const route = useRoute()
 
 const isSidebarMobileOpen = ref(false)
 const mobileSearchQuery = ref('')
@@ -146,9 +136,9 @@ const currentMenu = computed(() => {
 	return currentSection.value ? (navigation as any)[currentSection.value] : null
 })
 
-// Plain reactive tree state — no class-based provider needed for the sidebar
+// Plain reactive tree state — robust Record<string, boolean> for group expansion
 const treeNodes = ref<any[]>([])
-const expandedNodes = ref<Set<string>>(new Set())
+const expandedGroups = ref<Record<string, boolean>>({})
 
 const activeNodeLabel = computed(() => {
 	const active = treeNodes.value.find(n => n.path && isCurrentRoute(n.path))
@@ -201,13 +191,11 @@ function transformMenuToTree(menuItems: any[]) {
 }
 
 function toggleGroup(id: string) {
-	const next = new Set(expandedNodes.value)
-	if (next.has(id)) { next.delete(id) } else { next.add(id) }
-	expandedNodes.value = next
+	expandedGroups.value[id] = !expandedGroups.value[id]
 }
 
 function isExpanded(id: string) {
-	return expandedNodes.value.has(id)
+	return Boolean(expandedGroups.value[id])
 }
 
 function isVisible(node: any): boolean {
@@ -223,29 +211,31 @@ function isVisible(node: any): boolean {
 function isCurrentRoute(routePath: string) {
 	if (!routePath) return false
 	const a = routePath.endsWith('/') ? routePath.slice(0, -1) : routePath
-	const b = route.path.endsWith('/') ? route.path.slice(0, -1) : route.path
+	const b = (route?.path || '').endsWith('/') ? (route?.path || '').slice(0, -1) : (route?.path || '')
 	return b === a
 }
 
 function autoExpandActive(nodes: any[]) {
-	const active = nodes.find(n => n.path && (isCurrentRoute(n.path) || route.path.startsWith(n.path)))
+	const currentPath = route?.path || ''
+	const active = nodes.find(n => n.path && (isCurrentRoute(n.path) || currentPath.startsWith(n.path)))
 	if (active?.parentId) {
-		const next = new Set(expandedNodes.value)
-		
-		// Recursively expand all parents
 		let currentParentId: string | null = active.parentId
 		while (currentParentId) {
-			next.add(currentParentId)
+			expandedGroups.value[currentParentId] = true
 			const parentNode = nodes.find(n => n.id === currentParentId)
 			currentParentId = parentNode ? parentNode.parentId : null
 		}
-		
-		expandedNodes.value = next
+	} else if (nodes.length > 0) {
+		// If at section root (e.g. /components), expand first group by default
+		const firstGroup = nodes.find(n => n.hasChildren)
+		if (firstGroup) {
+			expandedGroups.value[firstGroup.id] = true
+		}
 	}
 }
 
 watch(currentMenu, (newMenu) => {
-	expandedNodes.value = new Set()
+	expandedGroups.value = {}
 	const nodes = transformMenuToTree(newMenu || [])
 	treeNodes.value = nodes
 	nextTick(() => autoExpandActive(nodes))

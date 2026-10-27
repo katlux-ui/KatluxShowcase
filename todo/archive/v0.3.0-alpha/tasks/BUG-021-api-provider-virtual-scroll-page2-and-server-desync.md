@@ -1,6 +1,6 @@
 # [BUG-021] API Client Provider Virtual Scroll Fails on Page 2 and Server Provider Window Desync
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (Critical / Functional)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers`, `@katlux/toolkit` / `CAPIFlatClientDataProvider.ts`, `KDatatable.vue`

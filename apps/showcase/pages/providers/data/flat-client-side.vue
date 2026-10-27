@@ -102,6 +102,24 @@ KTabs
 								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
 							td undefined
 							td Optional AES-GCM encryption configuration. When enabled, encrypts rows eagerly on setData() and decrypts lazily per page in loadPageData().
+						tr
+							td batchSize
+							td number | false
+							td false
+							td Progressive batch ingestion size. When set, renders the first slice immediately and ingests remaining slices yielding to the event loop.
+						tr
+							td batchLoad
+							td 'initially' | 'onDemand'
+							td 'initially'
+							td Loading strategy for batch ingestion.
+						tr
+							td onBatchLoaded
+							td
+								| (event: 
+								NuxtLink(to="/providers/types/IBatchLoadedEvent") IBatchLoadedEvent
+								| ) =&gt; void
+							td undefined
+							td Callback executed as each sequential batch slice is processed into allData.
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for local data management.
@@ -141,9 +159,19 @@ KTabs
 							td Ref&lt;number&gt;
 							td Total items in `filteredData`
 						tr
+							td isBatchLoading
+							td boolean
+							td Indicates whether background batch ingestion is currently active
+						tr
+							td batchProgress
+							td
+								NuxtLink(to="/providers/types/IBatchProgress") IBatchProgress
+								|  | undefined
+							td Real-time progress telemetry ({ loaded, total, percent })
+						tr
 							td setData
 							td (data: TDataRow[]) => Promise&lt;void&gt; | void
-							td Ingests rows. When encryption is enabled, encrypts designated fields eagerly and stores ciphertext in allData.
+							td Ingests rows. When batchSize is set, renders Batch 1 immediately and streams remaining slices in background. Eagerly encrypts sensitive fields if encryption is configured.
 						tr
 							td setDataChunked
 							td (data: TDataRow[], options?: ISetDataChunkedOptions) => Promise&lt;void&gt;
@@ -156,6 +184,10 @@ KTabs
 							td clearEncryption
 							td () => void
 							td Removes encryption configuration and clears all cached cryptographic keys.
+						tr
+							td batchUpdates
+							td &lt;R&gt;(fn: () => R) => R
+							td Groups multiple mutations or state modifications so notify() fires once upon completion
 						tr
 							td updateMap
 							td () => void

@@ -14,10 +14,13 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
+	protected _isAccumulating: boolean = false
 	private _lastDataReceivedPromise: Promise<void> | null = null
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
+		if (options?.apiUrl) this.apiUrl = options.apiUrl
+		if ((options as any)?.url) this.apiUrl = (options as any).url
 		if (options?.cacheStrategy) {
 			this.cacheStrategy = options.cacheStrategy
 			this.requestProvider.setCacheProvider(options.cacheStrategy)
@@ -37,7 +40,28 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			if (data) {
 				const normalized = normalizeDataResult(data)
 				const rows = normalized ? normalized.rows : (data.rows || data)
-				this._applyTreeData(Array.isArray(rows) ? rows : [])
+				const incomingRows = Array.isArray(rows) ? rows : []
+				if (this._isAccumulating) {
+					const idKey = this.idKey || 'id'
+					const existingIds = new Set(
+						this.allData
+							.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+							.filter(id => id !== undefined && id !== null)
+					)
+					const uniqueIncoming = existingIds.size > 0
+						? incomingRows.filter((r: any) => {
+							const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+							return id === undefined || id === null || !existingIds.has(id)
+						})
+						: incomingRows
+					this._applyTreeData([...this.allData, ...uniqueIncoming])
+				} else {
+					this._applyTreeData(incomingRows)
+				}
+				if (normalized?.rowCount !== undefined) {
+					this._expectedRowCount = normalized.rowCount
+					this.rowCount = normalized.rowCount
+				}
 				this._lastDataReceivedPromise = this.loadPageData()
 			}
 		})
@@ -65,6 +89,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	}
 
 	override async refreshData(options?: { disableCache?: boolean }): Promise<void> {
+		if (typeof this.batchSize === 'number' && this.batchSize > 0) {
+			await this._initialFetch(options?.disableCache ?? false)
+			return
+		}
 		// If no lastUrl yet (initial load), run the full SSR-aware fetch path
 		if (!this.requestProvider.hasLastUrl()) {
 			await this._initialFetch(options?.disableCache ?? false)
@@ -85,9 +113,18 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	}
 
 	private async _initialFetch(disableCache: boolean = false): Promise<void> {
+		const batchGen = ++this._batchGeneration
+		this._isAccumulating = false
+
 		if (!this.SSR && typeof window === 'undefined') return
 
 		const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
+
+		if (typeof this.batchSize === 'number' && this.batchSize > 0) {
+			await this._fetchBatchedTree(batchGen, disableCache, shouldSkipDecryption)
+			return
+		}
+
 		const fetcher = async (): Promise<any> => {
 			const promise = this.requestProvider.registerRequest<any>(this.apiUrl, {
 				deduplicate: this.deduplicate,
@@ -184,7 +221,218 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 	}
 
+	protected async _fetchBatchedTree(batchGen: number, disableCache: boolean, shouldSkipDecryption: boolean): Promise<void> {
+		const batchSize = this.batchSize as number
+		const key = `${this.contextKey}`
+
+		// 1. Hydration: use already-fetched SSR data on client if available
+		if (this.contextKey && this.initialLoad && !disableCache) {
+			let result = getSSRData<any>(key, this.context)
+			if (result) {
+				const cipherProvider = getCipherProvider(this.encryption)
+				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, result) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+				}
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
+					this._applyTreeData(normalized.rows)
+					await this.loadPageData()
+					this.initialLoad = false
+					this.loading = false
+					this.notify()
+
+					if (this.batchLoad !== 'onDemand' && this.allData.length < this.rowCount && normalized.rows.length >= batchSize) {
+						this._streamRemainingTreeBatches(batchGen, batchSize, disableCache, shouldSkipDecryption, 2)
+					}
+					return
+				}
+			}
+		}
+
+		// 2. Server-side SSR: only fetch Batch 1 to minimize SSR payload
+		if (typeof window === 'undefined' && this.contextKey) {
+			if (disableCache) {
+				clearSSRData(key, this.context)
+			}
+			try {
+				const result = await fetchWithSSR<any>(key, async () => {
+					return this.requestProvider.registerRequest<any>(this.apiUrl, {
+						query: { pageNumber: 1, pageSize: batchSize },
+						deduplicate: this.deduplicate,
+						context: this.context,
+						disableCache,
+						skipDecryption: shouldSkipDecryption
+					})
+				}, this.context)
+
+				const normalized = normalizeDataResult<TRow>(result)
+				if (normalized) {
+					this._applyTreeData(normalized.rows)
+					await this.loadPageData()
+					return
+				}
+			} finally {
+				this.initialLoad = false
+				this.loading = false
+				this.notify()
+			}
+			return
+		}
+
+		// 3. Client: Fetch Batch 1
+		let batch1Result: any
+		try {
+			batch1Result = await this.requestProvider.registerRequest<any>(this.apiUrl, {
+				query: { pageNumber: 1, pageSize: batchSize },
+				deduplicate: this.deduplicate,
+				context: this.context,
+				disableCache,
+				skipDecryption: shouldSkipDecryption
+			})
+			if (this._lastDataReceivedPromise) {
+				await this._lastDataReceivedPromise
+				this._lastDataReceivedPromise = null
+			}
+			this.error = null
+		} catch (err) {
+			if (batchGen === this._batchGeneration) {
+				this.error = err
+				this.initialLoad = false
+				this.loading = false
+				this.isBatchLoading = false
+				this.notify()
+			}
+			return
+		}
+
+		if (batchGen !== this._batchGeneration) return
+
+		// Batch 1 is rendered! Set initial loading flags to false
+		this.initialLoad = false
+		this.loading = false
+		const norm1 = normalizeDataResult<TRow>(batch1Result)
+		const batch1Rows = norm1 ? norm1.rows : ((batch1Result?.rows || batch1Result) as TRow[]) || []
+
+		if (this.onBatchLoaded) {
+			try {
+				this.onBatchLoaded({
+					pageNumber: 1,
+					rows: batch1Rows,
+					totalLoaded: this.allData.length,
+					rowCount: this.rowCount
+				})
+			} catch (e) {
+				console.error('[Katlux Providers] onBatchLoaded error:', e)
+			}
+		}
+
+		// Check if everything is loaded or onDemand
+		const totalExpected = this._expectedRowCount ?? this.rowCount
+		if (this.allData.length >= totalExpected || batch1Rows.length < batchSize || this.batchLoad === 'onDemand') {
+			this.isBatchLoading = false
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total: totalExpected,
+				percent: 100
+			}
+			this.notify()
+			return
+		}
+
+		// 4. Stream remaining batches sequentially in background
+		await this._streamRemainingTreeBatches(batchGen, batchSize, disableCache, shouldSkipDecryption, 2)
+	}
+
+	protected async _streamRemainingTreeBatches(
+		batchGen: number,
+		batchSize: number,
+		disableCache: boolean,
+		shouldSkipDecryption: boolean,
+		startPage: number = 2
+	): Promise<void> {
+		const totalExpected = this._expectedRowCount ?? this.rowCount
+		this.isBatchLoading = true
+		this._isAccumulating = true
+		this.batchProgress = {
+			loaded: this.allData.length,
+			total: totalExpected,
+			percent: Math.min(99, Math.round((this.allData.length / totalExpected) * 100))
+		}
+		this.notify()
+
+		let currentPageNumber = startPage
+		while (
+			this._isAccumulating &&
+			batchGen === this._batchGeneration &&
+			this.allData.length < totalExpected
+		) {
+			try {
+				const batchRes = await this.requestProvider.registerRequest<any>(this.apiUrl, {
+					query: { pageNumber: currentPageNumber, pageSize: batchSize },
+					deduplicate: this.deduplicate,
+					context: this.context,
+					disableCache,
+					skipDecryption: shouldSkipDecryption
+				})
+				if (batchGen !== this._batchGeneration) return
+				if (this._lastDataReceivedPromise) {
+					await this._lastDataReceivedPromise
+					this._lastDataReceivedPromise = null
+				}
+				const normBatch = normalizeDataResult<TRow>(batchRes)
+				const batchRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
+
+				if (this.onBatchLoaded) {
+					try {
+						this.onBatchLoaded({
+							pageNumber: currentPageNumber,
+							rows: batchRows,
+							totalLoaded: this.allData.length,
+							rowCount: totalExpected
+						})
+					} catch (e) {
+						console.error('[Katlux Providers] onBatchLoaded error:', e)
+					}
+				}
+
+				this.batchProgress = {
+					loaded: this.allData.length,
+					total: totalExpected,
+					percent: Math.min(100, Math.round((this.allData.length / totalExpected) * 100))
+				}
+				this.notify()
+
+				if (batchRows.length === 0 || batchRows.length < batchSize) {
+					break
+				}
+				currentPageNumber++
+			} catch (err) {
+				if (batchGen === this._batchGeneration) {
+					console.warn(`[Katlux Providers] Background batch ${currentPageNumber} failed:`, err)
+					this.isBatchLoading = false
+					this._isAccumulating = false
+					this.notify()
+				}
+				return
+			}
+		}
+
+		if (batchGen === this._batchGeneration) {
+			this.isBatchLoading = false
+			this._isAccumulating = false
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total: totalExpected,
+				percent: 100
+			}
+			this.notify()
+		}
+	}
+
 	async setAPIUrl(url: string) {
+		this._batchGeneration++
+		this._isAccumulating = false
+		this.isBatchLoading = false
 		this.apiUrl = url
 		if (!this.contextKey) {
 			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)

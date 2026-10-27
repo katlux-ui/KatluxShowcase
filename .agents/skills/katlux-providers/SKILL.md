@@ -22,11 +22,12 @@ description: Complete reference and atomic index for Katlux data management arch
 
 ## 2. Client-Side Data Providers
 
-| Class | Description | Caching / Performance | Spec Link |
+| Class | Description | Caching / Performance / Batching | Spec Link |
 | :--- | :--- | :--- | :--- |
-| `CFlatClientDataProvider` | In-memory client data engine | Instant sorting, complex AST filtering, local pagination for preloaded arrays | [CFlatClientDataProvider.md](providers/CFlatClientDataProvider.md) |
-| `CTreeClientDataProvider` | Hierarchical client tree engine | Parent-child relationship management, recursive expansion, tree filtering | [CTreeClientDataProvider.md](providers/CTreeClientDataProvider.md) |
-| `CAPIFlatClientDataProvider` | Remote fetch with client-side ops | Fetches dataset from API once, then performs all filtering/sorting locally | [CAPIFlatClientDataProvider.md](providers/CAPIFlatClientDataProvider.md) |
+| `CFlatClientDataProvider` | In-memory client data engine | Instant sorting, complex AST filtering, local pagination for preloaded arrays. Progressive chunked ingestion via `batchSize`. | [CFlatClientDataProvider.md](providers/CFlatClientDataProvider.md) |
+| `CTreeClientDataProvider` | Hierarchical client tree engine | Parent-child relationship management, recursive expansion, tree filtering. Progressive chunked tree ingestion via `batchSize`. | [CTreeClientDataProvider.md](providers/CTreeClientDataProvider.md) |
+| `CAPIFlatClientDataProvider` | Remote fetch with client-side ops | Fetches dataset from API once, then performs all filtering/sorting locally. Supports sequential background batch ingestion (`batchSize`, `batchLoad: 'initially' \| 'onDemand'`). | [CAPIFlatClientDataProvider.md](providers/CAPIFlatClientDataProvider.md) |
+| `CAPITreeClientDataProvider` | Remote hierarchical tree client provider | Fetches hierarchical data with client-side tree traversal, local filtering, and incremental batch ingestion (`batchSize`). | [CAPIFlatClientDataProvider.md](providers/CAPIFlatClientDataProvider.md) |
 
 ---
 

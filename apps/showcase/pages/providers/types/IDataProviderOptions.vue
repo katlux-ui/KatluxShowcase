@@ -102,6 +102,24 @@ KTabs
 							td number
 							td 0
 							td Debounce delay in milliseconds before re-sorting / reloading data.
+						tr
+							td batchSize
+							td number | false
+							td false
+							td (Client-side) Sequential batch ingestion chunk size. When false, loads all data at once. When number, renders Batch 1 immediately and streams remaining batches in the background.
+						tr
+							td batchLoad
+							td 'initially' | 'onDemand'
+							td 'initially'
+							td (Client-side) Batch ingestion loading strategy. 'initially' streams batches automatically, 'onDemand' defers until accessed.
+						tr
+							td onBatchLoaded
+							td
+								| (event: 
+								NuxtLink(to="/providers/types/IBatchLoadedEvent") IBatchLoadedEvent
+								| ) =&gt; void
+							td undefined
+							td (Client-side) Telemetry callback fired each time a background batch arrives and ingests into provider memory.
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

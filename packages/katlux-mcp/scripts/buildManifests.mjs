@@ -212,17 +212,21 @@ console.log(`  ✔ components.manifest.json: ${Object.keys(components).length} c
 const providers = {
 	CFlatClientDataProvider: {
 		name: 'CFlatClientDataProvider',
-		description: 'In-memory client-side data provider for flat tabular datasets. Supports client-side sorting, filtering, pagination, field encryption on ingest, and chunked loading.',
+		description: 'In-memory client-side data provider for flat tabular datasets. Supports client-side sorting, filtering, pagination, field encryption on ingest, chunked loading, and sequential batch ingestion.',
 		type: 'client',
 		constructorOptions: [
 			{ name: 'pageSize', type: 'number', description: 'Default items per page (default: 10)' },
+			{ name: 'batchSize', type: 'number | false', description: 'Batch ingestion size (default: false). When set, yields to event loop between chunks.' },
+			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy (default: 'initially')" },
+			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Telemetry callback fired when each sequential batch is ingested' },
 			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'AES-GCM / Web Crypto client-side encryption options' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Client persistence (Memory, LocalStorage, IndexedDB)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Expiration in ms' }
 		],
 		methods: [
-			{ name: 'setData', signature: '(data: TDataRow[]) => Promise<void>', description: 'Ingests array of data rows with automatic eager encryption if encryption option configured' },
+			{ name: 'setData', signature: '(data: TDataRow[]) => Promise<void>', description: 'Ingests array of data rows with automatic eager encryption and progressive batching if batchSize is configured' },
 			{ name: 'setDataChunked', signature: '(rows: TDataRow[], options?: { chunkSize?: number }) => Promise<void>', description: 'Ingests large datasets yielding to the event loop every chunk' },
+			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' },
 			{ name: 'setFilter', signature: '(filter: IDataFilter) => Promise<void>', description: 'Applies query filter condition' },
 			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Sets sort criteria' },
 			{ name: 'setCurrentPage', signature: '(page: number) => Promise<void>', description: 'Changes current page' },
@@ -232,10 +236,41 @@ const providers = {
 		encryptionSupported: true,
 		recipe: `const provider = new CFlatClientDataProvider({
   pageSize: 20,
+  batchSize: 50,
   cacheStrategy: ECacheStrategy.LocalStorage,
   cacheLifetime: 3600000
 })
 await provider.setData(items)`
+	},
+	CAPIFlatClientDataProvider: {
+		name: 'CAPIFlatClientDataProvider',
+		description: 'Client-side data provider that fetches records once or via sequential background batching from an API endpoint, then manages sorting, filtering, and pagination locally.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'apiUrl', type: 'string', description: 'Remote REST endpoint URL' },
+			{ name: 'pageSize', type: 'number', description: 'Visible items per page' },
+			{ name: 'batchSize', type: 'number | false', description: 'When number, renders Batch 1 immediately and streams remaining batches sequentially in the background' },
+			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy ('initially' streams immediately, 'onDemand' defers until accessed)" },
+			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Callback triggered whenever a sequential background batch arrives' },
+			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache engine (Memory, LocalStorage, IndexedDB)' },
+			{ name: 'cacheLifetime', type: 'number', description: 'Cache expiration in ms' }
+		],
+		methods: [
+			{ name: 'setAPIUrl', signature: '(url: string) => Promise<void>', description: 'Sets API endpoint and initiates fetch or batch streaming' },
+			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<void>', description: 'Refetches data or restarts batch ingestion from source' },
+			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' },
+			{ name: 'setFilter', signature: '(filter: IDataFilter, immediate?: boolean) => void', description: 'Applies client-side filter AST (debounced by default, immediate optional)' },
+			{ name: 'setSortList', signature: '(sortList: IDataSort[], immediate?: boolean) => void', description: 'Applies client-side sorting (debounced by default, immediate optional)' },
+			{ name: 'setCurrentPage', signature: '(page: number) => void', description: 'Navigates to page in O(1) time via pre-computed reference map' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `const provider = new CAPIFlatClientDataProvider({
+  pageSize: 10,
+  batchSize: 50,
+  onBatchLoaded: (e) => console.log(\`Loaded \${e.totalLoaded}/\${e.rowCount}\`)
+})
+provider.setAPIUrl('/api/users')`
 	},
 	CAPIFlatServerDataProvider: {
 		name: 'CAPIFlatServerDataProvider',
@@ -251,7 +286,8 @@ await provider.setData(items)`
 			{ name: 'loadPageData', signature: '() => Promise<void>', description: 'Fetches current page from backend' },
 			{ name: 'setFilter', signature: '(filter: IDataFilter) => Promise<void>', description: 'Transmits serialized filter payload to server' },
 			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Transmits sort array to server' },
-			{ name: 'refresh', signature: '() => Promise<void>', description: 'Refetches current view from server' }
+			{ name: 'refresh', signature: '() => Promise<void>', description: 'Refetches current view from server' },
+			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
@@ -264,23 +300,54 @@ await provider.setData(items)`
 	},
 	CTreeClientDataProvider: {
 		name: 'CTreeClientDataProvider',
-		description: 'Client-side hierarchical tree provider supporting parent-child node relationships, recursive expansion, and node selection.',
+		description: 'Client-side hierarchical tree provider supporting parent-child node relationships, recursive expansion, node selection, and sequential batching.',
 		type: 'client',
 		constructorOptions: [
 			{ name: 'idKey', type: 'string', description: 'Key identifying node ID (default: id)' },
-			{ name: 'parentIdKey', type: 'string', description: 'Key identifying parent node (default: parentId)' }
+			{ name: 'parentIdKey', type: 'string', description: 'Key identifying parent node (default: parentId)' },
+			{ name: 'batchSize', type: 'number | false', description: 'Progressive chunked ingestion size' },
+			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy (default: 'initially')" },
+			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Telemetry callback fired when each sequential batch is ingested' }
 		],
 		methods: [
-			{ name: 'setData', signature: '(data: TDataRow[]) => Promise<void>', description: 'Loads flat array and builds tree node hierarchy' },
-			{ name: 'toggleNode', signature: '(nodeId: any) => void', description: 'Expands or collapses node' }
+			{ name: 'setData', signature: '(data: TDataRow[]) => Promise<void>', description: 'Loads flat array and builds tree node hierarchy, batching progressively if batchSize is set' },
+			{ name: 'toggleNode', signature: '(nodeId: any) => void', description: 'Expands or collapses node' },
+			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
 		recipe: `const provider = new CTreeClientDataProvider({
   idKey: 'id',
-  parentIdKey: 'parentId'
+  parentIdKey: 'parentId',
+  batchSize: 50
 })
 await provider.setData(nodes)`
+	},
+	CAPITreeClientDataProvider: {
+		name: 'CAPITreeClientDataProvider',
+		description: 'Client-side hierarchical tree provider that fetches records from an API and builds tree hierarchy locally with progressive sequential batch streaming.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'idKey', type: 'string', description: 'Key identifying node ID (default: id)' },
+			{ name: 'parentIdKey', type: 'string', description: 'Key identifying parent node (default: parentId)' },
+			{ name: 'batchSize', type: 'number | false', description: 'Progressive batch ingestion size (queries ?pageNumber=1&pageSize=batchSize initially, then streams remaining)' },
+			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy (default: 'initially')" },
+			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Telemetry callback fired when each sequential batch is ingested' }
+		],
+		methods: [
+			{ name: 'setAPIUrl', signature: '(url: string) => Promise<void>', description: 'Sets API endpoint and initiates hierarchical batch streaming' },
+			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<void>', description: 'Restarts tree data fetching or batch streaming' },
+			{ name: 'toggleNode', signature: '(nodeId: any) => void', description: 'Expands or collapses node' },
+			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `const provider = new CAPITreeClientDataProvider({
+  idKey: 'id',
+  parentIdKey: 'parentId',
+  batchSize: 50
+})
+provider.setAPIUrl('/api/tree-nodes')`
 	},
 	RequestProvider: {
 		name: 'RequestProvider',

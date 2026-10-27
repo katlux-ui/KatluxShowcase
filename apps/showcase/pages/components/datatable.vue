@@ -36,6 +36,61 @@ KTabs
 						  :bulkActions="bulkActions"
 						)
 
+		ShowcaseViewer(title="Datatable with Progressive Batch Ingestion (batchSize: 50)")
+			template(#showcase)
+				p.description Demonstrates client-side sequential batch ingestion. When #[code batchSize: 50] is specified, Batch 1 is queried using standard server pagination (#[code ?pageNumber=1&pageSize=50]) and rendered immediately for instant interaction (zero perceived latency). Remaining batches stream sequentially in the background while #[code isBatchLoading] is active, progressively accumulating into #[code allData] without blocking the UI.
+				KGrid(direction="column" gap="12px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="layers" :width="18" :height="18")
+							strong Batch Ingestion Telemetry Console
+						.status-badges
+							span.badge(:class="batchIsLoading ? 'badge-loading' : 'badge-completed'") {{ batchIsLoading ? 'Streaming Batches in Background...' : 'All Batches Ingested' }}
+							span.badge.badge-info {{ batchProgressLoaded }} / {{ batchProgressTotal }} Rows Loaded ({{ batchProgressPercent }}%)
+							span.badge.badge-batches {{ batchEventsCount }} Batches Received
+						.batch-progress-container
+							.batch-progress-bar(:style="{ width: `${batchProgressPercent}%` }")
+
+					KGrid(align="center")
+						KButton(@click="handleBatchHardRefresh") Hard Refresh (Reload Batches)
+						KButton(@click="batchDataProvider.refresh()") Soft Refresh
+						span.count-badge Displaying Page: {{ batchCurrentPage }} / Page Size: 10
+
+					ClientOnly
+						KDatatable(
+							:dataProvider="batchDataProvider"
+							:visibleFields="['id', 'name', 'email', 'role', 'city']"
+							:columnHeaders="{ id: 'ID', name: 'Full Name', email: 'Email Address', role: 'Role', city: 'City' }"
+							v-model:currentPage="batchCurrentPage"
+						)
+			template(#code)
+				CodeBlock
+					pre.
+						// 1. Initialize client-side provider with batchSize: 50
+						const provider = new CAPIFlatClientDataProvider({
+						  pageSize: 10,
+						  batchSize: 50, // Fetches ?pageNumber=1&pageSize=50 initially, then streams remaining
+						  cacheStrategy: ECacheStrategy.ServerSession,
+						  cacheLifetime: 60 * 60 * 1000,
+						  onBatchLoaded: (event) => {
+						    console.log(`Batch ${event.pageNumber} loaded: ${event.totalLoaded}/${event.rowCount} rows`)
+						  }
+						})
+						provider.setAPIUrl('/api/exampleDataList')
+
+						// 2. React to telemetry state
+						provider.subscribe((state) => {
+						  console.log('Batch streaming active:', provider.isBatchLoading)
+						  console.log('Progress:', provider.batchProgress?.percent + '%')
+						})
+
+						// 3. Render in KDatatable: Batch 1 renders immediately for zero initial latency
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email', 'role', 'city']"
+						  :columnHeaders="{ id: 'ID', name: 'Full Name', email: 'Email Address', role: 'Role', city: 'City' }"
+						)
+
 		ShowcaseViewer(title="Datatable with server side data provider without bulkActions nor rowActions")
 			template(#showcase)
 				KGrid(direction="column")
@@ -532,6 +587,49 @@ KTabs
 	})
 	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
 
+	// Progressive Batch Ingestion Provider Setup
+	const batchCurrentPage = ref(1)
+	const batchIsLoading = ref(false)
+	const batchProgressLoaded = ref(0)
+	const batchProgressTotal = ref(0)
+	const batchProgressPercent = ref(0)
+	const batchEventsCount = ref(0)
+
+	const batchDataProvider = new CAPIFlatClientDataProvider({
+		pageSize: 10,
+		batchSize: 50,
+		cacheStrategy: ECacheStrategy.ServerSession,
+		cacheLifetime: 60 * 60 * 1000,
+		urlPageParam: 'batchPage',
+		onBatchLoaded: () => {
+			batchEventsCount.value++
+			updateBatchTelemetry()
+		}
+	})
+	batchDataProvider.setAPIUrl('/api/exampleDataList')
+
+	const updateBatchTelemetry = () => {
+		batchIsLoading.value = batchDataProvider.isBatchLoading
+		if (batchDataProvider.batchProgress) {
+			batchProgressLoaded.value = batchDataProvider.batchProgress.loaded
+			batchProgressTotal.value = batchDataProvider.batchProgress.total
+			batchProgressPercent.value = batchDataProvider.batchProgress.percent
+		} else {
+			batchProgressLoaded.value = batchDataProvider.allData.length
+			batchProgressTotal.value = batchDataProvider.rowCount
+			batchProgressPercent.value =
+				batchDataProvider.rowCount > 0 && batchDataProvider.allData.length >= batchDataProvider.rowCount ? 100 : 0
+		}
+	}
+
+	const handleBatchHardRefresh = async () => {
+		batchEventsCount.value = 0
+		await batchDataProvider.refresh(true)
+	}
+
+	batchDataProvider.subscribe(updateBatchTelemetry)
+	updateBatchTelemetry()
+
 	const customSlotsDataProvider = new CAPIFlatClientDataProvider({
 		sortList: sortList,
 		SSR: true,
@@ -908,6 +1006,34 @@ KTabs
 			color: #2563eb;
 			border: 1px solid rgba(59, 130, 246, 0.25);
 		}
+		&.badge-loading {
+			background: rgba(245, 158, 11, 0.12);
+			color: #d97706;
+			border: 1px solid rgba(245, 158, 11, 0.25);
+		}
+		&.badge-completed {
+			background: rgba(16, 185, 129, 0.12);
+			color: #059669;
+			border: 1px solid rgba(16, 185, 129, 0.25);
+		}
+		&.badge-batches {
+			background: rgba(139, 92, 246, 0.12);
+			color: #7c3aed;
+			border: 1px solid rgba(139, 92, 246, 0.25);
+		}
+	}
+	.batch-progress-container {
+		width: 100%;
+		height: 6px;
+		background: var(--neutral-200, #e2e8f0);
+		border-radius: 9999px;
+		overflow: hidden;
+		margin: 8px 0 4px;
+	}
+	.batch-progress-bar {
+		height: 100%;
+		background: linear-gradient(90deg, #3b82f6, #10b981);
+		transition: width 0.3s ease;
 	}
 	.inspector-grid {
 		display: grid;

@@ -199,3 +199,10 @@ export class CIndexedDBKeyPinningStore implements IKeyPinningStore {
 		})
 	}
 }
+
+export const CKeyPinningStore = {
+	Memory: CMemoryKeyPinningStore,
+	LocalStorage: CLocalStorageKeyPinningStore,
+	IndexedDB: CIndexedDBKeyPinningStore
+}
+

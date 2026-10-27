@@ -20,6 +20,7 @@
 | `[RFC-001]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | Encrypted Field Filtering & Search Architecture | [RFC-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md) |
 | `[TASK-031]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | Encrypted Range Queries & Shadow Bucketing | [TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md) |
 | `[TASK-032]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | Server Data Providers Encrypted Query Middleware | [TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md) |
+| `[TASK-055]` | `P3` | `v0.4.0-alpha` | `@katlux/providers` | Client-Side DataProviders: On-Demand Batch Loading Strategy (`batchLoad: "onDemand"`) | [TASK-055](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-055-clientside-dataproviders-ondemand-batch-loading.md) |
 
 ---
 
@@ -27,7 +28,6 @@
 
 | ID | Priority | Target Milestone | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-021]` | `P1` | `v0.3.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | API Client Provider Virtual Scroll Fails on Page 2 and Server Provider Desync | [BUG-021](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-021-api-provider-virtual-scroll-page2-and-server-desync.md) |
 | `[BUG-022]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Virtual Scrolling Calls `setCurrentPage` Per Viewport Page Triggering URL Rewrites | [BUG-022](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-022-virtual-scroll-current-page-url-rewrite-storm.md) |
 | `[BUG-023]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit` | Nuxt Dev Module Unprompted Repository File Injections & Outdated MCP Registration | [BUG-023](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-023-nuxt-dev-repo-pollution-unapproved-mcp.md) |
 | `[BUG-024]` | `P2` | `v0.3.0-alpha` | `@katlux/providers` | Request AAD Context Binding Inconsistent & Breaks POST vs GET Decryption | [BUG-024](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-024-request-aad-post-vs-get-decryption-mismatch.md) |

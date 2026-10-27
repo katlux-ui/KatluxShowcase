@@ -18,6 +18,7 @@
 | `[BUG-018]` | `@katlux/providers` | Unsupported Operators on Blind Index Fields Leak Plaintext & Must Throw Error | [BUG-018](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/BUG-018-bidx-unsupported-operator-sql-plaintext-leak.md) |
 | `[BUG-019]` | `@katlux/providers` | Remove In-House SQL Generator from `rewriteEncryptedFilters` (No ORM Standard) | [BUG-019](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/BUG-019-sql-rewriter-or-nand-nor-flattening.md) |
 | `[BUG-020]` | `@katlux/providers` | Field-Level Encryption Cache Hit Yields Empty Table on Subsequent Renders | [BUG-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/BUG-020-field-encryption-cache-hit-empty-table.md) |
+| `[BUG-021]` | `@katlux/providers`, `@katlux/toolkit` | API Client Provider Virtual Scroll Fails on Page 2 and Server Provider Desync | [BUG-021](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/BUG-021-api-provider-virtual-scroll-page2-and-server-desync.md) |
 | `[TASK-029]` | `@katlux/providers` | Epic: Rogue-Admin Hardening & Cryptographic Defenses (Security Audit Feedback) | [TASK-029](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-029-rogue-admin-crypto-hardening-epic.md) |
 | ↳ `[TASK-029-1]` | `@katlux/providers` | Context-Bound AEAD & Dynamic AAD Extensions (`aadFields`, `aad` callback) | [TASK-029-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-029-1-aad-context-binding-extensions.md) |
 | ↳ `[TASK-029-2]` | `@katlux/providers` | Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Reporting | [TASK-029-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-029-2-strict-decryption-algorithm-whitelisting.md) |
@@ -41,6 +42,7 @@
 | `[TASK-051]` | `@katlux/toolkit`, `@katlux/mcp`, `apps/showcase` | AI-Condensed Typechecker & Diagnostic Script (`npm run ai:check`) for Monorepo & Katlux Ecosystem | [TASK-051](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-051-ai-condensed-typechecker.md) |
 | `[TASK-052]` | `@katlux/mcp` | Polymorphic Tool Consolidation (`katlux_query`) to Stop Passive System-Prompt Drain | [TASK-052](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-052-polymorphic-tool-consolidation.md) |
 | `[TASK-053]` | `Scripts / Build / Workspace` | AI Token Efficiency: Ultra-Compact Test Runner (`ai:test`), Git-Delta Testing & Build Optimization | [TASK-053](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-053-ai-compact-test-runner-and-build-optimization.md) |
+| `[TASK-054]` | `@katlux/providers` | Client-Side DataProviders: Sequential Batch Ingestion via Standard Pagination Protocol | [TASK-054](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-054-clientside-dataproviders-batch-ingestion.md) |
 
 
 

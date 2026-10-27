@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
 import KDatatableGlobal from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
 import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
+import { CAPIFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CAPIFlatClientDataProvider'
 import { EDataFilterOperator } from '../../packages/katlux-providers/services/types'
 
 describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', () => {
@@ -468,5 +469,71 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 
 		// Memory at rest beyond loaded pages remains encrypted
 		expect((dp.allData[55] as any).secretData.__encrypted).toBe(true)
+	})
+
+	it('mounts KDatatable with CAPIFlatClientDataProvider, fetches once and renders virtual scrolling purely client-side (BUG-021)', async () => {
+		const allUsers = Array.from({ length: 30 }, (_, i) => ({
+			id: i + 1,
+			name: `User ${i + 1}`,
+			email: `user${i + 1}@example.com`
+		}))
+
+		const mockFetch = vi.fn().mockResolvedValue({ rows: allUsers, rowCount: 30 })
+		;(globalThis as any).$fetch = mockFetch
+
+		const dp = new CAPIFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10
+		})
+
+		await dp.setAPIUrl('/api/users')
+
+		expect(mockFetch).toHaveBeenCalledTimes(1)
+		expect(dp.rowCount).toBe(30)
+		expect(dp.allData.length).toBe(30)
+
+		const wrapper = mount(KDatatableDefault, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'name', 'email'],
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 2
+			},
+			global: {
+				stubs: {
+					KGrid: { template: '<div><slot /></div>' },
+					KLoader: true,
+					KCheckbox: true
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+		await new Promise(resolve => setTimeout(resolve, 50))
+		await wrapper.vm.$nextTick()
+
+		// Initial window renders ~12-15 rows (viewport 10 + buffer 2)
+		let renderedRows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		expect(renderedRows.length).toBeLessThanOrEqual(16)
+		expect(renderedRows[0].text()).toContain('User 1')
+
+		// Scroll down to row 10 (scrollTop = 400)
+		const container = wrapper.find('.datatable-container')
+		expect(container.exists()).toBe(true)
+
+		container.element.scrollTop = 400
+		await container.trigger('scroll')
+
+		await wrapper.vm.$nextTick()
+		await new Promise(resolve => setTimeout(resolve, 50))
+		await wrapper.vm.$nextTick()
+
+		// Verify new virtual window includes subsequent rows without extra HTTP requests
+		expect(mockFetch).toHaveBeenCalledTimes(1) // Still exactly 1 request
+		renderedRows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		const allText = renderedRows.map(r => r.text()).join(' ')
+		expect(allText).toContain('User 11')
 	})
 })

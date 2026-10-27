@@ -18,6 +18,16 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	}
 	contextKey: string = ""
 	encryption?: IProviderEncryptionOptions
+	protected _allData: TRow[] = []
+	protected _isAccumulating: boolean = false
+	protected _inFlightLoadMore: boolean = false
+
+	get allData(): TRow[] {
+		return this._allData
+	}
+	set allData(val: TRow[]) {
+		this._allData = Array.isArray(val) ? val : []
+	}
 
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
@@ -142,11 +152,33 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					if (decrypted) rows = decRows
 				}
 
-				this.batchUpdates(() => {
-					this.pageData = rows
-					this.rowCount = rowCount
-					this.initialLoad = false
-				})
+				if (this._isAccumulating) {
+					const idKey = this.idKey || 'id'
+					const existingIds = new Set(
+						this._allData
+							.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+							.filter(id => id !== undefined && id !== null)
+					)
+					const uniqueIncoming = existingIds.size > 0
+						? rows.filter((r: any) => {
+							const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+							return id === undefined || id === null || !existingIds.has(id)
+						})
+						: rows
+					this._allData = [...this._allData, ...uniqueIncoming]
+					this.batchUpdates(() => {
+						this.pageData = this._allData
+						this.rowCount = rowCount
+						this.initialLoad = false
+					})
+				} else {
+					this._allData = rows
+					this.batchUpdates(() => {
+						this.pageData = rows
+						this.rowCount = rowCount
+						this.initialLoad = false
+					})
+				}
 			} else {
 				this.initialLoad = false
 			}
@@ -163,6 +195,26 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				this.initialLoad = false
 				this.notify()
 			}
+		}
+	}
+
+	override get hasMore(): boolean {
+		if (this._rowCount <= 0) return false
+		if (this._allData.length > 0) {
+			return this._allData.length < this._rowCount
+		}
+		return (this._currentPage * this._pageSize) < this._rowCount
+	}
+
+	override async loadMore(): Promise<void> {
+		if (!this.hasMore || this.loading || this._inFlightLoadMore) return
+		this._inFlightLoadMore = true
+		this._isAccumulating = true
+		try {
+			await this.setCurrentPage(this.currentPage + 1)
+		} finally {
+			this._isAccumulating = false
+			this._inFlightLoadMore = false
 		}
 	}
 

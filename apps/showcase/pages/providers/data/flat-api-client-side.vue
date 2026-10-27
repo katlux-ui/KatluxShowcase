@@ -138,6 +138,24 @@ KTabs
 							td number
 							td 0
 							td Debounce delay in milliseconds before re-sorting
+						tr
+							td batchSize
+							td number | false
+							td false
+							td Chunk size for sequential batch ingestion. When configured, queries Batch 1 immediately using server pagination and streams subsequent batches in the background.
+						tr
+							td batchLoad
+							td 'initially' | 'onDemand'
+							td 'initially'
+							td Loading strategy for batches ('initially' streams automatically, 'onDemand' defers until accessed).
+						tr
+							td onBatchLoaded
+							td
+								| (event: 
+								NuxtLink(to="/providers/types/IBatchLoadedEvent") IBatchLoadedEvent
+								| ) =&gt; void
+							td undefined
+							td Callback invoked each time a background batch arrives and is merged into memory.
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Provides full control over data fetching, pagination, and state.
@@ -169,6 +187,16 @@ KTabs
 							td Ref&lt;boolean&gt;
 							td Reactive loading state
 						tr
+							td isBatchLoading
+							td boolean
+							td Indicates whether background batch streaming is actively running
+						tr
+							td batchProgress
+							td
+								NuxtLink(to="/providers/types/IBatchProgress") IBatchProgress
+								|  | undefined
+							td Telemetry progress tracking loaded rows, total rows, and percentage
+						tr
 							td pageData
 							td Ref&lt;any[]&gt;
 							td Array of items for the currently active page
@@ -183,7 +211,11 @@ KTabs
 						tr
 							td refresh
 							td (hardRefresh?: boolean) => Promise&lt;void&gt;
-							td Re-fetches data from source. Cache will only be overridden if hardRefresh is true.
+							td Re-fetches data from source. Cache will only be overridden if hardRefresh is true. Cancels active batch generation.
+						tr
+							td batchUpdates
+							td &lt;R&gt;(fn: () => R) => R
+							td Groups multiple mutations or state modifications so notify() fires once upon completion
 						tr
 							td updateMap
 							td () => void

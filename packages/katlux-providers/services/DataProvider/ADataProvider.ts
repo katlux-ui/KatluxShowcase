@@ -129,7 +129,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	private _listeners: Set<TDataProviderListener<any>> = new Set()
 	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
-	private _pendingChangedKeys: Set<keyof IDataProviderState<TRow>> = new Set()
+	protected _pendingChangedKeys: Set<string> = new Set()
 	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
 	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
 
@@ -368,7 +368,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.setState(parsed, options)
 	}
 
-	setFilter(filter: IDataFilter | null, immediate: boolean = false) {
+	setFilter(filter: IDataFilter | null, immediate: boolean = false): void | Promise<void> {
 		this._filter = filter
 		this.onFilterUpdated()
 		this._currentPage = 1
@@ -376,13 +376,13 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
 			this._debouncedFilterLoad?.cancel?.()
-			this.loadPageData()
+			return this.loadPageData()
 		} else {
 			this._debouncedFilterLoad()
 		}
 	}
 
-	setSortList(sortList: IDataSort[], immediate: boolean = false) {
+	setSortList(sortList: IDataSort[], immediate: boolean = false): void | Promise<void> {
 		this._sortList = sortList
 		this.onSortUpdated()
 		this._currentPage = 1
@@ -390,16 +390,16 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
 			this._debouncedSortLoad?.cancel?.()
-			this.loadPageData()
+			return this.loadPageData()
 		} else {
 			this._debouncedSortLoad()
 		}
 	}
 
-	setCurrentPage(currentPage: number) {
+	setCurrentPage(currentPage: number): void | Promise<void> {
 		this._currentPage = currentPage
 		this._pendingChangedKeys.add('currentPage')
-		this.loadPageData()
+		const result = this.loadPageData()
 
 		// URL-based pagination: update URL when page changes (client-side only)
 		if (typeof window !== 'undefined' && this.urlPageParam) {
@@ -420,17 +420,19 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			}
 		}
 		this.notify()
+		return result
 	}
 
-	setPageSize(pageSize: number, resetPage = true) {
+	setPageSize(pageSize: number, resetPage = true): void | Promise<void> {
 		this._pageSize = pageSize
 		if (resetPage) {
 			this._currentPage = 1
 			this._pendingChangedKeys.add('currentPage')
 		}
 		this._pendingChangedKeys.add('pageSize')
-		this.loadPageData()
+		const result = this.loadPageData()
 		this.notify()
+		return result
 	}
 
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>

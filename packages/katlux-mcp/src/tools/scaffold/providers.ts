@@ -11,7 +11,7 @@ export const scaffoldProviderSchema = {
 		.optional()
 		.describe("Entity name for route/model conventions, e.g. 'Invoice', 'Customer', 'Product'"),
 	features: z
-		.array(z.enum(['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation']))
+		.array(z.enum(['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation', 'batch']))
 		.optional()
 		.describe('Enabled feature presets'),
 	density: z
@@ -144,6 +144,10 @@ export const ${entityLower}DataProvider = new CFlatClientDataProvider(${optionsB
 				`  pageSize: ${features.has('pagination') ? 25 : 20}`
 			]
 
+			if (features.has('batch')) {
+				optionsLines.push(`  batchSize: 50,`)
+			}
+
 			if (features.has('caching')) {
 				optionsLines.push(`  cacheStrategy: ECacheStrategy.LocalStorage,`)
 				optionsLines.push(`  cacheLifetime: 3600000 // 1 hour`)
@@ -154,6 +158,10 @@ export const ${entityLower}DataProvider = new CFlatClientDataProvider(${optionsB
 				optionsLines.push(`    key: 'user-passphrase-2026',`)
 				optionsLines.push(`    strict: true`)
 				optionsLines.push(`  }`)
+			}
+
+			if (features.has('batch')) {
+				optionsLines.push(`  onBatchLoaded: (event) => {\n    console.log('[Batch Loaded]', event.pageNumber, event.totalLoaded)\n  }`)
 			}
 
 			let ingestMethod = `await ${entityLower}DataProvider.setData(dataset)`
@@ -286,13 +294,104 @@ export async function load${entity}Hierarchy(nodes: I${entity}TreeNode[]): Promi
 			break
 		}
 
+		case 'CAPIFlatClientDataProvider': {
+			const imports = ['CAPIFlatClientDataProvider']
+			if (features.has('caching')) {
+				imports.push('ECacheStrategy')
+			}
+			if (features.has('encryption')) {
+				imports.push('type IProviderEncryptionOptions')
+			}
+
+			if (density === 'minimal') {
+				const optionsLines: string[] = [
+					`  apiUrl: '/api/${entityPluralLower}'`
+				]
+				if (features.has('pagination')) {
+					optionsLines.push(`  pageSize: 25`)
+				}
+				if (features.has('batch')) {
+					optionsLines.push(`  batchSize: 50`)
+				}
+				if (features.has('caching')) {
+					optionsLines.push(`  cacheStrategy: ECacheStrategy.Memory`)
+				}
+
+				const optionsBlock = optionsLines.length > 0 ? `{\n${optionsLines.join(',\n')}\n}` : '{}'
+				snippet = `import { ${imports.join(', ')} } from '@katlux/providers'
+
+export const ${entityLower}DataProvider = new CAPIFlatClientDataProvider(${optionsBlock})`
+				break
+			}
+
+			const optionsLines: string[] = [
+				`  apiUrl: '/api/${entityPluralLower}',`,
+				`  pageSize: ${features.has('pagination') ? 25 : 15},`
+			]
+			if (features.has('batch')) {
+				optionsLines.push(`  batchSize: 50, // Fetches Batch 1 immediately, then streams remaining`)
+				optionsLines.push(`  onBatchLoaded: (event) => {\n    console.log('[Batch]', event.pageNumber, event.totalLoaded, event.rowCount)\n  },`)
+			}
+			if (features.has('caching')) {
+				optionsLines.push(`  cacheStrategy: ECacheStrategy.Memory,`)
+				optionsLines.push(`  cacheLifetime: 300000, // 5 minutes`)
+			}
+
+			snippet = `import { ${imports.join(', ')} } from '@katlux/providers'
+
+export interface I${entity}Record {
+  id: string | number
+  name: string
+  createdAt: string
+  [key: string]: unknown
+}
+
+export const ${entityLower}DataProvider = new CAPIFlatClientDataProvider<I${entity}Record>({
+${optionsLines.join('\n')}
+})
+
+export const ${entityLower}VisibleFields: (keyof I${entity}Record)[] = [
+  'id',
+  'name',
+  'createdAt'
+]`
+			break
+		}
+
+		case 'CAPITreeClientDataProvider': {
+			if (density === 'minimal') {
+				snippet = `import { CAPITreeClientDataProvider } from '@katlux/providers'
+
+export const ${entityLower}TreeProvider = new CAPITreeClientDataProvider({
+  apiUrl: '/api/${entityPluralLower}',
+  idKey: 'id',
+  parentIdKey: 'parentId'${features.has('batch') ? ',\n  batchSize: 50' : ''}
+})`
+				break
+			}
+
+			snippet = `import { CAPITreeClientDataProvider, type ITreeNode } from '@katlux/providers'
+
+export interface I${entity}TreeNode extends ITreeNode {
+  name: string
+  [key: string]: unknown
+}
+
+export const ${entityLower}TreeProvider = new CAPITreeClientDataProvider<I${entity}TreeNode>({
+  apiUrl: '/api/${entityPluralLower}',
+  idKey: 'id',
+  parentIdKey: 'parentId'${features.has('batch') ? ',\n  batchSize: 50' : ''}
+})`
+			break
+		}
+
 		default: {
 			return {
 				isError: true,
 				content: [
 					{
 						type: 'text' as const,
-						text: `Provider '${providerName}' not supported. Supported providers: CAPIFlatServerDataProvider, CFlatClientDataProvider, RequestProvider, CWebCryptoEncryptionProvider, CTreeClientDataProvider.`
+						text: `Provider '${providerName}' not supported. Supported providers: CAPIFlatServerDataProvider, CFlatClientDataProvider, CAPIFlatClientDataProvider, CTreeClientDataProvider, CAPITreeClientDataProvider, RequestProvider, CWebCryptoEncryptionProvider.`
 					}
 				]
 			}

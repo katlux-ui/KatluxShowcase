@@ -553,3 +553,10 @@ export async function decryptBlob(
 	}
 	return new Blob(chunks as any[], { type: mimeType || 'application/octet-stream' })
 }
+
+export const CWebCryptoStreamCipher = {
+	createEncryptionStream,
+	createDecryptionStream,
+	encryptBlob,
+	decryptBlob
+}
