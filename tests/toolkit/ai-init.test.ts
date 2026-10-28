@@ -1,0 +1,280 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { existsSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { resolve } from 'node:path'
+import {
+	stripJsonComments,
+	updateMcpConfig,
+	scaffoldAgentFiles,
+	injectPackageScript,
+	syncSkills
+} from '../../packages/katlux-toolkit/bin/ai-init.mjs'
+import { syncAiReference } from '../../packages/katlux-toolkit/src/module'
+
+describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
+	const tempDir = resolve(__dirname, '../.tmp-ai-init')
+
+	beforeEach(() => {
+		if (existsSync(tempDir)) {
+			rmSync(tempDir, { recursive: true, force: true })
+		}
+		mkdirSync(tempDir, { recursive: true })
+	})
+
+	afterEach(() => {
+		if (existsSync(tempDir)) {
+			rmSync(tempDir, { recursive: true, force: true })
+		}
+	})
+
+	describe('stripJsonComments', () => {
+		it('strips single-line and multi-line comments while preserving URLs in strings', () => {
+			const jsonc = `{
+				// Leading comment
+				"url": "https://example.com/api", /* inline comment */
+				"name": "katlux",
+				/* Multi-line
+				   comment */
+				"enabled": true,
+			}`
+			const cleaned = stripJsonComments(jsonc)
+			const parsed = JSON.parse(cleaned)
+
+			expect(parsed.url).toBe('https://example.com/api')
+			expect(parsed.name).toBe('katlux')
+			expect(parsed.enabled).toBe(true)
+		})
+	})
+
+	describe('updateMcpConfig', () => {
+		it('correctly configures VS Code MCP using root "servers" and "type": "stdio"', () => {
+			const vscodePath = resolve(tempDir, '.vscode/mcp.json')
+			mkdirSync(resolve(tempDir, '.vscode'), { recursive: true })
+			writeFileSync(vscodePath, JSON.stringify({
+				servers: {
+					existingServer: {
+						type: 'stdio',
+						command: 'node',
+						args: ['existing.js']
+					}
+				}
+			}, null, 2))
+
+			const res = updateMcpConfig({
+				filePath: vscodePath,
+				targetType: 'vscode',
+				mcpVersion: '0.1.0-alpha.24',
+				isMonorepo: false,
+				dryRun: false
+			})
+
+			expect(res.status).toBe('success')
+			const onDisk = JSON.parse(readFileSync(vscodePath, 'utf-8'))
+			expect(onDisk.servers).toBeDefined()
+			expect(onDisk.servers.existingServer).toBeDefined()
+			expect(onDisk.servers.katlux).toEqual({
+				type: 'stdio',
+				command: 'npx',
+				args: ['-y', '@katlux/mcp@0.1.0-alpha.24']
+			})
+			expect(onDisk.mcpServers).toBeUndefined()
+		})
+
+		it('correctly configures Cursor & Antigravity MCP using root "mcpServers"', () => {
+			const cursorPath = resolve(tempDir, '.cursor/mcp.json')
+			mkdirSync(resolve(tempDir, '.cursor'), { recursive: true })
+			writeFileSync(cursorPath, JSON.stringify({
+				mcpServers: {
+					github: { command: 'docker', args: ['run', 'github-mcp'] }
+				}
+			}, null, 2))
+
+			const res = updateMcpConfig({
+				filePath: cursorPath,
+				targetType: 'cursor',
+				mcpVersion: '0.1.0-alpha.24',
+				isMonorepo: false,
+				dryRun: false
+			})
+
+			expect(res.status).toBe('success')
+			const onDisk = JSON.parse(readFileSync(cursorPath, 'utf-8'))
+			expect(onDisk.mcpServers).toBeDefined()
+			expect(onDisk.mcpServers.github).toBeDefined()
+			expect(onDisk.mcpServers.katlux).toEqual({
+				command: 'npx',
+				args: ['-y', '@katlux/mcp@0.1.0-alpha.24']
+			})
+			expect(onDisk.servers).toBeUndefined()
+		})
+
+		it('safely merges with JSONC files containing comments without data loss', () => {
+			const filePath = resolve(tempDir, '.agents/mcp_config.json')
+			mkdirSync(resolve(tempDir, '.agents'), { recursive: true })
+			writeFileSync(filePath, `{
+				// Developer custom comments
+				"mcpServers": {
+					"custom-local": {
+						"command": "node",
+						"args": ["server.js"],
+					},
+				},
+			}`)
+
+			const res = updateMcpConfig({
+				filePath,
+				targetType: 'agents',
+				mcpVersion: '0.1.0-alpha.24',
+				isMonorepo: false,
+				dryRun: false
+			})
+
+			expect(res.status).toBe('success')
+			const onDisk = JSON.parse(readFileSync(filePath, 'utf-8'))
+			expect(onDisk.mcpServers['custom-local']).toBeDefined()
+			expect(onDisk.mcpServers.katlux).toBeDefined()
+		})
+
+		it('aborts and never overwrites unparseable corrupt files', () => {
+			const filePath = resolve(tempDir, '.vscode/mcp.json')
+			mkdirSync(resolve(tempDir, '.vscode'), { recursive: true })
+			const corruptContent = `<<< corrupted invalid json contents >>>`
+			writeFileSync(filePath, corruptContent)
+
+			const res = updateMcpConfig({
+				filePath,
+				targetType: 'vscode',
+				mcpVersion: '0.1.0-alpha.24',
+				dryRun: false
+			})
+
+			expect(res.status).toBe('parse_error')
+			expect(readFileSync(filePath, 'utf-8')).toBe(corruptContent)
+		})
+
+		it('does not write file when dryRun is true', () => {
+			const filePath = resolve(tempDir, '.cursor/mcp.json')
+			const res = updateMcpConfig({
+				filePath,
+				targetType: 'cursor',
+				mcpVersion: '0.1.0-alpha.24',
+				dryRun: true
+			})
+
+			expect(res.status).toBe('success')
+			expect(existsSync(filePath)).toBe(false)
+		})
+	})
+
+	describe('scaffoldAgentFiles & injectPackageScript', () => {
+		it('creates AGENTS.md and rules.md only when missing', () => {
+			const res1 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
+			expect(res1.created).toContain('AGENTS.md')
+			expect(res1.created).toContain('.agents/rules/rules.md')
+
+			const res2 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
+			expect(res2.skipped).toContain('AGENTS.md')
+			expect(res2.skipped).toContain('.agents/rules/rules.md')
+			expect(res2.created.length).toBe(0)
+		})
+
+		it('injects ai:check script into package.json preserving formatting', () => {
+			const pkgPath = resolve(tempDir, 'package.json')
+			writeFileSync(pkgPath, JSON.stringify({ name: 'my-app', scripts: { dev: 'nuxt dev' } }, null, 2))
+
+			const res = injectPackageScript({ projectRoot: tempDir, dryRun: false })
+			expect(res.status).toBe('injected')
+
+			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			expect(pkg.scripts['ai:check']).toBe('vue-tsc --noEmit --pretty false')
+
+			const res2 = injectPackageScript({ projectRoot: tempDir, dryRun: false })
+			expect(res2.status).toBe('already_exists')
+		})
+	})
+
+	describe('syncSkills hash-based protection', () => {
+		it('preserves user modifications to skill files across sync runs', async () => {
+			const mockSrcDir = resolve(tempDir, 'source-skills')
+			const mockDestDir = resolve(tempDir, '.agents/skills')
+			mkdirSync(resolve(mockSrcDir, 'katlux-components'), { recursive: true })
+			writeFileSync(resolve(mockSrcDir, 'KATLUX_INDEX.md'), '# Index v1')
+			writeFileSync(resolve(mockSrcDir, 'katlux-components/SKILL.md'), '# Components v1')
+
+			// Initial sync
+			const res1 = await syncSkills({
+				projectRoot: tempDir,
+				skillsDir: mockDestDir,
+				packagedSkillsDir: mockSrcDir,
+				dryRun: false
+			})
+			expect(res1.copied).toBe(2)
+			expect(readFileSync(resolve(mockDestDir, 'katlux-components/SKILL.md'), 'utf-8')).toBe('# Components v1')
+
+			// User customizes the file locally
+			writeFileSync(resolve(mockDestDir, 'katlux-components/SKILL.md'), '# Components v1 (User Custom Rules)')
+
+			// Package releases v2
+			writeFileSync(resolve(mockSrcDir, 'katlux-components/SKILL.md'), '# Components v2 (Official)')
+
+			// Second sync run
+			const res2 = await syncSkills({
+				projectRoot: tempDir,
+				skillsDir: mockDestDir,
+				packagedSkillsDir: mockSrcDir,
+				dryRun: false
+			})
+
+			expect(res2.skippedUserModified).toBe(1)
+			expect(res2.preservedFiles).toContain('katlux-components/SKILL.md')
+			// Content must remain the user's custom version!
+			expect(readFileSync(resolve(mockDestDir, 'katlux-components/SKILL.md'), 'utf-8')).toBe('# Components v1 (User Custom Rules)')
+
+			// If --force is passed, overwrites
+			const res3 = await syncSkills({
+				projectRoot: tempDir,
+				skillsDir: mockDestDir,
+				packagedSkillsDir: mockSrcDir,
+				force: true,
+				dryRun: false
+			})
+			expect(res3.copied).toBe(2)
+			expect(readFileSync(resolve(mockDestDir, 'katlux-components/SKILL.md'), 'utf-8')).toBe('# Components v2 (Official)')
+		})
+	})
+
+	describe('syncAiReference (Dev Hook in module.ts)', () => {
+		it('only syncs skills and NEVER creates AGENTS.md, rules.md, .cursor, .vscode, or touches package.json', () => {
+			const mockSrcDir = resolve(tempDir, 'dist/skills')
+			mkdirSync(resolve(mockSrcDir, 'katlux-config'), { recursive: true })
+			writeFileSync(resolve(mockSrcDir, 'KATLUX_INDEX.md'), '# Katlux Index')
+			writeFileSync(resolve(mockSrcDir, 'katlux-config/SKILL.md'), '# Katlux Config')
+
+			const mockPkgPath = resolve(tempDir, 'package.json')
+			writeFileSync(mockPkgPath, JSON.stringify({ name: 'consumer-app', version: '1.0.0' }, null, 2))
+
+			const fakeResolve = (...parts: string[]) => {
+				if (parts[0] === '../dist/skills') return mockSrcDir
+				if (parts[0] === '../package.json') return mockPkgPath
+				return resolve(tempDir, ...parts)
+			}
+
+			syncAiReference(tempDir, fakeResolve)
+
+			// Skills should exist
+			expect(existsSync(resolve(tempDir, '.agents/skills/KATLUX_INDEX.md'))).toBe(true)
+			expect(existsSync(resolve(tempDir, '.agents/skills/katlux-config/SKILL.md'))).toBe(true)
+			expect(existsSync(resolve(tempDir, '.agents/skills/.katlux-manifest.json'))).toBe(true)
+
+			// ZERO SIDE EFFECTS in tracked repo or IDE configs:
+			expect(existsSync(resolve(tempDir, 'AGENTS.md'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.agents/rules/rules.md'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.agents/mcp_config.json'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.cursor'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.vscode'))).toBe(false)
+
+			// package.json must NOT have been injected with ai:check
+			const pkgAfter = JSON.parse(readFileSync(mockPkgPath, 'utf-8'))
+			expect(pkgAfter.scripts).toBeUndefined()
+		})
+	})
+})

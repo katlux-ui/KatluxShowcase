@@ -13,6 +13,7 @@
 		"katlux-toolkit": "./bin/cli.mjs",
 		"toolkit": "./bin/cli.mjs",
 		"create-preset": "./bin/create-preset.mjs",
+		"katlux-ai-init": "./bin/ai-init.mjs",
 		"katlux-add-ref": "./bin/add-ai-reference.mjs",
 		"katlux-tokens": "./bin/ai-tokens.mjs"
 	},

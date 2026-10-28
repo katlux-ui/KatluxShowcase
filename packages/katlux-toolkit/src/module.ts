@@ -2,6 +2,7 @@ import { defineNuxtModule, addComponentsDir, addImports, addImportsDir, addServe
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 
 export interface ModuleOptions {
 	autoAiReference?: boolean
@@ -332,7 +333,11 @@ export default defineNuxtPlugin(() => {
 	}
 })
 
-function syncAiReference(rootDir: string, resolve: (...paths: string[]) => string) {
+export function hashContent(content: string): string {
+	return createHash('sha256').update(content, 'utf-8').digest('hex')
+}
+
+export function syncAiReference(rootDir: string, resolve: (...paths: string[]) => string) {
 	const possibleSkillsDirs = [
 		resolve('./skills'),
 		resolve('../dist/skills'),
@@ -359,8 +364,16 @@ function syncAiReference(rootDir: string, resolve: (...paths: string[]) => strin
 
 	const agentsDir = resolve(rootDir, '.agents')
 	const skillsDir = resolve(agentsDir, 'skills')
-	const rulesDir = resolve(agentsDir, 'rules')
+	const manifestFile = resolve(skillsDir, '.katlux-manifest.json')
 	const versionFile = resolve(skillsDir, '.katlux-version')
+
+	let manifest: { version?: string; hashes?: Record<string, string> } = {}
+	if (existsSync(manifestFile)) {
+		try {
+			manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
+		} catch {}
+	}
+	if (!manifest.hashes) manifest.hashes = {}
 
 	// If already synced for this exact version and index exists, no-op
 	if (existsSync(versionFile) && existsSync(resolve(skillsDir, 'KATLUX_INDEX.md'))) {
@@ -373,103 +386,59 @@ function syncAiReference(rootDir: string, resolve: (...paths: string[]) => strin
 	}
 
 	if (!existsSync(skillsDir)) mkdirSync(skillsDir, { recursive: true })
-	if (!existsSync(rulesDir)) mkdirSync(rulesDir, { recursive: true })
 
-	function copyDirRecursive(src: string, dest: string) {
+	let copied = 0
+	let skippedUserModified = 0
+
+	function syncDirRecursive(src: string, dest: string, relBase = '') {
 		if (!existsSync(dest)) mkdirSync(dest, { recursive: true })
 		const entries = readdirSync(src, { withFileTypes: true })
-		let count = 0
 		for (const entry of entries) {
+			const relPath = relBase ? `${relBase}/${entry.name}` : entry.name
+			// Strictly scope to Katlux skills namespace (KATLUX_INDEX.md and katlux-*)
+			if (!relBase && entry.name !== 'KATLUX_INDEX.md' && !entry.name.startsWith('katlux-')) {
+				continue
+			}
+
 			const srcPath = join(src, entry.name)
 			const destPath = join(dest, entry.name)
+
 			if (entry.isDirectory()) {
-				count += copyDirRecursive(srcPath, destPath)
+				syncDirRecursive(srcPath, destPath, relPath)
 			} else if (entry.name.endsWith('.md')) {
-				writeFileSync(destPath, readFileSync(srcPath, 'utf-8'), 'utf-8')
-				count++
+				const srcContent = readFileSync(srcPath, 'utf-8')
+				const newHash = hashContent(srcContent)
+
+				if (existsSync(destPath)) {
+					const diskContent = readFileSync(destPath, 'utf-8')
+					const diskHash = hashContent(diskContent)
+					const prevHash = manifest.hashes?.[relPath]
+
+					// If disk was modified by user compared to what we last synced, preserve it!
+					if (prevHash && diskHash !== prevHash && diskHash !== newHash) {
+						skippedUserModified++
+						continue
+					}
+				}
+
+				writeFileSync(destPath, srcContent, 'utf-8')
+				if (!manifest.hashes) manifest.hashes = {}
+				manifest.hashes[relPath] = newHash
+				copied++
 			}
 		}
-		return count
 	}
 
-	const copied = copyDirRecursive(packagedSkillsDir, skillsDir)
+	syncDirRecursive(packagedSkillsDir, skillsDir)
+
+	manifest.version = packageVersion
+	writeFileSync(manifestFile, JSON.stringify(manifest, null, 2), 'utf-8')
 	writeFileSync(versionFile, packageVersion, 'utf-8')
 
-	// Scaffold AGENTS.md if missing
-	const agentsMdPath = resolve(rootDir, 'AGENTS.md')
-	if (!existsSync(agentsMdPath)) {
-		writeFileSync(agentsMdPath, `# Agent Context and Guidelines
-
-This file serves as the main entry point for AI agents to understand the workspace structure and guidelines.
-
-- [Project Rules](.agents/rules/rules.md)
-- [Katlux Skills Index](.agents/skills/KATLUX_INDEX.md)
-`, 'utf-8')
-	}
-
-	// Scaffold .agents/rules/rules.md if missing
-	const rulesMdPath = resolve(rulesDir, 'rules.md')
-	if (!existsSync(rulesMdPath)) {
-		writeFileSync(rulesMdPath, `# Agent Rules
-
-## Project-Specific Rules
-
-<!-- Add your own project rules here. -->
-<!-- Example: always use the "users" Pinia store for auth state. -->
-
-## Katlux Code Standards
-
-1. **Zero-Import Standard**: All \`K*\` components (\`KDatatable\`, \`KModal\`, etc.), \`C*\` provider classes (\`CAPIFlatServerDataProvider\`, \`CFlatClientDataProvider\`, etc.), and \`E*\` enums (\`ECacheStrategy\`, \`EDataFilterOperator\`) are globally auto-imported by the Nuxt module. **DO NOT generate top-level import statements for Katlux components, providers, or enums in Vue SFC files.**
-2. **Template**: Always use **Pug** (\`lang="pug"\`). Use **Tabs** for indentation.
-3. **Styling**: Use CSS variables (e.g. \`var(--primary-500)\`, \`var(--border-radius-md)\`). Never hardcode colors or sizes.
-4. **Preset Selectors**: Scope CSS rules under \`[data-preset~="preset-name"]\`. Avoid \`!important\`.
-5. **Imports**: Use workspace aliases (e.g. \`#toolkit/composables/...\`). Avoid deep relative imports.
-6. **i18n**: Use \`t('...')\` for all user-facing strings and ARIA labels.
-`, 'utf-8')
-	}
-
-	// Auto-configure MCP in .agents/mcp_config.json, .cursor/mcp.json, .vscode/mcp.json
-	const KATLUX_MCP_SERVER = { command: 'npx', args: ['-y', '@katlux/mcp'] }
-
-	function updateMcpConfig(filePath: string) {
-		let config: any = {}
-		if (existsSync(filePath)) {
-			try {
-				config = JSON.parse(readFileSync(filePath, 'utf-8'))
-			} catch {
-				config = {}
-			}
+	if (copied > 0) {
+		console.log(`[Katlux] Synced ${copied} AI skill files to .agents/skills/ — disable with katluxToolkit: { autoAiReference: false }`)
+		if (skippedUserModified > 0) {
+			console.log(`[Katlux] Preserved ${skippedUserModified} locally modified skill files.`)
 		}
-		if (!config.mcpServers) config.mcpServers = {}
-		config.mcpServers.katlux = KATLUX_MCP_SERVER
-		writeFileSync(filePath, JSON.stringify(config, null, 2), 'utf-8')
 	}
-
-	updateMcpConfig(resolve(agentsDir, 'mcp_config.json'))
-
-	const cursorDir = resolve(rootDir, '.cursor')
-	if (existsSync(cursorDir)) {
-		updateMcpConfig(resolve(cursorDir, 'mcp.json'))
-	}
-
-	const vscodeDir = resolve(rootDir, '.vscode')
-	if (existsSync(vscodeDir)) {
-		updateMcpConfig(resolve(vscodeDir, 'mcp.json'))
-	}
-
-	// Auto-inject ai:check in consumer package.json if absent
-	const pkgJsonPath = resolve(rootDir, 'package.json')
-	if (existsSync(pkgJsonPath)) {
-		try {
-			const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
-			if (!pkg.scripts) pkg.scripts = {}
-			if (!pkg.scripts['ai:check']) {
-				pkg.scripts['ai:check'] = "vue-tsc --noEmit --pretty false | grep -E 'error TS' | head -n 15"
-				writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
-			}
-		} catch {}
-	}
-
-	console.log(`[Katlux] Auto-synced ${copied} AI skills and MCP server configuration (v${packageVersion}) to .agents/`)
-	console.log(`[Katlux] 💡 AI Token Tip: When AI pairing, use compact test reporters (e.g. Vitest --reporter=agent, Jest --reporters=summary) or git-changed flags (-o / --changed) to prevent log noise and save context tokens.`)
 }

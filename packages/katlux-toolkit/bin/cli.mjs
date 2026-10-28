@@ -21,6 +21,8 @@ const RESET = '\x1b[0m'
 const CYAN = '\x1b[36m'
 const BOLD = '\x1b[1m'
 const RED = '\x1b[31m'
+const YELLOW = '\x1b[33m'
+const DIM = '\x1b[2m'
 
 const args = process.argv.slice(2)
 const command = args[0]
@@ -37,9 +39,12 @@ ${BOLD}Commands:${RESET}
       Scaffold a new custom preset (e.g. "cyber-brand --base=modern").
       Any preset can be token-only. Base presets leverage cascading inheritance without copying files.
 
-  ${CYAN}katlux-add-ref${RESET}
-      Download or update 5 focused Katlux AI skill files into .agents/skills/katlux-*/SKILL.md.
-      Also scaffolds AGENTS.md, rules, and auto-configures MCP server for your IDE.
+  ${CYAN}katlux-ai-init [options]${RESET}
+      Initialize Katlux AI skills, context (AGENTS.md), and configure MCP server.
+      Flags: --cursor, --vscode, --all, --scripts, --dry-run, --force.
+
+  ${CYAN}katlux-add-ref${RESET} ${DIM}(deprecated, use katlux-ai-init)${RESET}
+      Deprecated alias for katlux-ai-init.
 
   ${CYAN}tokens [--report] [-w <week>] [-p <page>]${RESET}
       Analyze AI conversation token usage, week-by-week trends, and session logs.
@@ -48,11 +53,10 @@ ${BOLD}Commands:${RESET}
       Start the Katlux Model Context Protocol (MCP) server over stdio for AI coding assistants.
 
 ${BOLD}Examples:${RESET}
+  npx @katlux/toolkit katlux-ai-init --all
+  npx @katlux/toolkit katlux-ai-init --cursor
   npx @katlux/toolkit tokens --report
-  npx @katlux/toolkit tokens -p 1
   npx @katlux/toolkit create-preset cyber-brand --base=modern
-  npx @katlux/toolkit create-preset my-theme
-  npx @katlux/toolkit katlux-add-ref
   npx @katlux/toolkit mcp
 `)
 }
@@ -67,6 +71,9 @@ let forwardedArgs = []
 
 if (command === 'create-preset') {
 	scriptPath = resolve(__dirname, 'create-preset.mjs')
+	forwardedArgs = args.slice(1)
+} else if (command === 'katlux-ai-init' || command === 'ai-init') {
+	scriptPath = resolve(__dirname, 'ai-init.mjs')
 	forwardedArgs = args.slice(1)
 } else if (command === 'katlux-add-ref' || command === 'add-ref') {
 	scriptPath = resolve(__dirname, 'add-ai-reference.mjs')

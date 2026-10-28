@@ -35,7 +35,7 @@
 							h3.pillar-title Token-Efficient AI References
 					p.pillar-desc Installable reference files give your AI assistant compact, modular cheatsheets that keep context consumption low and prevent context window exhaustion.
 					ul.features-list
-						li Quick install via #[code npx @katlux/toolkit katlux-add-ref]
+						li Quick install via #[code npx @katlux/toolkit katlux-ai-init]
 						li Modular reference at #[code .agents/skills/]
 						li Low token overhead per interaction
 

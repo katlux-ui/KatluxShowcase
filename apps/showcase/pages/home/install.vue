@@ -128,34 +128,56 @@
 
 	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration & MCP Server (Optional)
-		p If you use AI coding assistants (Cursor, Antigravity, Claude, Copilot, Windsurf), Katlux provides both modular AI skill files and a high-performance #[strong Model Context Protocol (MCP)] server.
+		p If you use AI coding assistants (Cursor, Antigravity, Claude, Copilot, Windsurf), Katlux provides modular AI skill files and a high-performance #[strong Model Context Protocol (MCP)] server.
 		p The MCP server gives your assistant surgical, on-demand tool access to component APIs, exact SVG icons, design tokens, and self-correction code validation — saving 90%+ tokens per query.
+
+		.info-banner.sub-section
+			p #[strong Safe Two-Tier AI Architecture:]
+			ul
+				li #[strong Automatic on #[code nuxt dev]:] Automatically syncs skill references to #[code .agents/skills/katlux-*] with hash-based modification protection (user-edited files are never overwritten). Can be disabled via #[code katluxToolkit: { autoAiReference: false }] in #[code nuxt.config.ts].
+				li #[strong Explicit IDE Tooling (#[code katlux-ai-init]):] IDE configs (Cursor, VS Code) and MCP registrations are opt-in and non-destructive.
 
 		CodeBlock(lang="bash")
 			pre.
-				npx @katlux/toolkit katlux-add-ref
+				# Configure all IDEs (.agents, .cursor, .vscode):
+				npx @katlux/toolkit katlux-ai-init --all
 
-		p Running #[code katlux-add-ref] installs the Katlux skills at #[code .agents/skills/katlux-*] and #[strong auto-configures the Katlux MCP server] for Cursor, Antigravity, and VS Code automatically.
+				# Or configure specific assistants:
+				npx @katlux/toolkit katlux-ai-init --cursor
+				npx @katlux/toolkit katlux-ai-init --vscode
 
-		.info-banner.sub-section
-			p #[strong Zero Manual Config:] The command automatically writes or updates #[code .cursor/mcp.json], #[code .agents/mcp_config.json], and #[code .vscode/mcp.json] with zero manual editing required.
+		p #[em Note: #[code katlux-add-ref] is supported as a backwards-compatible alias that forwards to #[code katlux-ai-init].]
 
 		KTabs.sub-tabs
-			KTabItem(title="Cursor (Zero-Config)" :isOpen="true")
-				p Automatically configured by #[code katlux-add-ref]. To manually register the MCP server, add to #[code .cursor/mcp.json]:
+			KTabItem(title="Cursor" :isOpen="true")
+				p Configured via #[code npx @katlux/toolkit katlux-ai-init --cursor] or manually in #[code .cursor/mcp.json]:
 				CodeBlock(lang="json")
 					pre.
 						{
 						  "mcpServers": {
 						    "katlux": {
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp"]
+						      "args": ["-y", "@katlux/mcp@0.1.0-alpha.24"]
+						    }
+						  }
+						}
+
+			KTabItem(title="VS Code / GitHub Copilot")
+				p Configured via #[code npx @katlux/toolkit katlux-ai-init --vscode] or manually in #[code .vscode/mcp.json]. Notice VS Code requires #[code servers] and #[code "type": "stdio"]:
+				CodeBlock(lang="json")
+					pre.
+						{
+						  "servers": {
+						    "katlux": {
+						      "type": "stdio",
+						      "command": "npx",
+						      "args": ["-y", "@katlux/mcp@0.1.0-alpha.24"]
 						    }
 						  }
 						}
 
 			KTabItem(title="Antigravity / Agentic IDEs")
-				p Automatically configured by #[code katlux-add-ref] in #[code .agents/mcp_config.json]. In your User Rules, configure the agent context:
+				p Automatically configured by #[code katlux-ai-init] in #[code .agents/mcp_config.json]. In your User Rules, configure the agent context:
 				CodeBlock(lang="markdown")
 					pre.
 						&lt;RULE[AGENTS.md]&gt;
@@ -173,17 +195,10 @@
 						  "mcpServers": {
 						    "katlux": {
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp"]
+						      "args": ["-y", "@katlux/mcp@0.1.0-alpha.24"]
 						    }
 						  }
 						}
-
-			KTabItem(title="GitHub Copilot / VS Code")
-				p Automatically configured in #[code .vscode/mcp.json]. You can also add instructions to #[code .github/copilot-instructions.md]:
-				CodeBlock(lang="markdown")
-					pre.
-						# Katlux UI Guidelines
-						Please refer to `AGENTS.md` and use the Katlux MCP tools for component APIs, styling tokens, and code validation.
 
 	KPanel.section-panel
 		template(#header) 🛠️ Developer Guide & Contributing

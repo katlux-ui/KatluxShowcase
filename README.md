@@ -56,7 +56,7 @@ Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that docume
 **Add the AI skills to your project with a single command:**
 
 ```bash
-npx @katlux/toolkit katlux-add-ref
+npx @katlux/toolkit katlux-ai-init --all
 ```
 
 This installs 5 focused skill files and the skill routing index at:
