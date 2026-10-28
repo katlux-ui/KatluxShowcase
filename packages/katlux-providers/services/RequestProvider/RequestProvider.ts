@@ -8,7 +8,6 @@ import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
-import { fastKeyHash } from '../EncryptionProvider/cryptoUtils'
 import { $fetch } from 'ofetch'
 
 interface IQueuedRequest {
@@ -58,7 +57,67 @@ function hashIdentity(str: string): string {
 	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)
 }
 
+/**
+ * In-memory map of ephemeral cache key discriminators for encryption options without an explicit kid/keyId.
+ * Never leaks raw passphrases or fast-hash oracles into persistent storage (localStorage / IndexedDB).
+ * Persists for the lifetime of the JavaScript runtime / page session.
+ */
+const ephemeralKeyDiscriminators = new Map<string, string>()
+let warnedMissingKid = false
+
+function getEphemeralPassphraseDiscriminator(rawKey: any): string {
+	let keyLookup = ''
+	if (typeof rawKey === 'string') {
+		keyLookup = rawKey
+	} else if (rawKey instanceof Uint8Array) {
+		keyLookup = Array.from(rawKey).join(',')
+	} else if (rawKey instanceof ArrayBuffer) {
+		keyLookup = Array.from(new Uint8Array(rawKey)).join(',')
+	} else if (rawKey && typeof rawKey === 'object') {
+		try {
+			keyLookup = JSON.stringify(rawKey)
+		} catch {
+			keyLookup = String(rawKey)
+		}
+	} else {
+		keyLookup = String(rawKey ?? '')
+	}
+
+	let id = ephemeralKeyDiscriminators.get(keyLookup)
+	if (!id) {
+		let randomHex = ''
+		if (typeof globalThis.crypto?.getRandomValues === 'function') {
+			const buf = new Uint8Array(8)
+			globalThis.crypto.getRandomValues(buf)
+			randomHex = Array.from(buf, b => b.toString(16).padStart(2, '0')).join('')
+		} else {
+			randomHex = Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10)
+		}
+		id = `ephem_${randomHex}`
+		ephemeralKeyDiscriminators.set(keyLookup, id)
+	}
+
+	if (!warnedMissingKid && typeof console !== 'undefined' && console.warn) {
+		warnedMissingKid = true
+		console.warn(
+			'[Katlux RequestProvider] Encryption is enabled with a raw passphrase or key but without a "kid" or "keyId". ' +
+			'An ephemeral in-memory cache discriminator will be used for security (preventing offline passphrase oracle leakage in storage). ' +
+			'To enable cross-session persistent cache reuse across page reloads in LocalStorage / IndexedDB, specify an explicit "kid" or "keyId" in your encryption configuration.'
+		)
+	}
+
+	return id
+}
+
 export class RequestProvider {
+	/**
+	 * Clears ephemeral session key discriminators. Used for testing fresh runtime sessions.
+	 */
+	static resetEphemeralKeyDiscriminators(): void {
+		ephemeralKeyDiscriminators.clear()
+		warnedMissingKid = false
+	}
+
 	cacheProvider: ACacheProvider | null = null
 	cacheStrategy?: ECacheStrategy
 	cacheLifetime: number | null = 60 * 60 * 1000
@@ -297,9 +356,15 @@ export class RequestProvider {
 		}
 
 		const encOptions = options?.encryption || this.encryption
-		const encSuffix = encOptions?.enabled
-			? `|enc_${encOptions.keyId || encOptions.kid || (typeof encOptions.key === 'string' ? fastKeyHash(encOptions.key) : '1')}`
-			: ''
+		let encDiscriminator = '1'
+		if (encOptions) {
+			if (encOptions.keyId || encOptions.kid || (encOptions as any).activeKid) {
+				encDiscriminator = encOptions.keyId || encOptions.kid || (encOptions as any).activeKid!
+			} else if (encOptions.key !== undefined && encOptions.key !== null) {
+				encDiscriminator = getEphemeralPassphraseDiscriminator(encOptions.key)
+			}
+		}
+		const encSuffix = encOptions?.enabled ? `|enc_${encDiscriminator}` : ''
 
 		if (options?.key) {
 			const authSuffix = serverAuthIdentity ? `|${hashIdentity(serverAuthIdentity)}` : ''
