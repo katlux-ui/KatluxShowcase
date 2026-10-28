@@ -1,11 +1,11 @@
 # [BUG-027] Re-encryption Tool Downgrades String Key KDF to Unsalted Single SHA-256
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / Security)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `reencryptDataset.ts`
 - **Related Files**: `packages/katlux-providers/services/EncryptionProvider/reencryptDataset.ts:66-78, 258-270`
-- **Assignee**: Unassigned
+- **Assignee**: AI Agent
 
 ---
 
@@ -40,3 +40,21 @@ if (typeof resolved === 'string') {
    - Newly re-encrypted envelopes must retain valid KDF metadata (`kdf: 'pbkdf2'`, `iter: 310000`, `salt`).
 3. **Automated Unit Tests**:
    - Verify in `reencryptDataset.spec.ts` that envelopes migrated from string keys can be successfully decrypted by `CWebCryptoEncryptionProvider` with default PBKDF2 settings.
+
+---
+
+## Resolution
+
+- **PBKDF2 / HKDF Derivation for Passphrases**:
+  - Refactored `resolveKeyringKey` in `reencryptDataset.ts` to derive symmetric AES-GCM keys from string passphrases using `CKeyManager.deriveKey` with standard PBKDF2 (310,000 iterations and cryptographic salt) matching `AEncryptionProvider` and `CWebCryptoEncryptionProvider`.
+  - For source envelopes, reads `envelope.salt`, `envelope.kdf`, and `envelope.iter` to derive the matching key. Key derivation results are cached across envelopes sharing identical salt/KDF parameters.
+  - Added `kdf?: 'pbkdf2' | 'hkdf' | 'none'`, `kdfIterations?: number`, and `kdfSalt?: string | Uint8Array` to `IReencryptBatchOptions`.
+- **Envelope KDF Metadata Consistency**:
+  - When target key is a string passphrase, generates a fresh random 16-byte salt (or uses configured `kdfSalt`) and sets `kdf: 'pbkdf2'`, `iter: 310000`, and `salt` on the new envelope.
+  - When target key is a raw `CryptoKey` or `Uint8Array`, old KDF/salt metadata is stripped from the new envelope.
+  - In `reencryptDataset`, pre-generates a single shared salt across all pagination batches for dataset migrations with string target keys, ensuring high decryption cache performance.
+- **Automated Tests**:
+  - Added 4 unit tests in `reencryptDataset.spec.ts` (21 tests total passing) verifying string-to-string passphrase migration, raw key to string passphrase migration, string passphrase to raw key migration, and orchestrator multi-batch target salt sharing.
+  - Verified that all re-encrypted envelopes can be successfully decrypted by `CWebCryptoEncryptionProvider` with default PBKDF2 settings.
+- **Documentation**:
+  - Updated `.agents/skills/katlux-providers/providers/encryption-key-management.md` and marked `BUG-027` as closed in `todo/INDEX.md`.

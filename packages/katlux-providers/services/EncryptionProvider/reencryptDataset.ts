@@ -54,13 +54,32 @@ function buildAadString(
 	return `aad:${base}${recordPart}${contextPart}|field:${field}`
 }
 
+interface IResolvedKeyringKey {
+	key: CryptoKey
+	kdfMeta?: {
+		salt: string
+		kdf: string
+		iter?: number
+	}
+}
+
 /**
  * Resolves a key provider entry from the keyring into a valid Web Crypto CryptoKey.
+ * For string passphrases, derives AES-GCM key using PBKDF2 (310,000 iterations) by default,
+ * preserving salt and KDF metadata from the source envelope or generating a fresh salt.
  */
 async function resolveKeyringKey(
 	kid: string,
-	keyProv: CryptoKey | string | Uint8Array | (() => Promise<CryptoKey>)
-): Promise<CryptoKey> {
+	keyProv: CryptoKey | string | Uint8Array | (() => Promise<CryptoKey | string | Uint8Array>),
+	kdfContext?: {
+		salt?: string
+		kdf?: string
+		iter?: number
+	},
+	defaultKdf: 'pbkdf2' | 'hkdf' | 'none' = 'pbkdf2',
+	defaultIterations: number = 310_000,
+	saltOverride?: string | Uint8Array
+): Promise<IResolvedKeyringKey> {
 	let resolved: any
 	if (typeof keyProv === 'function') {
 		resolved = await keyProv()
@@ -69,21 +88,48 @@ async function resolveKeyringKey(
 	}
 
 	if (resolved && typeof resolved === 'object' && resolved.algorithm) {
-		return resolved as CryptoKey
+		return { key: resolved as CryptoKey }
 	}
 
 	const subtle = getSubtleCrypto()
 	if (resolved instanceof Uint8Array || resolved instanceof ArrayBuffer) {
-		return await subtle.importKey('raw', resolved as BufferSource, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+		const key = await subtle.importKey('raw', resolved as BufferSource, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+		return { key }
 	}
 
 	if (typeof resolved === 'string') {
-		const phraseBytes = textEncoder.encode(resolved)
-		try {
-			const hash = await subtle.digest('SHA-256', phraseBytes)
-			return await subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
-		} finally {
-			phraseBytes.fill(0)
+		const rawKdf = kdfContext?.kdf?.toLowerCase() || defaultKdf
+		const kdf = (rawKdf === 'raw' || rawKdf === 'direct' ? 'none' : rawKdf) as 'pbkdf2' | 'hkdf' | 'none'
+
+		if (kdf === 'none') {
+			const phraseBytes = textEncoder.encode(resolved)
+			try {
+				const hash = await subtle.digest('SHA-256', phraseBytes)
+				const key = await subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+				return { key }
+			} finally {
+				phraseBytes.fill(0)
+			}
+		}
+
+		// PBKDF2 or HKDF
+		const iterations = kdfContext?.iter || defaultIterations || 310_000
+		const salt = kdfContext?.salt || saltOverride
+
+		const derived = await CKeyManager.deriveKey(resolved, {
+			kdf,
+			salt,
+			iterations,
+			hash: 'SHA-256'
+		})
+
+		return {
+			key: derived.key,
+			kdfMeta: {
+				salt: derived.salt,
+				kdf: kdf === 'pbkdf2' ? 'pbkdf2' : 'hkdf',
+				...(kdf === 'pbkdf2' ? { iter: iterations } : {})
+			}
 		}
 	}
 
@@ -107,7 +153,8 @@ export async function reencryptBatch<TRow = any>(
 			rows: [],
 			scannedCount: 0,
 			migratedCount: 0,
-			skippedCount: 0
+			skippedCount: 0,
+			failedRows: []
 		}
 	}
 
@@ -118,24 +165,56 @@ export async function reencryptBatch<TRow = any>(
 		throw new Error('[reencryptBatch] Keyring dictionary is required.')
 	}
 
+	const defaultKdf = options.kdf || 'pbkdf2'
+	const defaultIterations = options.kdfIterations || 310_000
+
 	// Key cache scoped to this batch execution
 	const keyCache = new Map<string, CryptoKey>()
-	const getKey = async (kid: string): Promise<CryptoKey> => {
-		const cached = keyCache.get(kid)
+	const getKey = async (kid: string, envelope?: IEncryptedPayload): Promise<CryptoKey> => {
+		const saltKey = envelope?.salt || ''
+		const kdfKey = envelope?.kdf ? envelope.kdf.toLowerCase() : ''
+		const iterKey = envelope?.iter || 0
+		const cacheKey = `${kid}:${saltKey}:${kdfKey}:${iterKey}`
+
+		const cached = keyCache.get(cacheKey)
 		if (cached) return cached
 
-		const keyProv = options.keyring[kid]
+		let keyProv = options.keyring[kid]
 		if (!keyProv) {
-			throw new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
+			if (!envelope?.kid && Object.keys(options.keyring).length === 1) {
+				keyProv = options.keyring[Object.keys(options.keyring)[0]]
+			} else {
+				throw new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
+			}
 		}
 
-		const cryptoKey = await resolveKeyringKey(kid, keyProv)
-		keyCache.set(kid, cryptoKey)
-		return cryptoKey
+		const resolved = await resolveKeyringKey(
+			kid,
+			keyProv,
+			envelope ? { salt: envelope.salt, kdf: envelope.kdf, iter: envelope.iter } : undefined,
+			defaultKdf,
+			defaultIterations
+		)
+		keyCache.set(cacheKey, resolved.key)
+		return resolved.key
 	}
 
-	// Pre-resolve target key (fail-fast if missing)
-	const targetKey = await getKey(options.targetKid)
+	// Pre-resolve target key and KDF metadata (fail-fast if missing)
+	const targetKeyProv = options.keyring[options.targetKid]
+	if (!targetKeyProv) {
+		throw new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${options.targetKid}' was not found in keyring.`)
+	}
+
+	const targetResolved = await resolveKeyringKey(
+		options.targetKid,
+		targetKeyProv,
+		undefined,
+		defaultKdf,
+		defaultIterations,
+		options.kdfSalt
+	)
+	const targetKey = targetResolved.key
+	const targetKdfMeta = targetResolved.kdfMeta
 
 	const subtle = getSubtleCrypto()
 	const getRowId = options.getRowId ?? ((r: any) => {
@@ -201,10 +280,10 @@ export async function reencryptBatch<TRow = any>(
 			const sourceKid = envelope.kid || 'default'
 			let sourceKey: CryptoKey
 			try {
-				sourceKey = await getKey(sourceKid)
+				sourceKey = await getKey(sourceKid, envelope)
 			} catch (err: any) {
 				if (!envelope.kid && Object.keys(options.keyring).length === 1) {
-					sourceKey = await getKey(Object.keys(options.keyring)[0])
+					sourceKey = await getKey(Object.keys(options.keyring)[0], envelope)
 				} else {
 					if (options.onRowError === 'skip' || options.onRowError === 'record') {
 						const keyErr = new Error(
@@ -295,7 +374,11 @@ export async function reencryptBatch<TRow = any>(
 					iv: CKeyManager.toBase64(newIv),
 					alg: 'AES-GCM',
 					kid: options.targetKid,
-					...(envelope.salt ? { salt: envelope.salt } : {}),
+					...(targetKdfMeta ? {
+						salt: targetKdfMeta.salt,
+						kdf: targetKdfMeta.kdf,
+						...(targetKdfMeta.iter ? { iter: targetKdfMeta.iter } : {})
+					} : {}),
 					...(aad && aad.byteLength > 0 ? { aad: true } : {})
 				}
 
@@ -388,6 +471,13 @@ export async function reencryptDataset<TRow = any>(
 	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
 	let completed = false
 
+	const effectiveOptions: IReencryptDatasetOptions<TRow> = {
+		...options,
+		kdfSalt: options.kdfSalt ?? (typeof options.keyring?.[options.targetKid] === 'string'
+			? CKeyManager.toBase64(CKeyManager.randomBytes(16))
+			: undefined)
+	}
+
 	const getRowId = options.getRowId ?? ((r: any) => {
 		if (r && typeof r === 'object') {
 			if (r.id !== undefined) return r.id
@@ -412,7 +502,7 @@ export async function reencryptDataset<TRow = any>(
 			break
 		}
 
-		const batchResult = await reencryptBatch(rows, options)
+		const batchResult = await reencryptBatch(rows, effectiveOptions)
 		if (batchResult.failedRows?.length) {
 			failedRows.push(...batchResult.failedRows)
 		}
@@ -447,7 +537,7 @@ export async function reencryptDataset<TRow = any>(
 							break
 						}
 
-						const retryBatch = await reencryptBatch([freshRow], options)
+						const retryBatch = await reencryptBatch([freshRow], effectiveOptions)
 						if (retryBatch.failedRows?.length) {
 							failedRows.push(...retryBatch.failedRows)
 						}

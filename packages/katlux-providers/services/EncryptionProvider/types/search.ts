@@ -80,6 +80,12 @@ export interface IReencryptBatchOptions<TRow = any> {
 	buildAad?: (row: TRow, fieldName: string) => string | Uint8Array | undefined
 	/** Error handling strategy when decryption or processing of a row/field fails (default: 'abort') */
 	onRowError?: 'abort' | 'skip' | 'record'
+	/** Key derivation algorithm for string passphrases (default: 'pbkdf2') */
+	kdf?: 'pbkdf2' | 'hkdf' | 'none'
+	/** PBKDF2 iterations for string passphrases (default: 310,000) */
+	kdfIterations?: number
+	/** Optional salt for string passphrases (default: random 16 bytes per target key) */
+	kdfSalt?: string | Uint8Array
 }
 
 /**

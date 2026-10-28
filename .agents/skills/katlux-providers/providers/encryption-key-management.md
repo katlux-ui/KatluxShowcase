@@ -195,4 +195,5 @@ const summary = await reencryptDataset({
 - **Dry-Run Mode (`dryRun: true`)**: Validates key availability, decodes headers, and simulates re-encryption without invoking `updateRow`.
 - **Resilient Error Strategies (`onRowError`)**: Configure `'abort'` (default), `'skip'`, or `'record'`. In `'skip'` and `'record'` modes, decryption failures on corrupted rows are collected into `failedRows: Array<{ id, field, error }>` without terminating batch processing.
 - **Native Provider AAD Protocol Alignment**: Automatically reconstructs Katlux provider field envelopes (`aad:<base>|record:<id>|ctx:<fields>|field:<name>`) with lexicographically sorted `aadFields`, allowing migration without manual `buildAad` callback glue.
+- **Standard PBKDF2 / HKDF Derivation for Passphrases**: When string passphrases are provided in the keyring, keys are derived using PBKDF2 (310,000 iterations with cryptographic salt) matching provider standards, and newly re-encrypted envelopes retain valid KDF metadata (`kdf: 'pbkdf2'`, `iter: 310000`, `salt`).
 

@@ -711,4 +711,155 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)'
 			expect(persisted[2]).toBeUndefined()
 		})
 	})
+
+	describe('9. String Passphrase Key Derivation & KDF Metadata Consistency (BUG-027)', () => {
+		it('derives source key using PBKDF2 from string passphrase and re-encrypts to string target key', async () => {
+			const sourcePassphrase = 'source-master-passphrase-2026'
+			const targetPassphrase = 'target-master-passphrase-2027'
+
+			// Encrypt record with source passphrase using default PBKDF2 (310,000 iterations)
+			const providerV1 = new CWebCryptoEncryptionProvider(sourcePassphrase, { kid: 'v1' })
+			const record = {
+				id: 'ROW-SEC-1',
+				secret: 'confidential-vault-data'
+			}
+			const encrypted = await providerV1.encrypt(record, { fields: ['secret'] })
+
+			expect(encrypted.secret.kid).toBe('v1')
+			expect(encrypted.secret.kdf?.toLowerCase()).toBe('pbkdf2')
+			expect(encrypted.secret.iter).toBe(310_000)
+			expect(encrypted.secret.salt).toBeDefined()
+
+			// Re-encrypt passing raw string passphrases in the keyring
+			const result = await reencryptBatch([encrypted], {
+				targetKid: 'v2',
+				keyring: {
+					v1: sourcePassphrase,
+					v2: targetPassphrase
+				},
+				encryptedFields: ['secret']
+			})
+
+			expect(result.migratedCount).toBe(1)
+			expect(result.failedRows).toHaveLength(0)
+
+			const reencryptedEnvelope = result.rows[0].patch.secret as IEncryptedPayload
+			expect(reencryptedEnvelope.kid).toBe('v2')
+			expect(reencryptedEnvelope.kdf).toBe('pbkdf2')
+			expect(reencryptedEnvelope.iter).toBe(310_000)
+			expect(reencryptedEnvelope.salt).toBeDefined()
+			expect(typeof reencryptedEnvelope.salt).toBe('string')
+
+			// Verify target envelope can be successfully decrypted by CWebCryptoEncryptionProvider
+			const providerV2 = new CWebCryptoEncryptionProvider(targetPassphrase, { kid: 'v2' })
+			const reencryptedRecord = { ...encrypted, ...result.rows[0].patch }
+			const decrypted = await providerV2.decrypt(reencryptedRecord, { fields: ['secret'] })
+			expect(decrypted.secret).toBe('confidential-vault-data')
+
+			// Verify wrong passphrase fails decryption
+			const wrongProvider = new CWebCryptoEncryptionProvider('wrong-passphrase', { kid: 'v2' })
+			await expect(wrongProvider.decrypt(reencryptedRecord, { fields: ['secret'] })).rejects.toThrow()
+		})
+
+		it('migrates from raw CryptoKey to string passphrase key adding valid KDF metadata', async () => {
+			const rawKeyV1 = await createAesKey()
+			const targetPassphrase = 'secure-new-passphrase'
+
+			const providerV1 = new CWebCryptoEncryptionProvider(rawKeyV1, { kid: 'v1', kdf: 'none' })
+			const record = { id: 'ROW-RAW-1', data: 'plain-to-passphrase-data' }
+			const encrypted = await providerV1.encrypt(record, { fields: ['data'] })
+			expect(encrypted.data.salt).toBeUndefined()
+
+			const result = await reencryptBatch([encrypted], {
+				targetKid: 'v2',
+				keyring: {
+					v1: rawKeyV1,
+					v2: targetPassphrase
+				},
+				encryptedFields: ['data']
+			})
+
+			expect(result.migratedCount).toBe(1)
+			const reencEnvelope = result.rows[0].patch.data as IEncryptedPayload
+			expect(reencEnvelope.kid).toBe('v2')
+			expect(reencEnvelope.kdf).toBe('pbkdf2')
+			expect(reencEnvelope.iter).toBe(310_000)
+			expect(reencEnvelope.salt).toBeDefined()
+
+			const providerV2 = new CWebCryptoEncryptionProvider(targetPassphrase, { kid: 'v2' })
+			const reencRow = { ...encrypted, ...result.rows[0].patch }
+			const decrypted = await providerV2.decrypt(reencRow, { fields: ['data'] })
+			expect(decrypted.data).toBe('plain-to-passphrase-data')
+		})
+
+		it('migrates from string passphrase to raw CryptoKey stripping old KDF/salt metadata', async () => {
+			const sourcePassphrase = 'old-passphrase-to-strip'
+			const rawKeyV2 = await createAesKey()
+
+			const providerV1 = new CWebCryptoEncryptionProvider(sourcePassphrase, { kid: 'v1' })
+			const record = { id: 'ROW-STRIP-1', note: 'strip-kdf-metadata' }
+			const encrypted = await providerV1.encrypt(record, { fields: ['note'] })
+			expect(encrypted.note.salt).toBeDefined()
+
+			const result = await reencryptBatch([encrypted], {
+				targetKid: 'v2',
+				keyring: {
+					v1: sourcePassphrase,
+					v2: rawKeyV2
+				},
+				encryptedFields: ['note']
+			})
+
+			expect(result.migratedCount).toBe(1)
+			const reencEnvelope = result.rows[0].patch.note as IEncryptedPayload
+			expect(reencEnvelope.kid).toBe('v2')
+			expect(reencEnvelope.salt).toBeUndefined()
+			expect(reencEnvelope.kdf).toBeUndefined()
+			expect(reencEnvelope.iter).toBeUndefined()
+
+			const providerV2 = new CWebCryptoEncryptionProvider(rawKeyV2, { kid: 'v2', kdf: 'none' })
+			const reencRow = { ...encrypted, ...result.rows[0].patch }
+			const decrypted = await providerV2.decrypt(reencRow, { fields: ['note'] })
+			expect(decrypted.note).toBe('strip-kdf-metadata')
+		})
+
+		it('shares target salt and key across dataset migration batches with string target key', async () => {
+			const targetPassphrase = 'batch-orchestrator-passphrase'
+			const keyV1 = await createAesKey()
+			const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1', kdf: 'none' })
+
+			const rows = [
+				await providerV1.encrypt({ id: 'P1', secret: 'val1', updatedAt: 1 }, { fields: ['secret'] }),
+				await providerV1.encrypt({ id: 'P2', secret: 'val2', updatedAt: 1 }, { fields: ['secret'] })
+			]
+
+			const persisted: Record<string, any> = {}
+			const summary = await reencryptDataset({
+				targetKid: 'v2',
+				keyring: { v1: keyV1, v2: targetPassphrase },
+				encryptedFields: ['secret'],
+				fetchBatch: async () => ({ rows, totalCount: rows.length }),
+				updateRow: async (id, patch) => {
+					persisted[String(id)] = patch
+					return true
+				}
+			})
+
+			expect(summary.success).toBe(true)
+			expect(summary.migratedRows).toBe(2)
+
+			// Both rows must share the exact same salt for caching efficiency
+			const saltP1 = persisted['P1'].secret.salt
+			const saltP2 = persisted['P2'].secret.salt
+			expect(saltP1).toBeDefined()
+			expect(saltP1).toBe(saltP2)
+			expect(persisted['P1'].secret.kdf).toBe('pbkdf2')
+
+			const providerV2 = new CWebCryptoEncryptionProvider(targetPassphrase, { kid: 'v2' })
+			const dec1 = await providerV2.decrypt({ id: 'P1', ...persisted['P1'] }, { fields: ['secret'] })
+			const dec2 = await providerV2.decrypt({ id: 'P2', ...persisted['P2'] }, { fields: ['secret'] })
+			expect(dec1.secret).toBe('val1')
+			expect(dec2.secret).toBe('val2')
+		})
+	})
 })
