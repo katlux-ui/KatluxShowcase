@@ -65,7 +65,7 @@
     "package": "@katlux/providers",
     "category": "providers",
     "importStatement": "import type { IDataProviderOptions } from '@katlux/providers'",
-    "definition": "export interface IDataProviderOptions {\n\tapiUrl?: string\n\tidKey?: string\n\tfilter?: IDataFilter\n\tsortList?: IDataSort[]\n\tpageSize?: number\n\tcurrentPage?: number\n\tSSR?: boolean\n\tinitialLoad?: boolean\n\tcacheStrategy?: ECacheStrategy\n\tcacheLifetime?: number\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tcontextKey?: string\n\turlPageParam?: string\n\trefreshOnMutation?: boolean\n\tfilterDebounce?: number\n\tsortDebounce?: number\n\tencryption?: IProviderEncryptionOptions\n\tbatchSize?: number | false\n\tbatchLoad?: 'initially' | 'onDemand'\n\tonBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void\n}",
+    "definition": "export interface IDataProviderOptions {\n\tapiUrl?: string\n\tidKey?: string\n\tfilter?: IDataFilter\n\tsortList?: IDataSort[]\n\tpageSize?: number\n\tcurrentPage?: number\n\tSSR?: boolean\n\tinitialLoad?: boolean\n\tcacheStrategy?: ECacheStrategy\n\tcacheLifetime?: number\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tcontextKey?: string\n\trefreshOnMutation?: boolean\n\tfilterDebounce?: number\n\tsortDebounce?: number\n\tencryption?: IProviderEncryptionOptions\n\tbatchSize?: number | false\n\tbatchLoad?: 'initially' | 'onDemand'\n\tonBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void\n}",
     "description": "Constructor options for configuring ADataProvider and its subclasses",
     "relatedTypes": ["IDataFilter", "IDataSort", "ECacheStrategy", "IProviderEncryptionOptions", "IBatchLoadedEvent"]
   },

@@ -7,7 +7,6 @@ describe('useKPaginationLogic Unit Tests & Edge Cases', () => {
 		rowCount: ref(rowCount),
 		pageSize: ref(pageSize),
 		currentPage: ref(currentPage),
-		urlPageParam: ref(''),
 	} as any)
 
 	it('calculates totalPages accurately', () => {

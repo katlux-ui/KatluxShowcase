@@ -92,11 +92,6 @@ KTabs
 							td false
 							td Enables Nuxt useAsyncData integration
 						tr
-							td urlPageParam
-							td string
-							td ''
-							td URL parameter for page synchronization
-						tr
 							td deduplicate
 							td boolean
 							td true

@@ -14,7 +14,6 @@ function makeMockProvider(data: any[] = []) {
 		sortList: ref([]),
 		selectedRows: ref([]),
 		selectAll: ref(false),
-		urlPageParam: ref(''),
 		SSR: ref(false),
 		setFilter: vi.fn(),
 		setSortList: vi.fn(),

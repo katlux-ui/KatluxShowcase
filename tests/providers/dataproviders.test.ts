@@ -102,13 +102,11 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
       const provider = new CAPIFlatServerDataProvider({
         pageSize: 15,
         SSR: true,
-        cacheStrategy: ECacheStrategy.ServerSession,
-        urlPageParam: 'page'
+        cacheStrategy: ECacheStrategy.ServerSession
       })
 
       expect(provider.pageSize).toBe(15)
       expect(provider.SSR).toBe(true)
-      expect(provider.urlPageParam).toBe('page')
     })
 
     it('should allow setting API URL and triggering refresh', async () => {

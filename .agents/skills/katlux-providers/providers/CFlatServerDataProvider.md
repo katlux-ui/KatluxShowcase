@@ -9,7 +9,6 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | `filter` | `IDataFilter \| null` | `null` | Initial filter structure |
 | `sortList` | `IDataSort[]` | `[]` | Initial sorting rules |
 | `SSR` | `boolean` | `false` | Enable Nuxt SSR hydration via `getAsyncData` |
-| `urlPageParam` | `string` | `''` | Optional URL query parameter for page syncing |
 | `deduplicate` | `boolean` | `true` | Prevent duplicate concurrent fetches |
 
 - **Reactive Properties**:

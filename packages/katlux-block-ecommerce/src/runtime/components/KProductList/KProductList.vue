@@ -62,6 +62,7 @@
 	.footer(v-if="!loading && !isEmpty && !props.virtualScroll")
 		KPagination.pagination(
 			:dataProvider="props.dataProvider"
+			:urlPageParam="props.urlPageParam"
 			@update:currentPage="emit('update:currentPage', $event)"
 			@update:pageSize="emit('update:pageSize', $event)"
 		)
@@ -97,6 +98,7 @@ const props = withDefaults(defineProps<{
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }>(), {
 	layout: 'grid',
 	rowActions: () => [],
@@ -109,7 +111,8 @@ const props = withDefaults(defineProps<{
 	virtualScroll: false,
 	itemHeight: undefined,
 	viewportHeight: 600,
-	buffer: 2
+	buffer: 2,
+	urlPageParam: undefined
 })
 
 const { isGrid, pageRows, loading } = useKProductListLogic(props as any, emit)

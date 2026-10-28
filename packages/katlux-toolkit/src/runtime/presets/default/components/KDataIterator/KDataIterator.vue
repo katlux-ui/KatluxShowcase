@@ -41,7 +41,7 @@
 				:selectedRows="selectedRows" 
 				:selectAll="selectAll"
 			)
-			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider")
+			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam")
 	span.no-record(v-if="showNoRecord") {{ t('No record') }}
 </template>
 
@@ -72,12 +72,14 @@ const props = withDefaults(defineProps<{
 	viewportHeight?: number
 	buffer?: number
 	gap?: number
+	urlPageParam?: string
 }>(), {
 	virtualScroll: false,
 	itemHeight: 60,
 	viewportHeight: 500,
 	buffer: 5,
-	gap: 10
+	gap: 10,
+	urlPageParam: undefined
 })
 
 const emit = defineEmits<{

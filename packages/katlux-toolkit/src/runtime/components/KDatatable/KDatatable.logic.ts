@@ -19,6 +19,7 @@ export interface KDatatableProps {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }
 
 export type KDatatableEmits = {
@@ -171,6 +172,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 
 	// Two-way sync: provider changes emit update events to parent
 	watch(dpCurrentPage, (newVal) => {
+		if (props.virtualScroll) return
 		emit?.('update:currentPage', newVal)
 		emit?.('page-change', newVal)
 	})

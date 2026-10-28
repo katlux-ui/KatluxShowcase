@@ -21,7 +21,6 @@ KTabs
 						    cacheStrategy: 'Memory',
 						    cacheLifetime: 60000,    // 1 minute TTL
 						    deduplicate: true,
-						    urlPageParam: 'page',    // syncs ?page= in browser URL
 						    refreshOnMutation: true
 						})
 	KTabItem(title="API Reference")
@@ -82,11 +81,6 @@ KTabs
 							td boolean
 							td true
 							td Prevents duplicate concurrent requests with the same key.
-						tr
-							td urlPageParam
-							td string
-							td ''
-							td When set, syncs #[code currentPage] with a browser URL query param (e.g. #[code 'page'] → #[code ?page=2]).
 						tr
 							td refreshOnMutation
 							td boolean

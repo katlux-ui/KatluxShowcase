@@ -83,7 +83,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 	async setAPIUrl(url: string) {
 		this.apiUrl = url
 		if (!this.contextKey) {
-			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+			this.setContextKey(url)
 		}
 		if (this.cacheStrategy) this.requestProvider.setCacheProvider(this.cacheStrategy)
 		if (this.cacheLifetime) this.requestProvider.setCacheLifetime(this.cacheLifetime)

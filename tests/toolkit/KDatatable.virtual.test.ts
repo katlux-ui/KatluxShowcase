@@ -479,7 +479,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		}))
 
 		const mockFetch = vi.fn().mockResolvedValue({ rows: allUsers, rowCount: 30 })
-		;(globalThis as any).$fetch = mockFetch
+			; (globalThis as any).$fetch = mockFetch
 
 		const dp = new CAPIFlatClientDataProvider({
 			idKey: 'id',

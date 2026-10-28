@@ -616,8 +616,7 @@ const _moveTreeProvider = new CAPITreeServerDataProvider({
 	paginateBy: 'all', // Server handles pagination logic
 	pageSize: 20,
 	SSR: false,
-	cacheStrategy: ECacheStrategy.Memory,
-	urlPageParam: 'page'
+	cacheStrategy: ECacheStrategy.Memory
 })
 _moveTreeProvider.setAPIUrl('/api/treeDataList')
 
@@ -961,8 +960,7 @@ const _apiTreeServerProvider = new CAPITreeServerDataProvider({
 	paginateBy: 'all',
 	pageSize: 10,
 	SSR: false,
-	cacheStrategy: ECacheStrategy.Memory,
-	urlPageParam: 'page'
+	cacheStrategy: ECacheStrategy.Memory
 })
 _apiTreeServerProvider.setAPIUrl('/api/treeDataList')
 

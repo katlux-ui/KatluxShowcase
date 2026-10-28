@@ -160,8 +160,7 @@
 								const userListProvider = new CFlatClientDataProvider({
 									items: [],
 									cacheStrategy: ECacheStrategy.IndexedDB, // Persists query results locally
-									cacheLifetime: 300000,                 // 5 minutes cache lifetime
-									urlPageParam: 'page'                   // Syncs ?page=X to browser history
+									cacheLifetime: 300000                  // 5 minutes cache lifetime
 								})
 
 					KAccordionItem(title="🤖 Tooling for AI Assistants & MCP")

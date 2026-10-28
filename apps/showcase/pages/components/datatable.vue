@@ -19,6 +19,7 @@ KTabs
 						:visibleFields="visibleFields"
 						:rowActions="rowActions"
 						:bulkActions="bulkActions"
+						urlPageParam="page2"
 					)
 			template(#code)
 				CodeBlock
@@ -62,6 +63,7 @@ KTabs
 							:visibleFields="['id', 'name', 'email', 'role', 'city']"
 							:columnHeaders="{ id: 'ID', name: 'Full Name', email: 'Email Address', role: 'Role', city: 'City' }"
 							v-model:currentPage="batchCurrentPage"
+							urlPageParam="batchPage"
 						)
 			template(#code)
 				CodeBlock
@@ -89,6 +91,7 @@ KTabs
 						  :dataProvider="provider"
 						  :visibleFields="['id', 'name', 'email', 'role', 'city']"
 						  :columnHeaders="{ id: 'ID', name: 'Full Name', email: 'Email Address', role: 'Role', city: 'City' }"
+						  urlPageParam="batchPage"
 						)
 
 		ShowcaseViewer(title="Datatable with server side data provider without bulkActions nor rowActions")
@@ -101,6 +104,7 @@ KTabs
 						KDatatable(
 							:dataProvider="serverSideDataProvider"
 							:visibleFields="visibleFields"
+							urlPageParam="page"
 						)
 			template(#code)
 				CodeBlock
@@ -122,6 +126,7 @@ KTabs
 				KDatatable(
 					:dataProvider="customSlotsDataProvider"
 					:visibleFields="visibleFields"
+					urlPageParam="page3"
 				)
 					template(#cell-id="{ value }")
 						span.id-cell \#{{ value }}
@@ -301,6 +306,7 @@ KTabs
 							:dataProvider="serverSideEncryptedDataProvider"
 							:visibleFields="['id', 'name', 'email', 'role', 'department', 'salary', 'status']"
 							:columnHeaders="{ id: 'ID', name: 'Employee (Encrypted)', email: 'Email (Encrypted)', role: 'Role', department: 'Department', salary: 'Salary (Encrypted)', status: 'Status' }"
+							urlPageParam="pageEnc"
 						)
 							template(#cell-salary="{ value }")
 								span.salary-cell {{ value }}
@@ -583,7 +589,6 @@ KTabs
 		SSR: true,
 		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
-		urlPageParam: 'page2',
 	})
 	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
 
@@ -600,7 +605,6 @@ KTabs
 		batchSize: 50,
 		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
-		urlPageParam: 'batchPage',
 		onBatchLoaded: () => {
 			batchEventsCount.value++
 			updateBatchTelemetry()
@@ -635,7 +639,6 @@ KTabs
 		SSR: true,
 		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
-		urlPageParam: 'page3',
 	})
 	customSlotsDataProvider.setAPIUrl('/api/exampleDataList')
 
@@ -733,7 +736,6 @@ KTabs
 		cacheLifetime: 60 * 60 * 1000,
 		deduplicate: false,
 		pageSize: 10,
-		urlPageParam: 'page',
 	})
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 
@@ -856,7 +858,6 @@ KTabs
 		cacheStrategy: ECacheStrategy.IndexedDB,
 		cacheLifetime: 60 * 60 * 1000,
 		deduplicate: false,
-		urlPageParam: 'pageEnc',
 		encryption: {
 			enabled: true,
 			key: 'katlux-demo-aes-256-secret-passphrase',

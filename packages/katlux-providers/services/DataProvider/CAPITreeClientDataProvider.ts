@@ -435,7 +435,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this.isBatchLoading = false
 		this.apiUrl = url
 		if (!this.contextKey) {
-			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+			this.setContextKey(url)
 		}
 
 		// Synchronous SSR hydration check on client

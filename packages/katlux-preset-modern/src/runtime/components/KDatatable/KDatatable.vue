@@ -78,7 +78,7 @@
 					td(:colspan="totalColspan")
 
 	.footer(v-if="!props.virtualScroll")
-		KPagination.pagination(:dataProvider="props.dataProvider")
+		KPagination.pagination(:dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam")
 </template>
 
 <script setup lang="ts">
@@ -112,6 +112,7 @@ const props = withDefaults(defineProps<{
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }>(), {
 	visibleFields: null,
 	rowActions: () => [],
@@ -130,6 +131,7 @@ const props = withDefaults(defineProps<{
 	itemHeight: 50,
 	viewportHeight: 500,
 	buffer: 5,
+	urlPageParam: undefined,
 })
 
 const emit = defineEmits<{

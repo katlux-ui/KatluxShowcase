@@ -10,7 +10,7 @@ import type {
 	TDataProviderStateChangeListener
 } from '../types'
 import { useDebounce } from '../utils/debounce'
-import { getPlatformApp, getAppRoute, getAppRouter } from '../hydration'
+import { getPlatformApp } from '../hydration'
 
 // DataProvider abstract class
 export abstract class ADataProvider<TRow = TDataRow> {
@@ -76,8 +76,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	SSR: boolean = false
 	deduplicate: boolean = true
 	context: any = null
-
-	urlPageParam: string = ''
 
 	protected _currentPage: number = 1
 	protected _pageSize: number = 10
@@ -146,28 +144,9 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.initialLoad = options?.initialLoad !== undefined ? options.initialLoad : true
 		this.SSR = options?.SSR || false
 		this.deduplicate = options?.deduplicate !== undefined ? options.deduplicate : true
-		this.urlPageParam = options?.urlPageParam || ''
 
 		if (options?.context) {
 			this.context = options.context
-		}
-
-		// URL-based pagination: read initial page from URL
-		if (options?.urlPageParam && typeof window !== 'undefined') {
-			try {
-				const route = getAppRoute()
-				if (route) {
-					const pageFromUrl = route.query[options.urlPageParam]
-					if (pageFromUrl) {
-						const parsedPage = parseInt(pageFromUrl as string, 10)
-						if (!isNaN(parsedPage) && parsedPage > 0) {
-							this._currentPage = parsedPage
-						}
-					}
-				}
-			} catch {
-				// Route not available
-			}
 		}
 
 		const filterDebounceTime = typeof options?.filterDebounce === 'number' ? options.filterDebounce : 300
@@ -301,8 +280,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
-	protected onFilterUpdated(): void {}
-	protected onSortUpdated(): void {}
+	protected onFilterUpdated(): void { }
+	protected onSortUpdated(): void { }
 
 	setState(partial: Partial<IDataProviderState<TRow>>, options?: IDataProviderSetStateOptions): void {
 		this.batchUpdates(() => {
@@ -400,25 +379,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._currentPage = currentPage
 		this._pendingChangedKeys.add('currentPage')
 		const result = this.loadPageData()
-
-		// URL-based pagination: update URL when page changes (client-side only)
-		if (typeof window !== 'undefined' && this.urlPageParam) {
-			try {
-				const router = getAppRouter()
-				if (router) {
-					const currentRoute = router.currentRoute?.value || getAppRoute()
-					const currentQuery = { ...(currentRoute?.query || {}) }
-					if (currentPage === 1) {
-						delete currentQuery[this.urlPageParam]
-					} else {
-						currentQuery[this.urlPageParam] = String(currentPage)
-					}
-					router.replace({ query: currentQuery })
-				}
-			} catch {
-				// Router not available
-			}
-		}
 		this.notify()
 		return result
 	}

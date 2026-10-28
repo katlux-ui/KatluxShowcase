@@ -82,11 +82,6 @@ KTabs
 							td false
 							td Controls useAsyncData integration (rarely used for local data)
 						tr
-							td urlPageParam
-							td string
-							td ''
-							td Syncs pagination state with a URL query parameter
-						tr
 							td filterDebounce
 							td number
 							td 0

@@ -18,7 +18,6 @@
 | `pageSize` | `number` | `10` | Items per page |
 | `currentPage` | `number` | `1` | Starting page |
 | `SSR` | `boolean` | `false` | Server-side rendering flag |
-| `urlPageParam` | `string` | `undefined` | URL query key for page sync (e.g. `'p'`) |
 | `cacheStrategy` | `ECacheStrategy` | `undefined` | Persistence engine |
 | `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
 | `filterDebounce` | `number` | `300` | Debounce time in ms for `setFilter` |
@@ -36,7 +35,6 @@
 - **`pageSize`**: `number` - Items per page.
 - **`filter`**: `IDataFilter | null` - Active filter configuration.
 - **`sortList`**: `IDataSort[]` - Active multi-column sort array.
-- **`urlPageParam`**: `string` - URL query key for pagination (e.g., `'p'`).
 - **`SSR`**: `boolean` - Server-side rendering flag.
 
 > **Architecture Note (Headless Data Layer)**: Selection state (`selectedRows`, `selectAll`, `selectAllScope`, `unselectedRows`) is transient UI state owned exclusively by presentation components like `KDatatable`. DataProviders remain pure headless data engines (fetching, caching, sorting, filtering, pagination) with zero selection state, ensuring multiple components (e.g. Datatable + Combobox) can safely share the same provider without cross-component selection collisions.

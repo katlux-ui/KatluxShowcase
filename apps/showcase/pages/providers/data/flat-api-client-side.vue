@@ -124,11 +124,6 @@ KTabs
 							td false
 							td Re-fetches the entire list globally via API if create/update/delete are successfully resolved
 						tr
-							td urlPageParam
-							td string
-							td ''
-							td URL query parameter key for two-way page synchronization (e.g., 'page')
-						tr
 							td filterDebounce
 							td number
 							td 0

@@ -29,6 +29,7 @@ interface Props {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -51,7 +52,8 @@ const props = withDefaults(defineProps<Props>(), {
 	virtualScroll: false,
 	itemHeight: 40,
 	viewportHeight: 500,
-	buffer: 5
+	buffer: 5,
+	urlPageParam: undefined
 })
 
 const emit = defineEmits<{
@@ -115,7 +117,8 @@ const templateProps = computed(() => ({
 	virtualScroll: props.virtualScroll,
 	itemHeight: props.itemHeight,
 	viewportHeight: props.viewportHeight,
-	buffer: props.buffer
+	buffer: props.buffer,
+	urlPageParam: props.urlPageParam
 }))
 
 const updateSelectedRows = (val: any[]) => {

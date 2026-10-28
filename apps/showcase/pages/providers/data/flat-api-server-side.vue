@@ -112,11 +112,6 @@ KTabs
 							td boolean
 							td true
 							td Re-runs refresh automatically on delete
-						tr
-							td urlPageParam
-							td string
-							td ''
-							td URL query parameter key for two-way page synchronization
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for controlling the server-side data flow.

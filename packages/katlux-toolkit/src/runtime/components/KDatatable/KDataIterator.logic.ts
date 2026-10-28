@@ -17,6 +17,7 @@ export interface KDataIteratorProps {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }
 
 export type KDataIteratorEmits = {
@@ -108,6 +109,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 
 	// Two-way sync: provider changes emit update events to parent
 	watch(dpCurrentPage, (newVal) => {
+		if (props.virtualScroll) return
 		emit?.('update:page', newVal)
 		emit?.('update:currentPage', newVal)
 		emit?.('page-change', newVal)
