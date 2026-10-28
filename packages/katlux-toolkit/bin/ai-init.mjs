@@ -201,6 +201,13 @@ This file serves as the main entry point for AI agents to understand the workspa
 4. **Preset Selectors**: Scope CSS rules under \`[data-preset~="preset-name"]\`. Avoid \`!important\`.
 5. **Imports**: Use workspace aliases (e.g. \`#toolkit/composables/...\`). Avoid deep relative imports.
 6. **i18n**: Use \`t('...')\` for all user-facing strings and ARIA labels.
+
+## Katlux AI Pairing & Token Efficiency Standards
+
+1. **MCP Tools First**: Always call Katlux MCP tools (\`katlux_get_component\`, \`katlux_get_provider\`, \`katlux_get_tokens\`) for exact component APIs, slots, props, and provider options (~200 tokens) instead of searching or reading deep package source files.
+2. **Surgical File Reads**: When inspecting code, use targeted line ranges (30–50 lines maximum). Pinpoint lines with symbol searches or grep before reading.
+3. **Compact Test Execution**: When running tests during AI pairing, use compact flags (e.g. \`--changed\`, \`--reporter=summary\`, or \`--reporter=agent\`) to prevent verbose logs from consuming context tokens.
+4. **Focused Sessions**: Complete one feature or bug per conversation session. Start a fresh session when moving to an unrelated task to keep the AI context lean and token-efficient.
 `, 'utf-8')
 		}
 		created.push('.agents/rules/rules.md')

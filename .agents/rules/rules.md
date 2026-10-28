@@ -33,11 +33,16 @@
   - Always read `todo/INDEX.md` first to check task statuses, priorities, or pick up a task (~500 tokens).
   - When working on a task, load **only** its specific atomic file in `todo/tasks/TASK-XXX-*.md` (~300 tokens).
   - Do **not** read or scan files in `todo/archive/` unless explicitly instructed to review historical release manifests.
-  - When completing a task, update its checkbox to `[x] DONE` in `todo/tasks/`, move the file to `todo/archive/<milestone>/tasks/`, and update `todo/archive/<milestone>/INDEX.md` and `todo/INDEX.md`.
+  - When completing a task, update its checkbox to `[x] CLOSED` in `todo/tasks/`, and update `todo/INDEX.md`.
+  - **Session Scoping (Zero History Compounding)**: Complete one task or bug per conversation session. When a task is verified and closed, create a git commit/checkpoint and start a fresh session for the next task rather than compounding conversation trajectory tokens across unrelated epics.
+- **Surgical File Reading & Tool Discipline**:
+  - **Surgical 30–50 Line Slices**: When using `view_file`, ALWAYS specify `StartLine` and `EndLine` (30–50 lines maximum). NEVER view whole files or omit line boundaries on large source files (e.g. `ADataProvider.ts`, `KDatatable.vue`).
+  - **Locate First with `grep_search`**: Always use `grep_search` with `MatchPerLine: true` to pinpoint exact line numbers before viewing, rather than blind multi-page scrolling.
+  - **MCP Tools First**: Always call Katlux MCP tools (`katlux_get_component`, `katlux_get_provider`, `katlux_get_tokens`) for component APIs, slots, props, and provider options (~200 tokens) instead of re-reading entire `.vue` or `.ts` source files (5,000–15,000 tokens).
+  - **Inspect Changes via `git diff`**: Check edits with `git diff <file>` (~50 tokens) instead of re-reading modified files with `view_file`.
 - **AI-Condensed Testing & Diagnostics**:
   - Always use `npm run ai:check` to verify TypeScript compilations (<30 tokens). NEVER run raw verbose typechecks (`npx nuxi typecheck`, verbose `tsc`) that dump thousands of terminal tokens into conversation history.
-  - Always use `npm run ai:test` (e.g. `npm run ai:test -- packages/katlux-mcp/tests/tools.spec.ts` or `npm run ai:test:changed`) to execute unit tests (<25 tokens on pass). NEVER run verbose test commands (`npm test`, `--reporter=verbose`) which output 150,000+ lines.
-  - Target specific files during iterations: `npx vitest run <path/to/spec.ts>` or `npm run test:changed`.
+  - Always use `npm run ai:test` (e.g. `npm run ai:test -- <test-file>` or `npm run ai:test -- <test-file> -t "test name"`) to execute unit tests (<25 tokens on pass). NEVER run raw verbose test commands (`npx vitest run`, `npm test`) which dump up to 68,000+ lines of circular VTU DOM trees and terminal frames into the conversation log.
   - NEVER execute full Playwright end-to-end suites (`npm run test:e2e`, `npm run test:bdd`) during pairing unless explicitly requested by the user.
 
 Please refer to the Katlux skill files for specific APIs, styling guidelines, and best practices. **Load only the skill(s) relevant to your current task**:
