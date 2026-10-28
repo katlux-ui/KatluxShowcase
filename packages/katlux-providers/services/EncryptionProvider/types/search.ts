@@ -78,6 +78,8 @@ export interface IReencryptBatchOptions<TRow = any> {
 	baseAad?: string
 	aadFields?: string[]
 	buildAad?: (row: TRow, fieldName: string) => string | Uint8Array | undefined
+	/** Error handling strategy when decryption or processing of a row/field fails (default: 'abort') */
+	onRowError?: 'abort' | 'skip' | 'record'
 }
 
 /**
@@ -96,6 +98,7 @@ export interface IReencryptBatchResult<TRow = any> {
 	scannedCount: number
 	migratedCount: number
 	skippedCount: number
+	failedRows: Array<{ id: any; field: string; error: Error | string }>
 }
 
 /**
@@ -137,6 +140,7 @@ export interface IMigrationProgress {
 	migratedRows: number
 	skippedRows: number
 	conflictRows: number
+	failedRows?: number
 	currentCursor?: string | number
 	percentComplete?: number
 }
@@ -153,4 +157,5 @@ export interface IMigrationSummary {
 	lastProcessedCursor?: string | number
 	completed: boolean
 	durationMs: number
+	failedRows?: Array<{ id: any; field: string; error: Error | string }>
 }

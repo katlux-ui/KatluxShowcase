@@ -1,11 +1,11 @@
 # [BUG-026] Re-encryption Tool AAD Protocol Mismatch with Provider Envelope Standards
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / Migration)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `reencryptDataset.ts`
 - **Related Files**: `packages/katlux-providers/services/EncryptionProvider/reencryptDataset.ts:30-35, 200-212, 236-242`, `docs/skills/encryption-key-management.md:143-160`
-- **Assignee**: Unassigned
+- **Assignee**: AI Agent
 
 ---
 
@@ -35,3 +35,19 @@ The batch re-encryption utility (`reencryptDataset.ts`) fails when attempting to
    - In `'skip'` mode, log the failed row, record the failure in a `failedRows: Array<{ id, field, error }>` result property, and continue migrating remaining rows.
 3. **Automated Unit Tests**:
    - Add integration tests in `reencryptDataset.spec.ts` encrypting records using `CWebCryptoEncryptionProvider` / `CNodeCryptoEncryptionProvider` in field mode, then re-encrypting them via `reencryptBatch` without custom `buildAad` overrides.
+
+---
+
+## Resolution
+
+- **Provider AAD Protocol Alignment**:
+  - In `buildAadString`, updated `base = baseAad || ''` (removing the hardcoded `'katlux'` fallback), aligned `recordPart` with `_bindFieldAad` (`|record:${recordId}`), and sorted `aadFields` lexicographically (`[...aadFields].sort()`).
+  - In `reencryptBatch`, automatically constructs default Katlux provider field-level AAD when `envelope.aad === true` or when `baseAad` / `aadFields` are specified, without requiring callers to pass manual `buildAad` functions.
+- **Resilient Migration Options**:
+  - Added `onRowError?: 'abort' | 'skip' | 'record'` to `IReencryptBatchOptions` and `IReencryptDatasetOptions` (default `'abort'`).
+  - Added `failedRows: Array<{ id: any; field: string; error: Error | string }>` to `IReencryptBatchResult` and `IMigrationSummary`.
+  - In `'skip'` and `'record'` modes, caught decryption/encryption failures on corrupted rows, logged warnings, recorded errors to `failedRows`, added fields to `skippedFields`, and continued processing remaining rows without halting the migration loop.
+- **Automated Tests**:
+  - Added 6 new unit tests in `reencryptDataset.spec.ts` (17 tests total passing) covering provider field re-encryption with `CWebCryptoEncryptionProvider` and `CNodeCryptoEncryptionProvider`, lexicographical sorting of `aadFields`, `onRowError: 'abort'`, `onRowError: 'skip'` with `failedRows`, and `reencryptDataset` orchestrator failure collection.
+- **Documentation**:
+  - Updated `.agents/skills/katlux-providers/providers/encryption-key-management.md` with details on `onRowError` and native provider AAD protocol alignment.

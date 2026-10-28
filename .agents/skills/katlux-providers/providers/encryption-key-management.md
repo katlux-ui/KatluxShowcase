@@ -193,4 +193,6 @@ const summary = await reencryptDataset({
 - **Blind Index Synchronization**: Simultaneously generates fresh blind index tokens using `computeWriteBlindIndex` from the active HMAC key and updates `<field>_bidx`.
 - **Bounded Memory & Resumability**: Cursor pagination guarantees flat memory footprint even over millions of rows. Supports `AbortSignal` for graceful pause and resume from `lastProcessedCursor`.
 - **Dry-Run Mode (`dryRun: true`)**: Validates key availability, decodes headers, and simulates re-encryption without invoking `updateRow`.
+- **Resilient Error Strategies (`onRowError`)**: Configure `'abort'` (default), `'skip'`, or `'record'`. In `'skip'` and `'record'` modes, decryption failures on corrupted rows are collected into `failedRows: Array<{ id, field, error }>` without terminating batch processing.
+- **Native Provider AAD Protocol Alignment**: Automatically reconstructs Katlux provider field envelopes (`aad:<base>|record:<id>|ctx:<fields>|field:<name>`) with lexicographically sorted `aadFields`, allowing migration without manual `buildAad` callback glue.
 

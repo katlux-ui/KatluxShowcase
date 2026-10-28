@@ -27,14 +27,26 @@ function buildAadString(
 	aadFields?: string[],
 	recordId?: string | number
 ): string {
-	const base = baseAad || 'katlux'
-	const recordPart = recordId !== undefined ? `|record:${recordId}` : ''
+	const base = baseAad || ''
+	let recId = ''
+	if (row && typeof row === 'object' && (row.id !== undefined || row._id !== undefined)) {
+		recId = String(row.id ?? row._id)
+	} else if (recordId !== undefined && recordId !== null && recordId !== '') {
+		recId = String(recordId)
+	}
+	const recordPart = recId ? `|record:${recId}` : ''
 	let contextPart = ''
-	if (aadFields && aadFields.length > 0) {
+	if (aadFields && aadFields.length > 0 && row && typeof row === 'object') {
+		const sortedFields = [...aadFields].sort()
 		const parts: string[] = []
-		for (const f of aadFields) {
+		for (const f of sortedFields) {
 			const v = row[f]
-			const serialized = v === null ? 'null' : (typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''))
+			let serialized = ''
+			if (v === null) {
+				serialized = 'null'
+			} else if (v !== undefined) {
+				serialized = typeof v === 'object' ? JSON.stringify(v) : String(v)
+			}
 			parts.push(`${f}=${serialized}`)
 		}
 		contextPart = `|ctx:${parts.join(',')}`
@@ -157,6 +169,7 @@ export async function reencryptBatch<TRow = any>(
 		skippedFields: string[]
 	}> = []
 
+	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
 	let migratedCount = 0
 	let skippedCount = 0
 
@@ -193,6 +206,16 @@ export async function reencryptBatch<TRow = any>(
 				if (!envelope.kid && Object.keys(options.keyring).length === 1) {
 					sourceKey = await getKey(Object.keys(options.keyring)[0])
 				} else {
+					if (options.onRowError === 'skip' || options.onRowError === 'record') {
+						const keyErr = new Error(
+							`[reencryptBatch] ERR_KEY_NOT_FOUND: Key '${sourceKid}' for field '${field}' on row '${rowId}' not found in keyring`
+						)
+						;(keyErr as any).code = 'ERR_KEY_NOT_FOUND'
+						console.warn(keyErr.message)
+						failedRows.push({ id: rowId, field, error: keyErr })
+						skippedFields.push(field)
+						continue
+					}
 					throw err
 				}
 			}
@@ -206,7 +229,7 @@ export async function reencryptBatch<TRow = any>(
 						? textEncoder.encode(customAad)
 						: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
 				}
-			} else if (options.baseAad || options.aadFields) {
+			} else if (options.baseAad !== undefined || options.aadFields || envelope.aad === true) {
 				const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId)
 				aad = textEncoder.encode(aadStr)
 			}
@@ -238,6 +261,14 @@ export async function reencryptBatch<TRow = any>(
 					`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${sourceKid}' failed: ${err?.message || 'Authentication tag mismatch'}`
 				)
 				;(decryptErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
+				ivBytes.fill(0)
+				ciphertextBytes.fill(0)
+				if (options.onRowError === 'skip' || options.onRowError === 'record') {
+					console.warn(decryptErr.message)
+					failedRows.push({ id: rowId, field, error: decryptErr })
+					skippedFields.push(field)
+					continue
+				}
 				throw decryptErr
 			}
 
@@ -286,6 +317,14 @@ export async function reencryptBatch<TRow = any>(
 					patch[bidxCol] = writeToken
 					updatedFields.push(bidxCol)
 				}
+			} catch (err: any) {
+				if (options.onRowError === 'skip' || options.onRowError === 'record') {
+					console.warn(`[reencryptBatch] Encryption failed for field '${field}' on row '${rowId}':`, err?.message || err)
+					failedRows.push({ id: rowId, field, error: err })
+					skippedFields.push(field)
+					continue
+				}
+				throw err
 			} finally {
 				// Best-effort memory zeroization of decrypted intermediate buffer
 				new Uint8Array(decryptedBuffer).fill(0)
@@ -316,7 +355,8 @@ export async function reencryptBatch<TRow = any>(
 		rows: resultRows,
 		scannedCount: rows.length,
 		migratedCount,
-		skippedCount
+		skippedCount,
+		failedRows
 	}
 }
 
@@ -345,6 +385,7 @@ export async function reencryptDataset<TRow = any>(
 	let migratedRows = 0
 	let skippedRows = 0
 	let conflictRows = 0
+	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
 	let completed = false
 
 	const getRowId = options.getRowId ?? ((r: any) => {
@@ -372,6 +413,9 @@ export async function reencryptDataset<TRow = any>(
 		}
 
 		const batchResult = await reencryptBatch(rows, options)
+		if (batchResult.failedRows?.length) {
+			failedRows.push(...batchResult.failedRows)
+		}
 
 		for (const item of batchResult.rows) {
 			scannedRows++
@@ -404,6 +448,9 @@ export async function reencryptDataset<TRow = any>(
 						}
 
 						const retryBatch = await reencryptBatch([freshRow], options)
+						if (retryBatch.failedRows?.length) {
+							failedRows.push(...retryBatch.failedRows)
+						}
 						const retryItem = retryBatch.rows[0]
 
 						// Check if concurrent writer already migrated the field
@@ -452,6 +499,7 @@ export async function reencryptDataset<TRow = any>(
 				migratedRows,
 				skippedRows,
 				conflictRows,
+				failedRows: failedRows.length,
 				currentCursor,
 				percentComplete
 			})
@@ -465,13 +513,14 @@ export async function reencryptDataset<TRow = any>(
 	}
 
 	return {
-		success: conflictRows === 0,
+		success: conflictRows === 0 && failedRows.length === 0,
 		scannedRows,
 		migratedRows,
 		skippedRows,
 		conflictRows,
 		lastProcessedCursor: currentCursor,
 		completed,
-		durationMs: Date.now() - startTime
+		durationMs: Date.now() - startTime,
+		failedRows
 	}
 }
