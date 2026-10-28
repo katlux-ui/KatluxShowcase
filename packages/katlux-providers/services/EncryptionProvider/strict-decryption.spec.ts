@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CWebCryptoEncryptionProvider } from './CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from './CNodeCryptoEncryptionProvider'
 import { DECRYPT_ERROR_SENTINEL } from './types'
 import { CFlatClientDataProvider } from '../DataProvider/CFlatClientDataProvider'
 
@@ -242,4 +243,148 @@ describe('Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Repor
 		expect(page[2].ssn).toBe('[⚠ Decryption Error]')
 		expect(page[2].__decryptErrors?.ssn).toBeDefined()
 	})
+
+	describe('BUG-025: Strict Mode AAD Enforcement & Prevention of Attacker aad: false Bypass', () => {
+		it('rejects envelope with aad: false when strict: true and AAD is expected (WebCrypto)', async () => {
+			const provider = new CWebCryptoEncryptionProvider(secretPass)
+
+			// Legitimate envelope generated without AAD
+			const unboundEnvelope = await provider.encryptValue('unbound-secret-payload', {
+				bindRequestContextAad: false
+			})
+
+			// Attacker explicitly sets aad = false to attempt bypassing AAD check
+			const forgedEnvelope = {
+				...unboundEnvelope,
+				aad: false
+			}
+
+			// Decrypting with expected AAD and strict: true MUST reject with ERR_STRICT_AAD_VIOLATION
+			await expect(
+				provider.decrypt(forgedEnvelope, {
+					strict: true,
+					aad: 'tenant-secure-boundary'
+				})
+			).rejects.toThrow(/ERR_STRICT_AAD_VIOLATION/)
+
+			// Decrypting with bindRequestContextAad and strict: true MUST reject with ERR_STRICT_AAD_VIOLATION
+			await expect(
+				provider.decrypt(forgedEnvelope, {
+					strict: true,
+					bindRequestContextAad: true,
+					url: '/api/secure-action',
+					method: 'POST'
+				})
+			).rejects.toThrow(/ERR_STRICT_AAD_VIOLATION/)
+		})
+
+		it('rejects record field envelope with aad: false in strict mode and reports to onDecryptError', async () => {
+			const provider = new CWebCryptoEncryptionProvider(secretPass)
+
+			const rawEnvelope = await provider.encryptValue('super-secret-pii', {
+				bindRequestContextAad: false
+			})
+
+			// Attacker sets aad: false in field envelope
+			const record = {
+				id: 'rec-007',
+				salary: {
+					...rawEnvelope,
+					aad: false
+				}
+			}
+
+			// Without errorHandler: throws ERR_STRICT_AAD_VIOLATION
+			await expect(
+				provider.decrypt(record, {
+					fields: ['salary'],
+					strict: true
+				})
+			).rejects.toThrow(/ERR_STRICT_AAD_VIOLATION/)
+
+			// With errorHandler: captures ERR_STRICT_AAD_VIOLATION
+			const errorHandler = vi.fn((info) => DECRYPT_ERROR_SENTINEL)
+			const decryptedRecord = await provider.decrypt(record, {
+				fields: ['salary'],
+				strict: true,
+				onDecryptError: errorHandler
+			})
+
+			expect(errorHandler).toHaveBeenCalledTimes(1)
+			expect(errorHandler.mock.calls[0][0].error.message).toContain('ERR_STRICT_AAD_VIOLATION')
+			expect(decryptedRecord.salary).toBe(DECRYPT_ERROR_SENTINEL)
+		})
+
+		it('rejects envelope claiming aad: true when caller provides no AAD under strict mode', async () => {
+			const provider = new CWebCryptoEncryptionProvider(secretPass)
+
+			const boundEnvelope = await provider.encryptValue('confidential', {
+				aad: 'mandatory-aad'
+			})
+			expect(boundEnvelope.aad).toBe(true)
+
+			// Strict caller omitted AAD: rejects with ERR_STRICT_AAD_VIOLATION
+			await expect(
+				provider.decrypt(boundEnvelope, {
+					strict: true
+				})
+			).rejects.toThrow(/ERR_STRICT_AAD_VIOLATION/)
+		})
+
+		it('rejects envelope with aad: false in NodeCrypto provider (async and sync)', async () => {
+			const nodeProvider = new CNodeCryptoEncryptionProvider(secretPass)
+
+			const unboundEnvelope = nodeProvider.encryptValueSync('node-unbound-secret', {
+				bindRequestContextAad: false
+			})
+
+			const forgedEnvelope = {
+				...unboundEnvelope,
+				aad: false
+			}
+
+			// Async decrypt rejects
+			await expect(
+				nodeProvider.decrypt(forgedEnvelope, {
+					strict: true,
+					aad: 'node-aad-context'
+				})
+			).rejects.toThrow(/ERR_STRICT_AAD_VIOLATION/)
+
+			// Sync decrypt rejects
+			expect(() => {
+				nodeProvider.decryptSync(forgedEnvelope, {
+					strict: true,
+					aad: 'node-aad-context'
+				})
+			}).toThrow(/ERR_STRICT_AAD_VIOLATION/)
+		})
+
+		it('NodeCrypto does not execute fallback paths when strict: true', async () => {
+			const nodeProvider = new CNodeCryptoEncryptionProvider(secretPass)
+
+			// Encrypt record with field AAD
+			const record = { id: 'u1', ssn: '000-11-2222' }
+			const encrypted = nodeProvider.encryptSync(record, {
+				fields: ['ssn']
+			})
+
+			// Swapping ID under strict: true must fail and not fall back
+			const tampered = { id: 'u2', ssn: encrypted.ssn }
+			expect(() => {
+				nodeProvider.decryptSync(tampered, {
+					fields: ['ssn'],
+					strict: true
+				})
+			}).toThrow()
+
+			await expect(
+				nodeProvider.decrypt(tampered, {
+					fields: ['ssn'],
+					strict: true
+				})
+			).rejects.toThrow()
+		})
+	})
 })
+

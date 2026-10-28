@@ -428,6 +428,18 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected _validateEnvelopeMetadata(payload: any, options?: IEncryptionContext): Error | undefined {
 		if (!payload || typeof payload !== 'object') return undefined
 
+		if (options?.strict) {
+			const expectedAad = Boolean(
+				options.aad !== undefined ||
+				options.baseAad !== undefined ||
+				options.bindRequestContextAad === true ||
+				(options.aadFields && options.aadFields.length > 0)
+			)
+			if (expectedAad && payload.aad === false) {
+				return new Error(`[AEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.`)
+			}
+		}
+
 		const allowedAlgorithms = options?.allowedAlgorithms ?? (options?.strict ? ['AES-GCM'] : undefined)
 		if (allowedAlgorithms && allowedAlgorithms.length > 0) {
 			const alg = payload.alg

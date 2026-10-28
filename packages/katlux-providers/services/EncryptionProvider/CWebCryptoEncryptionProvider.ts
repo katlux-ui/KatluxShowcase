@@ -452,15 +452,36 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 			const aad = this._resolveEffectiveAad(options, true)
 			let hasAad = false
-			const shouldApplyAad = payload.aad === true || (payload.aad === undefined && (options?.bindRequestContextAad === true || options?.aad !== undefined))
+
+			const aadExpected = Boolean(
+				aad ||
+				options?.aad !== undefined ||
+				options?.baseAad !== undefined ||
+				options?.bindRequestContextAad === true ||
+				(options?.aadFields && options.aadFields.length > 0)
+			)
+
+			if (options?.strict && aadExpected) {
+				if (payload.aad === false) {
+					throw new Error('[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
+				}
+				if (!aad) {
+					throw new Error('[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
+				}
+			}
+
+			if (payload.aad === true && !aad) {
+				const prefix = options?.strict ? '[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CWebCryptoEncryptionProvider]'
+				throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
+			}
+
+			const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
 			if (shouldApplyAad && aad) {
 				const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
 				if (aadBytes.byteLength > 0) {
 					decryptParams.additionalData = aadBytes as BufferSource
 					hasAad = true
 				}
-			} else if (payload.aad && !aad) {
-				throw new Error('[CWebCryptoEncryptionProvider] Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.')
 			}
 
 			let decryptedBuffer: ArrayBuffer

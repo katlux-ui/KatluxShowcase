@@ -1,6 +1,6 @@
 # [BUG-025] Strict Mode Decryption Bypassed via Attacker-Controlled Envelope AAD Flag
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / Security)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CWebCryptoEncryptionProvider.ts`, `CNodeCryptoEncryptionProvider.ts`
