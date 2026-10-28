@@ -843,6 +843,17 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 						try {
 							safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, boundOptions))
 						} catch (err: any) {
+							if (!options?.strict && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
+								const legacyReqPart = `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
+								const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${key}`, `${legacyReqPart}|field:${key}`) }
+								try {
+									safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, legacyOptions))
+									mutated = true
+									continue
+								} catch {
+									// continue to base fallback
+								}
+							}
 							const canFallback = hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
 							if (canFallback && isAuthOrDecryptionError(err)) {
 								try {
@@ -1016,6 +1027,17 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 						try {
 							safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, boundOptions))
 						} catch (err: any) {
+							if (!options?.strict && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
+								const legacyReqPart = `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
+								const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${key}`, `${legacyReqPart}|field:${key}`) }
+								try {
+									safeSetProperty(result, key, this.decryptCiphertextWithKey(fieldPayload, derivedKey, legacyOptions))
+									mutated = true
+									continue
+								} catch {
+									// continue to base fallback
+								}
+							}
 							const canFallback = hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
 							if (canFallback && isAuthOrDecryptionError(err)) {
 								try {

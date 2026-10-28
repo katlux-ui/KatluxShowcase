@@ -5,7 +5,7 @@ export interface IEncryptionContext {
 	url?: string
 	method?: string
 	isServer?: boolean
-	/** Whether to bind the request context (URL and method as `req:${method}:${url}`) into AEAD Authenticated Additional Data (AAD) */
+	/** Whether to bind the request context (URL and method as `req:${method}:${normalizedUrl}`) into AEAD Authenticated Additional Data (AAD) for outer transport envelopes. Defaults to false (opt-in). */
 	bindRequestContextAad?: boolean
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
@@ -118,9 +118,9 @@ export interface IProviderEncryptionOptions {
 	/** Optional base AAD prefix when aadFields or dynamic aad is enabled */
 	baseAad?: string
 	/**
-	 * Whether to bind the request context (HTTP method and URL as `req:${method}:${url}`) into AEAD Authenticated Additional Data (AAD).
-	 * Defaults to true when URL or method is provided in context, mitigating replay and cross-endpoint confusion attacks (BUG-015).
-	 * Set to false to disable request context AAD binding.
+	 * Whether to bind the request context (HTTP method and canonical normalized URL as `req:${method}:${normalizedUrl}`) into AEAD Authenticated Additional Data (AAD) on outer transport payloads.
+	 * Defaults to false (opt-in). When enabled (true), mitigates replay and cross-endpoint confusion attacks on outer transport envelopes.
+	 * Decoupled from persistent record/field envelopes to ensure safe GET vs POST/PUT interoperability.
 	 */
 	bindRequestContextAad?: boolean
 	/**

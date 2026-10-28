@@ -137,3 +137,23 @@ const envelope = await cipher.encrypt(record, { recordId: 'REC-42' })
 ```
 
 Transposition (moving the ciphertext to a different record or column) causes GCM tag verification to fail immediately.
+
+## 8. Request Context AAD Binding (`bindRequestContextAad`)
+
+Outer transport envelopes can optionally bind the HTTP request method and canonical normalized URL into AEAD AAD (`req:${method}:${normalizedUrl}`) to prevent replay attacks and cross-endpoint payload redirection:
+
+```ts
+const cipher = new CWebCryptoEncryptionProvider({
+  key: myKey,
+  bindRequestContextAad: true // default: false (opt-in)
+})
+
+// Outbound request bodies bind canonical URL and method:
+const payload = await cipher.encrypt(data, {
+  method: 'POST',
+  url: '/api/transfers?b=2&a=1&_t=1730000000'
+})
+// Bound AAD: req:POST:/api/transfers?a=1&b=2 (_t stripped, query keys sorted)
+```
+
+> **Decoupling Rule**: Persistent entity and field-level ciphertext envelopes (`fields` / `valueEncryption`) bind entity identity (`record:<id>|field:<name>`), NOT transient transport methods or URLs. This ensures resources encrypted during `POST` remain seamlessly readable when fetched via `GET`.

@@ -1,6 +1,6 @@
 # [BUG-024] Request AAD Context Binding Inconsistent & Breaks POST vs GET Decryption
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / Security)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `AEncryptionProvider.ts`, `RequestProvider.ts`

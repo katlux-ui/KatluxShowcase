@@ -351,9 +351,10 @@ export class RequestProvider {
 				if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null && !isBinaryOrFormBody) {
 					const cipherProvider = this.getCipherProvider(encOptions)
 					const isServer = typeof window === 'undefined'
+					const effectiveUrl = this.resolveFullRequestUrl(url, effectiveOptions.query)
 					effectiveBody = await cipherProvider.encrypt(
 						effectiveBody,
-						this.buildEncryptionContext(encOptions, url, method, isServer)
+						this.buildEncryptionContext(encOptions, effectiveUrl, method, isServer)
 					)
 				}
 				const queuedOptions: IRequestOptions = {
@@ -506,6 +507,34 @@ export class RequestProvider {
 		return false
 	}
 
+	private resolveFullRequestUrl(url: string, query?: any): string {
+		if (!query) return url
+		if (typeof query === 'string') {
+			const separator = url.includes('?') ? '&' : '?'
+			return `${url}${separator}${query}`
+		}
+		if (typeof query === 'object') {
+			const searchParams = new URLSearchParams()
+			for (const [k, v] of Object.entries(query)) {
+				if (v !== undefined && v !== null) {
+					if (Array.isArray(v)) {
+						for (const item of v) {
+							searchParams.append(k, String(item))
+						}
+					} else {
+						searchParams.append(k, String(v))
+					}
+				}
+			}
+			const qStr = searchParams.toString()
+			if (qStr) {
+				const separator = url.includes('?') ? '&' : '?'
+				return `${url}${separator}${qStr}`
+			}
+		}
+		return url
+	}
+
 	private buildEncryptionContext(encOptions: IProviderEncryptionOptions, url: string, method: string, isServer: boolean = false): IEncryptionContext {
 		return {
 			url,
@@ -545,7 +574,8 @@ export class RequestProvider {
 		skipDecryption: boolean,
 		url: string,
 		requestMethod: string,
-		isServer: boolean
+		isServer: boolean,
+		query?: any
 	): Promise<any> {
 		if (!encOptions?.enabled || data === undefined || data === null) {
 			return data
@@ -566,9 +596,10 @@ export class RequestProvider {
 		)
 
 		if (isEnvelope) {
+			const effectiveUrl = this.resolveFullRequestUrl(url, query)
 			result = await cipherProvider.decrypt(
 				result,
-				this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
+				this.buildEncryptionContext(encOptions, effectiveUrl, requestMethod, isServer)
 			)
 		}
 
@@ -651,7 +682,7 @@ export class RequestProvider {
 		if (canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
-				const cachedData = await this.decryptPayloadIfNeeded(cached, encOptions, skipDecryption, url, requestMethod, isServer)
+				const cachedData = await this.decryptPayloadIfNeeded(cached, encOptions, skipDecryption, url, requestMethod, isServer, query)
 				this.lastUrl = url;
 				this.lastOptions = options;
 				
@@ -671,9 +702,10 @@ export class RequestProvider {
 		)
 		if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null && !isGetRequest && !isBinaryOrFormBody) {
 			const cipherProvider = this.getCipherProvider(encOptions)
+			const effectiveUrl = this.resolveFullRequestUrl(url, query)
 			effectiveBody = await cipherProvider.encrypt(
 				effectiveBody,
-				this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
+				this.buildEncryptionContext(encOptions, effectiveUrl, requestMethod, isServer)
 			)
 		}
 
@@ -712,12 +744,12 @@ export class RequestProvider {
 			await provider.set(uniqueKey, dataToCache, cacheLifetime, context)
 		}
 
-		let finalData = await this.decryptPayloadIfNeeded(responseData, encOptions, skipDecryption, url, requestMethod, isServer)
+		let finalData = await this.decryptPayloadIfNeeded(responseData, encOptions, skipDecryption, url, requestMethod, isServer, query)
 
 		if ((finalData === undefined || finalData === null) && canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
-				finalData = await this.decryptPayloadIfNeeded(cached, encOptions, skipDecryption, url, requestMethod, isServer)
+				finalData = await this.decryptPayloadIfNeeded(cached, encOptions, skipDecryption, url, requestMethod, isServer, query)
 			}
 		}
 

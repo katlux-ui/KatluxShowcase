@@ -218,10 +218,103 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	/**
+	 * Deterministically normalizes a request URL for AAD context binding:
+	 * 1. Strips URL fragments / hash.
+	 * 2. Normalizes protocol/host (lowercased, default ports 80/443 removed) if absolute URL.
+	 * 3. Normalizes pathname (collapses duplicate slashes, strips trailing slash unless root '/').
+	 * 4. Filters out transient cache-busting, tracking, and analytics query parameters (e.g. `utm_*`, `_t`, `fbclid`, `gclid`).
+	 * 5. Lexicographically sorts query parameters deterministically by key, then value.
+	 */
+	static normalizeUrl(rawUrl?: string): string {
+		if (!rawUrl || typeof rawUrl !== 'string') return ''
+
+		const trimmed = rawUrl.trim()
+		if (!trimmed) return ''
+
+		// 1. Strip hash fragment
+		const [withoutHash] = trimmed.split('#')
+
+		let origin = ''
+		let pathnameAndQuery = withoutHash
+
+		// 2. Extract protocol & host if absolute URL
+		const protocolMatch = withoutHash.match(/^([a-z][a-z0-9+.-]*:\/\/)([^/?#]+)(.*)$/i)
+		if (protocolMatch) {
+			const scheme = protocolMatch[1].toLowerCase()
+			let host = protocolMatch[2].toLowerCase()
+			if (scheme === 'http://' && host.endsWith(':80')) {
+				host = host.slice(0, -3)
+			} else if (scheme === 'https://' && host.endsWith(':443')) {
+				host = host.slice(0, -4)
+			}
+			origin = `${scheme}${host}`
+			pathnameAndQuery = protocolMatch[3] || '/'
+		}
+
+		// 3. Separate pathname and query string
+		const qIndex = pathnameAndQuery.indexOf('?')
+		let pathname = qIndex >= 0 ? pathnameAndQuery.slice(0, qIndex) : pathnameAndQuery
+		const queryString = qIndex >= 0 ? pathnameAndQuery.slice(qIndex + 1) : ''
+
+		if (!pathname.startsWith('/') && (origin || pathname.length > 0)) {
+			pathname = '/' + pathname
+		}
+
+		// Collapse multiple consecutive slashes
+		pathname = pathname.replace(/\/+/g, '/')
+
+		// Strip trailing slash unless root '/'
+		if (pathname.length > 1 && pathname.endsWith('/')) {
+			pathname = pathname.slice(0, -1)
+		}
+
+		// 4. Normalize query parameters deterministically
+		let normalizedQuery = ''
+		if (queryString) {
+			const searchParams = new URLSearchParams(queryString)
+			const TRANSIENT_TRACKING_PARAMS = new Set([
+				'_t', '_', 't', 'timestamp', 'cb', 'nocache', '_ts',
+				'gclid', 'gbraid', 'wbraid', '_ga', '_gl',
+				'fbclid', 'msclkid', 'twclid', 'yclid',
+				'mc_cid', 'mc_eid', 'igshid', 'srsltid'
+			])
+
+			const entries: [string, string][] = []
+			for (const [key, value] of searchParams.entries()) {
+				const lowerKey = key.toLowerCase()
+				if (TRANSIENT_TRACKING_PARAMS.has(lowerKey) || lowerKey.startsWith('utm_')) {
+					continue
+				}
+				entries.push([key, value])
+			}
+
+			entries.sort((a, b) => {
+				const keyComp = a[0].localeCompare(b[0])
+				if (keyComp !== 0) return keyComp
+				return a[1].localeCompare(b[1])
+			})
+
+			if (entries.length > 0) {
+				const sortedParams = new URLSearchParams()
+				for (const [k, v] of entries) {
+					sortedParams.append(k, v)
+				}
+				normalizedQuery = '?' + sortedParams.toString()
+			}
+		}
+
+		return `${origin}${pathname}${normalizedQuery}`
+	}
+
+	protected _normalizeUrl(rawUrl?: string): string {
+		return AEncryptionProvider.normalizeUrl(rawUrl)
+	}
+
+	/**
 	 * Resolves effective Authenticated Additional Data (AAD) for the operation:
 	 * 1. If options.bindRequestContextAad is explicitly false, returns options.aad directly without context binding.
-	 * 2. When encrypting (isDecrypt=false): binds request context `req:${method}:${url}` only if options.bindRequestContextAad === true.
-	 * 3. When decrypting (isDecrypt=true): derives request context `req:${method}:${url}` if url or method is provided.
+	 * 2. When encrypting (isDecrypt=false): binds request context `req:${method}:${normalizedUrl}` only if options.bindRequestContextAad === true.
+	 * 3. When decrypting (isDecrypt=true): derives request context `req:${method}:${normalizedUrl}` if url or method is provided.
 	 * 4. If explicit options.aad is provided: combines with request context if bound, or returns options.aad directly.
 	 * 5. Otherwise returns undefined.
 	 */
@@ -242,7 +335,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (rawAad) {
 			if (options.bindRequestContextAad === true && hasReqContext) {
 				const m = (options.method || 'POST').toUpperCase()
-				const u = options.url || ''
+				const u = this._normalizeUrl(options.url)
 				const baseAad = typeof rawAad === 'string'
 					? rawAad
 					: (rawAad instanceof Uint8Array || rawAad instanceof ArrayBuffer)
@@ -259,7 +352,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		const shouldBindReq = isDecrypt ? hasReqContext : (options.bindRequestContextAad === true && hasReqContext)
 		if (shouldBindReq) {
 			const m = (options.method || 'POST').toUpperCase()
-			const u = options.url || ''
+			const u = this._normalizeUrl(options.url)
 			return `req:${m}:${u}`
 		}
 
@@ -321,14 +414,10 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			contextPart = `|ctx:${parts.join(',')}`
 		}
 
-		const reqPart = (options?.bindRequestContextAad === true && (options?.url || options?.method))
-			? `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
-			: ''
-
 		return {
 			...options,
 			bindRequestContextAad: false,
-			aad: `aad:${baseAad}${recordPart}${contextPart}${reqPart}|field:${field}`
+			aad: `aad:${baseAad}${recordPart}${contextPart}|field:${field}`
 		}
 	}
 
@@ -768,6 +857,16 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 										try {
 											return await this.decryptValue(env, boundOptions)
 										} catch (err: any) {
+											// Backwards compatibility fallback for older envelopes that bound request context into field AAD under BUG-015
+											if (!options?.strict && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
+												const legacyReqPart = `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
+												const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${key}`, `${legacyReqPart}|field:${key}`) }
+												try {
+													return await this.decryptValue(env, legacyOptions)
+												} catch {
+													// continue to base fallback
+												}
+											}
 											const canFallback = !options?.strict && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
 											if (canFallback && isAuthOrDecryptionError(err)) {
 												return await this.decryptValue(env, baseOptions)
@@ -856,12 +955,23 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 						try {
 							decryptedVal = await this.decryptValue(env, boundOptions)
 						} catch (err: any) {
-							// Fallback for backwards compatibility with older ciphertexts lacking field AAD bindings
-							const canFallback = !options?.strict && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
-							if (canFallback && isAuthOrDecryptionError(err)) {
-								decryptedVal = await this.decryptValue(env, baseOptions)
-							} else {
-								throw err
+							// Backwards compatibility fallback for older envelopes that bound request context into field AAD under BUG-015
+							if (!options?.strict && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
+								const legacyReqPart = `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
+								const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${key}`, `${legacyReqPart}|field:${key}`) }
+								try {
+									decryptedVal = await this.decryptValue(env, legacyOptions)
+								} catch {
+									// continue to base fallback
+								}
+							}
+							if (!decryptedVal) {
+								const canFallback = !options?.strict && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
+								if (canFallback && isAuthOrDecryptionError(err)) {
+									decryptedVal = await this.decryptValue(env, baseOptions)
+								} else {
+									throw err
+								}
 							}
 						}
 						safeSetProperty(result, key, decryptedVal)
@@ -876,5 +986,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 		return payload
 	}
+}
+
+export function normalizeUrl(rawUrl?: string): string {
+	return AEncryptionProvider.normalizeUrl(rawUrl)
 }
 
