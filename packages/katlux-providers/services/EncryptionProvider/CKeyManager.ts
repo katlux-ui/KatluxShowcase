@@ -20,7 +20,8 @@ import type {
 	IVerifyAndPinOptions,
 	IVerifyAndPinResult,
 	IBlindIndexKeyring,
-	TBlindIndexKeyStatus
+	TBlindIndexKeyStatus,
+	TKeyProvider
 } from './types'
 import { getSubtleCrypto, getRandomValues, resolveInfoBytes, textEncoder, toBase64, canonicalizeJson } from './cryptoUtils'
 
@@ -1176,6 +1177,83 @@ export class CKeyManager {
 		} catch {
 			return false
 		}
+	}
+
+	/**
+	 * Derives or validates an HMAC-SHA256 CryptoKey for deterministic blind indexing.
+	 *
+	 * Security Guarantees:
+	 * 1. Dedicated Key Requirement: Throws ERR_BIDX_MISSING_HMAC_KEY if keyMaterial is missing/undefined.
+	 * 2. Domain Separation: If a string passphrase is provided, it is NEVER imported directly as raw HMAC key material.
+	 *    Instead, it is derived using HKDF with an independent salt ('katlux-blind-index-salt-v1') and explicit
+	 *    domain separation info ('katlux-blind-index'). This prevents GPU dictionary attacks against the AES data key.
+	 * 3. Type Enforcement: If a CryptoKey is passed, enforces algorithm.name === 'HMAC'.
+	 */
+	static async deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | CryptoKey | undefined): Promise<CryptoKey> {
+		if (!keyMaterial) {
+			throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
+		}
+
+		let resolvedKey: any = typeof keyMaterial === 'function'
+			? await (keyMaterial as Function)()
+			: keyMaterial
+
+		if (!resolvedKey) {
+			throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
+		}
+
+		if (typeof resolvedKey !== 'string' && (resolvedKey as CryptoKey).algorithm) {
+			const cryptoKey = resolvedKey as CryptoKey
+			if (cryptoKey.algorithm && cryptoKey.algorithm.name === 'HMAC') {
+				return cryptoKey
+			}
+			throw new Error(`[CKeyManager] ERR_BIDX_INVALID_KEY_TYPE: Expected an HMAC CryptoKey, got '${cryptoKey.algorithm?.name || 'unknown'}'.`)
+		}
+
+		const subtle = getSubtleCrypto()
+
+		if (typeof resolvedKey === 'string') {
+			if (resolvedKey.trim().length === 0) {
+				throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key passphrase cannot be empty.')
+			}
+
+			const baseKey = await subtle.importKey(
+				'raw',
+				textEncoder.encode(resolvedKey) as BufferSource,
+				'HKDF',
+				false,
+				['deriveKey']
+			)
+
+			return await subtle.deriveKey(
+				{
+					name: 'HKDF',
+					hash: 'SHA-256',
+					salt: textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource,
+					info: textEncoder.encode('katlux-blind-index') as BufferSource
+				},
+				baseKey,
+				{ name: 'HMAC', hash: 'SHA-256', length: 256 },
+				false,
+				['sign']
+			)
+		}
+
+		const rawBytes = resolvedKey instanceof Uint8Array
+			? resolvedKey
+			: new Uint8Array(resolvedKey as any)
+
+		if (rawBytes.byteLength === 0) {
+			throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key material cannot be empty.')
+		}
+
+		return await subtle.importKey(
+			'raw',
+			rawBytes as BufferSource,
+			{ name: 'HMAC', hash: 'SHA-256' },
+			false,
+			['sign']
+		)
 	}
 
 	/**

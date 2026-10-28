@@ -221,6 +221,7 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 			encryption: {
 				enabled: true,
 				key: secretKey,
+				hmacKey: 'dedicated-test-hmac-key',
 				fields: ['name'],
 				searchIndex: true
 			}

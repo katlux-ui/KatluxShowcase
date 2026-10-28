@@ -111,34 +111,16 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 	/**
 	 * Computes a deterministic HMAC-SHA256 blind index hash for an arbitrary term.
-	 * If no hmacKey is explicitly provided, uses the provider's configured hmacKey or default key.
+	 * Requires a dedicated HMAC key configured via hmacKey or passed directly. Never falls back to the AES data key.
 	 */
 	async computeBlindIndex(value: any, hmacKey?: CryptoKey | TKeyProvider): Promise<string> {
 		if (value === null || value === undefined) return ''
-		const keyMaterial = hmacKey || this._hmacKey || this.defaultKey
+		const keyMaterial = hmacKey || this._hmacKey
 		if (!keyMaterial) {
-			throw new Error('[AEncryptionProvider] computeBlindIndex requires an HMAC key. Configure hmacKey or pass a key directly.')
+			throw new Error('[AEncryptionProvider] ERR_BIDX_MISSING_HMAC_KEY: computeBlindIndex requires a dedicated HMAC key. Configure hmacKey or pass a key directly.')
 		}
 
-		const resolvedKey: any = typeof keyMaterial === 'function' ? await (keyMaterial as Function)() : keyMaterial
-
-		if (resolvedKey && typeof resolvedKey !== 'string' && (resolvedKey as CryptoKey).algorithm) {
-			return CKeyManager.computeBlindIndex(value, resolvedKey as CryptoKey)
-		}
-
-		// Import string or byte buffer as HMAC CryptoKey
-		const subtle = getSubtleCrypto()
-		const keyBytes = typeof resolvedKey === 'string'
-			? new TextEncoder().encode(resolvedKey)
-			: (resolvedKey instanceof Uint8Array ? resolvedKey : new Uint8Array(resolvedKey as any))
-
-		const importedHmacKey = await subtle.importKey(
-			'raw',
-			keyBytes as BufferSource,
-			{ name: 'HMAC', hash: 'SHA-256' },
-			false,
-			['sign']
-		)
+		const importedHmacKey = await CKeyManager.deriveBlindIndexHmacKey(keyMaterial)
 		return CKeyManager.computeBlindIndex(value, importedHmacKey)
 	}
 

@@ -158,7 +158,10 @@ export interface IProviderEncryptionOptions {
 	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.
 	 */
 	preEncrypted?: boolean
-	/** Optional dedicated HMAC key for search indexing (defaults to encryption key if omitted) */
+	/**
+	 * Dedicated HMAC key for search indexing and blind index computation.
+	 * Required when searchIndex is enabled. Must never default to or share the AES data encryption key.
+	 */
 	hmacKey?: TKeyProvider
 	/** Cryptographic algorithm identifier (defaults to 'AES-GCM') */
 	algorithm?: 'AES-GCM' | string

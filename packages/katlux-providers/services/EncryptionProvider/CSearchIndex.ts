@@ -1,6 +1,7 @@
 import type { IDataFilter, TKeyProvider } from '../types'
 import { EDataFilterOperator } from '../types'
 import { getSubtleCrypto } from './cryptoUtils'
+import { CKeyManager } from './CKeyManager'
 
 const textEncoder = new TextEncoder()
 
@@ -44,6 +45,9 @@ export class CSearchIndex {
 	private _indexedFields: Set<string>
 
 	constructor(keyMaterial: TKeyProvider, fields: string[] = []) {
+		if (!keyMaterial) {
+			throw new Error('[CSearchIndex] ERR_BIDX_MISSING_HMAC_KEY: CSearchIndex requires a dedicated HMAC key.')
+		}
 		this._rawKeyMaterial = keyMaterial
 		this._indexedFields = new Set(fields)
 	}
@@ -58,28 +62,7 @@ export class CSearchIndex {
 
 	private async _getHmacKey(): Promise<CryptoKey> {
 		if (this._hmacKey) return this._hmacKey
-
-		let resolvedKey: any = typeof this._rawKeyMaterial === 'function'
-			? await (this._rawKeyMaterial as Function)()
-			: this._rawKeyMaterial
-
-		if (resolvedKey && typeof resolvedKey !== 'string' && (resolvedKey as CryptoKey).algorithm) {
-			this._hmacKey = resolvedKey as CryptoKey
-			return this._hmacKey
-		}
-
-		const subtle = getSubtleCrypto()
-		const keyBytes = typeof resolvedKey === 'string'
-			? textEncoder.encode(resolvedKey)
-			: (resolvedKey instanceof Uint8Array ? resolvedKey : new Uint8Array(resolvedKey as any))
-
-		this._hmacKey = await subtle.importKey(
-			'raw',
-			keyBytes as BufferSource,
-			{ name: 'HMAC', hash: 'SHA-256' },
-			false,
-			['sign']
-		)
+		this._hmacKey = await CKeyManager.deriveBlindIndexHmacKey(this._rawKeyMaterial)
 		return this._hmacKey
 	}
 
@@ -90,9 +73,7 @@ export class CSearchIndex {
 		const normalized = normalizeIndexTerm(term)
 		if (!normalized) return ''
 		const key = await this._getHmacKey()
-		const subtle = getSubtleCrypto()
-		const signature = await subtle.sign('HMAC', key, textEncoder.encode(normalized) as BufferSource)
-		return Array.from(new Uint8Array(signature)).map(b => b.toString(16).padStart(2, '0')).join('')
+		return CKeyManager.computeBlindIndex(normalized, key)
 	}
 
 	/**

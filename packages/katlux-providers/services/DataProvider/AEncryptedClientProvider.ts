@@ -44,7 +44,10 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 
 	protected _initSearchIndex(): void {
 		if (this.encryption?.enabled && this.encryption.searchIndex) {
-			const keyMaterial = this.encryption.hmacKey || this.encryption.key
+			if (!this.encryption.hmacKey) {
+				throw new Error('[AEncryptedClientProvider] ERR_BIDX_MISSING_HMAC_KEY: searchIndex requires a dedicated hmacKey to be configured.')
+			}
+			const keyMaterial = this.encryption.hmacKey
 			if (keyMaterial && !(typeof keyMaterial === 'object' && keyMaterial !== null && 'publicKey' in keyMaterial)) {
 				this._searchIndex = new CSearchIndex(keyMaterial as TKeyProvider, this.encryption.fields || [])
 			}
