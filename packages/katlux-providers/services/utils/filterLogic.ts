@@ -1,16 +1,66 @@
 import type { TDataRow, IDataFilter } from '../types'
 import { EDataFilterOperator } from '../types'
+import { normalizeFilterValue, foldAscii, type INormalizeOptions } from './normalization'
 
-export const compareIn = (rowValue: any, filterValue: any): boolean => {
-	if (typeof rowValue === 'string' && typeof filterValue === 'string') {
-		return rowValue.toLowerCase().includes(filterValue.toLowerCase())
+/**
+ * Checks substring containment (`needle` in `haystack`) using shared normalization.
+ */
+export const compareContains = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
+	if (filterValue === null || filterValue === undefined || filterValue === '') {
+		return true
 	}
-	return false
+	if (rowValue === null || rowValue === undefined) {
+		return false
+	}
+	if (Array.isArray(rowValue)) {
+		return rowValue.some(item => compareContains(item, filterValue, options))
+	}
+	if (Array.isArray(filterValue)) {
+		return filterValue.some(item => compareContains(rowValue, item, options))
+	}
+	const normRow = normalizeFilterValue(rowValue, options)
+	const normFilter = normalizeFilterValue(filterValue, options)
+	return normRow.includes(normFilter)
 }
 
-export const compareEqual = (rowValue: any, filterValue: any): boolean => {
+/**
+ * Standard set membership check (`val IN [a, b, c]`).
+ */
+export const compareIn = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
+	if (filterValue === null || filterValue === undefined) {
+		return false
+	}
+	if (Array.isArray(filterValue)) {
+		if (Array.isArray(rowValue)) {
+			return rowValue.some(r => filterValue.some(f => compareEqual(r, f, options)))
+		}
+		return filterValue.some(f => compareEqual(rowValue, f, options))
+	}
+	if (filterValue instanceof Set) {
+		if (Array.isArray(rowValue)) {
+			return rowValue.some(r => filterValue.has(r))
+		}
+		if (filterValue.has(rowValue)) return true
+		for (const item of filterValue) {
+			if (compareEqual(rowValue, item, options)) return true
+		}
+		return false
+	}
+	if (typeof filterValue === 'string') {
+		return compareContains(rowValue, filterValue, options)
+	}
+	if (Array.isArray(rowValue)) {
+		return rowValue.some(r => compareEqual(r, filterValue, options))
+	}
+	return compareEqual(rowValue, filterValue, options)
+}
+
+export const compareEqual = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
+	if (rowValue === filterValue) return true
+	if (rowValue == null || filterValue == null) return rowValue === filterValue
+
 	if (typeof rowValue === 'string' && typeof filterValue === 'string') {
-		return rowValue.toLowerCase() == filterValue.toLowerCase()
+		return normalizeFilterValue(rowValue, options) === normalizeFilterValue(filterValue, options)
 	}
 	if (typeof rowValue === 'number' && typeof filterValue === 'number') {
 		return rowValue === filterValue
@@ -18,23 +68,28 @@ export const compareEqual = (rowValue: any, filterValue: any): boolean => {
 	if (typeof rowValue === 'boolean' && typeof filterValue === 'boolean') {
 		return rowValue === filterValue
 	}
+	if (typeof rowValue === 'string' || typeof filterValue === 'string') {
+		return normalizeFilterValue(rowValue, options) === normalizeFilterValue(filterValue, options)
+	}
 	return rowValue === filterValue
 }
 
-export const compareValues = (rowValue: any, filterValue: any): number => {
+export const compareValues = (rowValue: any, filterValue: any, options?: INormalizeOptions): number => {
 	if (rowValue == null || filterValue == null) {
 		return rowValue == null ? -1 : 1
 	}
 	if (typeof rowValue === 'string' && typeof filterValue === 'string') {
-		return rowValue.localeCompare(filterValue)
+		const normRow = normalizeFilterValue(rowValue, options)
+		const normFilter = normalizeFilterValue(filterValue, options)
+		return normRow.localeCompare(normFilter, options?.locale)
 	}
 	if (typeof rowValue === 'number' && typeof filterValue === 'number') {
 		return rowValue - filterValue
 	}
-	return String(rowValue).localeCompare(String(filterValue))
+	return String(rowValue).localeCompare(String(filterValue), options?.locale)
 }
 
-export const compareAnd = (row: TDataRow, nested: any): boolean => {
+export const compareAnd = (row: TDataRow, nested: any, options?: INormalizeOptions): boolean => {
 	if (!nested) return true
 	const subFilters: any[] = Array.isArray(nested)
 		? nested
@@ -44,7 +99,7 @@ export const compareAnd = (row: TDataRow, nested: any): boolean => {
 		const f = subFilters[i]
 		if (f && typeof f === 'object') {
 			const active = (f as any).active !== false
-			if (active && !evaluateFilter(f, row)) {
+			if (active && !evaluateFilter(f, row, options)) {
 				return false
 			}
 		}
@@ -52,7 +107,7 @@ export const compareAnd = (row: TDataRow, nested: any): boolean => {
 	return true
 }
 
-export const compareOr = (row: TDataRow, nested: any): boolean => {
+export const compareOr = (row: TDataRow, nested: any, options?: INormalizeOptions): boolean => {
 	if (!nested) return true
 	const subFilters: any[] = Array.isArray(nested)
 		? nested
@@ -65,7 +120,7 @@ export const compareOr = (row: TDataRow, nested: any): boolean => {
 			const active = (f as any).active !== false
 			if (active) {
 				hasActive = true
-				if (evaluateFilter(f, row)) {
+				if (evaluateFilter(f, row, options)) {
 					return true
 				}
 			}
@@ -74,34 +129,42 @@ export const compareOr = (row: TDataRow, nested: any): boolean => {
 	return !hasActive
 }
 
-export const applyOperator = (operator: string, rowValue: any, filterValue: any): boolean => {
+export const applyOperator = (
+	operator: string,
+	rowValue: any,
+	filterValue: any,
+	options?: INormalizeOptions
+): boolean => {
 	switch (operator) {
 		case EDataFilterOperator.And:
-			return compareAnd(rowValue as TDataRow, filterValue)
+			return compareAnd(rowValue as TDataRow, filterValue, options)
 		case EDataFilterOperator.Or:
-			return compareOr(rowValue as TDataRow, filterValue)
+			return compareOr(rowValue as TDataRow, filterValue, options)
 		case EDataFilterOperator.Nand:
-			return !compareAnd(rowValue as TDataRow, filterValue)
+			return !compareAnd(rowValue as TDataRow, filterValue, options)
 		case EDataFilterOperator.Nor:
-			return !compareOr(rowValue as TDataRow, filterValue)
+			return !compareOr(rowValue as TDataRow, filterValue, options)
 		case EDataFilterOperator.Equal:
-			return compareEqual(rowValue, filterValue)
+			return compareEqual(rowValue, filterValue, options)
 		case EDataFilterOperator.NotEqual:
-			return !compareEqual(rowValue, filterValue)
+			return !compareEqual(rowValue, filterValue, options)
 		case EDataFilterOperator.GreaterThan:
-			return compareValues(rowValue, filterValue) > 0
+			return compareValues(rowValue, filterValue, options) > 0
 		case EDataFilterOperator.LessThan:
-			return compareValues(rowValue, filterValue) < 0
+			return compareValues(rowValue, filterValue, options) < 0
 		case EDataFilterOperator.GreaterThanOrEqual:
-			return compareValues(rowValue, filterValue) >= 0
+			return compareValues(rowValue, filterValue, options) >= 0
 		case EDataFilterOperator.LessThanOrEqual:
-			return compareValues(rowValue, filterValue) <= 0
+			return compareValues(rowValue, filterValue, options) <= 0
 		case EDataFilterOperator.In:
-			return compareIn(rowValue, filterValue)
+			return compareIn(rowValue, filterValue, options)
 		case EDataFilterOperator.NotIn:
-			return !compareIn(rowValue, filterValue)
+			return !compareIn(rowValue, filterValue, options)
+		case 'contains':
+		case 'like':
+			return compareContains(rowValue, filterValue, options)
 		default:
-			return compareEqual(rowValue, filterValue)
+			return compareEqual(rowValue, filterValue, options)
 	}
 }
 
@@ -209,7 +272,11 @@ export const normalizeFilter = (filter: any): IDataFilter | null => {
 	return null
 }
 
-export const evaluateFilter = (filter: IDataFilter | any, row: TDataRow): boolean => {
+export const evaluateFilter = (
+	filter: IDataFilter | any,
+	row: TDataRow,
+	options?: INormalizeOptions
+): boolean => {
 	if (!filter || filter.active === false) return true
 
 	const norm = normalizeFilter(filter)
@@ -222,7 +289,7 @@ export const evaluateFilter = (filter: IDataFilter | any, row: TDataRow): boolea
 		op === EDataFilterOperator.Nand ||
 		op === EDataFilterOperator.Nor
 	) {
-		return applyOperator(op, row, norm.field)
+		return applyOperator(op, row, norm.field, options)
 	}
 
 	const field = norm.field as Record<string, any>
@@ -237,7 +304,7 @@ export const evaluateFilter = (filter: IDataFilter | any, row: TDataRow): boolea
 					? row[key]
 					: (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
 				: undefined
-			if (!applyOperator(op, rowValue, filterValue)) {
+			if (!applyOperator(op, rowValue, filterValue, options)) {
 				return false
 			}
 		}
@@ -248,9 +315,13 @@ export const evaluateFilter = (filter: IDataFilter | any, row: TDataRow): boolea
 export const filterTreeData = (
 	nodes: any[],
 	filter: IDataFilter,
-	options: { idKey: string; parentKey: string }
+	options: {
+		idKey: string
+		parentKey: string
+		normalizeOptions?: INormalizeOptions
+	}
 ): { visibleNodes: any[]; expandedNodes: Set<string | number> } => {
-	const { idKey, parentKey } = options
+	const { idKey, parentKey, normalizeOptions } = options
 	const nodeMap = new Map(nodes.map(node => [node[idKey], node]))
 
 	const childrenMap = new Map<string | number, any[]>()
@@ -270,7 +341,7 @@ export const filterTreeData = (
 
 	nodes.forEach(node => {
 		const evalRow = node.data ? { ...node.data, ...node } : node
-		if (evaluateFilter(filter, evalRow)) {
+		if (evaluateFilter(filter, evalRow, normalizeOptions)) {
 			matchingNodeIds.add(node[idKey])
 		}
 	})
@@ -320,6 +391,7 @@ export const filterData = (
 			parentKey: string
 		}
 		rowEvaluator?: (row: any) => boolean
+		normalizeOptions?: INormalizeOptions
 	}
 ): { results: any[]; expandedNodes?: Set<string | number> } => {
 	if (!filter || filter.active === false) {
@@ -330,7 +402,10 @@ export const filterData = (
 		const { visibleNodes, expandedNodes } = filterTreeData(
 			data,
 			filter,
-			options.treeOptions
+			{
+				...options.treeOptions,
+				normalizeOptions: options.normalizeOptions
+			}
 		)
 		return { results: visibleNodes, expandedNodes }
 	}
@@ -339,7 +414,7 @@ export const filterData = (
 	const results: any[] = []
 	const evaluator = options?.rowEvaluator
 		? options.rowEvaluator
-		: (item: any) => evaluateFilter(filter, item)
+		: (item: any) => evaluateFilter(filter, item, options?.normalizeOptions)
 
 	for (let i = 0; i < len; i++) {
 		if (evaluator(data[i])) {
@@ -349,11 +424,44 @@ export const filterData = (
 	return { results }
 }
 
-export const useFilterLogic = () => {
+export const useFilterLogic = (defaultOptions?: INormalizeOptions) => {
 	return {
 		normalizeFilter,
-		evaluateFilter,
-		filterTreeData,
-		filterData
+		normalizeFilterValue,
+		foldAscii,
+		compareEqual: (rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			compareEqual(rowValue, filterValue, options ?? defaultOptions),
+		compareIn: (rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			compareIn(rowValue, filterValue, options ?? defaultOptions),
+		compareContains: (rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			compareContains(rowValue, filterValue, options ?? defaultOptions),
+		compareValues: (rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			compareValues(rowValue, filterValue, options ?? defaultOptions),
+		applyOperator: (operator: string, rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			applyOperator(operator, rowValue, filterValue, options ?? defaultOptions),
+		evaluateFilter: (filter: IDataFilter | any, row: TDataRow, options?: INormalizeOptions) =>
+			evaluateFilter(filter, row, options ?? defaultOptions),
+		filterTreeData: (
+			nodes: any[],
+			filter: IDataFilter,
+			options: { idKey: string; parentKey: string; normalizeOptions?: INormalizeOptions }
+		) =>
+			filterTreeData(nodes, filter, {
+				...options,
+				normalizeOptions: options.normalizeOptions ?? defaultOptions
+			}),
+		filterData: (
+			data: any[],
+			filter: IDataFilter,
+			options?: {
+				treeOptions?: { idKey: string; parentKey: string }
+				rowEvaluator?: (row: any) => boolean
+				normalizeOptions?: INormalizeOptions
+			}
+		) =>
+			filterData(data, filter, {
+				...options,
+				normalizeOptions: options?.normalizeOptions ?? defaultOptions
+			})
 	}
 }

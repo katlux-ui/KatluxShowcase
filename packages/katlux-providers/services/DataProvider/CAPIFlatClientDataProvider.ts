@@ -15,6 +15,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
 	protected _isAccumulating: boolean = false
+	protected _inFlightLoadMore: boolean = false
 	private _lastDataReceivedPromise: Promise<void> | null = null
 
 	constructor(options?: IDataProviderOptions) {
@@ -76,6 +77,35 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				})()
 			}
 		})
+	}
+
+	override async loadMore(): Promise<void> {
+		if (!this.hasMore || this.loading || this._inFlightLoadMore) return
+		if (this.allData.length >= this.rowCount) {
+			await this.nextPage()
+			return
+		}
+		this._inFlightLoadMore = true
+		this._isAccumulating = true
+		try {
+			if (this.apiUrl) {
+				const nextPage = this.currentPage + 1
+				await this.requestProvider.registerRequest<any>(this.apiUrl, {
+					query: {
+						pageNumber: nextPage,
+						pageSize: this.pageSize
+					},
+					deduplicate: this.deduplicate,
+					context: this.context
+				})
+				this.setCurrentPage(nextPage)
+			} else {
+				await this.setCurrentPage(this.currentPage + 1)
+			}
+		} finally {
+			this._isAccumulating = false
+			this._inFlightLoadMore = false
+		}
 	}
 
 

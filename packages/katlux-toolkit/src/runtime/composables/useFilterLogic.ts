@@ -7,8 +7,13 @@ import {
 	compareAnd,
 	compareOr,
 	compareIn,
+	compareContains,
 	compareEqual,
-	compareValues
+	compareValues,
+	normalizeFilterValue,
+	normalizeIndexTerm,
+	foldAscii,
+	type INormalizeOptions
 } from '@katlux/providers'
 
 export const useFilterLogic = providersUseFilterLogic
@@ -20,6 +25,11 @@ export {
 	compareAnd,
 	compareOr,
 	compareIn,
+	compareContains,
 	compareEqual,
-	compareValues
+	compareValues,
+	normalizeFilterValue,
+	normalizeIndexTerm,
+	foldAscii,
+	type INormalizeOptions
 }

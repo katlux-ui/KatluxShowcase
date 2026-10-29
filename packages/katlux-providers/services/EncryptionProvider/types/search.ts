@@ -26,14 +26,18 @@ export interface IBlindIndexFieldConfig {
 	keyring: IBlindIndexKeyring
 }
 
+import type { INormalizeOptions } from '../../utils/normalization'
+
 /**
  * Options for rewriteEncryptedFilters.
  */
-export interface IEncryptedFilterRewriteOptions {
+export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	/** Map of field names to their blind-index column configuration or keyring */
 	blindIndexFields?: Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>
 	/** Maximum allowable candidate tokens across all expanded values (defaults to 500) */
 	maxCandidateTokens?: number
+	/** Optional normalization options override */
+	normalizeOptions?: INormalizeOptions
 }
 
 /**

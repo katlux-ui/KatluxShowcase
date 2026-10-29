@@ -1,6 +1,6 @@
 # [BUG-033] Equality Normalization Divergence Between Plain and Encrypted Paths (Turkish Locale)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / Correctness)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers`, `@katlux/toolkit` / `CSearchIndex.ts`, `filterLogic.ts`, `rewriteEncryptedFilters.ts`

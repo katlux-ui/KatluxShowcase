@@ -742,7 +742,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		return visibleNodes
 	}
 
-	get rowMap(): readonly (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
+	override get rowMap(): readonly (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
 		return this.allVisibleRows
 	}
 

@@ -127,7 +127,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	private _listeners: Set<TDataProviderListener<any>> = new Set()
 	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
-	protected _pendingChangedKeys: Set<string> = new Set()
+	protected _pendingChangedKeys: Set<keyof IDataProviderState<TRow>> = new Set()
 	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
 	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
 

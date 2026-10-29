@@ -53,6 +53,7 @@ export async function rewriteEncryptedFilters(
 		}
 	}
 
+	const normalizeOpts = options.normalizeOptions ?? (options.locale || options.asciiFold ? { locale: options.locale, asciiFold: options.asciiFold } : undefined)
 	let totalCandidatesCount = 0
 
 	async function rewriteLeaf(
@@ -104,7 +105,7 @@ export async function rewriteEncryptedFilters(
 		const seen = new Set<string>()
 
 		for (const val of rawValues) {
-			const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring)
+			const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, normalizeOpts)
 			for (const t of tokens) {
 				if (!seen.has(t)) {
 					seen.add(t)

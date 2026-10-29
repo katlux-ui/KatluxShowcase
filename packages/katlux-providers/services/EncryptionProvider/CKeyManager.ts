@@ -24,6 +24,7 @@ import type {
 	TKeyProvider
 } from './types'
 import { getSubtleCrypto, getRandomValues, resolveInfoBytes, textEncoder, toBase64, canonicalizeJson } from './cryptoUtils'
+import { normalizeFilterValue, type INormalizeOptions } from '../utils/normalization'
 
 /**
  * Static cryptographic key lifecycle management utility.
@@ -1264,9 +1265,9 @@ export class CKeyManager {
 	 * @param hmacKey - CryptoKey configured for HMAC signing.
 	 * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash.
 	 */
-	static async computeBlindIndex(value: any, hmacKey: CryptoKey): Promise<string> {
+	static async computeBlindIndex(value: any, hmacKey: CryptoKey, options?: INormalizeOptions): Promise<string> {
 		if (value === null || value === undefined) return ''
-		const normalized = String(value).normalize('NFKC').trim().toLowerCase()
+		const normalized = normalizeFilterValue(value, options)
 		if (!normalized) return ''
 		if (!hmacKey || !hmacKey.algorithm || hmacKey.algorithm.name !== 'HMAC') {
 			throw new Error('[CKeyManager] computeBlindIndex requires an HMAC CryptoKey.')
@@ -2318,17 +2319,18 @@ export class CKeyManager {
 	 */
 	static async computeMultiBlindIndex(
 		value: any,
-		keyring: IBlindIndexKeyring
+		keyring: IBlindIndexKeyring,
+		options?: INormalizeOptions
 	): Promise<string[]> {
 		if (value === null || value === undefined) return []
-		const normalized = String(value).normalize('NFKC').trim().toLowerCase()
+		const normalized = normalizeFilterValue(value, options)
 		if (!normalized) return []
 
 		CKeyManager.validateBlindIndexKeyring(keyring)
 
 		// 1. Compute active key token first
 		const activeEntry = keyring.keys[keyring.activeKid]
-		const activeToken = await CKeyManager.computeBlindIndex(value, activeEntry.key)
+		const activeToken = await CKeyManager.computeBlindIndex(value, activeEntry.key, options)
 
 		// 2. Compute search-only key tokens
 		const searchOnlyKids = Object.keys(keyring.keys).filter(
@@ -2336,7 +2338,7 @@ export class CKeyManager {
 		)
 
 		const searchTokens = await Promise.all(
-			searchOnlyKids.map(kid => CKeyManager.computeBlindIndex(value, keyring.keys[kid].key))
+			searchOnlyKids.map(kid => CKeyManager.computeBlindIndex(value, keyring.keys[kid].key, options))
 		)
 
 		// 3. De-duplicate preserving active token first
@@ -2368,16 +2370,17 @@ export class CKeyManager {
 	 */
 	static async computeWriteBlindIndex(
 		value: any,
-		keyring: IBlindIndexKeyring
+		keyring: IBlindIndexKeyring,
+		options?: INormalizeOptions
 	): Promise<string> {
 		if (value === null || value === undefined) return ''
-		const normalized = String(value).normalize('NFKC').trim().toLowerCase()
+		const normalized = normalizeFilterValue(value, options)
 		if (!normalized) return ''
 
 		CKeyManager.validateBlindIndexKeyring(keyring)
 
 		const activeEntry = keyring.keys[keyring.activeKid]
-		return await CKeyManager.computeBlindIndex(value, activeEntry.key)
+		return await CKeyManager.computeBlindIndex(value, activeEntry.key, options)
 	}
 }
 

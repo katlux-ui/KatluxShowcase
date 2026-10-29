@@ -87,6 +87,16 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
 
       expect(provider.filteredData.length).toBe(1)
       expect(provider.filteredData[0].name).toBe('Smartphone')
+
+      // Filter by name set membership (In operator)
+      provider.setFilter({
+        operator: EDataFilterOperator.In,
+        field: { name: ['Smartphone', 'Laptop'] },
+        active: true
+      })
+      provider.loadPageData()
+
+      expect(provider.filteredData.length).toBe(2)
     })
   })
 
