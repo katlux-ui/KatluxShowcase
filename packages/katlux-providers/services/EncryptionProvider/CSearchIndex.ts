@@ -2,7 +2,7 @@ import type { IDataFilter, TKeyProvider } from '../types'
 import { EDataFilterOperator } from '../types'
 import { getSubtleCrypto } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
-import { applyOperator, normalizeFilter } from '../utils/filterLogic'
+import { applyOperator, normalizeFilter, evaluateFilter } from '../utils/filterLogic'
 
 const textEncoder = new TextEncoder()
 
@@ -35,6 +35,10 @@ export interface ISearchIndexRowEntry {
 	trigrams: Set<string>
 }
 
+export interface ISearchIndexOptions {
+	minSearchLength?: number
+}
+
 /**
  * CSearchIndex provides deterministic blind indexing (HMAC-SHA256) and trigram token sets
  * for client-side privacy-preserving searching and filtering across encrypted fields without decryption.
@@ -44,13 +48,17 @@ export class CSearchIndex {
 	private _rawKeyMaterial: TKeyProvider
 	private _index = new WeakMap<any, Map<string, ISearchIndexRowEntry>>()
 	private _indexedFields: Set<string>
+	public minSearchLength: number = 3
 
-	constructor(keyMaterial: TKeyProvider, fields: string[] = []) {
+	constructor(keyMaterial: TKeyProvider, fields: string[] = [], options?: ISearchIndexOptions) {
 		if (!keyMaterial) {
 			throw new Error('[CSearchIndex] ERR_BIDX_MISSING_HMAC_KEY: CSearchIndex requires a dedicated HMAC key.')
 		}
 		this._rawKeyMaterial = keyMaterial
 		this._indexedFields = new Set(fields)
+		if (options?.minSearchLength !== undefined) {
+			this.minSearchLength = options.minSearchLength
+		}
 	}
 
 	get indexedFields(): readonly string[] {
@@ -191,6 +199,19 @@ export class CSearchIndex {
 		}
 
 		if (operator === EDataFilterOperator.In || operator === 'in' as any) {
+			const normQuery = normalizeIndexTerm(filterValue)
+			if (!normQuery) return true
+
+			// Short query handling (query length < minSearchLength):
+			if (normQuery.length < this.minSearchLength) {
+				const rawVal = this._getRowFieldValue(row, field)
+				if (typeof rawVal === 'string') {
+					return normalizeIndexTerm(rawVal).includes(normQuery)
+				}
+				// If row is an encrypted envelope, allow candidate through to decryption stage
+				return true
+			}
+
 			// Substring search via trigrams
 			const queryTrigramTokens = await this.computeTrigramTokens(filterValue)
 			if (queryTrigramTokens.size === 0) return true
@@ -199,16 +220,40 @@ export class CSearchIndex {
 					return false
 				}
 			}
+
+			// Stage 2: Secondary Plaintext Verification if row has decrypted / plaintext field
+			const rawVal = this._getRowFieldValue(row, field)
+			if (typeof rawVal === 'string') {
+				return normalizeIndexTerm(rawVal).includes(normQuery)
+			}
 			return true
 		}
 
 		if (operator === EDataFilterOperator.NotIn || operator === 'notIn' as any || operator === 'nin' as any) {
+			const normQuery = normalizeIndexTerm(filterValue)
+			if (!normQuery) return false
+
+			// Short query handling (query length < minSearchLength):
+			if (normQuery.length < this.minSearchLength) {
+				const rawVal = this._getRowFieldValue(row, field)
+				if (typeof rawVal === 'string') {
+					return !normalizeIndexTerm(rawVal).includes(normQuery)
+				}
+				return true
+			}
+
 			const queryTrigramTokens = await this.computeTrigramTokens(filterValue)
 			if (queryTrigramTokens.size === 0) return false
 			for (const tok of queryTrigramTokens) {
 				if (!entry.trigrams.has(tok)) {
 					return true
 				}
+			}
+
+			// If all trigrams matched, check secondary plaintext verification if available
+			const rawVal = this._getRowFieldValue(row, field)
+			if (typeof rawVal === 'string') {
+				return !normalizeIndexTerm(rawVal).includes(normQuery)
 			}
 			return false
 		}
@@ -245,6 +290,30 @@ export class CSearchIndex {
 		if (!norm || norm.active === false) return null
 
 		return this._compileEvaluator(norm)
+	}
+
+	/**
+	 * Secondary in-memory verification filter executed post-decryption to filter out
+	 * false positives from non-contiguous trigram matches and verify exact substring containment.
+	 */
+	verifyDecryptedRows<T = any>(rows: T[], filter: IDataFilter | any): T[] {
+		if (!filter || filter.active === false || !Array.isArray(rows) || rows.length === 0) {
+			return rows
+		}
+		const norm = normalizeFilter(filter)
+		if (!norm || norm.active === false) return rows
+
+		return rows.filter(row => evaluateFilter(norm, (row && (row as any).data) ? (row as any).data : row))
+	}
+
+	/**
+	 * Verifies a single decrypted row against an active filter post-decryption.
+	 */
+	verifyDecryptedRow(row: any, filter: IDataFilter | any): boolean {
+		if (!filter || filter.active === false) return true
+		const norm = normalizeFilter(filter)
+		if (!norm || norm.active === false) return true
+		return evaluateFilter(norm, (row && row.data) ? row.data : row)
 	}
 
 	private async _compileEvaluator(filter: IDataFilter): Promise<((row: any) => boolean) | null> {
@@ -360,31 +429,73 @@ export class CSearchIndex {
 						}
 					})
 				} else if (op === EDataFilterOperator.In || (op as any) === 'in') {
-					const queryTrigrams = await this.computeTrigramTokens(filterValue)
-					checks.push({
-						isIndexed: true,
-						fn: (row: any) => {
-							const entry = this.getEntry(row, key)
-							if (!entry) return false
-							for (const t of queryTrigrams) {
-								if (!entry.trigrams.has(t)) return false
+					const normQuery = normalizeIndexTerm(filterValue)
+					if (!normQuery) {
+						checks.push({ isIndexed: true, fn: () => true })
+					} else if (normQuery.length < this.minSearchLength) {
+						// Short query handling: candidate pass-through for ciphertext, exact check for plaintext
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return normalizeIndexTerm(rawVal).includes(normQuery)
+								}
+								return true
 							}
-							return true
-						}
-					})
+						})
+					} else {
+						const queryTrigrams = await this.computeTrigramTokens(filterValue)
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const entry = this.getEntry(row, key)
+								if (!entry) return false
+								for (const t of queryTrigrams) {
+									if (!entry.trigrams.has(t)) return false
+								}
+								// Stage 2: Secondary Plaintext Verification if row has decrypted / plaintext field
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return normalizeIndexTerm(rawVal).includes(normQuery)
+								}
+								return true
+							}
+						})
+					}
 				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin') {
-					const queryTrigrams = await this.computeTrigramTokens(filterValue)
-					checks.push({
-						isIndexed: true,
-						fn: (row: any) => {
-							const entry = this.getEntry(row, key)
-							if (!entry) return true
-							for (const t of queryTrigrams) {
-								if (!entry.trigrams.has(t)) return true
+					const normQuery = normalizeIndexTerm(filterValue)
+					if (!normQuery) {
+						checks.push({ isIndexed: true, fn: () => false })
+					} else if (normQuery.length < this.minSearchLength) {
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return !normalizeIndexTerm(rawVal).includes(normQuery)
+								}
+								return true
 							}
-							return false
-						}
-					})
+						})
+					} else {
+						const queryTrigrams = await this.computeTrigramTokens(filterValue)
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const entry = this.getEntry(row, key)
+								if (!entry) return true
+								for (const t of queryTrigrams) {
+									if (!entry.trigrams.has(t)) return true
+								}
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return !normalizeIndexTerm(rawVal).includes(normQuery)
+								}
+								return false
+							}
+						})
+					}
 				}
 			} else if (isWhitelistEmpty && isBlindIndexOp) {
 				// When whitelist is empty, try blind index entry first, fallback to row field
@@ -409,35 +520,73 @@ export class CSearchIndex {
 						}
 					})
 				} else if (op === EDataFilterOperator.In || (op as any) === 'in') {
-					const queryTrigrams = await this.computeTrigramTokens(filterValue)
-					checks.push({
-						isIndexed: true,
-						fn: (row: any) => {
-							const entry = this.getEntry(row, key)
-							if (entry) {
-								for (const t of queryTrigrams) {
-									if (!entry.trigrams.has(t)) return false
+					const normQuery = normalizeIndexTerm(filterValue)
+					if (!normQuery) {
+						checks.push({ isIndexed: true, fn: () => true })
+					} else if (normQuery.length < this.minSearchLength) {
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return normalizeIndexTerm(rawVal).includes(normQuery)
 								}
 								return true
 							}
-							return applyOperator(op, this._getRowFieldValue(row, key), filterValue)
-						}
-					})
-				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin') {
-					const queryTrigrams = await this.computeTrigramTokens(filterValue)
-					checks.push({
-						isIndexed: true,
-						fn: (row: any) => {
-							const entry = this.getEntry(row, key)
-							if (entry) {
-								for (const t of queryTrigrams) {
-									if (!entry.trigrams.has(t)) return true
+						})
+					} else {
+						const queryTrigrams = await this.computeTrigramTokens(filterValue)
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const entry = this.getEntry(row, key)
+								if (entry) {
+									for (const t of queryTrigrams) {
+										if (!entry.trigrams.has(t)) return false
+									}
 								}
-								return false
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return normalizeIndexTerm(rawVal).includes(normQuery)
+								}
+								return entry ? true : applyOperator(op, this._getRowFieldValue(row, key), filterValue)
 							}
-							return applyOperator(op, this._getRowFieldValue(row, key), filterValue)
-						}
-					})
+						})
+					}
+				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin') {
+					const normQuery = normalizeIndexTerm(filterValue)
+					if (!normQuery) {
+						checks.push({ isIndexed: true, fn: () => false })
+					} else if (normQuery.length < this.minSearchLength) {
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return !normalizeIndexTerm(rawVal).includes(normQuery)
+								}
+								return true
+							}
+						})
+					} else {
+						const queryTrigrams = await this.computeTrigramTokens(filterValue)
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const entry = this.getEntry(row, key)
+								if (entry) {
+									for (const t of queryTrigrams) {
+										if (!entry.trigrams.has(t)) return true
+									}
+								}
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return !normalizeIndexTerm(rawVal).includes(normQuery)
+								}
+								return entry ? false : applyOperator(op, this._getRowFieldValue(row, key), filterValue)
+							}
+						})
+					}
 				}
 			} else {
 				// Unindexed field or non-blind-index operator: evaluate in memory on row

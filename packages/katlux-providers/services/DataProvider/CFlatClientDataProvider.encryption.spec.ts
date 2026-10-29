@@ -421,4 +421,52 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 		expect((provider.pageData[0] as any).email).toBe('bob@example.com')
 		expect((provider.pageData[0] as any).status).toBe('Inactive')
 	})
+
+	it('eliminates non-contiguous trigram false positives and handles short queries in CFlatClientDataProvider (BUG-032)', async () => {
+		const dataset = [
+			{ id: 1, name: 'Alice Smith', notes: 'abcxyzbcd' }, // False positive candidate for 'abcd'
+			{ id: 2, name: 'Bob Jones', notes: 'document_abcd_verified' }, // True positive match for 'abcd'
+			{ id: 3, name: 'Charlie Day', notes: 'plain note' }
+		]
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				hmacKey: 'dedicated-bidx-hmac-key32bytes!',
+				searchIndex: true,
+				fields: ['name', 'notes']
+			}
+		})
+
+		await provider.setData(dataset)
+
+		// 1. Query 'abcd' across encrypted 'notes' field
+		provider.setFilter({
+			operator: EDataFilterOperator.In,
+			field: { notes: 'abcd' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+
+		// Secondary plaintext verification MUST filter out "abcxyzbcd" and keep only "document_abcd_verified"
+		expect(provider.pageData.length).toBe(1)
+		expect((provider.pageData[0] as any).id).toBe(2)
+		expect((provider.pageData[0] as any).notes).toBe('document_abcd_verified')
+
+		// 2. Short query 'al' (length 2 < 3) across encrypted 'name' field
+		provider.setFilter({
+			operator: EDataFilterOperator.In,
+			field: { name: 'al' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+
+		// Short query fallback MUST return Alice without false negatives
+		expect(provider.pageData.length).toBe(1)
+		expect((provider.pageData[0] as any).id).toBe(1)
+		expect((provider.pageData[0] as any).name).toBe('Alice Smith')
+	})
 })

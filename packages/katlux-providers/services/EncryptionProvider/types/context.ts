@@ -163,6 +163,8 @@ export interface IProviderEncryptionOptions {
 	 * Required when searchIndex is enabled. Must never default to or share the AES data encryption key.
 	 */
 	hmacKey?: TKeyProvider
+	/** Minimum query length for trigram substring searches (default: 3). Queries shorter than this use fallback verification. */
+	minSearchLength?: number
 	/** Cryptographic algorithm identifier (defaults to 'AES-GCM') */
 	algorithm?: 'AES-GCM' | string
 	/** Custom cipher adapter implementing IEncryptionProvider (e.g. CRSAEncryptionProvider, CECDHEncryptionProvider, CWebCryptoAESCBCProvider) */

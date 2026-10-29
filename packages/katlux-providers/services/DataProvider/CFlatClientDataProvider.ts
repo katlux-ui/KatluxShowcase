@@ -384,7 +384,10 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 					if (this._rowMap && this._rowMap.length > 0) {
 						const { rows, decrypted } = await this.decryptRows(this._rowMap)
 						if (decrypted) {
-							this._rowMap = rows
+							const verified = this.searchIndex && this.filter
+								? this.searchIndex.verifyDecryptedRows(rows, this.filter)
+								: rows
+							this._rowMap = verified
 						}
 					}
 					this.pageData = this._rowMap
@@ -394,7 +397,10 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 					const pageSlice = this._rowMap.slice(startIndex, endIndex)
 					if (pageSlice && pageSlice.length > 0) {
 						const { rows, decrypted } = await this.decryptRows(pageSlice)
-						this.pageData = decrypted ? rows : pageSlice
+						const verified = decrypted && this.searchIndex && this.filter
+							? this.searchIndex.verifyDecryptedRows(rows, this.filter)
+							: (decrypted ? rows : pageSlice)
+						this.pageData = verified
 					} else {
 						this.pageData = []
 					}

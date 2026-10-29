@@ -49,7 +49,11 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 			}
 			const keyMaterial = this.encryption.hmacKey
 			if (keyMaterial && !(typeof keyMaterial === 'object' && keyMaterial !== null && 'publicKey' in keyMaterial)) {
-				this._searchIndex = new CSearchIndex(keyMaterial as TKeyProvider, this.encryption.fields || [])
+				this._searchIndex = new CSearchIndex(
+					keyMaterial as TKeyProvider,
+					this.encryption.fields || [],
+					{ minSearchLength: this.encryption.minSearchLength ?? 3 }
+				)
 			}
 		} else {
 			this._searchIndex = undefined

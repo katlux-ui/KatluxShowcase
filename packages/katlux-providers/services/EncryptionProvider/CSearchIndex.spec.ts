@@ -263,4 +263,102 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 			expect(evaluator!(rowMinor)).toBe(false)
 		})
 	})
+
+	describe('Trigram False-Positive Rejection & Short-Query Handling (BUG-032)', () => {
+		it('rejects false-positive candidates with non-contiguous trigram matches like "abcxyzbcd" when querying "abcd"', async () => {
+			const index = new CSearchIndex(hmacSecret, ['text'])
+			// "abcxyzbcd" contains "abc" and "bcd" (non-contiguous), which previously caused false positives
+			const falsePositiveRow = { id: 1, text: 'abcxyzbcd' }
+			const truePositiveRow = { id: 2, text: '123abcd456' }
+
+			await index.indexRow(falsePositiveRow)
+			await index.indexRow(truePositiveRow)
+
+			const filter = {
+				operator: EDataFilterOperator.In,
+				field: { text: 'abcd' },
+				active: true
+			}
+
+			const evaluator = await index.createFilterEvaluator(filter as any)
+			expect(evaluator).not.toBeNull()
+
+			// True positive row MUST match
+			expect(evaluator!(truePositiveRow)).toBe(true)
+			// False positive candidate MUST be rejected by secondary plaintext verification
+			expect(evaluator!(falsePositiveRow)).toBe(false)
+
+			// evaluateField method must also reject the false positive
+			const matchTrue = await index.evaluateField(EDataFilterOperator.In, truePositiveRow, 'text', 'abcd')
+			expect(matchTrue).toBe(true)
+
+			const matchFalse = await index.evaluateField(EDataFilterOperator.In, falsePositiveRow, 'text', 'abcd')
+			expect(matchFalse).toBe(false)
+		})
+
+		it('supports short queries (< 3 characters) without false negatives via post-decryption fallback', async () => {
+			const index = new CSearchIndex(hmacSecret, ['name'])
+			const alice = { id: 1, name: 'Alice' }
+			const bob = { id: 2, name: 'Bob' }
+
+			await index.indexRow(alice)
+			await index.indexRow(bob)
+
+			// 2-character query "al"
+			const filterShort = {
+				operator: EDataFilterOperator.In,
+				field: { name: 'al' },
+				active: true
+			}
+			const evaluatorShort = await index.createFilterEvaluator(filterShort as any)
+			expect(evaluatorShort).not.toBeNull()
+			expect(evaluatorShort!(alice)).toBe(true)
+			expect(evaluatorShort!(bob)).toBe(false)
+
+			// 1-character query "a"
+			const filterSingle = {
+				operator: EDataFilterOperator.In,
+				field: { name: 'a' },
+				active: true
+			}
+			const evaluatorSingle = await index.createFilterEvaluator(filterSingle as any)
+			expect(evaluatorSingle).not.toBeNull()
+			expect(evaluatorSingle!(alice)).toBe(true)
+			expect(evaluatorSingle!(bob)).toBe(false)
+
+			// evaluateField with short queries
+			expect(await index.evaluateField(EDataFilterOperator.In, alice, 'name', 'al')).toBe(true)
+			expect(await index.evaluateField(EDataFilterOperator.In, bob, 'name', 'al')).toBe(false)
+			expect(await index.evaluateField(EDataFilterOperator.In, alice, 'name', 'a')).toBe(true)
+			expect(await index.evaluateField(EDataFilterOperator.In, bob, 'name', 'a')).toBe(false)
+		})
+
+		it('exposes and configures minSearchLength property with default value of 3', () => {
+			const defaultIndex = new CSearchIndex(hmacSecret, ['field'])
+			expect(defaultIndex.minSearchLength).toBe(3)
+
+			const customIndex = new CSearchIndex(hmacSecret, ['field'], { minSearchLength: 4 })
+			expect(customIndex.minSearchLength).toBe(4)
+		})
+
+		it('verifyDecryptedRows filters out false positive candidates post-decryption', () => {
+			const index = new CSearchIndex(hmacSecret, ['text'])
+			const candidates = [
+				{ id: 1, text: 'abcxyzbcd' }, // False positive candidate
+				{ id: 2, text: '123abcd456' }, // True positive match
+				{ id: 3, text: 'other_text' }
+			]
+
+			const filter = {
+				operator: EDataFilterOperator.In,
+				field: { text: 'abcd' },
+				active: true
+			}
+
+			const verified = index.verifyDecryptedRows(candidates, filter)
+			expect(verified.length).toBe(1)
+			expect(verified[0].id).toBe(2)
+			expect(verified[0].text).toBe('123abcd456')
+		})
+	})
 })
