@@ -85,13 +85,15 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		if (this._searchIndex) {
 			for (const r of rows) {
 				const plainFields: Record<string, any> = {}
-				for (const f of this.encryption?.fields || Object.keys(r as any)) {
+				const allKeys = new Set([...Object.keys(r as any || {}), ...(this.encryption?.fields || [])])
+				for (const f of allKeys) {
 					plainFields[f] = (r as any)[f]
 				}
 				plainMap.set(r, plainFields)
 			}
 		}
-		const encryptedRows = await encryptRows(rows, this.encryption, undefined, this.idKey)
+		const url = (this as any).apiUrl || undefined
+		const encryptedRows = await encryptRows(rows, this.encryption, url, this.idKey)
 		// encryptRows preserves 1-to-1 input array ordering; index i in encryptedRows corresponds to rows[i]
 		if (this._searchIndex) {
 			await Promise.all(encryptedRows.map((encRow, i) => {

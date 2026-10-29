@@ -1,6 +1,6 @@
 # [BUG-037] Optimistic Mutations Break Encrypted Cache Invariants & Blind Index Search
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / Security & Correctness)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatClientDataProvider.ts`, `CAPITreeClientDataProvider.ts`

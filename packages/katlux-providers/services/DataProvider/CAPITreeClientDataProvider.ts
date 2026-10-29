@@ -504,23 +504,31 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (this.refreshOnMutation) {
 			await this.refresh(true)
 		} else {
-			// Optimistic UI update or fetch fresh data
+			let newItem: any
 			if (result && typeof result === 'object' && 'item' in result) {
-				let newItem = (result as { item: TRow }).item
-				if (this.encryption?.enabled && this.encryption?.fields && this.encryption.fields.length > 0) {
-					const cipher = getCipherProvider(this.encryption)
-					if (cipher && !isDataEncrypted(cipher, newItem)) {
-						newItem = await cipher.encrypt(newItem, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
-					}
-				}
-				this.allData.push(newItem)
-				this.rowCount = this.allData.length
-				this.invalidateStaticCache()
-				await this.loadPageData()
+				newItem = (result as { item: TRow }).item
+			} else if (result && typeof result === 'object' && ((result as any)[this.idKey] !== undefined || (result as any).id !== undefined)) {
+				newItem = result
 			} else {
-				// Fallback if no item returned
-				await this.refresh(true)
+				newItem = item
 			}
+
+			if (this.isEncryptionEnabled) {
+				const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, newItem)
+				if (isPreEnc) {
+					if (this.searchIndex) {
+						await this.indexPreEncryptedRows([newItem])
+					}
+				} else {
+					const encryptedRows = await this.encryptRows([newItem])
+					newItem = encryptedRows[0]
+				}
+			}
+
+			this.allData.push(newItem)
+			this.rowCount = this.allData.length
+			this.invalidateStaticCache()
+			await this.loadPageData()
 
 			// Clear cache
 			if (this.requestProvider.cacheProvider) {
@@ -545,33 +553,43 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (this.refreshOnMutation) {
 			await this.refresh(true)
 		} else {
-			// Local update
-			const index = this.allData.findIndex(row => (row as Record<string, unknown>)[this.idKey] === (item as Record<string, unknown>)[this.idKey])
+			const targetId = (item as any)[this.idKey] ?? (item as any).id
+			const index = this.allData.findIndex(row => {
+				const rowId = (row as any)[this.idKey] ?? (row as any).id
+				return rowId === targetId
+			})
 			if (index !== -1) {
+				let updatedPlain: any
 				if (result && typeof result === 'object' && 'item' in result) {
-					let updatedItem = (result as { item: TRow }).item
-					if (this.encryption?.enabled && this.encryption?.fields && this.encryption.fields.length > 0) {
-						const cipher = getCipherProvider(this.encryption)
-						if (cipher && !isDataEncrypted(cipher, updatedItem)) {
-							updatedItem = await cipher.encrypt(updatedItem, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
-						}
-					}
-					this.allData[index] = updatedItem
+					updatedPlain = (result as { item: TRow }).item
+				} else if (result && typeof result === 'object' && ((result as any)[this.idKey] !== undefined || (result as any).id !== undefined)) {
+					updatedPlain = result
 				} else {
-					if (this.encryption?.enabled) {
-						const cipher = getCipherProvider(this.encryption)
-						if (cipher) {
-							const encryptedUpdate = await cipher.encrypt(item, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
-							this.allData[index] = { ...this.allData[index], ...encryptedUpdate }
-						} else {
-							this.allData[index] = { ...this.allData[index], ...item }
+					updatedPlain = item
+				}
+
+				if (this.isEncryptionEnabled) {
+					const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, updatedPlain)
+					if (isPreEnc) {
+						this.allData[index] = { ...this.allData[index], ...updatedPlain }
+						if (this.searchIndex) {
+							await this.indexPreEncryptedRows([this.allData[index]])
 						}
 					} else {
-						this.allData[index] = { ...this.allData[index], ...item }
+						let existingPlain: any = this.allData[index]
+						const { rows: decRows, decrypted } = await this.decryptRows([this.allData[index]])
+						if (decrypted && decRows && decRows.length > 0) {
+							existingPlain = decRows[0]
+						}
+						const fullPlain = { ...existingPlain, ...updatedPlain }
+						const [encryptedUpdated] = await this.encryptRows([fullPlain])
+						this.allData[index] = encryptedUpdated
 					}
+				} else {
+					this.allData[index] = { ...this.allData[index], ...updatedPlain }
 				}
 				this.invalidateStaticCache()
-				this.loadPageData()
+				await this.loadPageData()
 			}
 
 			// Clear cache
