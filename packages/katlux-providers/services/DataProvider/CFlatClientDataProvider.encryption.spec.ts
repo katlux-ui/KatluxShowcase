@@ -364,4 +364,61 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 		expect((provider.allData[50] as any).salary.__encrypted).toBe(true)
 		expect((provider.allData[99] as any).salary.__encrypted).toBe(true)
 	})
+
+	it('evaluates hybrid compound filters across encrypted and unindexed plaintext fields (BUG-031)', async () => {
+		const rawUsers = [
+			{ id: 1, email: 'alice@example.com', status: 'Active' },
+			{ id: 2, email: 'alice@example.com', status: 'Suspended' },
+			{ id: 3, email: 'bob@example.com', status: 'Active' },
+			{ id: 4, email: 'bob@example.com', status: 'Inactive' }
+		]
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				hmacKey: 'dedicated-bidx-hmac-key32bytes!',
+				searchIndex: true,
+				fields: ['email'] // ONLY email is encrypted and blind-indexed; status is plaintext
+			}
+		})
+
+		await provider.setData(rawUsers)
+
+		// 1. Filter with mixed blind-indexed and unindexed shorthand compound filter
+		provider.setFilter({
+			and: [
+				{ email: 'alice@example.com' },
+				{ status: 'Active' }
+			]
+		} as any, true)
+
+		await provider.loadPageData()
+
+		expect(provider.filteredData.length).toBe(1)
+		expect(provider.pageData.length).toBe(1)
+		expect((provider.pageData[0] as any).id).toBe(1)
+		expect((provider.pageData[0] as any).email).toBe('alice@example.com')
+		expect((provider.pageData[0] as any).status).toBe('Active')
+
+		// 2. Filter matching the other email with Active status
+		provider.setFilter({
+			operator: EDataFilterOperator.And,
+			field: [
+				{ operator: EDataFilterOperator.Equal, field: { email: 'bob@example.com' }, active: true },
+				{ operator: EDataFilterOperator.Equal, field: { status: 'Inactive' }, active: true }
+			],
+			active: true
+		}, true)
+
+		await provider.loadPageData()
+
+		expect(provider.filteredData.length).toBe(1)
+		expect(provider.pageData.length).toBe(1)
+		expect((provider.pageData[0] as any).id).toBe(4)
+		expect((provider.pageData[0] as any).email).toBe('bob@example.com')
+		expect((provider.pageData[0] as any).status).toBe('Inactive')
+	})
 })

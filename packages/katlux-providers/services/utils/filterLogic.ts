@@ -42,7 +42,7 @@ export const compareAnd = (row: TDataRow, nested: any): boolean => {
 	const len = subFilters.length
 	for (let i = 0; i < len; i++) {
 		const f = subFilters[i]
-		if (f && typeof f === 'object' && 'operator' in f && 'field' in f) {
+		if (f && typeof f === 'object') {
 			const active = (f as any).active !== false
 			if (active && !evaluateFilter(f, row)) {
 				return false
@@ -61,7 +61,7 @@ export const compareOr = (row: TDataRow, nested: any): boolean => {
 	let hasActive = false
 	for (let i = 0; i < len; i++) {
 		const f = subFilters[i]
-		if (f && typeof f === 'object' && 'operator' in f && 'field' in f) {
+		if (f && typeof f === 'object') {
 			const active = (f as any).active !== false
 			if (active) {
 				hasActive = true
@@ -105,31 +105,138 @@ export const applyOperator = (operator: string, rowValue: any, filterValue: any)
 	}
 }
 
-export const evaluateFilter = (filter: IDataFilter, row: TDataRow): boolean => {
-	if (!filter || !filter.operator || filter.active === false) return true
+/**
+ * Normalizes standard and shorthand filter structures into a canonical IDataFilter tree.
+ */
+export const normalizeFilter = (filter: any): IDataFilter | null => {
+	if (!filter || typeof filter !== 'object') return null
+	if (filter.active === false) return null
 
-	const op = filter.operator
+	// Compound shorthands: { and: [...] }, { or: [...] }, { nand: [...] }, { nor: [...] }
+	if (Array.isArray(filter.and)) {
+		return {
+			operator: EDataFilterOperator.And,
+			field: filter.and.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+			active: filter.active !== false
+		}
+	}
+	if (Array.isArray(filter.or)) {
+		return {
+			operator: EDataFilterOperator.Or,
+			field: filter.or.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+			active: filter.active !== false
+		}
+	}
+	if (Array.isArray(filter.nand)) {
+		return {
+			operator: EDataFilterOperator.Nand,
+			field: filter.nand.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+			active: filter.active !== false
+		}
+	}
+	if (Array.isArray(filter.nor)) {
+		return {
+			operator: EDataFilterOperator.Nor,
+			field: filter.nor.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+			active: filter.active !== false
+		}
+	}
+
+	// Filter with operator
+	if (filter.operator) {
+		const op = filter.operator
+		if (
+			op === EDataFilterOperator.And ||
+			op === EDataFilterOperator.Or ||
+			op === EDataFilterOperator.Nand ||
+			op === EDataFilterOperator.Nor ||
+			op === 'and' ||
+			op === 'or' ||
+			op === 'nand' ||
+			op === 'nor'
+		) {
+			const subFilters: any[] = Array.isArray(filter.field)
+				? filter.field
+				: (filter.field && typeof filter.field === 'object' ? Object.values(filter.field) : [])
+			return {
+				operator: op as EDataFilterOperator,
+				field: subFilters.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+				active: filter.active !== false
+			}
+		}
+
+		if (filter.field && typeof filter.field === 'object' && ('operator' in filter.field || 'and' in filter.field || 'or' in filter.field)) {
+			return normalizeFilter(filter.field)
+		}
+
+		return {
+			operator: filter.operator,
+			field: filter.field,
+			active: filter.active !== false
+		}
+	}
+
+	// Field descriptor: { field: 'email', value: 'foo', operator?: '==' }
+	if (typeof filter.field === 'string' && 'value' in filter) {
+		return {
+			operator: (filter.operator || EDataFilterOperator.Equal) as EDataFilterOperator,
+			field: { [filter.field]: filter.value },
+			active: filter.active !== false
+		}
+	}
+
+	// Shorthand leaf: { email: 'alice@example.com' }
+	const keys = Object.keys(filter).filter(k => k !== 'active')
+	if (keys.length === 1) {
+		return {
+			operator: EDataFilterOperator.Equal,
+			field: { [keys[0]]: filter[keys[0]] },
+			active: filter.active !== false
+		}
+	}
+	if (keys.length > 1) {
+		return {
+			operator: EDataFilterOperator.And,
+			field: keys.map(k => ({
+				operator: EDataFilterOperator.Equal,
+				field: { [k]: filter[k] },
+				active: true
+			})),
+			active: filter.active !== false
+		}
+	}
+
+	return null
+}
+
+export const evaluateFilter = (filter: IDataFilter | any, row: TDataRow): boolean => {
+	if (!filter || filter.active === false) return true
+
+	const norm = normalizeFilter(filter)
+	if (!norm || norm.active === false) return true
+
+	const op = norm.operator
 	if (
 		op === EDataFilterOperator.And ||
 		op === EDataFilterOperator.Or ||
 		op === EDataFilterOperator.Nand ||
 		op === EDataFilterOperator.Nor
 	) {
-		return applyOperator(op, row, filter.field)
+		return applyOperator(op, row, norm.field)
 	}
 
-	if (filter.field && typeof filter.field === 'object' && 'operator' in filter.field && 'field' in filter.field) {
-		return evaluateFilter(filter.field as IDataFilter, row)
-	}
-
-	const field = filter.field as Record<string, any>
+	const field = norm.field as Record<string, any>
 	if (!field || typeof field !== 'object') return true
 
 	// Zero-allocation iteration: for...in loop directly inspects properties without creating keys arrays
 	for (const key in field) {
 		if (Object.prototype.hasOwnProperty.call(field, key)) {
 			const filterValue = field[key]
-			const rowValue = row ? row[key] : undefined
+			const rowValue = row
+				? (row[key] !== undefined
+					? row[key]
+					: (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
+				: undefined
 			if (!applyOperator(op, rowValue, filterValue)) {
 				return false
 			}
@@ -215,7 +322,7 @@ export const filterData = (
 		rowEvaluator?: (row: any) => boolean
 	}
 ): { results: any[]; expandedNodes?: Set<string | number> } => {
-	if (!filter || !filter.active) {
+	if (!filter || filter.active === false) {
 		return { results: [...data] }
 	}
 
@@ -244,6 +351,7 @@ export const filterData = (
 
 export const useFilterLogic = () => {
 	return {
+		normalizeFilter,
 		evaluateFilter,
 		filterTreeData,
 		filterData

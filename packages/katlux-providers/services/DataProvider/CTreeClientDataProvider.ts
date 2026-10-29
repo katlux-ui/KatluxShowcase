@@ -505,7 +505,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		const sortedIds = this._sortedNodeIds
 
 		// Apply filtering if present
-		if (this.filter && this.filter.active) {
+		if (this.filter && this.filter.active !== false) {
 			if (!this._filteredNodesCache) {
 				const filterEvaluator = this._activeFilterEvaluator
 					? (node: any) => this._activeFilterEvaluator!(node.data || node)
@@ -608,12 +608,12 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 	override async loadPageData(): Promise<void> {
 		if (this._filterDirty) {
-			if (this.searchIndex && this.filter && this.filter.active) {
+			if (this.searchIndex && this.filter && this.filter.active !== false) {
 				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
 			} else {
 				this._activeFilterEvaluator = null
 			}
-		} else if (!this.filter || !this.filter.active) {
+		} else if (!this.filter || this.filter.active === false) {
 			this._activeFilterEvaluator = null
 		}
 		this._filterDirty = false

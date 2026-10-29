@@ -2,6 +2,7 @@ import type { IDataFilter, TKeyProvider } from '../types'
 import { EDataFilterOperator } from '../types'
 import { getSubtleCrypto } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
+import { applyOperator, normalizeFilter } from '../utils/filterLogic'
 
 const textEncoder = new TextEncoder()
 
@@ -161,7 +162,12 @@ export class CSearchIndex {
 	 */
 	getEntry(row: any, field: string): ISearchIndexRowEntry | undefined {
 		if (!row || typeof row !== 'object') return undefined
-		return this._index.get(row)?.get(field)
+		const direct = this._index.get(row)?.get(field)
+		if (direct) return direct
+		if (row.data && typeof row.data === 'object') {
+			return this._index.get(row.data)?.get(field)
+		}
+		return undefined
 	}
 
 	/**
@@ -210,12 +216,39 @@ export class CSearchIndex {
 		return null
 	}
 
+	private _getRowFieldValue(row: any, key: string): any {
+		if (!row || typeof row !== 'object') return undefined
+		if (row[key] !== undefined) return row[key]
+		if (row.data && typeof row.data === 'object' && row.data[key] !== undefined) {
+			return row.data[key]
+		}
+		if (key in row) return row[key]
+		if (row.data && typeof row.data === 'object' && key in row.data) {
+			return row.data[key]
+		}
+		return undefined
+	}
+
 	/**
 	 * Pre-computes query tokens for an active filter, returning a high-performance synchronous
 	 * evaluator function suitable for row-by-row filtering in memory.
+	 *
+	 * Supports hybrid evaluation across encrypted blind-indexed fields and unindexed / plaintext fields:
+	 * - Evaluates candidate rows matching the encrypted blind index first.
+	 * - Evaluates all unindexed filter conditions against decrypted/plaintext row fields in memory.
+	 * - Never treats an unhandled filter branch or null evaluator as a match-all inside an AND conjunction.
 	 */
-	async createFilterEvaluator(filter: IDataFilter): Promise<((row: any) => boolean) | null> {
-		if (!filter || filter.active === false || !filter.operator) return null
+	async createFilterEvaluator(filter: IDataFilter | any): Promise<((row: any) => boolean) | null> {
+		if (!filter || filter.active === false) return null
+
+		const norm = normalizeFilter(filter)
+		if (!norm || norm.active === false) return null
+
+		return this._compileEvaluator(norm)
+	}
+
+	private async _compileEvaluator(filter: IDataFilter): Promise<((row: any) => boolean) | null> {
+		if (!filter || filter.active === false) return null
 
 		const op = filter.operator
 
@@ -224,89 +257,213 @@ export class CSearchIndex {
 			op === EDataFilterOperator.And ||
 			op === EDataFilterOperator.Or ||
 			op === EDataFilterOperator.Nand ||
-			op === EDataFilterOperator.Nor
+			op === EDataFilterOperator.Nor ||
+			op === 'and' ||
+			op === 'or' ||
+			op === 'nand' ||
+			op === 'nor'
 		) {
 			const subFilters: IDataFilter[] = Array.isArray(filter.field)
 				? (filter.field as IDataFilter[])
 				: (typeof filter.field === 'object' ? Object.values(filter.field as Record<string, any>) : [])
 
 			const evaluators = await Promise.all(
-				subFilters.map(sf => this.createFilterEvaluator(sf))
+				subFilters.map(sf => this._compileEvaluator(sf))
 			)
 
-			return (row: any) => {
-				if (op === EDataFilterOperator.And) {
-					return evaluators.every((ev) => ev ? ev(row) : true)
+			const isCompoundAnd = op === EDataFilterOperator.And || op === 'and'
+			const isCompoundOr = op === EDataFilterOperator.Or || op === 'or'
+			const isCompoundNand = op === EDataFilterOperator.Nand || op === 'nand'
+			const isCompoundNor = op === EDataFilterOperator.Nor || op === 'nor'
+
+			// In AND compounds, sort evaluators so indexed checks run before unindexed checks
+			let orderedEvaluators = evaluators
+			if (isCompoundAnd) {
+				orderedEvaluators = [...evaluators].sort((a, b) => {
+					const aIndexed = a && (a as any).isIndexed ? 1 : 0
+					const bIndexed = b && (b as any).isIndexed ? 1 : 0
+					return bIndexed - aIndexed
+				})
+			}
+
+			const compoundEvaluator = (row: any) => {
+				if (isCompoundAnd) {
+					// All subfilters must evaluate to true; null or unhandled evaluators are NEVER treated as true!
+					for (const ev of orderedEvaluators) {
+						if (!ev || !ev(row)) return false
+					}
+					return true
 				}
-				if (op === EDataFilterOperator.Or) {
-					return evaluators.some((ev) => ev ? ev(row) : false)
+				if (isCompoundOr) {
+					for (const ev of orderedEvaluators) {
+						if (ev && ev(row)) return true
+					}
+					return false
 				}
-				if (op === EDataFilterOperator.Nand) {
-					return !evaluators.every((ev) => ev ? ev(row) : true)
+				if (isCompoundNand) {
+					for (const ev of orderedEvaluators) {
+						if (!ev || !ev(row)) return true
+					}
+					return false
 				}
-				if (op === EDataFilterOperator.Nor) {
-					return !evaluators.some((ev) => ev ? ev(row) : false)
+				if (isCompoundNor) {
+					for (const ev of orderedEvaluators) {
+						if (ev && ev(row)) return false
+					}
+					return true
 				}
 				return true
 			}
+
+			;(compoundEvaluator as any).isIndexed = evaluators.some(ev => ev && (ev as any).isIndexed)
+			return compoundEvaluator
 		}
 
-		if (filter.field && typeof filter.field === 'object' && 'operator' in filter.field) {
-			return this.createFilterEvaluator(filter.field as IDataFilter)
+		if (filter.field && typeof filter.field === 'object' && ('operator' in filter.field || 'and' in filter.field || 'or' in filter.field)) {
+			const nested = normalizeFilter(filter.field)
+			return nested ? this._compileEvaluator(nested) : null
 		}
 
 		const fieldObj = filter.field as Record<string, any>
 		if (!fieldObj || typeof fieldObj !== 'object') return null
 
-		const checks: Array<(row: any) => boolean> = []
+		const checks: Array<{ isIndexed: boolean; fn: (row: any) => boolean }> = []
 
 		for (const key of Object.keys(fieldObj)) {
 			const filterValue = fieldObj[key]
-			if (this._indexedFields.size === 0 || this._indexedFields.has(key)) {
+			const isBlindIndexOp =
+				op === EDataFilterOperator.Equal || (op as any) === '==' ||
+				op === EDataFilterOperator.NotEqual || (op as any) === '!=' ||
+				op === EDataFilterOperator.In || (op as any) === 'in' ||
+				op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin'
+
+			const isExplicitlyIndexed = this._indexedFields.size > 0 && this._indexedFields.has(key)
+			const isWhitelistEmpty = this._indexedFields.size === 0
+
+			if (isExplicitlyIndexed && isBlindIndexOp) {
 				if (op === EDataFilterOperator.Equal || (op as any) === '==') {
 					const queryToken = await this.computeToken(filterValue)
-					checks.push((row: any) => {
-						const entry = this.getEntry(row, key)
-						return entry ? entry.token === queryToken : false
+					checks.push({
+						isIndexed: true,
+						fn: (row: any) => {
+							const entry = this.getEntry(row, key)
+							return entry ? entry.token === queryToken : false
+						}
 					})
 				} else if (op === EDataFilterOperator.NotEqual || (op as any) === '!=') {
 					const queryToken = await this.computeToken(filterValue)
-					checks.push((row: any) => {
-						const entry = this.getEntry(row, key)
-						return entry ? entry.token !== queryToken : true
+					checks.push({
+						isIndexed: true,
+						fn: (row: any) => {
+							const entry = this.getEntry(row, key)
+							return entry ? entry.token !== queryToken : true
+						}
 					})
 				} else if (op === EDataFilterOperator.In || (op as any) === 'in') {
 					const queryTrigrams = await this.computeTrigramTokens(filterValue)
-					checks.push((row: any) => {
-						const entry = this.getEntry(row, key)
-						if (!entry) return false
-						for (const t of queryTrigrams) {
-							if (!entry.trigrams.has(t)) return false
+					checks.push({
+						isIndexed: true,
+						fn: (row: any) => {
+							const entry = this.getEntry(row, key)
+							if (!entry) return false
+							for (const t of queryTrigrams) {
+								if (!entry.trigrams.has(t)) return false
+							}
+							return true
 						}
-						return true
 					})
 				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin') {
 					const queryTrigrams = await this.computeTrigramTokens(filterValue)
-					checks.push((row: any) => {
-						const entry = this.getEntry(row, key)
-						if (!entry) return true
-						for (const t of queryTrigrams) {
-							if (!entry.trigrams.has(t)) return true
+					checks.push({
+						isIndexed: true,
+						fn: (row: any) => {
+							const entry = this.getEntry(row, key)
+							if (!entry) return true
+							for (const t of queryTrigrams) {
+								if (!entry.trigrams.has(t)) return true
+							}
+							return false
 						}
-						return false
 					})
 				}
+			} else if (isWhitelistEmpty && isBlindIndexOp) {
+				// When whitelist is empty, try blind index entry first, fallback to row field
+				if (op === EDataFilterOperator.Equal || (op as any) === '==') {
+					const queryToken = await this.computeToken(filterValue)
+					checks.push({
+						isIndexed: true,
+						fn: (row: any) => {
+							const entry = this.getEntry(row, key)
+							if (entry) return entry.token === queryToken
+							return applyOperator(op, this._getRowFieldValue(row, key), filterValue)
+						}
+					})
+				} else if (op === EDataFilterOperator.NotEqual || (op as any) === '!=') {
+					const queryToken = await this.computeToken(filterValue)
+					checks.push({
+						isIndexed: true,
+						fn: (row: any) => {
+							const entry = this.getEntry(row, key)
+							if (entry) return entry.token !== queryToken
+							return applyOperator(op, this._getRowFieldValue(row, key), filterValue)
+						}
+					})
+				} else if (op === EDataFilterOperator.In || (op as any) === 'in') {
+					const queryTrigrams = await this.computeTrigramTokens(filterValue)
+					checks.push({
+						isIndexed: true,
+						fn: (row: any) => {
+							const entry = this.getEntry(row, key)
+							if (entry) {
+								for (const t of queryTrigrams) {
+									if (!entry.trigrams.has(t)) return false
+								}
+								return true
+							}
+							return applyOperator(op, this._getRowFieldValue(row, key), filterValue)
+						}
+					})
+				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin') {
+					const queryTrigrams = await this.computeTrigramTokens(filterValue)
+					checks.push({
+						isIndexed: true,
+						fn: (row: any) => {
+							const entry = this.getEntry(row, key)
+							if (entry) {
+								for (const t of queryTrigrams) {
+									if (!entry.trigrams.has(t)) return true
+								}
+								return false
+							}
+							return applyOperator(op, this._getRowFieldValue(row, key), filterValue)
+						}
+					})
+				}
+			} else {
+				// Unindexed field or non-blind-index operator: evaluate in memory on row
+				checks.push({
+					isIndexed: false,
+					fn: (row: any) => {
+						const rowVal = this._getRowFieldValue(row, key)
+						return applyOperator(op, rowVal, filterValue)
+					}
+				})
 			}
 		}
 
 		if (checks.length === 0) return null
 
-		return (row: any) => {
+		// Sort checks so indexed checks run first
+		checks.sort((a, b) => (b.isIndexed ? 1 : 0) - (a.isIndexed ? 1 : 0))
+
+		const leafEvaluator = (row: any) => {
 			for (const chk of checks) {
-				if (!chk(row)) return false
+				if (!chk.fn(row)) return false
 			}
 			return true
 		}
+		;(leafEvaluator as any).isIndexed = checks.some(c => c.isIndexed)
+		return leafEvaluator
 	}
 }
 

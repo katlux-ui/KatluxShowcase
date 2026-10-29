@@ -134,4 +134,133 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 		const evaluatorMismatch = await index.createFilterEvaluator(filterMismatch as any)
 		expect(evaluatorMismatch!(row)).toBe(false)
 	})
+
+	describe('Hybrid Filter Evaluation (BUG-031)', () => {
+		it('evaluates mixed compound filters { and: [{ encryptedField: "val" }, { plainField: "expected" }] } strictly excluding non-matching unindexed rows', async () => {
+			const index = new CSearchIndex(hmacSecret, ['encryptedField'])
+			const rowMatch = { id: 1, encryptedField: 'val', plainField: 'expected' }
+			const rowWrongPlain = { id: 2, encryptedField: 'val', plainField: 'unexpected' }
+			const rowWrongEncrypted = { id: 3, encryptedField: 'other', plainField: 'expected' }
+			const rowWrongBoth = { id: 4, encryptedField: 'other', plainField: 'unexpected' }
+
+			await index.indexRow(rowMatch)
+			await index.indexRow(rowWrongPlain)
+			await index.indexRow(rowWrongEncrypted)
+			await index.indexRow(rowWrongBoth)
+
+			const filter = {
+				and: [
+					{ encryptedField: 'val' },
+					{ plainField: 'expected' }
+				]
+			}
+
+			const evaluator = await index.createFilterEvaluator(filter as any)
+			expect(evaluator).not.toBeNull()
+
+			// Candidate rows matching encrypted blind index MUST also strictly match in-memory plainField
+			expect(evaluator!(rowMatch)).toBe(true)
+			expect(evaluator!(rowWrongPlain)).toBe(false)
+			expect(evaluator!(rowWrongEncrypted)).toBe(false)
+			expect(evaluator!(rowWrongBoth)).toBe(false)
+		})
+
+		it('evaluates standard IDataFilter compound filters with mixed indexed and unindexed conditions', async () => {
+			const index = new CSearchIndex(hmacSecret, ['encryptedField'])
+			const rowMatch = { id: 1, encryptedField: 'val', plainField: 'expected' }
+			const rowWrongPlain = { id: 2, encryptedField: 'val', plainField: 'unexpected' }
+
+			await index.indexRow(rowMatch)
+			await index.indexRow(rowWrongPlain)
+
+			const standardFilter = {
+				operator: EDataFilterOperator.And,
+				field: [
+					{ operator: EDataFilterOperator.Equal, field: { encryptedField: 'val' }, active: true },
+					{ operator: EDataFilterOperator.Equal, field: { plainField: 'expected' }, active: true }
+				],
+				active: true
+			}
+
+			const evaluator = await index.createFilterEvaluator(standardFilter as any)
+			expect(evaluator).not.toBeNull()
+
+			expect(evaluator!(rowMatch)).toBe(true)
+			expect(evaluator!(rowWrongPlain)).toBe(false)
+		})
+
+		it('never treats an unhandled filter branch or null evaluator as a match-all inside AND conjunction', async () => {
+			const index = new CSearchIndex(hmacSecret, ['encryptedField'])
+			const row = { id: 1, encryptedField: 'val', plainField: 'expected' }
+			await index.indexRow(row)
+
+			// Subfilter with empty or unhandled object
+			const filterWithUnhandled = {
+				operator: EDataFilterOperator.And,
+				field: [
+					{ operator: EDataFilterOperator.Equal, field: { encryptedField: 'val' }, active: true },
+					{ operator: 'unsupported_unknown_op' as any, field: null as any, active: true }
+				],
+				active: true
+			}
+
+			const evaluator = await index.createFilterEvaluator(filterWithUnhandled as any)
+			// Evaluator must either be null or strictly reject row (never match-all)
+			if (evaluator) {
+				expect(evaluator(row)).toBe(false)
+			}
+		})
+
+		it('supports mixed OR compound filters across indexed and unindexed fields', async () => {
+			const index = new CSearchIndex(hmacSecret, ['encryptedField'])
+			const rowMatchBoth = { id: 1, encryptedField: 'val', plainField: 'expected' }
+			const rowMatchEncOnly = { id: 2, encryptedField: 'val', plainField: 'other' }
+			const rowMatchPlainOnly = { id: 3, encryptedField: 'other', plainField: 'expected' }
+			const rowMatchNeither = { id: 4, encryptedField: 'other', plainField: 'other' }
+
+			await index.indexRow(rowMatchBoth)
+			await index.indexRow(rowMatchEncOnly)
+			await index.indexRow(rowMatchPlainOnly)
+			await index.indexRow(rowMatchNeither)
+
+			const orFilter = {
+				or: [
+					{ encryptedField: 'val' },
+					{ plainField: 'expected' }
+				]
+			}
+
+			const evaluator = await index.createFilterEvaluator(orFilter as any)
+			expect(evaluator).not.toBeNull()
+
+			expect(evaluator!(rowMatchBoth)).toBe(true)
+			expect(evaluator!(rowMatchEncOnly)).toBe(true)
+			expect(evaluator!(rowMatchPlainOnly)).toBe(true)
+			expect(evaluator!(rowMatchNeither)).toBe(false)
+		})
+
+		it('evaluates comparison operators on unindexed fields alongside encrypted blind index fields', async () => {
+			const index = new CSearchIndex(hmacSecret, ['encryptedField'])
+			const rowAdult = { id: 1, encryptedField: 'val', age: 25 }
+			const rowMinor = { id: 2, encryptedField: 'val', age: 17 }
+
+			await index.indexRow(rowAdult)
+			await index.indexRow(rowMinor)
+
+			const hybridFilter = {
+				operator: EDataFilterOperator.And,
+				field: [
+					{ operator: EDataFilterOperator.Equal, field: { encryptedField: 'val' }, active: true },
+					{ operator: EDataFilterOperator.GreaterThanOrEqual, field: { age: 18 }, active: true }
+				],
+				active: true
+			}
+
+			const evaluator = await index.createFilterEvaluator(hybridFilter as any)
+			expect(evaluator).not.toBeNull()
+
+			expect(evaluator!(rowAdult)).toBe(true)
+			expect(evaluator!(rowMinor)).toBe(false)
+		})
+	})
 })

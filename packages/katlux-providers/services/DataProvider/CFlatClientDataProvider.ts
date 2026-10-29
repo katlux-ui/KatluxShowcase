@@ -302,7 +302,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	private _computeFilteredAndSorted(): void {
 		// 1. Update filter if dirty
 		if (this._filterDirty) {
-			if (!this.filter || !this.filter.active) {
+			if (!this.filter || this.filter.active === false) {
 				this.filteredData = this.allData
 				if (this._expectedRowCount !== undefined && this._expectedRowCount > this.filteredData.length) {
 					this.rowCount = this._expectedRowCount
@@ -348,12 +348,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 
 	async loadPageData(): Promise<void> {
 		if (this._filterDirty) {
-			if (this.searchIndex && this.filter && this.filter.active) {
+			if (this.searchIndex && this.filter && this.filter.active !== false) {
 				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
 			} else {
 				this._activeFilterEvaluator = null
 			}
-		} else if (!this.filter || !this.filter.active) {
+		} else if (!this.filter || this.filter.active === false) {
 			this._activeFilterEvaluator = null
 		}
 
