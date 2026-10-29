@@ -335,4 +335,50 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		// Bottom spacer must exist and be computed from all 10,000 items
 		expect(wrapper.find('tr.k-virtual-spacer.is-bottom').exists()).toBe(true)
 	})
+
+	it('mounts in virtual mode without explicit itemHeight and syncs spacer calculations with modern preset row height (BUG-038)', async () => {
+		const sampleData = Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Modern Item ${i + 1}` }))
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 500 })
+		dataProvider.setData(sampleData)
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name'],
+				virtualScroll: true,
+				// NOTE: itemHeight is omitted to test preset-aware default resolution
+				viewportHeight: 500
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		// Verify root CSS variables pin the modern row height to 50px
+		const rootStyle = wrapper.attributes('style') || ''
+		expect(rootStyle).toContain('--k-datatable-row-height: 50px')
+		expect(rootStyle).toContain('--virtual-item-height: 50px')
+
+		// Verify rows are rendered in virtual slice
+		const rows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
+		expect(rows.length).toBeGreaterThan(0)
+		expect(rows.length).toBeLessThan(500)
+
+		// Verify bottom spacer exists and its height is exactly computed using 50px per unrendered item
+		const bottomSpacer = wrapper.find('tr.k-virtual-spacer.is-bottom')
+		expect(bottomSpacer.exists()).toBe(true)
+		const spacerStyle = bottomSpacer.attributes('style') || ''
+		const spacerHeightMatch = spacerStyle.match(/--spacer-height:\s*([\d.]+)px/)
+		expect(spacerHeightMatch).not.toBeNull()
+		const spacerHeight = parseFloat(spacerHeightMatch![1])
+
+		const unrenderedCount = 500 - rows.length
+		expect(spacerHeight).toBe(unrenderedCount * 50)
+		// Crucially, must not desync to 40px or 56px
+		expect(spacerHeight).not.toBe(unrenderedCount * 40)
+		expect(spacerHeight).not.toBe(unrenderedCount * 56)
+	})
 })
+

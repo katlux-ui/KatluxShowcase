@@ -50,7 +50,7 @@ const props = withDefaults(defineProps<Props>(), {
 	selectAllScope: undefined,
 	unselectedRows: undefined,
 	virtualScroll: false,
-	itemHeight: 40,
+	itemHeight: undefined,
 	viewportHeight: 500,
 	buffer: 5,
 	urlPageParam: undefined

@@ -41,7 +41,7 @@ export const KDatatableDefaultProps = {
 	emptyStateText: 'no result',
 	emptyFilterStateText: 'no result found for filter',
 	virtualScroll: false,
-	itemHeight: 40,
+	itemHeight: undefined,
 	viewportHeight: 500,
 	buffer: 5,
 }

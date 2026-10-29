@@ -1,7 +1,7 @@
 <template lang="pug">
 .k-datatable.modern-datatable(
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
-	:style="props.virtualScroll ? { ...containerCssVars, '--k-datatable-viewport-height': (props.viewportHeight || 500) + 'px' } : { '--page-size': effectivePageSize }"
+	:style="rootStyle"
 	role="region"
 	:aria-label="t('Data Table')"
 )
@@ -391,6 +391,21 @@ const {
 	}
 })
 
+const rootStyle = computed(() => {
+	const rowHeight = `${props.itemHeight || 50}px`
+	if (props.virtualScroll) {
+		return {
+			...containerCssVars.value,
+			'--k-datatable-viewport-height': `${props.viewportHeight || 500}px`,
+			'--k-datatable-row-height': rowHeight
+		}
+	}
+	return {
+		'--page-size': String(effectivePageSize.value),
+		'--k-datatable-row-height': rowHeight
+	}
+})
+
 const deliveredRowsCache = shallowRef<Map<any, any>>(new Map())
 const requestedPages = new Set<number>()
 
@@ -647,7 +662,10 @@ const handleKeyDown = (e: KeyboardEvent) => {
 		}
 
 		tbody {
-			tr {
+			tr:not(.k-virtual-spacer):not(.empty-row) {
+				height: var(--k-datatable-row-height, 50px);
+				max-height: var(--k-datatable-row-height, 50px);
+				box-sizing: border-box;
 				transition: background-color var(--transition-fast);
 
 				&:hover {
@@ -664,11 +682,15 @@ const handleKeyDown = (e: KeyboardEvent) => {
 				}
 
 				td {
-					padding: var(--gap-md);
+					height: var(--k-datatable-row-height, 50px);
+					max-height: var(--k-datatable-row-height, 50px);
+					box-sizing: border-box;
+					padding: 0 var(--gap-md);
 					border-bottom: 1px solid var(--table-border-color);
 					color: var(--table-row-text-color);
 					font-size: var(--font-size-md);
 					white-space: nowrap;
+					vertical-align: middle;
 
 					&.check-cell {
 						text-align: center;
@@ -685,6 +707,8 @@ const handleKeyDown = (e: KeyboardEvent) => {
 					}
 
 					&.empty-state {
+						height: auto;
+						max-height: none;
 						text-align: center;
 						padding: var(--gap-xl);
 						color: var(--font-color-secondary);
@@ -694,6 +718,15 @@ const handleKeyDown = (e: KeyboardEvent) => {
 
 				&:last-child td {
 					border-bottom: none;
+				}
+			}
+
+			tr.empty-row {
+				td.empty-state {
+					text-align: center;
+					padding: var(--gap-xl);
+					color: var(--font-color-secondary);
+					white-space: normal;
 				}
 			}
 		}

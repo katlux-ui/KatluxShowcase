@@ -1,6 +1,6 @@
 # [BUG-038] Modern Preset Datatable Row Height Desync Breaks Virtual Scroll Viewport
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / UI & Virtual Scrolling)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/preset-modern`, `@katlux/toolkit` / `KDatatable.vue`

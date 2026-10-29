@@ -536,4 +536,30 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		const allText = renderedRows.map(r => r.text()).join(' ')
 		expect(allText).toContain('User 11')
 	})
+
+	it('preserves undefined itemHeight default in KDatatableGlobal to allow preset-specific defaults (BUG-038)', async () => {
+		const items = generateData(20)
+		const dp = new CFlatClientDataProvider({ pageSize: 20 })
+		dp.setData(items)
+
+		const wrapper = mount(KDatatableGlobal, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'name'],
+				virtualScroll: true
+				// itemHeight omitted
+			},
+			global: {
+				stubs: {
+					KGrid: { template: '<div><slot /></div>' },
+					KLoader: true,
+					KCheckbox: true
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+		expect(wrapper.props().itemHeight).toBeUndefined()
+	})
 })
+
