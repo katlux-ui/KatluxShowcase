@@ -109,3 +109,28 @@ const cipher = createEncryptionProvider({
 - **Memory Zeroization**: Intermediate plaintext byte buffers (`Uint8Array`, `Buffer`) are immediately zeroed in memory via `.fill(0)` within `finally` blocks.
 - **Session Cleanup (`clearKeys()` / `dispose()`)**: Calling `clearKeys()` or `dispose()` on any provider clears in-memory CryptoKeys, zeroes cached key buffers, and invalidates derived key caches upon user logout.
 - **SSR Confidentiality Guard**: With `decryptOnSSR: false` (default zero-trust setting), sensitive payloads remain as encrypted envelopes in server memory and HTML hydration strings.
+
+---
+
+## 6. Blind Indexing Trust Models & Information Leakage Profile (BUG-034)
+
+### Architectural Trust Models
+1. **End-to-End Zero-Plaintext (Client-Side Query Rewriting)**:
+   - The client holds the dedicated HMAC search key (`hmacKey`).
+   - The client computes HMAC blind index tokens locally using `rewriteEncryptedFilters` before query transmission.
+   - The client transmits **only** opaque HMAC token hashes (`name_bidx = <hash>`) over the wire. The server queries encrypted index columns and never observes plaintext search terms.
+2. **Server-Side Blind Indexing (Protected Persistence)**:
+   - The client transmits the search string to the server over HTTPS.
+   - The server computes HMAC blind index tokens in memory and filters encrypted rows without decrypting records or persisting plaintext.
+   - *Boundary Note*: Because search terms travel over HTTP in this model, it protects database persistence at rest but does **not** constitute "zero plaintext over HTTP".
+
+### Cryptographic Leakage Disclosures
+- **Deterministic Equality Tokens (`==`, `in`)**:
+  - Deterministic HMAC hashes preserve 1-to-1 equivalence, which exposes the exact frequency distribution of the underlying data.
+  - Highly vulnerable to frequency analysis and dictionary attacks on low-entropy fields (e.g. `gender`, `marital_status`, boolean flags, or common cities).
+- **Trigram Tokens (Substring Search)**:
+  - Substring matching via character trigrams leaks approximate term lengths and character co-occurrence patterns.
+- **Scope Recommendations**:
+  - **Safe**: High-entropy fields with dedicated, isolated HMAC keys (`email`, `ssn`, `tax_id`, `account_number`, `uuid`).
+  - **Unsafe**: Low-entropy enum fields, booleans, and small categorical datasets. Never blind index low-cardinality columns.
+

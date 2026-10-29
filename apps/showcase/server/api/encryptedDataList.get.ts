@@ -18,6 +18,22 @@ import { generateETag } from '../utils/hash'
 const { filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
 
+/**
+ * --- Architectural & Trust Model Notice (BUG-034) ---
+ * This endpoint is a showcase demonstration of server-side blind indexing over records encrypted at rest.
+ * In this demo, the server maintains the demo encryption key and HMAC key in memory to simulate a self-contained
+ * stateless backend worker. When queries arrive, the server computes HMAC blind indices in memory to filter rows.
+ *
+ * In a true End-to-End Encrypted (E2EE) zero-plaintext production architecture:
+ * 1. The client holds the HMAC search key and executes `rewriteEncryptedFilters` locally in the browser.
+ * 2. The client transmits ONLY opaque blind index hashes (e.g. `name_bidx = <hash>`) over the wire.
+ * 3. The server never receives raw search terms or plaintext queries over HTTP.
+ *
+ * Security Disclosures:
+ * - Deterministic equality tokens leak frequency distribution histograms (vulnerable to dictionary attacks on low-entropy fields).
+ * - Trigram tokens leak approximate string length and character combinations.
+ * - Safe for high-entropy fields with dedicated index keys (email, SSN/tax ID, account numbers); unsafe for low-entropy enum fields.
+ */
 export const DEMO_ENCRYPTION_KEY = 'katlux-demo-aes-256-secret-passphrase'
 export const DEMO_HMAC_KEY = 'katlux-demo-hmac-blind-index-key-32ch'
 

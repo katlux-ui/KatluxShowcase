@@ -83,6 +83,12 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
     expect(virtualTable).toBeDefined()
     expect(virtualTable?.props('bulkActions')).toBeDefined()
     expect(virtualTable?.props('bulkActions')?.length).toBeGreaterThan(0)
+
+    // BUG-034: Verify showcase architecture badge and trust model disclosure
+    const pageHtml = wrapper.html()
+    expect(pageHtml).not.toContain('Wire Transport: Zero Plaintext Over HTTP')
+    expect(pageHtml).toContain('Architecture: Server-Side Blind Indexing Demo')
+    expect(pageHtml).toContain('Cryptographic Trust Model &amp; Blind Index Disclosure')
   })
 
   it('should handle pagination correctly and update rendered table rows', async () => {

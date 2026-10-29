@@ -272,7 +272,7 @@ KTabs
 
 		ShowcaseViewer(title="Searchable API Server-Side Datatable with Encrypted Data (100 Rows)")
 			template(#showcase)
-				p.description Demonstrates an end-to-end server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted with AES-256-GCM. When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
+				p.description Demonstrates a server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted at rest with AES-256-GCM. When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
 				KGrid(direction="column" gap="16px")
 					.encryption-status-card
 						.status-header
@@ -280,7 +280,7 @@ KTabs
 							strong Cloudflare Stateless Encrypted Pipeline Console
 						.status-badges
 							span.badge.badge-encrypted Server Storage: 100 Rows Encrypted (AES-GCM)
-							span.badge.badge-info Wire Transport: Zero Plaintext Over HTTP
+							span.badge.badge-info Architecture: Server-Side Blind Indexing Demo
 							span.badge.badge-decrypted Client Viewport: 10 Page Rows Decrypted
 							span.badge.badge-cloudflare Cloudflare Worker: Stateless & Lazy Hydrated
 						.inspector-grid
@@ -294,6 +294,27 @@ KTabs
 									span Client Viewport (Rendered #[code pageData[0]] in Datatable)
 									span.status-tag.tag-decrypted Decrypted Plaintext
 								pre.inspector-code {{ sampleServerDecryptedRow }}
+
+					.disclosure-card
+						.disclosure-header
+							KIcon(iconname="info" :width="16" :height="16")
+							strong Cryptographic Trust Model & Blind Index Disclosure
+						.disclosure-content
+							p
+								strong Trust Model Architecture: 
+								| This demonstration showcases server-side blind indexing where the server evaluates HMAC-SHA256 blind indices and trigrams over encrypted records. In a true end-to-end zero-plaintext deployment, the client calculates HMAC search tokens locally using a client-held HMAC key and transmits only token hashes to the server (#[code rewriteEncryptedFilters]), ensuring the server never observes plaintext search terms over the wire.
+							p
+								strong Security Disclosures on Blind Index Leakage:
+							ul
+								li
+									strong Deterministic Equality Tokens (#[code ==], #[code in]): 
+									| Leak frequency distribution histograms. Vulnerable to frequency analysis and dictionary attacks on low-entropy fields (e.g., gender, marital status, boolean flags, or city).
+								li
+									strong Bloom / Trigram Tokens (#[code in] Substring): 
+									| Leak approximate term length and character combination patterns.
+								li
+									strong Safe Usage: 
+									| Strictly recommended for high-entropy identifiers with dedicated, isolated HMAC keys (e.g., email address, SSN/tax ID, account number). Never index low-entropy enum fields.
 
 					KGrid(align="center")
 						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name, email or role/dept..." showClear style="width: 320px;")
@@ -328,7 +349,8 @@ KTabs
 						})
 						provider.setAPIUrl('/api/encryptedDataList')
 
-						// 2. Perform search: provider sends structured filter query to stateless Cloudflare endpoint
+						// 2. Perform search: in this demo, search terms are evaluated via server-side blind indexing.
+						// In strict E2EE zero-plaintext, client rewrites filters to blind index HMAC hashes locally first.
 						watch(searchQuery, (q) => {
 						  provider.setFilter(q ? {
 						    operator: EDataFilterOperator.In,
@@ -337,7 +359,7 @@ KTabs
 						  } : null)
 						})
 
-						// 3. KDatatable renders decrypted plaintext while network payload remains strictly ciphertext
+						// 3. API returns encrypted envelopes over the wire; CAPIFlatServerDataProvider decrypts page rows on arrival
 						KDatatable(
 						  :dataProvider="provider"
 						  :visibleFields="['id', 'name', 'email', 'role', 'department', 'salary', 'status']"
@@ -1133,6 +1155,39 @@ KTabs
 		&.status-on-leave {
 			background: rgba(234, 179, 8, 0.12);
 			color: #ca8a04;
+		}
+	}
+
+	.disclosure-card {
+		background: var(--surface-secondary, rgba(248, 250, 252, 0.8));
+		border: 1px solid var(--border-color, #e2e8f0);
+		border-left: 4px solid #3b82f6;
+		border-radius: 8px;
+		padding: 14px 16px;
+		font-size: 0.85rem;
+		line-height: 1.55;
+		color: var(--font-color-primary, #334155);
+
+		.disclosure-header {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-weight: 600;
+			color: #1d4ed8;
+			margin-bottom: 8px;
+		}
+
+		.disclosure-content {
+			p {
+				margin: 0 0 6px 0;
+			}
+			ul {
+				margin: 4px 0 0 18px;
+				padding: 0;
+				li {
+					margin-bottom: 4px;
+				}
+			}
 		}
 	}
 </style>

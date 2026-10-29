@@ -136,10 +136,16 @@ CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
   WHERE name_trigrams @> $1::text[] AND department = 'Security'
   ```
 
-### 3. Production Best Practices
+### 3. Production Best Practices & Security Disclosures (BUG-034)
 - **Strict Key Isolation**: Isolate `DATA_ENCRYPTION_KEY` (AES-256-GCM) from `BLIND_INDEX_HMAC_KEY`.
+- **Architectural Trust Models**:
+  - *End-to-End Zero-Plaintext (Client-Side Query Rewriting)*: In true zero-plaintext architectures, the client computes HMAC search tokens locally using client-held keys (`rewriteEncryptedFilters`) and dispatches only opaque hashes (`name_bidx = <hash>`). The server never observes plaintext search strings.
+  - *Server-Side Blind Indexing (Protected Persistence)*: When search queries are sent over HTTP and evaluated on the server, backend database records remain encrypted at rest, but wire transport carries search terms (claims of "zero plaintext over HTTP" do not apply).
+- **Leakage Disclosures**:
+  - *Deterministic Equality Tokens (`==`, `in`)*: Deterministic HMAC tokens expose dataset frequency distributions. Highly susceptible to dictionary matching and frequency analysis on low-entropy fields. Never blind-index low-cardinality fields (gender, boolean flags, status, city).
+  - *Trigram Tokens (Substring Search)*: Expose approximate string length and character combinations.
+  - *Safe Fields*: Restrict blind indexing strictly to high-entropy identifiers with dedicated index keys (email addresses, SSNs, tax IDs, account numbers, UUIDs).
 - **Short Queries (< 3 chars)**: Substring search requires at least 3 characters to form a valid trigram. Enforce a 3-character minimum in client UI.
-- **Low-Cardinality Isolation**: Never blind index low-cardinality fields (boolean flags, binary status) to prevent frequency analysis leakage.
 - **Client Decryption Pipeline**: API responses return encrypted envelopes (`__encrypted: true`). Frontend `CAPIFlatServerDataProvider` decrypts only the received page slice via `decryptPageRows()` on arrival.
 
 ---

@@ -204,6 +204,32 @@ KTabs
 							b ⚠️ Never implement custom crypto in consumer code: 
 							| When loading sensitive PII into client-side data providers, always configure the provider's native #[code encryption] options.
 
+					KPanel
+						template(#header) Blind Indexing Trust Model & Security Disclosures
+						p
+							strong Cryptographic Trust Model:
+						p
+							| When searching across encrypted records, Katlux supports two architectural trust models:
+						ul
+							li
+								strong End-to-End Zero-Plaintext (Client-Side Indexing): 
+								| The client holds the HMAC blind indexing key and computes token hashes locally (using #[code rewriteEncryptedFilters]). The client transmits only opaque HMAC tokens to the server. The server performs database lookups against indexed columns (e.g., #[code email_bidx]) without ever observing plaintext search queries or decrypting records.
+							li
+								strong Server-Side Blind Indexing (Protected Persistence): 
+								| In environments where backend services are trusted with search terms but database storage must remain encrypted at rest, the server derives blind index tokens in memory to query encrypted records. Note: in this model, wire transport carries search terms, so claims of "zero plaintext over HTTP" do not apply.
+						p
+							strong Security & Information Leakage Disclosures:
+						ul
+							li
+								strong Deterministic Equality Tokens (#[code ==], #[code in]): 
+								| Because the HMAC-SHA256 hash is deterministic for a given input, tokens leak the exact frequency distribution of the dataset. For low-entropy fields (such as gender, marital status, boolean flags, or cities), an attacker with database read access can infer plaintexts using frequency analysis and dictionary matching.
+							li
+								strong Trigram / Substring Tokens: 
+								| Substring searching via trigrams leaks approximate string length and character co-occurrence patterns.
+							li
+								strong Production Best Practice: 
+								| Only apply blind indexing to high-entropy, unique or semi-unique identifiers (e.g., email addresses, tax IDs, SSNs, phone numbers, account numbers) using a dedicated HMAC key (#[code hmacKey]) completely separated from the data encryption key (DEK). Never blind-index low-entropy enumerations or status columns.
+
 			template(#code)
 				p.code-note Local provider encryption and chunked ingestion usage:
 				CodeBlock
