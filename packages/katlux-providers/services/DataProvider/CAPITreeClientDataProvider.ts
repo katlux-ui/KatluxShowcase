@@ -1,7 +1,7 @@
 import type { TDataRow, IDataResult, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy } from '../types'
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
-import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
+import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider } from './encryptionHelpers'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
@@ -41,28 +41,37 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				const normalized = normalizeDataResult(data)
 				const rows = normalized ? normalized.rows : (data.rows || data)
 				const incomingRows = Array.isArray(rows) ? rows : []
-				if (this._isAccumulating) {
-					const idKey = this.idKey || 'id'
-					const existingIds = new Set(
-						this.allData
-							.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
-							.filter(id => id !== undefined && id !== null)
-					)
-					const uniqueIncoming = existingIds.size > 0
-						? incomingRows.filter((r: any) => {
-							const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
-							return id === undefined || id === null || !existingIds.has(id)
-						})
-						: incomingRows
-					this._applyTreeData([...this.allData, ...uniqueIncoming])
-				} else {
-					this._applyTreeData(incomingRows)
-				}
 				if (normalized?.rowCount !== undefined) {
 					this._expectedRowCount = normalized.rowCount
 					this.rowCount = normalized.rowCount
 				}
-				this._lastDataReceivedPromise = this.loadPageData()
+				this._lastDataReceivedPromise = (async () => {
+					let processed = incomingRows
+					if (this.isEncryptionEnabled && incomingRows.length > 0) {
+						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, incomingRows)
+						if (!isPreEnc && this.encryption?.fields && this.encryption.fields.length > 0) {
+							processed = await this.encryptRows(incomingRows)
+						}
+					}
+					if (this._isAccumulating) {
+						const idKey = this.idKey || 'id'
+						const existingIds = new Set(
+							this.allData
+								.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+								.filter(id => id !== undefined && id !== null)
+						)
+						const uniqueIncoming = existingIds.size > 0
+							? processed.filter((r: any) => {
+								const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+								return id === undefined || id === null || !existingIds.has(id)
+							})
+							: processed
+						this._applyTreeData([...this.allData, ...uniqueIncoming])
+					} else {
+						this._applyTreeData(processed)
+					}
+					await this.loadPageData()
+				})()
 			}
 		})
 	}
@@ -134,9 +143,6 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			})
 			if (this.SSR && typeof window === 'undefined') return await promise
 			const res = await promise
-			if (shouldSkipDecryption) {
-				await this.loadPageData()
-			}
 			return res
 		}
 		const key = `${this.contextKey}`
@@ -146,12 +152,21 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			let result = getSSRData<any>(key, this.context)
 			if (result) {
 				const cipherProvider = getCipherProvider(this.encryption)
-				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, result) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+				if (cipherProvider && isDataEncrypted(cipherProvider, result)) {
+					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+				} else if (!shouldSkipDecryption && cipherProvider && (this.encryption?.fields && this.encryption.fields.length > 0)) {
 					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
 				}
 				const normalized = normalizeDataResult(result)
 				if (normalized) {
-					this._applyTreeData(normalized.rows)
+					let rows = normalized.rows
+					if (this.isEncryptionEnabled && rows.length > 0) {
+						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+						if (!isPreEnc && this.encryption?.fields && this.encryption.fields.length > 0) {
+							rows = await this.encryptRows(rows)
+						}
+					}
+					this._applyTreeData(rows)
 					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false
@@ -230,12 +245,21 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			let result = getSSRData<any>(key, this.context)
 			if (result) {
 				const cipherProvider = getCipherProvider(this.encryption)
-				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, result) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+				if (cipherProvider && isDataEncrypted(cipherProvider, result)) {
+					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+				} else if (!shouldSkipDecryption && cipherProvider && (this.encryption?.fields && this.encryption.fields.length > 0)) {
 					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
 				}
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
-					this._applyTreeData(normalized.rows)
+					let rows = normalized.rows
+					if (this.isEncryptionEnabled && rows.length > 0) {
+						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+						if (!isPreEnc && this.encryption?.fields && this.encryption.fields.length > 0) {
+							rows = await this.encryptRows(rows)
+						}
+					}
+					this._applyTreeData(rows)
 					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false
@@ -482,9 +506,17 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		} else {
 			// Optimistic UI update or fetch fresh data
 			if (result && typeof result === 'object' && 'item' in result) {
-				this.allData.push((result as { item: TRow }).item)
+				let newItem = (result as { item: TRow }).item
+				if (this.encryption?.enabled && this.encryption?.fields && this.encryption.fields.length > 0) {
+					const cipher = getCipherProvider(this.encryption)
+					if (cipher && !isDataEncrypted(cipher, newItem)) {
+						newItem = await cipher.encrypt(newItem, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+					}
+				}
+				this.allData.push(newItem)
+				this.rowCount = this.allData.length
 				this.invalidateStaticCache()
-				this.loadPageData()
+				await this.loadPageData()
 			} else {
 				// Fallback if no item returned
 				await this.refresh(true)
@@ -517,7 +549,14 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			const index = this.allData.findIndex(row => (row as Record<string, unknown>)[this.idKey] === (item as Record<string, unknown>)[this.idKey])
 			if (index !== -1) {
 				if (result && typeof result === 'object' && 'item' in result) {
-					this.allData[index] = (result as { item: TRow }).item
+					let updatedItem = (result as { item: TRow }).item
+					if (this.encryption?.enabled && this.encryption?.fields && this.encryption.fields.length > 0) {
+						const cipher = getCipherProvider(this.encryption)
+						if (cipher && !isDataEncrypted(cipher, updatedItem)) {
+							updatedItem = await cipher.encrypt(updatedItem, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+						}
+					}
+					this.allData[index] = updatedItem
 				} else {
 					if (this.encryption?.enabled) {
 						const cipher = getCipherProvider(this.encryption)
@@ -575,17 +614,6 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			// Also clear internal SSR cache for this key
 			if (this.contextKey) {
 				clearSSRData(this.contextKey, this.context)
-			}
-		}
-	}
-
-	override async loadPageData(): Promise<void> {
-		await super.loadPageData()
-		if (this.encryption?.enabled && this.pageData && this.pageData.length > 0) {
-			const { rows, decrypted } = await decryptPageRows(this.pageData, this.encryption, this.apiUrl, this.idKey)
-			if (decrypted) {
-				this.pageData = rows
-				this.notify()
 			}
 		}
 	}

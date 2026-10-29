@@ -1,7 +1,7 @@
 import type { IDataResult, IDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TDataRow } from '../types'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
-import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers';
+import { getCipherProvider, isDataEncrypted, buildEncryptionContext, clearCachedCipherProvider } from './encryptionHelpers';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 import { getSSRData, fetchWithSSR, clearSSRData } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
@@ -43,36 +43,41 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				const normalized = normalizeDataResult<TRow>(data)
 				const rows = normalized ? normalized.rows : ((data.rows || data) as TRow[])
 				const incomingRows = Array.isArray(rows) ? rows : []
-				if (this._isAccumulating) {
-					const idKey = this.idKey || 'id'
-					const existingIds = new Set(
-						this.allData
-							.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
-							.filter(id => id !== undefined && id !== null)
-					)
-					const uniqueIncoming = existingIds.size > 0
-						? incomingRows.filter((r: any) => {
-							const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
-							return id === undefined || id === null || !existingIds.has(id)
-						})
-						: incomingRows
-					this.allData = [...this.allData, ...uniqueIncoming]
-				} else {
-					this.allData = incomingRows
-				}
-				this._filterDirty = true
-				this._sortDirty = true
 				if (normalized?.rowCount !== undefined) {
 					this._expectedRowCount = normalized.rowCount
 					this.rowCount = normalized.rowCount
 				}
 				this._lastDataReceivedPromise = (async () => {
-					if (this.isEncryptionEnabled && this.searchIndex && incomingRows.length > 0) {
+					let processed = incomingRows
+					if (this.isEncryptionEnabled && incomingRows.length > 0) {
 						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, incomingRows)
 						if (isPreEnc) {
-							await this.indexPreEncryptedRows(incomingRows)
+							if (this.searchIndex) {
+								await this.indexPreEncryptedRows(incomingRows)
+							}
+						} else if (this.encryption?.fields && this.encryption.fields.length > 0) {
+							processed = await this.encryptRows(incomingRows)
 						}
 					}
+					if (this._isAccumulating) {
+						const idKey = this.idKey || 'id'
+						const existingIds = new Set(
+							this.allData
+								.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+								.filter(id => id !== undefined && id !== null)
+						)
+						const uniqueIncoming = existingIds.size > 0
+							? processed.filter((r: any) => {
+								const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+								return id === undefined || id === null || !existingIds.has(id)
+							})
+							: processed
+						this.allData = [...this.allData, ...uniqueIncoming]
+					} else {
+						this.allData = processed
+					}
+					this._filterDirty = true
+					this._sortDirty = true
 					await this.loadPageData()
 				})()
 			}
@@ -96,7 +101,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 						pageSize: this.pageSize
 					},
 					deduplicate: this.deduplicate,
-					context: this.context
+					context: this.context,
+					skipDecryption: Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
 				})
 				this.setCurrentPage(nextPage)
 			} else {
@@ -159,9 +165,6 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			})
 			if (this.SSR && typeof window === 'undefined') return await promise
 			const res = await promise
-			if (shouldSkipDecryption) {
-				await this.loadPageData()
-			}
 			return res
 		}
 		const key = `${this.contextKey}`
@@ -171,22 +174,29 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			let result = getSSRData<any>(key, this.context)
 			if (result) {
 				const cipherProvider = getCipherProvider(this.encryption)
-				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, result) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+				if (cipherProvider && isDataEncrypted(cipherProvider, result)) {
+					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+				} else if (!shouldSkipDecryption && cipherProvider && (this.encryption?.fields && this.encryption.fields.length > 0)) {
 					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
 				}
-				const normalized = normalizeDataResult(result)
+				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
-					this.allData = normalized.rows
+					let rows = normalized.rows
+					if (this.isEncryptionEnabled && rows.length > 0) {
+						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+						if (isPreEnc) {
+							if (this.searchIndex) {
+								await this.indexPreEncryptedRows(rows)
+							}
+						} else if (this.encryption?.fields && this.encryption.fields.length > 0) {
+							rows = await this.encryptRows(rows)
+						}
+					}
+					this.allData = rows
 					this._filterDirty = true
 					this._sortDirty = true
 					if (normalized.rowCount !== undefined) {
 						this.rowCount = normalized.rowCount
-					}
-					if (this.isEncryptionEnabled && this.searchIndex && this.allData.length > 0) {
-						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, this.allData)
-						if (isPreEnc) {
-							await this.indexPreEncryptedRows(this.allData)
-						}
 					}
 					await this.loadPageData()
 					this.initialLoad = false
@@ -276,22 +286,29 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			let result = getSSRData<any>(key, this.context)
 			if (result) {
 				const cipherProvider = getCipherProvider(this.encryption)
-				if (!shouldSkipDecryption && cipherProvider && (isDataEncrypted(cipherProvider, result) || (this.encryption?.fields && this.encryption.fields.length > 0))) {
+				if (cipherProvider && isDataEncrypted(cipherProvider, result)) {
+					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+				} else if (!shouldSkipDecryption && cipherProvider && (this.encryption?.fields && this.encryption.fields.length > 0)) {
 					result = await cipherProvider.decrypt(result, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
 				}
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
-					this.allData = normalized.rows
+					let rows = normalized.rows
+					if (this.isEncryptionEnabled && rows.length > 0) {
+						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+						if (isPreEnc) {
+							if (this.searchIndex) {
+								await this.indexPreEncryptedRows(rows)
+							}
+						} else if (this.encryption?.fields && this.encryption.fields.length > 0) {
+							rows = await this.encryptRows(rows)
+						}
+					}
+					this.allData = rows
 					this._filterDirty = true
 					this._sortDirty = true
 					if (normalized.rowCount !== undefined) {
 						this.rowCount = normalized.rowCount
-					}
-					if (this.isEncryptionEnabled && this.searchIndex && this.allData.length > 0) {
-						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, this.allData)
-						if (isPreEnc) {
-							await this.indexPreEncryptedRows(this.allData)
-						}
 					}
 					await this.loadPageData()
 					this.initialLoad = false
@@ -548,8 +565,18 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			await this.refresh(true)
 		} else {
 			if (result && typeof result === 'object' && 'item' in result) {
-				this.allData = [...this.allData, (result as { item: TRow }).item]
-				this.loadPageData() // Refresh view
+				let newItem = (result as { item: TRow }).item
+				if (this.encryption?.enabled && this.encryption?.fields && this.encryption.fields.length > 0) {
+					const cipher = getCipherProvider(this.encryption)
+					if (cipher && !isDataEncrypted(cipher, newItem)) {
+						newItem = await cipher.encrypt(newItem, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+					}
+				}
+				this.allData = [...this.allData, newItem]
+				this._filterDirty = true
+				this._sortDirty = true
+				this.rowCount = this.allData.length
+				await this.loadPageData() // Refresh view
 			} else {
 				// Fallback if no item returned
 				await this.refresh(true)
@@ -579,7 +606,14 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			const index = this.allData.findIndex(row => (row as Record<string, unknown>)[this.idKey] === (item as Record<string, unknown>)[this.idKey])
 			if (index !== -1) {
 				if (result && typeof result === 'object' && 'item' in result) {
-					this.allData[index] = (result as { item: TRow }).item
+					let updatedItem = (result as { item: TRow }).item
+					if (this.encryption?.enabled && this.encryption?.fields && this.encryption.fields.length > 0) {
+						const cipher = getCipherProvider(this.encryption)
+						if (cipher && !isDataEncrypted(cipher, updatedItem)) {
+							updatedItem = await cipher.encrypt(updatedItem, buildEncryptionContext(this.encryption, this.apiUrl, this.idKey))
+						}
+					}
+					this.allData[index] = updatedItem
 				} else {
 					if (this.encryption?.enabled) {
 						const cipher = getCipherProvider(this.encryption)
@@ -634,17 +668,6 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			// Also clear internal SSR cache for this key
 			if (this.contextKey) {
 				clearSSRData(this.contextKey, this.context)
-			}
-		}
-	}
-
-	override async loadPageData(): Promise<void> {
-		await super.loadPageData()
-		if (this.encryption?.enabled && this.pageData && this.pageData.length > 0) {
-			const { rows, decrypted } = await decryptPageRows(this.pageData, this.encryption, this.apiUrl, this.idKey)
-			if (decrypted) {
-				this.pageData = rows
-				this.notify()
 			}
 		}
 	}

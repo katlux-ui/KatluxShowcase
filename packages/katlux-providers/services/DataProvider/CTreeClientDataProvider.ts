@@ -640,7 +640,29 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.loading = true
 			this.error = null
 			try {
-				const visibleNodes = this.allVisibleNodes.map(node => {
+				const targetNodes = this.pageSize <= 0
+					? this.allVisibleNodes
+					: this.allVisibleNodes.slice((this.currentPage - 1) * this.pageSize, (this.currentPage - 1) * this.pageSize + this.pageSize)
+
+				const nodesToDecrypt = targetNodes.filter(node => !this._decryptedNodeMap.has(node.id))
+				if (nodesToDecrypt.length > 0) {
+					const rawRowsToDecrypt = nodesToDecrypt.map(node => ({
+						...node.data,
+						...node,
+						__treeNode: node
+					}))
+					const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+					if (decrypted) {
+						for (const r of rows) {
+							const id = (r as any)[this.idKey] ?? (r as any).id
+							if (id !== undefined && id !== null) {
+								this._decryptedNodeMap.set(id, r)
+							}
+						}
+					}
+				}
+
+				const fullyDecryptedNodes = targetNodes.map(node => {
 					const decrypted = this._decryptedNodeMap.get(node.id)
 					const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
 					return {
@@ -649,40 +671,13 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 						__treeNode: node
 					}
 				})
+
 				if (this.pageSize <= 0) {
-					if (visibleNodes.length > 0) {
-						const { rows, decrypted } = await this.decryptRows(visibleNodes as any)
-						if (decrypted) {
-							for (const r of rows) {
-								const id = (r as any)[this.idKey] ?? (r as any).id
-								if (id !== undefined && id !== null) {
-									this._decryptedNodeMap.set(id, r)
-								}
-							}
-						}
-						this._allVisibleRowsCache = (decrypted ? rows : visibleNodes) as any
-					} else {
-						this._allVisibleRowsCache = []
-					}
+					this._allVisibleRowsCache = fullyDecryptedNodes as any
 					this.pageData = [...(this._allVisibleRowsCache ?? [])]
 				} else {
 					this._allVisibleRowsCache = null
-					const startIndex = (this.currentPage - 1) * this.pageSize
-					const pageSlice = visibleNodes.slice(startIndex, startIndex + this.pageSize)
-					if (pageSlice.length > 0) {
-						const { rows, decrypted } = await this.decryptRows(pageSlice as any)
-						if (decrypted) {
-							for (const r of rows) {
-								const id = (r as any)[this.idKey] ?? (r as any).id
-								if (id !== undefined && id !== null) {
-									this._decryptedNodeMap.set(id, r)
-								}
-							}
-						}
-						this.pageData = (decrypted ? rows : pageSlice) as any
-					} else {
-						this.pageData = []
-					}
+					this.pageData = fullyDecryptedNodes as any
 				}
 				if (this.allData.length > 0) {
 					this.initialLoad = false
