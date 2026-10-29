@@ -101,6 +101,10 @@ export async function decryptPageRows<T = any>(
 	if (!encryption?.enabled || !rows || rows.length === 0) {
 		return { rows, decrypted: false }
 	}
+	const isServer = typeof window === 'undefined'
+	if (isServer && encryption.decryptOnSSR !== true) {
+		return { rows, decrypted: false }
+	}
 	const cipherProvider = getCipherProvider(encryption)
 	if (!cipherProvider) {
 		return { rows, decrypted: false }

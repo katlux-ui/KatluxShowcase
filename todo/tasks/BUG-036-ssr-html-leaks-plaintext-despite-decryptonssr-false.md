@@ -1,6 +1,6 @@
 # [BUG-036] SSR HTML Leaks Plaintext Despite `decryptOnSSR: false` via Provider `refreshData`
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (Critical / Security)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatClientDataProvider.ts`, `encryptionHelpers.ts`
