@@ -245,7 +245,7 @@
   "integrations": {
     "dataprovider": {
       "title": "Local & Server DataProvider Field-Level Encryption",
-      "description": "Eager field-level encryption on ingest (setData, setDataChunked), lazy page decryption (loadPageData), non-blocking chunked ingestion with progress reporting, built-in keyring rotation, strict decryption, and deterministic blind indexing.",
+      "description": "Eager field-level encryption on ingest (setData, setDataChunked), lazy page decryption (loadPageData), non-blocking chunked ingestion with progress reporting, built-in keyring rotation, strict decryption, deterministic blind indexing (searchIndex), and in-memory decrypted row evaluation for local client filtering (decryptedCache). Local sorting on encrypted fields requires deterministic sortable shadow buckets (TASK-031).",
       "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst customerProvider = new CFlatClientDataProvider({\n  pageSize: 20,\n  encryption: {\n    enabled: true,\n    keys: { 'k2025': oldKey, 'k2026': newKey },\n    activeKid: 'k2026',\n    fields: ['ssn', 'salary', 'creditCard'],\n    aadFields: ['tenant_id', 'contact_id'],\n    strict: true,\n    searchIndex: true\n  }\n})\n\n// Eagerly encrypts sensitive fields with dynamic AAD binding\nawait customerProvider.setData(rawEmployees)\n\n// Dynamic key rotation without recreating provider:\ncustomerProvider.setEncryption({ enabled: true, keys: { ...newKeys }, activeKid: 'k2027', fields: ['ssn', 'salary'] })\n\n// Session end / logout:\ncustomerProvider.clearEncryption()"
     },
     "searchIndex": {

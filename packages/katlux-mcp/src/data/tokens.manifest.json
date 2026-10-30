@@ -441,6 +441,10 @@
       {
         "name": "--table-row-selected",
         "value": "#eff6ff"
+      },
+      {
+        "name": "--k-datatable-row-height",
+        "value": "50px"
       }
     ]
   },

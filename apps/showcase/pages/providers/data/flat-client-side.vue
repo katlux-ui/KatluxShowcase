@@ -96,7 +96,7 @@ KTabs
 							td
 								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
 							td undefined
-							td Optional AES-GCM encryption configuration. When enabled, encrypts rows eagerly on setData() and decrypts lazily per page in loadPageData().
+							td Optional AES-GCM encryption configuration. Supports eager field encryption on setData(), lazy page decryption in loadPageData(), in-memory local filtering via decryptedCache, or blind indexing via searchIndex.
 						tr
 							td batchSize
 							td number | false

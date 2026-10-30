@@ -379,7 +379,8 @@ const data = await request.get('/api/stats')`
 			{ name: 'key', type: 'TKeyProvider', description: 'Passphrase, raw key buffer, or CryptoKey' },
 			{ name: 'kid', type: 'string', description: 'Key version identifier (e.g. tenant-key-2026)' },
 			{ name: 'fields', type: 'string[]', description: 'Field-level encryption target field list' },
-			{ name: 'searchIndex', type: 'boolean', description: 'Enables deterministic HMAC blind indexing and trigram search sets' }
+			{ name: 'searchIndex', type: 'boolean', description: 'Enables deterministic HMAC blind indexing and trigram search sets' },
+			{ name: 'decryptedCache', type: 'boolean', description: 'Enables in-memory decrypted row cache for local filtering without blind index' }
 		],
 		methods: [
 			{ name: 'encrypt', signature: '(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>', description: 'Encrypts payload or fields into authenticated envelope' },

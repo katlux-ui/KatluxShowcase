@@ -67,6 +67,7 @@ export interface IProviderEncryptionOptions {
   allowedKids?: string[]      // Whitelist of permitted Key Identifiers (kid); defaults to Object.keys(keys)
   onDecryptError?: ((info: IDecryptErrorInfo) => unknown) | boolean | string // Per-field error hook, safe fallback marker, or true for '[⚠ Decryption Error]'
   searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
+  decryptedCache?: boolean    // default: false. Enables in-memory decrypted row cache for local filtering without blind index
   preEncrypted?: boolean      // Set to true if API endpoints return pre-encrypted ciphertext envelopes; enables in-memory index decryption
   hmacKey?: TKeyProvider      // Optional dedicated HMAC key for search indexing (defaults to encryption key)
   algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'

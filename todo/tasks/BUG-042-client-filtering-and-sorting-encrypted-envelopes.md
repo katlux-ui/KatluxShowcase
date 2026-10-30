@@ -1,11 +1,11 @@
 # [BUG-042] Client Providers Compare Raw Encrypted Envelopes in Local Filter & Sort (Equal/In Mismatch & Silent No-Op Sort)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (Critical / Functional)`
 - **Target Milestone**: `v0.3.0-alpha`
-- **Component / Package**: `@katlux/providers` / `CFlatClientDataProvider.ts`, `CTreeClientDataProvider.ts`, `sortLogic.ts`
-- **Related Files**: `packages/katlux-providers/services/DataProvider/CFlatClientDataProvider.ts:144-174`, `packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts:258-259, 416-419`, `packages/katlux-providers/services/DataProvider/sortLogic.ts:23-25`
-- **Assignee**: Unassigned
+- **Component / Package**: `@katlux/providers` / `CFlatClientDataProvider.ts`, `CTreeClientDataProvider.ts`, `sortLogic.ts`, `filterLogic.ts`, `AEncryptedClientProvider.ts`
+- **Related Files**: `packages/katlux-providers/services/DataProvider/CFlatClientDataProvider.ts`, `packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts`, `packages/katlux-providers/services/utils/sortLogic.ts`, `packages/katlux-providers/services/utils/filterLogic.ts`
+- **Assignee**: Completed
 
 ---
 
@@ -35,3 +35,21 @@ In client-side data providers (`CFlatClientDataProvider` and `CTreeClientDataPro
    - When sorting is requested on an encrypted field that lacks deterministic sortable shadow buckets (`TASK-031`), warn in development and do not execute raw object string comparisons.
 3. **Automated Unit Tests**:
    - Add unit tests in `CFlatClientDataProvider.spec.ts` and `CTreeClientDataProvider.spec.ts` verifying that filtering and sorting on encrypted fields behave predictably and do not compare `[object Object]` envelopes.
+
+---
+
+## Resolution Summary
+
+- **Decrypted Row Cache (`decryptedCache?: boolean`)**:
+  - Added `decryptedCache?: boolean` configuration option to `IProviderEncryptionOptions`.
+  - Added in-memory decrypted cache support (`_decryptedCache`, `getDecryptedRow`, `cacheDecryptedRow`, `populateDecryptedCache`) across `AEncryptedClientProvider`, `CFlatClientDataProvider`, and `CTreeClientDataProvider`.
+  - Integrated decrypted row evaluation with `CSearchIndex.setDecryptedRowResolver` so that verification and local fallback filters seamlessly resolve plaintext without mutating encrypted data at rest in `allData`.
+- **Ciphertext Comparison Guards**:
+  - Added `isEncryptedPayload(val)` guards in `filterLogic.ts` (`compareEqual`, `compareContains`, `compareIn`, `compareValues`) to explicitly prevent coercive `"[object Object]"` comparisons and false matches.
+  - Added sort guard in `sortLogic.ts` detecting encrypted field values without deterministic sortable shadow buckets (`TASK-031`), logging an informative console warning and skipping raw object comparisons.
+  - Added developer warning via `warnIfEncryptedFilterWithoutSupport()` when filtering targets encrypted fields without a configured `searchIndex` or `decryptedCache`.
+- **Tree Provider Hierarchy Parity**:
+  - Implemented `decryptedCache` node mapping and filtering across nested hierarchies in `CTreeClientDataProvider`.
+  - Fixed filter lifecycle delegation (`super.onFilterUpdated()`, `super.setFilter()`, `super.onSortUpdated()`, `super.setSortList()`) to preserve dirty-state tracking.
+- **Unit Verification**:
+  - Created `CFlatClientDataProvider.spec.ts` (4/4 passing) and `CTreeClientDataProvider.spec.ts` (3/3 passing), confirming sort guard warnings, filter warnings, prevention of `"[object Object]"` matches, and correct hierarchy evaluation under `decryptedCache`.

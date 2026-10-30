@@ -3,6 +3,44 @@ import { EDataFilterOperator } from '../types'
 import { normalizeFilterValue, foldAscii, type INormalizeOptions } from './normalization'
 
 /**
+ * Detects whether an arbitrary value is an encrypted payload envelope.
+ */
+export const isEncryptedPayload = (payload: any): boolean => {
+	if (!payload || typeof payload !== 'object') return false
+	return payload.__encrypted === true
+}
+
+/**
+ * Recursively extracts all target field names referenced by an active filter.
+ */
+export const extractFilterFieldNames = (filter: any): string[] => {
+	if (!filter || typeof filter !== 'object') return []
+	const fields = new Set<string>()
+	const walk = (f: any) => {
+		if (!f || typeof f !== 'object') return
+		if (Array.isArray(f.and)) f.and.forEach(walk)
+		if (Array.isArray(f.or)) f.or.forEach(walk)
+		if (Array.isArray(f.nand)) f.nand.forEach(walk)
+		if (Array.isArray(f.nor)) f.nor.forEach(walk)
+		if (Array.isArray(f.field)) {
+			f.field.forEach(walk)
+		} else if (f.field && typeof f.field === 'object') {
+			if ('operator' in f.field || 'and' in f.field || 'or' in f.field) {
+				walk(f.field)
+			} else {
+				Object.keys(f.field).forEach(k => fields.add(k))
+			}
+		} else if (typeof f.field === 'string') {
+			fields.add(f.field)
+		} else {
+			Object.keys(f).filter(k => k !== 'operator' && k !== 'active').forEach(k => fields.add(k))
+		}
+	}
+	walk(filter)
+	return Array.from(fields)
+}
+
+/**
  * Checks substring containment (`needle` in `haystack`) using shared normalization.
  */
 export const compareContains = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
@@ -10,6 +48,9 @@ export const compareContains = (rowValue: any, filterValue: any, options?: INorm
 		return true
 	}
 	if (rowValue === null || rowValue === undefined) {
+		return false
+	}
+	if (isEncryptedPayload(rowValue) || isEncryptedPayload(filterValue)) {
 		return false
 	}
 	if (Array.isArray(rowValue)) {
@@ -28,6 +69,9 @@ export const compareContains = (rowValue: any, filterValue: any, options?: INorm
  */
 export const compareIn = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
 	if (filterValue === null || filterValue === undefined) {
+		return false
+	}
+	if (isEncryptedPayload(rowValue)) {
 		return false
 	}
 	if (Array.isArray(filterValue)) {
@@ -56,6 +100,9 @@ export const compareIn = (rowValue: any, filterValue: any, options?: INormalizeO
 }
 
 export const compareEqual = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
+	if (isEncryptedPayload(rowValue) || isEncryptedPayload(filterValue)) {
+		return false
+	}
 	if (rowValue === filterValue) return true
 	if (rowValue == null || filterValue == null) return rowValue === filterValue
 
@@ -75,6 +122,9 @@ export const compareEqual = (rowValue: any, filterValue: any, options?: INormali
 }
 
 export const compareValues = (rowValue: any, filterValue: any, options?: INormalizeOptions): number => {
+	if (isEncryptedPayload(rowValue) || isEncryptedPayload(filterValue)) {
+		return 0
+	}
 	if (rowValue == null || filterValue == null) {
 		return rowValue == null ? -1 : 1
 	}
@@ -412,6 +462,20 @@ export const filterData = (
 
 	const len = data.length
 	const results: any[] = []
+
+	// If no custom rowEvaluator is provided, detect if filter targets an encrypted field on raw envelopes
+	if (!options?.rowEvaluator && len > 0) {
+		const filterFields = extractFilterFieldNames(filter)
+		for (const field of filterFields) {
+			const hasEncryptedInSample = data.some(item => isEncryptedPayload(item?.[field]))
+			if (hasEncryptedInSample) {
+				console.warn(
+					`[Katlux Providers] Filtering on encrypted field "${field}" without a searchIndex or decryptedCache is not supported. Encrypted records cannot be evaluated against plaintext filter values.`
+				)
+			}
+		}
+	}
+
 	const evaluator = options?.rowEvaluator
 		? options.rowEvaluator
 		: (item: any) => evaluateFilter(filter, item, options?.normalizeOptions)
@@ -426,6 +490,8 @@ export const filterData = (
 
 export const useFilterLogic = (defaultOptions?: INormalizeOptions) => {
 	return {
+		isEncryptedPayload,
+		extractFilterFieldNames,
 		normalizeFilter,
 		normalizeFilterValue,
 		foldAscii,

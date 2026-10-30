@@ -312,6 +312,17 @@ KTabs
 							td undefined
 							td Optional list of field names. When specified, only these properties are encrypted/decrypted, leaving metadata in plaintext.
 						tr
+							td decryptedCache
+							td boolean
+							td false
+							td
+								| Enables an in-memory decrypted row cache on client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]) to evaluate local filters without a blind index.
+						tr
+							td searchIndex
+							td boolean
+							td false
+							td Enables HMAC-SHA256 blind indexing and trigram substring search over encrypted fields via #[code CSearchIndex], keeping dataset encrypted at rest.
+						tr
 							td algorithm
 							td 'AES-GCM' | string
 							td 'AES-GCM'

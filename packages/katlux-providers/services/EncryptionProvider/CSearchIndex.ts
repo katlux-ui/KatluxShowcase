@@ -72,6 +72,16 @@ export class CSearchIndex {
 		this._indexedFields = new Set(fields)
 	}
 
+	isFieldIndexed(field: string): boolean {
+		return this._indexedFields.size === 0 || this._indexedFields.has(field)
+	}
+
+	private _decryptedRowResolver?: (row: any) => any
+
+	setDecryptedRowResolver(resolver?: (row: any) => any): void {
+		this._decryptedRowResolver = resolver
+	}
+
 	private async _getHmacKey(): Promise<CryptoKey> {
 		if (this._hmacKey) return this._hmacKey
 		this._hmacKey = await CKeyManager.deriveBlindIndexHmacKey(this._rawKeyMaterial)
@@ -329,9 +339,31 @@ export class CSearchIndex {
 
 	private _getRowFieldValue(row: any, key: string): any {
 		if (!row || typeof row !== 'object') return undefined
-		if (row[key] !== undefined) return row[key]
+		if (this._decryptedRowResolver) {
+			const dec = this._decryptedRowResolver(row)
+			if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
+				return dec[key]
+			}
+		}
+		if (row[key] !== undefined) {
+			const val = row[key]
+			if (val && typeof val === 'object' && val.__encrypted === true && this._decryptedRowResolver) {
+				const dec = this._decryptedRowResolver(row)
+				if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
+					return dec[key]
+				}
+			}
+			return val
+		}
 		if (row.data && typeof row.data === 'object' && row.data[key] !== undefined) {
-			return row.data[key]
+			const val = row.data[key]
+			if (val && typeof val === 'object' && val.__encrypted === true && this._decryptedRowResolver) {
+				const dec = this._decryptedRowResolver(row.data)
+				if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
+					return dec[key]
+				}
+			}
+			return val
 		}
 		if (key in row) return row[key]
 		if (row.data && typeof row.data === 'object' && key in row.data) {

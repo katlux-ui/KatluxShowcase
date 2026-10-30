@@ -390,6 +390,11 @@
         "name": "searchIndex",
         "type": "boolean",
         "description": "Enables deterministic HMAC blind indexing and trigram search sets"
+      },
+      {
+        "name": "decryptedCache",
+        "type": "boolean",
+        "description": "Enables in-memory decrypted row cache for local filtering without blind index"
       }
     ],
     "methods": [

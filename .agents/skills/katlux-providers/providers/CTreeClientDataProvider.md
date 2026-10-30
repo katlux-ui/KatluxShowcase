@@ -10,5 +10,5 @@ Builds and manages reactive trees from flat arrays, extending `CFlatClientDataPr
 | `expandedByDefault`| `boolean` | `false` | Initial node state |
 | `paginateBy` | `string` | `'all'` | `'all'` (flat) or `'root'` (hierarchical) |
 | `encryption` | `IProviderEncryptionOptions` | `undefined` | AES-GCM or custom cipher encryption configuration |
-- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter across tree nodes client-side. When `searchIndex: true`, matches on encrypted fields using blind index search and automatically expands parent ancestors of matching child nodes. Resets to page 1.
+- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter across tree nodes client-side. When `decryptedCache: true` or `searchIndex: true`, matches on encrypted fields and automatically expands parent ancestors of matching child nodes. When filtering without either support, logs an informative warning and never matches raw `[object Object]` envelopes. Resets to page 1.
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.

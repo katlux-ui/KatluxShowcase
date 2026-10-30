@@ -5,6 +5,7 @@ Manages local arrays with client-side logic, extending `AEncryptedClientProvider
 - **`setEncryption(options)` / `clearEncryption()`**: Dynamically updates, rotates, or wipes cryptographic keys and cached ciphers at runtime.
 - **`allData`**: `Ref<TRow[]>` - The complete source dataset (holds ciphertext for encrypted fields in JS memory).
 - **`pageData`**: `Ref<TRow[]>` - Active visible page slice (lazily decrypted into plaintext on active page render). Only `pageSize` rows are plaintext in JS memory.
+- **`decryptedCache`**: In-memory decrypted cache (`encryption.decryptedCache: true`) enabling instant client-side filtering on encrypted fields without blind indexing. When disabled, filters evaluate via `searchIndex` (HMAC blind indexing), or log a warning if neither is enabled. Sorting on encrypted fields without deterministic sortable shadow buckets (`TASK-031`) emits a development warning.
 - **`rowMap`**: `readonly TRow[]` - Reference map array maintaining the active filtered & sorted row references. When a page is requested, a portion of this array is served directly in $O(1)$ without re-evaluating filters or sorts.
 - **`updateMap()`**: Explicitly forces recalculation of the `rowMap` if items inside `allData` were modified in-place.
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.

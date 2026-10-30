@@ -94,7 +94,7 @@ KTabs
 							td
 								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
 							td undefined
-							td Optional AES-GCM encryption configuration. Encrypts node fields eagerly on setData() while keeping id and parentId in plaintext.
+							td Optional AES-GCM encryption configuration. Encrypts node fields eagerly on setData() while keeping structural keys (id, parentId) in plaintext. Supports tree hierarchy filtering via decryptedCache or searchIndex.
 						tr
 							td batchSize
 							td number | false

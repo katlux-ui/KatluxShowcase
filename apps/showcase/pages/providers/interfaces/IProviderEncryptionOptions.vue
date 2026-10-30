@@ -92,6 +92,30 @@ KTabs
 									    onDecryptError: true
 									  }
 									})
+						KGrid(:columns="2")
+							KPanel
+								template(#header) 7 · Local Filter Decrypted Cache
+								pre.code-preview.
+									const provider = new CFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: 'secret-key-32-chars-long-12345!',
+									    fields: ['secretNote', 'ssn'],
+									    decryptedCache: true // Evaluates filters locally without blind index
+									  }
+									})
+							KPanel
+								template(#header) 8 · Blind Index Search (CSearchIndex)
+								pre.code-preview.
+									const provider = new CFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: 'secret-key-32-chars-long-12345!',
+									    hmacKey: 'dedicated-hmac-index-key-32b!',
+									    fields: ['email', 'phone'],
+									    searchIndex: true // Keeps memory encrypted at rest
+									  }
+									})
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
@@ -198,6 +222,29 @@ KTabs
 							td string[]
 							td undefined
 							td Optional array of field names for #[strong field-level encryption]. Only the listed properties on each record are encrypted/decrypted. All other fields (e.g. #[code id], #[code status]) remain in plaintext, preserving server-side indexing while protecting PII.
+						tr
+							td decryptedCache
+							td boolean
+							td false
+							td
+								| Enables an in-memory decrypted row cache on client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]).
+								br
+								| Allows instantaneous local filtering across any operator without blind index indexing. Plaintext is kept in memory while data in #[code allData] remains encrypted.
+						tr
+							td searchIndex
+							td boolean
+							td false
+							td Enables HMAC-SHA256 blind indexing and trigram substring search over encrypted fields via #[code CSearchIndex]. Recommended for large datasets to keep data encrypted at rest in memory.
+						tr
+							td hmacKey
+							td string | CryptoKey | (() =&gt; Promise&lt;string | CryptoKey&gt;)
+							td undefined
+							td Dedicated HMAC key used for blind indexing and trigram generation (independent of data encryption key for domain separation).
+						tr
+							td preEncrypted
+							td boolean
+							td false
+							td Informs the data provider that records arrive pre-encrypted as ciphertext envelopes; enables in-memory index decryption during ingestion.
 						tr
 							td algorithm
 							td 'AES-GCM' | string

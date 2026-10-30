@@ -154,6 +154,11 @@ export interface IProviderEncryptionOptions {
 	/** Enable HMAC-SHA256 blind indexing and trigram search index on encrypted fields for local DataProviders */
 	searchIndex?: boolean
 	/**
+	 * When enabled, maintains an in-memory decrypted row cache to evaluate local client-side filters
+	 * on encrypted fields directly without requiring blind indexing.
+	 */
+	decryptedCache?: boolean
+	/**
 	 * Set to true if API endpoints or data sources return pre-encrypted ciphertext envelopes.
 	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.
 	 */
