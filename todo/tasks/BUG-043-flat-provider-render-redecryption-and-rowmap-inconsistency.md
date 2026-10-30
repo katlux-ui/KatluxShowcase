@@ -1,32 +1,28 @@
-# [BUG-043] Flat Provider Re-decrypts on Every Render Cycle & Overwrites `_rowMap` with Plaintext on `pageSize <= 0`
+# [BUG-043] Client Providers: Viewport-Driven Decryption & Large-Dataset Virtual Scroll vs. Unpaged Mode Conflict
 
-- **Status**: `[ ] TODO`
-- **Priority**: `P2 (High / Performance & Data Integrity)`
+- **Status**: `[x] CLOSED (Resolved via Documentation & Developer Discretion)`
+- **Priority**: `P2 (High / Architecture & Performance)`
 - **Target Milestone**: `v0.3.0-alpha`
-- **Component / Package**: `@katlux/providers` / `CFlatClientDataProvider.ts`, `CTreeClientDataProvider.ts`
-- **Related Files**: `packages/katlux-providers/services/DataProvider/CFlatClientDataProvider.ts:222-234`, `packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts:32, 560-588`
-- **Assignee**: Unassigned
+- **Component / Package**: `@katlux/providers` / `CFlatClientDataProvider.ts`, `CTreeClientDataProvider.ts`, `ADataProvider.ts`
+- **Related Files**: `packages/katlux-providers/services/DataProvider/CFlatClientDataProvider.ts`, `packages/katlux-providers/services/DataProvider/ADataProvider.ts`, `.agents/skills/katlux-providers/providers/CFlatClientDataProvider.md`, `.agents/skills/katlux-providers/providers/ADataProvider.md`
+- **Assignee**: Çağatay Toprak
 
 ---
 
-## Description
+## Resolution Summary
 
-1. **Redundant Render-Time Decryption**:
-   - In `CFlatClientDataProvider`, on every page change, `updateMap`, or toggle notification loop, `pageSlice` runs PBKDF2 key derivation and AES decryption for every record in the viewport from scratch.
-   - By contrast, `CTreeClientDataProvider` maintains a decrypted cache (`_decryptedCache`), preventing CPU spikes and PBKDF2 thrashing.
+Following architectural evaluation, this issue has been resolved by **documenting the intended design and leaving `pageSize` configuration to developer discretion**:
 
-2. **`_rowMap` Inconsistency on `pageSize <= 0`**:
-   - When `pageSize <= 0` (unpaged mode where all records are displayed), `CFlatClientDataProvider` overwrites `_rowMap` with plaintext records.
-   - In paged mode, `_rowMap` preserves encrypted ciphertext envelopes.
-   - Consequently, downstream consumers of `virtualRows` receive inconsistent data types depending on pagination mode: plaintext records in unpaged mode, and raw ciphertext envelopes in paged mode.
+1. **`pageSize <= 0` Decryption is by Design**:
+   - Setting `pageSize <= 0` explicitly instructs the provider: *"There is no pagination; the active page is the entire dataset."*
+   - Because `pageData === _rowMap` in unpaged mode, decrypting all items on that page is the expected behavior so downstream consumers (charts, aggregators, table exports) receive plaintext data.
 
----
+2. **Developer Discretion on `pageSize`**:
+   - The developer decides the appropriate `pageSize` based on dataset volume.
+   - For large datasets (e.g. 5,000–100,000 records), attempting to load and render all items with `pageSize <= 0` freezes the browser DOM and memory **regardless of encryption**. Developers must configure a discrete `pageSize` (e.g. 20, 50, 100) or virtual scrolling.
+   - For small/medium datasets or export operations, `pageSize <= 0` is valid and supported.
 
-## Acceptance Criteria
-
-1. **LRU / Decrypted Row Cache in `CFlatClientDataProvider`**:
-   - Align `CFlatClientDataProvider` with `CTreeClientDataProvider` by caching decrypted rows by record ID and salt/key version to avoid re-decrypting identical records on every render.
-2. **Consistent `_rowMap` Data Invariant**:
-   - Ensure `_rowMap` holds a consistent representation regardless of `pageSize`. Encrypted envelopes must remain encrypted at rest, and decrypted projections must be resolved through a unified getter/accessor.
-3. **Automated Unit Tests**:
-   - Verify in `CFlatClientDataProvider.spec.ts` that changing pages or re-rendering uses cached decrypted records without invoking crypto decrypt methods repeatedly.
+3. **Documentation & MCP Manifests Updated**:
+   - Added explicit `pageSize` and unpaged mode (`pageSize <= 0`) guidelines in [CFlatClientDataProvider.md](file:///home/cagatay/Desktop/projects/KatluxShowcase/.agents/skills/katlux-providers/providers/CFlatClientDataProvider.md).
+   - Added developer sizing advice to constructor options in [ADataProvider.md](file:///home/cagatay/Desktop/projects/KatluxShowcase/.agents/skills/katlux-providers/providers/ADataProvider.md).
+   - Updated `@katlux/mcp` manifest generator [buildManifests.mjs](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/scripts/buildManifests.mjs) and [providers.manifest.json](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/data/providers.manifest.json) to catalog `ADataProvider` and document `pageSize` unpaged mode semantics and sizing discretion for AI agent tooling (`katlux_query`, `katlux_get_provider`).

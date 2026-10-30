@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | `filter` | `IDataFilter` | `null` | Initial filter configuration |
 | `sortList` | `IDataSort[]` | `[]` | Initial sort configuration |
-| `pageSize` | `number` | `10` | Items per page |
+| `pageSize` | `number` | `10` | Items per page. Set `<= 0` for unpaged mode. |
 | `currentPage` | `number` | `1` | Starting page |
 | `SSR` | `boolean` | `false` | Server-side rendering flag |
 | `cacheStrategy` | `ECacheStrategy` | `undefined` | Persistence engine |

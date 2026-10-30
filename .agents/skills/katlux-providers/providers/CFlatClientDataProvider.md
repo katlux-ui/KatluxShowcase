@@ -7,6 +7,10 @@ Manages local arrays with client-side logic, extending `AEncryptedClientProvider
 - **`pageData`**: `Ref<TRow[]>` - Active visible page slice (lazily decrypted into plaintext on active page render). Only `pageSize` rows are plaintext in JS memory.
 - **`decryptedCache`**: In-memory decrypted cache (`encryption.decryptedCache: true`) enabling instant client-side filtering on encrypted fields without blind indexing. When disabled, filters evaluate via `searchIndex` (HMAC blind indexing), or log a warning if neither is enabled. Sorting on encrypted fields without deterministic sortable shadow buckets (`TASK-031`) emits a development warning.
 - **`rowMap`**: `readonly TRow[]` - Reference map array maintaining the active filtered & sorted row references. When a page is requested, a portion of this array is served directly in $O(1)$ without re-evaluating filters or sorts.
+- **`pageSize` & Unpaged Mode (`pageSize <= 0`)**:
+  - `pageSize > 0` (Default: `10`): Slices dataset to the current page. Only the visible page slice (e.g. 10 rows) is decrypted into `pageData`, while `_rowMap` retains encrypted ciphertext envelopes for zero-trust at rest.
+  - `pageSize <= 0` (Unpaged mode): Disables pagination; the entire filtered dataset becomes the active page. As a result, all records are decrypted into `pageData` and `_rowMap` so downstream consumers (charts, export utilities) have immediate access to plaintext data.
+  - **Developer Decision & Guidance**: Developers decide the appropriate `pageSize` based on dataset volume. For large datasets (e.g., 5,000–100,000 records), developers should always use discrete pagination (`pageSize: 20` or `50`) or virtual windowing. Setting `pageSize <= 0` on 100k items attempts to load and decrypt all records into browser DOM/memory simultaneously, leading to tab freezes regardless of whether data is encrypted or plaintext.
 - **`updateMap()`**: Explicitly forces recalculation of the `rowMap` if items inside `allData` were modified in-place.
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 - **Batch Ingestion Options & Properties (Client-side Only)**:

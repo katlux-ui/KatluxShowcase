@@ -210,12 +210,40 @@ console.log(`  ✔ components.manifest.json: ${Object.keys(components).length} c
 
 // ── 4. PROVIDERS MANIFEST ────────────────────────────────────────────────────
 const providers = {
+	ADataProvider: {
+		name: 'ADataProvider',
+		description: 'Abstract base data provider class in @katlux/providers. Manages pagination, filtering AST, sorting, batching lifecycle, observer pattern subscriptions, and SSR context.',
+		type: 'base',
+		constructorOptions: [
+			{ name: 'pageSize', type: 'number', description: 'Items per page (default: 10). Set <= 0 for unpaged mode. It shows how many rows will be rendered in page' },
+			{ name: 'currentPage', type: 'number', description: 'Starting page number (default: 1)' },
+			{ name: 'filter', type: 'IDataFilter', description: 'Initial filter AST' },
+			{ name: 'sortList', type: 'IDataSort[]', description: 'Initial sort configuration' },
+			{ name: 'SSR', type: 'boolean', description: 'Server-side rendering flag (default: false)' },
+			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Persistence engine' },
+			{ name: 'cacheLifetime', type: 'number', description: 'Cache expiration in ms' },
+			{ name: 'context', type: 'Record<string, unknown>', description: 'Framework-agnostic SSR context' },
+			{ name: 'refreshOnMutation', type: 'boolean', description: 'Reload data after mutations (default: true)' }
+		],
+		methods: [
+			{ name: 'subscribe', signature: '(listener: TDataProviderListener) => TUnsubscribe', description: 'Subscribes to provider state changes' },
+			{ name: 'setCurrentPage', signature: '(page: number) => Promise<void>', description: 'Changes current page' },
+			{ name: 'setPageSize', signature: '(pageSize: number) => Promise<void>', description: 'Updates page size' },
+			{ name: 'setFilter', signature: '(filter: IDataFilter) => Promise<void>', description: 'Applies filter criteria' },
+			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Applies sorting order' },
+			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<void>', description: 'Refreshes provider data' },
+			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple mutations to trigger a single notification' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `// Abstract base class extended by CFlatClientDataProvider, CAPIFlatServerDataProvider, etc.`
+	},
 	CFlatClientDataProvider: {
 		name: 'CFlatClientDataProvider',
 		description: 'In-memory client-side data provider for flat tabular datasets. Supports client-side sorting, filtering, pagination, field encryption on ingest, chunked loading, and sequential batch ingestion.',
 		type: 'client',
 		constructorOptions: [
-			{ name: 'pageSize', type: 'number', description: 'Default items per page (default: 10)' },
+			{ name: 'pageSize', type: 'number', description: 'Items per page (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'batchSize', type: 'number | false', description: 'Batch ingestion size (default: false). When set, yields to event loop between chunks.' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy (default: 'initially')" },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Telemetry callback fired when each sequential batch is ingested' },
@@ -248,7 +276,7 @@ await provider.setData(items)`
 		type: 'client',
 		constructorOptions: [
 			{ name: 'apiUrl', type: 'string', description: 'Remote REST endpoint URL' },
-			{ name: 'pageSize', type: 'number', description: 'Visible items per page' },
+			{ name: 'pageSize', type: 'number', description: 'Visible items per page (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'batchSize', type: 'number | false', description: 'When number, renders Batch 1 immediately and streams remaining batches sequentially in the background' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy ('initially' streams immediately, 'onDemand' defers until accessed)" },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Callback triggered whenever a sequential background batch arrives' },
@@ -278,7 +306,7 @@ provider.setAPIUrl('/api/users')`
 		type: 'server',
 		constructorOptions: [
 			{ name: 'url', type: 'string', description: 'API endpoint URL (e.g. /api/users)' },
-			{ name: 'pageSize', type: 'number', description: 'Page size requested from server' },
+			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 15). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' }
 		],

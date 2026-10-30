@@ -151,6 +151,17 @@ describe('Katlux MCP Tools', () => {
 			expect(data.type).toBe('server')
 			expect(data.recipe).toContain('new CAPIFlatServerDataProvider')
 		})
+
+		it('returns ADataProvider details with unpaged mode pageSize documentation', () => {
+			const res = handleGetProvider({ name: 'ADataProvider' })
+			expect(res.isError).toBeUndefined()
+			const data = JSON.parse(res.content[0].text)
+			expect(data.name).toBe('ADataProvider')
+			expect(data.type).toBe('base')
+			const pageSizeOpt = data.constructorOptions.find((opt: { name: string }) => opt.name === 'pageSize')
+			expect(pageSizeOpt).toBeDefined()
+			expect(pageSizeOpt.description).toContain('unpaged mode')
+		})
 	})
 
 	describe('katlux_list_icons', () => {
