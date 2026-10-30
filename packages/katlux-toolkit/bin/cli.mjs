@@ -43,9 +43,6 @@ ${BOLD}Commands:${RESET}
       Initialize Katlux AI skills, context (AGENTS.md), and configure MCP server.
       Flags: --cursor, --vscode, --all, --scripts, --dry-run, --force.
 
-  ${CYAN}katlux-add-ref${RESET} ${DIM}(deprecated, use katlux-ai-init)${RESET}
-      Deprecated alias for katlux-ai-init.
-
   ${CYAN}tokens [--report] [-w <week>] [-p <page>]${RESET}
       Analyze AI conversation token usage, week-by-week trends, and session logs.
 
@@ -74,9 +71,6 @@ if (command === 'create-preset') {
 	forwardedArgs = args.slice(1)
 } else if (command === 'katlux-ai-init' || command === 'ai-init') {
 	scriptPath = resolve(__dirname, 'ai-init.mjs')
-	forwardedArgs = args.slice(1)
-} else if (command === 'katlux-add-ref' || command === 'add-ref') {
-	scriptPath = resolve(__dirname, 'add-ai-reference.mjs')
 	forwardedArgs = args.slice(1)
 } else if (command === 'tokens' || command === 'ai-tokens') {
 	scriptPath = resolve(__dirname, 'ai-tokens.mjs')

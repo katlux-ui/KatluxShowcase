@@ -22,7 +22,6 @@
  *   --all        Configure all IDEs (.agents, .cursor, .vscode)
  *   --scripts    Add token-efficient "ai:check" typechecker script to package.json
  *   --dry-run    Display changes without modifying any files
- *   --remote     Force fetching latest skills remotely from showcase
  *   --force      Overwrite local files even if locally modified
  *   --help, -h   Show this help message
  */
@@ -33,7 +32,6 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const BASE_URL = process.env.KATLUX_REF_URL || 'https://katlux.dev/ai-reference'
 
 const RESET = '\x1b[0m'
 const GREEN = '\x1b[32m'
@@ -254,10 +252,8 @@ export async function syncSkills({
 	projectRoot,
 	skillsDir,
 	packagedSkillsDir,
-	forceRemote = false,
 	force = false,
-	dryRun = false,
-	baseUrl = BASE_URL
+	dryRun = false
 }) {
 	const manifestFile = resolve(skillsDir, '.katlux-manifest.json')
 	const versionFile = resolve(skillsDir, '.katlux-version')
@@ -275,6 +271,15 @@ export async function syncSkills({
 	let preservedFiles = []
 
 	const hasPackaged = packagedSkillsDir && existsSync(join(packagedSkillsDir, 'KATLUX_INDEX.md'))
+	if (!hasPackaged) {
+		return {
+			status: 'no_packaged_skills',
+			error: `Packaged skills not found in ${packagedSkillsDir || 'default location'}`,
+			copied: 0,
+			skippedUserModified: 0,
+			preservedFiles: []
+		}
+	}
 
 	// Helper to copy directory files
 	function copyFilesRecursive(src, dest, relBase = '') {
@@ -318,46 +323,7 @@ export async function syncSkills({
 		}
 	}
 
-	if (hasPackaged && !forceRemote) {
-		copyFilesRecursive(packagedSkillsDir, skillsDir)
-	} else {
-		// Remote fetch
-		try {
-			const res = await fetch(`${baseUrl}/bundle`)
-			if (res.ok) {
-				const bundle = await res.json()
-				if (bundle.files && typeof bundle.files === 'object') {
-					for (const [relPath, content] of Object.entries(bundle.files)) {
-						if (relPath !== 'KATLUX_INDEX.md' && !relPath.startsWith('katlux-')) continue
-						const destPath = join(skillsDir, relPath)
-						const newHash = hashContent(content)
-
-						if (existsSync(destPath) && !force) {
-							const diskContent = readFileSync(destPath, 'utf-8')
-							const diskHash = hashContent(diskContent)
-							const prevHash = manifest.hashes?.[relPath]
-
-							if (prevHash && diskHash !== prevHash && diskHash !== newHash) {
-								skippedUserModified++
-								preservedFiles.push(relPath)
-								continue
-							}
-						}
-
-						if (!dryRun) {
-							const targetDir = dirname(destPath)
-							if (!existsSync(targetDir)) mkdirSync(targetDir, { recursive: true })
-							writeFileSync(destPath, content, 'utf-8')
-							manifest.hashes[relPath] = newHash
-						}
-						copied++
-					}
-				}
-			}
-		} catch (err) {
-			return { status: 'remote_error', error: err.message, copied, skippedUserModified }
-		}
-	}
+	copyFilesRecursive(packagedSkillsDir, skillsDir)
 
 	if (!dryRun) {
 		const { toolkitVersion } = resolvePackageVersions(projectRoot)
@@ -396,7 +362,6 @@ ${BOLD}Options:${RESET}
   ${CYAN}--all${RESET}        Configure all IDEs (.agents, .cursor, .vscode)
   ${CYAN}--scripts${RESET}    Inject token-efficient "ai:check" script into package.json
   ${CYAN}--dry-run${RESET}    Preview all changes without writing to disk
-  ${CYAN}--remote${RESET}     Force fetching latest skills remotely from showcase
   ${CYAN}--force${RESET}      Overwrite skill files even if locally modified
   ${CYAN}--help, -h${RESET}   Show this help screen
 `)
@@ -405,7 +370,6 @@ ${BOLD}Options:${RESET}
 
 	const dryRun = args.includes('--dry-run') || options.dryRun || false
 	const force = args.includes('--force') || options.force || false
-	const forceRemote = args.includes('--remote') || options.forceRemote || false
 	const withCursor = args.includes('--cursor') || args.includes('--all') || options.cursor || false
 	const withVsCode = args.includes('--vscode') || args.includes('--all') || options.vscode || false
 	const withScripts = args.includes('--scripts') || options.scripts || false
@@ -428,11 +392,14 @@ ${BOLD}Options:${RESET}
 		projectRoot,
 		skillsDir,
 		packagedSkillsDir,
-		forceRemote,
 		force,
 		dryRun
 	})
-	process.stdout.write(` ${GREEN}✔ (${skillResult.copied} files synced)${RESET}\n`)
+	if (skillResult.status === 'no_packaged_skills') {
+		process.stdout.write(` ${YELLOW}⚠ (${skillResult.error})${RESET}\n`)
+	} else {
+		process.stdout.write(` ${GREEN}✔ (${skillResult.copied} files synced)${RESET}\n`)
+	}
 	if (skillResult.skippedUserModified > 0) {
 		log(YELLOW, '  preserved', `${skillResult.skippedUserModified} locally modified skill files were kept intact (use --force to overwrite)`)
 	}

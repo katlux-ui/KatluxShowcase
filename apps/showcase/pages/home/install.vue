@@ -146,8 +146,6 @@
 				npx @katlux/toolkit katlux-ai-init --cursor
 				npx @katlux/toolkit katlux-ai-init --vscode
 
-		p #[em Note: #[code katlux-add-ref] is supported as a backwards-compatible alias that forwards to #[code katlux-ai-init].]
-
 		KTabs.sub-tabs
 			KTabItem(title="Cursor" :isOpen="true")
 				p Configured via #[code npx @katlux/toolkit katlux-ai-init --cursor] or manually in #[code .cursor/mcp.json]:

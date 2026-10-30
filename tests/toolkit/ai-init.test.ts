@@ -240,6 +240,19 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(res3.copied).toBe(2)
 			expect(readFileSync(resolve(mockDestDir, 'katlux-components/SKILL.md'), 'utf-8')).toBe('# Components v2 (Official)')
 		})
+
+		it('returns no_packaged_skills status if packaged skills directory is missing', async () => {
+			const mockDestDir = resolve(tempDir, '.agents/skills')
+			const res = await syncSkills({
+				projectRoot: tempDir,
+				skillsDir: mockDestDir,
+				packagedSkillsDir: resolve(tempDir, 'non-existent-skills'),
+				dryRun: false
+			})
+
+			expect(res.status).toBe('no_packaged_skills')
+			expect(res.copied).toBe(0)
+		})
 	})
 
 	describe('syncAiReference (Dev Hook in module.ts)', () => {
@@ -278,3 +291,4 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 		})
 	})
 })
+

@@ -1,6 +1,6 @@
 # [BUG-040] Arbitrary Path Traversal in `add-ai-reference` Tool via Unsanitized Remote JSON
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (Critical / Security / Supply Chain)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` / `bin/add-ai-reference.mjs`
@@ -46,3 +46,13 @@ for (const [relPath, content] of Object.entries(manifest.files)) {
    - Disallow insecure `http://` URLs for `KATLUX_REF_URL` in non-development environments.
 3. **Automated Unit Tests**:
    - Add a unit test verifying that manifests containing traversal paths like `../../malicious.txt` throw a security violation and halt execution without writing outside `skillsDir`.
+
+---
+
+## Resolution
+
+- Completely eliminated remote URL skill pulling (`KATLUX_REF_URL`, `--remote`, and remote `fetch`) from the codebase.
+- Skills are now exclusively synchronized offline from locally packaged skills in `dist/skills`.
+- Removed the deprecated `bin/add-ai-reference.mjs` wrapper and `katlux-add-ref` binary/alias entirely.
+- By eliminating remote URL downloading and external JSON parsing, remote arbitrary file overwrite and path traversal attack vectors are permanently obsoleted.
+
