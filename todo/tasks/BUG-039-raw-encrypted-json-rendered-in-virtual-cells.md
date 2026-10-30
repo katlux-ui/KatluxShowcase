@@ -1,6 +1,6 @@
 # [BUG-039] Raw Encrypted JSON Envelope Rendered in Virtual Table Cells Post-Sort
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / UI & Security)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` / `KDatatable.vue`, `KDataIterator.vue`

@@ -51,7 +51,8 @@
 					td.check-cell(v-if="props.bulkActions && props.bulkActions.length > 0")
 						KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 					td(v-for="visibleField in visibleFields || props.dataProvider.fields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
-						component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
+						span.cell-skeleton(v-if="row?.__encrypted || isCellEncrypted(row?.[visibleField])" aria-hidden="true")
+						component(v-else-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 						span(v-else) {{ row[visibleField] }}
 					td.actions-cell(v-if="props.rowActions && props.rowActions.length > 0")
 						.action-buttons
@@ -83,7 +84,7 @@
 
 <script setup lang="ts">
 import { ref, computed, isRef, watch, shallowRef } from 'vue'
-import { ADataProvider } from '@katlux/providers'
+import { ADataProvider, isEncrypted } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
@@ -338,8 +339,18 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
-const { pageData, virtualRows, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad, pageSize: dpPageSize } = useDataProvider(props.dataProvider)
+const { pageData, virtualRows, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad, pageSize: dpPageSize } = useDataProvider(props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
+
+const isCellEncrypted = (val: any): boolean => {
+	if (!val || typeof val !== 'object') return false
+	if (val.__encrypted === true) return true
+	const cipher = (props.dataProvider as any)?.cipherProvider
+	if (cipher && typeof cipher.isEncrypted === 'function') {
+		return cipher.isEncrypted(val)
+	}
+	return isEncrypted(val)
+}
 
 const isLoading = computed(() => {
 	return dpLoading.value || dpInitialLoad.value || false
@@ -424,14 +435,6 @@ watch(pageRows, (rows) => {
 	}
 }, { immediate: true, deep: true })
 
-// Reset cache on filter or sort updates
-watch([dpFilter, () => (props.dataProvider as any)?.sortList], () => {
-	deliveredRowsCache.value = new Map()
-	requestedPages.clear()
-	const curPage = (props.dataProvider as any)?.currentPage || 1
-	requestedPages.add(curPage)
-}, { deep: true })
-
 let isFetchingPage = false
 const pageQueue: number[] = []
 
@@ -482,6 +485,29 @@ const ensureVisiblePagesLoaded = () => {
 watch([startIndex, endIndex], () => {
 	ensureVisiblePagesLoaded()
 }, { immediate: true })
+
+// Reset cache on filter or sort updates
+watch([dpFilter, dpSortList, () => (props.dataProvider as any)?.sortList], () => {
+	deliveredRowsCache.value = new Map()
+	requestedPages.clear()
+	pageQueue.length = 0
+	if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
+		const idKey = rowIdKey.value
+		const nextCache = new Map()
+		for (const r of pageRows.value) {
+			const id = (r as any)?.[idKey] ?? (r as any)?.id
+			if (id !== undefined && id !== null) {
+				nextCache.set(id, r)
+			}
+		}
+		deliveredRowsCache.value = nextCache
+		const curPage = (props.dataProvider as any)?.currentPage || 1
+		requestedPages.add(curPage)
+	}
+	if (props.virtualScroll) {
+		ensureVisiblePagesLoaded()
+	}
+}, { deep: true })
 
 const displayRows = computed(() => {
 	if (props.virtualScroll) {
@@ -692,6 +718,23 @@ const handleKeyDown = (e: KeyboardEvent) => {
 					white-space: nowrap;
 					vertical-align: middle;
 
+					.cell-skeleton {
+						display: inline-block;
+						width: 65%;
+						min-width: 48px;
+						height: 1em;
+						border-radius: var(--border-radius-sm, 4px);
+						background: linear-gradient(
+							90deg,
+							var(--color-bg-subtle, rgba(0, 0, 0, 0.06)) 25%,
+							var(--color-bg-muted, rgba(0, 0, 0, 0.12)) 50%,
+							var(--color-bg-subtle, rgba(0, 0, 0, 0.06)) 75%
+						);
+						background-size: 200% 100%;
+						animation: k-skeleton-pulse 1.5s ease-in-out infinite;
+						vertical-align: middle;
+					}
+
 					&.check-cell {
 						text-align: center;
 					}
@@ -783,6 +826,15 @@ const handleKeyDown = (e: KeyboardEvent) => {
 				margin: 0;
 				background: transparent !important;
 			}
+		}
+	}
+
+	@keyframes k-skeleton-pulse {
+		0% {
+			background-position: 200% 0;
+		}
+		100% {
+			background-position: -200% 0;
 		}
 	}
 }

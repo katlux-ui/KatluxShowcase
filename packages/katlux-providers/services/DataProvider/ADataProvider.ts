@@ -154,12 +154,22 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 		this._debouncedFilterLoad = useDebounce(() => {
 			this._currentPage = 1
-			this.loadPageData()
+			const res = this.loadPageData()
+			if (res instanceof Promise) {
+				res.finally(() => this.notify())
+			} else {
+				this.notify()
+			}
 		}, filterDebounceTime)
 
 		this._debouncedSortLoad = useDebounce(() => {
 			this._currentPage = 1
-			this.loadPageData()
+			const res = this.loadPageData()
+			if (res instanceof Promise) {
+				res.finally(() => this.notify())
+			} else {
+				this.notify()
+			}
 		}, sortDebounceTime)
 
 		// Auto-bind public methods so destructuring never loses 'this'
@@ -355,8 +365,16 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
 			this._debouncedFilterLoad?.cancel?.()
-			return this.loadPageData()
+			const res = this.loadPageData()
+			if (res instanceof Promise) {
+				return res.then(() => {
+					this.notify()
+				})
+			}
+			this.notify()
+			return res
 		} else {
+			this.notify()
 			this._debouncedFilterLoad()
 		}
 	}
@@ -369,8 +387,16 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
 			this._debouncedSortLoad?.cancel?.()
-			return this.loadPageData()
+			const res = this.loadPageData()
+			if (res instanceof Promise) {
+				return res.then(() => {
+					this.notify()
+				})
+			}
+			this.notify()
+			return res
 		} else {
+			this.notify()
 			this._debouncedSortLoad()
 		}
 	}

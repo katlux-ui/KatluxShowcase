@@ -99,7 +99,7 @@ const selectAll = computed({
 
 const rowIdKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
 
-const { pageData, virtualRows, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+const { pageData, virtualRows, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
 // Virtual scroll data source
@@ -166,14 +166,6 @@ watch(pageRows, (rows) => {
 	}
 }, { immediate: true, deep: true })
 
-// Reset cache on filter or sort updates
-watch([() => (props.dataProvider as any)?.filter, () => (props.dataProvider as any)?.sortList], () => {
-	deliveredRowsCache.value = new Map()
-	requestedPages.clear()
-	const curPage = (props.dataProvider as any)?.currentPage || 1
-	requestedPages.add(curPage)
-}, { deep: true })
-
 let isFetchingPage = false
 const pageQueue: number[] = []
 
@@ -224,6 +216,29 @@ const ensureVisiblePagesLoaded = () => {
 watch([startIndex, endIndex], () => {
 	ensureVisiblePagesLoaded()
 }, { immediate: true })
+
+// Reset cache on filter or sort updates
+watch([dpFilter, dpSortList, () => (props.dataProvider as any)?.sortList], () => {
+	deliveredRowsCache.value = new Map()
+	requestedPages.clear()
+	pageQueue.length = 0
+	if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
+		const idKey = rowIdKey.value
+		const nextCache = new Map()
+		for (const r of pageRows.value) {
+			const id = (r as any)?.[idKey] ?? (r as any)?.id
+			if (id !== undefined && id !== null) {
+				nextCache.set(id, r)
+			}
+		}
+		deliveredRowsCache.value = nextCache
+		const curPage = (props.dataProvider as any)?.currentPage || 1
+		requestedPages.add(curPage)
+	}
+	if (props.virtualScroll) {
+		ensureVisiblePagesLoaded()
+	}
+}, { deep: true })
 
 const displayRows = computed(() => {
 	if (props.virtualScroll) {
