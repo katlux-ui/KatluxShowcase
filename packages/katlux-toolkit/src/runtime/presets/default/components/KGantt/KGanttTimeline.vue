@@ -14,6 +14,7 @@
 		.gantt-bar(
 			v-for="task in displayTasks"
 			:key="task.id"
+			:data-task-id="task.id"
 			:style="getBarStyle(task)"
 			:title="task[titleField] || ''"
 			:class="[{ 'is-dragging': isDraggingThisTask(task.id) }, 'gantt-bar--' + getTaskAppearance(task)]"

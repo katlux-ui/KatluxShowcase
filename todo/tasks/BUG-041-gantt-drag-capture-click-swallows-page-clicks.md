@@ -1,6 +1,6 @@
 # [BUG-041] Gantt Drag `captureClick` Window Listener Swallows All Page Clicks for 100ms
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Major / UI & Usability)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/block-charts`, `@katlux/toolkit` / `KGantt.vue`

@@ -1,5 +1,5 @@
 <template lang="pug">
-.KGantt(:class="{ 'is-virtual-scroll': virtualScroll }")
+.KGantt(ref="chartRef" :class="{ 'is-virtual-scroll': virtualScroll }")
 	.KGantt__scroll-container(
 		ref="scrollContainer"
 		@wheel="onWheel"
@@ -121,6 +121,7 @@ const emit = defineEmits<{
 interface ActiveDrag {
 	taskId: string | number
 	task: IGanttTask
+	taskElement?: HTMLElement | null
 	sourceRow: any
 	sourceRowId: string | number
 	currentHoverRow: any
@@ -136,6 +137,7 @@ interface ActiveDrag {
 
 const activeDragState = ref<ActiveDrag | null>(null)
 const scrollContainer = ref<HTMLElement | null>(null)
+const chartRef = ref<HTMLElement | null>(null)
 
 // ── Drag to pan state ─────────────
 const isDraggingGantt = ref(false)
@@ -199,9 +201,12 @@ const onWheel = (e: WheelEvent) => {
 }
 
 let wasDragging = false
+let draggedTaskIdForClick: string | number | null = null
+let captureClickTimer: ReturnType<typeof setTimeout> | null = null
+let activeCaptureHandler: ((e: MouseEvent) => void) | null = null
 
 const onTaskClick = (payload: { task: IGanttTask; row: any }) => {
-	if (wasDragging) return
+	if (wasDragging && draggedTaskIdForClick !== null && payload.task?.id === draggedTaskIdForClick) return
 	emit('task-click', payload)
 }
 
@@ -226,6 +231,7 @@ const onTaskDragStart = (
 	row: any
 ) => {
 	wasDragging = false
+	draggedTaskIdForClick = null
 	if (!props.editable || event.button !== 0) { return }
 	event.preventDefault()
 
@@ -236,10 +242,12 @@ const onTaskDragStart = (
 	const endField = props.resolvedMapping?.endDate ?? 'endDate'
 	const originalStartMs = new Date(task[startField]).getTime()
 	const originalEndMs = new Date(task[endField]).getTime()
+	const taskElement = (event.target as HTMLElement)?.closest('.gantt-bar') as HTMLElement | null
 
 	activeDragState.value = {
 		taskId: task.id,
 		task,
+		taskElement,
 		sourceRow: row,
 		sourceRowId: row?.id,
 		currentHoverRow: row,
@@ -316,18 +324,55 @@ const onMouseUp = () => {
 
 	if (hasMoved || wasDragging) {
 		wasDragging = true
-		// Intercept and prevent the browser's subsequent click event in the capture phase
-		const captureClick = (e: MouseEvent) => {
-			e.stopPropagation()
-			e.stopImmediatePropagation()
-			e.preventDefault()
-			window.removeEventListener('click', captureClick, true)
+		draggedTaskIdForClick = state.taskId
+		const draggedTaskId = state.taskId
+		const draggedEl = state.taskElement
+		const root = chartRef.value
+
+		if (activeCaptureHandler && root) {
+			root.removeEventListener('click', activeCaptureHandler, true)
+			activeCaptureHandler = null
 		}
-		window.addEventListener('click', captureClick, true)
-		setTimeout(() => {
-			window.removeEventListener('click', captureClick, true)
+		if (captureClickTimer) {
+			clearTimeout(captureClickTimer)
+			captureClickTimer = null
+		}
+
+		// Intercept and prevent the browser's subsequent click event in the capture phase
+		// strictly on the Gantt root container, never on window
+		const captureClick = (e: MouseEvent) => {
+			const target = e.target as Element | null
+			const bar = target?.closest?.('.gantt-bar')
+			const isFromDraggedBar = Boolean(
+				(draggedEl && (draggedEl === bar || (target && draggedEl.contains(target)))) ||
+				(bar && draggedTaskId != null && bar.getAttribute('data-task-id') === String(draggedTaskId))
+			)
+
+			if (isFromDraggedBar) {
+				e.stopPropagation()
+				e.stopImmediatePropagation()
+				e.preventDefault()
+				root?.removeEventListener('click', captureClick, true)
+				activeCaptureHandler = null
+			}
+		}
+
+		if (root) {
+			activeCaptureHandler = captureClick
+			root.addEventListener('click', captureClick, true)
+			captureClickTimer = setTimeout(() => {
+				root.removeEventListener('click', captureClick, true)
+				if (activeCaptureHandler === captureClick) {
+					activeCaptureHandler = null
+				}
+				captureClickTimer = null
+				wasDragging = false
+				draggedTaskIdForClick = null
+			}, 100)
+		} else {
 			wasDragging = false
-		}, 100)
+			draggedTaskIdForClick = null
+		}
 	}
 
 	if (!hasMoved) {
@@ -409,6 +454,14 @@ onBeforeUnmount(() => {
 		window.removeEventListener('mouseup', onMouseUp)
 		window.removeEventListener('mousemove', onGanttMouseMove)
 		window.removeEventListener('mouseup', onGanttMouseUp)
+	}
+	if (activeCaptureHandler && chartRef.value) {
+		chartRef.value.removeEventListener('click', activeCaptureHandler, true)
+		activeCaptureHandler = null
+	}
+	if (captureClickTimer) {
+		clearTimeout(captureClickTimer)
+		captureClickTimer = null
 	}
 })
 
