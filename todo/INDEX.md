@@ -21,6 +21,7 @@
 | `[TASK-031]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | Encrypted Range Queries & Shadow Bucketing | [TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md) |
 | `[TASK-032]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | Server Data Providers Encrypted Query Middleware | [TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md) |
 | `[TASK-055]` | `P3` | `v0.4.0-alpha` | `@katlux/providers` | Client-Side DataProviders: On-Demand Batch Loading Strategy (`batchLoad: "onDemand"`) | [TASK-055](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-055-clientside-dataproviders-ondemand-batch-loading.md) |
+| `[TASK-056]` | `P2` | `v0.4.0-alpha` | `@katlux/mcp`, `@katlux/toolkit` | Preset Component Boilerplate Scaffolding Tool & AI Token Efficiency Strategy | [TASK-056](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-056-preset-component-boilerplate-scaffolding.md) |
 
 ---
 
