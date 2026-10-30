@@ -6,8 +6,8 @@
 	:aria-label="t('Data Table')"
 )
 	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && (selectedRows.length > 0 || selectAll)")
-		.selected-count {{ selectAll ? (unselectedRows && unselectedRows.length > 0 ? (props.dataProvider.filter?.active ? t('All filtered items selected ({count} excluded)').replace('{count}', unselectedRows.length.toString()) : t('All items selected ({count} excluded)').replace('{count}', unselectedRows.length.toString())) : (props.dataProvider.filter?.active ? t('All filtered items selected') : t('All items selected'))) : t('{count} items selected').replace('{count}', (selectedRows?.length || 0).toString()) }}
-		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :filter="props.dataProvider.filter")
+		.selected-count {{ selectAll ? (unselectedRows && unselectedRows.length > 0 ? (dpFilter?.active ? t('All filtered items selected ({count} excluded)').replace('{count}', unselectedRows.length.toString()) : t('All items selected ({count} excluded)').replace('{count}', unselectedRows.length.toString())) : (dpFilter?.active ? t('All filtered items selected') : t('All items selected'))) : t('{count} items selected').replace('{count}', (selectedRows?.length || 0).toString()) }}
+		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :filter="dpFilter")
 	
 	.k-datatable-wrapper(
 		ref="containerRef"
@@ -35,7 +35,7 @@
 			tbody
 				tr.empty-row(v-if="!isLoading && (!datatableItems || datatableItems.length === 0)")
 					td.empty-state(:colspan="totalColspan")
-						span(v-if="dpFilter?.active || props.dataProvider.filter?.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
+						span(v-if="dpFilter?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 						span(v-else) {{ props.emptyStateText || t('No result') }}
 				tr.k-virtual-spacer.is-top(
 					v-if="props.virtualScroll && topSpacerHeight > 0"
@@ -339,7 +339,7 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
-const { pageData, virtualRows, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad, pageSize: dpPageSize } = useDataProvider(props.dataProvider)
+const { pageData, rowCount: dpRowCount, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad, pageSize: dpPageSize, currentPage: dpCurrentPage, stateVersion: dpStateVersion, filterSortVersion: dpFilterSortVersion } = useDataProvider(() => props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
 const isCellEncrypted = (val: any): boolean => {
@@ -358,10 +358,10 @@ const isLoading = computed(() => {
 
 // Data source for virtualization: full items array when virtualScroll is true
 const datatableItems = computed(() => {
+	const _ver = dpStateVersion?.value
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
-		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 		if (Array.isArray(dp?.rowMap)) return dp.rowMap
 		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
 		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
@@ -387,6 +387,16 @@ const {
 	containerCssVars,
 	scrollTop
 } = useVirtualScroll({
+	totalCount: computed(() => {
+		const _ver = dpStateVersion?.value
+		if (props.virtualScroll) {
+			const rc = dpRowCount?.value ?? (props.dataProvider as any)?.rowCount
+			const count = isRef(rc) ? rc.value : ((rc as any)?.value ?? rc)
+			if (typeof count === 'number' && count >= 0) return count
+			if (Array.isArray((props.dataProvider as any)?.rowMap)) return (props.dataProvider as any).rowMap.length
+		}
+		return pageRows.value.length
+	}),
 	items: datatableItems,
 	itemHeight: computed(() => props.itemHeight || 50),
 	containerHeight: computed(() => props.viewportHeight || 500),
@@ -487,7 +497,7 @@ watch([startIndex, endIndex], () => {
 }, { immediate: true })
 
 // Reset cache on filter or sort updates
-watch([dpFilter, dpSortList, () => (props.dataProvider as any)?.sortList], () => {
+watch([dpFilter, dpSortList, dpFilterSortVersion], () => {
 	deliveredRowsCache.value = new Map()
 	requestedPages.clear()
 	pageQueue.length = 0
@@ -501,7 +511,7 @@ watch([dpFilter, dpSortList, () => (props.dataProvider as any)?.sortList], () =>
 			}
 		}
 		deliveredRowsCache.value = nextCache
-		const curPage = (props.dataProvider as any)?.currentPage || 1
+		const curPage = dpCurrentPage?.value ?? (props.dataProvider as any)?.currentPage ?? 1
 		requestedPages.add(curPage)
 	}
 	if (props.virtualScroll) {

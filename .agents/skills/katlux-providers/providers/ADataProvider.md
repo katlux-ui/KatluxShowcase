@@ -35,6 +35,7 @@
 - **`pageSize`**: `number` - Items per page.
 - **`filter`**: `IDataFilter | null` - Active filter configuration.
 - **`sortList`**: `IDataSort[]` - Active multi-column sort array.
+- **`stateVersion`**: `number` - Monotonically increasing version counter incremented on every `notify()` or mutation.
 - **`SSR`**: `boolean` - Server-side rendering flag.
 
 > **Architecture Note (Headless Data Layer)**: Selection state (`selectedRows`, `selectAll`, `selectAllScope`, `unselectedRows`) is transient UI state owned exclusively by presentation components like `KDatatable`. DataProviders remain pure headless data engines (fetching, caching, sorting, filtering, pagination) with zero selection state, ensuring multiple components (e.g. Datatable + Combobox) can safely share the same provider without cross-component selection collisions.
@@ -47,9 +48,12 @@
 - **`batchUpdates<R>(fn: () => R): R`**: Batches multiple state updates or mutations so that `notify()` and subscriber events fire exactly once upon completion rather than on every state change. Supports nested calls and asynchronous handlers.
 - **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` to force a fresh fetch.
 - **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` is true.
-- **`subscribe(listener: (state) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
-- **`notify()`**: Dispatches current state to all active subscribers.
-- **`getState(): IDataProviderState<T>`**: Returns an immutable snapshot object of current state (`currentPage`, `pageSize`, `filter`, `sortList`).
+- **`subscribe(listener: (provider) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
+- **`notify()`**: Dispatches current state to all active subscribers and increments `stateVersion`.
+- **`onSortChanged(listener: (sortList: IDataSort[]) => void): () => void`**: Subscribes specifically to sort changes.
+- **`onFilterChanged(listener: (filter: IDataFilter | null) => void): () => void`**: Subscribes specifically to filter changes.
+- **`onDataChanged(listener: (pageData: T[]) => void): () => void`**: Subscribes specifically to page data changes.
+- **`getState(): IDataProviderState<T>`**: Returns an immutable snapshot object of current state (`currentPage`, `pageSize`, `filter`, `sortList`, `stateVersion`).
 - **`setState(partial: Partial<IDataProviderState<T>>, options?: IDataProviderSetStateOptions): void`**: Atomically updates provider state. Supports `{ silent: true }` to avoid auto-triggering data loads.
 - **`onStateChange(listener: TDataProviderStateChangeListener<T>): () => void`**: Subscribes specifically to state change events, providing an array of changed keys. Returns unsubscribe function.
 - **`serializeState(): string`**: Serializes active pagination, filters, and sorts to a URL query string (e.g. `page=2&pageSize=25`).

@@ -185,7 +185,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		expect(focusedRow.exists()).toBe(true)
 	})
 
-	it('dynamically reflects filtering and sorting in virtual mode using rowMap / virtualRows', async () => {
+	it('dynamically reflects filtering and sorting in virtual mode using rowMap / rowCount', async () => {
 		const items = [
 			{ id: 1, name: 'Charlie', role: 'Member' },
 			{ id: 2, name: 'Alice', role: 'Admin' },
@@ -685,6 +685,69 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		const rowsText = scrolledRows.map(r => r.text()).join(' ')
 		expect(rowsText).toContain('Task #61')
 		expect(rowsText).toContain('Secret Info 61')
+	})
+
+	it('immediately re-renders row order and empty state when mutating dataProvider sortList or filter (BUG-044)', async () => {
+		const items = [
+			{ id: 1, name: 'Zebra', email: 'z@example.com' },
+			{ id: 2, name: 'Apple', email: 'a@example.com' },
+			{ id: 3, name: 'Mango', email: 'm@example.com' }
+		]
+		const dp = new CFlatClientDataProvider({ pageSize: 10 })
+		dp.setData(items)
+
+		const wrapper = mount(KDatatableDefault, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'name', 'email'],
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 300
+			},
+			global: {
+				stubs: {
+					KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
+					KLoader: { template: '<div class="k-loader-stub" />' },
+					KCheckbox: { template: '<input type="checkbox" />' },
+					KTooltip: { template: '<div><slot /></div>' }
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		let names = wrapper.findAll('tbody tr:not(.empty-row):not(.k-virtual-spacer) td:nth-child(2)').map(td => td.text())
+		expect(names).toEqual(['Zebra', 'Apple', 'Mango'])
+
+		// Mutate sortList directly on provider instance
+		dp.setSortList([{ field: 'name', direction: 'asc' }], true)
+		await wrapper.vm.$nextTick()
+
+		names = wrapper.findAll('tbody tr:not(.empty-row):not(.k-virtual-spacer) td:nth-child(2)').map(td => td.text())
+		expect(names).toEqual(['Apple', 'Mango', 'Zebra'])
+
+		// Mutate filter directly on provider instance
+		dp.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { name: 'Apple' },
+			active: true
+		}, true)
+		await wrapper.vm.$nextTick()
+
+		names = wrapper.findAll('tbody tr:not(.empty-row):not(.k-virtual-spacer) td:nth-child(2)').map(td => td.text())
+		expect(names).toEqual(['Apple'])
+
+		// Filter with no matches -> displays empty state
+		dp.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { name: 'Nonexistent' },
+			active: true
+		}, true)
+		await wrapper.vm.$nextTick()
+
+		const emptyState = wrapper.find('tr.empty-row td.empty-state')
+		expect(emptyState.exists()).toBe(true)
+		expect(emptyState.text().toLowerCase()).toContain('no result found for filter')
 	})
 })
 

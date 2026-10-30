@@ -80,6 +80,7 @@ export interface IDataProviderState<TRow = TDataRow> {
 	pageData?: TRow[]
 	isBatchLoading?: boolean
 	batchProgress?: IBatchProgress
+	stateVersion?: number
 }
 
 export interface IDataProviderSetStateOptions {

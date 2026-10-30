@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { effectScope, ref, nextTick } from 'vue'
+import { effectScope, ref, computed, nextTick } from 'vue'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import { useDataProvider } from './useDataProvider'
 
@@ -188,6 +188,43 @@ describe('useDataProvider Composable Adapter', () => {
 			setState({ currentPage: 2, pageSize: 2 })
 			expect(currentPage.value).toBe(2)
 			expect(pageSize.value).toBe(2)
+		})
+		scope.stop()
+	})
+
+	it('should invalidate computed properties and trigger watch callbacks via stateVersion when mutating provider directly', async () => {
+		const scope = effectScope()
+		await scope.run(async () => {
+			const provider = new CFlatClientDataProvider({ pageSize: 10 })
+			provider.setData([
+				{ id: 1, name: 'Zebra' },
+				{ id: 2, name: 'Apple' },
+				{ id: 3, name: 'Mango' }
+			])
+
+			const { pageData, stateVersion, sortList, filter } = useDataProvider(() => provider)
+
+			// Computed that bridges non-reactive provider properties via stateVersion
+			const sortedNames = computed(() => {
+				const _ = stateVersion.value
+				return pageData.value.map((r: any) => r.name)
+			})
+
+			expect(sortedNames.value).toEqual(['Zebra', 'Apple', 'Mango'])
+
+			// Mutate sortList on provider directly
+			provider.setSortList([{ field: 'name', direction: 'asc' }], true)
+			await nextTick()
+
+			expect(sortedNames.value).toEqual(['Apple', 'Mango', 'Zebra'])
+			expect(sortList.value).toEqual([{ field: 'name', direction: 'asc' }])
+
+			// Mutate filter on provider directly
+			provider.setFilter({ operator: EDataFilterOperator.Equal, field: { name: 'Apple' }, active: true }, true)
+			await nextTick()
+
+			expect(sortedNames.value).toEqual(['Apple'])
+			expect(filter.value?.active).toBe(true)
 		})
 		scope.stop()
 	})

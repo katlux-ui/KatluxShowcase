@@ -18,7 +18,6 @@ const { currentPage, pageSize, filter, sortList } = storeToRefs(store)
 // Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks) and recursion-safe two-way syncing:
 const {
     pageData,        // ShallowRef<T[]> (current page data)
-    virtualRows,     // ShallowRef<T[]> (full ordered array of visible rows for virtual scroll)
     rowCount,        // Ref<number>
     loading,         // Ref<boolean>
     error,           // Ref<Error | unknown>
@@ -26,6 +25,8 @@ const {
     pageSize,        // Ref<number> (synced with Pinia)
     filter,          // Ref<IDataFilter | null> (synced with Pinia)
     sortList,        // Ref<IDataSort[]> (synced with Pinia)
+    stateVersion,    // Ref<number> (monotonically increasing counter bridging markRaw providers into Vue computed effects)
+    filterSortVersion,// Ref<number> (increments strictly on filter or sort updates)
     setCurrentPage,  // (page: number) => void
     setPageSize,     // (size: number) => void
     setFilter,       // (filter: IDataFilter | null) => void

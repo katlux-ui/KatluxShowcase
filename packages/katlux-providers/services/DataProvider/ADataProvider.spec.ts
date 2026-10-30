@@ -89,6 +89,42 @@ describe('ADataProvider State Management & Two-Way Sync (Tier 1)', () => {
 		})
 		expect(dp2.sortList).toEqual([{ field: 'name', direction: 'desc' }])
 	})
+
+	it('should increment stateVersion and trigger specific event listeners on sort, filter, and data updates', () => {
+		const dp = new CFlatClientDataProvider({ pageSize: 5 })
+		const initialVersion = dp.stateVersion
+
+		const sortSpy = vi.fn()
+		const filterSpy = vi.fn()
+		const dataSpy = vi.fn()
+
+		const unsubSort = dp.onSortChanged(sortSpy)
+		const unsubFilter = dp.onFilterChanged(filterSpy)
+		const unsubData = dp.onDataChanged(dataSpy)
+
+		dp.setData([{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }])
+		expect(dp.stateVersion).toBeGreaterThan(initialVersion)
+		expect(dataSpy).toHaveBeenCalledWith([{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }])
+
+		const v1 = dp.stateVersion
+		dp.setSortList([{ field: 'name', direction: 'desc' }], true)
+		expect(dp.stateVersion).toBeGreaterThan(v1)
+		expect(sortSpy).toHaveBeenCalledWith([{ field: 'name', direction: 'desc' }])
+
+		const v2 = dp.stateVersion
+		dp.setFilter({ field: 'name', operator: EDataFilterOperator.Equal, value: 'Alice', active: true }, true)
+		expect(dp.stateVersion).toBeGreaterThan(v2)
+		expect(filterSpy).toHaveBeenCalledWith(expect.objectContaining({ active: true }))
+
+		unsubSort()
+		unsubFilter()
+		unsubData()
+
+		const v3 = dp.stateVersion
+		dp.setSortList([], true)
+		expect(sortSpy).toHaveBeenCalledTimes(1) // No new calls after unsubscribe
+		expect(dp.stateVersion).toBeGreaterThan(v3)
+	})
 })
 
 

@@ -125,8 +125,16 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		await this.nextPage()
 	}
 
+	protected _stateVersion: number = 0
+	get stateVersion(): number {
+		return this._stateVersion
+	}
+
 	private _listeners: Set<TDataProviderListener<any>> = new Set()
 	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
+	private _sortListeners: Set<(sortList: IDataSort[]) => void> = new Set()
+	private _filterListeners: Set<(filter: IDataFilter | null) => void> = new Set()
+	private _dataListeners: Set<(pageData: TRow[]) => void> = new Set()
 	protected _pendingChangedKeys: Set<keyof IDataProviderState<TRow>> = new Set()
 	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
 	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
@@ -184,6 +192,9 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.getState = this.getState.bind(this)
 		this.setState = this.setState.bind(this)
 		this.onStateChange = this.onStateChange.bind(this)
+		this.onSortChanged = this.onSortChanged.bind(this)
+		this.onFilterChanged = this.onFilterChanged.bind(this)
+		this.onDataChanged = this.onDataChanged.bind(this)
 		this.serializeState = this.serializeState.bind(this)
 		this.deserializeState = this.deserializeState.bind(this)
 		this.cancelPending = this.cancelPending.bind(this)
@@ -240,6 +251,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 
 		this._isNotifying = true
+		this._stateVersion++
 		try {
 			this._listeners.forEach((listener) => {
 				try {
@@ -248,6 +260,33 @@ export abstract class ADataProvider<TRow = TDataRow> {
 					console.error('[Katlux Providers] Listener error:', e)
 				}
 			})
+			if (this._sortListeners.size > 0 && this._pendingChangedKeys.has('sortList')) {
+				this._sortListeners.forEach((listener) => {
+					try {
+						listener(this._sortList)
+					} catch (e) {
+						console.error('[Katlux Providers] Sort listener error:', e)
+					}
+				})
+			}
+			if (this._filterListeners.size > 0 && this._pendingChangedKeys.has('filter')) {
+				this._filterListeners.forEach((listener) => {
+					try {
+						listener(this._filter)
+					} catch (e) {
+						console.error('[Katlux Providers] Filter listener error:', e)
+					}
+				})
+			}
+			if (this._dataListeners.size > 0 && this._pendingChangedKeys.has('pageData')) {
+				this._dataListeners.forEach((listener) => {
+					try {
+						listener(this._pageData)
+					} catch (e) {
+						console.error('[Katlux Providers] Data listener error:', e)
+					}
+				})
+			}
 			if (this._stateListeners.size > 0) {
 				const state = this.getState()
 				const changed = Array.from(this._pendingChangedKeys)
@@ -276,6 +315,21 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return () => this._stateListeners.delete(listener)
 	}
 
+	onSortChanged(listener: (sortList: IDataSort[]) => void): TUnsubscribe {
+		this._sortListeners.add(listener)
+		return () => this._sortListeners.delete(listener)
+	}
+
+	onFilterChanged(listener: (filter: IDataFilter | null) => void): TUnsubscribe {
+		this._filterListeners.add(listener)
+		return () => this._filterListeners.delete(listener)
+	}
+
+	onDataChanged(listener: (pageData: TRow[]) => void): TUnsubscribe {
+		this._dataListeners.add(listener)
+		return () => this._dataListeners.delete(listener)
+	}
+
 	getState(): IDataProviderState<TRow> {
 		return {
 			pageData: this.pageData,
@@ -286,7 +340,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			initialLoad: this.initialLoad,
 			error: this.error,
 			filter: this._filter,
-			sortList: this._sortList
+			sortList: this._sortList,
+			stateVersion: this._stateVersion
 		}
 	}
 

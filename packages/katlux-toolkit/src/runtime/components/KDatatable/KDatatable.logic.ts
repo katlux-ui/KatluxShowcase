@@ -49,7 +49,6 @@ export const KDatatableDefaultProps = {
 export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmits) {
 	const {
 		pageData,
-		virtualRows,
 		currentPage: dpCurrentPage,
 		pageSize: dpPageSize,
 		sortList: dpSortList,
@@ -198,7 +197,6 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 			const dp = props.dataProvider as any
 			if (Array.isArray(dp?.rowMap)) return dp.rowMap
 			if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-			if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 			if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
 			if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 			if (Array.isArray(dp?.allData?.value)) return dp.allData.value

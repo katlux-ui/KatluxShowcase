@@ -1,4 +1,4 @@
-import { ref, shallowRef, onScopeDispose, isRef, watch, type Ref, type WritableComputedRef } from 'vue'
+import { ref, shallowRef, triggerRef, onScopeDispose, isRef, watch, type Ref, type WritableComputedRef } from 'vue'
 import type { IDataFilter, IDataSort, TDataRow, IDataProviderState } from '@katlux/providers'
 
 export interface IUseDataProviderOptions<TRow = any> {
@@ -11,7 +11,6 @@ export interface IUseDataProviderOptions<TRow = any> {
 export interface IUseDataProviderReturn<T = TDataRow> {
 	rawProvider: any
 	pageData: Ref<T[]>
-	virtualRows: Ref<T[]>
 	rowCount: Ref<number>
 	currentPage: Ref<number>
 	pageSize: Ref<number>
@@ -20,6 +19,8 @@ export interface IUseDataProviderReturn<T = TDataRow> {
 	error: Ref<any>
 	filter: Ref<IDataFilter | null>
 	sortList: Ref<IDataSort[]>
+	stateVersion: Ref<number>
+	filterSortVersion: Ref<number>
 	setCurrentPage: (page: number) => void
 	setPageSize: (size: number) => void
 	setFilter: (filter: IDataFilter | null, immediate?: boolean) => void
@@ -72,23 +73,6 @@ export function useDataProvider<T = TDataRow>(
 				: (Array.isArray(activeProvider.pageData) ? activeProvider.pageData : extractVal(activeProvider.pageData, [])))
 			: []
 	)
-	const getFullData = (): T[] => {
-		if (!activeProvider) return []
-		if (Array.isArray(activeProvider.allVisibleRows) && activeProvider.allVisibleRows.length > 0) return activeProvider.allVisibleRows
-		if (Array.isArray(activeProvider.allVisibleRows?.value) && activeProvider.allVisibleRows.value.length > 0) return activeProvider.allVisibleRows.value
-		if (Array.isArray(activeProvider.rowMap)) return activeProvider.rowMap as unknown as T[]
-		if (Array.isArray(activeProvider.rowMap?.value)) return activeProvider.rowMap.value as unknown as T[]
-		if (Array.isArray(activeProvider.allVisibleNodes)) return activeProvider.allVisibleNodes
-		if (Array.isArray(activeProvider.allVisibleNodes?.value)) return activeProvider.allVisibleNodes.value
-		if (Array.isArray(activeProvider.allData) && activeProvider.allData.length > 0) return activeProvider.allData
-		if (Array.isArray(activeProvider.allData?.value) && activeProvider.allData.value.length > 0) return activeProvider.allData.value
-		if (Array.isArray(activeProvider.data) && activeProvider.data.length > 0) return activeProvider.data
-		if (Array.isArray(activeProvider.rowMap)) return activeProvider.rowMap as unknown as T[]
-		if (Array.isArray(activeProvider.allVisibleRows)) return activeProvider.allVisibleRows
-		return pageData.value
-	}
-
-	const virtualRows = shallowRef<T[]>(activeProvider ? getFullData() : [])
 	const rowCount = ref<number>(activeProvider ? extractVal(activeProvider.rowCount, 0) : 0)
 	const currentPage = options?.currentPage || ref<number>(activeProvider ? extractVal(activeProvider.currentPage, 1) : 1)
 	const pageSize = options?.pageSize || ref<number>(activeProvider ? extractVal(activeProvider.pageSize, 10) : 10)
@@ -97,6 +81,8 @@ export function useDataProvider<T = TDataRow>(
 	const error = ref<any>(activeProvider ? extractVal(activeProvider.error, null) : null)
 	const filter = options?.filter || ref<IDataFilter | null>(activeProvider ? extractVal(activeProvider.filter, null) : null)
 	const sortList = options?.sortList || ref<IDataSort[]>(activeProvider ? extractVal(activeProvider.sortList, []) : [])
+	const stateVersion = ref<number>(activeProvider ? extractVal(activeProvider.stateVersion, 0) : 0)
+	const filterSortVersion = ref<number>(0)
 
 	let isSyncingFromProvider = false
 	let isSyncingToProvider = false
@@ -104,7 +90,6 @@ export function useDataProvider<T = TDataRow>(
 	const syncFromProvider = () => {
 		if (!activeProvider) {
 			pageData.value = []
-			virtualRows.value = []
 			rowCount.value = 0
 			currentPage.value = 1
 			pageSize.value = 10
@@ -113,16 +98,18 @@ export function useDataProvider<T = TDataRow>(
 			error.value = null
 			filter.value = null
 			sortList.value = []
+			stateVersion.value++
+			filterSortVersion.value++
 			return
 		}
 
 		isSyncingFromProvider = true
 		try {
+			stateVersion.value++
 			pageData.value = activeProvider.pageData?.value !== undefined
 				? activeProvider.pageData.value
 				: (Array.isArray(activeProvider.pageData) ? activeProvider.pageData : extractVal(activeProvider.pageData, []))
 			rowCount.value = extractVal(activeProvider.rowCount, 0)
-			virtualRows.value = getFullData()
 
 			const newPage = extractVal(activeProvider.currentPage, 1)
 			if (currentPage.value !== newPage) {
@@ -138,15 +125,25 @@ export function useDataProvider<T = TDataRow>(
 			initialLoad.value = extractVal(activeProvider.initialLoad, false)
 			error.value = extractVal(activeProvider.error, null)
 
+			let filterOrSortChanged = false
+
 			const newFilter = extractVal(activeProvider.filter, null)
 			if (JSON.stringify(filter.value) !== JSON.stringify(newFilter)) {
-				filter.value = newFilter
+				filter.value = newFilter ? (typeof newFilter === 'object' ? { ...newFilter } : newFilter) : null
+				filterOrSortChanged = true
 			}
 
 			const newSort = extractVal(activeProvider.sortList, [])
 			if (JSON.stringify(sortList.value) !== JSON.stringify(newSort)) {
-				sortList.value = newSort
+				sortList.value = Array.isArray(newSort) ? [...newSort] : []
+				filterOrSortChanged = true
 			}
+
+			if (filterOrSortChanged) {
+				filterSortVersion.value++
+			}
+
+			triggerRef(pageData)
 		} finally {
 			isSyncingFromProvider = false
 		}
@@ -371,7 +368,6 @@ export function useDataProvider<T = TDataRow>(
 			return activeProvider
 		},
 		pageData,
-		virtualRows,
 		rowCount,
 		currentPage,
 		pageSize,
@@ -380,6 +376,8 @@ export function useDataProvider<T = TDataRow>(
 		error,
 		filter,
 		sortList,
+		stateVersion,
+		filterSortVersion,
 		setCurrentPage,
 		setPageSize,
 		setFilter,

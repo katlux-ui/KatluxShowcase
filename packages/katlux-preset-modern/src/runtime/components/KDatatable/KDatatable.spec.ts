@@ -380,5 +380,101 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		expect(spacerHeight).not.toBe(unrenderedCount * 40)
 		expect(spacerHeight).not.toBe(unrenderedCount * 56)
 	})
+
+	it('immediately re-renders row order when mutating dataProvider.sortList without UI interaction (BUG-044)', async () => {
+		const sampleData = [
+			{ id: 1, name: 'Zebra', email: 'z@example.com' },
+			{ id: 2, name: 'Apple', email: 'a@example.com' },
+			{ id: 3, name: 'Mango', email: 'm@example.com' }
+		]
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData(sampleData)
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name', 'email']
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		let names = wrapper.findAll('tbody tr:not(.empty-row) td:nth-child(2)').map(td => td.text())
+		expect(names).toEqual(['Zebra', 'Apple', 'Mango'])
+
+		// Mutate sortList on provider instance directly
+		dataProvider.setSortList([{ field: 'name', direction: 'asc' }], true)
+		await wrapper.vm.$nextTick()
+
+		names = wrapper.findAll('tbody tr:not(.empty-row) td:nth-child(2)').map(td => td.text())
+		expect(names).toEqual(['Apple', 'Mango', 'Zebra'])
+
+		// Mutate sortList descending
+		dataProvider.setSortList([{ field: 'name', direction: 'desc' }], true)
+		await wrapper.vm.$nextTick()
+
+		names = wrapper.findAll('tbody tr:not(.empty-row) td:nth-child(2)').map(td => td.text())
+		expect(names).toEqual(['Zebra', 'Mango', 'Apple'])
+	})
+
+	it('immediately updates header text and rows when mutating dataProvider.filter without UI interaction (BUG-044)', async () => {
+		const sampleData = [
+			{ id: 1, name: 'Alpha', email: 'alpha@example.com' },
+			{ id: 2, name: 'Beta', email: 'beta@example.com' },
+			{ id: 3, name: 'Gamma', email: 'gamma@example.com' }
+		]
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData(sampleData)
+
+		const bulkActions = [{ action: vi.fn(), label: 'Delete' }]
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				visibleFields: ['id', 'name', 'email'],
+				bulkActions,
+				selectAll: true
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		// When unfiltered with selectAll, header says "All items selected"
+		expect(wrapper.find('.selected-count').text()).toBe('All items selected')
+
+		// Mutate filter on provider directly
+		dataProvider.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { name: 'Alpha' },
+			active: true
+		}, true)
+		await wrapper.vm.$nextTick()
+
+		// Header dynamically updates to filtered text without UI interaction
+		expect(wrapper.find('.selected-count').text()).toBe('All filtered items selected')
+
+		// Rows are immediately filtered
+		const rows = wrapper.findAll('tbody tr:not(.empty-row)')
+		expect(rows.length).toBe(1)
+		expect(rows[0].text()).toContain('Alpha')
+
+		// Mutate filter with no matches -> displays empty state immediately
+		dataProvider.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { name: 'Nonexistent' },
+			active: true
+		}, true)
+		await wrapper.vm.$nextTick()
+
+		const emptyState = wrapper.find('tr.empty-row td.empty-state')
+		expect(emptyState.exists()).toBe(true)
+		expect(emptyState.text()).toBe('No result found for filter')
+	})
 })
 

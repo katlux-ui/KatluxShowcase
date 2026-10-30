@@ -7,7 +7,7 @@
       {
         "name": "pageSize",
         "type": "number",
-        "description": "Items per page (default: 10). Set <= 0 for unpaged mode."
+        "description": "Items per page (default: 10). Set <= 0 for unpaged mode. It shows how many rows will be rendered in page"
       },
       {
         "name": "currentPage",

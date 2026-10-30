@@ -87,6 +87,7 @@ import { ref, computed, watch, nextTick, isRef } from 'vue'
 import type { TTreeRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
+import { useDataProvider } from '#toolkit/composables/useDataProvider'
 import KTreeNodeItem, { type ITreeRenderNode } from './KTreeNodeItem.vue'
 
 const { t } = useKatluxI18n()
@@ -160,9 +161,14 @@ const isSelected = (row: TTreeRow): boolean => {
 	return false
 }
 
+const { loading: dpLoading, initialLoad: dpInitialLoad, stateVersion: dpStateVersion } = useDataProvider(() => props.dataProvider)
+
 const isLoading = computed(() => {
 	if (typeof props.loading === 'boolean') {
 		return props.loading
+	}
+	if (props.dataProvider) {
+		return Boolean(dpLoading.value || dpInitialLoad.value)
 	}
 	const l = props.dataProvider?.loading
 	const init = props.dataProvider?.initialLoad
@@ -173,6 +179,7 @@ const isLoading = computed(() => {
 
 // Virtual scrolling data source
 const treeRows = computed<TTreeRow[]>(() => {
+	const _ver = dpStateVersion?.value
 	const currentVisible = props.visibleRows || []
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {

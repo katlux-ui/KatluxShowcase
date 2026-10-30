@@ -1,6 +1,6 @@
 # [BUG-044] Non-Reactive Provider Property Reads (`rowMap`, `sortList`, `filter.active`) in Computed and Watch Sources Break Vue Reactivity
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (Critical / UI Reactivity)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern` / `KDataIterator.vue`, `KTree.vue`, `KDatatable.vue`

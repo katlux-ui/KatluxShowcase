@@ -99,17 +99,17 @@ const selectAll = computed({
 
 const rowIdKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
 
-const { pageData, virtualRows, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+const { pageData, rowCount: dpRowCount, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad, stateVersion: dpStateVersion, filterSortVersion: dpFilterSortVersion, currentPage: dpCurrentPage, pageSize: dpPageSize } = useDataProvider(() => props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
 // Virtual scroll data source
 const iteratorItems = computed(() => {
+	const _ver = dpStateVersion?.value
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
 		if (Array.isArray(dp?.rowMap)) return dp.rowMap
 		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
 		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
@@ -133,6 +133,16 @@ const {
 	scrollToIndex,
 	containerCssVars
 } = useVirtualScroll({
+	totalCount: computed(() => {
+		const _ver = dpStateVersion?.value
+		if (props.virtualScroll) {
+			const rc = dpRowCount?.value ?? (props.dataProvider as any)?.rowCount
+			const count = isRef(rc) ? rc.value : ((rc as any)?.value ?? rc)
+			if (typeof count === 'number' && count >= 0) return count
+			if (Array.isArray((props.dataProvider as any)?.rowMap)) return (props.dataProvider as any).rowMap.length
+		}
+		return pageRows.value.length
+	}),
 	items: iteratorItems,
 	itemHeight: effectivePitchHeight,
 	containerHeight: props.viewportHeight || 500,
@@ -200,7 +210,7 @@ const queuePage = (page: number) => {
 
 const ensureVisiblePagesLoaded = () => {
 	if (!props.virtualScroll) return
-	const ps = (props.dataProvider as any)?.pageSize ?? 10
+	const ps = dpPageSize?.value ?? (props.dataProvider as any)?.pageSize ?? 10
 	if (!ps || ps <= 0) return
 
 	const start = startIndex.value
@@ -218,7 +228,7 @@ watch([startIndex, endIndex], () => {
 }, { immediate: true })
 
 // Reset cache on filter or sort updates
-watch([dpFilter, dpSortList, () => (props.dataProvider as any)?.sortList], () => {
+watch([dpFilter, dpSortList, dpFilterSortVersion], () => {
 	deliveredRowsCache.value = new Map()
 	requestedPages.clear()
 	pageQueue.length = 0
@@ -232,7 +242,7 @@ watch([dpFilter, dpSortList, () => (props.dataProvider as any)?.sortList], () =>
 			}
 		}
 		deliveredRowsCache.value = nextCache
-		const curPage = (props.dataProvider as any)?.currentPage || 1
+		const curPage = dpCurrentPage?.value ?? (props.dataProvider as any)?.currentPage ?? 1
 		requestedPages.add(curPage)
 	}
 	if (props.virtualScroll) {

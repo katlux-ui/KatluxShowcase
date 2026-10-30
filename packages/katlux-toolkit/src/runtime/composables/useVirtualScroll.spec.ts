@@ -136,4 +136,30 @@ describe('useVirtualScroll Composable Unit Tests', () => {
 		expect(scrollTop.value).toBe(1500)
 		expect(scrollToMock).toHaveBeenCalledWith({ top: 1500, behavior: 'auto' })
 	})
+
+	it('supports totalCount and getItem resolver without needing pre-allocated items array', () => {
+		const totalCount = ref(5000)
+		const getItem = vi.fn((idx: number) => ({ id: idx + 1, name: `Record ${idx + 1}` }))
+
+		const { totalHeight, visibleItems, topSpacerHeight, bottomSpacerHeight, startIndex, endIndex } = useVirtualScroll({
+			totalCount,
+			getItem,
+			itemHeight: 40,
+			containerHeight: 400,
+			buffer: 2,
+			virtualScroll: true
+		})
+
+		expect(totalHeight.value).toBe(5000 * 40)
+		expect(startIndex.value).toBe(0)
+		// 400px / 40px = 10 rows in view + (2 * 2 buffer) + 1 = 15 visible rows
+		expect(endIndex.value).toBe(15)
+		expect(visibleItems.value.length).toBe(15)
+		expect(visibleItems.value[0]).toEqual({ id: 1, name: 'Record 1' })
+		expect(visibleItems.value[14]).toEqual({ id: 15, name: 'Record 15' })
+		expect(getItem).toHaveBeenCalledWith(0)
+		expect(getItem).toHaveBeenCalledWith(14)
+		expect(topSpacerHeight.value).toBe(0)
+		expect(bottomSpacerHeight.value).toBe((5000 - 15) * 40)
+	})
 })

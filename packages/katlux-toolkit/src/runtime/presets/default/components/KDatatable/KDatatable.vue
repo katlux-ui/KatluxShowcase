@@ -35,7 +35,7 @@
 				tbody
 					tr.empty-row(v-if="!isLoading && (!datatableItems || datatableItems.length === 0)")
 						td.empty-state(:colspan="totalColspan")
-							span(v-if="dpFilter?.active || props.dataProvider.filter?.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
+							span(v-if="dpFilter?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 							span(v-else) {{ props.emptyStateText || t('No result') }}
 					tr.k-virtual-spacer.is-top(
 						v-if="props.virtualScroll && topSpacerHeight > 0"
@@ -336,7 +336,7 @@ const getColumnStyle = (field: string) => {
 	return style
 }
 
-const { pageData, virtualRows, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+const { pageData, rowCount: dpRowCount, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad, stateVersion: dpStateVersion, filterSortVersion: dpFilterSortVersion, pageSize: dpPageSize, currentPage: dpCurrentPage } = useDataProvider(() => props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
 
 const isCellEncrypted = (val: any): boolean => {
@@ -350,7 +350,7 @@ const isCellEncrypted = (val: any): boolean => {
 }
 
 const effectivePageSize = computed(() => {
-	const ps = props.pageSize ?? props.dataProvider?.pageSize
+	const ps = props.pageSize ?? dpPageSize?.value ?? props.dataProvider?.pageSize
 	return isRef(ps) ? ps.value : ((ps as any)?.value ?? ps ?? 10)
 })
 
@@ -360,10 +360,10 @@ const isLoading = computed(() => {
 
 // Data source for virtualization: full items array when virtualScroll is true
 const datatableItems = computed(() => {
+	const _ver = dpStateVersion?.value
 	const currentRows = pageRows.value
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
-		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 		if (Array.isArray(dp?.rowMap)) return dp.rowMap
 		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
 		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
@@ -389,6 +389,16 @@ const {
 	containerCssVars,
 	scrollTop
 } = useVirtualScroll({
+	totalCount: computed(() => {
+		const _ver = dpStateVersion?.value
+		if (props.virtualScroll) {
+			const rc = dpRowCount?.value ?? (props.dataProvider as any)?.rowCount
+			const count = isRef(rc) ? rc.value : ((rc as any)?.value ?? rc)
+			if (typeof count === 'number' && count >= 0) return count
+			if (Array.isArray((props.dataProvider as any)?.rowMap)) return (props.dataProvider as any).rowMap.length
+		}
+		return pageRows.value.length
+	}),
 	items: datatableItems,
 	itemHeight: computed(() => props.itemHeight || 40),
 	containerHeight: computed(() => props.viewportHeight || 500),
@@ -474,7 +484,7 @@ watch([startIndex, endIndex], () => {
 }, { immediate: true })
 
 // Reset cache on filter or sort updates
-watch([dpFilter, dpSortList, () => (props.dataProvider as any)?.sortList], () => {
+watch([dpFilter, dpSortList, dpFilterSortVersion], () => {
 	deliveredRowsCache.value = new Map()
 	requestedPages.clear()
 	pageQueue.length = 0
@@ -488,7 +498,7 @@ watch([dpFilter, dpSortList, () => (props.dataProvider as any)?.sortList], () =>
 			}
 		}
 		deliveredRowsCache.value = nextCache
-		const curPage = (props.dataProvider as any)?.currentPage || 1
+		const curPage = dpCurrentPage?.value ?? (props.dataProvider as any)?.currentPage ?? 1
 		requestedPages.add(curPage)
 	}
 	if (props.virtualScroll) {
