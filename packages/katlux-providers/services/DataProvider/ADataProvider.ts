@@ -125,6 +125,12 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		await this.nextPage()
 	}
 
+	async prevPage(): Promise<void> {
+		if (this._currentPage > 1 && !this._loading) {
+			await this.setCurrentPage(this._currentPage - 1)
+		}
+	}
+
 	protected _stateVersion: number = 0
 	get stateVersion(): number {
 		return this._stateVersion
@@ -460,6 +466,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._currentPage = currentPage
 		this._pendingChangedKeys.add('currentPage')
 		const result = this.loadPageData()
+		if (result instanceof Promise) {
+			return result.then(() => {
+				this.notify()
+			})
+		}
 		this.notify()
 		return result
 	}
@@ -472,6 +483,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 		this._pendingChangedKeys.add('pageSize')
 		const result = this.loadPageData()
+		if (result instanceof Promise) {
+			return result.then(() => {
+				this.notify()
+			})
+		}
 		this.notify()
 		return result
 	}

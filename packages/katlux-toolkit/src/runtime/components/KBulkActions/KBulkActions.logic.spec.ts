@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
+import type { IDataFilter } from '@katlux/providers'
+import { EDataFilterOperator } from '@katlux/providers'
 import { useKBulkActionsLogic } from './KBulkActions.logic'
 
 function makeBulkAction(label: string, action = vi.fn(), visible?: (rows: any[], all: boolean) => boolean) {
@@ -33,7 +35,11 @@ describe('KBulkActions Logic', () => {
 	it('doAction calls the action function with selectedRows, selectAll, and filter', () => {
 		const action = vi.fn()
 		const rows = [{ id: 1 }, { id: 2 }]
-		const filter = { active: true, value: 'test' }
+		const filter: IDataFilter = {
+			operator: EDataFilterOperator.Equal,
+			field: { status: 'test' },
+			active: true
+		}
 		const props = { bulkActions: [makeBulkAction('Test', action)], selectedRows: rows, selectAll: false, filter }
 		const { doAction } = useKBulkActionsLogic(props)
 		doAction({ label: 'Test', action })
@@ -101,12 +107,17 @@ describe('KBulkActions Logic', () => {
 			receivedContext = { isAllSelected, selectedRowKeys, unselectedRowKeys, filter, unselectedRows }
 		})
 
+		const filter: IDataFilter = {
+			operator: EDataFilterOperator.Equal,
+			field: { search: 'test' },
+			active: true
+		}
 		const props = {
 			bulkActions: [makeBulkAction('Bulk Delete', action)],
 			selectedRows: [{ id: 1 }, { id: 2 }],
 			selectAll: true,
 			unselectedRows: [{ id: 3 }],
-			filter: { search: 'test' },
+			filter,
 			idKey: 'id'
 		}
 
@@ -119,7 +130,7 @@ describe('KBulkActions Logic', () => {
 			selectedRowKeys: [1, 2],
 			unselectedRowKeys: [3],
 			unselectedRows: [{ id: 3 }],
-			filter: { search: 'test' }
+			filter
 		})
 	})
 
@@ -136,12 +147,17 @@ describe('KBulkActions Logic', () => {
 
 			const bulkAction = makeBulkAction('Delete All', actionFn)
 
+			const filter: IDataFilter = {
+				operator: EDataFilterOperator.Equal,
+				field: { status: 'active' },
+				active: true
+			}
 			const props = {
 				bulkActions: [bulkAction],
 				selectedRows: [],
 				selectAll: true,
 				unselectedRows: [{ id: 2, name: 'Row 2' }],
-				filter: { status: 'active' },
+				filter,
 				idKey: 'id'
 			}
 
@@ -150,12 +166,12 @@ describe('KBulkActions Logic', () => {
 
 			expect(actionFn).toHaveBeenCalled()
 			expect(receivedSelectAll).toBe(true)
-			expect(receivedFilter).toEqual({ status: 'active' })
+			expect(receivedFilter).toEqual(filter)
 			expect(receivedPayload).toEqual([])
 			expect(receivedPayload.isAllSelected).toBe(true)
 			expect(receivedPayload.unselectedRows).toEqual([{ id: 2, name: 'Row 2' }])
 			expect(receivedPayload.unselectedRowKeys).toEqual([2])
-			expect(receivedPayload.filter).toEqual({ status: 'active' })
+			expect(receivedPayload.filter).toEqual(filter)
 		})
 
 		it('warns when action executes with empty array in dataset selectAll mode', () => {

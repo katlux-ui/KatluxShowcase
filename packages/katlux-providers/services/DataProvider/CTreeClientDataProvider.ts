@@ -160,6 +160,29 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		} else {
 			this._applyTreeData(processedBatch1)
 		}
+
+		if (this.onBatchLoaded) {
+			try {
+				this.onBatchLoaded({
+					pageNumber: 1,
+					rows: batch1,
+					totalLoaded: this.allData.length,
+					rowCount: total
+				})
+			} catch (e) {
+				console.error('[Katlux Providers] onBatchLoaded error:', e)
+			}
+		}
+
+		if (this.batchLoad !== 'onDemand' && total > batchSize) {
+			this.isBatchLoading = true
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total,
+				percent: Math.min(99, Math.round((this.allData.length / total) * 100))
+			}
+		}
+
 		await this.loadPageData()
 
 		if (this.batchLoad === 'onDemand' || this.allData.length >= total) {

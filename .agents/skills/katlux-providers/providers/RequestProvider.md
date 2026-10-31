@@ -29,11 +29,20 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `cacheKey` | `string` | Namespace/context key for shared cache storage |
 | `deduplicate` | `boolean` | Override global deduplication setting |
 | `disableCache` | `boolean` | Explicitly override cache for this request |
+| `signal` | `AbortSignal` | Caller abort signal; bridged across deduplicated callers so aborting one does not cancel others |
+| `context` | `any` | Framework or SSR request context (e.g., `{ event }` or Nitro H3Event) |
+| `event` | `any` | Direct H3Event/SSR event forwarding for server cookie and tenant resolution |
 | `tags` | `string[]` | Associated tags for invalidation / auto-refresh upon mutation |
 | `queue` | `boolean` | When true (for non-GET requests), enqueues the mutation into `RequestQueue` instead of dispatching immediately |
 | `label` | `string` | Human-readable description for queued mutation display in UI |
+| `encryption` | `IProviderEncryptionOptions` | Per-request encryption overrides (e.g. `encryptBinary: true` for offline queue) |
 | `nuxtApp` | `unknown` | Nuxt app instance — enables SSR cookie forwarding via h3 |
 | `_generation` | `number` | Internal request generation counter to discard stale responses |
+
+- **Static Context Resolution & Multi-Subscriber Abort Bridge**:
+  - `RequestProvider.setContextResolver(fn)`: Pluggable resolver returning `{ event }` for SSR environments (e.g. Nuxt `useRequestEvent()`).
+  - **Multi-Subscriber Abort Bridge**: Concurrent GET requests joining an in-flight deduplication promise register independent subscriber listeners. The underlying network request is only aborted when **all** active subscribers have aborted their signals.
+  - **Offline Queue Binary Encryption**: When `encryption.enabled = true` and `encryption.encryptBinary = true`, binary payloads (`FormData`, `Blob`, `File`, `ArrayBuffer`) are encrypted into ciphertext envelopes before persistence into IndexedDB, and transparently decrypted on flush.
 
 ### `RequestProviderRegistry`
 Framework-agnostic static registry mapping active `RequestProvider` instances to tag arrays. When mutations complete (or offline queues flush), `RequestProviderRegistry` automatically triggers `refresh(true)` on all matching registered GET providers.

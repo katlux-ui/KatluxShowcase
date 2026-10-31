@@ -136,6 +136,11 @@ export interface IProviderEncryptionOptions {
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
 	/**
+	 * When enabled (true) with offline queueing, encrypts binary/FormData payloads
+	 * at rest before persisting into IndexedDB/storage, and decrypts them upon flush.
+	 */
+	encryptBinary?: boolean
+	/**
 	 * Enforces strict encryption validation. When true:
 	 * 1. Any field in `fields` that is NOT an encrypted envelope triggers a decryption error.
 	 * 2. Envelope algorithm MUST match `allowedAlgorithms` (defaults to ['AES-GCM']).

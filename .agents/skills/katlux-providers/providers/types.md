@@ -3,7 +3,7 @@
 | Interface / Enum | Purpose | Key Properties / Values |
 | --- | --- | --- |
 | `EDataFilterOperator` | Available filter operators | `Equal` (`==`), `NotEqual` (`!=`), `GreaterThan` (`>`), `LessThan` (`<`), `GreaterThanOrEqual` (`>=`), `LessThanOrEqual` (`<=`), `In`, `NotIn`, `And`, `Or`, `Nand`, `Nor` |
-| `IDataFilter` | Structured filter query | `{ operator: EDataFilterOperator, field: string \| TDataRow \| IDataFilter \| IDataFilter[], active: boolean }` |
+| `IDataFilter` | Structured filter query | `{ operator: EDataFilterOperator, field: TDataRow \| IDataFilter \| IDataFilter[], active: boolean }` |
 | `IDataSort` | Sorting configuration | `{ field: string, direction: 'asc' \| 'desc' }` |
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: T[] }` |
 | `ECacheStrategy` | Caching persistence tiers | `Memory`, `ServerSession`, `BrowserSession`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |

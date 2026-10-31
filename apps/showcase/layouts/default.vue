@@ -103,6 +103,7 @@ KLayout.layout
 
 <script lang="ts" setup>
 import { ref, computed, watch, nextTick } from 'vue'
+import { useRoute } from '#app'
 import navigation from '~/assets/data/navigation.json'
 
 const route = useRoute()

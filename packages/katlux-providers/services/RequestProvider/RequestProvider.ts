@@ -19,6 +19,20 @@ interface IQueuedRequest {
 	reject?: (error: Error) => void
 }
 
+interface InFlightSubscriber {
+	id: number
+	signal?: AbortSignal
+	cleanup?: () => void
+	resolve: (val: any) => void
+	reject: (err: any) => void
+}
+
+interface InFlightBridge {
+	controller: AbortController
+	subscribers: Map<number, InFlightSubscriber>
+	nextId: number
+}
+
 /**
  * Hashes auth identity to safely isolate cache keys across users on the server without
  * raw credential exposure. Uses Node crypto (SHA-256) when on server to eliminate 32-bit
@@ -63,9 +77,27 @@ function hashIdentity(str: string): string {
  * Persists for the lifetime of the JavaScript runtime / page session.
  */
 const ephemeralKeyDiscriminators = new Map<string, string>()
+const ephemeralObjectDiscriminators = new WeakMap<object, string>()
 let warnedMissingKid = false
 
 function getEphemeralPassphraseDiscriminator(rawKey: any): string {
+	if (rawKey && (typeof rawKey === 'object' || typeof rawKey === 'function')) {
+		let id = ephemeralObjectDiscriminators.get(rawKey)
+		if (!id) {
+			let randomHex = ''
+			if (typeof globalThis.crypto?.getRandomValues === 'function') {
+				const buf = new Uint8Array(8)
+				globalThis.crypto.getRandomValues(buf)
+				randomHex = Array.from(buf, b => b.toString(16).padStart(2, '0')).join('')
+			} else {
+				randomHex = Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10)
+			}
+			id = `ephem_${randomHex}`
+			ephemeralObjectDiscriminators.set(rawKey, id)
+		}
+		return id
+	}
+
 	let keyLookup = ''
 	if (typeof rawKey === 'string') {
 		keyLookup = rawKey
@@ -73,12 +105,6 @@ function getEphemeralPassphraseDiscriminator(rawKey: any): string {
 		keyLookup = Array.from(rawKey).join(',')
 	} else if (rawKey instanceof ArrayBuffer) {
 		keyLookup = Array.from(new Uint8Array(rawKey)).join(',')
-	} else if (rawKey && typeof rawKey === 'object') {
-		try {
-			keyLookup = JSON.stringify(rawKey)
-		} catch {
-			keyLookup = String(rawKey)
-		}
 	} else {
 		keyLookup = String(rawKey ?? '')
 	}
@@ -116,6 +142,7 @@ export class RequestProvider {
 	static resetEphemeralKeyDiscriminators(): void {
 		ephemeralKeyDiscriminators.clear()
 		warnedMissingKid = false
+		RequestProvider.inFlightBridges.clear()
 	}
 
 	cacheProvider: ACacheProvider | null = null
@@ -132,6 +159,12 @@ export class RequestProvider {
 	private static requestQueue: IQueuedRequest[] = []
 	private static executing: boolean = false
 	private static requestsInFlight: Map<string, Promise<any>> = new Map()
+	private static inFlightBridges: Map<string, InFlightBridge> = new Map()
+	private static contextResolver?: (options?: IRequestOptions) => any
+
+	public static setContextResolver(resolver: ((options?: IRequestOptions) => any) | undefined): void {
+		RequestProvider.contextResolver = resolver
+	}
 
 	private lastUrl?: string;
 	private lastOptions?: IRequestOptions;
@@ -275,7 +308,12 @@ export class RequestProvider {
 
 	private resolveContext(options?: IRequestOptions): any {
 		if (options?.context) return options.context
+		if (options?.event) return { event: options.event }
 		try {
+			if (RequestProvider.contextResolver) {
+				const resolved = RequestProvider.contextResolver(options)
+				if (resolved) return resolved
+			}
 			const getReqEvent = (globalThis as any).useRequestEvent
 			if (typeof getReqEvent === 'function') {
 				const evt = getReqEvent()
@@ -287,6 +325,10 @@ export class RequestProvider {
 				if (app?.ssrContext?.event) {
 					return { event: app.ssrContext.event }
 				}
+			}
+			const nitroEvent = (globalThis as any).__katlux_event || (globalThis as any).__h3_event
+			if (nitroEvent) {
+				return { event: nitroEvent }
 			}
 		} catch {}
 		return null
@@ -310,6 +352,23 @@ export class RequestProvider {
 		return RequestProvider.requestsInFlight
 	}
 
+	private getInFlightBridgeMap(options?: IRequestOptions): Map<string, InFlightBridge> {
+		const ctx = this.resolveContext(options)
+		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
+		if (isServer) {
+			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
+			if (event) {
+				if (!event.context) event.context = {}
+				if (!event.context.__katluxInFlightBridges) {
+					event.context.__katluxInFlightBridges = new Map<string, InFlightBridge>()
+				}
+				return event.context.__katluxInFlightBridges
+			}
+			return new Map<string, InFlightBridge>()
+		}
+		return RequestProvider.inFlightBridges
+	}
+
 	getUniqueKey(url: string, options?: IRequestOptions): string {
 		const namespace = options?.cacheKey || this.cacheKey
 		const { query, body, headers, method } = options || {}
@@ -317,14 +376,27 @@ export class RequestProvider {
 		// Stable stringification: treats undefined as null for consistency
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? null : val)
 
-		// On server, include SSR event auth token/session in key to isolate cache/dedup across users without thrashing on non-auth cookies
-		let serverAuthIdentity = ''
+		// Auth & Tenant Identity extraction
+		let authTenantIdentity = ''
 		const ctx = this.resolveContext(options)
 		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
-		if (isServer) {
-			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
+		const event = isServer ? (ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)) : null
+
+		const optAuth = (headers as any)?.['authorization'] || (headers as any)?.['Authorization'] || ''
+		const optCookie = (headers as any)?.['cookie'] || (headers as any)?.['Cookie'] || ''
+		const optTenant = (headers as any)?.['x-tenant-id'] || (headers as any)?.['X-Tenant-ID'] || (headers as any)?.['tenant-id'] || (headers as any)?.['x-tenant'] || ''
+		const optUser = (headers as any)?.['x-user-id'] || (headers as any)?.['X-User-ID'] || ''
+
+		let serverAuthIdentity = ''
+		let serverTenantIdentity = ''
+		let serverUserIdentity = ''
+
+		if (isServer && event) {
 			const authHeader = (event?.headers?.get ? event.headers.get('authorization') : event?.node?.req?.headers?.['authorization']) || ''
 			const cookieHeader = (event?.headers?.get ? event.headers.get('cookie') : event?.node?.req?.headers?.['cookie']) || ''
+			const tenantHeader = (event?.headers?.get ? (event.headers.get('x-tenant-id') || event.headers.get('tenant-id')) : (event?.node?.req?.headers?.['x-tenant-id'] || event?.node?.req?.headers?.['tenant-id'])) || ''
+			const userContext = event?.context?.user || event?.context?.auth || ctx?.user || ctx?.auth
+			const tenantContext = event?.context?.tenant || event?.context?.tenantId || ctx?.tenant || ctx?.tenantId
 
 			// Filter out known non-auth analytics/tracking/consent cookies to avoid cache thrashing
 			const nonAuthPrefixes = ['_ga', '_gid', '_gat', '_fbp', '_clck', '_clsk', 'cookieconsent']
@@ -341,13 +413,25 @@ export class RequestProvider {
 			}
 
 			serverAuthIdentity = authHeader || authCookies || ''
+			serverTenantIdentity = tenantHeader || (tenantContext ? String(tenantContext) : '')
+			serverUserIdentity = userContext ? (typeof userContext === 'object' ? JSON.stringify(userContext) : String(userContext)) : ''
+		}
+
+		const identityParts = [
+			...(isServer ? [optAuth, optCookie, serverAuthIdentity, serverTenantIdentity, serverUserIdentity] : []),
+			optTenant,
+			optUser
+		].filter(Boolean)
+
+		if (identityParts.length > 0) {
+			authTenantIdentity = identityParts.join('::')
 		}
 
 		let headersForCache = headers || {}
 		if (headers) {
 			// Strip authorization, cookie, and sensitive headers on both server and client (Issue 5 & 2)
 			headersForCache = {}
-			const sensitiveSet = new Set(['authorization', 'cookie', 'set-cookie', 'x-csrf-token'])
+			const sensitiveSet = new Set(['authorization', 'cookie', 'set-cookie', 'x-csrf-token', 'x-tenant-id', 'tenant-id', 'x-user-id'])
 			for (const [k, v] of Object.entries(headers)) {
 				if (!sensitiveSet.has(k.toLowerCase())) {
 					headersForCache[k] = v
@@ -362,12 +446,14 @@ export class RequestProvider {
 				encDiscriminator = encOptions.keyId || encOptions.kid || (encOptions as any).activeKid!
 			} else if (encOptions.key !== undefined && encOptions.key !== null) {
 				encDiscriminator = getEphemeralPassphraseDiscriminator(encOptions.key)
+			} else {
+				encDiscriminator = getEphemeralPassphraseDiscriminator(encOptions)
 			}
 		}
 		const encSuffix = encOptions?.enabled ? `|enc_${encDiscriminator}` : ''
 
 		if (options?.key) {
-			const authSuffix = serverAuthIdentity ? `|${hashIdentity(serverAuthIdentity)}` : ''
+			const authSuffix = authTenantIdentity ? `|${hashIdentity(authTenantIdentity)}` : ''
 			const fullKey = `${options.key}${encSuffix}${authSuffix}`
 			return namespace ? `${namespace}:${fullKey}` : fullKey
 		}
@@ -379,8 +465,8 @@ export class RequestProvider {
 			stableStringify(headersForCache),
 			method || 'GET'
 		]
-		if (serverAuthIdentity) {
-			parts.push(hashIdentity(serverAuthIdentity))
+		if (authTenantIdentity) {
+			parts.push(hashIdentity(authTenantIdentity))
 		}
 		if (encSuffix) {
 			parts.push(encSuffix.slice(1))
@@ -408,19 +494,34 @@ export class RequestProvider {
 				const encOptions = effectiveOptions.encryption
 				let effectiveBody = effectiveOptions.body
 				const isBinaryOrFormBody = effectiveBody !== undefined && effectiveBody !== null && (
-					(typeof FormData !== 'undefined' && effectiveBody instanceof FormData) ||
-					(typeof Blob !== 'undefined' && effectiveBody instanceof Blob) ||
-					(typeof URLSearchParams !== 'undefined' && effectiveBody instanceof URLSearchParams) ||
+					(typeof FormData !== 'undefined' && (effectiveBody instanceof FormData || Object.prototype.toString.call(effectiveBody) === '[object FormData]')) ||
+					(typeof Blob !== 'undefined' && (effectiveBody instanceof Blob || Object.prototype.toString.call(effectiveBody) === '[object Blob]')) ||
+					(typeof URLSearchParams !== 'undefined' && (effectiveBody instanceof URLSearchParams || Object.prototype.toString.call(effectiveBody) === '[object URLSearchParams]')) ||
 					(typeof ArrayBuffer !== 'undefined' && (effectiveBody instanceof ArrayBuffer || ArrayBuffer.isView(effectiveBody)))
 				)
-				if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null && !isBinaryOrFormBody) {
+				if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null) {
 					const cipherProvider = this.getCipherProvider(encOptions)
 					const isServer = typeof window === 'undefined'
 					const effectiveUrl = this.resolveFullRequestUrl(url, effectiveOptions.query)
-					effectiveBody = await cipherProvider.encrypt(
-						effectiveBody,
-						this.buildEncryptionContext(encOptions, effectiveUrl, method, isServer)
-					)
+					if (isBinaryOrFormBody) {
+						if (encOptions.encryptBinary) {
+							const serialized = await RequestQueue.serializeBody(effectiveBody)
+							const encryptedPayload = await cipherProvider.encrypt(
+								serialized,
+								this.buildEncryptionContext(encOptions, effectiveUrl, method, isServer)
+							)
+							effectiveBody = {
+								__katlux_encrypted_binary_payload: true,
+								payload: encryptedPayload,
+								encryption: encOptions
+							}
+						}
+					} else {
+						effectiveBody = await cipherProvider.encrypt(
+							effectiveBody,
+							this.buildEncryptionContext(encOptions, effectiveUrl, method, isServer)
+						)
+					}
 				}
 				const queuedOptions: IRequestOptions = {
 					...effectiveOptions,
@@ -438,10 +539,49 @@ export class RequestProvider {
 		}
 
 		const inFlightMap = this.getInFlightMap(options)
+		const bridgeMap = this.getInFlightBridgeMap(options)
 		const uniqueKey = this.getUniqueKey(url, options)
 		const shouldDeduplicate = (options?.deduplicate ?? this.deduplicate) && method === 'GET'
 
 		if (shouldDeduplicate && inFlightMap.has(uniqueKey)) {
+			if (bridgeMap.has(uniqueKey)) {
+				const bridge = bridgeMap.get(uniqueKey)!
+				if (options?.signal?.aborted) {
+					return Promise.reject(new DOMException('The operation was aborted', 'AbortError'))
+				}
+
+				return new Promise<T>((resolve, reject) => {
+					const subId = ++bridge.nextId
+					const subscriber: InFlightSubscriber = {
+						id: subId,
+						signal: options?.signal,
+						resolve: (val) => {
+							this.lastUrl = url
+							this.lastOptions = options
+							this.invokeDataReceivedCallback(val, options?._generation)
+							resolve(val)
+						},
+						reject
+					}
+
+					if (options?.signal) {
+						const onAbort = () => {
+							bridge.subscribers.delete(subId)
+							subscriber.cleanup?.()
+							reject(new DOMException('The operation was aborted', 'AbortError'))
+							if (bridge.subscribers.size === 0) {
+								bridge.controller.abort()
+							}
+						}
+						options.signal.addEventListener('abort', onAbort, { once: true })
+						subscriber.cleanup = () => options.signal?.removeEventListener('abort', onAbort)
+					}
+
+					bridge.subscribers.set(subId, subscriber)
+				})
+			}
+
+			// Fallback for mock/injected inFlightMap entries without a bridge
 			const inflightPromise = inFlightMap.get(uniqueKey) as Promise<T>
 			return inflightPromise.then((result) => {
 				this.lastUrl = url;
@@ -454,15 +594,88 @@ export class RequestProvider {
 				const ownSignal = options?.signal
 				const isAbort = err?.name === 'AbortError' || err?.cause?.name === 'AbortError' || err?.message?.toLowerCase().includes('abort')
 				if (isAbort && (!ownSignal || !ownSignal.aborted)) {
-					// The in-flight request was aborted by another caller, but this caller was NOT aborted.
-					// Perform an independent request so this caller still gets its data.
 					return this.registerRequest<T>(url, { ...options, deduplicate: false })
 				}
 				throw err
 			})
 		}
 
-		// Context is optional here, we'll try to get it during execution if needed
+		if (shouldDeduplicate) {
+			if (options?.signal?.aborted) {
+				return Promise.reject(new DOMException('The operation was aborted', 'AbortError'))
+			}
+
+			const controller = new AbortController()
+			const bridge: InFlightBridge = {
+				controller,
+				subscribers: new Map(),
+				nextId: 0
+			}
+			bridgeMap.set(uniqueKey, bridge)
+
+			const promise = new Promise<T>((resolve, reject) => {
+				const subId = ++bridge.nextId
+				const leaderSubscriber: InFlightSubscriber = {
+					id: subId,
+					signal: options?.signal,
+					resolve: (val) => {
+						resolve(val)
+					},
+					reject
+				}
+
+				if (options?.signal) {
+					const onAbort = () => {
+						bridge.subscribers.delete(subId)
+						leaderSubscriber.cleanup?.()
+						reject(new DOMException('The operation was aborted', 'AbortError'))
+						if (bridge.subscribers.size === 0) {
+							bridge.controller.abort()
+						}
+					}
+					options.signal.addEventListener('abort', onAbort, { once: true })
+					leaderSubscriber.cleanup = () => options.signal?.removeEventListener('abort', onAbort)
+				}
+
+				bridge.subscribers.set(subId, leaderSubscriber)
+
+				const requestOptions: IRequestOptions = {
+					...options,
+					signal: controller.signal
+				}
+
+				RequestProvider.requestQueue.push({
+					url,
+					options: requestOptions,
+					instance: this,
+					resolve: (val: any) => {
+						const subs = Array.from(bridge.subscribers.values())
+						bridge.subscribers.clear()
+						for (const sub of subs) {
+							sub.cleanup?.()
+							sub.resolve(val)
+						}
+					},
+					reject: (err: any) => {
+						const subs = Array.from(bridge.subscribers.values())
+						bridge.subscribers.clear()
+						for (const sub of subs) {
+							sub.cleanup?.()
+							sub.reject(err)
+						}
+					}
+				})
+				RequestProvider.executeAll()
+			}).finally(() => {
+				inFlightMap.delete(uniqueKey)
+				bridgeMap.delete(uniqueKey)
+			})
+
+			inFlightMap.set(uniqueKey, promise)
+			return promise
+		}
+
+		// When deduplicate: false or non-GET request
 		const promise = new Promise<T>((resolve, reject) => {
 			RequestProvider.requestQueue.push({
 				url,
@@ -472,15 +685,7 @@ export class RequestProvider {
 				reject: reject as (error: Error) => void
 			})
 			RequestProvider.executeAll()
-		}).finally(() => {
-			if (shouldDeduplicate) {
-				inFlightMap.delete(uniqueKey)
-			}
 		})
-
-		if (shouldDeduplicate) {
-			inFlightMap.set(uniqueKey, promise)
-		}
 
 		return promise
 	}

@@ -217,12 +217,12 @@ const writeToken = await CKeyManager.computeWriteBlindIndex('user@example.com', 
 When an application receives datatable filter criteria targeting encrypted fields, `rewriteEncryptedFilters` acts as a pure `IDataFilter` AST transformation function (No ORM / No SQL generation), expanding equality and negation predicates into candidate tokens across multi-KID keyrings while preserving compound logical hierarchies (`and`, `or`, `nor`, `nand`):
 
 ```ts
-import { rewriteEncryptedFilters, type IDataFilter } from '@katlux/providers'
+import { rewriteEncryptedFilters, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
 
 const rewritten = await rewriteEncryptedFilters(
   [
-    { field: 'email', operator: '==', value: 'user@example.com' },
-    { field: 'status', operator: '==', value: 'Active' } // unencrypted passthrough
+    { operator: EDataFilterOperator.Equal, field: { email: 'user@example.com' }, active: true },
+    { operator: EDataFilterOperator.Equal, field: { status: 'Active' }, active: true } // unencrypted passthrough
   ],
   {
     blindIndexFields: {

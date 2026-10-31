@@ -567,10 +567,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			let newItem: any
 			if (result && typeof result === 'object' && 'item' in result) {
 				newItem = (result as { item: TRow }).item
-			} else if (result && typeof result === 'object' && ((result as any)[this.idKey] !== undefined || (result as any).id !== undefined)) {
-				newItem = result
 			} else {
-				newItem = item
+				await this.refresh(true)
+				return
 			}
 
 			if (this.isEncryptionEnabled) {

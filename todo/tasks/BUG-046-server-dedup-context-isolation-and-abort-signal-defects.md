@@ -1,6 +1,6 @@
 # [BUG-046] Server Request Deduplication Lacks Session Context/Cookie Forwarding, Abort Fan-Out & `useRequestEvent` SSR Crash
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (Critical / Security & Stability)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatServerDataProvider.ts`, `RequestProvider`, `resolveContext`

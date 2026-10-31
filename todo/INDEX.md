@@ -53,7 +53,7 @@
 | `[BUG-043]` | `P2` | `v0.3.0-alpha` | `@katlux/providers` | ~~Flat Provider Re-decrypts on Every Render Cycle & Overwrites `_rowMap` with Plaintext on `pageSize <= 0`~~ `[CLOSED]` | [BUG-043](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-043-flat-provider-render-redecryption-and-rowmap-inconsistency.md) |
 | `[BUG-044]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | ~~Non-Reactive Provider Property Reads (`rowMap`, `sortList`, `filter.active`) in Computed and Watch Sources Break Vue Reactivity~~ `[CLOSED]` | [BUG-044](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-044-non-reactive-provider-reads-in-computed-and-watch.md) |
 | `[BUG-045]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit` | ~~Dataset-Scope "Select All" Breaks Bulk Actions Contract in Virtual Mode (`visible` Scope Fallback & Header Checkbox)~~ `[CLOSED]` | [BUG-045](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-045-dataset-scope-select-all-bulk-actions-contract-break.md) |
-| `[BUG-046]` | `P1` | `v0.3.0-alpha` | `@katlux/providers` | Server Request Deduplication Lacks Session Context/Cookie Forwarding, Abort Fan-Out & `useRequestEvent` SSR Crash | [BUG-046](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-046-server-dedup-context-isolation-and-abort-signal-defects.md) |
+| `[BUG-046]` | `P1` | `v0.3.0-alpha` | `@katlux/providers` | ~~Server Request Deduplication Lacks Session Context/Cookie Forwarding, Abort Fan-Out & `useRequestEvent` SSR Crash~~ `[CLOSED]` | [BUG-046](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-046-server-dedup-context-isolation-and-abort-signal-defects.md) |
 
 ---
 

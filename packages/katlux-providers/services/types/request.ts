@@ -1,5 +1,19 @@
+import type { H3Event } from 'h3'
 import type { ECacheStrategy } from './cache'
 import type { IProviderEncryptionOptions } from '../EncryptionProvider/types'
+
+/**
+ * Server request event contract. Compatible with H3Event (Nuxt 3 / Nitro),
+ * Node.js HTTP incoming messages, and mock/custom server context stubs.
+ */
+export type TServerRequestEvent =
+	| H3Event
+	| {
+			headers?: Headers | Record<string, string | string[] | undefined> | { get?(name: string): string | null | undefined }
+			node?: { req?: any; res?: any }
+			context?: Record<string, any>
+			[key: string]: any
+	  }
 
 export interface IRequestOptions {
 	method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
@@ -12,6 +26,8 @@ export interface IRequestOptions {
 	query?: Record<string, unknown>
 	deduplicate?: boolean
 	context?: Record<string, unknown>
+	/** Active SSR request event (e.g. H3Event from useRequestEvent() or Nitro event handler) */
+	event?: TServerRequestEvent
 	disableCache?: boolean
 	// Offline queue options
 	queue?: boolean      // If true, enqueue this request instead of sending immediately

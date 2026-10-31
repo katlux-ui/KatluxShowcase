@@ -1,6 +1,7 @@
 import type { IQueuedOperation, IDeadLetterItem, IFlushOptions, EQueueStorage } from '../types'
 import { QueueStorageFactory, type IQueueStorageAdapter } from './QueueStorageFactory'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
+import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
 import { $fetch } from 'ofetch'
 
 function generateId(): string {
@@ -766,7 +767,15 @@ export class RequestQueue {
 	private static async executeRequest(item: IQueuedOperation): Promise<void> {
 		const { url, options } = item
 		const headers = await this.regenerateHeaders(options.headers)
-		const body = this.reconstituteBody(options.body)
+		let rawBody = options.body
+		if (rawBody && typeof rawBody === 'object' && rawBody.__katlux_encrypted_binary_payload) {
+			const encConfig = rawBody.encryption
+			if (encConfig) {
+				const cipher = createEncryptionProvider(encConfig)
+				rawBody = await cipher.decrypt(rawBody.payload)
+			}
+		}
+		const body = this.reconstituteBody(rawBody)
 		if (typeof FormData !== 'undefined' && (body instanceof FormData || Object.prototype.toString.call(body) === '[object FormData]')) {
 			delete headers['content-type']
 			delete headers['Content-Type']
