@@ -59,6 +59,16 @@ export function handleValidateCode(args: { code: string }) {
 			})
 		}
 
+		// Rule D2: Warn against scope: 'visible' anti-pattern on bulk actions
+		if (/scope\s*:\s*['"]visible['"]/.test(trimmed)) {
+			issues.push({
+				severity: 'warning',
+				line: lineNum,
+				message: 'scope: "visible" on bulk actions violates client/server parity. In dataset mode and virtual scrolling, bulk action callbacks receive (rows, isAllSelected, filter).',
+				suggestion: 'Handle the isAllSelected flag in the bulk action callback to perform dataset-level operations.'
+			})
+		}
+
 		if (trimmed.includes('KDatatable') && !trimmed.includes(':dataProvider') && !line.includes('//')) {
 			// Check if :dataProvider appears in adjacent lines if multiline
 			const block = lines.slice(Math.max(0, index - 2), Math.min(lines.length, index + 8)).join('\n')

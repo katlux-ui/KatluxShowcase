@@ -21,6 +21,9 @@
 | `idKey` | `string` | `'id'` | Unique identifier field |
 | `v-model:selectedRows` / `selectedRows` | `Record<string, unknown>[]` | `[]` | Selected resource rows |
 | `v-model:selectAll` / `selectAll` | `boolean` | `false` | Global select all |
+| `v-model:unselectedRows` / `unselectedRows` | `Record<string, unknown>[]` | `[]` | Excluded row objects when selectAll is true |
+| `selectAllScope` | `'page' \| 'dataset'` | `'page'` | Scope for select-all toggle. Defaults to `'dataset'` when `virtualScroll: true` |
+| `v-model:filter` / `filter` | `IDataFilter \| null` | `undefined` | Active filter object forwarded down through KTreeView to KDatatable |
 | `v-model:task` | `IGanttTask | null` | `null` | Selected task |
 | `virtualScroll` | `boolean` | `false` | Enables DOM virtualization for large resource datasets |
 | `itemHeight` | `number` | `40` | Fixed height in px for each resource row |
@@ -44,6 +47,12 @@
 | `@update:task` | `{ task: IGanttTask, sourceRow: Record<string, unknown>, targetRow?: Record<string, unknown> }` | Triggered when a task bar is dragged, resized, or moved across rows and dropped |
 | `@update:selectedRows` | `Record<string, unknown>[]` | Triggered when row selection checkboxes change |
 | `@update:selectAll` | `boolean` | Triggered when global select all changes |
+| `@update:selectAllScope`| `'page' \| 'dataset'` | Triggered when select-all scope changes |
+| `@update:unselectedRows`| `Record<string, unknown>[]` | Triggered when excluded rows change |
+| `@update:filter` | `(filter: IDataFilter \| null)` | Triggered when filter changes |
+
+- **Hierarchy Prop Forwarding**:
+  `KGantt` renders `KTreeView`, which in turn renders `KDatatable`. Selection state (`selectedRows`, `selectAll`, `selectAllScope`, `unselectedRows`) and query context (`filter`) are completely forwarded through the hierarchy to maintain client/server parity and consistent bulk action contracts.
 
 - **Opening a Modal or Custom Context Menu on Task Click / Right-Click (Pug)**:
 ```pug

@@ -515,14 +515,11 @@ KTabs
 							td @update:selectAll
 							td Triggered when the "Select All" state changes (boolean)
 						tr
-							td @page-change
-							td Triggered on page change (number)
+							td @update:unselectedRows
+							td Triggered when unselected rows change in dataset select-all mode (Array&lt;any&gt;)
 						tr
-							td @sort-change
-							td Triggered on sort update (IDataSort[])
-						tr
-							td @filter-change
-							td Triggered on filter update (IDataFilter | null)
+							td @update:selectAllScope
+							td Triggered when select all scope changes ('page' | 'dataset')
 </template>
 
 <script lang="ts" setup>
@@ -572,7 +569,7 @@ KTabs
 			type: 'danger',
 			iconOnly: true,
 			visible: (row: TDataRow) => row.id % 2 === 0, // Example: Only show/apply for even IDs
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('delete', selectedRows, selectAll, filter)
 			},
 		},
@@ -581,7 +578,7 @@ KTabs
 			icon: 'edit',
 			type: 'primary',
 			iconOnly: true,
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('edit', selectedRows, selectAll, filter)
 			},
 		},
@@ -590,7 +587,7 @@ KTabs
 			icon: 'more-vertical',
 			type: 'default',
 			iconOnly: true,
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('more', selectedRows, selectAll, filter)
 			},
 		},
@@ -790,7 +787,7 @@ KTabs
 			label: 'Export Selected',
 			icon: 'download',
 			type: 'primary',
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('Export virtual items:', { selectedRows, selectAll, filter })
 			},
 		},
@@ -798,7 +795,7 @@ KTabs
 			label: 'Delete Selected',
 			icon: 'trash',
 			type: 'danger',
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('Delete virtual items:', { selectedRows, selectAll, filter })
 			},
 		},

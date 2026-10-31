@@ -122,5 +122,85 @@ describe('KBulkActions Logic', () => {
 			filter: { search: 'test' }
 		})
 	})
+
+	describe('BUG-045: Dataset Scope Select All Contract & Dev Warning', () => {
+		it('executes action in selectAll mode passing isAllSelected, unselectedRows, and filter', () => {
+			let receivedPayload: any = null
+			let receivedSelectAll: any = null
+			let receivedFilter: any = null
+			const actionFn = vi.fn((items, selectAll, filter) => {
+				receivedPayload = items
+				receivedSelectAll = selectAll
+				receivedFilter = filter
+			})
+
+			const bulkAction = makeBulkAction('Delete All', actionFn)
+
+			const props = {
+				bulkActions: [bulkAction],
+				selectedRows: [],
+				selectAll: true,
+				unselectedRows: [{ id: 2, name: 'Row 2' }],
+				filter: { status: 'active' },
+				idKey: 'id'
+			}
+
+			const { doAction } = useKBulkActionsLogic(props)
+			doAction(bulkAction)
+
+			expect(actionFn).toHaveBeenCalled()
+			expect(receivedSelectAll).toBe(true)
+			expect(receivedFilter).toEqual({ status: 'active' })
+			expect(receivedPayload).toEqual([])
+			expect(receivedPayload.isAllSelected).toBe(true)
+			expect(receivedPayload.unselectedRows).toEqual([{ id: 2, name: 'Row 2' }])
+			expect(receivedPayload.unselectedRowKeys).toEqual([2])
+			expect(receivedPayload.filter).toEqual({ status: 'active' })
+		})
+
+		it('warns when action executes with empty array in dataset selectAll mode', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const actionFn = vi.fn()
+			const bulkAction = makeBulkAction('Delete All', actionFn)
+
+			const props = {
+				bulkActions: [bulkAction],
+				selectedRows: [],
+				selectAll: true,
+				unselectedRows: [],
+				idKey: 'id'
+			}
+
+			const { doAction } = useKBulkActionsLogic(props)
+			doAction(bulkAction)
+
+			expect(warnSpy).toHaveBeenCalledWith(
+				expect.stringContaining('Bulk action "Delete All" executed in selectAll mode with an empty row array')
+			)
+			expect(actionFn).toHaveBeenCalledWith(expect.any(Array), true, undefined)
+			warnSpy.mockRestore()
+		})
+
+		it('does not warn when selectedRows contains items', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const actionFn = vi.fn()
+			const bulkAction = makeBulkAction('Delete Selected', actionFn)
+
+			const props = {
+				bulkActions: [bulkAction],
+				selectedRows: [{ id: 1, name: 'Item 1' }],
+				selectAll: false,
+				unselectedRows: [],
+				idKey: 'id'
+			}
+
+			const { doAction } = useKBulkActionsLogic(props)
+			doAction(bulkAction)
+
+			expect(warnSpy).not.toHaveBeenCalled()
+			expect(actionFn).toHaveBeenCalledWith([{ id: 1, name: 'Item 1' }], false, undefined)
+			warnSpy.mockRestore()
+		})
+	})
 })
 

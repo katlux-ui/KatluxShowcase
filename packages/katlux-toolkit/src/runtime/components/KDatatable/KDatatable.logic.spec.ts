@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
+import type { IDataFilter } from '@katlux/providers'
 import { useKDatatableLogic } from './KDatatable.logic'
 
 describe('useKDatatableLogic Unit Tests', () => {
@@ -87,7 +88,6 @@ describe('useKDatatableLogic Unit Tests', () => {
 		setCurrentPage(2)
 		await new Promise(r => setTimeout(r, 10))
 		expect(emitFn).toHaveBeenCalledWith('update:currentPage', 2)
-		expect(emitFn).toHaveBeenCalledWith('page-change', 2)
 	})
 
 	it('maintains explicit selectedRows array across page changes (multi-page retention)', async () => {
@@ -158,6 +158,31 @@ describe('useKDatatableLogic Unit Tests', () => {
 		)
 		expect(selectAllScope.value).toBe('dataset')
 		warnSpy.mockRestore()
+	})
+
+	it('emits update:filter and filter-change only when filter value actually changes', async () => {
+		const { CFlatClientDataProvider, EDataFilterOperator } = await import('@katlux/providers')
+		const provider = new CFlatClientDataProvider()
+		provider.setData([{ id: 1, name: 'Alice' }])
+
+		const emitFn = vi.fn()
+		const { setFilter } = useKDatatableLogic({
+			dataProvider: provider,
+		}, emitFn as any)
+
+		const initialFilter: IDataFilter = { field: { name: 'Alice' }, operator: EDataFilterOperator.Equal, active: true }
+		setFilter(initialFilter, true)
+		await new Promise(r => setTimeout(r, 20))
+
+		expect(emitFn).toHaveBeenCalledWith('update:filter', initialFilter)
+
+		emitFn.mockClear()
+
+		// Setting the identical filter definition should NOT re-emit
+		setFilter({ ...initialFilter }, true)
+		await new Promise(r => setTimeout(r, 20))
+
+		expect(emitFn).not.toHaveBeenCalledWith('update:filter', expect.anything())
 	})
 })
 

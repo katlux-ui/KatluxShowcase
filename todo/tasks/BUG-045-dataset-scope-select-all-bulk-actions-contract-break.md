@@ -1,6 +1,6 @@
 # [BUG-045] Dataset-Scope "Select All" Breaks Bulk Actions Contract in Virtual Mode (`visible` Scope Fallback & Header Checkbox)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (Critical / Functional)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` / `KBulkActions.logic.ts`, `KDatatable.vue`, `KTreeView.vue`, `KGantt.vue`
@@ -34,3 +34,16 @@
    - Pass `selectAllScope` consistently through `KTreeView` and `KGantt` selection state managers.
 4. **Automated Component Tests**:
    - Add tests verifying bulk actions receive correct items or execution context in both paged and virtual scroll modes.
+
+---
+
+## Resolution
+
+- **Strict Client/Server Parity (No Artificial "Visible" Fallback)**:
+  `scope: 'visible'` fallback was removed as an anti-pattern. In virtual scrolling or dataset-scope selection, bulk actions pass `(payload, true, filter)` where `payload` is `[]`. It is the developer's responsibility to inspect `isAllSelected` (or the 2nd argument) and execute query-level mutations (`dataProvider.deleteWhere({ filter, unselected })`). An informative developer warning is logged when `selectAll` is triggered with empty `selectedRows`.
+- **Query & Filter Boundary Invariant**:
+  When active filters change, `selectAll`, `selectedRows`, and `unselectedRows` automatically reset to prevent cross-query selection leakage.
+- **Full Hierarchy & Component Prop Forwarding**:
+  `selectAllScope`, `unselectedRows`, and `filter` are comprehensively forwarded through `KDatatable` (default & modern), `KDataIterator`, `KTreeView`, and `KGantt`.
+- **Skill Files & MCP Tools Integration**:
+  Documented the unified `(selectedRows, isAllSelected, filter)` contract and client/server parity across `.agents/skills/` and `packages/katlux-mcp`.

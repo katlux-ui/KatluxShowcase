@@ -445,8 +445,8 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 
 		await wrapper.vm.$nextTick()
 
-		// When unfiltered with selectAll, header says "All items selected"
-		expect(wrapper.find('.selected-count').text()).toBe('All items selected')
+		// When unfiltered with selectAll, header says "3 items selected"
+		expect(wrapper.find('.selected-count').text()).toBe('3 items selected')
 
 		// Mutate filter on provider directly
 		dataProvider.setFilter({
@@ -456,8 +456,8 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		}, true)
 		await wrapper.vm.$nextTick()
 
-		// Header dynamically updates to filtered text without UI interaction
-		expect(wrapper.find('.selected-count').text()).toBe('All filtered items selected')
+		// Header dynamically updates to filtered count without UI interaction
+		expect(wrapper.find('.selected-count').text()).toBe('1 items selected')
 
 		// Rows are immediately filtered
 		const rows = wrapper.findAll('tbody tr:not(.empty-row)')

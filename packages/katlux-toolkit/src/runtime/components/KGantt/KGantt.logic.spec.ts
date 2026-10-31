@@ -113,5 +113,26 @@ describe('KGantt Logic & Math Unit Tests', () => {
 		expect(KGanttDefaultProps.itemHeight.default).toBe(40)
 		expect(KGanttDefaultProps.viewportHeight.default).toBe(500)
 		expect(KGanttDefaultProps.buffer.default).toBe(5)
+		expect(KGanttDefaultProps.selectAllScope.default).toBeUndefined()
+		expect(KGanttDefaultProps.selectedRows.default()).toEqual([])
+		expect(KGanttDefaultProps.unselectedRows.default()).toEqual([])
+	})
+
+	describe('BUG-045: selectAllScope & unselectedRows in KGantt', () => {
+		it('overrides selectAllScope to "dataset" and warns when virtualScroll is true with selectAllScope="page"', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const { selectAllScope } = useKGanttLogic({
+				dataProvider: {},
+				columns: [],
+				virtualScroll: true,
+				selectAllScope: 'page'
+			} as any)
+
+			expect(warnSpy).toHaveBeenCalledWith(
+				expect.stringContaining('[KGantt] virtualScroll is enabled with selectAllScope="page"')
+			)
+			expect(selectAllScope.value).toBe('dataset')
+			warnSpy.mockRestore()
+		})
 	})
 })

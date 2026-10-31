@@ -1,5 +1,5 @@
-import { computed, isRef, ref } from 'vue'
-import type { IKDatatableAction } from '@katlux/providers'
+import { computed, isRef, ref, watch, type PropType } from 'vue'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import type { ITreeViewColumn } from '../KTreeView/KTreeView.logic'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -80,6 +80,13 @@ export interface KGanttProps {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+
+	// Selection props
+	selectedRows?: any[]
+	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
+	filter?: IDataFilter | null
 }
 
 export const KGanttDefaultProps = {
@@ -178,6 +185,26 @@ export const KGanttDefaultProps = {
 	buffer: {
 		type: Number,
 		default: 5,
+	},
+	selectedRows: {
+		type: Array as PropType<any[]>,
+		default: () => []
+	},
+	selectAll: {
+		type: Boolean,
+		default: false
+	},
+	selectAllScope: {
+		type: String as PropType<'page' | 'dataset'>,
+		default: undefined
+	},
+	unselectedRows: {
+		type: Array as PropType<any[]>,
+		default: () => []
+	},
+	filter: {
+		type: null as any,
+		default: undefined
 	}
 }
 
@@ -313,12 +340,39 @@ export function useKGanttLogic(props: KGanttProps) {
 		}
 	}
 
-	const selectedRows = isRef(props.dataProvider?.selectedRows)
-		? props.dataProvider.selectedRows
-		: ref([])
-	const selectAll = isRef(props.dataProvider?.selectAll)
-		? props.dataProvider.selectAll
-		: ref(false)
+	const selectedRows = ref(props.selectedRows || [])
+	const selectAll = ref(props.selectAll || false)
+	const unselectedRows = ref(props.unselectedRows || [])
+
+	const rawScope = isRef(props.selectAllScope) ? (props.selectAllScope as any).value : props.selectAllScope
+	if (props.virtualScroll && rawScope === 'page') {
+		console.warn('[KGantt] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
+	}
+
+	const selectAllScope = computed<'page' | 'dataset'>(() => {
+		if (props.virtualScroll) {
+			return 'dataset'
+		}
+		return props.selectAllScope || 'page'
+	})
+
+	watch(() => props.selectedRows, (val) => {
+		if (val !== undefined && val !== selectedRows.value) {
+			selectedRows.value = val
+		}
+	})
+
+	watch(() => props.selectAll, (val) => {
+		if (val !== undefined && val !== selectAll.value) {
+			selectAll.value = val
+		}
+	})
+
+	watch(() => props.unselectedRows, (val) => {
+		if (val !== undefined && val !== unselectedRows.value) {
+			unselectedRows.value = val
+		}
+	})
 
 	return {
 		globalDateRange,
@@ -329,7 +383,9 @@ export function useKGanttLogic(props: KGanttProps) {
 		moveTime,
 		zoom,
 		selectedRows,
-		selectAll
+		selectAll,
+		selectAllScope,
+		unselectedRows
 	}
 }
 

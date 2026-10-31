@@ -83,10 +83,10 @@
 					)
 						td(:colspan="totalColspan")
 		.footer(v-if="!props.virtualScroll")
-			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length > 0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :filter="props.dataProvider.filter")
+			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length > 0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="activeFilter")
 			KPagination.pagination(:dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 		.footer.virtual-footer(v-else-if="props.bulkActions && props.bulkActions.length > 0")
-			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :filter="props.dataProvider.filter")
+			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="activeFilter")
 </template>
 
 <script setup lang="ts">
@@ -101,11 +101,11 @@ const { t } = useKatluxI18n()
 
 const props = withDefaults(defineProps<{
 	dataProvider: ADataProvider
-	visibleFields: Array<string> | null
-	rowActions: Array<IKDatatableAction>
-	bulkActions: Array<IKDatatableAction>
-	selectedRows: any[]
-	selectAll: boolean
+	visibleFields?: Array<string> | null
+	rowActions?: Array<IKDatatableAction>
+	bulkActions?: Array<IKDatatableAction>
+	selectedRows?: any[]
+	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
 	unselectedRows?: any[]
 	currentPage?: number
@@ -122,6 +122,11 @@ const props = withDefaults(defineProps<{
 	buffer?: number
 	urlPageParam?: string
 }>(), {
+	visibleFields: null,
+	rowActions: () => [],
+	bulkActions: () => [],
+	selectedRows: () => [],
+	selectAll: false,
 	selectAllScope: undefined,
 	unselectedRows: () => [],
 	virtualScroll: false,
@@ -338,6 +343,7 @@ const getColumnStyle = (field: string) => {
 
 const { pageData, rowCount: dpRowCount, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad, stateVersion: dpStateVersion, filterSortVersion: dpFilterSortVersion, pageSize: dpPageSize, currentPage: dpCurrentPage } = useDataProvider(() => props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
+const activeFilter = computed(() => dpFilter.value || (props.dataProvider as any)?.filter || (props as any)?.filter)
 
 const isCellEncrypted = (val: any): boolean => {
 	if (!val || typeof val !== 'object') return false
@@ -370,6 +376,8 @@ const datatableItems = computed(() => {
 		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
 		if (Array.isArray(dp?.allVisibleNodes?.value)) return dp.allVisibleNodes.value
+		if (Array.isArray(dp?.filteredData?.value)) return dp.filteredData.value
+		if (Array.isArray(dp?.filteredData)) return dp.filteredData
 		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
 		if (Array.isArray(dp?.allData)) return dp.allData
 		if (Array.isArray(dp?.data)) return dp.data

@@ -1,5 +1,5 @@
 import { ref, watch, computed, isRef, type Ref } from 'vue'
-import { ADataProvider, EDataFilterOperator } from '@katlux/providers'
+import { ADataProvider, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export interface KDataIteratorProps {
@@ -11,6 +11,7 @@ export interface KDataIteratorProps {
 	pageSize?: number
 	page?: number
 	currentPage?: number
+	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
 	virtualScroll?: boolean
@@ -28,6 +29,7 @@ export type KDataIteratorEmits = {
 	(e: 'update:search', query: string): void
 	(e: 'update:selectedRows', rows: any[]): void
 	(e: 'update:selectAll', selectAll: boolean): void
+	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'page-change', page: number): void
 	(e: 'search-change', query: string): void
 }
@@ -49,6 +51,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		pageData,
 		currentPage: dpCurrentPage,
 		pageSize: dpPageSize,
+		filter: dpFilter,
 		loading: dpLoading,
 		initialLoad: dpInitialLoad,
 		setCurrentPage,
@@ -119,6 +122,18 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		emit?.('update:itemsPerPage', newVal)
 		emit?.('update:pageSize', newVal)
 	})
+
+	watch(dpFilter, (newVal, oldVal) => {
+		if (JSON.stringify(newVal) !== JSON.stringify(oldVal)) {
+			if (selectAll.value) {
+				selectAll.value = false
+				selectedRows.value = []
+				emit?.('update:selectAll', false)
+				emit?.('update:selectedRows', [])
+			}
+			emit?.('update:filter', newVal)
+		}
+	}, { deep: true })
 
 	let lastSyncedSelectAll: boolean = Boolean(selectAll.value)
 

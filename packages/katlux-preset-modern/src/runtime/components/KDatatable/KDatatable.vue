@@ -6,8 +6,8 @@
 	:aria-label="t('Data Table')"
 )
 	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && (selectedRows.length > 0 || selectAll)")
-		.selected-count {{ selectAll ? (unselectedRows && unselectedRows.length > 0 ? (dpFilter?.active ? t('All filtered items selected ({count} excluded)').replace('{count}', unselectedRows.length.toString()) : t('All items selected ({count} excluded)').replace('{count}', unselectedRows.length.toString())) : (dpFilter?.active ? t('All filtered items selected') : t('All items selected'))) : t('{count} items selected').replace('{count}', (selectedRows?.length || 0).toString()) }}
-		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :filter="dpFilter")
+		.selected-count {{ selectedInfoText }}
+		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="dpFilter")
 	
 	.k-datatable-wrapper(
 		ref="containerRef"
@@ -246,6 +246,24 @@ const isIndeterminate = computed(() => {
 	return pageSelectedCount.value > 0 && pageSelectedCount.value < total
 })
 
+const selectedInfoText = computed(() => {
+	const excluded = unselectedRows.value?.length || 0
+	if (selectAll.value) {
+		if (dpRowCount?.value !== undefined) {
+			const count = Math.max(0, dpRowCount.value - excluded)
+			if (excluded > 0) {
+				return t('{count} items selected ({excluded} excluded)', { count, excluded })
+			}
+			return t('{count} items selected', { count })
+		}
+		if (excluded > 0) {
+			return t('All items selected ({count} excluded)', { count: excluded })
+		}
+		return t('All items selected')
+	}
+	return t('{count} items selected', { count: selectedRows.value?.length || 0 })
+})
+
 const handleSelectAll = () => {
 	const total = datatableItems.value.length
 	if (total === 0) return
@@ -368,6 +386,8 @@ const datatableItems = computed(() => {
 		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
 		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
 		if (Array.isArray(dp?.allVisibleNodes?.value)) return dp.allVisibleNodes.value
+		if (Array.isArray(dp?.filteredData?.value)) return dp.filteredData.value
+		if (Array.isArray(dp?.filteredData)) return dp.filteredData
 		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
 		if (Array.isArray(dp?.allData)) return dp.allData
 		if (Array.isArray(dp?.data)) return dp.data

@@ -684,7 +684,18 @@ const selectedRows = ref<Record<string, unknown>[]>([])
 const selectAll = ref(false)
 
 const bulkActions: IKDatatableAction[] = [
-  { label: 'Delete', icon: 'trash', type: 'danger', action: (rows: Record<string, unknown>[]) => console.log('Deleting', rows) }
+  {
+    label: 'Delete',
+    icon: 'trash',
+    type: 'danger',
+    action: (rows: Record<string, unknown>[], isAllSelected?: boolean, filter?: IDataFilter | null) => {
+      if (isAllSelected) {
+        console.log('Bulk delete for entire dataset query', filter)
+      } else {
+        console.log('Bulk delete for selected rows', rows)
+      }
+    }
+  }
 ]`
 			}
 		}
@@ -701,7 +712,7 @@ const bulkActions: IKDatatableAction[] = [
   :selectAll="selectAll"
 />`,
 			script: `import { ref } from 'vue'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 
 interface RowItem {
   id: string | number
@@ -716,19 +727,25 @@ const bulkActions: IKDatatableAction[] = [
     label: 'Export',
     icon: 'download',
     type: 'primary',
-    action: (rows: RowItem[]) => console.log('Exporting', rows.length)
-  },
-  {
-    label: 'Archive',
-    icon: 'folder',
-    type: 'warning',
-    action: (rows: RowItem[]) => console.log('Archiving', rows.length)
+    action: (rows: RowItem[], isAllSelected?: boolean, filter?: IDataFilter | null) => {
+      if (isAllSelected) {
+        console.log('Exporting all matching query filter', filter)
+      } else {
+        console.log('Exporting selected items', rows.length)
+      }
+    }
   },
   {
     label: 'Delete',
     icon: 'trash',
     type: 'danger',
-    action: (rows: RowItem[]) => console.log('Deleting', rows.length)
+    action: (rows: RowItem[], isAllSelected?: boolean, filter?: IDataFilter | null) => {
+      if (isAllSelected) {
+        console.log('Deleting all matching query filter', filter)
+      } else {
+        console.log('Deleting selected items', rows.length)
+      }
+    }
   }
 ]`
 		}

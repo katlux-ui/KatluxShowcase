@@ -290,6 +290,12 @@
 								td []
 								td Global bulk actions for selected resource rows
 							tr
+								td filter (v-model:filter)
+								td 
+									NuxtLink(to="/providers/types/IDataFilter") IDataFilter | null
+								td undefined
+								td Active filter object forwarded down through KTreeView to KDatatable
+							tr
 								td virtualScroll
 								td boolean
 								td false
@@ -360,6 +366,10 @@
 								td @update:selectAll
 								td boolean
 								td Triggered when 'select all' is toggled
+							tr
+								td @update:filter
+								td IDataFilter | null
+								td Triggered when filter changes
 </template>
 
 <script lang="ts" setup>

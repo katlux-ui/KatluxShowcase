@@ -240,6 +240,10 @@ describe('useKatluxI18n Translation Composable', () => {
 		it('replaces placeholder parameters in default English strings', () => {
 			const { t } = useKatluxI18n()
 			expect(t('Selected {count} items', { count: 5 })).toBe('Selected 5 items')
+			expect(t('{count} items selected', { count: 5 })).toBe('5 items selected')
+			expect(t('{count} items selected ({excluded} excluded)', { count: 9997, excluded: 3 })).toBe('9997 items selected (3 excluded)')
+			expect(t('All items selected')).toBe('All items selected')
+			expect(t('All items selected ({count} excluded)', { count: 2 })).toBe('All items selected (2 excluded)')
 		})
 
 		it('replaces placeholder parameters in built-in Turkish strings', () => {
@@ -249,6 +253,11 @@ describe('useKatluxI18n Translation Composable', () => {
 
 			const { t } = useKatluxI18n()
 			expect(t('Selected {count} items', { count: 12 })).toBe('12 öğe seçildi')
+			expect(t('{count} items selected', { count: 12 })).toBe('12 öğe seçildi')
+			expect(t('{count} items selected ({excluded} excluded)', { count: 9997, excluded: 3 })).toBe('9997 öğe seçildi (3 hariç)')
+			expect(t('All items selected')).toBe('Tüm öğeler seçildi')
+			expect(t('All items selected ({count} excluded)', { count: 2 })).toBe('Tüm öğeler seçildi (2 hariç)')
+			expect(t('Actions')).toBe('İşlemler')
 		})
 
 		it('replaces placeholder parameters in built-in Spanish strings', () => {

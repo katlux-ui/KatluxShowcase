@@ -40,15 +40,18 @@
 				:bulkActions="props.bulkActions" 
 				:selectedRows="selectedRows" 
 				:selectAll="selectAll"
+				:unselectedRows="unselectedRows"
+				:totalCount="dpRowCount"
+				:filter="activeFilter"
 			)
 			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam")
 	span.no-record(v-if="showNoRecord") {{ t('No record') }}
 </template>
 
 <script setup lang="ts">
-import { computed, watch, shallowRef } from 'vue'
+import { computed, watch, shallowRef, isRef } from 'vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
 import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
@@ -60,8 +63,11 @@ const props = withDefaults(defineProps<{
 	visibleFields?: Array<string> | null
 	rowActions?: Array<IKDatatableAction>
 	bulkActions?: Array<IKDatatableAction>
-	selectedRows: any[]
-	selectAll: boolean
+	selectedRows?: any[]
+	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
+	filter?: IDataFilter | null
 	loading?: boolean
 	search?: string
 	itemsPerPage?: number
@@ -74,6 +80,11 @@ const props = withDefaults(defineProps<{
 	gap?: number
 	urlPageParam?: string
 }>(), {
+	selectedRows: () => [],
+	selectAll: false,
+	selectAllScope: undefined,
+	unselectedRows: () => [],
+	filter: undefined,
 	virtualScroll: false,
 	itemHeight: 60,
 	viewportHeight: 500,
@@ -85,22 +96,31 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
 }>()
 
 const selectedRows = computed({
-	get: () => props.selectedRows,
+	get: () => props.selectedRows || [],
 	set: (val) => emit('update:selectedRows', val)
 })
 
 const selectAll = computed({
-	get: () => props.selectAll,
+	get: () => props.selectAll || false,
 	set: (val) => emit('update:selectAll', val)
+})
+
+const unselectedRows = computed({
+	get: () => props.unselectedRows || [],
+	set: (val) => emit('update:unselectedRows', val)
 })
 
 const rowIdKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
 
 const { pageData, rowCount: dpRowCount, filter: dpFilter, sortList: dpSortList, loading: dpLoading, initialLoad: dpInitialLoad, stateVersion: dpStateVersion, filterSortVersion: dpFilterSortVersion, currentPage: dpCurrentPage, pageSize: dpPageSize } = useDataProvider(() => props.dataProvider)
 const pageRows = computed(() => pageData.value || [])
+const activeFilter = computed(() => dpFilter.value || (props.dataProvider as any)?.filter)
 
 // Virtual scroll data source
 const iteratorItems = computed(() => {
@@ -112,6 +132,8 @@ const iteratorItems = computed(() => {
 		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
 		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
 		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
+		if (Array.isArray(dp?.filteredData?.value)) return dp.filteredData.value
+		if (Array.isArray(dp?.filteredData)) return dp.filteredData
 		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
 		if (Array.isArray(dp?.allData)) return dp.allData
 		if (Array.isArray(dp?.data)) return dp.data

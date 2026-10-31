@@ -100,7 +100,7 @@ KTabs
 							td Display name of the action button or dropdown option.
 						tr
 							td action
-							td #[code (rows: any[], selectAll: boolean, filter?: any) => void]
+							td #[code (rows: any[], selectAll: boolean, filter?: IDataFilter | null) => void]
 							td Callback function executed when the action is triggered. Receives applicable rows, global selectAll flag, and active filter context.
 						tr
 							td icon

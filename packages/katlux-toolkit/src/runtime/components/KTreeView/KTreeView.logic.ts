@@ -1,6 +1,6 @@
-import { ref, computed, watch, type PropType } from 'vue'
+import { ref, computed, watch, isRef, type PropType } from 'vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction, ITreeNode, ITreeDataProvider, TTreeRow } from '@katlux/providers'
+import type { IKDatatableAction, ITreeNode, ITreeDataProvider, TTreeRow, IDataFilter } from '@katlux/providers'
 
 export interface ITreeViewColumn {
 	field: string
@@ -23,6 +23,9 @@ export interface KTreeViewProps {
 	cellSlots?: Record<string, any>
 	selectedRows?: any[]
 	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
+	filter?: IDataFilter | null
 	expandedNodes?: Set<string | number> | (string | number)[]
 	virtualScroll?: boolean
 	itemHeight?: number
@@ -33,11 +36,18 @@ export interface KTreeViewProps {
 export type KTreeViewEmits = {
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:expandedNodes', value: any): void
 	(e: 'node-toggle', nodeId: string | number): void
 }
 
 export const KTreeViewDefaultProps = {
+	filter: {
+		type: null as any,
+		default: undefined,
+	},
 	dataProvider: {
 		type: Object as PropType<ADataProvider & Partial<ITreeDataProvider>>,
 		required: true as const,
@@ -86,6 +96,14 @@ export const KTreeViewDefaultProps = {
 		type: Boolean,
 		default: false
 	},
+	selectAllScope: {
+		type: String as PropType<'page' | 'dataset'>,
+		default: undefined
+	},
+	unselectedRows: {
+		type: Array as PropType<any[]>,
+		default: () => []
+	},
 	virtualScroll: {
 		type: Boolean,
 		default: false
@@ -112,6 +130,19 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 	const { pageData } = useDataProvider(props.dataProvider)
 	const selectedRows = ref<any[]>(props.selectedRows || [])
 	const selectAll = ref(props.selectAll || false)
+	const unselectedRows = ref<any[]>(props.unselectedRows || [])
+
+	const rawScope = isRef(props.selectAllScope) ? (props.selectAllScope as any).value : props.selectAllScope
+	if (props.virtualScroll && rawScope === 'page') {
+		console.warn('[KTreeView] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
+	}
+
+	const effectiveSelectAllScope = computed<'page' | 'dataset'>(() => {
+		if (props.virtualScroll) {
+			return 'dataset'
+		}
+		return props.selectAllScope || 'page'
+	})
 
 	watch(() => props.selectedRows, (newVal) => {
 		if (newVal !== undefined && newVal !== selectedRows.value) {
@@ -123,6 +154,28 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 		if (newVal !== undefined && newVal !== selectAll.value) {
 			selectAll.value = newVal
 		}
+	})
+
+	watch(() => props.unselectedRows, (newVal) => {
+		if (newVal !== undefined && newVal !== unselectedRows.value) {
+			unselectedRows.value = newVal
+		}
+	})
+
+	watch(selectedRows, (newVal) => {
+		emit?.('update:selectedRows', newVal || [])
+	}, { deep: true })
+
+	watch(selectAll, (newVal) => {
+		emit?.('update:selectAll', newVal)
+	})
+
+	watch(unselectedRows, (newVal) => {
+		emit?.('update:unselectedRows', newVal || [])
+	}, { deep: true })
+
+	watch(effectiveSelectAllScope, (newVal) => {
+		emit?.('update:selectAllScope', newVal)
 	})
 
 	// In the new architecture, the DataProvider manages the tree structure and visibility.
@@ -146,9 +199,23 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 		}
 	}
 
+	const idKey = props.idKey || 'id'
+	const getRowKey = (r: any) => r?.[idKey] ?? r?.id ?? r?._id ?? r
+
 	// Selection management
 	const toggleRowSelection = (row: any) => {
-		const index = selectedRows.value.findIndex(r => r[props.idKey] === row[props.idKey])
+		const rowKey = getRowKey(row)
+		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
+			const index = unselectedRows.value.findIndex(r => getRowKey(r) === rowKey)
+			if (index > -1) {
+				unselectedRows.value.splice(index, 1)
+			} else {
+				unselectedRows.value.push(row)
+			}
+			return
+		}
+
+		const index = selectedRows.value.findIndex(r => getRowKey(r) === rowKey)
 		if (index > -1) {
 			selectedRows.value.splice(index, 1)
 		} else {
@@ -157,6 +224,19 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 	}
 
 	const toggleSelectAll = () => {
+		if (effectiveSelectAllScope.value === 'dataset') {
+			if (selectAll.value) {
+				selectAll.value = false
+				unselectedRows.value = []
+				selectedRows.value = []
+			} else {
+				selectAll.value = true
+				unselectedRows.value = []
+				selectedRows.value = []
+			}
+			return
+		}
+
 		selectAll.value = !selectAll.value
 		if (selectAll.value) {
 			selectedRows.value = visibleRows.value.map((n: any) => n)
@@ -167,7 +247,11 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 
 	// Check if row is selected
 	const isRowSelected = (row: any): boolean => {
-		return selectedRows.value.some(r => r[props.idKey] === row[props.idKey])
+		const rowKey = getRowKey(row)
+		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
+			return !unselectedRows.value.some(r => getRowKey(r) === rowKey)
+		}
+		return selectedRows.value.some(r => getRowKey(r) === rowKey)
 	}
 
 	// Show checkboxes if bulk actions exist
@@ -185,6 +269,8 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 		expandedNodes,
 		selectedRows,
 		selectAll,
+		selectAllScope: effectiveSelectAllScope,
+		unselectedRows,
 		showCheckboxes,
 		toggleNode,
 		toggleRowSelection,

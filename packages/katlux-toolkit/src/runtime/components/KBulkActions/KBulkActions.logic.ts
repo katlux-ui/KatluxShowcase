@@ -1,5 +1,5 @@
 import { ref, watch, computed } from 'vue'
-import type { IKDatatableAction, TDataRow } from '@katlux/providers'
+import type { IKDatatableAction, TDataRow, IDataFilter } from '@katlux/providers'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 export interface KBulkActionsProps {
@@ -7,7 +7,8 @@ export interface KBulkActionsProps {
 	selectedRows: TDataRow[]
 	selectAll: boolean
 	unselectedRows?: TDataRow[]
-	filter?: any
+	totalCount?: number
+	filter?: IDataFilter | null
 	idKey?: string
 }
 
@@ -108,19 +109,16 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 	function doAction(action: any) {
 		const act = action as IKDatatableAction
 		if (act && act.action) {
-			const applicableRows = getApplicableRows(act, props.selectedRows, props.selectAll)
 			const idKey = props.idKey || 'id'
 			const getRowKey = (r: any) => r?.[idKey] ?? r?.id ?? r?._id ?? r
 			const selectedRowKeys = (props.selectedRows || []).map(getRowKey)
 			const unselectedRowKeys = (props.unselectedRows || []).map(getRowKey)
 
-			const context = {
-				isAllSelected: Boolean(props.selectAll),
-				selectedRows: props.selectedRows || [],
-				selectedRowKeys,
-				unselectedRows: props.unselectedRows || [],
-				unselectedRowKeys,
-				filter: props.filter
+			const applicableRows = getApplicableRows(act, props.selectedRows, props.selectAll)
+
+			// Informative warning when selectAll is active with empty selectedRows
+			if (props.selectAll && (!props.selectedRows || props.selectedRows.length === 0)) {
+				console.warn(`[KBulkActions] Bulk action "${act.label}" executed in selectAll mode with an empty row array. Handlers must inspect the "isAllSelected" flag and "filter" parameter to perform dataset/query-level operations.`)
 			}
 
 			// Attach context properties directly to applicableRows array for destructuring

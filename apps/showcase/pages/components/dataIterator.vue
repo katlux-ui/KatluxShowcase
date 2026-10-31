@@ -200,6 +200,12 @@ KTabs
 									td null
 									td Array of field keys to expose to item rendering (null = all fields).
 								tr
+									td v-model:filter / filter
+									td 
+										NuxtLink(to="/providers/types/IDataFilter") IDataFilter | null
+									td undefined
+									td Active data provider filter with two-way sync
+								tr
 									td virtualScroll
 									td boolean
 									td false
@@ -250,13 +256,9 @@ KTabs
 									td boolean
 									td Emitted when selectAll toggles
 								tr
-									td page-change
-									td number
-									td Emitted on page transition
-								tr
-									td search-change
-									td string
-									td Emitted when search value changes
+									td update:filter
+									td IDataFilter | null
+									td Emitted when filter changes
 					KPanel
 						template(#header) Slots
 						table.api-table

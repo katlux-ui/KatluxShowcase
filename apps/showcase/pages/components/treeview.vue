@@ -346,6 +346,12 @@ KTabs
 							td {}
 							td Manual mapping of cell slots (internal/advanced)
 						tr
+							td filter (v-model:filter)
+							td 
+								NuxtLink(to="/providers/types/IDataFilter") IDataFilter | null
+							td undefined
+							td Active filter definition forwarded to datatable and bulk actions with two-way sync
+						tr
 							td virtualScroll
 							td boolean
 							td false
@@ -383,6 +389,9 @@ KTabs
 						tr
 							td @update:expandedNodes
 							td Triggered when node expansion changes (for v-model:expandedNodes)
+						tr
+							td @update:filter
+							td Triggered when filter changes (IDataFilter | null)
 						tr
 							td @node-toggle
 							td Triggered when a node is expanded or collapsed (nodeId: string | number)

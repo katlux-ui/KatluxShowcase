@@ -16,12 +16,18 @@
 				:headerSlots="headerSlots"
 				:selectedRows="selectedRows"
 				:selectAll="selectAll"
+				:selectAllScope="selectAllScope"
+				:unselectedRows="unselectedRows"
+				:filter="filter"
 				:virtualScroll="virtualScroll"
 				:itemHeight="itemHeight"
 				:viewportHeight="viewportHeight"
 				:buffer="buffer"
 				@update:selectedRows="$emit('update:selectedRows', $event)"
 				@update:selectAll="$emit('update:selectAll', $event)"
+				@update:selectAllScope="$emit('update:selectAllScope', $event)"
+				@update:unselectedRows="$emit('update:unselectedRows', $event)"
+				@update:filter="$emit('update:filter', $event)"
 			)
 				template(#cell-_ganttActions="{ row }")
 					.gantt-actions
@@ -66,7 +72,7 @@ import { computed, ref, onBeforeUnmount } from 'vue'
 import KGanttRuler from './KGanttRuler.vue'
 import KGanttTimeline from './KGanttTimeline.vue'
 import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import type { IGanttTask } from '#toolkit/components/KGantt/KGantt.logic'
 import { getSnapMs, isTaskOverlapping, calculateGanttMinWidth } from '#toolkit/components/KGantt/KGantt.logic'
 
@@ -90,6 +96,9 @@ const props = defineProps<{
 
 	selectedRows?: any[]
 	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
+	filter?: IDataFilter | null
 	cellSlots?: any
 	headerSlots?: any
 
@@ -111,6 +120,9 @@ const emit = defineEmits<{
 	(e: 'task-change', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'task-click', payload: { task: IGanttTask; row: any }): void
 	(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void
 	(e: 'task-contextmenu', payload: any): void

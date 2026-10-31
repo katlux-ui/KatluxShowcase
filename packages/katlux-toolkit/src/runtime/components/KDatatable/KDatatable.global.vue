@@ -65,9 +65,6 @@ const emit = defineEmits<{
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'page-change', value: number): void
-	(e: 'sort-change', value: IDataSort[]): void
-	(e: 'filter-change', value: IDataFilter | null): void
 }>()
 
 const {
@@ -140,7 +137,6 @@ const updateSelectAllScope = (val: 'page' | 'dataset') => {
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)
 	emit('update:currentPage', val)
-	emit('page-change', val)
 }
 const updatePageSize = (val: number) => {
 	setPageSize(val)

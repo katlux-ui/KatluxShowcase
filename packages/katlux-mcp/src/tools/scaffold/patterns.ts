@@ -621,19 +621,25 @@ const bulkActions: IKDatatableAction[] = [
     label: 'Export',
     icon: 'download',
     type: 'primary',
-    action: (rows: ${entity}Record[]) => console.log('Exporting', rows.length)
-  },
-  {
-    label: 'Archive',
-    icon: 'folder',
-    type: 'warning',
-    action: (rows: ${entity}Record[]) => console.log('Archiving', rows.length)
+    action: (rows: ${entity}Record[], isAllSelected?: boolean, filter?: any) => {
+      if (isAllSelected) {
+        console.log('Exporting all records matching query filter', filter)
+      } else {
+        console.log('Exporting selected records', rows.length)
+      }
+    }
   },
   {
     label: 'Delete',
     icon: 'trash',
     type: 'danger',
-    action: (rows: ${entity}Record[]) => console.log('Deleting', rows.length)
+    action: (rows: ${entity}Record[], isAllSelected?: boolean, filter?: any) => {
+      if (isAllSelected) {
+        console.log('Deleting all records matching query filter', filter)
+      } else {
+        console.log('Deleting selected records', rows.length)
+      }
+    }
   }
 ]
 </script>
@@ -694,19 +700,25 @@ const bulkActions: IKDatatableAction[] = [
     label: 'Export',
     icon: 'download',
     type: 'primary',
-    action: (rows: ${entity}Record[]) => console.log('Exporting', rows.length)
-  },
-  {
-    label: 'Archive',
-    icon: 'folder',
-    type: 'warning',
-    action: (rows: ${entity}Record[]) => console.log('Archiving', rows.length)
+    action: (rows: ${entity}Record[], isAllSelected?: boolean, filter?: any) => {
+      if (isAllSelected) {
+        console.log('Exporting all records matching query filter', filter)
+      } else {
+        console.log('Exporting selected records', rows.length)
+      }
+    }
   },
   {
     label: 'Delete',
     icon: 'trash',
     type: 'danger',
-    action: (rows: ${entity}Record[]) => console.log('Deleting', rows.length)
+    action: (rows: ${entity}Record[], isAllSelected?: boolean, filter?: any) => {
+      if (isAllSelected) {
+        console.log('Deleting all records matching query filter', filter)
+      } else {
+        console.log('Deleting selected records', rows.length)
+      }
+    }
   }
 ]
 </script>

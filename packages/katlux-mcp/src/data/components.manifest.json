@@ -341,7 +341,7 @@
       },
       {
         "name": "filter",
-        "type": "IDataFilter | IDataFilterGroup",
+        "type": "IDataFilter | null",
         "default": "undefined",
         "description": "Active data provider filter to pass to bulk action callbacks"
       },
@@ -999,6 +999,24 @@
         "type": "boolean",
         "default": "false",
         "description": "Select-all boolean state with two-way binding"
+      },
+      {
+        "name": "v-model:unselectedRows / unselectedRows",
+        "type": "Record<string, unknown>[]",
+        "default": "[]",
+        "description": "Excluded row objects when selectAll: true in dataset scope"
+      },
+      {
+        "name": "selectAllScope",
+        "type": "'page' | 'dataset'",
+        "default": "'page'",
+        "description": "Scope for select-all toggle. Defaults to 'dataset' when virtualScroll: true"
+      },
+      {
+        "name": "v-model:filter / filter",
+        "type": "IDataFilter | null",
+        "default": "undefined",
+        "description": "Active data provider filter with two-way sync"
       }
     ],
     "slots": [
@@ -1035,6 +1053,18 @@
       {
         "name": "update:selectAll",
         "description": "Emitted when selectAll toggles"
+      },
+      {
+        "name": "update:selectAllScope",
+        "description": "Emitted when selectAllScope changes"
+      },
+      {
+        "name": "update:unselectedRows",
+        "description": "Emitted when unselectedRows changes"
+      },
+      {
+        "name": "update:filter",
+        "description": "Emitted when filter changes"
       }
     ],
     "example": "KDataIterator"
@@ -1557,6 +1587,24 @@
         "description": "Global select all"
       },
       {
+        "name": "v-model:unselectedRows / unselectedRows",
+        "type": "Record<string, unknown>[]",
+        "default": "[]",
+        "description": "Excluded row objects when selectAll is true"
+      },
+      {
+        "name": "selectAllScope",
+        "type": "'page' | 'dataset'",
+        "default": "'page'",
+        "description": "Scope for select-all toggle. Defaults to 'dataset' when virtualScroll: true"
+      },
+      {
+        "name": "v-model:filter / filter",
+        "type": "IDataFilter | null",
+        "default": "undefined",
+        "description": "Active filter object forwarded down through KTreeView to KDatatable"
+      },
+      {
         "name": "v-model:task",
         "type": "IGanttTask",
         "default": "null",
@@ -1629,6 +1677,18 @@
       {
         "name": "update:selectAll",
         "description": "Triggered when global select all changes"
+      },
+      {
+        "name": "update:selectAllScope",
+        "description": "Triggered when select-all scope changes"
+      },
+      {
+        "name": "update:unselectedRows",
+        "description": "Triggered when excluded rows change"
+      },
+      {
+        "name": "update:filter",
+        "description": "Triggered when filter changes"
       }
     ],
     "example": "KGantt(\n  :dataProvider=\"ganttProvider\"\n  :columns=\"columns\"\n  @task-click=\"handleTaskClick\"\n  @task-contextmenu=\"handleTaskRightClick\"\n)\n\n//- Custom Context Menu or Modal\nKContextMenu(v-model:isOpen=\"isContextMenuOpen\" :x=\"menuPos.x\" :y=\"menuPos.y\")\n  div Menu Content\n\nKModal(v-model=\"isModalOpen\" :title=\"activeTask?.title || 'Task Details'\")\n  p(v-if=\"activeTask\") Task ID: \\#{{ activeTask.id }}\n  p(v-if=\"activeTask\") Resource: \\#{{ activeRow?.name }}"
@@ -3341,6 +3401,42 @@
         "description": "Header select-all state (supports v-model:selectAll)"
       },
       {
+        "name": "selectAllScope",
+        "type": "'page' | 'dataset'",
+        "default": "'page'",
+        "description": "Scope for select-all toggle. Defaults to 'dataset' when virtualScroll: true"
+      },
+      {
+        "name": "unselectedRows",
+        "type": "Record<string, unknown>[]",
+        "default": "[]",
+        "description": "Excluded row objects when selectAll is true (supports v-model:unselectedRows)"
+      },
+      {
+        "name": "v-model:filter / filter",
+        "type": "IDataFilter | null",
+        "default": "undefined",
+        "description": "Active filter object forwarded to datatable and bulk actions"
+      },
+      {
+        "name": "virtualScroll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enables virtual DOM scrolling"
+      },
+      {
+        "name": "itemHeight",
+        "type": "number",
+        "default": "40",
+        "description": "Row height in pixels for virtualization"
+      },
+      {
+        "name": "viewportHeight",
+        "type": "number",
+        "default": "500",
+        "description": "Viewport container height in pixels"
+      },
+      {
         "name": "loading",
         "type": "boolean",
         "default": "false",
@@ -3387,6 +3483,18 @@
       {
         "name": "update:selectAll",
         "description": "Emitted when select-all state toggles (v-model:selectAll)"
+      },
+      {
+        "name": "update:selectAllScope",
+        "description": "Emitted when select-all scope changes"
+      },
+      {
+        "name": "update:unselectedRows",
+        "description": "Emitted when excluded rows change"
+      },
+      {
+        "name": "update:filter",
+        "description": "Emitted when filter changes"
       }
     ],
     "example": "KTreeView"

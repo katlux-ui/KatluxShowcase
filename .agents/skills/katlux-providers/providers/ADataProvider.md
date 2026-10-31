@@ -38,7 +38,9 @@
 - **`stateVersion`**: `number` - Monotonically increasing version counter incremented on every `notify()` or mutation.
 - **`SSR`**: `boolean` - Server-side rendering flag.
 
-> **Architecture Note (Headless Data Layer)**: Selection state (`selectedRows`, `selectAll`, `selectAllScope`, `unselectedRows`) is transient UI state owned exclusively by presentation components like `KDatatable`. DataProviders remain pure headless data engines (fetching, caching, sorting, filtering, pagination) with zero selection state, ensuring multiple components (e.g. Datatable + Combobox) can safely share the same provider without cross-component selection collisions.
+> **Architecture Note (Headless Data Layer & Client/Server Parity)**:
+> - **Zero Selection Crosstalk**: Selection state (`selectedRows`, `selectAll`, `selectAllScope`, `unselectedRows`) is transient UI state owned exclusively by presentation components like `KDatatable`. DataProviders remain pure headless data engines (fetching, caching, sorting, filtering, pagination) with zero selection state, ensuring multiple components (e.g. Datatable + Combobox) can safely share the same provider without cross-component selection collisions.
+> - **Unified Contract Across Client & Server**: DataProvider semantics are identical whether using a client-side provider (`CFlatClientDataProvider`) or server-side provider (`CAPIFlatServerDataProvider`). In dataset-scope selection and virtual scrolling, `selectedRows` is passed as `[]` because massive datasets cannot be enumerated in client memory. Handlers must inspect `isAllSelected` and `filter` to perform dataset/query-level operations. DataProviders do not fabricate artificial DOM viewport slices.
 
 ### Methods
 - **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Updates filter and resets to page 1. Set `immediate: true` to bypass the 300ms debounce.

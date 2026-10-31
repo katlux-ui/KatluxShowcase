@@ -4,7 +4,7 @@ import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 
 interface Props {
 	dataProvider: ADataProvider
@@ -17,6 +17,7 @@ interface Props {
 	pageSize?: number
 	page?: number
 	currentPage?: number
+	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
 	virtualScroll?: boolean
@@ -35,6 +36,7 @@ const props = withDefaults(defineProps<Props>(), {
 	pageSize: undefined,
 	page: 1,
 	currentPage: undefined,
+	filter: undefined,
 	selectedRows: undefined,
 	selectAll: undefined,
 	virtualScroll: false,
@@ -52,6 +54,7 @@ const emit = defineEmits<{
 	(e: 'update:search', value: string): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'page-change', value: number): void
 	(e: 'search-change', value: string): void
 }>()
@@ -81,6 +84,7 @@ const templateProps = computed(() => ({
 	itemHeight: props.itemHeight,
 	viewportHeight: props.viewportHeight,
 	buffer: props.buffer,
+	filter: props.filter,
 	urlPageParam: props.urlPageParam
 }))
 
@@ -118,6 +122,7 @@ component(
 	@update:page="updatePage"
 	@update:itemsPerPage="updateItemsPerPage"
 	@update:search="updateSearch"
+	@update:filter="emit('update:filter', $event)"
 )
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")

@@ -52,7 +52,7 @@
 | `[BUG-042]` | `P1` | `v0.3.0-alpha` | `@katlux/providers` | ~~Client Providers Compare Raw Encrypted Envelopes in Local Filter & Sort (Equal/In Mismatch & Silent No-Op Sort)~~ `[CLOSED]` | [BUG-042](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-042-client-filtering-and-sorting-encrypted-envelopes.md) |
 | `[BUG-043]` | `P2` | `v0.3.0-alpha` | `@katlux/providers` | ~~Flat Provider Re-decrypts on Every Render Cycle & Overwrites `_rowMap` with Plaintext on `pageSize <= 0`~~ `[CLOSED]` | [BUG-043](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-043-flat-provider-render-redecryption-and-rowmap-inconsistency.md) |
 | `[BUG-044]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | ~~Non-Reactive Provider Property Reads (`rowMap`, `sortList`, `filter.active`) in Computed and Watch Sources Break Vue Reactivity~~ `[CLOSED]` | [BUG-044](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-044-non-reactive-provider-reads-in-computed-and-watch.md) |
-| `[BUG-045]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit` | Dataset-Scope "Select All" Breaks Bulk Actions Contract in Virtual Mode (`visible` Scope Fallback & Header Checkbox) | [BUG-045](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-045-dataset-scope-select-all-bulk-actions-contract-break.md) |
+| `[BUG-045]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit` | ~~Dataset-Scope "Select All" Breaks Bulk Actions Contract in Virtual Mode (`visible` Scope Fallback & Header Checkbox)~~ `[CLOSED]` | [BUG-045](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-045-dataset-scope-select-all-bulk-actions-contract-break.md) |
 | `[BUG-046]` | `P1` | `v0.3.0-alpha` | `@katlux/providers` | Server Request Deduplication Lacks Session Context/Cookie Forwarding, Abort Fan-Out & `useRequestEvent` SSR Crash | [BUG-046](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-046-server-dedup-context-isolation-and-abort-signal-defects.md) |
 
 ---
@@ -73,6 +73,7 @@
 | `[DEBT-026]` | `P3` | `v0.4.0-alpha` | `tests/`, `apps/showcase` | Test Suite Ref-API Mock Cleanup, Coverage Thresholds & Missing Showcase Demos | [DEBT-026](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-026-test-suite-ref-mock-cleanup-and-showcase-parity.md) |
 | `[DEBT-027]` | `P1` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/mcp`, `tests/` | Resolve Monorepo Typecheck Errors (`useKatluxForm`, `KDatatable` Virtual Tests, MCP) & Enforce CI Typecheck Gate | [DEBT-027](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-027-resolve-monorepo-typecheck-errors.md) |
 | `[DEBT-028]` | `P2` | `v0.3.0-alpha` | `@katlux/providers`, `@katlux/toolkit`, `apps/showcase` | Searchable Encryption Threat Model Documentation, Field Suitability Matrix & `autoAiReference` Documentation | [DEBT-028](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-028-searchable-encryption-threat-model-and-field-suitability-matrix.md) |
+| `[DEBT-029]` | `P2` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | Audit and Standardize Pure Vue 3 `update:*` Event Contracts Across Toolkit Components | [DEBT-029](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-029-audit-and-standardize-pure-update-event-contracts.md) |
 
 ---
 
