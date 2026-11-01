@@ -244,7 +244,7 @@ export default defineEventHandler(async (event) => {
 		if (cacheProvider) {
 			const cacheData = await cacheProvider.get(cacheKey, event)
 			if (cacheData) {
-				resultData = cacheData
+				resultData = cacheData as IDataResult
 			}
 		}
 	} catch (e) {

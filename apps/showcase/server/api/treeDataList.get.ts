@@ -176,7 +176,7 @@ function paginateTreeNodes(
 	currentPage: number,
 	pageSize: number,
 	paginateBy: 'all' | 'root'
-): { rows: ITreeNodeServer[], rowCount: number } {
+): { rows: TDataRow[], rowCount: number } {
 	if (paginateBy === 'root') {
 		// Paginate by root nodes
 		const rootNodes = visibleNodes.filter(n => n.parentId === null)

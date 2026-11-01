@@ -78,18 +78,18 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 		expect(provider.allData.length).toBe(3)
 		const createdStoredRow = provider.allData.find(r => r.id === 103)
 		expect(createdStoredRow).toBeDefined()
-		expect(createdStoredRow.name).toBe('Charlie') // identity field
+		expect(createdStoredRow!.name).toBe('Charlie') // identity field
 		// Encrypted fields in allData MUST be ciphertext envelopes, NOT raw plaintext
-		expect(createdStoredRow.secretNotes.__encrypted).toBe(true)
-		expect(createdStoredRow.ssn.__encrypted).toBe(true)
-		expect(createdStoredRow.secretNotes).not.toBe('CONFIDENTIAL-NOTE-103')
-		expect(createdStoredRow.ssn).not.toBe('333-33-3333')
+		expect(createdStoredRow!.secretNotes.__encrypted).toBe(true)
+		expect(createdStoredRow!.ssn.__encrypted).toBe(true)
+		expect(createdStoredRow!.secretNotes).not.toBe('CONFIDENTIAL-NOTE-103')
+		expect(createdStoredRow!.ssn).not.toBe('333-33-3333')
 
 		// PageData must be decrypted
 		const createdPageRow = provider.pageData.find(r => r.id === 103)
 		expect(createdPageRow).toBeDefined()
-		expect(createdPageRow.secretNotes).toBe('CONFIDENTIAL-NOTE-103')
-		expect(createdPageRow.ssn).toBe('333-33-3333')
+		expect(createdPageRow!.secretNotes).toBe('CONFIDENTIAL-NOTE-103')
+		expect(createdPageRow!.ssn).toBe('333-33-3333')
 
 		// Assert (2): Immediately filtering for the newly created item finds the record via blind index
 		provider.setFilter({
@@ -234,7 +234,7 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 		expect(treeProvider.allData.length).toBe(2)
 		const childInAllData = treeProvider.allData.find(r => r.id === 302)
 		expect(childInAllData).toBeDefined()
-		expect(childInAllData.classifiedNote.__encrypted).toBe(true)
+		expect(childInAllData!.classifiedNote.__encrypted).toBe(true)
 
 		// Filter for child note via search index
 		treeProvider.setFilter({

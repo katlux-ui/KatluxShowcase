@@ -123,7 +123,7 @@ export default defineNuxtModule<ModuleOptions>({
 		)
 
 		// Prevent auto-import transform from injecting imports into internal library source files
-		nuxt.options.imports = nuxt.options.imports || {}
+		nuxt.options.imports = (nuxt.options.imports || {}) as typeof nuxt.options.imports
 		nuxt.options.imports.transform = nuxt.options.imports.transform || {}
 		nuxt.options.imports.transform.exclude = nuxt.options.imports.transform.exclude || []
 		nuxt.options.imports.transform.exclude.push(/[\\/]packages[\\/]katlux-providers[\\/]/)

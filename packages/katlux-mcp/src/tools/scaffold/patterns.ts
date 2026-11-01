@@ -569,10 +569,9 @@ export function renderDatatableBulkActions(
 	entityPluralLower: string,
 	useServer: boolean,
 	format: 'pug' | 'html',
-	density: ScaffoldDensity = 'minimal'
+	_density: ScaffoldDensity = 'minimal'
 ): string {
-	if (density === 'minimal') {
-		if (format === 'html') {
+	if (format === 'html') {
 			return `<template>
   <KPanel title="${entityPlural} Operations">
     <template #header>
@@ -731,7 +730,6 @@ const bulkActions: IKDatatableAction[] = [
   margin: 0;
 }
 </style>`
-	}
 }
 
 export function renderModalCrudForm(

@@ -284,7 +284,7 @@ describe('TASK-026-3: useKatluxForm ↔ Real K* Components Integration', () => {
 				})
 			})
 
-			let formInstance!: ReturnType<typeof useKatluxForm>
+			let formInstance!: ReturnType<typeof useKatluxForm<any>>
 
 			const TestComponent = defineComponent({
 				components: globalComponents,
@@ -319,9 +319,9 @@ describe('TASK-026-3: useKatluxForm ↔ Real K* Components Integration', () => {
 
 			// Value in form state is a Date instance
 			expect(formInstance.values.eventDate).toBeInstanceOf(Date)
-			expect(formInstance.values.eventDate.getFullYear()).toBe(2026)
-			expect(formInstance.values.eventDate.getMonth()).toBe(4)
-			expect(formInstance.values.eventDate.getDate()).toBe(20)
+			expect(formInstance.values.eventDate!.getFullYear()).toBe(2026)
+			expect(formInstance.values.eventDate!.getMonth()).toBe(4)
+			expect(formInstance.values.eventDate!.getDate()).toBe(20)
 
 			// Passes Zod validation cleanly
 			const isValid = await formInstance.validate()
@@ -381,7 +381,7 @@ describe('TASK-026-3: useKatluxForm ↔ Real K* Components Integration', () => {
 
 	describe('7. Nested path: register("address.city") writes to values.address.city', () => {
 		it('supports nested dot-notation paths on KTextbox and writes deeply to form state', async () => {
-			let formInstance!: ReturnType<typeof useKatluxForm>
+			let formInstance!: ReturnType<typeof useKatluxForm<{ user: { address: { city: string; zip: string } } }>>
 
 			const TestComponent = defineComponent({
 				components: globalComponents,

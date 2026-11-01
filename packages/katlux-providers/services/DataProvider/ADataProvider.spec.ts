@@ -112,7 +112,7 @@ describe('ADataProvider State Management & Two-Way Sync (Tier 1)', () => {
 		expect(sortSpy).toHaveBeenCalledWith([{ field: 'name', direction: 'desc' }])
 
 		const v2 = dp.stateVersion
-		dp.setFilter({ field: 'name', operator: EDataFilterOperator.Equal, value: 'Alice', active: true }, true)
+		dp.setFilter({ field: { name: 'Alice' }, operator: EDataFilterOperator.Equal, active: true }, true)
 		expect(dp.stateVersion).toBeGreaterThan(v2)
 		expect(filterSpy).toHaveBeenCalledWith(expect.objectContaining({ active: true }))
 

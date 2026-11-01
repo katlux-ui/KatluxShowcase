@@ -68,6 +68,7 @@
 | `[TASK-052]` | `@katlux/mcp` | Polymorphic Tool Consolidation (`katlux_query`) to Stop Passive System-Prompt Drain | [TASK-052](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-052-polymorphic-tool-consolidation.md) |
 | `[TASK-053]` | `Scripts / Build / Workspace` | AI Token Efficiency: Ultra-Compact Test Runner (`ai:test`), Git-Delta Testing & Build Optimization | [TASK-053](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-053-ai-compact-test-runner-and-build-optimization.md) |
 | `[TASK-054]` | `@katlux/providers` | Client-Side DataProviders: Sequential Batch Ingestion via Standard Pagination Protocol | [TASK-054](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-054-clientside-dataproviders-batch-ingestion.md) |
+| `[DEBT-027]` | `@katlux/toolkit`, `@katlux/mcp`, `tests/` | Resolve Monorepo Typecheck Errors (`useKatluxForm`, `KDatatable` Virtual Tests, MCP) & Enforce CI Typecheck Gate | [DEBT-027](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-027-resolve-monorepo-typecheck-errors.md) |
 
 
 

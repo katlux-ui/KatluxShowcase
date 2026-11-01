@@ -47,11 +47,11 @@ export interface ZodLikeSchema<TOutput = unknown> {
  */
 export type CustomValidator<T = unknown> = (values: T) => Record<string, string> | Promise<Record<string, string>>
 
-export type KatluxFormSchema<T = unknown> = StandardSchemaV1<unknown, T> | ZodLikeSchema<T> | CustomValidator<T>
+export type KatluxFormSchema<T = any> = StandardSchemaV1<unknown, T> | ZodLikeSchema<T> | CustomValidator<T>
 
 export type ValidationMode = 'onBlur' | 'onChange' | 'onSubmit'
 
-export interface UseKatluxFormOptions<TValues extends Record<string, unknown> = Record<string, unknown>> {
+export interface UseKatluxFormOptions<TValues extends Record<string, unknown> = Record<string, unknown>, TOutput = TValues> {
 	/**
 	 * Initial form values
 	 */
@@ -59,7 +59,7 @@ export interface UseKatluxFormOptions<TValues extends Record<string, unknown> = 
 	/**
 	 * Schema or validator function (Standard Schema, Zod, or custom callback)
 	 */
-	schema?: KatluxFormSchema<TValues>
+	schema?: KatluxFormSchema<TOutput> | KatluxFormSchema<TValues> | KatluxFormSchema<any>
 	/**
 	 * When to trigger validation for fields
 	 * @default 'onBlur'
@@ -155,7 +155,7 @@ function deepClone<T>(val: T): T {
  * standard schema / Zod validation interoperability, granular triggers, and error focus handling.
  */
 export function useKatluxForm<TValues extends Record<string, unknown> = Record<string, unknown>, TOutput = TValues>(
-	options: UseKatluxFormOptions<TValues> = {}
+	options: UseKatluxFormOptions<TValues, TOutput> = {}
 ) {
 	const initialValues = deepClone(options.initialValues || ({} as TValues))
 	const values = reactive<TValues>(deepClone(initialValues))
@@ -213,11 +213,13 @@ export function useKatluxForm<TValues extends Record<string, unknown> = Record<s
 
 		if (schemaType === 'zod') {
 			const res = rawResult as { success: true; data: TOutput } | { success: false; error: { issues: Array<{ path: Array<string | number>; message: string }> } }
-			if (!res.success) {
+			if (res.success === false) {
 				const errorMap: Record<string, string> = {}
-				for (const issue of res.error.issues) {
-					const pathStr = issue.path ? issue.path.join('.') : ''
-					registerErrorPaths(errorMap, pathStr, issue.message)
+				if ('error' in res && res.error && Array.isArray(res.error.issues)) {
+					for (const issue of res.error.issues) {
+						const pathStr = issue.path ? issue.path.join('.') : ''
+						registerErrorPaths(errorMap, pathStr, issue.message)
+					}
 				}
 				return { valid: false, output: dataToValidate as TOutput, errors: errorMap }
 			}
@@ -250,7 +252,7 @@ export function useKatluxForm<TValues extends Record<string, unknown> = Record<s
 
 		// 1. Standard Schema specification v1
 		if (typeof schema === 'object' && schema !== null && '~standard' in schema) {
-			const standardSchema = schema as StandardSchemaV1<unknown, TOutput>
+			const standardSchema = schema as unknown as StandardSchemaV1<unknown, TOutput>
 			if (typeof standardSchema['~standard']?.validate === 'function') {
 				const res = standardSchema['~standard'].validate(dataToValidate)
 				if (res && typeof (res as Promise<unknown>).then === 'function') {
