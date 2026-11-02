@@ -23,8 +23,8 @@ export interface IUseDataProviderReturn<T = TDataRow> {
 	filterSortVersion: Ref<number>
 	setCurrentPage: (page: number) => void
 	setPageSize: (size: number) => void
-	setFilter: (filter: IDataFilter | null, immediate?: boolean) => void
-	setSortList: (sortList: IDataSort[]) => void
+	setFilter: (filter: IDataFilter | null, immediate?: boolean) => void | Promise<void>
+	setSortList: (sortList: IDataSort[], immediate?: boolean) => void | Promise<void>
 	refresh: (hardRefresh?: boolean) => Promise<void>
 	loadPageData: (options?: { disableCache?: boolean }) => Promise<void> | void
 	getState: () => IDataProviderState<T>
@@ -222,8 +222,9 @@ export function useDataProvider<T = TDataRow>(
 
 	const setFilter = (f: IDataFilter | null, immediate: boolean = false) => {
 		if (!activeProvider) return
+		let res: any
 		if (typeof activeProvider.setFilter === 'function') {
-			activeProvider.setFilter(f, immediate)
+			res = activeProvider.setFilter(f, immediate)
 		} else if ('filter' in activeProvider) {
 			if (isRef(activeProvider.filter) || (typeof activeProvider.filter === 'object' && activeProvider.filter !== null && 'value' in activeProvider.filter)) {
 				activeProvider.filter.value = f
@@ -232,12 +233,14 @@ export function useDataProvider<T = TDataRow>(
 			}
 		}
 		filter.value = f
+		return res
 	}
 
-	const setSortList = (s: IDataSort[]) => {
+	const setSortList = (s: IDataSort[], immediate: boolean = false) => {
 		if (!activeProvider) return
+		let res: any
 		if (typeof activeProvider.setSortList === 'function') {
-			activeProvider.setSortList(s)
+			res = activeProvider.setSortList(s, immediate)
 		} else if ('sortList' in activeProvider) {
 			if (isRef(activeProvider.sortList) || (typeof activeProvider.sortList === 'object' && activeProvider.sortList !== null && 'value' in activeProvider.sortList)) {
 				activeProvider.sortList.value = s
@@ -246,6 +249,7 @@ export function useDataProvider<T = TDataRow>(
 			}
 		}
 		sortList.value = s
+		return res
 	}
 
 	// Bi-directional synchronization: watch external options refs

@@ -646,5 +646,119 @@
     "cachingSupported": true,
     "encryptionSupported": true,
     "recipe": "const tenantKey = await CKeyManager.generateAccountDataKey()\nconst wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)"
+  },
+  "useDataProvider": {
+    "name": "useDataProvider",
+    "description": "Vue 3 idiomatic reactivity bridge composable connecting standalone Katlux ADataProvider to reactive Vue refs, Pinia stores, and template bindings with automatic scope cleanup.",
+    "type": "composable",
+    "constructorOptions": [
+      {
+        "name": "currentPage",
+        "type": "Ref<number> | WritableComputedRef<number>",
+        "description": "Optional external reactive ref for two-way page synchronization (e.g. Pinia store)"
+      },
+      {
+        "name": "pageSize",
+        "type": "Ref<number> | WritableComputedRef<number>",
+        "description": "Optional external reactive ref for two-way page size synchronization"
+      },
+      {
+        "name": "filter",
+        "type": "Ref<IDataFilter | null> | WritableComputedRef<IDataFilter | null>",
+        "description": "Optional external reactive ref for two-way filter AST synchronization"
+      },
+      {
+        "name": "sortList",
+        "type": "Ref<IDataSort[]> | WritableComputedRef<IDataSort[]>",
+        "description": "Optional external reactive ref for two-way sort array synchronization"
+      }
+    ],
+    "methods": [
+      {
+        "name": "setFilter",
+        "signature": "(filter: IDataFilter | null, immediate?: boolean) => void | Promise<void>",
+        "description": "Applies new filter AST to the provider with optional immediate execution"
+      },
+      {
+        "name": "setSortList",
+        "signature": "(sortList: IDataSort[], immediate?: boolean) => void | Promise<void>",
+        "description": "Applies new sort configurations with optional immediate execution"
+      },
+      {
+        "name": "refresh",
+        "signature": "(hardRefresh?: boolean) => Promise<void>",
+        "description": "Triggers cache-busting or soft refresh on the provider"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "import { useDataProvider } from '#toolkit/composables/useDataProvider'\nconst { pageData, rowCount, loading, setFilter, refresh } = useDataProvider(myProvider)"
+  },
+  "useVirtualDataset": {
+    "name": "useVirtualDataset",
+    "description": "Unified virtualization and dataset windowing bridge composable for Vue 3. Unites ADataProvider, DOM viewport scrolling, row delivery caching, encryption retention, and selection bridging for high-performance datatables and lists in custom presets.",
+    "type": "composable",
+    "constructorOptions": [
+      {
+        "name": "provider",
+        "type": "ADataProvider | Ref<ADataProvider | null> | null",
+        "description": "Standalone Katlux data provider instance"
+      },
+      {
+        "name": "items",
+        "type": "T[] | Ref<T[]> | null",
+        "description": "Static or local array of items (fallback if no provider is provided)"
+      },
+      {
+        "name": "itemHeight",
+        "type": "number | Ref<number> | (() => number)",
+        "description": "Row height in pixels (default: 40)"
+      },
+      {
+        "name": "viewportHeight",
+        "type": "number | Ref<number> | (() => number)",
+        "description": "Viewport container height in pixels (default: 500)"
+      },
+      {
+        "name": "scrollContainerRef",
+        "type": "Ref<HTMLElement | null>",
+        "description": "DOM scroll container ref"
+      },
+      {
+        "name": "virtualScroll",
+        "type": "boolean | Ref<boolean>",
+        "description": "Enables/disables viewport windowing (default: true)"
+      },
+      {
+        "name": "multiSelect",
+        "type": "boolean",
+        "description": "Enables selection bridging and tracking"
+      }
+    ],
+    "methods": [
+      {
+        "name": "onScroll",
+        "signature": "(event: Event) => void",
+        "description": "Scroll event listener to attach to container element"
+      },
+      {
+        "name": "toggleSelection",
+        "signature": "(row: T) => void",
+        "description": "Toggles selection of a specific row"
+      },
+      {
+        "name": "toggleSelectAll",
+        "signature": "() => void",
+        "description": "Toggles select all state"
+      },
+      {
+        "name": "scrollToIndex",
+        "signature": "(index: number) => void",
+        "description": "Scrolls container directly to specified row index"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'\nconst virtual = useVirtualDataset({ provider: myProvider, itemHeight: 40, viewportHeight: 500, scrollContainerRef })"
   }
 }

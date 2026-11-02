@@ -48,6 +48,8 @@
 >   - **Bulk Actions Contract & Client/Server Parity**: In dataset mode or virtual scrolling, `selectedRows` is passed as `[]` because large datasets cannot be enumerated into client memory. Handlers must inspect `(selectedRows, isAllSelected, filter)`. When `isAllSelected` is true, the developer performs query-level operations (`dataProvider.deleteWhere({ filter, unselected: selectedRows.unselectedRows })`). Usage is identical across client and server providers.
 >   - **Filter Boundary Invariant**: When active filters change on the provider, selection state (`selectAll = false`, `selectedRows = []`, `unselectedRows = []`) automatically resets so selections never leak across different queries.
 >
+> - **Virtualization & Preset Architecture**: In both default and modern presets, `KDatatable` delegates viewport calculations, row delivery caching, and selection bridging to the `useVirtualDataset` composable. Custom presets overriding `KDatatable` or `KDataIterator` must consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset` to maintain zero-copy cascade consistency without duplicating scrolling algorithms.
+>
 > **Mobile Responsiveness**: The datatable container provides native horizontal scrolling with touch scrolling support (`-webkit-overflow-scrolling: touch`) and `white-space: nowrap` on cells to prevent columns from collapsing awkwardly on small screens. Below `768px`, the table footer automatically stacks vertically to keep bulk actions and pagination cleanly separated.
 
 - **Slots**:

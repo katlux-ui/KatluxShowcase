@@ -203,6 +203,106 @@ Instead of manually inspecting canonical source code, AI agents scaffold compile
 
 ---
 
+### Overriding Data Components in Presets (`KDatatable`, `KDataIterator`)
+
+> [!IMPORTANT]
+> **Data Component Architecture Rule for AI Agents & Developers**:
+> When creating or overriding data-driven components in a preset (`KDatatable`, `KDataIterator`, or custom virtual tables/grids):
+> 1. **Never copy-paste raw virtual scrolling math, row caches, or slice queue algorithms** into the preset component.
+> 2. **Always consume `useVirtualDataset`** from `#toolkit/composables/useVirtualDataset`.
+> 3. The preset component is strictly responsible for **DOM markup, CSS variables, slot rendering, and ARIA attributes**. All data provider bridging, windowing, and selection are handled by `useVirtualDataset`.
+
+#### Canonical Data Component Recipe (`KDatatable.vue` in a Preset)
+
+```vue
+<template lang="pug">
+.k-datatable(
+  :ref="tableContainerRef"
+  @scroll="virtual.onScroll"
+  :style="{ maxHeight: `${viewportHeight}px`, overflowY: 'auto' }"
+)
+  table
+    thead
+      tr
+        th(v-if="multiSelect")
+          KCheckbox(:modelValue="virtual.selectAll.value" @update:modelValue="virtual.toggleSelectAll")
+        th(v-for="field in activeFields" :key="field" @click="handleSort(field)")
+          slot(:name="`header-${field}`" :field="field")
+            | {{ columnHeaders?.[field] || field }}
+    tbody
+      // 1. Top Spacer: Maintains proportional scrollbar height
+      tr.spacer-top(v-if="virtualScroll && virtual.topSpacerHeight.value > 0")
+        td(:colspan="colSpan" :style="{ height: `${virtual.topSpacerHeight.value}px`, padding: 0 }")
+
+      // 2. Visible Window Rows
+      tr(
+        v-for="(row, idx) in virtual.visibleRows.value"
+        :key="row[idKey] || (virtual.startIndex.value + idx)"
+        :class="{ 'is-selected': virtual.isRowSelected(row) }"
+      )
+        td(v-if="multiSelect")
+          KCheckbox(:modelValue="virtual.isRowSelected(row)" @update:modelValue="virtual.toggleSelection(row)")
+        td(v-for="field in activeFields" :key="field")
+          slot(:name="`cell-${field}`" :row="row" :value="row[field]")
+            | {{ row[field] }}
+
+      // 3. Bottom Spacer: Maintains proportional scrollbar height
+      tr.spacer-bottom(v-if="virtualScroll && virtual.bottomSpacerHeight.value > 0")
+        td(:colspan="colSpan" :style="{ height: `${virtual.bottomSpacerHeight.value}px`, padding: 0 }")
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+
+const props = withDefaults(defineProps<{
+  dataProvider?: any
+  items?: any[]
+  visibleFields?: string[] | null
+  columnHeaders?: Record<string, string>
+  virtualScroll?: boolean
+  itemHeight?: number
+  viewportHeight?: number
+  multiSelect?: boolean
+  idKey?: string
+}>(), {
+  virtualScroll: true,
+  itemHeight: 40,
+  viewportHeight: 500,
+  multiSelect: false,
+  idKey: 'id'
+})
+
+const tableContainerRef = ref<HTMLElement | null>(null)
+
+// Centralized virtual dataset bridge handles viewport, cache, encryption, and selection:
+const virtual = useVirtualDataset({
+  provider: () => props.dataProvider,
+  items: () => props.items,
+  itemHeight: () => props.itemHeight,
+  viewportHeight: () => props.viewportHeight,
+  virtualScroll: () => props.virtualScroll,
+  scrollContainerRef: tableContainerRef,
+  idKey: props.idKey
+})
+
+const colSpan = computed(() => (props.visibleFields?.length || 1) + (props.multiSelect ? 1 : 0))
+</script>
+
+<style lang="scss" scoped>
+.k-datatable {
+  width: 100%;
+  border-collapse: collapse;
+  th, td {
+    padding: var(--gap-sm) var(--gap-md);
+    border-bottom: 1px solid var(--border-color-light);
+  }
+}
+</style>
+```
+
+---
+
 ## Switching Presets at Runtime
 
 ```typescript

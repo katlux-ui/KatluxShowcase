@@ -160,6 +160,73 @@ withDefaults(defineProps<ButtonProps>(), {
 </style>
 ```
 
+### Overriding Data Components (`KDatatable`, `KDataIterator`)
+When overriding a data-intensive component like `KDatatable` in your preset, **never copy-paste virtual scroll math, page slice queuing, or row caching**. Use the `@katlux/toolkit` composable `useVirtualDataset`:
+
+```vue
+<!-- presets/my-brand/components/KDatatable/KDatatable.vue -->
+<template lang="pug">
+.KDatatable.my-brand-datatable(:ref="containerRef" @scroll="virtual.onScroll" :style="{ maxHeight: `${viewportHeight}px`, overflowY: 'auto' }")
+  table
+    thead
+      tr
+        th(v-if="multiSelect")
+          KCheckbox(:modelValue="virtual.selectAll.value" @update:modelValue="virtual.toggleSelectAll")
+        th(v-for="field in activeFields" :key="field")
+          slot(:name="`header-${field}`" :field="field") {{ columnHeaders?.[field] || field }}
+    tbody
+      tr.spacer-top(v-if="virtualScroll && virtual.topSpacerHeight.value > 0")
+        td(:colspan="colSpan" :style="{ height: `${virtual.topSpacerHeight.value}px`, padding: 0 }")
+      tr(
+        v-for="(row, idx) in virtual.visibleRows.value"
+        :key="row[idKey] || (virtual.startIndex.value + idx)"
+        :class="{ 'is-selected': virtual.isRowSelected(row) }"
+      )
+        td(v-if="multiSelect")
+          KCheckbox(:modelValue="virtual.isRowSelected(row)" @update:modelValue="virtual.toggleSelection(row)")
+        td(v-for="field in activeFields" :key="field")
+          slot(:name="`cell-${field}`" :row="row" :value="row[field]") {{ row[field] }}
+      tr.spacer-bottom(v-if="virtualScroll && virtual.bottomSpacerHeight.value > 0")
+        td(:colspan="colSpan" :style="{ height: `${virtual.bottomSpacerHeight.value}px`, padding: 0 }")
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+
+const props = withDefaults(defineProps<{
+  dataProvider?: any
+  items?: any[]
+  visibleFields?: string[] | null
+  columnHeaders?: Record<string, string>
+  virtualScroll?: boolean
+  itemHeight?: number
+  viewportHeight?: number
+  multiSelect?: boolean
+  idKey?: string
+}>(), {
+  virtualScroll: true,
+  itemHeight: 40,
+  viewportHeight: 500,
+  multiSelect: false,
+  idKey: 'id'
+})
+
+const containerRef = ref<HTMLElement | null>(null)
+const virtual = useVirtualDataset({
+  provider: () => props.dataProvider,
+  items: () => props.items,
+  itemHeight: () => props.itemHeight,
+  viewportHeight: () => props.viewportHeight,
+  virtualScroll: () => props.virtualScroll,
+  scrollContainerRef: containerRef,
+  idKey: props.idKey
+})
+
+const colSpan = computed(() => (props.visibleFields?.length || 1) + (props.multiSelect ? 1 : 0))
+</script>
+```
+
 ---
 
 ## 6. Step 3: Registering & Activating the Preset (`app.config.ts`)

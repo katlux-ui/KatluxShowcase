@@ -51,6 +51,14 @@
 							NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions Interface
 						p
 							NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider Interface
+				KPanel
+					template(#header) ⚡ Vue 3 Reactivity & Virtualization Composables
+					p Idiomatic Vue 3 composables bridging headless data providers to reactive UI components, Pinia stores, and high-performance DOM viewport virtualization:
+					KGrid
+						p
+							NuxtLink(to="/providers/composables/useDataProvider") 🔗 useDataProvider Composable
+						p
+							NuxtLink(to="/providers/composables/useVirtualDataset") 🚀 useVirtualDataset Composable
 
 		KPanel
 			template(#header) Installation

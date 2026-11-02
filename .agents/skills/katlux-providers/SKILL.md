@@ -16,6 +16,7 @@ description: Complete reference and atomic index for Katlux data management arch
 | `ADataProvider` | Core abstract base class | Foundation for all providers. Constructor options, native state properties, observer events, URL serialization | [ADataProvider.md](providers/ADataProvider.md) |
 | Core Types & Interfaces | Standard interfaces and enums | `IDataResult`, `IDataFilter`, `IDataSort`, `ECacheStrategy`, filter operators | [types.md](providers/types.md) |
 | `useDataProvider` | Vue 3 reactivity bridge composable | Binds native `ADataProvider` to Vue refs (`pageData`, `loading`, `rowCount`), Pinia store sync, SSR cleanup | [useDataProvider.md](providers/useDataProvider.md) |
+| `useVirtualDataset` | Virtual dataset & windowing bridge | Combines `useDataProvider` and `useVirtualScroll`, row delivery cache, encryption retention, page queue, selection | [useVirtualDataset.md](providers/useVirtualDataset.md) |
 | React 18+ Integration | React integration guide | `useSyncExternalStore` binding for zero-overhead React 18+ concurrent rendering | [react-integration.md](providers/react-integration.md) |
 
 ---

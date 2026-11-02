@@ -77,6 +77,8 @@ const DOCS_MAP: Record<string, string> = {
   ACacheProvider: '/providers/classes/ACacheProvider',
   CacheProviderFactory: '/providers/cache/custom',
   RequestProvider: '/providers/request/request-provider',
+  useDataProvider: '/providers/composables/useDataProvider',
+  useVirtualDataset: '/providers/composables/useVirtualDataset',
 
   // Encryption & Request Classes & Interfaces
   CWebCryptoEncryptionProvider: '/providers/classes/CWebCryptoEncryptionProvider',

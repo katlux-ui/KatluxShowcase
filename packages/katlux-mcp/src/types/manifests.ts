@@ -42,7 +42,7 @@ export interface IComponentDefinition {
 export interface IProviderDefinition {
 	name: string
 	description: string
-	type: 'client' | 'server'
+	type: 'client' | 'server' | 'base' | 'composable' | 'crypto'
 	constructorOptions: Array<{ name: string; type: string; description?: string }>
 	methods: Array<{ name: string; signature: string; description?: string }>
 	cachingSupported: boolean

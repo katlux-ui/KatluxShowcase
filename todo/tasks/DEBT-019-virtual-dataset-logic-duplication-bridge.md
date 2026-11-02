@@ -1,6 +1,6 @@
 # [DEBT-019] Virtual Table & Dataset Logic Duplication Across Presets (`useVirtualDataset` Bridge)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Refactoring & Code Quality)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern` / `KDatatable.vue`, `KDataIterator.vue`
