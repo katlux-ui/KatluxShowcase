@@ -6,7 +6,8 @@ import type {
 	IKeyPair,
 	TKeyProvider,
 	TRawKey,
-	IDecryptErrorInfo
+	IDecryptErrorInfo,
+	IBlindIndexOptions
 } from './types'
 import { safeSetProperty, isAuthOrDecryptionError, textDecoder, getSubtleCrypto } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
@@ -123,16 +124,45 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	/**
 	 * Computes a deterministic HMAC-SHA256 blind index hash for an arbitrary term.
 	 * Requires a dedicated HMAC key configured via hmacKey or passed directly. Never falls back to the AES data key.
+	 * Supports domain separation when options include field and/or type.
 	 */
-	async computeBlindIndex(value: any, hmacKey?: CryptoKey | TKeyProvider): Promise<string> {
+	async computeBlindIndex(
+		value: any,
+		hmacKeyOrOptions?: CryptoKey | TKeyProvider | IBlindIndexOptions,
+		options?: IBlindIndexOptions
+	): Promise<string> {
 		if (value === null || value === undefined) return ''
-		const keyMaterial = hmacKey || this._hmacKey
+
+		let actualHmacKey: CryptoKey | TKeyProvider | undefined
+		let actualOptions: IBlindIndexOptions | undefined
+
+		if (
+			hmacKeyOrOptions &&
+			typeof hmacKeyOrOptions === 'object' &&
+			!('algorithm' in hmacKeyOrOptions) &&
+			!(hmacKeyOrOptions instanceof Uint8Array) &&
+			typeof hmacKeyOrOptions !== 'function' &&
+			(
+				'field' in hmacKeyOrOptions ||
+				'type' in hmacKeyOrOptions ||
+				'locale' in hmacKeyOrOptions ||
+				'asciiFold' in hmacKeyOrOptions
+			)
+		) {
+			actualOptions = hmacKeyOrOptions as IBlindIndexOptions
+			actualHmacKey = undefined
+		} else {
+			actualHmacKey = hmacKeyOrOptions as CryptoKey | TKeyProvider | undefined
+			actualOptions = options
+		}
+
+		const keyMaterial = actualHmacKey || this._hmacKey
 		if (!keyMaterial) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_MISSING_HMAC_KEY: computeBlindIndex requires a dedicated HMAC key. Configure hmacKey or pass a key directly.')
 		}
 
 		const importedHmacKey = await CKeyManager.deriveBlindIndexHmacKey(keyMaterial)
-		return CKeyManager.computeBlindIndex(value, importedHmacKey)
+		return CKeyManager.computeBlindIndex(value, importedHmacKey, actualOptions)
 	}
 
 	/**

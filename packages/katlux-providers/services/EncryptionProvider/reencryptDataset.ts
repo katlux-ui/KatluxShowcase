@@ -7,6 +7,7 @@
 
 import { CKeyManager } from './CKeyManager'
 import { isEncrypted } from './index'
+import { extractTrigrams } from './CSearchIndex'
 import { getSubtleCrypto, textDecoder, textEncoder } from './cryptoUtils'
 import type {
 	IEncryptedPayload,
@@ -406,8 +407,12 @@ export async function reencryptBatch<TRow = any>(
 				patch[field] = newEnvelope
 				updatedFields.push(field)
 
-				// Update HMAC Blind Index if configured for this field
-				if (options.blindIndex && options.blindIndex.fields.includes(field)) {
+				// Update HMAC Blind Index & Trigram Search Tokens if configured for this field
+				const isBidxField = Boolean(options.blindIndex && options.blindIndex.fields.includes(field))
+				const trigramFields = options.trigramFields || options.blindIndex?.trigramFields || []
+				const isTrigramField = trigramFields.includes(field)
+
+				if (options.blindIndex?.keyring && (isBidxField || isTrigramField)) {
 					const jsonStr = textDecoder.decode(decryptedBuffer)
 					let plainVal: any
 					try {
@@ -416,10 +421,32 @@ export async function reencryptBatch<TRow = any>(
 						plainVal = jsonStr
 					}
 
-					const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, options.blindIndex.keyring)
-					const bidxCol = options.blindIndex.columnMap?.[field] ?? `${field}_bidx`
-					patch[bidxCol] = writeToken
-					updatedFields.push(bidxCol)
+					if (isBidxField) {
+						const bidxOpts = options.blindIndex.domainSeparation
+							? { field, type: 'eq' as const }
+							: undefined
+						const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, options.blindIndex.keyring, bidxOpts)
+						const bidxCol = options.blindIndex.columnMap?.[field] ?? `${field}_bidx`
+						patch[bidxCol] = writeToken
+						updatedFields.push(bidxCol)
+					}
+
+					if (isTrigramField) {
+						const trigrams = extractTrigrams(plainVal)
+						const triOpts = options.blindIndex.domainSeparation
+							? { field, type: 'tri' as const }
+							: { field, type: 'tri' as const }
+						const triTokens = await Promise.all(
+							trigrams.map(tri =>
+								CKeyManager.computeWriteBlindIndex(tri, options.blindIndex!.keyring, triOpts)
+							)
+						)
+						const triCol = options.blindIndex.columnMap?.[`${field}_trigrams`]
+							?? options.blindIndex.columnMap?.[`${field}_tri`]
+							?? (row && typeof row === 'object' && `${field}_tri` in (row as any) ? `${field}_tri` : `${field}_trigrams`)
+						patch[triCol] = triTokens
+						updatedFields.push(triCol)
+					}
 				}
 			} catch (err: any) {
 				if (options.onRowError === 'skip' || options.onRowError === 'record') {

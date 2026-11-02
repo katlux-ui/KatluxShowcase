@@ -20,6 +20,7 @@ import type {
 	IVerifyAndPinOptions,
 	IVerifyAndPinResult,
 	IBlindIndexKeyring,
+	IBlindIndexOptions,
 	TBlindIndexKeyStatus,
 	TKeyProvider
 } from './types'
@@ -1261,19 +1262,35 @@ export class CKeyManager {
 	 * Computes a deterministic HMAC-SHA256 blind index hash for an arbitrary term using the supplied CryptoKey.
 	 * Performs Unicode NFKC normalization, trimming, and lowercasing before computing the signature.
 	 *
+	 * When domain context options (field and/or type) are provided, domain separation is enforced:
+	 * `token = HMAC("${fieldName}:${tokenType}:${normalizedValue}", key)`
+	 *
 	 * @param value - The input string, number, or object to compute the blind index for.
 	 * @param hmacKey - CryptoKey configured for HMAC signing.
+	 * @param options - Normalization options and optional domain separation context ({ field?: string; type?: 'eq' | 'tri' }).
 	 * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash.
 	 */
-	static async computeBlindIndex(value: any, hmacKey: CryptoKey, options?: INormalizeOptions): Promise<string> {
+	static async computeBlindIndex(
+		value: any,
+		hmacKey: CryptoKey,
+		options?: IBlindIndexOptions
+	): Promise<string> {
 		if (value === null || value === undefined) return ''
 		const normalized = normalizeFilterValue(value, options)
 		if (!normalized) return ''
 		if (!hmacKey || !hmacKey.algorithm || hmacKey.algorithm.name !== 'HMAC') {
 			throw new Error('[CKeyManager] computeBlindIndex requires an HMAC CryptoKey.')
 		}
+
+		let inputToSign = normalized
+		if (options?.field !== undefined || options?.type !== undefined) {
+			const fieldPart = options.field ?? ''
+			const typePart = options.type ?? 'eq'
+			inputToSign = `${fieldPart}:${typePart}:${normalized}`
+		}
+
 		const subtle = getSubtleCrypto()
-		const signature = await subtle.sign('HMAC', hmacKey, textEncoder.encode(normalized) as BufferSource)
+		const signature = await subtle.sign('HMAC', hmacKey, textEncoder.encode(inputToSign) as BufferSource)
 		return Array.from(new Uint8Array(signature)).map(b => b.toString(16).padStart(2, '0')).join('')
 	}
 
@@ -2358,7 +2375,7 @@ export class CKeyManager {
 	static async computeMultiBlindIndex(
 		value: any,
 		keyring: IBlindIndexKeyring,
-		options?: INormalizeOptions
+		options?: IBlindIndexOptions
 	): Promise<string[]> {
 		if (value === null || value === undefined) return []
 		const normalized = normalizeFilterValue(value, options)
@@ -2409,7 +2426,7 @@ export class CKeyManager {
 	static async computeWriteBlindIndex(
 		value: any,
 		keyring: IBlindIndexKeyring,
-		options?: INormalizeOptions
+		options?: IBlindIndexOptions
 	): Promise<string> {
 		if (value === null || value === undefined) return ''
 		const normalized = normalizeFilterValue(value, options)

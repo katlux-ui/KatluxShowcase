@@ -38,9 +38,9 @@ This RFC evaluates candidate cryptographic approaches to enable query filtering 
 - **Negation (`!=`)**: Derived directly from the blind index (`token != HMAC(value, hmacKey)`).
 
 ### 2.2. Substring & Prefix Search (`contains`)
-- **Mechanism**: Store a **trigram Bloom filter** (set of HMAC-hashed 3-character slices) alongside the encrypted field.
-- **Query Resolution**: The search term is sliced into 3-character trigrams, and each trigram is verified against the Bloom filter.
-- **Trade-off**: Configurable false-positive rate vs. memory footprint.
+- **Mechanism**: Store a **deterministic trigram token set** (a `Set` / array of HMAC-SHA256 hashed 3-character slices with cryptographic domain separation `field:tri:trigram`) alongside the encrypted field.
+- **Query Resolution**: The search term is sliced into 3-character trigrams, and each trigram token must be contained within the row's trigram token set. Short queries (< 3 chars) pass candidate rows through to the post-decryption verification stage.
+- **Trade-off**: Zero false-positives at the index layer, deterministic exact substring matching without probabilistically lossy Bloom filter sizing.
 
 ### 2.3. Range Queries (`<`, `<=`, `>`, `>=`) on Numeric & Date Fields
 - **Order-Preserving Encryption (OPE)**:
@@ -54,7 +54,7 @@ This RFC evaluates candidate cryptographic approaches to enable query filtering 
 ## 3. Implementation Layering
 
 ### Client-Side Providers (`CFlatClientDataProvider`, `CTreeClientDataProvider`)
-Index tokens and Bloom filter bitsets are computed during `setData()` ingest and stored in an in-memory index structure parallel to `allData`. The filtering engine consults this index before projecting slices.
+Index tokens and trigram token sets are computed during `setData()` ingest and stored in an in-memory index structure parallel to `allData`. The filtering engine consults this index before projecting slices.
 
 ### Server-Side Providers (`CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`)
-The server holds the HMAC key, stores the token/bloom columns in the persistence datatable storage, and rewrites incoming `IDataFilter` queries against token columns before executing backend persistence queries. A server middleware layer performs the token rewrite.
+The server holds the HMAC key, stores the token/trigram columns in the persistence datatable storage, and rewrites incoming `IDataFilter` queries against token columns before executing backend persistence queries. A server middleware layer performs the token rewrite.

@@ -1,11 +1,11 @@
 # [DEBT-018] Searchable Encryption Domain Separation, Index Migration & Sorting Guards (Minor Audit Findings)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low / Hardening & Technical Debt)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CSearchIndex.ts`, `CKeyManager.ts`, `reencryptDataset.ts`, `RFC-001`
 - **Related Audit Findings**: Security Audit - Şifreleme Minörleri (Aranabilir)
-- **Assignee**: Unassigned
+- **Assignee**: Closed
 
 ---
 
@@ -43,15 +43,15 @@ The security audit identified secondary domain separation, contract alignment, a
 
 ## Acceptance Criteria
 
-1. **Domain-Separated Blind Index Tokens**:
+1. [x] **Domain-Separated Blind Index Tokens**:
    - Update `CKeyManager.computeBlindIndex` to accept optional domain context:
      `computeBlindIndex(value, key, { field?: string, type?: 'eq' | 'tri' })`.
    - Prevent cross-field token equality and token-type collisions.
-2. **Sorting Guard**:
+2. [x] **Sorting Guard**:
    - In `ADataProvider.setSortList()`, warn in development if any sort field corresponds to an encrypted column without a shadow bucket.
-3. **Ingest Validation**:
+3. [x] **Ingest Validation**:
    - Verify that incoming pre-computed blind index tokens match `/^[a-f0-9]{64}$/`.
-4. **Trigram Migration Support**:
+4. [x] **Trigram Migration Support**:
    - Extend `reencryptBatch` to accept `trigramFields?: string[]` and recompute trigram hashes under the target key.
-5. **Documentation Alignment**:
+5. [x] **Documentation Alignment**:
    - Synchronize `RFC-001-encrypted-search-and-filtering.md` to reflect the actual trigram set implementation.

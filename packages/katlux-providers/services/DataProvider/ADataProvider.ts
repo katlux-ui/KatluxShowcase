@@ -142,10 +142,12 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	private _filterListeners: Set<(filter: IDataFilter | null) => void> = new Set()
 	private _dataListeners: Set<(pageData: TRow[]) => void> = new Set()
 	protected _pendingChangedKeys: Set<keyof IDataProviderState<TRow>> = new Set()
+	protected _options?: IDataProviderOptions
 	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
 	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
 
 	constructor(options?: IDataProviderOptions) {
+		this._options = options
 		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
 		if (options?.idKey) {
 			this.idKey = options.idKey
@@ -442,6 +444,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	setSortList(sortList: IDataSort[], immediate: boolean = false): void | Promise<void> {
 		this._sortList = sortList
+		this._guardEncryptedSorting(sortList)
 		this.onSortUpdated()
 		this._currentPage = 1
 		this._pendingChangedKeys.add('sortList')
@@ -459,6 +462,24 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		} else {
 			this.notify()
 			this._debouncedSortLoad()
+		}
+	}
+
+	protected _guardEncryptedSorting(sortList: IDataSort[]): void {
+		if (!sortList || sortList.length === 0) return
+		const encryption = (this as any).encryption || this._options?.encryption
+		if (!encryption || encryption.enabled === false || !Array.isArray(encryption.fields)) return
+
+		const rangeBuckets = (encryption as any).rangeBuckets || (encryption as any).shadowBuckets
+		for (const sortItem of sortList) {
+			if (sortItem?.field && encryption.fields.includes(sortItem.field)) {
+				const hasShadowBucket = Boolean(rangeBuckets?.[sortItem.field])
+				if (!hasShadowBucket) {
+					console.warn(
+						`[Katlux Providers] Warning: Direct sorting on encrypted column "${sortItem.field}" is not supported without shadow buckets (TASK-031). Sorting AES-GCM ciphertexts produces non-deterministic or meaningless order.`
+					)
+				}
+			}
 		}
 	}
 

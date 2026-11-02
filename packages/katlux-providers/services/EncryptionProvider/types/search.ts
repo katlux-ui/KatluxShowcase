@@ -29,6 +29,16 @@ export interface IBlindIndexFieldConfig {
 import type { INormalizeOptions } from '../../utils/normalization'
 
 /**
+ * Options for computing blind index HMAC-SHA256 tokens, supporting normalization and domain separation.
+ */
+export interface IBlindIndexOptions extends INormalizeOptions {
+	/** Field name domain context (prevents cross-field token equality) */
+	field?: string
+	/** Token type domain context ('eq' for exact equality, 'tri' for substring trigrams) */
+	type?: 'eq' | 'tri'
+}
+
+/**
  * Options for rewriteEncryptedFilters.
  */
 export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
@@ -65,12 +75,18 @@ export interface IReencryptBatchOptions<TRow = any> {
 	keyring: Record<string, CryptoKey | string | Uint8Array | (() => Promise<CryptoKey>)>
 	/** Model fields containing IEncryptedPayload envelopes */
 	encryptedFields: string[]
+	/** Model fields to compute and migrate trigram substring search tokens for */
+	trigramFields?: string[]
 	/** Optional blind index configuration for sensitive fields */
 	blindIndex?: {
 		fields: string[]
+		/** Optional fields to compute and migrate trigram substring search tokens for */
+		trigramFields?: string[]
 		keyring: IBlindIndexKeyring
 		/** Optional mapping from field name to persistence column name (defaults to `${fieldName}_bidx`) */
 		columnMap?: Record<string, string>
+		/** Enable cryptographic domain separation for blind index tokens */
+		domainSeparation?: boolean
 	}
 	/** Concurrency version field name on row (default: 'updatedAt') */
 	versionField?: string
