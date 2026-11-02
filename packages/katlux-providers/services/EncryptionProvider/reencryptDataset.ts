@@ -251,10 +251,31 @@ export async function reencryptBatch<TRow = any>(
 	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
 	let migratedCount = 0
 	let skippedCount = 0
+	let aborted = false
 
 	for (const row of rows) {
+		if (options.signal?.aborted) {
+			aborted = true
+			break
+		}
+
 		const rowId = getRowId(row)
 		const expectedVersion = getVersion(row)
+		if (expectedVersion === undefined) {
+			if (options.strict) {
+				failedRows.push({
+					id: rowId,
+					field: versionField,
+					error: new Error(`[reencryptBatch] Record "${rowId}" lacks required concurrency version field "${versionField}" under strict mode.`)
+				})
+				continue
+			} else {
+				console.warn(
+					`[reencryptBatch] WARNING: Record "${rowId}" has no concurrency version field ("${versionField}"). Optimistic concurrency (CAS) is skipped.`
+				)
+			}
+		}
+
 		const patch: any = {}
 		const updatedFields: string[] = []
 		const skippedFields: string[] = []
@@ -439,7 +460,8 @@ export async function reencryptBatch<TRow = any>(
 		scannedCount: rows.length,
 		migratedCount,
 		skippedCount,
-		failedRows
+		failedRows,
+		aborted
 	}
 }
 
@@ -471,8 +493,9 @@ export async function reencryptDataset<TRow = any>(
 	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
 	let completed = false
 
-	const effectiveOptions: IReencryptDatasetOptions<TRow> = {
+	const effectiveOptions: IReencryptBatchOptions<TRow> = {
 		...options,
+		signal: undefined, // reencryptDataset coordinates cancellation at batch boundaries
 		kdfSalt: options.kdfSalt ?? (typeof options.keyring?.[options.targetKid] === 'string'
 			? CKeyManager.toBase64(CKeyManager.randomBytes(16))
 			: undefined)
@@ -488,9 +511,11 @@ export async function reencryptDataset<TRow = any>(
 		return undefined as any
 	})
 
+	let aborted = false
 	while (true) {
 		// Cooperative cancellation check
 		if (options.signal?.aborted) {
+			aborted = true
 			break
 		}
 
@@ -570,6 +595,10 @@ export async function reencryptDataset<TRow = any>(
 			}
 		}
 
+		if (aborted) {
+			break
+		}
+
 		// Update cursor for pagination
 		if (batchData.nextCursor !== undefined) {
 			currentCursor = batchData.nextCursor
@@ -578,21 +607,33 @@ export async function reencryptDataset<TRow = any>(
 			currentCursor = getRowId(lastRow)
 		}
 
-		// Emit progress telemetry
+		// Emit progress telemetry & checkpointing
 		if (options.onProgress) {
 			const percentComplete = (batchData.totalCount && batchData.totalCount > 0)
 				? Math.min(100, Math.round((scannedRows / batchData.totalCount) * 100))
 				: undefined
 
-			options.onProgress({
+			await options.onProgress({
 				scannedRows,
 				migratedRows,
 				skippedRows,
 				conflictRows,
 				failedRows: failedRows.length,
 				currentCursor,
-				percentComplete
+				percentComplete,
+				lastProcessedId: currentCursor,
+				count: scannedRows,
+				checkpoint: {
+					lastProcessedId: currentCursor,
+					count: scannedRows
+				}
 			})
+		}
+
+		// Check cancellation condition at batch boundary
+		if (options.signal?.aborted) {
+			aborted = true
+			break
 		}
 
 		// Check pagination termination condition
@@ -603,14 +644,15 @@ export async function reencryptDataset<TRow = any>(
 	}
 
 	return {
-		success: conflictRows === 0 && failedRows.length === 0,
+		success: !aborted && conflictRows === 0 && failedRows.length === 0,
 		scannedRows,
 		migratedRows,
 		skippedRows,
 		conflictRows,
 		lastProcessedCursor: currentCursor,
-		completed,
+		completed: !aborted && completed,
 		durationMs: Date.now() - startTime,
-		failedRows
+		failedRows,
+		aborted
 	}
 }

@@ -58,6 +58,10 @@ export interface IEncryptionContext {
 	kdfIterations?: number
 	kdfHash?: 'SHA-256' | 'SHA-512'
 	info?: string | Uint8Array | ArrayBuffer
+	/** Whether to allow legacy insecure KDF ('none' / raw SHA-256) when strict mode is active. Defaults to false. */
+	allowInsecureKdf?: boolean
+	/** Maximum allowable PBKDF2 iterations during decryption (default: 350,000). Envelopes exceeding this ceiling are rejected with ERR_EXCESSIVE_KDF_ITERATIONS. */
+	maxAllowedIterations?: number
 }
 
 /**
@@ -206,4 +210,8 @@ export interface IProviderEncryptionOptions {
 	curve?: 'P-256' | 'P-384' | 'P-521'
 	/** Optional context/info string or buffer for HKDF key derivation */
 	info?: string | Uint8Array | ArrayBuffer
+	/** Whether to allow legacy insecure KDF ('none' / raw SHA-256) when strict mode is active. Defaults to false. */
+	allowInsecureKdf?: boolean
+	/** Maximum allowable PBKDF2 iterations during decryption (default: 350,000). Envelopes exceeding this ceiling are rejected with ERR_EXCESSIVE_KDF_ITERATIONS. */
+	maxAllowedIterations?: number
 }

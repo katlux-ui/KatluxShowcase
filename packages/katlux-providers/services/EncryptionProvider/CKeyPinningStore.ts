@@ -39,6 +39,13 @@ export class CMemoryKeyPinningStore implements IKeyPinningStore {
 /**
  * LocalStorage adapter for public key pinning records in browser environments.
  * Uses namespaced keys in the form `katlux:pin:<namespace>:<entityId>`.
+ *
+ * SECURITY WARNING & THREAT MODEL NOTICE:
+ * Storing pinned public keys in raw browser `localStorage` lacks hardware-backed integrity protection.
+ * An XSS payload executing `localStorage.clear()` or deleting individual pinning keys will wipe stored pins
+ * and force a silent fresh Trust-On-First-Use (TOFU) key registration. For high-security environments,
+ * consider using signed server-side attestation, an authenticated IndexedDB store with subkey HMAC,
+ * or an immutable storage back-end.
  */
 export class CLocalStorageKeyPinningStore implements IKeyPinningStore {
 	private readonly prefix: string
@@ -47,15 +54,23 @@ export class CLocalStorageKeyPinningStore implements IKeyPinningStore {
 		this.prefix = `katlux:pin:${this.namespace}:`
 	}
 
+	private getStorage(): Storage {
+		if (typeof localStorage === 'undefined') {
+			throw new Error(
+				'[CLocalStorageKeyPinningStore] ERR_SSR_STORAGE_UNAVAILABLE: localStorage is not available in Server-Side Rendering (SSR) environments. ' +
+				'Use CMemoryKeyPinningStore or provide a persistent server-side IKeyPinningStore adapter.'
+			)
+		}
+		return localStorage
+	}
+
 	private getKey(entityId: string): string {
 		return `${this.prefix}${entityId}`
 	}
 
 	async get(entityId: string): Promise<IKeyPin | null> {
-		if (typeof localStorage === 'undefined') {
-			return null
-		}
-		const raw = localStorage.getItem(this.getKey(entityId))
+		const storage = this.getStorage()
+		const raw = storage.getItem(this.getKey(entityId))
 		if (!raw) {
 			return null
 		}
@@ -71,38 +86,32 @@ export class CLocalStorageKeyPinningStore implements IKeyPinningStore {
 		expectedFingerprint: string | null,
 		next: IKeyPin
 	): Promise<boolean> {
-		if (typeof localStorage === 'undefined') {
-			return false
-		}
+		const storage = this.getStorage()
 		const current = await this.get(entityId)
 		const currentFingerprint = current ? current.fingerprint : null
 		if (currentFingerprint !== expectedFingerprint) {
 			return false
 		}
-		localStorage.setItem(this.getKey(entityId), JSON.stringify(next))
+		storage.setItem(this.getKey(entityId), JSON.stringify(next))
 		return true
 	}
 
 	async delete(entityId: string): Promise<void> {
-		if (typeof localStorage === 'undefined') {
-			return
-		}
-		localStorage.removeItem(this.getKey(entityId))
+		const storage = this.getStorage()
+		storage.removeItem(this.getKey(entityId))
 	}
 
 	async clear(): Promise<void> {
-		if (typeof localStorage === 'undefined') {
-			return
-		}
+		const storage = this.getStorage()
 		const keysToRemove: string[] = []
-		for (let i = 0; i < localStorage.length; i++) {
-			const key = localStorage.key(i)
+		for (let i = 0; i < storage.length; i++) {
+			const key = storage.key(i)
 			if (key && key.startsWith(this.prefix)) {
 				keysToRemove.push(key)
 			}
 		}
 		for (const key of keysToRemove) {
-			localStorage.removeItem(key)
+			storage.removeItem(key)
 		}
 	}
 }

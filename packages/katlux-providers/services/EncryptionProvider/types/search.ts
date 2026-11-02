@@ -90,6 +90,10 @@ export interface IReencryptBatchOptions<TRow = any> {
 	kdfIterations?: number
 	/** Optional salt for string passphrases (default: random 16 bytes per target key) */
 	kdfSalt?: string | Uint8Array
+	/** Cancellation signal for cooperative abort */
+	signal?: AbortSignal
+	/** Strict mode: requires version field for CAS concurrency protection; fails if missing */
+	strict?: boolean
 }
 
 /**
@@ -109,6 +113,8 @@ export interface IReencryptBatchResult<TRow = any> {
 	migratedCount: number
 	skippedCount: number
 	failedRows: Array<{ id: any; field: string; error: Error | string }>
+	/** Whether batch execution was aborted early via AbortSignal */
+	aborted?: boolean
 }
 
 /**
@@ -136,8 +142,8 @@ export interface IReencryptDatasetOptions<TRow = any> extends IReencryptBatchOpt
 	) => Promise<boolean>
 	/** Callback to refetch a single conflicting record during optimistic concurrency retries */
 	refetchRow?: (rowId: string | number) => Promise<TRow | null>
-	/** Progress telemetry callback */
-	onProgress?: (progress: IMigrationProgress) => void
+	/** Progress telemetry callback (can be async to persist checkpoints) */
+	onProgress?: (progress: IMigrationProgress) => void | Promise<void>
 	/** Cancellation signal for cooperative abort */
 	signal?: AbortSignal
 }
@@ -153,6 +159,13 @@ export interface IMigrationProgress {
 	failedRows?: number
 	currentCursor?: string | number
 	percentComplete?: number
+	/** Persistent checkpoint payload */
+	checkpoint?: {
+		lastProcessedId: any
+		count: number
+	}
+	lastProcessedId?: any
+	count?: number
 }
 
 /**
@@ -168,4 +181,6 @@ export interface IMigrationSummary {
 	completed: boolean
 	durationMs: number
 	failedRows?: Array<{ id: any; field: string; error: Error | string }>
+	/** Whether the migration was cancelled/aborted via AbortSignal */
+	aborted?: boolean
 }

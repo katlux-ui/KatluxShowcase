@@ -17,6 +17,11 @@ export interface ICWebCryptoAESCBCOptions {
 	info?: string | Uint8Array | ArrayBuffer
 	kid?: string
 	keyId?: string
+	keys?: Record<string, TKeyProvider | IKeyPair | any>
+	activeKid?: string
+	allowedKids?: string[]
+	allowInsecureKdf?: boolean
+	maxAllowedIterations?: number
 }
 
 interface IDerivedCBCKeys {
@@ -38,6 +43,8 @@ interface IDerivedCBCKeys {
  */
 export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
+	private _allowInsecureKdf?: boolean
+	private _maxAllowedIterations?: number
 	private _cachedEncKey?: CryptoKey
 	private _cachedMacKey?: CryptoKey
 	private _cachedSalt?: string
@@ -49,11 +56,18 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _kdfOptions?: IKDFOptions
 	private _decryptSaltCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
 
-	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoAESCBCOptions) {
-		super(key)
+	constructor(key?: TKeyProvider | IKeyPair | any, options?: ICWebCryptoAESCBCOptions) {
+		super(key, options)
+		this.defaultAllowedAlgorithms = ['AES-CBC-256+HMAC-SHA-256', 'AES-CBC']
 		if (options) {
 			if (options.kid || (options as any).keyId) {
 				this._configuredKid = options.kid || (options as any).keyId
+			}
+			if (options.allowInsecureKdf !== undefined) {
+				this._allowInsecureKdf = options.allowInsecureKdf
+			}
+			if (options.maxAllowedIterations !== undefined) {
+				this._maxAllowedIterations = options.maxAllowedIterations
 			}
 			this._defaultKdf = options.kdf || 'pbkdf2'
 			if (this._defaultKdf !== 'none') {
@@ -163,12 +177,32 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		const matchesIter = !targetIter || (this._cachedIter !== undefined && targetIter === this._cachedIter)
 		const matchesHash = this._cachedHash !== undefined && targetHash.toLowerCase() === this._cachedHash.toLowerCase()
 		const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'none').toLowerCase()
-		const matchesKdf = this._cachedKdf === 'raw' || this._cachedKdf === 'hkdf-direct' || (this._cachedKdf !== undefined && effectiveKdf === this._cachedKdf.toLowerCase())
+		const matchesKdf = this._cachedKdf === 'raw' || this._cachedKdf === 'hkdf-direct' || this._cachedKdf === 'direct-pair' || (this._cachedKdf !== undefined && effectiveKdf === this._cachedKdf.toLowerCase())
 
 		if (this._cachedEncKey && this._cachedMacKey && !saltOverride && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
 			if (this._cachedKeyId === currentKeyId) {
 				return { encKey: this._cachedEncKey, macKey: this._cachedMacKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
 			}
+		}
+
+		// Pre-derived key pair handling: { encKey, macKey } (supports non-extractable CryptoKeys)
+		if (
+			rawKey &&
+			typeof rawKey === 'object' &&
+			'encKey' in rawKey &&
+			'macKey' in rawKey &&
+			(rawKey as any).encKey?.algorithm &&
+			(rawKey as any).macKey?.algorithm
+		) {
+			const encKey = (rawKey as any).encKey as CryptoKey
+			const macKey = (rawKey as any).macKey as CryptoKey
+			if (!keyProvider) {
+				this._cachedEncKey = encKey
+				this._cachedMacKey = macKey
+				this._cachedKdf = 'direct-pair'
+				this._cachedKeyId = currentKeyId
+			}
+			return { encKey, macKey, kdf: 'direct-pair' }
 		}
 
 		// Direct CryptoKey handling: derive companion keys via HKDF with domain separation
@@ -454,7 +488,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			tag: CKeyManager.toBase64(tagBuffer),
 			alg: 'AES-CBC-256+HMAC-SHA-256',
 			...(salt ? { salt } : {}),
-			...(kdf && kdf !== 'none' && kdf !== 'raw' && kdf !== 'hkdf-direct' ? { kdf } : {}),
+			...(kdf && kdf !== 'none' && kdf !== 'raw' && kdf !== 'hkdf-direct' && kdf !== 'direct-pair' ? { kdf } : {}),
 			...(iter ? { iter } : {}),
 			...(kid ? { kid } : {})
 		}
@@ -472,10 +506,33 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			throw new Error('[CWebCryptoAESCBCProvider] Decryption rejected: missing HMAC authentication tag')
 		}
 
+		const effectiveKeys = options?.keys || this.keys
+		const effectiveAllowedKids = options?.allowedKids || this.allowedKids
+		const allowedKids = effectiveAllowedKids ?? (effectiveKeys ? Object.keys(effectiveKeys) : undefined)
+		if (allowedKids && allowedKids.length > 0) {
+			if (payload.kid && !allowedKids.includes(payload.kid)) {
+				throw new Error(`[CWebCryptoAESCBCProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
+			}
+		}
+
+		if (options?.strict && !options?.allowInsecureKdf && !this._allowInsecureKdf) {
+			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
+			if (!kdf || kdf === 'none') {
+				throw new Error(`[CWebCryptoAESCBCProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+			}
+		}
+
+		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
+		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
+			throw new Error(`[CWebCryptoAESCBCProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
+		}
+
+		const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
+		const effectiveKey = envelopeKey !== undefined ? envelopeKey : options?.key
 		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
 		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
 		const { encKey, macKey } = await this.resolveCBCKeys(
-			options?.key,
+			effectiveKey,
 			kdfFromEnvelope,
 			saltBytes,
 			options,

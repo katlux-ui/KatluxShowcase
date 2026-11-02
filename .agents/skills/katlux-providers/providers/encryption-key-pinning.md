@@ -41,6 +41,8 @@ export interface IKeyPinningStore {
 ### Available Adapters
 1. `CMemoryKeyPinningStore`: In-memory `Map` store for tests, ephemeral sessions, and server runtimes.
 2. `CLocalStorageKeyPinningStore`: Browser `localStorage` with namespaced keys (`katlux:pin:<namespace>:<entityId>`).
+   - *SSR Guard*: Throws a descriptive `ERR_SSR_STORAGE_UNAVAILABLE` error if accessed in environments lacking `localStorage`.
+   - *Threat Boundary*: Storing pins in `localStorage` provides defense-in-depth against network MITM. However, origin-level script execution (e.g. XSS) or user cache resets (`localStorage.clear()`) wipes pinned state, reverting the store to unpinned TOFU. For multi-tenant or enterprise requirements, combine with signed reset attestations and server-side attestation logs.
 3. `CIndexedDBKeyPinningStore`: Browser `IndexedDB` using the shared `KatluxIndexedDB` singleton (`key_pins` store). Executes `compareAndSet` within a single `readwrite` transaction to ensure strict concurrency isolation.
 
 ---
@@ -84,6 +86,15 @@ const signedAttestation = await CKeyManager.signKeyResetAttestation(
 )
 ```
 
+### Standalone Attestation Verification: `CKeyManager.verifyAttestation`
+```ts
+const { authorityKey, attestation } = await CKeyManager.verifyAttestation(signedAttestation, {
+  trustedAuthorities: [authorityPublicKey],
+  clockSkewMs: 60000,
+  maxExpirationWindowMs: 7 * 86400000
+})
+```
+
 ---
 
 ## 4. Verification Pipeline: `CKeyManager.verifyAndPinKey`
@@ -101,15 +112,16 @@ const result = await CKeyManager.verifyAndPinKey('peer-alice', peerPublicKey, {
 })
 ```
 
-### Verification Flow & 6 Strict Rules:
+### Verification Flow & Strict Validation Rules:
 1. **TOFU (First Use)**: If no pin exists, establishes initial pin with sequence `0`, returns `{ trusted: true, firstUse: true }`, and dispatches `onPinChange` with type `'tofu'`.
 2. **Pin Matches**: Returns `{ trusted: true, firstUse: false }`.
 3. **Pin Mismatch (MITM Guard)**: If fingerprints differ and no attestation is returned, throws `ERR_KEY_PINNING_MISMATCH`.
-4. **Attestation Validation**: Accepts new key only if **all 6 rules** pass (otherwise throws `ERR_KEY_ATTESTATION_INVALID`):
-   1. `authorityFingerprint` matches an authority in `trustedAuthorities`, and the digital signature verifies.
-   2. `entityId` matches target peer.
-   3. `oldFingerprint` matches current pinned fingerprint.
-   4. `newFingerprint` matches presented key fingerprint.
-   5. Time validity: `issuedAt - clockSkewMs <= now <= expiresAt + clockSkewMs` and validity window $\le$ `maxExpirationWindowMs`.
-   6. `sequence > currentPin.attestationSequence` (replay/rollback protection).
+4. **Attestation Validation (`verifyAttestation`)**: Accepts new key only if **all rules** pass (otherwise throws `ERR_KEY_ATTESTATION_INVALID`):
+   1. `attestation.version === 1` (strict schema versioning).
+   2. `authorityFingerprint` matches an authority in `trustedAuthorities`, and the digital signature verifies.
+   3. `entityId` matches target peer.
+   4. `oldFingerprint` matches current pinned fingerprint.
+   5. `newFingerprint` matches presented key fingerprint.
+   6. Time validity: `issuedAt - clockSkewMs <= now <= expiresAt + clockSkewMs` and validity window $\le$ `maxExpirationWindowMs`.
+   7. `sequence > currentPin.attestationSequence` (replay/rollback protection).
 5. **Atomic Update**: On success, updates the pin via `compareAndSet` and dispatches `onPinChange` with type `'attested_reset'`.

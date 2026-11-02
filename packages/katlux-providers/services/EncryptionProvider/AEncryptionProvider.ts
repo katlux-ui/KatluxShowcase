@@ -22,6 +22,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected keys?: Record<string, TKeyProvider | IKeyPair>
 	protected activeKid?: string
 	protected allowedKids?: string[]
+	protected defaultAllowedAlgorithms: string[] = ['AES-GCM']
+	protected allowInsecureKdf?: boolean
+	protected maxAllowedIterations?: number
 
 	constructor(
 		key?: TKeyProvider | IKeyPair,
@@ -30,6 +33,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			activeKid?: string
 			allowedKids?: string[]
 			hmacKey?: TKeyProvider
+			allowInsecureKdf?: boolean
+			maxAllowedIterations?: number
 			[key: string]: any
 		}
 	) {
@@ -47,6 +52,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		}
 		if (options?.hmacKey) {
 			this._hmacKey = options.hmacKey
+		}
+		if (options?.allowInsecureKdf !== undefined) {
+			this.allowInsecureKdf = options.allowInsecureKdf
+		}
+		if (options?.maxAllowedIterations !== undefined) {
+			this.maxAllowedIterations = options.maxAllowedIterations
 		}
 	}
 
@@ -422,7 +433,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			}
 		}
 
-		const allowedAlgorithms = options?.allowedAlgorithms ?? (options?.strict ? ['AES-GCM'] : undefined)
+		const allowedAlgorithms = options?.allowedAlgorithms ?? (options?.strict ? this.defaultAllowedAlgorithms : undefined)
 		if (allowedAlgorithms && allowedAlgorithms.length > 0) {
 			const alg = payload.alg
 			if (!alg || !allowedAlgorithms.includes(alg)) {
@@ -436,6 +447,18 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (allowedKids && allowedKids.length > 0) {
 			if (payload.kid && !allowedKids.includes(payload.kid)) {
 				return new Error(`[AEncryptionProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
+			}
+		}
+
+		const maxAllowedIterations = options?.maxAllowedIterations ?? this.maxAllowedIterations ?? 350_000
+		if (typeof payload.iter === 'number' && payload.iter > maxAllowedIterations) {
+			return new Error(`[AEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: Envelope specifies ${payload.iter} iterations, exceeding the maximum allowed ceiling of ${maxAllowedIterations}.`)
+		}
+
+		if (options?.strict && !options?.allowInsecureKdf && !this.allowInsecureKdf) {
+			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
+			if (!kdf || kdf === 'none') {
+				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
 			}
 		}
 

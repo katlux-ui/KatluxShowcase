@@ -1,6 +1,6 @@
 # [DEBT-017] Cryptographic Primitives, Key Lifecycle & Storage Hardening (Minor Audit Findings)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low / Hardening & Technical Debt)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CKeyManager.ts`, `CWebCryptoAESCBCProvider.ts`, `reencryptDataset.ts`, `CKeyPinningStore.ts`

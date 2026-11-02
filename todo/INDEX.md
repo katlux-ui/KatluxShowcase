@@ -35,7 +35,7 @@
 
 | ID | Priority | Target Milestone | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[DEBT-017]` | `P3` | `v0.4.0-alpha` | `@katlux/providers` | Cryptographic Primitives, Key Lifecycle & Storage Hardening (Minor Audit Findings) | [DEBT-017](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-017-core-encryption-and-migration-minor-hardening.md) |
+| `[DEBT-017]` | `P3` | `v0.4.0-alpha` | `@katlux/providers` | ~~Cryptographic Primitives, Key Lifecycle & Storage Hardening (Minor Audit Findings)~~ `[CLOSED]` | [DEBT-017](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-017-core-encryption-and-migration-minor-hardening.md) |
 | `[DEBT-018]` | `P3` | `v0.4.0-alpha` | `@katlux/providers` | Searchable Encryption Domain Separation, Index Migration & Sorting Guards | [DEBT-018](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-018-searchable-encryption-domain-separation-and-token-guards.md) |
 | `[DEBT-019]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | Consolidate Duplicate Virtual Dataset, Selection, and Decryption Logic into Shared `useVirtualDataset` Composable | [DEBT-019](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-019-virtual-dataset-logic-duplication-bridge.md) |
 | `[DEBT-020]` | `P3` | `v0.4.0-alpha` | `tests/bdd` | BDD Test Suite Cosmetic Assertions: Replace Shallow `page.locator('body').toBeVisible()` with Component Verifications | [DEBT-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-020-bdd-test-suite-cosmetic-assertions.md) |

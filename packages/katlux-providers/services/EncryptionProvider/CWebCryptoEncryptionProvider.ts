@@ -22,6 +22,8 @@ export interface ICWebCryptoOptions {
 	activeKid?: string
 	allowedKids?: string[]
 	hmacKey?: TKeyProvider
+	allowInsecureKdf?: boolean
+	maxAllowedIterations?: number
 }
 
 /**
@@ -37,6 +39,8 @@ export interface ICWebCryptoOptions {
  */
 export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
+	private _allowInsecureKdf?: boolean
+	private _maxAllowedIterations?: number
 	private _cachedKey?: CryptoKey
 	private _kdfOptions?: IKDFOptions
 	private _cachedSalt?: string
@@ -77,6 +81,12 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		if (options) {
 			if (options.kid || (options as any).keyId) {
 				this._configuredKid = options.kid || (options as any).keyId
+			}
+			if (options.allowInsecureKdf !== undefined) {
+				this._allowInsecureKdf = options.allowInsecureKdf
+			}
+			if (options.maxAllowedIterations !== undefined) {
+				this._maxAllowedIterations = options.maxAllowedIterations
 			}
 			this._defaultKdf = options.kdf || 'pbkdf2'
 			if (options.kdf && options.kdf !== 'none') {
@@ -216,6 +226,10 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		if (kdf === 'pbkdf2') {
 			const salt = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
 			const rawIterations = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
+			const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
+			if (rawIterations > maxAllowed) {
+				throw new Error(`[CWebCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIterations}) exceed maximum allowed ceiling of ${maxAllowed}.`)
+			}
 			const iterations = Math.min(Math.max(rawIterations, 1000), 600_000)
 			const hash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
 			const derived = await CKeyManager.deriveKey(passphrase, {
@@ -416,6 +430,18 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
 		if (payload.alg && payload.alg !== 'AES-GCM') {
 			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
+		}
+
+		if (options?.strict && !options?.allowInsecureKdf && !this._allowInsecureKdf) {
+			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
+			if (!kdf || kdf === 'none') {
+				throw new Error(`[CWebCryptoEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+			}
+		}
+
+		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
+		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
+			throw new Error(`[CWebCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
 		}
 
 		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'

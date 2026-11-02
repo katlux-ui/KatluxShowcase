@@ -2031,6 +2031,82 @@ export class CKeyManager {
 	}
 
 	/**
+	 * Cryptographically verifies a signed key reset attestation against trusted authorities.
+	 * Validates schema version (strictly 1), authority signature, and time validity window.
+	 */
+	static async verifyAttestation(
+		signedAttestation: ISignedKeyResetAttestation,
+		trustedAuthorities: TTrustedAuthorities,
+		options?: {
+			clockSkewMs?: number
+			maxExpirationWindowMs?: number
+			now?: number
+		}
+	): Promise<IKeyResetAttestation> {
+		if (!signedAttestation || !signedAttestation.attestation || !signedAttestation.signature) {
+			throw new Error('[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Missing signed attestation or signature.')
+		}
+
+		const att = signedAttestation.attestation
+
+		// Rule 0: Schema version check (strictly version 1)
+		if (att.version !== 1) {
+			throw new Error(
+				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Unsupported attestation version "${(att as any).version}". Expected version 1.`
+			)
+		}
+
+		// Rule 1: Authority fingerprint must match trustedAuthorities and signature must verify
+		const authorityKey = await CKeyManager.resolveAuthorityCryptoKey(
+			trustedAuthorities,
+			att.authorityFingerprint
+		)
+		if (!authorityKey) {
+			throw new Error(
+				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Untrusted authority fingerprint "${att.authorityFingerprint}". Not in trusted authorities list.`
+			)
+		}
+
+		const sigValid = await CKeyManager.verify(att, signedAttestation.signature, authorityKey)
+		if (!sigValid) {
+			throw new Error(
+				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Digital signature verification failed for authority "${att.authorityFingerprint}".`
+			)
+		}
+
+		// Rule 2: Time window validation (issuedAt - clockSkew <= now <= expiresAt + clockSkew)
+		const clockSkewMs = options?.clockSkewMs ?? 60_000
+		const maxExpirationWindowMs = options?.maxExpirationWindowMs ?? 7 * 24 * 60 * 60 * 1000
+		const now = options?.now ?? Date.now()
+
+		if (typeof att.issuedAt !== 'number' || typeof att.expiresAt !== 'number') {
+			throw new Error(
+				'[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation missing valid issuedAt or expiresAt timestamps.'
+			)
+		}
+		if (now < att.issuedAt - clockSkewMs) {
+			throw new Error(
+				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation is not yet valid. Issued at ${att.issuedAt}, current time ${now} (clock skew tolerance ${clockSkewMs}ms).`
+			)
+		}
+		if (now > att.expiresAt + clockSkewMs) {
+			throw new Error(
+				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation has expired. Expired at ${att.expiresAt}, current time ${now} (clock skew tolerance ${clockSkewMs}ms).`
+			)
+		}
+		if (
+			maxExpirationWindowMs > 0 &&
+			att.expiresAt - att.issuedAt > maxExpirationWindowMs + clockSkewMs
+		) {
+			throw new Error(
+				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation validity window (${att.expiresAt - att.issuedAt}ms) exceeds maximum allowable window (${maxExpirationWindowMs}ms).`
+			)
+		}
+
+		return att
+	}
+
+	/**
 	 * Verifies an incoming public key against the Key Pinning Store (TOFU),
 	 * safely accepting legitimate key replacements accompanied by a valid signed reset attestation.
 	 *
@@ -2138,25 +2214,12 @@ export class CKeyManager {
 			)
 		}
 
-		const att = signedAttestation.attestation
-
-		// Rule 1: Authority fingerprint must match trustedAuthorities and signature must verify
-		const authorityKey = await CKeyManager.resolveAuthorityCryptoKey(
+		// Verify attestation version (Rule 0), authority signature (Rule 1), and time window (Rule 5)
+		const att = await CKeyManager.verifyAttestation(
+			signedAttestation,
 			options.trustedAuthorities,
-			att.authorityFingerprint
+			{ clockSkewMs, maxExpirationWindowMs, now }
 		)
-		if (!authorityKey) {
-			throw new Error(
-				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Untrusted authority fingerprint "${att.authorityFingerprint}". Not in trusted authorities list.`
-			)
-		}
-
-		const sigValid = await CKeyManager.verify(att, signedAttestation.signature, authorityKey)
-		if (!sigValid) {
-			throw new Error(
-				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Digital signature verification failed for authority "${att.authorityFingerprint}".`
-			)
-		}
 
 		// Rule 2: Entity ID must match
 		if (att.entityId !== entityId) {
@@ -2176,31 +2239,6 @@ export class CKeyManager {
 		if (att.newFingerprint !== presentedFingerprint) {
 			throw new Error(
 				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation newFingerprint "${att.newFingerprint}" does not match presented key fingerprint "${presentedFingerprint}".`
-			)
-		}
-
-		// Rule 5: Time window validation (issuedAt - clockSkew <= now <= expiresAt + clockSkew)
-		if (typeof att.issuedAt !== 'number' || typeof att.expiresAt !== 'number') {
-			throw new Error(
-				'[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation missing valid issuedAt or expiresAt timestamps.'
-			)
-		}
-		if (now < att.issuedAt - clockSkewMs) {
-			throw new Error(
-				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation is not yet valid. Issued at ${att.issuedAt}, current time ${now} (clock skew tolerance ${clockSkewMs}ms).`
-			)
-		}
-		if (now > att.expiresAt + clockSkewMs) {
-			throw new Error(
-				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation has expired. Expired at ${att.expiresAt}, current time ${now} (clock skew tolerance ${clockSkewMs}ms).`
-			)
-		}
-		if (
-			maxExpirationWindowMs > 0 &&
-			att.expiresAt - att.issuedAt > maxExpirationWindowMs + clockSkewMs
-		) {
-			throw new Error(
-				`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Attestation validity window (${att.expiresAt - att.issuedAt}ms) exceeds maximum allowable window (${maxExpirationWindowMs}ms).`
 			)
 		}
 
