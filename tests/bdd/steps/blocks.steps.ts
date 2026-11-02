@@ -86,8 +86,8 @@ When('the user scrolls the mouse wheel over the chart without holding any modifi
 })
 
 Then('the browser page scrolls normally without being blocked', async ({ page }) => {
-  const body = page.locator('body')
-  await expect(body).toBeVisible()
+  const container = page.locator('.k-chart-wrapper, main').first()
+  await expect(container).toBeVisible()
 })
 
 When('the user holds the {string} key and scrolls the mouse wheel up', async ({ page }, key: string) => {
@@ -151,8 +151,8 @@ When('the chart is configured with {string}', async ({ page }, config: string) =
 })
 
 Then('mouse wheel scrolling over the chart never zooms or pans, preserving standard page scrolling', async ({ page }) => {
-  const body = page.locator('body')
-  await expect(body).toBeVisible()
+  const chart = page.locator('.k-chart-wrapper, canvas').first()
+  await expect(chart).toBeVisible()
 })
 
 // ==========================================
@@ -209,6 +209,6 @@ Then('a notification confirmation or toast is triggered indicating item added to
     await expect(toast.first()).toBeVisible()
   } else {
     // If dialog or state is updated in page
-    await expect(page.locator('body')).toBeVisible()
+    await expect(page.locator('.custom-product-card, .k-product-list, main').first()).toBeVisible()
   }
 })

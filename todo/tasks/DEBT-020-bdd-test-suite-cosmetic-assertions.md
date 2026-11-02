@@ -1,6 +1,6 @@
 # [DEBT-020] BDD Test Suite Cosmetic Assertions: Replace Shallow `page.locator('body').toBeVisible()` with Component Verifications
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low / Quality & Test Confidence)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `tests/bdd` / `components.steps.ts`, `providers.steps.ts`, `theming.steps.ts`

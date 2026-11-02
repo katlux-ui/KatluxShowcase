@@ -27,7 +27,9 @@
 
 ## 2. Active Bugs & Defects
 
-*No active bugs currently open. All reported issues have been resolved and moved to [v0.3.0-alpha Archive](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/INDEX.md).*
+| ID | Priority | Target Milestone | Component / Package | Title | Spec File |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[BUG-047]` | `P1` | `v0.3.0-alpha` | `apps/showcase`, `@katlux/toolkit` | Fix Failing Unit Tests in Layout Mobile Menu & KDatatable Dataset Selection Readonly Error | [BUG-047](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-047-fix-failing-unit-tests-mobile-menu-and-datatable-selection.md) |
 
 ---
 
@@ -38,7 +40,7 @@
 | `[DEBT-017]` | `P3` | `v0.4.0-alpha` | `@katlux/providers` | ~~Cryptographic Primitives, Key Lifecycle & Storage Hardening (Minor Audit Findings)~~ `[CLOSED]` | [DEBT-017](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-017-core-encryption-and-migration-minor-hardening.md) |
 | `[DEBT-018]` | `P3` | `v0.4.0-alpha` | `@katlux/providers` | ~~Searchable Encryption Domain Separation, Index Migration & Sorting Guards~~ `[CLOSED]` | [DEBT-018](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-018-searchable-encryption-domain-separation-and-token-guards.md) |
 | `[DEBT-019]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | ~~Consolidate Duplicate Virtual Dataset, Selection, and Decryption Logic into Shared `useVirtualDataset` Composable~~ `[CLOSED]` | [DEBT-019](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-019-virtual-dataset-logic-duplication-bridge.md) |
-| `[DEBT-020]` | `P3` | `v0.4.0-alpha` | `tests/bdd` | BDD Test Suite Cosmetic Assertions: Replace Shallow `page.locator('body').toBeVisible()` with Component Verifications | [DEBT-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-020-bdd-test-suite-cosmetic-assertions.md) |
+| `[DEBT-020]` | `P3` | `v0.4.0-alpha` | `tests/bdd` | ~~BDD Test Suite Cosmetic Assertions: Replace Shallow `page.locator('body').toBeVisible()` with Component Verifications~~ `[CLOSED]` | [DEBT-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-020-bdd-test-suite-cosmetic-assertions.md) |
 | `[DEBT-021]` | `P2` | `v0.3.0-alpha` | `@katlux/mcp`, `scripts/` | MCP Scaffolding Manifest Sync, Arbitrary CWD Confinement & Release Tooling Tag Convergence | [DEBT-021](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-021-mcp-scaffolding-manifest-and-release-tooling.md) |
 | `[DEBT-022]` | `P3` | `v0.4.0-alpha` | `apps/showcase`, `.agents/skills` | Centralize & Sanitize Hardcoded Secret Passphrases Across Showcase Component Pages and Skill Documentation | [DEBT-022](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-022-showcase-hardcoded-passphrases-cleanup.md) |
 | `[DEBT-023]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | Toolkit `sideEffects` Whitelist, `MultiTabs` Component Alias & Lingering Component Parity Fixes | [DEBT-023](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-023-sideeffects-whitelist-and-multitabs-alias.md) |
@@ -47,6 +49,7 @@
 | `[DEBT-026]` | `P3` | `v0.4.0-alpha` | `tests/`, `apps/showcase` | Test Suite Ref-API Mock Cleanup, Coverage Thresholds & Missing Showcase Demos | [DEBT-026](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-026-test-suite-ref-mock-cleanup-and-showcase-parity.md) |
 | `[DEBT-028]` | `P2` | `v0.3.0-alpha` | `@katlux/providers`, `@katlux/toolkit`, `apps/showcase` | Searchable Encryption Threat Model Documentation, Field Suitability Matrix & `autoAiReference` Documentation | [DEBT-028](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-028-searchable-encryption-threat-model-and-field-suitability-matrix.md) |
 | `[DEBT-029]` | `P2` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | Audit and Standardize Pure Vue 3 `update:*` Event Contracts Across Toolkit Components | [DEBT-029](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-029-audit-and-standardize-pure-update-event-contracts.md) |
+| `[DEBT-030]` | `P2` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers`, `tests/toolkit` | Comprehensive Component & Provider Testing Suite: Scaffold Missing Isolated Unit Tests Across All K* Components | [DEBT-030](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-030-comprehensive-component-and-provider-unit-test-suite.md) |
 
 ---
 
