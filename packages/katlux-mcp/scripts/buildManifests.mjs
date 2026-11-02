@@ -8,9 +8,11 @@
  *   - SVG icons (packages/katlux-toolkit/src/runtime/presets/default/assets/svg/*.svg)
  */
 
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'fs'
 import { resolve, join, basename, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import ts from 'typescript'
+import { parse as parseSfc } from '@vue/compiler-sfc'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PACKAGE_DIR = resolve(__dirname, '..')
@@ -511,4 +513,268 @@ if (existsSync(typesPath)) {
 	console.log(`  ✔ types.manifest.json: ${typesCount} TypeScript types & interfaces cataloged`)
 }
 
+// ── 6. PRESET CONTRACTS MANIFEST ─────────────────────────────────────────────
+const presetsDir = resolve(ROOT_DIR, 'packages/katlux-toolkit/src/runtime/presets/default/components')
+const globalsDir = resolve(ROOT_DIR, 'packages/katlux-toolkit/src/runtime/components')
+
+function resolveTypeReference(typeName, importPath, componentDir) {
+	let resolvedFilePath = null
+	if (importPath.startsWith('#toolkit/')) {
+		resolvedFilePath = resolve(ROOT_DIR, 'packages/katlux-toolkit/src/runtime', importPath.replace('#toolkit/', '') + '.ts')
+	} else if (importPath.startsWith('.')) {
+		resolvedFilePath = resolve(componentDir, importPath + '.ts')
+	}
+
+	if (resolvedFilePath && existsSync(resolvedFilePath)) {
+		const content = readFileSync(resolvedFilePath, 'utf-8')
+		const sf = ts.createSourceFile('typeRef.ts', content, ts.ScriptTarget.Latest, true)
+		let members = []
+		ts.forEachChild(sf, (node) => {
+			if (ts.isInterfaceDeclaration(node) && node.name.text === typeName) {
+				members = node.members
+			}
+		})
+		return { members, sf }
+	}
+	return null
+}
+
+const presetContracts = {}
+
+if (existsSync(presetsDir)) {
+	const compDirs = readdirSync(presetsDir).filter((d) => statSync(join(presetsDir, d)).isDirectory()).sort()
+
+	for (const comp of compDirs) {
+		const filePath = join(presetsDir, comp, `${comp}.vue`)
+		if (!existsSync(filePath)) continue
+
+		const content = readFileSync(filePath, 'utf-8')
+		const parsed = parseSfc(content)
+
+		// 1. Template analysis: rootTag, rootClass, slots
+		let rootTag = 'div'
+		let rootClass = comp
+		const slots = new Set()
+
+		if (parsed.descriptor.template) {
+			const tmpl = parsed.descriptor.template.content
+			const firstLine = tmpl.split('\n').map((l) => l.trim()).find((l) => l.length > 0) || ''
+
+			const pugMatch = firstLine.match(/^([a-zA-Z0-9_-]+)?(?:\.([a-zA-Z0-9_-]+))?/)
+			if (pugMatch) {
+				if (pugMatch[1] && !pugMatch[1].startsWith('.')) rootTag = pugMatch[1]
+				if (pugMatch[2]) rootClass = pugMatch[2]
+			}
+
+			const pugSlots = tmpl.matchAll(/slot(?:\(name=["']([^"']+)["']\))?/g)
+			for (const sm of pugSlots) {
+				slots.add(sm[1] || 'default')
+			}
+			const htmlSlots = tmpl.matchAll(/<slot(?:\s+name=["']([^"']+)["'])?/g)
+			for (const sm of htmlSlots) {
+				slots.add(sm[1] || 'default')
+			}
+		}
+
+		// 2. Script analysis: props, defaults, emits, type imports
+		const props = []
+		const defaults = {}
+		const emits = []
+		const typeImports = []
+
+		const scriptContent = parsed.descriptor.scriptSetup ? parsed.descriptor.scriptSetup.content : ''
+		if (scriptContent) {
+			const sf = ts.createSourceFile(`${comp}.vue`, scriptContent, ts.ScriptTarget.Latest, true)
+			const importMap = new Map()
+
+			function visit(node) {
+				if (ts.isImportDeclaration(node)) {
+					const importText = node.getText(sf)
+					const modSpec = node.moduleSpecifier.text
+					if (node.importClause?.namedBindings && ts.isNamedImports(node.importClause.namedBindings)) {
+						for (const el of node.importClause.namedBindings.elements) {
+							importMap.set(el.name.text, modSpec)
+						}
+					}
+					if (modSpec.includes('@katlux') || modSpec.startsWith('#toolkit') || modSpec.includes('types')) {
+						typeImports.push(importText.trim())
+					}
+				}
+
+				if (ts.isCallExpression(node)) {
+					const callText = node.expression.getText(sf)
+
+					if (callText === 'withDefaults') {
+						const firstArg = node.arguments[0]
+						const secondArg = node.arguments[1]
+
+						if (firstArg && ts.isCallExpression(firstArg) && firstArg.typeArguments?.length) {
+							extractProps(firstArg.typeArguments[0], sf, comp)
+						}
+
+						if (secondArg && ts.isObjectLiteralExpression(secondArg)) {
+							for (const p of secondArg.properties) {
+								if (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) {
+									const name = p.name.getText(sf)
+									const val = ts.isPropertyAssignment(p) ? p.initializer.getText(sf) : name
+									defaults[name] = val
+								}
+							}
+						}
+					} else if (callText === 'defineProps') {
+						if (node.typeArguments?.length) {
+							extractProps(node.typeArguments[0], sf, comp)
+						}
+					} else if (callText === 'defineEmits') {
+						if (node.typeArguments?.length) {
+							extractEmits(node.typeArguments[0], sf, comp)
+						}
+					}
+				}
+				ts.forEachChild(node, visit)
+			}
+
+			function extractProps(typeNode, sourceFile, componentName) {
+				const seen = new Set(props.map((p) => p.name))
+				if (ts.isTypeLiteralNode(typeNode)) {
+					for (const m of typeNode.members) {
+						if (ts.isPropertySignature(m)) {
+							const propName = m.name.getText(sourceFile)
+							if (seen.has(propName)) continue
+							seen.add(propName)
+							props.push({
+								name: propName,
+								type: m.type ? m.type.getText(sourceFile) : 'any',
+								required: !m.questionToken
+							})
+						}
+					}
+				} else if (ts.isTypeReferenceNode(typeNode)) {
+					const refName = typeNode.typeName.getText(sourceFile)
+					const mod = importMap.get(refName)
+					if (mod) {
+						const resolved = resolveTypeReference(refName, mod, join(presetsDir, componentName))
+						if (resolved) {
+							for (const m of resolved.members) {
+								if (ts.isPropertySignature(m)) {
+									const propName = m.name.getText(resolved.sf)
+									if (seen.has(propName)) continue
+									seen.add(propName)
+									props.push({
+										name: propName,
+										type: m.type ? m.type.getText(resolved.sf) : 'any',
+										required: !m.questionToken
+									})
+								}
+							}
+						}
+					}
+				}
+			}
+
+			function extractEmits(typeNode, sourceFile, componentName) {
+				const seen = new Set(emits.map((e) => e.signature))
+				if (ts.isTypeLiteralNode(typeNode)) {
+					for (const m of typeNode.members) {
+						if (ts.isCallSignatureDeclaration(m)) {
+							const sig = m.getText(sourceFile)
+							if (seen.has(sig)) continue
+							seen.add(sig)
+							const firstParam = m.parameters[0]
+							let evName = ''
+							if (firstParam?.type) {
+								evName = firstParam.type.getText(sourceFile).replace(/^['"]|['"]$/g, '')
+							}
+							emits.push({ name: evName, signature: sig })
+						}
+					}
+				} else if (ts.isTypeReferenceNode(typeNode)) {
+					const refName = typeNode.typeName.getText(sourceFile)
+					const mod = importMap.get(refName)
+					if (mod) {
+						const resolved = resolveTypeReference(refName, mod, join(presetsDir, componentName))
+						if (resolved) {
+							for (const m of resolved.members) {
+								if (ts.isCallSignatureDeclaration(m)) {
+									const sig = m.getText(resolved.sf)
+									if (seen.has(sig)) continue
+									seen.add(sig)
+									const firstParam = m.parameters[0]
+									let evName = ''
+									if (firstParam?.type) {
+										evName = firstParam.type.getText(resolved.sf).replace(/^['"]|['"]$/g, '')
+									}
+									emits.push({ name: evName, signature: sig })
+								}
+							}
+						}
+					}
+				}
+			}
+
+			visit(sf)
+		}
+
+		// Cross-check against *.global.vue
+		const globalPath = join(globalsDir, comp, `${comp}.global.vue`)
+		if (existsSync(globalPath)) {
+			const gContent = readFileSync(globalPath, 'utf-8')
+			const tpMatch = gContent.match(/const\s+templateProps\s*=\s*computed\(\s*\(\)\s*=>\s*\(\s*\{([\s\S]*?)\}\s*\)\s*\)/)
+			if (tpMatch) {
+				const propNames = new Set(props.map((p) => p.name))
+				const lines = tpMatch[1].split('\n')
+				for (const l of lines) {
+					const pm = l.match(/^\s*([a-zA-Z0-9_$]+)\s*[:,\n]/)
+					if (pm && !pm[1].startsWith('//') && pm[1] !== '...') {
+						const passedKey = pm[1]
+						if (!propNames.has(passedKey)) {
+							console.warn(`  ⚠ [cross-check] ${comp}: templateProps passes "${passedKey}" but preset contract does not declare it.`)
+						}
+					}
+				}
+			}
+
+			const updateMatches = gContent.matchAll(/@([a-zA-Z0-9_:-]+)=/g)
+			const emitNames = new Set(emits.map((e) => e.name))
+			for (const um of updateMatches) {
+				const ev = um[1]
+				if (ev.startsWith('update:') && !emitNames.has(ev)) {
+					console.warn(`  ⚠ [cross-check] ${comp}: *.global.vue listens to "@${ev}" but preset contract does not declare it.`)
+				}
+			}
+		}
+
+		presetContracts[comp] = {
+			name: comp,
+			rootTag,
+			rootClass,
+			props,
+			defaults,
+			emits,
+			slots: Array.from(slots),
+			typeImports
+		}
+	}
+
+	// 1. Write to @katlux/mcp data directory
+	writeFileSync(
+		join(DATA_DIR, 'preset-contracts.manifest.json'),
+		JSON.stringify(presetContracts, null, 2),
+		'utf-8'
+	)
+
+	// 2. Also write to @katlux/toolkit bin directory for standalone CLI distribution
+	const toolkitBinDir = resolve(ROOT_DIR, 'packages/katlux-toolkit/bin')
+	if (existsSync(toolkitBinDir)) {
+		writeFileSync(
+			join(toolkitBinDir, 'preset-contracts.json'),
+			JSON.stringify(presetContracts, null, 2),
+			'utf-8'
+		)
+	}
+
+	console.log(`  ✔ preset-contracts.manifest.json: ${Object.keys(presetContracts).length} component preset contracts cataloged`)
+}
+
 console.log('[buildManifests] All manifests generated successfully.')
+

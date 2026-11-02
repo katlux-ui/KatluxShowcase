@@ -20,6 +20,7 @@ import { lookupPropSchema, handleLookupProp } from './tools/lookupProp.js'
 import { getEncryptionSchema, handleGetEncryption } from './tools/getEncryption.js'
 import { getTypeSchema, handleGetType } from './tools/getType.js'
 import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
+import { scaffoldPresetComponentSchema, handleScaffoldPresetComponent } from './tools/scaffoldPresetComponent.js'
 import { batchSchema, handleBatch } from './tools/batch.js'
 import { querySchema, handleQuery } from './tools/query.js'
 import type {
@@ -30,6 +31,7 @@ import type {
 	IGetTokensArgs,
 	IScaffoldOptions,
 	IScaffoldComponentOptions,
+	IScaffoldPresetComponentOptions,
 	IScaffoldProviderOptions,
 	IValidateCodeArgs,
 	ICreatePresetOptions,
@@ -237,6 +239,50 @@ export function createServer() {
 						required: ['name']
 					}
 				},
+				{
+					name: 'katlux_scaffold_preset_component',
+					description: 'Scaffolds an atomic preset component override (e.g. KButton, KDatatable) into presets/<presetName>/components/<Component>/<Component>.vue backed by preset contracts.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							component: {
+								type: 'string',
+								description: "Component name to override in preset, e.g. 'KButton', 'KDatatable', 'KModal', 'KCombobox', 'KDatePicker'"
+							},
+							presetName: {
+								type: 'string',
+								description: "Target preset name in kebab-case (e.g. 'cyber-brand', 'my-theme'). Required if writeToDisk is true"
+							},
+							density: {
+								type: 'string',
+								enum: ['minimal', 'full'],
+								description: "Scaffolding density: 'minimal' (default, compact typed contract < 350 tokens) or 'full' (rich comments, CSS token hooks, cascade headers)",
+								default: 'minimal'
+							},
+							format: {
+								type: 'string',
+								enum: ['pug', 'html'],
+								description: "Template syntax: 'pug' (default) or 'html'",
+								default: 'pug'
+							},
+							writeToDisk: {
+								type: 'boolean',
+								description: "If true, writes the generated component SFC to presets/<presetName>/components/<Component>/<Component>.vue",
+								default: false
+							},
+							withTest: {
+								type: 'boolean',
+								description: "If true, returns companion Vitest test snippet in the response payload (never forced to disk)",
+								default: false
+							},
+							cwd: {
+								type: 'string',
+								description: 'Current working directory / project root path (defaults to process.cwd())'
+							}
+						},
+						required: ['component']
+					}
+				},
 
 				{
 					name: 'katlux_batch',
@@ -259,6 +305,7 @@ export function createServer() {
 												'katlux_get_tokens',
 												'katlux_list_icons',
 												'katlux_scaffold_component',
+												'katlux_scaffold_preset_component',
 												'katlux_scaffold_provider',
 												'katlux_scaffold',
 												'katlux_validate_code'
@@ -309,6 +356,8 @@ export function createServer() {
 				return handleValidateCode(args as unknown as IValidateCodeArgs)
 			case 'katlux_create_preset':
 				return handleCreatePreset(args as unknown as ICreatePresetOptions)
+			case 'katlux_scaffold_preset_component':
+				return handleScaffoldPresetComponent(args as unknown as IScaffoldPresetComponentOptions)
 			case 'katlux_lookup_prop':
 				return handleLookupProp(args as unknown as ILookupPropArgs)
 			case 'katlux_get_encryption':
@@ -340,6 +389,7 @@ export { handleGetProvider } from './tools/getProvider.js'
 export { handleListIcons } from './tools/listIcons.js'
 export { handleGetTokens } from './tools/getTokens.js'
 export { handleScaffold, handleScaffoldComponent, handleScaffoldProvider } from './tools/scaffold.js'
+export { handleScaffoldPresetComponent } from './tools/scaffoldPresetComponent.js'
 export { handleValidateCode } from './tools/validateCode.js'
 export { handleCreatePreset } from './tools/createPreset.js'
 export { handleLookupProp } from './tools/lookupProp.js'

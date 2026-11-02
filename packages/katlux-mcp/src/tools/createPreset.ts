@@ -1,5 +1,6 @@
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { z } from 'zod'
-import { createPreset as createPresetEngine } from '@katlux/toolkit/cli'
 import type { ICreatePresetOptions } from '../types.js'
 
 export const createPresetSchema = {
@@ -14,6 +15,121 @@ export const createPresetSchema = {
 		.string()
 		.optional()
 		.describe('Current working directory / project root path (defaults to process.cwd())')
+}
+
+export interface ICreatePresetResult {
+	presetName: string
+	basePreset: string | null
+	targetDir: string
+	assetsDir: string
+	componentsDir: string
+	cssVarsFile: string
+}
+
+/**
+ * Self-contained preset scaffolding engine.
+ * Creates the preset skeleton (assets/css-variables.scss and empty components/ folder).
+ */
+export function createPresetEngine({
+	name,
+	base = null,
+	cwd = process.cwd()
+}: {
+	name: string
+	base?: string | null
+	cwd?: string
+}): ICreatePresetResult {
+	if (!name || typeof name !== 'string') {
+		throw new Error('Preset name is required.')
+	}
+
+	const trimmedName = name.trim().toLowerCase()
+	if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(trimmedName)) {
+		throw new Error(
+			`Invalid preset name "${name}". Preset name must be kebab-case (e.g. "cyber-brand", "my-theme").`
+		)
+	}
+
+	const resolvedCwd = resolve(cwd)
+	const hasAppDir = existsSync(resolve(resolvedCwd, 'app'))
+	const baseDir = hasAppDir ? resolve(resolvedCwd, 'app', 'presets') : resolve(resolvedCwd, 'presets')
+	const targetDir = resolve(baseDir, trimmedName)
+	const assetsDir = resolve(targetDir, 'assets')
+	const componentsDir = resolve(targetDir, 'components')
+	const cssVarsFile = resolve(assetsDir, 'css-variables.scss')
+
+	if (!targetDir.startsWith(resolvedCwd)) {
+		throw new Error('Security Error: Target path escapes workspace root.')
+	}
+
+	if (existsSync(targetDir)) {
+		throw new Error(
+			`Directory already exists at ${targetDir}. Please choose a different preset name or remove the existing directory.`
+		)
+	}
+
+	mkdirSync(assetsDir, { recursive: true })
+	mkdirSync(componentsDir, { recursive: true })
+
+	const scssContent = `// Katlux Preset: ${trimmedName}
+// In Katlux, any preset can be token-only.
+// When based on another preset, tokens & components cascade automatically via app.config.ts.
+// Do not copy files from the base preset. Uncomment any tokens below to customize your theme.
+
+[data-preset~="${trimmedName}"] {
+	// 1. Primary Brand Palette
+	// --primary-100: #e0e7ff;
+	// --primary-300: #a5b4fc;
+	// --primary-500: #6366f1;
+	// --primary-700: #4338ca;
+	// --primary-900: #312e81;
+	// --primary-color: var(--primary-500);
+
+	// 2. Neutral Palette
+	// --neutral-50:  #f8fafc;
+	// --neutral-100: #f1f5f9;
+	// --neutral-200: #e2e8f0;
+	// --neutral-500: #64748b;
+	// --neutral-800: #1e293b;
+	// --neutral-900: #0f172a;
+
+	// 3. Status Colors
+	// --success-color: #10b981;
+	// --warning-color: #f59e0b;
+	// --error-color: #f43f5e;
+	// --info-color: #0ea5e9;
+
+	// 4. Typography & Spacing
+	// --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	// --font-size-md: 16px;
+	// --gap-md: 16px;
+	// --border-radius-md: 6px;
+}
+`
+
+	writeFileSync(cssVarsFile, scssContent, 'utf-8')
+
+	// Optional ai:check helper injection into consumer package.json
+	const pkgJsonPath = resolve(resolvedCwd, 'package.json')
+	if (existsSync(pkgJsonPath)) {
+		try {
+			const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
+			if (!pkg.scripts) pkg.scripts = {}
+			if (!pkg.scripts['ai:check']) {
+				pkg.scripts['ai:check'] = "vue-tsc --noEmit --pretty false | grep -E 'error TS' | head -n 15"
+				writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
+			}
+		} catch {}
+	}
+
+	return {
+		presetName: trimmedName,
+		basePreset: base ? base.trim().toLowerCase() : null,
+		targetDir,
+		assetsDir,
+		componentsDir,
+		cssVarsFile
+	}
 }
 
 export function handleCreatePreset(args: ICreatePresetOptions) {

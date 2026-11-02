@@ -76,15 +76,9 @@ if (command === 'create-preset') {
 	scriptPath = resolve(__dirname, 'ai-tokens.mjs')
 	forwardedArgs = args.slice(1)
 } else if (command === 'mcp') {
-	const localMcpBin = resolve(__dirname, '../../katlux-mcp/bin/katlux-mcp.mjs')
-	if (existsSync(localMcpBin)) {
-		scriptPath = localMcpBin
-		forwardedArgs = args.slice(1)
-	} else {
-		const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
-		const child = spawn(npxCmd, ['-y', '@katlux/mcp', ...args.slice(1)], { stdio: 'inherit' })
-		child.on('exit', (code) => process.exit(code ?? 0))
-	}
+	const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+	const child = spawn(npxCmd, ['-y', '@katlux/mcp', ...args.slice(1)], { stdio: 'inherit' })
+	child.on('exit', (code) => process.exit(code ?? 0))
 } else {
 	console.log(`${RED}${BOLD}[katlux] ✖${RESET} Unknown command: "${command}"`)
 	printHelp()

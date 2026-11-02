@@ -9,6 +9,7 @@ import type {
 	IGetTokensArgs,
 	IListIconsArgs,
 	IScaffoldComponentOptions,
+	IScaffoldPresetComponentOptions,
 	IScaffoldProviderOptions,
 	IScaffoldOptions,
 	IValidateCodeArgs,
@@ -25,6 +26,7 @@ import { handleGetProvider } from './getProvider.js'
 import { handleGetTokens } from './getTokens.js'
 import { handleListIcons } from './listIcons.js'
 import { handleScaffoldComponent, handleScaffoldProvider, handleScaffold } from './scaffold.js'
+import { handleScaffoldPresetComponent } from './scaffoldPresetComponent.js'
 import { handleValidateCode } from './validateCode.js'
 
 export const batchSchema = {
@@ -40,6 +42,7 @@ export const batchSchema = {
 					'katlux_get_tokens',
 					'katlux_list_icons',
 					'katlux_scaffold_component',
+					'katlux_scaffold_preset_component',
 					'katlux_scaffold_provider',
 					'katlux_scaffold',
 					'katlux_validate_code'
@@ -93,6 +96,9 @@ export function handleBatch(args: IKatluxBatchArgs): IMcpToolResult {
 					break
 				case 'katlux_scaffold_component':
 					response = handleScaffoldComponent(toolArgs as unknown as IScaffoldComponentOptions)
+					break
+				case 'katlux_scaffold_preset_component':
+					response = handleScaffoldPresetComponent(toolArgs as unknown as IScaffoldPresetComponentOptions)
 					break
 				case 'katlux_scaffold_provider':
 					response = handleScaffoldProvider(toolArgs as unknown as IScaffoldProviderOptions)

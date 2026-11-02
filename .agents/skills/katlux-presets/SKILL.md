@@ -179,7 +179,27 @@ defineProps<{
 ```
 
 > [!NOTE]
-> Custom preset component files are **case-sensitive**. The folder name and file name must exactly match the component name (e.g., `KButton/KButton.vue`). Component-level props come from the internal logic layer — inspect the built-in default preset for the canonical prop list.
+> Custom preset component files are **case-sensitive**. The folder name and file name must exactly match the component name (e.g., `KButton/KButton.vue`). Component-level props come from the internal logic layer (`templateProps`).
+
+### Scaffolding a Preset Component Override (MCP Tool: `katlux_scaffold_preset_component`)
+
+Instead of manually inspecting canonical source code, AI agents scaffold compile-safe atomic preset component templates with exact typed contracts via the MCP server:
+
+```json
+{
+  "component": "KButton",
+  "presetName": "my-brand",
+  "density": "minimal",
+  "format": "pug",
+  "writeToDisk": true
+}
+```
+*Features:*
+- **Self-contained**: Bundled inside `@katlux/mcp` with zero dependency on `node_modules` or monorepo files.
+- **In-Memory or Disk Writes**: Set `writeToDisk: false` to return the code directly to chat for design customization, or `writeToDisk: true` to scaffold to `presets/<preset>/components/<Component>/<Component>.vue`.
+- **Non-destructive collision guard**: Skips writing if target file already exists on disk.
+- **Contract accuracy**: Guaranteed prop and event contracts matching Katlux's two-tier architecture.
+- **Atomic scaffolding**: Scaffolds strictly one component at a time to preserve the Zero-Copy Cascade.
 
 ---
 

@@ -45,6 +45,17 @@ export interface ICreatePresetOptions {
 	cwd?: string
 }
 
+export interface IScaffoldPresetComponentOptions {
+	component: string
+	presetName?: string
+	density?: ScaffoldDensity
+	format?: 'pug' | 'html'
+	writeToDisk?: boolean
+	withTest?: boolean
+	cwd?: string
+}
+
+
 export type EncryptionTopic =
 	| 'overview'
 	| 'symmetric'
@@ -119,6 +130,7 @@ export type KatluxBatchToolName =
 	| 'katlux_get_tokens'
 	| 'katlux_list_icons'
 	| 'katlux_scaffold_component'
+	| 'katlux_scaffold_preset_component'
 	| 'katlux_scaffold_provider'
 	| 'katlux_scaffold'
 	| 'katlux_validate_code'

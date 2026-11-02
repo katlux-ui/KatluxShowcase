@@ -1,125 +1,187 @@
-# [TASK-056] Preset Component Boilerplate Scaffolding Tool & AI Token Efficiency Strategy
+# [TASK-056] Preset Component Scaffolding Tool (`katlux_scaffold_preset_component`) & Preset Contract Manifest
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] COMPLETED`
 - **Priority**: `P2 (Medium / Developer Experience & Tooling)`
 - **Target Milestone**: `v0.4.0-alpha`
-- **Component / Package**: `@katlux/mcp`, `@katlux/toolkit` / `packages/katlux-mcp/src/tools/scaffold/`, `packages/katlux-toolkit/bin/`
-- **Related Files**: `packages/katlux-mcp/src/tools/scaffold/components.ts`, `packages/katlux-mcp/src/data/components.manifest.json`, `packages/katlux-toolkit/bin/create-preset.mjs`
+- **Component / Package**: `@katlux/mcp`, `@katlux/toolkit` / `packages/katlux-mcp/src/tools/`, `packages/katlux-mcp/scripts/`, `packages/katlux-toolkit/bin/`
+- **Related Files**: `packages/katlux-mcp/scripts/buildManifests.mjs`, `packages/katlux-mcp/src/index.ts`, `packages/katlux-mcp/src/tools/createPreset.ts`, `packages/katlux-toolkit/bin/create-preset.mjs`, `packages/katlux-toolkit/bin/cli.mjs`, `packages/katlux-toolkit/src/runtime/presets/default/components/**/*.vue`
+- **Related Tasks**: `TASK-049` (density modes), `DEBT-021` (consumer scaffold manifest sync & CWD confinement)
 - **Assignee**: Unassigned
 
 ---
 
 ## Description
 
-Currently, when developers or AI coding agents build a custom preset or override a specific component template (`presets/<preset-name>/components/<ComponentName>/<ComponentName>.vue`), there is no tool to scaffold the component's preset definition.
+Katlux supports custom presets. A preset can be token-only (`assets/css-variables.scss`) or can also override the template of one or more components (`presets/<preset-name>/components/<ComponentName>/<ComponentName>.vue`). Components that are not overridden cascade to the next preset in `activePreset` and finally to `default`.
 
-- `katlux_create_preset` creates the preset directory structure (`assets/css-variables.scss` and an empty `components/` folder), but does not create component boilerplate.
-- `katlux_scaffold_component` is strictly designed for **consumer usage snippets** (invoking `<KDatatable ... />` in a consumer page/view), not for creating the component implementation itself.
-- Consequently, developers and AI agents are forced to open internal canonical source files (such as `packages/katlux-toolkit/src/runtime/presets/default/components/...` or `packages/katlux-preset-modern/src/runtime/components/...`) to manually reverse-engineer props, defaults, slots, emits, and CSS class structures.
+There is currently no tooling for writing a **preset component**:
 
-This task specifies a first-class preset component scaffolding mechanism (CLI + MCP) while establishing strict AI token efficiency rules.
+- `katlux_create_preset` creates the preset skeleton (`assets/css-variables.scss` + an empty `components/` folder) but no component boilerplate.
+- Developers and AI agents must open the canonical default preset files (`packages/katlux-toolkit/src/runtime/presets/default/components/...`) and reverse-engineer the props, emits and slots each template receives (e.g. modern `KDatatable.vue` is ~870 lines / ~26 KB).
+
+This task adds a dedicated preset component scaffolding tool (MCP + CLI) backed by a new, auto-generated **preset contract manifest**.
 
 ---
 
-## AI Token Usage Analysis & Strategy
+## Scope: Two Distinct Scaffolding Domains
 
-A major design consideration for this tooling is whether and how code is scaffolded when an AI coding agent is in the loop.
+The MCP server serves two different jobs. They must stay in separate tools.
 
-### 1. The Cost of Not Having Preset Scaffolding (Current State)
-When an AI agent is tasked with building or overriding a preset component without a dedicated scaffolding tool:
-- **Canonical Source Exploration**: The agent must read 1–3 internal canonical `.vue` files (e.g. `KDatatable.vue` is ~790 lines / ~24 KB).
-- **Token Impact**: Reading large source files consumes **4,000–8,000 input tokens** per component inspection.
-- **Error Probability**: Synthesizing props and slots from reading large source files often leads to missed emits (`update:currentPage`), missing `withDefaults`, or hardcoded styling values.
+| | **A. Consumer usage** (out of scope) | **B. Preset authoring** (this task) |
+| :--- | :--- | :--- |
+| User | App developer building pages | Developer building a theme/preset |
+| Output | `KDatatable(:dataProvider="dp" ...)` snippet or full page | Full SFC at `presets/<name>/components/<C>/<C>.vue` |
+| Contract | **Public props** (consumer API) | **Internal `templateProps` / emits / slots** passed from `*.global.vue` |
+| Data source | `components.manifest.json` | **New** `preset-contracts.manifest.json` |
+| Disk writes | Never (location is the developer's choice) | Optional (location is fixed by convention) |
+| Tools | `katlux_scaffold_component`, `katlux_scaffold`, `katlux_scaffold_provider` | `katlux_create_preset` (exists), **`katlux_scaffold_preset_component` (new)** |
 
-### 2. The Cost of Over-Scaffolding (The "Bulk Scaffold" Anti-Pattern)
-A naive approach would be for `createPreset` to dump all 20+ component templates into every new preset:
-- **Token Impact**: Generating 20+ components into a project creates thousands of lines of redundant code, burning **30,000–50,000 tokens** across context windows during subsequent agent passes.
-- **Architectural Violation**: Breaks Katlux's **Zero-Copy Cascading Fallback Architecture**. If a preset copies all base files, it stops inheriting upstream framework bug fixes, security patches, and performance optimizations.
+> **Design Decision: Separate Tool, Not a `target` Flag**
+> Extending `katlux_scaffold_component` with `target: 'consumer' | 'preset'` was considered and rejected. The two modes share no inputs, outputs, data source or disk behaviour. Overloading one tool forces mode-specific parameters (`presetName`, `writeToDisk`, `variant`) into a single schema, and increases the chance that an agent picks the wrong mode. Consumer scaffold correctness issues are tracked separately in `DEBT-021`.
 
-### 3. The Optimal Token Strategy: On-Demand Atomic Scaffolding with Density Modes
-The preset component generator must be **strictly atomic** (one component per call) and integrate with the established `density` modes (`TASK-049`):
+---
 
-| Mode | Target User | Output Characteristics | Approximate Token Cost |
-| :--- | :--- | :--- | :--- |
-| **`density: 'minimal'`** | **AI Coding Agents** | Stripped of redundant comments, emits concise TypeScript `defineProps` and `defineEmits` contracts, slot forwardings, and a semantic CSS root skeleton. No placeholder methods or lengthy docstrings. | **< 350 tokens** |
-| **`density: 'full'`** | **Human Developers** | Rich inline comments, complete JSDoc annotations, commented-out CSS custom property token hooks, sample slot fallbacks, and standard event handlers. | **~800–1,200 tokens** |
+## Why the Consumer Manifest Cannot Be the Data Source
 
-### 4. Direct File Writing vs. Context Dumping
-When invoked by an AI agent with a `preset` argument:
-- The tool can directly write the generated SFC file to `presets/<preset-name>/components/<ComponentName>/<ComponentName>.vue` on disk.
-- Returning a confirmation payload with path and line count (< 50 tokens) rather than dumping 400 lines of template code into the conversation trajectory preserves context window space for actual feature development.
+The two-tier component architecture (`*.global.vue` → preset `.vue`) means a preset template does **not** receive the public props. The wrapper runs the logic composable and passes derived `templateProps`.
+
+Example — `KButton` ([KButton.global.vue](../../packages/katlux-toolkit/src/runtime/components/KButton/KButton.global.vue)):
+
+| Public props (`components.manifest.json`) | Preset template props (`presets/*/KButton.vue`) |
+| :--- | :--- |
+| `type`, `size`, `disabled`, `loading`, `iconOnly`, `href` | `isLink`, `isDisabled`, `buttonClasses`, `onClick`, `href`, `loading` |
+
+A generator built on the consumer manifest would produce templates with broken contracts (e.g. `disabled` instead of `isDisabled`, missing `buttonClasses` / `onClick`).
+
+Likewise for `KDatatable`, the preset template must emit `update:selectedRows`, `update:selectAll`, `update:unselectedRows`, `update:selectAllScope`, `update:currentPage`, `update:pageSize` — exactly the listeners bound in `KDatatable.global.vue` — and receives merged `cellSlots` as a prop rather than raw slots.
 
 ---
 
 ## Technical Architecture & Proposed Design
 
-### 1. Enhancing Existing MCP Tool: `katlux_scaffold_component`
-Instead of creating a new tool, extend the parameters of `katlux_scaffold_component`:
-```typescript
+### 1. New Preset Contract Manifest (Single Source of Truth)
+
+Extend `packages/katlux-mcp/scripts/buildManifests.mjs` to generate `src/data/preset-contracts.manifest.json` by parsing every `packages/katlux-toolkit/src/runtime/presets/default/components/<C>/<C>.vue`:
+
+```jsonc
 {
-  component: 'KDatatable',
-  target?: 'consumer' | 'preset', // 'consumer' (default) | 'preset'
-  presetName?: string,            // Target preset identifier (e.g. 'my-brand', required if target='preset')
-  density?: 'minimal' | 'full',   // 'minimal' (default) | 'full'
-  format?: 'pug' | 'html',        // 'pug' (default) | 'html'
-  writeToDisk?: boolean,          // If true, writes component SFC to presets/<presetName>/components/<Component>/<Component>.vue
-  withTest?: boolean              // If true, returns companion test snippet in the response payload (never forced to disk)
+  "KButton": {
+    "props": [
+      { "name": "isLink", "type": "boolean", "required": true },
+      { "name": "isDisabled", "type": "boolean", "required": true },
+      { "name": "buttonClasses", "type": "any", "required": true },
+      { "name": "onClick", "type": "(e?: MouseEvent) => void", "required": true },
+      { "name": "href", "type": "string", "required": false },
+      { "name": "loading", "type": "boolean", "required": false }
+    ],
+    "defaults": {},
+    "emits": [],
+    "slots": ["default", "icon"],
+    "rootClass": "KButton",
+    "imports": [],
+    "subComponents": []
+  }
 }
 ```
 
-> **Design Decision: Test Snippets Returned in Payload, Not Written to Disk**:
-> While a preset component `.vue` file has a strictly deterministic location in Katlux (`presets/<presetName>/components/<Component>/<Component>.vue`), test directory conventions vary widely across projects (e.g. `tests/`, `tests/presets/`, or colocated). Because test skeletons are compact (< 200 tokens), `withTest: true` emits the test boilerplate directly in the response text payload rather than writing it to disk. This gives developers and AI agents full flexibility to place or adapt the test in their project's chosen test directory without polluting the preset directory.
+Extraction rules:
+- **Props**: `defineProps<{...}>()` type literal (and `withDefaults` second argument for `defaults`). Use `@vue/compiler-sfc` (`compileScript`) rather than regex where possible.
+- **Emits**: `defineEmits<{...}>()` call signatures.
+- **Slots**: `slot` / `slot(name="...")` in pug, `<slot>` / `<slot name="...">` in HTML templates.
+- **Root class**: first class on the template root element (used for the scoped CSS skeleton).
+- **Imports**: type-only imports needed by prop types (e.g. `ADataProvider`, `IKDatatableAction` from `@katlux/providers`).
+- **Cross-check (build-time warning)**: every key in the `templateProps` computed and every `@update:*` listener in the matching `*.global.vue` must exist in the extracted contract. Mismatches are reported so contract drift is caught at build time.
 
-### 2. Disk Write Security & Non-Destructive Guardrails
-Is it safe for an MCP tool to write to disk?
-**Yes, provided strict security boundaries and collision guards are enforced:**
+Because it is generated, the manifest covers all ~38 components with zero hand-maintained templates.
+
+### 2. New MCP Tool: `katlux_scaffold_preset_component`
+
+```typescript
+{
+  component: string,              // e.g. 'KDatatable' — must exist in preset-contracts.manifest.json
+  presetName?: string,            // kebab-case target preset; required when writeToDisk = true
+  density?: 'minimal' | 'full',   // 'minimal' (default) | 'full'
+  format?: 'pug' | 'html',        // 'pug' (default) | 'html'
+  writeToDisk?: boolean,          // default false; writes SFC to presets/<presetName>/components/<C>/<C>.vue
+  withTest?: boolean,             // returns companion test snippet in the payload (never written to disk)
+  cwd?: string                    // project root, confined to the workspace (see §4)
+}
+```
+
+Generated SFC structure (both densities):
+- `<template>` root element with the canonical root class (`.KButton`, `.k-datatable`, …), slot forwarding for every contract slot, and placeholder markup.
+- `<script setup lang="ts">` with exact `defineProps<...>()` (+ `withDefaults` if defaults exist) and `defineEmits<...>()` from the contract, plus required type imports.
+- `<style lang="scss" scoped>` skeleton under the root class, using CSS custom properties (no hard-coded colors).
+
+Response payload:
+- `writeToDisk: false` → returns the SFC source.
+- `writeToDisk: true` → returns a short confirmation (`status`, `path`, `lines`) instead of the source, to preserve agent context.
+- Always appends a cascade reminder: *only scaffold the components you intend to change; everything else is inherited.*
+
+Register the tool in `packages/katlux-mcp/src/index.ts`, `src/types/tools.ts` and the `katlux_batch` allow-list.
+
+### 3. Atomic Generation & Density Modes
+
+Strictly **one component per call**. There is no "scaffold all components" option — bulk-copying breaks the zero-copy cascade (overridden components stop receiving upstream fixes).
+
+| Mode | Target User | Output Characteristics | Approx. Token Cost |
+| :--- | :--- | :--- | :--- |
+| **`minimal`** | AI coding agents | Exact props/emits contract, slot forwarding, root element, empty scoped style block. No comments. | **< 350 tokens** |
+| **`full`** | Human developers | Adds JSDoc per prop (from the contract), commented-out CSS token hooks relevant to the component (from `tokens.manifest.json`), example markup per slot, and a header comment explaining the cascade. | **~800–1,200 tokens** |
+
+> **Design Decision: Test Snippets Returned in Payload, Not Written to Disk**
+> The preset component path is deterministic, but test directory conventions vary (`tests/`, `tests/presets/`, colocated). Test skeletons are small (< 200 tokens), so `withTest: true` returns the test in the response payload and lets the developer/agent place it.
+
+### 4. Disk Write Security & Non-Destructive Guardrails
 
 1. **Existence Guard (Never Overwrite)**:
-   - Before writing, check `existsSync(targetFilePath)`.
-   - If the component file already exists in the target preset, **do NOT overwrite it**.
-   - Return an informative response:
+   - If the target file exists, do not write. Return:
      ```json
      {
        "status": "skipped",
        "message": "Component 'KDatatable' already exists at 'presets/my-brand/components/KDatatable/KDatatable.vue'. Disk write skipped to protect existing code."
      }
      ```
-2. **Path Confinement & Sandboxing**:
-   - The tool strictly confines file operations to the current workspace root (`process.cwd()`).
-   - Resolves target path to `<workspaceRoot>/presets/<presetName>/components/<Component>/<Component>.vue` (or `app/presets/...` in Nuxt 4).
-   - Validates that `resolvedPath.startsWith(workspaceRoot)` to eliminate arbitrary file write or escape risks.
-3. **Input Sanitization (Prevent Path Traversal)**:
-   - Validate `presetName` strictly against `/^[a-z0-9]+(-[a-z0-9]+)*$/` (kebab-case).
-   - Validate `component` strictly against `/^K[A-Za-z0-9]+$/` (whitelisted PascalCase).
-   - Reject any input containing `..`, `/`, `\`, or null bytes.
+2. **Preset Must Exist**:
+   - If `presets/<presetName>/` (or `app/presets/<presetName>/` in Nuxt 4) does not exist, return an error suggesting `katlux_create_preset` first. Do not implicitly create presets.
+3. **Path Confinement**:
+   - Resolve the target as `<root>/[app/]presets/<presetName>/components/<C>/<C>.vue`, reusing the Nuxt 4 `app/` detection from `create-preset.mjs`.
+   - Verify the resolved path starts with the resolved workspace root (shared helper with `DEBT-021`'s `createPreset` CWD confinement).
+4. **Input Sanitization**:
+   - `presetName` must match `/^[a-z0-9]+(-[a-z0-9]+)*$/`.
+   - `component` must match `/^K[A-Za-z0-9]+$/` **and** exist in `preset-contracts.manifest.json`.
+   - Reject `..`, `/`, `\`, and null bytes.
 
-### 3. CLI Tool Enhancement: `@katlux/toolkit`
-Add a companion CLI command in `@katlux/toolkit/bin` that shares the exact same engine:
-```bash
-# Scaffold a preset component override into presets/my-brand/components/KDatatable/
-npx @katlux/toolkit scaffold-preset-component KDatatable --preset=my-brand
-```
+### 5. Architectural Isolation (Zero `node_modules` / Zero Showcase Dependencies)
 
-### 4. Data Source: Single Source of Truth
-The generator consumes metadata directly from `components.manifest.json` (`packages/katlux-mcp/src/data/components.manifest.json`), ensuring:
-- Exact prop names, types, and fallback defaults matching `*.global.vue`.
-- Correct event signatures (`update:*`, action callbacks).
-- Accurate slot names.
+The preset component scaffolding engine is embedded directly in `@katlux/mcp`. It reads static contract manifests bundled directly in its distribution, requiring:
+- Zero runtime imports from `@katlux/toolkit` or `node_modules`
+- Zero file access to showcase sources or monorepo dev directories
+- Complete standalone operation in external consumer projects
 
 ---
 
 ## Acceptance Criteria
 
-- [ ] **Extend Existing `katlux_scaffold_component`**:
-  - Add `target: 'consumer' | 'preset'`, `presetName: string`, `writeToDisk: boolean` (for component SFC), and optional `withTest: boolean` (returns companion test snippet in payload, never forced to disk) without breaking existing consumer scaffolding behavior.
-- [ ] **Non-Destructive Existence Guard**:
-  - If target component `.vue` file already exists on disk, the tool safely skips writing and returns a clean warning/status without throwing or clobbering data.
-- [ ] **Strict Path Confinement & Traversal Protection**:
-  - Input names validated with regex; path strictly confined to `<workspaceRoot>/presets/<presetName>/components/<Component>/`.
-- [ ] **Dual Interface (MCP & CLI)**:
-  - Both MCP tool and CLI command (`npx @katlux/toolkit scaffold-preset-component`) share the same core generator.
-- [ ] **Density Support (`minimal` vs `full`)**:
-  - `minimal` mode produces an ultra-compact contract (< 350 tokens) for AI workflows.
-  - `full` mode produces comprehensive boilerplate with comments and CSS token mappings for human developers.
-- [ ] **Automated Test Coverage**:
-  - Unit tests verifying existing file collision guards, path sanitization, and generated SFC compilation for `KDatatable`, `KButton`, `KModal`, `KCombobox`, and `KDatePicker`.
+- [x] **Preset Contract Manifest**:
+  - `buildManifests.mjs` generates `preset-contracts.manifest.json` covering every component in `presets/default/components/`.
+  - Build emits a warning when a `*.global.vue` `templateProps` key or `@update:*` listener is missing from the extracted contract.
+- [x] **New `katlux_scaffold_preset_component` MCP Tool**:
+  - Registered in `index.ts`, `types/tools.ts` and `katlux_batch`.
+  - `katlux_scaffold_component` is unchanged (consumer scaffolding stays separate).
+- [x] **Contract Accuracy**:
+  - Generated `defineProps` / `defineEmits` / slots match the default preset component exactly (verified for `KButton`, `KDatatable`, `KModal`, `KCombobox`, `KDatePicker`).
+- [x] **Non-Destructive Existence Guard**:
+  - Existing target file → `status: "skipped"`, no write, no throw.
+  - Missing preset directory → error pointing to `katlux_create_preset`.
+- [x] **Path Confinement & Traversal Protection**:
+  - Regex + manifest whitelist validation; resolved path confined to `<root>/[app/]presets/<presetName>/components/<C>/`.
+- [x] **Standalone Zero-Dependency Tool**:
+  - Self-contained inside `@katlux/mcp` without runtime reliance on `node_modules` or external package imports.
+- [x] **Density Support**:
+  - `minimal` output < 350 tokens for `KButton`; `full` includes JSDoc, token hooks and cascade header.
+- [x] **Automated Test Coverage**:
+  - Unit tests for collision guard, missing-preset error, path sanitization, and that generated SFCs compile with `@vue/compiler-sfc` for `KDatatable`, `KButton`, `KModal`, `KCombobox`, `KDatePicker`.
+  - An integration test that mounts a generated `KButton` override via `usePresetComponent` and confirms it receives `templateProps` without Vue prop warnings.
+- [x] **Documentation**:
+  - `katlux-presets` skill and MCP README document the new tool and the consumer-vs-preset scaffolding split.

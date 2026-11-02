@@ -602,3 +602,4 @@ const isMain = process.argv[1] && (
 if (isMain) {
 	runCli()
 }
+
