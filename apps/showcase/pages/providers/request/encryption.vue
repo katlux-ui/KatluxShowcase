@@ -51,6 +51,7 @@ KTabs
 							KGrid(align="center")
 								KButton(@click="handleEncrypt" type="primary") Encrypt Payload
 								KButton(@click="handleDecrypt" type="default" :disabled="!encryptedEnvelope") Decrypt Payload
+								KButton(@click="regenerateKey" type="default") 🔄 Regenerate Ephemeral Key
 
 							KPanel(v-if="encryptedEnvelope")
 								template(#header) Encrypted Envelope (Wire Transmission)
@@ -242,7 +243,8 @@ KTabs
 						    pageSize: 10,
 						    encryption: {
 						        enabled: true,
-						        key: 'master-tenant-secret-key-32b!',
+						        // In production, resolve tenant key from authenticated session callback or KMS:
+						        key: async () => await fetchSessionTenantKey(),
 						        fields: ['name', 'ssn'],
 						        searchIndex: true // Enables search/filter on encrypted fields
 						    }
@@ -475,8 +477,15 @@ KTabs
 <script lang="ts" setup>
 	import { ref, reactive } from 'vue'
 	import { CKeyManager, CWebCryptoEncryptionProvider, type IEncryptedPayload } from '@katlux/providers'
+	import { generateEphemeralTenantKey } from '~/config/demoCrypto'
 
-	const secretKey = ref('secure-passphrase-32-characters!')
+	const secretKey = ref(generateEphemeralTenantKey())
+
+	const regenerateKey = () => {
+		secretKey.value = generateEphemeralTenantKey()
+		encryptedEnvelope.value = null
+		decryptedResult.value = null
+	}
 	const sampleData = reactive({
 		customer: 'Global Logistics Corp',
 		balance: '$2,450,000.00',

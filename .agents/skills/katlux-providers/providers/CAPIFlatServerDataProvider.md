@@ -29,7 +29,8 @@ const provider = new CAPIFlatServerDataProvider({
   cacheStrategy: ECacheStrategy.IndexedDB,
   encryption: {
     enabled: true,
-    key: 'user-secret-encryption-key',
+    // In production, retrieve key dynamically from runtimeConfig or authenticated session callback:
+    key: () => useRuntimeConfig().public.dataEncryptionKey, // or KMS session callback
     fields: ['name', 'email', 'salary']
   }
 })

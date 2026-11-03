@@ -357,7 +357,7 @@ KTabs
 							const secureProvider = new CFlatClientDataProvider({
 							  encryption: {
 							    enabled: true,
-							    key: 'katlux-client-secret-passphrase-32ch',
+							    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 							    fields: ['secretIdentifier', 'label']
 							  }
 							})
@@ -572,6 +572,7 @@ KTabs
 <script lang="ts" setup>
 import { ref, computed, onMounted } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 // ---- Languages (existing) ----
 const languages = [
@@ -793,7 +794,7 @@ const encryptedCompositeProvider = new CFlatClientDataProvider({
 	idKey: 'code',
 	encryption: {
 		enabled: true,
-		key: 'katlux-client-secret-passphrase-32ch',
+		key: DEMO_CLIENT_PASSPHRASE,
 		fields: ['secretIdentifier', 'label']
 	}
 })

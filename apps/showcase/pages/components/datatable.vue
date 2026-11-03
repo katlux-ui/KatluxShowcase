@@ -248,7 +248,7 @@ KTabs
 						  pageSize: 10,
 						  encryption: {
 						    enabled: true,
-						    key: 'katlux-client-secret-passphrase-32ch',
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 						    fields: ['salary', 'secretCode']
 						  }
 						})
@@ -343,7 +343,7 @@ KTabs
 						  cacheLifetime: 60 * 60 * 1000,
 						  encryption: {
 						    enabled: true,
-						    key: 'katlux-demo-aes-256-secret-passphrase',
+						    key: DEMO_SERVER_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 						    fields: ['name', 'email', 'salary']
 						  }
 						})
@@ -533,6 +533,7 @@ KTabs
 	} from '@katlux/providers'
 	import {EDataFilterOperator} from '@katlux/providers'
 	import { ECacheStrategy } from '@katlux/providers'
+	import { DEMO_CLIENT_PASSPHRASE, DEMO_SERVER_PASSPHRASE } from '~/config/demoCrypto'
 
 	const name = ref('')
 	const email = ref('')
@@ -816,7 +817,7 @@ KTabs
 		pageSize: 10,
 		encryption: {
 			enabled: true,
-			key: 'katlux-client-secret-passphrase-32ch',
+			key: DEMO_CLIENT_PASSPHRASE,
 			fields: ['salary', 'secretCode'],
 		},
 	})
@@ -879,7 +880,7 @@ KTabs
 		deduplicate: false,
 		encryption: {
 			enabled: true,
-			key: 'katlux-demo-aes-256-secret-passphrase',
+			key: DEMO_SERVER_PASSPHRASE,
 			fields: ['name', 'email', 'salary']
 		}
 	})

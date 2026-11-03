@@ -50,7 +50,8 @@ const customerProvider = new CFlatClientDataProvider({
   pageSize: 20,
   encryption: {
     enabled: true,
-    key: 'secret-key-32-chars-long-12345!',
+    // In production, retrieve credentials dynamically from environment variables, KMS, or runtime config:
+    key: () => useRuntimeConfig().public.dataEncryptionKey, // or process.env.DATA_KEY
     kid: 'tenant-key-v1',
     fields: ['ssn', 'salary', 'creditCard'],
     searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex
@@ -73,6 +74,9 @@ await customerProvider.setDataChunked(largeEmployees, {
 
 ### Pre-Encrypted Dataset Ingestion (`preEncrypted: true`)
 When datasets arrive already encrypted from server endpoints, data providers perform a transient in-memory decryption pass on indexed fields to populate `CSearchIndex` without modifying or leaking persistent ciphertext rows in `allData`.
+
+> [!IMPORTANT]
+> **Production Key Security**: Never hardcode secret passphrases or master encryption keys in client-side bundles or source code. Always retrieve keys dynamically from secure environment variables (`process.env.DATA_KEY`), Nuxt `useRuntimeConfig()`, an authenticated user session, or an async callback (`key: async () => await fetchSessionKey()`).
 
 ---
 

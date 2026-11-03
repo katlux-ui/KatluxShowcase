@@ -14,6 +14,7 @@ import {
 import { defineEventHandler, getQuery, setResponseHeader } from 'h3'
 import { globalStorage } from '../utils/memoryStorage'
 import { generateETag } from '../utils/hash'
+import { DEMO_SERVER_PASSPHRASE, DEMO_HMAC_KEY as CENTRAL_DEMO_HMAC_KEY } from '../../config/demoCrypto'
 
 const { filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
@@ -34,8 +35,8 @@ const { sortData } = useSortLogic()
  * - Trigram tokens leak approximate string length and character combinations.
  * - Safe for high-entropy fields with dedicated index keys (email, SSN/tax ID, account numbers); unsafe for low-entropy enum fields.
  */
-export const DEMO_ENCRYPTION_KEY = 'katlux-demo-aes-256-secret-passphrase'
-export const DEMO_HMAC_KEY = 'katlux-demo-hmac-blind-index-key-32ch'
+export const DEMO_ENCRYPTION_KEY = DEMO_SERVER_PASSPHRASE
+export const DEMO_HMAC_KEY = CENTRAL_DEMO_HMAC_KEY
 
 const FIRST_NAMES = [
 	'Alexander', 'Elena', 'Sophia', 'Liam', 'Marcus', 'Aria', 'Julian', 'Isabella',

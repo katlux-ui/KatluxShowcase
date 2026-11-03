@@ -29,12 +29,12 @@ KTabs
 							| :
 						KGrid(:columns="2")
 							KPanel
-								template(#header) 1 · Simple key string
+								template(#header) 1 · Runtime config / environment key
 								pre.code-preview.
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'my-32-char-secret-passphrase!!!'
+									    key: useRuntimeConfig().public.dataEncryptionKey
 									  }
 									})
 							KPanel
@@ -43,7 +43,7 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'my-32-char-secret-passphrase!!!',
+									    key: () => getSessionMasterKey(),
 									    decryptOnSSR: false
 									  }
 									})
@@ -63,7 +63,7 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'secret',
+									    key: DEMO_CLIENT_PASSPHRASE,
 									    fields: ['ssn', 'balance', 'fullName']
 									  }
 									})
@@ -85,7 +85,7 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'secret',
+									    key: DEMO_CLIENT_PASSPHRASE,
 									    fields: ['email'],
 									    aadFields: ['contact_id', 'version'],
 									    strict: true,
@@ -99,7 +99,7 @@ KTabs
 									const provider = new CFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'secret-key-32-chars-long-12345!',
+									    key: useRuntimeConfig().public.dataEncryptionKey,
 									    fields: ['secretNote', 'ssn'],
 									    decryptedCache: true // Evaluates filters locally without blind index
 									  }
@@ -110,8 +110,8 @@ KTabs
 									const provider = new CFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'secret-key-32-chars-long-12345!',
-									    hmacKey: 'dedicated-hmac-index-key-32b!',
+									    key: useRuntimeConfig().public.dataEncryptionKey,
+									    hmacKey: useRuntimeConfig().public.hmacIndexKey,
 									    fields: ['email', 'phone'],
 									    searchIndex: true // Keeps memory encrypted at rest
 									  }

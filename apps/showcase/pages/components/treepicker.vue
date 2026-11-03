@@ -137,7 +137,7 @@ KTabs
 						  expandedByDefault: true,
 						  encryption: {
 						    enabled: true,
-						    key: 'katlux-client-secret-passphrase-32ch',
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 						    fields: ['name', 'vaultCode']
 						  }
 						})
@@ -332,6 +332,7 @@ KTabs
 import { ref, onMounted } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import { CTreeClientDataProvider } from '@katlux/providers'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 const isMultiSelect = ref(false)
 const hasSearch = ref(false)
@@ -409,7 +410,7 @@ const encryptedPickerProvider = new CTreeClientDataProvider({
 	expandedByDefault: true,
 	encryption: {
 		enabled: true,
-		key: 'katlux-client-secret-passphrase-32ch',
+		key: DEMO_CLIENT_PASSPHRASE,
 		fields: ['name', 'vaultCode']
 	}
 })

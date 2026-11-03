@@ -125,7 +125,7 @@ KTabs
 						  expandedByDefault: true,
 						  encryption: {
 						    enabled: true,
-						    key: 'katlux-client-secret-passphrase-32ch',
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 						    fields: ['name', 'classification']
 						  }
 						})
@@ -309,6 +309,7 @@ import { CTreeClientDataProvider } from '@katlux/providers'
 import { CAPITreeServerDataProvider } from '@katlux/providers'
 import { ECacheStrategy } from '@katlux/providers'
 import { ref, onMounted } from 'vue'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 const _staticTreeData = [
 	{ id: 1, parentId: null, name: 'Root Folder', type: 'folder' },
@@ -392,7 +393,7 @@ const encryptedTreeProvider = new CTreeClientDataProvider({
 	expandedByDefault: true,
 	encryption: {
 		enabled: true,
-		key: 'katlux-client-secret-passphrase-32ch',
+		key: DEMO_CLIENT_PASSPHRASE,
 		fields: ['name', 'classification']
 	}
 })

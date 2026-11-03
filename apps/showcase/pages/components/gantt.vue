@@ -175,7 +175,7 @@
 							  expandedByDefault: true,
 							  encryption: {
 							    enabled: true,
-							    key: 'katlux-client-secret-passphrase-32ch',
+							    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 							    fields: ['resource', 'department', 'budget']
 							  }
 							})
@@ -376,6 +376,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { CTreeClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 // ── Modes Configuration ──────────────────────────────────────────
 const modes = [
@@ -975,7 +976,7 @@ const encryptedGanttProvider = new CTreeClientDataProvider({
 	expandedByDefault: true,
 	encryption: {
 		enabled: true,
-		key: 'katlux-client-secret-passphrase-32ch',
+		key: DEMO_CLIENT_PASSPHRASE,
 		fields: ['resource', 'department', 'budget']
 	}
 })

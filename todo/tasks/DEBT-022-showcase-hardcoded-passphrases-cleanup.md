@@ -1,11 +1,11 @@
 # [DEBT-022] Centralize & Sanitize Hardcoded Secret Passphrases Across Showcase Component Pages and Skill Documentation
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low / Security Hygiene & Clean Code)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `apps/showcase`, `.agents/skills`
-- **Related Files**: `apps/showcase/pages/components/*.vue`, `apps/showcase/pages/encryption.vue:219`, `apps/showcase/components/CKeyManager.vue:61`, `apps/showcase/components/CWebCryptoAESCBCProvider.vue:25`, `.agents/skills/katlux-providers/providers/encryption-*.md`
-- **Assignee**: Unassigned
+- **Related Files**: `apps/showcase/config/demoCrypto.ts`, `apps/showcase/pages/components/*.vue`, `apps/showcase/pages/providers/request/encryption.vue`, `apps/showcase/pages/providers/classes/*.vue`, `.agents/skills/katlux-providers/providers/encryption-*.md`
+- **Assignee**: AI Agent
 
 ---
 

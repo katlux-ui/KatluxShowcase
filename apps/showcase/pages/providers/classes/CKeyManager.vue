@@ -57,8 +57,9 @@ KTabs
 						const importedPriv = await CKeyManager.importPrivateKey(privJwk)
 
 						// ── 3. High-Throughput HKDF Key Expansion ────────────────
+						// In production, pass high-entropy IKM from environment / KMS
 						const { key: hkdfKey, salt: hkdfSalt } = await CKeyManager.deriveKey(
-						    'machine-generated-secret-key',
+						    DEMO_MACHINE_KEY,
 						    {
 						        kdf: 'hkdf',
 						        hash: 'SHA-256',

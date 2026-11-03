@@ -118,7 +118,7 @@ KTabs
 						  pageSize: 4,
 						  encryption: {
 						    enabled: true,
-						    key: 'katlux-client-secret-passphrase-32ch',
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 						    fields: ['diagnosis', 'ssn', 'billing']
 						  }
 						})
@@ -282,6 +282,7 @@ KTabs
 import { ref, watch, onMounted } from 'vue'
 import { CAPIFlatServerDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 import { EDataFilterOperator, type IDataFilter, type TDataRow, type IKDatatableAction } from '@katlux/providers'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 10,
@@ -314,7 +315,7 @@ const encryptedIteratorProvider = new CFlatClientDataProvider({
 	pageSize: 4,
 	encryption: {
 		enabled: true,
-		key: 'katlux-client-secret-passphrase-32ch',
+		key: DEMO_CLIENT_PASSPHRASE,
 		fields: ['diagnosis', 'ssn', 'billing']
 	}
 })

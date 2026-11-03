@@ -106,11 +106,12 @@ const dataKey = derived.encryptionKey
 Zero-knowledge client-side user keypair re-keying pipeline that updates the user's master passphrase without changing their underlying RSA decryption or ECDSA signing keys.
 
 ```ts
+// In production, passphrases must be obtained interactively from the user via secure password prompts
 const result = await CKeyManager.rekeyUserKeypair({
   encryptedPrivateKey: userEncryptedRsaKey,
   encryptedSigningKey: userEncryptedEcdsaKey,
-  currentPassphrase: 'OldPassphrase123!',
-  newPassphrase: 'NewStrongPassphrase456!',
+  currentPassphrase: userPromptCurrentPassword, // Prompted securely from user
+  newPassphrase: userPromptNewPassword,         // Prompted securely from user
   currentSalt: oldSaltBase64,
   publicKeys: {
     encryption: rsaPublicKey,

@@ -24,7 +24,8 @@ Standard native Web Crypto implementation using AES-GCM with a 128-bit authentic
 import { CWebCryptoEncryptionProvider } from '@katlux/providers'
 
 const cipher = new CWebCryptoEncryptionProvider({
-  key: 'my-passphrase-or-raw-32-byte-key',
+  // In production, supply credentials dynamically via environment variables, KMS, or runtime config:
+  key: process.env.DATA_KEY, // or useRuntimeConfig().public.dataEncryptionKey, or dynamic callback
   kid: 'tenant-v1',
   kdf: 'pbkdf2', // 'pbkdf2' for passwords, 'none' for 256-bit keys
   kdfIterations: 310000
@@ -36,6 +37,9 @@ const envelope = await cipher.encrypt({ ssn: '123-45-6789', salary: 150000 })
 // Decrypt back to original structure:
 const data = await cipher.decrypt(envelope)
 ```
+
+> [!IMPORTANT]
+> **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles or source code. Always source credentials dynamically from secure runtime environments (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
 
 ---
 

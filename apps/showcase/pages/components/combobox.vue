@@ -120,7 +120,7 @@ KTabs
 						  idKey: 'id',
 						  encryption: {
 						    enabled: true,
-						    key: 'katlux-client-secret-passphrase-32ch',
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 						    fields: ['label', 'secretToken']
 						  }
 						})
@@ -308,6 +308,7 @@ KTabs
 <script lang="ts" setup>
 	import { ref, onMounted } from 'vue'
 	import { CFlatClientDataProvider } from '@katlux/providers'
+	import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 	const items = [
 		{ label: 'Apple' },
 		{ label: 'Banana' },
@@ -360,7 +361,7 @@ KTabs
 		pageSize: 20,
 		encryption: {
 			enabled: true,
-			key: 'katlux-client-secret-passphrase-32ch',
+			key: DEMO_CLIENT_PASSPHRASE,
 			fields: ['secretToken', 'label']
 		}
 	})
