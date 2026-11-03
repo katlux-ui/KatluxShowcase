@@ -786,11 +786,6 @@
         "required": false
       },
       {
-        "name": "gap",
-        "type": "number",
-        "required": false
-      },
-      {
         "name": "urlPageParam",
         "type": "string",
         "required": false
@@ -806,7 +801,6 @@
       "itemHeight": "60",
       "viewportHeight": "500",
       "buffer": "5",
-      "gap": "10",
       "urlPageParam": "undefined"
     },
     "emits": [

@@ -51,6 +51,7 @@
 		}
 	},
 	"sideEffects": [
+		"**/*.vue",
 		"**/*.css",
 		"**/*.scss",
 		"**/*.sass"

@@ -183,11 +183,16 @@ import { CFlatClientDataProvider, CAPIFlatClientDataProvider } from '@katlux/pro
 const source = ref<'client' | 'quarters' | 'string-dates' | 'server-small' | 'server-large'>('client')
 const chartRef = ref<any>(null)
 
+const seededRandom = (seed: number) => {
+	const x = Math.sin(seed) * 10000
+	return x - Math.floor(x)
+}
+
 // 1. Numeric Items
 const clientItems = ref([
-	...Array.from({ length: 12 }, (_, i) => ({ id: i + 1, date: i + 1, series: 'Revenue', value: 40 + Math.round(Math.random() * 60) })),
-	...Array.from({ length: 12 }, (_, i) => ({ id: i + 13, date: i + 1, series: 'Users', value: 20 + Math.round(Math.random() * 80) })),
-	...Array.from({ length: 12 }, (_, i) => ({ id: i + 25, date: i + 1, series: 'Sessions', value: 30 + Math.round(Math.random() * 70) })),
+	...Array.from({ length: 12 }, (_, i) => ({ id: i + 1, date: i + 1, series: 'Revenue', value: 40 + Math.round(seededRandom(i + 1) * 60) })),
+	...Array.from({ length: 12 }, (_, i) => ({ id: i + 13, date: i + 1, series: 'Users', value: 20 + Math.round(seededRandom(i + 13) * 80) })),
+	...Array.from({ length: 12 }, (_, i) => ({ id: i + 25, date: i + 1, series: 'Sessions', value: 30 + Math.round(seededRandom(i + 25) * 70) })),
 ])
 
 const clientProvider = new CFlatClientDataProvider({})

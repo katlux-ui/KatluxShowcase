@@ -130,6 +130,24 @@ describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () =>
 			await label.trigger('keydown.space')
 			expect(model.value).toEqual(['item-1', 'item-2'])
 		})
+
+		it('emits blur event when element loses focus', async () => {
+			const wrapper = mount(KCheckbox, {
+				props: {
+					model: false,
+					label: 'Accept'
+				},
+				global: {
+					stubs: {
+						KIcon: { template: '<span class="k-icon-stub"></span>' }
+					}
+				}
+			})
+
+			const label = wrapper.find('label.modern-checkbox')
+			await label.trigger('blur')
+			expect(wrapper.emitted('blur')).toHaveLength(1)
+		})
 	})
 
 	describe('KRadiobox', () => {

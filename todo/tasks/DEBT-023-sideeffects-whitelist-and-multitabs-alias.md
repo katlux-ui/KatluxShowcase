@@ -1,6 +1,6 @@
 # [DEBT-023] Toolkit `sideEffects` Whitelist, `MultiTabs` Component Alias & Lingering Component Parity Fixes
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Bundling & Component Parity)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern`

@@ -5,7 +5,7 @@
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
 )
 	KLoader(:loading="isLoading" overlay)
-	KGrid(v-if="hasData" direction="column" gap="10px" align="stretch")
+	KGrid(v-if="hasData" direction="column" align="stretch")
 		//- Virtual scrolling mode
 		.k-data-iterator-virtual-container(
 			v-if="props.virtualScroll"
@@ -29,7 +29,7 @@
 			.k-virtual-spacer.is-bottom(aria-hidden="true")
 
 		//- Traditional paginated mode
-		KGrid(v-else direction="column" gap="10px" align="stretch")
+		KGrid(v-else direction="column" align="stretch")
 			.k-data-iterator-item(v-for="(row, index) in pageRows" :key="getRowKey(row, index)")
 				slot(name="row" :row="row" :index="index" :rowActions="props.rowActions")
 					slot(:row="row" :index="index" :rowActions="props.rowActions")
@@ -76,7 +76,6 @@ const props = withDefaults(defineProps<{
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
-	gap?: number
 	urlPageParam?: string
 }>(), {
 	selectedRows: () => [],
@@ -88,7 +87,6 @@ const props = withDefaults(defineProps<{
 	itemHeight: 60,
 	viewportHeight: 500,
 	buffer: 5,
-	gap: 10,
 	urlPageParam: undefined
 })
 
@@ -115,8 +113,15 @@ const unselectedRows = computed({
 	set: (val) => emit('update:unselectedRows', val)
 })
 
+const selectAllScope = computed({
+	get: () => props.selectAllScope,
+	set: (val) => emit('update:selectAllScope', val as any)
+})
+
 // Pitch height includes gap between items
-const effectivePitchHeight = computed(() => (props.itemHeight || 60) + (props.gap ?? 10))
+const effectivePitchHeight = computed(() => {
+	return (props.itemHeight || 60) + 10
+})
 
 const {
 	datasetItems: iteratorItems,
@@ -146,7 +151,7 @@ const {
 	selectedRows,
 	selectAll,
 	unselectedRows,
-	selectAllScope: computed(() => props.selectAllScope)
+	selectAllScope
 })
 
 const onKeyDownDown = () => {
@@ -194,7 +199,7 @@ const showNoRecord = computed(() => !isLoading.value && !hasData.value)
 		}
 
 		.k-data-iterator-item {
-			margin-bottom: 10px;
+			margin-bottom: var(--component-gap, var(--grid-gap, 10px));
 		}
 
 		.k-virtual-spacer {

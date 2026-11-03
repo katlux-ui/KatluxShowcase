@@ -37,7 +37,7 @@ export interface IUseVirtualDatasetOptions<T = any> {
 	buffer?: number | Ref<number> | ComputedRef<number>
 
 	/** Page size override (falls back to provider pageSize, then 10) */
-	pageSize?: number | Ref<number> | ComputedRef<number>
+	pageSize?: number | Ref<number | undefined> | Ref<number> | ComputedRef<number | undefined>
 
 	/** Primary key field name (default: provider.idKey || 'id') */
 	idKey?: string | Ref<string> | ComputedRef<string>
@@ -65,7 +65,7 @@ export interface IUseVirtualDatasetOptions<T = any> {
 	unselectedRows?: Ref<any[]>
 
 	/** Selection scope ('page' or 'dataset'). Note: virtual mode automatically enforces 'dataset' */
-	selectAllScope?: 'page' | 'dataset' | Ref<'page' | 'dataset'> | ComputedRef<'page' | 'dataset'>
+	selectAllScope?: 'page' | 'dataset' | Ref<'page' | 'dataset' | undefined> | Ref<'page' | 'dataset'> | ComputedRef<'page' | 'dataset' | undefined>
 }
 
 export interface IUseVirtualDatasetReturn<T = any> {

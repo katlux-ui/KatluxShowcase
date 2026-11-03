@@ -1,4 +1,4 @@
-import { defineNuxtModule, addComponentsDir, addImports, addImportsDir, addServerImports, addPlugin, addPluginTemplate, addServerHandler, addTypeTemplate, createResolver, resolvePath, resolveModule, hasNuxtModule, installModule } from '@nuxt/kit'
+import { defineNuxtModule, addComponent, addComponentsDir, addImports, addImportsDir, addServerImports, addPlugin, addPluginTemplate, addServerHandler, addTypeTemplate, createResolver, resolvePath, resolveModule, hasNuxtModule, installModule } from '@nuxt/kit'
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -50,6 +50,13 @@ export default defineNuxtModule<ModuleOptions>({
 			path: resolve('./runtime/components'),
 			pathPrefix: false,
 			extensions: ['vue'],
+			global: true
+		})
+
+		// Backward-compatible component aliases
+		addComponent({
+			name: 'MultiTabs',
+			filePath: resolve('./runtime/components/KMultiTabs/MultiTabs.global.vue'),
 			global: true
 		})
 
