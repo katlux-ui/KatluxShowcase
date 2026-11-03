@@ -1,6 +1,6 @@
 # [DEBT-021] MCP Scaffolding Manifest Sync, Arbitrary CWD Confinement & Release Tooling Tag Convergence
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Tooling & Release Infrastructure)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/mcp`, `scripts/` / `createPreset.ts`, `scaffold.ts`, `publish.mjs`

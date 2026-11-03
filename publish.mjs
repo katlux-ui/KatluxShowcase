@@ -7,7 +7,24 @@ import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const packagesDir = path.join(__dirname, 'packages')
+
+function getCliOption(name) {
+	for (let i = 0; i < process.argv.length; i++) {
+		const arg = process.argv[i]
+		if (arg === `--${name}` && i + 1 < process.argv.length) {
+			return process.argv[i + 1]
+		}
+		if (arg.startsWith(`--${name}=`)) {
+			return arg.slice(name.length + 3)
+		}
+	}
+	return null
+}
+
 const isDryRun = process.argv.includes('--dry-run')
+const isSyncTags = process.argv.includes('--sync-tags')
+const targetPkgArg = getCliOption('package') || getCliOption('pkg')
+const atomicTagArg = getCliOption('tag')
 
 // ANSI styles
 const c = {
@@ -157,6 +174,58 @@ function runPreflight() {
 	}
 }
 
+async function runSyncTags(pkgs) {
+	console.log(`\n${c.bold}${c.cyan}🏷️  Katlux Dist-Tag Synchronizer${c.reset}\n`)
+	console.log(`Fetching dist-tags from npm registry for ${pkgs.length} packages...\n`)
+
+	const tagSummary = []
+	for (const pkg of pkgs) {
+		try {
+			const raw = execSync(`npm view ${pkg.name} dist-tags --json`, { encoding: 'utf-8' })
+			const tags = JSON.parse(raw)
+			tagSummary.push({ name: pkg.name, localVersion: pkg.version, tags })
+		} catch (e) {
+			tagSummary.push({ name: pkg.name, localVersion: pkg.version, tags: null })
+		}
+	}
+
+	console.log(`─────────────────────────────────────────────────────────────────────────────`)
+	console.log(`${'Package'.padEnd(28)} ${'Local'.padEnd(16)} ${'latest Tag'.padEnd(16)} ${'alpha Tag'}`)
+	console.log(`─────────────────────────────────────────────────────────────────────────────`)
+	for (const item of tagSummary) {
+		const latestTag = item.tags?.latest || 'none'
+		const alphaTag = item.tags?.alpha || 'none'
+		console.log(
+			`${c.bold}${item.name.padEnd(28)}${c.reset} ${item.localVersion.padEnd(16)} ${c.green}${latestTag.padEnd(16)}${c.reset} ${c.cyan}${alphaTag}${c.reset}`
+		)
+	}
+	console.log(`─────────────────────────────────────────────────────────────────────────────\n`)
+
+	const prompt = createPrompt()
+	const action = await prompt.ask(`${c.bold}Sync an npm dist-tag across packages? (Enter tag name, e.g. 'latest', or 'q' to quit): ${c.reset}`)
+	if (!action || action.toLowerCase() === 'q') {
+		prompt.close()
+		return
+	}
+
+	const targetTag = action.trim().toLowerCase()
+	const otpAnswer = await prompt.ask(`🔑 Enter npm 2FA OTP code (if required, or press Enter to skip): `)
+	prompt.close()
+	const otpFlag = otpAnswer ? ` --otp=${otpAnswer}` : ''
+
+	for (const item of tagSummary) {
+		const targetVer = item.localVersion
+		console.log(`Setting dist-tag '${targetTag}' on ${item.name}@${targetVer}...`)
+		try {
+			execSync(`npm dist-tag add ${item.name}@${targetVer} ${targetTag}${otpFlag}`, { stdio: 'inherit' })
+			console.log(`   ✅ ${c.green}Updated ${item.name} dist-tag '${targetTag}' -> ${targetVer}${c.reset}`)
+		} catch (err) {
+			console.error(`   ${c.red}❌ Failed to update ${item.name}:${c.reset}`, err.message)
+		}
+	}
+	console.log(`\n${c.green}✅ Dist-tag synchronization complete!${c.reset}\n`)
+}
+
 async function main() {
 	console.log(`\n${c.bold}${c.cyan}📦 Katlux Monorepo Release Tool${c.reset}${isDryRun ? ` ${c.yellow}(DRY-RUN MODE)${c.reset}` : ''}\n`)
 
@@ -166,42 +235,61 @@ async function main() {
 		process.exit(1)
 	}
 
+	if (isSyncTags) {
+		await runSyncTags(pkgs)
+		return
+	}
+
 	const prompt = createPrompt()
 
-	console.log(`${c.bold}Available Packages:${c.reset}`)
-	pkgs.forEach((p, idx) => {
-		const parsed = parseVersion(p.version)
-		const tagBadge = parsed.channel === 'latest' ? `${c.green}[latest]${c.reset}` : `${c.magenta}[${parsed.channel}]${c.reset}`
-		console.log(`  ${c.cyan}${idx + 1}${c.reset}) ${c.bold}${p.name}${c.reset} ${c.dim}(current: ${p.version})${c.reset} ${tagBadge}`)
-	})
-
-	console.log(`  ${c.cyan}a${c.reset}) ${c.bold}Select ALL packages${c.reset}`)
-
-	const selection = await prompt.ask(`\n${c.bold}Select package(s) to publish (e.g. 1,3 or 1-4 or 'a' for all): ${c.reset}`)
-
 	let selectedPkgs = []
-	const sel = selection.trim().toLowerCase()
-	if (sel === 'a' || sel === 'all' || sel === '*') {
-		selectedPkgs = [...pkgs]
-	} else if (sel) {
-		const indices = new Set()
-		const parts = sel.split(/[\s,]+/)
-		for (const part of parts) {
-			if (part.includes('-')) {
-				const [start, end] = part.split('-').map(n => parseInt(n, 10))
-				if (!isNaN(start) && !isNaN(end)) {
-					for (let i = start; i <= end; i++) {
-						if (i >= 1 && i <= pkgs.length) indices.add(i - 1)
+	if (targetPkgArg) {
+		const query = targetPkgArg.trim().toLowerCase()
+		selectedPkgs = pkgs.filter(p =>
+			p.name.toLowerCase() === query ||
+			p.folder.toLowerCase() === query ||
+			p.name.toLowerCase().includes(query)
+		)
+		if (selectedPkgs.length === 0) {
+			console.error(`${c.red}No package found matching '${targetPkgArg}'.${c.reset}`)
+			process.exit(1)
+		}
+		console.log(`🎯 Targeting package(s): ${c.bold}${selectedPkgs.map(p => p.name).join(', ')}${c.reset}\n`)
+	} else {
+		console.log(`${c.bold}Available Packages:${c.reset}`)
+		pkgs.forEach((p, idx) => {
+			const parsed = parseVersion(p.version)
+			const tagBadge = parsed.channel === 'latest' ? `${c.green}[latest]${c.reset}` : `${c.magenta}[${parsed.channel}]${c.reset}`
+			console.log(`  ${c.cyan}${idx + 1}${c.reset}) ${c.bold}${p.name}${c.reset} ${c.dim}(current: ${p.version})${c.reset} ${tagBadge}`)
+		})
+
+		console.log(`  ${c.cyan}a${c.reset}) ${c.bold}Select ALL packages${c.reset}`)
+
+		const selection = await prompt.ask(`\n${c.bold}Select package(s) to publish (e.g. 1,3 or 1-4 or 'a' for all): ${c.reset}`)
+
+		const sel = selection.trim().toLowerCase()
+		if (sel === 'a' || sel === 'all' || sel === '*') {
+			selectedPkgs = [...pkgs]
+		} else if (sel) {
+			const indices = new Set()
+			const parts = sel.split(/[\s,]+/)
+			for (const part of parts) {
+				if (part.includes('-')) {
+					const [start, end] = part.split('-').map(n => parseInt(n, 10))
+					if (!isNaN(start) && !isNaN(end)) {
+						for (let i = start; i <= end; i++) {
+							if (i >= 1 && i <= pkgs.length) indices.add(i - 1)
+						}
+					}
+				} else {
+					const idx = parseInt(part, 10)
+					if (!isNaN(idx) && idx >= 1 && idx <= pkgs.length) {
+						indices.add(idx - 1)
 					}
 				}
-			} else {
-				const idx = parseInt(part, 10)
-				if (!isNaN(idx) && idx >= 1 && idx <= pkgs.length) {
-					indices.add(idx - 1)
-				}
 			}
+			selectedPkgs = Array.from(indices).map(i => pkgs[i])
 		}
-		selectedPkgs = Array.from(indices).map(i => pkgs[i])
 	}
 
 	if (selectedPkgs.length === 0) {
@@ -222,16 +310,21 @@ async function main() {
 		// 1. Channel / Dist-tag with validation
 		const defaultChannel = parsed.channel
 		let targetChannel = defaultChannel
-		while (true) {
-			const channelAnswer = await prompt.ask(
-				`   Channel / npm dist-tag [${c.cyan}alpha${c.reset}|${c.cyan}beta${c.reset}|${c.cyan}rc${c.reset}|${c.cyan}latest${c.reset}] (default: ${c.green}${defaultChannel}${c.reset}): `
-			)
-			const chosen = channelAnswer.trim().toLowerCase() || defaultChannel
-			if (ALLOWED_CHANNELS.includes(chosen)) {
-				targetChannel = chosen
-				break
+		if (atomicTagArg && ALLOWED_CHANNELS.includes(atomicTagArg.toLowerCase())) {
+			targetChannel = atomicTagArg.toLowerCase()
+			console.log(`   Channel / npm dist-tag set via --tag flag: ${c.green}${targetChannel}${c.reset}`)
+		} else {
+			while (true) {
+				const channelAnswer = await prompt.ask(
+					`   Channel / npm dist-tag [${c.cyan}alpha${c.reset}|${c.cyan}beta${c.reset}|${c.cyan}rc${c.reset}|${c.cyan}latest${c.reset}] (default: ${c.green}${defaultChannel}${c.reset}): `
+				)
+				const chosen = channelAnswer.trim().toLowerCase() || defaultChannel
+				if (ALLOWED_CHANNELS.includes(chosen)) {
+					targetChannel = chosen
+					break
+				}
+				console.log(`   ${c.red}Invalid channel '${chosen}'. Must be one of: ${ALLOWED_CHANNELS.join(', ')}${c.reset}`)
 			}
-			console.log(`   ${c.red}Invalid channel '${chosen}'. Must be one of: ${ALLOWED_CHANNELS.join(', ')}${c.reset}`)
 		}
 
 		// 2. Target Version
@@ -361,21 +454,50 @@ function syncSkillDocs(releasePlan, dryRun = false) {
 
 			fs.writeFileSync(item.jsonPath, JSON.stringify(pkgJson, null, '\t') + '\n')
 
-			// Publish package
-			console.log(`   Publishing to npm with tag '${item.targetChannel}'...`)
-			execSync(`npm publish --tag ${item.targetChannel} --access public${otpFlag}`, {
-				cwd: item.dir,
-				stdio: 'inherit'
-			})
-
-			console.log(`   ✅ ${c.green}${item.name}@${item.targetVersion} published successfully!${c.reset}`)
+			// Publish package with retry & OTP handling
+			let published = false
+			let attempt = 0
+			const maxAttempts = 3
+			while (!published && attempt < maxAttempts) {
+				attempt++
+				try {
+					console.log(`   Publishing to npm with tag '${item.targetChannel}'...`)
+					execSync(`npm publish --tag ${item.targetChannel} --access public${otpFlag}`, {
+						cwd: item.dir,
+						stdio: 'inherit'
+					})
+					published = true
+					console.log(`   ✅ ${c.green}${item.name}@${item.targetVersion} published successfully!${c.reset}`)
+				} catch (err) {
+					console.error(`   ${c.red}❌ Publish failed on ${item.name} (attempt ${attempt}/${maxAttempts}):${c.reset}`, err.message)
+					if (attempt < maxAttempts) {
+						const retryPrompt = createPrompt()
+						const retryAnswer = await retryPrompt.ask(`   🔑 Enter new 2FA OTP code to retry ${item.name} (or 's' to skip, 'a' to abort): `)
+						retryPrompt.close()
+						const ans = retryAnswer.trim()
+						if (ans.toLowerCase() === 'a' || ans.toLowerCase() === 'abort') {
+							console.error(`${c.yellow}Aborting subsequent package releases. Review package state.${c.reset}`)
+							process.exit(1)
+						}
+						if (ans.toLowerCase() === 's' || ans.toLowerCase() === 'skip') {
+							console.warn(`   ${c.yellow}⚠️ Skipping ${item.name}...${c.reset}`)
+							break
+						}
+						if (ans) {
+							otpFlag = ` --otp=${ans}`
+						}
+					} else {
+						console.error(`\n${c.red}❌ Max publish retries reached for ${item.name}.${c.reset}`)
+						console.error(`${c.yellow}💡 Recovery guidance:${c.reset}`)
+						console.error(`   If publish succeeded on npm but tag assignment failed, run:`)
+						console.error(`     npm dist-tag add ${item.name}@${item.targetVersion} ${item.targetChannel}`)
+						console.error(`   To resume with remaining packages, re-run: node publish.mjs`)
+						process.exit(1)
+					}
+				}
+			}
 		} catch (err) {
-			console.error(`   ${c.red}❌ Failed on ${item.name}:${c.reset}`, err.message)
-			console.error(`${c.yellow}💡 Recovery guidance:${c.reset}`)
-			console.error(`   If publish succeeded on npm but tag assignment failed, run:`)
-			console.error(`     npm dist-tag add ${item.name}@${item.targetVersion} ${item.targetChannel}`)
-			console.error(`   To resume with remaining packages, re-run: node publish.mjs`)
-			console.error(`${c.yellow}Aborting subsequent package releases. Review package state.${c.reset}`)
+			console.error(`   ${c.red}❌ Error preparing ${item.name}:${c.reset}`, err.message)
 			process.exit(1)
 		}
 	}

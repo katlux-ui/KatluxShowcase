@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import type { ICreatePresetOptions } from '../types.js'
+import type { ICreatePresetOptions, IMcpToolResult } from '../types.js'
+import { assertSafeWorkspace, isDescendantOf } from '../utils/pathConfinement.js'
 
 export const createPresetSchema = {
 	name: z
@@ -11,6 +12,18 @@ export const createPresetSchema = {
 		.string()
 		.optional()
 		.describe('Base preset to inherit from with zero-copy fallback (e.g. "modern", "dark")'),
+	targetDir: z
+		.string()
+		.optional()
+		.describe(
+			'Explicit target directory to place the preset in (e.g. "layers/ui/presets/my-theme"). If omitted, defaults to standard Nuxt conventions ("presets/<name>" or "app/presets/<name>")'
+		),
+	previewOnly: z
+		.boolean()
+		.optional()
+		.describe(
+			'When true, returns the preset structure, CSS variables, and config snippet without writing files to disk (default: false)'
+		),
 	cwd: z
 		.string()
 		.optional()
@@ -18,12 +31,15 @@ export const createPresetSchema = {
 }
 
 export interface ICreatePresetResult {
+	status: 'created' | 'preview'
 	presetName: string
 	basePreset: string | null
 	targetDir: string
 	assetsDir: string
 	componentsDir: string
 	cssVarsFile: string
+	cssVarsContent: string
+	previewOnly: boolean
 }
 
 /**
@@ -33,10 +49,14 @@ export interface ICreatePresetResult {
 export function createPresetEngine({
 	name,
 	base = null,
+	targetDir: customTargetDir,
+	previewOnly = false,
 	cwd = process.cwd()
 }: {
 	name: string
 	base?: string | null
+	targetDir?: string
+	previewOnly?: boolean
 	cwd?: string
 }): ICreatePresetResult {
 	if (!name || typeof name !== 'string') {
@@ -50,26 +70,36 @@ export function createPresetEngine({
 		)
 	}
 
-	const resolvedCwd = resolve(cwd)
-	const hasAppDir = existsSync(resolve(resolvedCwd, 'app'))
-	const baseDir = hasAppDir ? resolve(resolvedCwd, 'app', 'presets') : resolve(resolvedCwd, 'presets')
-	const targetDir = resolve(baseDir, trimmedName)
+	const resolvedCwd = assertSafeWorkspace(cwd)
+	let targetDir: string
+
+	if (customTargetDir && typeof customTargetDir === 'string') {
+		targetDir = resolve(resolvedCwd, customTargetDir)
+	} else {
+		// Follow standard Nuxt conventions
+		const hasAppDir = existsSync(resolve(resolvedCwd, 'app'))
+		const baseDir = hasAppDir ? resolve(resolvedCwd, 'app', 'presets') : resolve(resolvedCwd, 'presets')
+		targetDir = resolve(baseDir, trimmedName)
+	}
+
+	if (!isDescendantOf(resolvedCwd, targetDir)) {
+		throw new Error('Security Error: Target path escapes workspace root.')
+	}
+
 	const assetsDir = resolve(targetDir, 'assets')
 	const componentsDir = resolve(targetDir, 'components')
 	const cssVarsFile = resolve(assetsDir, 'css-variables.scss')
 
-	if (!targetDir.startsWith(resolvedCwd)) {
-		throw new Error('Security Error: Target path escapes workspace root.')
-	}
+	if (!previewOnly) {
+		if (existsSync(targetDir)) {
+			throw new Error(
+				`Directory already exists at ${targetDir}. Please choose a different preset name or remove the existing directory.`
+			)
+		}
 
-	if (existsSync(targetDir)) {
-		throw new Error(
-			`Directory already exists at ${targetDir}. Please choose a different preset name or remove the existing directory.`
-		)
+		mkdirSync(assetsDir, { recursive: true })
+		mkdirSync(componentsDir, { recursive: true })
 	}
-
-	mkdirSync(assetsDir, { recursive: true })
-	mkdirSync(componentsDir, { recursive: true })
 
 	const scssContent = `// Katlux Preset: ${trimmedName}
 // In Katlux, any preset can be token-only.
@@ -107,36 +137,43 @@ export function createPresetEngine({
 }
 `
 
-	writeFileSync(cssVarsFile, scssContent, 'utf-8')
+	if (!previewOnly) {
+		writeFileSync(cssVarsFile, scssContent, 'utf-8')
 
-	// Optional ai:check helper injection into consumer package.json
-	const pkgJsonPath = resolve(resolvedCwd, 'package.json')
-	if (existsSync(pkgJsonPath)) {
-		try {
-			const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
-			if (!pkg.scripts) pkg.scripts = {}
-			if (!pkg.scripts['ai:check']) {
-				pkg.scripts['ai:check'] = "vue-tsc --noEmit --pretty false | grep -E 'error TS' | head -n 15"
-				writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
-			}
-		} catch {}
+		// Optional ai:check helper injection into consumer package.json
+		const pkgJsonPath = resolve(resolvedCwd, 'package.json')
+		if (existsSync(pkgJsonPath)) {
+			try {
+				const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
+				if (!pkg.scripts) pkg.scripts = {}
+				if (!pkg.scripts['ai:check']) {
+					pkg.scripts['ai:check'] = "vue-tsc --noEmit --pretty false | grep -E 'error TS' | head -n 15"
+					writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
+				}
+			} catch {}
+		}
 	}
 
 	return {
+		status: previewOnly ? 'preview' : 'created',
 		presetName: trimmedName,
 		basePreset: base ? base.trim().toLowerCase() : null,
 		targetDir,
 		assetsDir,
 		componentsDir,
-		cssVarsFile
+		cssVarsFile,
+		cssVarsContent: scssContent,
+		previewOnly: Boolean(previewOnly)
 	}
 }
 
-export function handleCreatePreset(args: ICreatePresetOptions) {
+export function handleCreatePreset(args: ICreatePresetOptions): IMcpToolResult {
 	try {
 		const result = createPresetEngine({
 			name: args.name,
 			base: args.base,
+			targetDir: args.targetDir,
+			previewOnly: args.previewOnly,
 			cwd: args.cwd || process.cwd()
 		})
 
@@ -164,12 +201,15 @@ export function handleCreatePreset(args: ICreatePresetOptions) {
 })`
 
 		const payload = {
+			status: result.status,
 			presetName: result.presetName,
 			basePreset: result.basePreset,
 			targetDir: result.targetDir,
 			cssVarsFile: result.cssVarsFile,
 			componentsDir: result.componentsDir,
-			configSnippet
+			cssVarsContent: result.cssVarsContent,
+			configSnippet,
+			instructions: 'Register your preset in app.config.ts using configSnippet.'
 		}
 
 		return {

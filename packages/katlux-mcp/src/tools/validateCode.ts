@@ -1,12 +1,12 @@
 import { z } from 'zod'
-import type { IValidationIssue, IValidationResult, IComponentDefinition } from '../types.js'
+import type { IValidationIssue, IValidationResult, IComponentDefinition, IMcpToolResult } from '../types.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 
 export const validateCodeSchema = {
 	code: z.string().describe('Pug template or Vue single-file component code to validate')
 }
 
-export function handleValidateCode(args: { code: string }) {
+export function handleValidateCode(args: { code: string }): IMcpToolResult {
 	const code = args.code
 	const issues: IValidationIssue[] = []
 	const lines = code.split('\n')

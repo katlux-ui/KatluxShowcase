@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IScaffoldProviderOptions, ProviderFeature } from '../../types.js'
+import type { IScaffoldProviderOptions, ProviderFeature, IMcpToolResult } from '../../types.js'
 
 export const scaffoldProviderSchema = {
 	provider: z
@@ -21,7 +21,7 @@ export const scaffoldProviderSchema = {
 		.describe("Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with interfaces and helpers)")
 }
 
-export function handleScaffoldProvider(args: IScaffoldProviderOptions) {
+export function handleScaffoldProvider(args: IScaffoldProviderOptions): IMcpToolResult {
 	const providerName = args.provider.trim()
 	const entity = (args.entityName || 'Item').trim()
 	const entityLower = entity.toLowerCase()

@@ -42,12 +42,15 @@ export interface IScaffoldProviderOptions {
 export interface ICreatePresetOptions {
 	name: string
 	base?: string
+	targetDir?: string
+	previewOnly?: boolean
 	cwd?: string
 }
 
 export interface IScaffoldPresetComponentOptions {
 	component: string
 	presetName?: string
+	targetPresetDir?: string
 	density?: ScaffoldDensity
 	format?: 'pug' | 'html'
 	writeToDisk?: boolean
@@ -147,4 +150,5 @@ export interface IKatluxBatchArgs {
 export interface IMcpToolResult {
 	content: Array<{ type: 'text'; text: string }>
 	isError?: boolean
+	[key: string]: unknown
 }

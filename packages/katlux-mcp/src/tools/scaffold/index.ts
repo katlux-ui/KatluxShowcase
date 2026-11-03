@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IScaffoldOptions } from '../../types.js'
+import type { IScaffoldOptions, IMcpToolResult } from '../../types.js'
 import {
 	renderEmptyPage,
 	renderDatatableWithFilters,
@@ -58,7 +58,7 @@ export const scaffoldSchema = {
 		.describe("Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with handlers, slots, and footers)")
 }
 
-export function handleScaffold(args: IScaffoldOptions) {
+export function handleScaffold(args: IScaffoldOptions): IMcpToolResult {
 	const rawTemplate = args.pattern || args.template || 'datatable-page'
 	const entity = args.entityName.trim()
 	const entityPlural = entity.endsWith('s') ? entity : `${entity}s`
@@ -167,7 +167,7 @@ const visibleFields: string[] = ['id', 'name', 'status']
       :rowActions="rowActions"
     >
       <template #cell-status="{ value }">
-        <KBadge :value="String(value)" />
+        <span class="badge">{{ value }}</span>
       </template>
     </KDatatable>
   </KPanel>
@@ -230,7 +230,7 @@ KPanel(title="${entityPlural} Management")
     :rowActions="rowActions"
   )
     template(#cell-status="{ value }")
-      KBadge(:value="String(value)")
+      span.badge {{ value }}
 </template>
 
 <script setup lang="ts">

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IScaffoldComponentOptions, ScaffoldDensity } from '../../types.js'
+import type { IScaffoldComponentOptions, ScaffoldDensity, IMcpToolResult } from '../../types.js'
 import componentsData from '../../data/components.manifest.json' with { type: 'json' }
 
 export const scaffoldComponentSchema = {
@@ -97,13 +97,13 @@ const columnHeaders: Record<string, string> = {
   :visibleFields="['id', 'name', 'status']"
 )
   template(#cell-status="{ value }")
-    KBadge(:value="String(value)")`,
+    span.badge {{ value }}`,
 					templateHtml: `<KDatatable
   :dataProvider="dataProvider"
   :visibleFields="['id', 'name', 'status']"
 >
   <template #cell-status="{ value }">
-    <KBadge :value="String(value)" />
+    <span class="badge">{{ value }}</span>
   </template>
 </KDatatable>`,
 					script: `const dataProvider = new CAPIFlatServerDataProvider({
@@ -121,7 +121,7 @@ const columnHeaders: Record<string, string> = {
   :rowActions="rowActions"
 )
   template(#cell-status="{ value }")
-    KBadge(:value="String(value)")
+    span.badge {{ value }}
   template(#cell-actions="{ row }")
     KButton(size="small" type="primary" @click="handleEdit(row)") Edit`,
 				templateHtml: `<KDatatable
@@ -131,7 +131,7 @@ const columnHeaders: Record<string, string> = {
   :rowActions="rowActions"
 >
   <template #cell-status="{ value }">
-    <KBadge :value="String(value)" />
+    <span class="badge">{{ value }}</span>
   </template>
   <template #cell-actions="{ row }">
     <KButton size="small" type="primary" @click="handleEdit(row)">Edit</KButton>
@@ -278,21 +278,28 @@ const comboboxProvider = new CAPIFlatServerDataProvider({
 				templatePug: `KCombobox(
   v-model="selectedValue"
   label="Select Option"
-  :options="options"
+  labelField="label"
+  valueField="value"
+  :dataProvider="comboboxProvider"
 )`,
 				templateHtml: `<KCombobox
   v-model="selectedValue"
   label="Select Option"
-  :options="options"
+  labelField="label"
+  valueField="value"
+  :dataProvider="comboboxProvider"
 />`,
 				script: `import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const selectedValue = ref('')
 
-const options = [
-  { label: 'Option A', value: 'a' },
-  { label: 'Option B', value: 'b' }
-]`
+const comboboxProvider = new CFlatClientDataProvider({
+  dataset: [
+    { label: 'Option A', value: 'a' },
+    { label: 'Option B', value: 'b' }
+  ]
+})`
 			}
 		}
 
@@ -301,15 +308,20 @@ const options = [
   v-model="selectedValue"
   label="Select Option"
   placeholder="Choose an item..."
-  :options="options"
+  labelField="label"
+  valueField="value"
+  :dataProvider="comboboxProvider"
 )`,
 			templateHtml: `<KCombobox
   v-model="selectedValue"
   label="Select Option"
   placeholder="Choose an item..."
-  :options="options"
+  labelField="label"
+  valueField="value"
+  :dataProvider="comboboxProvider"
 />`,
 			script: `import { ref } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 interface SelectOption {
   label: string
@@ -318,11 +330,13 @@ interface SelectOption {
 
 const selectedValue = ref<string | number>('')
 
-const options: SelectOption[] = [
-  { label: 'Option A', value: 'a' },
-  { label: 'Option B', value: 'b' },
-  { label: 'Option C', value: 'c' }
-]`
+const comboboxProvider = new CFlatClientDataProvider<SelectOption>({
+  dataset: [
+    { label: 'Option A', value: 'a' },
+    { label: 'Option B', value: 'b' },
+    { label: 'Option C', value: 'c' }
+  ]
+})`
 		}
 	},
 
@@ -643,13 +657,13 @@ function handleSelect(node: ITreeNode): void {
 			templatePug: `KButton(
   type="primary"
   icon="check"
-  :busy="isLoading"
+  :loading="isLoading"
   @click="handleClick"
 ) Save Changes`,
 			templateHtml: `<KButton
   type="primary"
   icon="check"
-  :busy="isLoading"
+  :loading="isLoading"
   @click="handleClick"
 >Save Changes</KButton>`,
 			script: `import { ref } from 'vue'
@@ -784,7 +798,7 @@ const bulkActions: IKDatatableAction[] = [
 	}
 }
 
-export function handleScaffoldComponent(args: IScaffoldComponentOptions) {
+export function handleScaffoldComponent(args: IScaffoldComponentOptions): IMcpToolResult {
 	const rawName = args.component.trim()
 	const compName = rawName.startsWith('K') ? rawName : `K${rawName}`
 	const format = args.format || 'pug'

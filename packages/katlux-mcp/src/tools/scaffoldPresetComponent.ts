@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, relative } from 'node:path'
 import { z } from 'zod'
-import type { IScaffoldPresetComponentOptions } from '../types.js'
+import type { IScaffoldPresetComponentOptions, IMcpToolResult } from '../types.js'
+import { assertSafeWorkspace, isDescendantOf } from '../utils/pathConfinement.js'
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 
 export interface IContractProp {
@@ -29,12 +30,13 @@ export interface IPresetContract {
 export interface IScaffoldPresetComponentEngineOptions {
 	component: string
 	presetName?: string | null
+	targetPresetDir?: string | null
 	density?: 'minimal' | 'full'
 	format?: 'pug' | 'html'
 	writeToDisk?: boolean
 	withTest?: boolean
 	cwd?: string
-	contracts?: Record<string, IPresetContract>
+	contracts?: Record<string, IPresetContract> | null
 }
 
 export interface IScaffoldPresetComponentResult {
@@ -58,6 +60,10 @@ export const scaffoldPresetComponentSchema = {
 		.string()
 		.optional()
 		.describe("Target preset name in kebab-case (e.g. 'cyber-brand', 'my-theme'). Required if writeToDisk is true"),
+	targetPresetDir: z
+		.string()
+		.optional()
+		.describe("Explicit target preset directory (e.g. 'layers/ui/presets/my-theme'). If omitted, auto-discovers in standard Nuxt locations ('presets/<presetName>' or 'app/presets/<presetName>')"),
 	density: z
 		.enum(['minimal', 'full'])
 		.optional()
@@ -279,6 +285,7 @@ describe('${componentName} (Preset Component)', () => {
 export function scaffoldPresetComponent({
 	component,
 	presetName = null,
+	targetPresetDir: customPresetDir = null,
 	density = 'minimal',
 	format = 'pug',
 	writeToDisk = false,
@@ -341,12 +348,27 @@ export function scaffoldPresetComponent({
 		}
 	}
 
-	const resolvedCwd = resolve(cwd)
-	const hasAppDir = existsSync(resolve(resolvedCwd, 'app'))
-	const baseDir = hasAppDir ? resolve(resolvedCwd, 'app', 'presets') : resolve(resolvedCwd, 'presets')
-	const targetPresetDir = resolve(baseDir, trimmedPreset!)
+	const resolvedCwd = assertSafeWorkspace(cwd)
+	let targetPresetDir: string
 
-	if (!targetPresetDir.startsWith(resolvedCwd)) {
+	if (customPresetDir && typeof customPresetDir === 'string') {
+		targetPresetDir = resolve(resolvedCwd, customPresetDir)
+	} else {
+		// Discover in standard Nuxt locations or default based on app/ directory presence
+		const appPresets = resolve(resolvedCwd, 'app', 'presets', trimmedPreset!)
+		const rootPresets = resolve(resolvedCwd, 'presets', trimmedPreset!)
+
+		if (existsSync(appPresets)) {
+			targetPresetDir = appPresets
+		} else if (existsSync(rootPresets)) {
+			targetPresetDir = rootPresets
+		} else {
+			const hasAppDir = existsSync(resolve(resolvedCwd, 'app'))
+			targetPresetDir = hasAppDir ? appPresets : rootPresets
+		}
+	}
+
+	if (!isDescendantOf(resolvedCwd, targetPresetDir)) {
 		throw new Error('Security Error: Target path escapes workspace root.')
 	}
 
@@ -365,6 +387,7 @@ export function scaffoldPresetComponent({
 			component: trimmedComp,
 			presetName: trimmedPreset,
 			targetPath: targetFile,
+			content: sfcContent,
 			testSnippet,
 			message: `Component '${trimmedComp}' already exists at '${relative(resolvedCwd, targetFile)}'. Disk write skipped to protect existing code.`
 		}
@@ -378,17 +401,19 @@ export function scaffoldPresetComponent({
 		component: trimmedComp,
 		presetName: trimmedPreset,
 		targetPath: targetFile,
+		content: sfcContent,
 		lines: sfcContent.split('\n').length,
 		testSnippet,
 		message: `Successfully scaffolded preset component '${trimmedComp}' at '${relative(resolvedCwd, targetFile)}'.`
 	}
 }
 
-export function handleScaffoldPresetComponent(args: IScaffoldPresetComponentOptions) {
+export function handleScaffoldPresetComponent(args: IScaffoldPresetComponentOptions): IMcpToolResult {
 	try {
 		const result = scaffoldPresetComponent({
 			component: args.component,
 			presetName: args.presetName,
+			targetPresetDir: args.targetPresetDir,
 			density: args.density,
 			format: args.format,
 			writeToDisk: args.writeToDisk,
@@ -404,6 +429,7 @@ export function handleScaffoldPresetComponent(args: IScaffoldPresetComponentOpti
 				presetName: result.presetName,
 				targetPath: result.targetPath,
 				lines: result.lines,
+				content: result.content,
 				message: result.message,
 				testSnippet: result.testSnippet,
 				cascadeNote:

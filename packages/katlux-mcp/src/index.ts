@@ -1,6 +1,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+import pkg from '../package.json' with { type: 'json' }
 
 import { getComponentSchema, handleGetComponent } from './tools/getComponent.js'
 import { listComponentsSchema, handleListComponents } from './tools/listComponents.js'
@@ -46,7 +47,7 @@ export function createServer() {
 	const server = new Server(
 		{
 			name: 'katlux-mcp',
-			version: '0.1.0-alpha.1'
+			version: pkg.version
 		},
 		{
 			capabilities: {

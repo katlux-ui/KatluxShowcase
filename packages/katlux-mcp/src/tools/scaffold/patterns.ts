@@ -170,7 +170,9 @@ export function renderDatatableWithFilters(
           <KCombobox
             v-model="selectedCategory"
             label="Category"
-            :options="categoryOptions"
+            labelField="label"
+            valueField="value"
+            :dataProvider="categoryProvider"
             @change="applyFilters"
           />
           <KDatePicker
@@ -194,7 +196,7 @@ export function renderDatatableWithFilters(
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy' : 'CFlatClientDataProvider'}, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
+import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -210,11 +212,13 @@ const dataProvider = new ${useServer ? `CAPIFlatServerDataProvider({
 
 const visibleFields: string[] = ['id', 'name', 'category', 'status', 'createdAt']
 
-const categoryOptions = [
-  { label: 'All Categories', value: '' },
-  { label: 'Electronics', value: 'electronics' },
-  { label: 'Software', value: 'software' }
-]
+const categoryProvider = new CFlatClientDataProvider({
+  dataset: [
+    { label: 'All Categories', value: '' },
+    { label: 'Electronics', value: 'electronics' },
+    { label: 'Software', value: 'software' }
+  ]
+})
 
 function applyFilters(): void {
   const filterGroup: IDataFilter[] = []
@@ -265,7 +269,9 @@ KPanel(title="${entityPlural} Management")
         KCombobox(
           v-model="selectedCategory"
           label="Category"
-          :options="categoryOptions"
+          labelField="label"
+          valueField="value"
+          :dataProvider="categoryProvider"
           @change="applyFilters"
         )
         KDatePicker(
@@ -285,7 +291,7 @@ KPanel(title="${entityPlural} Management")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy' : 'CFlatClientDataProvider'}, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
+import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -301,11 +307,13 @@ const dataProvider = new ${useServer ? `CAPIFlatServerDataProvider({
 
 const visibleFields: string[] = ['id', 'name', 'category', 'status', 'createdAt']
 
-const categoryOptions = [
-  { label: 'All Categories', value: '' },
-  { label: 'Electronics', value: 'electronics' },
-  { label: 'Software', value: 'software' }
-]
+const categoryProvider = new CFlatClientDataProvider({
+  dataset: [
+    { label: 'All Categories', value: '' },
+    { label: 'Electronics', value: 'electronics' },
+    { label: 'Software', value: 'software' }
+  ]
+})
 
 function applyFilters(): void {
   const filterGroup: IDataFilter[] = []
@@ -360,7 +368,9 @@ function resetFilters(): void {
           <KCombobox
             v-model="selectedCategory"
             label="Category"
-            :options="categoryOptions"
+            labelField="label"
+            valueField="value"
+            :dataProvider="categoryProvider"
             @change="applyFilters"
           />
           <KDatePicker
@@ -386,7 +396,7 @@ function resetFilters(): void {
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy' : 'CFlatClientDataProvider'}, type IDataFilter, EDataFilterOperator, type IKDatatableAction } from '@katlux/providers'
+import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator, type IKDatatableAction } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -410,11 +420,13 @@ const columnHeaders: Record<string, string> = {
   createdAt: 'Created'
 }
 
-const categoryOptions = [
-  { label: 'All Categories', value: '' },
-  { label: 'Electronics', value: 'electronics' },
-  { label: 'Software', value: 'software' }
-]
+const categoryProvider = new CFlatClientDataProvider({
+  dataset: [
+    { label: 'All Categories', value: '' },
+    { label: 'Electronics', value: 'electronics' },
+    { label: 'Software', value: 'software' }
+  ]
+})
 
 const rowActions: IKDatatableAction[] = [
   { label: 'Edit', icon: 'edit', action: (row: Record<string, unknown>) => console.log('Edit', row) }
@@ -473,7 +485,9 @@ KPanel(title="${entityPlural} Management")
         KCombobox(
           v-model="selectedCategory"
           label="Category"
-          :options="categoryOptions"
+          labelField="label"
+          valueField="value"
+          :dataProvider="categoryProvider"
           @change="applyFilters"
         )
         KDatePicker(
@@ -495,7 +509,7 @@ KPanel(title="${entityPlural} Management")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy' : 'CFlatClientDataProvider'}, type IDataFilter, EDataFilterOperator, type IKDatatableAction } from '@katlux/providers'
+import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator, type IKDatatableAction } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -519,11 +533,13 @@ const columnHeaders: Record<string, string> = {
   createdAt: 'Created'
 }
 
-const categoryOptions = [
-  { label: 'All Categories', value: '' },
-  { label: 'Electronics', value: 'electronics' },
-  { label: 'Software', value: 'software' }
-]
+const categoryProvider = new CFlatClientDataProvider({
+  dataset: [
+    { label: 'All Categories', value: '' },
+    { label: 'Electronics', value: 'electronics' },
+    { label: 'Software', value: 'software' }
+  ]
+})
 
 const rowActions: IKDatatableAction[] = [
   { label: 'Edit', icon: 'edit', action: (row: Record<string, unknown>) => console.log('Edit', row) }
@@ -762,14 +778,18 @@ export function renderModalCrudForm(
               v-model="form.name"
               label="${entity} Name"
               placeholder="Enter name"
-              :error="errors.name"
+              :validation="errors.name ? 'error' : null"
+              :validationText="errors.name"
               required
             />
             <KCombobox
               v-model="form.category"
               label="Category"
-              :options="categoryOptions"
-              :error="errors.category"
+              labelField="label"
+              valueField="value"
+              :dataProvider="categoryProvider"
+              :validation="errors.category ? 'error' : null"
+              :validationText="errors.category"
             />
             <KTextarea
               v-model="form.description"
@@ -783,7 +803,7 @@ export function renderModalCrudForm(
       <template #footer>
         <KGrid direction="row" justify="end" gap="0.75rem">
           <KButton type="secondary" @click="closeModal">Cancel</KButton>
-          <KButton type="primary" :busy="isSubmitting" @click="submitForm">Save ${entity}</KButton>
+          <KButton type="primary" :loading="isSubmitting" @click="submitForm">Save ${entity}</KButton>
         </KGrid>
       </template>
     </KModal>
@@ -792,6 +812,7 @@ export function renderModalCrudForm(
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const isModalOpen = ref<boolean>(false)
 const isSubmitting = ref<boolean>(false)
@@ -807,10 +828,12 @@ const errors = reactive({
   category: ''
 })
 
-const categoryOptions = [
-  { label: 'Type A', value: 'a' },
-  { label: 'Type B', value: 'b' }
-]
+const categoryProvider = new CFlatClientDataProvider({
+  dataset: [
+    { label: 'Type A', value: 'a' },
+    { label: 'Type B', value: 'b' }
+  ]
+})
 
 function openModal(): void {
   isModalOpen.value = true
@@ -866,14 +889,18 @@ div
             v-model="form.name"
             label="${entity} Name"
             placeholder="Enter name"
-            :error="errors.name"
+            :validation="errors.name ? 'error' : null"
+            :validationText="errors.name"
             required
           )
           KCombobox(
             v-model="form.category"
             label="Category"
-            :options="categoryOptions"
-            :error="errors.category"
+            labelField="label"
+            valueField="value"
+            :dataProvider="categoryProvider"
+            :validation="errors.category ? 'error' : null"
+            :validationText="errors.category"
           )
           KTextarea(
             v-model="form.description"
@@ -884,11 +911,12 @@ div
     template(#footer)
       KGrid(direction="row" justify="end" gap="0.75rem")
         KButton(type="secondary" @click="closeModal") Cancel
-        KButton(type="primary" :busy="isSubmitting" @click="submitForm") Save ${entity}
+        KButton(type="primary" :loading="isSubmitting" @click="submitForm") Save ${entity}
 </template>
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
 const isModalOpen = ref<boolean>(false)
 const isSubmitting = ref<boolean>(false)
@@ -904,10 +932,12 @@ const errors = reactive({
   category: ''
 })
 
-const categoryOptions = [
-  { label: 'Type A', value: 'a' },
-  { label: 'Type B', value: 'b' }
-]
+const categoryProvider = new CFlatClientDataProvider({
+  dataset: [
+    { label: 'Type A', value: 'a' },
+    { label: 'Type B', value: 'b' }
+  ]
+})
 
 function openModal(): void {
   isModalOpen.value = true

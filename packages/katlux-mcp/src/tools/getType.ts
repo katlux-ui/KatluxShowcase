@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IGetTypeOptions, ITypeDefinition } from '../types/index.js'
+import type { IGetTypeOptions, ITypeDefinition, IMcpToolResult } from '../types/index.js'
 import typesData from '../data/types.manifest.json' with { type: 'json' }
 
 export const getTypeSchema = {
@@ -65,7 +65,7 @@ function resolveSingleType(query: string, category: string | undefined, manifest
 	}
 }
 
-export function handleGetType(args: IGetTypeOptions) {
+export function handleGetType(args: IGetTypeOptions): IMcpToolResult {
 	const category = args.category && args.category !== 'all' ? args.category : undefined
 	const manifest = typesData as unknown as Record<string, ITypeDefinition>
 

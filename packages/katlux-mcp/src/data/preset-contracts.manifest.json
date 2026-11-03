@@ -838,8 +838,7 @@
       "import { ADataProvider } from '@katlux/providers'",
       "import type { IKDatatableAction, IDataFilter } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import { useDataProvider } from '#toolkit/composables/useDataProvider'",
-      "import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'"
+      "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'"
     ]
   },
   "KDatatable": {
@@ -997,11 +996,10 @@
     ],
     "slots": [],
     "typeImports": [
-      "import { ADataProvider, isEncrypted } from '@katlux/providers'",
+      "import { ADataProvider } from '@katlux/providers'",
       "import type { IKDatatableAction } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import { useDataProvider } from '#toolkit/composables/useDataProvider'",
-      "import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'"
+      "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'"
     ]
   },
   "KDatePicker": {

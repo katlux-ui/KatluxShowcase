@@ -6,6 +6,7 @@ import { handleListIcons } from '../src/tools/listIcons.js'
 import { handleGetTokens } from '../src/tools/getTokens.js'
 import { handleScaffold, handleScaffoldComponent, handleScaffoldProvider } from '../src/tools/scaffold.js'
 import { handleCreatePreset } from '../src/tools/createPreset.js'
+import { handleScaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
 import { handleLookupProp } from '../src/tools/lookupProp.js'
 import { handleGetEncryption } from '../src/tools/getEncryption.js'
 import { handleGetType } from '../src/tools/getType.js'
@@ -233,6 +234,14 @@ describe('Katlux MCP Tools', () => {
 			const code = res.content[0].text
 			expect(code).toContain('KTextbox(')
 			expect(code).toContain('isSubmitting')
+			expect(code).toContain(':validation="errors.name')
+			expect(code).toContain(':validationText="errors.name"')
+			expect(code).toContain(':dataProvider="categoryProvider"')
+			expect(code).toContain(':loading="isSubmitting"')
+			expect(code).not.toContain(':error="')
+			expect(code).not.toContain(':busy="')
+			expect(code).not.toContain(':options="')
+			expect(code).not.toContain('KBadge')
 		})
 
 		it('scaffolds empty-page pattern in Pug and HTML', () => {
@@ -286,6 +295,13 @@ describe('Katlux MCP Tools', () => {
 			expect(code).toContain('KModal(')
 			expect(code).toContain('modalId="create-device-modal"')
 			expect(code).toContain('submitForm')
+			expect(code).toContain(':validation="errors.name')
+			expect(code).toContain(':loading="isSubmitting"')
+			expect(code).toContain(':dataProvider="categoryProvider"')
+			expect(code).not.toContain(':error="')
+			expect(code).not.toContain(':busy="')
+			expect(code).not.toContain(':options="')
+			expect(code).not.toContain('KBadge')
 		})
 
 		it('scaffolds tree-master-detail pattern', () => {
@@ -514,6 +530,94 @@ describe('Katlux MCP Tools', () => {
 			})
 			expect(res.isError).toBe(true)
 			expect(res.content[0].text).toContain('Failed to scaffold preset')
+		})
+
+		it('rejects arbitrary cwd target paths outside workspace root with security error', () => {
+			const res = handleCreatePreset({
+				name: 'malicious-preset',
+				cwd: '/etc'
+			})
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toContain('Security Error')
+		})
+
+		it('supports previewOnly mode without touching disk', () => {
+			const res = handleCreatePreset({
+				name: 'preview-theme',
+				previewOnly: true
+			})
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.status).toBe('preview')
+			expect(payload.cssVarsContent).toContain('[data-preset~="preview-theme"]')
+			expect(payload.configSnippet).toContain("activePreset: 'preview-theme'")
+		})
+
+		it('supports explicit targetDir override for custom architectures', () => {
+			const testDir = mkdtempSync(join(tmpdir(), 'katlux-custom-preset-'))
+			try {
+				const res = handleCreatePreset({
+					name: 'layer-theme',
+					targetDir: join(testDir, 'layers/theme/presets/layer-theme'),
+					cwd: testDir
+				})
+				expect(res.isError).toBeUndefined()
+				const payload = JSON.parse(res.content[0].text)
+				expect(payload.status).toBe('created')
+				expect(payload.targetDir).toBe(join(testDir, 'layers/theme/presets/layer-theme'))
+			} finally {
+				rmSync(testDir, { recursive: true, force: true })
+			}
+		})
+	})
+
+	describe('katlux_scaffold_preset_component', () => {
+		it('generates component preview snippet without disk write', () => {
+			const res = handleScaffoldPresetComponent({
+				component: 'KButton',
+				presetName: 'my-preset'
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('<template lang="pug">')
+			expect(res.content[0].text).toContain('NuxtLink.KButton')
+		})
+
+		it('scaffolds component into explicit targetPresetDir when specified', () => {
+			const testDir = mkdtempSync(join(tmpdir(), 'katlux-comp-preset-'))
+			try {
+				// First create preset in custom directory
+				const presetRes = handleCreatePreset({
+					name: 'custom-preset',
+					targetDir: join(testDir, 'custom-presets/custom-theme'),
+					cwd: testDir
+				})
+				expect(presetRes.isError).toBeUndefined()
+
+				const compRes = handleScaffoldPresetComponent({
+					component: 'KButton',
+					presetName: 'custom-preset',
+					targetPresetDir: join(testDir, 'custom-presets/custom-theme'),
+					writeToDisk: true,
+					cwd: testDir
+				})
+				expect(compRes.isError).toBeUndefined()
+				const payload = JSON.parse(compRes.content[0].text)
+				expect(payload.status).toBe('created')
+				expect(payload.content).toContain('NuxtLink.KButton')
+			} finally {
+				rmSync(testDir, { recursive: true, force: true })
+			}
+		})
+
+		it('rejects arbitrary cwd target paths outside workspace root with security error', () => {
+			const res = handleScaffoldPresetComponent({
+				component: 'KButton',
+				presetName: 'my-preset',
+				writeToDisk: true,
+				cwd: '/etc'
+			})
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toContain('Security Error')
 		})
 	})
 
