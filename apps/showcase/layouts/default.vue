@@ -124,6 +124,7 @@ const currentSection = computed(() => {
 
 const currentSectionLabel = computed(() => {
 	switch (currentSection.value) {
+		case 'home': return 'Home'
 		case 'components': return 'Components'
 		case 'blocks': return 'Blocks'
 		case 'providers': return 'Providers'

@@ -29,7 +29,7 @@
 
 | ID | Priority | Target Milestone | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-047]` | `P1` | `v0.3.0-alpha` | `apps/showcase`, `@katlux/toolkit` | Fix Failing Unit Tests in Layout Mobile Menu & KDatatable Dataset Selection Readonly Error | [BUG-047](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-047-fix-failing-unit-tests-mobile-menu-and-datatable-selection.md) |
+| `[BUG-047]` | `P1` | `v0.3.0-alpha` | `apps/showcase`, `@katlux/toolkit` | ~~Fix Failing Unit Tests in Layout Mobile Menu & KDatatable Dataset Selection Readonly Error~~ `[CLOSED]` | [BUG-047](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-047-fix-failing-unit-tests-mobile-menu-and-datatable-selection.md) |
 
 ---
 

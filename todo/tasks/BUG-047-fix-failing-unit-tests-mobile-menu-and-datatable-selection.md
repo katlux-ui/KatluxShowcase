@@ -1,6 +1,6 @@
 # [BUG-047] Fix Failing Unit Tests in Layout Mobile Menu & KDatatable Dataset Selection Readonly Error
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Test Suite Green Baseline)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `apps/showcase`, `@katlux/toolkit` / `default.vue`, `KDatatable.vue`, `useVirtualDataset.ts`

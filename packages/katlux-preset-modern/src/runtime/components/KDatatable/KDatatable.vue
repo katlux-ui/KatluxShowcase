@@ -159,6 +159,16 @@ const unselectedRows = computed({
 	set: (val) => emit('update:unselectedRows', val)
 })
 
+const selectAllScope = computed({
+	get: () => props.selectAllScope,
+	set: (val) => emit('update:selectAllScope', val as any)
+})
+
+const pageSize = computed({
+	get: () => props.pageSize,
+	set: (val) => emit('update:pageSize', val as any)
+})
+
 const {
 	datatableItems,
 	displayRows,
@@ -196,11 +206,11 @@ const {
 	itemHeight: computed(() => props.itemHeight || 50),
 	viewportHeight: computed(() => props.viewportHeight || 500),
 	buffer: computed(() => props.buffer ?? 5),
-	pageSize: computed(() => props.pageSize),
+	pageSize,
 	selectedRows,
 	selectAll,
 	unselectedRows,
-	selectAllScope: computed(() => props.selectAllScope)
+	selectAllScope
 })
 
 const selectedInfoText = computed(() => {

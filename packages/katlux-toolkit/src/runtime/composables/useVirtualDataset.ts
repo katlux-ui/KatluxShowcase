@@ -182,10 +182,22 @@ export function useVirtualDataset<T = any>(
 		return isRef(options.dataProvider) ? options.dataProvider.value : options.dataProvider
 	}
 
+	const rawProvider = resolveRawProvider()
+	const initialPageSize = unref(options.pageSize) ?? (rawProvider as any)?.pageSize ?? 10
+	const datasetPageSize = ref<number>(initialPageSize)
+
+	if (options.pageSize !== undefined && isRef(options.pageSize)) {
+		watch(() => unref(options.pageSize), (newVal) => {
+			if (newVal !== undefined && newVal !== datasetPageSize.value) {
+				datasetPageSize.value = newVal
+			}
+		})
+	}
+
 	const dpBridge: IUseDataProviderReturn<T> = isUseDataProviderReturn<T>(options.dataProvider)
 		? options.dataProvider
 		: useDataProvider<T>(() => resolveRawProvider(), {
-			pageSize: options.pageSize ? (isRef(options.pageSize) ? options.pageSize : ref(unref(options.pageSize))) : undefined
+			pageSize: datasetPageSize
 		})
 
 	// 2. Extra event listener bridge for providers implementing EventEmitter pattern (e.g. dp.on('change', ...))
