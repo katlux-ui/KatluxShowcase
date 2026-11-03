@@ -71,7 +71,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		if (hardRefresh && this.requestProvider.cacheProvider) {
-			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 		}
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
@@ -142,7 +142,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 
 			await this.refresh(true)
@@ -158,7 +158,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		})
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			await this.refresh(true)
 		}
@@ -173,7 +173,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		})
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			await this.refresh(true)
 		}

@@ -45,3 +45,7 @@ provider.setFilter({
   active: true
 })
 ```
+
+#### Chart Visualization Architecture & Single-Page Behavior
+Server-side data providers (`CAPIFlatServerDataProvider`, `CFlatServerDataProvider`) draw one page by design to accommodate future zooming, virtual navigation, and pagination. For full unpaginated charting or visualizing aggregated metrics across the entire dataset, configure `pageSize: -1` on the provider or use client-side providers (`CFlatClientDataProvider`).
+

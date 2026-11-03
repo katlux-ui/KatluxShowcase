@@ -16,3 +16,6 @@
 | `showLegend` | `boolean` | `true` | Displays color-coded legend |
 | `xAxisTitle` | `string` | `undefined` | Label displayed on X axis |
 | `yAxisTitle` | `string` | `undefined` | Label displayed on Y axis |
+
+> **Server Provider Chart Single-Page Architecture**: By design, server-side data providers draw one page to support future charting features (pagination, zooming/virtual navigation). To fetch the entire dataset or plot aggregated series across all records, configure `pageSize: -1` on the provider or use a client-side provider (`CFlatClientDataProvider`).
+

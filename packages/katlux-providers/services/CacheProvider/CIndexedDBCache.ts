@@ -13,7 +13,8 @@ export class CIndexedDBCache extends ACacheProvider {
 		maxEntries: 5000,
 		maxSizeBytes: 50 * 1024 * 1024, // 50MB default for IndexedDB
 		quotaThresholdRatio: 0.8,       // 80% threshold
-		fallbackToMemory: true
+		fallbackToMemory: true,
+		accessThrottleMs: 60_000        // Default: throttle lastAccessed writeStore.put to once per 60s
 	}
 
 	public configureQuota(options: Partial<ICacheQuotaOptions>): void {
@@ -210,15 +211,19 @@ export class CIndexedDBCache extends ACacheProvider {
 				})
 
 				if (data) {
-					if (Date.now() - data.timestamp <= data.lifetime) {
-						// Update LRU access info
-						data.lastAccessed = Date.now()
-						data.accessCount = (data.accessCount || 0) + 1
-						try {
-							const writeStore = await this.getStore('readwrite')
-							writeStore.put(data, prefixedKey)
-						} catch {
-							// Ignored
+					const now = Date.now()
+					if (now - data.timestamp <= data.lifetime) {
+						// Update LRU access info with throttling
+						const lastWritten = data.lastAccessed || data.timestamp || 0
+						if (this.quotaOptions.accessThrottleMs <= 0 || (now - lastWritten >= this.quotaOptions.accessThrottleMs)) {
+							data.lastAccessed = now
+							data.accessCount = (data.accessCount || 0) + 1
+							try {
+								const writeStore = await this.getStore('readwrite')
+								writeStore.put(data, prefixedKey)
+							} catch {
+								// Ignored
+							}
 						}
 						return data.data
 					} else {

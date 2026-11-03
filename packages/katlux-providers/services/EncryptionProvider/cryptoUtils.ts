@@ -138,24 +138,45 @@ export function getKeyIdentifier(keyProvider?: any, defaultKey?: any): string {
  * (e.g. tag mismatch, invalid AAD, corrupted ciphertext) across Web Crypto and Node.js runtimes.
  * Conforms to W3C Web Cryptography API specification (OperationError) and Node.js crypto error codes.
  */
+export const ERR_CRYPTO_DECRYPT_FAILED = 'ERR_CRYPTO_DECRYPT_FAILED'
+export const ERR_AUTH_UNAUTHORIZED = 'ERR_AUTH_UNAUTHORIZED'
+export const ERR_CRYPTO_TAG_MISMATCH = 'ERR_CRYPTO_TAG_MISMATCH'
+export const ERR_CRYPTO_AUTH_FAILED = 'ERR_CRYPTO_AUTH_FAILED'
+
+const KNOWN_AUTH_DECRYPT_ERROR_CODES = new Set([
+	'ERR_CRYPTO_OPERATION_FAILED',
+	'ERR_OSSL_EVP_BAD_DECRYPT',
+	'ERR_CRYPTO_DECRYPT_FAILED',
+	'ERR_AUTH_UNAUTHORIZED',
+	'ERR_CRYPTO_TAG_MISMATCH',
+	'ERR_CRYPTO_AUTH_FAILED',
+	'ERR_STREAM_AUTH_FAILED'
+])
+
+/**
+ * Detects whether an error thrown during ciphertext decryption is an authentication failure
+ * (e.g. tag mismatch, invalid AAD, corrupted ciphertext) across Web Crypto and Node.js runtimes.
+ * Conforms to W3C Web Cryptography API specification (OperationError) and Node.js crypto error codes.
+ */
 export function isAuthOrDecryptionError(err: any): boolean {
 	if (!err) return false
 	// Standard W3C Web Cryptography API error for AES-GCM MAC validation failure
 	if (err.name === 'OperationError') return true
-	// Node.js crypto errors for auth tag validation failure
-	if (err.code === 'ERR_CRYPTO_OPERATION_FAILED' || err.code === 'ERR_OSSL_EVP_BAD_DECRYPT') return true
+	// Typed error codes across Node.js crypto and Katlux provider error contracts
+	if (err.code && KNOWN_AUTH_DECRYPT_ERROR_CODES.has(err.code)) return true
 	// Check underlying cause if wrapped
 	if (err.cause && isAuthOrDecryptionError(err.cause)) return true
-	// Fallback heuristic for various JS engines or custom wrapped messages
+
+	// Strict discriminating runtime messages (avoid generic "decrypt", "tag", "mac" substring collisions)
 	const msg = String(err.message || '').toLowerCase()
 	return (
 		msg.includes('operationerror') ||
-		msg.includes('decrypt') ||
-		msg.includes('tag') ||
-		msg.includes('aad') ||
+		msg.includes('unable to authenticate data') ||
 		msg.includes('authenticated additional data') ||
-		msg.includes('authenticate data') ||
-		msg.includes('mac')
+		msg.includes('authentication tag mismatch') ||
+		msg.includes('mac check failed') ||
+		msg.includes('bad decrypt') ||
+		msg.includes('err_stream_auth_failed')
 	)
 }
 

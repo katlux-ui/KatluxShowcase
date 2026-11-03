@@ -532,7 +532,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 
 			// Clear cache
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			if (this.contextKey) {
 				clearSSRData(this.contextKey, this.context)
@@ -594,7 +594,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 
 			// Clear cache
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			if (this.contextKey) {
 				clearSSRData(this.contextKey, this.context)
@@ -627,7 +627,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 
 			// Clear the cache for this provider to prevent stale data on reload
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			// Also clear internal SSR cache for this key
 			if (this.contextKey) {

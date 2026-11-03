@@ -35,8 +35,8 @@ const { sortData } = useSortLogic()
  * - Trigram tokens leak approximate string length and character combinations.
  * - Safe for high-entropy fields with dedicated index keys (email, SSN/tax ID, account numbers); unsafe for low-entropy enum fields.
  */
-export const DEMO_ENCRYPTION_KEY = DEMO_SERVER_PASSPHRASE
-export const DEMO_HMAC_KEY = CENTRAL_DEMO_HMAC_KEY
+const DEMO_ENCRYPTION_KEY = DEMO_SERVER_PASSPHRASE
+const DEMO_HMAC_KEY = CENTRAL_DEMO_HMAC_KEY
 
 const FIRST_NAMES = [
 	'Alexander', 'Elena', 'Sophia', 'Liam', 'Marcus', 'Aria', 'Julian', 'Isabella',

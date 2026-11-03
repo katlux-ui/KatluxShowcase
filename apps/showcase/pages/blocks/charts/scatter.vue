@@ -60,7 +60,7 @@ KTabs
 					KGrid(direction="column")
 						KPanel
 							template(#header) Attributes
-							p.api-description Configure the KScatterChart component using these attributes.
+							p.api-description Configure the KScatterChart component using these attributes. Server-side data providers draw one page by design to support future zooming/navigation; configure pageSize: -1 or use client-side providers for full datasets.
 							table.api-table
 								thead
 									tr

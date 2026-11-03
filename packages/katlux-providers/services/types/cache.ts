@@ -21,6 +21,7 @@ export interface ICacheQuotaOptions {
 	maxSizeBytes?: number
 	quotaThresholdRatio?: number
 	fallbackToMemory?: boolean
+	accessThrottleMs?: number
 }
 
 export interface ICookieCacheOptions {

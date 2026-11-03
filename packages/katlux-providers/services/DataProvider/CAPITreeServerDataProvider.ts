@@ -61,7 +61,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		if (hardRefresh && this.requestProvider.cacheProvider) {
-			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 		}
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
@@ -138,7 +138,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource to ensure consistency (e.g. other pages/filters)
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 
 			// Trigger reload which calls the setPageDataHandler defined above
@@ -156,7 +156,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		})
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			await this.refresh(true)
 		}
@@ -171,7 +171,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		})
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			await this.refresh(true)
 		}
