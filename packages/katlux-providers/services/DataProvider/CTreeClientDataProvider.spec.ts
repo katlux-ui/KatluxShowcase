@@ -141,4 +141,31 @@ describe('CTreeClientDataProvider - BUG-042 Tree Filtering & Sorting on Encrypte
 		const leaf = provider.pageData?.find((n: any) => n.id === 3)
 		expect((leaf as any).secretTag).toBe('RESTRICTED-PAYROLL')
 	})
+
+	describe('DEBT-025: public cache invalidation and setExpandedNodes methods', () => {
+		it('allows setting expanded nodes through setExpandedNodes and invalidates cache', async () => {
+			const treeItems = [
+				{ id: 1, parentId: null, name: 'Root' },
+				{ id: 2, parentId: 1, name: 'Child A' },
+				{ id: 3, parentId: 2, name: 'Grandchild' }
+			]
+
+			const provider = new CTreeClientDataProvider({
+				idKey: 'id',
+				parentKey: 'parentId',
+				expandedByDefault: false
+			})
+
+			await provider.setData(treeItems)
+			expect(provider.pageData.length).toBe(1) // only root
+
+			provider.setExpandedNodes(new Set([1]))
+			expect(provider.pageData.length).toBe(2) // root and Child A
+
+			provider.setExpandedNodes([1, 2])
+			expect(provider.pageData.length).toBe(3) // all visible
+
+			expect(() => provider.clearVisibleCache()).not.toThrow()
+		})
+	})
 })

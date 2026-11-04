@@ -10,6 +10,7 @@ export interface KBulkActionsProps {
 	totalCount?: number
 	filter?: IDataFilter | null
 	idKey?: string
+	dataProvider?: CFlatClientDataProvider
 }
 
 export const KBulkActionsDefaultProps = {}
@@ -122,7 +123,7 @@ export function getApplicableRows(
 
 export function useKBulkActionsLogic(props: KBulkActionsProps) {
 	const selected = ref<IKDatatableAction | null>(null)
-	const dp = new CFlatClientDataProvider()
+	const dp = props.dataProvider ?? new CFlatClientDataProvider()
 
 	const visibleBulkActions = computed(() => {
 		return props.bulkActions.filter(action => {

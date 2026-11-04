@@ -1,4 +1,4 @@
-import { ref, watch, computed, isRef, type Ref } from 'vue'
+import { ref, watch, computed, type Ref } from 'vue'
 import { ADataProvider, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -70,9 +70,6 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
 	const pageRows = computed<any[]>((): any[] => {
-		if (props.dataProvider?.pageData && isRef(props.dataProvider.pageData)) {
-			return (props.dataProvider.pageData.value as any[]) || []
-		}
 		return (pageData.value as any[]) || []
 	})
 
@@ -102,7 +99,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		if (val !== undefined && val !== selectedRows.value) {
 			selectedRows.value = val
 		}
-	}, { deep: true })
+	})
 
 	watch(() => props.selectAll, (val) => {
 		if (val !== undefined && val !== selectAll.value) {
@@ -149,7 +146,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	// When selectedRows change, emit
 	watch(() => selectedRows.value, (newVal) => {
 		emit?.('update:selectedRows', newVal || [])
-	}, { deep: true })
+	})
 
 	return {
 		selectedRows,

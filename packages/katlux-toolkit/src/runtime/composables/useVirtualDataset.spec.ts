@@ -283,4 +283,38 @@ describe('useVirtualDataset Composable Unit Tests (DEBT-019)', () => {
 
 		expect(datasetItems.value.length).toBe(2)
 	})
+
+	it('measures dynamic element geometry when containerRef is populated', () => {
+		const items = Array.from({ length: 50 }, (_, i) => ({ id: i + 1 }))
+		const dp = new CFlatClientDataProvider({ pageSize: 10 })
+		dp.setData(items)
+
+		const {
+			focusedIndex,
+			handleKeyDown,
+			containerRef
+		} = useVirtualDataset({
+			dataProvider: dp,
+			virtualScroll: true,
+			itemHeight: 40,
+			viewportHeight: 400
+		})
+
+		// Mock containerRef DOM with custom clientHeight and row offsetHeight
+		const mockRow = { offsetHeight: 60 }
+		const mockContainer = {
+			clientHeight: 600,
+			scrollTop: 0,
+			querySelector: vi.fn((sel: string) => {
+				if (sel.includes('tr')) return mockRow
+				return null
+			})
+		}
+		containerRef.value = mockContainer as any
+
+		const preventDefault = vi.fn()
+		handleKeyDown({ key: 'ArrowDown', preventDefault } as any)
+		expect(focusedIndex.value).toBe(0)
+		expect(mockContainer.querySelector).toHaveBeenCalled()
+	})
 })

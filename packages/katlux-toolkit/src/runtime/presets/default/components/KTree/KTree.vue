@@ -83,7 +83,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, nextTick, isRef } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import type { TTreeRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
@@ -170,11 +170,7 @@ const isLoading = computed(() => {
 	if (props.dataProvider) {
 		return Boolean(dpLoading.value || dpInitialLoad.value)
 	}
-	const l = props.dataProvider?.loading
-	const init = props.dataProvider?.initialLoad
-	const loadingVal = isRef(l) ? l.value : (l?.value ?? l ?? false)
-	const initVal = isRef(init) ? init.value : (init?.value ?? init ?? false)
-	return Boolean(loadingVal || initVal)
+	return false
 })
 
 // Virtual scrolling data source

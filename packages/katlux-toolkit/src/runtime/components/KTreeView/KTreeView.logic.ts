@@ -1,4 +1,4 @@
-import { ref, computed, watch, isRef, type PropType } from 'vue'
+import { ref, computed, watch, unref, type PropType } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction, ITreeNode, ITreeDataProvider, TTreeRow, IDataFilter } from '@katlux/providers'
 
@@ -132,7 +132,7 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 	const selectAll = ref(props.selectAll || false)
 	const unselectedRows = ref<any[]>(props.unselectedRows || [])
 
-	const rawScope = isRef(props.selectAllScope) ? (props.selectAllScope as any).value : props.selectAllScope
+	const rawScope = unref(props.selectAllScope)
 	if (props.virtualScroll && rawScope === 'page') {
 		console.warn('[KTreeView] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
 	}
@@ -164,7 +164,7 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 
 	watch(selectedRows, (newVal) => {
 		emit?.('update:selectedRows', newVal || [])
-	}, { deep: true })
+	})
 
 	watch(selectAll, (newVal) => {
 		emit?.('update:selectAll', newVal)
@@ -172,7 +172,7 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 
 	watch(unselectedRows, (newVal) => {
 		emit?.('update:unselectedRows', newVal || [])
-	}, { deep: true })
+	})
 
 	watch(effectiveSelectAllScope, (newVal) => {
 		emit?.('update:selectAllScope', newVal)
@@ -208,18 +208,18 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
 			const index = unselectedRows.value.findIndex(r => getRowKey(r) === rowKey)
 			if (index > -1) {
-				unselectedRows.value.splice(index, 1)
+				unselectedRows.value = unselectedRows.value.filter(r => getRowKey(r) !== rowKey)
 			} else {
-				unselectedRows.value.push(row)
+				unselectedRows.value = [...unselectedRows.value, row]
 			}
 			return
 		}
 
 		const index = selectedRows.value.findIndex(r => getRowKey(r) === rowKey)
 		if (index > -1) {
-			selectedRows.value.splice(index, 1)
+			selectedRows.value = selectedRows.value.filter(r => getRowKey(r) !== rowKey)
 		} else {
-			selectedRows.value.push(row)
+			selectedRows.value = [...selectedRows.value, row]
 		}
 	}
 

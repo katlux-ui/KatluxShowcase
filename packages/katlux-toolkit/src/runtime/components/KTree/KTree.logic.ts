@@ -137,17 +137,21 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 
 	const syncProviderExpanded = (nodes: Set<string | number>) => {
 		if (props.dataProvider) {
-			props.dataProvider.expandedNodes = nodes
-			if ('_allVisibleRowsCache' in props.dataProvider) {
-				(props.dataProvider as any)._allVisibleRowsCache = null
-			}
-			if (typeof (props.dataProvider as any).updatePageData === 'function') {
-				(props.dataProvider as any).updatePageData()
-			}
-			if ((props.dataProvider as any).isEncryptionEnabled && typeof (props.dataProvider as any).loadPageData === 'function') {
-				(props.dataProvider as any).loadPageData()
-			} else if (typeof (props.dataProvider as any).notify === 'function') {
-				(props.dataProvider as any).notify()
+			if (typeof (props.dataProvider as any).setExpandedNodes === 'function') {
+				(props.dataProvider as any).setExpandedNodes(nodes)
+			} else {
+				props.dataProvider.expandedNodes = nodes
+				if (typeof (props.dataProvider as any).clearVisibleCache === 'function') {
+					(props.dataProvider as any).clearVisibleCache()
+				}
+				if (typeof (props.dataProvider as any).updatePageData === 'function') {
+					(props.dataProvider as any).updatePageData()
+				}
+				if ((props.dataProvider as any).isEncryptionEnabled && typeof (props.dataProvider as any).loadPageData === 'function') {
+					(props.dataProvider as any).loadPageData()
+				} else if (typeof (props.dataProvider as any).notify === 'function') {
+					(props.dataProvider as any).notify()
+				}
 			}
 		}
 	}

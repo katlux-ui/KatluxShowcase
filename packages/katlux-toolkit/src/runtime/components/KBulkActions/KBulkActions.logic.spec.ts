@@ -217,6 +217,22 @@ describe('KBulkActions Logic', () => {
 			expect(actionFn).toHaveBeenCalledWith([{ id: 1, name: 'Item 1' }], false, undefined)
 			warnSpy.mockRestore()
 		})
+
+		it('reuses prop-passed dataProvider instance when provided', () => {
+			const customProvider = {
+				setData: vi.fn()
+			} as any
+
+			const { dp } = useKBulkActionsLogic({
+				bulkActions: [makeBulkAction('Export')],
+				selectedRows: [],
+				selectAll: false,
+				dataProvider: customProvider
+			})
+
+			expect(dp).toBe(customProvider)
+			expect(customProvider.setData).toHaveBeenCalled()
+		})
 	})
 })
 

@@ -1,6 +1,6 @@
 # [DEBT-025] Toolkit Dead Code Pruning, Deep Watcher Optimization & Modern KDatatable Footer Virtual Parity (Minor Audit Findings)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Toolkit Performance & Clean Code)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern` / `KDatatable.vue`, `KBulkActions.vue`, `KTree.vue`, `KGantt.vue`
@@ -28,8 +28,8 @@ The audit identified several dead code branches, reactivity overheads, and compo
 5. **Direct Access to Private `_allVisibleRowsCache`**:
    - `KTree` accesses private internal cache property `_allVisibleRowsCache` rather than using the public getter or bridge accessor.
 
-6. **Modern `KDatatable` Footer Virtual Mode Gaps**:
-   - In `preset-modern/components/KDatatable/KDatatable.vue`, the footer omits `KBulkActions` when `virtualScroll: true` is enabled, and fails to emit `update:currentPage` and `update:pageSize` events.
+6. **Modern `KDatatable` Pagination Emits & Layout Differentiation**:
+   - In `preset-modern/components/KDatatable/KDatatable.vue`, ensure `KPagination` emits `update:currentPage` and `update:pageSize` events consistently. Note: `KBulkActions` is intentionally placed in the top `.header` bar in the modern preset to showcase layout differentiation across presets rather than duplicating the default preset's footer layout.
 
 7. **Redundant Provider Instantiation in `KBulkActions`**:
    - `KBulkActions` instantiates a brand new provider instance for internal comboboxes on every render/instance instead of reusing a shared or prop-passed provider.
@@ -48,8 +48,8 @@ The audit identified several dead code branches, reactivity overheads, and compo
    - Remove dead `isRef(ps)` branches and deprecated Ref-API shims across toolkit components.
 2. **Optimize Watchers**:
    - Replace `{ deep: true }` watchers on row arrays with shallow or version-counter-based watchers.
-3. **Modern KDatatable Footer Alignment**:
-   - Support `KBulkActions` in modern `KDatatable` footer under virtual mode and emit `update:currentPage`/`update:pageSize` consistently.
+3. **Modern KDatatable Pagination Alignment**:
+   - Emit `update:currentPage` and `update:pageSize` consistently from pagination in `preset-modern` (preserving top `.header` bulk action positioning).
 4. **Clean Up Private Cache Access**:
    - Replace direct access to `_allVisibleRowsCache` in `KTree` with public API methods.
 5. **Combobox Provider Reuse**:

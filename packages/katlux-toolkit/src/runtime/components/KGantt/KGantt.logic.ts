@@ -1,4 +1,4 @@
-import { computed, isRef, ref, watch, type PropType } from 'vue'
+import { computed, unref, type PropType } from 'vue'
 import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import type { ITreeViewColumn } from '../KTreeView/KTreeView.logic'
 import { useDataProvider } from '../../composables/useDataProvider'
@@ -340,11 +340,7 @@ export function useKGanttLogic(props: KGanttProps) {
 		}
 	}
 
-	const selectedRows = ref(props.selectedRows || [])
-	const selectAll = ref(props.selectAll || false)
-	const unselectedRows = ref(props.unselectedRows || [])
-
-	const rawScope = isRef(props.selectAllScope) ? (props.selectAllScope as any).value : props.selectAllScope
+	const rawScope = unref(props.selectAllScope)
 	if (props.virtualScroll && rawScope === 'page') {
 		console.warn('[KGantt] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
 	}
@@ -356,23 +352,9 @@ export function useKGanttLogic(props: KGanttProps) {
 		return props.selectAllScope || 'page'
 	})
 
-	watch(() => props.selectedRows, (val) => {
-		if (val !== undefined && val !== selectedRows.value) {
-			selectedRows.value = val
-		}
-	})
-
-	watch(() => props.selectAll, (val) => {
-		if (val !== undefined && val !== selectAll.value) {
-			selectAll.value = val
-		}
-	})
-
-	watch(() => props.unselectedRows, (val) => {
-		if (val !== undefined && val !== unselectedRows.value) {
-			unselectedRows.value = val
-		}
-	})
+	const selectedRows = computed(() => props.selectedRows || [])
+	const selectAll = computed(() => props.selectAll || false)
+	const unselectedRows = computed(() => props.unselectedRows || [])
 
 	return {
 		globalDateRange,

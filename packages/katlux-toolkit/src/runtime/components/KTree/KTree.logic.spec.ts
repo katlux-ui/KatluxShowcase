@@ -90,4 +90,18 @@ describe('useKTreeLogic Unit Tests', () => {
 		expect(emitMock).toHaveBeenCalledWith('update:modelValue', selectedNode)
 		expect(emitMock).toHaveBeenCalledWith('update:selectedNode', selectedNode)
 	})
+
+	it('delegates expanded nodes syncing to setExpandedNodes without accessing _allVisibleRowsCache', () => {
+		const setExpandedNodesMock = vi.fn()
+		const mockProvider = {
+			pageData: ref([]),
+			expandedNodes: new Set([1]),
+			setExpandedNodes: setExpandedNodesMock,
+			filter: ref(null)
+		} as any
+
+		useKTreeLogic({ dataProvider: mockProvider, expandedNodes: new Set([1, 2]) })
+
+		expect(setExpandedNodesMock).toHaveBeenCalledWith(new Set([1, 2]))
+	})
 })

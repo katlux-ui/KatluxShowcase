@@ -39,6 +39,10 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._allVisibleRowsCache = null
 	}
 
+	clearVisibleCache(): void {
+		this._allVisibleRowsCache = null
+	}
+
 	override setFilter(filter: IDataFilter | null, immediate: boolean = false): void | Promise<void> {
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
@@ -979,6 +983,20 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		}
 		this._allVisibleRowsCache = null
 		this.expandedNodes = new Set()
+		this.updatePageData()
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
+			this.loadPageData()
+		}
+	}
+
+	setExpandedNodes(nodes: Set<string | number> | (string | number)[]): void {
+		if (this.filter && this.filter.active) {
+			this._filteredNodesCache = null
+		}
+		this._allVisibleRowsCache = null
+		this.expandedNodes = nodes instanceof Set ? new Set(nodes) : new Set(nodes || [])
 		this.updatePageData()
 		if (!this.isEncryptionEnabled) {
 			this.notify()

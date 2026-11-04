@@ -476,5 +476,66 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		expect(emptyState.exists()).toBe(true)
 		expect(emptyState.text()).toBe('No result found for filter')
 	})
+
+	it('renders KBulkActions in top header when rows are selected', async () => {
+		const sampleData = [{ id: 1, name: 'Item 1' }]
+		const dataProvider = new CFlatClientDataProvider()
+		dataProvider.setData(sampleData)
+
+		const bulkActions = [
+			{ label: 'Bulk Delete', action: vi.fn() }
+		]
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				bulkActions,
+				selectedRows: [sampleData[0]]
+			},
+			global: {
+				stubs: defaultStubs
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		const header = wrapper.find('.header')
+		expect(header.exists()).toBe(true)
+		const bulkActionsStub = header.find('.k-bulk-actions-stub')
+		expect(bulkActionsStub.exists()).toBe(true)
+	})
+
+	it('emits update:currentPage and update:pageSize when pagination triggers update', async () => {
+		const sampleData = [{ id: 1, name: 'Item 1' }]
+		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
+		dataProvider.setData(sampleData)
+
+		const wrapper = mount(KModernDatatable, {
+			props: {
+				dataProvider,
+				virtualScroll: false
+			},
+			global: {
+				stubs: {
+					...defaultStubs,
+					KPagination: {
+						emits: ['update:currentPage', 'update:pageSize'],
+						template: '<div class="k-pagination-stub" @click="$emit(\'update:currentPage\', 2); $emit(\'update:pageSize\', 25)"></div>'
+					}
+				}
+			}
+		})
+
+		await wrapper.vm.$nextTick()
+
+		const pagination = wrapper.find('.k-pagination-stub')
+		expect(pagination.exists()).toBe(true)
+		await pagination.trigger('click')
+
+		expect(wrapper.emitted('update:currentPage')).toBeTruthy()
+		expect(wrapper.emitted('update:currentPage')![0]).toEqual([2])
+		expect(wrapper.emitted('update:pageSize')).toBeTruthy()
+		expect(wrapper.emitted('update:pageSize')![0]).toEqual([25])
+	})
 })
 

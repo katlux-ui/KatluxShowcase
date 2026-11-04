@@ -247,7 +247,7 @@ export function useVirtualDataset<T = any>(
 
 	const effectivePageSize = computed<number>(() => {
 		const ps = unref(options.pageSize) ?? dpBridge.pageSize.value ?? (dpBridge.rawProvider as any)?.pageSize
-		return isRef(ps) ? ps.value : ((ps as any)?.value ?? ps ?? 10)
+		return typeof ps === 'number' && ps > 0 ? ps : 10
 	})
 
 	const isLoading = computed<boolean>(() => {
@@ -289,7 +289,7 @@ export function useVirtualDataset<T = any>(
 			const isVirtual = unref(options.virtualScroll)
 			if (isVirtual) {
 				const rc = dpBridge.rowCount.value ?? (dpBridge.rawProvider as any)?.rowCount
-				const count = isRef(rc) ? rc.value : ((rc as any)?.value ?? rc)
+				const count = typeof rc === 'number' ? rc : unref(rc)
 				if (typeof count === 'number' && count >= 0) return count
 				if (Array.isArray((dpBridge.rawProvider as any)?.rowMap)) {
 					return (dpBridge.rawProvider as any).rowMap.length
@@ -349,7 +349,7 @@ export function useVirtualDataset<T = any>(
 			}
 			deliveredRowsCache.value = nextCache
 		}
-	}, { immediate: true, deep: true })
+	}, { immediate: true })
 
 	const processPageQueue = async () => {
 		if (isFetchingPage || pageQueue.length === 0) return
@@ -633,12 +633,24 @@ export function useVirtualDataset<T = any>(
 	const theadStickyOffset = options.theadStickyOffset ?? 40
 
 	const resolveItemH = (): number => {
+		if (containerRef.value) {
+			const rowEl = containerRef.value.querySelector('tbody tr, [role="row"]') as HTMLElement | null
+			if (rowEl && rowEl.offsetHeight > 0) {
+				return rowEl.offsetHeight
+			}
+		}
 		if (typeof options.itemHeight === 'function') return 40
 		const num = unref(options.itemHeight)
 		return typeof num === 'number' && num > 0 ? num : 40
 	}
 
 	const resolveVpH = (): number => {
+		if (containerRef.value && containerRef.value.clientHeight > 0) {
+			return containerRef.value.clientHeight
+		}
+		if (viewportHeight.value > 0) {
+			return viewportHeight.value
+		}
 		const v = options.viewportHeight ?? options.containerHeight
 		if (typeof v === 'function') return v() || 500
 		const num = unref(v)

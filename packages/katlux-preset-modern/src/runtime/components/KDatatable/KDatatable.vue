@@ -79,7 +79,7 @@
 					td(:colspan="totalColspan")
 
 	.footer(v-if="!props.virtualScroll")
-		KPagination.pagination(:dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam")
+		KPagination.pagination(:dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 </template>
 
 <script setup lang="ts">

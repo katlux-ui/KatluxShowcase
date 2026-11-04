@@ -1,4 +1,4 @@
-import { ref, computed, watch, isRef, type Ref } from 'vue'
+import { ref, computed, watch, unref, isRef, type Ref } from 'vue'
 import { ADataProvider, type IDataSort, type IDataFilter } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -63,7 +63,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		? (props.selectAll as Ref<boolean>)
 		: ref(props.selectAll !== undefined ? props.selectAll : false)
 
-	const rawScope = isRef(props.selectAllScope) ? (props.selectAllScope as Ref<'page' | 'dataset'>).value : props.selectAllScope
+	const rawScope = unref(props.selectAllScope)
 	const effectiveInitialScope: 'page' | 'dataset' = props.virtualScroll
 		? (() => {
 			if (rawScope === 'page') {
@@ -85,9 +85,6 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
 	const pageRows = computed<any[]>((): any[] => {
-		if (props.dataProvider?.pageData && isRef(props.dataProvider.pageData)) {
-			return (props.dataProvider.pageData.value as any[]) || []
-		}
 		return (pageData.value as any[]) || []
 	})
 
@@ -134,7 +131,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 			if (val !== undefined && val !== selectedRows.value) {
 				selectedRows.value = val
 			}
-		}, { deep: true })
+		})
 	}
 
 	if (!isRef(props.selectAll)) {
@@ -163,7 +160,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 			if (val !== undefined && val !== unselectedRows.value) {
 				unselectedRows.value = val
 			}
-		}, { deep: true })
+		})
 	}
 
 	// Two-way sync: provider changes emit update events to parent
@@ -240,11 +237,11 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 	// When selectedRows change, emit
 	watch(() => selectedRows.value, (newVal) => {
 		emit?.('update:selectedRows', newVal || [])
-	}, { deep: true })
+	})
 
 	watch(() => unselectedRows.value, (newVal) => {
 		emit?.('update:unselectedRows', newVal || [])
-	}, { deep: true })
+	})
 
 	watch(() => selectAllScope.value, (newVal) => {
 		emit?.('update:selectAllScope', newVal)
