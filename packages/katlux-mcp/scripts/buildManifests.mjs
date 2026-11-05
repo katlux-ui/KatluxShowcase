@@ -496,6 +496,71 @@ const envelope = nodeCipher.encryptSync(payload)`
 		encryptionSupported: true,
 		recipe: `const tenantKey = await CKeyManager.generateAccountDataKey()
 const wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)`
+	},
+	CKeyPinningStore: {
+		name: 'CKeyPinningStore',
+		description: 'Umbrella factory and namespace for Katlux Trust-On-First-Use (TOFU) key pinning storage adapters (Memory, LocalStorage, IndexedDB).',
+		type: 'hybrid',
+		constructorOptions: [],
+		methods: [],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `const memoryStore = new CKeyPinningStore.Memory()
+const localStore = new CKeyPinningStore.LocalStorage('my-namespace')
+const idbStore = new CKeyPinningStore.IndexedDB('my_pins')`
+	},
+	CMemoryKeyPinningStore: {
+		name: 'CMemoryKeyPinningStore',
+		description: 'In-memory Map key pinning storage adapter implementing IKeyPinningStore. Ideal for server runtimes, worker pools, and automated testing.',
+		type: 'hybrid',
+		constructorOptions: [],
+		methods: [
+			{ name: 'get', signature: '(entityId: string) => Promise<IKeyPin | null>', description: 'Retrieves pinned public key and fingerprint' },
+			{ name: 'compareAndSet', signature: '(entityId: string, expectedFingerprint: string | null, next: IKeyPin) => Promise<boolean>', description: 'Atomic compare-and-set key pinning' },
+			{ name: 'delete', signature: '(entityId: string) => Promise<void>', description: 'Deletes key pin for entity' },
+			{ name: 'clear', signature: '() => Promise<void>', description: 'Clears all pinned keys in memory' }
+		],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `const store = new CMemoryKeyPinningStore()
+await store.compareAndSet('tenant-01', null, { entityId: 'tenant-01', fingerprint, pinnedAt: Date.now(), attestationSequence: 0 })`
+	},
+	CLocalStorageKeyPinningStore: {
+		name: 'CLocalStorageKeyPinningStore',
+		description: 'Browser LocalStorage key pinning storage adapter implementing IKeyPinningStore. Namespaces keys under katlux:pin:<namespace>:<entityId>.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'namespace', type: 'string', description: "Storage namespace prefix (default: 'default')" }
+		],
+		methods: [
+			{ name: 'get', signature: '(entityId: string) => Promise<IKeyPin | null>', description: 'Retrieves pinned public key and fingerprint' },
+			{ name: 'compareAndSet', signature: '(entityId: string, expectedFingerprint: string | null, next: IKeyPin) => Promise<boolean>', description: 'Atomic compare-and-set key pinning' },
+			{ name: 'delete', signature: '(entityId: string) => Promise<void>', description: 'Deletes key pin for entity' },
+			{ name: 'clear', signature: '() => Promise<void>', description: 'Clears all pinned keys in namespace' }
+		],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `const store = new CLocalStorageKeyPinningStore('auth-service')
+await store.compareAndSet('tenant-01', null, keyPinRecord)`
+	},
+	CIndexedDBKeyPinningStore: {
+		name: 'CIndexedDBKeyPinningStore',
+		description: 'High-capacity, transactionally safe browser IndexedDB key pinning storage adapter implementing IKeyPinningStore. Backed by KatluxIndexedDB.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'dbName', type: 'string', description: "IndexedDB database name (default: 'katlux_pins')" },
+			{ name: 'storeName', type: 'string', description: "Object store name (default: 'key_pins')" }
+		],
+		methods: [
+			{ name: 'get', signature: '(entityId: string) => Promise<IKeyPin | null>', description: 'Retrieves pinned public key and fingerprint' },
+			{ name: 'compareAndSet', signature: '(entityId: string, expectedFingerprint: string | null, next: IKeyPin) => Promise<boolean>', description: 'Atomic compare-and-set key pinning' },
+			{ name: 'delete', signature: '(entityId: string) => Promise<void>', description: 'Deletes key pin for entity' },
+			{ name: 'clear', signature: '() => Promise<void>', description: 'Clears all pinned keys in store' }
+		],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `const store = new CIndexedDBKeyPinningStore('app_pins')
+await store.compareAndSet('peer-server', null, keyPinRecord)`
 	}
 }
 

@@ -112,7 +112,16 @@ const TOPIC_ALIASES: Record<string, string> = {
 	jcs: 'CKeyManager',
 	canonical: 'CKeyManager',
 	rewrap: 'CKeyManager',
-	derivation: 'keyManagement'
+	derivation: 'keyManagement',
+
+	pinning: 'CKeyManager',
+	keypinning: 'CKeyManager',
+	keypin: 'CKeyManager',
+	tofu: 'CKeyManager',
+	ckeypinningstore: 'CKeyManager',
+	cmemorykeypinningstore: 'CKeyManager',
+	clocalstoragekeypinningstore: 'CKeyManager',
+	cindexeddbkeypinningstore: 'CKeyManager'
 }
 
 interface IEncryptionProviderManifest {

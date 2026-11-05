@@ -358,5 +358,25 @@
     "definition": "export interface IHeatMapData {\n\tx: string | number\n\ty: string | number\n\tvalue: number\n}",
     "description": "Two-dimensional matrix cell value for KHeatMap visualizations",
     "relatedTypes": []
+  },
+  "IKeyPin": {
+    "name": "IKeyPin",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IKeyPin } from '@katlux/providers'",
+    "definition": "export interface IKeyPin {\n\tentityId: string\n\tfingerprint: string\n\tpinnedAt: number\n\tattestationSequence: number\n\tpublicKeyPem?: string\n\tmetadata?: Record<string, any>\n}",
+    "description": "Public key pin record stored under Trust-On-First-Use (TOFU)",
+    "relatedTypes": ["IKeyPinningStore", "IKeyResetAttestation"]
+  },
+  "IKeyPinningStore": {
+    "name": "IKeyPinningStore",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IKeyPinningStore } from '@katlux/providers'",
+    "definition": "export interface IKeyPinningStore {\n\tget(entityId: string): Promise<IKeyPin | null>\n\tcompareAndSet(entityId: string, expectedFingerprint: string | null, next: IKeyPin): Promise<boolean>\n\tdelete(entityId: string): Promise<void>\n\tclear(): Promise<void>\n}",
+    "description": "Standard storage adapter contract implemented by CMemoryKeyPinningStore, CLocalStorageKeyPinningStore, and CIndexedDBKeyPinningStore",
+    "relatedTypes": ["IKeyPin", "CMemoryKeyPinningStore", "CLocalStorageKeyPinningStore", "CIndexedDBKeyPinningStore"]
   }
 }

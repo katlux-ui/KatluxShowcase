@@ -39,11 +39,13 @@ export interface IKeyPinningStore {
 ```
 
 ### Available Adapters
-1. `CMemoryKeyPinningStore`: In-memory `Map` store for tests, ephemeral sessions, and server runtimes.
-2. `CLocalStorageKeyPinningStore`: Browser `localStorage` with namespaced keys (`katlux:pin:<namespace>:<entityId>`).
+All adapters implement `IKeyPinningStore` and are globally auto-imported by `@katlux/toolkit`. They can be instantiated directly or via the `CKeyPinningStore` namespace (`CKeyPinningStore.Memory`, `CKeyPinningStore.LocalStorage`, `CKeyPinningStore.IndexedDB`):
+
+1. `CMemoryKeyPinningStore` (or `CKeyPinningStore.Memory`): In-memory `Map` store for tests, ephemeral sessions, and server runtimes.
+2. `CLocalStorageKeyPinningStore` (or `CKeyPinningStore.LocalStorage`): Browser `localStorage` with namespaced keys (`katlux:pin:<namespace>:<entityId>`).
    - *SSR Guard*: Throws a descriptive `ERR_SSR_STORAGE_UNAVAILABLE` error if accessed in environments lacking `localStorage`.
    - *Threat Boundary*: Storing pins in `localStorage` provides defense-in-depth against network MITM. However, origin-level script execution (e.g. XSS) or user cache resets (`localStorage.clear()`) wipes pinned state, reverting the store to unpinned TOFU. For multi-tenant or enterprise requirements, combine with signed reset attestations and server-side attestation logs.
-3. `CIndexedDBKeyPinningStore`: Browser `IndexedDB` using the shared `KatluxIndexedDB` singleton (`key_pins` store). Executes `compareAndSet` within a single `readwrite` transaction to ensure strict concurrency isolation.
+3. `CIndexedDBKeyPinningStore` (or `CKeyPinningStore.IndexedDB`): Browser `IndexedDB` using the shared `KatluxIndexedDB` singleton (`key_pins` store). Executes `compareAndSet` within a single `readwrite` transaction to ensure strict concurrency isolation.
 
 ---
 

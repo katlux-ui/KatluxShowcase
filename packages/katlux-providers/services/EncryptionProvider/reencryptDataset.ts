@@ -284,13 +284,29 @@ export async function reencryptBatch<TRow = any>(
 		for (const field of options.encryptedFields) {
 			const val = (row as any)[field]
 
-			// Skip if value is not an encrypted envelope
-			if (!isEncrypted(val)) {
+			let envelope: IEncryptedPayload
+			let wasString = false
+
+			if (isEncrypted(val)) {
+				envelope = val as IEncryptedPayload
+			} else if (typeof val === 'string' && val.includes('__encrypted')) {
+				try {
+					const parsed = JSON.parse(val)
+					if (isEncrypted(parsed)) {
+						envelope = parsed
+						wasString = true
+					} else {
+						skippedFields.push(field)
+						continue
+					}
+				} catch {
+					skippedFields.push(field)
+					continue
+				}
+			} else {
 				skippedFields.push(field)
 				continue
 			}
-
-			const envelope = val as IEncryptedPayload
 
 			// Check if already on targetKid (idempotency)
 			if (envelope.kid === options.targetKid && !options.force) {
@@ -404,7 +420,7 @@ export async function reencryptBatch<TRow = any>(
 					...(aad && aad.byteLength > 0 ? { aad: true } : {})
 				}
 
-				patch[field] = newEnvelope
+				patch[field] = wasString ? JSON.stringify(newEnvelope) : newEnvelope
 				updatedFields.push(field)
 
 				// Update HMAC Blind Index & Trigram Search Tokens if configured for this field

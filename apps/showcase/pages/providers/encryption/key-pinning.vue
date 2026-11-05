@@ -172,6 +172,7 @@ const auditStatus = ref<IAuditStatus | null>(null)
 const auditLogs = ref<IAuditLog[]>([])
 
 let activeStore: any = null
+const memoryStore = new CMemoryKeyPinningStore()
 
 function getStoreInstance() {
 	if (selectedStoreType.value === 'localstorage' && typeof window !== 'undefined') {
@@ -180,7 +181,7 @@ function getStoreInstance() {
 	if (selectedStoreType.value === 'indexeddb' && typeof window !== 'undefined') {
 		return new CIndexedDBKeyPinningStore('showcase_pins')
 	}
-	return new CMemoryKeyPinningStore()
+	return memoryStore
 }
 
 async function refreshPinState() {

@@ -1,6 +1,6 @@
 # [DEBT-031] Deep Interactive Testing of Showcase Encryption & Provider Workflows
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (High / Real Security & Workflow Proof)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `apps/showcase/pages/providers/`, `tests/pages/providers.test.ts`
@@ -73,15 +73,15 @@ We must replace these cosmetic checks with **deep interactive tests** that run a
 
 ## 3. Acceptance Criteria
 
-- [ ] **Real Key Pinning Proof**:
+- [x] **Real Key Pinning Proof**:
   - `tests/pages/providers.test.ts` interactively tests `key-pinning.vue`: TOFU pinning, fingerprint generation, store persistence, MITM tamper detection, security rejection banners, and store clearing.
-- [ ] **Real Re-encryption Proof**:
+- [x] **Real Re-encryption Proof**:
   - `tests/pages/providers.test.ts` interactively tests `migration.vue`: triggers `reencryptDataset`, verifies batch progress telemetry, asserts all 5 rows update to `k2026`, and confirms plaintext salary integrity after decryption.
-- [ ] **Real Blind Index Search Proof**:
+- [x] **Real Blind Index Search Proof**:
   - `tests/pages/providers.test.ts` interactively tests `blind-index-search.vue`: generates candidate tokens across multi-KID keyring, transforms AST filter via `rewriteEncryptedFilters`, and filters encrypted dataset accurately without plaintext leaks.
-- [ ] **Zero Shallow Stubs**:
+- [x] **Zero Shallow Stubs**:
   - Replace inert stub buttons in `tests/pages/providers.test.ts` with functional event-emitting stubs (`@click="$emit('click')"`).
-- [ ] **CI & Diagnostics**:
+- [x] **CI & Diagnostics**:
   - `npm run ai:check` reports 0 errors.
   - `npm run ai:test -- tests/pages/providers.test.ts` passes cleanly with all deep assertions verified.
 
