@@ -380,6 +380,23 @@
 					"path": "/providers/request/encryption"
 				},
 				{
+					"title": "Encryption Workflows",
+					"items": [
+						{
+							"label": "Key Pinning & Storage",
+							"path": "/providers/encryption/key-pinning"
+						},
+						{
+							"label": "Re-encryption & Migration",
+							"path": "/providers/encryption/migration"
+						},
+						{
+							"label": "Multi-KID Blind Index Search",
+							"path": "/providers/encryption/blind-index-search"
+						}
+					]
+				},
+				{
 					"title": "Symmetric Providers",
 					"items": [
 						{

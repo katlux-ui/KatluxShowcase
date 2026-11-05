@@ -24,7 +24,7 @@ describe('Loader Component Page (apps/showcase/pages/components/loader.vue)', ()
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Loader')
 
     const loaders = wrapper.findAllComponents(KLoader)

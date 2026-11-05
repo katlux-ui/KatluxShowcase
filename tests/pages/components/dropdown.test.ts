@@ -24,7 +24,7 @@ describe('Dropdown Component Page (apps/showcase/pages/components/dropdown.vue)'
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Dropdown')
 
     const dropdowns = wrapper.findAllComponents(KDropdown)

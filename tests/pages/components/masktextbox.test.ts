@@ -23,7 +23,7 @@ describe('MaskTextbox Component Page (apps/showcase/pages/components/masktextbox
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('MaskTextbox')
 
     const maskInputs = wrapper.findAllComponents(KMaskTextbox)

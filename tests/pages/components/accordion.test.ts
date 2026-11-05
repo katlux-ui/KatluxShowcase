@@ -25,7 +25,7 @@ describe('Accordion Component Page (apps/showcase/pages/components/accordion.vue
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Accordion')
 
     // Find real KAccordionItem components
@@ -36,11 +36,10 @@ describe('Accordion Component Page (apps/showcase/pages/components/accordion.vue
     expect(accordionItems[0].text()).toContain('This is the first accordion section content')
 
     // Click Section 2 header to expand it
-    const section2Header = accordionItems[1].find('.k-accordion-item__header')
-    if (section2Header.exists()) {
-      await section2Header.trigger('click')
-      expect(accordionItems[1].text()).toContain('This is the second accordion section')
-    }
+    const section2Header = accordionItems[1].find('.accordion-item__header')
+    expect(section2Header.text().length).toBeGreaterThan(0)
+    await section2Header.trigger('click')
+    expect(accordionItems[1].text()).toContain('This is the second accordion section')
   })
 })
 

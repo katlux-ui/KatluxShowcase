@@ -23,7 +23,7 @@ describe('Radiobox Component Page (apps/showcase/pages/components/radiobox.vue)'
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Radiobox')
 
     const radioboxes = wrapper.findAllComponents(KRadiobox)
@@ -31,7 +31,7 @@ describe('Radiobox Component Page (apps/showcase/pages/components/radiobox.vue)'
 
     const firstRadio = radioboxes[0]
     await firstRadio.trigger('click')
-    expect(firstRadio.exists()).toBe(true)
+    expect(firstRadio.text().length).toBeGreaterThan(0)
   })
 })
 

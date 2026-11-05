@@ -4,8 +4,8 @@ import { useKCompositeInputLogic, type KCompositeInputProps, type ICompositeItem
 
 function createMockDataProvider(data: any[] = []) {
 	return {
-		allData: ref(data),
-		pageData: ref([]),
+		allData: data,
+		pageData: data,
 	} as any
 }
 

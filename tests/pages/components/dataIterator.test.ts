@@ -26,7 +26,7 @@ describe('DataIterator Component Page (apps/showcase/pages/components/dataIterat
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('DataIterator')
 
     const dataIterators = wrapper.findAllComponents(KDataIterator)

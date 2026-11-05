@@ -1,12 +1,11 @@
-import { describe, it, expect } from 'vitest'
-import { ref } from 'vue'
+import { describe, it, expect, vi } from 'vitest'
 import { useKTreeViewLogic } from './KTreeView.logic'
 
 describe('useKTreeViewLogic Unit Tests', () => {
 	it('manages row selection and selectAll toggle state', () => {
 		const mockProvider = {
-			pageData: ref([{ id: 10, name: 'Root' }, { id: 11, name: 'Child' }]),
-			expandedNodes: ref(new Set()),
+			pageData: [{ id: 10, name: 'Root' }, { id: 11, name: 'Child' }],
+			expandedNodes: new Set(),
 		} as any
 
 		const { selectedRows, toggleRowSelection, isRowSelected, toggleSelectAll, selectAll } = useKTreeViewLogic({
@@ -28,8 +27,8 @@ describe('useKTreeViewLogic Unit Tests', () => {
 	describe('BUG-045: selectAllScope & unselectedRows in TreeView', () => {
 		it('manages dataset mode selectAll and unselectedRows tracking', () => {
 			const mockProvider = {
-				pageData: ref([{ id: 10, name: 'Root' }, { id: 11, name: 'Child' }]),
-				expandedNodes: ref(new Set()),
+				pageData: [{ id: 10, name: 'Root' }, { id: 11, name: 'Child' }],
+				expandedNodes: new Set(),
 			} as any
 
 			const { selectedRows, toggleRowSelection, isRowSelected, toggleSelectAll, selectAll, unselectedRows, selectAllScope } = useKTreeViewLogic({
@@ -68,8 +67,8 @@ describe('useKTreeViewLogic Unit Tests', () => {
 		it('overrides selectAllScope to "dataset" and warns when virtualScroll is true with selectAllScope="page"', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			const mockProvider = {
-				pageData: ref([]),
-				expandedNodes: ref(new Set()),
+				pageData: [],
+				expandedNodes: new Set(),
 			} as any
 
 			const { selectAllScope } = useKTreeViewLogic({

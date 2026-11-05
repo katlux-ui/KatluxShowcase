@@ -24,7 +24,7 @@ describe('Gantt Component Page (apps/showcase/pages/components/gantt.vue)', () =
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Gantt')
 
     const gantts = wrapper.findAllComponents(KGantt)

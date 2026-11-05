@@ -9,11 +9,11 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		const setCurrentPageMock = vi.fn()
 
 		const mockProvider = {
-			pageData: ref([]),
-			selectedRows: ref([]),
-			selectAll: ref(false),
-			pageSize: ref(10),
-			currentPage: ref(1),
+			pageData: [],
+			selectedRows: [],
+			selectAll: false,
+			pageSize: 10,
+			currentPage: 1,
 			setPageSize: setPageSizeMock,
 			setCurrentPage: setCurrentPageMock,
 		} as any

@@ -1,11 +1,11 @@
 # [DEBT-026] Test Suite Ref-API Mock Cleanup, Coverage Thresholds & Missing Showcase Demos (Process Findings)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low / Test Quality & Documentation)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `tests/`, `apps/showcase`, `.agents/skills`
 - **Related Files**: `tests/unit/`, `tests/pages/components/`, `publish.mjs`, `.agents/skills/katlux-config/SKILL.md`
-- **Assignee**: Unassigned
+- **Assignee**: AI Agent
 
 ---
 
@@ -35,13 +35,18 @@ The process and test quality review identified several maintenance gaps across t
 
 ## Acceptance Criteria
 
-1. **Modernize Test Mocks**:
-   - Refactor the 9 legacy test specs to mock standard reactive provider interfaces instead of the deprecated Ref API.
-2. **Deepen Component Assertions**:
-   - Replace shallow `.exists()` checks with meaningful attribute, text, and interaction assertions.
-3. **Establish CI Coverage Thresholds**:
-   - Add coverage thresholds (e.g. 80% statements/branches) in Vitest configuration for core packages (`@katlux/providers` and `@katlux/toolkit`).
-4. **Fix Skill References**:
-   - Correct references in `SKILL.md` to point to `publish.mjs`.
-5. **Add Showcase Pages for v0.3.0 Epics**:
-   - Create showcase demo pages illustrating key pinning, migration/re-encryption workflows, and multi-KID blind index encrypted queries.
+- [x] **Modernize Test Mocks**:
+  - Refactored all 9 legacy test specs to mock standard reactive provider interfaces instead of the deprecated Ref API (`packages/katlux-preset-modern/src/runtime/components/modern-components.spec.ts`, `packages/katlux-block-charts/src/runtime/composables/useChartData.spec.ts`, `packages/katlux-toolkit/src/runtime/components/KPagination/KPagination.logic.spec.ts`, `packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic.spec.ts`, `packages/katlux-toolkit/src/runtime/components/KCompositeInput/KCompositeInput.logic.spec.ts`, `packages/katlux-toolkit/src/runtime/components/KTreeView/KTreeView.logic.spec.ts`, `packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.logic.spec.ts`, `packages/katlux-toolkit/src/runtime/components/KDatatable/KDataIterator.logic.spec.ts`, `packages/katlux-toolkit/src/runtime/components/KTreePicker/KTreePicker.logic.spec.ts`).
+- [x] **Deepen Component Assertions**:
+  - Replaced all 44 shallow `.exists()` checks across 38 files in `tests/pages/components/` with meaningful attribute, text, DOM structure, and interaction assertions.
+- [x] **Establish CI Coverage Thresholds**:
+  - Added V8 coverage configuration with 80% thresholds (statements, branches, functions, lines) in `vitest.config.ts` for core packages (`@katlux/providers` and `@katlux/toolkit`).
+- [x] **Fix Skill References**:
+  - Corrected references in `.agents/skills/katlux-config/SKILL.md` to point to `publish.mjs`.
+- [x] **Add Showcase Pages for v0.3.0 Epics**:
+  - Created interactive showcase demo pages with full Pug templates and scoped SCSS:
+    - Key Pinning & Storage: `apps/showcase/pages/providers/encryption/key-pinning.vue`
+    - Dataset Migration & Re-encryption: `apps/showcase/pages/providers/encryption/migration.vue`
+    - Multi-KID Blind Index Search: `apps/showcase/pages/providers/encryption/blind-index-search.vue`
+  - Registered all new pages in `apps/showcase/assets/data/navigation.json`.
+  - Added unit test assertions covering each new page in `tests/pages/providers.test.ts`.

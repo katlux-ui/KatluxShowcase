@@ -73,7 +73,7 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Datatable')
 
     const datatables = wrapper.findAllComponents(KDatatable)
@@ -372,12 +372,12 @@ describe('KPagination currentPage highlight regression', () => {
     })
 
     const container = tableWrapper.find('.datatable-container')
-    expect(container.exists()).toBe(true)
+    expect(container.classes()).toContain('datatable-container')
 
     const pagination = tableWrapper.find('.k-pagination')
-    expect(pagination.exists()).toBe(true)
+    expect(pagination.classes()).toContain('k-pagination')
     expect(pagination.findAll('li.nav-page').length).toBeGreaterThan(0)
-    expect(pagination.find('li.nav-page.is-active').exists()).toBe(true)
+    expect(pagination.find('li.nav-page.is-active').text()).toBe('1')
   })
 })
 

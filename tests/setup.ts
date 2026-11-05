@@ -2,10 +2,11 @@ import * as Vue from 'vue'
 import { ref } from 'vue'
 import { config } from '@vue/test-utils'
 import { vi } from 'vitest'
-import { RequestProvider } from '@katlux/providers'
+import * as Providers from '@katlux/providers'
 
-// Make Vue reactivity primitives available globally for Nuxt auto-imports
+// Make Vue reactivity primitives and Katlux Providers available globally for Nuxt auto-imports
 Object.assign(globalThis, {
+  ...Providers,
   ref: Vue.ref,
   computed: Vue.computed,
   reactive: Vue.reactive,

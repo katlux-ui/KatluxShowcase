@@ -1,13 +1,17 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
 import { useKPaginationLogic } from './KPagination.logic'
 
 describe('useKPaginationLogic Unit Tests & Edge Cases', () => {
-	const createMockProvider = (rowCount = 50, pageSize = 10, currentPage = 1) => ({
-		rowCount: ref(rowCount),
-		pageSize: ref(pageSize),
-		currentPage: ref(currentPage),
-	} as any)
+	const createMockProvider = (rowCount = 50, pageSize = 10, currentPage = 1) => {
+		let current = currentPage
+		return {
+			rowCount,
+			pageSize,
+			get currentPage() { return current },
+			set currentPage(val: number) { current = val },
+			setCurrentPage(val: number) { current = val }
+		} as any
+	}
 
 	it('calculates totalPages accurately', () => {
 		const dp = createMockProvider(45, 10)
@@ -21,16 +25,16 @@ describe('useKPaginationLogic Unit Tests & Edge Cases', () => {
 		const { goToNext, goToPrev, goToFirst, goToLast } = useKPaginationLogic({ dataProvider: dp })
 
 		goToNext()
-		expect(dp.currentPage.value).toBe(2)
+		expect(dp.currentPage).toBe(2)
 
 		goToPrev()
-		expect(dp.currentPage.value).toBe(1)
+		expect(dp.currentPage).toBe(1)
 
 		goToLast()
-		expect(dp.currentPage.value).toBe(5)
+		expect(dp.currentPage).toBe(5)
 
 		goToFirst()
-		expect(dp.currentPage.value).toBe(1)
+		expect(dp.currentPage).toBe(1)
 	})
 
 	it('edge case: prevents navigating past totalPages limit', () => {
@@ -38,7 +42,7 @@ describe('useKPaginationLogic Unit Tests & Edge Cases', () => {
 		const { goToNext } = useKPaginationLogic({ dataProvider: dp })
 
 		goToNext()
-		expect(dp.currentPage.value).toBe(5) // Clamped
+		expect(dp.currentPage).toBe(5) // Clamped
 	})
 
 	it('edge case: prevents navigating below page 1', () => {
@@ -46,7 +50,7 @@ describe('useKPaginationLogic Unit Tests & Edge Cases', () => {
 		const { goToPrev } = useKPaginationLogic({ dataProvider: dp })
 
 		goToPrev()
-		expect(dp.currentPage.value).toBe(1) // Clamped
+		expect(dp.currentPage).toBe(1) // Clamped
 	})
 
 	it('works in standalone mode without dataProvider and emits page updates', () => {

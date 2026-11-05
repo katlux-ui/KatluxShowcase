@@ -24,7 +24,7 @@ describe('Tooltip Component Page (apps/showcase/pages/components/tooltip.vue)', 
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Tooltip')
 
     const tooltips = wrapper.findAllComponents(KTooltip)

@@ -37,7 +37,7 @@ describe('useKDatatableLogic Unit Tests', () => {
 
 	it('getRowKey extracts id, custom idKey, or fallback index', () => {
 		const mockProvider = {
-			pageData: ref([]),
+			pageData: [],
 			idKey: 'customKey'
 		} as any
 

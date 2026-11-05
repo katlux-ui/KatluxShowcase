@@ -23,7 +23,7 @@ describe('Button Component Page (apps/showcase/pages/components/button.vue)', ()
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Button')
 
     const buttons = wrapper.findAllComponents(KButton)
@@ -31,7 +31,7 @@ describe('Button Component Page (apps/showcase/pages/components/button.vue)', ()
 
     // Click first mounted button
     await buttons[0].trigger('click')
-    expect(buttons[0].exists()).toBe(true)
+    expect(buttons[0].text().length).toBeGreaterThan(0)
   })
 })
 

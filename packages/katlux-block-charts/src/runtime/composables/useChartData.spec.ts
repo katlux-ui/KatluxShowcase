@@ -1,5 +1,4 @@
-import { describe, it, expect } from 'vitest'
-import { ref } from 'vue'
+import { describe, it, expect, vi } from 'vitest'
 import { extractProviderItems, useChartData } from './useChartData'
 
 describe('useChartData', () => {
@@ -8,42 +7,46 @@ describe('useChartData', () => {
 		const page10Items = all500Items.slice(0, 10)
 
 		const mockProvider: any = {
-			allData: ref(all500Items),
-			filteredData: ref(all500Items),
-			pageData: ref(page10Items),
-			pageSize: ref(10)
+			allData: all500Items,
+			filteredData: all500Items,
+			pageData: page10Items,
+			pageSize: 10
 		}
 
 		const items = extractProviderItems(mockProvider)
 		expect(items.length).toBe(500)
 		expect(items).toEqual(all500Items)
 		// Crucial: mockProvider.pageSize must NOT be destructively mutated to -1!
-		expect(mockProvider.pageSize.value).toBe(10)
+		expect(mockProvider.pageSize).toBe(10)
 	})
 
 	it('useChartData reactivity tracks full dataset without overwriting provider pageSize', () => {
-		const allItems = ref(Array.from({ length: 150 }, (_, i) => ({ id: i, score: i })))
-		const pageItems = ref(allItems.value.slice(0, 10))
-		const pageSize = ref(10)
+		const allItems = Array.from({ length: 150 }, (_, i) => ({ id: i, score: i }))
+		const pageItems = allItems.slice(0, 10)
+		let listener: (() => void) | null = null
 
 		const mockProvider: any = {
 			allData: allItems,
 			filteredData: allItems,
 			pageData: pageItems,
-			pageSize
+			pageSize: 10,
+			subscribe: (cb: () => void) => {
+				listener = cb
+				return () => { listener = null }
+			}
 		}
 
 		const { items } = useChartData(mockProvider)
 		expect(items.value.length).toBe(150)
-		expect(pageSize.value).toBe(10)
+		expect(mockProvider.pageSize).toBe(10)
 	})
 
 	it('returns empty array when an active filter matches 0 items instead of falling back to allData', () => {
 		const allItems = [{ id: 1, name: 'Apple' }, { id: 2, name: 'Banana' }]
 		const mockProvider: any = {
-			allData: ref(allItems),
-			filteredData: ref([]),
-			pageData: ref([]),
+			allData: allItems,
+			filteredData: [],
+			pageData: [],
 			filter: { search: 'NonExistent' }
 		}
 
@@ -55,7 +58,7 @@ describe('useChartData', () => {
 	it('subscribes to provider changes in browser environment', () => {
 		const subscribeMock = vi.fn().mockReturnValue(() => {})
 		const mockProvider: any = {
-			allData: ref([{ id: 1 }]),
+			allData: [{ id: 1 }],
 			subscribe: subscribeMock
 		}
 
@@ -71,7 +74,7 @@ describe('useChartData', () => {
 
 			const subscribeMock = vi.fn().mockReturnValue(() => {})
 			const mockProvider: any = {
-				allData: ref([{ id: 1 }]),
+				allData: [{ id: 1 }],
 				subscribe: subscribeMock
 			}
 

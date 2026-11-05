@@ -23,7 +23,7 @@ describe('Calendar Component Page (apps/showcase/pages/components/calendar.vue)'
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Calendar')
 
     const calendars = wrapper.findAllComponents(KCalendar)

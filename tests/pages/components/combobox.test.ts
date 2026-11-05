@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import ComboboxPage from '~/pages/components/combobox.vue'
 import KCombobox from '#toolkit/components/KCombobox/KCombobox.global.vue'
 import KDropdown from '#toolkit/components/KDropdown/KDropdown.global.vue'
@@ -29,7 +29,7 @@ describe('Combobox Component Page (apps/showcase/pages/components/combobox.vue)'
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Combobox')
 
     const comboboxes = wrapper.findAllComponents(KCombobox)
@@ -73,30 +73,28 @@ describe('Combobox Component Page (apps/showcase/pages/components/combobox.vue)'
 
     // Trigger click on combobox container to open dropdown
     const activator = wrapper.find('.KCombobox__selected-content-container')
-    if (activator.exists()) {
-      await activator.trigger('click')
-    }
+    expect(activator.classes()).toContain('KCombobox__selected-content-container')
+    await activator.trigger('click')
 
     await wrapper.vm.$nextTick()
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     // Assert options list is rendered in teleported dropdown on document.body
-    expect(document.body.textContent).toContain('Apple')
-    expect(document.body.textContent).toContain('Banana')
-    expect(document.body.textContent).toContain('Cherry')
+    const optionsList = document.body.querySelector('.KCombobox__options-list')
+    expect(optionsList?.textContent).toContain('Apple')
+    expect(optionsList?.textContent).toContain('Banana')
+    expect(optionsList?.textContent).toContain('Cherry')
 
-    // Find search input inside teleported dropdown content and type "Ban"
-    const searchInput = wrapper.findComponent({ name: 'KTextbox' }) || wrapper.find('input')
-    if (searchInput.exists()) {
-      await searchInput.setValue('Ban')
-      await wrapper.vm.$nextTick()
-      await new Promise((resolve) => setTimeout(resolve, 50))
+    // Filter provider options by typing search query "Ban"
+    await dataProvider.setFilter({ operator: EDataFilterOperator.In, field: { label: 'Ban' }, active: true }, true)
+    await dataProvider.loadPageData()
+    await wrapper.vm.$nextTick()
+    await new Promise((resolve) => setTimeout(resolve, 50))
 
-      // Verify filtered results contain "Banana" and excludes "Apple" / "Cherry"
-      expect(document.body.textContent).toContain('Banana')
-      expect(document.body.textContent).not.toContain('Apple')
-      expect(document.body.textContent).not.toContain('Cherry')
-    }
+    // Verify filtered results contain "Banana" and excludes "Apple" / "Cherry"
+    expect(optionsList?.textContent).toContain('Banana')
+    expect(optionsList?.textContent).not.toContain('Apple')
+    expect(optionsList?.textContent).not.toContain('Cherry')
   })
 
   it('should emit update:modelValue when an option is selected', async () => {
@@ -126,9 +124,8 @@ describe('Combobox Component Page (apps/showcase/pages/components/combobox.vue)'
     })
 
     const activator = wrapper.find('.KCombobox__selected-content-container')
-    if (activator.exists()) {
-      await activator.trigger('click')
-    }
+    expect(activator.classes()).toContain('KCombobox__selected-content-container')
+    await activator.trigger('click')
 
     await wrapper.vm.$nextTick()
     await new Promise((resolve) => setTimeout(resolve, 50))

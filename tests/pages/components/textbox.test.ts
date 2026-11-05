@@ -23,17 +23,16 @@ describe('Textbox Component Page (apps/showcase/pages/components/textbox.vue)', 
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Textbox')
 
     const textboxes = wrapper.findAllComponents(KTextbox)
     expect(textboxes.length).toBeGreaterThan(0)
 
     const input = textboxes[0].find('input')
-    if (input.exists()) {
-      await input.setValue('Katlux Test Input')
-      expect(input.element.value).toBe('Katlux Test Input')
-    }
+    expect(input.attributes('type') || input.element).toBeDefined()
+    await input.setValue('Katlux Test Input')
+    expect(input.element.value).toBe('Katlux Test Input')
   })
 })
 

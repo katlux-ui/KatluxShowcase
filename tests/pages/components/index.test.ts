@@ -15,7 +15,7 @@ describe('Components Index Page (apps/showcase/pages/components/index.vue)', () 
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('p').text()).toContain('Select a component')
   })
 })
 

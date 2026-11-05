@@ -23,17 +23,16 @@ describe('Textarea Component Page (apps/showcase/pages/components/textarea.vue)'
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Textarea')
 
     const textareas = wrapper.findAllComponents(KTextarea)
     expect(textareas.length).toBeGreaterThan(0)
 
     const textarea = textareas[0].find('textarea')
-    if (textarea.exists()) {
-      await textarea.setValue('Multiline text test content')
-      expect(textarea.element.value).toBe('Multiline text test content')
-    }
+    expect(textarea.element).toBeDefined()
+    await textarea.setValue('Multiline text test content')
+    expect(textarea.element.value).toBe('Multiline text test content')
   })
 })
 

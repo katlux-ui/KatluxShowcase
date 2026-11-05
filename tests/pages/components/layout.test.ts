@@ -22,7 +22,7 @@ describe('Layout Component Page (apps/showcase/pages/components/layout.vue)', ()
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Layout')
 
     const layouts = wrapper.findAllComponents(KLayout)

@@ -23,7 +23,7 @@ describe('Tree Component Page (apps/showcase/pages/components/tree.vue)', () => 
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Tree')
 
     const trees = wrapper.findAllComponents(KTree)

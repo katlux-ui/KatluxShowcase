@@ -23,7 +23,7 @@ describe('Checkbox Component Page (apps/showcase/pages/components/checkbox.vue)'
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
     expect(wrapper.find('h1').text()).toContain('Checkbox')
 
     const checkboxes = wrapper.findAllComponents(KCheckbox)
@@ -31,7 +31,7 @@ describe('Checkbox Component Page (apps/showcase/pages/components/checkbox.vue)'
 
     const firstCheckbox = checkboxes[0]
     await firstCheckbox.trigger('click')
-    expect(firstCheckbox.exists()).toBe(true)
+    expect(firstCheckbox.text()).toContain('Standard Checkbox')
   })
 })
 

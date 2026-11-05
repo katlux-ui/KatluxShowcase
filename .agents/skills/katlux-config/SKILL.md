@@ -138,7 +138,7 @@ cd packages/katlux-providers && npm run build
 
 ```bash
 # Publish packages to the beta npm tag
-node publish-beta.mjs
+node publish.mjs
 ```
 
 ---

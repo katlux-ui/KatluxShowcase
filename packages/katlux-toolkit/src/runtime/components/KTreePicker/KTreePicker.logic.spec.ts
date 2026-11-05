@@ -1,20 +1,19 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
 import { useKTreePickerLogic } from './KTreePicker.logic'
 
 function makeMockProvider(data: any[] = []) {
 	return {
-		pageData: ref(data),
-		allData: ref(data),
-		loading: ref(false),
-		rowCount: ref(data.length),
-		pageSize: ref(10),
-		currentPage: ref(1),
-		filter: ref(null),
-		sortList: ref([]),
-		selectedRows: ref([]),
-		selectAll: ref(false),
-		SSR: ref(false),
+		pageData: data,
+		allData: data,
+		loading: false,
+		rowCount: data.length,
+		pageSize: 10,
+		currentPage: 1,
+		filter: null,
+		sortList: [],
+		selectedRows: [],
+		selectAll: false,
+		SSR: false,
 		setFilter: vi.fn(),
 		setSortList: vi.fn(),
 		setCurrentPage: vi.fn(),
@@ -22,7 +21,7 @@ function makeMockProvider(data: any[] = []) {
 		loadPageData: vi.fn(),
 		refresh: vi.fn(),
 		toggleNode: vi.fn(),
-		expandedNodes: ref(new Set()),
+		expandedNodes: new Set(),
 	}
 }
 
