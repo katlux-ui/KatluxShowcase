@@ -1,6 +1,6 @@
 # [DEBT-032] Deep Interactive Testing of Showcase UI Components via Component Pages
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (High / Real Component Behavioral Proof)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `apps/showcase/pages/components/`, `tests/pages/components/`
@@ -98,15 +98,15 @@ We must replace these cosmetic checks across all 38 component test suites with *
 
 ## 3. Acceptance Criteria
 
-- [ ] **No Shallow Assertions**:
+- [x] **No Shallow Assertions**:
   - Remove all superficial `expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)` and `expect(wrapper.find('h1').text()).toContain(...)` assertions across all 38 files in `tests/pages/components/`.
-- [ ] **Interactive Proof on Every Component Page**:
+- [x] **Interactive Proof on Every Component Page**:
   - Each of the 38 component test files must perform real user interactions (triggering clicks, emitting value updates, typing inputs, toggling states) and assert reactive DOM output updates.
-- [ ] **Real Two-Way Binding Verification**:
+- [x] **Real Two-Way Binding Verification**:
   - For form controls and value pickers, assert that updating the component updates the bound showcase `.values` text readouts.
-- [ ] **State Transition & Boundary Verification**:
+- [x] **State Transition & Boundary Verification**:
   - Assert that disabled states reject interactions, out-of-range values clamp properly, and dialogs/accordions toggle open/closed.
-- [ ] **CI & Diagnostics**:
+- [x] **CI & Diagnostics**:
   - `npm run ai:check` reports 0 errors.
   - `npm run ai:test -- tests/pages/components` executes all 38 test suites cleanly and passes in under 15 seconds.
 

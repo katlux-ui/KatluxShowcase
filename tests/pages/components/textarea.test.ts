@@ -18,21 +18,35 @@ describe('Textarea Component Page (apps/showcase/pages/components/textarea.vue)'
           KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
           KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
           KIcon: { template: '<span class="k-icon-stub"></span>' },
+          KCombobox: { template: '<div class="k-combobox-stub"></div>' },
+          KTextbox: { template: '<div class="k-textbox-stub"></div>' },
           NuxtLink: { template: '<a><slot /></a>' }
         }
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Textarea')
-
     const textareas = wrapper.findAllComponents(KTextarea)
-    expect(textareas.length).toBeGreaterThan(0)
+    expect(textareas.length).toBe(3)
 
-    const textarea = textareas[0].find('textarea')
-    expect(textarea.element).toBeDefined()
-    await textarea.setValue('Multiline text test content')
-    expect(textarea.element.value).toBe('Multiline text test content')
+    // Interactive multi-line input on first textarea and two-way sync
+    const textarea0 = textareas[0].find('textarea')
+    await textarea0.setValue('Multiline message here\nSecond line')
+    expect(textarea0.element.value).toBe('Multiline message here\nSecond line')
+    expect((wrapper.vm as any).text1).toBe('Multiline message here\nSecond line')
+
+    // Custom rows attribute and input on second textarea
+    const textarea1 = textareas[1].find('textarea')
+    expect(textarea1.attributes('rows')).toBe('8')
+    await textarea1.setValue('Another note in taller textarea')
+    expect(textarea1.element.value).toBe('Another note in taller textarea')
+    expect((wrapper.vm as any).text2).toBe('Another note in taller textarea')
+
+    // Validation state feedback verification
+    ;(wrapper.vm as any).validState = 'error'
+    ;(wrapper.vm as any).validText = 'Invalid multi-line content'
+    await wrapper.vm.$nextTick()
+    expect(textareas[2].find('textarea').classes()).toContain('is-error')
+    expect(textareas[2].find('.validation-text').text()).toBe('Invalid multi-line content')
   })
 })
 

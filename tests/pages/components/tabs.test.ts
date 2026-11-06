@@ -28,11 +28,11 @@ describe('Tabs Component Page (apps/showcase/pages/components/tabs.vue)', () => 
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Tabs')
-
     const tabs = wrapper.findAllComponents(KTabs)
     expect(tabs.length).toBeGreaterThan(0)
+
+    // Verify initial tab content is visible
+    expect(wrapper.text()).toContain('This is the Profile tab content.')
 
     // Verify two-way binding status text
     expect(wrapper.text()).toContain('Current Active Tab:')
@@ -40,11 +40,11 @@ describe('Tabs Component Page (apps/showcase/pages/components/tabs.vue)', () => 
 
     // Find and click the button that sets activeTab to 'analytics'
     const buttons = wrapper.findAll('button')
-    const analyticsBtn = buttons.find(b => b.text().includes('Analytics'))
-    if (analyticsBtn) {
-      await analyticsBtn.trigger('click')
-      expect(wrapper.text()).toContain('analytics')
-    }
+    const analyticsBtn = buttons.find((b) => b.text().includes('Analytics'))
+    expect(analyticsBtn).toBeDefined()
+    await analyticsBtn!.trigger('click')
+    expect(wrapper.text()).toContain('analytics')
+    expect(wrapper.text()).toContain('Real-time performance and user session analytics.')
   })
 })
 

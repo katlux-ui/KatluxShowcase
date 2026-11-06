@@ -24,11 +24,26 @@ describe('Tooltip Component Page (apps/showcase/pages/components/tooltip.vue)', 
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Tooltip')
-
     const tooltips = wrapper.findAllComponents(KTooltip)
-    expect(tooltips.length).toBeGreaterThan(0)
+    expect(tooltips.length).toBeGreaterThanOrEqual(4)
+
+    // Initial state: no tooltips in DOM
+    expect(document.body.querySelector('.KTooltip')).toBeNull()
+
+    // Hover over top tooltip trigger
+    await tooltips[0].find('.KTooltip-wrapper').trigger('mouseenter')
+    await wrapper.vm.$nextTick()
+
+    // Assert tooltip is teleported and displays text
+    const tooltipEl = document.body.querySelector('.KTooltip')
+    expect(tooltipEl).not.toBeNull()
+    expect(tooltipEl?.textContent).toContain('Top Tooltip')
+    expect(tooltipEl?.classList.contains('top')).toBe(true)
+
+    // Mouse leave dismisses tooltip
+    await tooltips[0].find('.KTooltip-wrapper').trigger('mouseleave')
+    await wrapper.vm.$nextTick()
+    expect(document.body.querySelector('.KTooltip')).toBeNull()
   })
 })
 

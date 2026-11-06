@@ -17,17 +17,28 @@ describe('DateTimePicker Component Page (apps/showcase/pages/components/datetime
           CodeBlock: { template: '<div class="code-block-stub"><slot /></div>' },
           KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
           KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
+          KCombobox: { template: '<div class="k-combobox-stub"></div>' },
+          KTextbox: { template: '<div class="k-textbox-stub"></div>' },
           KIcon: { template: '<span class="k-icon-stub"></span>' },
           NuxtLink: { template: '<a><slot /></a>' }
         }
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('DateTimePicker')
-
     const dateTimePickers = wrapper.findAllComponents(KDateTimePicker)
-    expect(dateTimePickers.length).toBeGreaterThan(0)
+    expect(dateTimePickers.length).toBeGreaterThanOrEqual(4)
+
+    // Initial selected date/time readout
+    expect(wrapper.text()).toContain('Selected: 2025-04-11 14:30')
+
+    // Interactively update model on bound datetime picker
+    await dateTimePickers[3].vm.$emit('update:modelValue', '10-31-2025')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('Oct 31 2025')
+
+    // Verify timeStep and timeFormat configurations
+    expect(dateTimePickers[1].props('timeStep')).toBe(15)
+    expect(dateTimePickers[2].props('timeFormat')).toBe('hh:mm A')
   })
 })
 

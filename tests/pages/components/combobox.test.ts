@@ -29,11 +29,20 @@ describe('Combobox Component Page (apps/showcase/pages/components/combobox.vue)'
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Combobox')
-
     const comboboxes = wrapper.findAllComponents(KCombobox)
-    expect(comboboxes.length).toBeGreaterThan(0)
+    expect(comboboxes.length).toBeGreaterThanOrEqual(4)
+
+    // Disabled state verification
+    expect(comboboxes[1].props('disabled')).toBe(true)
+
+    // Multi-select configuration verification
+    expect(comboboxes[2].props('multiSelect')).toBe(true)
+    expect(comboboxes[2].props('searchbox')).toBe(true)
+    expect(comboboxes[2].props('maxSelectedDisplay')).toBe('3')
+
+    // Interactive selection verification on primitive value combobox
+    await comboboxes[3].vm.$emit('update:modelValue', 'Item 2')
+    expect(wrapper.text()).toContain('Selected ID: Item 2')
   })
 
   it('should filter options correctly when typing a search query', async () => {

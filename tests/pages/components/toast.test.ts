@@ -28,12 +28,6 @@ describe('Toast Component Page (apps/showcase/pages/components/toast.vue)', () =
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Toast')
-
-    const toasts = wrapper.findAllComponents(KToast)
-    expect(toasts.length).toBeGreaterThan(0)
-
     // Trigger buttons on page and verify useToast queue receives items
     const buttons = wrapper.findAll('button.k-button-stub')
     expect(buttons.length).toBeGreaterThan(5)
@@ -44,10 +38,9 @@ describe('Toast Component Page (apps/showcase/pages/components/toast.vue)', () =
     expect(toast.toasts.value[0].type).toBe('success')
 
     // Click Clear All Toasts button
-    const clearButton = buttons.find(b => b.text().includes('Clear All Toasts'))
-    if (clearButton) {
-      await clearButton.trigger('click')
-      expect(toast.toasts.value.length).toBe(0)
-    }
+    const clearButton = buttons.find((b) => b.text().includes('Clear All Toasts'))
+    expect(clearButton).toBeDefined()
+    await clearButton!.trigger('click')
+    expect(toast.toasts.value.length).toBe(0)
   })
 })

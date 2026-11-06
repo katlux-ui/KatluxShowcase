@@ -51,7 +51,7 @@
 | `[DEBT-029]` | `P2` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | Audit and Standardize Pure Vue 3 `update:*` Event Contracts Across Toolkit Components | [DEBT-029](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-029-audit-and-standardize-pure-update-event-contracts.md) |
 | `[DEBT-030]` | `P2` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers`, `tests/toolkit` | Comprehensive Component & Provider Testing Suite: Scaffold Missing Isolated Unit Tests Across All K* Components | [DEBT-030](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-030-comprehensive-component-and-provider-unit-test-suite.md) |
 | `[DEBT-031]` | `P2` | `v0.4.0-alpha` | `apps/showcase`, `tests/pages/providers.test.ts` | ~~Deep Interactive Testing of Showcase Encryption & Provider Workflows~~ `[CLOSED]` | [DEBT-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-031-deep-interactive-testing-showcase-encryption-and-providers.md) |
-| `[DEBT-032]` | `P2` | `v0.4.0-alpha` | `apps/showcase`, `tests/pages/components/` | Deep Interactive Testing of Showcase UI Components via Component Pages | [DEBT-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-032-deep-interactive-testing-showcase-ui-components.md) |
+| `[DEBT-032]` | `P2` | `v0.4.0-alpha` | `apps/showcase`, `tests/pages/components/` | ~~Deep Interactive Testing of Showcase UI Components via Component Pages~~ `[CLOSED]` | [DEBT-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-032-deep-interactive-testing-showcase-ui-components.md) |
 
 ---
 

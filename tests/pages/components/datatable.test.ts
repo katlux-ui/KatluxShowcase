@@ -73,9 +73,6 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Datatable')
-
     const datatables = wrapper.findAllComponents(KDatatable)
     expect(datatables.length).toBeGreaterThan(0)
 
@@ -89,6 +86,8 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
     expect(pageHtml).not.toContain('Wire Transport: Zero Plaintext Over HTTP')
     expect(pageHtml).toContain('Architecture: Server-Side Blind Indexing Demo')
     expect(pageHtml).toContain('Cryptographic Trust Model &amp; Blind Index Disclosure')
+
+    wrapper.unmount()
   })
 
   it('should handle pagination correctly and update rendered table rows', async () => {

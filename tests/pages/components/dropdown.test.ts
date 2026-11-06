@@ -17,18 +17,29 @@ describe('Dropdown Component Page (apps/showcase/pages/components/dropdown.vue)'
           CodeBlock: { template: '<div class="code-block-stub"><slot /></div>' },
           KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
           KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
-          KButton: { template: '<button class="k-button-stub"><slot /></button>' },
+          KButton: { template: '<button class="k-button-stub" @click="$emit(\'click\')"><slot /></button>' },
+          KModal: { template: '<div class="k-modal-stub"><slot name="header" /><slot name="content" /><slot name="footer" /></div>' },
+          KDatePicker: { template: '<div class="k-datepicker-stub"></div>' },
           KIcon: { template: '<span class="k-icon-stub"></span>' },
           NuxtLink: { template: '<a><slot /></a>' }
         }
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Dropdown')
+    const dropdown = wrapper.findComponent(KDropdown)
+    expect(dropdown.exists()).toBe(true)
 
-    const dropdowns = wrapper.findAllComponents(KDropdown)
-    expect(dropdowns.length).toBeGreaterThan(0)
+    // Initially closed
+    expect(dropdown.props('isOpen')).toBe(false)
+
+    // Interactive toggle via activator button
+    const openBtn = wrapper.find('button')
+    await openBtn.trigger('click')
+    expect(dropdown.props('isOpen')).toBe(true)
+
+    // Interactive close via dropdown event
+    await dropdown.vm.$emit('update:isOpen', false)
+    expect(dropdown.props('isOpen')).toBe(false)
   })
 })
 

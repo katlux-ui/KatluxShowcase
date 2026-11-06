@@ -22,11 +22,20 @@ describe('Icon Component Page (apps/showcase/pages/components/icon.vue)', () => 
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Icon')
-
     const icons = wrapper.findAllComponents(KIcon)
-    expect(icons.length).toBeGreaterThan(0)
+    expect(icons.length).toBeGreaterThan(10)
+
+    // Verify close icon and its SVG rendering
+    const closeIcon = icons.find((i) => i.props('iconname') === 'close')
+    expect(closeIcon).toBeDefined()
+    expect(closeIcon!.props('width')).toBe('30')
+    expect(closeIcon!.props('height')).toBe('30')
+    expect(closeIcon!.find('svg').exists()).toBe(true)
+
+    // Verify calendar icon with custom sizing
+    const calendarIcon = icons.find((i) => i.props('iconname') === 'calendar')
+    expect(calendarIcon).toBeDefined()
+    expect(calendarIcon!.props('width')).toBe('32')
   })
 })
 

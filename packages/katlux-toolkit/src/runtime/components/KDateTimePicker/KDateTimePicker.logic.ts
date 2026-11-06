@@ -119,6 +119,8 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 			} else if (char === 'm') {
 				minutes += newVal[rawIdx] || ''
 				rawIdx++
+			} else {
+				rawIdx++
 			}
 		}
 

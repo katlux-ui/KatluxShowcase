@@ -24,10 +24,23 @@ describe('KMultiTabs Component Page (apps/showcase/pages/components/kmultitabs.v
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('KMultiTabs')
+    const kMultiTabs = wrapper.findComponent(KMultiTabs)
+    expect(kMultiTabs.exists()).toBe(true)
 
-    const kMultiTabsComponents = wrapper.findAllComponents(KMultiTabs)
-    expect(kMultiTabsComponents.length).toBeGreaterThan(0)
+    // Initial tab content verification
+    expect(wrapper.text()).toContain('User Profile')
+
+    // Click Split Screen button
+    const splitBtn = wrapper.find('.action-bar button')
+    await splitBtn.trigger('click')
+
+    // Close Split button becomes visible when split panes exist
+    expect(wrapper.text()).toContain('Close Split')
+
+    // Click Close Split button
+    const closeBtn = wrapper.findAll('.action-bar button').find((b) => b.text().includes('Close Split'))
+    expect(closeBtn).toBeDefined()
+    await closeBtn!.trigger('click')
+    expect(wrapper.text()).not.toContain('Close Split')
   })
 })

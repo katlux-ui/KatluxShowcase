@@ -23,11 +23,25 @@ describe('Panel Component Page (apps/showcase/pages/components/panel.vue)', () =
       }
     })
 
-    expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
-    expect(wrapper.find('h1').text()).toContain('Panel')
-
     const panels = wrapper.findAllComponents(KPanel)
-    expect(panels.length).toBeGreaterThan(0)
+    expect(panels.length).toBeGreaterThanOrEqual(4)
+
+    // Verify title prop rendering
+    expect(panels[0].text()).toContain('Panel with Title Prop')
+
+    // Verify header slot rendering
+    expect(panels[1].text()).toContain('Panel with Header Slot')
+    expect(panels[1].text()).toContain('Header Action')
+
+    // Verify footer slot rendering
+    const footerPanel = panels.find((p) => p.text().includes('Save Changes'))
+    expect(footerPanel).toBeDefined()
+    expect(footerPanel!.text()).toContain('Panels also support a dedicated footer area.')
+
+    // Verify type variant prop
+    const primaryPanel = panels.find((p) => p.props('type') === 'primary')
+    expect(primaryPanel).toBeDefined()
+    expect(primaryPanel!.props('type')).toBe('primary')
   })
 })
 
