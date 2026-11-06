@@ -27,6 +27,12 @@ description: Katlux Toolkit project configuration, development standards, and in
 ```typescript
 export default defineNuxtConfig({
 	modules: ['@katlux/toolkit'],
+	katluxToolkit: {
+		// Module Options
+		// autoAiReference: Automatically syncs AI skill references to .agents/skills/katlux-* during `nuxt dev`.
+		// Set to false to disable unprompted skill file generation in consumer repositories.
+		autoAiReference: false, // Default is true in development mode
+	},
 	runtimeConfig: {
 		public: {
 			katluxToolkit: {
@@ -37,6 +43,10 @@ export default defineNuxtConfig({
 	},
 })
 ```
+
+> [!NOTE]
+> **AI Skills Auto-Sync (`autoAiReference`)**:
+> During development (`nuxt dev`), `@katlux/toolkit` synchronizes modular skill documentation to `.agents/skills/` with cryptographic hash protection (user-modified files are never overwritten). In CI/CD pipelines, strict repos, or if you prefer manual management via `npx @katlux/toolkit katlux-ai-init`, set `katluxToolkit: { autoAiReference: false }` in `nuxt.config.ts` to prevent automatic file creation.
 
 > [!NOTE]
 > `@katlux/toolkit` automatically installs `@nuxtjs/i18n` with a minimal English default if it is not already present in the consumer's `modules` array. Katlux components rely on `nuxtApp.$t` for all user-facing labels and ARIA strings. If you need custom locales or translation files, add `'@nuxtjs/i18n'` with your own configuration to `modules` **before** `'@katlux/toolkit'` and the toolkit will skip its default installation.

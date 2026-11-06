@@ -26,6 +26,7 @@ KTabs
 							li #[strong Zero Database Plaintext]: Searches operate strictly on one-way cryptographic tokens.
 							li #[strong Query Filter Rewriting]: Transforms standard #[code { field: { email: 'alice@securesuite.io' } }] into candidate token sets using #[code EDataFilterOperator.In] across all keyring KIDs.
 							li #[strong Turkish &amp; Unicode Normalization]: Normalizes accents and locale rules (dotted/dotless 'i', case folding) before token hashing.
+							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans). See the #[strong Field Suitability] tab for full matrix.
 
 					KPanel
 						template(#header) Live Multi-KID Blind Index Search Sandbox
@@ -107,6 +108,83 @@ KTabs
 						//   operator: 'in',
 						//   field: { email_bidx: ['token_k2026...', 'token_k2025...'] }
 						// }
+
+	KTabItem(title="Field Suitability Matrix & Threat Model")
+		KGrid(direction="column" gap="1.5rem")
+			KPanel
+				template(#header) Field Suitability Matrix ("Hangi Alanlar İçin?")
+				p
+					| Choosing the right encryption strategy requires balancing #[strong query utility] against #[strong information leakage].
+					| Deterministic blind indexing improves searchable convenience but leaks equality and frequency distributions.
+				p
+					| Review this matrix before defining encrypted columns or creating search indices:
+
+				.matrix-cards-grid
+					.matrix-card
+						.strategy-header
+							strong Plaintext / Unencrypted
+							span.entropy-badge Public / Any Entropy
+						p.strategy-desc #[strong Suitable For:] Public IDs, system timestamps, foreign keys, non-sensitive categories (#[code id], #[code created_at], #[code status], #[code role]).
+						p.strategy-query #[strong Queries:] Full SQL &amp; AST expressions (#[code =], #[code !=], #[code <], #[code >], #[code LIKE], #[code IN], Sorting, Grouping).
+						p.strategy-leakage #[strong Information Leakage:] Zero confidentiality. Stored in cleartext, visible to database admins, dumps, and query logs.
+						p.strategy-rec #[strong Recommendation:] #[strong Operational metadata &amp; relations]. Do not encrypt fields needed for heavy relational joins or non-sensitive filters.
+
+					.matrix-card
+						.strategy-header
+							strong Standard AES-256-GCM Envelope Encryption
+							span.entropy-badge High or Low Entropy
+						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv]).
+						p.strategy-query #[strong Queries:] None (direct ciphertext storage only; decrypted in client memory or authorized application layer).
+						p.strategy-leakage #[strong Information Leakage:] Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis.
+						p.strategy-rec #[strong Recommendation:] #[strong Gold standard for confidential data]. Use whenever fields do not require server-side filtering, searching, or indexing.
+
+					.matrix-card
+						.strategy-header
+							strong Blind Index Equality Token (HMAC-SHA256)
+							span.entropy-badge.warning High Entropy Only
+						p.strategy-desc #[strong Suitable For:] High-entropy unique / semi-unique identifiers: #[code email], #[code ssn], #[code tax_id], #[code phone_number], #[code national_id], #[code uuid].
+						p.strategy-query #[strong Queries:] Exact match (#[code ==], #[code !=], #[code IN], #[code NOT IN]) via B-Tree index on #[code *_bidx].
+						p.strategy-leakage #[strong Information Leakage:] Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable.
+						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields.
+
+					.matrix-card
+						.strategy-header
+							strong Trigram Substring Search
+							span.entropy-badge High to Medium Entropy
+						p.strategy-desc #[strong Suitable For:] Long, high-entropy textual strings requiring substring queries: #[code full_name], #[code address_line], #[code company_name].
+						p.strategy-query #[strong Queries:] Substring / Contains search via GIN inverted index (#[code @>] array containment) on #[code *_trigrams].
+						p.strategy-leakage #[strong Information Leakage:] Leaks approximate string length and character co-occurrence patterns.
+						p.strategy-rec #[strong Recommendation:] #[strong Use with caution on high-entropy text]. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets.
+
+					.matrix-card
+						.strategy-header
+							strong Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)
+							span.entropy-badge Low to Medium Entropy
+						p.strategy-desc #[strong Suitable For:] Numeric ranges, dates, monetary amounts, age groups, salaries (#[code salary_bucket], #[code created_date_bucket], #[code credit_score_range]).
+						p.strategy-query #[strong Queries:] Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket values.
+						p.strategy-leakage #[strong Information Leakage:] Coarse range leakage. Reveals which discrete bucket a record falls into.
+						p.strategy-rec #[strong Recommendation:] #[strong Recommended when range search is strictly necessary]. Tune bucket granularity to balance query precision against distribution leakage.
+
+			KPanel
+				template(#header) Threat Model: Low-Cardinality &amp; Frequency Analysis Attacks
+				p.security-warning-sandbox(style="color: var(--k-color-error, #ef4444); background: rgba(239, 68, 68, 0.1); padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 0.92rem;")
+					strong 🚨 Critical Vulnerability Warning: Never Blind-Index Low-Cardinality Fields
+				p
+					| Blind indexing uses a keyed cryptographic hash (HMAC-SHA256) without random IVs so identical search terms produce identical tokens.
+					| Deterministic tokens #[strong preserve the exact frequency distribution of the underlying data].
+				ul
+					li
+						strong Frequency Analysis Attack: 
+						| In low-cardinality columns (e.g. #[code gender] [M/F/O], #[code status] ['active', 'inactive'], boolean flags), an attacker who accesses the database or query stream needs #[strong no HMAC key] to decrypt the values.
+					li
+						strong Demographic Rank Correlation: 
+						| By ranking token frequencies against known population statistics (~50.5% female vs 49.5% male), the attacker instantly recovers every row's plaintext value.
+					li
+						strong Minimum Cardinality Threshold: 
+						| Never create a blind index on a column with fewer than #[strong 1,000 distinct possibilities] in the domain, or on predictable dictionary values.
+					li
+						strong Recommended Pattern: 
+						| Keep low-sensitivity category flags in plaintext, or use standard AES-256-GCM envelope encryption with client in-memory filtering (#[code decryptedCache: true]).
 
 	KTabItem(title="API Reference")
 		ShowcaseViewer
@@ -387,5 +465,52 @@ onMounted(() => {
 	border-radius: var(--border-radius-md, 6px);
 	overflow-x: auto;
 	font-size: 0.85rem;
+}
+
+.matrix-cards-grid {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+.matrix-card {
+	padding: 1rem;
+	border: 1px solid var(--border-color, #e5e7eb);
+	border-radius: var(--border-radius-md, 8px);
+	background: var(--surface-primary, #ffffff);
+
+	.strategy-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 0.5rem;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--border-color, #f3f4f6);
+
+		strong {
+			font-size: 1rem;
+			color: var(--text-color-primary, #111827);
+		}
+	}
+
+	.entropy-badge {
+		font-size: 0.75rem;
+		font-weight: 600;
+		padding: 2px 8px;
+		border-radius: 9999px;
+		background: rgba(59, 130, 246, 0.1);
+		color: #2563eb;
+
+		&.warning {
+			background: rgba(245, 158, 11, 0.15);
+			color: var(--k-color-warning, #d97706);
+		}
+	}
+
+	p {
+		margin: 0.35rem 0;
+		font-size: 0.875rem;
+		line-height: 1.4;
+	}
 }
 </style>

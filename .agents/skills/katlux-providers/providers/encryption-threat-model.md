@@ -113,7 +113,7 @@ const cipher = createEncryptionProvider({
 
 ---
 
-## 6. Blind Indexing Trust Models & Information Leakage Profile (BUG-034)
+## 6. Blind Indexing Trust Models & Cryptographic Threat Analysis (BUG-034 / DEBT-028)
 
 ### Architectural Trust Models
 1. **End-to-End Zero-Plaintext (Client-Side Query Rewriting)**:
@@ -125,13 +125,31 @@ const cipher = createEncryptionProvider({
    - The server computes HMAC blind index tokens in memory and filters encrypted rows without decrypting records or persisting plaintext.
    - *Boundary Note*: Because search terms travel over HTTP in this model, it protects database persistence at rest but does **not** constitute "zero plaintext over HTTP".
 
-### Cryptographic Leakage Disclosures
+### Cryptographic Leakage Disclosures & Threat Model
 - **Deterministic Equality Tokens (`==`, `in`)**:
-  - Deterministic HMAC hashes preserve 1-to-1 equivalence, which exposes the exact frequency distribution of the underlying data.
-  - Highly vulnerable to frequency analysis and dictionary attacks on low-entropy fields (e.g. `gender`, `marital_status`, boolean flags, or common cities).
+  - Deterministic HMAC digests preserve 1-to-1 equivalence (`HMAC(x) === HMAC(x)`). Any observer with read access to the encrypted database or query stream can observe token equality and compute exact frequency distributions.
+  - **Frequency Analysis & Dictionary Recovery on Low-Cardinality Fields**:
+    - For low-entropy columns with small sets of possible values (e.g. `gender` [M/F/O], `status` ['active', 'inactive'], `country`, boolean flags), an attacker does **not** need the HMAC secret key.
+    - By comparing the relative frequencies of distinct token hashes against known real-world demographic or business distributions (e.g. 51% female vs 49% male, or 92% active vs 8% inactive), the attacker can map HMAC tokens back to plaintext with high confidence.
+    - **CRITICAL PROHIBITION**: Never use blind indexing on low-cardinality, enum, boolean, or predictable dictionary fields.
 - **Trigram Tokens (Substring Search)**:
-  - Substring matching via character trigrams leaks approximate term lengths and character co-occurrence patterns.
-- **Scope Recommendations**:
-  - **Safe**: High-entropy fields with dedicated, isolated HMAC keys (`email`, `ssn`, `tax_id`, `account_number`, `uuid`).
-  - **Unsafe**: Low-entropy enum fields, booleans, and small categorical datasets. Never blind index low-cardinality columns.
+  - Substring matching via character trigram sets leaks approximate term lengths and character co-occurrence patterns.
+  - An attacker observing trigram sets across rows can deduce language, spelling patterns, and common affixes.
+  - UI client queries must enforce a minimum query threshold (≥ 3 characters) to avoid generating trivial or overly broad candidate sets.
+- **Entropy Separation & Scope Recommendations**:
+  - **Safe & Recommended**: High-entropy, unique or semi-unique identifiers with dedicated, domain-isolated HMAC keys (`email`, `ssn`, `tax_id`, `phone_number`, `uuid`, `account_number`).
+  - **Actively Discouraged / Unsafe**: Low-entropy enum fields, statuses, boolean flags, small categorical datasets, or common dictionary words.
+
+---
+
+## 7. Field Suitability Matrix ("Hangi Alanlar İçin?")
+
+| Storage / Query Strategy | Suitable Fields / Data Types | Required Entropy | Supported Query Capabilities | Information Leakage & Cryptographic Tradeoffs | Recommended Best Practice |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Plaintext / Unencrypted** | Public IDs, system timestamps, foreign keys, non-sensitive categories (e.g. `id`, `created_at`, `status`, `role`) | Public / Any | Full SQL & AST query expressions (`=`, `!=`, `<`, `>`, `LIKE`, `IN`, Sorting, Grouping) | Zero confidentiality. Visible to storage admins, database dumps, and query logs. | **Use for operational metadata & relations**. Do not encrypt fields required for high-throughput relational joins or non-sensitive filters. |
+| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
+| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
+| **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
+| **Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)** | Numeric ranges, dates, monetary amounts, age groups, salaries (e.g. `salary_bucket`, `created_date_bucket`, `credit_score_range`) | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket values | Coarse range leakage. Reveals which discrete bucket (e.g. `$50k-$75k`, `2026-Q1`) a record falls into. | **Recommended when range search is strictly necessary**. Tune bucket granularity to balance query precision against distribution leakage. |
+
 
