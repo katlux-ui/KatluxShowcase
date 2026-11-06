@@ -136,7 +136,10 @@ export interface IGetTokensArgs {
 }
 
 export interface IValidateCodeArgs {
-	code: string
+	code?: string
+	filePath?: string
+	cwd?: string
+	format?: 'compact' | 'json'
 }
 
 export interface ILookupPropArgs {

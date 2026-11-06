@@ -1,6 +1,6 @@
 # [TASK-057-4] `katlux_validate_code`: `filePath` Input & Line-Numbered Diagnostics
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Token Efficiency Quick Win)`
 - **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
 - **Depends On**: `TASK-057-1` (`assertInspectableRoot`, `safeReadFile`)
@@ -40,10 +40,10 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] `code` mode behaves exactly as before (existing tests unchanged and passing).
-- [ ] `filePath` mode validates fixture `.vue` files (Pug and HTML) with correct original line numbers.
-- [ ] Supplying both or neither of `code` / `filePath` returns a clear validation error.
-- [ ] Denylisted paths and symlink escapes are rejected (reuses TASK-057-1 tests' probes).
-- [ ] Clean file output is a single line.
-- [ ] `npm run ai:check` 0 errors; `npm run ai:test` passes.
+- [x] `code` mode behaves exactly as before (existing tests unchanged and passing).
+- [x] `filePath` mode validates fixture `.vue` files (Pug and HTML) with correct original line numbers.
+- [x] Supplying both or neither of `code` / `filePath` returns a clear validation error.
+- [x] Denylisted paths and symlink escapes are rejected (reuses TASK-057-1 tests' probes).
+- [x] Clean file output is a single line.
+- [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
 

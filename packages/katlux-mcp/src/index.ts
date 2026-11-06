@@ -203,16 +203,29 @@ export function createServer() {
 				},
 				{
 					name: 'katlux_validate_code',
-					description: 'Self-correction linter. Validates Pug/Vue snippets against Katlux component APIs, checking for wrong props, missing data providers, hardcoded hex colors, and inline styles.',
+					description:
+						'Self-correction linter. Validates Pug/Vue snippets or workspace files against Katlux component APIs, checking for wrong props, missing data providers, hardcoded hex colors, inline styles, preset contracts, and deprecated symbols.',
 					inputSchema: {
 						type: 'object',
 						properties: {
 							code: {
 								type: 'string',
-								description: 'Pug template or Vue single-file component code to validate'
+								description: 'Pug template or Vue single-file component code to validate (mutually exclusive with filePath)'
+							},
+							filePath: {
+								type: 'string',
+								description: 'Relative path to a file within the workspace to validate (mutually exclusive with code)'
+							},
+							cwd: {
+								type: 'string',
+								description: 'Root directory of the workspace (defaults to process.cwd())'
+							},
+							format: {
+								type: 'string',
+								enum: ['compact', 'json'],
+								description: 'Output format: "compact" (default for filePath) or "json" (default for raw code)'
 							}
-						},
-						required: ['code']
+						}
 					}
 				},
 				{
