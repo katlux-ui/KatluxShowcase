@@ -1,0 +1,174 @@
+/**
+ * Core type declarations for Katlux MCP project introspection & in-memory graph.
+ */
+
+export type TFileKind =
+	| 'vue-page'
+	| 'vue-component'
+	| 'provider'
+	| 'composable'
+	| 'server-route'
+	| 'sql'
+	| 'prisma'
+	| 'type-declaration'
+	| 'config'
+	| 'todo'
+	| 'other'
+
+export interface IFileImportSpecifier {
+	imported: string
+	local: string
+}
+
+export interface IFileImport {
+	source: string
+	resolvedPath?: string
+	specifiers: IFileImportSpecifier[]
+	isTypeOnly?: boolean
+}
+
+export interface IProviderFact {
+	name: string
+	type: string
+	options?: Record<string, any>
+	lineStart?: number
+	lineEnd?: number
+}
+
+export interface IRouteFact {
+	path: string
+	method?: string
+	lineStart?: number
+	lineEnd?: number
+}
+
+export interface ITypeFact {
+	name: string
+	kind: 'class' | 'interface' | 'type' | 'enum'
+	lineStart?: number
+	lineEnd?: number
+	deprecated?: string | boolean
+}
+
+export interface IFileFacts {
+	kind: TFileKind
+	components?: string[]
+	katluxComponents?: string[]
+	providers?: IProviderFact[]
+	routes?: IRouteFact[]
+	styles?: {
+		classes?: string[]
+		tokens?: string[]
+	}
+	database?: {
+		tables?: string[]
+		models?: string[]
+		collections?: string[]
+	}
+	types?: ITypeFact[]
+	todoTasks?: string[]
+}
+
+export interface IFileRecord {
+	filePath: string
+	mtimeMs: number
+	size: number
+	imports: IFileImport[]
+	exports: string[]
+	facts: IFileFacts
+}
+
+export interface IExternalField {
+	name: string
+	type?: string
+	deprecated?: string | boolean
+	optional?: boolean
+}
+
+export interface IExternalMethod {
+	name: string
+	signature?: string
+	deprecated?: string | boolean
+}
+
+export interface IExternalTypeDeclaration {
+	packageName: string
+	symbolName: string
+	filePath: string
+	kind: 'interface' | 'type' | 'class' | 'enum' | 'unknown'
+	deprecated?: string | boolean
+	fields: IExternalField[]
+	methods?: IExternalMethod[]
+	rawSnippet?: string
+}
+
+export type TConfidence = 'resolved' | 'inferred' | 'dynamic'
+
+export interface IGraphNode {
+	id: string
+	filePath: string
+	symbolName?: string
+	kind: string
+	confidence?: TConfidence
+	uses: Set<string>
+	usedBy: Set<string>
+	metadata?: Record<string, any>
+}
+
+export interface IProjectGraph {
+	nodes: Map<string, IGraphNode>
+	addNode(node: IGraphNode): void
+	addEdge(sourceId: string, targetId: string, confidence?: TConfidence): void
+	getNode(id: string): IGraphNode | undefined
+	findNodesBySymbol(symbolName: string): IGraphNode[]
+	findNodesByFile(filePath: string): IGraphNode[]
+}
+
+export interface ISkippedExtensionStats {
+	vue: number
+	tsJs: number
+	scssCss: number
+	sqlPrisma: number
+	todoMd: number
+	other: number
+}
+
+export interface ISkippedStats {
+	gitignore: number
+	denylist: number
+	binary: number
+	oversized: number
+	extensions: ISkippedExtensionStats
+}
+
+export interface IMemoryStats {
+	filesBytes: number
+	graphBytes: number
+	externalTypesBytes: number
+	heapUsed: number
+	heapTotal: number
+	rss: number
+}
+
+export interface IWorkspaceIndexStats {
+	coldMs: number
+	warmMs: number
+	prewarmedAt?: number
+	lastSyncedAt: number
+	syncCount: number
+	filesIndexed: number
+	cached: number
+	reparsed: number
+	deleted: number
+	skipped: ISkippedStats
+	memory: IMemoryStats
+}
+
+export interface IWorkspaceIndex {
+	root: string
+	stats: IWorkspaceIndexStats
+	files: Map<string, IFileRecord>
+	graph: IProjectGraph
+	externalTypes: Map<string, IExternalTypeDeclaration>
+}
+

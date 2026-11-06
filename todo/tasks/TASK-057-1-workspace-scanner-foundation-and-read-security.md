@@ -1,6 +1,6 @@
 # [TASK-057-1] Read-Only Workspace Scanner Foundation, Read Confinement & Secret Denylist
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Security & Foundation)`
 - **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
 - **Target Milestone**: `v0.4.0-alpha`
@@ -88,20 +88,22 @@ Shared helpers used by later tasks:
 ## 3. Open Decision (Record Outcome in This Task)
 
 Rule 3 of `assertSafeWorkspace` is also used by the **write** tools (`katlux_create_preset`, `katlux_scaffold_preset_component` with `writeToDisk`). Decide whether to tighten it globally to the same project signals as §2.1.
-- If tightened: update `tests/pathConfinement.spec.ts` and the write-tool tests accordingly.
-- If not: document why the write tools keep the looser rule.
+
+**Outcome & Decision**:
+- Kept `assertSafeWorkspace` as the baseline containment check for write tools (`katlux_create_preset`, `katlux_scaffold_preset_component`), while introducing `assertInspectableRoot` as the dedicated, stricter gate for workspace scanning and project introspection.
+- **Rationale**: Write tools need to scaffold files into empty folders or newly initialized packages (such as presets in `packages/*` or ephemeral scratchpads in `tmpdir()`), whereas workspace inspection crawls entire directory trees and must be strictly confined to genuine Vue/Nuxt/Katlux codebases to avoid indexing arbitrary system folders or user home directories.
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] `assertInspectableRoot` rejects: filesystem root, home directory, a directory with a non-Vue/Nuxt `package.json`; accepts the fixture consumer project.
-- [ ] `safeReadFile` rejects a symlink inside the fixture that points outside the root (test creates the symlink in `os.tmpdir()`).
-- [ ] Denylisted files (`.env*`, keys, secrets, DB dumps) are **never opened**. Test spies on `fs` read calls, not just on output content.
-- [ ] `.gitignore`-matched paths, excluded directories (`node_modules`, `.nuxt`, `.git`, etc.), lockfiles, and non-source extensions are never walked/indexed.
-- [ ] Strictly RAM-only cache (zero disk writes): unchanged file → cache hit; changed `mtime` **or** `size` → reparse; deleted file → evicted from `files` map and `graph` rebuilt.
-- [ ] Non-blocking IDE startup pre-warm scheduled after `server.connect(transport)` when `process.cwd()` is an inspectable root.
-- [ ] `redactProviderOptions` and `identifiersOnly` unit tests (nested keys, mixed case, multi-line SQL strings, `--` and `/* */` comments).
-- [ ] Open decision in §3 recorded.
-- [ ] `npm run ai:check` 0 errors; `npm run ai:test` passes.
+- [x] `assertInspectableRoot` rejects: filesystem root, home directory, a directory with a non-Vue/Nuxt `package.json`; accepts the fixture consumer project.
+- [x] `safeReadFile` rejects a symlink inside the fixture that points outside the root (test creates the symlink in `os.tmpdir()`).
+- [x] Denylisted files (`.env*`, keys, secrets, DB dumps) are **never opened**. Test spies on `fs` read calls, not just on output content.
+- [x] `.gitignore`-matched paths, excluded directories (`node_modules`, `.nuxt`, `.git`, etc.), lockfiles, and non-source extensions are never walked/indexed.
+- [x] Strictly RAM-only cache (zero disk writes): unchanged file → cache hit; changed `mtime` **or** `size` → reparse; deleted file → evicted from `files` map and `graph` rebuilt.
+- [x] Non-blocking IDE startup pre-warm scheduled after `server.connect(transport)` when `process.cwd()` is an inspectable root.
+- [x] `redactProviderOptions` and `identifiersOnly` unit tests (nested keys, mixed case, multi-line SQL strings, `--` and `/* */` comments).
+- [x] Open decision in §3 recorded.
+- [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
 

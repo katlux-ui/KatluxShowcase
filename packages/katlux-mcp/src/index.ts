@@ -307,15 +307,32 @@ export function createServer() {
 	return server
 }
 
+import { schedulePrewarm } from './introspection/cache.js'
+
 export async function startServer() {
 	const server = createServer()
 	const transport = new StdioServerTransport()
 	await server.connect(transport)
 	console.error('[katlux-mcp] Katlux MCP Server running on stdio')
+
+	// Non-blocking background pre-warm on IDE / server startup (TASK-057-1)
+	schedulePrewarm(process.cwd())
 }
 
 // Re-export tools and helpers
 export * from './types.js'
+export * from './introspection/index.js'
+export {
+	assertSafeWorkspace,
+	assertInspectableRoot,
+	safeReadFile,
+	isDenylistedPath,
+	hasProjectSignals,
+	isDescendantOf,
+	isKatluxWorkspace,
+	fsSecurityHooks,
+	SECRET_DENYLIST_PATTERNS
+} from './utils/pathConfinement.js'
 export { handleGetComponent } from './tools/getComponent.js'
 export { handleListComponents } from './tools/listComponents.js'
 export { handleGetProvider } from './tools/getProvider.js'
