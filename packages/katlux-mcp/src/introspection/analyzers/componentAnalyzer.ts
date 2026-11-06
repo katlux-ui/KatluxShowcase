@@ -196,7 +196,7 @@ function parseAttributes(
 	}
 
 	// Match: :prop="...", @event="...", #slot="...", v-model="...", v-model:prop="...", staticProp="...", or booleanProp
-	const attrRegex = /(:?@?#?[a-zA-Z0-9_\-:]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s\),>]+)))?/g
+	const attrRegex = /(?:^|[\s,])(:?@?#?[a-zA-Z_][a-zA-Z0-9_\-:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,"'\)}>]+)))?/g
 	let match: RegExpExecArray | null
 
 	while ((match = attrRegex.exec(attrString)) !== null) {
@@ -263,6 +263,63 @@ function parseAttributes(
 	return { props, slots, events, dataProviderBinding, warnings }
 }
 
+const PUG_CONTROL_KEYWORDS = new Set([
+	'if', 'else', 'unless', 'each', 'while', 'case', 'when', 'default',
+	'block', 'extends', 'include', 'mixin', 'doctype'
+])
+
+/**
+ * Extracts a quote-aware balanced parenthesized block starting at `openParenIdx` on line `startIdx`.
+ */
+function extractBalancedPugParens(
+	templateLines: string[],
+	startIdx: number,
+	openParenOffsetInTrimmed: number
+): { attrString: string; endIdx: number; trailingText: string } {
+	let depth = 0
+	let inQuote: string | null = null
+	let endIdx = startIdx
+	const chunks: string[] = []
+	let trailingText = ''
+
+	for (let lineIdx = startIdx; lineIdx < templateLines.length; lineIdx++) {
+		const lineStr = lineIdx === startIdx
+			? templateLines[lineIdx].trim().slice(openParenOffsetInTrimmed)
+			: templateLines[lineIdx]
+
+		let sliceStart = lineIdx === startIdx ? 1 : 0 // skip initial '('
+		for (let c = 0; c < lineStr.length; c++) {
+			const ch = lineStr[c]
+			const prev = c > 0 ? lineStr[c - 1] : ''
+			if (inQuote) {
+				if (ch === inQuote && prev !== '\\') {
+					inQuote = null
+				}
+				continue
+			}
+			if (ch === '"' || ch === "'" || ch === '`') {
+				inQuote = ch
+				continue
+			}
+			if (ch === '(') {
+				depth++
+			} else if (ch === ')') {
+				depth--
+				if (depth === 0) {
+					chunks.push(lineStr.slice(sliceStart, c))
+					endIdx = lineIdx
+					trailingText = lineStr.slice(c + 1)
+					return { attrString: chunks.join('\n'), endIdx, trailingText }
+				}
+			}
+		}
+		chunks.push(lineStr.slice(sliceStart))
+		endIdx = lineIdx
+	}
+
+	return { attrString: chunks.join('\n'), endIdx, trailingText }
+}
+
 /**
  * Parses Pug template section.
  */
@@ -276,75 +333,120 @@ function parsePugTemplate(
 	const componentUsages: IComponentUsageFact[] = []
 	const templateClasses = new Set<string>()
 
-	// Stack to track indentation hierarchy: Array<{ indent: number; name: string }>
-	const parentStack: Array<{ indent: number; name: string }> = []
+	// Stack to track indentation hierarchy: Array<{ indent: number; usage: IComponentUsageFact }>
+	const parentStack: Array<{ indent: number; usage: IComponentUsageFact }> = []
+	let blockTextIndent: number | null = null
 
 	for (let i = 0; i < templateLines.length; i++) {
 		const rawLine = templateLines[i]
 		const currentLineNum = startLineOffset + i
 		const trimmed = rawLine.trim()
-		if (!trimmed || trimmed.startsWith('//-') || trimmed.startsWith('//')) continue
+		if (!trimmed) continue
 
 		// Measure indentation
 		const leadingWhitespace = rawLine.match(/^(\s*)/)?.[1] || ''
 		const indent = leadingWhitespace.replace(/\t/g, '  ').length
 
+		// Skip literal text lines inside Pug block-text nodes (e.g. `pre.`, `script.`, `style.`)
+		if (blockTextIndent !== null) {
+			if (indent > blockTextIndent) continue
+			blockTextIndent = null
+		}
+
+		if (
+			trimmed.startsWith('//-') ||
+			trimmed.startsWith('//') ||
+			trimmed.startsWith('|') ||
+			trimmed.startsWith('- ') ||
+			trimmed.startsWith('= ') ||
+			trimmed.startsWith('!= ') ||
+			trimmed.startsWith('+')
+		) {
+			continue
+		}
+
 		// Maintain parent stack based on indent
 		while (parentStack.length > 0 && parentStack[parentStack.length - 1].indent >= indent) {
 			parentStack.pop()
 		}
-		const currentParent = parentStack.length > 0 ? parentStack[parentStack.length - 1].name : undefined
+		const currentParentEntry = parentStack.length > 0 ? parentStack[parentStack.length - 1] : undefined
+		const currentParent = currentParentEntry?.usage.name
 
-		// Extract CSS classes in Pug (.class-name)
-		const classMatches = trimmed.match(/\.([a-zA-Z0-9_-]+)/g)
+		// Match Pug tag + optional .class / #id chain at the start of the line
+		const headMatch = trimmed.match(/^([a-zA-Z_][a-zA-Z0-9_-]*)?((?:[.#][a-zA-Z0-9_-]+)*)/)
+		if (!headMatch || (!headMatch[1] && !headMatch[2])) continue
+
+		const rawTagName = headMatch[1] || 'div'
+		const classIdChain = headMatch[2] || ''
+
+		if (PUG_CONTROL_KEYWORDS.has(rawTagName) || rawTagName.startsWith('v-')) {
+			continue
+		}
+
+		// Extract CSS classes from the tag's selector chain (.class-name)
+		const classMatches = classIdChain.match(/\.([a-zA-Z0-9_-]+)/g)
 		if (classMatches) {
 			for (const cm of classMatches) {
 				templateClasses.add(cm.slice(1))
 			}
 		}
 
+		let attrString = ''
+		let endLineNum = currentLineNum
+		const afterSelectorIdx = headMatch[0].length
+		const restOfHead = trimmed.slice(afterSelectorIdx)
+
+		if (restOfHead.startsWith('(')) {
+			const balanced = extractBalancedPugParens(templateLines, i, afterSelectorIdx)
+			attrString = balanced.attrString
+			endLineNum = startLineOffset + balanced.endIdx
+			i = balanced.endIdx
+			if (balanced.trailingText.trim() === '.') {
+				blockTextIndent = indent
+			}
+		} else if (restOfHead === '.') {
+			blockTextIndent = indent
+		}
+
+		// Also extract static class="..." inside attributes if present
+		const attrClassMatch = attrString.match(/(?:^|\s)class=["']([^"']+)["']/)
+		if (attrClassMatch) {
+			for (const cls of attrClassMatch[1].split(/\s+/)) {
+				if (cls.trim()) templateClasses.add(cls.trim())
+			}
+		}
+
 		// Pug template slot: template(#header) or template(v-slot:header)
-		const slotMatch = trimmed.match(/^template\s*\(([^)]+)\)/)
-		if (slotMatch && currentParent) {
-			const slotAttrs = parseAttributes(slotMatch[1], currentLineNum, 'template', false)
-			// Associate slot with parent component
-			const parentUsage = componentUsages.find(u => u.name === currentParent)
-			if (parentUsage && slotAttrs.slots.length > 0) {
-				parentUsage.slots.push(...slotAttrs.slots)
+		if (rawTagName === 'template' && attrString && currentParentEntry) {
+			const slotAttrs = parseAttributes(attrString, currentLineNum, 'template', false)
+			if (slotAttrs.slots.length > 0) {
+				currentParentEntry.usage.slots.push(...slotAttrs.slots)
 			}
 			continue
 		}
 
-		// Match component tag in Pug: e.g. KDatatable(...) or k-datatable.class(...) or MyComponent(...)
-		const tagMatch = trimmed.match(/^([a-zA-Z0-9_\-]+)(?:[\.#][a-zA-Z0-9_\-#\.]+)?(?:\s*\(([\s\S]*?)\))?/)
-		if (tagMatch) {
-			const rawTagName = tagMatch[1]
-			const isStandardHtml = STANDARD_HTML_TAGS.has(rawTagName.toLowerCase())
+		const isStandardHtml = STANDARD_HTML_TAGS.has(rawTagName.toLowerCase())
+		const { canonicalName, isKatlux } = normalizeKatluxComponentName(rawTagName)
+		const isPascalCustom = !isKatlux && !isStandardHtml && /^[A-Z][a-zA-Z0-9]+$/.test(rawTagName)
+		const isKebabCustom = !isKatlux && !isStandardHtml && rawTagName.includes('-')
 
-			const { canonicalName, isKatlux } = normalizeKatluxComponentName(rawTagName)
-			const isPascalCustom = !isKatlux && !isStandardHtml && /^[A-Z][a-zA-Z0-9]+$/.test(rawTagName)
-			const isKebabCustom = !isKatlux && !isStandardHtml && rawTagName.includes('-')
-
-			if (isKatlux || isPascalCustom || isKebabCustom) {
-				const attrString = tagMatch[2] || ''
-				const parsed = parseAttributes(attrString, currentLineNum, canonicalName, isKatlux)
-
-				componentUsages.push({
-					name: canonicalName,
-					rawName: rawTagName,
-					isKatlux,
-					lineStart: currentLineNum,
-					lineEnd: currentLineNum,
-					props: parsed.props,
-					slots: parsed.slots,
-					events: parsed.events,
-					dataProviderBinding: parsed.dataProviderBinding,
-					parentComponent: currentParent,
-					warnings: parsed.warnings.length > 0 ? parsed.warnings : undefined
-				})
-
-				parentStack.push({ indent, name: canonicalName })
+		if (isKatlux || isPascalCustom || isKebabCustom) {
+			const parsed = parseAttributes(attrString, currentLineNum, canonicalName, isKatlux)
+			const usage: IComponentUsageFact = {
+				name: canonicalName,
+				rawName: rawTagName,
+				isKatlux,
+				lineStart: currentLineNum,
+				lineEnd: endLineNum,
+				props: parsed.props,
+				slots: parsed.slots,
+				events: parsed.events,
+				dataProviderBinding: parsed.dataProviderBinding,
+				parentComponent: currentParent,
+				warnings: parsed.warnings.length > 0 ? parsed.warnings : undefined
 			}
+			componentUsages.push(usage)
+			parentStack.push({ indent, usage })
 		}
 	}
 
@@ -373,8 +475,8 @@ function parseHtmlTemplate(
 		}
 	}
 
-	// Match opening tags: <([a-zA-Z0-9_-]+)([^>]*)>
-	const tagRegex = /<([a-zA-Z0-9_-]+)([^>]*)>/g
+	// Match opening tags (quote-aware so '>' inside attribute values does not truncate the tag)
+	const tagRegex = /<([a-zA-Z0-9_-]+)((?:[^>"']|"[^"]*"|'[^']*')*)>/g
 	let match: RegExpExecArray | null
 
 	while ((match = tagRegex.exec(templateContent)) !== null) {
@@ -387,18 +489,19 @@ function parseHtmlTemplate(
 		const isKebabCustom = !isKatlux && !isStandardHtml && rawTagName.includes('-')
 
 		if (isKatlux || isPascalCustom || isKebabCustom) {
-			// Calculate line number from offset
+			// Calculate line numbers from offset
 			const prefix = templateContent.slice(0, match.index)
-			const lineNum = startLineOffset + prefix.split('\n').length - 1
+			const lineStart = startLineOffset + prefix.split('\n').length - 1
+			const lineEnd = lineStart + match[0].split('\n').length - 1
 			const attrString = match[2] || ''
-			const parsed = parseAttributes(attrString, lineNum, canonicalName, isKatlux)
+			const parsed = parseAttributes(attrString, lineStart, canonicalName, isKatlux)
 
 			componentUsages.push({
 				name: canonicalName,
 				rawName: rawTagName,
 				isKatlux,
-				lineStart: lineNum,
-				lineEnd: lineNum,
+				lineStart,
+				lineEnd,
 				props: parsed.props,
 				slots: parsed.slots,
 				events: parsed.events,

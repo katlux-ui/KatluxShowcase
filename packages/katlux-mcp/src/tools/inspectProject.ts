@@ -1183,9 +1183,12 @@ function handleSlice(
 		}
 	}
 
-	// 2. Transitive graph traversal (downward & upward via BFS)
+	// 2. Transitive graph traversal (bounded cross-stack BFS without sibling fan-out)
+	const seedFiles = new Set<string>(matchedFiles)
 	const visitedNodes = new Set<string>()
-	const queue: string[] = []
+	const queue: Array<{ id: string; depth: number; dir: 'seed' | 'down' | 'up' }> = []
+	const targetIsInPackages = targetLower.startsWith('packages/')
+	const MAX_SLICE_DEPTH = 4
 
 	// Initialize queue with all node IDs belonging to matched files or matching symbols
 	for (const [nodeId, node] of index.graph.nodes.entries()) {
@@ -1201,46 +1204,75 @@ function handleSlice(
 			(node.metadata?.columns && node.metadata.columns.some((c: any) => c.name.toLowerCase().includes(targetLower))) ||
 			(node.metadata?.alterations && node.metadata.alterations.some((a: any) => (a.columnName && a.columnName.toLowerCase().includes(targetLower)) || a.statement.toLowerCase().includes(targetLower)))
 		) {
-			queue.push(nodeId)
+			queue.push({ id: nodeId, depth: 0, dir: 'seed' })
 			visitedNodes.add(nodeId)
-			if (index.files.has(filePath)) matchedFiles.add(filePath)
+			if (index.files.has(filePath)) {
+				matchedFiles.add(filePath)
+				seedFiles.add(filePath)
+			}
 		}
 	}
 
 	while (queue.length > 0) {
-		const currentId = queue.shift()!
+		const { id: currentId, depth, dir } = queue.shift()!
+		if (depth >= MAX_SLICE_DEPTH) continue
 		const node = index.graph.getNode(currentId)
-		if (!node) continue
+		if (!node || node.kind === 'todo' || currentId.startsWith('todo/') || currentId.startsWith('todo#')) continue
 
-		// Downward uses
-		for (const targetId of node.uses) {
-			if (!visitedNodes.has(targetId)) {
-				visitedNodes.add(targetId)
-				queue.push(targetId)
-				const [depFile] = targetId.split('#')
-				if (index.files.has(depFile)) {
-					matchedFiles.add(depFile)
+		// Downward uses: traverse from seeds, downward chains, or 1-hop from upward backend/composable nodes
+		const allowDownward =
+			dir === 'seed' ||
+			dir === 'down' ||
+			(dir === 'up' && node.kind !== 'vue-page' && node.kind !== 'vue-component')
+
+		if (allowDownward) {
+			for (const targetId of node.uses) {
+				if (!visitedNodes.has(targetId)) {
+					const [depFile] = targetId.split('#')
+					if (depFile.startsWith('todo/') || targetId.startsWith('todo#')) {
+						matchedTasks.add(depFile)
+						continue
+					}
+					// Avoid pulling monorepo library implementation files into app feature slices
+					if (!targetIsInPackages && depFile.startsWith('packages/')) {
+						continue
+					}
+					visitedNodes.add(targetId)
+					const nextDir = dir === 'up' ? 'down' : 'down'
+					const nextDepth = dir === 'up' ? MAX_SLICE_DEPTH - 1 : depth + 1
+					queue.push({ id: targetId, depth: nextDepth, dir: nextDir })
+					if (index.files.has(depFile)) {
+						matchedFiles.add(depFile)
+					}
 				}
 			}
 		}
 
-		// Upward usedBy
-		// Do not propagate upward from shared primitives (katlux components, tokens, classes)
-		// unless the target specifically matched or named them.
-		const isSharedPrimitive =
-			currentId.startsWith('katlux#') ||
-			currentId.startsWith('token#') ||
-			currentId.startsWith('class#')
-		const shouldTraverseUpward = !isSharedPrimitive || currentId.toLowerCase().includes(targetLower)
+		// Upward usedBy: traverse upward from seeds, upward chains, or db#* entity hubs
+		if (dir === 'seed' || dir === 'up' || currentId.startsWith('db#')) {
+			const isSharedPrimitive =
+				currentId.startsWith('katlux#') ||
+				currentId.startsWith('token#') ||
+				currentId.startsWith('class#') ||
+				node.usedBy.size > 15
+			const shouldTraverseUpward = !isSharedPrimitive || currentId.toLowerCase().includes(targetLower)
 
-		if (shouldTraverseUpward) {
-			for (const callerId of node.usedBy) {
-				if (!visitedNodes.has(callerId)) {
-					visitedNodes.add(callerId)
-					queue.push(callerId)
-					const [callerFile] = callerId.split('#')
-					if (index.files.has(callerFile)) {
-						matchedFiles.add(callerFile)
+			if (shouldTraverseUpward) {
+				for (const callerId of node.usedBy) {
+					if (!visitedNodes.has(callerId)) {
+						const [callerFile] = callerId.split('#')
+						if (callerFile.startsWith('todo/') || callerId.startsWith('todo#')) {
+							matchedTasks.add(callerFile)
+							continue
+						}
+						if (!targetIsInPackages && callerFile.startsWith('packages/')) {
+							continue
+						}
+						visitedNodes.add(callerId)
+						queue.push({ id: callerId, depth: depth + 1, dir: 'up' })
+						if (index.files.has(callerFile)) {
+							matchedFiles.add(callerFile)
+						}
 					}
 				}
 			}
@@ -1341,13 +1373,31 @@ function handleSlice(
 		// Group by file
 		const byFile = new Map<string, IComponentUsageFact[]>()
 		for (const { file, usage } of finalComponents) {
+			// Skip dumping child usages inside generic wrapper components if the user sliced a specific page
+			if (seedFiles.size > 0 && !seedFiles.has(file) && index.files.get(file)?.facts.kind === 'vue-component') {
+				continue
+			}
 			if (!byFile.has(file)) byFile.set(file, [])
 			byFile.get(file)!.push(usage)
 		}
 
+		const maxUsagesPerFile = 6
 		for (const [file, usages] of byFile.entries()) {
 			sections.push(`  ${file}`)
-			for (const u of usages) {
+			// Prioritize data-bound components, warnings, or direct target matches when capping
+			const prioritized = usages.length > maxUsagesPerFile
+				? [...usages].sort((a, b) => {
+						const score = (u: IComponentUsageFact) =>
+							(u.dataProviderBinding ? 4 : 0) +
+							(u.warnings?.length ? 3 : 0) +
+							(u.name.toLowerCase().includes(targetLower) ? 2 : 0) +
+							(u.slots.length > 0 ? 1 : 0)
+						return score(b) - score(a) || a.lineStart - b.lineStart
+					})
+				: usages
+			const displayed = prioritized.slice(0, maxUsagesPerFile)
+
+			for (const u of displayed) {
 				const propStr = u.props.length > 0 ? u.props.map(p => `${p.isBound ? ':' : ''}${p.name}${p.value !== undefined ? `="${p.value}"` : ''}`).join(', ') : 'none'
 				let line = `    L${u.lineStart}-L${u.lineEnd} <${u.name}> props: { ${propStr} }`
 				if (u.dataProviderBinding) line += ` [boundTo: ${u.dataProviderBinding}]`
@@ -1365,35 +1415,49 @@ function handleSlice(
 					}
 				}
 			}
+			if (usages.length > maxUsagesPerFile) {
+				sections.push(`    … and ${usages.length - maxUsagesPerFile} more component usages in ${file}`)
+			}
 		}
 	}
 
 	// 2. Providers section
 	if (finalProviders.length > 0) {
 		sections.push(`\nData Providers:`)
-		for (const { file, fact: p } of finalProviders) {
-			const optsStr = p.options ? JSON.stringify(p.options).replace(/"/g, '') : '{}'
+		const provByFile = new Map<string, IProviderFact[]>()
+		for (const { file, fact } of finalProviders) {
+			if (!provByFile.has(file)) provByFile.set(file, [])
+			provByFile.get(file)!.push(fact)
+		}
+		const maxProvidersPerFile = 4
+		for (const [file, provs] of provByFile.entries()) {
 			sections.push(`  ${file}`)
-			sections.push(`    L${p.lineStart ?? 1}-L${p.lineEnd ?? 1} ${p.name} = ${p.type} ${optsStr}`)
+			for (const p of provs.slice(0, maxProvidersPerFile)) {
+				const optsStr = p.options ? JSON.stringify(p.options).replace(/"/g, '') : '{}'
+				sections.push(`    L${p.lineStart ?? 1}-L${p.lineEnd ?? 1} ${p.name} = ${p.type} ${optsStr}`)
 
-			if (p.apiUrl) {
-				const conf = p.apiUrl.confidence
-				if (p.apiUrl.routeFilePath) {
-					sections.push(
-						`      apiUrl ${conf} '${p.apiUrl.url}' -> ${p.apiUrl.routeFilePath} L${p.apiUrl.routeLineStart ?? 1}-L${p.apiUrl.routeLineEnd ?? 1}`
-					)
-				} else if (p.apiUrl.candidates && p.apiUrl.candidates.length > 0) {
-					sections.push(
-						`      apiUrl ${conf} '${p.apiUrl.url}' -> candidates: ${p.apiUrl.candidates.join(', ')}`
-					)
+				if (p.apiUrl) {
+					const conf = p.apiUrl.confidence
+					if (p.apiUrl.routeFilePath) {
+						sections.push(
+							`      apiUrl ${conf} '${p.apiUrl.url}' -> ${p.apiUrl.routeFilePath} L${p.apiUrl.routeLineStart ?? 1}-L${p.apiUrl.routeLineEnd ?? 1}`
+						)
+					} else if (p.apiUrl.candidates && p.apiUrl.candidates.length > 0) {
+						sections.push(
+							`      apiUrl ${conf} '${p.apiUrl.url}' -> candidates: ${p.apiUrl.candidates.join(', ')}`
+						)
+					}
+				}
+
+				if (includeCode && p.lineStart && p.lineEnd) {
+					const code = extractSourceSnippet(index.root, file, p.lineStart, p.lineEnd)
+					if (code) {
+						sections.push(`      \`\`\`ts\n${code}\n      \`\`\``)
+					}
 				}
 			}
-
-			if (includeCode && p.lineStart && p.lineEnd) {
-				const code = extractSourceSnippet(index.root, file, p.lineStart, p.lineEnd)
-				if (code) {
-					sections.push(`      \`\`\`ts\n${code}\n      \`\`\``)
-				}
+			if (provs.length > maxProvidersPerFile) {
+				sections.push(`    … and ${provs.length - maxProvidersPerFile} more providers in ${file}`)
 			}
 		}
 	}
@@ -1577,7 +1641,9 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 		}
 
 		if (format === 'text' && textOutput.length > MAX_TEXT_CHARS) {
-			const targetHint = args.target ? `target="${args.target}"` : 'a narrower target'
+			const targetHint = args.target
+				? `a more specific symbol/provider target (current target="${args.target}") or limit`
+				: 'a narrower target'
 			textOutput =
 				textOutput.slice(0, MAX_TEXT_CHARS) +
 				`\n… (truncated at ~800 tokens cap) — narrow with ${targetHint}`

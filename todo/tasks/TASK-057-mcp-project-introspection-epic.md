@@ -130,13 +130,13 @@ flowchart LR
 
 | Metric | Target | Measured Result | Status |
 | :--- | :--- | :---: | :---: |
-| Discovery input tokens per benchmark scenario (tool vs. no-tool baseline) | ≥ 70% reduction | **70.3% – 94.7% reduction** | PASS |
+| Discovery input tokens per benchmark scenario (tool vs. no-tool baseline) | ≥ 70% reduction | **70.4% – 92.3% reduction** | PASS |
 | Tool calls / file reads per scenario | ≥ 50% reduction | **1 tool call replaces 3–7 file reads** | PASS |
 | Single response size | ≤ ~800 tokens (hard cap with truncation hint) | **Bounded at MAX_TEXT_CHARS (3,400 chars)** | PASS |
 | Precision of `resolved` links on fixture | 100% | **100%** | PASS |
 | Recall of ground-truth locations on fixture | ≥ 90% | **100%** | PASS |
-| Cold index of project | ≤ 3 s | **~22 ms** (fixture), **< 1.8 s** (Showcase) | PASS |
-| Warm (cached) query | ≤ 50 ms | **< 1 ms** | PASS |
+| Cold index of project | ≤ 3 s | **~16 ms** (fixture), **~788 ms** (Showcase) | PASS |
+| Warm (cached) query | ≤ 50 ms | **< 1 ms** (fixture), **~31 ms** (Showcase) | PASS |
 
 ---
 

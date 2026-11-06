@@ -329,12 +329,70 @@ export function analyzeSqlFile(
  * - DynamoDB: TableName: '<name>'
  * - Redis: redis.get/set/hget/hset('<prefix>:...')
  */
+function stripJsCommentsPreservingLines(input: string): string {
+	let out = ''
+	let i = 0
+	let inQuote: string | null = null
+
+	while (i < input.length) {
+		const ch = input[i]
+		const next = i + 1 < input.length ? input[i + 1] : ''
+		const prev = i > 0 ? input[i - 1] : ''
+
+		if (inQuote) {
+			out += ch
+			if (ch === inQuote && prev !== '\\') {
+				inQuote = null
+			}
+			i++
+			continue
+		}
+
+		if (ch === '"' || ch === "'" || ch === '`') {
+			inQuote = ch
+			out += ch
+			i++
+			continue
+		}
+
+		// Line comment //
+		if (ch === '/' && next === '/') {
+			while (i < input.length && input[i] !== '\n') {
+				out += ' '
+				i++
+			}
+			continue
+		}
+
+		// Block comment /* ... */
+		if (ch === '/' && next === '*') {
+			out += '  '
+			i += 2
+			while (i < input.length && !(input[i] === '*' && input[i + 1] === '/')) {
+				out += input[i] === '\n' ? '\n' : ' '
+				i++
+			}
+			if (i < input.length) {
+				out += '  '
+				i += 2
+			}
+			continue
+		}
+
+		out += ch
+		i++
+	}
+
+	return out
+}
+
 export function analyzeEmbeddedQueries(
 	relPath: string,
-	content: string
+	rawContent: string
 ): { queries: IEmbeddedQueryFact[] } {
 	const queries: IEmbeddedQueryFact[] = []
-	if (!content) return { queries }
+	if (!rawContent) return { queries }
+	const content = stripJsCommentsPreservingLines(rawContent)
 
 	// 1. Tagged template SQL: sql`SELECT ... FROM ...` or SQL`...`
 	const sqlTaggedRegex = /\b(?:sql|SQL)\s*`([\s\S]*?)`/g

@@ -206,16 +206,14 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 	describe('Scenario S6: KatluxShowcase Dogfooding Slice', () => {
 		it('achieves >= 70% token reduction inspecting the live datatable slice in KatluxShowcase', async () => {
 			const datatablePagePath = join(showcaseRoot, 'apps/showcase/pages/components/datatable.vue')
-			const flatDataApiPath = join(showcaseRoot, 'apps/showcase/server/api/FlatData.ts')
+			const exampleApiPath = join(showcaseRoot, 'apps/showcase/server/api/exampleDataList.get.ts')
 
-			if (!existsSync(datatablePagePath) || !existsSync(flatDataApiPath)) {
-				// Skip if running in an isolated environment without showcase app
-				return
-			}
+			expect(existsSync(datatablePagePath)).toBe(true)
+			expect(existsSync(exampleApiPath)).toBe(true)
 
 			const datatablePageFull = readFileSync(datatablePagePath, 'utf-8')
-			const flatDataApiFull = readFileSync(flatDataApiPath, 'utf-8')
-			const baselineTokens = estimateTokens(datatablePageFull + flatDataApiFull)
+			const exampleApiFull = readFileSync(exampleApiPath, 'utf-8')
+			const baselineTokens = estimateTokens(datatablePageFull + exampleApiFull)
 
 			const toolRes = await handleInspectProject({
 				cwd: showcaseRoot,
@@ -228,8 +226,9 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 			const reductionPct = ((baselineTokens - discoveredTokens) / baselineTokens) * 100
 			expect(reductionPct).toBeGreaterThanOrEqual(70)
 
-			expect(toolText).toContain('CAPIFlatServerDataProvider')
-			expect(toolText).toContain('/api/FlatData')
+			expect(toolText).toContain('CAPIFlatClientDataProvider')
+			expect(toolText).toContain('/api/exampleDataList')
+			expect(toolText).toContain('apps/showcase/server/api/exampleDataList.get.ts')
 		})
 	})
 

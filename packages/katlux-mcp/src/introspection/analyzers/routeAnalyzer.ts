@@ -79,38 +79,57 @@ export function parseServerRoute(relPath: string): IRouteFact | undefined {
 	}
 }
 
+function getMethodRank(method?: string): number {
+	if (!method) return 0
+	const upper = method.toUpperCase()
+	if (upper === 'GET') return 1
+	if (upper === 'POST') return 2
+	if (upper === 'PUT' || upper === 'PATCH') return 3
+	if (upper === 'DELETE') return 4
+	return 5
+}
+
 /**
  * Matches a query/provider API url against known project routes.
- * Returns exact match or candidate matches for dynamic URLs.
+ * Returns exact match (preferring GET/POST/default over DELETE/PUT) or candidate matches for dynamic URLs.
  */
 export function matchApiRoute(
 	targetUrl: string,
 	routes: Array<{ path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }>
 ): {
 	matched?: { path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }
+	allMatched?: Array<{ path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }>
 	candidates?: string[]
 } {
 	if (!targetUrl) return {}
 
 	const cleanTarget = targetUrl.split('?')[0].trim()
 
-	// 1. Exact path match
-	for (const r of routes) {
-		if (r.path === cleanTarget) {
-			return { matched: r }
+	// 1. Exact path match (collect all method handlers for the route and pick highest priority method)
+	const exactMatches = routes
+		.filter(r => r.path === cleanTarget)
+		.sort((a, b) => getMethodRank(a.method) - getMethodRank(b.method))
+	if (exactMatches.length > 0) {
+		return {
+			matched: exactMatches[0],
+			allMatched: exactMatches
 		}
 	}
 
 	// 2. Param route match (e.g. cleanTarget = /api/orders/123, r.path = /api/orders/:id)
-	for (const r of routes) {
-		if (r.path.includes(':')) {
+	const paramMatches = routes
+		.filter(r => {
+			if (!r.path.includes(':')) return false
 			const routeRegexStr = '^' + r.path
 				.replace(/:[a-zA-Z0-9_]+\*/g, '.*')
 				.replace(/:[a-zA-Z0-9_]+/g, '[^/]+') + '$'
-			const routeRegex = new RegExp(routeRegexStr)
-			if (routeRegex.test(cleanTarget)) {
-				return { matched: r }
-			}
+			return new RegExp(routeRegexStr).test(cleanTarget)
+		})
+		.sort((a, b) => getMethodRank(a.method) - getMethodRank(b.method))
+	if (paramMatches.length > 0) {
+		return {
+			matched: paramMatches[0],
+			allMatched: paramMatches
 		}
 	}
 

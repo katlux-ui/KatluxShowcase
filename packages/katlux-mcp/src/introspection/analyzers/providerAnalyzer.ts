@@ -46,13 +46,21 @@ function parseOptionsObject(rawOptions: string): Record<string, any> {
  */
 export function analyzeProviders(
 	relPath: string,
-	content: string
+	rawContent: string
 ): {
 	providers: IProviderFact[]
 	deprecatedSymbols: Map<string, string>
 } {
 	const providers: IProviderFact[] = []
 	const deprecatedSymbols = new Map<string, string>()
+
+	// For .vue SFCs, blank out <template> and <style> blocks (preserving newlines)
+	// so example code inside <CodeBlock> templates is never extracted as real providers.
+	const content = relPath.endsWith('.vue')
+		? rawContent
+				.replace(/<template[\s\S]*?<\/template>/g, m => m.replace(/[^\n]/g, ' '))
+				.replace(/<style[\s\S]*?<\/style>/g, m => m.replace(/[^\n]/g, ' '))
+		: rawContent
 
 	// 1. Extract JSDoc /** @deprecated <reason> */ annotations
 	const jsDocRegex = /\/\*\*\s*([\s\S]*?)\*\/\s*(?:export\s+)?(?:default\s+)?(?:class|function|const|let|var)\s+([a-zA-Z0-9_$]+)/g
@@ -69,20 +77,46 @@ export function analyzeProviders(
 	}
 
 	// 2. Extract provider instantiations: const ordersProvider = new CAPIFlatServerDataProvider(...)
-	// Matches: (const|let|var|this\.)?name = new C*DataProvider<GenericType>(...)
-	const providerRegex = /(?:(?:const|let|var)\s+)?([a-zA-Z0-9_$]+)\s*=\s*(?:shallowRef\s*<\s*[^>]*>\s*\(\s*)?new\s+(C[A-Z][a-zA-Z0-9]*(?:DataProvider|EncryptionProvider|Cipher))\s*(?:<([^>]+)>)?\s*\(([\s\S]*?)\)/g
+	// Matches: (const|let|var|this\.)?name = new C*DataProvider<GenericType>(
+	const providerHeadRegex = /(?:(?:const|let|var)\s+)?([a-zA-Z0-9_$]+)\s*=\s*(?:shallowRef\s*<\s*[^>]*>\s*\(\s*)?new\s+(C[A-Z][a-zA-Z0-9]*(?:DataProvider|EncryptionProvider|Cipher))\s*(?:<([^>]+)>)?\s*\(/g
 	let provMatch: RegExpExecArray | null
 
-	while ((provMatch = providerRegex.exec(content)) !== null) {
+	while ((provMatch = providerHeadRegex.exec(content)) !== null) {
 		const varName = provMatch[1]
 		const className = provMatch[2]
 		const genericType = provMatch[3]?.trim()
-		const rawArgs = provMatch[4]
+
+		// Walk balanced parentheses from the opening '(' at the end of provMatch[0]
+		const argsStart = provMatch.index + provMatch[0].length
+		let parenDepth = 1
+		let inQuote: string | null = null
+		let argsEnd = content.length
+		for (let i = argsStart; i < content.length; i++) {
+			const ch = content[i]
+			const prev = i > 0 ? content[i - 1] : ''
+			if (inQuote) {
+				if (ch === inQuote && prev !== '\\') inQuote = null
+				continue
+			}
+			if (ch === '"' || ch === "'" || ch === '`') {
+				inQuote = ch
+				continue
+			}
+			if (ch === '(') parenDepth++
+			else if (ch === ')') {
+				parenDepth--
+				if (parenDepth === 0) {
+					argsEnd = i
+					break
+				}
+			}
+		}
+		const rawArgs = content.slice(argsStart, argsEnd)
 
 		// Calculate line numbers
 		const startOffset = provMatch.index
 		const lineStart = content.slice(0, startOffset).split('\n').length
-		const lineEnd = lineStart + provMatch[0].split('\n').length - 1
+		const lineEnd = content.slice(0, argsEnd + 1).split('\n').length
 
 		// Parse and redact options
 		let parsedOpts: Record<string, any> | undefined

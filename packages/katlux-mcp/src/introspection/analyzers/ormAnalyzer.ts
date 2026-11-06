@@ -140,7 +140,7 @@ export function analyzeOrmAndDatabase(
 				const isPrimaryKey = rest.includes('.primaryKey')
 				const isUnique = rest.includes('.unique')
 				const isForeignKey = rest.includes('.references')
-				const isNullable = !rest.includes('.notNull')
+				const isNullable = !isPrimaryKey && !rest.includes('.notNull')
 
 				let references: string | undefined
 				const refMatch = rest.match(/\.references\s*\(\s*\(\)\s*=>\s*([a-zA-Z0-9_$.]+)/)

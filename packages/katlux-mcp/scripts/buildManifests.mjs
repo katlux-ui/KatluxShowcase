@@ -99,6 +99,29 @@ if (existsSync(compDir)) {
 	compSkillContent = readFileSync(compSkillPath, 'utf-8')
 }
 
+function splitMarkdownTableRow(row) {
+	const cols = []
+	let current = ''
+	let inCode = false
+	for (let i = 0; i < row.length; i++) {
+		const ch = row[i]
+		const prev = i > 0 ? row[i - 1] : ''
+		if (ch === '`' && prev !== '\\') {
+			inCode = !inCode
+			current += ch
+		} else if (ch === '|' && !inCode && prev !== '\\') {
+			cols.push(current.trim().replace(/\\\|/g, '|'))
+			current = ''
+		} else {
+			current += ch
+		}
+	}
+	if (current.trim()) {
+		cols.push(current.trim().replace(/\\\|/g, '|'))
+	}
+	return cols.filter(Boolean)
+}
+
 // Parse markdown sections: ### `K...`
 const components = {}
 const compSections = compSkillContent.split(/\n(?=### `K)/)
@@ -134,7 +157,7 @@ for (const section of compSections) {
 	if (propsTableMatch) {
 		const rows = propsTableMatch[2].split('\n')
 		for (const row of rows) {
-			const cols = row.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')).filter(Boolean)
+			const cols = splitMarkdownTableRow(row)
 			if (cols.length >= 3) {
 				props.push({
 					name: cols[0].replace(/[`*]/g, ''),
@@ -152,7 +175,7 @@ for (const section of compSections) {
 	if (slotsTableMatch) {
 		const rows = slotsTableMatch[2].split('\n')
 		for (const row of rows) {
-			const cols = row.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')).filter(Boolean)
+			const cols = splitMarkdownTableRow(row)
 			if (cols.length >= 2) {
 				slots.push({
 					name: cols[0].replace(/[`*]/g, ''),
@@ -168,7 +191,7 @@ for (const section of compSections) {
 	if (eventsTableMatch) {
 		const rows = eventsTableMatch[2].split('\n')
 		for (const row of rows) {
-			const cols = row.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')).filter(Boolean)
+			const cols = splitMarkdownTableRow(row)
 			if (cols.length >= 2) {
 				events.push({
 					name: cols[0].replace(/[`*@]/g, ''),

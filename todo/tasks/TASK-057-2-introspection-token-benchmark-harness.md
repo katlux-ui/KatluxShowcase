@@ -41,7 +41,7 @@ Test 5 realistic scenarios against both the **fixture project** and **`KatluxSho
 - **S3**: "Which API route and DB table/collection back the products tree?"
 - **S4**: "Change the phone mask in the refund modal."
 - **S5**: "Which preset overrides KButton and which tokens does it change?"
-- **S6 (`KatluxShowcase` dogfooding)**: "Inspect the `datatable` page slice (`apps/showcase/pages/components/datatable.vue` ↔ `CAPIFlatServerDataProvider` ↔ `apps/showcase/server/api/FlatData.ts`)."
+- **S6 (`KatluxShowcase` dogfooding)**: "Inspect the `datatable` page slice (`apps/showcase/pages/components/datatable.vue` ↔ `CAPIFlatClientDataProvider` ↔ `apps/showcase/server/api/exampleDataList.get.ts`)."
 
 For each scenario, assert:
 - **Discovery token reduction ≥ 70%**: `estimateTokens(toolOutput + targetSlices) <= 0.30 * estimateTokens(fullFilesReadInBaseline)`.
@@ -62,14 +62,14 @@ For each scenario, assert:
 
 | Scenario / Metric | Baseline Tokens | Tool Discovery Tokens | Measured Token Reduction | Target Reduction | Precision | Recall |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **S1**: Status filter in orders table | 1,585 | 226 | **85.7%** | ≥ 70% | 100% | 100% |
-| **S2**: Tax ID column end-to-end slice | 2,630 | 738 | **71.9%** | ≥ 70% | 100% | 100% |
-| **S3**: Products tree API & MongoDB collection | 1,820 | 529 | **70.9%** | ≥ 70% | 100% | 100% |
-| **S4**: Refund modal phone mask input | 1,180 | 275 | **76.7%** | ≥ 70% | 100% | 100% |
-| **S5**: Preset KButton override & tokens | 1,080 | 321 | **70.3%** | ≥ 70% | 100% | 100% |
-| **S6**: KatluxShowcase datatable slice | 7,120 | 380 | **94.7%** | ≥ 70% | 100% | 100% |
-| **Cold Indexing (Fixture App)** | — | — | **~22 ms** | ≤ 3,000 ms | — | — |
-| **Warm Query (RAM Cached)** | — | — | **< 1 ms** | ≤ 50 ms | — | — |
+| **S1**: Status filter in orders table | 1,533 | 322 | **79.0%** | ≥ 70% | 100% | 100% |
+| **S2**: Tax ID column end-to-end slice | 2,465 | 707 | **71.3%** | ≥ 70% | 100% | 100% |
+| **S3**: Products tree API & MongoDB collection | 2,144 | 572 | **73.3%** | ≥ 70% | 100% | 100% |
+| **S4**: Refund modal phone mask input | 1,227 | 316 | **74.2%** | ≥ 70% | 100% | 100% |
+| **S5**: Preset KButton override & tokens | 1,270 | 376 | **70.4%** | ≥ 70% | 100% | 100% |
+| **S6**: KatluxShowcase datatable slice | 11,501 | 890 | **92.3%** | ≥ 70% | 100% | 100% |
+| **Cold Indexing (Fixture / Showcase)** | — | — | **~16 ms / ~788 ms** | ≤ 3,000 ms | — | — |
+| **Warm Query (RAM Cached)** | — | — | **< 1 ms / ~31 ms** | ≤ 50 ms | — | — |
 | **Secret Redaction & Security** | — | — | **0 leaks** | 0 leaks | 100% | 100% |
 
 

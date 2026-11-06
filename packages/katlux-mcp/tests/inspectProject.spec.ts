@@ -469,5 +469,23 @@ Refactors pages/orders.vue and composables/useOrders.ts
 			expect(text).toContain('[slice]')
 			expect(text).toContain('exampleDataList')
 		})
+
+		it('parses multi-line Pug attributes, quoted parentheses, and skips pre. block text in datatable.vue', async () => {
+			const res = await handleInspectProject({
+				scope: 'components',
+				target: 'apps/showcase/pages/components/datatable.vue',
+				cwd: process.cwd()
+			})
+
+			expect(res.isError).toBeFalsy()
+			const text = res.content[0].text
+			// Multi-line KDatatable on L17-L23 has its :dataProvider prop extracted
+			expect(text).toContain('L17-L23 <KDatatable> props: { :dataProvider="clientSideDataProvider"')
+			// Quoted parentheses in ShowcaseViewer title are intact
+			expect(text).toContain('title="Datatable with Progressive Batch Ingestion (batchSize: 50)"')
+			// Vue directives like v-for / v-model are never emitted as components
+			expect(text).not.toContain('<VFor>')
+			expect(text).not.toContain('<VModel>')
+		})
 	})
 })

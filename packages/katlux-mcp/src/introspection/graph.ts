@@ -16,7 +16,16 @@ export class ProjectGraph implements IProjectGraph {
 			for (const u of node.uses) existing.uses.add(u)
 			for (const ub of node.usedBy) existing.usedBy.add(ub)
 			if (node.metadata) {
-				existing.metadata = { ...(existing.metadata || {}), ...node.metadata }
+				const prevAlts = existing.metadata?.alterations || []
+				const nextAlts = node.metadata.alterations || []
+				const prevSeeds = existing.metadata?.seedInsertsCount || 0
+				const nextSeeds = node.metadata.seedInsertsCount || 0
+				existing.metadata = {
+					...(existing.metadata || {}),
+					...node.metadata,
+					...(prevAlts.length || nextAlts.length ? { alterations: [...prevAlts, ...nextAlts] } : {}),
+					...(prevSeeds || nextSeeds ? { seedInsertsCount: prevSeeds + nextSeeds } : {})
+				}
 			}
 			return
 		}
@@ -175,6 +184,7 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 					}
 				})
 				graph.addEdge(relPath, dbId, 'resolved')
+				graph.addEdge(dbId, relPath, 'resolved')
 			}
 		}
 
@@ -321,10 +331,15 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 						p.apiUrl.routeFilePath = routeMatch.matched.filePath
 						p.apiUrl.routeLineStart = routeMatch.matched.lineStart
 						p.apiUrl.routeLineEnd = routeMatch.matched.lineEnd
-						const routeId = `${routeMatch.matched.filePath}#route:${routeMatch.matched.method || 'ALL'}:${routeMatch.matched.path}`
-						graph.addEdge(providerId, routeId, 'resolved')
-						// File-level edge between provider file and route file
-						graph.addEdge(relPath, routeMatch.matched.filePath, 'resolved')
+						if (routeMatch.allMatched && routeMatch.allMatched.length > 1) {
+							p.apiUrl.candidates = routeMatch.allMatched.map(m => m.filePath)
+						}
+						for (const m of routeMatch.allMatched || [routeMatch.matched]) {
+							const routeId = `${m.filePath}#route:${m.method || 'ALL'}:${m.path}`
+							graph.addEdge(providerId, routeId, 'resolved')
+							// File-level edge between provider file and route file
+							graph.addEdge(relPath, m.filePath, 'resolved')
+						}
 					} else if (routeMatch.candidates && routeMatch.candidates.length > 0) {
 						p.apiUrl.confidence = 'dynamic'
 						p.apiUrl.candidates = routeMatch.candidates

@@ -333,7 +333,7 @@ export const orders = pgTable('orders', {
 				isUnique: undefined,
 				isForeignKey: undefined,
 				references: undefined,
-				isNullable: true
+				isNullable: false
 			})
 			expect(table.columns[1].name).toBe('tax_id')
 			expect(table.columns[1].isUnique).toBe(true)

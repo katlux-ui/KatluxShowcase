@@ -1112,14 +1112,14 @@
       },
       {
         "name": "cellSlots",
-        "type": "Record<string, Slot",
-        "default": "Component",
+        "type": "Record<string, Slot | Component | Function>",
+        "default": "undefined",
         "description": "Custom cell slots map (alternative to template slots)"
       },
       {
         "name": "headerSlots",
-        "type": "Record<string, Slot",
-        "default": "Component",
+        "type": "Record<string, Slot | Component | Function>",
+        "default": "undefined",
         "description": "Custom header slots map (alternative to template slots)"
       },
       {
@@ -1249,10 +1249,6 @@
       {
         "name": "update:selectAllScope",
         "description": "Emitted when selectAllScope changes"
-      },
-      {
-        "name": "> - Select All Scope (selectAllScope: 'page'",
-        "description": "'dataset'):"
       }
     ],
     "example": "KDatatable"
@@ -1606,7 +1602,7 @@
       },
       {
         "name": "v-model:task",
-        "type": "IGanttTask",
+        "type": "IGanttTask | null",
         "default": "null",
         "description": "Selected task"
       },
