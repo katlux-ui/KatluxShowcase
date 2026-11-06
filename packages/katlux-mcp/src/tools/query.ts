@@ -14,6 +14,7 @@ import { handleGetProvider } from './getProvider.js'
 import { handleGetTokens } from './getTokens.js'
 import { handleListIcons } from './listIcons.js'
 import { handleGetEncryption } from './getEncryption.js'
+import { formatCompactQuery } from './formatters/compactQueryFormatter.js'
 
 export const querySchema = {
 	query: z
@@ -27,6 +28,13 @@ export const querySchema = {
 		.optional()
 		.describe(
 			"Optional filter or sub-section to narrow down results: for components (filters props/slots/events), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
+		),
+	format: z
+		.enum(['text', 'json'])
+		.optional()
+		.default('text')
+		.describe(
+			"Output format: 'text' (default, compact lossless TypeScript-style format saving ~35-40% tokens without losing any descriptions, types, or defaults) or 'json' (raw JSON payload)"
 		)
 }
 
@@ -289,18 +297,29 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 		}
 	}
 
+	if (args.format === 'json') {
+		return {
+			content: [
+				{
+					type: 'text' as const,
+					text: JSON.stringify(
+						{
+							domain,
+							result: parsedData
+						},
+						null,
+						2
+					)
+				}
+			]
+		}
+	}
+
 	return {
 		content: [
 			{
 				type: 'text' as const,
-				text: JSON.stringify(
-					{
-						domain,
-						result: parsedData
-					},
-					null,
-					2
-				)
+				text: formatCompactQuery(domain, parsedData)
 			}
 		]
 	}

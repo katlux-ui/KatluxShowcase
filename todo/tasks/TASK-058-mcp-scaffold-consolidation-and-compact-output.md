@@ -1,6 +1,6 @@
 # [TASK-058] Katlux MCP Tool Consolidation, Schema Deduplication & Lossless Compact Output
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / MCP Token & Context Efficiency)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`packages/katlux-mcp/src/index.ts`, `src/tools/*`)
@@ -94,9 +94,9 @@ Events:
 
 ## 3. Acceptance Criteria
 
-- [ ] Duplicate `pattern` enum removed from `katlux_scaffold` public schema while remaining supported in `CallToolRequestSchema`.
-- [ ] All 5 scaffolding modes accessible through unified `katlux_scaffold`, with legacy tool names still passing all existing unit tests in `CallToolRequestSchema` and `katlux_batch`.
-- [ ] All tool and parameter descriptions remain 100% explicit and unambiguous.
-- [ ] `katlux_query` outputs lossless compact text by default (preserving 100% of descriptions, types, and defaults) with ≥ 30% fewer tokens than `JSON.stringify(..., null, 2)`.
-- [ ] `npm run ai:check` reports 0 errors; `npm run ai:test` passes.
+- [x] Duplicate `pattern` enum removed from `katlux_scaffold` public schema while remaining supported in `CallToolRequestSchema`.
+- [x] All 5 scaffolding modes accessible through unified `katlux_scaffold`, with legacy tool names still passing all existing unit tests in `CallToolRequestSchema` and `katlux_batch`.
+- [x] All tool and parameter descriptions remain 100% explicit and unambiguous.
+- [x] `katlux_query` outputs lossless compact text by default (preserving 100% of descriptions, types, and defaults) with ≥ 30% fewer tokens than `JSON.stringify(..., null, 2)`.
+- [x] `npm run ai:check` reports 0 errors; `npm run ai:test` passes.
 

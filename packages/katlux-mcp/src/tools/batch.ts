@@ -12,6 +12,8 @@ import type {
 	IScaffoldPresetComponentOptions,
 	IScaffoldProviderOptions,
 	IScaffoldOptions,
+	IUnifiedScaffoldOptions,
+	ICreatePresetOptions,
 	IValidateCodeArgs,
 	IKatluxQueryArgs,
 	IMcpToolResult
@@ -27,6 +29,7 @@ import { handleGetTokens } from './getTokens.js'
 import { handleListIcons } from './listIcons.js'
 import { handleScaffoldComponent, handleScaffoldProvider, handleScaffold } from './scaffold.js'
 import { handleScaffoldPresetComponent } from './scaffoldPresetComponent.js'
+import { handleCreatePreset } from './createPreset.js'
 import { handleValidateCode } from './validateCode.js'
 
 export const batchSchema = {
@@ -45,6 +48,7 @@ export const batchSchema = {
 					'katlux_scaffold_preset_component',
 					'katlux_scaffold_provider',
 					'katlux_scaffold',
+					'katlux_create_preset',
 					'katlux_validate_code'
 				]),
 				args: z.record(z.unknown())
@@ -104,7 +108,10 @@ export function handleBatch(args: IKatluxBatchArgs): IMcpToolResult {
 					response = handleScaffoldProvider(toolArgs as unknown as IScaffoldProviderOptions)
 					break
 				case 'katlux_scaffold':
-					response = handleScaffold(toolArgs as unknown as IScaffoldOptions)
+					response = handleScaffold(toolArgs as unknown as IUnifiedScaffoldOptions)
+					break
+				case 'katlux_create_preset':
+					response = handleCreatePreset(toolArgs as unknown as ICreatePresetOptions)
 					break
 				case 'katlux_validate_code':
 					response = handleValidateCode(toolArgs as unknown as IValidateCodeArgs)

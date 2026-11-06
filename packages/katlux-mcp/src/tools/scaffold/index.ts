@@ -1,5 +1,14 @@
 import { z } from 'zod'
-import type { IScaffoldOptions, IMcpToolResult } from '../../types.js'
+import type {
+	IScaffoldOptions,
+	IUnifiedScaffoldOptions,
+	IScaffoldComponentOptions,
+	IScaffoldProviderOptions,
+	ICreatePresetOptions,
+	IScaffoldPresetComponentOptions,
+	IMcpToolResult,
+	ScaffoldKind
+} from '../../types.js'
 import {
 	renderEmptyPage,
 	renderDatatableWithFilters,
@@ -8,8 +17,24 @@ import {
 	renderTreeMasterDetail,
 	renderChartDashboard
 } from './patterns.js'
+import { handleScaffoldComponent } from './components.js'
+import { handleScaffoldProvider } from './providers.js'
+import { handleCreatePreset } from '../createPreset.js'
+import { handleScaffoldPresetComponent } from '../scaffoldPresetComponent.js'
 
 export const scaffoldSchema = {
+	kind: z
+		.enum(['component', 'provider', 'page', 'preset', 'preset-component'])
+		.optional()
+		.describe("Scaffolding target: 'component', 'provider', 'page', 'preset', or 'preset-component'. Auto-detected if omitted."),
+	component: z
+		.string()
+		.optional()
+		.describe("Component name for 'component' or 'preset-component' scaffolding (e.g. 'KDatatable', 'KButton')"),
+	provider: z
+		.string()
+		.optional()
+		.describe("Provider class name for 'provider' scaffolding (e.g. 'CAPIFlatServerDataProvider', 'CFlatClientDataProvider')"),
 	template: z
 		.enum([
 			'datatable-page',
@@ -40,7 +65,28 @@ export const scaffoldSchema = {
 		.describe('Alias for template: composite pattern name'),
 	entityName: z
 		.string()
+		.optional()
 		.describe("Singular name of entity, e.g. 'Customer', 'User', 'Product'"),
+	variant: z
+		.string()
+		.optional()
+		.describe("Optional pattern variant, e.g. 'default', 'virtual', 'remote-search', 'range-mode'"),
+	features: z
+		.array(z.enum(['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation', 'batch']))
+		.optional()
+		.describe('Enabled feature presets for provider scaffolding'),
+	name: z
+		.string()
+		.optional()
+		.describe("Name of the new preset in kebab-case for 'preset' scaffolding"),
+	base: z
+		.string()
+		.optional()
+		.describe("Base preset to inherit from with zero-copy fallback for 'preset' scaffolding"),
+	presetName: z
+		.string()
+		.optional()
+		.describe("Target preset name in kebab-case for 'preset-component' scaffolding"),
 	useServerProvider: z
 		.boolean()
 		.optional()
@@ -55,19 +101,131 @@ export const scaffoldSchema = {
 		.enum(['minimal', 'full'])
 		.optional()
 		.default('minimal')
-		.describe("Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with handlers, slots, and footers)")
+		.describe("Scaffolding density mode: 'minimal' (default, compact compile-safe code omitting redundant defaults and empty stubs) or 'full' (complete starter boilerplate with handlers, slots, and footers)"),
+	writeToDisk: z
+		.boolean()
+		.optional()
+		.default(false)
+		.describe("If true, writes the generated component SFC to presets/<presetName>/components/<Component>/<Component>.vue"),
+	withTest: z
+		.boolean()
+		.optional()
+		.default(false)
+		.describe("If true, returns companion Vitest test snippet in response payload"),
+	cwd: z
+		.string()
+		.optional()
+		.describe("Target working directory / project root path (defaults to process.cwd())")
 }
 
-export function handleScaffold(args: IScaffoldOptions): IMcpToolResult {
-	const rawTemplate = args.pattern || args.template || 'datatable-page'
-	const entity = args.entityName.trim()
-	const entityPlural = entity.endsWith('s') ? entity : `${entity}s`
-	const entityPluralLower = entityPlural.toLowerCase()
-	const useServer = args.useServerProvider !== false
-	const format = args.format || 'pug'
-	const density = args.density || 'minimal'
+export function detectScaffoldKind(args: Partial<IUnifiedScaffoldOptions>): ScaffoldKind {
+	if (args.kind) {
+		return args.kind
+	}
+	if (
+		args.presetName ||
+		(args.component && (args.writeToDisk !== undefined || args.withTest !== undefined || args.targetPresetDir))
+	) {
+		return 'preset-component'
+	}
+	if (args.component) {
+		return 'component'
+	}
+	if (args.provider) {
+		return 'provider'
+	}
+	if (args.name && (args.base || !args.entityName)) {
+		return 'preset'
+	}
+	return 'page'
+}
 
-	let code = ''
+export function handleScaffold(args: IUnifiedScaffoldOptions): IMcpToolResult {
+	const kind = detectScaffoldKind(args)
+
+	switch (kind) {
+		case 'component': {
+			if (!args.component) {
+				return {
+					isError: true,
+					content: [
+						{
+							type: 'text' as const,
+							text: "Component name is required for component scaffolding (e.g. 'KDatatable', 'KButton')"
+						}
+					]
+				}
+			}
+			return handleScaffoldComponent(args as unknown as IScaffoldComponentOptions)
+		}
+
+		case 'provider': {
+			if (!args.provider) {
+				return {
+					isError: true,
+					content: [
+						{
+							type: 'text' as const,
+							text: "Provider name is required for provider scaffolding (e.g. 'CAPIFlatServerDataProvider')"
+						}
+					]
+				}
+			}
+			return handleScaffoldProvider(args as unknown as IScaffoldProviderOptions)
+		}
+
+		case 'preset': {
+			if (!args.name) {
+				return {
+					isError: true,
+					content: [
+						{
+							type: 'text' as const,
+							text: "Preset name is required for preset creation (e.g. 'cyber-brand', 'my-theme')"
+						}
+					]
+				}
+			}
+			return handleCreatePreset(args as unknown as ICreatePresetOptions)
+		}
+
+		case 'preset-component': {
+			if (!args.component) {
+				return {
+					isError: true,
+					content: [
+						{
+							type: 'text' as const,
+							text: "Component name is required for preset component scaffolding (e.g. 'KButton')"
+						}
+					]
+				}
+			}
+			return handleScaffoldPresetComponent(args as unknown as IScaffoldPresetComponentOptions)
+		}
+
+		case 'page':
+		default: {
+			if (!args.entityName) {
+				return {
+					isError: true,
+					content: [
+						{
+							type: 'text' as const,
+							text: "entityName is required for page scaffolding (e.g. 'Customer', 'Order', 'Product')"
+						}
+					]
+				}
+			}
+			const rawTemplate = args.pattern || args.template || 'datatable-page'
+			const entity = args.entityName.trim()
+			const entityPlural = entity.endsWith('s') ? entity : `${entity}s`
+			const entityPluralLower = entityPlural.toLowerCase()
+			const useServer = args.useServerProvider !== false
+			const format = args.format || 'pug'
+			const density = args.density || 'minimal'
+
+			let code = ''
 
 	switch (rawTemplate) {
 		case 'empty-page': {
@@ -438,5 +596,7 @@ function handleCreate(): void {}
 				text: code
 			}
 		]
+	}
+		}
 	}
 }

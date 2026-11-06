@@ -29,7 +29,7 @@
 | ↳ `[TASK-057-4]` | `P1-C` | `v0.4.0-alpha` | `@katlux/mcp` | `katlux_validate_code`: `filePath` Input & Line-Numbered Diagnostics | [TASK-057-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-4-validate-code-filepath-and-line-diagnostics.md) |
 | ↳ `[TASK-057-5]` | `P2-A` | `v0.4.0-alpha` | `@katlux/mcp` | Phase 2: SQL DDL, Embedded SQL, NoSQL Collections & Route-to-Database Linking | [TASK-057-5](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-5-introspection-sql-and-server-data-layer.md) |
 | ↳ `[TASK-057-6]` | `P1-E` | `v0.4.0-alpha` | `@katlux/mcp` | Phase 3: ORM & NoSQL Schemas, Presets & Tokens, Katlux-Related Types | [TASK-057-6](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-6-introspection-orm-presets-and-katlux-types.md) |
-| `[TASK-058]` | `P1-A` | `v0.4.0-alpha` | `@katlux/mcp` | Katlux MCP Tool Consolidation, Schema Deduplication & Lossless Compact Output | [TASK-058](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-058-mcp-scaffold-consolidation-and-compact-output.md) |
+| `[TASK-058]` | `P1-A` | `v0.4.0-alpha` | `@katlux/mcp` | ~~Katlux MCP Tool Consolidation, Schema Deduplication & Lossless Compact Output~~ `[CLOSED]` | [TASK-058](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-058-mcp-scaffold-consolidation-and-compact-output.md) |
 
 ---
 

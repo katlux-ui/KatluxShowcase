@@ -13,10 +13,40 @@ export type ScaffoldTemplateType =
 
 export type ScaffoldDensity = 'minimal' | 'full'
 
+export type ScaffoldKind = 'component' | 'provider' | 'page' | 'preset' | 'preset-component'
+
+export interface IUnifiedScaffoldOptions {
+	kind?: ScaffoldKind
+	// Component / Preset component
+	component?: string
+	variant?: string
+	format?: 'pug' | 'html'
+	density?: ScaffoldDensity
+	// Provider
+	provider?: string
+	features?: ProviderFeature[]
+	// Page
+	template?: ScaffoldTemplateType
+	pattern?: ScaffoldTemplateType
+	entityName?: string
+	useServerProvider?: boolean
+	title?: string
+	// Preset & Preset component
+	name?: string
+	base?: string
+	targetDir?: string
+	previewOnly?: boolean
+	presetName?: string
+	targetPresetDir?: string
+	writeToDisk?: boolean
+	withTest?: boolean
+	cwd?: string
+}
+
 export interface IScaffoldOptions {
 	template?: ScaffoldTemplateType
 	pattern?: ScaffoldTemplateType
-	entityName: string
+	entityName?: string
 	useServerProvider?: boolean
 	title?: string
 	format?: 'pug' | 'html'
@@ -122,6 +152,7 @@ export interface IGetTypeOptions {
 export interface IKatluxQueryArgs {
 	query: string
 	filter?: string
+	format?: 'text' | 'json'
 }
 
 export type KatluxBatchToolName =
@@ -136,6 +167,7 @@ export type KatluxBatchToolName =
 	| 'katlux_scaffold_preset_component'
 	| 'katlux_scaffold_provider'
 	| 'katlux_scaffold'
+	| 'katlux_create_preset'
 	| 'katlux_validate_code'
 
 export interface IKatluxBatchCall {

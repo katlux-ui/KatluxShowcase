@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { createServer } from '../src/index.js'
 import { handleGetComponent } from '../src/tools/getComponent.js'
 import { handleListComponents } from '../src/tools/listComponents.js'
 import { handleGetProvider } from '../src/tools/getProvider.js'
@@ -863,8 +864,115 @@ describe('Katlux MCP Tools', () => {
 	})
 
 	describe('katlux_query', () => {
-		it('handles prefixed type query (type:IDataFilter)', () => {
+		it('returns lossless compact text by default for type query (type:IDataFilter)', () => {
 			const res = handleQuery({ query: 'type:IDataFilter' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[type] IDataFilter (interface, @katlux/providers)')
+			expect(res.content[0].text).toContain("import type { IDataFilter } from '@katlux/providers'")
+			expect(res.content[0].text).toContain('export interface IDataFilter')
+			expect(res.content[0].text).toContain('Related: EDataFilterOperator, TDataRow')
+		})
+
+		it('returns lossless compact text by default for component query (component:KDatatable)', () => {
+			const res = handleQuery({ query: 'component:KDatatable' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[component] KDatatable (data)')
+			expect(res.content[0].text).toContain('Props:')
+			expect(res.content[0].text).toContain('dataProvider: ADataProvider = Required — Reactive data engine')
+			expect(res.content[0].text).toContain('virtualScroll: boolean = false')
+			expect(res.content[0].text).toContain('Slots:')
+			expect(res.content[0].text).toContain('#cell-[field]')
+			expect(res.content[0].text).toContain('Events:')
+		})
+
+		it('returns lossless compact text by default for prop query (prop:KDatatable.virtualScroll)', () => {
+			const res = handleQuery({ query: 'prop:KDatatable.virtualScroll' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toBe(
+				'[prop] KDatatable.virtualScroll: boolean = false — Enables virtual DOM windowing and sticky headers for large datasets'
+			)
+		})
+
+		it('returns lossless compact text by default for provider query (provider:CFlatClientDataProvider)', () => {
+			const res = handleQuery({ query: 'provider:CFlatClientDataProvider' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[provider] CFlatClientDataProvider (client)')
+			expect(res.content[0].text).toContain('Constructor Options:')
+			expect(res.content[0].text).toContain('Methods:')
+		})
+
+		it('returns lossless compact text by default for token query (token:color)', () => {
+			const res = handleQuery({ query: 'token:color' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[tokens] color')
+			expect(res.content[0].text).toContain('--primary-500: #8b5cf6')
+		})
+
+		it('returns lossless compact text by default for icon query (icon:arrow)', () => {
+			const res = handleQuery({ query: 'icon:arrow' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[icons] query: "arrow"')
+			expect(res.content[0].text).toContain('arrow-down, arrow-left, arrow-right, arrow-up')
+		})
+
+		it('returns lossless compact text by default for crypto query (crypto:overview)', () => {
+			const res = handleQuery({ query: 'crypto:overview' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[crypto]')
+			expect(res.content[0].text).toContain('Providers:')
+		})
+
+		it('auto-detects unprefixed type (IDataFilter) in compact text format', () => {
+			const res = handleQuery({ query: 'IDataFilter' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[type] IDataFilter')
+		})
+
+		it('auto-detects unprefixed component (KButton) in compact text format', () => {
+			const res = handleQuery({ query: 'KButton' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[component] KButton')
+		})
+
+		it('auto-detects unprefixed prop (KDatatable.virtualScroll) in compact text format', () => {
+			const res = handleQuery({ query: 'KDatatable.virtualScroll' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[prop] KDatatable.virtualScroll')
+		})
+
+		it('auto-detects unprefixed data provider (CAPIFlatServerDataProvider) in compact text format', () => {
+			const res = handleQuery({ query: 'CAPIFlatServerDataProvider' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[provider] CAPIFlatServerDataProvider')
+		})
+
+		it('auto-detects unprefixed encryption provider (CWebCryptoEncryptionProvider) in compact text format', () => {
+			const res = handleQuery({ query: 'CWebCryptoEncryptionProvider' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[provider] CWebCryptoEncryptionProvider')
+		})
+
+		it('supports optional filter to narrow component props in compact text format', () => {
+			const res = handleQuery({ query: 'component:KDatatable', filter: 'virtual' })
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('[component] KDatatable (filter: "virtual")')
+			expect(res.content[0].text).toContain('virtualScroll')
+		})
+
+		it('achieves >= 30% character/token savings in default compact text format vs pretty JSON', () => {
+			const textRes = handleQuery({ query: 'component:KDatatable' })
+			const jsonRes = handleQuery({ query: 'component:KDatatable', format: 'json' })
+
+			const textLength = textRes.content[0].text.length
+			const jsonLength = jsonRes.content[0].text.length
+			const savingsPct = ((jsonLength - textLength) / jsonLength) * 100
+
+			// Lossless compact format eliminates { "name": ..., "type": ... } punctuation and double escaping
+			expect(savingsPct).toBeGreaterThanOrEqual(30)
+		})
+
+		it('supports format="json" for programmatic consumers', () => {
+			const res = handleQuery({ query: 'type:IDataFilter', format: 'json' })
 			expect(res.isError).toBeUndefined()
 			const payload = JSON.parse(res.content[0].text)
 			expect(payload.domain).toBe('type')
@@ -872,103 +980,12 @@ describe('Katlux MCP Tools', () => {
 			expect(payload.result.package).toBe('@katlux/providers')
 		})
 
-		it('handles prefixed component query (component:KDatatable)', () => {
-			const res = handleQuery({ query: 'component:KDatatable' })
+		it('supports format="json" for component lookups', () => {
+			const res = handleQuery({ query: 'component:KDatatable', format: 'json' })
 			expect(res.isError).toBeUndefined()
 			const payload = JSON.parse(res.content[0].text)
 			expect(payload.domain).toBe('component')
 			expect(payload.result.name).toBe('KDatatable')
-		})
-
-		it('handles prefixed prop query (prop:KDatatable.virtualScroll)', () => {
-			const res = handleQuery({ query: 'prop:KDatatable.virtualScroll' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('prop')
-			expect(payload.result.component).toBe('KDatatable')
-			expect(payload.result.prop).toBe('virtualScroll')
-			expect(payload.result.type).toBe('boolean')
-		})
-
-		it('handles prefixed provider query (provider:CFlatClientDataProvider)', () => {
-			const res = handleQuery({ query: 'provider:CFlatClientDataProvider' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('provider')
-			expect(payload.result.name).toBe('CFlatClientDataProvider')
-		})
-
-		it('handles prefixed token query (token:color)', () => {
-			const res = handleQuery({ query: 'token:color' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('token')
-			expect(payload.result.category).toBe('color')
-		})
-
-		it('handles prefixed icon query (icon:arrow)', () => {
-			const res = handleQuery({ query: 'icon:arrow' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('icon')
-			expect(payload.result.icons.length).toBeGreaterThan(0)
-		})
-
-		it('handles prefixed crypto query (crypto:overview)', () => {
-			const res = handleQuery({ query: 'crypto:overview' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('crypto')
-			expect(payload.result).toBeDefined()
-		})
-
-		it('auto-detects unprefixed type (IDataFilter)', () => {
-			const res = handleQuery({ query: 'IDataFilter' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('type')
-			expect(payload.result.name).toBe('IDataFilter')
-		})
-
-		it('auto-detects unprefixed component (KButton)', () => {
-			const res = handleQuery({ query: 'KButton' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('component')
-			expect(payload.result.name).toBe('KButton')
-		})
-
-		it('auto-detects unprefixed prop (KDatatable.virtualScroll)', () => {
-			const res = handleQuery({ query: 'KDatatable.virtualScroll' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('prop')
-			expect(payload.result.component).toBe('KDatatable')
-			expect(payload.result.prop).toBe('virtualScroll')
-		})
-
-		it('auto-detects unprefixed data provider (CAPIFlatServerDataProvider)', () => {
-			const res = handleQuery({ query: 'CAPIFlatServerDataProvider' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('provider')
-			expect(payload.result.name).toBe('CAPIFlatServerDataProvider')
-		})
-
-		it('auto-detects unprefixed encryption provider (CWebCryptoEncryptionProvider)', () => {
-			const res = handleQuery({ query: 'CWebCryptoEncryptionProvider' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('provider')
-			expect(payload.result.name).toBe('CWebCryptoEncryptionProvider')
-		})
-
-		it('supports optional filter to narrow component props', () => {
-			const res = handleQuery({ query: 'component:KDatatable', filter: 'virtual' })
-			expect(res.isError).toBeUndefined()
-			const payload = JSON.parse(res.content[0].text)
-			expect(payload.domain).toBe('component')
-			expect(payload.result.props.some((p: any) => p.name.includes('virtual') || p.description?.includes('virtual'))).toBe(true)
 		})
 
 		it('returns helpful error when query matches no domain', () => {
@@ -977,16 +994,16 @@ describe('Katlux MCP Tools', () => {
 			expect(res.content[0].text).toContain('Could not resolve query')
 		})
 
-		it('supports katlux_query inside katlux_batch', () => {
+		it('supports katlux_query inside katlux_batch with format="json"', () => {
 			const res = handleBatch({
 				calls: [
 					{
 						tool: 'katlux_query',
-						args: { query: 'type:IDataFilter' }
+						args: { query: 'type:IDataFilter', format: 'json' }
 					},
 					{
 						tool: 'katlux_query',
-						args: { query: 'prop:KDatatable.virtualScroll' }
+						args: { query: 'prop:KDatatable.virtualScroll', format: 'json' }
 					}
 				]
 			})
@@ -995,6 +1012,194 @@ describe('Katlux MCP Tools', () => {
 			expect(payload.successful).toBe(2)
 			expect(payload.results[0].data.domain).toBe('type')
 			expect(payload.results[1].data.domain).toBe('prop')
+		})
+
+		it('supports katlux_query inside katlux_batch with default compact text format', () => {
+			const res = handleBatch({
+				calls: [
+					{
+						tool: 'katlux_query',
+						args: { query: 'type:IDataFilter' }
+					}
+				]
+			})
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.successful).toBe(1)
+			expect(payload.results[0].data).toContain('[type] IDataFilter')
+		})
+	})
+
+	describe('katlux_scaffold (unified tool)', () => {
+		it('scaffolds component via kind: "component"', () => {
+			const res = handleScaffold({
+				kind: 'component',
+				component: 'KDatatable',
+				variant: 'virtual'
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain(':virtualScroll="true"')
+			expect(res.content[0].text).toContain(':itemHeight="40"')
+		})
+
+		it('scaffolds provider via kind: "provider"', () => {
+			const res = handleScaffold({
+				kind: 'provider',
+				provider: 'CAPIFlatServerDataProvider',
+				entityName: 'Invoice',
+				features: ['caching', 'encryption']
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('CAPIFlatServerDataProvider')
+			expect(res.content[0].text).toContain('ECacheStrategy')
+		})
+
+		it('scaffolds preset in previewOnly mode via kind: "preset"', () => {
+			const res = handleScaffold({
+				kind: 'preset',
+				name: 'cyber-brand',
+				base: 'modern',
+				previewOnly: true
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('cyber-brand')
+		})
+
+		it('scaffolds preset component override via kind: "preset-component"', () => {
+			const res = handleScaffold({
+				kind: 'preset-component',
+				component: 'KButton',
+				presetName: 'cyber-brand'
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('NuxtLink.KButton')
+		})
+
+		it('scaffolds composite page block via kind: "page"', () => {
+			const res = handleScaffold({
+				kind: 'page',
+				template: 'datatable-page',
+				entityName: 'Order'
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('Orders Management')
+			expect(res.content[0].text).toContain('CAPIFlatServerDataProvider')
+		})
+
+		it('auto-detects component scaffolding when kind is omitted', () => {
+			const res = handleScaffold({
+				component: 'KButton'
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('KButton(')
+		})
+
+		it('auto-detects provider scaffolding when kind is omitted', () => {
+			const res = handleScaffold({
+				provider: 'CFlatClientDataProvider'
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('CFlatClientDataProvider')
+		})
+
+		it('auto-detects preset component scaffolding when presetName is provided', () => {
+			const res = handleScaffold({
+				component: 'KButton',
+				presetName: 'my-theme'
+			})
+			expect(res.isError).toBeUndefined()
+			expect(res.content[0].text).toContain('NuxtLink.KButton')
+		})
+
+		it('returns helpful error if required parameters are missing for target kind', () => {
+			const resComp = handleScaffold({ kind: 'component' } as any)
+			expect(resComp.isError).toBe(true)
+			expect(resComp.content[0].text).toContain('Component name is required')
+
+			const resProv = handleScaffold({ kind: 'provider' } as any)
+			expect(resProv.isError).toBe(true)
+			expect(resProv.content[0].text).toContain('Provider name is required')
+
+			const resPage = handleScaffold({ kind: 'page' } as any)
+			expect(resPage.isError).toBe(true)
+			expect(resPage.content[0].text).toContain('entityName is required')
+		})
+	})
+
+	describe('MCP Server Tool Consolidation & Schema Deduplication', () => {
+		it('registers exactly 4 consolidated tools in ListToolsRequestSchema', async () => {
+			const server = createServer()
+			const handler = (server as any)._requestHandlers.get('tools/list')
+			expect(handler).toBeDefined()
+			const result = await handler({ method: 'tools/list' })
+			expect(result.tools.length).toBe(4)
+
+			const toolNames = result.tools.map((t: any) => t.name)
+			expect(toolNames).toEqual(['katlux_query', 'katlux_scaffold', 'katlux_validate_code', 'katlux_batch'])
+		})
+
+		it('removes duplicate pattern enum from katlux_scaffold public schema while keeping template', async () => {
+			const server = createServer()
+			const handler = (server as any)._requestHandlers.get('tools/list')
+			const result = await handler({ method: 'tools/list' })
+			const scaffoldTool = result.tools.find((t: any) => t.name === 'katlux_scaffold')
+
+			expect(scaffoldTool).toBeDefined()
+			const props = scaffoldTool.inputSchema.properties
+
+			// template enum is present with all 9 architectural patterns
+			expect(props.template).toBeDefined()
+			expect(props.template.enum.length).toBe(9)
+
+			// pattern property is removed from public schema to eliminate enum duplication
+			expect(props.pattern).toBeUndefined()
+
+			// kind property is present with all 5 targets
+			expect(props.kind).toBeDefined()
+			expect(props.kind.enum).toEqual(['component', 'provider', 'page', 'preset', 'preset-component'])
+		})
+
+		it('exposes format="text" | "json" on katlux_query public schema', async () => {
+			const server = createServer()
+			const handler = (server as any)._requestHandlers.get('tools/list')
+			const result = await handler({ method: 'tools/list' })
+			const queryTool = result.tools.find((t: any) => t.name === 'katlux_query')
+
+			expect(queryTool).toBeDefined()
+			const props = queryTool.inputSchema.properties
+			expect(props.format).toBeDefined()
+			expect(props.format.enum).toEqual(['text', 'json'])
+			expect(props.format.default).toBe('text')
+		})
+
+		it('dispatches legacy tool calls in CallToolRequestSchema with backward compatibility', async () => {
+			const server = createServer()
+			const handler = (server as any)._requestHandlers.get('tools/call')
+			expect(handler).toBeDefined()
+
+			// Legacy katlux_scaffold_component
+			const resComp = await handler({
+				method: 'tools/call',
+				params: { name: 'katlux_scaffold_component', arguments: { component: 'KButton' } }
+			})
+			expect(resComp.isError).toBeUndefined()
+			expect(resComp.content[0].text).toContain('KButton(')
+
+			// Legacy katlux_scaffold_provider
+			const resProv = await handler({
+				method: 'tools/call',
+				params: { name: 'katlux_scaffold_provider', arguments: { provider: 'CFlatClientDataProvider' } }
+			})
+			expect(resProv.isError).toBeUndefined()
+			expect(resProv.content[0].text).toContain('CFlatClientDataProvider')
+
+			// Consolidated katlux_scaffold
+			const resScaffold = await handler({
+				method: 'tools/call',
+				params: { name: 'katlux_scaffold', arguments: { kind: 'component', component: 'KButton' } }
+			})
+			expect(resScaffold.isError).toBeUndefined()
+			expect(resScaffold.content[0].text).toContain('KButton(')
 		})
 	})
 })
