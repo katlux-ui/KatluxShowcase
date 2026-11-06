@@ -93,6 +93,8 @@ export interface IRouteFact {
 	lineStart?: number
 	lineEnd?: number
 	isCatchAll?: boolean
+	usesDataFilter?: boolean
+	filterImports?: string[]
 }
 
 export interface IDatabaseColumn {
@@ -105,13 +107,37 @@ export interface IDatabaseColumn {
 	isNullable?: boolean
 }
 
+export interface IDatabaseAlteration {
+	filePath: string
+	line: number
+	statement: string
+	kind?: string
+	tableName?: string
+	columnName?: string
+	columnType?: string
+}
+
+export interface IEmbeddedQueryFact {
+	kind: 'sql' | 'mongodb' | 'firestore' | 'supabase' | 'dynamodb' | 'redis'
+	operation: string
+	target: string
+	columns?: string[]
+	filePath: string
+	line: number
+	confidence: TConfidence
+	rawSnippet?: string
+}
+
 export interface IDatabaseTableFact {
 	name: string
 	kind: 'table' | 'collection' | 'view'
-	source: 'drizzle' | 'prisma' | 'kysely' | 'typeorm' | 'sequelize' | 'mongoose' | 'sql'
+	source: 'drizzle' | 'prisma' | 'kysely' | 'typeorm' | 'sequelize' | 'mongoose' | 'sql' | 'firestore' | 'supabase' | 'dynamodb' | 'redis'
 	lineStart?: number
 	lineEnd?: number
 	columns: IDatabaseColumn[]
+	alterations?: IDatabaseAlteration[]
+	seedInsertsCount?: number
+	indexes?: string[]
 }
 
 export interface IProjectMember {
@@ -168,6 +194,9 @@ export interface IFileFacts {
 		models?: string[]
 		collections?: string[]
 		schemas?: IDatabaseTableFact[]
+		alterations?: IDatabaseAlteration[]
+		queries?: IEmbeddedQueryFact[]
+		seedInserts?: Record<string, number>
 	}
 	types?: ITypeFact[]
 	todoTasks?: string[]

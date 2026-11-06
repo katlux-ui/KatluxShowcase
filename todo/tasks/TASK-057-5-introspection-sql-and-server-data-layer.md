@@ -1,6 +1,6 @@
 # [TASK-057-5] Phase 2: SQL DDL, Embedded SQL, NoSQL Collections & Route-to-Database Linking (`scope: 'sql'`)
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Completes the Cross-Stack Chain)`
 - **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
 - **Depends On**: `TASK-057-3`
@@ -58,10 +58,10 @@ Extend the slice chain to **UI → Provider → API → Database (SQL Tables & N
 
 ## 5. Acceptance Criteria
 
-- [ ] Fixture tests with PostgreSQL, MySQL and SQLite DDL samples (`CREATE TABLE` + `ALTER TABLE` annotations).
-- [ ] Fixture tests with NoSQL operations (`db.collection('...')`, Firestore `.collection('...')`, Redis key prefixes).
-- [ ] Seed file containing a fake secret: the secret string never appears in any output (asserted).
-- [ ] Embedded SQL and NoSQL detection with correct `file:line` and table/collection names.
-- [ ] Route → DB edges appear in `slice` output for scenarios S2 and S3.
-- [ ] `npm run ai:check` 0 errors; `npm run ai:test` passes.
+- [x] Fixture tests with PostgreSQL, MySQL and SQLite DDL samples (`CREATE TABLE` + `ALTER TABLE` annotations).
+- [x] Fixture tests with NoSQL operations (`db.collection('...')`, Firestore `.collection('...')`, Redis key prefixes).
+- [x] Seed file containing a fake secret: the secret string never appears in any output (asserted).
+- [x] Embedded SQL and NoSQL detection with correct `file:line` and table/collection names.
+- [x] Route → DB edges appear in `slice` output for scenarios S2 and S3.
+- [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
 

@@ -14,4 +14,5 @@ export * from './analyzers/routeAnalyzer.js'
 export * from './analyzers/ormAnalyzer.js'
 export * from './analyzers/typeAnalyzer.js'
 export * from './analyzers/presetAnalyzer.js'
+export * from './analyzers/sql.js'
 

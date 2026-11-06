@@ -12,6 +12,7 @@ import { analyzeProviders } from './analyzers/providerAnalyzer.js'
 import { parseServerRoute } from './analyzers/routeAnalyzer.js'
 import { analyzeOrmAndDatabase } from './analyzers/ormAnalyzer.js'
 import { analyzeTypesAndClasses } from './analyzers/typeAnalyzer.js'
+import { analyzeSqlFile, analyzeEmbeddedQueries, analyzeRouteDataFilters } from './analyzers/sql.js'
 import type {
 	IFileRecord,
 	IFileImport,
@@ -249,6 +250,11 @@ export function extractBasicFileFacts(relPath: string, content: string, kind: TF
 			const totalLines = content.split('\n').length
 			parsedRoute.lineStart = 1
 			parsedRoute.lineEnd = totalLines
+			const dataFilterRes = analyzeRouteDataFilters(relPath, content)
+			if (dataFilterRes.usesDataFilter) {
+				parsedRoute.usesDataFilter = true
+				parsedRoute.filterImports = dataFilterRes.filterImports
+			}
 			routes = [parsedRoute]
 		}
 	} else {
@@ -269,10 +275,31 @@ export function extractBasicFileFacts(relPath: string, content: string, kind: TF
 		}
 	}
 
-	let database: { tables?: string[]; models?: string[]; collections?: string[]; schemas?: any[] } | undefined
+	let database: {
+		tables?: string[]
+		models?: string[]
+		collections?: string[]
+		schemas?: any[]
+		alterations?: any[]
+		queries?: any[]
+		seedInserts?: Record<string, number>
+	} | undefined
 	let typesList: any[] | undefined
 
-	// 7. ORM & Database schema analysis (Prisma, Drizzle, Kysely, TypeORM, Mongoose)
+	// 7. SQL DDL (.sql files)
+	if (kind === 'sql') {
+		const sqlRes = analyzeSqlFile(relPath, content)
+		const tables = sqlRes.tables.filter(t => t.kind === 'table').map(t => t.name)
+		const views = sqlRes.tables.filter(t => t.kind === 'view').map(t => t.name)
+		database = {
+			tables: [...tables, ...views],
+			schemas: sqlRes.tables,
+			alterations: sqlRes.alterations.length > 0 ? sqlRes.alterations : undefined,
+			seedInserts: Object.keys(sqlRes.seedInserts).length > 0 ? sqlRes.seedInserts : undefined
+		}
+	}
+
+	// 8. ORM & Database schema analysis (Prisma, Drizzle, Kysely, TypeORM, Mongoose)
 	if (
 		kind === 'prisma' ||
 		kind === 'sql' ||
@@ -285,11 +312,24 @@ export function extractBasicFileFacts(relPath: string, content: string, kind: TF
 		if (ormRes.tables.length > 0) {
 			const tables = ormRes.tables.filter(t => t.kind === 'table').map(t => t.name)
 			const collections = ormRes.tables.filter(t => t.kind === 'collection').map(t => t.name)
-			database = {
-				tables: tables.length > 0 ? tables : undefined,
-				collections: collections.length > 0 ? collections : undefined,
-				schemas: ormRes.tables
-			}
+			if (!database) database = {}
+			database.tables = Array.from(new Set([...(database.tables || []), ...tables]))
+			database.collections = Array.from(new Set([...(database.collections || []), ...collections]))
+			database.schemas = [...(database.schemas || []), ...ormRes.tables]
+		}
+	}
+
+	// 9. Embedded SQL & NoSQL queries in server routes, composables, repositories, services
+	if (
+		kind === 'server-route' ||
+		kind === 'composable' ||
+		kind === 'provider' ||
+		kind === 'other'
+	) {
+		const queryRes = analyzeEmbeddedQueries(relPath, content)
+		if (queryRes.queries.length > 0) {
+			if (!database) database = {}
+			database.queries = queryRes.queries
 		}
 	}
 

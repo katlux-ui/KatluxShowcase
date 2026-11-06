@@ -233,7 +233,7 @@ function parseAttributes(
 		})
 
 		// DataProvider binding detection
-		if (propName === 'dataProvider') {
+		if (propName === 'dataProvider' || propName === 'provider') {
 			dataProviderBinding = value?.trim().replace(/['"`]/g, '')
 		}
 

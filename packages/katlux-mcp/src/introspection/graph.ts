@@ -153,7 +153,7 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 			}
 		}
 
-		// Database schemas and models declared (ORM, Prisma, NoSQL)
+		// Database schemas and models declared (ORM, Prisma, SQL, NoSQL)
 		if (record.facts.database?.schemas) {
 			for (const s of record.facts.database.schemas) {
 				const dbId = `db#${s.name}`
@@ -161,7 +161,7 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 					id: dbId,
 					filePath: relPath,
 					symbolName: s.name,
-					kind: s.kind === 'collection' ? 'database-collection' : 'database-table',
+					kind: s.kind === 'collection' ? 'database-collection' : s.kind === 'view' ? 'database-view' : 'database-table',
 					confidence: 'resolved',
 					uses: new Set(),
 					usedBy: new Set(),
@@ -169,10 +169,57 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 						source: s.source,
 						columns: s.columns,
 						lineStart: s.lineStart,
-						lineEnd: s.lineEnd
+						lineEnd: s.lineEnd,
+						alterations: s.alterations || [],
+						seedInsertsCount: s.seedInsertsCount || 0
 					}
 				})
 				graph.addEdge(relPath, dbId, 'resolved')
+			}
+		}
+
+		// Database alterations from SQL migrations
+		if (record.facts.database?.alterations) {
+			for (const alt of record.facts.database.alterations) {
+				if (alt.tableName) {
+					const dbId = `db#${alt.tableName}`
+					graph.addEdge(relPath, dbId, 'resolved')
+					graph.addEdge(dbId, relPath, 'resolved')
+					const dbNode = graph.getNode(dbId)
+					if (dbNode) {
+						if (!dbNode.metadata) dbNode.metadata = {}
+						if (!dbNode.metadata.alterations) dbNode.metadata.alterations = []
+						dbNode.metadata.alterations.push(alt)
+					}
+				}
+			}
+		}
+
+		// Seed data counts
+		if (record.facts.database?.seedInserts) {
+			for (const [tableName, count] of Object.entries(record.facts.database.seedInserts)) {
+				const dbId = `db#${tableName}`
+				graph.addEdge(relPath, dbId, 'resolved')
+				graph.addEdge(dbId, relPath, 'resolved')
+				const dbNode = graph.getNode(dbId)
+				if (dbNode) {
+					if (!dbNode.metadata) dbNode.metadata = {}
+					dbNode.metadata.seedInsertsCount = (dbNode.metadata.seedInsertsCount || 0) + count
+				}
+			}
+		}
+
+		// Embedded SQL & NoSQL queries
+		if (record.facts.database?.queries) {
+			for (const q of record.facts.database.queries) {
+				const dbId = `db#${q.target}`
+				graph.addEdge(relPath, dbId, q.confidence)
+				if (record.facts.routes) {
+					for (const r of record.facts.routes) {
+						const routeId = `${relPath}#route:${r.method || 'ALL'}:${r.path}`
+						graph.addEdge(routeId, dbId, q.confidence)
+					}
+				}
 			}
 		}
 
@@ -205,7 +252,14 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 					confidence: 'resolved',
 					uses: new Set(),
 					usedBy: new Set(),
-					metadata: { path: r.path, method: r.method, lineStart: r.lineStart, lineEnd: r.lineEnd }
+					metadata: {
+						path: r.path,
+						method: r.method,
+						lineStart: r.lineStart,
+						lineEnd: r.lineEnd,
+						usesDataFilter: r.usesDataFilter,
+						filterImports: r.filterImports
+					}
 				})
 				graph.addEdge(relPath, routeId, 'resolved')
 			}
@@ -318,6 +372,20 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 							for (const s of targetRec.facts.database.schemas) {
 								graph.addEdge(routeId, `db#${s.name}`, 'resolved')
 								graph.addEdge(relPath, `db#${s.name}`, 'resolved')
+							}
+						}
+						if (targetRec?.facts.database?.queries) {
+							for (const q of targetRec.facts.database.queries) {
+								graph.addEdge(routeId, `db#${q.target}`, q.confidence)
+								graph.addEdge(relPath, `db#${q.target}`, q.confidence)
+							}
+						}
+						if (targetRec?.facts.database?.alterations) {
+							for (const a of targetRec.facts.database.alterations) {
+								if (a.tableName) {
+									graph.addEdge(routeId, `db#${a.tableName}`, 'resolved')
+									graph.addEdge(relPath, `db#${a.tableName}`, 'resolved')
+								}
 							}
 						}
 						for (const spec of imp.specifiers) {

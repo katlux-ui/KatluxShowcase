@@ -24,6 +24,8 @@ import type {
 	IRouteFact,
 	IGraphNode,
 	IDatabaseTableFact,
+	IDatabaseAlteration,
+	IEmbeddedQueryFact,
 	ITypeFact,
 	IExternalTypeDeclaration
 } from '../introspection/types.js'
@@ -833,7 +835,37 @@ function handleTypes(
 }
 
 /**
- * Handles 'sql' scope (database schemas, tables, collections, and fields across Drizzle, Prisma, Kysely, TypeORM, and Mongoose).
+ * Retrieves all alterations recorded across any file for a specific table.
+ */
+function getTableAlterations(index: IWorkspaceIndex, tableName: string): IDatabaseAlteration[] {
+	const alts: IDatabaseAlteration[] = []
+	for (const rec of index.files.values()) {
+		if (rec.facts.database?.alterations) {
+			for (const a of rec.facts.database.alterations) {
+				if (a.tableName === tableName) {
+					alts.push(a)
+				}
+			}
+		}
+	}
+	return alts
+}
+
+/**
+ * Retrieves total seed INSERT statements count for a specific table across all seed files.
+ */
+function getTableSeedCount(index: IWorkspaceIndex, tableName: string): number {
+	let count = 0
+	for (const rec of index.files.values()) {
+		if (rec.facts.database?.seedInserts?.[tableName]) {
+			count += rec.facts.database.seedInserts[tableName]
+		}
+	}
+	return count
+}
+
+/**
+ * Handles 'sql' scope (database schemas, tables, collections, alterations, and embedded queries).
  */
 function handleDatabase(
 	index: IWorkspaceIndex,
@@ -846,28 +878,85 @@ function handleDatabase(
 		filePath: string
 		table: IDatabaseTableFact
 	}> = []
+	const embeddedQueries: Array<{
+		filePath: string
+		query: IEmbeddedQueryFact
+	}> = []
 
 	const sortedFiles = Array.from(index.files.keys()).sort()
 	for (const filePath of sortedFiles) {
 		const rec = index.files.get(filePath)!
-		if (!rec.facts.database?.schemas || rec.facts.database.schemas.length === 0) continue
 
-		for (const s of rec.facts.database.schemas) {
-			let matched = false
-			if (targetLower) {
-				matched =
-					s.name.toLowerCase().includes(targetLower) ||
-					filePath.toLowerCase().includes(targetLower) ||
-					s.columns.some(c => c.name.toLowerCase().includes(targetLower))
-			} else {
-				matched = true
+		// 1. Check database schemas (SQL DDL, ORM, NoSQL)
+		if (rec.facts.database?.schemas && rec.facts.database.schemas.length > 0) {
+			for (const s of rec.facts.database.schemas) {
+				let matched = false
+				if (targetLower) {
+					matched =
+						s.name.toLowerCase().includes(targetLower) ||
+						filePath.toLowerCase().includes(targetLower) ||
+						s.columns.some(c => c.name.toLowerCase().includes(targetLower))
+				} else {
+					matched = true
+				}
+
+				if (matched) {
+					results.push({
+						filePath,
+						table: s
+					})
+				}
 			}
+		}
 
-			if (matched) {
-				results.push({
-					filePath,
-					table: s
-				})
+		// 2. Check alterations matching target
+		if (rec.facts.database?.alterations) {
+			for (const alt of rec.facts.database.alterations) {
+				if (
+					targetLower &&
+					((alt.tableName && alt.tableName.toLowerCase().includes(targetLower)) ||
+					(alt.columnName && alt.columnName.toLowerCase().includes(targetLower)) ||
+					alt.statement.toLowerCase().includes(targetLower))
+				) {
+					if (alt.tableName && !results.some(r => r.table.name === alt.tableName)) {
+						const dbNode = index.graph.getNode(`db#${alt.tableName}`)
+						if (dbNode && dbNode.metadata?.columns) {
+							results.push({
+								filePath: dbNode.filePath,
+								table: {
+									name: alt.tableName,
+									kind: dbNode.kind === 'database-collection' ? 'collection' : dbNode.kind === 'database-view' ? 'view' : 'table',
+									source: dbNode.metadata.source || 'sql',
+									lineStart: dbNode.metadata.lineStart,
+									lineEnd: dbNode.metadata.lineEnd,
+									columns: dbNode.metadata.columns
+								}
+							})
+						}
+					}
+				}
+			}
+		}
+
+		// 3. Check embedded queries
+		if (rec.facts.database?.queries) {
+			for (const q of rec.facts.database.queries) {
+				let matched = false
+				if (targetLower) {
+					matched =
+						q.target.toLowerCase().includes(targetLower) ||
+						q.operation.toLowerCase().includes(targetLower) ||
+						filePath.toLowerCase().includes(targetLower)
+				} else {
+					matched = true
+				}
+
+				if (matched) {
+					embeddedQueries.push({
+						filePath,
+						query: q
+					})
+				}
 			}
 		}
 	}
@@ -875,9 +964,11 @@ function handleDatabase(
 	if (format === 'json') {
 		return JSON.stringify(
 			{
-				total: results.length,
+				totalTables: results.length,
+				totalQueries: embeddedQueries.length,
 				limit,
-				tables: results.slice(0, limit)
+				tables: results.slice(0, limit),
+				embeddedQueries: embeddedQueries.slice(0, limit)
 			},
 			null,
 			2
@@ -888,11 +979,11 @@ function handleDatabase(
 	const header = `[database] Database Schemas, Tables & Collections (${results.length}):`
 	outputBlocks.push(header)
 
-	if (results.length === 0) {
+	if (results.length === 0 && embeddedQueries.length === 0) {
 		outputBlocks.push(
 			target
-				? `  No tables or collections matched target "${target}".`
-				: `  No database schemas found in project.`
+				? `  No tables, collections, or embedded queries matched target "${target}".`
+				: `  No database schemas or queries found in project.`
 		)
 	}
 
@@ -914,7 +1005,29 @@ function handleDatabase(
 			blockLines.push(`    ${col.name}: ${col.type}${tagStr}`)
 		}
 
+		// Alterations for this table
+		const alts = getTableAlterations(index, t.name)
+		for (const alt of alts) {
+			blockLines.push(`    + altered in ${alt.filePath}:L${alt.line} (${alt.statement})`)
+		}
+
+		// Seed data count
+		const seedCount = getTableSeedCount(index, t.name)
+		if (seedCount) {
+			blockLines.push(`    + seed data: ${seedCount} INSERT statements`)
+		}
+
 		outputBlocks.push(blockLines.join('\n'))
+	}
+
+	if (embeddedQueries.length > 0) {
+		const queryHeader = `[database-queries] Embedded SQL & NoSQL Queries (${embeddedQueries.length}):`
+		const queryLines = [queryHeader]
+		for (const item of embeddedQueries.slice(0, limit)) {
+			const q = item.query
+			queryLines.push(`  ${item.filePath}:L${q.line} (${q.kind}) ${q.operation} -> ${q.target} [${q.confidence}]`)
+		}
+		outputBlocks.push(queryLines.join('\n'))
 	}
 
 	return outputBlocks.join('\n\n')
@@ -1017,6 +1130,33 @@ function handleSlice(
 			}
 		}
 
+		// Match database alterations
+		if (record.facts.database?.alterations) {
+			for (const alt of record.facts.database.alterations) {
+				if (
+					fileMatches ||
+					(alt.tableName && alt.tableName.toLowerCase().includes(targetLower)) ||
+					(alt.columnName && alt.columnName.toLowerCase().includes(targetLower)) ||
+					alt.statement.toLowerCase().includes(targetLower)
+				) {
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
+		// Match database embedded queries
+		if (record.facts.database?.queries) {
+			for (const q of record.facts.database.queries) {
+				if (
+					fileMatches ||
+					q.target.toLowerCase().includes(targetLower) ||
+					q.operation.toLowerCase().includes(targetLower)
+				) {
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
 		// Match types & classes
 		if (record.facts.types) {
 			for (const t of record.facts.types) {
@@ -1054,7 +1194,9 @@ function handleSlice(
 			nodeId.toLowerCase() === `db#${targetLower}` ||
 			nodeId.toLowerCase() === `type#${targetLower}` ||
 			nodeId.toLowerCase() === `token#${targetLower}` ||
-			nodeId.toLowerCase() === `class#${targetLower}`
+			nodeId.toLowerCase() === `class#${targetLower}` ||
+			(node.metadata?.columns && node.metadata.columns.some((c: any) => c.name.toLowerCase().includes(targetLower))) ||
+			(node.metadata?.alterations && node.metadata.alterations.some((a: any) => (a.columnName && a.columnName.toLowerCase().includes(targetLower)) || a.statement.toLowerCase().includes(targetLower)))
 		) {
 			queue.push(nodeId)
 			visitedNodes.add(nodeId)
@@ -1122,6 +1264,7 @@ function handleSlice(
 	const finalRoutes: Array<{ file: string; route: IRouteFact }> = []
 	const finalTypes: Array<{ file: string; type: ITypeFact }> = []
 	const finalSchemas: Array<{ file: string; table: IDatabaseTableFact }> = []
+	const finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }> = []
 	const finalTokens = new Set<string>()
 
 	for (const f of matchedFiles) {
@@ -1141,6 +1284,9 @@ function handleSlice(
 		}
 		if (rec.facts.database?.schemas) {
 			for (const s of rec.facts.database.schemas) finalSchemas.push({ file: f, table: s })
+		}
+		if (rec.facts.database?.queries) {
+			for (const q of rec.facts.database.queries) finalQueries.push({ file: f, query: q })
 		}
 		if (rec.facts.styles?.tokens) {
 			for (const tok of rec.facts.styles.tokens) finalTokens.add(tok)
@@ -1163,6 +1309,7 @@ function handleSlice(
 				routes: finalRoutes,
 				types: finalTypes,
 				databaseSchemas: finalSchemas,
+				databaseQueries: finalQueries,
 				tokens: allMatchedTokens,
 				tasks: Array.from(matchedTasks)
 			},
@@ -1242,7 +1389,11 @@ function handleSlice(
 	if (finalRoutes.length > 0) {
 		sections.push(`\nServer API Routes:`)
 		for (const { file, route: r } of finalRoutes) {
-			sections.push(`  ${file} -> ${r.method || 'ALL'} ${r.path}`)
+			let line = `  ${file} -> ${r.method || 'ALL'} ${r.path}`
+			if (r.usesDataFilter) {
+				line += ` (uses Katlux IDataFilter / pagination server utilities)`
+			}
+			sections.push(line)
 		}
 	}
 
@@ -1274,16 +1425,45 @@ function handleSlice(
 			sections.push(
 				`  ${file} (${s.source}) -> ${s.kind} ${s.name} (${s.columns.length} columns) L${s.lineStart ?? 1}-L${s.lineEnd ?? 1}`
 			)
-			for (const col of s.columns.slice(0, 6)) {
-				const tag = col.isPrimaryKey ? ' [PK]' : col.references ? ` [ref: ${col.references}]` : ''
-				sections.push(`    ${col.name}: ${col.type}${tag}`)
+			for (const col of s.columns.slice(0, 10)) {
+				const tags: string[] = []
+				if (col.isPrimaryKey) tags.push('PK')
+				if (col.isUnique) tags.push('unique')
+				if (col.isForeignKey) tags.push(col.references ? `ref: ${col.references}` : 'FK')
+				if (col.isNullable) tags.push('nullable')
+				const tagStr = tags.length > 0 ? ` [${tags.join(', ')}]` : ''
+				sections.push(`    ${col.name}: ${col.type}${tagStr}`)
 			}
+			if (s.columns.length > 10) {
+				sections.push(`    … and ${s.columns.length - 10} more columns`)
+			}
+
+			// Alterations for this table
+			const alts = getTableAlterations(index, s.name)
+			for (const alt of alts) {
+				sections.push(`    + altered in ${alt.filePath}:L${alt.line} (${alt.statement})`)
+			}
+
+			// Seed data count
+			const seedCount = getTableSeedCount(index, s.name)
+			if (seedCount) {
+				sections.push(`    + seed data: ${seedCount} INSERT statements`)
+			}
+
 			if (includeCode && s.lineStart && s.lineEnd) {
 				const code = extractSourceSnippet(index.root, file, s.lineStart, s.lineEnd)
 				if (code) {
 					sections.push(`      \`\`\`ts\n${code}\n      \`\`\``)
 				}
 			}
+		}
+	}
+
+	// 6. Database Queries & NoSQL Operations section
+	if (finalQueries.length > 0) {
+		sections.push(`\nDatabase Queries & NoSQL Operations:`)
+		for (const { file, query: q } of finalQueries) {
+			sections.push(`  ${file}:L${q.line} (${q.kind}) ${q.operation} -> ${q.target} [${q.confidence}]`)
 		}
 	}
 
