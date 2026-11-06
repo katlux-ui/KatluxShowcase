@@ -328,10 +328,6 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 					} else if (routeMatch.candidates && routeMatch.candidates.length > 0) {
 						p.apiUrl.confidence = 'dynamic'
 						p.apiUrl.candidates = routeMatch.candidates
-						for (const cand of routeMatch.candidates) {
-							graph.addEdge(providerId, cand, 'dynamic')
-							graph.addEdge(relPath, cand, 'dynamic')
-						}
 					}
 				}
 

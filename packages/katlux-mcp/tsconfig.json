@@ -16,5 +16,10 @@
 		"src/**/*.ts",
 		"scripts/**/*.ts",
 		"tests/**/*.ts"
+	],
+	"exclude": [
+		"tests/fixtures/**",
+		"dist/**",
+		"node_modules/**"
 	]
 }

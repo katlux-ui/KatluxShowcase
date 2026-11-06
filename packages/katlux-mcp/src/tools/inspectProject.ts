@@ -670,8 +670,11 @@ function handlePresets(
 
 	if (unknownTokens.length > 0) {
 		lines.push(`\n! Unknown Design Tokens (${unknownTokens.length}) [not in tokens.manifest.json]:`)
-		for (const [tok, files] of unknownTokens) {
-			lines.push(`  ${tok} (used in: ${files.join(', ')})`)
+		for (const [tok, files] of unknownTokens.slice(0, 10)) {
+			lines.push(`  ${tok} (used in: ${files.slice(0, 3).join(', ')})`)
+		}
+		if (unknownTokens.length > 10) {
+			lines.push(`  … ${unknownTokens.length - 10} more unknown tokens (truncated)`)
 		}
 	}
 
@@ -1222,13 +1225,23 @@ function handleSlice(
 		}
 
 		// Upward usedBy
-		for (const callerId of node.usedBy) {
-			if (!visitedNodes.has(callerId)) {
-				visitedNodes.add(callerId)
-				queue.push(callerId)
-				const [callerFile] = callerId.split('#')
-				if (index.files.has(callerFile)) {
-					matchedFiles.add(callerFile)
+		// Do not propagate upward from shared primitives (katlux components, tokens, classes)
+		// unless the target specifically matched or named them.
+		const isSharedPrimitive =
+			currentId.startsWith('katlux#') ||
+			currentId.startsWith('token#') ||
+			currentId.startsWith('class#')
+		const shouldTraverseUpward = !isSharedPrimitive || currentId.toLowerCase().includes(targetLower)
+
+		if (shouldTraverseUpward) {
+			for (const callerId of node.usedBy) {
+				if (!visitedNodes.has(callerId)) {
+					visitedNodes.add(callerId)
+					queue.push(callerId)
+					const [callerFile] = callerId.split('#')
+					if (index.files.has(callerFile)) {
+						matchedFiles.add(callerFile)
+					}
 				}
 			}
 		}
@@ -1561,6 +1574,13 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 				break
 			default:
 				throw new Error(`Unsupported inspection scope: "${scope}"`)
+		}
+
+		if (format === 'text' && textOutput.length > MAX_TEXT_CHARS) {
+			const targetHint = args.target ? `target="${args.target}"` : 'a narrower target'
+			textOutput =
+				textOutput.slice(0, MAX_TEXT_CHARS) +
+				`\n… (truncated at ~800 tokens cap) — narrow with ${targetHint}`
 		}
 
 		return {

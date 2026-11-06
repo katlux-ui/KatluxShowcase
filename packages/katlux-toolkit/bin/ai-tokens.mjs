@@ -35,7 +35,11 @@ const RED = '\x1b[31m'
 const MAGENTA = '\x1b[35m'
 const BLUE = '\x1b[34m'
 
-const BRAIN_DIR = resolve(homedir(), '.gemini/antigravity-ide/brain')
+const BRAIN_DIRS = [
+	resolve(homedir(), '.gemini/antigravity/brain'),
+	resolve(homedir(), '.gemini/antigravity-ide/brain')
+]
+const BRAIN_DIR = BRAIN_DIRS.find(d => existsSync(d)) || BRAIN_DIRS[0]
 
 // Standard token estimation for code and conversation JSON (~3.75 chars per token)
 export function estimateTokens(input = 0) {
@@ -170,12 +174,20 @@ export function getConversationPreviewFast(dirPath, searchQuery = '') {
 }
 
 export function getConversations() {
-	if (!existsSync(BRAIN_DIR)) return []
-	const entries = readdirSync(BRAIN_DIR, { withFileTypes: true })
-	return entries
-		.filter(e => e.isDirectory() && e.name !== 'tempmediaStorage' && !e.name.startsWith('.'))
-		.map(e => {
-			const dirPath = join(BRAIN_DIR, e.name)
+	const validDirs = BRAIN_DIRS.filter(d => existsSync(d))
+	if (validDirs.length === 0) return []
+
+	const seen = new Set()
+	const results = []
+
+	for (const bDir of validDirs) {
+		const entries = readdirSync(bDir, { withFileTypes: true })
+		for (const e of entries) {
+			if (!e.isDirectory() || e.name === 'tempmediaStorage' || e.name.startsWith('.')) continue
+			if (seen.has(e.name)) continue
+			seen.add(e.name)
+
+			const dirPath = join(bDir, e.name)
 			const transcriptPath = join(dirPath, '.system_generated/logs/transcript.jsonl')
 			const dirStat = statSync(dirPath)
 			let lastActive = dirStat.mtime
@@ -184,16 +196,18 @@ export function getConversations() {
 					lastActive = statSync(transcriptPath).mtime
 				} catch {}
 			}
-			return {
+			results.push({
 				id: e.name,
 				path: dirPath,
 				createdAt: dirStat.mtime,
 				lastActive,
 				mtime: lastActive,
 				weekKey: getWeekKey(lastActive)
-			}
-		})
-		.sort((a, b) => b.lastActive.getTime() - a.lastActive.getTime())
+			})
+		}
+	}
+
+	return results.sort((a, b) => b.lastActive.getTime() - a.lastActive.getTime())
 }
 
 export function parseTranscript(conversationDir) {
@@ -221,7 +235,8 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 	const categories = {
 		USER_INPUT: { count: 0, chars: 0, tokens: 0, label: 'User Prompts' },
 		PLANNER_RESPONSE: { count: 0, chars: 0, tokens: 0, label: 'Assistant / Model' },
-		VIEW_FILE: { count: 0, chars: 0, tokens: 0, label: 'view_file Outputs' },
+		VIEW_FILE: { count: 0, chars: 0, tokens: 0, label: 'view_file / read_file' },
+		MCP_TOOL: { count: 0, chars: 0, tokens: 0, label: 'MCP Tools' },
 		CODE_ACTION: { count: 0, chars: 0, tokens: 0, label: 'Code Edit / Write' },
 		RUN_COMMAND: { count: 0, chars: 0, tokens: 0, label: 'run_command Outputs' },
 		GREP_SEARCH: { count: 0, chars: 0, tokens: 0, label: 'grep_search Outputs' },
@@ -235,6 +250,12 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 	const userPrompts = []
 	const filesViewed = new Map()
 	const filesModified = new Map()
+	const mcpCalls = {
+		inspectProject: 0,
+		validateCode: 0,
+		otherMcp: 0,
+		total: 0
+	}
 	let sessionTitle = ''
 	let detectedProject = previewProject
 
@@ -270,11 +291,26 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 		if (step.tool_calls && Array.isArray(step.tool_calls)) {
 			step.tool_calls.forEach(tc => {
 				const args = tc.args || {}
-				if (tc.name === 'view_file' && args.AbsolutePath) {
-					const fn = basename(cleanString(args.AbsolutePath))
+				let toolName = tc.name
+				if (tc.name === 'call_mcp_tool') {
+					toolName = cleanString(args.ToolName)
+				}
+				if (toolName === 'katlux_inspect_project') {
+					mcpCalls.inspectProject++
+					mcpCalls.total++
+				} else if (toolName === 'katlux_validate_code') {
+					mcpCalls.validateCode++
+					mcpCalls.total++
+				} else if (tc.name === 'call_mcp_tool' || (toolName && toolName.startsWith('katlux_'))) {
+					mcpCalls.otherMcp++
+					mcpCalls.total++
+				}
+
+				if ((tc.name === 'view_file' || tc.name === 'read_file') && (args.AbsolutePath || args.Path)) {
+					const fn = basename(cleanString(args.AbsolutePath || args.Path))
 					if (fn) filesViewed.set(fn, (filesViewed.get(fn) || 0) + 1)
-				} else if ((tc.name === 'replace_file_content' || tc.name === 'multi_replace_file_content' || tc.name === 'write_to_file') && args.TargetFile) {
-					const fn = basename(cleanString(args.TargetFile))
+				} else if ((tc.name === 'replace_file_content' || tc.name === 'multi_replace_file_content' || tc.name === 'write_to_file' || tc.name === 'edit_file' || tc.name === 'write_file') && (args.TargetFile || args.Path)) {
+					const fn = basename(cleanString(args.TargetFile || args.Path))
 					if (fn) filesModified.set(fn, (filesModified.get(fn) || 0) + 1)
 				}
 			})
@@ -291,7 +327,11 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 			inputChars += chars
 		}
 
-		const cat = categories[type] || categories.OTHER
+		let catType = type
+		if (type === 'READ_FILE') catType = 'VIEW_FILE'
+		if (type === 'MCP_TOOL' || type === 'CALL_MCP_TOOL') catType = 'MCP_TOOL'
+
+		const cat = categories[catType] || categories.OTHER
 		cat.count++
 		cat.chars += chars
 		cat.tokens += tokens
@@ -326,6 +366,7 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 		inputTokens,
 		outputTokens,
 		categories,
+		mcpCalls,
 		spikes: spikes.slice(0, 5),
 		userPrompts,
 		topViewedFiles,
@@ -444,8 +485,10 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 		const avgTotalTokens = avg(s => s.totalTokens)
 		const avgInputTokens = avg(s => s.inputTokens)
 		const avgOutputTokens = avg(s => s.outputTokens)
-		const avgRunCmdTokens = avg(s => s.categories.RUN_COMMAND.tokens)
-		const avgViewFileTokens = avg(s => s.categories.VIEW_FILE.tokens)
+		const avgRunCmdTokens = avg(s => s.categories.RUN_COMMAND?.tokens || 0)
+		const avgViewFileTokens = avg(s => s.categories.VIEW_FILE?.tokens || 0)
+		const avgMcpTokens = avg(s => s.categories.MCP_TOOL?.tokens || 0)
+		const avgMcpCalls = avg(s => s.mcpCalls?.total || 0)
 		const avgSteps = avg(s => s.totalSteps)
 
 		const claudeCost = ((avgInputTokens / 1_000_000) * 3.00 + (avgOutputTokens / 1_000_000) * 15.00).toFixed(2)
@@ -474,6 +517,8 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 			avgTotalTokens,
 			avgRunCmdTokens,
 			avgViewFileTokens,
+			avgMcpTokens,
+			avgMcpCalls,
 			avgSteps,
 			claudeCost,
 			geminiCost,
@@ -507,13 +552,13 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 	md.push(`*Scope: ${projectLabel} | Analyzed ${activeConversations.length} sessions across ${weeklyStats.length} calendar weeks*\n`)
 
 	md.push(`## 1. Week-by-Week Token & Efficiency Progression\n`)
-	md.push(`| Calendar Week | Date Range | Tasks | Avg Tokens / Task | Avg Test Tokens | Avg File View | Avg Steps | Avg Cost (Claude) | WoW Trend |`)
-	md.push(`| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`)
+	md.push(`| Calendar Week | Date Range | Tasks | Avg Tokens / Task | Avg Test Tokens | Avg File View | Avg MCP Tokens | Avg Steps | Avg Cost (Claude) | WoW Trend |`)
+	md.push(`| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`)
 
 	weeklyStats.forEach((w, idx) => {
 		const isCurrent = idx === 0 ? ' **(Current)**' : ''
 		const wowStr = w.wowPct !== null ? `${Number(w.wowPct) <= 0 ? w.wowPct + '%' : '+' + w.wowPct + '%'}` : '—'
-		md.push(`| **${w.weekKey}**${isCurrent} | ${w.dateRange} | ${w.sessionCount} | **${formatTokens(w.avgTotalTokens)}** | ${formatTokens(w.avgRunCmdTokens)} | ${formatTokens(w.avgViewFileTokens)} | ${w.avgSteps} | $${w.claudeCost} | ${wowStr} |`)
+		md.push(`| **${w.weekKey}**${isCurrent} | ${w.dateRange} | ${w.sessionCount} | **${formatTokens(w.avgTotalTokens)}** | ${formatTokens(w.avgRunCmdTokens)} | ${formatTokens(w.avgViewFileTokens)} | ${formatTokens(w.avgMcpTokens)} | ${w.avgSteps} | $${w.claudeCost} | ${wowStr} |`)
 	})
 	md.push('')
 
@@ -559,8 +604,8 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 	console.log(`  Scope: ${BOLD}${projectLabel}${RESET} (${activeConversations.length} total sessions analyzed across ${weeklyStats.length} calendar weeks)\n`)
 
 	console.log(`${BOLD}1. WEEK-BY-WEEK PROGRESSION TABLE${RESET}`)
-	console.log(`  ${'WEEK'.padEnd(10)} ${'DATE RANGE'.padEnd(16)} ${'TASKS'.padStart(6)} ${'AVG TOKENS'.padStart(11)} ${'TESTS'.padStart(8)} ${'VIEW'.padStart(8)} ${'STEPS'.padStart(6)} ${'COST'.padStart(7)}  ${'WoW TREND'.padStart(10)}`)
-	console.log(`  ${'─'.repeat(10)} ${'─'.repeat(16)} ${'─'.repeat(6)} ${'─'.repeat(11)} ${'─'.repeat(8)} ${'─'.repeat(8)} ${'─'.repeat(6)} ${'─'.repeat(7)}  ${'─'.repeat(10)}`)
+	console.log(`  ${'WEEK'.padEnd(10)} ${'DATE RANGE'.padEnd(16)} ${'TASKS'.padStart(6)} ${'AVG TOKENS'.padStart(11)} ${'TESTS'.padStart(8)} ${'VIEW'.padStart(8)} ${'MCP'.padStart(8)} ${'STEPS'.padStart(6)} ${'COST'.padStart(7)}  ${'WoW TREND'.padStart(10)}`)
+	console.log(`  ${'─'.repeat(10)} ${'─'.repeat(16)} ${'─'.repeat(6)} ${'─'.repeat(11)} ${'─'.repeat(8)} ${'─'.repeat(8)} ${'─'.repeat(8)} ${'─'.repeat(6)} ${'─'.repeat(7)}  ${'─'.repeat(10)}`)
 
 	weeklyStats.forEach((w, idx) => {
 		const isCurrent = idx === 0
@@ -575,6 +620,7 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 			`${BOLD}${formatTokens(w.avgTotalTokens).padStart(11)}${RESET} ` +
 			`${formatTokens(w.avgRunCmdTokens).padStart(8)} ` +
 			`${formatTokens(w.avgViewFileTokens).padStart(8)} ` +
+			`${formatTokens(w.avgMcpTokens).padStart(8)} ` +
 			`${String(w.avgSteps).padStart(6)} ` +
 			`${('$' + w.claudeCost).padStart(7)}  ` +
 			`${wowColor}${wowStr.padStart(10)}${RESET}`
@@ -894,6 +940,15 @@ if (data.topViewedFiles.length > 0 || data.topModifiedFiles.length > 0) {
 	}
 	if (data.topViewedFiles.length > 0) {
 		console.log(`  ${CYAN}Viewed:${RESET}   ${data.topViewedFiles.map(([f, n]) => `${f} (${n}x)`).join(', ')}`)
+	}
+}
+
+if (data.mcpCalls && data.mcpCalls.total > 0) {
+	console.log(`\n${BOLD}MCP Introspection Invocations:${RESET}`)
+	console.log(`  katlux_inspect_project : ${data.mcpCalls.inspectProject} call(s)`)
+	console.log(`  katlux_validate_code    : ${data.mcpCalls.validateCode} call(s)`)
+	if (data.mcpCalls.otherMcp > 0) {
+		console.log(`  other MCP tools        : ${data.mcpCalls.otherMcp} call(s)`)
 	}
 }
 
