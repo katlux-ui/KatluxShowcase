@@ -282,9 +282,9 @@ export function createServer() {
 						properties: {
 							scope: {
 								type: 'string',
-								enum: ['overview', 'stats', 'components', 'providers', 'slice'],
+								enum: ['overview', 'stats', 'components', 'providers', 'presets', 'types', 'sql', 'slice'],
 								description:
-									"Inspection scope: 'overview' (default), 'stats', 'components', 'providers', or 'slice'",
+									"Inspection scope: 'overview' (default), 'stats', 'components', 'providers', 'presets', 'types', 'sql', or 'slice'",
 								default: 'overview'
 							},
 							target: {

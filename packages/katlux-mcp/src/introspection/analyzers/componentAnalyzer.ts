@@ -421,6 +421,8 @@ export function analyzeVueComponent(
 	componentUsages: IComponentUsageFact[]
 	katluxComponents: string[]
 	customComponents: string[]
+	declaredProps?: string[]
+	declaredEmits?: string[]
 	styles: IStyleFact
 	styleBlocks: IStyleFact[]
 } {
@@ -521,10 +523,61 @@ export function analyzeVueComponent(
 		}
 	}
 
+	const declaredProps: string[] = []
+	const declaredEmits: string[] = []
+
+	// 3. Parse script block for defineProps and defineEmits
+	const scriptMatch = content.match(/<script([\s\S]*?)>([\s\S]*?)<\/script>/)
+	if (scriptMatch) {
+		const scriptContent = scriptMatch[2]
+
+		// defineProps<{ ... }>()
+		const tsPropsMatch = scriptContent.match(/defineProps\s*<\s*\{([\s\S]*?)\}\s*>/)
+		if (tsPropsMatch) {
+			const propLines = tsPropsMatch[1].split('\n')
+			for (const line of propLines) {
+				const m = line.trim().match(/^([a-zA-Z0-9_$]+)\??\s*:/)
+				if (m) declaredProps.push(m[1])
+			}
+		} else {
+			// defineProps([ ... ])
+			const arrPropsMatch = scriptContent.match(/defineProps\s*\(\s*\[([\s\S]*?)\]\s*\)/)
+			if (arrPropsMatch) {
+				const pRegex = /['"]([^'"]+)['"]/g
+				let pm: RegExpExecArray | null
+				while ((pm = pRegex.exec(arrPropsMatch[1])) !== null) {
+					declaredProps.push(pm[1])
+				}
+			}
+		}
+
+		// defineEmits<{ ... }>() or defineEmits([ ... ])
+		const tsEmitsMatch = scriptContent.match(/defineEmits\s*<\s*\{([\s\S]*?)\}\s*>/)
+		if (tsEmitsMatch) {
+			const eRegex = /(?:['"]([a-zA-Z0-9_:-]+)['"]|\(\s*e\s*:\s*['"]([a-zA-Z0-9_:-]+)['"])/g
+			let em: RegExpExecArray | null
+			while ((em = eRegex.exec(tsEmitsMatch[1])) !== null) {
+				const emitName = em[1] || em[2]
+				if (emitName && !declaredEmits.includes(emitName)) declaredEmits.push(emitName)
+			}
+		} else {
+			const arrEmitsMatch = scriptContent.match(/defineEmits\s*\(\s*\[([\s\S]*?)\]\s*\)/)
+			if (arrEmitsMatch) {
+				const eRegex = /['"]([^'"]+)['"]/g
+				let em: RegExpExecArray | null
+				while ((em = eRegex.exec(arrEmitsMatch[1])) !== null) {
+					if (!declaredEmits.includes(em[1])) declaredEmits.push(em[1])
+				}
+			}
+		}
+	}
+
 	return {
 		componentUsages: allComponentUsages,
 		katluxComponents: Array.from(katluxComponentsSet),
 		customComponents: Array.from(customComponentsSet),
+		declaredProps,
+		declaredEmits,
 		styles: {
 			classes: Array.from(allClasses),
 			tokens: Array.from(allTokens)

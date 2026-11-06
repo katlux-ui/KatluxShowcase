@@ -69,14 +69,15 @@ export function analyzeProviders(
 	}
 
 	// 2. Extract provider instantiations: const ordersProvider = new CAPIFlatServerDataProvider(...)
-	// Matches: (const|let|var|this\.)?name = new C*DataProvider(...)
-	const providerRegex = /(?:(?:const|let|var)\s+)?([a-zA-Z0-9_$]+)\s*=\s*(?:shallowRef\s*<\s*[^>]*>\s*\(\s*)?new\s+(C[A-Z][a-zA-Z0-9]*(?:DataProvider|EncryptionProvider|Cipher))\s*\(([\s\S]*?)\)/g
+	// Matches: (const|let|var|this\.)?name = new C*DataProvider<GenericType>(...)
+	const providerRegex = /(?:(?:const|let|var)\s+)?([a-zA-Z0-9_$]+)\s*=\s*(?:shallowRef\s*<\s*[^>]*>\s*\(\s*)?new\s+(C[A-Z][a-zA-Z0-9]*(?:DataProvider|EncryptionProvider|Cipher))\s*(?:<([^>]+)>)?\s*\(([\s\S]*?)\)/g
 	let provMatch: RegExpExecArray | null
 
 	while ((provMatch = providerRegex.exec(content)) !== null) {
 		const varName = provMatch[1]
 		const className = provMatch[2]
-		const rawArgs = provMatch[3]
+		const genericType = provMatch[3]?.trim()
+		const rawArgs = provMatch[4]
 
 		// Calculate line numbers
 		const startOffset = provMatch.index
@@ -147,6 +148,7 @@ export function analyzeProviders(
 		providers.push({
 			name: varName,
 			type: className,
+			genericType,
 			options: parsedOpts,
 			lineStart,
 			lineEnd,

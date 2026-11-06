@@ -72,6 +72,7 @@ export interface IStyleFact {
 export interface IProviderFact {
 	name: string
 	type: string
+	genericType?: string
 	options?: Record<string, any>
 	lineStart?: number
 	lineEnd?: number
@@ -94,12 +95,61 @@ export interface IRouteFact {
 	isCatchAll?: boolean
 }
 
+export interface IDatabaseColumn {
+	name: string
+	type: string
+	isPrimaryKey?: boolean
+	isForeignKey?: boolean
+	references?: string
+	isUnique?: boolean
+	isNullable?: boolean
+}
+
+export interface IDatabaseTableFact {
+	name: string
+	kind: 'table' | 'collection' | 'view'
+	source: 'drizzle' | 'prisma' | 'kysely' | 'typeorm' | 'sequelize' | 'mongoose' | 'sql'
+	lineStart?: number
+	lineEnd?: number
+	columns: IDatabaseColumn[]
+}
+
+export interface IProjectMember {
+	name: string
+	type?: string
+	signature?: string
+	deprecated?: string | boolean
+	optional?: boolean
+}
+
 export interface ITypeFact {
 	name: string
 	kind: 'class' | 'interface' | 'type' | 'enum'
 	lineStart?: number
 	lineEnd?: number
 	deprecated?: string | boolean
+	members?: IProjectMember[]
+	isKatluxConnected?: boolean
+	connectedReasons?: string[]
+}
+
+export interface IPresetOverrideFact {
+	componentName: string
+	filePath: string
+	lineStart: number
+	lineEnd: number
+	props: string[]
+	emits: string[]
+	slots: string[]
+	status?: string
+	driftWarnings?: string[]
+}
+
+export interface IPresetFact {
+	name: string
+	isWorkspacePackage: boolean
+	path: string
+	overrides: IPresetOverrideFact[]
 }
 
 export interface IFileFacts {
@@ -107,6 +157,8 @@ export interface IFileFacts {
 	components?: string[]
 	componentUsages?: IComponentUsageFact[]
 	katluxComponents?: string[]
+	declaredProps?: string[]
+	declaredEmits?: string[]
 	providers?: IProviderFact[]
 	routes?: IRouteFact[]
 	styles?: IStyleFact
@@ -115,6 +167,7 @@ export interface IFileFacts {
 		tables?: string[]
 		models?: string[]
 		collections?: string[]
+		schemas?: IDatabaseTableFact[]
 	}
 	types?: ITypeFact[]
 	todoTasks?: string[]

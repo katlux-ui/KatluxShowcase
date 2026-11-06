@@ -10,6 +10,8 @@ import { execFileSync } from 'node:child_process'
 import { assertInspectableRoot, safeReadFile } from '../utils/pathConfinement.js'
 import { getOrSyncWorkspaceIndex } from '../introspection/cache.js'
 import { redactProviderOptions } from '../introspection/redact.js'
+import { analyzePresets } from '../introspection/analyzers/presetAnalyzer.js'
+import { resolveExternalTypeDeclaration } from '../introspection/scanner.js'
 import type {
 	IInspectProjectArgs,
 	IMcpToolResult
@@ -20,15 +22,18 @@ import type {
 	IComponentUsageFact,
 	IProviderFact,
 	IRouteFact,
-	IGraphNode
+	IGraphNode,
+	IDatabaseTableFact,
+	ITypeFact,
+	IExternalTypeDeclaration
 } from '../introspection/types.js'
 
 export const inspectProjectSchema = {
 	scope: z
-		.enum(['overview', 'stats', 'components', 'providers', 'slice'])
+		.enum(['overview', 'stats', 'components', 'providers', 'presets', 'types', 'sql', 'slice'])
 		.optional()
 		.default('overview')
-		.describe('Inspection scope: "overview" (default), "stats", "components", "providers", or "slice"'),
+		.describe('Inspection scope: "overview" (default), "stats", "components", "providers", "presets", "types", "sql", or "slice"'),
 	target: z
 		.string()
 		.optional()
@@ -559,6 +564,363 @@ function handleProviders(
 }
 
 /**
+ * Handles 'presets' scope (theme presets, component overrides, contract drift, and tokens).
+ */
+function handlePresets(
+	index: IWorkspaceIndex,
+	target: string | undefined,
+	limit: number = 30,
+	format: 'text' | 'json'
+): string {
+	const analysis = analyzePresets(index.files)
+	const targetLower = target?.toLowerCase()
+
+	// Filter overrides if target
+	let overrides = analysis.presets.flatMap(p =>
+		p.overrides.map(o => ({ preset: p.name, override: o }))
+	)
+	if (targetLower) {
+		overrides = overrides.filter(
+			item =>
+				item.override.componentName.toLowerCase().includes(targetLower) ||
+				item.override.filePath.toLowerCase().includes(targetLower) ||
+				item.preset.toLowerCase().includes(targetLower)
+		)
+	}
+
+	// Filter tokens if target
+	let tokens = Array.from(analysis.tokenUsage.entries())
+	if (targetLower) {
+		tokens = tokens.filter(
+			([tok, info]) =>
+				tok.toLowerCase().includes(targetLower) ||
+				info.definedIn.some(f => f.toLowerCase().includes(targetLower)) ||
+				info.usedIn.some(f => f.toLowerCase().includes(targetLower))
+		)
+	}
+
+	if (format === 'json') {
+		return JSON.stringify(
+			{
+				activePreset: analysis.activePreset,
+				cascade: analysis.cascade,
+				presets: analysis.presets,
+				overrides: overrides.slice(0, limit),
+				tokens: Object.fromEntries(tokens.slice(0, limit)),
+				unknownTokens: Object.fromEntries(analysis.unknownTokens)
+			},
+			null,
+			2
+		)
+	}
+
+	const lines: string[] = [
+		`Active Preset: ${analysis.activePreset} (cascade: ${analysis.cascade.join(' -> ')})`,
+		`Discovered Presets (${analysis.presets.length}):`
+	]
+
+	for (const p of analysis.presets) {
+		lines.push(`  - ${p.name}: ${p.path}${p.isWorkspacePackage ? ' (workspace package)' : ''}`)
+	}
+
+	lines.push(`\nPreset Component Overrides (${overrides.length}):`)
+	if (overrides.length === 0) {
+		lines.push(`  None`)
+	} else {
+		for (const item of overrides.slice(0, limit)) {
+			const o = item.override
+			lines.push(`  [presets/${item.preset}] ${o.filePath} L${o.lineStart}-L${o.lineEnd} <${o.componentName}>`)
+			lines.push(`    status: ${o.status}`)
+			if (o.driftWarnings && o.driftWarnings.length > 0) {
+				for (const w of o.driftWarnings) {
+					lines.push(`    ! contract drift: ${w}`)
+				}
+			}
+		}
+		if (overrides.length > limit) {
+			lines.push(`  … ${overrides.length - limit} more overrides (truncated)`)
+		}
+	}
+
+	lines.push(`\nCSS Variables & Design Tokens (${tokens.length}):`)
+	if (tokens.length === 0) {
+		lines.push(`  None`)
+	} else {
+		for (const [tok, info] of tokens.slice(0, limit)) {
+			let line = `  ${tok}`
+			if (info.definedIn.length > 0) {
+				line += ` (defined in ${info.definedIn.join(', ')})`
+			}
+			if (info.usedIn.length > 0) {
+				line += ` -> used by ${info.usedIn.length} file(s)`
+			}
+			lines.push(line)
+		}
+		if (tokens.length > limit) {
+			lines.push(`  … ${tokens.length - limit} more tokens (truncated)`)
+		}
+	}
+
+	let unknownTokens = Array.from(analysis.unknownTokens.entries())
+	if (targetLower) {
+		unknownTokens = unknownTokens.filter(([tok]) => tok.toLowerCase().includes(targetLower))
+	}
+
+	if (unknownTokens.length > 0) {
+		lines.push(`\n! Unknown Design Tokens (${unknownTokens.length}) [not in tokens.manifest.json]:`)
+		for (const [tok, files] of unknownTokens) {
+			lines.push(`  ${tok} (used in: ${files.join(', ')})`)
+		}
+	}
+
+	return lines.join('\n')
+}
+
+/**
+ * Handles 'types' scope (Katlux-connected and workspace TypeScript types, classes, interfaces, and enums).
+ */
+function handleTypes(
+	index: IWorkspaceIndex,
+	target: string | undefined,
+	limit: number = 30,
+	format: 'text' | 'json'
+): string {
+	const targetLower = target?.toLowerCase()
+	const results: Array<{
+		filePath: string
+		type: ITypeFact
+		usedBy: string[]
+	}> = []
+
+	// Collect types from files
+	const sortedFiles = Array.from(index.files.keys()).sort()
+	for (const filePath of sortedFiles) {
+		const rec = index.files.get(filePath)!
+		if (!rec.facts.types || rec.facts.types.length === 0) continue
+
+		for (const t of rec.facts.types) {
+			let matched = false
+			if (targetLower) {
+				matched =
+					t.name.toLowerCase().includes(targetLower) ||
+					filePath.toLowerCase().includes(targetLower)
+			} else {
+				matched = Boolean(t.isKatluxConnected)
+			}
+
+			if (matched) {
+				const node = index.graph.getNode(`${filePath}#${t.name}`) || index.graph.getNode(`type#${t.name}`)
+				const callers = new Set<string>()
+				if (node) {
+					for (const callerId of node.usedBy) {
+						const [callerFile] = callerId.split('#')
+						if (callerFile !== filePath && !callerFile.startsWith('type#') && index.files.has(callerFile)) {
+							callers.add(callerFile)
+						}
+					}
+				}
+				results.push({
+					filePath,
+					type: t,
+					usedBy: Array.from(callers).sort()
+				})
+			}
+		}
+	}
+
+	// Also check external types if target provided
+	let externalTypeResult: IExternalTypeDeclaration | null = null
+	if (targetLower && results.length === 0) {
+		// Check external packages imported in files
+		for (const rec of index.files.values()) {
+			for (const imp of rec.imports) {
+				const matchingSpec = imp.specifiers.find(
+					s => s.imported.toLowerCase() === targetLower || s.local.toLowerCase() === targetLower
+				)
+				if (
+					matchingSpec &&
+					!imp.source.startsWith('.') &&
+					!imp.source.startsWith('~/') &&
+					!imp.source.startsWith('@/')
+				) {
+					const extSymbol = matchingSpec.imported
+					const cached = index.externalTypes.get(`${imp.source}#${extSymbol}`)
+					if (cached) {
+						externalTypeResult = cached
+						break
+					}
+					externalTypeResult = resolveExternalTypeDeclaration(index.root, imp.source, extSymbol)
+					if (externalTypeResult) {
+						index.externalTypes.set(`${imp.source}#${extSymbol}`, externalTypeResult)
+						break
+					}
+				}
+			}
+			if (externalTypeResult) break
+		}
+	}
+
+	if (format === 'json') {
+		return JSON.stringify(
+			{
+				total: results.length + (externalTypeResult ? 1 : 0),
+				limit,
+				types: results.slice(0, limit),
+				externalType: externalTypeResult
+			},
+			null,
+			2
+		)
+	}
+
+	const outputBlocks: string[] = []
+	const header = target
+		? `[types] Matching Types & Interfaces for "${target}" (${results.length}):`
+		: `[types] Katlux-Connected Types & Interfaces (${results.length}):`
+	outputBlocks.push(header)
+
+	if (results.length === 0 && !externalTypeResult) {
+		outputBlocks.push(
+			target
+				? `  No types or interfaces matched target "${target}".`
+				: `  No Katlux-connected types found. Specify target="<Name>" to search all types.`
+		)
+	}
+
+	for (const item of results.slice(0, limit)) {
+		const t = item.type
+		const usedByStr = item.usedBy.length > 0 ? ` (used by: ${item.usedBy.join(', ')})` : ''
+		const depStr = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
+		const blockLines = [
+			`[types] ${item.filePath}`,
+			`  L${t.lineStart ?? 1}-L${t.lineEnd ?? 1} ${t.kind} ${t.name}${depStr}${usedByStr}`
+		]
+
+		if (t.members && t.members.length > 0) {
+			for (const m of t.members.slice(0, 15)) {
+				const mDep = m.deprecated ? ` [deprecated: ${m.deprecated}]` : ''
+				if (m.signature) {
+					blockLines.push(`    ${m.name}${m.signature}${mDep}`)
+				} else if (m.type) {
+					blockLines.push(`    ${m.name}${m.optional ? '?' : ''}: ${m.type}${mDep}`)
+				} else {
+					blockLines.push(`    ${m.name}${mDep}`)
+				}
+			}
+			if (t.members.length > 15) {
+				blockLines.push(`    … and ${t.members.length - 15} more members`)
+			}
+		}
+
+		outputBlocks.push(blockLines.join('\n'))
+	}
+
+	if (externalTypeResult) {
+		const ext = externalTypeResult
+		const extDep = ext.deprecated ? ` [deprecated: ${ext.deprecated}]` : ''
+		const blockLines = [
+			`[external-type] ${ext.packageName}#${ext.symbolName} (${ext.filePath})`,
+			`  ${ext.kind} ${ext.symbolName}${extDep}`
+		]
+		for (const f of ext.fields.slice(0, 15)) {
+			const fDep = f.deprecated ? ` [deprecated: ${f.deprecated}]` : ''
+			blockLines.push(`    ${f.name}${f.optional ? '?' : ''}: ${f.type || 'any'}${fDep}`)
+		}
+		outputBlocks.push(blockLines.join('\n'))
+	}
+
+	return outputBlocks.join('\n\n')
+}
+
+/**
+ * Handles 'sql' scope (database schemas, tables, collections, and fields across Drizzle, Prisma, Kysely, TypeORM, and Mongoose).
+ */
+function handleDatabase(
+	index: IWorkspaceIndex,
+	target: string | undefined,
+	limit: number = 30,
+	format: 'text' | 'json'
+): string {
+	const targetLower = target?.toLowerCase()
+	const results: Array<{
+		filePath: string
+		table: IDatabaseTableFact
+	}> = []
+
+	const sortedFiles = Array.from(index.files.keys()).sort()
+	for (const filePath of sortedFiles) {
+		const rec = index.files.get(filePath)!
+		if (!rec.facts.database?.schemas || rec.facts.database.schemas.length === 0) continue
+
+		for (const s of rec.facts.database.schemas) {
+			let matched = false
+			if (targetLower) {
+				matched =
+					s.name.toLowerCase().includes(targetLower) ||
+					filePath.toLowerCase().includes(targetLower) ||
+					s.columns.some(c => c.name.toLowerCase().includes(targetLower))
+			} else {
+				matched = true
+			}
+
+			if (matched) {
+				results.push({
+					filePath,
+					table: s
+				})
+			}
+		}
+	}
+
+	if (format === 'json') {
+		return JSON.stringify(
+			{
+				total: results.length,
+				limit,
+				tables: results.slice(0, limit)
+			},
+			null,
+			2
+		)
+	}
+
+	const outputBlocks: string[] = []
+	const header = `[database] Database Schemas, Tables & Collections (${results.length}):`
+	outputBlocks.push(header)
+
+	if (results.length === 0) {
+		outputBlocks.push(
+			target
+				? `  No tables or collections matched target "${target}".`
+				: `  No database schemas found in project.`
+		)
+	}
+
+	for (const item of results.slice(0, limit)) {
+		const t = item.table
+		const blockLines = [
+			`[database] ${item.filePath} (${t.source})`,
+			`  ${t.kind} ${t.name} (${t.columns.length} columns/fields) L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}`
+		]
+
+		for (const col of t.columns) {
+			const tags: string[] = []
+			if (col.isPrimaryKey) tags.push('PK')
+			if (col.isUnique) tags.push('unique')
+			if (col.isForeignKey) tags.push(col.references ? `ref: ${col.references}` : 'FK')
+			if (col.isNullable) tags.push('nullable')
+
+			const tagStr = tags.length > 0 ? ` [${tags.join(', ')}]` : ''
+			blockLines.push(`    ${col.name}: ${col.type}${tagStr}`)
+		}
+
+		outputBlocks.push(blockLines.join('\n'))
+	}
+
+	return outputBlocks.join('\n\n')
+}
+
+/**
  * Handles 'slice' scope (bidirectional cross-stack inspection).
  */
 function handleSlice(
@@ -642,6 +1004,32 @@ function handleSlice(
 			}
 		}
 
+		// Match database schemas & models
+		if (record.facts.database?.schemas) {
+			for (const s of record.facts.database.schemas) {
+				if (
+					fileMatches ||
+					s.name.toLowerCase().includes(targetLower) ||
+					s.columns.some(c => c.name.toLowerCase().includes(targetLower))
+				) {
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
+		// Match types & classes
+		if (record.facts.types) {
+			for (const t of record.facts.types) {
+				if (
+					fileMatches ||
+					t.name.toLowerCase().includes(targetLower) ||
+					(t.members && t.members.some(m => m.name.toLowerCase().includes(targetLower)))
+				) {
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
 		// Match TODO tasks
 		if (record.facts.todoTasks) {
 			for (const t of record.facts.todoTasks) {
@@ -662,7 +1050,11 @@ function handleSlice(
 		if (
 			matchedFiles.has(filePath) ||
 			(symbolName && symbolName.toLowerCase().includes(targetLower)) ||
-			nodeId.toLowerCase().includes(targetLower)
+			nodeId.toLowerCase().includes(targetLower) ||
+			nodeId.toLowerCase() === `db#${targetLower}` ||
+			nodeId.toLowerCase() === `type#${targetLower}` ||
+			nodeId.toLowerCase() === `token#${targetLower}` ||
+			nodeId.toLowerCase() === `class#${targetLower}`
 		) {
 			queue.push(nodeId)
 			visitedNodes.add(nodeId)
@@ -728,6 +1120,9 @@ function handleSlice(
 	const finalProviders: Array<{ file: string; fact: IProviderFact }> = []
 	const finalComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
 	const finalRoutes: Array<{ file: string; route: IRouteFact }> = []
+	const finalTypes: Array<{ file: string; type: ITypeFact }> = []
+	const finalSchemas: Array<{ file: string; table: IDatabaseTableFact }> = []
+	const finalTokens = new Set<string>()
 
 	for (const f of matchedFiles) {
 		const rec = index.files.get(f)
@@ -741,10 +1136,21 @@ function handleSlice(
 		if (rec.facts.routes) {
 			for (const r of rec.facts.routes) finalRoutes.push({ file: f, route: r })
 		}
+		if (rec.facts.types) {
+			for (const t of rec.facts.types) finalTypes.push({ file: f, type: t })
+		}
+		if (rec.facts.database?.schemas) {
+			for (const s of rec.facts.database.schemas) finalSchemas.push({ file: f, table: s })
+		}
+		if (rec.facts.styles?.tokens) {
+			for (const tok of rec.facts.styles.tokens) finalTokens.add(tok)
+		}
 		if (rec.facts.todoTasks) {
 			for (const t of rec.facts.todoTasks) matchedTasks.add(t)
 		}
 	}
+
+	const allMatchedTokens = Array.from(new Set([...matchedTokens, ...finalTokens])).sort()
 
 	if (format === 'json') {
 		return JSON.stringify(
@@ -755,7 +1161,9 @@ function handleSlice(
 				components: finalComponents,
 				providers: finalProviders,
 				routes: finalRoutes,
-				tokens: Array.from(matchedTokens),
+				types: finalTypes,
+				databaseSchemas: finalSchemas,
+				tokens: allMatchedTokens,
 				tasks: Array.from(matchedTasks)
 			},
 			null,
@@ -838,7 +1246,59 @@ function handleSlice(
 		}
 	}
 
-	// 4. Linked Tasks
+	// 4. Types & Classes section
+	if (finalTypes.length > 0) {
+		sections.push(`\nTypes & Interfaces:`)
+		for (const { file, type: t } of finalTypes) {
+			const dep = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
+			sections.push(`  ${file} -> ${t.kind} ${t.name} L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}${dep}`)
+			if (t.members && t.members.length > 0) {
+				for (const m of t.members.slice(0, 5)) {
+					if (m.signature) sections.push(`    ${m.name}${m.signature}`)
+					else if (m.type) sections.push(`    ${m.name}: ${m.type}`)
+				}
+			}
+			if (includeCode && t.lineStart && t.lineEnd) {
+				const code = extractSourceSnippet(index.root, file, t.lineStart, t.lineEnd)
+				if (code) {
+					sections.push(`      \`\`\`ts\n${code}\n      \`\`\``)
+				}
+			}
+		}
+	}
+
+	// 5. Database Schemas & Models section
+	if (finalSchemas.length > 0) {
+		sections.push(`\nDatabase Schemas & Models:`)
+		for (const { file, table: s } of finalSchemas) {
+			sections.push(
+				`  ${file} (${s.source}) -> ${s.kind} ${s.name} (${s.columns.length} columns) L${s.lineStart ?? 1}-L${s.lineEnd ?? 1}`
+			)
+			for (const col of s.columns.slice(0, 6)) {
+				const tag = col.isPrimaryKey ? ' [PK]' : col.references ? ` [ref: ${col.references}]` : ''
+				sections.push(`    ${col.name}: ${col.type}${tag}`)
+			}
+			if (includeCode && s.lineStart && s.lineEnd) {
+				const code = extractSourceSnippet(index.root, file, s.lineStart, s.lineEnd)
+				if (code) {
+					sections.push(`      \`\`\`ts\n${code}\n      \`\`\``)
+				}
+			}
+		}
+	}
+
+	// 6. Stylings & Tokens
+	if (allMatchedTokens.length > 0 || matchedClasses.size > 0) {
+		sections.push(`\nStylings & Design Tokens:`)
+		for (const tok of allMatchedTokens.slice(0, 8)) {
+			sections.push(`  - token: ${tok}`)
+		}
+		for (const cls of Array.from(matchedClasses).slice(0, 8)) {
+			sections.push(`  - class: .${cls}`)
+		}
+	}
+
+	// 7. Linked Tasks
 	if (matchedTasks.size > 0) {
 		sections.push(`\nLinked TODO Tasks:`)
 		for (const t of Array.from(matchedTasks).sort()) {
@@ -846,7 +1306,7 @@ function handleSlice(
 		}
 	}
 
-	// 5. On-Demand Git History (if includeGit)
+	// 8. On-Demand Git History (if includeGit)
 	if (includeGit) {
 		sections.push(`\nRecent Git Commits:`)
 		const topFiles = Array.from(matchedFiles).slice(0, 3)
@@ -888,6 +1348,15 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 				break
 			case 'providers':
 				textOutput = handleProviders(index, args.target, limit, format)
+				break
+			case 'presets':
+				textOutput = handlePresets(index, args.target, limit, format)
+				break
+			case 'types':
+				textOutput = handleTypes(index, args.target, limit, format)
+				break
+			case 'sql':
+				textOutput = handleDatabase(index, args.target, limit, format)
 				break
 			case 'slice':
 				if (!args.target) {

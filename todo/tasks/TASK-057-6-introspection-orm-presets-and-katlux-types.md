@@ -1,6 +1,6 @@
 # [TASK-057-6] Phase 3: ORM & NoSQL Schemas, Presets & Tokens, Katlux-Related Types (`scope: 'presets' | 'types'`)
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low / Coverage Extension)`
 - **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
 - **Depends On**: `TASK-057-5`
@@ -50,9 +50,9 @@ Default/seed values are never output (same security rules as TASK-057-5).
 
 ## 4. Acceptance Criteria
 
-- [ ] Fixture tests for Drizzle, Prisma, Kysely, and Mongoose (NoSQL) schema samples producing the shared table/collection format.
-- [ ] Preset scope lists overrides (including `KatluxShowcase` workspace presets), flags contract drift against `preset-contracts.manifest.json`, and flags unknown `--k-*` tokens.
-- [ ] Types scope returns only Katlux-connected types; unrelated project types are excluded unless matched via `target`.
-- [ ] Scenario S5 (preset question) answered from a single `scope: 'presets'` call; `tokenEfficiency.spec.ts` passes across all phases.
-- [ ] `npm run ai:check` 0 errors; `npm run ai:test` passes.
+- [x] Fixture tests for Drizzle, Prisma, Kysely, and Mongoose (NoSQL) schema samples producing the shared table/collection format.
+- [x] Preset scope lists overrides (including `KatluxShowcase` workspace presets), flags contract drift against `preset-contracts.manifest.json`, and flags unknown `--k-*` tokens.
+- [x] Types scope returns only Katlux-connected types; unrelated project types are excluded unless matched via `target`.
+- [x] Scenario S5 (preset question) answered from a single `scope: 'presets'` call; `tokenEfficiency.spec.ts` passes across all phases.
+- [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
 

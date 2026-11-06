@@ -139,9 +139,40 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 					confidence: 'resolved',
 					uses: new Set(),
 					usedBy: new Set(),
-					metadata: { lineStart: t.lineStart, lineEnd: t.lineEnd, deprecated: t.deprecated }
+					metadata: {
+						lineStart: t.lineStart,
+						lineEnd: t.lineEnd,
+						deprecated: t.deprecated,
+						members: t.members,
+						isKatluxConnected: t.isKatluxConnected
+					}
 				})
 				graph.addEdge(relPath, typeId, 'resolved')
+				// Generic symbol lookup node
+				graph.addEdge(`type#${t.name}`, typeId, 'resolved')
+			}
+		}
+
+		// Database schemas and models declared (ORM, Prisma, NoSQL)
+		if (record.facts.database?.schemas) {
+			for (const s of record.facts.database.schemas) {
+				const dbId = `db#${s.name}`
+				graph.addNode({
+					id: dbId,
+					filePath: relPath,
+					symbolName: s.name,
+					kind: s.kind === 'collection' ? 'database-collection' : 'database-table',
+					confidence: 'resolved',
+					uses: new Set(),
+					usedBy: new Set(),
+					metadata: {
+						source: s.source,
+						columns: s.columns,
+						lineStart: s.lineStart,
+						lineEnd: s.lineEnd
+					}
+				})
+				graph.addEdge(relPath, dbId, 'resolved')
 			}
 		}
 
@@ -249,6 +280,60 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 						}
 					}
 				}
+
+				// Provider generic type linking: new CAPIFlatServerDataProvider<IOrderRow>()
+				if (p.genericType) {
+					graph.addEdge(providerId, `type#${p.genericType}`, 'resolved')
+					graph.addEdge(relPath, `type#${p.genericType}`, 'resolved')
+					for (const [candFile, candRec] of files.entries()) {
+						const matchingType = candRec.facts.types?.find(t => t.name === p.genericType)
+						if (matchingType) {
+							matchingType.isKatluxConnected = true
+							if (!matchingType.connectedReasons) matchingType.connectedReasons = []
+							matchingType.connectedReasons.push(`Provider generic in ${relPath}`)
+							graph.addEdge(providerId, `${candFile}#${p.genericType}`, 'resolved')
+							graph.addEdge(relPath, candFile, 'resolved')
+							break
+						}
+					}
+				}
+			}
+		}
+
+		// Server Route -> Database Schema & Service Class linking
+		if (record.facts.routes && record.facts.routes.length > 0) {
+			for (const r of record.facts.routes) {
+				const routeId = `${relPath}#route:${r.method || 'ALL'}:${r.path}`
+				for (const imp of record.imports) {
+					let targetPath = imp.resolvedPath
+					if (targetPath) {
+						for (const ext of ['', '.ts', '.js', '.mjs']) {
+							if (files.has(`${targetPath}${ext}`)) {
+								targetPath = `${targetPath}${ext}`
+								break
+							}
+						}
+						const targetRec = files.get(targetPath)
+						if (targetRec?.facts.database?.schemas) {
+							for (const s of targetRec.facts.database.schemas) {
+								graph.addEdge(routeId, `db#${s.name}`, 'resolved')
+								graph.addEdge(relPath, `db#${s.name}`, 'resolved')
+							}
+						}
+						for (const spec of imp.specifiers) {
+							if (spec.imported.endsWith('Service') || spec.imported.endsWith('Repository')) {
+								graph.addEdge(routeId, `${targetPath}#${spec.imported}`, 'resolved')
+								graph.addEdge(routeId, `class#${spec.imported}`, 'resolved')
+								const svcType = targetRec?.facts.types?.find(t => t.name === spec.imported)
+								if (svcType) {
+									svcType.isKatluxConnected = true
+									if (!svcType.connectedReasons) svcType.connectedReasons = []
+									svcType.connectedReasons.push(`Service imported by route ${relPath}`)
+								}
+							}
+						}
+					}
+				}
 			}
 		}
 
@@ -257,6 +342,27 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 			for (const kComp of record.facts.katluxComponents) {
 				const targetId = `katlux#${kComp}`
 				graph.addEdge(relPath, targetId, 'resolved')
+			}
+			for (const imp of record.imports) {
+				if (imp.resolvedPath) {
+					let targetPath = imp.resolvedPath
+					for (const ext of ['', '.ts', '.js', '.mjs']) {
+						if (files.has(`${targetPath}${ext}`)) {
+							targetPath = `${targetPath}${ext}`
+							break
+						}
+					}
+					const targetRec = files.get(targetPath)
+					if (targetRec?.facts.types) {
+						for (const t of targetRec.facts.types) {
+							if (imp.specifiers.some(s => s.imported === t.name)) {
+								t.isKatluxConnected = true
+								if (!t.connectedReasons) t.connectedReasons = []
+								t.connectedReasons.push(`Imported by ${relPath} using ${record.facts.katluxComponents?.join(', ')}`)
+							}
+						}
+					}
+				}
 			}
 		}
 

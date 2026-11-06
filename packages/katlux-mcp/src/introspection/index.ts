@@ -11,4 +11,7 @@ export * from './redact.js'
 export * from './analyzers/componentAnalyzer.js'
 export * from './analyzers/providerAnalyzer.js'
 export * from './analyzers/routeAnalyzer.js'
+export * from './analyzers/ormAnalyzer.js'
+export * from './analyzers/typeAnalyzer.js'
+export * from './analyzers/presetAnalyzer.js'
 

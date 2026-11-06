@@ -161,6 +161,9 @@ Refactors pages/orders.vue and composables/useOrders.ts
 				'stats',
 				'components',
 				'providers',
+				'presets',
+				'types',
+				'sql',
 				'slice'
 			])
 		})

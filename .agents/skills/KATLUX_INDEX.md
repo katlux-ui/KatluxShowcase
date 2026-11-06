@@ -10,7 +10,7 @@ When the **Katlux MCP Server** (`katlux` / `@katlux/mcp`) is configured in your 
 
 | MCP Tool | Purpose & Usage | Token Advantage |
 | --- | --- | --- |
-| `katlux_inspect_project` | Fast read-only project introspection and bidirectional cross-stack map (Page ↔ Component ↔ Provider ↔ API Route ↔ Styles ↔ Tasks). Call before running grep or reading multiple project files | ~200-500 tokens vs 20k+ reading multiple project files |
+| `katlux_inspect_project` | Fast read-only project introspection and bidirectional cross-stack map (Page ↔ Component ↔ Provider ↔ API Route ↔ Database/ORM ↔ Types/Services ↔ Styles/Tokens ↔ Tasks). Scopes: `overview`, `stats`, `components`, `providers`, `presets`, `types`, `sql`, `slice`. Call before running grep or reading multiple project files | ~200-500 tokens vs 20k+ reading multiple project files |
 | `katlux_get_component` | Exact API schema (props, slots, events, examples) for any component. Supports optional `filter: "keyword"` to return only matching props/events | ~100-300 tokens vs 28k in `katlux-components` |
 | `katlux_lookup_prop` | Ultra-compact atomic lookup for a single prop, event, or slot on a component (e.g. `component: 'KDatatable', prop: 'selectAllScope'`) | **~40 tokens** (ideal for micro-edits & single property checks) |
 | `katlux_list_components` | Discover components filtered by category (`form`, `data`, `layout`, `navigation`, `feedback`, `charts`, `ecommerce`) or search query | ~150 tokens vs reading entire docs |
@@ -37,7 +37,7 @@ If the Katlux MCP server is unavailable in the environment, or when deep archite
 
 ## How to Work Efficiently
 
-1. **Project Introspection First**: Call `katlux_inspect_project` (`scope: 'slice'` or `'overview'`) **before** running `grep` or reading multiple workspace files to understand how pages, components, providers, and server API routes are wired in the consumer app.
+1. **Project Introspection First**: Call `katlux_inspect_project` (`scope: 'slice'`, `'overview'`, `'presets'`, `'types'`, or `'sql'`) **before** running `grep` or reading multiple workspace files to understand how pages, components, providers, server API routes, database models, and types are wired in the consumer app.
 2. **MCP Tools First**: Query `katlux_get_component` or `katlux_get_provider` to verify prop types, slots, and events before writing or editing code.
 3. **Icon & Token Lookup**: Use `katlux_list_icons` to verify icon names and `katlux_get_tokens` for theme variables instead of guessing or hardcoding styles.
 4. **Self-Validation**: Run `katlux_validate_code` (via `code` snippet or workspace `filePath`) on newly generated or modified Vue/Pug templates, preset components, and stylesheets to self-correct issues with line-numbered diagnostics before delivering code.

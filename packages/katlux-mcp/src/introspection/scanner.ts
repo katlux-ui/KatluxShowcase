@@ -10,6 +10,8 @@ import { GitIgnoreMatcher } from './gitignore.js'
 import { analyzeVueComponent } from './analyzers/componentAnalyzer.js'
 import { analyzeProviders } from './analyzers/providerAnalyzer.js'
 import { parseServerRoute } from './analyzers/routeAnalyzer.js'
+import { analyzeOrmAndDatabase } from './analyzers/ormAnalyzer.js'
+import { analyzeTypesAndClasses } from './analyzers/typeAnalyzer.js'
 import type {
 	IFileRecord,
 	IFileImport,
@@ -221,6 +223,8 @@ export function extractBasicFileFacts(relPath: string, content: string, kind: TF
 	let routes: any[] | undefined
 	let styles: any | undefined
 	let styleBlocks: any[] | undefined
+	let declaredProps: string[] | undefined
+	let declaredEmits: string[] | undefined
 
 	// 4. Vue SFC Analysis (Template, Styles, Components, Props, Slots, Events)
 	if (kind === 'vue-page' || kind === 'vue-component') {
@@ -229,6 +233,8 @@ export function extractBasicFileFacts(relPath: string, content: string, kind: TF
 		if (vueAnalysis.customComponents.length > 0) customComponents = vueAnalysis.customComponents
 		if (vueAnalysis.componentUsages.length > 0) componentUsages = vueAnalysis.componentUsages
 		if (vueAnalysis.styleBlocks.length > 0) styleBlocks = vueAnalysis.styleBlocks
+		if (vueAnalysis.declaredProps && vueAnalysis.declaredProps.length > 0) declaredProps = vueAnalysis.declaredProps
+		if (vueAnalysis.declaredEmits && vueAnalysis.declaredEmits.length > 0) declaredEmits = vueAnalysis.declaredEmits
 		styles = vueAnalysis.styles
 
 		// Also check script block in Vue for DataProviders
@@ -263,15 +269,57 @@ export function extractBasicFileFacts(relPath: string, content: string, kind: TF
 		}
 	}
 
+	let database: { tables?: string[]; models?: string[]; collections?: string[]; schemas?: any[] } | undefined
+	let typesList: any[] | undefined
+
+	// 7. ORM & Database schema analysis (Prisma, Drizzle, Kysely, TypeORM, Mongoose)
+	if (
+		kind === 'prisma' ||
+		kind === 'sql' ||
+		kind === 'server-route' ||
+		kind === 'composable' ||
+		kind === 'provider' ||
+		kind === 'other'
+	) {
+		const ormRes = analyzeOrmAndDatabase(relPath, content)
+		if (ormRes.tables.length > 0) {
+			const tables = ormRes.tables.filter(t => t.kind === 'table').map(t => t.name)
+			const collections = ormRes.tables.filter(t => t.kind === 'collection').map(t => t.name)
+			database = {
+				tables: tables.length > 0 ? tables : undefined,
+				collections: collections.length > 0 ? collections : undefined,
+				schemas: ormRes.tables
+			}
+		}
+	}
+
+	// 8. Types, interfaces, classes, enums analysis
+	if (
+		kind === 'type-declaration' ||
+		kind === 'server-route' ||
+		kind === 'composable' ||
+		kind === 'provider' ||
+		kind === 'other'
+	) {
+		const typeRes = analyzeTypesAndClasses(relPath, content)
+		if (typeRes.types.length > 0) {
+			typesList = typeRes.types
+		}
+	}
+
 	const facts: IFileFacts = {
 		kind,
 		components: customComponents,
 		componentUsages,
 		katluxComponents,
+		declaredProps,
+		declaredEmits,
 		providers,
 		routes,
 		styles,
 		styleBlocks,
+		database,
+		types: typesList,
 		todoTasks: todoSet.size > 0 ? Array.from(todoSet) : undefined
 	}
 
