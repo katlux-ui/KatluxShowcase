@@ -27,12 +27,63 @@ export interface IFileImport {
 	isTypeOnly?: boolean
 }
 
+export interface IComponentPropUsage {
+	name: string
+	value?: string
+	isBound?: boolean
+	line?: number
+}
+
+export interface IComponentSlotUsage {
+	name: string
+	line?: number
+}
+
+export interface IComponentEventUsage {
+	name: string
+	handler?: string
+	line?: number
+}
+
+export interface IComponentUsageFact {
+	name: string
+	rawName: string
+	isKatlux: boolean
+	lineStart: number
+	lineEnd: number
+	props: IComponentPropUsage[]
+	slots: IComponentSlotUsage[]
+	events: IComponentEventUsage[]
+	dataProviderBinding?: string
+	parentComponent?: string
+	warnings?: string[]
+}
+
+export interface IStyleFact {
+	lineStart?: number
+	lineEnd?: number
+	scoped?: boolean
+	lang?: string
+	classes?: string[]
+	tokens?: string[]
+	importedFiles?: string[]
+}
+
 export interface IProviderFact {
 	name: string
 	type: string
 	options?: Record<string, any>
 	lineStart?: number
 	lineEnd?: number
+	apiUrl?: {
+		url: string
+		confidence: TConfidence
+		candidates?: string[]
+		routeFilePath?: string
+		routeLineStart?: number
+		routeLineEnd?: number
+	}
+	deprecated?: string | boolean
 }
 
 export interface IRouteFact {
@@ -40,6 +91,7 @@ export interface IRouteFact {
 	method?: string
 	lineStart?: number
 	lineEnd?: number
+	isCatchAll?: boolean
 }
 
 export interface ITypeFact {
@@ -53,13 +105,12 @@ export interface ITypeFact {
 export interface IFileFacts {
 	kind: TFileKind
 	components?: string[]
+	componentUsages?: IComponentUsageFact[]
 	katluxComponents?: string[]
 	providers?: IProviderFact[]
 	routes?: IRouteFact[]
-	styles?: {
-		classes?: string[]
-		tokens?: string[]
-	}
+	styles?: IStyleFact
+	styleBlocks?: IStyleFact[]
 	database?: {
 		tables?: string[]
 		models?: string[]

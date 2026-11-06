@@ -33,6 +33,7 @@
 		"ai:check": "node scripts/ai-check.mjs",
 		"ai:test": "node scripts/ai-test.mjs",
 		"ai:test:changed": "node scripts/ai-test.mjs --changed",
+		"ai:mcp:stats": "node packages/katlux-mcp/bin/katlux-mcp.mjs --stats",
 		"ai:tokens": "node packages/katlux-toolkit/bin/ai-tokens.mjs",
 		"ai:tokens:report": "node packages/katlux-toolkit/bin/ai-tokens.mjs --report",
 		"typecheck": "vue-tsc --noEmit",

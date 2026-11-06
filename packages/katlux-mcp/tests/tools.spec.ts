@@ -1127,15 +1127,19 @@ describe('Katlux MCP Tools', () => {
 	})
 
 	describe('MCP Server Tool Consolidation & Schema Deduplication', () => {
-		it('registers exactly 4 consolidated tools in ListToolsRequestSchema', async () => {
+		it('registers consolidated tools in ListToolsRequestSchema', async () => {
 			const server = createServer()
 			const handler = (server as any)._requestHandlers.get('tools/list')
 			expect(handler).toBeDefined()
 			const result = await handler({ method: 'tools/list' })
-			expect(result.tools.length).toBe(4)
+			expect(result.tools.length).toBe(5)
 
 			const toolNames = result.tools.map((t: any) => t.name)
-			expect(toolNames).toEqual(['katlux_query', 'katlux_scaffold', 'katlux_validate_code', 'katlux_batch'])
+			expect(toolNames).toContain('katlux_query')
+			expect(toolNames).toContain('katlux_scaffold')
+			expect(toolNames).toContain('katlux_validate_code')
+			expect(toolNames).toContain('katlux_batch')
+			expect(toolNames).toContain('katlux_inspect_project')
 		})
 
 		it('removes duplicate pattern enum from katlux_scaffold public schema while keeping template', async () => {

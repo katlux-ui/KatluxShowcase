@@ -24,6 +24,7 @@ import { createPresetSchema, handleCreatePreset } from './tools/createPreset.js'
 import { scaffoldPresetComponentSchema, handleScaffoldPresetComponent } from './tools/scaffoldPresetComponent.js'
 import { batchSchema, handleBatch } from './tools/batch.js'
 import { querySchema, handleQuery } from './tools/query.js'
+import { inspectProjectSchema, handleInspectProject } from './tools/inspectProject.js'
 import type {
 	IGetComponentArgs,
 	IListComponentsArgs,
@@ -41,7 +42,8 @@ import type {
 	IGetEncryptionOptions,
 	IGetTypeOptions,
 	IKatluxBatchArgs,
-	IKatluxQueryArgs
+	IKatluxQueryArgs,
+	IInspectProjectArgs
 } from './types.js'
 
 export function createServer() {
@@ -270,6 +272,55 @@ export function createServer() {
 						},
 						required: ['calls']
 					}
+				},
+				{
+					name: 'katlux_inspect_project',
+					description:
+						"Project introspection and cross-stack architectural inspection tool for Nuxt/Vue projects using Katlux. Analyzes pages, custom components, Katlux K* components, data providers, server API routes, and stylings. Call this tool before running grep or reading multiple project files to save context tokens and avoid hallucinations. Scopes: 'overview' (default, compact summary of packages, counts, index RAM), 'stats' (full diagnostic report of memory, timing, skipped files, and graph), 'components' (Vue SFC templates, props, slots, events, styles), 'providers' (C*DataProvider instances, options, API route linking), 'slice' (bidirectional cross-stack traversal for a target page, component, provider, or route).",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							scope: {
+								type: 'string',
+								enum: ['overview', 'stats', 'components', 'providers', 'slice'],
+								description:
+									"Inspection scope: 'overview' (default), 'stats', 'components', 'providers', or 'slice'",
+								default: 'overview'
+							},
+							target: {
+								type: 'string',
+								description:
+									"Target identifier, entity, component name (e.g. 'KDatatable'), CSS class/token, route, or relative file path. Required for scope='slice'."
+							},
+							includeCode: {
+								type: 'boolean',
+								description:
+									"If true (with target), appends exact source code snippet with line numbers (redacting sensitive keys) to save a read_file turn. Default: false.",
+								default: false
+							},
+							includeGit: {
+								type: 'boolean',
+								description:
+									"If true (with target), appends the last 3 git commits for matched files and lists linked todo/ tasks. Default: false.",
+								default: false
+							},
+							limit: {
+								type: 'number',
+								description: 'Maximum items before truncation (default: bounded by ~800 tokens cap)'
+							},
+							format: {
+								type: 'string',
+								enum: ['text', 'json'],
+								description:
+									"Output format: 'text' (default, compact lossless text) or 'json' (programmatic)",
+								default: 'text'
+							},
+							cwd: {
+								type: 'string',
+								description: 'Project root directory (defaults to process.cwd())'
+							}
+						}
+					}
 				}
 			]
 		}
@@ -280,6 +331,8 @@ export function createServer() {
 		const { name, arguments: args = {} } = request.params
 
 		switch (name) {
+			case 'katlux_inspect_project':
+				return await handleInspectProject(args as unknown as IInspectProjectArgs)
 			case 'katlux_query':
 				return handleQuery(args as unknown as IKatluxQueryArgs)
 			case 'katlux_get_component':
@@ -311,7 +364,7 @@ export function createServer() {
 			case 'katlux_get_type':
 				return handleGetType(args as unknown as IGetTypeOptions)
 			case 'katlux_batch':
-				return handleBatch(args as unknown as IKatluxBatchArgs)
+				return await handleBatch(args as unknown as IKatluxBatchArgs)
 			default:
 				throw new Error(`Unknown tool: ${name}`)
 		}
@@ -323,6 +376,12 @@ export function createServer() {
 import { schedulePrewarm } from './introspection/cache.js'
 
 export async function startServer() {
+	if (process.argv.includes('--stats')) {
+		const res = await handleInspectProject({ scope: 'stats', cwd: process.cwd() })
+		console.log(res.content?.[0]?.text || '')
+		process.exit(0)
+	}
+
 	const server = createServer()
 	const transport = new StdioServerTransport()
 	await server.connect(transport)
@@ -360,5 +419,6 @@ export { handleGetEncryption } from './tools/getEncryption.js'
 export { handleGetType } from './tools/getType.js'
 export { handleBatch } from './tools/batch.js'
 export { handleQuery } from './tools/query.js'
+export { handleInspectProject, inspectProjectSchema } from './tools/inspectProject.js'
 export { detectScaffoldKind } from './tools/scaffold/index.js'
 export { formatCompactQuery } from './tools/formatters/compactQueryFormatter.js'

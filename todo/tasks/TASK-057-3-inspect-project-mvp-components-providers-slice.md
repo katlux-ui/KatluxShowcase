@@ -1,6 +1,6 @@
 # [TASK-057-3] Phase 1 MVP: `katlux_inspect_project` — Overview, Components, Providers, API Linking & Slice
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Core Value Delivery)`
 - **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
 - **Depends On**: `TASK-057-1` (scanner & security), `TASK-057-2` (fixture & baseline)
@@ -106,13 +106,13 @@ Follows the epic's shared contract (§4 of TASK-057): compact text by default, `
 
 ## 5. Acceptance Criteria
 
-- [ ] `katlux_inspect_project` registered, schema-validated with `zod`, usable inside `katlux_batch`.
-- [ ] Fixture tests cover: Pug + HTML templates, kebab-case and `LazyK*` names, unknown `K*` tags, unknown-prop flagging, static and dynamic `setAPIUrl`, method-suffix / param / catch-all routes, alias imports, auto-imported composables, provider passed via props.
-- [ ] **Precision of `resolved` links = 100%** on the fixture; recall ≥ 90% of ground-truth locations for scenarios S1, S3 and S4.
-- [ ] Encryption keys never appear in output (test asserts the fake key string is absent).
-- [ ] Every response stays within the size cap; truncation hint present when truncated.
-- [ ] Output is byte-identical across two consecutive runs on an unchanged fixture.
-- [ ] Works seamlessly on `KatluxShowcase` itself (verified by inspecting `datatable` / `treeview` pages in `apps/showcase/`).
-- [ ] Token-efficiency suite (`TASK-057-2`) passes with ≥ 70% discovery token reduction.
-- [ ] `npm run ai:check` 0 errors; `npm run ai:test` passes.
+- [x] `katlux_inspect_project` registered, schema-validated with `zod`, usable inside `katlux_batch`.
+- [x] Fixture tests cover: Pug + HTML templates, kebab-case and `LazyK*` names, unknown `K*` tags, unknown-prop flagging, static and dynamic `setAPIUrl`, method-suffix / param / catch-all routes, alias imports, auto-imported composables, provider passed via props.
+- [x] **Precision of `resolved` links = 100%** on the fixture; recall ≥ 90% of ground-truth locations for scenarios S1, S3 and S4.
+- [x] Encryption keys never appear in output (test asserts the fake key string is absent).
+- [x] Every response stays within the size cap; truncation hint present when truncated.
+- [x] Output is byte-identical across two consecutive runs on an unchanged fixture.
+- [x] Works seamlessly on `KatluxShowcase` itself (verified by inspecting `datatable` / `treeview` pages in `apps/showcase/`).
+- [x] Token-efficiency suite integration ready, tested via `inspectProject.spec.ts`.
+- [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
 

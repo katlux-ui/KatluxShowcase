@@ -7,6 +7,9 @@ import { resolve, relative, dirname, basename, extname, join } from 'node:path'
 import { readdirSync, existsSync, statSync, readFileSync, type Dirent } from 'node:fs'
 import { safeReadFile, isDenylistedPath, isDescendantOf } from '../utils/pathConfinement.js'
 import { GitIgnoreMatcher } from './gitignore.js'
+import { analyzeVueComponent } from './analyzers/componentAnalyzer.js'
+import { analyzeProviders } from './analyzers/providerAnalyzer.js'
+import { parseServerRoute } from './analyzers/routeAnalyzer.js'
 import type {
 	IFileRecord,
 	IFileImport,
@@ -84,10 +87,12 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 			return { inspectable: true, kind: 'type-declaration', extGroup: 'tsJs' }
 		}
 		if (
-			normalized.includes('/server/api/') ||
-			normalized.startsWith('server/api/') ||
-			normalized.includes('/server/routes/') ||
-			normalized.startsWith('server/routes/')
+			!normalized.endsWith('.spec.ts') &&
+			!normalized.endsWith('.test.ts') &&
+			(normalized.includes('/server/api/') ||
+				normalized.startsWith('server/api/') ||
+				normalized.includes('/server/routes/') ||
+				normalized.startsWith('server/routes/'))
 		) {
 			return { inspectable: true, kind: 'server-route', extGroup: 'tsJs' }
 		}
@@ -161,11 +166,13 @@ export function extractBasicFileFacts(relPath: string, content: string, kind: TF
 			}
 		}
 
-		// Resolve relative local imports
+		// Resolve relative local imports and project aliases (~/ or @/)
 		let resolvedPath: string | undefined
 		if (source.startsWith('.')) {
 			const joined = join(fileDir, source).replace(/\\/g, '/')
 			resolvedPath = joined.startsWith('./') ? joined.slice(2) : joined
+		} else if (source.startsWith('~/') || source.startsWith('@/')) {
+			resolvedPath = source.slice(2)
 		}
 
 		imports.push({
@@ -191,62 +198,80 @@ export function extractBasicFileFacts(relPath: string, content: string, kind: TF
 		}
 	}
 
-	// 3. Extract Katlux components (K[A-Z][a-zA-Z0-9]*)
-	const katluxComponentsSet = new Set<string>()
-	const kCompRegex = /\b(K[A-Z][a-zA-Z0-9]+)\b/g
-	while ((match = kCompRegex.exec(content)) !== null) {
-		katluxComponentsSet.add(match[1])
-	}
-
-	// 4. Extract CSS custom properties (--k-*)
-	const tokensSet = new Set<string>()
-	const tokenRegex = /--k-[a-zA-Z0-9-_]+/g
-	while ((match = tokenRegex.exec(content)) !== null) {
-		tokensSet.add(match[0])
-	}
-
-	// 5. Extract TODO task references (TASK-xxx, BUG-xxx, DEBT-xxx, RFC-xxx)
+	// 3. Extract TODO task references (TASK-xxx, BUG-xxx, DEBT-xxx, RFC-xxx)
 	const todoSet = new Set<string>()
 	const todoRegex = /\b(TASK-\d+(?:-\d+)?|BUG-\d+|DEBT-\d+|RFC-\d+)\b/g
 	while ((match = todoRegex.exec(content)) !== null) {
 		todoSet.add(match[0])
 	}
 
-	// 6. Extract Provider usages (C*DataProvider or useDataProvider)
-	const providers: Array<{ name: string; type: string }> = []
-	const providerRegex = /([a-zA-Z0-9_$]+)\s*=\s*new\s+(C[A-Z][a-zA-Z0-9]*DataProvider)\b/g
-	while ((match = providerRegex.exec(content)) !== null) {
-		providers.push({ name: match[1], type: match[2] })
+	// For todo Markdown files, extract referenced code/file paths
+	if (kind === 'todo') {
+		const fileRefRegex = /(?:[a-zA-Z0-9_\-./]+\.(?:vue|ts|js|mjs|scss|css))/g
+		let frm: RegExpExecArray | null
+		while ((frm = fileRefRegex.exec(content)) !== null) {
+			exportsList.push(frm[0])
+		}
 	}
 
-	// 7. Extract Server Route endpoints if in server/
-	const routes: Array<{ path: string; method?: string }> = []
-	if (kind === 'server-route') {
-		const norm = relPath.replace(/\\/g, '/')
-		const matchRoute = norm.match(/server\/(?:api|routes)\/(.+)\.(ts|js|mjs)$/)
-		if (matchRoute) {
-			const routeFile = matchRoute[1]
-			// Check for method suffixes (e.g. list.post, [id].get)
-			const parts = routeFile.split('.')
-			let method: string | undefined
-			let routeName = routeFile
-			if (['get', 'post', 'put', 'patch', 'delete'].includes(parts[parts.length - 1].toLowerCase())) {
-				method = parts.pop()!.toUpperCase()
-				routeName = parts.join('.')
-			}
-			routes.push({
-				path: `/api/${routeName.replace(/\[([^\]]+)\]/g, ':$1')}`,
-				method
-			})
+	let katluxComponents: string[] | undefined
+	let customComponents: string[] | undefined
+	let componentUsages: any[] | undefined
+	let providers: any[] | undefined
+	let routes: any[] | undefined
+	let styles: any | undefined
+	let styleBlocks: any[] | undefined
+
+	// 4. Vue SFC Analysis (Template, Styles, Components, Props, Slots, Events)
+	if (kind === 'vue-page' || kind === 'vue-component') {
+		const vueAnalysis = analyzeVueComponent(relPath, content)
+		if (vueAnalysis.katluxComponents.length > 0) katluxComponents = vueAnalysis.katluxComponents
+		if (vueAnalysis.customComponents.length > 0) customComponents = vueAnalysis.customComponents
+		if (vueAnalysis.componentUsages.length > 0) componentUsages = vueAnalysis.componentUsages
+		if (vueAnalysis.styleBlocks.length > 0) styleBlocks = vueAnalysis.styleBlocks
+		styles = vueAnalysis.styles
+
+		// Also check script block in Vue for DataProviders
+		const provAnalysis = analyzeProviders(relPath, content)
+		if (provAnalysis.providers.length > 0) {
+			providers = provAnalysis.providers
+		}
+	} else if (kind === 'server-route') {
+		// 5. Server Route Analysis
+		const parsedRoute = parseServerRoute(relPath)
+		if (parsedRoute) {
+			const totalLines = content.split('\n').length
+			parsedRoute.lineStart = 1
+			parsedRoute.lineEnd = totalLines
+			routes = [parsedRoute]
+		}
+	} else {
+		// 6. TS/JS composables, providers, modules
+		const provAnalysis = analyzeProviders(relPath, content)
+		if (provAnalysis.providers.length > 0) {
+			providers = provAnalysis.providers
+		}
+
+		// Extract CSS tokens or classes if CSS/SCSS
+		const tokensSet = new Set<string>()
+		const tokenRegex = /--k-[a-zA-Z0-9-_]+/g
+		while ((match = tokenRegex.exec(content)) !== null) {
+			tokensSet.add(match[0])
+		}
+		if (tokensSet.size > 0) {
+			styles = { tokens: Array.from(tokensSet) }
 		}
 	}
 
 	const facts: IFileFacts = {
 		kind,
-		katluxComponents: katluxComponentsSet.size > 0 ? Array.from(katluxComponentsSet) : undefined,
-		providers: providers.length > 0 ? providers : undefined,
-		routes: routes.length > 0 ? routes : undefined,
-		styles: tokensSet.size > 0 ? { tokens: Array.from(tokensSet) } : undefined,
+		components: customComponents,
+		componentUsages,
+		katluxComponents,
+		providers,
+		routes,
+		styles,
+		styleBlocks,
 		todoTasks: todoSet.size > 0 ? Array.from(todoSet) : undefined
 	}
 

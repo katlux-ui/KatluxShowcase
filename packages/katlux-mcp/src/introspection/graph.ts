@@ -3,7 +3,8 @@
  * Keyed by unique symbol keys (${filePath}#${symbolName}) with automatic bidirectional edges (uses <-> usedBy).
  */
 
-import type { IGraphNode, IProjectGraph, IFileRecord, TConfidence } from './types.js'
+import type { IGraphNode, IProjectGraph, IFileRecord, TConfidence, IRouteFact } from './types.js'
+import { matchApiRoute } from './analyzers/routeAnalyzer.js'
 
 export class ProjectGraph implements IProjectGraph {
 	public nodes = new Map<string, IGraphNode>()
@@ -180,7 +181,23 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 		}
 	}
 
-	// 2. Second pass: Wire up import edges, component usages, tokens, and todo tasks
+	// Collect all declared server routes for API route matching
+	const allRoutes: Array<{ path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }> = []
+	for (const [relPath, record] of files.entries()) {
+		if (record.facts.routes) {
+			for (const r of record.facts.routes) {
+				allRoutes.push({
+					path: r.path,
+					method: r.method,
+					filePath: relPath,
+					lineStart: r.lineStart,
+					lineEnd: r.lineEnd
+				})
+			}
+		}
+	}
+
+	// 2. Second pass: Wire up import edges, provider routes, component usages, tokens, and todo tasks
 	for (const [relPath, record] of files.entries()) {
 		// Import dependencies
 		for (const imp of record.imports) {
@@ -208,7 +225,34 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 			}
 		}
 
-		// Katlux K* component bindings
+		// Provider -> API Route linking
+		if (record.facts.providers) {
+			for (const p of record.facts.providers) {
+				const providerId = `${relPath}#${p.name}`
+				if (p.apiUrl?.url) {
+					const routeMatch = matchApiRoute(p.apiUrl.url, allRoutes)
+					if (routeMatch.matched) {
+						p.apiUrl.confidence = 'resolved'
+						p.apiUrl.routeFilePath = routeMatch.matched.filePath
+						p.apiUrl.routeLineStart = routeMatch.matched.lineStart
+						p.apiUrl.routeLineEnd = routeMatch.matched.lineEnd
+						const routeId = `${routeMatch.matched.filePath}#route:${routeMatch.matched.method || 'ALL'}:${routeMatch.matched.path}`
+						graph.addEdge(providerId, routeId, 'resolved')
+						// File-level edge between provider file and route file
+						graph.addEdge(relPath, routeMatch.matched.filePath, 'resolved')
+					} else if (routeMatch.candidates && routeMatch.candidates.length > 0) {
+						p.apiUrl.confidence = 'dynamic'
+						p.apiUrl.candidates = routeMatch.candidates
+						for (const cand of routeMatch.candidates) {
+							graph.addEdge(providerId, cand, 'dynamic')
+							graph.addEdge(relPath, cand, 'dynamic')
+						}
+					}
+				}
+			}
+		}
+
+		// Katlux K* component bindings & usages
 		if (record.facts.katluxComponents) {
 			for (const kComp of record.facts.katluxComponents) {
 				const targetId = `katlux#${kComp}`
@@ -216,10 +260,69 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 			}
 		}
 
-		// Custom components
-		if (record.facts.components) {
+		// Detailed component usages (props, slots, events, dataProvider bindings)
+		if (record.facts.componentUsages) {
+			for (const usage of record.facts.componentUsages) {
+				if (usage.isKatlux) {
+					graph.addEdge(relPath, `katlux#${usage.name}`, 'resolved')
+				} else {
+					let candidateFound = false
+					for (const candidatePath of files.keys()) {
+						if (candidatePath.endsWith(`/${usage.name}.vue`)) {
+							graph.addEdge(relPath, candidatePath, 'resolved')
+							candidateFound = true
+							break
+						}
+					}
+					if (!candidateFound) {
+						graph.addEdge(relPath, `component#${usage.name}`, 'dynamic')
+					}
+				}
+
+				// DataProvider binding from component attribute
+				if (usage.dataProviderBinding) {
+					const bindingName = usage.dataProviderBinding
+					let boundProviderId = `${relPath}#${bindingName}`
+
+					// Check if provider is declared in same file
+					const inSameFile = record.facts.providers?.some(p => p.name === bindingName)
+					if (inSameFile) {
+						graph.addEdge(relPath, boundProviderId, 'resolved')
+					} else {
+						// Check if imported from another file
+						let imported = false
+						for (const imp of record.imports) {
+							const spec = imp.specifiers.find(s => s.local === bindingName)
+							if (spec && imp.resolvedPath) {
+								let resolvedFile = imp.resolvedPath
+								for (const ext of ['', '.ts', '.js', '.mjs', '.vue']) {
+									if (files.has(`${resolvedFile}${ext}`)) {
+										resolvedFile = `${resolvedFile}${ext}`
+										break
+									}
+								}
+								boundProviderId = `${resolvedFile}#${spec.imported}`
+								graph.addEdge(relPath, boundProviderId, 'resolved')
+								graph.addEdge(relPath, resolvedFile, 'resolved')
+								imported = true
+								break
+							}
+						}
+
+						// If auto-imported composable matched by name
+						if (!imported) {
+							for (const cand of files.keys()) {
+								if (cand.endsWith(`/${bindingName}.ts`) || cand.endsWith(`/${bindingName}.js`)) {
+									graph.addEdge(relPath, cand, 'inferred')
+									break
+								}
+							}
+						}
+					}
+				}
+			}
+		} else if (record.facts.components) {
 			for (const comp of record.facts.components) {
-				// Search candidate files matching component name
 				let candidateFound = false
 				for (const candidatePath of files.keys()) {
 					if (candidatePath.endsWith(`/${comp}.vue`)) {
@@ -234,6 +337,13 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 			}
 		}
 
+		// CSS Classes
+		if (record.facts.styles?.classes) {
+			for (const cls of record.facts.styles.classes) {
+				graph.addEdge(relPath, `class#${cls}`, 'resolved')
+			}
+		}
+
 		// CSS Tokens
 		if (record.facts.styles?.tokens) {
 			for (const token of record.facts.styles.tokens) {
@@ -245,6 +355,18 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 		if (record.facts.todoTasks) {
 			for (const taskId of record.facts.todoTasks) {
 				graph.addEdge(relPath, `todo#${taskId}`, 'resolved')
+			}
+		}
+
+		// Todo file references to code files
+		if (record.facts.kind === 'todo') {
+			for (const ref of record.exports) {
+				for (const candPath of files.keys()) {
+					if (candPath.endsWith(ref) || candPath === ref) {
+						graph.addEdge(relPath, candPath, 'resolved')
+						break
+					}
+				}
 			}
 		}
 	}

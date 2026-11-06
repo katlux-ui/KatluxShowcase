@@ -158,6 +158,23 @@ export interface IKatluxQueryArgs {
 	format?: 'text' | 'json'
 }
 
+export interface IInspectProjectArgs {
+	/** Inspection scope ('overview' | 'stats' | 'components' | 'providers' | 'slice'). Default 'overview'. */
+	scope?: 'overview' | 'stats' | 'components' | 'providers' | 'slice'
+	/** Keyword, entity, page, component (e.g. 'KDatatable'), CSS class/token, DB table, or relative path. Required for 'slice'. */
+	target?: string
+	/** If true (with target), includes the exact Lstart-Lend source code snippet (via safeReadFile + redaction) to save a read_file turn. Default: false. */
+	includeCode?: boolean
+	/** If true (with target), runs a fast on-demand git log for matched files and lists linked todo/ tasks. Default: false. */
+	includeGit?: boolean
+	/** Max items before truncation (bounded by the ~800-token response cap). */
+	limit?: number
+	/** 'text' (default, compact) | 'json' (programmatic) */
+	format?: 'text' | 'json'
+	/** Project root; validated by assertInspectableRoot. */
+	cwd?: string
+}
+
 export type KatluxBatchToolName =
 	| 'katlux_query'
 	| 'katlux_get_type'
@@ -172,6 +189,7 @@ export type KatluxBatchToolName =
 	| 'katlux_scaffold'
 	| 'katlux_create_preset'
 	| 'katlux_validate_code'
+	| 'katlux_inspect_project'
 
 export interface IKatluxBatchCall {
 	tool: KatluxBatchToolName
