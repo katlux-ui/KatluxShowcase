@@ -24,7 +24,6 @@ const emit = defineEmits([
 	'update:startingPoint',
 	'update:endingPoint',
 	'update:task',
-	'task-change',
 	'update:selectedRows',
 	'update:selectAll',
 	'update:selectAllScope',
@@ -100,7 +99,6 @@ component(
 	:is="presetComponent" 
 	v-bind="templateProps" 
 	@update:task="$emit('update:task', $event)"
-	@task-change="$emit('task-change', $event)"
 	@update:selectedRows="$emit('update:selectedRows', $event)"
 	@update:selectAll="$emit('update:selectAll', $event)"
 	@update:selectAllScope="$emit('update:selectAllScope', $event)"

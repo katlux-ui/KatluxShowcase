@@ -21,7 +21,6 @@ export interface KProductListProps {
 export type KProductListEmits = {
 	(e: 'update:currentPage', page: number): void
 	(e: 'update:pageSize', size: number): void
-	(e: 'page-change', page: number): void
 }
 
 export const KProductListDefaultProps = {
@@ -112,7 +111,6 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 	// Watch internal provider state and emit events
 	watch(dpCurrentPage, (val) => {
 		emit?.('update:currentPage', val)
-		emit?.('page-change', val)
 	})
 
 	watch(dpPageSize, (val) => {

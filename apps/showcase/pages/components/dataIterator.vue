@@ -170,12 +170,12 @@ KTabs
 									td ''
 									td Search string with two-way binding
 								tr
-									td page / currentPage (v-model:page / v-model:currentPage)
+									td currentPage (v-model:currentPage)
 									td number
 									td 1
 									td Current active page with two-way binding
 								tr
-									td itemsPerPage / pageSize (v-model:itemsPerPage / v-model:pageSize)
+									td pageSize (v-model:pageSize)
 									td number
 									td 10
 									td Number of items to display per page with two-way binding
@@ -236,11 +236,11 @@ KTabs
 									th Description
 							tbody
 								tr
-									td update:page / update:currentPage
+									td update:currentPage
 									td number
 									td Emitted when current page changes
 								tr
-									td update:itemsPerPage / update:pageSize
+									td update:pageSize
 									td number
 									td Emitted when page size changes
 								tr

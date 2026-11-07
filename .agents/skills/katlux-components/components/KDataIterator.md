@@ -9,8 +9,8 @@
 | `visibleFields` | `string[]` | `null` | Array of keys to expose |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `v-model:search` / `search` | `string` | `''` | Search string with two-way binding |
-| `v-model:page` / `v-model:currentPage` / `page` | `number` | `1` | Current page with two-way binding |
-| `v-model:itemsPerPage` / `v-model:pageSize` / `itemsPerPage` | `number` | `10` | Items per page with two-way binding |
+| `v-model:currentPage` / `currentPage` | `number` | `1` | Current page with two-way binding |
+| `v-model:pageSize` / `pageSize` | `number` | `10` | Items per page with two-way binding |
 | `v-model:selectedRows` / `selectedRows` | `Record<string, unknown>[]` | `[]` | Selected rows array with two-way binding |
 | `v-model:selectAll` / `selectAll` | `boolean` | `false` | Select-all boolean state with two-way binding |
 | `v-model:unselectedRows` / `unselectedRows` | `Record<string, unknown>[]` | `[]` | Excluded row objects when `selectAll: true` in dataset scope |
@@ -20,9 +20,7 @@
 - **Events / Emits**:
 | Event | Payload | Description |
 | --- | --- | --- |
-| `@update:page` | `(page: number)` | Emitted when page changes |
 | `@update:currentPage` | `(page: number)` | Emitted when page changes |
-| `@update:itemsPerPage`| `(size: number)` | Emitted when page size changes |
 | `@update:pageSize` | `(size: number)` | Emitted when page size changes |
 | `@update:search` | `(search: string)` | Emitted when search changes |
 | `@update:selectedRows`| `(rows: Record<string, unknown>[])` | Emitted when selection changes |

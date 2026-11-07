@@ -44,7 +44,7 @@
 				:totalCount="dpRowCount"
 				:filter="activeFilter"
 			)
-			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam")
+			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 	span.no-record(v-if="showNoRecord") {{ t('No record') }}
 </template>
 
@@ -69,8 +69,8 @@ const props = withDefaults(defineProps<{
 	filter?: IDataFilter | null
 	loading?: boolean
 	search?: string
-	itemsPerPage?: number
-	page?: number
+	pageSize?: number
+	currentPage?: number
 	slots?: any
 	virtualScroll?: boolean
 	itemHeight?: number
@@ -91,6 +91,9 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
+	(e: 'update:currentPage', value: number): void
+	(e: 'update:pageSize', value: number): void
+	(e: 'update:search', value: string): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void

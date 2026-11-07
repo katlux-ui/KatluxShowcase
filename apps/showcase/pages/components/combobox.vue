@@ -300,7 +300,7 @@ KTabs
 									td string
 									td Fired when the search input text changes (for v-model:searchtext)
 								tr
-									td scroll-state-change
+									td update:scrollState
 									td { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }
 									td Fired when virtual scroll pagination state updates
 </template>

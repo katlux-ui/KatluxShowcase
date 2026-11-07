@@ -142,10 +142,6 @@ KTabs
 									td update:isOpen
 									td boolean
 									td Emitted when dropdown opens or closes.
-								tr
-									td change
-									td Date | string
-									td Emitted on date selection.
 </template>
 
 <script lang="ts" setup>

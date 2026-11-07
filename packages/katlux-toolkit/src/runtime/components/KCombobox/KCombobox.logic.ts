@@ -33,13 +33,14 @@ export interface KComboboxProps {
 	itemHeight?: number
 	buffer?: number
 	maxHeight?: number
+	scrollState?: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }
 }
 
 export interface KComboboxEmits {
 	(e: 'update:modelValue', value: any): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
-	(e: 'scroll-state-change', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
+	(e: 'update:scrollState', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
 	(e: 'blur', event: FocusEvent): void
 }
 
@@ -176,7 +177,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	}))
 
 	watch(virtualScrollState, (state) => {
-		emit('scroll-state-change', state)
+		emit('update:scrollState', state)
 	}, { deep: true })
 
 	function getItemKey(item: ComboboxItem, index?: number): any {

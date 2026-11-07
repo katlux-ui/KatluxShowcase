@@ -31,5 +31,6 @@
 | `@update:isOptionsOpen` | `open: boolean` | Emitted when dropdown opens/closes |
 | `@update:searchtext` | `text: string` | Emitted when search changes (`v-model:searchtext`) |
 | `@update:expandedNodes` | `nodes: (string \| number)[]` | Emitted when expansion changes (`v-model:expandedNodes`) |
-| `@change` | `node: ITreeNode \| null` | Emitted on selection change |
+| `@update:scrollState` | `state: IVirtualScrollState` | Emitted when virtual scroll state updates |
+| `@node-toggle` | `nodeId: string \| number` | Emitted when a tree branch node toggles |
 - **Slots**: Forwards all slots to its internal `KTree` (e.g., `#item`, `#default`).

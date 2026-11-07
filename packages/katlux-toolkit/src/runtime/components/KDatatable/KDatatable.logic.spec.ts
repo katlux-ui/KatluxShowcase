@@ -160,7 +160,7 @@ describe('useKDatatableLogic Unit Tests', () => {
 		warnSpy.mockRestore()
 	})
 
-	it('emits update:filter and filter-change only when filter value actually changes', async () => {
+	it('emits update:filter only when filter value actually changes', async () => {
 		const { CFlatClientDataProvider, EDataFilterOperator } = await import('@katlux/providers')
 		const provider = new CFlatClientDataProvider()
 		provider.setData([{ id: 1, name: 'Alice' }])

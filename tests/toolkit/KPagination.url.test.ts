@@ -150,7 +150,6 @@ describe('KPagination & KDatatable URL Sync Architecture', () => {
 		const dp = new CFlatClientDataProvider({ pageSize: 10 })
 		dp.setData(Array.from({ length: 100 }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}` })))
 
-		const pageChangeSpy = vi.fn()
 		const updatePageSpy = vi.fn()
 
 		const wrapper = mount(KDatatableGlobal, {
@@ -161,7 +160,6 @@ describe('KPagination & KDatatable URL Sync Architecture', () => {
 				viewportHeight: 400,
 				itemHeight: 40,
 				urlPageParam: 'page',
-				'onPage-change': pageChangeSpy,
 				'onUpdate:currentPage': updatePageSpy
 			},
 			global: defaultGlobal
@@ -183,8 +181,7 @@ describe('KPagination & KDatatable URL Sync Architecture', () => {
 
 		// Router must NEVER be called by virtual scrolling
 		expect(mockReplace).not.toHaveBeenCalled()
-		// Page change events must NOT be emitted during virtual scroll
-		expect(pageChangeSpy).not.toHaveBeenCalled()
+		// Page update events must NOT be emitted during virtual scroll
 		expect(updatePageSpy).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})

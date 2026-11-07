@@ -323,9 +323,9 @@ KTabs
 									td (string | number)[]
 									td Emitted when branch nodes expand or collapse (for v-model:expandedNodes)
 								tr
-									td change
-									td any
-									td Emitted when selected node changes
+									td update:scrollState
+									td { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }
+									td Emitted when virtual scroll pagination state updates
 </template>
 
 <script lang="ts" setup>

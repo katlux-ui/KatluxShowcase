@@ -7,12 +7,11 @@ import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTr
 const props = defineProps(KTreePickerDefaultProps)
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: any): void
-	(e: 'change', value: any): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:expandedNodes', value: any): void
 	(e: 'node-toggle', nodeId: string | number): void
-	(e: 'scroll-state-change', value: any): void
+	(e: 'update:scrollState', value: any): void
 }>()
 
 // Use the logic composable
@@ -80,10 +79,6 @@ function onUpdateModelValue(val: any) {
 	emit('update:modelValue', val)
 }
 
-function onChange(val: any) {
-	emit('change', val)
-}
-
 function updateSearchText(val: string) {
 	searchtext.value = val
 	emit('update:searchtext', val)
@@ -121,7 +116,6 @@ component(
 	ref="presetRef"
 	v-bind="templateProps"
 	@update:modelValue="onUpdateModelValue"
-	@change="onChange"
 	@update:searchtext="updateSearchText"
 	@update:isOptionsOpen="updateIsOptionsOpen"
 	@node-toggle="onNodeToggle"

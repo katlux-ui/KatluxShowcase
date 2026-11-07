@@ -30,8 +30,8 @@
 | `@update:modelValue` | `(val: string \| number \| Record<string, unknown> \| (string \| number \| Record<string, unknown>)[] \| null)` | Emitted when selection changes |
 | `@update:isOptionsOpen` | `(open: boolean)` | Emitted when dropdown visibility changes |
 | `@update:searchtext` | `(text: string)` | Emitted when search input changes (`v-model:searchtext`) |
-| `@scroll-state-change` | `(state: IVirtualScrollState)` | Emitted when virtual scroll window updates (`{ startIndex, endIndex, visibleCount, totalCount, scrollTop }`) |
-| `@change` | `(val: string \| number \| Record<string, unknown> \| null)` | Emitted on option selection |
+| `@update:scrollState` | `(state: IVirtualScrollState)` | Emitted when virtual scroll window updates (`{ loadedCount, hasMore, lastAppendedPage, totalCount }`) |
+| `@blur` | `(event: FocusEvent)` | Emitted when combobox loses focus |
 - **Exposed Properties (via `ref`)**:
 | Property | Type | Description |
 | --- | --- | --- |

@@ -730,12 +730,12 @@
         "description": "Emitted when search input changes (v-model:searchtext)"
       },
       {
-        "name": "scroll-state-change",
-        "description": "Emitted when virtual scroll window updates ({ startIndex, endIndex, visibleCount, totalCount, scrollTop })"
+        "name": "update:scrollState",
+        "description": "Emitted when virtual scroll window updates ({ loadedCount, hasMore, lastAppendedPage, totalCount })"
       },
       {
-        "name": "change",
-        "description": "Emitted on option selection"
+        "name": "blur",
+        "description": "Emitted when combobox loses focus"
       }
     ],
     "example": "KCombobox"
@@ -977,13 +977,13 @@
         "description": "Search string with two-way binding"
       },
       {
-        "name": "v-model:page / v-model:currentPage / page",
+        "name": "v-model:currentPage / currentPage",
         "type": "number",
         "default": "1",
         "description": "Current page with two-way binding"
       },
       {
-        "name": "v-model:itemsPerPage / v-model:pageSize / itemsPerPage",
+        "name": "v-model:pageSize / pageSize",
         "type": "number",
         "default": "10",
         "description": "Items per page with two-way binding"
@@ -1027,16 +1027,8 @@
     ],
     "events": [
       {
-        "name": "update:page",
-        "description": "Emitted when page changes"
-      },
-      {
         "name": "update:currentPage",
         "description": "Emitted when page changes"
-      },
-      {
-        "name": "update:itemsPerPage",
-        "description": "Emitted when page size changes"
       },
       {
         "name": "update:pageSize",
@@ -2420,10 +2412,6 @@
       {
         "name": "update:pageSize",
         "description": "Emitted when page size changes"
-      },
-      {
-        "name": "page-change",
-        "description": "Emitted on page transition"
       }
     ],
     "example": "KProductList"
@@ -3319,8 +3307,12 @@
         "description": "Emitted when expansion changes (v-model:expandedNodes)"
       },
       {
-        "name": "change",
-        "description": "Emitted on selection change"
+        "name": "update:scrollState",
+        "description": "Emitted when virtual scroll state updates"
+      },
+      {
+        "name": "node-toggle",
+        "description": "Emitted when a tree branch node toggles"
       }
     ],
     "example": "KTreePicker"

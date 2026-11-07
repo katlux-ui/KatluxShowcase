@@ -232,7 +232,7 @@
 							KCombobox(
 							  :dataProvider="provider"
 							  v-model:searchtext="searchQuery"
-							  @scroll-state-change="onScrollStateChange"
+							  @update:scrollState="onScrollStateChange"
 							)
 
 							// KProductList eCommerce Block

@@ -751,12 +751,12 @@
         "required": false
       },
       {
-        "name": "itemsPerPage",
+        "name": "pageSize",
         "type": "number",
         "required": false
       },
       {
-        "name": "page",
+        "name": "currentPage",
         "type": "number",
         "required": false
       },
@@ -804,6 +804,18 @@
       "urlPageParam": "undefined"
     },
     "emits": [
+      {
+        "name": "update:currentPage",
+        "signature": "(e: 'update:currentPage', value: number): void"
+      },
+      {
+        "name": "update:pageSize",
+        "signature": "(e: 'update:pageSize', value: number): void"
+      },
+      {
+        "name": "update:search",
+        "signature": "(e: 'update:search', value: string): void"
+      },
       {
         "name": "update:selectedRows",
         "signature": "(e: 'update:selectedRows', value: any[]): void"
@@ -1453,10 +1465,6 @@
       {
         "name": "update:task",
         "signature": "(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void"
-      },
-      {
-        "name": "task-change",
-        "signature": "(e: 'task-change', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void"
       },
       {
         "name": "update:selectedRows",

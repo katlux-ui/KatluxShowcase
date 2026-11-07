@@ -1,6 +1,6 @@
 # [DEBT-029] Audit and Standardize Pure Vue 3 'update:*' Event Contracts Across Toolkit Components
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / API Architecture & Clean Code)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern` / `KDataIterator`, `KCombobox`, `KTreePicker`, `KGantt`, `KTreeView`
