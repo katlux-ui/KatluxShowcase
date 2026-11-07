@@ -54,6 +54,11 @@ export const inspectProjectSchema = {
 		.number()
 		.optional()
 		.describe('Max items before truncation (bounded by ~800 tokens cap)'),
+	offset: z
+		.number()
+		.optional()
+		.default(0)
+		.describe('Pagination offset index for list scopes (default: 0)'),
 	format: z
 		.enum(['text', 'json'])
 		.optional()
@@ -66,7 +71,37 @@ export const inspectProjectSchema = {
 }
 
 // Approximate character budget for ~800 tokens
-const MAX_TEXT_CHARS = 3400
+export const MAX_TEXT_CHARS = 3400
+
+/**
+ * Truncates text at the nearest line boundary before maxChars without splitting words or mid-lines.
+ * Automatically closes unclosed markdown code blocks (```) and appends an actionable narrowing/pagination hint.
+ */
+export function truncateAtLineBoundary(text: string, maxChars: number, hint?: string): string {
+	if (text.length <= maxChars) {
+		return text
+	}
+
+	// Find the last newline character at or before maxChars
+	let sliceEnd = text.lastIndexOf('\n', maxChars)
+	if (sliceEnd <= 0) {
+		sliceEnd = maxChars
+	}
+
+	let truncated = text.slice(0, sliceEnd).trimEnd()
+
+	// Check if there is an unclosed markdown code fence (odd number of ```)
+	const codeFenceMatches = truncated.match(/```/g)
+	if (codeFenceMatches && codeFenceMatches.length % 2 !== 0) {
+		truncated += '\n```'
+	}
+
+	const suffix = hint
+		? `\n… (truncated at ~800 tokens cap) — ${hint}`
+		: '\n… (truncated at ~800 tokens cap)'
+
+	return truncated + suffix
+}
 
 /**
  * Extracts installed framework and @katlux/* package versions from root package.json.
@@ -349,7 +384,8 @@ function handleComponents(
 	index: IWorkspaceIndex,
 	target: string | undefined,
 	limit: number = 30,
-	format: 'text' | 'json'
+	offset: number = 0,
+	format: 'text' | 'json' = 'text'
 ): string {
 	const results: Array<{
 		filePath: string
@@ -390,11 +426,19 @@ function handleComponents(
 		}
 	}
 
+	if (results.length === 0) {
+		return `No components matched target: "${target || ''}".`
+	}
+
+	const startIdx = Math.min(offset, results.length)
+	const endIdx = Math.min(offset + limit, results.length)
+	const sliced = results.slice(startIdx, endIdx)
+
 	if (format === 'json') {
-		const sliced = results.slice(0, limit)
 		return JSON.stringify(
 			{
 				total: results.length,
+				offset,
 				limit,
 				components: sliced
 			},
@@ -404,16 +448,24 @@ function handleComponents(
 	}
 
 	const outputBlocks: string[] = []
-	let currentChars = 0
+	const showingRange = (offset > 0 || results.length > limit)
+		? ` (showing ${startIdx + 1}–${endIdx} of ${results.length})`
+		: ''
+	const header = target
+		? `[components] Matched components for "${target}": ${results.length}${showingRange}`
+		: `[components] Matched components: ${results.length}${showingRange}`
+	outputBlocks.push(header)
+
+	let currentChars = header.length
 	let truncatedCount = 0
 
-	for (let i = 0; i < results.length; i++) {
-		if (i >= limit || currentChars >= MAX_TEXT_CHARS) {
-			truncatedCount = results.length - i
+	for (let i = 0; i < sliced.length; i++) {
+		if (currentChars >= MAX_TEXT_CHARS) {
+			truncatedCount = results.length - (startIdx + i)
 			break
 		}
 
-		const item = results[i]
+		const item = sliced[i]
 		const blockLines: string[] = [`[components] ${item.filePath}`]
 
 		for (const u of item.usages) {
@@ -447,12 +499,13 @@ function handleComponents(
 		outputBlocks.push(blockText)
 	}
 
-	if (truncatedCount > 0) {
+	const remaining = truncatedCount > 0 ? truncatedCount : results.length - endIdx
+	if (remaining > 0) {
 		const suggestedTarget = target ? target : 'KDatatable'
-		outputBlocks.push(`… ${truncatedCount} more (truncated) — narrow with target:"${suggestedTarget}"`)
+		outputBlocks.push(`… ${remaining} more (truncated) — narrow with target:"${suggestedTarget}" or pass offset=${endIdx}`)
 	}
 
-	return outputBlocks.length > 0 ? outputBlocks.join('\n') : `No components matched target: "${target || ''}".`
+	return outputBlocks.join('\n')
 }
 
 /**
@@ -462,7 +515,8 @@ function handleProviders(
 	index: IWorkspaceIndex,
 	target: string | undefined,
 	limit: number = 30,
-	format: 'text' | 'json'
+	offset: number = 0,
+	format: 'text' | 'json' = 'text'
 ): string {
 	const results: Array<{
 		filePath: string
@@ -494,11 +548,19 @@ function handleProviders(
 		}
 	}
 
+	if (results.length === 0) {
+		return `No providers matched target: "${target || ''}".`
+	}
+
+	const startIdx = Math.min(offset, results.length)
+	const endIdx = Math.min(offset + limit, results.length)
+	const sliced = results.slice(startIdx, endIdx)
+
 	if (format === 'json') {
-		const sliced = results.slice(0, limit)
 		return JSON.stringify(
 			{
 				total: results.length,
+				offset,
 				limit,
 				providers: sliced
 			},
@@ -508,16 +570,24 @@ function handleProviders(
 	}
 
 	const outputBlocks: string[] = []
-	let currentChars = 0
+	const showingRange = (offset > 0 || results.length > limit)
+		? ` (showing ${startIdx + 1}–${endIdx} of ${results.length})`
+		: ''
+	const header = target
+		? `[providers] Matched providers for "${target}": ${results.length}${showingRange}`
+		: `[providers] Matched providers: ${results.length}${showingRange}`
+	outputBlocks.push(header)
+
+	let currentChars = header.length
 	let truncatedCount = 0
 
-	for (let i = 0; i < results.length; i++) {
-		if (i >= limit || currentChars >= MAX_TEXT_CHARS) {
-			truncatedCount = results.length - i
+	for (let i = 0; i < sliced.length; i++) {
+		if (currentChars >= MAX_TEXT_CHARS) {
+			truncatedCount = results.length - (startIdx + i)
 			break
 		}
 
-		const item = results[i]
+		const item = sliced[i]
 		const blockLines: string[] = [`[providers] ${item.filePath}`]
 
 		for (const p of item.providers) {
@@ -557,12 +627,13 @@ function handleProviders(
 		outputBlocks.push(blockText)
 	}
 
-	if (truncatedCount > 0) {
+	const remaining = truncatedCount > 0 ? truncatedCount : results.length - endIdx
+	if (remaining > 0) {
 		const suggestedTarget = target ? target : 'orders'
-		outputBlocks.push(`… ${truncatedCount} more (truncated) — narrow with target:"${suggestedTarget}"`)
+		outputBlocks.push(`… ${remaining} more (truncated) — narrow with target:"${suggestedTarget}" or pass offset=${endIdx}`)
 	}
 
-	return outputBlocks.length > 0 ? outputBlocks.join('\n') : `No providers matched target: "${target || ''}".`
+	return outputBlocks.join('\n')
 }
 
 /**
@@ -572,7 +643,8 @@ function handlePresets(
 	index: IWorkspaceIndex,
 	target: string | undefined,
 	limit: number = 30,
-	format: 'text' | 'json'
+	offset: number = 0,
+	format: 'text' | 'json' = 'text'
 ): string {
 	const analysis = analyzePresets(index.files)
 	const targetLower = target?.toLowerCase()
@@ -601,14 +673,23 @@ function handlePresets(
 		)
 	}
 
+	const startO = Math.min(offset, overrides.length)
+	const endO = Math.min(offset + limit, overrides.length)
+	const startT = Math.min(offset, tokens.length)
+	const endT = Math.min(offset + limit, tokens.length)
+
 	if (format === 'json') {
 		return JSON.stringify(
 			{
 				activePreset: analysis.activePreset,
 				cascade: analysis.cascade,
 				presets: analysis.presets,
-				overrides: overrides.slice(0, limit),
-				tokens: Object.fromEntries(tokens.slice(0, limit)),
+				totalOverrides: overrides.length,
+				totalTokens: tokens.length,
+				offset,
+				limit,
+				overrides: overrides.slice(startO, endO),
+				tokens: Object.fromEntries(tokens.slice(startT, endT)),
 				unknownTokens: Object.fromEntries(analysis.unknownTokens)
 			},
 			null,
@@ -625,11 +706,12 @@ function handlePresets(
 		lines.push(`  - ${p.name}: ${p.path}${p.isWorkspacePackage ? ' (workspace package)' : ''}`)
 	}
 
-	lines.push(`\nPreset Component Overrides (${overrides.length}):`)
+	const showingOStr = (offset > 0 || overrides.length > limit) ? ` (showing ${startO + 1}–${endO} of ${overrides.length})` : ''
+	lines.push(`\nPreset Component Overrides (${overrides.length}${showingOStr}):`)
 	if (overrides.length === 0) {
 		lines.push(`  None`)
 	} else {
-		for (const item of overrides.slice(0, limit)) {
+		for (const item of overrides.slice(startO, endO)) {
 			const o = item.override
 			lines.push(`  [presets/${item.preset}] ${o.filePath} L${o.lineStart}-L${o.lineEnd} <${o.componentName}>`)
 			lines.push(`    status: ${o.status}`)
@@ -639,16 +721,17 @@ function handlePresets(
 				}
 			}
 		}
-		if (overrides.length > limit) {
-			lines.push(`  … ${overrides.length - limit} more overrides (truncated)`)
+		if (endO < overrides.length) {
+			lines.push(`  … ${overrides.length - endO} more overrides (truncated) — pass offset=${endO}`)
 		}
 	}
 
-	lines.push(`\nCSS Variables & Design Tokens (${tokens.length}):`)
+	const showingTStr = (offset > 0 || tokens.length > limit) ? ` (showing ${startT + 1}–${endT} of ${tokens.length})` : ''
+	lines.push(`\nCSS Variables & Design Tokens (${tokens.length}${showingTStr}):`)
 	if (tokens.length === 0) {
 		lines.push(`  None`)
 	} else {
-		for (const [tok, info] of tokens.slice(0, limit)) {
+		for (const [tok, info] of tokens.slice(startT, endT)) {
 			let line = `  ${tok}`
 			if (info.definedIn.length > 0) {
 				line += ` (defined in ${info.definedIn.join(', ')})`
@@ -658,8 +741,8 @@ function handlePresets(
 			}
 			lines.push(line)
 		}
-		if (tokens.length > limit) {
-			lines.push(`  … ${tokens.length - limit} more tokens (truncated)`)
+		if (endT < tokens.length) {
+			lines.push(`  … ${tokens.length - endT} more tokens (truncated) — pass offset=${endT}`)
 		}
 	}
 
@@ -688,7 +771,8 @@ function handleTypes(
 	index: IWorkspaceIndex,
 	target: string | undefined,
 	limit: number = 30,
-	format: 'text' | 'json'
+	offset: number = 0,
+	format: 'text' | 'json' = 'text'
 ): string {
 	const targetLower = target?.toLowerCase()
 	const results: Array<{
@@ -765,12 +849,16 @@ function handleTypes(
 		}
 	}
 
+	const startIdx = Math.min(offset, results.length)
+	const endIdx = Math.min(offset + limit, results.length)
+
 	if (format === 'json') {
 		return JSON.stringify(
 			{
 				total: results.length + (externalTypeResult ? 1 : 0),
+				offset,
 				limit,
-				types: results.slice(0, limit),
+				types: results.slice(startIdx, endIdx),
 				externalType: externalTypeResult
 			},
 			null,
@@ -779,9 +867,12 @@ function handleTypes(
 	}
 
 	const outputBlocks: string[] = []
+	const showingStr = (offset > 0 || results.length > limit)
+		? ` (showing ${startIdx + 1}–${endIdx} of ${results.length})`
+		: ''
 	const header = target
-		? `[types] Matching Types & Interfaces for "${target}" (${results.length}):`
-		: `[types] Katlux-Connected Types & Interfaces (${results.length}):`
+		? `[types] Matching Types & Interfaces for "${target}" (${results.length}${showingStr}):`
+		: `[types] Katlux-Connected Types & Interfaces (${results.length}${showingStr}):`
 	outputBlocks.push(header)
 
 	if (results.length === 0 && !externalTypeResult) {
@@ -792,7 +883,7 @@ function handleTypes(
 		)
 	}
 
-	for (const item of results.slice(0, limit)) {
+	for (const item of results.slice(startIdx, endIdx)) {
 		const t = item.type
 		const usedByStr = item.usedBy.length > 0 ? ` (used by: ${item.usedBy.join(', ')})` : ''
 		const depStr = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
@@ -818,6 +909,10 @@ function handleTypes(
 		}
 
 		outputBlocks.push(blockLines.join('\n'))
+	}
+
+	if (endIdx < results.length) {
+		outputBlocks.push(`… ${results.length - endIdx} more types (truncated) — narrow with target:"${target || ''}" or pass offset=${endIdx}`)
 	}
 
 	if (externalTypeResult) {
@@ -874,7 +969,8 @@ function handleDatabase(
 	index: IWorkspaceIndex,
 	target: string | undefined,
 	limit: number = 30,
-	format: 'text' | 'json'
+	offset: number = 0,
+	format: 'text' | 'json' = 'text'
 ): string {
 	const targetLower = target?.toLowerCase()
 	const results: Array<{
@@ -964,14 +1060,20 @@ function handleDatabase(
 		}
 	}
 
+	const startIdx = Math.min(offset, results.length)
+	const endIdx = Math.min(offset + limit, results.length)
+	const startQ = Math.min(offset, embeddedQueries.length)
+	const endQ = Math.min(offset + limit, embeddedQueries.length)
+
 	if (format === 'json') {
 		return JSON.stringify(
 			{
 				totalTables: results.length,
 				totalQueries: embeddedQueries.length,
+				offset,
 				limit,
-				tables: results.slice(0, limit),
-				embeddedQueries: embeddedQueries.slice(0, limit)
+				tables: results.slice(startIdx, endIdx),
+				embeddedQueries: embeddedQueries.slice(startQ, endQ)
 			},
 			null,
 			2
@@ -979,7 +1081,10 @@ function handleDatabase(
 	}
 
 	const outputBlocks: string[] = []
-	const header = `[database] Database Schemas, Tables & Collections (${results.length}):`
+	const showingStr = (offset > 0 || results.length > limit)
+		? ` (showing ${startIdx + 1}–${endIdx} of ${results.length})`
+		: ''
+	const header = `[database] Database Schemas, Tables & Collections (${results.length}${showingStr}):`
 	outputBlocks.push(header)
 
 	if (results.length === 0 && embeddedQueries.length === 0) {
@@ -990,7 +1095,7 @@ function handleDatabase(
 		)
 	}
 
-	for (const item of results.slice(0, limit)) {
+	for (const item of results.slice(startIdx, endIdx)) {
 		const t = item.table
 		const blockLines = [
 			`[database] ${item.filePath} (${t.source})`,
@@ -1023,12 +1128,20 @@ function handleDatabase(
 		outputBlocks.push(blockLines.join('\n'))
 	}
 
+	if (endIdx < results.length) {
+		outputBlocks.push(`… ${results.length - endIdx} more tables (truncated) — pass offset=${endIdx}`)
+	}
+
 	if (embeddedQueries.length > 0) {
-		const queryHeader = `[database-queries] Embedded SQL & NoSQL Queries (${embeddedQueries.length}):`
+		const showingQStr = ` (showing ${startQ + 1}–${endQ} of ${embeddedQueries.length})`
+		const queryHeader = `[database-queries] Embedded SQL & NoSQL Queries (${embeddedQueries.length}${showingQStr}):`
 		const queryLines = [queryHeader]
-		for (const item of embeddedQueries.slice(0, limit)) {
+		for (const item of embeddedQueries.slice(startQ, endQ)) {
 			const q = item.query
 			queryLines.push(`  ${item.filePath}:L${q.line} (${q.kind}) ${q.operation} -> ${q.target} [${q.confidence}]`)
+		}
+		if (endQ < embeddedQueries.length) {
+			queryLines.push(`  … ${embeddedQueries.length - endQ} more queries (truncated) — pass offset=${endQ}`)
 		}
 		outputBlocks.push(queryLines.join('\n'))
 	}
@@ -1363,17 +1476,15 @@ function handleSlice(
 		)
 	}
 
-	const sections: string[] = [
-		`[slice] Target: "${target}" — ${matchedFiles.size} matched file(s)`
-	]
+	const structuredSections: ISliceSection[] = []
 
 	// 1. Pages and Components section
+	const compItems: ISliceItem[] = []
+	const compFooters: string[] = []
+
 	if (finalComponents.length > 0) {
-		sections.push(`\nComponents & UI Tree:`)
-		// Group by file
 		const byFile = new Map<string, IComponentUsageFact[]>()
 		for (const { file, usage } of finalComponents) {
-			// Skip dumping child usages inside generic wrapper components if the user sliced a specific page
 			if (seedFiles.size > 0 && !seedFiles.has(file) && index.files.get(file)?.facts.kind === 'vue-component') {
 				continue
 			}
@@ -1383,8 +1494,6 @@ function handleSlice(
 
 		const maxUsagesPerFile = 6
 		for (const [file, usages] of byFile.entries()) {
-			sections.push(`  ${file}`)
-			// Prioritize data-bound components, warnings, or direct target matches when capping
 			const prioritized = usages.length > maxUsagesPerFile
 				? [...usages].sort((a, b) => {
 						const score = (u: IComponentUsageFact) =>
@@ -1397,33 +1506,52 @@ function handleSlice(
 				: usages
 			const displayed = prioritized.slice(0, maxUsagesPerFile)
 
-			for (const u of displayed) {
+			for (let i = 0; i < displayed.length; i++) {
+				const u = displayed[i]
 				const propStr = u.props.length > 0 ? u.props.map(p => `${p.isBound ? ':' : ''}${p.name}${p.value !== undefined ? `="${p.value}"` : ''}`).join(', ') : 'none'
 				let line = `    L${u.lineStart}-L${u.lineEnd} <${u.name}> props: { ${propStr} }`
 				if (u.dataProviderBinding) line += ` [boundTo: ${u.dataProviderBinding}]`
 				if (u.parentComponent) line += ` [parent: ${u.parentComponent}]`
-				sections.push(line)
 
+				const leadLines = i === 0 ? [`  ${file}`, line] : [line]
+				const detailLines: string[] = []
 				if (u.warnings) {
-					for (const w of u.warnings) sections.push(`      [warning] ${w}`)
+					for (const w of u.warnings) detailLines.push(`      [warning] ${w}`)
 				}
 
+				let codeSnippet: string | undefined
 				if (includeCode) {
 					const code = extractSourceSnippet(index.root, file, u.lineStart, u.lineEnd)
 					if (code) {
-						sections.push(`      \`\`\`vue\n${code}\n      \`\`\``)
+						codeSnippet = `      \`\`\`vue\n${code}\n      \`\`\``
 					}
 				}
+
+				compItems.push({
+					leadLines,
+					detailLines: detailLines.length > 0 ? detailLines : undefined,
+					codeSnippet
+				})
 			}
+
 			if (usages.length > maxUsagesPerFile) {
-				sections.push(`    … and ${usages.length - maxUsagesPerFile} more component usages in ${file}`)
+				compFooters.push(`    … and ${usages.length - maxUsagesPerFile} more component usages in ${file}`)
 			}
 		}
 	}
+	if (compItems.length > 0) {
+		structuredSections.push({
+			title: 'Components & UI Tree:',
+			items: compItems,
+			footerLines: compFooters.length > 0 ? compFooters : undefined
+		})
+	}
 
 	// 2. Providers section
+	const provItems: ISliceItem[] = []
+	const provFooters: string[] = []
+
 	if (finalProviders.length > 0) {
-		sections.push(`\nData Providers:`)
 		const provByFile = new Map<string, IProviderFact[]>()
 		for (const { file, fact } of finalProviders) {
 			if (!provByFile.has(file)) provByFile.set(file, [])
@@ -1431,77 +1559,107 @@ function handleSlice(
 		}
 		const maxProvidersPerFile = 4
 		for (const [file, provs] of provByFile.entries()) {
-			sections.push(`  ${file}`)
-			for (const p of provs.slice(0, maxProvidersPerFile)) {
+			for (let i = 0; i < provs.slice(0, maxProvidersPerFile).length; i++) {
+				const p = provs[i]
 				const optsStr = p.options ? JSON.stringify(p.options).replace(/"/g, '') : '{}'
-				sections.push(`    L${p.lineStart ?? 1}-L${p.lineEnd ?? 1} ${p.name} = ${p.type} ${optsStr}`)
+				const pLine = `    L${p.lineStart ?? 1}-L${p.lineEnd ?? 1} ${p.name} = ${p.type} ${optsStr}`
+				const leadLines = i === 0 ? [`  ${file}`, pLine] : [pLine]
 
 				if (p.apiUrl) {
 					const conf = p.apiUrl.confidence
 					if (p.apiUrl.routeFilePath) {
-						sections.push(
+						leadLines.push(
 							`      apiUrl ${conf} '${p.apiUrl.url}' -> ${p.apiUrl.routeFilePath} L${p.apiUrl.routeLineStart ?? 1}-L${p.apiUrl.routeLineEnd ?? 1}`
 						)
 					} else if (p.apiUrl.candidates && p.apiUrl.candidates.length > 0) {
-						sections.push(
+						leadLines.push(
 							`      apiUrl ${conf} '${p.apiUrl.url}' -> candidates: ${p.apiUrl.candidates.join(', ')}`
 						)
 					}
 				}
 
+				let codeSnippet: string | undefined
 				if (includeCode && p.lineStart && p.lineEnd) {
 					const code = extractSourceSnippet(index.root, file, p.lineStart, p.lineEnd)
 					if (code) {
-						sections.push(`      \`\`\`ts\n${code}\n      \`\`\``)
+						codeSnippet = `      \`\`\`ts\n${code}\n      \`\`\``
 					}
 				}
+
+				provItems.push({
+					leadLines,
+					codeSnippet
+				})
 			}
 			if (provs.length > maxProvidersPerFile) {
-				sections.push(`    … and ${provs.length - maxProvidersPerFile} more providers in ${file}`)
+				provFooters.push(`    … and ${provs.length - maxProvidersPerFile} more providers in ${file}`)
 			}
 		}
 	}
+	if (provItems.length > 0) {
+		structuredSections.push({
+			title: 'Data Providers:',
+			items: provItems,
+			footerLines: provFooters.length > 0 ? provFooters : undefined
+		})
+	}
 
 	// 3. API Routes section
+	const routeItems: ISliceItem[] = []
 	if (finalRoutes.length > 0) {
-		sections.push(`\nServer API Routes:`)
 		for (const { file, route: r } of finalRoutes) {
 			let line = `  ${file} -> ${r.method || 'ALL'} ${r.path}`
 			if (r.usesDataFilter) {
 				line += ` (uses Katlux IDataFilter / pagination server utilities)`
 			}
-			sections.push(line)
+			routeItems.push({ leadLines: [line] })
 		}
+		structuredSections.push({
+			title: 'Server API Routes:',
+			items: routeItems
+		})
 	}
 
 	// 4. Types & Classes section
+	const typeItems: ISliceItem[] = []
 	if (finalTypes.length > 0) {
-		sections.push(`\nTypes & Interfaces:`)
 		for (const { file, type: t } of finalTypes) {
 			const dep = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
-			sections.push(`  ${file} -> ${t.kind} ${t.name} L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}${dep}`)
+			const leadLines = [`  ${file} -> ${t.kind} ${t.name} L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}${dep}`]
+			const detailLines: string[] = []
 			if (t.members && t.members.length > 0) {
 				for (const m of t.members.slice(0, 5)) {
-					if (m.signature) sections.push(`    ${m.name}${m.signature}`)
-					else if (m.type) sections.push(`    ${m.name}: ${m.type}`)
+					if (m.signature) detailLines.push(`    ${m.name}${m.signature}`)
+					else if (m.type) detailLines.push(`    ${m.name}: ${m.type}`)
 				}
 			}
+			let codeSnippet: string | undefined
 			if (includeCode && t.lineStart && t.lineEnd) {
 				const code = extractSourceSnippet(index.root, file, t.lineStart, t.lineEnd)
 				if (code) {
-					sections.push(`      \`\`\`ts\n${code}\n      \`\`\``)
+					codeSnippet = `      \`\`\`ts\n${code}\n      \`\`\``
 				}
 			}
+			typeItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined,
+				codeSnippet
+			})
 		}
+		structuredSections.push({
+			title: 'Types & Interfaces:',
+			items: typeItems
+		})
 	}
 
 	// 5. Database Schemas & Models section
+	const schemaItems: ISliceItem[] = []
 	if (finalSchemas.length > 0) {
-		sections.push(`\nDatabase Schemas & Models:`)
 		for (const { file, table: s } of finalSchemas) {
-			sections.push(
+			const leadLines = [
 				`  ${file} (${s.source}) -> ${s.kind} ${s.name} (${s.columns.length} columns) L${s.lineStart ?? 1}-L${s.lineEnd ?? 1}`
-			)
+			]
+			const detailLines: string[] = []
 			for (const col of s.columns.slice(0, 10)) {
 				const tags: string[] = []
 				if (col.isPrimaryKey) tags.push('PK')
@@ -1509,74 +1667,201 @@ function handleSlice(
 				if (col.isForeignKey) tags.push(col.references ? `ref: ${col.references}` : 'FK')
 				if (col.isNullable) tags.push('nullable')
 				const tagStr = tags.length > 0 ? ` [${tags.join(', ')}]` : ''
-				sections.push(`    ${col.name}: ${col.type}${tagStr}`)
+				detailLines.push(`    ${col.name}: ${col.type}${tagStr}`)
 			}
 			if (s.columns.length > 10) {
-				sections.push(`    … and ${s.columns.length - 10} more columns`)
+				detailLines.push(`    … and ${s.columns.length - 10} more columns`)
 			}
 
 			// Alterations for this table
 			const alts = getTableAlterations(index, s.name)
 			for (const alt of alts) {
-				sections.push(`    + altered in ${alt.filePath}:L${alt.line} (${alt.statement})`)
+				detailLines.push(`    + altered in ${alt.filePath}:L${alt.line} (${alt.statement})`)
 			}
 
 			// Seed data count
 			const seedCount = getTableSeedCount(index, s.name)
 			if (seedCount) {
-				sections.push(`    + seed data: ${seedCount} INSERT statements`)
+				detailLines.push(`    + seed data: ${seedCount} INSERT statements`)
 			}
 
+			let codeSnippet: string | undefined
 			if (includeCode && s.lineStart && s.lineEnd) {
 				const code = extractSourceSnippet(index.root, file, s.lineStart, s.lineEnd)
 				if (code) {
-					sections.push(`      \`\`\`ts\n${code}\n      \`\`\``)
+					codeSnippet = `      \`\`\`ts\n${code}\n      \`\`\``
 				}
 			}
+
+			schemaItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined,
+				codeSnippet
+			})
 		}
+		structuredSections.push({
+			title: 'Database Schemas & Models:',
+			items: schemaItems
+		})
 	}
 
 	// 6. Database Queries & NoSQL Operations section
+	const queryItems: ISliceItem[] = []
 	if (finalQueries.length > 0) {
-		sections.push(`\nDatabase Queries & NoSQL Operations:`)
 		for (const { file, query: q } of finalQueries) {
-			sections.push(`  ${file}:L${q.line} (${q.kind}) ${q.operation} -> ${q.target} [${q.confidence}]`)
+			queryItems.push({
+				leadLines: [`  ${file}:L${q.line} (${q.kind}) ${q.operation} -> ${q.target} [${q.confidence}]`]
+			})
 		}
+		structuredSections.push({
+			title: 'Database Queries & NoSQL Operations:',
+			items: queryItems
+		})
 	}
 
-	// 6. Stylings & Tokens
+	// 7. Stylings & Tokens
+	const styleItems: ISliceItem[] = []
 	if (allMatchedTokens.length > 0 || matchedClasses.size > 0) {
-		sections.push(`\nStylings & Design Tokens:`)
+		const lines: string[] = []
 		for (const tok of allMatchedTokens.slice(0, 8)) {
-			sections.push(`  - token: ${tok}`)
+			lines.push(`  - token: ${tok}`)
 		}
 		for (const cls of Array.from(matchedClasses).slice(0, 8)) {
-			sections.push(`  - class: .${cls}`)
+			lines.push(`  - class: .${cls}`)
 		}
+		styleItems.push({ leadLines: lines })
+		structuredSections.push({
+			title: 'Stylings & Design Tokens:',
+			items: styleItems
+		})
 	}
 
-	// 7. Linked Tasks
+	// 8. Linked Tasks
+	const taskItems: ISliceItem[] = []
 	if (matchedTasks.size > 0) {
-		sections.push(`\nLinked TODO Tasks:`)
+		const lines: string[] = []
 		for (const t of Array.from(matchedTasks).sort()) {
-			sections.push(`  - ${t}`)
+			lines.push(`  - ${t}`)
 		}
+		taskItems.push({ leadLines: lines })
+		structuredSections.push({
+			title: 'Linked TODO Tasks:',
+			items: taskItems
+		})
 	}
 
-	// 8. On-Demand Git History (if includeGit)
+	// 9. On-Demand Git History (if includeGit)
+	const gitItems: ISliceItem[] = []
 	if (includeGit) {
-		sections.push(`\nRecent Git Commits:`)
 		const topFiles = Array.from(matchedFiles).slice(0, 3)
 		for (const f of topFiles) {
 			const commits = getGitHistory(index.root, f)
 			if (commits.length > 0) {
-				sections.push(`  ${f}:`)
-				for (const c of commits) sections.push(`    ${c}`)
+				gitItems.push({
+					leadLines: [`  ${f}:`, ...commits.map(c => `    ${c}`)]
+				})
+			}
+		}
+		if (gitItems.length > 0) {
+			structuredSections.push({
+				title: 'Recent Git Commits:',
+				items: gitItems
+			})
+		}
+	}
+
+	return renderSliceSections(
+		`[slice] Target: "${target}" — ${matchedFiles.size} matched file(s)`,
+		structuredSections,
+		includeCode ? 5000 : MAX_TEXT_CHARS,
+		includeCode
+	)
+}
+
+interface ISliceItem {
+	leadLines: string[]
+	detailLines?: string[]
+	codeSnippet?: string
+}
+
+interface ISliceSection {
+	title: string
+	items: ISliceItem[]
+	footerLines?: string[]
+}
+
+/**
+ * Section-balanced assembly for slice inspection.
+ * Guarantees that every non-empty architectural layer (UI, Provider, Route, Type, DB, Task, Git)
+ * receives guaranteed presence in the skeleton output before allocating remaining budget
+ * for verbose details and code snippets.
+ */
+function renderSliceSections(
+	header: string,
+	sections: ISliceSection[],
+	maxChars: number,
+	includeCode: boolean
+): string {
+	if (sections.length === 0) return header
+
+	// Step 1: Skeleton with all headers and lead lines across all layers
+	const skeletonLines: string[] = [header]
+	for (const sec of sections) {
+		skeletonLines.push(`\n${sec.title}`)
+		for (const item of sec.items) {
+			for (const line of item.leadLines) {
+				skeletonLines.push(line)
+			}
+		}
+		if (sec.footerLines) {
+			for (const f of sec.footerLines) {
+				skeletonLines.push(f)
 			}
 		}
 	}
 
-	return sections.join('\n')
+	const skeletonText = skeletonLines.join('\n')
+	if (skeletonText.length >= maxChars) {
+		return skeletonText
+	}
+
+	const availableChars = maxChars - skeletonText.length
+
+	// Step 2: Assemble full lines with details and snippets up to available budget
+	const fullLines: string[] = [header]
+	let detailCharsUsed = 0
+
+	for (const sec of sections) {
+		fullLines.push(`\n${sec.title}`)
+		for (const item of sec.items) {
+			for (const line of item.leadLines) {
+				fullLines.push(line)
+			}
+			if (item.detailLines && item.detailLines.length > 0) {
+				for (const d of item.detailLines) {
+					if (detailCharsUsed + d.length + 1 <= availableChars) {
+						fullLines.push(d)
+						detailCharsUsed += d.length + 1
+					} else {
+						break
+					}
+				}
+			}
+			if (includeCode && item.codeSnippet) {
+				if (detailCharsUsed + item.codeSnippet.length + 1 <= availableChars) {
+					fullLines.push(item.codeSnippet)
+					detailCharsUsed += item.codeSnippet.length + 1
+				}
+			}
+		}
+		if (sec.footerLines) {
+			for (const f of sec.footerLines) {
+				fullLines.push(f)
+			}
+		}
+	}
+
+	return fullLines.join('\n')
 }
 
 /**
@@ -1590,6 +1875,7 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 		const scope = args.scope || 'overview'
 		const format = args.format || 'text'
 		const limit = args.limit ?? 30
+		const offset = args.offset ?? 0
 
 		let textOutput = ''
 
@@ -1601,19 +1887,19 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 				textOutput = handleStats(index, format)
 				break
 			case 'components':
-				textOutput = handleComponents(index, args.target, limit, format)
+				textOutput = handleComponents(index, args.target, limit, offset, format)
 				break
 			case 'providers':
-				textOutput = handleProviders(index, args.target, limit, format)
+				textOutput = handleProviders(index, args.target, limit, offset, format)
 				break
 			case 'presets':
-				textOutput = handlePresets(index, args.target, limit, format)
+				textOutput = handlePresets(index, args.target, limit, offset, format)
 				break
 			case 'types':
-				textOutput = handleTypes(index, args.target, limit, format)
+				textOutput = handleTypes(index, args.target, limit, offset, format)
 				break
 			case 'sql':
-				textOutput = handleDatabase(index, args.target, limit, format)
+				textOutput = handleDatabase(index, args.target, limit, offset, format)
 				break
 			case 'slice':
 				if (!args.target) {
@@ -1640,13 +1926,12 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 				throw new Error(`Unsupported inspection scope: "${scope}"`)
 		}
 
-		if (format === 'text' && textOutput.length > MAX_TEXT_CHARS) {
+		const budget = args.includeCode ? 5000 : MAX_TEXT_CHARS
+		if (format === 'text' && textOutput.length > budget) {
 			const targetHint = args.target
 				? `a more specific symbol/provider target (current target="${args.target}") or limit`
-				: 'a narrower target'
-			textOutput =
-				textOutput.slice(0, MAX_TEXT_CHARS) +
-				`\n… (truncated at ~800 tokens cap) — narrow with ${targetHint}`
+				: (args.offset !== undefined ? `pass offset=${offset + limit}` : 'a narrower target')
+			textOutput = truncateAtLineBoundary(textOutput, budget, `narrow with ${targetHint}`)
 		}
 
 		return {

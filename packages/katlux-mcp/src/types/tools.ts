@@ -169,6 +169,8 @@ export interface IInspectProjectArgs {
 	includeGit?: boolean
 	/** Max items before truncation (bounded by the ~800-token response cap). */
 	limit?: number
+	/** Pagination offset index for list scopes (default: 0). */
+	offset?: number
 	/** 'text' (default, compact) | 'json' (programmatic) */
 	format?: 'text' | 'json'
 	/** Project root; validated by assertInspectableRoot. */

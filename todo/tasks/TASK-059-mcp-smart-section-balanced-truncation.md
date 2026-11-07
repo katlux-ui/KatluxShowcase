@@ -1,6 +1,6 @@
 # [TASK-059] Katlux MCP: Smart Section-Balanced Truncation, Line-Safe Slicing & Pagination (`offset`) in `katlux_inspect_project`
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / MCP Context Quality & Completeness)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`packages/katlux-mcp/src/tools/inspectProject.ts`, `packages/katlux-mcp/src/types/tools.ts`)
@@ -52,11 +52,11 @@ Instead of concatenating all 9 sections and blindly chopping the tail at charact
 
 ## 3. Acceptance Criteria
 
-- [ ] In `scope: 'slice'`, every matched architectural layer (UI, Provider, Route, Type, DB, Task, Git) retains its summary header line even when `includeCode: true` or large component lists would otherwise exceed `3,400` chars.
-- [ ] Truncation never splits a line mid-word or leaves an unclosed `` ``` `` markdown block.
-- [ ] `offset` parameter works across `components`, `providers`, `presets`, `types`, and `sql` scopes and reports `(showing X–Y of Z)`.
-- [ ] All existing `tokenEfficiency.spec.ts` benchmarks (`<= 4000` chars cap and `>= 70%` token reduction) continue to pass.
-- [ ] Unit tests added in `packages/katlux-mcp/tests/inspectProject.spec.ts` covering section-balanced slice truncation, line-boundary safety, and `offset` pagination.
+- [x] In `scope: 'slice'`, every matched architectural layer (UI, Provider, Route, Type, DB, Task, Git) retains its summary header line even when `includeCode: true` or large component lists would otherwise exceed `3,400` chars.
+- [x] Truncation never splits a line mid-word or leaves an unclosed `` ``` `` markdown block.
+- [x] `offset` parameter works across `components`, `providers`, `presets`, `types`, and `sql` scopes and reports `(showing X–Y of Z)`.
+- [x] All existing `tokenEfficiency.spec.ts` benchmarks (`<= 4000` chars cap and `>= 70%` token reduction) continue to pass.
+- [x] Unit tests added in `packages/katlux-mcp/tests/inspectProject.spec.ts` covering section-balanced slice truncation, line-boundary safety, and `offset` pagination.
 
 ---
 

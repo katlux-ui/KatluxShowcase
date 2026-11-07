@@ -308,6 +308,11 @@ export function createServer() {
 								type: 'number',
 								description: 'Maximum items before truncation (default: bounded by ~800 tokens cap)'
 							},
+							offset: {
+								type: 'number',
+								description: 'Pagination offset index for list scopes (default: 0)',
+								default: 0
+							},
 							format: {
 								type: 'string',
 								enum: ['text', 'json'],
@@ -419,6 +424,6 @@ export { handleGetEncryption } from './tools/getEncryption.js'
 export { handleGetType } from './tools/getType.js'
 export { handleBatch } from './tools/batch.js'
 export { handleQuery } from './tools/query.js'
-export { handleInspectProject, inspectProjectSchema } from './tools/inspectProject.js'
+export { handleInspectProject, inspectProjectSchema, truncateAtLineBoundary, MAX_TEXT_CHARS } from './tools/inspectProject.js'
 export { detectScaffoldKind } from './tools/scaffold/index.js'
 export { formatCompactQuery } from './tools/formatters/compactQueryFormatter.js'
