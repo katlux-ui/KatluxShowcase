@@ -3,16 +3,33 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
 - **Purpose**: Ideal for datasets that need local filtering/sorting after an initial fetch.
 - **Batch Ingestion (`batchSize: number | false`)**:
   - When `batchSize: false` (default), fetches the entire dataset in a single request (`pageSize: 0` or standard endpoint).
-  - When `batchSize: number` (e.g. `50`), fetches data sequentially using standard server-side pagination query parameters (`pageNumber: 1, 2, ...`, `pageSize: batchSize`), expecting standard `IDataResult<TRow>` (`{ rowCount: number, rows: TRow[] }`).
+  - When `batchSize: number` (e.g. `50`), fetches data using standard server-side pagination query parameters (`pageNumber: 1, 2, ...`, `pageSize: batchSize`), expecting standard `IDataResult<TRow>` (`{ rowCount: number, rows: TRow[] }`).
   - **Fast UI Readiness**: Batch 1 is displayed immediately (`loading` turns `false`), allowing immediate user interaction.
-  - **Background Ingestion**: Remaining batches stream sequentially in the background while `isBatchLoading` is `true`. Each batch accumulates into `allData`, updates `batchProgress`, and triggers `onBatchLoaded(event)`.
+  - **Batch Loading Strategies (`batchLoad`)**:
+    - `'initially'` (default): Sequentially streams remaining batches in the background while `isBatchLoading` is `true`. Each batch accumulates into `allData`, updates `batchProgress`, and triggers `onBatchLoaded(event)`.
+    - `'onDemand'`: Loads only Batch 1 on initial fetch, setting `rowCount` from `result.rowCount` and registering batch 1 in `loadedBatches`. Defers subsequent batch requests until user interaction requires records outside loaded memory (pagination navigation, virtual scroll viewport shifts, or explicit calls to `loadBatch` / `ensureRangeLoaded`).
+  - **On-Demand Buffer Management**:
+    - `loadedBatches: Set<number>`: Registry tracking all currently ingested batch indices.
+    - Splicing: On-demand batches are spliced directly into `allData` at `(batchNumber - 1) * batchSize`, maintaining an efficient sparse data buffer.
+    - Viewport & Pagination Triggers: Navigating to page $P$ via `setCurrentPage(P)` computes record range $[(P - 1) \cdot \text{pageSize}, P \cdot \text{pageSize}]$ and lazily queries any missing batches covering that range.
+    - Virtual Scrolling: Window shifts invoke `ensureRangeLoaded(startIndex, endIndex)` to lazily fetch missing batch ranges.
+    - In-Flight Deduplication: Simultaneous requests for the same batch are deduplicated into a shared single Promise.
+  - **Filter & Sort Invalidation Strategy (`onDemandFilterPolicy`)**:
+    - `'ingestAll'` (default): When a client-side filter or sort is applied while only a subset of batches are loaded, automatically streams all remaining batches in the background to guarantee 100% accurate client-side evaluation across the full dataset.
+    - `'warnOnly'`: Issues a development warning and sorts/filters only the records currently in memory without issuing remote requests.
   - **Generation Tracking**: Switching URLs via `setAPIUrl()` or triggering `refresh()` increments the generation token, immediately aborting any active background batch stream to prevent race conditions or stale data contamination.
 - **Methods**:
 | Method | Params | Description |
 | --- | --- | --- |
 | `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
-| `refresh(hardRefresh?)`| `boolean` | Manually refetch the entire dataset. Cache will only be overridden if `hardRefresh` parameter is true. |
-| `setFilter(filter)` | `IDataFilter \| null` | Applies a structured filter to the locally cached dataset. Filtering runs client-side via `useFilterLogic()`. Resets to page 1. |
+| `refresh(hardRefresh?)`| `boolean` | Manually refetch the entire dataset. Cache will only be overridden if `hardRefresh` parameter is true. Resets batch registry. |
+| `loadBatch(batchNumber)` | `number` | On-demand fetch of a specific batch index; splices into `allData`. |
+| `ensureRangeLoaded(start, end)` | `number, number` | Ensures all batches covering index range `[start, end)` are loaded. |
+| `loadRange(start, end)` | `number, number` | Alias for `ensureRangeLoaded`. |
+| `ingestAllBatches()` | None | Sequentially fetches all missing on-demand batches. |
+| `setCurrentPage(page)` | `number` | Navigates to page, fetching missing on-demand batches if required before page slice render. |
+| `setFilter(filter, immediate?)` | `IDataFilter \| null, boolean?` | Applies a structured filter. When in on-demand mode with unloaded batches, executes `onDemandFilterPolicy`. |
+| `setSortList(sortList, immediate?)` | `IDataSort[], boolean?` | Applies client-side sorting. When in on-demand mode with unloaded batches, executes `onDemandFilterPolicy`. |
 | `create(item)` | `TRow` | POST to API and update local state |
 | `update(item)` | `TRow` | PUT to API and update local item |
 | `delete(items)` | `TRow[]` | DELETE from API and remove locally |

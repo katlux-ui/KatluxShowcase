@@ -15,6 +15,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	cacheLifetime: number = 0
 	refreshOnMutation: boolean | undefined = undefined
 	protected _isAccumulating: boolean = false
+	protected _inFlightBatches: Map<number, Promise<void>> = new Map()
+	protected _currentOnDemandBatch?: number
 	private _lastDataReceivedPromise: Promise<void> | null = null
 
 	constructor(options?: ITreeDataProviderOptions) {
@@ -31,6 +33,9 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
 		if (options?.contextKey) this.contextKey = options.contextKey
+		if (options?.onDemandFilterPolicy) {
+			this.onDemandFilterPolicy = options.onDemandFilterPolicy
+		}
 		if (options?.encryption) {
 			this.encryption = options.encryption
 			this.requestProvider.setEncryption(options.encryption)
@@ -53,7 +58,21 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 							processed = await this.encryptRows(incomingRows)
 						}
 					}
-					if (this._isAccumulating) {
+					if (this.batchLoad === 'onDemand' && this._currentOnDemandBatch !== undefined) {
+						const idKey = this.idKey || 'id'
+						const existingIds = new Set(
+							this.allData
+								.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+								.filter(id => id !== undefined && id !== null)
+						)
+						const uniqueIncoming = existingIds.size > 0
+							? processed.filter((r: any) => {
+								const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+								return id === undefined || id === null || !existingIds.has(id)
+							})
+							: processed
+						this._applyTreeData([...this.allData, ...uniqueIncoming])
+					} else if (this._isAccumulating) {
 						const idKey = this.idKey || 'id'
 						const existingIds = new Set(
 							this.allData
@@ -70,7 +89,9 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 					} else {
 						this._applyTreeData(processed)
 					}
-					await this.loadPageData()
+					if (!(this.batchLoad === 'onDemand' && this._currentOnDemandBatch !== undefined)) {
+						await this.loadPageData()
+					}
 				})()
 			}
 		})
@@ -124,6 +145,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	private async _initialFetch(disableCache: boolean = false): Promise<void> {
 		const batchGen = ++this._batchGeneration
 		this._isAccumulating = false
+		this._inFlightBatches.clear()
+		this.loadedBatches.clear()
 
 		if (!this.SSR && typeof window === 'undefined') return
 
@@ -167,6 +190,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 						}
 					}
 					this._applyTreeData(rows)
+					this.loadedBatches.add(1)
 					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false
@@ -260,6 +284,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 						}
 					}
 					this._applyTreeData(rows)
+					this.loadedBatches.add(1)
 					await this.loadPageData()
 					this.initialLoad = false
 					this.loading = false
@@ -336,6 +361,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this.loading = false
 		const norm1 = normalizeDataResult<TRow>(batch1Result)
 		const batch1Rows = norm1 ? norm1.rows : ((batch1Result?.rows || batch1Result) as TRow[]) || []
+		this.loadedBatches.add(1)
 
 		if (this.onBatchLoaded) {
 			try {
@@ -357,7 +383,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			this.batchProgress = {
 				loaded: this.allData.length,
 				total: totalExpected,
-				percent: 100
+				percent: Math.min(100, Math.round((this.allData.length / totalExpected) * 100))
 			}
 			this.notify()
 			return
@@ -405,6 +431,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				}
 				const normBatch = normalizeDataResult<TRow>(batchRes)
 				const batchRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
+				this.loadedBatches.add(currentPageNumber)
 
 				if (this.onBatchLoaded) {
 					try {
@@ -453,10 +480,230 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 	}
 
+	async loadBatch(batchNumber: number): Promise<void> {
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
+		if (this.loadedBatches.has(batchNumber)) return
+		if (this._inFlightBatches.has(batchNumber)) {
+			return this._inFlightBatches.get(batchNumber)
+		}
+
+		const batchGen = this._batchGeneration
+		const batchSize = this.batchSize
+		const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
+
+		const loadPromise = (async () => {
+			this.isBatchLoading = true
+			this._currentOnDemandBatch = batchNumber
+			try {
+				const batchRes = await this.requestProvider.registerRequest<any>(this.apiUrl, {
+					query: { pageNumber: batchNumber, pageSize: batchSize },
+					deduplicate: this.deduplicate,
+					context: this.context,
+					disableCache: false,
+					skipDecryption: shouldSkipDecryption
+				})
+
+				if (batchGen !== this._batchGeneration) return
+
+				if (this._lastDataReceivedPromise) {
+					await this._lastDataReceivedPromise
+					this._lastDataReceivedPromise = null
+				}
+
+				const normBatch = normalizeDataResult<TRow>(batchRes)
+				const batchRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
+
+				// Fallback merge if onDataReceived did not execute
+				const idKey = this.idKey || 'id'
+				const existingIds = new Set(
+					this.allData
+						.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+						.filter(id => id !== undefined && id !== null)
+				)
+				const uniqueIncoming = existingIds.size > 0
+					? batchRows.filter((r: any) => {
+						const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+						return id === undefined || id === null || !existingIds.has(id)
+					})
+					: batchRows
+
+				if (uniqueIncoming.length > 0) {
+					this._applyTreeData([...this.allData, ...uniqueIncoming])
+				}
+
+				this.loadedBatches.add(batchNumber)
+				this._filterDirty = true
+				this._sortDirty = true
+				await super.loadPageData()
+
+				const totalExpected = this._expectedRowCount ?? this.rowCount
+				if (this.onBatchLoaded) {
+					try {
+						this.onBatchLoaded({
+							pageNumber: batchNumber,
+							rows: batchRows,
+							totalLoaded: this.allData.length,
+							rowCount: totalExpected
+						})
+					} catch (e) {
+						console.error('[Katlux Providers] onBatchLoaded error:', e)
+					}
+				}
+
+				this.batchProgress = {
+					loaded: this.allData.length,
+					total: totalExpected,
+					percent: Math.min(100, Math.round((this.allData.length / totalExpected) * 100))
+				}
+				this.notify()
+			} catch (err) {
+				if (batchGen === this._batchGeneration) {
+					console.warn(`[Katlux Providers] On-demand tree batch ${batchNumber} failed:`, err)
+					this.error = err
+					this.notify()
+				}
+				throw err
+			} finally {
+				this._inFlightBatches.delete(batchNumber)
+				this._currentOnDemandBatch = undefined
+				this.isBatchLoading = this._inFlightBatches.size > 0
+				this.notify()
+			}
+		})()
+
+		this._inFlightBatches.set(batchNumber, loadPromise)
+		return loadPromise
+	}
+
+	async ensureRangeLoaded(startIndex: number, endIndex: number): Promise<void> {
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
+		if (this.batchLoad !== 'onDemand') return
+		if (endIndex <= startIndex) return
+
+		const batchSize = this.batchSize
+		const startBatch = Math.floor(startIndex / batchSize) + 1
+		const endBatch = Math.floor(Math.max(startIndex, endIndex - 1) / batchSize) + 1
+		const total = this._expectedRowCount ?? this.rowCount
+		const maxBatch = total > 0 ? Math.ceil(total / batchSize) : Infinity
+
+		for (let b = startBatch; b <= endBatch && b <= maxBatch; b++) {
+			if (!this.loadedBatches.has(b)) {
+				await this.loadBatch(b)
+			}
+		}
+	}
+
+	loadRange(startIndex: number, endIndex: number): Promise<void> {
+		return this.ensureRangeLoaded(startIndex, endIndex)
+	}
+
+	override async setCurrentPage(currentPage: number): Promise<void> {
+		this._currentPage = currentPage
+		this._pendingChangedKeys.add('currentPage')
+
+		if (
+			this.batchLoad === 'onDemand' &&
+			typeof this.batchSize === 'number' &&
+			this.batchSize > 0 &&
+			this.pageSize > 0
+		) {
+			const startIndex = (currentPage - 1) * this.pageSize
+			const endIndex = startIndex + this.pageSize
+			await this.ensureRangeLoaded(startIndex, endIndex)
+		}
+
+		await this.loadPageData()
+		this.notify()
+	}
+
+	async ingestAllBatches(): Promise<void> {
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
+		const total = this._expectedRowCount ?? this.rowCount
+		if (total <= 0) return
+		const totalBatches = Math.ceil(total / this.batchSize)
+		for (let b = 1; b <= totalBatches; b++) {
+			if (!this.loadedBatches.has(b)) {
+				await this.loadBatch(b)
+			}
+		}
+	}
+
+	override async setFilter(filter: IDataFilter | null, immediate: boolean = false): Promise<void> {
+		if (
+			this.batchLoad === 'onDemand' &&
+			this.hasMissingBatches() &&
+			filter &&
+			filter.active !== false
+		) {
+			if (this.onDemandFilterPolicy === 'ingestAll') {
+				console.warn(
+					'[Katlux Providers] Client-side filter applied with partial on-demand tree batches. Ingesting all remaining batches in background to ensure accurate results.'
+				)
+				await this.ingestAllBatches()
+			} else {
+				console.warn(
+					'[Katlux Providers] Client-side filter applied while on-demand tree batches are partially loaded. Some matching records may not be in memory.'
+				)
+			}
+		}
+		const res = super.setFilter(filter, immediate)
+		if (res instanceof Promise) await res
+		if (immediate) {
+			await this.loadPageData()
+		}
+	}
+
+	override async setSortList(sortList: IDataSort[], immediate: boolean = false): Promise<void> {
+		if (
+			this.batchLoad === 'onDemand' &&
+			this.hasMissingBatches() &&
+			sortList &&
+			sortList.length > 0
+		) {
+			if (this.onDemandFilterPolicy === 'ingestAll') {
+				console.warn(
+					'[Katlux Providers] Client-side sort applied with partial on-demand tree batches. Ingesting all remaining batches in background to ensure accurate results.'
+				)
+				await this.ingestAllBatches()
+			} else {
+				console.warn(
+					'[Katlux Providers] Client-side sort applied while on-demand tree batches are partially loaded. Some matching records may not be in memory.'
+				)
+			}
+		}
+		const res = super.setSortList(sortList, immediate)
+		if (res instanceof Promise) await res
+		if (immediate) {
+			await this.loadPageData()
+		}
+	}
+
+	override async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
+		if (this.batchLoad === 'onDemand' && this.hasMissingBatches() && this._inFlightBatches.size === 0) {
+			const hasActiveFilter = Boolean(this.filter && this.filter.active !== false)
+			const hasActiveSort = Boolean(this.sortList && this.sortList.length > 0)
+			if (hasActiveFilter || hasActiveSort) {
+				if (this.onDemandFilterPolicy === 'ingestAll') {
+					console.warn(
+						'[Katlux Providers] Filter or sort applied with partial on-demand tree batches. Ingesting all remaining batches in background to ensure accurate results.'
+					)
+					await this.ingestAllBatches()
+				} else {
+					console.warn(
+						'[Katlux Providers] Client-side filter or sort applied while on-demand tree batches are partially loaded. Some matching records may not be in memory.'
+					)
+				}
+			}
+		}
+		return super.loadPageData()
+	}
+
 	async setAPIUrl(url: string) {
 		this._batchGeneration++
 		this._isAccumulating = false
 		this.isBatchLoading = false
+		this._inFlightBatches.clear()
+		this.loadedBatches.clear()
 		this.apiUrl = url
 		if (!this.contextKey) {
 			this.setContextKey(url)

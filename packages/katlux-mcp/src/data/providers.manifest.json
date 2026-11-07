@@ -199,6 +199,11 @@
         "description": "Batch loading strategy ('initially' streams immediately, 'onDemand' defers until accessed)"
       },
       {
+        "name": "onDemandFilterPolicy",
+        "type": "'ingestAll' | 'warnOnly'",
+        "description": "Filter & sort invalidation policy for on-demand batches (default: 'ingestAll')"
+      },
+      {
         "name": "onBatchLoaded",
         "type": "(event: IBatchLoadedEvent) => void",
         "description": "Callback triggered whenever a sequential background batch arrives"
@@ -226,6 +231,21 @@
         "description": "Refetches data or restarts batch ingestion from source"
       },
       {
+        "name": "loadBatch",
+        "signature": "(batchNumber: number) => Promise<void>",
+        "description": "Loads a specific batch on demand into allData"
+      },
+      {
+        "name": "ensureRangeLoaded",
+        "signature": "(startIndex: number, endIndex: number) => Promise<void>",
+        "description": "Ensures batches covering record range are loaded"
+      },
+      {
+        "name": "ingestAllBatches",
+        "signature": "() => Promise<void>",
+        "description": "Sequentially ingests all remaining batches in background"
+      },
+      {
         "name": "batchUpdates",
         "signature": "<R>(fn: () => R) => R",
         "description": "Batches multiple state updates or mutations so notify() fires once upon completion"
@@ -243,7 +263,7 @@
       {
         "name": "setCurrentPage",
         "signature": "(page: number) => void",
-        "description": "Navigates to page in O(1) time via pre-computed reference map"
+        "description": "Navigates to page, loading missing batches on demand if needed"
       }
     ],
     "cachingSupported": true,

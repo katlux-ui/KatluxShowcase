@@ -26,7 +26,10 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 
 	batchSize: number | false = false
 	batchLoad: 'initially' | 'onDemand' = 'initially'
+	onDemandFilterPolicy: 'ingestAll' | 'warnOnly' = 'ingestAll'
 	onBatchLoaded?: (batch: IBatchLoadedEvent<TRow>) => void
+	loadedBatches: Set<number> = new Set<number>()
+	protected _rawSourceData?: TRow[]
 
 	protected _isBatchLoading: boolean = false
 	get isBatchLoading(): boolean {
@@ -59,6 +62,9 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		}
 		if (options?.batchLoad) {
 			this.batchLoad = options.batchLoad
+		}
+		if (options?.onDemandFilterPolicy) {
+			this.onDemandFilterPolicy = options.onDemandFilterPolicy
 		}
 		if (options?.onBatchLoaded) {
 			this.onBatchLoaded = options.onBatchLoaded
@@ -97,6 +103,9 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		const total = data.length
 		this._expectedRowCount = total
 		this.rowCount = total
+		this._rawSourceData = data
+		this.loadedBatches.clear()
+		this.loadedBatches.add(1)
 
 		// Batch 1: Immediate ingestion and render
 		const batch1 = data.slice(0, batchSize)
@@ -200,6 +209,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				}
 			}
 
+			this.loadedBatches.add(pageNum)
 			this.batchProgress = {
 				loaded: this.allData.length,
 				total,
@@ -463,11 +473,33 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		})
 	}
 
+	hasMissingBatches(): boolean {
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return false
+		if (this.batchLoad !== 'onDemand') return false
+		const total = this._expectedRowCount ?? this.rowCount
+		if (total <= 0) return false
+		const totalBatches = Math.ceil(total / this.batchSize)
+		return this.loadedBatches.size < totalBatches
+	}
+
+	isBatchLoaded(batchNumber: number): boolean {
+		return this.loadedBatches.has(batchNumber)
+	}
+
+	isFullyLoaded(): boolean {
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return true
+		const total = this._expectedRowCount ?? this.rowCount
+		if (total <= 0) return true
+		const totalBatches = Math.ceil(total / this.batchSize)
+		return this.loadedBatches.size >= totalBatches
+	}
+
 	override getState(): IDataProviderState<TRow> {
 		return {
 			...super.getState(),
 			isBatchLoading: this._isBatchLoading,
-			batchProgress: this._batchProgress
+			batchProgress: this._batchProgress,
+			loadedBatches: Array.from(this.loadedBatches)
 		}
 	}
 
@@ -480,6 +512,9 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			if (partial.batchProgress !== undefined) {
 				this._batchProgress = partial.batchProgress
 				this._pendingChangedKeys.add('batchProgress')
+			}
+			if (partial.loadedBatches) {
+				this.loadedBatches = new Set(partial.loadedBatches)
 			}
 			super.setState(partial, options)
 		})

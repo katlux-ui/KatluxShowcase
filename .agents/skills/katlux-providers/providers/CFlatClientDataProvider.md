@@ -15,7 +15,9 @@ Manages local arrays with client-side logic, extending `AEncryptedClientProvider
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 - **Batch Ingestion Options & Properties (Client-side Only)**:
   - `batchSize`: `number | false` (default: `false`) - Size of sequential batches for chunked in-memory loading. When a positive integer, `setData()` ingests batch 1 immediately and streams subsequent batches via `setTimeout(0)`.
-  - `batchLoad`: `'initially' | 'onDemand'` (default: `'initially'`) - When `'initially'`, streams all remaining batches sequentially into `allData`. When `'onDemand'`, stops after batch 1 until subsequent batches are explicitly triggered.
+  - `batchLoad`: `'initially' | 'onDemand'` (default: `'initially'`) - When `'initially'`, streams all remaining batches sequentially into `allData`. When `'onDemand'`, stops after batch 1 until subsequent batches are explicitly triggered (via `loadBatch`, `ensureRangeLoaded`, or pagination).
+  - `onDemandFilterPolicy`: `'ingestAll' | 'warnOnly'` (default: `'ingestAll'`) - Invalidation policy when filtering or sorting with partial on-demand batches.
+  - `loadedBatches`: `Set<number>` - Registry of loaded batch numbers.
   - `onBatchLoaded`: `(event: IBatchLoadedEvent) => void` - Callback executed every time a batch chunk is ingested.
   - `isBatchLoading`: `boolean` - Reactive state property indicating whether background batch streaming is actively in progress.
   - `batchProgress`: `IBatchProgress | undefined` - `{ loaded: number, total: number, percent: number }` representing current streaming completion percentage.

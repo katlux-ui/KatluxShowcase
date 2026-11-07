@@ -65,6 +65,7 @@ export interface IDataProviderOptions {
 	encryption?: IProviderEncryptionOptions
 	batchSize?: number | false
 	batchLoad?: 'initially' | 'onDemand'
+	onDemandFilterPolicy?: 'ingestAll' | 'warnOnly'
 	onBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void
 }
 
@@ -80,6 +81,7 @@ export interface IDataProviderState<TRow = TDataRow> {
 	pageData?: TRow[]
 	isBatchLoading?: boolean
 	batchProgress?: IBatchProgress
+	loadedBatches?: number[]
 	stateVersion?: number
 }
 

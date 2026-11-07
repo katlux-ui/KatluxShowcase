@@ -1,6 +1,6 @@
 # [TASK-055] Client-Side DataProviders: On-Demand Batch Loading Strategy (`batchLoad: "onDemand"`)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`
@@ -24,30 +24,30 @@ While `"initially"` is ideal for small-to-medium datasets (e.g., 500-5,000 recor
 ## Acceptance Criteria
 
 ### 1. Configuration & Sparse Buffer Management
-- [ ] Support `batchLoad: 'onDemand'` in conjunction with `batchSize: number`.
-- [ ] Maintain a loaded batch registry (e.g. `loadedBatches: Set<number>`) or sparse data index.
-- [ ] On initial fetch:
+- [x] Support `batchLoad: 'onDemand'` in conjunction with `batchSize: number`.
+- [x] Maintain a loaded batch registry (e.g. `loadedBatches: Set<number>`) or sparse data index.
+- [x] On initial fetch:
   - Query `pageNumber: 1, pageSize: batchSize`.
   - Set `rowCount` from `result.rowCount`.
   - Record batch `1` as loaded.
   - Do **not** spawn sequential background requests for batches `2..N`.
 
 ### 2. Viewport & Pagination Triggers
-- [ ] **Pagination Navigation (`setCurrentPage(targetPage)`)**:
+- [x] **Pagination Navigation (`setCurrentPage(targetPage)`)**:
   - Compute record index range: `[startIndex, endIndex] = [(page - 1) * pageSize, page * pageSize]`.
   - Determine which batch(es) cover this range: `batchNumber = Math.floor(startIndex / batchSize) + 1`.
   - If `!loadedBatches.has(batchNumber)`, initiate an on-demand request for that batch and await/splice records into `allData`.
-- [ ] **Virtual Scrolling**:
+- [x] **Virtual Scrolling**:
   - When virtual scroll viewport reaches offsets with missing indices in `allData`, lazily fetch the required batch range.
 
 ### 3. Filter & Sort Invalidation Strategy
-- [ ] When a client-side filter or sort is applied while only a subset of batches are loaded:
+- [x] When a client-side filter or sort is applied while only a subset of batches are loaded:
   - Provide a deterministic policy: either trigger full background ingestion before sorting/filtering, or issue a warning / transition to server-side query mode.
 
 ### 4. Unit Tests & Documentation
-- [ ] Verify `batchLoad: 'onDemand'` only requests `pageNumber: 1` initially.
-- [ ] Verify navigating to `page 4` triggers request for `pageNumber: 2` (or corresponding batch) on demand.
-- [ ] Update `katlux-providers` skill docs.
+- [x] Verify `batchLoad: 'onDemand'` only requests `pageNumber: 1` initially.
+- [x] Verify navigating to `page 4` triggers request for `pageNumber: 2` (or corresponding batch) on demand.
+- [x] Update `katlux-providers` skill docs.
 
 ---
 

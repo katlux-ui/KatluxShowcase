@@ -127,6 +127,8 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		const batchSize = this.batchSize as number
 		const total = data.length
 		this.rowCount = total
+		this.loadedBatches.clear()
+		this.loadedBatches.add(1)
 
 		// Batch 1: Immediate ingestion and render
 		const batch1 = data.slice(0, batchSize)
@@ -251,6 +253,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				}
 			}
 
+			this.loadedBatches.add(pageNum)
 			this.batchProgress = {
 				loaded: this.allData.length,
 				total,

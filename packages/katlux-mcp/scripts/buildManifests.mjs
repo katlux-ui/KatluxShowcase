@@ -304,6 +304,7 @@ await provider.setData(items)`
 			{ name: 'pageSize', type: 'number', description: 'Visible items per page (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'batchSize', type: 'number | false', description: 'When number, renders Batch 1 immediately and streams remaining batches sequentially in the background' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy ('initially' streams immediately, 'onDemand' defers until accessed)" },
+			{ name: 'onDemandFilterPolicy', type: "'ingestAll' | 'warnOnly'", description: "Filter & sort invalidation policy for on-demand batches (default: 'ingestAll')" },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Callback triggered whenever a sequential background batch arrives' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache engine (Memory, LocalStorage, IndexedDB)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache expiration in ms' }
@@ -311,10 +312,13 @@ await provider.setData(items)`
 		methods: [
 			{ name: 'setAPIUrl', signature: '(url: string) => Promise<void>', description: 'Sets API endpoint and initiates fetch or batch streaming' },
 			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<void>', description: 'Refetches data or restarts batch ingestion from source' },
+			{ name: 'loadBatch', signature: '(batchNumber: number) => Promise<void>', description: 'Loads a specific batch on demand into allData' },
+			{ name: 'ensureRangeLoaded', signature: '(startIndex: number, endIndex: number) => Promise<void>', description: 'Ensures batches covering record range are loaded' },
+			{ name: 'ingestAllBatches', signature: '() => Promise<void>', description: 'Sequentially ingests all remaining batches in background' },
 			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' },
 			{ name: 'setFilter', signature: '(filter: IDataFilter, immediate?: boolean) => void', description: 'Applies client-side filter AST (debounced by default, immediate optional)' },
 			{ name: 'setSortList', signature: '(sortList: IDataSort[], immediate?: boolean) => void', description: 'Applies client-side sorting (debounced by default, immediate optional)' },
-			{ name: 'setCurrentPage', signature: '(page: number) => void', description: 'Navigates to page in O(1) time via pre-computed reference map' }
+			{ name: 'setCurrentPage', signature: '(page: number) => void', description: 'Navigates to page, loading missing batches on demand if needed' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,

@@ -382,11 +382,17 @@ export function useVirtualDataset<T = any>(
 
 	const ensureVisiblePagesLoaded = () => {
 		if (!unref(options.virtualScroll)) return
+		const start = startIndex.value
+		const end = endIndex.value
+
+		const dp = dpBridge.rawProvider as any
+		if (dp && typeof dp.ensureRangeLoaded === 'function') {
+			dp.ensureRangeLoaded(start, end)
+		}
+
 		const ps = effectivePageSize.value
 		if (!ps || ps <= 0) return
 
-		const start = startIndex.value
-		const end = endIndex.value
 		const startPage = Math.floor(start / ps) + 1
 		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
 
