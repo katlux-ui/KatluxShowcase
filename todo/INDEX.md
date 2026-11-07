@@ -22,7 +22,7 @@
 | `[TASK-032]` | `P2` | `v0.4.0-alpha` | `@katlux/providers` | Server Data Providers Encrypted Query Middleware | [TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md) |
 | `[TASK-055]` | `P3` | `v0.4.0-alpha` | `@katlux/providers` | ~~Client-Side DataProviders: On-Demand Batch Loading Strategy (`batchLoad: "onDemand"`)~~ `[CLOSED]` | [TASK-055](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-055-clientside-dataproviders-ondemand-batch-loading.md) |
 | `[TASK-059]` | `P2` | `v0.4.0-alpha` | `@katlux/mcp` | ~~Katlux MCP: Smart Section-Balanced Truncation, Line-Safe Slicing & Pagination (`offset`) in `katlux_inspect_project`~~ `[CLOSED]` | [TASK-059](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-059-mcp-smart-section-balanced-truncation.md) |
-| `[TASK-060]` | `P2` | `v0.4.0-alpha` | `@katlux/mcp` | Katlux MCP: Inline `@workaround` / `TODO` Indexing & `node_modules` Package Version Refactor Trigger | [TASK-060](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-060-mcp-workaround-and-package-version-trigger.md) |
+| `[TASK-060]` | `P2` | `v0.4.0-alpha` | `@katlux/mcp` | ~~Katlux MCP: Inline `@workaround` / `TODO` Indexing & `node_modules` Package Version Refactor Trigger~~ `[CLOSED]` | [TASK-060](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-060-mcp-workaround-and-package-version-trigger.md) |
 
 ---
 

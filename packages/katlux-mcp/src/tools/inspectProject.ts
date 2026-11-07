@@ -217,28 +217,59 @@ function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'): string
 
 	const totalRamMb = ((index.stats.memory.filesBytes + index.stats.memory.graphBytes) / (1024 * 1024)).toFixed(2)
 
-	if (format === 'json') {
-		return JSON.stringify(
-			{
-				frameworks,
-				katluxPackages,
-				counts: {
-					pages: pageCount,
-					customComponents: customCompCount,
-					providers: providerCount,
-					routes: routeCount,
-					topKatluxComponents: Object.fromEntries(topKatlux)
-				},
-				index: {
-					files: index.files.size,
-					ramMb: Number(totalRamMb),
-					coldMs: index.stats.coldMs,
-					warmMs: index.stats.warmMs
+	// Collect ready workarounds across the workspace
+	const readyWorkarounds: Array<{
+		file: string
+		line: number
+		packageName: string
+		installedVersion?: string
+		targetVersion: string
+		operator: string
+		taskId?: string
+		message: string
+	}> = []
+
+	for (const [relPath, record] of index.files.entries()) {
+		if (record.facts.annotations) {
+			for (const ann of record.facts.annotations) {
+				if (ann.packageGate && ann.packageGate.status === 'ready') {
+					readyWorkarounds.push({
+						file: relPath,
+						line: ann.line,
+						packageName: ann.packageGate.packageName,
+						installedVersion: ann.packageGate.installedVersion,
+						targetVersion: ann.packageGate.targetVersion,
+						operator: ann.packageGate.operator,
+						taskId: ann.taskId,
+						message: ann.message
+					})
 				}
+			}
+		}
+	}
+
+	if (format === 'json') {
+		const result: Record<string, any> = {
+			frameworks,
+			katluxPackages,
+			counts: {
+				pages: pageCount,
+				customComponents: customCompCount,
+				providers: providerCount,
+				routes: routeCount,
+				topKatluxComponents: Object.fromEntries(topKatlux)
 			},
-			null,
-			2
-		)
+			index: {
+				files: index.files.size,
+				ramMb: Number(totalRamMb),
+				coldMs: index.stats.coldMs,
+				warmMs: index.stats.warmMs
+			}
+		}
+		if (readyWorkarounds.length > 0) {
+			result.actionableWorkarounds = readyWorkarounds
+		}
+		return JSON.stringify(result, null, 2)
 	}
 
 	const fwStr = Object.entries(frameworks).map(([k, v]) => `${k}@${v}`).join(', ') || 'Vue 3 / Nuxt'
@@ -253,6 +284,14 @@ function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'): string
 		`  Index: ${index.files.size} files, ${totalRamMb} MB RAM, cold ${index.stats.coldMs}ms / warm ${index.stats.warmMs}ms`,
 		`  Hint: Use scope:'slice' target:'<entity>' for a cross-stack view, or scope:'stats' for memory & index diagnostics.`
 	]
+
+	if (readyWorkarounds.length > 0) {
+		lines.push(`  ⚡ Actionable Workarounds (${readyWorkarounds.length} ready to refactor after package update):`)
+		for (const w of readyWorkarounds) {
+			const taskStr = w.taskId ? ` [${w.taskId}]` : ''
+			lines.push(`    - ${w.file}:${w.line} [${w.packageName}@${w.installedVersion} ${w.operator} ${w.targetVersion}]${taskStr}: ${w.message}`)
+		}
+	}
 
 	return lines.join('\n')
 }
@@ -1294,6 +1333,23 @@ function handleSlice(
 				}
 			}
 		}
+
+		// Match annotations & workarounds
+		if (record.facts.annotations) {
+			for (const ann of record.facts.annotations) {
+				if (
+					fileMatches ||
+					ann.message.toLowerCase().includes(targetLower) ||
+					(ann.taskId && ann.taskId.toLowerCase().includes(targetLower)) ||
+					(ann.packageGate && ann.packageGate.packageName.toLowerCase().includes(targetLower))
+				) {
+					matchedFiles.add(relPath)
+					if (ann.taskId) {
+						matchedTasks.add(ann.taskId)
+					}
+				}
+			}
+		}
 	}
 
 	// 2. Transitive graph traversal (bounded cross-stack BFS without sibling fan-out)
@@ -1736,16 +1792,41 @@ function handleSlice(
 		})
 	}
 
-	// 8. Linked Tasks
+	// 8. Linked Tasks & Annotations
 	const taskItems: ISliceItem[] = []
-	if (matchedTasks.size > 0) {
+	const annotationLines: string[] = []
+
+	for (const relPath of Array.from(matchedFiles).sort()) {
+		const rec = index.files.get(relPath)
+		if (rec && rec.facts.annotations) {
+			for (const ann of rec.facts.annotations) {
+				let badge = `[${ann.kind.toUpperCase()}]`
+				if (ann.packageGate) {
+					if (ann.packageGate.status === 'ready') {
+						badge = `[⚡ READY TO REFACTOR: ${ann.packageGate.packageName}@${ann.packageGate.installedVersion} ${ann.packageGate.operator} ${ann.packageGate.targetVersion}]`
+					} else if (ann.packageGate.status === 'blocked') {
+						badge = `[⏳ BLOCKED: ${ann.packageGate.packageName}@${ann.packageGate.installedVersion ?? 'none'} ${ann.packageGate.operator} ${ann.packageGate.targetVersion} — keep workaround]`
+					} else {
+						badge = `[⏳ BLOCKED: ${ann.packageGate.packageName} (uninstalled) — keep workaround]`
+					}
+				}
+				const taskStr = ann.taskId ? ` [${ann.taskId}]` : ''
+				annotationLines.push(`  - ${relPath}:${ann.line} ${badge}${taskStr}: ${ann.message}`)
+			}
+		}
+	}
+
+	if (matchedTasks.size > 0 || annotationLines.length > 0) {
 		const lines: string[] = []
 		for (const t of Array.from(matchedTasks).sort()) {
 			lines.push(`  - ${t}`)
 		}
+		for (const a of annotationLines) {
+			lines.push(a)
+		}
 		taskItems.push({ leadLines: lines })
 		structuredSections.push({
-			title: 'Linked TODO Tasks:',
+			title: 'Linked TODO Tasks & Annotations:',
 			items: taskItems
 		})
 	}

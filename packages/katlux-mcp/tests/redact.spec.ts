@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { redactProviderOptions, identifiersOnly, isSensitiveKey } from '../src/introspection/redact.js'
+import { redactProviderOptions, identifiersOnly, isSensitiveKey, redactCommentMessage } from '../src/introspection/redact.js'
 
 describe('redaction utilities (src/introspection/redact.ts)', () => {
 	describe('isSensitiveKey', () => {
@@ -168,6 +168,32 @@ describe('redaction utilities (src/introspection/redact.ts)', () => {
 			expect(result).not.toContain('99.95')
 			expect(result).not.toContain('paid')
 			expect(result).toContain('VALUES (?, ?, ?, ?);')
+		})
+	})
+
+	describe('redactCommentMessage', () => {
+		it('preserves clean prose and code comments', () => {
+			const clean = 'Remove manual store hydration cast once pinia is updated'
+			expect(redactCommentMessage(clean)).toBe(clean)
+			const clean2 = 'Replace custom filter with KDatePicker range mode'
+			expect(redactCommentMessage(clean2)).toBe(clean2)
+		})
+
+		it('redacts sensitive key assignments with = or :', () => {
+			expect(redactCommentMessage('Workaround with secret=supersecret123 to authenticate')).toBe('Workaround with secret=<redacted> to authenticate')
+			expect(redactCommentMessage('Temporary token: "ghp_1234567890abcdef1234"')).toBe('Temporary token: <redacted>')
+			expect(redactCommentMessage('Use apiKey = "sk-abcdef1234567890" for now')).toBe('Use apiKey = <redacted> for now')
+			expect(redactCommentMessage('Override password: myPassword123')).toBe('Override password: <redacted>')
+		})
+
+		it('redacts Bearer tokens and known token prefixes', () => {
+			expect(redactCommentMessage('Header with Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9')).toBe('Header with Bearer <redacted>')
+			expect(redactCommentMessage('Hardcoded sk-1234567890abcdef123456 in test')).toBe('Hardcoded <redacted> in test')
+		})
+
+		it('preserves non-sensitive keys like idKey and partitionKey', () => {
+			const msg = 'Check if idKey=orderId is properly passed'
+			expect(redactCommentMessage(msg)).toBe(msg)
 		})
 	})
 })

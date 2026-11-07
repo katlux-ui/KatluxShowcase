@@ -178,6 +178,22 @@ export interface IPresetFact {
 	overrides: IPresetOverrideFact[]
 }
 
+export interface IPackageVersionGate {
+	packageName: string
+	operator: '>=' | '>' | '<=' | '<' | '=' | '^' | '~'
+	targetVersion: string
+	installedVersion?: string
+	status: 'blocked' | 'ready' | 'uninstalled'
+}
+
+export interface IAnnotationFact {
+	kind: 'workaround' | 'todo' | 'fixme' | 'hack'
+	line: number
+	message: string
+	taskId?: string
+	packageGate?: IPackageVersionGate
+}
+
 export interface IFileFacts {
 	kind: TFileKind
 	components?: string[]
@@ -200,6 +216,7 @@ export interface IFileFacts {
 	}
 	types?: ITypeFact[]
 	todoTasks?: string[]
+	annotations?: IAnnotationFact[]
 }
 
 export interface IFileRecord {
@@ -303,5 +320,6 @@ export interface IWorkspaceIndex {
 	files: Map<string, IFileRecord>
 	graph: IProjectGraph
 	externalTypes: Map<string, IExternalTypeDeclaration>
+	packageVersions?: Map<string, string>
 }
 

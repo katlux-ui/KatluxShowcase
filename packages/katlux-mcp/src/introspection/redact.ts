@@ -124,3 +124,31 @@ export function identifiersOnly(sql: string): string {
 	return cleaned.replace(/[ \t]+/g, ' ').trim()
 }
 
+/**
+ * Redacts secret literals, credentials, tokens, and passwords inside code comment messages.
+ * Preserves normal English prose and code identifiers.
+ */
+export function redactCommentMessage(message: string): string {
+	if (!message) return ''
+
+	let cleaned = message
+
+	// 1. Redact key-value secrets (e.g., apiKey="xyz", secret: 12345, token=abc)
+	const keyValueSecretRegex = /\b(api_?key|secret|password|passphrase|auth_?token|access_?token|refresh_?token|private_?key|client_?secret|token|key)\b(\s*[:=]\s*)(['"][^'"]*['"]|[^\s,;)]+)/gi
+	cleaned = cleaned.replace(keyValueSecretRegex, (_match, k, sep) => {
+		if (isSensitiveKey(k)) {
+			return `${k}${sep}<redacted>`
+		}
+		return _match
+	})
+
+	// 2. Bearer tokens: Bearer eyJhbGciOi...
+	cleaned = cleaned.replace(/\bBearer\s+[A-Za-z0-9\-_.]+\b/gi, 'Bearer <redacted>')
+
+	// 3. Known token signatures (ghp_..., sk-...)
+	cleaned = cleaned.replace(/\b(?:ghp_[a-zA-Z0-9]{10,}|sk-[a-zA-Z0-9_\-]{10,})\b/g, '<redacted>')
+
+	return cleaned
+}
+
+

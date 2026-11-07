@@ -1,11 +1,12 @@
 # [TASK-060] Katlux MCP: Inline `@workaround` / `TODO` Indexing & `node_modules` Package Version Refactor Trigger
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / MCP Workspace Intelligence & Automated Maintenance)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`packages/katlux-mcp/src/introspection/scanner.ts`, `packages/katlux-mcp/src/introspection/types.ts`, `packages/katlux-mcp/src/tools/inspectProject.ts`)
 - **Related Tasks**: `[TASK-057]`, `[TASK-059]`
-- **Assignee**: Unassigned
+- **Assignee**: AI Agent
+- **Closed At**: 2026-11-08T01:37:00+03:00
 
 ---
 
@@ -74,12 +75,12 @@ export interface IAnnotationFact {
 
 ## 3. Acceptance Criteria
 
-- [ ] `scanner.ts` extracts `@workaround`, `TODO`, `FIXME`, and `HACK` annotations with exact 1-based line numbers, optional `[TASK-xxx]` IDs, and optional `(pkg op ver)` gates.
-- [ ] `scanner.ts` extracts `- **Wait For Package**:` / `- **Blocked By Package**:` metadata from `todo/**/*.md` files when present, and works cleanly in projects without a `todo/` directory.
-- [ ] Installed package versions are resolved from `node_modules/<pkg>/package.json` (with fallback to root `package.json`) in `< 1 ms` without scanning `node_modules` source files.
-- [ ] Both `@workaround(pkg >= 2.3.0)` and `@workaround(pkg < 2.3.0)` evaluate deterministically to `blocked` before upgrade and `ready` once `2.3.0+` is installed.
-- [ ] Secret literals inside `// TODO` or `// @workaround` comments are redacted (`0 leaks`).
-- [ ] Unit tests added in `packages/katlux-mcp/tests/inspectProject.spec.ts` verifying `blocked` vs `ready` version gates, `overview` surfacing, `slice` output, and secret redaction.
+- [x] `scanner.ts` extracts `@workaround`, `TODO`, `FIXME`, and `HACK` annotations with exact 1-based line numbers, optional `[TASK-xxx]` IDs, and optional `(pkg op ver)` gates.
+- [x] `scanner.ts` extracts `- **Wait For Package**:` / `- **Blocked By Package**:` metadata from `todo/**/*.md` files when present, and works cleanly in projects without a `todo/` directory.
+- [x] Installed package versions are resolved from `node_modules/<pkg>/package.json` (with fallback to root `package.json`) in `< 1 ms` without scanning `node_modules` source files.
+- [x] Both `@workaround(pkg >= 2.3.0)` and `@workaround(pkg < 2.3.0)` evaluate deterministically to `blocked` before upgrade and `ready` once `2.3.0+` is installed.
+- [x] Secret literals inside `// TODO` or `// @workaround` comments are redacted (`0 leaks`).
+- [x] Unit tests added in `packages/katlux-mcp/tests/inspectProject.spec.ts` verifying `blocked` vs `ready` version gates, `overview` surfacing, `slice` output, and secret redaction.
 
 ---
 

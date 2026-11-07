@@ -4,8 +4,16 @@
  * Keeps Layer 1 (Per-file facts) and Layer 2 (Bidirectional cross-stack graph) in Node process memory.
  */
 
+import { resolve } from 'node:path'
+import { existsSync, statSync } from 'node:fs'
 import { assertInspectableRoot, safeReadFile } from '../utils/pathConfinement.js'
-import { walkProjectWorkspace, extractBasicFileFacts, isInspectableSourceFile } from './scanner.js'
+import {
+	walkProjectWorkspace,
+	extractBasicFileFacts,
+	isInspectableSourceFile,
+	resolveInstalledPackageVersion,
+	evaluatePackageGate
+} from './scanner.js'
 import { buildProjectGraph } from './graph.js'
 import type { IWorkspaceIndex, IWorkspaceIndexStats, IFileRecord } from './types.js'
 
@@ -70,6 +78,7 @@ export async function getOrSyncWorkspaceIndex(
 		// Cold scan
 		const startTime = Date.now()
 		const files = new Map<string, IFileRecord>()
+		const packageVersions = new Map<string, string>()
 
 		const walkResult = await walkProjectWorkspace(
 			canonicalRoot,
@@ -80,7 +89,7 @@ export async function getOrSyncWorkspaceIndex(
 				const content = safeReadFile(canonicalRoot, relPath)
 				if (content === null) return
 
-				const extracted = extractBasicFileFacts(relPath, content, check.kind || 'other')
+				const extracted = extractBasicFileFacts(relPath, content, check.kind || 'other', canonicalRoot, packageVersions)
 				files.set(relPath, {
 					filePath: relPath,
 					mtimeMs: stat.mtimeMs,
@@ -121,7 +130,8 @@ export async function getOrSyncWorkspaceIndex(
 			stats,
 			files,
 			graph,
-			externalTypes: new Map()
+			externalTypes: new Map(),
+			packageVersions
 		}
 
 		updateMemoryStats(index)
@@ -136,13 +146,39 @@ export async function getOrSyncWorkspaceIndex(
 	let reparsed = 0
 	let deleted = 0
 
+	if (!existingIndex.packageVersions) {
+		existingIndex.packageVersions = new Map<string, string>()
+	}
+
+	// Check if package.json or lockfiles were modified since last sync
+	let packageManifestChanged = false
+	const manifestFiles = ['package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb']
+	for (const mf of manifestFiles) {
+		const p = resolve(canonicalRoot, mf)
+		try {
+			if (existsSync(p)) {
+				const st = statSync(p)
+				if (st.mtimeMs > (existingIndex.stats.lastSyncedAt || 0)) {
+					packageManifestChanged = true
+					break
+				}
+			}
+		} catch {
+			// ignore
+		}
+	}
+
+	if (packageManifestChanged) {
+		existingIndex.packageVersions.clear()
+	}
+
 	const walkResult = await walkProjectWorkspace(
 		canonicalRoot,
 		async (relPath, stat) => {
 			currentFiles.add(relPath)
 			const existing = existingIndex.files.get(relPath)
 
-			if (existing && existing.mtimeMs === stat.mtimeMs && existing.size === stat.size) {
+			if (existing && existing.mtimeMs === stat.mtimeMs && existing.size === stat.size && !packageManifestChanged) {
 				cached++
 				return
 			}
@@ -154,7 +190,7 @@ export async function getOrSyncWorkspaceIndex(
 			const content = safeReadFile(canonicalRoot, relPath)
 			if (content === null) return
 
-			const extracted = extractBasicFileFacts(relPath, content, check.kind || 'other')
+			const extracted = extractBasicFileFacts(relPath, content, check.kind || 'other', canonicalRoot, existingIndex.packageVersions)
 			existingIndex.files.set(relPath, {
 				filePath: relPath,
 				mtimeMs: stat.mtimeMs,
@@ -167,6 +203,21 @@ export async function getOrSyncWorkspaceIndex(
 		},
 		{ yieldEvery: options.yieldEvery }
 	)
+
+	// Refresh package gates across all files if package manifest changed
+	if (packageManifestChanged) {
+		for (const rec of existingIndex.files.values()) {
+			if (rec.facts.annotations) {
+				for (const ann of rec.facts.annotations) {
+					if (ann.packageGate) {
+						const installed = resolveInstalledPackageVersion(canonicalRoot, ann.packageGate.packageName, existingIndex.packageVersions)
+						ann.packageGate.installedVersion = installed
+						ann.packageGate.status = evaluatePackageGate(ann.packageGate, installed)
+					}
+				}
+			}
+		}
+	}
 
 	// Detect deleted files
 	for (const key of Array.from(existingIndex.files.keys())) {
