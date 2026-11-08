@@ -1,6 +1,6 @@
 # [RFC-001] Encrypted Field Filtering and Search Architecture
 
-- **Status**: `[~] IN PROGRESS` (Client-side Exact & Substring Search completed via `CSearchIndex`)
+- **Status**: `[x] CLOSED` (Implementation complete across client and server tiers via `CSearchIndex`, `rangeBucketing`, and `rewriteEncryptedFilters`)
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers`
@@ -14,7 +14,7 @@
 - [x] **Client Data Provider Integration**: Ingested in `CFlatClientDataProvider` and `CTreeClientDataProvider`.
 - [x] **Multi-KID Blind Index Search & Query Resolution (`TASK-039`)**: Keyring rotation support (`active`, `search-only`, `retired`) with `computeMultiBlindIndex`, `computeWriteBlindIndex`, and `rewriteEncryptedFilters` supporting PostgreSQL array containment (`= ANY`, `!= ALL`) and SQLite/MySQL chunked `IN` queries.
 - [x] **Range Queries (`<`, `>`, `<=`, `>=`)**: Plaintext shadow bucketing for dates/numbers. ([TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md))
-- [ ] **Server-Side Data Providers Middleware**: Automated persistence query rewriting layer for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`. ([TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md))
+- [x] **Server-Side Data Providers Middleware**: Automated persistence query rewriting layer for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`. ([TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md))
 
 ---
 

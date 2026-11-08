@@ -33,6 +33,11 @@ KTabs
 							b E2EE Threat Model & Multi-User SaaS Scope: 
 							| Designed to eliminate risk from catastrophic server-side or database leaks. All GDPR data is stored as ciphertext in the database. Shared access across users in the same tenant is governed by database roles holding encrypted/wrapped keys. Local device protection against trojans/malware is out of scope and remains the endpoint device owner's responsibility.
 						p
+							b Searchable Encryption & Controlled Leakage: 
+							| To filter encrypted fields, use the 
+							NuxtLink(to="/providers/encryption/blind-index-search") Multi-KID Blind Index Search
+							|  pipeline. In searchable encryption, features (exact blind indexing, trigrams, range buckets) are opt-in toggles with documented cryptographic leakage trade-offs. Client providers never keep bulk decrypted data in RAM—only the visible page slice is decrypted on the fly.
+						p
 							| Configured via #[NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions] on data providers (such as #[NuxtLink(to="/providers/classes/ADataProvider") ADataProvider] implementations) or directly on #[NuxtLink(to="/providers/request/request-provider") RequestProvider] and #[NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions].
 
 					KPanel

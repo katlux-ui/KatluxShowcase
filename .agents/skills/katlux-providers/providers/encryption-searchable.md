@@ -18,24 +18,72 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 
 ---
 
-## 2. Threat Model & Cryptographic Tradeoffs
+## 2. Threat Model, Controlled Information Leakage & Feature Toggles
 
-### Information Leakage Boundaries
-- **Equality & Frequency Distribution Leakage**:
-  - Deterministic HMAC tokens satisfy the property: $m_1 = m_2 \iff \text{HMAC}(m_1) = \text{HMAC}(m_2)$.
-  - Any observer who captures database tables, query logs, or wire tokens can observe duplicate counts and calculate the exact frequency distribution of the indexed column.
-- **Low-Cardinality Frequency Analysis Vulnerability**:
-  - For columns with low cardinality (few distinct values such as `gender`, `is_active`, `country`, `order_status`), an adversary can map tokens back to plaintext by comparing token frequency ranks with publicly known demographic or domain distributions.
-  - **No HMAC key is needed** to break low-cardinality blind indexes via frequency analysis.
-- **Trigram Substring Leakage**:
-  - Exposing hashed 3-character sets leaks approximate term length and character co-occurrence patterns, enabling partial vocabulary inference.
+> [!WARNING]
+> **Controlled Leakage in Searchable Symmetric Encryption (SSE)**:
+> In enterprise cryptography, there is a fundamental law: you cannot have zero metadata leakage while simultaneously running performant index queries over ciphertext.
+> Katlux makes every searchable capability an **explicit opt-in feature toggle** so developers maintain complete governance over what metadata is exposed to database storage and query observers.
 
-### Security Directives & Cardinality Rules
-> [!CAUTION]
-> **Strict Rule on Low-Cardinality Columns**:
-> - **NEVER** apply blind indexing or trigram indexing to boolean, enum, category, or low-cardinality fields ($< 1,000$ distinct domain values).
-> - **ONLY** use blind indexing on **high-entropy** unique or semi-unique identifiers (`email`, `ssn`, `tax_id`, `phone_number`, `uuid`, `account_number`).
-> - Keep dedicated index HMAC keys (`hmacKey`) strictly isolated from the Data Encryption Key (DEK).
+### The 4 Searchable Feature Toggles & Security Warnings
+
+```
+           [Raw Encrypted Data (AES-256-GCM)]
+                          │
+       ┌──────────────────┼──────────────────┬──────────────────┐
+       ▼                  ▼                  ▼                  ▼
+1. blindIndex       2. trigrams        3. rangeBuckets    4. decryptedCache
+(Exact match)       (Substring >= 3)   (Coarse ranges)    (Client RAM cache)
+• Leaks: Frequency  • Leaks: Substring • Leaks: Coarse    • Leaks: RAM
+  distribution        overlaps & len     interval tags      persistence
+```
+
+1. **`blindIndex` (`_bidx`) [Toggle 1 - Opt-In]**:
+   - **Enables**: Exact match (`==`, `!=`, `in`, `nin`).
+   - **Controlled Leak**: Deterministic equality preserves frequency distribution.
+   - **Security Warning**:
+     > [!CAUTION]
+     > **Never blind-index low-cardinality fields.** If applied to status, boolean, gender, or small enums, an attacker can recover plaintexts via frequency analysis without having the HMAC key. Apply strictly to high-entropy unique identifiers (email, SSN, UUID, phone).
+2. **`trigrams` (`_trigrams`) [Toggle 2 - Opt-In]**:
+   - **Enables**: Substring search (`contains`, `like`) for terms $\ge 3$ characters.
+   - **Controlled Leak**: Substring overlap patterns and approximate string length.
+   - **Security Warning**:
+     > [!WARNING]
+     > Do not enable trigrams on confidential tokens, passwords, or short secrets. Substring queries $< 3$ characters throw `ERR_TRIGRAM_QUERY_TOO_SHORT` to enforce vocabulary integrity.
+3. **`rangeBuckets` (`_bucket`) [Toggle 3 - Opt-In]**:
+   - **Enables**: Range operators (`<`, `<=`, `>`, `>=`, `between`) and coarse bucket sorting.
+   - **Controlled Leak**: Discrete bucket membership (e.g. `[50k, 60k)`, `2026-Q1`). Stored in plaintext companion columns for database B-Tree index traversal.
+   - **Security Warning**:
+     > [!TIP]
+     > Coarse buckets maximize $k$-anonymity privacy (e.g., \$25k–\$50k salary steps or year-level dates). Finer buckets increase query selectivity at the expense of revealing narrower plaintext approximations.
+4. **`decryptedCache` [Toggle 4 - Opt-In Client Memory]**:
+   - **Enables**: Re-rendering and navigating back and forth across previously loaded pages without re-running CPU-intensive WebCrypto AES decryption.
+   - **Controlled Leak**: Decrypted rows are retained in client JavaScript memory (`WeakMap`/RAM) until page unmount.
+   - **Security Notice**: Disabled by default (`false`) to ensure high-security terminals automatically garbage-collect decrypted records upon page transitions.
+
+---
+
+### 2.1 Client-Side On-the-Fly Lazy Decryption Lifecycle
+
+A common misconception is that client-side providers decrypt the entire dataset into memory. **They do not**:
+1. **Bulk Ciphertext Storage**: The entire ingested dataset (`allData` / `_data`) remains 100% encrypted in browser memory (`__encrypted_payload__`).
+2. **Ciphertext Index Evaluation**: When a user filters or searches, [`CSearchIndex`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts) evaluates queries against the in-memory HMAC tokens and bucket tags—never decrypting rows.
+3. **Lazy Page Slicing**: Slicing isolates **only the requested page slice** (e.g., 20 or 25 rows):
+   ```ts
+   const pageSlice = this._rowMap.slice(startIndex, endIndex)
+   const { rows, decrypted } = await this.decryptRows(pageSlice)
+   ```
+4. **Candidate False-Positive Pruning**: The 25 decrypted rows are passed to `verifyDecryptedRows(rows, this.filter)` to eliminate coarse bucket boundary overflows or trigram collisions.
+5. **Memory Cleanup**: Decrypted rows are rendered to `pageData`. Navigating away allows the browser to garbage-collect the previous page slice unless `decryptedCache: true` is explicitly opted into.
+
+---
+
+### 2.2 Server-Side Database Query Limitations
+
+When querying encrypted persistence columns on the server (`CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`, `batchLoad: "onDemand"`):
+- ❌ **No SQL `ORDER BY` on Encrypted Columns**: AES-256-GCM ciphertext and HMAC digests are cryptographically randomized. You cannot sort alphabetically or numerically in SQL on ciphertext columns. (Sorting must occur on the client, or coarsely by bucket).
+- ❌ **No Database Aggregations**: SQL `SUM(salary)`, `AVG(salary)`, `MIN(salary)` cannot be computed in the database on encrypted columns.
+- ❌ **Substrings $< 3$ Characters**: Substrings with 1 or 2 characters cannot form trigrams and are rejected.
 
 ---
 
@@ -55,7 +103,7 @@ Selecting an appropriate cryptographic representation for application fields req
 
 ## 4. Query Rewriting & Multi-Era Keyrings (`rewriteEncryptedFilters`)
 
-When an application searches on an encrypted column across multiple key rotation eras, `rewriteEncryptedFilters` automatically expands equality and negation AST nodes across active and search-only keys:
+When an application searches on an encrypted column across multiple key rotation eras, `rewriteEncryptedFilters` automatically expands equality, substring, and range AST nodes across active and search-only keys or discrete shadow buckets without generating SQL strings or coupling to ORMs:
 
 ```ts
 import { rewriteEncryptedFilters, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
@@ -68,33 +116,37 @@ const blindIndexKeyring = {
   }
 }
 
-// User query on encrypted field:
+// User query on encrypted fields:
 const filters: IDataFilter[] = [
-  { operator: EDataFilterOperator.Equal, field: { email: 'alice@securesuite.io' }, active: true }
+  { operator: EDataFilterOperator.Equal, field: { email: 'alice@securesuite.io' }, active: true },
+  { operator: 'contains' as any, field: { name: 'Elena' }, active: true },
+  { operator: EDataFilterOperator.GreaterThanOrEqual, field: { salary: 82000 }, active: true }
 ]
 
 // Pure AST transformation (no SQL / no ORM coupling):
 const rewritten = await rewriteEncryptedFilters(filters, {
   blindIndexFields: {
-    email: {
-      column: 'email_bidx',
-      keyring: blindIndexKeyring
-    }
+    email: { column: 'email_bidx', keyring: blindIndexKeyring }
+  },
+  trigramFields: {
+    name: { column: 'name_trigrams', keyring: blindIndexKeyring }
+  },
+  rangeBuckets: {
+    salary: { type: 'stepped', step: 25000 }
   }
 })
 
 // Output AST:
 // [
-//   {
-//     operator: EDataFilterOperator.In,
-//     field: { email_bidx: ['token_k2026...', 'token_k2025...'] },
-//     active: true
-//   }
+//   { operator: EDataFilterOperator.In, field: { email_bidx: ['token_k2026...', 'token_k2025...'] }, active: true },
+//   { operator: 'contains', field: { name_trigrams: ['tri1_k2026...', 'tri1_k2025...'] }, active: true },
+//   { operator: EDataFilterOperator.In, field: { salary_bucket: ['75000-99999', '100000-124999'] }, active: true }
 // ]
 ```
 
 ### Safety Guards
-- **Unsupported Operators Guard (`ERR_BIDX_UNSUPPORTED_OPERATOR`)**: Attempting range operations (`>`, `<`, `<=`, `>=`) or `like` on a blind index column throws `ERR_BIDX_UNSUPPORTED_OPERATOR` to prevent unencrypted plaintext leakage.
+- **Unsupported Operators Guard (`ERR_BIDX_UNSUPPORTED_OPERATOR`)**: Attempting range operations on a blind index column without shadow bucketing throws `ERR_BIDX_UNSUPPORTED_OPERATOR` to prevent unencrypted plaintext leakage.
+- **Short Query Guard (`ERR_TRIGRAM_QUERY_TOO_SHORT`)**: Substring queries with fewer than 3 characters throw `ERR_TRIGRAM_QUERY_TOO_SHORT` to enforce vocabulary integrity.
 - **Candidate Token Cap (`maxCandidateTokens`)**: Protects against query explosion by limiting generated tokens (default: 500).
 
 ---

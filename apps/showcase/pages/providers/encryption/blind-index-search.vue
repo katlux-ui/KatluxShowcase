@@ -186,6 +186,37 @@ KTabs
 						strong Recommended Pattern: 
 						| Keep low-sensitivity category flags in plaintext, or use standard AES-256-GCM envelope encryption with client in-memory filtering (#[code decryptedCache: true]).
 
+			KPanel
+				template(#header) Controlled Information Leakage &amp; The 4 Opt-In Feature Toggles
+				p.security-warning-sandbox(style="color: var(--k-color-warning, #d97706); background: rgba(217, 119, 6, 0.1); padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 0.92rem;")
+					strong ⚠️ Searchable Encryption Security Notice: All Features Are Opt-In
+				p
+					| In enterprise searchable encryption, zero leakage and performant search over ciphertext cannot coexist. Katlux provides four explicit feature dials so you control exactly what is exposed:
+				ul
+					li
+						strong 1. blindIndex (Exact Match):
+						|  Enables #[code ==], #[code !=], #[code IN], #[code NIN]. #[em Controlled Leak:] Preserves equality and frequency. Forbidden on low-cardinality fields.
+					li
+						strong 2. trigrams (Substring &ge; 3 chars):
+						|  Enables #[code contains] and #[code like]. #[em Controlled Leak:] Exposes substring overlaps and approximate word lengths.
+					li
+						strong 3. rangeBuckets (Intervals &amp; Sorting):
+						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Discloses discrete range buckets (e.g. #[code [50k, 60k)]). Coarse buckets maximize $k$-anonymity.
+					li
+						strong 4. decryptedCache (Client Memory Cache):
+						|  Enables instant re-paging without re-running WebCrypto decryption. #[em Controlled Leak:] Decrypted rows remain in browser RAM until page unmount. Disabled by default.
+
+			KPanel
+				template(#header) Client-Side Zero-Bulk Plaintext in Memory &amp; Lazy Decryption
+				p
+					| Client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]) #[strong never hold bulk decrypted data in memory]:
+				ul
+					li #[strong Encrypted Ingest]: The entire dataset remains AES-256 ciphertext in #[code allData] in browser RAM.
+					li #[strong Ciphertext Filtering]: Filtering operates on cryptographic HMAC tokens and bucket tags via #[code CSearchIndex].
+					li #[strong On-The-Fly Decryption]: Only the requested visible page slice (e.g. 20 rows) is decrypted during #[code loadPageData()].
+					li #[strong False-Positive Pruning]: Decrypted page rows are immediately pruned via #[code verifyDecryptedRows()] to eliminate candidate bucket overflows.
+					li #[strong Automatic Garbage Collection]: Previously viewed page rows are discarded from memory upon navigation unless #[code decryptedCache: true] is explicitly enabled.
+
 	KTabItem(title="API Reference")
 		ShowcaseViewer
 			template(#showcase)
@@ -206,10 +237,19 @@ const apiInterfaceCode = `interface IBlindIndexKeyring {
 }
 
 interface IEncryptedFilterRewriteOptions {
-    blindIndexFields: Record<string, {
+    /** Map of field names to blind-index configuration or keyring */
+    blindIndexFields?: Record<string, {
         column?: string
         keyring: IBlindIndexKeyring
     }>
+    /** Map of field names to trigram substring configuration or keyring */
+    trigramFields?: Record<string, {
+        column?: string
+        keyring: IBlindIndexKeyring
+    }>
+    /** Map of field names to discrete range bucketing configuration */
+    rangeBuckets?: Record<string, TRangeBucketConfig>
+    /** Maximum candidate tokens permitted (defaults to 500) */
     maxCandidateTokens?: number
 }`
 

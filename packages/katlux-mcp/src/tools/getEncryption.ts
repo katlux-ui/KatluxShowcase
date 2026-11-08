@@ -7,7 +7,7 @@ export const getEncryptionSchema = {
 		.string()
 		.optional()
 		.describe(
-			"Topic or cipher to inspect. Options: 'overview', 'CWebCryptoEncryptionProvider' (symmetric AES-GCM), 'CECDHEncryptionProvider' (ECDH forward-secure hybrid), 'CRSAEncryptionProvider' (RSA hybrid), 'CNodeCryptoEncryptionProvider' (Node sync), 'CWebCryptoAESCBCProvider' (legacy CBC), 'CKeyManager' (key wrapping/PEM), 'dataprovider' (table field-level encryption), 'searchIndex' (blind search index), 'persistenceSearch' (Backend persistence B-Tree & inverted trigram indexing for server-side datatables), 'requestProvider' (in-flight HTTP encryption), 'threatModel' (GDPR & trust boundaries), 'securityGuarantees' (AAD & tamper resistance), or 'keyManagement' (PBKDF2/HKDF & rotation)"
+			"Topic or cipher to inspect. Options: 'overview', 'CWebCryptoEncryptionProvider' (symmetric AES-GCM), 'CECDHEncryptionProvider' (ECDH forward-secure hybrid), 'CRSAEncryptionProvider' (RSA hybrid), 'CNodeCryptoEncryptionProvider' (Node sync), 'CWebCryptoAESCBCProvider' (legacy CBC), 'CKeyManager' (key wrapping/PEM), 'dataprovider' (table field-level encryption), 'searchIndex' (blind search index), 'persistenceSearch' (Backend persistence B-Tree, inverted trigram indexing & shadow bucketing for server-side datatables), 'controlledLeakage' (threat model, security warnings & opt-in SSE feature toggles), 'requestProvider' (in-flight HTTP encryption), 'threatModel' (GDPR & trust boundaries), 'securityGuarantees' (AAD & tamper resistance), or 'keyManagement' (PBKDF2/HKDF & rotation)"
 		),
 	section: z
 		.enum(['all', 'reference', 'examples', 'instructions'])
@@ -93,6 +93,19 @@ const TOPIC_ALIASES: Record<string, string> = {
 	threatmodel: 'threatModel',
 	gdpr: 'threatModel',
 	e2ee: 'threatModel',
+
+	controlledleakage: 'controlledLeakage',
+	controlledleak: 'controlledLeakage',
+	leakage: 'controlledLeakage',
+	leak: 'controlledLeakage',
+	warnings: 'controlledLeakage',
+	securitywarnings: 'controlledLeakage',
+	threats: 'controlledLeakage',
+	rangebucketing: 'persistenceSearch',
+	rangebuckets: 'persistenceSearch',
+	shadowbucketing: 'persistenceSearch',
+	queryrewriter: 'persistenceSearch',
+	rewriteencryptedfilters: 'persistenceSearch',
 
 	security: 'securityGuarantees',
 	securityguarantees: 'securityGuarantees',

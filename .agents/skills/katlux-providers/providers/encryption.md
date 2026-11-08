@@ -53,3 +53,17 @@
   - **Web & SSR**: Use Nuxt `useRuntimeConfig()` or environment variables (`process.env.DATA_KEY`).
   - **Interactive & Multi-Tenant**: Pass an asynchronous key getter callback `key: async () => await fetchSessionKey()` to dynamically retrieve keys from an authenticated session or secure KMS ceremony.
   - **Showcase & Local Sandbox**: Use centralized demo constants via `apps/showcase/config/demoCrypto.ts` or runtime generated ephemeral keys (`generateEphemeralTenantKey()`).
+
+---
+
+## 5. Controlled Information Leakage & Searchable Feature Toggles
+
+> [!WARNING]
+> Searchable Symmetric Encryption (SSE) always involves deliberate, controlled metadata leakage. In Katlux, all searchable features are **opt-in dials** so developers maintain governance over exposure:
+> - **`blindIndex` (`_bidx`)**: Enables `==`, `!=`, `in`, `nin`. Leaks frequency distribution. **Strictly forbidden on low-cardinality fields** (status, gender, boolean, small enums).
+> - **`trigrams` (`_trigrams`)**: Enables substring `contains`, `like` $\ge 3$ characters. Leaks substring overlap patterns and length.
+> - **`rangeBuckets` (`_bucket`)**: Enables `<`, `<=`, `>`, `>=`, `between` and coarse sorting. Leaks coarse interval membership. Coarser intervals maximize $k$-anonymity.
+> - **`decryptedCache`**: Enables fast client-side paging. Retains decrypted rows in browser RAM until page unmount. Disabled by default for zero-trust terminal security.
+> - **Client Memory Lifecycle**: Client data providers keep the entire dataset encrypted in RAM (`allData`). Queries filter ciphertext tags via `CSearchIndex`, and only the visible page slice (e.g. 20-50 rows) is decrypted on the fly with candidate false-positive pruning.
+> - **Server Limitations**: In backend SQL databases, encrypted columns cannot be sorted (`ORDER BY`) or aggregated (`SUM`, `AVG`) without client-side decryption.
+

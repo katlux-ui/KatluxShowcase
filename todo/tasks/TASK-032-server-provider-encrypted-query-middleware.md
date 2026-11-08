@@ -1,12 +1,12 @@
 # [TASK-032] Server-Side Data Providers Encrypted Query Rewriting Middleware
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`, Server Middleware
 - **Related RFC**: `[RFC-001]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md)
 - **Related Task**: `[TASK-031]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md)
-- **Assignee**: Unassigned
+- **Assignee**: Closed by AI Agent
 
 ---
 
@@ -30,7 +30,7 @@ The backend persistence queries retrieve matching encrypted envelopes (`__encryp
 
 ## Acceptance Criteria
 
-- [ ] **Server Query Rewriter Utility (`rewriteEncryptedFilters`) (No ORM / Pure `IDataFilter`)**:
+- [x] **Server Query Rewriter Utility (`rewriteEncryptedFilters`) (No ORM / Pure `IDataFilter`)**:
   - Implement reusable server middleware helper in `@katlux/providers` that operates strictly on Katlux filter structures (never generates SQL strings or acts as an ORM):
     ```ts
     export function rewriteEncryptedFilters(
@@ -51,17 +51,17 @@ The backend persistence queries retrieve matching encrypted envelopes (`__encryp
     - Emits rewritten `IDataFilter`: `{ field: 'salary_bucket', operator: 'in', value: bucketCandidates }`.
   - **Compound Query Combination**:
     - Seamlessly preserves `and`, `or`, `nor`, `nand` compound trees so the consumer's ORM/database layer can execute the query directly.
-- [ ] **Stateless Edge & Serverless Support**:
+- [x] **Stateless Edge & Serverless Support**:
   - Zero server session cache dependency: works natively in stateless environments (Cloudflare Workers, serverless functions, Node HTTP).
   - Domain separation between persistence data keys and blind index HMAC keys.
-- [ ] **Client Provider Contract Synchronization**:
+- [x] **Client Provider Contract Synchronization**:
   - `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider` send standard filter descriptors without needing custom manual query formatting.
   - Returns encrypted envelopes with total count and paginated page slices.
   - Client provider transparently decrypts received page rows on arrival via `decryptPageRows()` before updating datatable display rows.
-- [ ] **Automated Test Suite**:
+- [x] **Automated Test Suite**:
   - Create `packages/katlux-providers/services/DataProvider/task-032-server-encrypted-middleware.spec.ts`.
   - Verify exact match rewriting, substring trigram containment rewriting, range bucket rewriting, compound filter conjunctions, and integration with `CAPIFlatServerDataProvider`.
-- [ ] **Documentation**:
+- [x] **Documentation**:
   - Update `RFC-001-encrypted-search-and-filtering.md` marking server middleware complete.
   - Update Katlux provider skill files (`CAPIFlatServerDataProvider.md`, `encryption.md`) and MCP encryption tools.
 

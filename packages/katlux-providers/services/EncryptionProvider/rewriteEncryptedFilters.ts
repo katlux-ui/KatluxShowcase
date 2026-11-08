@@ -3,10 +3,15 @@ import { EDataFilterOperator } from '../types'
 import type {
 	IBlindIndexFieldConfig,
 	IBlindIndexKeyring,
+	ITrigramFieldConfig,
+	IRangeBucketFieldConfig,
+	TRangeBucketConfig,
 	IEncryptedFilterRewriteOptions,
 	IRewrittenEncryptedFilters
 } from './types'
 import { CKeyManager } from './CKeyManager'
+import { extractTrigrams } from './CSearchIndex'
+import { resolveBucketsForRange } from './rangeBucketing'
 
 function isCompoundOperator(op: any): boolean {
 	return (
@@ -22,15 +27,19 @@ function isCompoundOperator(op: any): boolean {
 }
 
 /**
- * Server query rewriter utility for encrypted and blind-indexed columns.
+ * Server query rewriter utility for encrypted, blind-indexed, trigram-indexed, and shadow-bucketed columns.
  *
  * Operates strictly as an IDataFilter AST transformation function (No ORM / No SQL generation).
- * Automatically expands high-level equality and negation filters on blind-indexed fields into
- * candidate tokens across multi-KID keyrings (active and search-only keys), returning an
- * updated IDataFilter tree that preserves the exact logical compound hierarchy (and, or, nand, nor).
+ * Automatically translates high-level filters on encrypted fields into persistence queries against
+ * indexed persistence columns:
+ * 1. Exact Match (`==`, `!=`, `in`, `nin`) -> Blind index tokens across multi-KID keyring (`_bidx`)
+ * 2. Substring Search (`contains`, `like`) -> Trigram token containment (`_trigrams`)
+ * 3. Range Queries (`<`, `<=`, `>`, `>=`, `between`) -> Shadow discrete bucket tokens (`_bucket`)
+ *
+ * Preserves compound boolean trees (and, or, nand, nor) seamlessly.
  *
  * @param filters - Single IDataFilter or array of filters
- * @param options - Configuration mapping fields to blind index keyrings or column options
+ * @param options - Configuration mapping fields to blind index keyrings, trigrams, and range buckets
  */
 export async function rewriteEncryptedFilters(
 	filters: IDataFilter | IDataFilter[],
@@ -41,14 +50,30 @@ export async function rewriteEncryptedFilters(
 	}
 
 	const maxCandidateTokens = options.maxCandidateTokens ?? 500
-	const rawFields = (options as any).fields
+
 	const blindIndexFields: Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring> = {
 		...(options.blindIndexFields ?? {})
 	}
+	const trigramFields: Record<string, ITrigramFieldConfig | IBlindIndexKeyring> = {
+		...(options.trigramFields ?? {})
+	}
+	const rangeBucketFields: Record<string, IRangeBucketFieldConfig | TRangeBucketConfig> = {
+		...(options.rangeBucketFields ?? {}),
+		...(options.rangeBuckets ?? {})
+	}
+
+	const rawFields = (options as any).fields
 	if (rawFields && typeof rawFields === 'object') {
 		for (const [key, val] of Object.entries<any>(rawFields)) {
-			if (val && (val.blindIndex || val.keyring) && !blindIndexFields[key]) {
-				blindIndexFields[key] = val
+			if (!val) continue
+			if ((val.blindIndex || val.keyring) && !blindIndexFields[key]) {
+				blindIndexFields[key] = val.blindIndex || val
+			}
+			if ((val.trigrams || val.trigramKeyring || val.trigramColumn) && !trigramFields[key]) {
+				trigramFields[key] = val.trigrams || { keyring: val.keyring || val.trigramKeyring, column: val.trigramColumn }
+			}
+			if ((val.rangeBucket || val.rangeBuckets) && !rangeBucketFields[key]) {
+				rangeBucketFields[key] = val.rangeBucket || val.rangeBuckets
 			}
 		}
 	}
@@ -60,10 +85,31 @@ export async function rewriteEncryptedFilters(
 		fieldName: string,
 		op: any,
 		rawValue: any,
-		active?: boolean
-	): Promise<IDataFilter> {
-		const config = blindIndexFields[fieldName]
-		if (!config) {
+		active?: boolean,
+		isDirectDescriptor?: boolean
+	): Promise<any> {
+		const bidxConfig = blindIndexFields[fieldName]
+		const triConfig = trigramFields[fieldName] || (
+			bidxConfig && ((bidxConfig as any).trigrams || (bidxConfig as any).trigramColumn)
+				? bidxConfig
+				: undefined
+		)
+		const bucketConfigEntry = rangeBucketFields[fieldName]
+
+		const hasBlindIndex = Boolean(bidxConfig)
+		const hasTrigrams = Boolean(triConfig)
+		const hasRangeBucket = Boolean(bucketConfigEntry)
+
+		// Unencrypted field: pass through unchanged
+		if (!hasBlindIndex && !hasTrigrams && !hasRangeBucket) {
+			if (isDirectDescriptor) {
+				return {
+					field: fieldName,
+					operator: op,
+					value: rawValue,
+					active: active !== false
+				}
+			}
 			return {
 				operator: op,
 				field: { [fieldName]: rawValue },
@@ -71,63 +117,238 @@ export async function rewriteEncryptedFilters(
 			}
 		}
 
-		const keyring: IBlindIndexKeyring =
-			typeof config === 'object' && 'keyring' in config
-				? config.keyring
-				: (config as IBlindIndexKeyring)
+		const opStr = String(op).toLowerCase().trim()
 
-		const targetColumn =
-			typeof config === 'object' && 'column' in config && config.column
-				? config.column
-				: `${fieldName}_bidx`
+		const isRangeOp =
+			op === EDataFilterOperator.GreaterThan || opStr === '>' || opStr === 'gt' ||
+			op === EDataFilterOperator.GreaterThanOrEqual || opStr === '>=' || opStr === 'gte' ||
+			op === EDataFilterOperator.LessThan || opStr === '<' || opStr === 'lt' ||
+			op === EDataFilterOperator.LessThanOrEqual || opStr === '<=' || opStr === 'lte' ||
+			opStr === 'between'
+
+		const isSubstringOp = opStr === 'contains' || opStr === 'like'
 
 		const isEquality =
 			op === EDataFilterOperator.Equal ||
-			op === '==' ||
+			opStr === '==' ||
 			op === EDataFilterOperator.In ||
-			op === 'in'
+			opStr === 'in'
 
 		const isNegation =
 			op === EDataFilterOperator.NotEqual ||
-			op === '!=' ||
+			opStr === '!=' ||
 			op === EDataFilterOperator.NotIn ||
-			op === 'nin' ||
-			op === 'not in'
+			opStr === 'nin' ||
+			opStr === 'not in'
 
-		if (!isEquality && !isNegation) {
-			throw new Error(
-				`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on blind index field '${fieldName}'. Blind indexes only support exact equality and set membership ('==', '!=', 'in', 'nin'). Plaintext fallback queries on blind-indexed columns are prohibited.`
-			)
+		// ── 1. Range Operators (<, <=, >, >=, between) ──────────────────────────
+		if (isRangeOp) {
+			if (!hasRangeBucket) {
+				throw new Error(
+					`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on encrypted field '${fieldName}'. Range queries require a shadow bucket configuration (TASK-031). Plaintext fallback queries on blind-indexed columns are prohibited.`
+				)
+			}
+
+			const targetColumn = (typeof bucketConfigEntry === 'object' && 'column' in bucketConfigEntry && bucketConfigEntry.column)
+				? bucketConfigEntry.column
+				: `${fieldName}_bucket`
+
+			const bucketConfig: TRangeBucketConfig = (typeof bucketConfigEntry === 'object' && 'config' in bucketConfigEntry)
+				? bucketConfigEntry.config
+				: (bucketConfigEntry as TRangeBucketConfig)
+
+			const knownBuckets = options.knownBuckets?.[fieldName]
+			const candidateBuckets = Array.from(resolveBucketsForRange(op, rawValue, bucketConfig, knownBuckets))
+
+			totalCandidatesCount += candidateBuckets.length
+			if (totalCandidatesCount > maxCandidateTokens) {
+				throw new Error(
+					`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
+				)
+			}
+
+			if (isDirectDescriptor) {
+				return {
+					field: targetColumn,
+					operator: 'in',
+					value: candidateBuckets,
+					active: active !== false
+				}
+			}
+
+			return {
+				operator: EDataFilterOperator.In,
+				field: {
+					[targetColumn]: candidateBuckets
+				},
+				active: active !== false
+			}
 		}
 
-		const rawValues: any[] = Array.isArray(rawValue) ? rawValue : [rawValue]
-		const tokenCandidates: string[] = []
-		const seen = new Set<string>()
+		// ── 2. Substring Search (contains, like) ───────────────────────────────
+		if (isSubstringOp) {
+			if (!hasTrigrams || !triConfig) {
+				throw new Error(
+					`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on encrypted field '${fieldName}'. Substring queries require trigram search configuration. Plaintext fallback queries on blind-indexed columns are prohibited.`
+				)
+			}
 
-		for (const val of rawValues) {
-			const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, normalizeOpts)
-			for (const t of tokens) {
-				if (!seen.has(t)) {
-					seen.add(t)
-					tokenCandidates.push(t)
+			const keyring: IBlindIndexKeyring = typeof triConfig === 'object' && 'keyring' in triConfig
+				? triConfig.keyring
+				: (triConfig as IBlindIndexKeyring)
+
+			const targetColumn = typeof triConfig === 'object' && 'column' in triConfig && triConfig.column
+				? triConfig.column
+				: (typeof triConfig === 'object' && (triConfig as any).trigramColumn
+					? (triConfig as any).trigramColumn
+					: `${fieldName}_trigrams`)
+
+			const queryStr = String(rawValue ?? '').trim()
+			if (queryStr.length < 3) {
+				throw new Error(
+					`[rewriteEncryptedFilters] ERR_TRIGRAM_QUERY_TOO_SHORT: Substring query on '${fieldName}' must be at least 3 characters.`
+				)
+			}
+
+			const trigrams = extractTrigrams(queryStr, normalizeOpts)
+			const tokenCandidates: string[] = []
+			const seen = new Set<string>()
+
+			for (const tri of trigrams) {
+				const tokens = await CKeyManager.computeMultiBlindIndex(tri, keyring, {
+					...normalizeOpts,
+					field: fieldName,
+					type: 'tri'
+				})
+				for (const t of tokens) {
+					if (!seen.has(t)) {
+						seen.add(t)
+						tokenCandidates.push(t)
+					}
+				}
+			}
+
+			totalCandidatesCount += tokenCandidates.length
+			if (totalCandidatesCount > maxCandidateTokens) {
+				throw new Error(
+					`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
+				)
+			}
+
+			if (isDirectDescriptor) {
+				return {
+					field: targetColumn,
+					operator: 'contains',
+					value: tokenCandidates,
+					active: active !== false
+				}
+			}
+
+			return {
+				operator: 'contains' as any,
+				field: {
+					[targetColumn]: tokenCandidates
+				},
+				active: active !== false
+			}
+		}
+
+		// ── 3. Exact Match & Set Membership (==, !=, in, nin) ─────────────────
+		if (isEquality || isNegation) {
+			if (hasBlindIndex && bidxConfig) {
+				const keyring: IBlindIndexKeyring = typeof bidxConfig === 'object' && 'keyring' in bidxConfig
+					? bidxConfig.keyring
+					: (bidxConfig as IBlindIndexKeyring)
+
+				const targetColumn = typeof bidxConfig === 'object' && 'column' in bidxConfig && bidxConfig.column
+					? bidxConfig.column
+					: `${fieldName}_bidx`
+
+				const rawValues: any[] = Array.isArray(rawValue) ? rawValue : [rawValue]
+				const tokenCandidates: string[] = []
+				const seen = new Set<string>()
+
+				for (const val of rawValues) {
+					const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, normalizeOpts)
+					for (const t of tokens) {
+						if (!seen.has(t)) {
+							seen.add(t)
+							tokenCandidates.push(t)
+						}
+					}
+				}
+
+				totalCandidatesCount += tokenCandidates.length
+				if (totalCandidatesCount > maxCandidateTokens) {
+					throw new Error(
+						`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
+					)
+				}
+
+				const outOp = isEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn
+				const outOpStr = isEquality ? 'in' : 'nin'
+
+				if (isDirectDescriptor) {
+					return {
+						field: targetColumn,
+						operator: outOpStr,
+						value: tokenCandidates,
+						active: active !== false
+					}
+				}
+
+				return {
+					operator: outOp,
+					field: {
+						[targetColumn]: tokenCandidates
+					},
+					active: active !== false
+				}
+			}
+
+			if (hasRangeBucket) {
+				// Pure shadow bucket field exact equality / membership
+				const targetColumn = (typeof bucketConfigEntry === 'object' && 'column' in bucketConfigEntry && bucketConfigEntry.column)
+					? bucketConfigEntry.column
+					: `${fieldName}_bucket`
+
+				const bucketConfig: TRangeBucketConfig = (typeof bucketConfigEntry === 'object' && 'config' in bucketConfigEntry)
+					? bucketConfigEntry.config
+					: (bucketConfigEntry as TRangeBucketConfig)
+
+				const knownBuckets = options.knownBuckets?.[fieldName]
+				const candidateBuckets = Array.from(resolveBucketsForRange(isEquality ? '==' : '!=', rawValue, bucketConfig, knownBuckets))
+
+				totalCandidatesCount += candidateBuckets.length
+				if (totalCandidatesCount > maxCandidateTokens) {
+					throw new Error(
+						`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
+					)
+				}
+
+				if (isDirectDescriptor) {
+					return {
+						field: targetColumn,
+						operator: isEquality ? 'in' : 'nin',
+						value: candidateBuckets,
+						active: active !== false
+					}
+				}
+
+				return {
+					operator: isEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn,
+					field: {
+						[targetColumn]: candidateBuckets
+					},
+					active: active !== false
 				}
 			}
 		}
 
-		totalCandidatesCount += tokenCandidates.length
-		if (totalCandidatesCount > maxCandidateTokens) {
-			throw new Error(
-				`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
-			)
-		}
-
-		return {
-			operator: isEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn,
-			field: {
-				[targetColumn]: tokenCandidates
-			},
-			active: active !== false
-		}
+		// ── 4. Unsupported Operator on Encrypted Field ────────────────────────
+		throw new Error(
+			`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on blind index field '${fieldName}'. Blind indexes only support exact equality and set membership ('==', '!=', 'in', 'nin'). Plaintext fallback queries on blind-indexed columns are prohibited.`
+		)
 	}
 
 	async function rewriteFilterNode(item: any): Promise<any> {
@@ -173,7 +394,7 @@ export async function rewriteEncryptedFilters(
 				// Key-value pairs of criteria under a compound operator
 				const rewrittenLeaves: any[] = []
 				for (const [key, val] of Object.entries(item.field)) {
-					const rewrittenLeaf = await rewriteLeaf(key, op, val, item.active)
+					const rewrittenLeaf = await rewriteLeaf(key, op, val, item.active, false)
 					rewrittenLeaves.push(rewrittenLeaf)
 				}
 				return {
@@ -195,11 +416,17 @@ export async function rewriteEncryptedFilters(
 
 		// ── Direct Field Descriptor: { field: 'email', operator: '==', value: ... }
 		if (typeof item.field === 'string') {
-			if (!blindIndexFields[item.field]) {
+			const isManaged = Boolean(
+				blindIndexFields[item.field] ||
+				trigramFields[item.field] ||
+				rangeBucketFields[item.field]
+			)
+			if (!isManaged) {
 				// Unencrypted field: pass through unchanged
 				return item
 			}
-			return rewriteLeaf(item.field, op, item.value, item.active)
+			const val = item.value !== undefined ? item.value : (item.val !== undefined ? item.val : item.target)
+			return rewriteLeaf(item.field, op ?? EDataFilterOperator.Equal, val, item.active, true)
 		}
 
 		// ── Standard Katlux Filter: { operator: '==', field: { email: ... } } ───
@@ -207,20 +434,29 @@ export async function rewriteEncryptedFilters(
 			const keys = Object.keys(item.field)
 			if (keys.length === 1) {
 				const key = keys[0]
-				if (!blindIndexFields[key]) {
+				const isManaged = Boolean(
+					blindIndexFields[key] ||
+					trigramFields[key] ||
+					rangeBucketFields[key]
+				)
+				if (!isManaged) {
 					// Unencrypted field: pass through unchanged
 					return item
 				}
-				return rewriteLeaf(key, op, item.field[key], item.active)
+				return rewriteLeaf(key, op, item.field[key], item.active, false)
 			} else if (keys.length > 1) {
-				const hasEncryptedKey = keys.some(k => Boolean(blindIndexFields[k]))
+				const hasEncryptedKey = keys.some(k => Boolean(
+					blindIndexFields[k] ||
+					trigramFields[k] ||
+					rangeBucketFields[k]
+				))
 				if (!hasEncryptedKey) {
 					// Unencrypted fields: pass through unchanged
 					return item
 				}
 				// Expand multi-key fields into an AND compound filter
 				const rewrittenChildren = await Promise.all(
-					keys.map(k => rewriteLeaf(k, op, item.field[k], item.active))
+					keys.map(k => rewriteLeaf(k, op, item.field[k], item.active, false))
 				)
 				return {
 					operator: EDataFilterOperator.And,

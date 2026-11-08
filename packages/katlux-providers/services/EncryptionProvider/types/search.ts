@@ -57,8 +57,30 @@ import type { IDataFilter } from '../../types/filter'
 export interface IBlindIndexFieldConfig {
 	/** Custom target persistence column name (defaults to `${fieldName}_bidx`) */
 	column?: string
+	/** Optional custom trigram column name (defaults to `${fieldName}_trigrams`) */
+	trigramColumn?: string
 	/** Blind index keyring */
 	keyring: IBlindIndexKeyring
+}
+
+/**
+ * Trigram substring search field configuration options.
+ */
+export interface ITrigramFieldConfig {
+	/** Custom target persistence column name (defaults to `${fieldName}_trigrams`) */
+	column?: string
+	/** Blind index keyring */
+	keyring: IBlindIndexKeyring
+}
+
+/**
+ * Range bucket persistence field configuration options.
+ */
+export interface IRangeBucketFieldConfig {
+	/** Custom target persistence column name (defaults to `${fieldName}_bucket`) */
+	column?: string
+	/** Range bucketing configuration ('date', 'stepped', or 'tier') */
+	config: TRangeBucketConfig
 }
 
 import type { INormalizeOptions } from '../../utils/normalization'
@@ -79,10 +101,20 @@ export interface IBlindIndexOptions extends INormalizeOptions {
 export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	/** Map of field names to their blind-index column configuration or keyring */
 	blindIndexFields?: Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>
+	/** Map of field names to their trigram substring search configuration or keyring */
+	trigramFields?: Record<string, ITrigramFieldConfig | IBlindIndexKeyring>
+	/** Map of field names to their range bucket configuration or TRangeBucketConfig */
+	rangeBucketFields?: Record<string, IRangeBucketFieldConfig | TRangeBucketConfig>
+	/** Direct map of field names to TRangeBucketConfig (alias for rangeBucketFields) */
+	rangeBuckets?: Record<string, TRangeBucketConfig>
+	/** Optional known bucket keys present in persistence store */
+	knownBuckets?: Record<string, Iterable<string>>
 	/** Maximum allowable candidate tokens across all expanded values (defaults to 500) */
 	maxCandidateTokens?: number
 	/** Optional normalization options override */
 	normalizeOptions?: INormalizeOptions
+	/** Generic fields map that may contain blindIndex, trigrams, and rangeBuckets */
+	fields?: Record<string, any>
 }
 
 /**

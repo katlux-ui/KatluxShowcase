@@ -125,6 +125,21 @@ const cipher = createEncryptionProvider({
    - The server computes HMAC blind index tokens in memory and filters encrypted rows without decrypting records or persisting plaintext.
    - *Boundary Note*: Because search terms travel over HTTP in this model, it protects database persistence at rest but does **not** constitute "zero plaintext over HTTP".
 
+### Controlled Information Leakage & The 4 Opt-In Feature Toggles
+In enterprise cryptography, Searchable Symmetric Encryption (SSE) always introduces controlled information leakage. To ensure zero accidental exposure, Katlux treats all searchable encryption capabilities as **opt-in dials**:
+
+1. **`blindIndex` (`_bidx`)**: Enables exact match (`==`, `!=`, `in`, `nin`). Leaks frequency distribution. **Strictly prohibited on low-cardinality columns** (status, gender, boolean, small enums).
+2. **`trigrams` (`_trigrams`)**: Enables substring search (`contains`, `like`) $\ge 3$ characters. Leaks approximate term length and character overlap patterns. Disabled by default.
+3. **`rangeBuckets` (`_bucket`)**: Enables range queries (`<`, `<=`, `>`, `>=`, `between`) and coarse sorting. Leaks discrete interval membership (e.g. `[50k, 60k)`). Coarse buckets maximize $k$-anonymity.
+4. **`decryptedCache`**: Client-side in-memory cache for fast paging. Leaks decrypted plaintext to browser RAM until page unmount. Disabled by default.
+
+### Client-Side Lazy Decryption Lifecycle (Zero-Bulk Plaintext in Memory)
+- In `CFlatClientDataProvider` and `CTreeClientDataProvider`, the entire dataset (`allData`) **remains 100% encrypted in RAM**.
+- Client filtering evaluates against ciphertext HMAC tokens and bucket tags in `CSearchIndex`.
+- Only the visible page slice (e.g., 20 or 25 rows) is decrypted on the fly in `loadPageData()`.
+- Coarse bucket or trigram false-positive candidates are pruned via `verifyDecryptedRows()` before render.
+- Navigating away allows previous page rows to be garbage-collected immediately when `decryptedCache: false`.
+
 ### Cryptographic Leakage Disclosures & Threat Model
 - **Deterministic Equality Tokens (`==`, `in`)**:
   - Deterministic HMAC digests preserve 1-to-1 equivalence (`HMAC(x) === HMAC(x)`). Any observer with read access to the encrypted database or query stream can observe token equality and compute exact frequency distributions.
@@ -136,6 +151,9 @@ const cipher = createEncryptionProvider({
   - Substring matching via character trigram sets leaks approximate term lengths and character co-occurrence patterns.
   - An attacker observing trigram sets across rows can deduce language, spelling patterns, and common affixes.
   - UI client queries must enforce a minimum query threshold (≥ 3 characters) to avoid generating trivial or overly broad candidate sets.
+- **Shadow Bucketing (Range Query Leakage)**:
+  - Discrete bucket tokens (`2026-Q1`, `50k-60k`) are stored alongside ciphertext. Anyone with database read access sees the coarse range of the encrypted value.
+  - Enterprise mitigation: Keep bucket intervals wide (e.g. $25k+ or year intervals) to maximize privacy.
 - **Entropy Separation & Scope Recommendations**:
   - **Safe & Recommended**: High-entropy, unique or semi-unique identifiers with dedicated, domain-isolated HMAC keys (`email`, `ssn`, `tax_id`, `phone_number`, `uuid`, `account_number`).
   - **Actively Discouraged / Unsafe**: Low-entropy enum fields, statuses, boolean flags, small categorical datasets, or common dictionary words.
