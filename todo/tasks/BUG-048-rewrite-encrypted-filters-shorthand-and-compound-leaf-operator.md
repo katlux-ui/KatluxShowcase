@@ -1,6 +1,6 @@
 # [BUG-048] `rewriteEncryptedFilters`: Shorthand Compound Filter Bypass (`{ or: [...] }`) & Compound Key-Value Leaf Operator Bug
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Urgent / Security & Correctness)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`services/EncryptionProvider/rewriteEncryptedFilters.ts`, `services/EncryptionProvider/CSearchIndex.spec.ts`)
@@ -49,8 +49,8 @@ While `[BUG-019]` replaced the flat `unpackFilters` SQL string joiner with a rec
 
 ## 3. Acceptance Criteria
 
-- [ ] Passing `{ or: [{ email: 'alice@example.com' }, { email: 'bob@example.com' }] }` (as well as `and`, `nor`, `nand` shorthand variants) to `rewriteEncryptedFilters` rewrites all blind-indexed/trigram/bucketed leaf fields into tokenized predicates and never leaves plaintext values in the returned AST.
-- [ ] Passing `{ operator: EDataFilterOperator.Or, field: { email: 'alice@example.com', department: 'Engineering' }, active: true }` rewrites `email` using `EDataFilterOperator.Equal` -> `EDataFilterOperator.In` over candidate blind-index tokens while preserving the outer `Or` operator.
-- [ ] `CSearchIndex.spec.ts:68-92` tests both `EDataFilterOperator.And` and `EDataFilterOperator.Or`.
-- [ ] Unit tests in `multi-kid-blind-index.spec.ts` cover shorthand `{ or: [...] }`, `{ nor: [...] }`, `{ nand: [...] }`, and key-value compound `field` maps.
+- [x] Passing `{ or: [{ email: 'alice@example.com' }, { email: 'bob@example.com' }] }` (as well as `and`, `nor`, `nand` shorthand variants) to `rewriteEncryptedFilters` rewrites all blind-indexed/trigram/bucketed leaf fields into tokenized predicates and never leaves plaintext values in the returned AST.
+- [x] Passing `{ operator: EDataFilterOperator.Or, field: { email: 'alice@example.com', department: 'Engineering' }, active: true }` rewrites `email` using `EDataFilterOperator.Equal` -> `EDataFilterOperator.In` over candidate blind-index tokens while preserving the outer `Or` operator.
+- [x] `CSearchIndex.spec.ts:68-92` tests both `EDataFilterOperator.And` and `EDataFilterOperator.Or`.
+- [x] Unit tests in `multi-kid-blind-index.spec.ts` cover shorthand `{ or: [...] }`, `{ nor: [...] }`, `{ nand: [...] }`, and key-value compound `field` maps.
 

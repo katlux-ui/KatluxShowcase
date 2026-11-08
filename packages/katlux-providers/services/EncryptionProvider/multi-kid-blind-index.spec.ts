@@ -687,6 +687,166 @@ describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 				active: true
 			})
 		})
+
+		// ── BUG-048: Shorthand Compound and Key-Value Leaf Operator Tests ──
+		it('rewrites shorthand compound filters { or: [...] } with shorthand leaves without leaking plaintext', async () => {
+			const filter = {
+				or: [
+					{ email: 'alice@example.com' },
+					{ email: 'bob@example.com' }
+				]
+			} as any
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.Or,
+				active: true
+			})
+			const children = (rewritten.filters as IDataFilter).field as IDataFilter[]
+			expect(children).toHaveLength(2)
+			expect(children[0]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+			expect(children[1]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+
+			// Ensure zero plaintext terms exist in the returned AST
+			const serialized = JSON.stringify(rewritten.filters)
+			expect(serialized).not.toContain('alice@example.com')
+			expect(serialized).not.toContain('bob@example.com')
+			expect((rewritten.filters as any).or).toHaveLength(2)
+		})
+
+		it('rewrites shorthand compound filters { and: [...] }, { nor: [...] }, and { nand: [...] }', async () => {
+			const filterAnd = { and: [{ email: 'alice@example.com' }] } as any
+			const filterNor = { nor: [{ email: 'alice@example.com' }, { email: 'bob@example.com' }] } as any
+			const filterNand = { nand: [{ email: 'alice@example.com' }] } as any
+
+			const rewrittenAnd = await rewriteEncryptedFilters(filterAnd, { blindIndexFields: { email: keyring } })
+			expect(rewrittenAnd.filters).toMatchObject({
+				operator: EDataFilterOperator.And,
+				active: true
+			})
+			expect(JSON.stringify(rewrittenAnd.filters)).not.toContain('alice@example.com')
+
+			const rewrittenNor = await rewriteEncryptedFilters(filterNor, { blindIndexFields: { email: keyring } })
+			expect(rewrittenNor.filters).toMatchObject({
+				operator: EDataFilterOperator.Nor,
+				active: true
+			})
+			expect(JSON.stringify(rewrittenNor.filters)).not.toContain('alice@example.com')
+			expect(JSON.stringify(rewrittenNor.filters)).not.toContain('bob@example.com')
+
+			const rewrittenNand = await rewriteEncryptedFilters(filterNand, { blindIndexFields: { email: keyring } })
+			expect(rewrittenNand.filters).toMatchObject({
+				operator: EDataFilterOperator.Nand,
+				active: true
+			})
+			expect(JSON.stringify(rewrittenNand.filters)).not.toContain('alice@example.com')
+		})
+
+		it('rewrites key-value criteria under compound operator ({ operator: "or", field: { email, department } })', async () => {
+			const filter = {
+				operator: EDataFilterOperator.Or,
+				field: {
+					email: 'alice@example.com',
+					department: 'Engineering'
+				},
+				active: true
+			} as any
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.Or,
+				active: true
+			})
+			const leaves = (rewritten.filters as IDataFilter).field as IDataFilter[]
+			expect(leaves).toHaveLength(2)
+
+			// email should be rewritten using Equal -> In over blind-index tokens
+			expect(leaves[0]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				},
+				active: true
+			})
+			expect((leaves[0].field as any).email_bidx).toHaveLength(2)
+
+			// department should be unencrypted Equal
+			expect(leaves[1]).toEqual({
+				operator: EDataFilterOperator.Equal,
+				field: { department: 'Engineering' },
+				active: true
+			})
+
+			// Plaintext email must not remain in the AST
+			expect(JSON.stringify(rewritten.filters)).not.toContain('alice@example.com')
+		})
+
+		it('rewrites shorthand compound filter with key-value criteria map ({ or: { email, department } })', async () => {
+			const filter = {
+				or: {
+					email: 'alice@example.com',
+					department: 'Engineering'
+				}
+			} as any
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.Or,
+				active: true
+			})
+			const leaves = (rewritten.filters as IDataFilter).field as IDataFilter[]
+			expect(leaves).toHaveLength(2)
+			expect(leaves[0]).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				}
+			})
+			expect(leaves[1]).toEqual({
+				operator: EDataFilterOperator.Equal,
+				field: { department: 'Engineering' },
+				active: true
+			})
+			expect(JSON.stringify(rewritten.filters)).not.toContain('alice@example.com')
+		})
+
+		it('rewrites direct root shorthand leaf object ({ email: "alice@example.com" })', async () => {
+			const filter = {
+				email: 'alice@example.com'
+			} as any
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				blindIndexFields: { email: keyring }
+			})
+
+			expect(rewritten.filters).toMatchObject({
+				operator: EDataFilterOperator.In,
+				field: {
+					email_bidx: expect.any(Array)
+				},
+				active: true
+			})
+			expect(JSON.stringify(rewritten.filters)).not.toContain('alice@example.com')
+		})
 	})
 })
 

@@ -1,3 +1,4 @@
+import { EDataFilterOperator } from '../types'
 import type {
 	TRangeBucketConfig,
 	TDateBucketGranularity,
@@ -307,7 +308,7 @@ function isIntervalMatchingOperator(
 ): boolean {
 	const op = String(operator).toLowerCase().trim()
 
-	if (op === 'between') {
+	if (op === EDataFilterOperator.Between) {
 		let v1: number | null = null
 		let v2: number | null = null
 
@@ -328,7 +329,7 @@ function isIntervalMatchingOperator(
 		return interval.max >= minTarget && interval.min <= maxTarget
 	}
 
-	if (op === 'in') {
+	if (op === EDataFilterOperator.In) {
 		if (Array.isArray(targetVal) || targetVal instanceof Set) {
 			const items = Array.from(targetVal)
 			for (const item of items) {
@@ -345,26 +346,26 @@ function isIntervalMatchingOperator(
 	if (num === null) return true // Pass through if target cannot be parsed
 
 	switch (op) {
-		case '>':
+		case EDataFilterOperator.GreaterThan:
 		case 'gt':
 			return interval.max > num
-		case '>=':
+		case EDataFilterOperator.GreaterThanOrEqual:
 		case 'gte':
 			return interval.max >= num
-		case '<':
+		case EDataFilterOperator.LessThan:
 		case 'lt':
 			return interval.min < num
-		case '<=':
+		case EDataFilterOperator.LessThanOrEqual:
 		case 'lte':
 			return interval.min <= num
-		case '==':
+		case EDataFilterOperator.Equal:
 		case '===':
 		case 'eq':
 			return interval.min <= num && interval.max >= num
-		case '!=':
+		case EDataFilterOperator.NotEqual:
 		case '!==':
 		case 'ne':
-		case 'nin':
+		case EDataFilterOperator.NotIn:
 			// Coarse range buckets almost always contain values that are != targetVal
 			return true
 		default:
@@ -424,13 +425,13 @@ export function resolveBucketsForRange(
 
 	// For single equality / in with discrete value:
 	const op = String(operator).toLowerCase().trim()
-	if (op === '==' || op === '===' || op === 'eq') {
+	if (op === EDataFilterOperator.Equal || op === '===' || op === 'eq') {
 		const singleBucket = computeRangeBucket(targetValue, config)
 		if (singleBucket) matching.add(singleBucket)
 		return matching
 	}
 
-	if (op === 'in' && Array.isArray(targetValue)) {
+	if (op === EDataFilterOperator.In && Array.isArray(targetValue)) {
 		for (const item of targetValue) {
 			const b = computeRangeBucket(item, config)
 			if (b) matching.add(b)
@@ -439,7 +440,7 @@ export function resolveBucketsForRange(
 	}
 
 	// For between queries on stepped intervals without knownBuckets:
-	if (op === 'between' && config.type === 'stepped' && Array.isArray(targetValue) && targetValue.length >= 2) {
+	if (op === EDataFilterOperator.Between && config.type === 'stepped' && Array.isArray(targetValue) && targetValue.length >= 2) {
 		const v1 = parseNumericValue(targetValue[0])
 		const v2 = parseNumericValue(targetValue[1])
 		if (v1 !== null && v2 !== null) {

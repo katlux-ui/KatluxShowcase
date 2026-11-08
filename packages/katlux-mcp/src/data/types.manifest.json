@@ -15,7 +15,7 @@
     "package": "@katlux/providers",
     "category": "providers",
     "importStatement": "import { EDataFilterOperator } from '@katlux/providers'",
-    "definition": "export enum EDataFilterOperator {\n\tEqual = '==',\n\tNotEqual = '!=',\n\tGreaterThan = '>',\n\tLessThan = '<',\n\tGreaterThanOrEqual = '>=',\n\tLessThanOrEqual = '<=',\n\tIn = 'in',\n\tNotIn = 'nin',\n\tAnd = 'and',\n\tOr = 'or',\n\tNand = 'nand',\n\tNor = 'nor'\n}",
+    "definition": "export enum EDataFilterOperator {\n\tEqual = '==',\n\tNotEqual = '!=',\n\tGreaterThan = '>',\n\tLessThan = '<',\n\tGreaterThanOrEqual = '>=',\n\tLessThanOrEqual = '<=',\n\tIn = 'in',\n\tNotIn = 'nin',\n\tAnd = 'and',\n\tOr = 'or',\n\tNand = 'nand',\n\tNor = 'nor',\n\tBetween = 'between',\n\tContains = 'contains',\n\tLike = 'like'\n}",
     "description": "Operator values for Katlux DataFilter conditions",
     "relatedTypes": ["IDataFilter"]
   },

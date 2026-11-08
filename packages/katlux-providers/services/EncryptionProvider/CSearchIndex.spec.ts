@@ -89,6 +89,23 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 		expect(evaluator!(rowA)).toBe(true)
 		expect(evaluator!(rowB)).toBe(false)
 		expect(evaluator!(rowC)).toBe(false)
+
+		// Compound filter: department == 'Logistics' OR clearance == 'Confidential'
+		const orFilter = {
+			operator: EDataFilterOperator.Or,
+			field: [
+				{ operator: EDataFilterOperator.Equal, field: { department: 'Logistics' }, active: true },
+				{ operator: EDataFilterOperator.Equal, field: { clearance: 'Confidential' }, active: true }
+			],
+			active: true
+		}
+
+		const orEvaluator = await index.createFilterEvaluator(orFilter as any)
+		expect(orEvaluator).not.toBeNull()
+
+		expect(orEvaluator!(rowA)).toBe(false)
+		expect(orEvaluator!(rowB)).toBe(true)
+		expect(orEvaluator!(rowC)).toBe(true)
 	})
 
 	it('supports dynamic asynchronous function key providers (ARCH-2)', async () => {

@@ -353,13 +353,12 @@ export class CSearchIndex {
 		const rangeBuckets = this.options.rangeBuckets || (this.options as any).shadowBuckets
 		const bucketConfig = rangeBuckets?.[field]
 		if (bucketConfig) {
-			const opStr = String(operator).toLowerCase().trim()
 			const isRangeOp =
-				operator === EDataFilterOperator.GreaterThan || opStr === '>' || opStr === 'gt' ||
-				operator === EDataFilterOperator.GreaterThanOrEqual || opStr === '>=' || opStr === 'gte' ||
-				operator === EDataFilterOperator.LessThan || opStr === '<' || opStr === 'lt' ||
-				operator === EDataFilterOperator.LessThanOrEqual || opStr === '<=' || opStr === 'lte' ||
-				opStr === 'between'
+				operator === EDataFilterOperator.GreaterThan ||
+				operator === EDataFilterOperator.GreaterThanOrEqual ||
+				operator === EDataFilterOperator.LessThan ||
+				operator === EDataFilterOperator.LessThanOrEqual ||
+				operator === EDataFilterOperator.Between
 
 			if (isRangeOp) {
 				const eligible = this.resolveBucketsForRange(operator, filterValue, bucketConfig)
@@ -372,26 +371,26 @@ export class CSearchIndex {
 				}
 				const rawVal = this._getRowFieldValue(row, field)
 				if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
-					return applyOperator(operator as any, rawVal, filterValue, this.options)
+					return applyOperator(operator, rawVal, filterValue, this.options)
 				}
 				return true
 			}
 		}
 
-		if (operator === EDataFilterOperator.Equal || (operator as any) === '==') {
+		if (operator === EDataFilterOperator.Equal) {
 			const queryToken = await this.computeToken(filterValue, field)
 			if (entry.token === queryToken) return true
 			const legacyToken = await this.computeToken(filterValue)
 			return entry.token === legacyToken
 		}
 
-		if (operator === EDataFilterOperator.NotEqual || (operator as any) === '!=') {
+		if (operator === EDataFilterOperator.NotEqual) {
 			const queryToken = await this.computeToken(filterValue, field)
 			const legacyToken = await this.computeToken(filterValue)
 			return entry.token !== queryToken && entry.token !== legacyToken
 		}
 
-		if (operator === EDataFilterOperator.In || (operator as any) === 'in') {
+		if (operator === EDataFilterOperator.In) {
 			if (Array.isArray(filterValue) || filterValue instanceof Set) {
 				const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 				for (const val of values) {
@@ -455,7 +454,7 @@ export class CSearchIndex {
 			return true
 		}
 
-		if (operator === EDataFilterOperator.NotIn || (operator as any) === 'notIn' || (operator as any) === 'nin') {
+		if (operator === EDataFilterOperator.NotIn) {
 			if (Array.isArray(filterValue) || filterValue instanceof Set) {
 				const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 				for (const val of values) {
@@ -499,8 +498,8 @@ export class CSearchIndex {
 		}
 
 		if (
-			(operator as any) === 'contains' ||
-			(operator as any) === 'like'
+			operator === EDataFilterOperator.Contains ||
+			operator === EDataFilterOperator.Like
 		) {
 			const normQuery = normalizeIndexTerm(filterValue, this.options)
 			if (!normQuery) return true
@@ -616,12 +615,10 @@ export class CSearchIndex {
 		if (!filter || filter.active === false) return null
 
 		const op = filter.operator
-		const opStr = String(op)
-
-		const isCompoundAnd = op === EDataFilterOperator.And || opStr === 'and'
-		const isCompoundOr = op === EDataFilterOperator.Or || opStr === 'or'
-		const isCompoundNand = op === EDataFilterOperator.Nand || opStr === 'nand'
-		const isCompoundNor = op === EDataFilterOperator.Nor || opStr === 'nor'
+		const isCompoundAnd = op === EDataFilterOperator.And
+		const isCompoundOr = op === EDataFilterOperator.Or
+		const isCompoundNand = op === EDataFilterOperator.Nand
+		const isCompoundNor = op === EDataFilterOperator.Nor
 
 		// Handle compound filters (and, or, nand, nor)
 		if (isCompoundAnd || isCompoundOr || isCompoundNand || isCompoundNor) {
@@ -691,15 +688,14 @@ export class CSearchIndex {
 
 			const rangeBuckets = this.options.rangeBuckets || (this.options as any).shadowBuckets
 			const bucketConfig = rangeBuckets?.[key]
-			const opStr = String(op).toLowerCase().trim()
 			const isRangeOp =
-				op === EDataFilterOperator.GreaterThan || opStr === '>' || opStr === 'gt' ||
-				op === EDataFilterOperator.GreaterThanOrEqual || opStr === '>=' || opStr === 'gte' ||
-				op === EDataFilterOperator.LessThan || opStr === '<' || opStr === 'lt' ||
-				op === EDataFilterOperator.LessThanOrEqual || opStr === '<=' || opStr === 'lte' ||
-				opStr === 'between'
+				op === EDataFilterOperator.GreaterThan ||
+				op === EDataFilterOperator.GreaterThanOrEqual ||
+				op === EDataFilterOperator.LessThan ||
+				op === EDataFilterOperator.LessThanOrEqual ||
+				op === EDataFilterOperator.Between
 
-			if (bucketConfig && (isRangeOp || op === EDataFilterOperator.Equal || opStr === '==' || op === EDataFilterOperator.In || opStr === 'in')) {
+			if (bucketConfig && (isRangeOp || op === EDataFilterOperator.Equal || op === EDataFilterOperator.In)) {
 				const eligibleBuckets = this.resolveBucketsForRange(op, filterValue, bucketConfig, this.getBucketsForField(key))
 				checks.push({
 					isIndexed: true,
@@ -723,18 +719,18 @@ export class CSearchIndex {
 			}
 
 			const isBlindIndexOp =
-				op === EDataFilterOperator.Equal || (op as any) === '==' ||
-				op === EDataFilterOperator.NotEqual || (op as any) === '!=' ||
-				op === EDataFilterOperator.In || (op as any) === 'in' ||
-				op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin' ||
-				(op as any) === 'contains' ||
-				(op as any) === 'like'
+				op === EDataFilterOperator.Equal ||
+				op === EDataFilterOperator.NotEqual ||
+				op === EDataFilterOperator.In ||
+				op === EDataFilterOperator.NotIn ||
+				op === EDataFilterOperator.Contains ||
+				op === EDataFilterOperator.Like
 
 			const isExplicitlyIndexed = this._indexedFields.size > 0 && this._indexedFields.has(key)
 			const isWhitelistEmpty = this._indexedFields.size === 0
 
 			if (isExplicitlyIndexed && isBlindIndexOp) {
-				if (op === EDataFilterOperator.Equal || (op as any) === '==') {
+				if (op === EDataFilterOperator.Equal) {
 					const queryToken = await this.computeToken(filterValue, key)
 					const legacyToken = await this.computeToken(filterValue)
 					checks.push({
@@ -744,7 +740,7 @@ export class CSearchIndex {
 							return entry ? (entry.token === queryToken || entry.token === legacyToken) : false
 						}
 					})
-				} else if (op === EDataFilterOperator.NotEqual || (op as any) === '!=') {
+				} else if (op === EDataFilterOperator.NotEqual) {
 					const queryToken = await this.computeToken(filterValue, key)
 					const legacyToken = await this.computeToken(filterValue)
 					checks.push({
@@ -754,7 +750,7 @@ export class CSearchIndex {
 							return entry ? (entry.token !== queryToken && entry.token !== legacyToken) : true
 						}
 					})
-				} else if (op === EDataFilterOperator.In || (op as any) === 'in') {
+				} else if (op === EDataFilterOperator.In) {
 					if (Array.isArray(filterValue) || filterValue instanceof Set) {
 						const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 						const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
@@ -821,7 +817,7 @@ export class CSearchIndex {
 							})
 						}
 					}
-				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin') {
+				} else if (op === EDataFilterOperator.NotIn) {
 					if (Array.isArray(filterValue) || filterValue instanceof Set) {
 						const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 						const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
@@ -889,8 +885,8 @@ export class CSearchIndex {
 						}
 					}
 				} else if (
-					(op as any) === 'contains' ||
-					(op as any) === 'like'
+					op === EDataFilterOperator.Contains ||
+					op === EDataFilterOperator.Like
 				) {
 					const normQuery = normalizeIndexTerm(filterValue, this.options)
 					if (!normQuery) {
@@ -944,7 +940,7 @@ export class CSearchIndex {
 				}
 			} else if (isWhitelistEmpty && isBlindIndexOp) {
 				// When whitelist is empty, try blind index entry first, fallback to row field
-				if (op === EDataFilterOperator.Equal || (op as any) === '==') {
+				if (op === EDataFilterOperator.Equal) {
 					const queryToken = await this.computeToken(filterValue, key)
 					const legacyToken = await this.computeToken(filterValue)
 					checks.push({
@@ -955,7 +951,7 @@ export class CSearchIndex {
 							return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
 						}
 					})
-				} else if (op === EDataFilterOperator.NotEqual || (op as any) === '!=') {
+				} else if (op === EDataFilterOperator.NotEqual) {
 					const queryToken = await this.computeToken(filterValue, key)
 					const legacyToken = await this.computeToken(filterValue)
 					checks.push({
@@ -966,7 +962,7 @@ export class CSearchIndex {
 							return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
 						}
 					})
-				} else if (op === EDataFilterOperator.In || (op as any) === 'in') {
+				} else if (op === EDataFilterOperator.In) {
 					const values = Array.isArray(filterValue) ? filterValue : (filterValue instanceof Set ? Array.from(filterValue) : [filterValue])
 					const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
 					const legacyTokens = await Promise.all(values.map(v => this.computeToken(v)))
@@ -979,7 +975,7 @@ export class CSearchIndex {
 							return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
 						}
 					})
-				} else if (op === EDataFilterOperator.NotIn || (op as any) === 'notIn' || (op as any) === 'nin') {
+				} else if (op === EDataFilterOperator.NotIn) {
 					const values = Array.isArray(filterValue) ? filterValue : (filterValue instanceof Set ? Array.from(filterValue) : [filterValue])
 					const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
 					const legacyTokens = await Promise.all(values.map(v => this.computeToken(v)))
@@ -993,8 +989,8 @@ export class CSearchIndex {
 						}
 					})
 				} else if (
-					(op as any) === 'contains' ||
-					(op as any) === 'like'
+					op === EDataFilterOperator.Contains ||
+					op === EDataFilterOperator.Like
 				) {
 					const normQuery = normalizeIndexTerm(filterValue, this.options)
 					if (!normQuery) {

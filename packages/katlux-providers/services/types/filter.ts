@@ -12,7 +12,10 @@ export enum EDataFilterOperator {
 	And = "and",
 	Or = "or",
 	Nand = "nand",
-	Nor = "nor"
+	Nor = "nor",
+	Between = "between",
+	Contains = "contains",
+	Like = "like"
 }
 
 export interface IDataFilter {

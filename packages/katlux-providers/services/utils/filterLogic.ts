@@ -210,8 +210,8 @@ export const applyOperator = (
 			return compareIn(rowValue, filterValue, options)
 		case EDataFilterOperator.NotIn:
 			return !compareIn(rowValue, filterValue, options)
-		case 'contains':
-		case 'like':
+		case EDataFilterOperator.Contains:
+		case EDataFilterOperator.Like:
 			return compareContains(rowValue, filterValue, options)
 		default:
 			return compareEqual(rowValue, filterValue, options)
@@ -262,11 +262,7 @@ export const normalizeFilter = (filter: any): IDataFilter | null => {
 			op === EDataFilterOperator.And ||
 			op === EDataFilterOperator.Or ||
 			op === EDataFilterOperator.Nand ||
-			op === EDataFilterOperator.Nor ||
-			op === 'and' ||
-			op === 'or' ||
-			op === 'nand' ||
-			op === 'nor'
+			op === EDataFilterOperator.Nor
 		) {
 			const subFilters: any[] = Array.isArray(filter.field)
 				? filter.field
@@ -278,7 +274,17 @@ export const normalizeFilter = (filter: any): IDataFilter | null => {
 			}
 		}
 
-		if (filter.field && typeof filter.field === 'object' && ('operator' in filter.field || 'and' in filter.field || 'or' in filter.field)) {
+		if (
+			filter.field &&
+			typeof filter.field === 'object' &&
+			(
+				'operator' in filter.field ||
+				EDataFilterOperator.And in filter.field ||
+				EDataFilterOperator.Or in filter.field ||
+				EDataFilterOperator.Nand in filter.field ||
+				EDataFilterOperator.Nor in filter.field
+			)
+		) {
 			return normalizeFilter(filter.field)
 		}
 
