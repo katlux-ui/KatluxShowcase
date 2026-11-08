@@ -38,6 +38,34 @@ import { useKAlertLogic } from '#toolkit/components/KAlert/KAlert.logic'
 import { useKModalLogic } from '#toolkit/components/KModal/KModal.logic'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
+import KIcon from '#toolkit/components/KIcon/KIcon.global.vue'
+import KGrid from '#toolkit/components/KGrid/KGrid.global.vue'
+import KButton from '#toolkit/components/KButton/KButton.global.vue'
+import KTextbox from '#toolkit/components/KTextbox/KTextbox.global.vue'
+import KDropdown from '#toolkit/components/KDropdown/KDropdown.global.vue'
+import KLoader from '#toolkit/components/KLoader/KLoader.global.vue'
+import KPanel from '#toolkit/components/KPanel/KPanel.global.vue'
+import KAccordionItem from '#toolkit/components/KAccordion/KAccordionItem.global.vue'
+import KTabItem from '#toolkit/components/KTabs/KTabItem.global.vue'
+import KCalendarMonth from '#toolkit/components/KCalendar/KCalendarMonth.global.vue'
+import KCalendarWeek from '#toolkit/components/KCalendar/KCalendarWeek.global.vue'
+import KHourSelect from '#toolkit/components/KHourSelect/KHourSelect.global.vue'
+import KMaskTextbox from '#toolkit/components/KMaskTextbox/KMaskTextbox.global.vue'
+
+// Shim HTMLDialogElement if needed
+if (typeof HTMLDialogElement !== 'undefined') {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true
+    }
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    }
+  }
+}
 
 Object.assign(globalThis, {
   useKAlertLogic,
@@ -45,6 +73,22 @@ Object.assign(globalThis, {
   useKatluxI18n,
   usePresetComponent
 })
+
+config.global.components = {
+  KIcon,
+  KGrid,
+  KButton,
+  KTextbox,
+  KDropdown,
+  KLoader,
+  KPanel,
+  KAccordionItem,
+  KTabItem,
+  KCalendarMonth,
+  KCalendarWeek,
+  KHourSelect,
+  KMaskTextbox
+}
 
 ;(globalThis as any).definePageMeta = (_meta: any) => {
   // Nuxt page compiler macro shim
@@ -91,6 +135,10 @@ const globalStateMap = new Map<string, any>()
 // Register global $t macro helper and directives for Vue component template rendering
 config.global.mocks = {
   $t: (key: string) => key
+}
+
+config.global.stubs = {
+  NuxtLink: true
 }
 
 config.global.directives = {

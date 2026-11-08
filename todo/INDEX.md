@@ -28,9 +28,7 @@
 
 ## 3. Active Technical Debt
 
-| ID | Priority | Target Milestone | Component / Package | Title | Spec File |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `[DEBT-030]` | `P2` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers`, `tests/toolkit` | Comprehensive Component & Provider Testing Suite: Scaffold Missing Isolated Unit Tests Across All K* Components | [DEBT-030](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-030-comprehensive-component-and-provider-unit-test-suite.md) |
+*(No active technical debt — all items closed)*
 
 ---
 
