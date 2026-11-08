@@ -1,8 +1,10 @@
 <template lang="pug">
 .page-home-introduction
 	.hero-banner
+		.hero-brand-mark
+			KatluxLogo(variant="icon" size="hero")
 		.ai-badge
-			span.ai-badge-dot
+			KatluxLogo.badge-icon(variant="icon" size="sm")
 			span.ai-badge-text Optimized for AI-Assisted Engineering
 		h1.hero-title Katlux
 		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3, tailored for #[strong AI-assisted engineering]. Build and scale enterprise Vue applications with component presetting, data providers, and production-ready blocks.
@@ -199,6 +201,19 @@
 		border: 1px solid var(--border-color-light);
 		box-shadow: var(--shadow-sm);
 
+		.hero-brand-mark {
+			margin-bottom: 1.5rem;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			filter: drop-shadow(0 6px 20px rgba(6, 182, 212, 0.25));
+			transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+
+			&:hover {
+				transform: translateY(-2px) scale(1.04);
+			}
+		}
+
 		.ai-badge {
 			display: inline-flex;
 			align-items: center;
@@ -210,12 +225,9 @@
 			margin-bottom: 1.25rem;
 			box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.05));
 
-			.ai-badge-dot {
-				width: 8px;
-				height: 8px;
-				border-radius: 50%;
-				background-color: var(--success-color, #10b981);
-				box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+			.badge-icon {
+				height: 16px;
+				width: 16px;
 			}
 
 			.ai-badge-text {

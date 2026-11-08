@@ -167,13 +167,15 @@ describe('Katlux MCP Tools', () => {
 	})
 
 	describe('katlux_list_icons', () => {
-		it('lists all 48 SVG icons', () => {
+		it('lists all 50 SVG icons', () => {
 			const res = handleListIcons({})
 			const data = JSON.parse(res.content[0].text)
-			expect(data.total).toBe(48)
+			expect(data.total).toBe(50)
 			expect(data.icons).toContain('arrow-up')
 			expect(data.icons).toContain('check')
 			expect(data.icons).toContain('trash')
+			expect(data.icons).toContain('katlux')
+			expect(data.icons).toContain('katlux-logo')
 		})
 
 		it('fuzzy searches icons by query', () => {

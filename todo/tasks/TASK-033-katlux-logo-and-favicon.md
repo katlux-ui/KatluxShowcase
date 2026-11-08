@@ -1,6 +1,6 @@
 # [TASK-033] Katlux Brand Identity: Custom Logo, Favicon, and Multi-Preset Theme Integration
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/presets`, `@katlux/showcase`
@@ -18,13 +18,13 @@ Katlux currently lacks a dedicated SVG logo icon and brand mark in the showcase 
 
 ## Acceptance Criteria
 
-- [ ] **Brand Identity & Iconography Design**:
+- [x] **Brand Identity & Iconography Design**:
   - Design a vector logo mark (SVG) that embodies the Katlux identity:
     - Geometric/modern motif representing layered architectures (presetting + providers + components).
     - Adaptable to both dark and light theme contexts using CSS custom properties (`currentColor`, `--color-primary`, `--color-text`).
     - Compact standalone icon variant (for favicon, mobile headers, and small badge displays).
     - Full horizontal lockup variant (`[Logo Icon] Katlux`).
-- [ ] **Favicon & Web App Manifest Suite**:
+- [x] **Favicon & Web App Manifest Suite**:
   - Generate full asset suite in `apps/showcase/public/`:
     - `favicon.ico` (multi-size: 16x16, 32x32, 48x48)
     - `favicon.svg` (vector modern browser icon)
@@ -34,7 +34,7 @@ Katlux currently lacks a dedicated SVG logo icon and brand mark in the showcase 
   - Configure `app.head` in `apps/showcase/nuxt.config.ts`:
     - Link tags for `icon`, `apple-touch-icon`, and `manifest`.
     - Meta tags for `theme-color` aligned with Katlux design tokens.
-- [ ] **Global Application & Header Integration**:
+- [x] **Global Application & Header Integration**:
   - **Showcase Header (`apps/showcase/components/AppHeader.vue`)**:
     - Add the Katlux logo mark and brand title as the primary home navigation link in `header-left`.
     - Support responsive scaling (icon-only on mobile screens, full lockup on tablet/desktop).
@@ -43,10 +43,10 @@ Katlux currently lacks a dedicated SVG logo icon and brand mark in the showcase 
     - Incorporate the brand mark into the hero banner and AI-assisted engineering header badge.
   - **Mobile Drawer & Sidebar**:
     - Display logo in mobile drawer header when navigation drawer is open.
-- [ ] **Preset & Reusable Component Support**:
+- [x] **Preset & Reusable Component Support**:
   - Register `katlux-logo` icon in `@katlux/toolkit` / `@katlux/preset-modern` icon catalogs so developers can render it anywhere via `KIcon(iconname="katlux")` or `KIcon(iconname="katlux-logo")`.
   - Update MCP icon manifests to reflect the new SVG icon.
-- [ ] **Accessibility & Performance**:
+- [x] **Accessibility & Performance**:
   - Clean inline SVG paths with proper `viewBox`, `role="img"`, and accessible titles.
   - Zero layout shift (CLS) during hydration.
 
