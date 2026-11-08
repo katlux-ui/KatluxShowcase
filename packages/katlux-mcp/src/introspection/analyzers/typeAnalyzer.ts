@@ -7,62 +7,186 @@
 
 import type { ITypeFact, IProjectMember } from '../types.js'
 
+const REGEX_PRECEDERS = new Set([
+	'(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '^', '~', '+', '-', '*', '%', '<', '>'
+])
+
 /**
- * Finds matching closing brace or parenthesis handling comments and string literals.
+ * Replaces comments, string literals, template literals, and RegExp literals
+ * with spaces (preserving newlines and exact character indices) so structural
+ * regexes and brace/paren balancers never match tokens inside comments or strings.
+ */
+function maskCommentsAndLiterals(text: string): string {
+	const chars = text.split('')
+	const len = chars.length
+	let i = 0
+	let lastNonSpaceChar = ''
+
+	while (i < len) {
+		const ch = chars[i]
+		const next = chars[i + 1]
+
+		// 1. Line comment: // ...
+		if (ch === '/' && next === '/') {
+			chars[i] = ' '
+			chars[i + 1] = ' '
+			i += 2
+			while (i < len && chars[i] !== '\n') {
+				chars[i] = ' '
+				i++
+			}
+			continue
+		}
+
+		// 2. Block comment: /* ... */
+		if (ch === '/' && next === '*') {
+			chars[i] = ' '
+			chars[i + 1] = ' '
+			i += 2
+			while (i < len) {
+				if (chars[i] === '*' && chars[i + 1] === '/') {
+					chars[i] = ' '
+					chars[i + 1] = ' '
+					i += 2
+					break
+				}
+				if (chars[i] !== '\n') chars[i] = ' '
+				i++
+			}
+			continue
+		}
+
+		// 3. Single or double quoted string (single-line unless escaped)
+		if (ch === "'" || ch === '"') {
+			const quote = ch
+			i++ // keep opening quote
+			while (i < len) {
+				const c = chars[i]
+				if (c === '\\') {
+					chars[i] = ' '
+					if (i + 1 < len && chars[i + 1] !== '\n') chars[i + 1] = ' '
+					i += 2
+					continue
+				}
+				if (c === quote) {
+					i++ // keep closing quote
+					break
+				}
+				if (c === '\n') {
+					break
+				}
+				chars[i] = ' '
+				i++
+			}
+			lastNonSpaceChar = quote
+			continue
+		}
+
+		// 4. Template literal: ` ... `
+		if (ch === '`') {
+			i++ // keep opening backtick
+			while (i < len) {
+				const c = chars[i]
+				if (c === '\\') {
+					chars[i] = ' '
+					if (i + 1 < len && chars[i + 1] !== '\n') chars[i + 1] = ' '
+					i += 2
+					continue
+				}
+				if (c === '`') {
+					i++ // keep closing backtick
+					break
+				}
+				if (c !== '\n') chars[i] = ' '
+				i++
+			}
+			lastNonSpaceChar = '`'
+			continue
+		}
+
+		// 5. RegExp literal: / ... /flags (bounded to single line)
+		if (ch === '/' && (!lastNonSpaceChar || REGEX_PRECEDERS.has(lastNonSpaceChar))) {
+			let j = i + 1
+			let inCharClass = false
+			let foundClose = -1
+			while (j < len && chars[j] !== '\n') {
+				if (chars[j] === '\\') {
+					j += 2
+					continue
+				}
+				if (chars[j] === '[') {
+					inCharClass = true
+				} else if (chars[j] === ']') {
+					inCharClass = false
+				} else if (chars[j] === '/' && !inCharClass) {
+					foundClose = j
+					break
+				}
+				j++
+			}
+			if (foundClose !== -1 && foundClose > i + 1) {
+				for (let k = i + 1; k < foundClose; k++) {
+					chars[k] = ' '
+				}
+				i = foundClose + 1
+				while (i < len && /[a-z]/i.test(chars[i])) {
+					i++
+				}
+				lastNonSpaceChar = '/'
+				continue
+			}
+		}
+
+		if (!/\s/.test(ch)) {
+			lastNonSpaceChar = ch
+		}
+		i++
+	}
+
+	return chars.join('')
+}
+
+/**
+ * Extracts an immediately preceding JSDoc comment (without crossing statements or other comments)
+ * and checks for @deprecated annotations.
+ */
+function extractLeadingJsDoc(
+	cleanContent: string,
+	declOffset: number
+): { deprecated?: string | boolean; startOffset: number } {
+	const before = cleanContent.slice(0, declOffset)
+	const trimmed = before.trimEnd()
+	if (!trimmed.endsWith('*/')) {
+		return { startOffset: declOffset }
+	}
+	const commentStart = trimmed.lastIndexOf('/**')
+	if (commentStart === -1) {
+		return { startOffset: declOffset }
+	}
+	const commentBody = trimmed.slice(commentStart + 3, trimmed.length - 2)
+	if (commentBody.includes('*/')) {
+		return { startOffset: declOffset }
+	}
+	const depMatch = commentBody.match(/@deprecated(?:\s+([^\r\n*]+))?/)
+	const deprecated = depMatch ? (depMatch[1]?.trim() || true) : undefined
+	return {
+		deprecated,
+		startOffset: deprecated ? commentStart : declOffset
+	}
+}
+
+/**
+ * Finds matching closing brace or parenthesis on a masked string.
  */
 function findBalancedClose(
-	text: string,
+	maskedText: string,
 	openIndex: number,
 	openChar = '{',
 	closeChar = '}'
 ): number {
 	let count = 0
-	let inString: string | null = null
-	let isEscaped = false
-	let inLineComment = false
-	let inBlockComment = false
-
-	for (let i = openIndex; i < text.length; i++) {
-		const char = text[i]
-		const nextChar = text[i + 1]
-
-		if (inLineComment) {
-			if (char === '\n') inLineComment = false
-			continue
-		}
-		if (inBlockComment) {
-			if (char === '*' && nextChar === '/') {
-				inBlockComment = false
-				i++
-			}
-			continue
-		}
-		if (inString) {
-			if (isEscaped) {
-				isEscaped = false
-			} else if (char === '\\') {
-				isEscaped = true
-			} else if (char === inString) {
-				inString = null
-			}
-			continue
-		}
-
-		if (char === '/' && nextChar === '/') {
-			inLineComment = true
-			i++
-			continue
-		}
-		if (char === '/' && nextChar === '*') {
-			inBlockComment = true
-			i++
-			continue
-		}
-		if (char === "'" || char === '"' || char === '`') {
-			inString = char
-			continue
-		}
-
+	for (let i = openIndex; i < maskedText.length; i++) {
+		const char = maskedText[i]
 		if (char === openChar) {
 			count++
 		} else if (char === closeChar) {
@@ -73,6 +197,142 @@ function findBalancedClose(
 		}
 	}
 	return -1
+}
+
+/**
+ * Scans past an optional TypeScript return type annotation (including inline object types like `: { a: number }`)
+ * to locate the true opening `{` of a function body or `=>` of an arrow function.
+ */
+function findFunctionReturnAndBody(
+	maskedContent: string,
+	cleanContent: string,
+	parenEnd: number,
+	isArrow = false
+): { returnType?: string; bodyOpenIndex: number; isConciseArrow?: boolean } | null {
+	let i = parenEnd + 1
+	const len = maskedContent.length
+
+	while (i < len && /\s/.test(maskedContent[i])) i++
+	if (i >= len) return null
+
+	let returnType: string | undefined
+
+	if (maskedContent[i] === ':') {
+		const colonIndex = i
+		i++ // skip ':'
+		let angleDepth = 0
+		let parenDepth = 0
+		let bracketDepth = 0
+		let lastNonSpace = ':'
+
+		while (i < len) {
+			const ch = maskedContent[i]
+			const nextCh = maskedContent[i + 1]
+
+			if (/\s/.test(ch)) {
+				i++
+				continue
+			}
+
+			if (ch === '=' && nextCh === '>') {
+				if (
+					isArrow &&
+					angleDepth === 0 &&
+					parenDepth === 0 &&
+					bracketDepth === 0 &&
+					lastNonSpace !== ':' &&
+					lastNonSpace !== '|' &&
+					lastNonSpace !== '&'
+				) {
+					break
+				}
+				lastNonSpace = '=>'
+				i += 2
+				continue
+			}
+
+			if (ch === '(') {
+				parenDepth++
+				lastNonSpace = '('
+				i++
+				continue
+			}
+			if (ch === ')') {
+				if (parenDepth > 0) parenDepth--
+				lastNonSpace = ')'
+				i++
+				continue
+			}
+			if (ch === '[') {
+				bracketDepth++
+				lastNonSpace = '['
+				i++
+				continue
+			}
+			if (ch === ']') {
+				if (bracketDepth > 0) bracketDepth--
+				lastNonSpace = ']'
+				i++
+				continue
+			}
+			if (ch === '<') {
+				angleDepth++
+				lastNonSpace = '<'
+				i++
+				continue
+			}
+			if (ch === '>') {
+				if (angleDepth > 0) angleDepth--
+				lastNonSpace = '>'
+				i++
+				continue
+			}
+
+			if (angleDepth === 0 && parenDepth === 0 && bracketDepth === 0) {
+				if (ch === ';') {
+					return null
+				}
+				if (ch === '{') {
+					if (
+						lastNonSpace === ':' ||
+						lastNonSpace === '|' ||
+						lastNonSpace === '&' ||
+						lastNonSpace === '=>'
+					) {
+						const closeBrace = findBalancedClose(maskedContent, i, '{', '}')
+						if (closeBrace === -1) return null
+						lastNonSpace = '}'
+						i = closeBrace + 1
+						continue
+					} else if (!isArrow) {
+						break
+					}
+				}
+			}
+
+			lastNonSpace = ch
+			i++
+		}
+
+		returnType = cleanContent.slice(colonIndex + 1, i).trim()
+	}
+
+	while (i < len && /\s/.test(maskedContent[i])) i++
+	if (i >= len) return null
+
+	if (isArrow) {
+		if (maskedContent[i] !== '=' || maskedContent[i + 1] !== '>') return null
+		i += 2
+		while (i < len && /\s/.test(maskedContent[i])) i++
+		if (i >= len) return null
+		if (maskedContent[i] === '{') {
+			return { returnType, bodyOpenIndex: i, isConciseArrow: false }
+		}
+		return { returnType, bodyOpenIndex: i, isConciseArrow: true }
+	} else {
+		if (maskedContent[i] !== '{') return null
+		return { returnType, bodyOpenIndex: i }
+	}
 }
 
 /**
@@ -96,52 +356,53 @@ function extractClassMembers(
 	bodyStartOffset: number = 0
 ): IProjectMember[] {
 	const members: IProjectMember[] = []
+	const maskedBody = maskCommentsAndLiterals(classBody)
 
-	// 1. Matches class methods: (JSDoc?)(modifiers?) methodName(args): ReturnType {
-	const methodRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?(?:(?:public|protected|private|async|static|readonly)\s+)*([a-zA-Z0-9_$]+)\s*\(([^)]*)\)\s*(?::\s*([^{;\n]+))?\s*\{/g
+	// 1. Matches class methods: (modifiers?) methodName(args): ReturnType {
+	const methodRegex = /(?:(?:public|protected|private|async|static|readonly)\s+)*([a-zA-Z0-9_$]+)\s*\(/g
 	let mm: RegExpExecArray | null
 
 	const methodRanges: Array<{ start: number; end: number }> = []
 
-	while ((mm = methodRegex.exec(classBody)) !== null) {
-		const jsdoc = mm[1] || ''
-		const methodName = mm[2]
-		const args = mm[3].trim()
-		const returnType = mm[4]?.trim() || 'void'
-
-		const braceStart = mm.index + mm[0].length - 1
-		let braceCount = 0
-		let braceEnd = -1
-		for (let i = braceStart; i < classBody.length; i++) {
-			if (classBody[i] === '{') braceCount++
-			else if (classBody[i] === '}') {
-				braceCount--
-				if (braceCount === 0) {
-					braceEnd = i
-					break
-				}
-			}
+	while ((mm = methodRegex.exec(maskedBody)) !== null) {
+		const methodName = mm[1]
+		if (
+			methodName === 'if' ||
+			methodName === 'for' ||
+			methodName === 'while' ||
+			methodName === 'switch' ||
+			methodName === 'catch' ||
+			methodName === 'function'
+		) {
+			continue
 		}
+
+		const parenStart = mm.index + mm[0].length - 1
+		const parenEnd = findBalancedClose(maskedBody, parenStart, '(', ')')
+		if (parenEnd === -1) continue
+
+		const sigAndBody = findFunctionReturnAndBody(maskedBody, classBody, parenEnd, false)
+		if (!sigAndBody) continue
+
+		const braceStart = sigAndBody.bodyOpenIndex
+		const braceEnd = findBalancedClose(maskedBody, braceStart, '{', '}')
 
 		if (braceEnd !== -1) {
 			methodRanges.push({ start: mm.index, end: braceEnd })
 			methodRegex.lastIndex = braceEnd + 1
 		}
 
-		// Skip constructor
 		if (methodName === 'constructor') continue
 
-		let deprecated: string | boolean | undefined
-		const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-		if (depMatch) {
-			deprecated = depMatch[1]?.trim() || true
-		}
+		const args = classBody.slice(parenStart + 1, parenEnd).trim()
+		const returnType = sigAndBody.returnType || 'void'
+		const { deprecated } = extractLeadingJsDoc(classBody, mm.index)
 
 		let lineStart: number | undefined
 		let lineEnd: number | undefined
 		if (fullContent) {
 			const methodStartOffset = bodyStartOffset + mm.index
-			const methodEndOffset = bodyStartOffset + (braceEnd !== -1 ? braceEnd : mm.index + mm[0].length)
+			const methodEndOffset = bodyStartOffset + (braceEnd !== -1 ? braceEnd : braceStart)
 			lineStart = fullContent.slice(0, methodStartOffset).split('\n').length
 			lineEnd = fullContent.slice(0, methodEndOffset + 1).split('\n').length
 		}
@@ -165,7 +426,7 @@ function extractClassMembers(
 	propBody += classBody.slice(lastIndex)
 
 	// 3. Matches class properties: (JSDoc?)(modifiers?) propName?: Type;
-	const propRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?(?:(?:public|protected|private|readonly|static)\s+)*([a-zA-Z0-9_$]+)(\??)\s*:\s*([^;\n=]+)/g
+	const propRegex = /(?:(\/\*\*(?:(?!\*\/)[\s\S])*\*\/)\s*)?(?:(?:public|protected|private|readonly|static)\s+)*([a-zA-Z0-9_$]+)(\??)\s*:\s*([^;\n=]+)/g
 	let pm: RegExpExecArray | null
 
 	while ((pm = propRegex.exec(propBody)) !== null) {
@@ -174,7 +435,6 @@ function extractClassMembers(
 		const optional = pm[3] === '?'
 		const propType = pm[4].trim()
 
-		// If this was already matched as a method, skip
 		if (members.some(m => m.name === propName)) continue
 
 		let deprecated: string | boolean | undefined
@@ -299,48 +559,30 @@ export function analyzeTypesAndClasses(
 		return { types }
 	}
 
+	const maskedContent = maskCommentsAndLiterals(cleanContent)
+
 	const occupiedRanges: Array<{ start: number; end: number }> = []
 	const isInsideOccupied = (offset: number) =>
 		occupiedRanges.some(r => offset >= r.start && offset <= r.end)
 
 	// 1. Interfaces: (JSDoc?) interface Name<T>? extends Bar? { ... }
-	const interfaceRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?(?:export\s+)?interface\s+([a-zA-Z0-9_$]+)(?:<[^>]+>)?(?:\s+extends\s+[^{]+)?\s*\{/g
+	const interfaceRegex = /(?:export\s+)?interface\s+([a-zA-Z0-9_$]+)(?:<[^>]+>)?(?:\s+extends\s+[^{]+)?\s*\{/g
 	let im: RegExpExecArray | null
 
-	while ((im = interfaceRegex.exec(cleanContent)) !== null) {
+	while ((im = interfaceRegex.exec(maskedContent)) !== null) {
 		if (isInsideOccupied(im.index)) continue
 
-		const jsdoc = im[1] || ''
-		const name = im[2]
+		const name = im[1]
 		const bodyStart = im.index + im[0].length - 1
-
-		let braceCount = 0
-		let bodyEnd = -1
-		for (let i = bodyStart; i < cleanContent.length; i++) {
-			if (cleanContent[i] === '{') braceCount++
-			else if (cleanContent[i] === '}') {
-				braceCount--
-				if (braceCount === 0) {
-					bodyEnd = i
-					break
-				}
-			}
-		}
-
+		const bodyEnd = findBalancedClose(maskedContent, bodyStart, '{', '}')
 		if (bodyEnd === -1) continue
 
 		const body = cleanContent.slice(bodyStart + 1, bodyEnd)
-		const startOffset = im.index
+		const { deprecated, startOffset } = extractLeadingJsDoc(cleanContent, im.index)
 		const lineStart = cleanContent.slice(0, startOffset).split('\n').length
 		const lineEnd = lineStart + cleanContent.slice(startOffset, bodyEnd + 1).split('\n').length - 1
 		interfaceRegex.lastIndex = bodyEnd + 1
 		occupiedRanges.push({ start: startOffset, end: bodyEnd })
-
-		let deprecated: string | boolean | undefined
-		const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-		if (depMatch) {
-			deprecated = depMatch[1]?.trim() || true
-		}
 
 		const members = extractInterfaceMembers(body)
 
@@ -355,43 +597,23 @@ export function analyzeTypesAndClasses(
 	}
 
 	// 2. Classes: (JSDoc?) class Name<T>? extends Bar? implements Baz? { ... }
-	const classRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?(?:export\s+)?(?:abstract\s+)?class\s+([a-zA-Z0-9_$]+)(?:<[^>]+>)?(?:\s+extends\s+[^{]+)?(?:\s+implements\s+[^{]+)?\s*\{/g
+	const classRegex = /(?:export\s+)?(?:abstract\s+)?class\s+([a-zA-Z0-9_$]+)(?:<[^>]+>)?(?:\s+extends\s+[^{]+)?(?:\s+implements\s+[^{]+)?\s*\{/g
 	let cm: RegExpExecArray | null
 
-	while ((cm = classRegex.exec(cleanContent)) !== null) {
+	while ((cm = classRegex.exec(maskedContent)) !== null) {
 		if (isInsideOccupied(cm.index)) continue
 
-		const jsdoc = cm[1] || ''
-		const name = cm[2]
+		const name = cm[1]
 		const bodyStart = cm.index + cm[0].length - 1
-
-		let braceCount = 0
-		let bodyEnd = -1
-		for (let i = bodyStart; i < cleanContent.length; i++) {
-			if (cleanContent[i] === '{') braceCount++
-			else if (cleanContent[i] === '}') {
-				braceCount--
-				if (braceCount === 0) {
-					bodyEnd = i
-					break
-				}
-			}
-		}
-
+		const bodyEnd = findBalancedClose(maskedContent, bodyStart, '{', '}')
 		if (bodyEnd === -1) continue
 
 		const body = cleanContent.slice(bodyStart + 1, bodyEnd)
-		const startOffset = cm.index
+		const { deprecated, startOffset } = extractLeadingJsDoc(cleanContent, cm.index)
 		const lineStart = cleanContent.slice(0, startOffset).split('\n').length
 		const lineEnd = lineStart + cleanContent.slice(startOffset, bodyEnd + 1).split('\n').length - 1
 		classRegex.lastIndex = bodyEnd + 1
 		occupiedRanges.push({ start: startOffset, end: bodyEnd })
-
-		let deprecated: string | boolean | undefined
-		const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-		if (depMatch) {
-			deprecated = depMatch[1]?.trim() || true
-		}
 
 		const members = extractClassMembers(body, cleanContent, bodyStart + 1)
 
@@ -406,26 +628,23 @@ export function analyzeTypesAndClasses(
 	}
 
 	// 3. Types: (JSDoc?) type Name<T>? = ...
-	const typeRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?(?:export\s+)?type\s+([a-zA-Z0-9_$]+)(?:<[^>]+>)?\s*=\s*([^;\n]+(?:\{[\s\S]*?\}|[^;\n]+));?/g
+	const typeRegex = /(?:export\s+)?type\s+([a-zA-Z0-9_$]+)(?:<[^>]+>)?\s*=\s*([^;\n]+(?:\{[\s\S]*?\}|[^;\n]+));?/g
 	let tm: RegExpExecArray | null
 
-	while ((tm = typeRegex.exec(cleanContent)) !== null) {
+	while ((tm = typeRegex.exec(maskedContent)) !== null) {
 		if (isInsideOccupied(tm.index)) continue
 
-		const jsdoc = tm[1] || ''
-		const name = tm[2]
-		const definition = tm[3].trim()
+		const name = tm[1]
+		const eqIdx = tm[0].indexOf('=')
+		const definition = cleanContent
+			.slice(tm.index + eqIdx + 1, tm.index + tm[0].length)
+			.replace(/;$/, '')
+			.trim()
 
-		const startOffset = tm.index
+		const { deprecated, startOffset } = extractLeadingJsDoc(cleanContent, tm.index)
 		const lineStart = cleanContent.slice(0, startOffset).split('\n').length
-		const lineEnd = lineStart + tm[0].split('\n').length - 1
-		occupiedRanges.push({ start: startOffset, end: startOffset + tm[0].length })
-
-		let deprecated: string | boolean | undefined
-		const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-		if (depMatch) {
-			deprecated = depMatch[1]?.trim() || true
-		}
+		const lineEnd = cleanContent.slice(0, tm.index + tm[0].length).split('\n').length
+		occupiedRanges.push({ start: startOffset, end: tm.index + tm[0].length })
 
 		let members: IProjectMember[] | undefined
 		if (definition.startsWith('{') && definition.endsWith('}')) {
@@ -443,26 +662,19 @@ export function analyzeTypesAndClasses(
 	}
 
 	// 4. Enums: (JSDoc?) enum Name { ... }
-	const enumRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?(?:export\s+)?(?:const\s+)?enum\s+([a-zA-Z0-9_$]+)\s*\{([\s\S]*?)\}/g
+	const enumRegex = /(?:export\s+)?(?:const\s+)?enum\s+([a-zA-Z0-9_$]+)\s*\{([\s\S]*?)\}/g
 	let em: RegExpExecArray | null
 
-	while ((em = enumRegex.exec(cleanContent)) !== null) {
+	while ((em = enumRegex.exec(maskedContent)) !== null) {
 		if (isInsideOccupied(em.index)) continue
 
-		const jsdoc = em[1] || ''
-		const name = em[2]
-		const body = em[3]
+		const name = em[1]
+		const body = em[2]
 
-		const startOffset = em.index
+		const { deprecated, startOffset } = extractLeadingJsDoc(cleanContent, em.index)
 		const lineStart = cleanContent.slice(0, startOffset).split('\n').length
-		const lineEnd = lineStart + em[0].split('\n').length - 1
-		occupiedRanges.push({ start: startOffset, end: startOffset + em[0].length })
-
-		let deprecated: string | boolean | undefined
-		const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-		if (depMatch) {
-			deprecated = depMatch[1]?.trim() || true
-		}
+		const lineEnd = cleanContent.slice(0, em.index + em[0].length).split('\n').length
+		occupiedRanges.push({ start: startOffset, end: em.index + em[0].length })
 
 		const members = extractEnumMembers(body)
 
@@ -477,50 +689,36 @@ export function analyzeTypesAndClasses(
 	}
 
 	// 5. Functions: (JSDoc?) (export)? (default)? (async)? function Name?(args): ReturnType? { ... }
-	const funcDeclRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?(?:export\s+)?(?:default\s+)?(?:async\s+)?function(?:\s*\*|\s+)?(?:\s+([a-zA-Z0-9_$]+))?\s*(?:<[^>]+>)?\s*\(/g
+	const funcDeclRegex = /(?:export\s+)?(?:default\s+)?(?:async\s+)?function(?:\s*\*|\s+)?(?:\s+([a-zA-Z0-9_$]+))?\s*(?:<[^>]+>)?\s*\(/g
 	let fm: RegExpExecArray | null
 
-	while ((fm = funcDeclRegex.exec(cleanContent)) !== null) {
+	while ((fm = funcDeclRegex.exec(maskedContent)) !== null) {
 		if (isInsideOccupied(fm.index)) continue
 
-		const before = cleanContent.slice(0, fm.index).trimEnd()
+		const before = maskedContent.slice(0, fm.index).trimEnd()
 		if (before.endsWith('=')) continue
 
 		const isExportDefault = /export\s+default\s+/.test(fm[0])
-		if (!fm[2] && !isExportDefault) continue
+		if (!fm[1] && !isExportDefault) continue
 
-		const jsdoc = fm[1] || ''
-		const name = fm[2] || 'default'
+		const name = fm[1] || 'default'
 
 		const parenStart = fm.index + fm[0].length - 1
-		const parenEnd = findBalancedClose(cleanContent, parenStart, '(', ')')
+		const parenEnd = findBalancedClose(maskedContent, parenStart, '(', ')')
 		if (parenEnd === -1) continue
 
 		const args = cleanContent.slice(parenStart + 1, parenEnd)
+		const sigAndBody = findFunctionReturnAndBody(maskedContent, cleanContent, parenEnd, false)
+		if (!sigAndBody) continue
 
-		const braceStart = cleanContent.indexOf('{', parenEnd + 1)
-		if (braceStart === -1) continue
-
-		const between = cleanContent.slice(parenEnd + 1, braceStart).trim()
-		if (between.includes(';')) continue // type overload without body
-
-		let returnType: string | undefined
-		if (between.startsWith(':')) {
-			returnType = between.slice(1).trim()
-		}
-
-		const braceEnd = findBalancedClose(cleanContent, braceStart, '{', '}')
+		const returnType = sigAndBody.returnType
+		const braceStart = sigAndBody.bodyOpenIndex
+		const braceEnd = findBalancedClose(maskedContent, braceStart, '{', '}')
 		if (braceEnd === -1) continue
 
-		const startOffset = fm.index
+		const { deprecated, startOffset } = extractLeadingJsDoc(cleanContent, fm.index)
 		const lineStart = cleanContent.slice(0, startOffset).split('\n').length
 		const lineEnd = cleanContent.slice(0, braceEnd + 1).split('\n').length
-
-		let deprecated: string | boolean | undefined
-		const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-		if (depMatch) {
-			deprecated = depMatch[1]?.trim() || true
-		}
 
 		occupiedRanges.push({ start: startOffset, end: braceEnd })
 		funcDeclRegex.lastIndex = braceEnd + 1
@@ -536,16 +734,15 @@ export function analyzeTypesAndClasses(
 	}
 
 	// 6. Const functions: (JSDoc?) (export)? const Name = (async)? (args) => { ... }
-	const constDeclRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?(?:export\s+)?const\s+([a-zA-Z0-9_$]+)\s*(?::\s*[^=]+)?\s*=\s*(?:async\s+)?/g
+	const constDeclRegex = /(?:export\s+)?const\s+([a-zA-Z0-9_$]+)\s*(?::\s*[^=]+)?\s*=\s*(?:async\s+)?/g
 	let cdm: RegExpExecArray | null
 
-	while ((cdm = constDeclRegex.exec(cleanContent)) !== null) {
+	while ((cdm = constDeclRegex.exec(maskedContent)) !== null) {
 		if (isInsideOccupied(cdm.index)) continue
 
-		const jsdoc = cdm[1] || ''
-		const name = cdm[2]
+		const name = cdm[1]
 		const afterEqIndex = cdm.index + cdm[0].length
-		const rest = cleanContent.slice(afterEqIndex)
+		const rest = maskedContent.slice(afterEqIndex)
 		const trimmedRest = rest.trimStart()
 		const leadingSpace = rest.length - trimmedRest.length
 		const candidateIndex = afterEqIndex + leadingSpace
@@ -553,36 +750,30 @@ export function analyzeTypesAndClasses(
 		let args = ''
 		let returnType: string | undefined
 		let bodyStartIndex = -1
-		let isFuncExpr = false
+		let isConciseArrow = false
 
 		if (trimmedRest.startsWith('function')) {
 			// const fn = function(args): Ret { ... }
-			const parenStart = cleanContent.indexOf('(', candidateIndex)
+			const parenStart = maskedContent.indexOf('(', candidateIndex)
 			if (parenStart === -1) continue
-			const parenEnd = findBalancedClose(cleanContent, parenStart, '(', ')')
+			const parenEnd = findBalancedClose(maskedContent, parenStart, '(', ')')
 			if (parenEnd === -1) continue
 			args = cleanContent.slice(parenStart + 1, parenEnd)
-			const braceStart = cleanContent.indexOf('{', parenEnd + 1)
-			if (braceStart === -1) continue
-			const between = cleanContent.slice(parenEnd + 1, braceStart).trim()
-			if (between.startsWith(':')) {
-				returnType = between.slice(1).trim()
-			}
-			bodyStartIndex = braceStart
-			isFuncExpr = true
+			const sigAndBody = findFunctionReturnAndBody(maskedContent, cleanContent, parenEnd, false)
+			if (!sigAndBody) continue
+			returnType = sigAndBody.returnType
+			bodyStartIndex = sigAndBody.bodyOpenIndex
 		} else if (trimmedRest.startsWith('(')) {
 			// const fn = (args): Ret => ...
 			const parenStart = candidateIndex
-			const parenEnd = findBalancedClose(cleanContent, parenStart, '(', ')')
+			const parenEnd = findBalancedClose(maskedContent, parenStart, '(', ')')
 			if (parenEnd === -1) continue
 			args = cleanContent.slice(parenStart + 1, parenEnd)
-			const postParen = cleanContent.slice(parenEnd + 1)
-			const arrowMatch = postParen.match(/^\s*(?::\s*([^=>{\n]+))?\s*=>/)
-			if (!arrowMatch) continue
-			if (arrowMatch[1]) {
-				returnType = arrowMatch[1].trim()
-			}
-			bodyStartIndex = parenEnd + 1 + arrowMatch[0].length
+			const sigAndBody = findFunctionReturnAndBody(maskedContent, cleanContent, parenEnd, true)
+			if (!sigAndBody) continue
+			returnType = sigAndBody.returnType
+			bodyStartIndex = sigAndBody.bodyOpenIndex
+			isConciseArrow = Boolean(sigAndBody.isConciseArrow)
 		} else {
 			// Single identifier param: const fn = x => ...
 			const singleParamMatch = trimmedRest.match(/^([a-zA-Z0-9_$]+)\s*(?::\s*([^=>{\n]+))?\s*=>/)
@@ -591,42 +782,37 @@ export function analyzeTypesAndClasses(
 			if (singleParamMatch[2]) {
 				returnType = singleParamMatch[2].trim()
 			}
-			bodyStartIndex = candidateIndex + singleParamMatch[0].length
+			const afterArrow = candidateIndex + singleParamMatch[0].length
+			let idx = afterArrow
+			while (idx < maskedContent.length && /\s/.test(maskedContent[idx])) idx++
+			if (idx >= maskedContent.length) continue
+			bodyStartIndex = idx
+			isConciseArrow = maskedContent[idx] !== '{'
 		}
 
 		if (bodyStartIndex === -1) continue
 
-		const afterBody = cleanContent.slice(bodyStartIndex)
-		const trimmedBody = afterBody.trimStart()
-		const bodyOffset = bodyStartIndex + (afterBody.length - trimmedBody.length)
-
 		let braceEnd = -1
-		if (trimmedBody.startsWith('{')) {
-			braceEnd = findBalancedClose(cleanContent, bodyOffset, '{', '}')
-		} else if (!isFuncExpr) {
+		if (!isConciseArrow) {
+			braceEnd = findBalancedClose(maskedContent, bodyStartIndex, '{', '}')
+		} else {
 			// Concise arrow body: find semicolon or newline
-			const semi = cleanContent.indexOf(';', bodyOffset)
-			const nl = cleanContent.indexOf('\n', bodyOffset)
+			const semi = maskedContent.indexOf(';', bodyStartIndex)
+			const nl = maskedContent.indexOf('\n', bodyStartIndex)
 			if (semi !== -1 && (nl === -1 || semi < nl)) {
 				braceEnd = semi
 			} else if (nl !== -1) {
 				braceEnd = nl
 			} else {
-				braceEnd = cleanContent.length - 1
+				braceEnd = maskedContent.length - 1
 			}
 		}
 
 		if (braceEnd === -1) continue
 
-		const startOffset = cdm.index
+		const { deprecated, startOffset } = extractLeadingJsDoc(cleanContent, cdm.index)
 		const lineStart = cleanContent.slice(0, startOffset).split('\n').length
 		const lineEnd = cleanContent.slice(0, braceEnd + 1).split('\n').length
-
-		let deprecated: string | boolean | undefined
-		const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-		if (depMatch) {
-			deprecated = depMatch[1]?.trim() || true
-		}
 
 		occupiedRanges.push({ start: startOffset, end: braceEnd })
 		constDeclRegex.lastIndex = braceEnd + 1

@@ -1236,5 +1236,48 @@ const orders = ref([])
 				rmSync(customFixtureDir, { recursive: true, force: true })
 			}
 		})
+
+		it('handles RegExp literals with backticks, inline object return types, file-header JSDocs, and commented code without false positives', () => {
+			const code = [
+				'/**',
+				' * File header JSDoc with @deprecated mention that should NOT attach to functions below',
+				' */',
+				"import type { ITypeFact } from './types'",
+				'',
+				'// 4. Enums: (JSDoc?) enum FakeCommentEnum { A, B }',
+				'// const fakeCommentArrow = (x: number): number => x * 2',
+				'',
+				'export function parseMarkdownFence(text: string): { count: number; closed: boolean } {',
+				'  const matches = text.match(/```/g)',
+				'  const count = matches ? matches.length : 0',
+				'  return { count, closed: count % 2 === 0 }',
+				'}',
+				'',
+				'export function handleOverview(scope: string): string {',
+				'  return scope',
+				'}'
+			].join('\n')
+
+			const res = analyzeTypesAndClasses('tools/inspectProject.ts', code)
+			expect(res.types).toHaveLength(2)
+
+			expect(res.types[0]).toEqual({
+				name: 'parseMarkdownFence',
+				kind: 'function',
+				signature: '(text: string): { count: number; closed: boolean }',
+				lineStart: 9,
+				lineEnd: 13,
+				deprecated: undefined
+			})
+
+			expect(res.types[1]).toEqual({
+				name: 'handleOverview',
+				kind: 'function',
+				signature: '(scope: string): string',
+				lineStart: 15,
+				lineEnd: 17,
+				deprecated: undefined
+			})
+		})
 	})
 })
