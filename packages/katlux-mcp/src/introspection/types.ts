@@ -146,14 +146,17 @@ export interface IProjectMember {
 	signature?: string
 	deprecated?: string | boolean
 	optional?: boolean
+	lineStart?: number
+	lineEnd?: number
 }
 
 export interface ITypeFact {
 	name: string
-	kind: 'class' | 'interface' | 'type' | 'enum'
+	kind: 'class' | 'interface' | 'type' | 'enum' | 'function'
 	lineStart?: number
 	lineEnd?: number
 	deprecated?: string | boolean
+	signature?: string
 	members?: IProjectMember[]
 	isKatluxConnected?: boolean
 	connectedReasons?: string[]

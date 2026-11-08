@@ -926,20 +926,28 @@ function handleTypes(
 		const t = item.type
 		const usedByStr = item.usedBy.length > 0 ? ` (used by: ${item.usedBy.join(', ')})` : ''
 		const depStr = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
+		let headerLine: string
+		if (t.kind === 'function') {
+			const sig = t.signature || '()'
+			headerLine = `  fn ${t.name}${sig}${depStr}${usedByStr} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]`
+		} else {
+			headerLine = `  L${t.lineStart ?? 1}-L${t.lineEnd ?? 1} ${t.kind} ${t.name}${depStr}${usedByStr}`
+		}
 		const blockLines = [
 			`[types] ${item.filePath}`,
-			`  L${t.lineStart ?? 1}-L${t.lineEnd ?? 1} ${t.kind} ${t.name}${depStr}${usedByStr}`
+			headerLine
 		]
 
 		if (t.members && t.members.length > 0) {
 			for (const m of t.members.slice(0, 15)) {
 				const mDep = m.deprecated ? ` [deprecated: ${m.deprecated}]` : ''
+				const rangeStr = (m.lineStart && m.lineEnd) ? ` [L${m.lineStart}-L${m.lineEnd}]` : ''
 				if (m.signature) {
-					blockLines.push(`    ${m.name}${m.signature}${mDep}`)
+					blockLines.push(`    ${m.name}${m.signature}${mDep}${rangeStr}`)
 				} else if (m.type) {
-					blockLines.push(`    ${m.name}${m.optional ? '?' : ''}: ${m.type}${mDep}`)
+					blockLines.push(`    ${m.name}${m.optional ? '?' : ''}: ${m.type}${mDep}${rangeStr}`)
 				} else {
-					blockLines.push(`    ${m.name}${mDep}`)
+					blockLines.push(`    ${m.name}${mDep}${rangeStr}`)
 				}
 			}
 			if (t.members.length > 15) {
@@ -1494,7 +1502,13 @@ function handleSlice(
 			for (const r of rec.facts.routes) finalRoutes.push({ file: f, route: r })
 		}
 		if (rec.facts.types) {
-			for (const t of rec.facts.types) finalTypes.push({ file: f, type: t })
+			const isExactFileTarget = f.toLowerCase() === targetLower || basename(f).toLowerCase() === targetLower
+			for (const t of rec.facts.types) {
+				const nameMatches = t.name.toLowerCase().includes(targetLower)
+				if (t.kind !== 'function' || nameMatches || isExactFileTarget || !f.endsWith('.vue')) {
+					finalTypes.push({ file: f, type: t })
+				}
+			}
 		}
 		if (rec.facts.database?.schemas) {
 			for (const s of rec.facts.database.schemas) finalSchemas.push({ file: f, table: s })
@@ -1676,17 +1690,22 @@ function handleSlice(
 		})
 	}
 
-	// 4. Types & Classes section
+	// 4. Types, Classes & Functions section
 	const typeItems: ISliceItem[] = []
 	if (finalTypes.length > 0) {
 		for (const { file, type: t } of finalTypes) {
 			const dep = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
-			const leadLines = [`  ${file} -> ${t.kind} ${t.name} L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}${dep}`]
+			const isFn = t.kind === 'function'
+			const leadLine = isFn
+				? `  ${file} -> fn ${t.name}${t.signature || '()'} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]${dep}`
+				: `  ${file} -> ${t.kind} ${t.name} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]${dep}`
+			const leadLines = [leadLine]
 			const detailLines: string[] = []
 			if (t.members && t.members.length > 0) {
 				for (const m of t.members.slice(0, 5)) {
-					if (m.signature) detailLines.push(`    ${m.name}${m.signature}`)
-					else if (m.type) detailLines.push(`    ${m.name}: ${m.type}`)
+					const rangeStr = (m.lineStart && m.lineEnd) ? ` [L${m.lineStart}-L${m.lineEnd}]` : ''
+					if (m.signature) detailLines.push(`    ${m.name}${m.signature}${rangeStr}`)
+					else if (m.type) detailLines.push(`    ${m.name}: ${m.type}${rangeStr}`)
 				}
 			}
 			let codeSnippet: string | undefined
@@ -1703,7 +1722,7 @@ function handleSlice(
 			})
 		}
 		structuredSections.push({
-			title: 'Types & Interfaces:',
+			title: 'Types, Classes & Functions:',
 			items: typeItems
 		})
 	}

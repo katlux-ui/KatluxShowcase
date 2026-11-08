@@ -107,7 +107,9 @@ export function getWeekDateRange(weekKey) {
 
 // Fast 16KB header inspection to avoid loading full multimegabyte JSONL files into memory
 export function getConversationPreviewFast(dirPath, searchQuery = '') {
-	const p = join(dirPath, '.system_generated/logs/transcript.jsonl')
+	const pFull = join(dirPath, '.system_generated/logs/transcript_full.jsonl')
+	const pNorm = join(dirPath, '.system_generated/logs/transcript.jsonl')
+	const p = existsSync(pFull) ? pFull : pNorm
 	if (!existsSync(p)) return { project: 'Unknown', title: '(empty transcript)', fullTitle: '', rawSize: 0, estimatedTokens: 0, matchesSearch: false, stepsCount: 0 }
 
 	try {
@@ -211,10 +213,12 @@ export function getConversations() {
 }
 
 export function parseTranscript(conversationDir) {
+	const transcriptFullPath = join(conversationDir, '.system_generated/logs/transcript_full.jsonl')
 	const transcriptPath = join(conversationDir, '.system_generated/logs/transcript.jsonl')
-	if (!existsSync(transcriptPath)) return null
+	const targetPath = existsSync(transcriptFullPath) ? transcriptFullPath : transcriptPath
+	if (!existsSync(targetPath)) return null
 
-	const raw = readFileSync(transcriptPath, 'utf-8')
+	const raw = readFileSync(targetPath, 'utf-8')
 	const lines = raw.trim().split('\n').filter(Boolean)
 
 	const steps = []
@@ -259,15 +263,33 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 	let sessionTitle = ''
 	let detectedProject = previewProject
 
+	const pendingToolCalls = []
+
 	steps.forEach(step => {
 		const type = step.type || 'OTHER'
 		let content = ''
-		if (typeof step.content === 'string') {
-			content = step.content
-		} else if (step.tool_calls) {
-			content = JSON.stringify(step.tool_calls)
-		} else if (step.content) {
-			content = JSON.stringify(step.content)
+		if (type === 'PLANNER_RESPONSE') {
+			const parts = []
+			if (typeof step.content === 'string' && step.content) {
+				parts.push(step.content)
+			} else if (step.content && typeof step.content !== 'string') {
+				parts.push(JSON.stringify(step.content))
+			}
+			if (step.thinking && typeof step.thinking === 'string') {
+				parts.push(step.thinking)
+			}
+			if (step.tool_calls) {
+				parts.push(JSON.stringify(step.tool_calls))
+			}
+			content = parts.join('\n')
+		} else {
+			if (typeof step.content === 'string') {
+				content = step.content
+			} else if (step.tool_calls) {
+				content = JSON.stringify(step.tool_calls)
+			} else if (step.content) {
+				content = JSON.stringify(step.content)
+			}
 		}
 
 		if (detectedProject === 'Unknown' && content) {
@@ -290,6 +312,7 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 		// Track tool call targets
 		if (step.tool_calls && Array.isArray(step.tool_calls)) {
 			step.tool_calls.forEach(tc => {
+				pendingToolCalls.push(tc)
 				const args = tc.args || {}
 				let toolName = tc.name
 				if (tc.name === 'call_mcp_tool') {
@@ -331,6 +354,40 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 		if (type === 'READ_FILE') catType = 'VIEW_FILE'
 		if (type === 'MCP_TOOL' || type === 'CALL_MCP_TOOL') catType = 'MCP_TOOL'
 
+		if (type === 'GENERIC') {
+			const correspondingTool = pendingToolCalls.shift()
+			if (correspondingTool) {
+				const toolName = correspondingTool.name || ''
+				if (toolName === 'read_file' || toolName === 'view_file') {
+					catType = 'VIEW_FILE'
+				} else if (toolName === 'run_command' || toolName === 'manage_task') {
+					catType = 'RUN_COMMAND'
+				} else if (
+					toolName === 'edit_file' ||
+					toolName === 'write_file' ||
+					toolName === 'replace_file_content' ||
+					toolName === 'multi_replace_file_content' ||
+					toolName === 'write_to_file'
+				) {
+					catType = 'CODE_ACTION'
+				} else if (
+					toolName === 'call_mcp_tool' ||
+					toolName.startsWith('mcp_') ||
+					toolName.startsWith('katlux_')
+				) {
+					catType = 'MCP_TOOL'
+				} else if (toolName === 'grep_search') {
+					catType = 'GREP_SEARCH'
+				} else if (toolName === 'list_dir' || toolName === 'find_by_name') {
+					catType = 'LIST_DIRECTORY'
+				} else {
+					catType = 'OTHER'
+				}
+			} else {
+				catType = 'OTHER'
+			}
+		}
+
 		const cat = categories[catType] || categories.OTHER
 		cat.count++
 		cat.chars += chars
@@ -338,7 +395,7 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 
 		spikes.push({
 			step_index: step.step_index,
-			type,
+			type: type === 'GENERIC' && catType !== 'OTHER' ? `${type} (${catType})` : type,
 			tokens,
 			chars,
 			preview: content.replace(/[\r\n\t]+/g, ' ').slice(0, 80).trim()
@@ -478,8 +535,13 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 
 		if (analyzedSessions.length === 0) continue
 
-		const count = analyzedSessions.length
-		const sum = (fn) => analyzedSessions.reduce((s, x) => s + fn(x), 0)
+		// Filter out trivial (< 6 steps) ping/hello sessions from task averages
+		const realTasks = analyzedSessions.filter(s => s.totalSteps >= 6)
+		const targetSessions = realTasks.length > 0 ? realTasks : analyzedSessions
+		const trivialCount = analyzedSessions.length - targetSessions.length
+
+		const count = targetSessions.length
+		const sum = (fn) => targetSessions.reduce((s, x) => s + fn(x), 0)
 		const avg = (fn) => Math.round(sum(fn) / count)
 
 		const avgTotalTokens = avg(s => s.totalTokens)
@@ -499,7 +561,7 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 		const weekViewedFiles = new Map()
 		const weekModifiedFiles = new Map()
 
-		analyzedSessions.forEach(s => {
+		targetSessions.forEach(s => {
 			Object.entries(s.categories).forEach(([k, cat]) => {
 				if (!weekCategories[k]) weekCategories[k] = { label: cat.label, count: 0, tokens: 0 }
 				weekCategories[k].count += cat.count
@@ -513,6 +575,7 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 			weekKey: wk,
 			dateRange: entry.dateRange,
 			sessionCount: count,
+			trivialCount,
 			totalTokensSum: sum(s => s.totalTokens),
 			avgTotalTokens,
 			avgRunCmdTokens,
@@ -564,7 +627,8 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 
 	md.push(`## 2. Weekly Details & Most Frequent Files\n`)
 	weeklyStats.forEach(w => {
-		md.push(`### ${w.weekKey} (${w.dateRange}) — ${w.sessionCount} Tasks | Avg ${formatTokens(w.avgTotalTokens)} Tokens | Cost $${w.claudeCost}`)
+		const trivialSuffix = w.trivialCount > 0 ? ` (+${w.trivialCount} trivial)` : ''
+		md.push(`### ${w.weekKey} (${w.dateRange}) — ${w.sessionCount} Tasks${trivialSuffix} | Avg ${formatTokens(w.avgTotalTokens)} Tokens | Cost $${w.claudeCost}`)
 		if (w.topViewed.length > 0) {
 			md.push(`- **Most Read Files:** ${w.topViewed.map(([f, n]) => `\`${f}\` (${n}x)`).join(', ')}`)
 		}
@@ -632,7 +696,8 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 	console.log(`${BOLD}2. WEEKLY DETAILS & MOST FREQUENT FILES${RESET}`)
 	weeklyStats.forEach(w => {
 		const totalWeekTokens = Object.values(w.categories).reduce((s, x) => s + x.tokens, 0)
-		console.log(`  ${CYAN}${BOLD}[Week ${w.weekKey}: ${w.dateRange}]${RESET} — ${w.sessionCount} Tasks | Avg ${formatTokens(w.avgTotalTokens)} Tokens | Avg Steps: ${w.avgSteps}`)
+		const trivialSuffix = w.trivialCount > 0 ? ` (+${w.trivialCount} trivial)` : ''
+		console.log(`  ${CYAN}${BOLD}[Week ${w.weekKey}: ${w.dateRange}]${RESET} — ${w.sessionCount} Tasks${trivialSuffix} | Avg ${formatTokens(w.avgTotalTokens)} Tokens | Avg Steps: ${w.avgSteps}`)
 		if (w.topViewed.length > 0) {
 			console.log(`    ${CYAN}Most Read:${RESET}   ${w.topViewed.map(([f, n]) => `${f} (${n}x)`).join(', ')}`)
 		}

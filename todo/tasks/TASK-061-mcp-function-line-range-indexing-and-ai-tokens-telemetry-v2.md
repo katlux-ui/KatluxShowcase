@@ -1,6 +1,6 @@
 # [TASK-061] Katlux MCP & Toolkit: Function Line-Range Indexing (`[Lstart-Lend]`), Anti-Staircase Read Rules & Antigravity 2.0 `tokens` Telemetry Upgrade
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / AI Context Efficiency & Token Telemetry)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp`, `@katlux/toolkit` (`packages/katlux-mcp/src/introspection/analyzers/typeAnalyzer.ts`, `packages/katlux-mcp/src/tools/inspectProject.ts`, `packages/katlux-toolkit/bin/ai-tokens.mjs`, `.agents/rules/rules.md`)
@@ -57,11 +57,11 @@ Address the top remaining AI token bottlenecks and telemetry blind spots discove
 
 ## 3. Acceptance Criteria
 
-- [ ] `typeAnalyzer.ts` extracts top-level functions with accurate 1-based `lineStart` and `lineEnd` (`[Lstart-Lend]`) and concise signatures.
-- [ ] `katlux_inspect_project` surfaces function `[Lstart-Lend]` ranges in both `scope: 'types'` and `scope: 'slice'`.
-- [ ] `bin/ai-tokens.mjs` accurately categorizes Antigravity 2.0 `GENERIC` tool outputs into `view_file / read_file`, `run_command Outputs`, `Code Edit / Write`, and `MCP Tools` (eliminating the false `69% Other Metadata` bucket).
-- [ ] `bin/ai-tokens.mjs --report` filters out `< 6 step` trivial sessions from task averages and accounts for `thinking` + `tool_calls` in `PLANNER_RESPONSE`.
-- [ ] Unit tests added in `packages/katlux-mcp/tests/inspectProject.spec.ts` verifying function `[Lstart-Lend]` extraction and surfacing.
+- [x] `typeAnalyzer.ts` extracts top-level functions with accurate 1-based `lineStart` and `lineEnd` (`[Lstart-Lend]`) and concise signatures.
+- [x] `katlux_inspect_project` surfaces function `[Lstart-Lend]` ranges in both `scope: 'types'` and `scope: 'slice'`.
+- [x] `bin/ai-tokens.mjs` accurately categorizes Antigravity 2.0 `GENERIC` tool outputs into `view_file / read_file`, `run_command Outputs`, `Code Edit / Write`, and `MCP Tools` (eliminating the false `69% Other Metadata` bucket).
+- [x] `bin/ai-tokens.mjs --report` filters out `< 6 step` trivial sessions from task averages and accounts for `thinking` + `tool_calls` in `PLANNER_RESPONSE`.
+- [x] Unit tests added in `packages/katlux-mcp/tests/inspectProject.spec.ts` verifying function `[Lstart-Lend]` extraction and surfacing.
 
 ---
 

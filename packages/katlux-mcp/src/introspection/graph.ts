@@ -152,6 +152,7 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 						lineStart: t.lineStart,
 						lineEnd: t.lineEnd,
 						deprecated: t.deprecated,
+						signature: t.signature,
 						members: t.members,
 						isKatluxConnected: t.isKatluxConnected
 					}

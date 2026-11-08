@@ -628,12 +628,14 @@ export function extractBasicFileFacts(
 		}
 	}
 
-	// 8. Types, interfaces, classes, enums analysis
+	// 8. Types, interfaces, classes, enums, functions analysis
 	if (
 		kind === 'type-declaration' ||
 		kind === 'server-route' ||
 		kind === 'composable' ||
 		kind === 'provider' ||
+		kind === 'vue-component' ||
+		kind === 'vue-page' ||
 		kind === 'other'
 	) {
 		const typeRes = analyzeTypesAndClasses(relPath, content)
