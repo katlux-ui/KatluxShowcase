@@ -4,6 +4,41 @@
 export type TBlindIndexKeyStatus = 'active' | 'search-only' | 'retired'
 
 /**
+ * Date bucketing granularity options for shadow range buckets.
+ */
+export type TDateBucketGranularity = 'year' | 'quarter' | 'month' | 'week' | 'day'
+
+/**
+ * Configuration for date/timestamp shadow range bucketing.
+ */
+export interface IDateRangeBucketConfig {
+	type: 'date'
+	granularity?: TDateBucketGranularity
+}
+
+/**
+ * Configuration for stepped numeric shadow range bucketing.
+ */
+export interface ISteppedRangeBucketConfig {
+	type: 'stepped'
+	step: number
+	min?: number
+}
+
+/**
+ * Configuration for tier / threshold numeric shadow range bucketing.
+ */
+export interface ITierRangeBucketConfig {
+	type: 'tier' | 'threshold'
+	thresholds: number[]
+}
+
+/**
+ * Union type of all shadow range bucket configurations.
+ */
+export type TRangeBucketConfig = IDateRangeBucketConfig | ISteppedRangeBucketConfig | ITierRangeBucketConfig
+
+/**
  * Keyring mapping key IDs to HMAC CryptoKeys and their lifecycle status.
  * Exactly one key must be 'active', matching activeKid.
  */

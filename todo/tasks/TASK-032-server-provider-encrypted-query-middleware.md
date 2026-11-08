@@ -5,7 +5,16 @@
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`, Server Middleware
 - **Related RFC**: `[RFC-001]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md)
+- **Related Task**: `[TASK-031]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md)
 - **Assignee**: Unassigned
+
+---
+
+## Relationship to RFC-001 & TASK-031
+
+- **`RFC-001` (Master Architectural RFC)** defines the overall searchable encryption framework across `@katlux/providers`.
+- **`TASK-031` (Underlying Primitives & Client Two-Stage Pipeline)** provides the discrete bucketing algorithms (`computeDateBucket`, `computeSteppedBucket`, `computeTierBucket`) and `resolveBucketsForRange()` candidate resolution.
+- **`TASK-032` (Server-Side Persistence Middleware - This Task)** applies these primitives to incoming server requests. It integrates `resolveBucketsForRange` into `rewriteEncryptedFilters` to rewrite high-level range filters (`salary >= 82000`) into database `IDataFilter` queries (`salary_bucket in ['75000-99999', ...]`) so SQL/ORM backends query indexed columns without needing client plaintext.
 
 ---
 

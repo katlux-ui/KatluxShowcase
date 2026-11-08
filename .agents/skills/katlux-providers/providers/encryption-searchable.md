@@ -127,3 +127,42 @@ Substring query:
 SELECT id, email_encrypted FROM users WHERE email_trigrams @> $1::text[];
 ```
 
+---
+
+## 6. Plaintext Shadow Bucketing Recipes & Range Queries (`TASK-031`)
+
+To support range filtering (`<`, `<=`, `>`, `>=`, `between`) and sorting on encrypted numeric or date columns without leaking order via OPE, configure `rangeBuckets`:
+
+```ts
+import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
+
+const provider = new CFlatClientDataProvider({
+  idKey: 'id',
+  pageSize: 10,
+  encryption: {
+    enabled: true,
+    key: 'master-encryption-secret',
+    fields: ['salary', 'birthDate'],
+    rangeBuckets: {
+      salary: { type: 'stepped', step: 25000 },
+      birthDate: { type: 'date', granularity: 'year' }
+    }
+  }
+})
+
+// Query: salary >= 82000
+// Stage 1 (Coarse Matching): CSearchIndex resolves eligible bucket keys (75000-99999, 100000-124999...)
+// Stage 2 (Fine-Grained Verification): Provider lazily decrypts the current page slice and eliminates false positives (e.g. 76k)
+provider.setFilter({
+  operator: EDataFilterOperator.GreaterThanOrEqual,
+  field: { salary: 82000 },
+  active: true
+})
+```
+
+### Supported Bucketing Strategies
+- **Date Granularities**: `'year'` (`2026`), `'quarter'` (`2026-Q1`), `'month'` (`2026-03`), `'week'` (`2026-W08`), `'day'` (`2026-03-15`).
+- **Stepped Numeric**: `{ type: 'stepped', step: 25000, min?: 0 }` -> `'0-24999'`, `'25000-49999'`, `'75000-99999'`.
+- **Threshold / Tier Numeric**: `{ type: 'tier', thresholds: [0, 25000, 50000, 100000] }` -> `'<0'`, `'0-24999'`, `'25000-49999'`, `'>=100000'`.
+
+

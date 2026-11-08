@@ -1,5 +1,6 @@
 import type { IEncryptedPayload, TKeyProvider, IDecryptErrorInfo } from './envelope'
 import type { IKeyPair } from './keyring'
+import type { TRangeBucketConfig } from './search'
 
 export interface IEncryptionContext {
 	url?: string
@@ -167,6 +168,10 @@ export interface IProviderEncryptionOptions {
 	 * on encrypted fields directly without requiring blind indexing.
 	 */
 	decryptedCache?: boolean
+	/** Range query configuration for shadow bucketing across encrypted numeric or date columns (TASK-031) */
+	rangeBuckets?: Record<string, TRangeBucketConfig>
+	/** Alias for rangeBuckets */
+	shadowBuckets?: Record<string, TRangeBucketConfig>
 	/**
 	 * Set to true if API endpoints or data sources return pre-encrypted ciphertext envelopes.
 	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.

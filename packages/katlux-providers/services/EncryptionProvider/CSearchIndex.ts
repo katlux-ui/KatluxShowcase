@@ -1,15 +1,19 @@
 import type { IDataFilter, TKeyProvider } from '../types'
-import type { IBlindIndexOptions } from './types'
+import type { IBlindIndexOptions, TRangeBucketConfig } from './types'
 import { EDataFilterOperator } from '../types'
 import { getSubtleCrypto } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 import { applyOperator, normalizeFilter, evaluateFilter, compareIn, compareContains } from '../utils/filterLogic'
 import { normalizeFilterValue, type INormalizeOptions } from '../utils/normalization'
+import { computeRangeBucket, resolveBucketsForRange } from './rangeBucketing'
 
 const textEncoder = new TextEncoder()
 
 export interface ISearchIndexOptions extends INormalizeOptions {
 	minSearchLength?: number
+	rangeBuckets?: Record<string, TRangeBucketConfig>
+	shadowBuckets?: Record<string, TRangeBucketConfig>
+	idKey?: string
 }
 
 /**
@@ -39,6 +43,7 @@ export function extractTrigrams(value: any, options?: INormalizeOptions): string
 export interface ISearchIndexRowEntry {
 	token: string
 	trigrams: Set<string>
+	bucket?: string
 }
 
 /**
@@ -50,6 +55,8 @@ export class CSearchIndex {
 	private _rawKeyMaterial: TKeyProvider
 	private _index = new WeakMap<any, Map<string, ISearchIndexRowEntry>>()
 	private _indexedFields: Set<string>
+	private _fieldBuckets = new Map<string, Set<string>>()
+	private _bucketToRows = new Map<string, Map<string, Set<any>>>()
 	public minSearchLength: number = 3
 	public options: ISearchIndexOptions
 
@@ -62,6 +69,12 @@ export class CSearchIndex {
 		this.options = options || {}
 		if (options?.minSearchLength !== undefined) {
 			this.minSearchLength = options.minSearchLength
+		}
+		const rangeBuckets = options?.rangeBuckets || (options as any)?.shadowBuckets
+		if (rangeBuckets) {
+			for (const f of Object.keys(rangeBuckets)) {
+				this._indexedFields.add(f)
+			}
 		}
 	}
 
@@ -81,6 +94,87 @@ export class CSearchIndex {
 
 	setDecryptedRowResolver(resolver?: (row: any) => any): void {
 		this._decryptedRowResolver = resolver
+	}
+
+	private _addBucketRow(field: string, bucket: string, row: any): void {
+		if (!this._fieldBuckets.has(field)) {
+			this._fieldBuckets.set(field, new Set())
+		}
+		this._fieldBuckets.get(field)!.add(bucket)
+
+		if (!this._bucketToRows.has(field)) {
+			this._bucketToRows.set(field, new Map())
+		}
+		const bucketMap = this._bucketToRows.get(field)!
+		if (!bucketMap.has(bucket)) {
+			bucketMap.set(bucket, new Set())
+		}
+		bucketMap.get(bucket)!.add(row)
+	}
+
+	getBucketsForField(field: string): Set<string> {
+		return this._fieldBuckets.get(field) ?? new Set()
+	}
+
+	setRangeBuckets(rangeBuckets?: Record<string, TRangeBucketConfig>): void {
+		this.options.rangeBuckets = rangeBuckets
+		if (rangeBuckets) {
+			for (const f of Object.keys(rangeBuckets)) {
+				this._indexedFields.add(f)
+			}
+		}
+	}
+
+	computeRangeBucket(val: any, fieldOrConfig: string | TRangeBucketConfig): string | undefined {
+		const config = typeof fieldOrConfig === 'string'
+			? (this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig])
+			: fieldOrConfig
+		if (!config) return undefined
+		return computeRangeBucket(val, config)
+	}
+
+	resolveBucketsForRange(
+		operator: string,
+		targetValue: any,
+		fieldOrConfig: string | TRangeBucketConfig,
+		knownBuckets?: Iterable<string>
+	): Set<string> {
+		const config = typeof fieldOrConfig === 'string'
+			? (this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig])
+			: fieldOrConfig
+		if (!config) return new Set()
+		const known = knownBuckets ?? (typeof fieldOrConfig === 'string' ? this.getBucketsForField(fieldOrConfig) : undefined)
+		return resolveBucketsForRange(operator, targetValue, config, known)
+	}
+
+	getCandidateRowsForBuckets(field: string, bucketKeys: Iterable<string>): Set<any> {
+		const result = new Set<any>()
+		const bucketMap = this._bucketToRows.get(field)
+		if (!bucketMap) return result
+		for (const b of bucketKeys) {
+			const rows = bucketMap.get(b)
+			if (rows) {
+				for (const r of rows) result.add(r)
+			}
+		}
+		return result
+	}
+
+	getCandidateRecordIdsForBuckets(field: string, bucketKeys: Iterable<string>, idKey: string = 'id'): Set<any> {
+		const result = new Set<any>()
+		const rows = this.getCandidateRowsForBuckets(field, bucketKeys)
+		for (const r of rows) {
+			const id = r?.[idKey] ?? r?.id
+			if (id !== undefined && id !== null) {
+				result.add(id)
+			}
+		}
+		return result
+	}
+
+	getCandidateRecordIdsForRange(operator: string, targetValue: any, field: string, idKey: string = 'id'): Set<any> {
+		const buckets = this.resolveBucketsForRange(operator, targetValue, field)
+		return this.getCandidateRecordIdsForBuckets(field, buckets, idKey)
 	}
 
 	private async _getHmacKey(): Promise<CryptoKey> {
@@ -150,14 +244,34 @@ export class CSearchIndex {
 				? plaintextFields[field]
 				: row[field]
 
+			const rangeBuckets = this.options.rangeBuckets || (this.options as any).shadowBuckets
+			const bucketConfig = rangeBuckets?.[field]
+
 			if (rawVal !== undefined && rawVal !== null && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
-				const token = await this.computeToken(rawVal, field)
-				const trigrams = await this.computeTrigramTokens(rawVal, field)
-				fieldMap.set(field, { token, trigrams })
+				let token = ''
+				let trigrams = new Set<string>()
+				try {
+					token = await this.computeToken(rawVal, field)
+					trigrams = await this.computeTrigramTokens(rawVal, field)
+				} catch {
+					// Fallback when only rangeBuckets is active or rawKeyMaterial is a placeholder
+				}
+
+				let bucket: string | undefined
+				if (bucketConfig) {
+					bucket = computeRangeBucket(rawVal, bucketConfig)
+					if (bucket !== undefined) {
+						this._addBucketRow(field, bucket, row)
+					}
+				}
+
+				fieldMap.set(field, { token, trigrams, bucket })
 			} else if (rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true) {
 				// Check for pre-computed blind index token columns on the row (e.g. tin_bidx or tin_token)
 				const precomputedToken = row[`${field}_bidx`] || row[`${field}_token`]
 				const precomputedTri = row[`${field}_trigrams`] || row[`${field}_tri`]
+				const precomputedBucket = row[`${field}_bucket`] ?? row[`${field}_bkt`]
+
 				const trigramsSet = new Set<string>()
 				if (Array.isArray(precomputedTri)) {
 					for (const t of precomputedTri) {
@@ -166,12 +280,24 @@ export class CSearchIndex {
 						}
 					}
 				}
+
+				let validToken = ''
 				if (typeof precomputedToken === 'string' && precomputedToken) {
 					if (/^[a-f0-9]{64}$/.test(precomputedToken)) {
-						fieldMap.set(field, { token: precomputedToken, trigrams: trigramsSet })
+						validToken = precomputedToken
 					} else {
 						console.warn(`[Katlux Providers] CSearchIndex: Ingested precomputed token for field "${field}" does not match valid 64-character lowercase hex format. Skipping.`)
 					}
+				}
+
+				let bucket: string | undefined
+				if (precomputedBucket !== undefined) {
+					bucket = String(precomputedBucket)
+					this._addBucketRow(field, bucket, row)
+				}
+
+				if (validToken || trigramsSet.size > 0 || bucket !== undefined) {
+					fieldMap.set(field, { token: validToken, trigrams: trigramsSet, bucket })
 				}
 			}
 		}
@@ -222,6 +348,34 @@ export class CSearchIndex {
 		if (!entry) {
 			// Field is not indexed on this row; return null to signal fallback to default comparator
 			return null
+		}
+
+		const rangeBuckets = this.options.rangeBuckets || (this.options as any).shadowBuckets
+		const bucketConfig = rangeBuckets?.[field]
+		if (bucketConfig) {
+			const opStr = String(operator).toLowerCase().trim()
+			const isRangeOp =
+				operator === EDataFilterOperator.GreaterThan || opStr === '>' || opStr === 'gt' ||
+				operator === EDataFilterOperator.GreaterThanOrEqual || opStr === '>=' || opStr === 'gte' ||
+				operator === EDataFilterOperator.LessThan || opStr === '<' || opStr === 'lt' ||
+				operator === EDataFilterOperator.LessThanOrEqual || opStr === '<=' || opStr === 'lte' ||
+				opStr === 'between'
+
+			if (isRangeOp) {
+				const eligible = this.resolveBucketsForRange(operator, filterValue, bucketConfig)
+				if (entry.bucket !== undefined) {
+					return eligible.has(entry.bucket)
+				}
+				const precomputed = row[`${field}_bucket`] ?? row[`${field}_bkt`]
+				if (precomputed !== undefined) {
+					return eligible.has(String(precomputed))
+				}
+				const rawVal = this._getRowFieldValue(row, field)
+				if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
+					return applyOperator(operator as any, rawVal, filterValue, this.options)
+				}
+				return true
+			}
 		}
 
 		if (operator === EDataFilterOperator.Equal || (operator as any) === '==') {
@@ -534,6 +688,40 @@ export class CSearchIndex {
 
 		for (const key of Object.keys(fieldObj)) {
 			const filterValue = fieldObj[key]
+
+			const rangeBuckets = this.options.rangeBuckets || (this.options as any).shadowBuckets
+			const bucketConfig = rangeBuckets?.[key]
+			const opStr = String(op).toLowerCase().trim()
+			const isRangeOp =
+				op === EDataFilterOperator.GreaterThan || opStr === '>' || opStr === 'gt' ||
+				op === EDataFilterOperator.GreaterThanOrEqual || opStr === '>=' || opStr === 'gte' ||
+				op === EDataFilterOperator.LessThan || opStr === '<' || opStr === 'lt' ||
+				op === EDataFilterOperator.LessThanOrEqual || opStr === '<=' || opStr === 'lte' ||
+				opStr === 'between'
+
+			if (bucketConfig && (isRangeOp || op === EDataFilterOperator.Equal || opStr === '==' || op === EDataFilterOperator.In || opStr === 'in')) {
+				const eligibleBuckets = this.resolveBucketsForRange(op, filterValue, bucketConfig, this.getBucketsForField(key))
+				checks.push({
+					isIndexed: true,
+					fn: (row: any) => {
+						const entry = this.getEntry(row, key)
+						if (entry && entry.bucket !== undefined) {
+							return eligibleBuckets.has(entry.bucket)
+						}
+						const precomputed = row[`${key}_bucket`] ?? row[`${key}_bkt`]
+						if (precomputed !== undefined) {
+							return eligibleBuckets.has(String(precomputed))
+						}
+						const rawVal = this._getRowFieldValue(row, key)
+						if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
+							return applyOperator(op, rawVal, filterValue, this.options)
+						}
+						return true
+					}
+				})
+				continue
+			}
+
 			const isBlindIndexOp =
 				op === EDataFilterOperator.Equal || (op as any) === '==' ||
 				op === EDataFilterOperator.NotEqual || (op as any) === '!=' ||

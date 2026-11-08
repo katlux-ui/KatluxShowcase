@@ -13,8 +13,30 @@
 - [x] **Client-side Trigram Substring Search**: 3-character trigram extraction and evaluation in `CSearchIndex` for `contains` filtering without decrypting all rows upfront.
 - [x] **Client Data Provider Integration**: Ingested in `CFlatClientDataProvider` and `CTreeClientDataProvider`.
 - [x] **Multi-KID Blind Index Search & Query Resolution (`TASK-039`)**: Keyring rotation support (`active`, `search-only`, `retired`) with `computeMultiBlindIndex`, `computeWriteBlindIndex`, and `rewriteEncryptedFilters` supporting PostgreSQL array containment (`= ANY`, `!= ALL`) and SQLite/MySQL chunked `IN` queries.
-- [ ] **Range Queries (`<`, `>`, `<=`, `>=`)**: Plaintext shadow bucketing for dates/numbers. ([TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md))
+- [x] **Range Queries (`<`, `>`, `<=`, `>=`)**: Plaintext shadow bucketing for dates/numbers. ([TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md))
 - [ ] **Server-Side Data Providers Middleware**: Automated persistence query rewriting layer for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`. ([TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md))
+
+---
+
+## Architecture & Subsystem Relationships (`RFC-001` vs `TASK-031` vs `TASK-032`)
+
+The Katlux searchable encryption framework is divided into three coordinated layers:
+
+1. **`RFC-001` (Architectural Master Specification)**:
+   - Defines the threat model, information leakage boundaries, and cryptographic principles (domain separation, multi-era key rotation, lazy page decryption, and field suitability).
+   - Coordinates exact matching (`_bidx`), substring matching (`_trigrams`), and range querying (`_bucket`) across both client and server data provider engines.
+
+2. **`TASK-031` (Client-Side Range Queries via Plaintext Shadow Bucketing)**:
+   - Provides deterministic discretization resolvers (`computeDateBucket`, `computeSteppedBucket`, `computeTierBucket`) and query candidate expansion (`resolveBucketsForRange`).
+   - Implemented in `CSearchIndex` for `CFlatClientDataProvider` and `CTreeClientDataProvider`.
+   - Executes a two-stage filtering pipeline:
+     - **Stage 1 (Coarse In-Memory Filtering)**: Eliminates records outside candidate buckets.
+     - **Stage 2 (Fine-Grained Verification)**: Lazily decrypts the active page slice and verifies exact criteria (`row.salary >= 82500`) via `verifyDecryptedRows()`.
+
+3. **`TASK-032` (Server-Side Persistence Query Rewriting Middleware)**:
+   - Translates high-level Katlux `IDataFilter` ASTs into indexed database query structures targeting persistence columns (`name_bidx`, `name_trigrams`, `salary_bucket`).
+   - Leverages the mathematical bucket intervals established in `TASK-031` (`resolveBucketsForRange`) to rewrite range queries into SQL-compatible `IN ('75k-100k', ...)` or bucket containment filters without exposing the database to plaintext values.
+   - Preserves compound logic (`AND`, `OR`, `NAND`, `NOR`) without ORM lock-in.
 
 ---
 

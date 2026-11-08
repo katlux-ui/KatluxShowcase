@@ -91,11 +91,13 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		const filterFields = extractFilterFieldNames(filter)
 		const hasDecryptedCache = Boolean(this.encryption?.decryptedCache)
 		const hasBlindIndex = Boolean(this.searchIndex)
+		const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
 
 		for (const field of filterFields) {
 			if (this.isFieldEncrypted(field, sampleRows)) {
 				const isIndexedInSearch = hasBlindIndex && this.searchIndex?.isFieldIndexed?.(field)
-				if (!hasDecryptedCache && !isIndexedInSearch) {
+				const hasBucket = Boolean(rangeBuckets?.[field])
+				if (!hasDecryptedCache && !isIndexedInSearch && !hasBucket) {
 					console.warn(
 						`[Katlux Providers] Filtering on encrypted field "${field}" without a searchIndex or decryptedCache is not supported. Encrypted records cannot be evaluated against plaintext filter values.`
 					)
@@ -115,16 +117,25 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 	}
 
 	protected _initSearchIndex(): void {
-		if (this.encryption?.enabled && this.encryption.searchIndex) {
-			if (!this.encryption.hmacKey) {
+		const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+		if (this.encryption?.enabled && (this.encryption.searchIndex || rangeBuckets)) {
+			if (this.encryption.searchIndex && !this.encryption.hmacKey) {
 				throw new Error('[AEncryptedClientProvider] ERR_BIDX_MISSING_HMAC_KEY: searchIndex requires a dedicated hmacKey to be configured.')
 			}
-			const keyMaterial = this.encryption.hmacKey
+			const keyMaterial = this.encryption.hmacKey || 'shadow-range-bucket-placeholder-key'
 			if (keyMaterial && !(typeof keyMaterial === 'object' && keyMaterial !== null && 'publicKey' in keyMaterial)) {
+				const fields = Array.from(new Set([
+					...(this.encryption.fields || []),
+					...Object.keys(rangeBuckets || {})
+				]))
 				this._searchIndex = new CSearchIndex(
 					keyMaterial as TKeyProvider,
-					this.encryption.fields || [],
-					{ minSearchLength: this.encryption.minSearchLength ?? 3 }
+					fields,
+					{
+						minSearchLength: this.encryption.minSearchLength ?? 3,
+						rangeBuckets,
+						idKey: this.idKey
+					}
 				)
 				this._searchIndex.setDecryptedRowResolver((row) => this.getDecryptedRow(row))
 			}

@@ -10,7 +10,7 @@ import type {
 	IDataProviderSetStateOptions
 } from '../types'
 import { isDataEncrypted, type ISetDataChunkedOptions } from './encryptionHelpers'
-import { filterData, evaluateFilter } from '../utils/filterLogic'
+import { filterData, evaluateFilter, isEncryptedPayload } from '../utils/filterLogic'
 import { sortData } from '../utils/sortLogic'
 
 export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientProvider<TRow> {
@@ -374,7 +374,19 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		// 2. Update sort & map array if dirty
 		if (this._sortDirty) {
 			if (this.sortList.length > 0) {
-				this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[]) as TRow[]
+				const encryption = this.encryption
+				const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+				this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
+					resolveValue: (row: any, field: string) => {
+						const val = row[field]
+						if (isEncryptedPayload(val) && rangeBuckets?.[field]) {
+							if (row[`${field}_bucket`] !== undefined) return row[`${field}_bucket`]
+							const entry = this.searchIndex?.getEntry(row, field)
+							if (entry?.bucket !== undefined) return entry.bucket
+						}
+						return val
+					}
+				}) as TRow[]
 			} else {
 				this._rowMap = this.isEncryptionEnabled ? [...this.filteredData] : this.filteredData
 			}
