@@ -45,7 +45,7 @@
 
 | ID | Priority | Target Milestone | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[DEBT-033]` | `P1` | `v0.4.0-alpha` | `root (release tooling)` | Release Script (`publish.mjs`) Per-Package OTP Refresh, Atomic Rollback, and Dist-Tag Alignment | [DEBT-033](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-033-publish-script-atomic-rollback-prebuild-otp-and-dist-tag-sync.md) |
+| ~~[DEBT-033]~~ | ~~P1~~ | ~~v0.4.0-alpha~~ | ~~root (release tooling)~~ | ~~Release Script (`publish.mjs`) Per-Package OTP Refresh, Atomic Rollback, and Dist-Tag Alignment~~ *(CLOSED)* | [DEBT-033](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-033-publish-script-atomic-rollback-prebuild-otp-and-dist-tag-sync.md) |
 | `[DEBT-034]` | `P2` | `v0.4.0-alpha` | `tests/bdd` | BDD Step Definitions Silent No-Op `When` Guards and Fallback `Then` Locators | [DEBT-034](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-034-bdd-step-definitions-silent-when-guards-and-fallback-locators.md) |
 | ~~[DEBT-035]~~ | ~~P2~~ | ~~v0.4.0-alpha~~ | ~~@katlux/providers~~ | ~~Modularize `CKeyManager` into Domain-Specific Submodules with Backward-Compatible Facade~~ *(CLOSED)* | [DEBT-035](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-035-modularize-ckeymanager-domain-submodules-and-facade.md) |
 

@@ -1,9 +1,10 @@
 # [DEBT-033] Release Script (`publish.mjs`) Per-Package OTP Refresh, Atomic Rollback, and Dist-Tag Alignment
 
-- **Status**: `Todo`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1`
 - **Package**: `root (release tooling)`
 - **Created**: `2026-11-08`
+- **Completed**: `2026-11-09`
 
 ## 1. Summary & Context
 
@@ -19,10 +20,11 @@ Commit `d95cc55` moved the pre-flight verification gate before the initial OTP p
 ## 2. Affected Files
 
 - `publish.mjs`
+- `tests/release/publish.test.ts`
 
 ## 3. Acceptance Criteria
 
-- [ ] Snapshot original `package.json` contents in memory before executing the release loop so that if any package fails before being published (or the user aborts), unpublished packages' `package.json` files are cleanly restored and a clear summary of `Published` vs. `Skipped/Reverted` packages is printed.
-- [ ] Build all selected packages upfront before prompting for the 2FA OTP code (or pass `--ignore-scripts` during `npm publish` after running `npm run build` for each selected package prior to the OTP prompt) so all `npm publish` network calls execute back-to-back within a single 30-second TOTP window.
-- [ ] Add a `--sync-tags` (or `dist-tag`) mode to `publish.mjs` that can promote or align a dist-tag (e.g. `latest`, `alpha`, `beta`) across all workspace packages using `npm dist-tag add <pkg>@<version> <tag>`.
+- [x] Snapshot original `package.json` contents in memory before executing the release loop so that if any package fails before being published (or the user aborts), unpublished packages' `package.json` files are cleanly restored and a clear summary of `Published` vs. `Skipped/Reverted` packages is printed.
+- [x] Build all selected packages upfront before prompting for the 2FA OTP code (or pass `--ignore-scripts` during `npm publish` after running `npm run build` for each selected package prior to the OTP prompt) so all `npm publish` network calls execute back-to-back within a single 30-second TOTP window.
+- [x] Add a `--sync-tags` (or `dist-tag`) mode to `publish.mjs` that can promote or align a dist-tag (e.g. `latest`, `alpha`, `beta`) across all workspace packages using `npm dist-tag add <pkg>@<version> <tag>`.
 
