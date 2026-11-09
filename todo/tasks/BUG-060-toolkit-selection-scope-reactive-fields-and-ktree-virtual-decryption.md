@@ -1,6 +1,6 @@
 # [BUG-060] Toolkit Selection Scope & Reactivity Gaps (`useVirtualDataset` Filtered `isAllSelected`, Non-Reactive `dataProvider.fields`, and `KTree` Virtual Encrypted Nodes)
 
-- **Status**: `Closed`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1`
 - **Package**: `@katlux/toolkit`
 - **Created**: `2026-11-08`
