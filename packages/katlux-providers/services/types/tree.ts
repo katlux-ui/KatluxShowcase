@@ -64,7 +64,7 @@ export interface ITreeDataProviderOptions extends IDataProviderOptions {
 export type TTreePageDataHandler<TRow = TDataRow> = (
 	currentPage: number,
 	pageSize: number,
-	filter: IDataFilter,
+	filter: IDataFilter | null,
 	sortList: IDataSort[],
 	treeParams: {
 		expandedNodes: (string | number)[] | Set<string | number>,

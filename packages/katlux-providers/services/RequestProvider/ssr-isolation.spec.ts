@@ -3,6 +3,8 @@ import { RequestProvider } from './RequestProvider'
 import { ECacheStrategy } from '../types'
 import { CApplicationCache } from '../CacheProvider/CApplicationCache'
 import { CServerSessionCache } from '../CacheProvider/CServerSessionCache'
+import { CMemoryCache } from '../CacheProvider/CMemoryCache'
+import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { CFlatClientDataProvider } from '../DataProvider/CFlatClientDataProvider'
 
 describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
@@ -224,5 +226,61 @@ describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
 		provider.rowCount = 150
 		expect(notifyCount).toBe(4)
 		expect(provider.rowCount).toBe(150)
+	})
+
+	describe('BUG-059: SSR cache isolation without event context', () => {
+		it('bypasses CMemoryCache reads/writes on SSR when event context is absent', async () => {
+			const provider = new RequestProvider(ECacheStrategy.Memory, 60000)
+			;(provider as any)._useRealRequest = true
+
+			let callCount = 0
+			const mockFetch = vi.fn().mockImplementation(async () => {
+				callCount++
+				return { message: 'fresh-response', count: callCount }
+			})
+			vi.stubGlobal('$fetch', mockFetch)
+			;(globalThis as any).$fetch = mockFetch
+
+			const memoryCache = (provider as any).cacheProvider || await CacheProviderFactory.getProvider(ECacheStrategy.Memory)
+			const getSpy = vi.spyOn(memoryCache, 'get')
+			const setSpy = vi.spyOn(memoryCache, 'set')
+
+			// 1. Request without event context on server
+			const res1 = await provider.registerRequest<any>('/api/tenant-data', {
+				context: { isServer: true } // no event
+			})
+			expect(res1).toEqual({ message: 'fresh-response', count: 1 })
+			expect(mockFetch).toHaveBeenCalledTimes(1)
+			expect(getSpy).not.toHaveBeenCalled()
+			expect(setSpy).not.toHaveBeenCalled()
+
+			// 2. Second request to same URL without event context must NOT read from cache
+			const res2 = await provider.registerRequest<any>('/api/tenant-data', {
+				context: { isServer: true }
+			})
+			expect(res2).toEqual({ message: 'fresh-response', count: 2 })
+			expect(mockFetch).toHaveBeenCalledTimes(2)
+			expect(getSpy).not.toHaveBeenCalled()
+			expect(setSpy).not.toHaveBeenCalled()
+		})
+
+		it('logs a developer warning on SSR when event context is missing and cookies cannot be forwarded', async () => {
+			const provider = new RequestProvider()
+			;(provider as any)._useRealRequest = true
+
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const mockFetch = vi.fn().mockResolvedValue({ status: 'ok' })
+			vi.stubGlobal('$fetch', mockFetch)
+			;(globalThis as any).$fetch = mockFetch
+
+			await provider.registerRequest('/api/profile', {
+				context: { isServer: true } // no event context on SSR for same-origin relative URL
+			})
+
+			expect(warnSpy).toHaveBeenCalledWith(
+				expect.stringContaining("[RequestProvider] SSR request to '/api/profile' executed without request event context; Cookie headers cannot be forwarded")
+			)
+			warnSpy.mockRestore()
+		})
 	})
 })

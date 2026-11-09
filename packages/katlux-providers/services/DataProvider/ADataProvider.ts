@@ -516,6 +516,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>
 
+	/**
+	 * Fetches or returns the full unpaginated dataset (e.g. for charts, analytics, or bulk exports).
+	 */
+	fetchAll?(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]>
+
 	async refresh(hardRefresh: boolean = false): Promise<void> {
 		await this.loadPageData({ disableCache: hardRefresh });
 	}

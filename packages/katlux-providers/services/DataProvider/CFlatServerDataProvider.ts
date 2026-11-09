@@ -8,7 +8,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	pageDataHandler: TPageDataHandler<TRow> = (
 		_currentPage: number,
 		_pageSize: number,
-		_filter: IDataFilter,
+		_filter: IDataFilter | null,
 		_sortList: IDataSort[]
 	): IDataResult<TRow> | Promise<IDataResult<TRow>> => {
 		return {
@@ -92,7 +92,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		const fetcher = async () => await this.pageDataHandler(
 			targetPage,
 			this.pageSize,
-			this.filter as IDataFilter,
+			this.filter,
 			this.sortList as IDataSort[],
 			fetchOptions
 		)
@@ -106,7 +106,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					if (requestId !== this.latestRequestId) return
 					let rows: TRow[] = normalized.rows
 					if (this.encryption?.enabled && rows && rows.length > 0) {
-						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
 						if (decrypted) rows = decRows
 					}
 					this.batchUpdates(() => {
@@ -126,7 +126,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					if (requestId !== this.latestRequestId) return
 					let rows: TRow[] = normalized.rows
 					if (this.encryption?.enabled && rows && rows.length > 0) {
-						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
 						if (decrypted) rows = decRows
 					}
 					this.batchUpdates(() => {
@@ -150,7 +150,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const rowCount: number = normalized ? normalized.rowCount : (returnedData.rowCount ?? 0)
 
 				if (this.encryption?.enabled && rows && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
 					if (decrypted) rows = decRows
 				}
 
@@ -221,6 +221,34 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			this._isAccumulating = false
 			this._inFlightLoadMore = false
 		}
+	}
+
+	/**
+	 * Fetches the complete unpaginated dataset from the server (e.g. for charts or exports).
+	 * Passes pageSize: 0 to the page data handler without modifying this provider's active paginated `pageSize`.
+	 * Stores the result in `_allData` and returns it.
+	 */
+	async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
+		if (!this.pageDataHandler) return this.pageData || []
+		const result = await this.pageDataHandler(
+			1,
+			0,
+			this.filter,
+			this._sortList,
+			options
+		)
+		if (result) {
+			const normalized = normalizeDataResult<TRow>(result)
+			let rows: TRow[] = normalized ? normalized.rows : ((result as any).rows || [])
+			if (this.encryption?.enabled && rows && rows.length > 0) {
+				const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+				if (decrypted) rows = decRows
+			}
+			this._allData = rows
+			this.notify()
+			return rows
+		}
+		return []
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {

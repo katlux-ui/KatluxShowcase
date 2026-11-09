@@ -343,6 +343,10 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		await this.refreshData({ disableCache: hardRefresh })
 	}
 
+	override async fetchAll(): Promise<TRow[]> {
+		return this.allData
+	}
+
 	protected _getNormalizeOptions(): INormalizeOptions | undefined {
 		if (this.searchIndex?.options) {
 			return this.searchIndex.options

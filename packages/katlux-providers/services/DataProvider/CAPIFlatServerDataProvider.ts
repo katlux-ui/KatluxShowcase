@@ -2,7 +2,6 @@ import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProvid
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { decryptPageRows } from './encryptionHelpers';
 
 export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider {
 	apiUrl: string = ""
@@ -23,16 +22,18 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			this.requestProvider.setEncryption(options.encryption)
 		}
 
-		this.requestProvider.onDataReceived(async (data: any, generation?: number) => {
+		this.requestProvider.onDataReceived((data: any, generation?: number) => {
 			// Discard stale responses: if a newer request was fired since this one
 			// started, its generation will be higher. Drop this result silently.
 			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
-				let rows = data.rows || data;
-				if (this.encryption?.enabled && Array.isArray(rows) && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
-					if (decrypted) rows = decRows
+				if (this.encryption?.enabled) {
+					// Redundant double-decryption prevention: when encryption is enabled,
+					// decryption and page data assignment are handled centrally by loadPageData()
+					// to prevent strict-mode decryption violations.
+					return
 				}
+				let rows = data.rows || data;
 				if (this._isAccumulating) {
 					const idKey = this.idKey || 'id'
 					const getId = (r: any) => (r && typeof r === 'object' ? (r[idKey] ?? r.id ?? r._id) : undefined)
@@ -111,12 +112,14 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				if (sortList && sortList.length > 0) {
 					queryParams.sortList = sortList
 				}
+				const shouldSkipDecryption = Boolean(this.encryption?.enabled)
 				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: queryParams,
 					deduplicate: this.deduplicate,
 					context: this.context,
 					disableCache: options?.disableCache,
 					signal: options?.signal,
+					skipDecryption: shouldSkipDecryption,
 					_generation: generation
 				})
 				// If a newer request overtook us, return empty so the provider

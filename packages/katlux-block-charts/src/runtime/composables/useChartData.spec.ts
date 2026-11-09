@@ -85,4 +85,57 @@ describe('useChartData', () => {
 			;(globalThis as any).window = originalWindow
 		}
 	})
+
+	describe('BUG-059: server provider full-dataset support in useChartData', () => {
+		it('extracts accumulated _allData from server providers when accumulation is active', () => {
+			const accumulatedRows = Array.from({ length: 30 }, (_, i) => ({ id: i, score: i * 10 }))
+			const currentPageRows = accumulatedRows.slice(20, 30)
+
+			const mockServerProvider: any = {
+				_allData: accumulatedRows,
+				pageData: currentPageRows,
+				pageSize: 10
+			}
+
+			const items = extractProviderItems(mockServerProvider)
+			expect(items.length).toBe(30)
+			expect(items).toEqual(accumulatedRows)
+		})
+
+		it('calls provider.fetchAll() when fetchAll option is enabled in useChartData', async () => {
+			const allDataset = [
+				{ id: 1, metric: 100 },
+				{ id: 2, metric: 200 },
+				{ id: 3, metric: 300 }
+			]
+			let listener: (() => void) | null = null
+
+			const mockServerProvider: any = {
+				pageData: [{ id: 1, metric: 100 }],
+				_allData: [],
+				pageSize: 1,
+				subscribe: (cb: () => void) => {
+					listener = cb
+					return () => { listener = null }
+				},
+				fetchAll: vi.fn().mockImplementation(async () => {
+					mockServerProvider._allData = allDataset
+					listener?.()
+					return allDataset
+				})
+			}
+
+			const { items, reload } = useChartData(mockServerProvider, { fetchAll: true })
+			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(1)
+
+			// Wait microtask for fetchAll promise to resolve and update items
+			await Promise.resolve()
+			expect(items.value.length).toBe(3)
+			expect(items.value).toEqual(allDataset)
+
+			// Reloading should call fetchAll again when fetchAll: true is configured
+			await reload()
+			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(2)
+		})
+	})
 })

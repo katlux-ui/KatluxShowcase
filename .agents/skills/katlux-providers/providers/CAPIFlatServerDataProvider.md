@@ -16,6 +16,7 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | --- | --- | --- |
 | `refresh(hardRefresh?)`| `boolean` | Manual trigger for reload. Cache will only be overridden if `hardRefresh` parameter is true. |
 | `loadPageData(opts)` | `{ disableCache?: boolean }` | Core logic for data retrieval |
+| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`) into `_allData` without altering active `pageSize` |
 | `create(item)` | `TRow` | Async POST request to creation endpoint |
 | `update(item)` | `TRow` | Async PUT request to update endpoint |
 | `delete(items)` | `TRow[]` | Async batch deletion via endpoint |
@@ -46,6 +47,9 @@ provider.setFilter({
 })
 ```
 
-#### Chart Visualization Architecture & Single-Page Behavior
-Server-side data providers (`CAPIFlatServerDataProvider`, `CFlatServerDataProvider`) draw one page by design to accommodate future zooming, virtual navigation, and pagination. For full unpaginated charting or visualizing aggregated metrics across the entire dataset, configure `pageSize: -1` on the provider or use client-side providers (`CFlatClientDataProvider`).
+#### Chart Visualization Architecture & Full-Dataset Loading
+Server-side data providers (`CAPIFlatServerDataProvider`, `CFlatServerDataProvider`) display `pageData` (the current page) by default. For full unpaginated charting:
+1. Pass `{ fetchAll: true }` to `useChartData(provider, { fetchAll: true })` — this calls `provider.fetchAll()`, which requests `pageSize: 0` without mutating the provider's active paginated `pageSize`.
+2. Or call `await provider.fetchAll()` manually — this loads and decrypts the complete dataset into `_allData` and returns it.
+3. Or enable accumulation via infinite-scroll / `loadMore()` so `_allData` contains all loaded pages.
 

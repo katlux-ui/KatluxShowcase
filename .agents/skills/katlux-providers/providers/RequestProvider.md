@@ -43,6 +43,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
   - `RequestProvider.setContextResolver(fn)`: Pluggable resolver returning `{ event }` for SSR environments (e.g. Nuxt `useRequestEvent()`).
   - **Multi-Subscriber Abort Bridge**: Concurrent GET requests joining an in-flight deduplication promise register independent subscriber listeners. The underlying network request is only aborted when **all** active subscribers have aborted their signals.
   - **Offline Queue Binary Encryption**: When `encryption.enabled = true` and `encryption.encryptBinary = true`, binary payloads (`FormData`, `Blob`, `File`, `ArrayBuffer`) are encrypted into ciphertext envelopes before persistence into IndexedDB, and transparently decrypted on flush.
+  - **SSR Cache & Tenant Isolation**: On SSR (`isServer`), when request context is uncontextualized (`!event`) and per-tenant encryption key ID is missing, shared server cache reads and writes are automatically bypassed to prevent cross-tenant data leaks. A developer warning is logged if relative same-origin requests lack event context to forward Cookies.
 
 ### `RequestProviderRegistry`
 Framework-agnostic static registry mapping active `RequestProvider` instances to tag arrays. When mutations complete (or offline queues flush), `RequestProviderRegistry` automatically triggers `refresh(true)` on all matching registered GET providers.

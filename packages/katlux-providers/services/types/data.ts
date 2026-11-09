@@ -27,7 +27,7 @@ export interface IDataResult<TRow = TDataRow> {
 export type TPageDataHandler<TRow = TDataRow> = (
 	currentPage: number,
 	pageSize: number,
-	filter: IDataFilter,
+	filter: IDataFilter | null,
 	sortList: IDataSort[],
 	options?: { disableCache?: boolean; signal?: AbortSignal }
 ) => IDataResult<TRow> | Promise<IDataResult<TRow>>

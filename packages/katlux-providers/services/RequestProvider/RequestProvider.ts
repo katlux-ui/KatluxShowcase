@@ -336,7 +336,7 @@ export class RequestProvider {
 
 	private getInFlightMap(options?: IRequestOptions): Map<string, Promise<any>> {
 		const ctx = this.resolveContext(options)
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
+		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node || !!ctx?.isServer || !!ctx?.ssr || !!ctx?.isServer || !!ctx?.ssr
 		if (isServer) {
 			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
 			if (event) {
@@ -354,7 +354,7 @@ export class RequestProvider {
 
 	private getInFlightBridgeMap(options?: IRequestOptions): Map<string, InFlightBridge> {
 		const ctx = this.resolveContext(options)
-		const isServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
+		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node || !!ctx?.isServer || !!ctx?.ssr || !!ctx?.isServer || !!ctx?.ssr
 		if (isServer) {
 			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
 			if (event) {
@@ -379,7 +379,7 @@ export class RequestProvider {
 		// Auth & Tenant Identity extraction
 		let authTenantIdentity = ''
 		const ctx = this.resolveContext(options)
-		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
+		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node || !!ctx?.isServer || !!ctx?.ssr
 		const event = isServer ? (ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)) : null
 
 		const optAuth = (headers as any)?.['authorization'] || (headers as any)?.['Authorization'] || ''
@@ -898,11 +898,13 @@ export class RequestProvider {
 		const context = this.resolveContext(options)
 		let serverHeaders = {}
 
-		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node
+		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node || !!context?.isServer || !!context?.ssr
+		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		const isSameOrigin = this.isSameOriginUrl(url, context)
+
 		// Forward incoming visitor cookie ONLY if the target URL is same-origin / relative
-		if (context && isServer && this.isSameOriginUrl(url, context)) {
+		if (context && isServer && isSameOrigin) {
 			// Use h3's getRequestHeader — works on Node, Cloudflare Workers, Bun, Deno
-			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 			if (event) {
 				try {
 					const { getRequestHeader } = await import('h3')
@@ -916,6 +918,14 @@ export class RequestProvider {
 						serverHeaders = { cookie: cookieHeader }
 					}
 				}
+			}
+		}
+
+		// Developer warning if running on server without request event and Cookie headers cannot be forwarded
+		const hasExplicitCookie = Boolean((headers as any)?.cookie || (headers as any)?.Cookie)
+		if (isServer && !event && isSameOrigin && !hasExplicitCookie) {
+			if (typeof console !== 'undefined' && console.warn) {
+				console.warn(`[RequestProvider] SSR request to '${url}' executed without request event context; Cookie headers cannot be forwarded. Pass context with event or configure RequestProvider.setContextResolver().`)
 			}
 		}
 
@@ -947,9 +957,14 @@ export class RequestProvider {
 
 		const encOptions = options?.encryption || this.encryption
 		const skipDecryption = options?.skipDecryption ?? encOptions?.lazy ?? false
+		const hasExplicitTenantKeyId = Boolean(encOptions?.keyId || encOptions?.kid || (encOptions as any)?.activeKid)
 
-		// 1. Check Cache (Only for GET requests and if NOT disabled; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth)
-		const canReadFromCache = provider && isGetRequest && !options?.disableCache && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
+		// When running on the server without a resolved request context (!event) and without an explicit
+		// per-tenant encryption key ID, bypass shared server-side cache reads/writes to prevent cross-tenant data leaks.
+		const isUncontextualizedServer = isServer && !event && !hasExplicitTenantKeyId
+
+		// 1. Check Cache (Only for GET requests and if NOT disabled; skip shared CApplicationCache / server CMemoryCache if request contains user cookie/auth, or if uncontextualized server)
+		const canReadFromCache = provider && isGetRequest && !options?.disableCache && !isUncontextualizedServer && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
 		if (canReadFromCache) {
 			const cached = await provider.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
@@ -995,7 +1010,7 @@ export class RequestProvider {
 		const responseData = await fetchFn(url, fetchOptions)
 
 		// 3. Save to Cache (Only for GET requests; encrypt-before-cache saves the raw encrypted response to cache)
-		const canWriteToCache = provider && cacheLifetime && (responseData !== undefined && responseData !== null) && isGetRequest && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
+		const canWriteToCache = provider && cacheLifetime && (responseData !== undefined && responseData !== null) && isGetRequest && !isUncontextualizedServer && !((isAppCache || isServerMemoryCache) && hasCookieOrAuth)
 		if (canWriteToCache) {
 			let dataToCache = responseData
 			if (encOptions?.enabled) {

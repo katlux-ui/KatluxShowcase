@@ -2,7 +2,6 @@ import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, IPr
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
-import { decryptPageRows } from './encryptionHelpers'
 
 /**
  * API-based Server-side Tree Data Provider
@@ -32,15 +31,17 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			this.requestProvider.setEncryption(options.encryption)
 		}
 
-		this.requestProvider.onDataReceived(async (data: any, generation?: number) => {
+		this.requestProvider.onDataReceived((data: any, generation?: number) => {
 			// Discard stale responses: a newer request already fired.
 			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
-				let rows = data.rows || data
-				if (this.encryption?.enabled && Array.isArray(rows) && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
-					if (decrypted) rows = decRows
+				if (this.encryption?.enabled) {
+					// Redundant double-decryption prevention: when encryption is enabled,
+					// decryption and page data assignment are handled centrally by loadPageData()
+					// to prevent strict-mode decryption violations.
+					return
 				}
+				let rows = data.rows || data
 				this.pageData = rows
 				if (data.rowCount !== undefined) {
 					this.rowCount = data.rowCount
@@ -112,6 +113,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					context: this.context,
 					disableCache: options?.disableCache,
 					signal: options?.signal,
+					skipDecryption: Boolean(this.encryption?.enabled),
 					_generation: generation
 				})
 				// If a newer request overtook us, return empty so the provider

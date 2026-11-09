@@ -1,6 +1,6 @@
 # [BUG-059] `CAPIFlatServerDataProvider` Double Decryption in `strict: true` Mode, SSR Cache Key Isolation, and `useChartData` Server Provider Support
 
-- **Status**: `Todo`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1`
 - **Package**: `@katlux/providers`, `@katlux/block-charts`
 - **Created**: `2026-11-08`
@@ -29,8 +29,8 @@ Following commits `d5eed9e` (which fixed double decryption in `CAPIFlatClientDat
 
 ## 3. Acceptance Criteria
 
-- [ ] Pass `skipDecryption: true` in `CAPIFlatServerDataProvider` (and `CAPITreeServerDataProvider` if applicable) when provider-level encryption (`lazy` or `fields` or provider `decryptPageRows`) handles decryption, and eliminate redundant `decryptPageRows` calls between `CAPIFlatServerDataProvider.onDataReceived` and `CFlatServerDataProvider.loadPageData()` so `strict: true` succeeds on every page load.
-- [ ] In `RequestProvider.get()`, when running on the server (`isServer`) without a resolved request context (`!event`) and without an explicit per-tenant encryption key ID, bypass shared server-side cache reads/writes (just as `getInFlightMap` isolates deduplication when `isServer && !event`) and log a developer warning if `Cookie` headers cannot be forwarded.
-- [ ] In `useChartData`, document or support full-dataset loading for server providers (e.g., via an opt-in `fetchAll` / unpaged fetch or accumulated `_allData` extraction when available).
-- [ ] Add unit tests verifying `CAPIFlatServerDataProvider` with `encryption: { enabled: true, strict: true, fields: ['secret'] }` and SSR `RequestProvider` with `CMemoryCache` when `event` context is absent.
+- [x] Pass `skipDecryption: true` in `CAPIFlatServerDataProvider` (and `CAPITreeServerDataProvider` if applicable) when provider-level encryption (`lazy` or `fields` or provider `decryptPageRows`) handles decryption, and eliminate redundant `decryptPageRows` calls between `CAPIFlatServerDataProvider.onDataReceived` and `CFlatServerDataProvider.loadPageData()` so `strict: true` succeeds on every page load.
+- [x] In `RequestProvider.get()`, when running on the server (`isServer`) without a resolved request context (`!event`) and without an explicit per-tenant encryption key ID, bypass shared server-side cache reads/writes (just as `getInFlightMap` isolates deduplication when `isServer && !event`) and log a developer warning if `Cookie` headers cannot be forwarded.
+- [x] In `useChartData`, document or support full-dataset loading for server providers (e.g., via an opt-in `fetchAll` / unpaged fetch or accumulated `_allData` extraction when available).
+- [x] Add unit tests verifying `CAPIFlatServerDataProvider` with `encryption: { enabled: true, strict: true, fields: ['secret'] }` and SSR `RequestProvider` with `CMemoryCache` when `event` context is absent.
 

@@ -119,7 +119,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		const fetcher = async () => await this.pageDataHandler!(
 			this.currentPage,
 			this.pageSize,
-			this.filter as IDataFilter,
+			this.filter,
 			this.sortList as IDataSort[],
 			treeParams,
 			fetchOptions
@@ -133,7 +133,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					if (requestId !== this.latestRequestId) return
 					let rows = normalized.rows
 					if (this.encryption?.enabled && rows && rows.length > 0) {
-						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
 						if (decrypted) rows = decRows
 					}
 					this.batchUpdates(() => {
@@ -152,7 +152,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					if (requestId !== this.latestRequestId) return
 					let rows = normalized.rows
 					if (this.encryption?.enabled && rows && rows.length > 0) {
-						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+						const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
 						if (decrypted) rows = decRows
 					}
 					this.batchUpdates(() => {
@@ -173,7 +173,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const rowCount: number = normalized ? normalized.rowCount : (returnedData.rowCount ?? 0)
 
 				if (this.encryption?.enabled && rows && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, undefined, this.idKey)
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
 					if (decrypted) rows = decRows
 				}
 
