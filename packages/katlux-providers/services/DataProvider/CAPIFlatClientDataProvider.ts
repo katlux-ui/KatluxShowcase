@@ -544,7 +544,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 	}
 
-	async loadBatch(batchNumber: number): Promise<void> {
+	override async loadBatch(batchNumber: number): Promise<void> {
 		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
 		if (this.loadedBatches.has(batchNumber)) return
 		if (this._inFlightBatches.has(batchNumber)) {
@@ -638,7 +638,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		return loadPromise
 	}
 
-	async ensureRangeLoaded(startIndex: number, endIndex: number): Promise<void> {
+	override async ensureRangeLoaded(startIndex: number, endIndex: number): Promise<void> {
 		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
 		if (this.batchLoad !== 'onDemand') return
 		if (endIndex <= startIndex) return
@@ -655,7 +655,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 	}
 
-	loadRange(startIndex: number, endIndex: number): Promise<void> {
+	override loadRange(startIndex: number, endIndex: number): Promise<void> {
 		return this.ensureRangeLoaded(startIndex, endIndex)
 	}
 

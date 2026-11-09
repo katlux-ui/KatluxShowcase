@@ -185,4 +185,63 @@ describe('KPagination & KDatatable URL Sync Architecture', () => {
 		expect(updatePageSpy).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})
+
+	it('mounting external KPagination alongside virtual-scrolling KDatatable keeps dp.currentPage invariant (1) and never triggers router.replace across pages 1..10 (BUG-049)', async () => {
+		mockQuery.page = '1'
+		const dp = new CFlatClientDataProvider({ pageSize: 10 })
+		dp.setData(Array.from({ length: 100 }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}` })))
+
+		const setCurrentPageSpy = vi.spyOn(dp, 'setCurrentPage')
+
+		// 1. Mount external KPagination linked to dp
+		const paginationWrapper = mount(KPaginationGlobal, {
+			props: {
+				dataProvider: dp,
+				urlPageParam: 'page'
+			},
+			global: defaultGlobal
+		})
+
+		// 2. Mount virtual-scrolling KDatatable linked to same dp
+		const tableWrapper = mount(KDatatableGlobal, {
+			props: {
+				dataProvider: dp,
+				visibleFields: ['id', 'name'],
+				virtualScroll: true,
+				viewportHeight: 400,
+				itemHeight: 40
+			},
+			global: defaultGlobal
+		})
+
+		await tableWrapper.vm.$nextTick()
+		await paginationWrapper.vm.$nextTick()
+
+		expect(dp.currentPage).toBe(1)
+		expect(setCurrentPageSpy).not.toHaveBeenCalled()
+		expect(mockReplace).not.toHaveBeenCalled()
+
+		// 3. Scroll across virtual pages 1..10 inside the datatable
+		const container = tableWrapper.find('.datatable-container, .k-datatable-wrapper')
+		expect(container.exists()).toBe(true)
+
+		for (let p = 1; p <= 10; p++) {
+			container.element.scrollTop = (p - 1) * 10 * 40
+			await container.trigger('scroll')
+			await tableWrapper.vm.$nextTick()
+			await new Promise(resolve => setTimeout(resolve, 25))
+			await tableWrapper.vm.$nextTick()
+			await paginationWrapper.vm.$nextTick()
+
+			// dp.currentPage MUST remain invariant throughout virtual scrolling
+			expect(dp.currentPage).toBe(1)
+		}
+
+		// Virtual scrolling must NEVER invoke setCurrentPage or trigger external URL replace
+		expect(setCurrentPageSpy).not.toHaveBeenCalled()
+		expect(mockReplace).not.toHaveBeenCalled()
+
+		tableWrapper.unmount()
+		paginationWrapper.unmount()
+	})
 })

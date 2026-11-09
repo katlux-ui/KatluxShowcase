@@ -1,6 +1,6 @@
 # [BUG-049] `useVirtualDataset`: Fetch & Decrypt Visible Window Slices via Side Channel Without Mutating `dp.currentPage`
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Urgent / Blocker)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/providers`
@@ -63,8 +63,8 @@ This causes three critical defects:
 
 ## 3. Acceptance Criteria
 
-- [ ] Scrolling a `KDatatable` or `KDataIterator` with `:virtualScroll="true"` across multiple pages **never** calls `dp.setCurrentPage()` and **never** mutates `dp.currentPage`.
-- [ ] Encrypted rows in `CFlatClientDataProvider` and `CAPIFlatClientDataProvider` are still lazily decrypted for the visible virtual window via the side channel and cached in `deliveredRowsCache`.
-- [ ] Mounting an external `<KPagination :dataProvider="dp" urlPageParam="page" />` alongside a virtual-scrolling `KDatatable` sharing `dp` does not trigger `router.replace` or jump pages when scrolling the virtual table.
-- [ ] Add unit and integration tests in `tests/toolkit/KPagination.url.test.ts` and `useVirtualDataset.spec.ts` verifying `dp.currentPage` remains invariant (`1`) throughout virtual scrolling across pages 1..10.
+- [x] Scrolling a `KDatatable` or `KDataIterator` with `:virtualScroll="true"` across multiple pages **never** calls `dp.setCurrentPage()` and **never** mutates `dp.currentPage`.
+- [x] Encrypted rows in `CFlatClientDataProvider` and `CAPIFlatClientDataProvider` are still lazily decrypted for the visible virtual window via the side channel and cached in `deliveredRowsCache`.
+- [x] Mounting an external `<KPagination :dataProvider="dp" urlPageParam="page" />` alongside a virtual-scrolling `KDatatable` sharing `dp` does not trigger `router.replace` or jump pages when scrolling the virtual table.
+- [x] Add unit and integration tests in `tests/toolkit/KPagination.url.test.ts` and `useVirtualDataset.spec.ts` verifying `dp.currentPage` remains invariant (`1`) throughout virtual scrolling across pages 1..10.
 

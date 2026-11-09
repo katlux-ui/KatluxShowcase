@@ -148,3 +148,5 @@ const virtual = useVirtualDataset({
    Maintains a rolling `Map<number, T>` of delivered rows to avoid redundant queries when scrolling back and forth.
 3. **Encryption Retention**:
    Off-screen encrypted items remain ciphertexts until scrolled into the visible window, keeping client RAM secure and lightweight.
+4. **Side-Channel Window Slicing (`resolveRangeRows`)**:
+   `useVirtualDataset` resolves and decrypts visible window slices via `dataProvider.resolveRangeRows(startIndex, endIndex)` without calling `dp.setCurrentPage()` or mutating `dp.currentPage` or `dp.pageData`. This isolates virtual scrolling from external `<KPagination>` components and URL query synchronization.

@@ -306,10 +306,16 @@ export function useVirtualDataset<T = any>(
 		scrollThreshold: options.scrollThreshold,
 		onThresholdReach: () => {
 			const dp = dpBridge.rawProvider as any
-			if (typeof dp?.loadMore === 'function') {
-				dp.loadMore()
-			} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
-				dp.nextPage()
+			if (unref(options.virtualScroll)) {
+				if (typeof dp?.loadMore === 'function') {
+					dp.loadMore()
+				}
+			} else {
+				if (typeof dp?.loadMore === 'function') {
+					dp.loadMore()
+				} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
+					dp.nextPage()
+				}
 			}
 			options.onThresholdReach?.()
 		}
@@ -335,6 +341,7 @@ export function useVirtualDataset<T = any>(
 	const requestedPages = new Set<number>()
 	let isFetchingPage = false
 	const pageQueue: number[] = []
+	let cacheGeneration = 0
 
 	// Track delivered page rows in persistent cache so previously loaded pages stay decrypted
 	watch(pageRows, (rows) => {
@@ -348,6 +355,8 @@ export function useVirtualDataset<T = any>(
 				}
 			}
 			deliveredRowsCache.value = nextCache
+			const curPage = dpBridge.currentPage.value || (dpBridge.rawProvider as any)?.currentPage || 1
+			requestedPages.add(curPage)
 		}
 	}, { immediate: true })
 
@@ -355,19 +364,46 @@ export function useVirtualDataset<T = any>(
 		if (isFetchingPage || pageQueue.length === 0) return
 		const nextPage = pageQueue.shift()!
 		const dp = dpBridge.rawProvider as any
-		if (dp && typeof dp.setCurrentPage === 'function') {
-			isFetchingPage = true
-			try {
-				dp.setCurrentPage(nextPage)
-				if (typeof dp.loadPageData === 'function') {
-					const res = dp.loadPageData()
-					if (res instanceof Promise) await res
+		if (!dp) return
+
+		const currentGen = cacheGeneration
+		isFetchingPage = true
+		try {
+			const ps = effectivePageSize.value
+			const pageStart = (nextPage - 1) * ps
+			const pageEnd = pageStart + ps
+
+			let resolvedRows: T[] | undefined
+			if (typeof dp.resolveRangeRows === 'function') {
+				resolvedRows = await dp.resolveRangeRows(pageStart, pageEnd)
+			} else if (typeof dp.getWindowRows === 'function') {
+				resolvedRows = await dp.getWindowRows(pageStart, pageEnd)
+			} else if (typeof dp.loadRange === 'function') {
+				await dp.loadRange(pageStart, pageEnd)
+				if (Array.isArray(dp.rowMap)) {
+					resolvedRows = dp.rowMap.slice(pageStart, pageEnd)
 				}
-			} finally {
-				isFetchingPage = false
-				if (pageQueue.length > 0) {
-					processPageQueue()
+			}
+
+			if (currentGen !== cacheGeneration) return
+
+			if (Array.isArray(resolvedRows) && resolvedRows.length > 0) {
+				const idKey = rowIdKey.value
+				const nextCache = new Map(deliveredRowsCache.value)
+				for (const r of resolvedRows) {
+					const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id
+					if (id !== undefined && id !== null) {
+						nextCache.set(id, r)
+					}
 				}
+				deliveredRowsCache.value = nextCache
+			}
+		} catch (err) {
+			console.warn('[useVirtualDataset] processPageQueue error:', err)
+		} finally {
+			isFetchingPage = false
+			if (pageQueue.length > 0) {
+				processPageQueue()
 			}
 		}
 	}
@@ -401,11 +437,12 @@ export function useVirtualDataset<T = any>(
 		}
 	}
 
-	watch([startIndex, endIndex], () => {
+	watch([startIndex, endIndex, () => unref(options.virtualScroll)], () => {
 		ensureVisiblePagesLoaded()
 	}, { immediate: true })
 
 	const invalidateCache = () => {
+		cacheGeneration++
 		deliveredRowsCache.value = new Map()
 		requestedPages.clear()
 		pageQueue.length = 0
@@ -442,12 +479,19 @@ export function useVirtualDataset<T = any>(
 		if (unref(options.virtualScroll)) {
 			const items = visibleItems.value
 			const cache = deliveredRowsCache.value
-			if (cache.size > 0) {
+			const dp = dpBridge.rawProvider as any
+			const hasRefDecrypt = dp && typeof dp.getDecryptedRow === 'function'
+
+			if (cache.size > 0 || hasRefDecrypt) {
 				const idKey = rowIdKey.value
 				return items.map((item) => {
 					const id = (item as any)?.[idKey] ?? (item as any)?.id ?? (item as any)?._id
 					if (id !== undefined && id !== null && cache.has(id)) {
 						return cache.get(id)!
+					}
+					if (hasRefDecrypt && typeof item === 'object' && item !== null) {
+						const decrypted = dp.getDecryptedRow(item)
+						if (decrypted) return decrypted
 					}
 					return item
 				})

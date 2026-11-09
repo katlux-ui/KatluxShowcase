@@ -485,6 +485,148 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		})
 	}
 
+	override async loadMore(): Promise<void> {
+		if (this.batchLoad === 'onDemand' && this.hasMissingBatches()) {
+			const total = this._expectedRowCount ?? this.rowCount
+			const totalBatches = Math.ceil(total / (this.batchSize as number))
+			for (let b = 1; b <= totalBatches; b++) {
+				if (!this.loadedBatches.has(b)) {
+					await this.loadBatch(b)
+					break
+				}
+			}
+		}
+	}
+
+	async loadBatch(batchNumber: number): Promise<void> {
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
+		if (this.loadedBatches.has(batchNumber)) return
+		if (!this._rawSourceData) return
+
+		const batchSize = this.batchSize
+		const start = (batchNumber - 1) * batchSize
+		const end = Math.min(start + batchSize, this._rawSourceData.length)
+		if (start >= this._rawSourceData.length) return
+
+		const chunk = this._rawSourceData.slice(start, end)
+		let processedChunk = chunk
+		if (this.isEncryptionEnabled) {
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, chunk)
+			if (isPreEnc) {
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(chunk)
+				}
+				if (this.encryption?.decryptedCache) {
+					await this.populateDecryptedCache(chunk)
+				}
+			} else {
+				processedChunk = await this.encryptRows(chunk)
+				if (this.encryption?.decryptedCache) {
+					for (let j = 0; j < processedChunk.length; j++) {
+						this.cacheDecryptedRow(processedChunk[j], chunk[j])
+					}
+				}
+			}
+		}
+
+		const currentAllData = [...this.allData]
+		if (currentAllData.length < start + processedChunk.length) {
+			currentAllData.length = start + processedChunk.length
+		}
+		currentAllData.splice(start, processedChunk.length, ...processedChunk)
+		this.allData = currentAllData
+
+		this.loadedBatches.add(batchNumber)
+		this._filterDirty = true
+		this._sortDirty = true
+		await this.loadPageData()
+
+		if (this.onBatchLoaded) {
+			try {
+				this.onBatchLoaded({
+					pageNumber: batchNumber,
+					rows: chunk,
+					totalLoaded: this.allData.filter(r => r !== undefined).length,
+					rowCount: this.rowCount
+				})
+			} catch (e) {
+				console.error('[Katlux Providers] onBatchLoaded error:', e)
+			}
+		}
+
+		const loadedCount = this.allData.filter(r => r !== undefined).length
+		this.batchProgress = {
+			loaded: loadedCount,
+			total: this.rowCount,
+			percent: Math.min(100, Math.round((loadedCount / this.rowCount) * 100))
+		}
+		this.notify()
+	}
+
+	async ensureRangeLoaded(startIndex: number, endIndex: number): Promise<void> {
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
+		if (this.batchLoad !== 'onDemand') return
+		if (endIndex <= startIndex) return
+
+		const batchSize = this.batchSize
+		const startBatch = Math.floor(startIndex / batchSize) + 1
+		const endBatch = Math.floor(Math.max(startIndex, endIndex - 1) / batchSize) + 1
+		const maxBatch = this.rowCount > 0 ? Math.ceil(this.rowCount / batchSize) : Infinity
+
+		for (let b = startBatch; b <= endBatch && b <= maxBatch; b++) {
+			if (!this.loadedBatches.has(b)) {
+				await this.loadBatch(b)
+			}
+		}
+	}
+
+	loadRange(startIndex: number, endIndex: number): Promise<void> {
+		return this.ensureRangeLoaded(startIndex, endIndex)
+	}
+
+	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0) return []
+
+		if (typeof this.ensureRangeLoaded === 'function') {
+			await this.ensureRangeLoaded(startIndex, endIndex)
+		}
+
+		if (this._filterDirty || this._sortDirty) {
+			await this.loadPageData()
+		}
+
+		const slice = this._rowMap.slice(startIndex, endIndex)
+		if (!slice || slice.length === 0) return []
+
+		if (!this.isEncryptionEnabled) {
+			return slice
+		}
+
+		if (this.encryption?.decryptedCache) {
+			const allCached = slice.every(r => this.getDecryptedRow(r) !== undefined)
+			if (allCached) {
+				return slice.map(r => this.getDecryptedRow(r)!)
+			}
+		}
+
+		const { rows, decrypted } = await this.decryptRows(slice)
+		if (decrypted && this.encryption?.decryptedCache) {
+			for (let i = 0; i < slice.length; i++) {
+				this.cacheDecryptedRow(slice[i], rows[i])
+			}
+		}
+
+		const verified = decrypted && this.searchIndex && this.filter
+			? this.searchIndex.verifyDecryptedRows(rows, this.filter)
+			: (decrypted ? rows : slice)
+
+		return verified
+	}
+
+	override getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		return this.resolveRangeRows(startIndex, endIndex)
+	}
+
 	hasMissingBatches(): boolean {
 		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return false
 		if (this.batchLoad !== 'onDemand') return false

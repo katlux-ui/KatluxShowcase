@@ -114,6 +114,69 @@ describe('useVirtualDataset Composable Unit Tests (DEBT-019)', () => {
 		// Previous page rows remain cached
 		expect(deliveredRowsCache.value.has(1)).toBe(true)
 		expect(deliveredRowsCache.value.get(1)?.secret).toBe('Plaintext 1')
+		expect(dp.currentPage).toBe(1)
+	})
+
+	it('guarantees dp.currentPage remains invariant (1) throughout virtual scrolling across pages 1..10 (BUG-049)', async () => {
+		const items = Array.from({ length: 100 }, (_, i) => ({
+			id: i + 1,
+			name: `User ${i + 1}`,
+			secret: `Plaintext ${i + 1}`
+		}))
+		const dp = new CFlatClientDataProvider({
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: 'test-virtual-dataset-key-32-chars!',
+				fields: ['secret']
+			}
+		})
+		await dp.setData(items)
+		const setCurrentPageSpy = vi.spyOn(dp, 'setCurrentPage')
+
+		const {
+			displayRows,
+			deliveredRowsCache,
+			onScroll
+		} = useVirtualDataset({
+			dataProvider: dp,
+			virtualScroll: true,
+			itemHeight: 40,
+			viewportHeight: 400, // 10 items
+			buffer: 2,
+			pageSize: 10
+		})
+
+		await nextTick()
+		expect(dp.currentPage).toBe(1)
+		expect(deliveredRowsCache.value.has(1)).toBe(true)
+
+		// Scroll across pages 1 through 10
+		for (let p = 1; p <= 10; p++) {
+			onScroll({
+				target: {
+					scrollTop: (p - 1) * 10 * 40,
+					clientHeight: 400,
+					scrollHeight: 100 * 40
+				}
+			} as any)
+
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 25))
+			await nextTick()
+
+			// dp.currentPage MUST remain invariant throughout the entire scroll!
+			expect(dp.currentPage).toBe(1)
+		}
+
+		// setCurrentPage must NEVER be called by virtual dataset windowing
+		expect(setCurrentPageSpy).not.toHaveBeenCalled()
+
+		// Items across visited pages must be lazily decrypted in deliveredRowsCache
+		expect(deliveredRowsCache.value.has(1)).toBe(true)
+		expect(deliveredRowsCache.value.get(1)?.secret).toBe('Plaintext 1')
+		expect(deliveredRowsCache.value.has(95)).toBe(true)
+		expect(deliveredRowsCache.value.get(95)?.secret).toBe('Plaintext 95')
 	})
 
 	it('invalidates cache and refreshes viewport on sort list update', async () => {
