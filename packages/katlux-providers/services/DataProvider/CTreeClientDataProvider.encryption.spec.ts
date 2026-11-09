@@ -295,4 +295,76 @@ describe('CTreeClientDataProvider Encryption Suite (DEBT-005)', () => {
 			expect((tag as any)?.__encrypted).toBeUndefined()
 		}
 	})
+
+	describe('BUG-058 Tree Sorting on Encrypted Field', () => {
+		it('sorts tree nodes on encrypted field when decryptedCache: true is enabled in CTreeClientDataProvider', async () => {
+			const treeData = [
+				{ id: 1, parentId: null, title: 'Root Zeta' },
+				{ id: 2, parentId: 1, title: 'Child Beta' },
+				{ id: 3, parentId: 1, title: 'Child Alpha' },
+				{ id: 4, parentId: null, title: 'Root Alpha' },
+				{ id: 5, parentId: 4, title: 'Child Omega' },
+				{ id: 6, parentId: 4, title: 'Child Delta' }
+			]
+
+			const treeProvider = new CTreeClientDataProvider({
+				idKey: 'id',
+				parentKey: 'parentId',
+				expandedByDefault: true,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					fields: ['title'],
+					decryptedCache: true
+				}
+			})
+
+			const warnSpy = vi.spyOn(console, 'warn')
+
+			await treeProvider.setData(treeData)
+			expect(treeProvider.allData.length).toBe(6)
+			expect((treeProvider.allData[0] as any).title.__encrypted).toBe(true)
+
+			// Sort ascending on encrypted field 'title'
+			await treeProvider.setSortList([{ field: 'title', direction: 'asc' }], true)
+
+			// Expected hierarchical order with expandedByDefault:
+			// Root Alpha (4)
+			//   Child Delta (6)
+			//   Child Omega (5)
+			// Root Zeta (1)
+			//   Child Alpha (3)
+			//   Child Beta (2)
+			const titlesAsc = treeProvider.pageData.map((node: any) => node.title)
+			expect(titlesAsc).toEqual([
+				'Root Alpha',
+				'Child Delta',
+				'Child Omega',
+				'Root Zeta',
+				'Child Alpha',
+				'Child Beta'
+			])
+
+			// Sort descending on encrypted field 'title'
+			await treeProvider.setSortList([{ field: 'title', direction: 'desc' }], true)
+
+			const titlesDesc = treeProvider.pageData.map((node: any) => node.title)
+			expect(titlesDesc).toEqual([
+				'Root Zeta',
+				'Child Beta',
+				'Child Alpha',
+				'Root Alpha',
+				'Child Omega',
+				'Child Delta'
+			])
+
+			// Verify direct sorting warning was not logged
+			const directSortWarnings = warnSpy.mock.calls.filter(call =>
+				String(call[0]).includes('Direct sorting on encrypted column')
+			)
+			expect(directSortWarnings.length).toBe(0)
+
+			warnSpy.mockRestore()
+		})
+	})
 })

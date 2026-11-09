@@ -1,9 +1,16 @@
 # [BUG-058] Client Data Provider Encrypted Sorting, `decryptedCache` Consumption, and Unpaged `_rowMap` Invariant
 
-- **Status**: `Todo`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1`
-- **Package**: `@katlux/providers`
-- **Created**: `2026-11-08`
+- **Target Milestone**: `v0.4.0-alpha`
+- **Component / Package**: `@katlux/providers` (`CFlatClientDataProvider`, `CTreeClientDataProvider`, `AEncryptedClientProvider`, `ADataProvider`)
+- **Related Files**:
+  - `packages/katlux-providers/services/DataProvider/CFlatClientDataProvider.ts`
+  - `packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts`
+  - `packages/katlux-providers/services/DataProvider/AEncryptedClientProvider.ts`
+  - `packages/katlux-providers/services/DataProvider/ADataProvider.ts`
+
+---
 
 ## 1. Summary & Context
 
@@ -27,10 +34,10 @@ Three closely related issues remain in the client-side encrypted data providers 
 
 ## 3. Acceptance Criteria
 
-- [ ] In `CFlatClientDataProvider`, keep `this._rowMap` holding the same representation across both `pageSize <= 0` and `pageSize > 0` (or keep ciphertext in `this.filteredData` as the source of truth for decryption and expose decrypted rows via `pageData` / `_decryptedRowCache`), ensuring repeated `loadPageData()` calls in `pageSize <= 0` + `strict: true` mode never attempt to re-decrypt already-decrypted rows.
-- [ ] In `CFlatClientDataProvider.loadPageData()`, consult `this.getDecryptedRow(row)` before invoking `this.decryptRows(...)` when `decryptedCache` is enabled (matching `CTreeClientDataProvider`'s per-row memoization) so page switches and state notifications do not re-run PBKDF2/AES-GCM on already-decrypted rows.
-- [ ] In `CFlatClientDataProvider._computeFilteredAndSorted()` and `CTreeClientDataProvider.applyFilterAndSort()`, pass a `resolveValue: (row, field) => this.getDecryptedRow(row)?.[field] ?? row?.[field]` resolver to `sortData` when `decryptedCache: true` is active, and populate the decrypted cache prior to sorting when an encrypted sort field is requested with `decryptedCache: true`.
-- [ ] Add unit tests covering:
+- [x] In `CFlatClientDataProvider`, keep `this._rowMap` holding the same representation across both `pageSize <= 0` and `pageSize > 0` (or keep ciphertext in `this.filteredData` as the source of truth for decryption and expose decrypted rows via `pageData` / `_decryptedRowCache`), ensuring repeated `loadPageData()` calls in `pageSize <= 0` + `strict: true` mode never attempt to re-decrypt already-decrypted rows.
+- [x] In `CFlatClientDataProvider.loadPageData()`, consult `this.getDecryptedRow(row)` before invoking `this.decryptRows(...)` when `decryptedCache` is enabled (matching `CTreeClientDataProvider`'s per-row memoization) so page switches and state notifications do not re-run PBKDF2/AES-GCM on already-decrypted rows.
+- [x] In `CFlatClientDataProvider._computeFilteredAndSorted()` and `CTreeClientDataProvider.applyFilterAndSort()`, pass a `resolveValue: (row, field) => this.getDecryptedRow(row)?.[field] ?? row?.[field]` resolver to `sortData` when `decryptedCache: true` is active, and populate the decrypted cache prior to sorting when an encrypted sort field is requested with `decryptedCache: true`.
+- [x] Add unit tests covering:
   1. Repeated `loadPageData()` calls with `pageSize: 0` and `encryption: { enabled: true, strict: true, fields: [...] }`.
   2. Memoized page decryption in `CFlatClientDataProvider` verifying `cipherProvider.decrypt` is not re-invoked when navigating back to an already-decrypted page with `decryptedCache: true`.
   3. Sorting on an encrypted field when `decryptedCache: true` is enabled in both `CFlatClientDataProvider` and `CTreeClientDataProvider`.

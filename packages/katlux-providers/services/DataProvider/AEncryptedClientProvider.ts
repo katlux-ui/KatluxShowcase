@@ -36,13 +36,19 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		return this._searchIndex
 	}
 
-	getDecryptedRow(row: any): TRow | undefined {
-		if (!row || typeof row !== 'object') return undefined
-		const ref = this._decryptedRefCache.get(row)
-		if (ref) return ref
-		const id = (row as any)[this.idKey] ?? (row as any).id
-		if (id !== undefined && id !== null && this._decryptedCache.has(id)) {
-			return this._decryptedCache.get(id)
+	getDecryptedRow(rowOrId: any): TRow | undefined {
+		if (rowOrId === undefined || rowOrId === null) return undefined
+		if (typeof rowOrId === 'object') {
+			const ref = this._decryptedRefCache.get(rowOrId)
+			if (ref) return ref
+			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id
+			if (id !== undefined && id !== null && this._decryptedCache.has(id)) {
+				return this._decryptedCache.get(id)
+			}
+			return undefined
+		}
+		if (this._decryptedCache.has(rowOrId)) {
+			return this._decryptedCache.get(rowOrId)
 		}
 		return undefined
 	}
@@ -101,6 +107,25 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 				if (!hasDecryptedCache && !isIndexedInSearch && !hasBucket) {
 					console.warn(
 						`[Katlux Providers] Filtering on encrypted field "${field}" without a searchIndex or decryptedCache is not supported. Encrypted records cannot be evaluated against plaintext filter values.`
+					)
+				}
+			}
+		}
+	}
+
+	protected override _guardEncryptedSorting(sortList: IDataSort[]): void {
+		if (!sortList || sortList.length === 0) return
+		const encryption = this.encryption || this._options?.encryption
+		if (!encryption || encryption.enabled === false || !Array.isArray(encryption.fields)) return
+
+		const rangeBuckets = (encryption as any).rangeBuckets || (encryption as any).shadowBuckets
+		const hasDecryptedCache = Boolean(encryption.decryptedCache)
+		for (const sortItem of sortList) {
+			if (sortItem?.field && encryption.fields.includes(sortItem.field)) {
+				const hasShadowBucket = Boolean(rangeBuckets?.[sortItem.field])
+				if (!hasShadowBucket && !hasDecryptedCache) {
+					console.warn(
+						`[Katlux Providers] Warning: Direct sorting on encrypted column "${sortItem.field}" is not supported without shadow buckets (TASK-031) or decryptedCache. Sorting AES-GCM ciphertexts produces non-deterministic or meaningless order.`
 					)
 				}
 			}

@@ -1,5 +1,5 @@
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
-import { evaluateFilter } from '../utils/filterLogic'
+import { evaluateFilter, isEncryptedPayload } from '../utils/filterLogic'
 import { sortData } from '../utils/sortLogic'
 import type {
 	TDataRow,
@@ -470,7 +470,26 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				if (n.data) nodeByData.set(n.data, n)
 			}
 			const dataRows = nodesToSort.map(n => n.data as TDataRow)
-			const sortedData = sortData(this.sortList, dataRows)
+			const encryption = this.encryption
+			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+			const sortedData = sortData(this.sortList, dataRows, {
+				resolveValue: (row: any, field: string) => {
+					if (this.encryption?.decryptedCache) {
+						const decrypted = this.getDecryptedRow(row)
+							?? (this._decryptedNodeMap.get((row as any)?.[this.idKey] ?? (row as any)?.id) as any)
+						if (decrypted && decrypted[field] !== undefined) {
+							return decrypted[field]
+						}
+					}
+					const val = row[field]
+					if (isEncryptedPayload(val) && rangeBuckets?.[field]) {
+						if (row[`${field}_bucket`] !== undefined) return row[`${field}_bucket`]
+						const entry = this.searchIndex?.getEntry(row, field)
+						if (entry?.bucket !== undefined) return entry.bucket
+					}
+					return val
+				}
+			})
 			const sortedNodes: ITreeNodeStatic<TRow>[] = []
 			const visited = new Set<ITreeNodeStatic<TRow>>()
 			for (const row of sortedData) {
@@ -780,6 +799,39 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.loading = true
 			this.error = null
 			try {
+				if (this.encryption?.decryptedCache && this.sortList.length > 0) {
+					const hasEncryptedSort = this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData))
+					if (hasEncryptedSort) {
+						const nodesToDecrypt = this._staticNodes.filter(
+							node => !this._decryptedNodeMap.has(node.id) && !this.getDecryptedRow(node.data)
+						)
+						if (nodesToDecrypt.length > 0) {
+							const rawRowsToDecrypt = nodesToDecrypt.map(node => ({
+								...node.data,
+								...node,
+								__treeNode: node
+							}))
+							const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+							if (decrypted) {
+								for (const r of rows) {
+									const id = (r as any)[this.idKey] ?? (r as any).id
+									if (id !== undefined && id !== null) {
+										this._decryptedNodeMap.set(id, r)
+										if (this.encryption?.decryptedCache) {
+											this.cacheDecryptedRow(id, r)
+											const matchingNode = nodesToDecrypt.find(n => n.id === id)
+											if (matchingNode?.data) {
+												this.cacheDecryptedRow(matchingNode.data, r)
+											}
+										}
+									}
+								}
+								this._sortedNodeIdsCache = null
+							}
+						}
+					}
+				}
+
 				const needsVerification = Boolean(
 					this.searchIndex &&
 					this.filter &&
@@ -811,6 +863,10 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 									this._decryptedNodeMap.set(id, r)
 									if (this.encryption?.decryptedCache) {
 										this.cacheDecryptedRow(id, r)
+										const matchingNode = candidatesToDecrypt.find(n => n.id === id)
+										if (matchingNode?.data) {
+											this.cacheDecryptedRow(matchingNode.data, r)
+										}
 									}
 								}
 							}
@@ -833,7 +889,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					? this.allVisibleNodes
 					: this.allVisibleNodes.slice((this.currentPage - 1) * this.pageSize, (this.currentPage - 1) * this.pageSize + this.pageSize)
 
-				const nodesToDecrypt = targetNodes.filter(node => !this._decryptedNodeMap.has(node.id))
+				const nodesToDecrypt = targetNodes.filter(node => !this._decryptedNodeMap.has(node.id) && !this.getDecryptedRow(node.data))
 				if (nodesToDecrypt.length > 0) {
 					const rawRowsToDecrypt = nodesToDecrypt.map(node => ({
 						...node.data,
@@ -848,6 +904,10 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 								this._decryptedNodeMap.set(id, r)
 								if (this.encryption?.decryptedCache) {
 									this.cacheDecryptedRow(id, r)
+									const matchingNode = nodesToDecrypt.find(n => n.id === id)
+									if (matchingNode?.data) {
+										this.cacheDecryptedRow(matchingNode.data, r)
+									}
 								}
 							}
 						}

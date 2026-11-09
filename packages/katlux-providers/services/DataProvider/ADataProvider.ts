@@ -471,12 +471,13 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		if (!encryption || encryption.enabled === false || !Array.isArray(encryption.fields)) return
 
 		const rangeBuckets = (encryption as any).rangeBuckets || (encryption as any).shadowBuckets
+		const hasDecryptedCache = Boolean(encryption.decryptedCache)
 		for (const sortItem of sortList) {
 			if (sortItem?.field && encryption.fields.includes(sortItem.field)) {
 				const hasShadowBucket = Boolean(rangeBuckets?.[sortItem.field])
-				if (!hasShadowBucket) {
+				if (!hasShadowBucket && !hasDecryptedCache) {
 					console.warn(
-						`[Katlux Providers] Warning: Direct sorting on encrypted column "${sortItem.field}" is not supported without shadow buckets (TASK-031). Sorting AES-GCM ciphertexts produces non-deterministic or meaningless order.`
+						`[Katlux Providers] Warning: Direct sorting on encrypted column "${sortItem.field}" is not supported without shadow buckets (TASK-031) or decryptedCache. Sorting AES-GCM ciphertexts produces non-deterministic or meaningless order.`
 					)
 				}
 			}
