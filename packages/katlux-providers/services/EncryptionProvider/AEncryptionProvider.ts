@@ -336,10 +336,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	/**
 	 * Resolves effective Authenticated Additional Data (AAD) for the operation:
 	 * 1. If options.bindRequestContextAad is explicitly false, returns options.aad directly without context binding.
-	 * 2. When encrypting (isDecrypt=false): binds request context `req:${method}:${normalizedUrl}` only if options.bindRequestContextAad === true.
-	 * 3. When decrypting (isDecrypt=true): derives request context `req:${method}:${normalizedUrl}` if url or method is provided.
-	 * 4. If explicit options.aad is provided: combines with request context if bound, or returns options.aad directly.
-	 * 5. Otherwise returns undefined.
+	 * 2. When encrypting or decrypting: binds request context `req:${method}:${normalizedUrl}` only if options.bindRequestContextAad === true.
+	 * 3. If explicit options.aad is provided: combines with request context if bound, or returns options.aad directly.
+	 * 4. Otherwise returns undefined.
 	 */
 	protected _resolveEffectiveAad(options?: IEncryptionContext, isDecrypt = false): string | Uint8Array | ArrayBuffer | undefined {
 		if (!options) return undefined
@@ -372,7 +371,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			return rawAad
 		}
 
-		const shouldBindReq = isDecrypt ? hasReqContext : (options.bindRequestContextAad === true && hasReqContext)
+		const shouldBindReq = options.bindRequestContextAad === true && hasReqContext
 		if (shouldBindReq) {
 			const m = (options.method || 'POST').toUpperCase()
 			const u = this._normalizeUrl(options.url)

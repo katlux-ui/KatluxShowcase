@@ -858,6 +858,8 @@ export class RequestProvider {
 		const cipherProvider = this.getCipherProvider(encOptions)
 		let result = data
 
+		const effectiveUrl = this.resolveFullRequestUrl(url, query)
+
 		// 1. Unwrap outer cache-at-rest or transport envelope if present
 		const isEnvelope = Boolean(
 			result &&
@@ -866,7 +868,6 @@ export class RequestProvider {
 		)
 
 		if (isEnvelope) {
-			const effectiveUrl = this.resolveFullRequestUrl(url, query)
 			result = await cipherProvider.decrypt(
 				result,
 				this.buildEncryptionContext(encOptions, effectiveUrl, requestMethod, isServer)
@@ -882,7 +883,7 @@ export class RequestProvider {
 		if (result && typeof result === 'object' && (this.isDataEncrypted(cipherProvider, result) || (encOptions.fields && encOptions.fields.length > 0))) {
 			result = await cipherProvider.decrypt(
 				result,
-				this.buildEncryptionContext(encOptions, url, requestMethod, isServer)
+				this.buildEncryptionContext(encOptions, effectiveUrl, requestMethod, isServer)
 			)
 		}
 
@@ -1003,8 +1004,9 @@ export class RequestProvider {
 				// so unlisted/meta fields are never exposed in plaintext in local storage / IndexedDB
 				const isFullEnvelope = dataToCache && typeof dataToCache === 'object' && dataToCache.__encrypted === true
 				if (!isFullEnvelope) {
+					const effectiveUrl = this.resolveFullRequestUrl(url, query)
 					const cacheContext: IEncryptionContext = {
-						...this.buildEncryptionContext(encOptions, url, requestMethod, isServer),
+						...this.buildEncryptionContext(encOptions, effectiveUrl, requestMethod, isServer),
 						fields: undefined,
 						valueEncryption: false
 					}

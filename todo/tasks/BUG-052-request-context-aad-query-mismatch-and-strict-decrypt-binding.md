@@ -1,6 +1,6 @@
 # [BUG-052] `RequestProvider` & `AEncryptionProvider`: Request Context AAD Query Mismatch on Cache Write and Strict Decrypt Binding
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`RequestProvider`, `AEncryptionProvider`)
@@ -54,8 +54,8 @@ const shouldBindReq = isDecrypt ? hasReqContext : (options.bindRequestContextAad
 
 ## 3. Acceptance Criteria
 
-- [ ] `RequestProvider` passes `effectiveUrl` (including `options.query`) to `buildEncryptionContext` at both `L885` and `L1007`.
-- [ ] A cached GET request with `options.query` and `encryption: { enabled: true, bindRequestContextAad: true, strict: true }` succeeds on both initial fetch and subsequent cache hits without relying on non-strict fallback retries.
-- [ ] A GET request with `encryption: { enabled: true, strict: true }` (and default `bindRequestContextAad: undefined` / `false`) successfully decrypts outer transport envelopes that were encrypted without request context AAD.
-- [ ] Unit tests in `RequestProvider.cache-encryption.spec.ts` cover `bindRequestContextAad: true` with `query` parameters in `strict: true` mode and default `bindRequestContextAad: false` in `strict: true` mode.
+- [x] `RequestProvider` passes `effectiveUrl` (including `options.query`) to `buildEncryptionContext` at both `L885` and `L1007`.
+- [x] A cached GET request with `options.query` and `encryption: { enabled: true, bindRequestContextAad: true, strict: true }` succeeds on both initial fetch and subsequent cache hits without relying on non-strict fallback retries.
+- [x] A GET request with `encryption: { enabled: true, strict: true }` (and default `bindRequestContextAad: undefined` / `false`) successfully decrypts outer transport envelopes that were encrypted without request context AAD.
+- [x] Unit tests in `RequestProvider.cache-encryption.spec.ts` cover `bindRequestContextAad: true` with `query` parameters in `strict: true` mode and default `bindRequestContextAad: false` in `strict: true` mode.
 
