@@ -9,6 +9,17 @@
 
 `CKeyManager` is a static cryptographic utility that manages key generation, tenant key wrapping, RFC 8785 canonical JSON serialization, ECDSA P-256 access grants, domain-separated key derivation, and master passphrase re-keying.
 
+Under the hood, `CKeyManager` acts as a lightweight facade delegating to focused domain-specific submodules in `keyManager/`:
+- `encodingUtils.ts`: `randomBytes`, `toBase64`, `fromBase64`, `resolveSalt`
+- `symmetricKeys.ts`: `generateAESKey`, `exportAESKey`, `importAESKey`
+- `asymmetricKeys.ts`: RSA/ECDH keypairs, JWK & PKCS#8/SPKI PEM import/export
+- `keyWrapping.ts`: AES-KW, AES-GCM, RSA-OAEP wrap & ADEK/HMAC sharing
+- `keyDerivation.ts`: PBKDF2 & HKDF-Expand pipelines, `deriveAuthAndEncryptionKeys`
+- `keySignatures.ts`: ECDSA signing, fingerprints, blind index HMAC & grants
+- `keyRekeying.ts`: Multi-user zero-knowledge keypair rekeying
+- `keyPinning.ts`: TOFU key pinning & reset attestation protocol
+- `blindIndexKeyring.ts`: Multi-KID blind index candidate resolution
+
 ---
 
 ## 2. Non-Extractable Tenant Keys & ADEK Wrapping

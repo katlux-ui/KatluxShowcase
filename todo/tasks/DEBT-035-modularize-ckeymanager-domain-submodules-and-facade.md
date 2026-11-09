@@ -1,6 +1,6 @@
 # [DEBT-035] Modularize `CKeyManager` into Domain-Specific Submodules with Backward-Compatible Facade
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CKeyManager`)
@@ -54,10 +54,10 @@ packages/katlux-providers/services/EncryptionProvider/
 
 ## 4. Acceptance Criteria
 
-- [ ] Create `packages/katlux-providers/services/EncryptionProvider/keyManager/` with modular files partitioned by domain.
-- [ ] Refactor `CKeyManager.ts` into a clean facade delegating to the submodules, reducing the main file size to under 250 lines.
-- [ ] Preserve 100% backward compatibility: all existing public static methods on `CKeyManager` remain available with identical signatures.
-- [ ] All 48 existing unit tests in `CKeyManager.spec.ts` pass without modifications.
-- [ ] All dependent provider test suites (`CRSAEncryptionProvider.spec.ts`, `CECDHEncryptionProvider.spec.ts`, `CWebCryptoStreamCipher.spec.ts`, `CWebCryptoAESCBCProvider.spec.ts`, `passphrase-rekeying.spec.ts`, etc.) pass without modifications.
-- [ ] `npm run ai:check` reports 0 TypeScript compilation errors.
+- [x] Create `packages/katlux-providers/services/EncryptionProvider/keyManager/` with modular files partitioned by domain.
+- [x] Refactor `CKeyManager.ts` into a clean facade delegating to the submodules, reducing the main file size to under 250 lines.
+- [x] Preserve 100% backward compatibility: all existing public static methods on `CKeyManager` remain available with identical signatures.
+- [x] All 48 existing unit tests in `CKeyManager.spec.ts` pass without modifications.
+- [x] All dependent provider test suites (`CRSAEncryptionProvider.spec.ts`, `CECDHEncryptionProvider.spec.ts`, `CWebCryptoStreamCipher.spec.ts`, `CWebCryptoAESCBCProvider.spec.ts`, `passphrase-rekeying.spec.ts`, etc.) pass without modifications.
+- [x] `npm run ai:check` reports 0 TypeScript compilation errors.
 
