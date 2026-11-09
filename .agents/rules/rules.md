@@ -35,13 +35,26 @@
   - Do **not** read or scan files in `todo/archive/` unless explicitly instructed to review historical release manifests.
   - When completing a task, update its checkbox to `[x] CLOSED` in `todo/tasks/`, and update `todo/INDEX.md`.
   - **Session Scoping (Zero History Compounding)**: Complete one task or bug per conversation session. When a task is verified and closed, create a git commit/checkpoint and start a fresh session for the next task rather than compounding conversation trajectory tokens across unrelated epics.
-- **Surgical File Reading & Tool Discipline**:
-  - **MCP Codebase Analysis First**: Use `katlux_inspect_project` and `katlux_query` for codebase analysis instead of raw `git grep` and multiple `read_file` calls.
-  - **Query `katlux_inspect_project` for `[Lstart-Lend]` First**: Before reading or editing a function, class, component, or route, always query `katlux_inspect_project` (`scope: 'slice'` or `scope: 'types'`) to obtain exact `[lineStart-lineEnd]` boundaries, signatures, and dependencies.
-  - **No Staircase Micro-Reads**: NEVER make multiple consecutive 30-line staircase reads on the same file to read a method or block. Once `[Lstart-Lend]` is known from `katlux_inspect_project` or `grep_search`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**.
-  - **Surgical Line Slices**: When using `read_file` / `view_file`, ALWAYS specify `StartLine` and `EndLine` (30–120 lines bounded to the target function/class). NEVER view whole files or omit line boundaries on large source files (e.g. `ADataProvider.ts`, `KDatatable.vue`).
-  - **Locate First with `grep_search`**: For unindexed strings or symbols where MCP does not apply, use `grep_search` with `MatchPerLine: true` to pinpoint exact line numbers before viewing, rather than blind multi-page scrolling.
-  - **Inspect Changes via `git diff`**: Check edits with `git diff <file>` (~50 tokens) instead of re-reading modified files with `read_file` / `view_file`.
+- **Mandatory Tool Gatekeeper & MCP-First Discipline**:
+  - **🛑 STRICT PROHIBITION**: NEVER execute shell commands containing `grep`, `egrep`, `rg`, `find`, or `git grep` via `run_command` for codebase search or symbol exploration. Emitting a raw grep or find command for codebase investigation is a strict rule violation.
+  - **Pre-Tool Thinking Checkpoint**: In your reasoning before initiating any codebase lookup, you must explicitly verify:
+    ```
+    [Tool Selection Check]
+    - Looking up component, prop, slot, provider, type, or token? -> call_mcp_tool(katlux, katlux_query)
+    - Finding usages, routes, or exact line boundaries [Lstart-Lend]? -> call_mcp_tool(katlux, katlux_inspect_project)
+    - Shell grep/find needed? -> NO (strictly prohibited)
+    ```
+  - **Symbol / Component / Provider Lookup**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_query"`, e.g.:
+    - `query: "component:KDatatable"`
+    - `query: "provider:CTreeClientDataProvider"`
+    - `query: "type:IDataProviderOptions"`
+    - `query: "token:color"`
+  - **Usages, Line Boundaries & Cross-Stack Traversal**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_inspect_project"`, e.g.:
+    - `scope: "slice", target: "<symbol>"` — obtains all usage sites with exact `[Lstart-Lend]` line boundaries in ~150ms.
+    - `scope: "overview"` / `scope: "stats"` — project architectural summary.
+  - **No Staircase Micro-Reads**: Once `[Lstart-Lend]` is obtained from `katlux_inspect_project`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**. NEVER make multiple consecutive 30-line micro-reads.
+  - **Inspect Changes via `git diff`**: Check edits with `git diff <file>` (~50 tokens) instead of re-reading modified files with `read_file`.
+  - **Restricted `run_command` Scope**: `run_command` is reserved strictly for executing targeted tests (`npm run ai:test`), global checks (`npm run ai:check`), build scripts, and git operations.
 - **AI-Condensed Testing & Diagnostics**:
   - **Targeted Tests on Minor Edits**: Rather than running full workspace type checks on every minor edit, run unit tests strictly on the exact test file affected using `npm run ai:test -- <test-file>` (or `-t "test name"`). NEVER run verbose `npm test` or `npx vitest run` without filters.
   - **Run `npm run ai:check` Only Once at the End**: Do not run full workspace type checks (`npm run ai:check`) repeatedly during incremental development. Run `npm run ai:check` once at the very end of the task after all edits and targeted tests pass to verify global compilation integrity before closing.
