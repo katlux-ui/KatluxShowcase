@@ -1,6 +1,6 @@
 # [BUG-061] Toolkit Virtual Scroll Dynamic `itemHeight`, Sticky Header Offset, `KDataIterator` `gap` Prop, Preset `sideEffects`, and `KGantt` SSR Hydration
 
-- **Status**: `Todo`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2`
 - **Package**: `@katlux/toolkit`, `@katlux/preset-modern`, `@katlux/preset-dark`
 - **Created**: `2026-11-08`
@@ -39,9 +39,9 @@ Auditing Section B8, Section B10 ("Partially open from Sept 25"), and Section D1
 
 ## 3. Acceptance Criteria
 
-- [ ] Unwrap `unref(options.itemHeight)` before checking `typeof rawItemHeight === 'function'` in `useVirtualScroll.ts` and `useVirtualDataset.ts`, and widen `itemHeight` prop types on `KDatatable` and `KDataIterator` to `number | ((row: any, index: number) => number)`.
-- [ ] Add `gap?: number` prop (default `10`) to `KDataIterator.global.vue`, `KDataIterator.logic.ts`, and `KDataIterator.vue`, binding it to both `effectivePitchHeight` (`(props.itemHeight || 60) + (props.gap ?? 10)`) and CSS `--k-data-iterator-gap`.
-- [ ] In `KGantt.logic.ts`, round default `baseNow` to the start of the current UTC day (e.g. `Math.floor(Date.now() / 86_400_000) * 86_400_000`) or share it via Nuxt state so SSR and client hydration compute identical default `globalDateRange` boundaries.
-- [ ] In `useVirtualDataset.ts`, measure `containerRef.value?.querySelector('thead')?.offsetHeight` when available before falling back to `theadStickyOffset`, and remove `{ deep: true }` from the `filterSortVersion` watcher where version tracking already signals mutations.
-- [ ] Add `"**/*.vue"` to `sideEffects` in `packages/katlux-preset-modern/package.json` and `packages/katlux-preset-dark/package.json`, and add a bundler-level tree-shaking assertion in `tests/toolkit/treeshaking-sideeffects.test.ts`.
+- [x] Unwrap `unref(options.itemHeight)` before checking `typeof rawItemHeight === 'function'` in `useVirtualScroll.ts` and `useVirtualDataset.ts`, and widen `itemHeight` prop types on `KDatatable` and `KDataIterator` to `number | ((row: any, index: number) => number)`.
+- [x] Add `gap?: number` prop (default `10`) to `KDataIterator.global.vue`, `KDataIterator.logic.ts`, and `KDataIterator.vue`, binding it to both `effectivePitchHeight` (`(props.itemHeight || 60) + (props.gap ?? 10)`) and CSS `--k-data-iterator-gap`.
+- [x] In `KGantt.logic.ts`, round default `baseNow` to the start of the current UTC day (e.g. `Math.floor(Date.now() / 86_400_000) * 86_400_000`) or share it via Nuxt state so SSR and client hydration compute identical default `globalDateRange` boundaries.
+- [x] In `useVirtualDataset.ts`, measure `containerRef.value?.querySelector('thead')?.offsetHeight` when available before falling back to `theadStickyOffset`, and remove `{ deep: true }` from the `filterSortVersion` watcher where version tracking already signals mutations.
+- [x] Add `"**/*.vue"` to `sideEffects` in `packages/katlux-preset-modern/package.json` and `packages/katlux-preset-dark/package.json`, and add a bundler-level tree-shaking assertion in `tests/toolkit/treeshaking-sideeffects.test.ts`.
 

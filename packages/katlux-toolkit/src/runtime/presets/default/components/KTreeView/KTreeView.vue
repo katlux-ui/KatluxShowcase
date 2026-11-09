@@ -64,7 +64,7 @@ const props = defineProps<{
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 }>()

@@ -109,7 +109,7 @@ const props = withDefaults(defineProps<{
 	emptyStateText?: string
 	emptyFilterStateText?: string
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string

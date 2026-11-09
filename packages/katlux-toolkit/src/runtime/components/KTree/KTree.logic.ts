@@ -16,7 +16,7 @@ export interface KTreeProps {
 	selectedNode?: any
 	expandedNodes?: Set<string | number> | (string | number)[]
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((node: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 	loading?: boolean
@@ -86,7 +86,7 @@ export const KTreeDefaultProps = {
 		default: false,
 	},
 	itemHeight: {
-		type: Number,
+		type: [Number, Function] as PropType<number | ((node: any, index: number) => number)>,
 		default: 32,
 	},
 	viewportHeight: {

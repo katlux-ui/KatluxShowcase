@@ -20,6 +20,7 @@
 		"./dist/runtime/assets/*": "./dist/runtime/assets/*"
 	},
 	"sideEffects": [
+		"**/*.vue",
 		"**/*.css",
 		"**/*.scss",
 		"**/*.sass"

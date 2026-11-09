@@ -28,7 +28,7 @@ export interface KTreeViewProps {
 	filter?: IDataFilter | null
 	expandedNodes?: Set<string | number> | (string | number)[]
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 }
@@ -109,7 +109,7 @@ export const KTreeViewDefaultProps = {
 		default: false
 	},
 	itemHeight: {
-		type: Number,
+		type: [Number, Function] as PropType<number | ((row: any, index: number) => number)>,
 		default: 40
 	},
 	viewportHeight: {

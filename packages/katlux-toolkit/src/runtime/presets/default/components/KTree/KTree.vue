@@ -110,7 +110,7 @@ const props = withDefaults(
 		modelValue?: any
 		selectedNode?: any
 		virtualScroll?: boolean
-		itemHeight?: number
+		itemHeight?: number | ((node: any, index: number) => number)
 		viewportHeight?: number
 		buffer?: number
 		loading?: boolean
@@ -201,7 +201,7 @@ const {
 	containerCssVars
 } = useVirtualScroll({
 	items: treeRows,
-	itemHeight: props.itemHeight || 32,
+	itemHeight: computed(() => (typeof props.itemHeight === 'function' ? props.itemHeight : (props.itemHeight || 32))),
 	containerHeight: computed(() => props.viewportHeight || 400),
 	buffer: props.buffer ?? 5,
 	virtualScroll: computed(() => !!props.virtualScroll),
@@ -342,7 +342,9 @@ const setFocusToNode = (row: TTreeRow, idx?: number) => {
 	const key = getNodeKey(row, idx)
 	focusedNodeId.value = key
 	if (props.virtualScroll && idx !== undefined) {
-		const itemH = props.itemHeight || 32
+		const itemH = typeof props.itemHeight === 'number' && props.itemHeight > 0
+			? props.itemHeight
+			: (typeof props.itemHeight === 'function' ? props.itemHeight(row, idx) : 32)
 		const vpH = props.viewportHeight || 400
 		const targetTop = idx * itemH
 		if (containerRef.value) {

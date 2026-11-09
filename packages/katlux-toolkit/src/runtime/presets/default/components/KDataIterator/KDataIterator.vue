@@ -3,6 +3,7 @@
 	role="region" 
 	:aria-label="t('Data Iterator')"
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
+	:style="{ '--k-data-iterator-gap': (props.gap ?? 10) + 'px' }"
 )
 	KLoader(:loading="isLoading" overlay)
 	KGrid(v-if="hasData" direction="column" align="stretch")
@@ -13,7 +14,7 @@
 			tabindex="0"
 			role="feed"
 			aria-busy="false"
-			:style="containerCssVars"
+			:style="{ ...containerCssVars, '--k-data-iterator-gap': (props.gap ?? 10) + 'px' }"
 			@scroll.passive="onScroll"
 			@keydown.down.prevent="onKeyDownDown"
 			@keydown.up.prevent="onKeyDownUp"
@@ -73,7 +74,8 @@ const props = withDefaults(defineProps<{
 	currentPage?: number
 	slots?: any
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
+	gap?: number
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
@@ -85,6 +87,7 @@ const props = withDefaults(defineProps<{
 	filter: undefined,
 	virtualScroll: false,
 	itemHeight: 60,
+	gap: 10,
 	viewportHeight: 500,
 	buffer: 5,
 	urlPageParam: undefined
@@ -123,7 +126,13 @@ const selectAllScope = computed({
 
 // Pitch height includes gap between items
 const effectivePitchHeight = computed(() => {
-	return (props.itemHeight || 60) + 10
+	const gap = props.gap ?? 10
+	if (typeof props.itemHeight === 'function') {
+		const fn = props.itemHeight
+		return (item: any, index: number) => fn(item, index) + gap
+	}
+	const base = typeof props.itemHeight === 'number' && props.itemHeight > 0 ? props.itemHeight : 60
+	return base + gap
 })
 
 const {
@@ -159,13 +168,17 @@ const {
 
 const onKeyDownDown = () => {
 	if (containerRef.value) {
-		containerRef.value.scrollTop += effectivePitchHeight.value
+		const gap = props.gap ?? 10
+		const step = typeof props.itemHeight === 'number' ? props.itemHeight + gap : 60 + gap
+		containerRef.value.scrollTop += step
 	}
 }
 
 const onKeyDownUp = () => {
 	if (containerRef.value) {
-		containerRef.value.scrollTop = Math.max(0, containerRef.value.scrollTop - effectivePitchHeight.value)
+		const gap = props.gap ?? 10
+		const step = typeof props.itemHeight === 'number' ? props.itemHeight + gap : 60 + gap
+		containerRef.value.scrollTop = Math.max(0, containerRef.value.scrollTop - step)
 	}
 }
 
@@ -202,7 +215,7 @@ const showNoRecord = computed(() => !isLoading.value && !hasData.value)
 		}
 
 		.k-data-iterator-item {
-			margin-bottom: var(--component-gap, var(--grid-gap, 10px));
+			margin-bottom: var(--k-data-iterator-gap, var(--component-gap, var(--grid-gap, 10px)));
 		}
 
 		.k-virtual-spacer {

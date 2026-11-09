@@ -24,8 +24,8 @@ export interface IUseVirtualDatasetOptions<T = any> {
 	/** Enable or disable virtualization. When false, acts as standard paginated dataset. */
 	virtualScroll?: boolean | Ref<boolean> | ComputedRef<boolean>
 
-	/** Height of each item in px (default: 40) */
-	itemHeight?: number | Ref<number> | ComputedRef<number> | ((item: T, index: number) => number)
+	/** Height of each item in px (default: 40) or dynamic calculation callback */
+	itemHeight?: number | ((item: T, index: number) => number) | Ref<number | ((item: T, index: number) => number)> | ComputedRef<number | ((item: T, index: number) => number)>
 
 	/** Viewport height of the scroll container in px (default: 500) */
 	viewportHeight?: number | Ref<number> | ComputedRef<number> | (() => number)
@@ -443,7 +443,8 @@ export function useVirtualDataset<T = any>(
 
 		// Progressive accumulation for paginated API and server data providers
 		const vHeight = typeof viewportHeight.value === 'number' && viewportHeight.value > 0 ? viewportHeight.value : 500
-		const iHeight = typeof options.itemHeight === 'number' && options.itemHeight > 0 ? options.itemHeight : 40
+		const rawH = unref(options.itemHeight)
+		const iHeight = typeof rawH === 'number' && rawH > 0 ? rawH : 40
 		const visibleEnd = Math.ceil((scrollTop.value + vHeight) / iHeight)
 		const needsMore = (scrollTop.value > 0 && end > datasetItems.value.length) || (visibleEnd > datasetItems.value.length)
 
@@ -505,7 +506,7 @@ export function useVirtualDataset<T = any>(
 	// Reset cache on filter, sort, or provider updates
 	watch([dpBridge.filter, dpBridge.sortList, dpBridge.filterSortVersion], () => {
 		invalidateCache()
-	}, { deep: true })
+	})
 
 	// Also reset if raw provider instance changes
 	watch(() => dpBridge.rawProvider, () => {
@@ -737,6 +738,16 @@ export function useVirtualDataset<T = any>(
 	const focusedIndex = ref<number>(-1)
 	const theadStickyOffset = options.theadStickyOffset ?? 40
 
+	const resolveTheadOffset = (): number => {
+		if (containerRef.value) {
+			const thead = containerRef.value.querySelector('thead') as HTMLElement | null
+			if (thead && thead.offsetHeight > 0) {
+				return thead.offsetHeight
+			}
+		}
+		return theadStickyOffset
+	}
+
 	const resolveItemH = (): number => {
 		if (containerRef.value) {
 			const rowEl = containerRef.value.querySelector('tbody tr, [role="row"]') as HTMLElement | null
@@ -744,9 +755,9 @@ export function useVirtualDataset<T = any>(
 				return rowEl.offsetHeight
 			}
 		}
-		if (typeof options.itemHeight === 'function') return 40
-		const num = unref(options.itemHeight)
-		return typeof num === 'number' && num > 0 ? num : 40
+		const raw = unref(options.itemHeight)
+		if (typeof raw === 'function') return 40
+		return typeof raw === 'number' && raw > 0 ? raw : 40
 	}
 
 	const resolveVpH = (): number => {
@@ -773,7 +784,8 @@ export function useVirtualDataset<T = any>(
 		const rowBottom = rowTop + itemH
 
 		if (rowTop < scrollTop.value) {
-			scrollToIndex(index, 'auto', index > 0 ? theadStickyOffset : 0)
+			const offset = resolveTheadOffset()
+			scrollToIndex(index, 'auto', index > 0 ? offset : 0)
 		} else if (rowBottom > scrollTop.value + vpH) {
 			const targetScroll = Math.max(0, rowBottom - vpH)
 			scrollTop.value = targetScroll

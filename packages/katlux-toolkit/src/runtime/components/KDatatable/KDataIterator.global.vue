@@ -21,7 +21,8 @@ interface Props {
 	selectAllScope?: 'page' | 'dataset'
 	unselectedRows?: any[]
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
+	gap?: number
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
@@ -41,6 +42,7 @@ const props = withDefaults(defineProps<Props>(), {
 	unselectedRows: undefined,
 	virtualScroll: false,
 	itemHeight: 60,
+	gap: 10,
 	viewportHeight: 500,
 	buffer: 5,
 	urlPageParam: undefined
@@ -82,6 +84,7 @@ const templateProps = computed(() => ({
 	slots: mergedSlots.value,
 	virtualScroll: props.virtualScroll,
 	itemHeight: props.itemHeight,
+	gap: props.gap,
 	viewportHeight: props.viewportHeight,
 	buffer: props.buffer,
 	filter: props.filter,

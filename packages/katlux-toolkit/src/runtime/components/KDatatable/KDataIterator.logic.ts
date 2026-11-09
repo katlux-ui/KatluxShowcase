@@ -15,7 +15,8 @@ export interface KDataIteratorProps {
 	selectAllScope?: 'page' | 'dataset'
 	unselectedRows?: any[]
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
+	gap?: number
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
@@ -40,6 +41,7 @@ export const KDataIteratorDefaultProps = {
 	currentPage: 1,
 	virtualScroll: false,
 	itemHeight: 60,
+	gap: 10,
 	viewportHeight: 500,
 	buffer: 5
 }

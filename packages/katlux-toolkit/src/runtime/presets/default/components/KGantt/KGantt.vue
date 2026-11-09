@@ -107,7 +107,7 @@ const props = defineProps<{
 	inclusiveEndDate?: boolean
 
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 

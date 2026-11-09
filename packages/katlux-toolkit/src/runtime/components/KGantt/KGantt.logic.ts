@@ -77,7 +77,7 @@ export interface KGanttProps {
 
 	// Virtual scrolling props
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 
@@ -175,7 +175,7 @@ export const KGanttDefaultProps = {
 		default: false,
 	},
 	itemHeight: {
-		type: Number,
+		type: [Number, Function] as PropType<number | ((row: any, index: number) => number)>,
 		default: 40,
 	},
 	viewportHeight: {
@@ -209,8 +209,8 @@ export const KGanttDefaultProps = {
 }
 
 export function useKGanttLogic(props: KGanttProps) {
-	// Stable reference timestamp initialized once at component setup, avoiding SSR hydration mismatch
-	const baseNow = Date.now()
+	// Stable reference timestamp rounded to start of current UTC day, avoiding SSR hydration mismatch
+	const baseNow = Math.floor(Date.now() / 86_400_000) * 86_400_000
 
 	const globalDateRange = computed(() => {
 		const now = baseNow
