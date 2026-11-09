@@ -74,14 +74,15 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 						this.allData.splice(targetIndex, processed.length, ...processed)
 					} else if (this._isAccumulating) {
 						const idKey = this.idKey || 'id'
+						const getId = (r: any) => (r && typeof r === 'object' ? (r[idKey] ?? r.id ?? r._id) : undefined)
 						const existingIds = new Set(
 							this.allData
-								.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+								.map(getId)
 								.filter(id => id !== undefined && id !== null)
 						)
 						const uniqueIncoming = existingIds.size > 0
 							? processed.filter((r: any) => {
-								const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+								const id = getId(r)
 								return id === undefined || id === null || !existingIds.has(id)
 							})
 							: processed
@@ -94,9 +95,18 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					if (!(this.batchLoad === 'onDemand' && this._currentOnDemandBatch !== undefined)) {
 						await this.loadPageData()
 					}
+					this.notify()
 				})()
 			}
 		})
+	}
+
+	override get hasMore(): boolean {
+		if (this._rowCount <= 0) return false
+		if (this.allData.length < this._rowCount) {
+			return true
+		}
+		return (this._currentPage * this._pageSize) < this._rowCount
 	}
 
 	override async loadMore(): Promise<void> {
@@ -122,7 +132,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		this._isAccumulating = true
 		try {
 			if (this.apiUrl) {
-				const nextPage = this.currentPage + 1
+				const nextPage = Math.floor(this.allData.length / this.pageSize) + 1
+				this._currentPage = nextPage
 				await this.requestProvider.registerRequest<any>(this.apiUrl, {
 					query: {
 						pageNumber: nextPage,
@@ -132,7 +143,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					context: this.context,
 					skipDecryption: Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
 				})
-				this.setCurrentPage(nextPage)
+				if (this._lastDataReceivedPromise) {
+					await this._lastDataReceivedPromise
+					this._lastDataReceivedPromise = null
+				}
 			} else {
 				await this.setCurrentPage(this.currentPage + 1)
 			}

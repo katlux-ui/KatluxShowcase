@@ -35,14 +35,15 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				}
 				if (this._isAccumulating) {
 					const idKey = this.idKey || 'id'
+					const getId = (r: any) => (r && typeof r === 'object' ? (r[idKey] ?? r.id ?? r._id) : undefined)
 					const existingIds = new Set(
 						this._allData
-							.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+							.map(getId)
 							.filter(id => id !== undefined && id !== null)
 					)
 					const uniqueIncoming = existingIds.size > 0
 						? rows.filter((r: any) => {
-							const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+							const id = getId(r)
 							return id === undefined || id === null || !existingIds.has(id)
 						})
 						: rows
@@ -73,7 +74,8 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		if (hardRefresh && this.requestProvider.cacheProvider) {
 			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 		}
-		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
+		this._currentPage = 1
+		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
 	}
 
 	async refreshData(options?: { disableCache?: boolean }): Promise<void> {

@@ -62,7 +62,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		await this.loadPageData()
 	}
 
-	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
+	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number }): Promise<void> {
 		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return
 
 		// Abort previous in-flight request
@@ -76,11 +76,13 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.loading = true
 		this.error = null
 
+		const targetPage = options?.page ?? (this._isAccumulating ? (Math.floor(this._allData.length / this._pageSize) + 1) : this.currentPage)
+
 		// Stable key generation for SSR hydration
 		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
 		const key = [
 			this.contextKey,
-			this.currentPage,
+			targetPage,
 			this.pageSize,
 			stableStringify(this.filter),
 			stableStringify(this.sortList)
@@ -88,7 +90,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 		const fetchOptions = { ...options, signal: options?.signal || currentSignal }
 		const fetcher = async () => await this.pageDataHandler(
-			this.currentPage,
+			targetPage,
 			this.pageSize,
 			this.filter as IDataFilter,
 			this.sortList as IDataSort[],
@@ -154,14 +156,15 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 				if (this._isAccumulating) {
 					const idKey = this.idKey || 'id'
+					const getId = (r: any) => (r && typeof r === 'object' ? (r[idKey] ?? r.id ?? r._id) : undefined)
 					const existingIds = new Set(
 						this._allData
-							.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+							.map(getId)
 							.filter(id => id !== undefined && id !== null)
 					)
 					const uniqueIncoming = existingIds.size > 0
 						? rows.filter((r: any) => {
-							const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+							const id = getId(r)
 							return id === undefined || id === null || !existingIds.has(id)
 						})
 						: rows
@@ -211,7 +214,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this._inFlightLoadMore = true
 		this._isAccumulating = true
 		try {
-			await this.setCurrentPage(this.currentPage + 1)
+			const nextPage = Math.floor(this._allData.length / this._pageSize) + 1
+			this._currentPage = nextPage
+			await this.loadPageData({ page: nextPage })
 		} finally {
 			this._isAccumulating = false
 			this._inFlightLoadMore = false
@@ -219,7 +224,8 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
-		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
+		this._currentPage = 1
+		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
 	}
 
 	override cancelPending(): void {

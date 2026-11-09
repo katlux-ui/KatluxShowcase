@@ -397,6 +397,8 @@ export function useVirtualDataset<T = any>(
 					}
 				}
 				deliveredRowsCache.value = nextCache
+			} else {
+				requestedPages.delete(nextPage)
 			}
 		} catch (err) {
 			console.warn('[useVirtualDataset] processPageQueue error:', err)
@@ -426,6 +428,29 @@ export function useVirtualDataset<T = any>(
 			dp.ensureRangeLoaded(start, end)
 		}
 
+		// Progressive accumulation for paginated API and server data providers
+		const vHeight = typeof viewportHeight.value === 'number' && viewportHeight.value > 0 ? viewportHeight.value : 500
+		const iHeight = typeof options.itemHeight === 'number' && options.itemHeight > 0 ? options.itemHeight : 40
+		const visibleEnd = Math.ceil((scrollTop.value + vHeight) / iHeight)
+		const needsMore = (scrollTop.value > 0 && end > datasetItems.value.length) || (visibleEnd > datasetItems.value.length)
+
+		if (
+			dp &&
+			typeof dp.loadMore === 'function' &&
+			dp.batchLoad !== 'onDemand' &&
+			dp.hasMore &&
+			!dp.loading &&
+			!dp._inFlightLoadMore &&
+			needsMore
+		) {
+			const res = dp.loadMore()
+			if (res instanceof Promise) {
+				res.catch((err: any) => {
+					console.warn('[useVirtualDataset] loadMore error:', err)
+				})
+			}
+		}
+
 		const ps = effectivePageSize.value
 		if (!ps || ps <= 0) return
 
@@ -437,7 +462,7 @@ export function useVirtualDataset<T = any>(
 		}
 	}
 
-	watch([startIndex, endIndex, () => unref(options.virtualScroll)], () => {
+	watch([startIndex, endIndex, () => datasetItems.value.length, dpBridge.stateVersion, () => unref(options.virtualScroll)], () => {
 		ensureVisiblePagesLoaded()
 	}, { immediate: true })
 

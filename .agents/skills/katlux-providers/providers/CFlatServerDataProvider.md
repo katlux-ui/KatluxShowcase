@@ -26,7 +26,8 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | --- | --- | --- |
 | `setContextKey(key)` | `string` | Sets a stable unique key for Nuxt SSR hydration |
 | `setPageDataHandler(handler)` | `TPageDataHandler` | Sets the async fetching function and triggers initial load |
-| `loadPageData(opts?)` | `{ disableCache?: boolean }` | Triggers the registered handler |
+| `loadPageData(opts?)` | `{ disableCache?: boolean; page?: number }` | Triggers the registered handler |
+| `loadMore()` | `none` | Progressively fetches and accumulates the next page into `allData` with deduplication |
 | `refresh(hardRefresh?)` | `boolean` | Re-runs the handler; overrides cache if `hardRefresh = true` |
 | `setFilter(filter)` | `IDataFilter \| null` | Updates active filter criteria and resets to page 1 |
 | `setSortList(sorts)` | `IDataSort[]` | Updates sort order and resets to page 1 |

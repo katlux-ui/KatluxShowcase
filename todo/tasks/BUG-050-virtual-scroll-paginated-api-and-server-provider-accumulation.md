@@ -1,6 +1,6 @@
 # [BUG-050] Virtual Scroll with Paginated `CAPIFlatClientDataProvider` & Server Providers (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`) Fails to Accumulate Page 2+ in `KDatatable`
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Urgent / Blocker)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers`, `@katlux/toolkit`
@@ -48,8 +48,8 @@ When a paginated `CAPIFlatClientDataProvider` (where the server returns page 1 w
 
 ## 3. Acceptance Criteria
 
-- [ ] Mounting `KDatatable` with `:virtualScroll="true"` and a `CAPIFlatClientDataProvider` whose API returns 10 rows per page (`rowCount: 30`) automatically fetches and accumulates page 2 (`pageNumber: 2`) and page 3 (`pageNumber: 3`) as the user scrolls down, preserving page 1 rows in the virtual list.
-- [ ] Mounting `KDatatable` with `:virtualScroll="true"` and `CFlatServerDataProvider` or `CAPIFlatServerDataProvider` (`pageSize: 10, rowCount: 30`) accumulates pages 1, 2, and 3 into `allData` on scroll without losing earlier pages or rendering blank windows.
-- [ ] If the server returns the full dataset on page 2, deduplication by `idKey` prevents duplicate rows in `allData`.
-- [ ] Component-level Vitest specs in `tests/toolkit/KDatatable.virtual.test.ts` mount `KDatatable` in virtual mode with multi-page `CAPIFlatClientDataProvider`, `CFlatServerDataProvider`, and `CAPIFlatServerDataProvider` and verify DOM rows across pages 1 -> 2 -> 3.
+- [x] Mounting `KDatatable` with `:virtualScroll="true"` and a `CAPIFlatClientDataProvider` whose API returns 10 rows per page (`rowCount: 30`) automatically fetches and accumulates page 2 (`pageNumber: 2`) and page 3 (`pageNumber: 3`) as the user scrolls down, preserving page 1 rows in the virtual list.
+- [x] Mounting `KDatatable` with `:virtualScroll="true"` and `CFlatServerDataProvider` or `CAPIFlatServerDataProvider` (`pageSize: 10, rowCount: 30`) accumulates pages 1, 2, and 3 into `allData` on scroll without losing earlier pages or rendering blank windows.
+- [x] If the server returns the full dataset on page 2, deduplication by `idKey` prevents duplicate rows in `allData`.
+- [x] Component-level Vitest specs in `tests/toolkit/KDatatable.virtual.test.ts` mount `KDatatable` in virtual mode with multi-page `CAPIFlatClientDataProvider`, `CFlatServerDataProvider`, and `CAPIFlatServerDataProvider` and verify DOM rows across pages 1 -> 2 -> 3.
 
