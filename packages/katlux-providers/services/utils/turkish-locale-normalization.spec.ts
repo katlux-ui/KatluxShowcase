@@ -14,6 +14,9 @@ import {
 } from './filterLogic'
 import { CSearchIndex, normalizeIndexTerm } from '../EncryptionProvider/CSearchIndex'
 import { CKeyManager } from '../EncryptionProvider/CKeyManager'
+import { rewriteEncryptedFilters } from '../EncryptionProvider/rewriteEncryptedFilters'
+import { CFlatClientDataProvider } from '../DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '../DataProvider/CTreeClientDataProvider'
 import { EDataFilterOperator } from '../types'
 
 describe('BUG-033: Turkish Locale and Unicode Normalization Parity', () => {
@@ -266,6 +269,298 @@ describe('BUG-033: Turkish Locale and Unicode Normalization Parity', () => {
 				const tokenSearchIndex = await searchIndex.computeToken(term)
 				expect(tokenKeyMgr).toBe(tokenSearchIndex)
 			}
+		})
+	})
+
+	describe('4. BUG-056: Multi-Alphabet Normalization & Extended Latin ASCII Folding', () => {
+		it('normalizes Turkish capital dotted İ to i by default without explicit locale', () => {
+			// In standard ECMAScript, 'İstanbul'.toLowerCase() produces 'i\u0307stanbul'
+			// Our default normalizeFilterValue strips stray \u0307 combining dot above
+			expect(normalizeFilterValue('İstanbul')).toBe('istanbul')
+			expect(normalizeFilterValue('istanbul')).toBe('istanbul')
+			expect(normalizeFilterValue('İstanbul')).toBe(normalizeFilterValue('istanbul'))
+		})
+
+		it('normalizes Greek final sigma (ς) to medial sigma (σ)', () => {
+			// Word-final 'Σ' lowercases to 'ς' (U+03C2), medial 'Σ' lowercases to 'σ' (U+03C3)
+			expect(normalizeFilterValue('ΟΔΥΣ')).toBe('οδυσ')
+			expect(normalizeFilterValue('οδυς')).toBe('οδυσ')
+			// Both match identical representation with medial sigma
+			expect(normalizeFilterValue('ΟΔΥΣ')).toBe(normalizeFilterValue('οδυσ'))
+
+			// Substring check works across word positions
+			const prefix = normalizeFilterValue('ΟΔΥΣ')
+			const fullName = normalizeFilterValue('ΟΔΥΣΣΕΑΣ')
+			expect(fullName.includes(prefix)).toBe(true)
+		})
+
+		it('folds Extended Latin non-decomposable characters across alphabets (asciiFold: true)', () => {
+			const foldOpts = { asciiFold: true }
+
+			// Turkish
+			expect(normalizeFilterValue('Çelik', foldOpts)).toBe('celik')
+			expect(normalizeFilterValue('Celik', foldOpts)).toBe('celik')
+			expect(normalizeFilterValue('Çelik', foldOpts)).toBe(normalizeFilterValue('Celik', foldOpts))
+
+			// Polish (Ł/ł -> l, ó -> o, ź -> z)
+			expect(normalizeFilterValue('Łódź', foldOpts)).toBe('lodz')
+			expect(normalizeFilterValue('lodz', foldOpts)).toBe('lodz')
+			expect(normalizeFilterValue('Łódź', foldOpts)).toBe(normalizeFilterValue('lodz', foldOpts))
+
+			// German (ß / ẞ -> ss)
+			expect(normalizeFilterValue('Straße', foldOpts)).toBe('strasse')
+			expect(normalizeFilterValue('STRASSE', foldOpts)).toBe('strasse')
+			expect(normalizeFilterValue('Straße', foldOpts)).toBe(normalizeFilterValue('STRASSE', foldOpts))
+
+			// Nordic (Ø/ø -> o, Æ/æ -> ae, Þ/þ -> th, Ð/ð -> d)
+			expect(normalizeFilterValue('Øresund', foldOpts)).toBe('oresund')
+			expect(normalizeFilterValue('Ærø', foldOpts)).toBe('aero')
+			expect(normalizeFilterValue('Þingvellir', foldOpts)).toBe('thingvellir')
+			expect(normalizeFilterValue('Eyðun', foldOpts)).toBe('eydun')
+
+			// Croatian / Vietnamese (Đ/đ -> d)
+			expect(normalizeFilterValue('Đà Nẵng', foldOpts)).toBe('da nang')
+
+			// French ligature (Œ/œ -> oe)
+			expect(normalizeFilterValue('Cœur', foldOpts)).toBe('coeur')
+			expect(normalizeFilterValue('cœur', foldOpts)).toBe('coeur')
+
+			// Azerbaijani (Ə/ə -> e)
+			expect(normalizeFilterValue('Əli', foldOpts)).toBe('eli')
+			expect(normalizeFilterValue('əli', foldOpts)).toBe('eli')
+
+			// Cyrillic base letter preservation: 'Й' / 'й' (Short I) must NOT be decomposed/corrupted to 'и'
+			expect(normalizeFilterValue('Йошкар-Ола', foldOpts)).toBe('йошкар-ола')
+			expect(normalizeFilterValue('чай', foldOpts)).toBe('чай')
+		})
+	})
+
+	describe('5. BUG-056: Pluggable normalizer Hook in INormalizeOptions', () => {
+		it('invokes custom normalizer callback after baseline normalization', () => {
+			// Custom normalizer unifying Arabic/Persian Keheh and Yeh
+			const arabicNormalizer = (val: string) => {
+				return val
+					.replace(/ك/g, 'ک')
+					.replace(/ي/g, 'ی')
+			}
+
+			const customOpts = { normalizer: arabicNormalizer }
+			expect(normalizeFilterValue('بانك', customOpts)).toBe('بانک')
+			expect(normalizeFilterValue('دبي', customOpts)).toBe('دبی')
+			expect(normalizeFilterValue('بانك', customOpts)).toBe(normalizeFilterValue('بانک', customOpts))
+		})
+
+		it('applies custom normalizer in CSearchIndex and filterData', async () => {
+			const customNormalizer = (val: string) => val.replace(/[-_]/g, '')
+			const index = new CSearchIndex(hmacSecret, ['code'], { normalizer: customNormalizer })
+
+			const rows = [
+				{ id: 1, code: 'ABC-123' },
+				{ id: 2, code: 'XYZ_789' }
+			]
+			await index.indexRows(rows)
+
+			const filter = {
+				operator: EDataFilterOperator.Equal,
+				field: { code: 'abc123' },
+				active: true
+			}
+
+			const evalEncrypted = await index.createFilterEvaluator(filter)
+			const results = rows.filter(r => evalEncrypted!(r))
+			expect(results.map(r => r.id)).toEqual([1])
+		})
+	})
+
+	describe('6. BUG-056: Forwarding INormalizeOptions in DataProviders & CSearchIndex', () => {
+		it('forwards locale and asciiFold through CFlatClientDataProvider and verifyDecryptedRows', async () => {
+			const provider = new CFlatClientDataProvider({
+				idKey: 'id',
+				encryption: {
+					enabled: true,
+					key: 'test-data-aes-key-for-cflat-provider',
+					searchIndex: true,
+					hmacKey: 'test-hmac-key-flat-client-provider-12345',
+					fields: ['city'],
+					asciiFold: true
+				}
+			})
+
+			const rows = [
+				{ id: 1, name: 'Ahmet', city: 'İstanbul' },
+				{ id: 2, name: 'Hans', city: 'München' }
+			]
+
+			await provider.setData(rows)
+
+			// Filtering for ASCII 'istanbul' should match 'İstanbul' because asciiFold: true is forwarded
+			provider.setFilter({
+				operator: EDataFilterOperator.Equal,
+				field: { city: 'istanbul' },
+				active: true
+			})
+
+			await provider.loadPageData()
+			expect(provider.pageData.map(r => r.id)).toEqual([1])
+		})
+
+		it('passes searchIndex options to evaluateFilter in verifyDecryptedRows', () => {
+			const index = new CSearchIndex(hmacSecret, ['name'], { asciiFold: true })
+			const filter = {
+				operator: EDataFilterOperator.Equal,
+				field: { name: 'celik' },
+				active: true
+			}
+
+			const candidates = [
+				{ id: 1, name: 'Çelik' },
+				{ id: 2, name: 'Demir' }
+			]
+
+			const verified = index.verifyDecryptedRows(candidates, filter)
+			expect(verified.map(r => r.id)).toEqual([1])
+		})
+	})
+
+	describe('7. BUG-056: CSearchIndex Scalar In / NotIn Semantics (Whitelist Empty vs Non-Empty)', () => {
+		it('handles scalar string In identically whether indexedFields is populated or empty', async () => {
+			const rows = [
+				{ id: 1, title: 'Senior Software Engineer' },
+				{ id: 2, title: 'Product Manager' },
+				{ id: 3, title: 'Junior Software Developer' }
+			]
+
+			// Non-empty whitelist
+			const populatedIndex = new CSearchIndex(hmacSecret, ['title'])
+			await populatedIndex.indexRows(rows)
+
+			// Empty whitelist
+			const emptyIndex = new CSearchIndex(hmacSecret, [])
+			await emptyIndex.indexRows(rows)
+
+			// Scalar string In -> substring search for 'Software'
+			const filterIn = {
+				operator: EDataFilterOperator.In,
+				field: { title: 'Software' },
+				active: true
+			}
+
+			const evalPopulated = await populatedIndex.createFilterEvaluator(filterIn)
+			const resPopulated = rows.filter(r => evalPopulated!(r))
+
+			const evalEmpty = await emptyIndex.createFilterEvaluator(filterIn)
+			const resEmpty = rows.filter(r => evalEmpty!(r))
+
+			expect(resPopulated.map(r => r.id)).toEqual([1, 3])
+			expect(resEmpty.map(r => r.id)).toEqual([1, 3])
+			expect(resEmpty).toEqual(resPopulated)
+		})
+
+		it('handles scalar string NotIn identically whether indexedFields is populated or empty', async () => {
+			const rows = [
+				{ id: 1, title: 'Senior Software Engineer' },
+				{ id: 2, title: 'Product Manager' },
+				{ id: 3, title: 'Junior Software Developer' }
+			]
+
+			const populatedIndex = new CSearchIndex(hmacSecret, ['title'])
+			await populatedIndex.indexRows(rows)
+
+			const emptyIndex = new CSearchIndex(hmacSecret, [])
+			await emptyIndex.indexRows(rows)
+
+			// Scalar string NotIn -> substring exclusion for 'Software'
+			const filterNotIn = {
+				operator: EDataFilterOperator.NotIn,
+				field: { title: 'Software' },
+				active: true
+			}
+
+			const evalPopulated = await populatedIndex.createFilterEvaluator(filterNotIn)
+			const resPopulated = rows.filter(r => evalPopulated!(r))
+
+			const evalEmpty = await emptyIndex.createFilterEvaluator(filterNotIn)
+			const resEmpty = rows.filter(r => evalEmpty!(r))
+
+			expect(resPopulated.map(r => r.id)).toEqual([2])
+			expect(resEmpty.map(r => r.id)).toEqual([2])
+			expect(resEmpty).toEqual(resPopulated)
+		})
+	})
+
+	describe('8. BUG-056: rewriteEncryptedFilters Scalar In / NotIn Operator Semantics', () => {
+		it('rewrites scalar string In to trigram containment when trigramFields is configured', async () => {
+			const cryptoHmacKey = await CKeyManager.deriveBlindIndexHmacKey(hmacSecret)
+			const keyring = {
+				activeKid: 'k1',
+				keys: {
+					k1: { key: cryptoHmacKey, status: 'active' as const }
+				}
+			}
+
+			const filter = {
+				operator: EDataFilterOperator.In,
+				field: { name: 'Software' },
+				active: true
+			}
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				trigramFields: {
+					name: { column: 'name_trigrams', keyring }
+				}
+			})
+
+			expect((rewritten.filters as any).operator).toBe(EDataFilterOperator.Contains)
+			expect((rewritten.filters as any).field.name_trigrams).toBeDefined()
+			expect(Array.isArray((rewritten.filters as any).field.name_trigrams)).toBe(true)
+		})
+
+		it('throws ERR_BIDX_UNSUPPORTED_OPERATOR when scalar string In is used on blindIndexFields without trigrams', async () => {
+			const cryptoHmacKey = await CKeyManager.deriveBlindIndexHmacKey(hmacSecret)
+			const keyring = {
+				activeKid: 'k1',
+				keys: {
+					k1: { key: cryptoHmacKey, status: 'active' as const }
+				}
+			}
+
+			const filter = {
+				operator: EDataFilterOperator.In,
+				field: { email: 'alice' },
+				active: true
+			}
+
+			await expect(rewriteEncryptedFilters(filter, {
+				blindIndexFields: {
+					email: { column: 'email_bidx', keyring }
+				}
+			})).rejects.toThrow('ERR_BIDX_UNSUPPORTED_OPERATOR')
+		})
+
+		it('rewrites array In on blindIndexFields to exact equality blind-index tokens', async () => {
+			const cryptoHmacKey = await CKeyManager.deriveBlindIndexHmacKey(hmacSecret)
+			const keyring = {
+				activeKid: 'k1',
+				keys: {
+					k1: { key: cryptoHmacKey, status: 'active' as const }
+				}
+			}
+
+			const filter = {
+				operator: EDataFilterOperator.In,
+				field: { email: ['alice@example.com', 'bob@example.com'] },
+				active: true
+			}
+
+			const rewritten = await rewriteEncryptedFilters(filter, {
+				blindIndexFields: {
+					email: { column: 'email_bidx', keyring }
+				}
+			})
+
+			expect((rewritten.filters as any).operator).toBe(EDataFilterOperator.In)
+			expect((rewritten.filters as any).field.email_bidx).toBeDefined()
+			expect((rewritten.filters as any).field.email_bidx.length).toBe(2)
 		})
 	})
 })

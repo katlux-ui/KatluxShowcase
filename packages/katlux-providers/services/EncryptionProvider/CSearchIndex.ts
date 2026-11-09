@@ -664,7 +664,7 @@ export class CSearchIndex {
 			const evalTarget = (row && typeof row === 'object' && (row as any).data && typeof (row as any).data === 'object')
 				? { ...(row as any).data, ...row }
 				: row
-			return evaluateFilter(norm, evalTarget)
+			return evaluateFilter(norm, evalTarget, this.options)
 		})
 	}
 
@@ -678,7 +678,7 @@ export class CSearchIndex {
 		const evalTarget = (row && typeof row === 'object' && row.data && typeof row.data === 'object')
 			? { ...row.data, ...row }
 			: row
-		return evaluateFilter(norm, evalTarget)
+		return evaluateFilter(norm, evalTarget, this.options)
 	}
 
 	/**
@@ -1161,35 +1161,157 @@ export class CSearchIndex {
 						}
 					})
 				} else if (op === EDataFilterOperator.In) {
-					const values = Array.isArray(filterValue) ? filterValue : (filterValue instanceof Set ? Array.from(filterValue) : [filterValue])
-					const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
-					const legacyTokens = this.options.allowLegacyUnscopedTokens
-						? await Promise.all(values.map(v => this.computeToken(v)))
-						: []
-					const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
-					checks.push({
-						isIndexed: true,
-						fn: (row: any) => {
-							const entry = this.getEntry(row, key)
-							if (entry) return tokenSet.has(entry.token)
-							return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
+					if (Array.isArray(filterValue) || filterValue instanceof Set) {
+						const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
+						const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
+						const legacyTokens = this.options.allowLegacyUnscopedTokens
+							? await Promise.all(values.map(v => this.computeToken(v)))
+							: []
+						const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const entry = this.getEntry(row, key)
+								if (entry) return tokenSet.has(entry.token)
+								return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
+							}
+						})
+					} else {
+						// Scalar string: trigram substring matching
+						const normQuery = normalizeIndexTerm(filterValue, this.options)
+						if (!normQuery) {
+							checks.push({ isIndexed: true, fn: () => true })
+						} else if (normQuery.length < this.minSearchLength) {
+							checks.push({
+								isIndexed: true,
+								fn: (row: any) => {
+									const entry = this.getEntry(row, key)
+									if (entry) {
+										const rawVal = this._getRowFieldValue(row, key)
+										if (typeof rawVal === 'string') {
+											return normalizeIndexTerm(rawVal, this.options).includes(normQuery)
+										}
+										return true
+									}
+									return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
+								}
+							})
+						} else {
+							const queryTrigramTokens = await this.computeTrigramTokens(filterValue, key)
+							const legacyTrigramTokens = this.options.allowLegacyUnscopedTokens
+								? await this.computeTrigramTokens(filterValue)
+								: undefined
+							checks.push({
+								isIndexed: true,
+								fn: (row: any) => {
+									const entry = this.getEntry(row, key)
+									if (!entry) {
+										return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
+									}
+									let matched = true
+									for (const tok of queryTrigramTokens) {
+										if (!entry.trigrams.has(tok)) {
+											matched = false
+											break
+										}
+									}
+									if (!matched && legacyTrigramTokens) {
+										let legacyMatched = true
+										for (const tok of legacyTrigramTokens) {
+											if (!entry.trigrams.has(tok)) {
+												legacyMatched = false
+												break
+											}
+										}
+										if (!legacyMatched) return false
+									} else if (!matched) {
+										return false
+									}
+									const rawVal = this._getRowFieldValue(row, key)
+									if (typeof rawVal === 'string') {
+										return normalizeIndexTerm(rawVal, this.options).includes(normQuery)
+									}
+									return true
+								}
+							})
 						}
-					})
+					}
 				} else if (op === EDataFilterOperator.NotIn) {
-					const values = Array.isArray(filterValue) ? filterValue : (filterValue instanceof Set ? Array.from(filterValue) : [filterValue])
-					const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
-					const legacyTokens = this.options.allowLegacyUnscopedTokens
-						? await Promise.all(values.map(v => this.computeToken(v)))
-						: []
-					const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
-					checks.push({
-						isIndexed: true,
-						fn: (row: any) => {
-							const entry = this.getEntry(row, key)
-							if (entry) return !tokenSet.has(entry.token)
-							return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
+					if (Array.isArray(filterValue) || filterValue instanceof Set) {
+						const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
+						const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
+						const legacyTokens = this.options.allowLegacyUnscopedTokens
+							? await Promise.all(values.map(v => this.computeToken(v)))
+							: []
+						const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
+						checks.push({
+							isIndexed: true,
+							fn: (row: any) => {
+								const entry = this.getEntry(row, key)
+								if (entry) return !tokenSet.has(entry.token)
+								return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
+							}
+						})
+					} else {
+						// Scalar string: trigram substring matching negation
+						const normQuery = normalizeIndexTerm(filterValue, this.options)
+						if (!normQuery) {
+							checks.push({ isIndexed: true, fn: () => true })
+						} else if (normQuery.length < this.minSearchLength) {
+							checks.push({
+								isIndexed: true,
+								fn: (row: any) => {
+									const entry = this.getEntry(row, key)
+									if (entry) {
+										const rawVal = this._getRowFieldValue(row, key)
+										if (typeof rawVal === 'string') {
+											return !normalizeIndexTerm(rawVal, this.options).includes(normQuery)
+										}
+										return true
+									}
+									return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
+								}
+							})
+						} else {
+							const queryTrigramTokens = await this.computeTrigramTokens(filterValue, key)
+							const legacyTrigramTokens = this.options.allowLegacyUnscopedTokens
+								? await this.computeTrigramTokens(filterValue)
+								: undefined
+							checks.push({
+								isIndexed: true,
+								fn: (row: any) => {
+									const entry = this.getEntry(row, key)
+									if (!entry) {
+										return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
+									}
+									let hasMismatch = false
+									for (const tok of queryTrigramTokens) {
+										if (!entry.trigrams.has(tok)) {
+											hasMismatch = true
+											break
+										}
+									}
+									if (hasMismatch && legacyTrigramTokens) {
+										let legacyMismatch = false
+										for (const tok of legacyTrigramTokens) {
+											if (!entry.trigrams.has(tok)) {
+												legacyMismatch = true
+												break
+											}
+										}
+										if (legacyMismatch) return true
+									} else if (hasMismatch) {
+										return true
+									}
+									const rawVal = this._getRowFieldValue(row, key)
+									if (typeof rawVal === 'string') {
+										return !normalizeIndexTerm(rawVal, this.options).includes(normQuery)
+									}
+									return false
+								}
+							})
 						}
-					})
+					}
 				} else if (
 					op === EDataFilterOperator.Contains ||
 					op === EDataFilterOperator.Like

@@ -173,6 +173,12 @@ export interface IProviderEncryptionOptions {
 	 * on encrypted fields directly without requiring blind indexing.
 	 */
 	decryptedCache?: boolean
+	/** Target locale for case conversion (e.g. 'tr', 'az', 'en', etc.) */
+	locale?: string
+	/** When true, folds non-ASCII and accented characters to their standard ASCII equivalents */
+	asciiFold?: boolean
+	/** Custom normalizer callback for domain- or script-specific character transforms */
+	normalizer?: (value: string) => string
 	/** Range query configuration for shadow bucketing across encrypted numeric or date columns (TASK-031) */
 	rangeBuckets?: Record<string, TRangeBucketConfig>
 	/** Alias for rangeBuckets */

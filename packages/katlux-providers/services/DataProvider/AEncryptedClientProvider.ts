@@ -139,7 +139,10 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 						minSearchLength: this.encryption.minSearchLength ?? 3,
 						rangeBuckets,
 						idKey: this.idKey,
-						allowLegacyUnscopedTokens: this.encryption.allowLegacyUnscopedTokens ?? false
+						allowLegacyUnscopedTokens: this.encryption.allowLegacyUnscopedTokens ?? false,
+						locale: this.encryption.locale,
+						asciiFold: this.encryption.asciiFold,
+						normalizer: this.encryption.normalizer
 					}
 				)
 				this._searchIndex.setDecryptedRowResolver((row) => this.getDecryptedRow(row))

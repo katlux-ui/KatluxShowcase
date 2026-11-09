@@ -675,7 +675,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					const evalData = this.encryption?.decryptedCache
 						? (this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id) || rowData)
 						: rowData
-					return evaluateFilter(this.filter!, evalData)
+					return evaluateFilter(this.filter!, evalData, this._getNormalizeOptions())
 				}
 				const matchingNodes = this._staticNodes.filter(filterEvaluator)
 				const matchingIds = new Set(matchingNodes.map(node => node.id))
@@ -748,7 +748,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				this._activeFilterEvaluator = (node: any) => {
 					const rowData = node.data || (node as any)
 					const evalData = this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id) || rowData
-					return evaluateFilter(this.filter!, evalData)
+					return evaluateFilter(this.filter!, evalData, this._getNormalizeOptions())
 				}
 			} else {
 				this._activeFilterEvaluator = null

@@ -12,6 +12,7 @@ import type {
 import { CKeyManager } from './CKeyManager'
 import { extractTrigrams } from './CSearchIndex'
 import { resolveBucketsForRange } from './rangeBucketing'
+import type { INormalizeOptions } from '../utils/normalization'
 
 function isCompoundOperator(op: any): boolean {
 	return (
@@ -74,7 +75,11 @@ export async function rewriteEncryptedFilters(
 		}
 	}
 
-	const normalizeOpts = options.normalizeOptions ?? (options.locale || options.asciiFold ? { locale: options.locale, asciiFold: options.asciiFold } : undefined)
+	const normalizeOpts: INormalizeOptions | undefined = options.normalizeOptions ?? (
+		options.locale || options.asciiFold || options.normalizer
+			? { locale: options.locale, asciiFold: options.asciiFold, normalizer: options.normalizer }
+			: undefined
+	)
 	let totalCandidatesCount = 0
 
 	async function rewriteLeaf(
@@ -120,17 +125,22 @@ export async function rewriteEncryptedFilters(
 			op === EDataFilterOperator.LessThanOrEqual ||
 			op === EDataFilterOperator.Between
 
+		const isScalarInOrNotIn =
+			(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn) &&
+			!(Array.isArray(rawValue) || rawValue instanceof Set)
+
 		const isSubstringOp =
 			op === EDataFilterOperator.Contains ||
-			op === EDataFilterOperator.Like
+			op === EDataFilterOperator.Like ||
+			isScalarInOrNotIn
 
 		const isEquality =
 			op === EDataFilterOperator.Equal ||
-			op === EDataFilterOperator.In
+			(op === EDataFilterOperator.In && !isScalarInOrNotIn)
 
 		const isNegation =
 			op === EDataFilterOperator.NotEqual ||
-			op === EDataFilterOperator.NotIn
+			(op === EDataFilterOperator.NotIn && !isScalarInOrNotIn)
 
 		// ── 1. Range Operators (<, <=, >, >=, between) ──────────────────────────
 		if (isRangeOp) {
@@ -179,6 +189,11 @@ export async function rewriteEncryptedFilters(
 		// ── 2. Substring Search (contains, like) ───────────────────────────────
 		if (isSubstringOp) {
 			if (!hasTrigrams || !triConfig) {
+				if (isScalarInOrNotIn) {
+					throw new Error(
+						`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' with scalar string requires trigram search configuration on encrypted field '${fieldName}'. Set-membership requires an Array or Set.`
+					)
+				}
 				throw new Error(
 					`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on encrypted field '${fieldName}'. Substring queries require trigram search configuration. Plaintext fallback queries on blind-indexed columns are prohibited.`
 				)
@@ -226,17 +241,19 @@ export async function rewriteEncryptedFilters(
 				)
 			}
 
+			const outSubOp = op === EDataFilterOperator.NotIn ? EDataFilterOperator.NotIn : EDataFilterOperator.Contains
+
 			if (isDirectDescriptor) {
 				return {
 					field: targetColumn,
-					operator: EDataFilterOperator.Contains,
+					operator: outSubOp,
 					value: tokenCandidates,
 					active: active !== false
 				}
 			}
 
 			return {
-				operator: EDataFilterOperator.Contains,
+				operator: outSubOp,
 				field: {
 					[targetColumn]: tokenCandidates
 				},
@@ -255,7 +272,7 @@ export async function rewriteEncryptedFilters(
 					? bidxConfig.column
 					: `${fieldName}_bidx`
 
-				const rawValues: any[] = Array.isArray(rawValue) ? rawValue : [rawValue]
+				const rawValues: any[] = Array.isArray(rawValue) ? rawValue : (rawValue instanceof Set ? Array.from(rawValue) : [rawValue])
 				const tokenCandidates: string[] = []
 				const seen = new Set<string>()
 

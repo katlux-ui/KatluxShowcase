@@ -11,6 +11,7 @@ import type {
 } from '../types'
 import { isDataEncrypted, type ISetDataChunkedOptions } from './encryptionHelpers'
 import { filterData, evaluateFilter, isEncryptedPayload } from '../utils/filterLogic'
+import type { INormalizeOptions } from '../utils/normalization'
 import { sortData } from '../utils/sortLogic'
 
 export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientProvider<TRow> {
@@ -342,6 +343,20 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		await this.refreshData({ disableCache: hardRefresh })
 	}
 
+	protected _getNormalizeOptions(): INormalizeOptions | undefined {
+		if (this.searchIndex?.options) {
+			return this.searchIndex.options
+		}
+		if (this.encryption?.locale || this.encryption?.asciiFold || this.encryption?.normalizer) {
+			return {
+				locale: this.encryption.locale,
+				asciiFold: this.encryption.asciiFold,
+				normalizer: this.encryption.normalizer
+			}
+		}
+		return undefined
+	}
+
 	private _computeFilteredAndSorted(): void {
 		// 1. Update filter if dirty
 		if (this._filterDirty) {
@@ -353,11 +368,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 					this.rowCount = this.filteredData.length
 				}
 			} else {
+				const normOpts = this._getNormalizeOptions()
 				const filterOpts = this._activeFilterEvaluator
-					? { rowEvaluator: (row: any) => this._activeFilterEvaluator!(row) }
+					? { rowEvaluator: (row: any) => this._activeFilterEvaluator!(row), normalizeOptions: normOpts }
 					: (this.encryption?.decryptedCache
-						? { rowEvaluator: (row: any) => evaluateFilter(this.filter!, this.getDecryptedRow(row) || row) }
-						: undefined)
+						? { rowEvaluator: (row: any) => evaluateFilter(this.filter!, this.getDecryptedRow(row) || row, normOpts), normalizeOptions: normOpts }
+						: (normOpts ? { normalizeOptions: normOpts } : undefined))
 				const { results } = filterData(this.allData, this.filter, filterOpts)
 				this.filteredData = results as TRow[]
 				this.rowCount = this.filteredData.length
@@ -430,7 +446,8 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			if (this.searchIndex && this.filter && this.filter.active !== false) {
 				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
 			} else if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
-				this._activeFilterEvaluator = (row: any) => evaluateFilter(this.filter!, this.getDecryptedRow(row) || row)
+				const normOpts = this._getNormalizeOptions()
+				this._activeFilterEvaluator = (row: any) => evaluateFilter(this.filter!, this.getDecryptedRow(row) || row, normOpts)
 			} else {
 				this._activeFilterEvaluator = null
 			}
