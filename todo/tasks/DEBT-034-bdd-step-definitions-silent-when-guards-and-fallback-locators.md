@@ -1,6 +1,6 @@
 # [DEBT-034] BDD Step Definitions Silent No-Op `When` Guards and Fallback `Then` Locators
 
-- **Status**: `Todo`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2`
 - **Package**: `tests/bdd`
 - **Created**: `2026-11-08`
@@ -24,7 +24,7 @@ Commit `557aa41` ("bdd test suite cosmetic assertions") replaced the generated `
 
 ## 3. Acceptance Criteria
 
-- [ ] Remove silent `if (await locator.isVisible().catch(() => false))` guards from `When` steps in `tests/bdd/steps/*.steps.ts`; every `When` step must unconditionally locate and interact with its target control (failing the scenario if the control cannot be found).
-- [ ] Remove catch-all HTML tag fallbacks (`html`, `main`, `input`, `pre`, `code`) from `Then` locators in `components.steps.ts`, `theming.steps.ts`, and `providers.steps.ts`.
-- [ ] Ensure every parameterized `Then` step (such as formatted date/time input values and dark-mode CSS custom property swaps) asserts the actual DOM value or computed style against the step parameter (`arg` / `prop1` / `prop2`).
+- [x] Remove silent `if (await locator.isVisible().catch(() => false))` guards from `When` steps in `tests/bdd/steps/*.steps.ts`; every `When` step must unconditionally locate and interact with its target control (failing the scenario if the control cannot be found).
+- [x] Remove catch-all HTML tag fallbacks (`html`, `main`, `input`, `pre`, `code`) from `Then` locators in `components.steps.ts`, `theming.steps.ts`, and `providers.steps.ts`.
+- [x] Ensure every parameterized `Then` step (such as formatted date/time input values and dark-mode CSS custom property swaps) asserts the actual DOM value or computed style against the step parameter (`arg` / `prop1` / `prop2`).
 

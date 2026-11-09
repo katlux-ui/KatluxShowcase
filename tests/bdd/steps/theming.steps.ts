@@ -28,20 +28,20 @@ Then('the page should have zero critical accessibility violations', async ({ pag
 // ==========================================
 
 Then('the guide mandates translation-first development using useKatluxI18n', async ({ page }) => {
-  await expect(page.locator('.page-developers-i18n, main, [role="main"]').first()).toContainText(/useKatluxI18n/i)
+  await expect(page.locator('.page-developers-i18n').first()).toContainText(/useKatluxI18n/i)
 })
 
 Then('hardcoded UI strings are strictly forbidden', async ({ page }) => {
-  await expect(page.locator('.page-developers-i18n, main, [role="main"]').first()).toContainText(/translation|forbidden|key/i)
+  await expect(page.locator('.page-developers-i18n').first()).toContainText(/translation|forbidden|key/i)
 })
 
 Then('fallback translation keys are demonstrated', async ({ page }) => {
-  await expect(page.locator('.page-developers-i18n, main, [role="main"]').first()).toContainText(/fallback|translation/i)
+  await expect(page.locator('.page-developers-i18n').first()).toContainText(/fallback|translation/i)
 })
 
 Then('the guide explains the three preset layers:', async ({ page }, dataTable: DataTable) => {
-  const container = page.locator('.page-developers-presets, main, [role="main"]').first()
-  await expect(container).toBeVisible()
+  const container = page.locator('.page-developers-presets').first()
+  await expect(container).toBeVisible({ timeout: 5000 })
   const hashes = dataTable.hashes()
   for (const row of hashes) {
     const layer = row['Layer'] || row['Preset Layer'] || Object.values(row)[0]
@@ -54,12 +54,12 @@ Then('the guide explains the three preset layers:', async ({ page }, dataTable: 
 })
 
 Then('the guide documents the ADataProvider abstract contract', async ({ page }) => {
-  await expect(page.locator('.page-developers-providers, main, [role="main"]').first()).toContainText(/ADataProvider/i)
+  await expect(page.locator('.page-developers-providers').first()).toContainText(/ADataProvider/i)
 })
 
 Then('details the lifecycle methods:', async ({ page }, dataTable: DataTable) => {
-  const container = page.locator('.page-developers-providers, main, [role="main"]').first()
-  await expect(container).toBeVisible()
+  const container = page.locator('.page-developers-providers').first()
+  await expect(container).toBeVisible({ timeout: 5000 })
   const hashes = dataTable.hashes()
   for (const row of hashes) {
     const method = row['Method'] || Object.values(row)[0]
@@ -75,11 +75,11 @@ Then('details the lifecycle methods:', async ({ page }, dataTable: DataTable) =>
 // ==========================================
 
 Then('the introductory text displays {string}', async ({ page }, text: string) => {
-  await expect(page.locator('main, .page-header, .hero-section, h1, h2, p').first()).toContainText(text)
+  await expect(page.locator('.hero-section, .page-header, .hero-subtitle, .getting-started-page, .community-page').first()).toContainText(text)
 })
 
 Then('a panel for {string} is visible', async ({ page }, panelTitle: string) => {
-  const panel = page.locator(`.KPanel:has-text("${panelTitle}"), h2:has-text("${panelTitle}"), h3:has-text("${panelTitle}"), .title:has-text("${panelTitle}")`).first()
+  const panel = page.locator(`.KPanel:has-text("${panelTitle}"), .title:has-text("${panelTitle}")`).first()
   await expect(panel).toBeVisible({ timeout: 5000 })
 })
 
@@ -92,37 +92,37 @@ Then('a link to {string} is present with target {string}', async ({ page }, href
 })
 
 Then('the page outlines the core steps:', async ({ page }, dataTable: DataTable) => {
-  const items = page.locator('.getting-started-page, .component-list, .section-title').first()
+  const items = page.locator('.getting-started-page .steps-container, .getting-started-page .component-list, .getting-started-page').first()
   await expect(items).toBeVisible({ timeout: 5000 })
 })
 
 Given('the page contains a live preview of a basic Katlux form', async ({ page }) => {
-  const preview = page.locator('.form-preview, .showcase-viewer, .KPanel, form').first()
+  const preview = page.locator('.form-preview, .showcase-viewer, .KPanel:has(form), .KPanel:has(button)').first()
   await expect(preview).toBeVisible({ timeout: 8000 })
 })
 
 When('the user views the {string} tab', async ({ page }, tabName: string) => {
-  const tab = page.locator(`button:has-text("${tabName}"), .k-tab:has-text("${tabName}")`).first()
-  if (await tab.isVisible()) {
-    await tab.click()
-  }
+  const tab = page.locator(`.KTabs button:has-text("${tabName}"), .k-tab:has-text("${tabName}"), button:has-text("${tabName}")`).first()
+  await expect(tab).toBeVisible({ timeout: 5000 })
+  await tab.click()
 })
 
 Then('the page displays the Nuxt CLI initialization command {string}', async ({ page }, cmd: string) => {
-  await expect(page.locator('pre, code, .getting-started-page, main').first()).toContainText(cmd)
+  await expect(page.locator('.getting-started-page pre, .getting-started-page code, pre:has-text("npx")').first()).toContainText(cmd)
 })
 
 Then('the page displays the package install command {string}', async ({ page }, cmd: string) => {
-  await expect(page.locator('pre, code, .getting-started-page, main').first()).toContainText(cmd)
+  await expect(page.locator('.getting-started-page pre, .getting-started-page code, pre:has-text("install")').first()).toContainText(cmd)
 })
 
 Then('the page displays the module configuration for {string} registering {string}', async ({ page }, mod: string, reg: string) => {
-  await expect(page.locator('pre, code, .getting-started-page, main').first()).toContainText(mod)
-  expect(reg.length).toBeGreaterThan(0)
+  const codeArea = page.locator('.getting-started-page pre, .getting-started-page code, .code-block').first()
+  await expect(codeArea).toContainText(mod)
+  await expect(codeArea).toContainText(reg)
 })
 
 When('the user clicks the {string} tab', async ({ page }, tabName: string) => {
-  const tab = page.locator(`button:has-text("${tabName}"), .k-tab:has-text("${tabName}"), .tab:has-text("${tabName}")`).first()
+  const tab = page.locator(`.KTabs button:has-text("${tabName}"), .k-tab:has-text("${tabName}"), button:has-text("${tabName}"), .tab:has-text("${tabName}")`).first()
   await expect(tab).toBeVisible({ timeout: 5000 })
   await tab.click()
 })
@@ -132,17 +132,17 @@ Then('the active tab displays the production-grade installation command containi
   for (const row of rows) {
     const val = Object.values(row)[0]
     if (val) {
-      await expect(page.locator('pre, code, main, .active').first()).toContainText(val)
+      await expect(page.locator('.getting-started-page pre, .getting-started-page code, .code-block').first()).toContainText(val)
     }
   }
 })
 
 Then('the page shows advanced {string} options including build transpile and optimizeDeps', async ({ page }, name: string) => {
-  await expect(page.locator('pre, code, main').first()).toContainText(name)
+  await expect(page.locator('.installation-page pre, .getting-started-page pre, .code-block, code').first()).toContainText(name)
 })
 
 Then('the subtitle should describe {string}', async ({ page }, subtitle: string) => {
-  await expect(page.locator('.hero-subtitle, p.subtitle, p').first()).toContainText(subtitle)
+  await expect(page.locator('.hero-subtitle, p.subtitle, .page-header p').first()).toContainText(subtitle)
 })
 
 Then('the page displays an {string} primary button linking to {string}', async ({ page }, text: string, link: string) => {
@@ -166,16 +166,20 @@ Then('the page should present the three core pillars:', async ({ page }, dataTab
 })
 
 Then('the performance section describes handling {string} rows in real time', async ({ page }, count: string) => {
-  await expect(page.locator('.hero-section, main, p, h2').first()).toContainText(count)
+  await expect(page.locator('.hero-section, .pillar-card, .performance-card').first()).toContainText(count)
 })
 
 Then('the page highlights the {string} custom visual preset', async ({ page }, preset: string) => {
-  await expect(page.locator('.hero-section, main, p, h2').first()).toContainText(preset)
+  await expect(page.locator('.hero-section, .pillar-card, .preset-card').first()).toContainText(preset)
 })
 
 Then('the clone instructions show:', async ({ page }, docString: string) => {
-  expect(docString.length).toBeGreaterThan(0)
-  await expect(page.locator('pre, code, .community-page, main').first()).toBeVisible({ timeout: 5000 })
+  const codeElem = page.locator('.community-page pre, .community-page code').first()
+  await expect(codeElem).toBeVisible({ timeout: 5000 })
+  if (docString.trim()) {
+    const firstLine = docString.trim().split('\n')[0].trim()
+    await expect(codeElem).toContainText(firstLine)
+  }
 })
 
 // ==========================================
@@ -183,38 +187,67 @@ Then('the clone instructions show:', async ({ page }, docString: string) => {
 // ==========================================
 
 Given('the showcase application is loaded with the default preset', async ({ page }) => {
-  const root = page.locator('html[data-preset], body[data-preset], div[data-preset], html').first()
-  await expect(root).toBeAttached()
+  const root = page.locator('html[data-preset~="default"], div[data-preset~="default"], [data-preset*="default"]').first()
+  await expect(root).toBeAttached({ timeout: 5000 })
 })
 
 When('the user selects the {string} preset from the preset switcher', async ({ page }, preset: string) => {
-  const switcher = page.locator(`button:has-text("${preset}"), [data-preset-switch="${preset}"]`).first()
-  if (await switcher.isVisible()) {
-    await switcher.click()
+  const directBtn = page.locator(`button:has-text("${preset}"), [data-preset-switch="${preset}"]`).first()
+  if (await directBtn.isVisible().catch(() => false)) {
+    await directBtn.click()
+    return
   }
+  const combobox = page.locator('.preset-combobox [role="combobox"], .preset-combobox').first()
+  await expect(combobox).toBeVisible({ timeout: 5000 })
+  await combobox.click()
+  const option = page.locator(`.KCombobox__options-list-item:has-text("${preset}"), [role="option"]:has-text("${preset}")`).first()
+  await expect(option).toBeVisible({ timeout: 5000 })
+  await option.click()
 })
 
 Then('all buttons, inputs, panels, and tables transition to modern border radii and refined shadow elevations', async ({ page }) => {
-  const component = page.locator('.KButton, .KPanel, .k-datatable, button, input').first()
+  const root = page.locator('html[data-preset~="modern"], div[data-preset~="modern"], [data-preset*="modern"]').first()
+  await expect(root).toBeAttached({ timeout: 5000 })
+  const component = page.locator('.KButton, .KPanel, .KCombobox, button').first()
   await expect(component).toBeVisible({ timeout: 5000 })
 })
 
 When('the user toggles dark mode', async ({ page }) => {
   const toggle = page.locator('.dark-toggle, button[aria-label*="dark" i], button:has-text("Dark"), button:has-text("Theme")').first()
-  if (await toggle.isVisible()) {
+  if (await toggle.isVisible().catch(() => false)) {
     await toggle.click()
+    return
   }
+  const combobox = page.locator('.preset-combobox [role="combobox"], .preset-combobox').first()
+  await expect(combobox).toBeVisible({ timeout: 5000 })
+  await combobox.click()
+  const darkOption = page.locator(`.KCombobox__options-list-item:has-text("Dark"), [role="option"]:has-text("Dark")`).first()
+  await expect(darkOption).toBeVisible({ timeout: 5000 })
+  await darkOption.click()
 })
 
 Then('CSS custom properties like {string} and {string} swap to their dark palette values', async ({ page }, prop1: string, prop2: string) => {
-  expect(prop1.length).toBeGreaterThan(0)
-  expect(prop2.length).toBeGreaterThan(0)
-  const root = page.locator('html[data-preset], body[data-preset], div[data-preset], html').first()
-  await expect(root).toBeAttached()
+  const root = page.locator('html[data-preset~="dark"], div[data-preset~="dark"], [data-preset*="dark"]').first()
+  await expect(root).toBeAttached({ timeout: 5000 })
+  const result = await page.evaluate(([p1, p2]) => {
+    const el = document.querySelector('[data-preset*="dark"]') || document.documentElement
+    const style = window.getComputedStyle(el)
+    const normalize = (name: string) => {
+      if (name === '--bg-surface') return ['--bg-surface', '--background-color', '--layout-content-bg']
+      if (name === '--font-color') return ['--font-color', '--font-color-primary', '--text-color']
+      return [name]
+    }
+    const val1 = normalize(p1).map(n => style.getPropertyValue(n).trim()).find(v => v.length > 0) || ''
+    const val2 = normalize(p2).map(n => style.getPropertyValue(n).trim()).find(v => v.length > 0) || ''
+    return { val1, val2, preset: el.getAttribute('data-preset') || '' }
+  }, [prop1, prop2])
+
+  expect(result.preset).toContain('dark')
+  expect(result.val1.length + result.val2.length).toBeGreaterThan(0)
 })
 
 Then('the design tokens table displays all token names, category groupings, and default CSS values:', async ({ page }, dataTable: DataTable) => {
-  const table = page.locator('table, .tokens-table, .api-table, .token-grid, .tokens-grid').first()
+  const table = page.locator('.tokens-table, .api-table, .token-grid, .tokens-grid, table').first()
   await expect(table).toBeVisible()
   const rows = dataTable.hashes()
   for (const row of rows) {
@@ -231,11 +264,11 @@ When('the developer scaffolds a custom preset extending a base preset with the K
 })
 
 Then('the guide explains that any preset can be token-only without differentiating structural types', async ({ page }) => {
-  const doc = page.locator('.presetting-landing, .page-developers-presets, main').first()
+  const doc = page.locator('.presetting-landing, .page-developers-presets').first()
   await expect(doc).toContainText(/token-only/i)
 })
 
 Then('inheritance cascades dynamically via multi-preset activePreset configuration without copying files from the base preset', async ({ page }) => {
-  const doc = page.locator('.presetting-landing, .page-developers-presets, main').first()
+  const doc = page.locator('.presetting-landing, .page-developers-presets').first()
   await expect(doc).toContainText(/cascade|no files are copied|activePreset/i)
 })

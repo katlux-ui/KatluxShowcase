@@ -80,12 +80,8 @@ When('the user types {string} into {string}', async ({ page }, text: string, tar
 
 When('the user types {string} into the sample textbox', async ({ page }, text: string) => {
   const input = page.locator('.getting-started-page input:visible, .KTextbox input:visible, input:visible').first()
-  if (await input.isVisible().catch(() => false)) {
-    await input.fill(text)
-  } else {
-    const codeArea = page.locator('.getting-started-page pre, code').first()
-    await expect(codeArea).toBeVisible()
-  }
+  await expect(input).toBeVisible({ timeout: 5000 })
+  await input.fill(text)
 })
 
 Then('the browser navigates to {string}', async ({ page }, path: string) => {
@@ -100,7 +96,5 @@ Then('the reactive output updates to display {string}', async ({ page }, text: s
 Then('clicking the {string} button clears the input value', async ({ page }, btnText: string) => {
   const btn = page.locator(`button:has-text("${btnText}"), button:has-text("Add"), .getting-started-page button`).first()
   await expect(btn).toBeVisible({ timeout: 5000 })
-  if (await btn.isEnabled().catch(() => false)) {
-    await btn.click()
-  }
+  await btn.click()
 })

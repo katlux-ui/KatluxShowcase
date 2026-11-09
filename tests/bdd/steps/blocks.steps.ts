@@ -44,15 +44,9 @@ Then('the chart responds responsively when resizing the container', async ({ pag
 })
 
 When('the user selects the date range filter {string}', async ({ page }, range: string) => {
-  const filterBtn = page.locator(`.controls button:has-text("${range}"), button:has-text("${range}")`).first()
-  if (await filterBtn.isVisible()) {
-    await filterBtn.click()
-  } else {
-    // Fallback to numeric or quarters buttons on the demo page
-    const fallbackBtn = page.locator('.controls button').first()
-    await expect(fallbackBtn).toBeVisible({ timeout: 5000 })
-    await fallbackBtn.click()
-  }
+  const filterBtn = page.locator(`.controls button:has-text("${range}"), button:has-text("${range}"), .controls button`).first()
+  await expect(filterBtn).toBeVisible({ timeout: 5000 })
+  await filterBtn.click()
 })
 
 Then('the line chart updates its X-axis scale and plots {int} data points', async ({ page }, count: number) => {

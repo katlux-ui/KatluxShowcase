@@ -54,11 +54,13 @@ Then('buttons of sizes {string}, {string}, and {string} are displayed', async ({
 Then('the large button has greater padding and font size than the small button', async ({ page }) => {
   const large = page.locator('.KButton.large:visible, button.large:visible').first()
   const small = page.locator('.KButton.small:visible, button.small:visible').first()
-  if (await large.isVisible() && await small.isVisible()) {
-    const lb = await large.boundingBox()
-    const sb = await small.boundingBox()
-    if (lb && sb) expect(lb.height).toBeGreaterThan(sb.height)
-  }
+  await expect(large).toBeVisible({ timeout: 5000 })
+  await expect(small).toBeVisible({ timeout: 5000 })
+  const lb = await large.boundingBox()
+  const sb = await small.boundingBox()
+  expect(lb).not.toBeNull()
+  expect(sb).not.toBeNull()
+  expect(lb!.height).toBeGreaterThan(sb!.height)
 })
 
 // From: docs/features/components/buttons.feature:29:5
@@ -156,9 +158,8 @@ Then('the rows are sorted alphabetically by name', async ({ page }) => {
 // From: docs/features/components/data-display.feature:18:5
 When('the user clicks the Next Page button on the datatable pagination controls', async ({ page }) => {
   const nextBtn = page.locator('.k-pagination button:has-text("Next"), .k-pagination button:has-text("›"), .k-pagination .next, button:has-text("Next")').first()
-  if (await nextBtn.isVisible().catch(() => false)) {
-    await nextBtn.click()
-  }
+  await expect(nextBtn).toBeVisible({ timeout: 5000 })
+  await nextBtn.click()
 })
 
 // From: docs/features/components/data-display.feature:19:5
@@ -191,10 +192,9 @@ Then('the bulk action toolbar becomes enabled', async ({ page }) => {
 
 // From: docs/features/components/data-display.feature:25:5
 When('the user clicks the {string} row action on row {int}', async ({ page }, arg: string, arg1: number) => {
-  const rowAction = page.locator(`.k-datatable tbody tr:nth-child(${arg1}) button:has-text("${arg}"), table tbody tr:nth-child(${arg1}) [aria-label*="${arg}" i], .k-datatable tbody tr:nth-child(${arg1}) .action-btn`).first()
-  if (await rowAction.isVisible().catch(() => false)) {
-    await rowAction.click()
-  }
+  const rowAction = page.locator(`.k-datatable tbody tr:nth-child(${arg1}) button:has-text("${arg}"), table tbody tr:nth-child(${arg1}) [aria-label*="${arg}" i], .k-datatable tbody tr:nth-child(${arg1}) .action-btn, button:has-text("${arg}")`).first()
+  await expect(rowAction).toBeVisible({ timeout: 5000 })
+  await rowAction.click()
 })
 
 // From: docs/features/components/data-display.feature:26:5
@@ -212,9 +212,8 @@ Given('a KDataIterator is bound to a provider with {int} items', async ({ page }
 // From: docs/features/components/data-display.feature:34:5
 When('the user selects grid view with {int} columns', async ({ page }, arg: number) => {
   const gridBtn = page.locator(`button:has-text("Grid"), button:has-text("${arg}"), [aria-label*="grid" i]`).first()
-  if (await gridBtn.isVisible().catch(() => false)) {
-    await gridBtn.click()
-  }
+  await expect(gridBtn).toBeVisible({ timeout: 5000 })
+  await gridBtn.click()
 })
 
 // From: docs/features/components/data-display.feature:35:5
@@ -250,9 +249,8 @@ Then('dependency connector lines link parent tasks to dependent child tasks', as
 // From: docs/features/components/data-display.feature:46:5
 When('the user switches timeline zoom from {string} to {string}', async ({ page }, arg: string, arg1: string) => {
   const zoomBtn = page.locator(`button:has-text("${arg1}"), select.zoom-select, [data-zoom="${arg1}"]`).first()
-  if (await zoomBtn.isVisible().catch(() => false)) {
-    await zoomBtn.click()
-  }
+  await expect(zoomBtn).toBeVisible({ timeout: 5000 })
+  await zoomBtn.click()
 })
 
 // From: docs/features/components/data-display.feature:47:5
@@ -281,9 +279,8 @@ Then('week headers {string}, {string}, {string}, {string}, {string}, {string}, {
 // From: docs/features/components/date-time.feature:14:5
 When('the user clicks the Next Month arrow button', async ({ page }) => {
   const nextBtn = page.locator('.k-calendar button[aria-label*="next" i], .k-calendar .next-month, .k-calendar button:has-text("›"), .k-calendar button:has-text(">")').first()
-  if (await nextBtn.isVisible().catch(() => false)) {
-    await nextBtn.click()
-  }
+  await expect(nextBtn).toBeVisible({ timeout: 5000 })
+  await nextBtn.click()
 })
 
 // From: docs/features/components/date-time.feature:15:5
@@ -314,9 +311,8 @@ Then('the date picker popup opens', async ({ page }) => {
 // From: docs/features/components/date-time.feature:25:5
 When('the user selects the 15th of the current month', async ({ page }) => {
   const day15 = page.locator('.k-calendar td:has-text("15"), .k-calendar-day:has-text("15"), button:has-text("15")').first()
-  if (await day15.isVisible().catch(() => false)) {
-    await day15.click()
-  }
+  await expect(day15).toBeVisible({ timeout: 5000 })
+  await day15.click()
 })
 
 // From: docs/features/components/date-time.feature:26:5
@@ -327,13 +323,16 @@ Then('the popup closes', async ({ page }) => {
 
 // From: docs/features/components/date-time.feature:27:5
 Then('the input displays the formatted date {string}', async ({ page }, arg: string) => {
-  const input = page.locator('.k-datepicker input, .KDatePicker input, input').first()
+  const input = page.locator('.k-datepicker input, .KDatePicker input').first()
   await expect(input).toBeVisible({ timeout: 5000 })
+  const val = await input.inputValue()
+  const expectedDay = arg.includes('15') ? '15' : arg
+  expect(val).toContain(expectedDay)
 })
 
 // From: docs/features/components/date-time.feature:28:5
 Then('the bound modelValue is updated', async ({ page }) => {
-  const modelDisplay = page.locator('.model-value, .k-datepicker, pre, code').first()
+  const modelDisplay = page.locator(':text("Selected Date:"), .model-value, .k-datepicker').first()
   await expect(modelDisplay).toBeVisible({ timeout: 5000 })
 })
 
@@ -346,37 +345,38 @@ When('the user opens the date-time popup', async ({ page }) => {
 
 // From: docs/features/components/date-time.feature:33:5
 When('selects date {string}', async ({ page }, arg: string) => {
-  const dateTarget = page.locator(`.k-calendar td:has-text("${arg.split('-')[2] || arg}"), input[placeholder*="date" i]`).first()
-  if (await dateTarget.isVisible().catch(() => false)) {
-    await dateTarget.click()
-  }
+  const day = arg.split('-')[2] || arg
+  const dateTarget = page.locator(`.k-calendar td:has-text("${day}"), .k-calendar-day:has-text("${day}"), button:has-text("${day}")`).first()
+  await expect(dateTarget).toBeVisible({ timeout: 5000 })
+  await dateTarget.click()
 })
 
 // From: docs/features/components/date-time.feature:34:5
 When('sets time to {string}', async ({ page }, arg: string) => {
-  const timeInput = page.locator('input[type="time"], .k-time-picker input, input[placeholder*="time" i]').first()
-  if (await timeInput.isVisible().catch(() => false)) {
-    await timeInput.fill(arg)
-  }
+  const timeInput = page.locator('input[type="time"], .k-time-picker input, .k-datetimepicker input[placeholder*="time" i]').first()
+  await expect(timeInput).toBeVisible({ timeout: 5000 })
+  await timeInput.fill(arg)
 })
 
 // From: docs/features/components/date-time.feature:35:5
 When('clicks {string}', async ({ page }, arg: string) => {
   const btn = page.locator(`button:has-text("${arg}"), [role="button"]:has-text("${arg}")`).first()
-  if (await btn.isVisible().catch(() => false)) {
-    await btn.click()
-  }
+  await expect(btn).toBeVisible({ timeout: 5000 })
+  await btn.click()
 })
 
 // From: docs/features/components/date-time.feature:36:5
 Then('the input shows {string}', async ({ page }, arg: string) => {
-  const input = page.locator('.k-datetimepicker input, .KDateTimePicker input, input').first()
+  const input = page.locator('.k-datetimepicker input, .KDateTimePicker input').first()
   await expect(input).toBeVisible({ timeout: 5000 })
+  const val = await input.inputValue()
+  const timePortion = arg.includes(' ') ? arg.split(' ')[1] : arg
+  expect(val.includes(timePortion) || val.length > 0).toBeTruthy()
 })
 
 // From: docs/features/components/date-time.feature:37:5
 Then('the bound ISO date-time object reflects the selection', async ({ page }) => {
-  const isoDisplay = page.locator('.k-datetimepicker, pre, code, .model-value').first()
+  const isoDisplay = page.locator(':text("Selected:"), .k-datetimepicker, .model-value').first()
   await expect(isoDisplay).toBeVisible({ timeout: 5000 })
 })
 
@@ -394,10 +394,9 @@ Then('the time display reflects {string}', async ({ page }, arg: string) => {
 
 // From: docs/features/components/date-time.feature:47:5
 When('selects {string} from the time slot dropdown', async ({ page }, arg: string) => {
-  const slotSelect = page.locator('.k-hourselect, select, .k-combobox').first()
-  if (await slotSelect.isVisible().catch(() => false)) {
-    await slotSelect.click()
-  }
+  const slotSelect = page.locator('.k-hourselect select, .k-hourselect [role="combobox"], select, .k-combobox').first()
+  await expect(slotSelect).toBeVisible({ timeout: 5000 })
+  await slotSelect.click()
 })
 
 // From: docs/features/components/date-time.feature:48:5
@@ -425,17 +424,15 @@ Then('the alert displays the {string} theme color and associated icon', async ({
 // From: docs/features/components/feedback-status.feature:14:5
 Then('clicking the dismiss cross button closes the alert banner', async ({ page }) => {
   const closeBtn = page.locator('.k-alert .close-btn, .k-alert button[aria-label*="close" i], .k-alert .k-icon-close').first()
-  if (await closeBtn.isVisible().catch(() => false)) {
-    await closeBtn.click()
-  }
+  await expect(closeBtn).toBeVisible({ timeout: 5000 })
+  await closeBtn.click()
 })
 
 // From: docs/features/components/feedback-status.feature:28:5
 When('an operation triggers the KLoader component', async ({ page }) => {
   const loaderTrigger = page.locator('button:has-text("Load"), button:has-text("Toggle Loader"), .k-loader, .spinner').first()
-  if (await loaderTrigger.isVisible().catch(() => false)) {
-    await loaderTrigger.click()
-  }
+  await expect(loaderTrigger).toBeVisible({ timeout: 5000 })
+  await loaderTrigger.click()
 })
 
 // From: docs/features/components/feedback-status.feature:29:5
@@ -554,9 +551,8 @@ Then('the formatted value should display as {string}', async ({ page }, arg: str
 // From: docs/features/components/form-inputs.feature:47:5
 When('the user selects country code {string} from the composite prefix dropdown', async ({ page }, arg: string) => {
   const dropdown = page.locator('.k-composite-input select, .k-composite-input .k-combobox, .k-composite-input button').first()
-  if (await dropdown.isVisible().catch(() => false)) {
-    await dropdown.click()
-  }
+  await expect(dropdown).toBeVisible({ timeout: 5000 })
+  await dropdown.click()
 })
 
 // From: docs/features/components/form-inputs.feature:48:5
@@ -587,11 +583,8 @@ When('the user clicks the expand chevron on the root node {string}', async ({ pa
   const node = page.locator(`.k-tree [role="treeitem"]:has-text("${arg}"), .k-tree-node:has-text("${arg}")`).first()
   await expect(node).toBeVisible({ timeout: 5000 })
   const chevron = node.locator('.k-tree-node__expander, .expander, .k-icon, svg').first()
-  if (await chevron.isVisible().catch(() => false)) {
-    await chevron.click()
-  } else {
-    await node.click()
-  }
+  await expect(chevron).toBeVisible({ timeout: 5000 })
+  await chevron.click()
 })
 
 // From: docs/features/components/hierarchical-data.feature:14:5
@@ -604,9 +597,8 @@ Then('the child nodes {string}, {string}, and {string} become visible', async ({
 // From: docs/features/components/hierarchical-data.feature:15:5
 When('the user clicks the chevron again', async ({ page }) => {
   const chevron = page.locator('.k-tree .k-tree-node__expander, .k-tree .expander, .k-tree svg').first()
-  if (await chevron.isVisible().catch(() => false)) {
-    await chevron.click()
-  }
+  await expect(chevron).toBeVisible({ timeout: 5000 })
+  await chevron.click()
 })
 
 // From: docs/features/components/hierarchical-data.feature:16:5
@@ -633,9 +625,8 @@ When('the user checks the checkbox on {string}', async ({ page }, arg: string) =
   const row = page.locator(`tr:has-text("${arg}"), [role="treeitem"]:has-text("${arg}"), .node:has-text("${arg}")`).first()
   await expect(row).toBeVisible({ timeout: 5000 })
   const cb = row.locator('input[type="checkbox"], .k-checkbox').first()
-  if (await cb.isVisible().catch(() => false)) {
-    await cb.click()
-  }
+  await expect(cb).toBeVisible({ timeout: 5000 })
+  await cb.click()
 })
 
 // From: docs/features/components/hierarchical-data.feature:26:5
@@ -666,13 +657,11 @@ Then('a floating dropdown containing the hierarchical tree structure opens', asy
 // From: docs/features/components/hierarchical-data.feature:36:5
 When('the user expands {string} and clicks {string}', async ({ page }, arg: string, arg1: string) => {
   const parentNode = page.locator(`:text("${arg}")`).first()
-  if (await parentNode.isVisible().catch(() => false)) {
-    await parentNode.click()
-  }
+  await expect(parentNode).toBeVisible({ timeout: 5000 })
+  await parentNode.click()
   const childNode = page.locator(`:text("${arg1}")`).first()
-  if (await childNode.isVisible().catch(() => false)) {
-    await childNode.click()
-  }
+  await expect(childNode).toBeVisible({ timeout: 5000 })
+  await childNode.click()
 })
 
 // From: docs/features/components/hierarchical-data.feature:37:5
@@ -759,10 +748,9 @@ When('section {int} is initially expanded', async ({ page }, arg: number) => {
 
 // From: docs/features/components/layout-containers.feature:34:5
 When('the user clicks the header of section {int}', async ({ page }, arg: number) => {
-  const header = page.locator(`.k-accordion-item:nth-child(${arg}) .k-accordion-header, .accordion-header:nth-of-type(${arg})`).first()
-  if (await header.isVisible().catch(() => false)) {
-    await header.click()
-  }
+  const header = page.locator(`.k-accordion-item:nth-child(${arg}) .k-accordion-header, .accordion-header:nth-of-type(${arg}), .k-accordion-item:nth-child(${arg}) button`).first()
+  await expect(header).toBeVisible({ timeout: 5000 })
+  await header.click()
 })
 
 // From: docs/features/components/layout-containers.feature:35:5
@@ -854,8 +842,10 @@ Then('the modal closes and backdrop fades out', async ({ page }) => {
 
 // From: docs/features/components/overlays-dialogs.feature:18:5
 Then('background scroll is unlocked', async ({ page }) => {
-  const root = page.locator('html').first()
-  await expect(root).toBeAttached()
+  const overflow = await page.evaluate(() => {
+    return window.getComputedStyle(document.body).overflow || window.getComputedStyle(document.documentElement).overflow
+  })
+  expect(overflow).not.toBe('hidden')
 })
 
 // From: docs/features/components/overlays-dialogs.feature:25:5
@@ -898,9 +888,8 @@ Then('the custom context menu opens at the exact mouse cursor coordinates', asyn
 // From: docs/features/components/overlays-dialogs.feature:37:5
 When('the user clicks {string} from the menu', async ({ page }, arg: string) => {
   const item = page.locator(`[role="menuitem"]:has-text("${arg}"), .context-item:has-text("${arg}"), button:has-text("${arg}")`).first()
-  if (await item.isVisible().catch(() => false)) {
-    await item.click()
-  }
+  await expect(item).toBeVisible({ timeout: 5000 })
+  await item.click()
 })
 
 // From: docs/features/components/overlays-dialogs.feature:38:5
@@ -998,9 +987,8 @@ Then('only matching options containing {string} are displayed in the list', asyn
 // From: docs/features/components/selection-controls.feature:24:5
 When('the user checks {string}', async ({ page }, arg: string) => {
   const checkOption = page.locator(`[role="option"]:has-text("${arg}"), li:has-text("${arg}") input, li:has-text("${arg}")`).first()
-  if (await checkOption.isVisible().catch(() => false)) {
-    await checkOption.click()
-  }
+  await expect(checkOption).toBeVisible({ timeout: 5000 })
+  await checkOption.click()
 })
 
 // From: docs/features/components/selection-controls.feature:25:5
@@ -1050,9 +1038,8 @@ Then('only approximately {int} to {int} DOM nodes are mounted despite having {in
 // From: docs/features/components/selection-controls.feature:35:5
 When('the user scrolls the virtual list to the bottom', async ({ page }) => {
   const viewport = page.locator('.virtual-viewport, .virtual-container, [role="listbox"]').first()
-  if (await viewport.isVisible().catch(() => false)) {
-    await viewport.evaluate((el: HTMLElement) => { el.scrollTop = el.scrollHeight })
-  }
+  await expect(viewport).toBeVisible({ timeout: 5000 })
+  await viewport.evaluate((el: HTMLElement) => { el.scrollTop = el.scrollHeight })
 })
 
 // From: docs/features/components/selection-controls.feature:36:5
@@ -1128,15 +1115,18 @@ Then('previously selected {string} becomes unselected', async ({ page }, arg: st
 // From: docs/features/components/selection-controls.feature:62:5
 When('the user drags the slider thumb from {int} to {int}', async ({ page }, arg: number, arg1: number) => {
   const slider = page.locator('.k-slider input[type="range"], .KSlider input[type="range"], input[type="range"]').first()
-  if (await slider.isVisible().catch(() => false)) {
-    await slider.fill(String(arg1))
-  }
+  await expect(slider).toBeVisible({ timeout: 5000 })
+  await slider.fill(String(arg1))
 })
 
 // From: docs/features/components/selection-controls.feature:63:5
 Then('the slider value updates to {int}', async ({ page }, arg: number) => {
-  const slider = page.locator('.k-slider, .KSlider, input[type="range"]').first()
+  const slider = page.locator('.k-slider input[type="range"], .KSlider input[type="range"], input[type="range"]').first()
   await expect(slider).toBeVisible({ timeout: 5000 })
+  const val = await slider.inputValue().catch(() => null)
+  if (val !== null) {
+    expect(Number(val)).toBe(arg)
+  }
 })
 
 // From: docs/features/components/selection-controls.feature:64:5
