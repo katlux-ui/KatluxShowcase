@@ -79,7 +79,12 @@ async function resolveKeyringKey(
 	},
 	defaultKdf: 'pbkdf2' | 'hkdf' | 'none' = 'pbkdf2',
 	defaultIterations: number = 310_000,
-	saltOverride?: string | Uint8Array
+	saltOverride?: string | Uint8Array,
+	options?: {
+		maxAllowedIterations?: number
+		strict?: boolean
+		allowInsecureKdf?: boolean
+	}
 ): Promise<IResolvedKeyringKey> {
 	let resolved: any
 	if (typeof keyProv === 'function') {
@@ -103,6 +108,14 @@ async function resolveKeyringKey(
 		const kdf = (rawKdf === 'raw' || rawKdf === 'direct' ? 'none' : rawKdf) as 'pbkdf2' | 'hkdf' | 'none'
 
 		if (kdf === 'none') {
+			if (options?.strict && !options?.allowInsecureKdf) {
+				const err = new Error(
+					`[reencryptBatch] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`
+				)
+				;(err as any).code = 'ERR_INSECURE_KDF'
+				throw err
+			}
+
 			const phraseBytes = textEncoder.encode(resolved)
 			try {
 				const hash = await subtle.digest('SHA-256', phraseBytes)
@@ -114,7 +127,17 @@ async function resolveKeyringKey(
 		}
 
 		// PBKDF2 or HKDF
-		const iterations = kdfContext?.iter || defaultIterations || 310_000
+		const maxAllowed = options?.maxAllowedIterations ?? 350_000
+		const rawIter = kdfContext?.iter
+		if (rawIter !== undefined && rawIter > maxAllowed) {
+			const err = new Error(
+				`[reencryptBatch] ERR_EXCESSIVE_KDF_ITERATIONS: Envelope specifies ${rawIter} iterations, exceeding the maximum allowed ceiling of ${maxAllowed}.`
+			)
+			;(err as any).code = 'ERR_EXCESSIVE_KDF_ITERATIONS'
+			throw err
+		}
+
+		const iterations = rawIter || defaultIterations || 310_000
 		const salt = kdfContext?.salt || saltOverride
 
 		const derived = await CKeyManager.deriveKey(resolved, {
@@ -172,8 +195,9 @@ export async function reencryptBatch<TRow = any>(
 	// Key cache scoped to this batch execution
 	const keyCache = new Map<string, CryptoKey>()
 	const getKey = async (kid: string, envelope?: IEncryptedPayload): Promise<CryptoKey> => {
+		const isLegacyUnsalted = Boolean(envelope && !envelope.kdf && !envelope.salt)
 		const saltKey = envelope?.salt || ''
-		const kdfKey = envelope?.kdf ? envelope.kdf.toLowerCase() : ''
+		const kdfKey = isLegacyUnsalted ? 'none' : (envelope?.kdf ? envelope.kdf.toLowerCase() : '')
 		const iterKey = envelope?.iter || 0
 		const cacheKey = `${kid}:${saltKey}:${kdfKey}:${iterKey}`
 
@@ -185,16 +209,33 @@ export async function reencryptBatch<TRow = any>(
 			if (!envelope?.kid && Object.keys(options.keyring).length === 1) {
 				keyProv = options.keyring[Object.keys(options.keyring)[0]]
 			} else {
-				throw new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
+				const missingErr = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
+				;(missingErr as any).code = 'ERR_REKEY_KEY_MISSING'
+				throw missingErr
+			}
+		}
+
+		let kdfContext: { salt?: string; kdf?: string; iter?: number } | undefined
+		if (envelope) {
+			if (isLegacyUnsalted) {
+				kdfContext = { kdf: 'none' }
+			} else {
+				kdfContext = { salt: envelope.salt, kdf: envelope.kdf, iter: envelope.iter }
 			}
 		}
 
 		const resolved = await resolveKeyringKey(
 			kid,
 			keyProv,
-			envelope ? { salt: envelope.salt, kdf: envelope.kdf, iter: envelope.iter } : undefined,
+			kdfContext,
 			defaultKdf,
-			defaultIterations
+			defaultIterations,
+			undefined,
+			{
+				maxAllowedIterations: options.maxAllowedIterations,
+				strict: options.strict,
+				allowInsecureKdf: options.allowInsecureKdf
+			}
 		)
 		keyCache.set(cacheKey, resolved.key)
 		return resolved.key
@@ -212,7 +253,12 @@ export async function reencryptBatch<TRow = any>(
 		undefined,
 		defaultKdf,
 		defaultIterations,
-		options.kdfSalt
+		options.kdfSalt,
+		{
+			maxAllowedIterations: options.maxAllowedIterations,
+			strict: options.strict,
+			allowInsecureKdf: options.allowInsecureKdf
+		}
 	)
 	const targetKey = targetResolved.key
 	const targetKdfMeta = targetResolved.kdfMeta
@@ -281,6 +327,34 @@ export async function reencryptBatch<TRow = any>(
 		const updatedFields: string[] = []
 		const skippedFields: string[] = []
 
+		let rowTargetKey = targetKey
+		let rowTargetKdfMeta = targetKdfMeta
+		let rowKeyResolved = false
+
+		const getRowTargetKey = async () => {
+			if (!rowKeyResolved) {
+				if (options.perRowSalt && !options.kdfSalt && typeof targetKeyProv === 'string') {
+					const perRowResolved = await resolveKeyringKey(
+						options.targetKid,
+						targetKeyProv,
+						undefined,
+						defaultKdf,
+						defaultIterations,
+						undefined,
+						{
+							maxAllowedIterations: options.maxAllowedIterations,
+							strict: options.strict,
+							allowInsecureKdf: options.allowInsecureKdf
+						}
+					)
+					rowTargetKey = perRowResolved.key
+					rowTargetKdfMeta = perRowResolved.kdfMeta
+				}
+				rowKeyResolved = true
+			}
+			return { targetKey: rowTargetKey, targetKdfMeta: rowTargetKdfMeta }
+		}
+
 		for (const field of options.encryptedFields) {
 			const val = (row as any)[field]
 
@@ -320,21 +394,13 @@ export async function reencryptBatch<TRow = any>(
 			try {
 				sourceKey = await getKey(sourceKid, envelope)
 			} catch (err: any) {
-				if (!envelope.kid && Object.keys(options.keyring).length === 1) {
-					sourceKey = await getKey(Object.keys(options.keyring)[0], envelope)
-				} else {
-					if (options.onRowError === 'skip' || options.onRowError === 'record') {
-						const keyErr = new Error(
-							`[reencryptBatch] ERR_KEY_NOT_FOUND: Key '${sourceKid}' for field '${field}' on row '${rowId}' not found in keyring`
-						)
-						;(keyErr as any).code = 'ERR_KEY_NOT_FOUND'
-						console.warn(keyErr.message)
-						failedRows.push({ id: rowId, field, error: keyErr })
-						skippedFields.push(field)
-						continue
-					}
-					throw err
+				if (options.onRowError === 'skip' || options.onRowError === 'record') {
+					console.warn(err.message || err)
+					failedRows.push({ id: rowId, field, error: err })
+					skippedFields.push(field)
+					continue
 				}
+				throw err
 			}
 
 			// Resolve contextual AAD
@@ -346,7 +412,7 @@ export async function reencryptBatch<TRow = any>(
 						? textEncoder.encode(customAad)
 						: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
 				}
-			} else if (options.baseAad !== undefined || options.aadFields || envelope.aad === true) {
+			} else if (envelope.aad !== false) {
 				const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId)
 				aad = textEncoder.encode(aadStr)
 			}
@@ -370,27 +436,47 @@ export async function reencryptBatch<TRow = any>(
 				decryptParams.additionalData = aad as BufferSource
 			}
 
-			let decryptedBuffer: ArrayBuffer
+			let decryptedBuffer!: ArrayBuffer
 			try {
 				decryptedBuffer = await subtle.decrypt(decryptParams, sourceKey, ciphertextBytes as BufferSource)
 			} catch (err: any) {
-				const decryptErr = new Error(
-					`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${sourceKid}' failed: ${err?.message || 'Authentication tag mismatch'}`
-				)
-				;(decryptErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
-				ivBytes.fill(0)
-				ciphertextBytes.fill(0)
-				if (options.onRowError === 'skip' || options.onRowError === 'record') {
-					console.warn(decryptErr.message)
-					failedRows.push({ id: rowId, field, error: decryptErr })
-					skippedFields.push(field)
-					continue
+				// If envelope.aad !== true and decryption failed with field AAD, retry once with aad: undefined (for unbound legacy envelopes)
+				let decrypted = false
+				if (envelope.aad !== true && aad && aad.byteLength > 0) {
+					try {
+						const fallbackParams: AesGcmParams = {
+							name: 'AES-GCM',
+							iv: ivBytes as BufferSource
+						}
+						decryptedBuffer = await subtle.decrypt(fallbackParams, sourceKey, ciphertextBytes as BufferSource)
+						aad = undefined
+						decrypted = true
+					} catch {
+						// Fallback failed as well
+					}
 				}
-				throw decryptErr
+
+				if (!decrypted) {
+					const decryptErr = new Error(
+						`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${sourceKid}' failed: ${err?.message || 'Authentication tag mismatch'}`
+					)
+					;(decryptErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
+					ivBytes.fill(0)
+					ciphertextBytes.fill(0)
+					if (options.onRowError === 'skip' || options.onRowError === 'record') {
+						console.warn(decryptErr.message)
+						failedRows.push({ id: rowId, field, error: decryptErr })
+						skippedFields.push(field)
+						continue
+					}
+					throw decryptErr
+				}
 			}
 
 			try {
-				// Re-encrypt with fresh 96-bit (12-byte) IV and targetKey
+				const { targetKey: currentTargetKey, targetKdfMeta: currentTargetKdfMeta } = await getRowTargetKey()
+
+				// Re-encrypt with fresh 96-bit (12-byte) IV and currentTargetKey
 				const newIv = CKeyManager.randomBytes(12)
 				const encryptParams: AesGcmParams = {
 					name: 'AES-GCM',
@@ -402,7 +488,7 @@ export async function reencryptBatch<TRow = any>(
 
 				const newCiphertextBuffer = await subtle.encrypt(
 					encryptParams,
-					targetKey,
+					currentTargetKey,
 					decryptedBuffer
 				)
 
@@ -412,10 +498,10 @@ export async function reencryptBatch<TRow = any>(
 					iv: CKeyManager.toBase64(newIv),
 					alg: 'AES-GCM',
 					kid: options.targetKid,
-					...(targetKdfMeta ? {
-						salt: targetKdfMeta.salt,
-						kdf: targetKdfMeta.kdf,
-						...(targetKdfMeta.iter ? { iter: targetKdfMeta.iter } : {})
+					...(currentTargetKdfMeta ? {
+						salt: currentTargetKdfMeta.salt,
+						kdf: currentTargetKdfMeta.kdf,
+						...(currentTargetKdfMeta.iter ? { iter: currentTargetKdfMeta.iter } : {})
 					} : {}),
 					...(aad && aad.byteLength > 0 ? { aad: true } : {})
 				}
@@ -424,11 +510,12 @@ export async function reencryptBatch<TRow = any>(
 				updatedFields.push(field)
 
 				// Update HMAC Blind Index & Trigram Search Tokens if configured for this field
-				const isBidxField = Boolean(options.blindIndex && options.blindIndex.fields.includes(field))
+				const blindKeyring = options.blindIndex?.keyring ?? options.blindIndexKeyring
+				const isBidxField = Boolean(options.blindIndex?.fields?.includes(field))
 				const trigramFields = options.trigramFields || options.blindIndex?.trigramFields || []
 				const isTrigramField = trigramFields.includes(field)
 
-				if (options.blindIndex?.keyring && (isBidxField || isTrigramField)) {
+				if (blindKeyring && (isBidxField || isTrigramField)) {
 					const jsonStr = textDecoder.decode(decryptedBuffer)
 					let plainVal: any
 					try {
@@ -438,27 +525,25 @@ export async function reencryptBatch<TRow = any>(
 					}
 
 					if (isBidxField) {
-						const bidxOpts = options.blindIndex.domainSeparation
+						const bidxOpts = options.blindIndex?.domainSeparation
 							? { field, type: 'eq' as const }
 							: undefined
-						const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, options.blindIndex.keyring, bidxOpts)
-						const bidxCol = options.blindIndex.columnMap?.[field] ?? `${field}_bidx`
+						const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, blindKeyring, bidxOpts)
+						const bidxCol = options.blindIndex?.columnMap?.[field] ?? `${field}_bidx`
 						patch[bidxCol] = writeToken
 						updatedFields.push(bidxCol)
 					}
 
 					if (isTrigramField) {
 						const trigrams = extractTrigrams(plainVal)
-						const triOpts = options.blindIndex.domainSeparation
-							? { field, type: 'tri' as const }
-							: { field, type: 'tri' as const }
+						const triOpts = { field, type: 'tri' as const }
 						const triTokens = await Promise.all(
 							trigrams.map(tri =>
-								CKeyManager.computeWriteBlindIndex(tri, options.blindIndex!.keyring, triOpts)
+								CKeyManager.computeWriteBlindIndex(tri, blindKeyring, triOpts)
 							)
 						)
-						const triCol = options.blindIndex.columnMap?.[`${field}_trigrams`]
-							?? options.blindIndex.columnMap?.[`${field}_tri`]
+						const triCol = options.blindIndex?.columnMap?.[`${field}_trigrams`]
+							?? options.blindIndex?.columnMap?.[`${field}_tri`]
 							?? (row && typeof row === 'object' && `${field}_tri` in (row as any) ? `${field}_tri` : `${field}_trigrams`)
 						patch[triCol] = triTokens
 						updatedFields.push(triCol)
@@ -539,9 +624,11 @@ export async function reencryptDataset<TRow = any>(
 	const effectiveOptions: IReencryptBatchOptions<TRow> = {
 		...options,
 		signal: undefined, // reencryptDataset coordinates cancellation at batch boundaries
-		kdfSalt: options.kdfSalt ?? (typeof options.keyring?.[options.targetKid] === 'string'
-			? CKeyManager.toBase64(CKeyManager.randomBytes(16))
-			: undefined)
+		kdfSalt: options.perRowSalt
+			? undefined
+			: (options.kdfSalt ?? (typeof options.keyring?.[options.targetKid] === 'string'
+				? CKeyManager.toBase64(CKeyManager.randomBytes(16))
+				: undefined))
 	}
 
 	const getRowId = options.getRowId ?? ((r: any) => {

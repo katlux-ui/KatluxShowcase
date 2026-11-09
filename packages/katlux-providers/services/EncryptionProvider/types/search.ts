@@ -144,9 +144,11 @@ export interface IReencryptBatchOptions<TRow = any> {
 	encryptedFields: string[]
 	/** Model fields to compute and migrate trigram substring search tokens for */
 	trigramFields?: string[]
+	/** Direct blind index keyring for blind index and trigram computation */
+	blindIndexKeyring?: IBlindIndexKeyring
 	/** Optional blind index configuration for sensitive fields */
 	blindIndex?: {
-		fields: string[]
+		fields?: string[]
 		/** Optional fields to compute and migrate trigram substring search tokens for */
 		trigramFields?: string[]
 		keyring: IBlindIndexKeyring
@@ -155,6 +157,10 @@ export interface IReencryptBatchOptions<TRow = any> {
 		/** Enable cryptographic domain separation for blind index tokens */
 		domainSeparation?: boolean
 	}
+	/** Maximum PBKDF2 iterations allowed during key derivation (default: 350,000) */
+	maxAllowedIterations?: number
+	/** Whether to allow insecure KDF (kdf: 'none') under strict mode */
+	allowInsecureKdf?: boolean
 	/** Concurrency version field name on row (default: 'updatedAt') */
 	versionField?: string
 	/** Primary key extractor callback (defaults to (row) => row.id) */
@@ -173,6 +179,8 @@ export interface IReencryptBatchOptions<TRow = any> {
 	kdfIterations?: number
 	/** Optional salt for string passphrases (default: random 16 bytes per target key) */
 	kdfSalt?: string | Uint8Array
+	/** Force fresh PBKDF2 salt generation per row instead of sharing across batch/dataset */
+	perRowSalt?: boolean
 	/** Cancellation signal for cooperative abort */
 	signal?: AbortSignal
 	/** Strict mode: requires version field for CAS concurrency protection; fails if missing */

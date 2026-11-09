@@ -1,6 +1,6 @@
 # [BUG-053] `reencryptDataset` / `reencryptBatch`: Default Field AAD Fallback, Legacy Source KDF Resolution, Per-Row Salt Generation & Trigram Re-Indexing
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`reencryptDataset`, `reencryptBatch`)
@@ -58,9 +58,9 @@ In `reencryptDataset.ts:422-433`:
 
 ## 3. Acceptance Criteria
 
-- [ ] `reencryptBatch` and `reencryptDataset` successfully migrate Katlux field-encrypted rows even when `envelope.aad` is omitted and `baseAad`/`aadFields` are not explicitly passed.
-- [ ] Legacy source envelopes without `kdf`/`salt` can be decrypted from a string passphrase in `keyring` and upgraded to `kdf: 'PBKDF2'` with `iter: 310000`.
-- [ ] Source envelopes with `iter > maxAllowedIterations` (default `350_000`) are rejected with `ERR_EXCESSIVE_KDF_ITERATIONS`.
-- [ ] Configuring `trigramFields` (or `blindIndex.trigramFields`) in `reencryptBatch` / `reencryptDataset` re-computes `<field>_trigrams` using the active HMAC key from `blindIndexKeyring`.
-- [ ] Unit tests in `reencryptDataset.spec.ts` verify all four scenarios.
+- [x] `reencryptBatch` and `reencryptDataset` successfully migrate Katlux field-encrypted rows even when `envelope.aad` is omitted and `baseAad`/`aadFields` are not explicitly passed.
+- [x] Legacy source envelopes without `kdf`/`salt` can be decrypted from a string passphrase in `keyring` and upgraded to `kdf: 'PBKDF2'` with `iter: 310000`.
+- [x] Source envelopes with `iter > maxAllowedIterations` (default `350_000`) are rejected with `ERR_EXCESSIVE_KDF_ITERATIONS`.
+- [x] Configuring `trigramFields` (or `blindIndex.trigramFields`) in `reencryptBatch` / `reencryptDataset` re-computes `<field>_trigrams` using the active HMAC key from `blindIndexKeyring`.
+- [x] Unit tests in `reencryptDataset.spec.ts` verify all four scenarios.
 

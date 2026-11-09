@@ -8,6 +8,7 @@ import {
 	type IBlindIndexKeyring,
 	type IEncryptedPayload
 } from './index'
+import { getSubtleCrypto, textDecoder, textEncoder } from './cryptoUtils'
 
 describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)', () => {
 	// Helper to generate 256-bit AES-GCM CryptoKey
@@ -860,6 +861,461 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)'
 			const dec2 = await providerV2.decrypt({ id: 'P2', ...persisted['P2'] }, { fields: ['secret'] })
 			expect(dec1.secret).toBe('val1')
 			expect(dec2.secret).toBe('val2')
+		})
+	})
+
+	describe('10. BUG-053: Default Field AAD Fallback, Legacy Source KDF, Iteration Limits & Trigram Re-indexing', () => {
+		describe('Scenario 1: Default Field AAD Fallback & Legacy Unbound Envelopes', () => {
+			it('migrates Katlux field-encrypted row when envelope.aad is omitted and baseAad/aadFields are not passed', async () => {
+				const keyV1 = await createAesKey()
+				const keyV2 = await createAesKey()
+				const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1' })
+
+				// Encrypt record with Katlux field provider: binds AAD aad:|record:ROW-AAD-1|field:secret
+				const row = await providerV1.encrypt(
+					{ id: 'ROW-AAD-1', secret: 'field-aad-protected', updatedAt: 1 },
+					{ fields: ['secret'] }
+				)
+
+				// Strip envelope.aad metadata to simulate legacy persisted envelope
+				delete (row.secret as any).aad
+				expect(row.secret.aad).toBeUndefined()
+
+				// Re-encrypt without passing baseAad or aadFields
+				const result = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret']
+				})
+
+				expect(result.migratedCount).toBe(1)
+				expect(result.failedRows).toHaveLength(0)
+
+				const reencSecret = result.rows[0].patch.secret as IEncryptedPayload
+				expect(reencSecret.kid).toBe('v2')
+				expect(reencSecret.aad).toBe(true)
+
+				// Verify new envelope is decryptable by providerV2
+				const providerV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2' })
+				const reencRow = { ...row, ...result.rows[0].patch }
+				const decrypted = await providerV2.decrypt(reencRow, { fields: ['secret'] })
+				expect(decrypted.secret).toBe('field-aad-protected')
+			})
+
+			it('retries with aad: undefined for truly unbound legacy envelopes', async () => {
+				const keyV1 = await createAesKey()
+				const keyV2 = await createAesKey()
+
+				// Raw encrypt value without any AAD binding
+				const unboundEnvelope = await encryptValue('legacy-raw-data', keyV1, 'v1')
+				delete (unboundEnvelope as any).aad
+				expect(unboundEnvelope.aad).toBeUndefined()
+
+				const row = {
+					id: 'ROW-UNBOUND-1',
+					secret: unboundEnvelope,
+					updatedAt: 1
+				}
+
+				// Re-encrypt without passing custom AAD
+				const result = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret']
+				})
+
+				expect(result.migratedCount).toBe(1)
+				expect(result.failedRows).toHaveLength(0)
+
+				const reencSecret = result.rows[0].patch.secret as IEncryptedPayload
+				expect(reencSecret.kid).toBe('v2')
+				expect(reencSecret.aad).toBeUndefined()
+
+				// Verify payload decrypts without AAD
+				const subtle = getSubtleCrypto()
+				const iv = CKeyManager.fromBase64(reencSecret.iv!)
+				const ct = CKeyManager.fromBase64(reencSecret.ciphertext)
+				const decryptedBuf = await subtle.decrypt({ name: 'AES-GCM', iv: iv as BufferSource }, keyV2, ct as BufferSource)
+				expect(JSON.parse(textDecoder.decode(decryptedBuf))).toBe('legacy-raw-data')
+			})
+
+			it('reencryptDataset successfully migrates dataset with omitted envelope.aad without explicit AAD options', async () => {
+				const keyV1 = await createAesKey()
+				const keyV2 = await createAesKey()
+				const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1' })
+
+				const row1 = await providerV1.encrypt({ id: 'D1', secret: 'data1', updatedAt: 1 }, { fields: ['secret'] })
+				const row2 = await providerV1.encrypt({ id: 'D2', secret: 'data2', updatedAt: 1 }, { fields: ['secret'] })
+				delete (row1.secret as any).aad
+				delete (row2.secret as any).aad
+
+				const persisted: Record<string, any> = {}
+				const summary = await reencryptDataset({
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret'],
+					fetchBatch: async () => ({ rows: [row1, row2], totalCount: 2 }),
+					updateRow: async (id, patch) => {
+						persisted[String(id)] = patch
+						return true
+					}
+				})
+
+				expect(summary.success).toBe(true)
+				expect(summary.migratedRows).toBe(2)
+				expect(summary.failedRows).toHaveLength(0)
+
+				const providerV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2' })
+				const dec1 = await providerV2.decrypt({ id: 'D1', ...persisted['D1'] }, { fields: ['secret'] })
+				const dec2 = await providerV2.decrypt({ id: 'D2', ...persisted['D2'] }, { fields: ['secret'] })
+				expect(dec1.secret).toBe('data1')
+				expect(dec2.secret).toBe('data2')
+			})
+		})
+
+		describe('Scenario 2: Legacy Source KDF Resolution (Missing kdf/salt to PBKDF2)', () => {
+			it('decrypts legacy envelope lacking kdf/salt from string passphrase and upgrades to PBKDF2', async () => {
+				const sourcePassphrase = 'legacy-sha256-passphrase'
+				const targetPassphrase = 'modern-pbkdf2-passphrase'
+
+				// In legacy Katlux, kdf: 'none' used raw SHA-256 digest of passphrase without salt
+				const subtle = getSubtleCrypto()
+				const phraseBytes = textEncoder.encode(sourcePassphrase)
+				const hash = await subtle.digest('SHA-256', phraseBytes)
+				const legacyKey = await subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+
+				const providerV1 = new CWebCryptoEncryptionProvider(legacyKey, { kid: 'v1', kdf: 'none' })
+				const row = await providerV1.encrypt({ id: 'LEGACY-1', secret: 'legacy-vault-value', updatedAt: 1 }, { fields: ['secret'] })
+
+				// Ensure envelope has no kdf and no salt
+				delete (row.secret as any).kdf
+				delete (row.secret as any).salt
+				delete (row.secret as any).iter
+				expect(row.secret.kdf).toBeUndefined()
+				expect(row.secret.salt).toBeUndefined()
+
+				// Re-encrypt supplying string passphrases in the keyring
+				const result = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: {
+						v1: sourcePassphrase,
+						v2: targetPassphrase
+					},
+					encryptedFields: ['secret']
+				})
+
+				expect(result.migratedCount).toBe(1)
+				expect(result.failedRows).toHaveLength(0)
+
+				const reencEnvelope = result.rows[0].patch.secret as IEncryptedPayload
+				expect(reencEnvelope.kid).toBe('v2')
+				expect(reencEnvelope.kdf).toBe('pbkdf2')
+				expect(reencEnvelope.iter).toBe(310_000)
+				expect(reencEnvelope.salt).toBeDefined()
+				expect(typeof reencEnvelope.salt).toBe('string')
+
+				// Verify modern providerV2 can decrypt the migrated envelope
+				const providerV2 = new CWebCryptoEncryptionProvider(targetPassphrase, { kid: 'v2' })
+				const reencRow = { ...row, ...result.rows[0].patch }
+				const decrypted = await providerV2.decrypt(reencRow, { fields: ['secret'] })
+				expect(decrypted.secret).toBe('legacy-vault-value')
+			})
+
+			it('rejects legacy envelope without kdf/salt under strict mode unless allowInsecureKdf is true', async () => {
+				const sourcePassphrase = 'legacy-passphrase'
+				const targetPassphrase = 'target-passphrase'
+
+				const subtle = getSubtleCrypto()
+				const phraseBytes = textEncoder.encode(sourcePassphrase)
+				const hash = await subtle.digest('SHA-256', phraseBytes)
+				const legacyKey = await subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+
+				const providerV1 = new CWebCryptoEncryptionProvider(legacyKey, { kid: 'v1', kdf: 'none' })
+				const row = await providerV1.encrypt({ id: 'STRICT-1', secret: 'strict-val', updatedAt: 1 }, { fields: ['secret'] })
+				delete (row.secret as any).kdf
+				delete (row.secret as any).salt
+
+				// 1. In strict mode without allowInsecureKdf: must reject with ERR_INSECURE_KDF
+				await expect(
+					reencryptBatch([row], {
+						targetKid: 'v2',
+						keyring: { v1: sourcePassphrase, v2: targetPassphrase },
+						encryptedFields: ['secret'],
+						strict: true
+					})
+				).rejects.toThrow('ERR_INSECURE_KDF')
+
+				// 2. In strict mode with allowInsecureKdf: true: must succeed
+				const result = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: sourcePassphrase, v2: targetPassphrase },
+					encryptedFields: ['secret'],
+					strict: true,
+					allowInsecureKdf: true
+				})
+				expect(result.migratedCount).toBe(1)
+			})
+		})
+
+		describe('Scenario 3: Excessive Iteration Guard (maxAllowedIterations)', () => {
+			it('rejects envelope with iter > maxAllowedIterations (default 350,000) with ERR_EXCESSIVE_KDF_ITERATIONS', async () => {
+				const sourcePassphrase = 'source-pass'
+				const targetPassphrase = 'target-pass'
+
+				const row = {
+					id: 'ATTACK-1',
+					secret: {
+						__encrypted: true,
+						ciphertext: 'Y2lwaGVydGV4dA==',
+						iv: CKeyManager.toBase64(CKeyManager.randomBytes(12)),
+						alg: 'AES-GCM',
+						kid: 'v1',
+						kdf: 'pbkdf2',
+						salt: CKeyManager.toBase64(CKeyManager.randomBytes(16)),
+						iter: 600_000,
+						aad: false
+					} as IEncryptedPayload,
+					updatedAt: 1
+				}
+
+				// Default abort behavior: throws ERR_EXCESSIVE_KDF_ITERATIONS
+				await expect(
+					reencryptBatch([row], {
+						targetKid: 'v2',
+						keyring: { v1: sourcePassphrase, v2: targetPassphrase },
+						encryptedFields: ['secret']
+					})
+				).rejects.toThrow('ERR_EXCESSIVE_KDF_ITERATIONS')
+
+				// Resilient skip/record behavior: populates failedRows
+				const result = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: sourcePassphrase, v2: targetPassphrase },
+					encryptedFields: ['secret'],
+					onRowError: 'record'
+				})
+
+				expect(result.migratedCount).toBe(0)
+				expect(result.failedRows).toHaveLength(1)
+				expect(result.failedRows[0].error).toMatchObject({
+					code: 'ERR_EXCESSIVE_KDF_ITERATIONS'
+				})
+			})
+
+			it('permits higher iteration count when maxAllowedIterations is explicitly configured', async () => {
+				const sourcePassphrase = 'high-iter-pass'
+				const targetPassphrase = 'target-pass'
+
+				// Derive key with 400,000 iterations
+				const derived = await CKeyManager.deriveKey(sourcePassphrase, {
+					kdf: 'pbkdf2',
+					iterations: 400_000
+				})
+				const providerV1 = new CWebCryptoEncryptionProvider(derived.key, { kid: 'v1', kdf: 'none' })
+				const row = await providerV1.encrypt({ id: 'HIGH-1', secret: 'high-iter-data', updatedAt: 1 }, { fields: ['secret'] })
+
+				// Stamp 400,000 iterations and salt onto envelope
+				row.secret.kdf = 'pbkdf2'
+				row.secret.salt = derived.salt
+				row.secret.iter = 400_000
+
+				// Rejected with default 350,000 ceiling
+				await expect(
+					reencryptBatch([row], {
+						targetKid: 'v2',
+						keyring: { v1: sourcePassphrase, v2: targetPassphrase },
+						encryptedFields: ['secret']
+					})
+				).rejects.toThrow('ERR_EXCESSIVE_KDF_ITERATIONS')
+
+				// Allowed when maxAllowedIterations is set to 500,000
+				const result = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: sourcePassphrase, v2: targetPassphrase },
+					encryptedFields: ['secret'],
+					maxAllowedIterations: 500_000
+				})
+
+				expect(result.migratedCount).toBe(1)
+				expect(result.failedRows).toHaveLength(0)
+			})
+		})
+
+		describe('Scenario 4: Trigram Search Re-Indexing During Blind Index Rotation', () => {
+			it('re-indexes trigram substring tokens using active key from blindIndexKeyring', async () => {
+				const dataKeyV1 = await createAesKey()
+				const dataKeyV2 = await createAesKey()
+				const hmacV1 = await createHmacKey()
+				const hmacV2 = await createHmacKey()
+
+				const blindKeyring: IBlindIndexKeyring = {
+					activeKid: 'bidx-v2',
+					keys: {
+						'bidx-v1': { key: hmacV1, status: 'search-only', algorithm: 'HMAC' },
+						'bidx-v2': { key: hmacV2, status: 'active', algorithm: 'HMAC' }
+					}
+				}
+
+				const providerV1 = new CWebCryptoEncryptionProvider(dataKeyV1, { kid: 'v1' })
+				const row = await providerV1.encrypt(
+					{ id: 201, bio: 'Antigravity AI Toolkit', updatedAt: 1 },
+					{ fields: ['bio'] }
+				)
+
+				// Calculate old trigrams under bidx-v1
+				const oldTrigrams = await Promise.all(
+					['ant', 'nti', 'tig'].map(tri =>
+						CKeyManager.computeBlindIndex(tri, hmacV1, { field: 'bio', type: 'tri' })
+					)
+				)
+				;(row as any).bio_trigrams = oldTrigrams
+
+				// Re-encrypt specifying trigramFields and blindIndex without fields
+				const result = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: dataKeyV1, v2: dataKeyV2 },
+					encryptedFields: ['bio'],
+					trigramFields: ['bio'],
+					blindIndex: {
+						keyring: blindKeyring
+					}
+				})
+
+				expect(result.migratedCount).toBe(1)
+				const patch: any = result.rows[0].patch
+				expect(patch.bio_trigrams).toBeDefined()
+				expect(Array.isArray(patch.bio_trigrams)).toBe(true)
+				expect(patch.bio_trigrams.length).toBeGreaterThan(0)
+
+				// Verify trigrams were generated using active key bidx-v2 (not search-only bidx-v1)
+				const expectedToken = await CKeyManager.computeWriteBlindIndex('ant', blindKeyring, {
+					field: 'bio',
+					type: 'tri'
+				})
+				expect(patch.bio_trigrams).toContain(expectedToken)
+				expect(patch.bio_trigrams).not.toContain(oldTrigrams[0])
+			})
+
+			it('supports top-level blindIndexKeyring adapter for trigramFields', async () => {
+				const dataKeyV1 = await createAesKey()
+				const dataKeyV2 = await createAesKey()
+				const hmacV1 = await createHmacKey()
+				const hmacV2 = await createHmacKey()
+
+				const blindKeyring: IBlindIndexKeyring = {
+					activeKid: 'bidx-v2',
+					keys: {
+						'bidx-v1': { key: hmacV1, status: 'search-only', algorithm: 'HMAC' },
+						'bidx-v2': { key: hmacV2, status: 'active', algorithm: 'HMAC' }
+					}
+				}
+
+				const providerV1 = new CWebCryptoEncryptionProvider(dataKeyV1, { kid: 'v1' })
+				const row = await providerV1.encrypt(
+					{ id: 301, description: 'Deep Learning Engineering', updatedAt: 1 },
+					{ fields: ['description'] }
+				)
+
+				const result = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: dataKeyV1, v2: dataKeyV2 },
+					encryptedFields: ['description'],
+					trigramFields: ['description'],
+					blindIndexKeyring: blindKeyring
+				})
+
+				expect(result.migratedCount).toBe(1)
+				const patch: any = result.rows[0].patch
+				expect(patch.description_trigrams).toBeDefined()
+
+				const expectedToken = await CKeyManager.computeWriteBlindIndex('dee', blindKeyring, {
+					field: 'description',
+					type: 'tri'
+				})
+				expect(patch.description_trigrams).toContain(expectedToken)
+			})
+
+			it('reencryptDataset re-indexes trigrams across paginated batches', async () => {
+				const dataKeyV1 = await createAesKey()
+				const dataKeyV2 = await createAesKey()
+				const hmacV1 = await createHmacKey()
+				const hmacV2 = await createHmacKey()
+
+				const blindKeyring: IBlindIndexKeyring = {
+					activeKid: 'bidx-v2',
+					keys: {
+						'bidx-v1': { key: hmacV1, status: 'search-only', algorithm: 'HMAC' },
+						'bidx-v2': { key: hmacV2, status: 'active', algorithm: 'HMAC' }
+					}
+				}
+
+				const providerV1 = new CWebCryptoEncryptionProvider(dataKeyV1, { kid: 'v1' })
+				const row1 = await providerV1.encrypt({ id: 'P1', text: 'Quantum Computing', updatedAt: 1 }, { fields: ['text'] })
+				const row2 = await providerV1.encrypt({ id: 'P2', text: 'Machine Intelligence', updatedAt: 1 }, { fields: ['text'] })
+
+				const persisted: Record<string, any> = {}
+				const summary = await reencryptDataset({
+					targetKid: 'v2',
+					keyring: { v1: dataKeyV1, v2: dataKeyV2 },
+					encryptedFields: ['text'],
+					trigramFields: ['text'],
+					blindIndex: {
+						keyring: blindKeyring
+					},
+					fetchBatch: async () => ({ rows: [row1, row2], totalCount: 2 }),
+					updateRow: async (id, patch) => {
+						persisted[String(id)] = patch
+						return true
+					}
+				})
+
+				expect(summary.success).toBe(true)
+				expect(summary.migratedRows).toBe(2)
+				expect(persisted['P1'].text_trigrams).toBeDefined()
+				expect(persisted['P2'].text_trigrams).toBeDefined()
+
+				const expectedTokenP1 = await CKeyManager.computeWriteBlindIndex('qua', blindKeyring, {
+					field: 'text',
+					type: 'tri'
+				})
+				expect(persisted['P1'].text_trigrams).toContain(expectedTokenP1)
+			})
+		})
+
+		describe('Scenario 5: Per-Row Salt Generation Option', () => {
+			it('generates unique random salt per row when perRowSalt is true', async () => {
+				const targetPassphrase = 'per-row-passphrase-2026'
+				const keyV1 = await createAesKey()
+				const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1', kdf: 'none' })
+
+				const rows = [
+					await providerV1.encrypt({ id: 'R1', secret: 'val1', updatedAt: 1 }, { fields: ['secret'] }),
+					await providerV1.encrypt({ id: 'R2', secret: 'val2', updatedAt: 1 }, { fields: ['secret'] })
+				]
+
+				const result = await reencryptBatch(rows, {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: targetPassphrase },
+					encryptedFields: ['secret'],
+					perRowSalt: true
+				})
+
+				expect(result.migratedCount).toBe(2)
+				const saltR1 = (result.rows[0].patch.secret as IEncryptedPayload).salt
+				const saltR2 = (result.rows[1].patch.secret as IEncryptedPayload).salt
+
+				expect(saltR1).toBeDefined()
+				expect(saltR2).toBeDefined()
+				// Salts must be distinct per row
+				expect(saltR1).not.toBe(saltR2)
+
+				// Both rows must be decryptable by providerV2
+				const providerV2 = new CWebCryptoEncryptionProvider(targetPassphrase, { kid: 'v2' })
+				const dec1 = await providerV2.decrypt({ id: 'R1', ...result.rows[0].patch }, { fields: ['secret'] })
+				const dec2 = await providerV2.decrypt({ id: 'R2', ...result.rows[1].patch }, { fields: ['secret'] })
+				expect(dec1.secret).toBe('val1')
+				expect(dec2.secret).toBe('val2')
+			})
 		})
 	})
 })
