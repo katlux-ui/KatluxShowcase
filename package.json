@@ -18,6 +18,7 @@
 		"preview": "npm run preview --workspace=@katlux/showcase",
 		"release": "node publish.mjs",
 		"release:dry": "node publish.mjs --dry-run",
+		"release:tags": "node publish.mjs --sync-tags",
 		"publish-packages": "node publish.mjs",
 		"test": "vitest run --reporter=verbose",
 		"test:unit": "vitest run packages/ --reporter=verbose",

@@ -1,6 +1,6 @@
 # [BUG-051] Supply Chain & Repo Hygiene: Default `autoAiReference` to `false` in `@katlux/toolkit` Nuxt Module & Pin `@katlux/mcp` Version in CLI
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Supply Chain & DX)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/mcp`
@@ -53,8 +53,8 @@ However, two items from the supply-chain audit finding remain open:
 
 ## 3. Acceptance Criteria
 
-- [ ] `autoAiReference` defaults to `false` in `packages/katlux-toolkit/src/module.ts`; running `nuxt dev` in a consumer project with default config writes **zero** files to the consumer repository.
-- [ ] Setting `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts` or running `npx @katlux/toolkit ai-init` syncs the `.agents/skills/katlux-*` reference files as expected.
-- [ ] `packages/katlux-toolkit/bin/cli.mjs` pins `@katlux/mcp@${mcpVersion}` when spawning `npx`.
-- [ ] `.agents/skills/katlux-config/SKILL.md` and unit tests for `module.ts` reflect the `autoAiReference: false` default.
+- [x] `autoAiReference` defaults to `false` in `packages/katlux-toolkit/src/module.ts`; running `nuxt dev` in a consumer project with default config writes **zero** files to the consumer repository.
+- [x] Setting `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts` or running `npx @katlux/toolkit ai-init` syncs the `.agents/skills/katlux-*` reference files as expected.
+- [x] `packages/katlux-toolkit/bin/cli.mjs` pins `@katlux/mcp@${mcpVersion}` when spawning `npx`.
+- [x] `.agents/skills/katlux-config/SKILL.md` and unit tests for `module.ts` reflect the `autoAiReference: false` default.
 

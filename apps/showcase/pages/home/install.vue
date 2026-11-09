@@ -134,7 +134,7 @@
 		.info-banner.sub-section
 			p #[strong Safe Two-Tier AI Architecture:]
 			ul
-				li #[strong Automatic on #[code nuxt dev]:] Automatically syncs skill references to #[code .agents/skills/katlux-*] with hash-based modification protection (user-edited files are never overwritten). Can be disabled via #[code katluxToolkit: { autoAiReference: false }] in #[code nuxt.config.ts].
+				li #[strong Automatic on #[code nuxt dev] (Opt-in):] Syncs skill references to #[code .agents/skills/katlux-*] when enabled via #[code katluxToolkit: { autoAiReference: true }] in #[code nuxt.config.ts] (defaults to #[code false] to keep consumer repos untouched). User-edited files are protected by hash verification.
 				li #[strong Explicit IDE Tooling (#[code katlux-ai-init]):] IDE configs (Cursor, VS Code) and MCP registrations are opt-in and non-destructive.
 
 		CodeBlock(lang="bash")

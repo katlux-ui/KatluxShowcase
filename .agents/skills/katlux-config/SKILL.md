@@ -29,9 +29,10 @@ export default defineNuxtConfig({
 	modules: ['@katlux/toolkit'],
 	katluxToolkit: {
 		// Module Options
-		// autoAiReference: Automatically syncs AI skill references to .agents/skills/katlux-* during `nuxt dev`.
-		// Set to false to disable unprompted skill file generation in consumer repositories.
-		autoAiReference: false, // Default is true in development mode
+		// autoAiReference: Opt-in automatic sync of AI skill references to .agents/skills/katlux-* during `nuxt dev`.
+		// Default is false (zero repository side-effects). Set to true to automatically sync skills in dev mode,
+		// or initialize once on-demand via `npx @katlux/toolkit ai-init`.
+		autoAiReference: false, // Default is false (opt-in)
 	},
 	runtimeConfig: {
 		public: {
@@ -46,7 +47,7 @@ export default defineNuxtConfig({
 
 > [!NOTE]
 > **AI Skills Auto-Sync (`autoAiReference`)**:
-> During development (`nuxt dev`), `@katlux/toolkit` synchronizes modular skill documentation to `.agents/skills/` with cryptographic hash protection (user-modified files are never overwritten). In CI/CD pipelines, strict repos, or if you prefer manual management via `npx @katlux/toolkit katlux-ai-init`, set `katluxToolkit: { autoAiReference: false }` in `nuxt.config.ts` to prevent automatic file creation.
+> By default, `autoAiReference` is `false` to ensure `nuxt dev` never creates unprompted files in consumer repositories. Set `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts` to automatically synchronize modular skill documentation to `.agents/skills/` during development with cryptographic hash protection (user-modified files are never overwritten). Alternatively, generate references and IDE configurations on demand via `npx @katlux/toolkit ai-init`.
 
 > [!NOTE]
 > `@katlux/toolkit` automatically installs `@nuxtjs/i18n` with a minimal English default if it is not already present in the consumer's `modules` array. Katlux components rely on `nuxtApp.$t` for all user-facing labels and ARIA strings. If you need custom locales or translation files, add `'@nuxtjs/i18n'` with your own configuration to `modules` **before** `'@katlux/toolkit'` and the toolkit will skip its default installation.

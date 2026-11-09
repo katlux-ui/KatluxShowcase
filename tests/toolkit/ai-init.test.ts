@@ -6,9 +6,11 @@ import {
 	updateMcpConfig,
 	scaffoldAgentFiles,
 	injectPackageScript,
-	syncSkills
+	syncSkills,
+	resolvePackageVersions
 } from '../../packages/katlux-toolkit/bin/ai-init.mjs'
-import { syncAiReference } from '../../packages/katlux-toolkit/src/module'
+import { resolveMcpCommand } from '../../packages/katlux-toolkit/bin/cli.mjs'
+import katluxToolkitModule, { syncAiReference } from '../../packages/katlux-toolkit/src/module'
 
 describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 	const tempDir = resolve(__dirname, '../.tmp-ai-init')
@@ -288,6 +290,62 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			// package.json must NOT have been injected with ai:check
 			const pkgAfter = JSON.parse(readFileSync(mockPkgPath, 'utf-8'))
 			expect(pkgAfter.scripts).toBeUndefined()
+		})
+	})
+
+	describe('Supply Chain & Repo Hygiene: Nuxt Module autoAiReference Default (BUG-051)', () => {
+		const mockNuxt = {
+			options: {
+				dev: true,
+				rootDir: tempDir,
+				build: { transpile: [] },
+				css: []
+			},
+			hook: () => {}
+		}
+
+		it('defaults autoAiReference to false so consumer repos remain untouched by default', async () => {
+			const resolvedDefaults = await (katluxToolkitModule as any).getOptions({}, mockNuxt)
+			expect(resolvedDefaults.autoAiReference).toBe(false)
+		})
+
+		it('honors opt-in autoAiReference: true when explicitly enabled by consumer', async () => {
+			const resolvedOptions = await (katluxToolkitModule as any).getOptions({ autoAiReference: true }, mockNuxt)
+			expect(resolvedOptions.autoAiReference).toBe(true)
+		})
+	})
+
+	describe('Supply Chain & Repo Hygiene: CLI MCP Version Pinning (BUG-051)', () => {
+		it('pins @katlux/mcp@<version> when resolving MCP spawn command and never leaves it unpinned', () => {
+			const mcpCmd = resolveMcpCommand(tempDir)
+			expect(mcpCmd.command).toBe(process.platform === 'win32' ? 'npx.cmd' : 'npx')
+			expect(mcpCmd.args[0]).toBe('-y')
+			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp@\d+\.\d+\.\d+/)
+			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp')
+			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp@latest')
+		})
+
+		it('forwards CLI arguments after the pinned package specifier', () => {
+			const mcpCmd = resolveMcpCommand(tempDir, ['--stats', '--json'])
+			expect(mcpCmd.args[0]).toBe('-y')
+			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp@/)
+			expect(mcpCmd.args[2]).toBe('--stats')
+			expect(mcpCmd.args[3]).toBe('--json')
+		})
+
+		it('reads companion mcpVersion from consumer node_modules when present', () => {
+			const consumerMcpDir = resolve(tempDir, 'node_modules/@katlux/mcp')
+			mkdirSync(consumerMcpDir, { recursive: true })
+			writeFileSync(resolve(consumerMcpDir, 'package.json'), JSON.stringify({
+				name: '@katlux/mcp',
+				version: '0.2.0-custom.9'
+			}))
+
+			const { mcpVersion } = resolvePackageVersions(tempDir)
+			expect(mcpVersion).toBe('0.2.0-custom.9')
+
+			const mcpCmd = resolveMcpCommand(tempDir)
+			expect(mcpCmd.args[1]).toBe('@katlux/mcp@0.2.0-custom.9')
 		})
 	})
 })

@@ -15,7 +15,7 @@ export default defineNuxtModule<ModuleOptions>({
 		configKey: 'katluxToolkit'
 	},
 	defaults: {
-		autoAiReference: true
+		autoAiReference: false
 	},
 	async setup(options, nuxt) {
 		const { resolve } = createResolver(import.meta.url)
@@ -327,8 +327,8 @@ export default defineNuxtPlugin(() => {
 			}
 		})
 
-		// 7. Auto-sync Katlux AI Skills and MCP configuration in development
-		if (nuxt.options.dev && options.autoAiReference !== false) {
+		// 7. Auto-sync Katlux AI Skills in development (opt-in)
+		if (nuxt.options.dev && options.autoAiReference === true) {
 			try {
 				const isMonorepo = existsSync(resolve(nuxt.options.rootDir, 'packages/katlux-toolkit')) ||
 					existsSync(resolve(nuxt.options.rootDir, '../../packages/katlux-toolkit'))
@@ -446,7 +446,7 @@ export function syncAiReference(rootDir: string, resolve: (...paths: string[]) =
 	writeFileSync(versionFile, packageVersion, 'utf-8')
 
 	if (copied > 0) {
-		console.log(`[Katlux] Synced ${copied} AI skill files to .agents/skills/ — disable with katluxToolkit: { autoAiReference: false }`)
+		console.log(`[Katlux] Synced ${copied} AI skill files to .agents/skills/ (enabled via katluxToolkit: { autoAiReference: true })`)
 		if (skippedUserModified > 0) {
 			console.log(`[Katlux] Preserved ${skippedUserModified} locally modified skill files.`)
 		}

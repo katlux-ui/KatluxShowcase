@@ -72,6 +72,7 @@ export function resolvePackageVersions(projectRoot) {
 		if (existsSync(pkgPath)) {
 			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
 			if (pkg.version) toolkitVersion = pkg.version
+			if (pkg.katlux?.mcpVersion) mcpVersion = pkg.katlux.mcpVersion
 		}
 	} catch {}
 
@@ -82,6 +83,16 @@ export function resolvePackageVersions(projectRoot) {
 			if (mcpPkg.version) mcpVersion = mcpPkg.version
 		}
 	} catch {}
+
+	if (projectRoot) {
+		try {
+			const consumerMcpPkg = resolve(projectRoot, 'node_modules/@katlux/mcp/package.json')
+			if (existsSync(consumerMcpPkg)) {
+				const mcpPkg = JSON.parse(readFileSync(consumerMcpPkg, 'utf-8'))
+				if (mcpPkg.version) mcpVersion = mcpPkg.version
+			}
+		} catch {}
+	}
 
 	return { toolkitVersion, mcpVersion }
 }

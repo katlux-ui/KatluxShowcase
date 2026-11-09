@@ -201,19 +201,28 @@ async function runSyncTags(pkgs) {
 	}
 	console.log(`─────────────────────────────────────────────────────────────────────────────\n`)
 
-	const prompt = createPrompt()
-	const action = await prompt.ask(`${c.bold}Sync an npm dist-tag across packages? (Enter tag name, e.g. 'latest', or 'q' to quit): ${c.reset}`)
-	if (!action || action.toLowerCase() === 'q') {
+	let targetTag = atomicTagArg ? atomicTagArg.toLowerCase() : null
+	let otpFlag = ''
+
+	if (!targetTag) {
+		const prompt = createPrompt()
+		const action = await prompt.ask(`${c.bold}Sync an npm dist-tag across packages? (Enter tag name, e.g. 'latest', or 'q' to quit): ${c.reset}`)
+		if (!action || action.toLowerCase() === 'q') {
+			prompt.close()
+			return
+		}
+
+		targetTag = action.trim().toLowerCase()
+		const otpAnswer = await prompt.ask(`🔑 Enter npm 2FA OTP code (if required, or press Enter to skip): `)
 		prompt.close()
-		return
+		otpFlag = otpAnswer ? ` --otp=${otpAnswer}` : ''
 	}
 
-	const targetTag = action.trim().toLowerCase()
-	const otpAnswer = await prompt.ask(`🔑 Enter npm 2FA OTP code (if required, or press Enter to skip): `)
-	prompt.close()
-	const otpFlag = otpAnswer ? ` --otp=${otpAnswer}` : ''
+	const packagesToSync = targetPkgArg
+		? tagSummary.filter(item => item.name === targetPkgArg || item.name.includes(targetPkgArg))
+		: tagSummary
 
-	for (const item of tagSummary) {
+	for (const item of packagesToSync) {
 		const targetVer = item.localVersion
 		console.log(`Setting dist-tag '${targetTag}' on ${item.name}@${targetVer}...`)
 		try {
@@ -419,16 +428,51 @@ function syncSkillDocs(releasePlan, dryRun = false) {
 			}
 		}
 	}
+
+	const aiInitFile = path.join(__dirname, 'packages/katlux-toolkit/bin/ai-init.mjs')
+	if (fs.existsSync(aiInitFile)) {
+		let aiInitContent = fs.readFileSync(aiInitFile, 'utf-8')
+		let aiInitUpdated = false
+		for (const item of releasePlan) {
+			if (item.name === '@katlux/toolkit') {
+				const regex = /(let toolkitVersion = ')[^']+(')/
+				if (regex.test(aiInitContent)) {
+					aiInitContent = aiInitContent.replace(regex, `$1${item.targetVersion}$2`)
+					aiInitUpdated = true
+				}
+			} else if (item.name === '@katlux/mcp') {
+				const regex = /(let mcpVersion = ')[^']+(')/
+				if (regex.test(aiInitContent)) {
+					aiInitContent = aiInitContent.replace(regex, `$1${item.targetVersion}$2`)
+					aiInitUpdated = true
+				}
+			}
+		}
+		if (aiInitUpdated) {
+			const relPath = path.relative(__dirname, aiInitFile)
+			if (dryRun) {
+				console.log(`   ${c.dim}[dry-run] Sync fallback versions in ${relPath}${c.reset}`)
+			} else {
+				fs.writeFileSync(aiInitFile, aiInitContent, 'utf-8')
+				console.log(`   ${c.green}✅ Synced fallback versions in ${relPath}${c.reset}`)
+			}
+		}
+	}
 }
 
 	// Execute release plan
 	for (const item of releasePlan) {
 		console.log(`\n🚀 Processing ${c.bold}${item.name}${c.reset} → ${c.green}${item.targetVersion}${c.reset} (${item.targetChannel})...`)
 
+		const mcpItem = releasePlan.find(p => p.name === '@katlux/mcp')
+
 		if (isDryRun) {
 			console.log(`   ${c.dim}[dry-run] Update ${item.jsonPath} version to ${item.targetVersion}${c.reset}`)
 			if (toolkitItem && item.name !== '@katlux/toolkit') {
 				console.log(`   ${c.dim}[dry-run] Sync dependency @katlux/toolkit to ^${toolkitItem.targetVersion}${c.reset}`)
+			}
+			if (mcpItem && item.name === '@katlux/toolkit') {
+				console.log(`   ${c.dim}[dry-run] Sync katlux.mcpVersion in @katlux/toolkit to ${mcpItem.targetVersion}${c.reset}`)
 			}
 			console.log(`   ${c.dim}[dry-run] cd ${item.dir} && npm publish --tag ${item.targetChannel} --access public${c.reset}`)
 			console.log(`   ✅ ${item.name} simulated successfully`)
@@ -450,6 +494,10 @@ function syncSkillDocs(releasePlan, dryRun = false) {
 				if (pkgJson.dependencies['@katlux/providers'] === '*' || pkgJson.dependencies['@katlux/providers'].startsWith('^')) {
 					pkgJson.dependencies['@katlux/providers'] = `^${providersItem.targetVersion}`
 				}
+			}
+			if (mcpItem && item.name === '@katlux/toolkit') {
+				pkgJson.katlux = pkgJson.katlux || {}
+				pkgJson.katlux.mcpVersion = mcpItem.targetVersion
 			}
 
 			fs.writeFileSync(item.jsonPath, JSON.stringify(pkgJson, null, '\t') + '\n')
