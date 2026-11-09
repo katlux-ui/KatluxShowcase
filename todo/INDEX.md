@@ -8,7 +8,7 @@
 
 | ID | Priority | Target Milestone | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[TASK-004]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit` | KDatePicker Range Selection Mode | [TASK-004](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-004-datepicker-range-mode.md) |
+| `[TASK-004]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit` | [CLOSED] KDatePicker Range Selection Mode | [TASK-004](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-004-datepicker-range-mode.md) |
 | `[TASK-020]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Column Sorting UI (`allowSortButtons`) | [TASK-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-020-datatable-column-sorting-ui.md) |
 | `[TASK-021]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Mobile Responsive Card Mode | [TASK-021](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-021-datatable-mobile-card-layout.md) |
 | `[TASK-022]` | `P2` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Mobile Master-Detail & Expandable Rows | [TASK-022](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-022-datatable-expandable-row-details.md) |

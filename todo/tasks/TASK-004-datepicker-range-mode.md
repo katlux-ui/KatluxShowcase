@@ -1,10 +1,11 @@
 # [TASK-004] KDatePicker Range Selection Mode
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` / `KDatePicker`, `KCalendar`
-- **Assignee**: Unassigned
+- **Assignee**: Closed
+- **Completed**: 2026-11-10
 
 ---
 
@@ -14,10 +15,10 @@ Allow users to select a start date and an end date with visual span highlighting
 ---
 
 ## Acceptance Criteria
-- [ ] Add `range: boolean` prop to `KDatePicker`.
-- [ ] Emits array of two dates `[startDate, endDate]`.
-- [ ] Highlight range track in calendar popup with CSS tokens `--calendar-range-bg`.
-- [ ] Quick-select presets: "Today", "Yesterday", "Last 7 Days", "Last 30 Days", "This Month".
+- [x] Add `range: boolean` prop to `KDatePicker`.
+- [x] Emits array of two dates `[startDate, endDate]`.
+- [x] Highlight range track in calendar popup with CSS tokens `--calendar-range-bg`.
+- [x] Quick-select presets: "Today", "Yesterday", "Last 7 Days", "Last 30 Days", "This Month".
 
 ---
 

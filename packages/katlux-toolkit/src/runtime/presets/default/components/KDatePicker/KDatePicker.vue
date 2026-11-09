@@ -4,8 +4,8 @@
 	KMaskTextbox(
 		v-model="maskedModel" 
 		:key="maskedModel" 
-		:mask="format" 
-		:placeholder="placeholder || format" 
+		:mask="effectiveMask || format" 
+		:placeholder="placeholder || (effectiveMask || format)" 
 		@click.stop="textboxClicked" 
 		:showClear="showClear" 
 		@clear="onClear"
@@ -14,16 +14,38 @@
 		:validationText="validationText"
 	)
 	KDropdown(v-model:isOpen="calendarShow" :anchorEl="activatorRef" :teleportTo="teleportTo" :align="align")
-		KCalendar(view="month" :viewCount="1" :day="calendarDay" :selectedDay="_date" @dayClicked="dateSelected" :definedDays="definedDays" :markedDays="markedDays")
+		.k-datepicker-dropdown-content(:class="{ 'is-range': range }")
+			.k-datepicker-presets(v-if="range && quickPresets && quickPresets.length > 0")
+				button.k-datepicker-preset-btn(
+					v-for="preset in quickPresets"
+					:key="preset.id"
+					type="button"
+					@click="applyQuickPreset ? applyQuickPreset(preset.id) : null"
+				) {{ t(preset.label) }}
+			.k-datepicker-calendar
+				KCalendar(
+					view="month" 
+					:viewCount="viewCount || 1" 
+					:day="calendarDay" 
+					:selectedDay="_date" 
+					:range="range"
+					@dayClicked="dateSelected" 
+					:definedDays="definedDays" 
+					:markedDays="markedDays"
+				)
 </template>
 
 <script lang="ts" setup>
 import { computed, watch, ref } from 'vue'
-const activatorRef = ref<HTMLElement | null>(null)
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import type {
 	IMarkedDay,
 	IDefinedDay,
 } from '#toolkit/components/KCalendar/types'
+import type { IDatePickerQuickPreset } from '#toolkit/components/KDatePicker/KDatePicker.logic'
+
+const { t } = useKatluxI18n()
+const activatorRef = ref<HTMLElement | null>(null)
 
 const props = defineProps<{
 	label?: string
@@ -32,6 +54,7 @@ const props = defineProps<{
 	_date: any
 	calendarDay: Date | string
 	format: string
+	effectiveMask?: string
 	showClear: boolean
 	definedDays?: IDefinedDay[]
 	markedDays?: IMarkedDay[]
@@ -43,6 +66,10 @@ const props = defineProps<{
 	validation?: 'success' | 'warning' | null | 'error'
 	validationText?: string
 	align?: 'left' | 'right'
+	range?: boolean
+	viewCount?: number
+	quickPresets?: IDatePickerQuickPreset[]
+	applyQuickPreset?: (id: string) => void
 }>()
 
 const emit = defineEmits<{
@@ -67,4 +94,44 @@ watch(() => props.maskedModel, (newVal) => {
 </script>
 
 <style lang="scss" scoped>
+.k-datepicker-dropdown-content {
+	display: flex;
+	flex-direction: row;
+
+	&.is-range {
+		gap: var(--grid-gap, 16px);
+		padding: var(--gap-sm, 8px);
+	}
+
+	.k-datepicker-presets {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		border-right: 1px solid var(--border-color-light);
+		padding-right: var(--gap-sm, 8px);
+		min-width: 110px;
+
+		.k-datepicker-preset-btn {
+			background: transparent;
+			border: none;
+			padding: 6px 10px;
+			text-align: left;
+			font-size: var(--font-size-sm, 13px);
+			color: var(--font-color-primary);
+			border-radius: var(--border-radius-sm, 4px);
+			cursor: pointer;
+			transition: all 0.2s ease;
+			white-space: nowrap;
+
+			&:hover {
+				background-color: var(--border-color-light);
+				color: var(--font-color-heading);
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--primary-500);
+			}
+		}
+	}
+}
 </style>

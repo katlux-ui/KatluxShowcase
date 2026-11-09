@@ -13,6 +13,30 @@ KTabs
 					p Selected Date: {{ _date }}
 					p Calendar Open: {{ _isCalendarOpen }}
 
+		ShowcaseViewer(title="Range Selection Mode")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					p Use the #[code range] prop to enable start and end date range selection with quick-select presets ("Today", "Yesterday", "Last 7 Days", "Last 30 Days", "This Month") and visual track highlighting.
+					KGrid(align="center" gap="1rem")
+						KDatePicker(
+							label="Date Range"
+							v-model="rangeDate"
+							range
+							showClear
+							format="YYYY-MM-DD"
+							placeholder="Select date range"
+						)
+					p Selected Range: {{ rangeDate }}
+			template(#code)
+				CodeBlock
+					pre.
+						KDatePicker(
+							v-model="rangeDate"
+							range
+							showClear
+							format="YYYY-MM-DD"
+						)
+
 		ShowcaseViewer(title="Validation States")
 			template(#showcase)
 				KGrid(direction="column")
@@ -111,6 +135,11 @@ KTabs
 									td 'left'
 									td Alignment of the calendar dropdown relative to the input field.
 								tr
+									td range
+									td boolean
+									td false
+									td Enable date range selection mode emitting [startDate, endDate].
+								tr
 									td placeholder
 									td string
 									td ''
@@ -132,12 +161,12 @@ KTabs
 							tbody
 								tr
 									td update:modelValue
-									td Date | string
-									td Emitted when selected date changes.
+									td Date | string | [Date, Date]
+									td Emitted when selected date or date range changes.
 								tr
 									td update:day
-									td Date | string
-									td Emitted when selected date changes (v-model:day).
+									td Date | string | [Date, Date]
+									td Emitted when selected date or date range changes (v-model:day).
 								tr
 									td update:isOpen
 									td boolean
@@ -154,6 +183,7 @@ KTabs
 
 	const _date = ref<Date | string>('2025-04-11')
 	const _isCalendarOpen = ref(false)
+	const rangeDate = ref<[Date, Date] | null>(null)
 
 	const validState = ref<any>(null)
 	const validText = ref('Date must be in the future')

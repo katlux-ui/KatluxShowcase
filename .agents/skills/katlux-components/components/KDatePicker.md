@@ -18,7 +18,9 @@
 - **Component Specific Props**:
 | Component | Prop | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `KDatePicker` | `v-model:day` | `string \| Date \| number \| null` | `undefined` | Alias for `v-model` |
+| `KDatePicker` | `range` | `boolean` | `false` | Enable date range selection mode emitting [startDate, endDate] |
+| `KDatePicker` | `viewCount` | `number` | `1` | Number of calendar months displayed |
+| `KDatePicker` | `v-model:day` | `string \| Date \| number \| [Date, Date] \| null` | `undefined` | Alias for `v-model` |
 | `KHourPicker` | `step` | `number` | `30` | Minute selection interval |
 | `KHourPicker` | `startHour` | `string` | `'00:00'` | Earliest selectable time |
 | `KHourPicker` | `endHour` | `string` | `undefined` | Latest selectable time |
