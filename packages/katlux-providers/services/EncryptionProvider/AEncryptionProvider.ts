@@ -28,7 +28,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected maxAllowedIterations?: number
 
 	constructor(
-		key?: TKeyProvider | IKeyPair,
+		key?: TKeyProvider | IKeyPair | any,
 		options?: {
 			keys?: Record<string, TKeyProvider | IKeyPair>
 			activeKid?: string
@@ -39,6 +39,18 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			[key: string]: any
 		}
 	) {
+		if (
+			key &&
+			typeof key === 'object' &&
+			!('algorithm' in key) &&
+			!('publicKey' in key) &&
+			!ArrayBuffer.isView(key) &&
+			!(key instanceof ArrayBuffer) &&
+			(key.keys || key.activeKid || key.allowedKids)
+		) {
+			options = key
+			key = undefined
+		}
 		if (key !== undefined) {
 			this.defaultKey = key
 		}
@@ -492,6 +504,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (allowedKids && allowedKids.length > 0) {
 			if (payload.kid && !allowedKids.includes(payload.kid)) {
 				return new Error(`[AEncryptionProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
+			}
+			if (options?.strict && !payload.kid) {
+				return new Error(`[AEncryptionProvider] Unauthorized key: missing kid in envelope while allowedKids is enforced under strict mode.`)
 			}
 		}
 

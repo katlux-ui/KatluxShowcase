@@ -75,26 +75,22 @@ async function resolveWrappingKey(
 		if (trimmed.startsWith('base64:')) {
 			return await CKeyManager.importAESKey(trimmed.slice(7), 'AES-KW', false)
 		}
-		try {
-			return await CKeyManager.importAESKey(trimmed, 'AES-KW', false)
-		} catch {
-			// Not a raw Base64 AES key; treat as human passphrase and derive 256-bit AES-KW key via PBKDF2
-			const subtle = getSubtleCrypto()
-			const phraseBytes = textEncoder.encode(resolved)
-			const baseKey = await subtle.importKey('raw', phraseBytes, 'PBKDF2', false, ['deriveKey'])
-			return await subtle.deriveKey(
-				{
-					name: 'PBKDF2',
-					salt: textEncoder.encode('katlux:stream-cipher:kdf-salt'),
-					iterations: 310_000,
-					hash: 'SHA-256'
-				},
-				baseKey,
-				{ name: 'AES-KW', length: 256 },
-				false,
-				['wrapKey', 'unwrapKey']
-			)
-		}
+		// Treat unprefixed strings as human passphrases and derive 256-bit AES-KW key via PBKDF2
+		const subtle = getSubtleCrypto()
+		const phraseBytes = textEncoder.encode(resolved)
+		const baseKey = await subtle.importKey('raw', phraseBytes, 'PBKDF2', false, ['deriveKey'])
+		return await subtle.deriveKey(
+			{
+				name: 'PBKDF2',
+				salt: textEncoder.encode('katlux:stream-cipher:kdf-salt'),
+				iterations: 310_000,
+				hash: 'SHA-256'
+			},
+			baseKey,
+			{ name: 'AES-KW', length: 256 },
+			false,
+			['wrapKey', 'unwrapKey']
+		)
 	}
 	if (resolved instanceof Uint8Array || resolved instanceof ArrayBuffer) {
 		const b64 = CKeyManager.toBase64(resolved)

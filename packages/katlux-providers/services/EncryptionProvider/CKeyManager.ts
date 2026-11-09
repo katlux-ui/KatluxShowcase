@@ -294,7 +294,8 @@ export class CKeyManager {
 	 */
 	static async importPrivateKey(
 		jwk: JsonWebKey,
-		algorithm?: string | RsaHashedImportParams | EcKeyImportParams
+		algorithm?: string | RsaHashedImportParams | EcKeyImportParams,
+		extractable: boolean = false
 	): Promise<CryptoKey> {
 		const subtle = getSubtleCrypto()
 		let importAlgorithm: any = algorithm
@@ -319,7 +320,7 @@ export class CKeyManager {
 			}
 		}
 
-		return await subtle.importKey('jwk', jwk, importAlgorithm, true, usages)
+		return await subtle.importKey('jwk', jwk, importAlgorithm, extractable, usages)
 	}
 
 	/**
@@ -376,7 +377,8 @@ export class CKeyManager {
 		pem: string,
 		algorithm: 'RSA-OAEP' | 'ECDH' | 'ECDSA' = 'RSA-OAEP',
 		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
-		hash: 'SHA-256' | 'SHA-512' = 'SHA-256'
+		hash: 'SHA-256' | 'SHA-512' = 'SHA-256',
+		extractable: boolean = false
 	): Promise<CryptoKey> {
 		if (/BEGIN\s+(RSA|EC)\s+PRIVATE\s+KEY/i.test(pem)) {
 			throw new Error(
@@ -408,7 +410,7 @@ export class CKeyManager {
 		}
 
 		try {
-			return await subtle.importKey('pkcs8', pkcs8Bytes as BufferSource, importAlgorithm, true, usages)
+			return await subtle.importKey('pkcs8', pkcs8Bytes as BufferSource, importAlgorithm, extractable, usages)
 		} finally {
 			pkcs8Bytes.fill(0)
 		}
@@ -419,9 +421,10 @@ export class CKeyManager {
 	 */
 	static async importECDSAPrivateKeyFromPEM(
 		pem: string,
-		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256'
+		curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
+		extractable: boolean = false
 	): Promise<CryptoKey> {
-		return CKeyManager.importPrivateKeyFromPEM(pem, 'ECDSA', curve)
+		return CKeyManager.importPrivateKeyFromPEM(pem, 'ECDSA', curve, 'SHA-256', extractable)
 	}
 
 	/**
@@ -495,7 +498,7 @@ export class CKeyManager {
 		wrappedBase64: string,
 		unwrappingKey: CryptoKey,
 		unwrappedKeyAlgorithm: any = { name: 'AES-GCM', length: 256 },
-		extractable: boolean = true,
+		extractable: boolean = false,
 		keyUsages: KeyUsage[] = ['encrypt', 'decrypt'],
 		format: KeyFormat = 'raw'
 	): Promise<CryptoKey> {

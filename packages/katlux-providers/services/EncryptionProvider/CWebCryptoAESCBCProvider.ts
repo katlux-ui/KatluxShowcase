@@ -57,11 +57,26 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _decryptSaltCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
 
 	constructor(key?: TKeyProvider | IKeyPair | any, options?: ICWebCryptoAESCBCOptions) {
+		if (
+			key &&
+			typeof key === 'object' &&
+			!('algorithm' in key) &&
+			!('publicKey' in key) &&
+			!ArrayBuffer.isView(key) &&
+			!(key instanceof ArrayBuffer) &&
+			(key.keys || key.activeKid || key.allowedKids || key.kdf)
+		) {
+			options = key
+			key = undefined
+		}
 		super(key, options)
 		this.defaultAllowedAlgorithms = ['AES-CBC-256+HMAC-SHA-256', 'AES-CBC']
 		if (options) {
 			if (options.kid || (options as any).keyId) {
 				this._configuredKid = options.kid || (options as any).keyId
+			}
+			if (options.activeKid) {
+				this.activeKid = options.activeKid
 			}
 			if (options.allowInsecureKdf !== undefined) {
 				this._allowInsecureKdf = options.allowInsecureKdf
@@ -454,11 +469,12 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	 * Encrypts a single value into an authenticated AES-CBC-256+HMAC-SHA-256 envelope.
 	 */
 	async encryptValue(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
+		const outboundOptions = this._resolveOutboundKeyringOptions(options)
 		const { encKey, macKey, salt, kdf, iter } = await this.resolveCBCKeys(
-			options?.key,
-			options?.kdf as any,
-			options?.kdfSalt,
-			options
+			outboundOptions?.key,
+			outboundOptions?.kdf as any,
+			outboundOptions?.kdfSalt,
+			outboundOptions
 		)
 		const subtle = getSubtleCrypto()
 
@@ -479,7 +495,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		macPayload.set(ciphertextBytes, iv.length)
 
 		const tagBuffer = await subtle.sign('HMAC', macKey, macPayload)
-		const kid = options?.kid || options?.keyId || this._configuredKid
+		const kid = outboundOptions?.kid || outboundOptions?.keyId || outboundOptions?.activeKid || this._configuredKid || this.activeKid
 
 		return {
 			__encrypted: true,
@@ -498,6 +514,9 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	 * Decrypts a single AES-CBC-256+HMAC-SHA-256 envelope back into its plaintext.
 	 */
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		const metaErr = this._validateEnvelopeMetadata(payload, options)
+		if (metaErr) throw metaErr
+
 		if (payload.alg && payload.alg !== 'AES-CBC-256+HMAC-SHA-256' && payload.alg !== 'AES-CBC') {
 			throw new Error(`[CWebCryptoAESCBCProvider] Wrong provider: expected AES-CBC, got '${payload.alg}'. Use the correct provider to decrypt this payload.`)
 		}
@@ -512,6 +531,9 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		if (allowedKids && allowedKids.length > 0) {
 			if (payload.kid && !allowedKids.includes(payload.kid)) {
 				throw new Error(`[CWebCryptoAESCBCProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
+			}
+			if (options?.strict && !payload.kid) {
+				throw new Error(`[CWebCryptoAESCBCProvider] Unauthorized key: missing kid in envelope while allowedKids is enforced under strict mode.`)
 			}
 		}
 

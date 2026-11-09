@@ -1,6 +1,6 @@
 # [BUG-057] Core Encryption Minors: Default Key Extractability, `CWebCryptoAESCBCProvider` `kid`/`allowedKids` Enforcement, and Stream Cipher String Key KDF
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CKeyManager`, `CWebCryptoAESCBCProvider`, `CWebCryptoStreamCipher`, `CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`)
@@ -73,8 +73,8 @@ if (typeof resolved === 'string') {
 
 ## 3. Acceptance Criteria
 
-- [ ] `CWebCryptoAESCBCProvider` configured with `{ keys: { v1: key1, v2: key2 }, activeKid: 'v2' }` embeds `kid: 'v2'` in encrypted envelopes.
-- [ ] `CWebCryptoAESCBCProvider.decryptValue` in `strict: true` mode with `allowedKids: ['v2']` rejects an envelope whose `kid` field has been stripped (`payload.kid === undefined`).
-- [ ] `CWebCryptoStreamCipher` treats unprefixed strings (including 22/24/32-character alphanumeric passphrases) as passphrases via PBKDF2 unless prefixed with `'base64:'`.
-- [ ] Unit tests in `CWebCryptoAESCBCProvider.spec.ts` and `CWebCryptoStreamCipher.spec.ts` verify these behaviors.
+- [x] `CWebCryptoAESCBCProvider` configured with `{ keys: { v1: key1, v2: key2 }, activeKid: 'v2' }` embeds `kid: 'v2'` in encrypted envelopes.
+- [x] `CWebCryptoAESCBCProvider.decryptValue` in `strict: true` mode with `allowedKids: ['v2']` rejects an envelope whose `kid` field has been stripped (`payload.kid === undefined`).
+- [x] `CWebCryptoStreamCipher` treats unprefixed strings (including 22/24/32-character alphanumeric passphrases) as passphrases via PBKDF2 unless prefixed with `'base64:'`.
+- [x] Unit tests in `CWebCryptoAESCBCProvider.spec.ts` and `CWebCryptoStreamCipher.spec.ts` verify these behaviors.
 

@@ -872,6 +872,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	 * Synchronously decrypts a single AES-GCM envelope back into its plaintext.
 	 */
 	decryptValueSync(payload: IEncryptedPayload, options?: IEncryptionContext): any {
+		const metaErr = this._validateEnvelopeMetadata(payload, options)
+		if (metaErr) throw metaErr
+
 		if (payload.alg && payload.alg !== 'AES-GCM') {
 			throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
 		}
@@ -1155,6 +1158,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		const metaErr = this._validateEnvelopeMetadata(payload, options)
+		if (metaErr) throw metaErr
+
 		if (payload.alg && payload.alg !== 'AES-GCM') {
 			throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
 		}

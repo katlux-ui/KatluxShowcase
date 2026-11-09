@@ -765,6 +765,49 @@ describe('CKeyManager', () => {
 			}
 		})
 	})
+
+	describe('BUG-057: Default Key Extractability Hygiene', () => {
+		it('unwrapKey defaults to non-extractable, and allows extractable when specified', async () => {
+			const wrappingKey = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+			const targetKey = await CKeyManager.generateAESKey(256, 'AES-GCM', true)
+
+			const wrappedB64 = await CKeyManager.wrapKey(targetKey, wrappingKey)
+
+			// Default extractable should be false
+			const unwrappedDefault = await CKeyManager.unwrapKey(wrappedB64, wrappingKey)
+			expect(unwrappedDefault.extractable).toBe(false)
+
+			// Explicit opt-in extractable: true
+			const unwrappedExtractable = await CKeyManager.unwrapKey(wrappedB64, wrappingKey, { name: 'AES-GCM', length: 256 }, true)
+			expect(unwrappedExtractable.extractable).toBe(true)
+		})
+
+		it('importPrivateKey defaults to non-extractable, and allows extractable when specified', async () => {
+			const pair = await CKeyManager.generateRSAKeyPair(2048)
+			const privJwk = await CKeyManager.exportPrivateKey(pair.privateKey)
+
+			// Default extractable should be false
+			const importedDefault = await CKeyManager.importPrivateKey(privJwk)
+			expect(importedDefault.extractable).toBe(false)
+
+			// Explicit opt-in extractable: true
+			const importedExtractable = await CKeyManager.importPrivateKey(privJwk, 'RSA-OAEP', true)
+			expect(importedExtractable.extractable).toBe(true)
+		})
+
+		it('importPrivateKeyFromPEM defaults to non-extractable, and allows extractable when specified', async () => {
+			const pair = await CKeyManager.generateRSAKeyPair(2048)
+			const privPem = await CKeyManager.exportPrivateKeyToPEM(pair.privateKey)
+
+			// Default extractable should be false
+			const importedDefault = await CKeyManager.importPrivateKeyFromPEM(privPem, 'RSA-OAEP')
+			expect(importedDefault.extractable).toBe(false)
+
+			// Explicit opt-in extractable: true
+			const importedExtractable = await CKeyManager.importPrivateKeyFromPEM(privPem, 'RSA-OAEP', 'P-256', 'SHA-256', true)
+			expect(importedExtractable.extractable).toBe(true)
+		})
+	})
 })
 
 

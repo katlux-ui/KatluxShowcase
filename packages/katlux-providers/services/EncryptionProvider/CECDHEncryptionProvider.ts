@@ -142,17 +142,17 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		return await CKeyManager.importPublicKey(jwk, { name: 'ECDH', namedCurve: targetCurve })
 	}
 
-	static async importPrivateKey(jwk: JsonWebKey, curve?: TECDHCurve): Promise<CryptoKey> {
+	static async importPrivateKey(jwk: JsonWebKey, curve?: TECDHCurve, extractable: boolean = false): Promise<CryptoKey> {
 		const targetCurve = (curve || jwk.crv || 'P-256') as TECDHCurve
-		return await CKeyManager.importPrivateKey(jwk, { name: 'ECDH', namedCurve: targetCurve })
+		return await CKeyManager.importPrivateKey(jwk, { name: 'ECDH', namedCurve: targetCurve }, extractable)
 	}
 
 	static async importPublicKeyFromPEM(pem: string, curve: TECDHCurve = 'P-256'): Promise<CryptoKey> {
 		return await CKeyManager.importPublicKeyFromPEM(pem, 'ECDH', curve)
 	}
 
-	static async importPrivateKeyFromPEM(pem: string, curve: TECDHCurve = 'P-256'): Promise<CryptoKey> {
-		return await CKeyManager.importPrivateKeyFromPEM(pem, 'ECDH', curve)
+	static async importPrivateKeyFromPEM(pem: string, curve: TECDHCurve = 'P-256', extractable: boolean = false): Promise<CryptoKey> {
+		return await CKeyManager.importPrivateKeyFromPEM(pem, 'ECDH', curve, 'SHA-256', extractable)
 	}
 
 	static async exportPublicKeyToPEM(key: CryptoKey): Promise<string> {

@@ -428,6 +428,9 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	 * Decrypts a single AES-GCM envelope back into its plaintext.
 	 */
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		const metaErr = this._validateEnvelopeMetadata(payload, options)
+		if (metaErr) throw metaErr
+
 		if (payload.alg && payload.alg !== 'AES-GCM') {
 			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
 		}

@@ -402,4 +402,41 @@ describe('CWebCryptoStreamCipher (TASK-036)', () => {
 			'ERR_STREAM_UNSUPPORTED'
 		)
 	})
+
+	describe('BUG-057: passphrase vs raw base64 key handling', () => {
+		it('treats unprefixed alphanumeric passphrase as human passphrase via PBKDF2', async () => {
+			// Exactly 24 characters: previously would decode to 18 bytes (or if 32 chars to 24 bytes)
+			// and incorrectly be imported as a raw AES-KW key if base64 valid
+			const passphrase = 'MySuperSecretPassphrase1'
+
+			const input = new TextEncoder().encode('Hello stream with alphanumeric passphrase')
+			const encStream = createEncryptionStream({ key: passphrase, chunkSize: 4096 })
+			const encrypted = await runStream([input], encStream)
+
+			const decStream = createDecryptionStream({ key: passphrase })
+			const decrypted = await runStream([encrypted], decStream)
+
+			expect(new TextDecoder().decode(decrypted)).toBe('Hello stream with alphanumeric passphrase')
+		})
+
+		it('imports raw AES-KW key when prefixed with "base64:"', async () => {
+			const rawKey = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+			const exported = await CKeyManager.exportAESKey(rawKey)
+			const base64PrefixedKey = `base64:${exported}`
+
+			const input = new TextEncoder().encode('Hello stream with raw base64 key')
+			const encStream = createEncryptionStream({ key: base64PrefixedKey, chunkSize: 4096 })
+			const encrypted = await runStream([input], encStream)
+
+			const decStream = createDecryptionStream({ key: base64PrefixedKey })
+			const decrypted = await runStream([encrypted], decStream)
+
+			expect(new TextDecoder().decode(decrypted)).toBe('Hello stream with raw base64 key')
+
+			// Decrypting raw base64 key stream with exported as an unprefixed string fails because
+			// exported without "base64:" prefix is now derived via PBKDF2!
+			const decStreamUnprefixed = createDecryptionStream({ key: exported })
+			await expect(runStream([encrypted], decStreamUnprefixed)).rejects.toThrow('ERR_STREAM_AUTH_FAILED')
+		})
+	})
 })
