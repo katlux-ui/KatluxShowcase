@@ -168,4 +168,92 @@ describe('CTreeClientDataProvider - BUG-042 Tree Filtering & Sorting on Encrypte
 			expect(() => provider.clearVisibleCache()).not.toThrow()
 		})
 	})
+
+	describe('BUG-055: CTreeClientDataProvider Encrypted Search Verification', () => {
+		const hmacKey = 'tree-client-provider-hmac-key32!'
+
+		it('filters out trigram false positives and keeps only true matches and their ancestor hierarchy', async () => {
+			const treeItems = [
+				{ id: 1, parentId: null, text: 'Root Department' },
+				{ id: 2, parentId: 1, text: 'False Positive abcxyzbcd Folder' },
+				{ id: 3, parentId: 1, text: 'True Match abcd Project' },
+				{ id: 4, parentId: 3, text: 'Nested Document in abcd' }
+			]
+
+			const provider = new CTreeClientDataProvider({
+				idKey: 'id',
+				parentKey: 'parentId',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					hmacKey,
+					kdfIterations: 1000,
+					searchIndex: true,
+					fields: ['text']
+				}
+			})
+
+			await provider.setData(treeItems)
+
+			// Search for 'abcd'
+			await provider.setFilter({
+				operator: EDataFilterOperator.In,
+				field: { text: 'abcd' },
+				active: true
+			}, true)
+
+			const resultIds = provider.pageData.map((n: any) => n.id)
+			// Node 2 (false positive) must NOT be visible!
+			expect(resultIds).not.toContain(2)
+			// Root (1), Match (3), and descendant (4) must be visible
+			expect(resultIds).toContain(1)
+			expect(resultIds).toContain(3)
+			expect(resultIds).toContain(4)
+			expect(provider.rowCount).toBe(3)
+		})
+
+		it('filters out non-matching nodes on 1-2 character short query "al" and returns only matching tree hierarchy', async () => {
+			const treeItems = [
+				{ id: 1, parentId: null, name: 'Root Organization' },
+				{ id: 2, parentId: 1, name: 'bob folder' },
+				{ id: 3, parentId: 1, name: 'alice folder' },
+				{ id: 4, parentId: 3, name: 'alice child' },
+				{ id: 5, parentId: 2, name: 'bob child' }
+			]
+
+			const provider = new CTreeClientDataProvider({
+				idKey: 'id',
+				parentKey: 'parentId',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					hmacKey,
+					kdfIterations: 1000,
+					searchIndex: true,
+					fields: ['name']
+				}
+			})
+
+			await provider.setData(treeItems)
+
+			// Search for short query 'al' (2 chars < minSearchLength = 3)
+			await provider.setFilter({
+				operator: EDataFilterOperator.Contains,
+				field: { name: 'al' },
+				active: true
+			}, true)
+
+			const resultIds = provider.pageData.map((n: any) => n.id)
+			// bob folder (2) and bob child (5) must NOT be visible!
+			expect(resultIds).not.toContain(2)
+			expect(resultIds).not.toContain(5)
+			// Root (1), alice folder (3), and alice child (4) must be visible
+			expect(resultIds).toContain(1)
+			expect(resultIds).toContain(3)
+			expect(resultIds).toContain(4)
+			expect(provider.rowCount).toBe(3)
+		})
+	})
 })

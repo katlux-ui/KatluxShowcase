@@ -403,7 +403,28 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		}
 	}
 
-	async loadPageData(): Promise<void> {
+	protected _inFlightLoad?: Promise<void>
+
+	override async loadPageData(): Promise<void> {
+		while (this._inFlightLoad) {
+			await this._inFlightLoad
+			if (!this._filterDirty && !this._sortDirty) {
+				return
+			}
+		}
+
+		const promise = this._executeLoadPageData()
+		this._inFlightLoad = promise
+		try {
+			await promise
+		} finally {
+			if (this._inFlightLoad === promise) {
+				this._inFlightLoad = undefined
+			}
+		}
+	}
+
+	protected async _executeLoadPageData(): Promise<void> {
 		if (this._filterDirty) {
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
 			if (this.searchIndex && this.filter && this.filter.active !== false) {
@@ -439,40 +460,97 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			this.loading = true
 			this.error = null
 			try {
-				this._computeFilteredAndSorted()
-				if (this.pageSize <= 0) {
-					if (this._rowMap && this._rowMap.length > 0) {
-						const { rows, decrypted } = await this.decryptRows(this._rowMap)
-						if (decrypted) {
-							if (this.encryption?.decryptedCache) {
-								for (let i = 0; i < this._rowMap.length; i++) {
-									this.cacheDecryptedRow(this._rowMap[i], rows[i])
+				const needsVerification = Boolean(
+					this.searchIndex &&
+					this.filter &&
+					this.filter.active !== false &&
+					this.searchIndex.requiresPostVerification(this.filter)
+				)
+
+				if (needsVerification) {
+					const wasFilterDirty = this._filterDirty
+					if (wasFilterDirty) {
+						this._computeFilteredAndSorted()
+						if (this.filteredData && this.filteredData.length > 0) {
+							const { rows, decrypted } = await this.decryptRows(this.filteredData)
+							if (decrypted) {
+								if (this.encryption?.decryptedCache) {
+									for (let i = 0; i < this.filteredData.length; i++) {
+										this.cacheDecryptedRow(this.filteredData[i], rows[i])
+									}
+								}
+								const verified = this.searchIndex!.verifyDecryptedRows(rows, this.filter)
+								this.filteredData = verified
+								this.rowCount = verified.length
+							} else {
+								const verified = this.searchIndex!.verifyDecryptedRows(this.filteredData, this.filter)
+								this.filteredData = verified
+								this.rowCount = verified.length
+							}
+						} else {
+							this.filteredData = []
+							this.rowCount = 0
+						}
+
+						if (this.sortList.length > 0) {
+							this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[]) as TRow[]
+						} else {
+							this._rowMap = [...this.filteredData]
+						}
+						this._sortDirty = false
+					} else if (this._sortDirty) {
+						if (this.sortList.length > 0) {
+							this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[]) as TRow[]
+						} else {
+							this._rowMap = [...this.filteredData]
+						}
+						this._sortDirty = false
+					}
+
+					if (this.pageSize <= 0) {
+						this.pageData = this._rowMap
+					} else {
+						const startIndex = (this.currentPage - 1) * this.pageSize
+						const endIndex = startIndex + this.pageSize
+						this.pageData = this._rowMap.slice(startIndex, endIndex)
+					}
+				} else {
+					this._computeFilteredAndSorted()
+					if (this.pageSize <= 0) {
+						if (this._rowMap && this._rowMap.length > 0) {
+							const { rows, decrypted } = await this.decryptRows(this._rowMap)
+							if (decrypted) {
+								if (this.encryption?.decryptedCache) {
+									for (let i = 0; i < this._rowMap.length; i++) {
+										this.cacheDecryptedRow(this._rowMap[i], rows[i])
+									}
+								}
+								const verified = this.searchIndex && this.filter
+									? this.searchIndex.verifyDecryptedRows(rows, this.filter)
+									: rows
+								this._rowMap = verified
+								this.rowCount = verified.length
+							}
+						}
+						this.pageData = this._rowMap
+					} else {
+						const startIndex = (this.currentPage - 1) * this.pageSize
+						const endIndex = startIndex + this.pageSize
+						const pageSlice = this._rowMap.slice(startIndex, endIndex)
+						if (pageSlice && pageSlice.length > 0) {
+							const { rows, decrypted } = await this.decryptRows(pageSlice)
+							if (decrypted && this.encryption?.decryptedCache) {
+								for (let i = 0; i < pageSlice.length; i++) {
+									this.cacheDecryptedRow(pageSlice[i], rows[i])
 								}
 							}
-							const verified = this.searchIndex && this.filter
+							const verified = decrypted && this.searchIndex && this.filter
 								? this.searchIndex.verifyDecryptedRows(rows, this.filter)
-								: rows
-							this._rowMap = verified
+								: (decrypted ? rows : pageSlice)
+							this.pageData = verified
+						} else {
+							this.pageData = []
 						}
-					}
-					this.pageData = this._rowMap
-				} else {
-					const startIndex = (this.currentPage - 1) * this.pageSize
-					const endIndex = startIndex + this.pageSize
-					const pageSlice = this._rowMap.slice(startIndex, endIndex)
-					if (pageSlice && pageSlice.length > 0) {
-						const { rows, decrypted } = await this.decryptRows(pageSlice)
-						if (decrypted && this.encryption?.decryptedCache) {
-							for (let i = 0; i < pageSlice.length; i++) {
-								this.cacheDecryptedRow(pageSlice[i], rows[i])
-							}
-						}
-						const verified = decrypted && this.searchIndex && this.filter
-							? this.searchIndex.verifyDecryptedRows(rows, this.filter)
-							: (decrypted ? rows : pageSlice)
-						this.pageData = verified
-					} else {
-						this.pageData = []
 					}
 				}
 			} catch (err) {

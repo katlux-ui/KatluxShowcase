@@ -202,4 +202,97 @@ describe('CFlatClientDataProvider - BUG-042 Client Filtering & Sorting on Encryp
 		expect((provider.pageData[0] as any).id).toBe(20)
 		expect((provider.pageData[0] as any).name).toBe('PreEncrypted Bob')
 	})
+
+	describe('BUG-055: Client Encrypted Search Post-Pagination Verification', () => {
+		const hmacKey = 'flat-client-provider-hmac-key32!'
+
+		it('returns "alice" on Page 1 with pageData.length === 1 and rowCount === 1 for short query "al" at index 25 in 100 rows', async () => {
+			const rows: Array<{ id: number; name: string }> = []
+			for (let i = 0; i < 100; i++) {
+				rows.push({
+					id: i,
+					name: i === 25 ? 'alice' : `user_${i}`
+				})
+			}
+
+			const provider = new CFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					hmacKey,
+					kdfIterations: 1000,
+					searchIndex: true,
+					fields: ['name']
+				}
+			})
+
+			await provider.setData(rows)
+
+			// Page 1 with pageSize 10
+			expect(provider.rowCount).toBe(100)
+			expect(provider.pageData.length).toBe(10)
+
+			// Search for short query 'al' (2 chars < minSearchLength = 3)
+			await provider.setFilter({
+				operator: EDataFilterOperator.Contains,
+				field: { name: 'al' },
+				active: true
+			}, true)
+
+			expect(provider.rowCount).toBe(1)
+			expect(provider.pageData.length).toBe(1)
+			expect((provider.pageData[0] as any).name).toBe('alice')
+			expect((provider.pageData[0] as any).id).toBe(25)
+		})
+
+		it('eliminates trigram false positives and produces full pageSize slices with accurate rowCount', async () => {
+			const rows: Array<{ id: number; text: string }> = []
+			for (let i = 0; i < 15; i++) {
+				rows.push({ id: i, text: `false_positive_abcxyzbcd_${i}` })
+			}
+			for (let i = 15; i < 30; i++) {
+				rows.push({ id: i, text: `true_match_abcd_${i}` })
+			}
+
+			const provider = new CFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					hmacKey,
+					kdfIterations: 1000,
+					searchIndex: true,
+					fields: ['text']
+				}
+			})
+
+			await provider.setData(rows)
+
+			await provider.setFilter({
+				operator: EDataFilterOperator.In,
+				field: { text: 'abcd' },
+				active: true
+			}, true)
+
+			// Exactly 15 true matches
+			expect(provider.rowCount).toBe(15)
+			// Page 1 should contain a full 10-row slice
+			expect(provider.pageData.length).toBe(10)
+			for (const r of provider.pageData) {
+				expect((r as any).text).toContain('abcd')
+				expect((r as any).text).not.toContain('abcxyzbcd')
+			}
+
+			// Page 2 should contain remaining 5 items
+			await provider.setCurrentPage(2)
+			expect(provider.pageData.length).toBe(5)
+			for (const r of provider.pageData) {
+				expect((r as any).text).toContain('abcd')
+				expect((r as any).text).not.toContain('abcxyzbcd')
+			}
+		})
+	})
 })

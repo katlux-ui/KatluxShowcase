@@ -101,6 +101,10 @@ export class CSearchIndex {
 		this._decryptedRowResolver = resolver
 	}
 
+	hasDecryptedRowResolver(): boolean {
+		return typeof this._decryptedRowResolver === 'function'
+	}
+
 	private _addBucketRow(field: string, bucket: string, row: any): void {
 		if (!this._fieldBuckets.has(field)) {
 			this._fieldBuckets.set(field, new Set())
@@ -656,7 +660,12 @@ export class CSearchIndex {
 		const norm = normalizeFilter(filter)
 		if (!norm || norm.active === false) return rows
 
-		return rows.filter(row => evaluateFilter(norm, (row && (row as any).data) ? (row as any).data : row))
+		return rows.filter(row => {
+			const evalTarget = (row && typeof row === 'object' && (row as any).data && typeof (row as any).data === 'object')
+				? { ...(row as any).data, ...row }
+				: row
+			return evaluateFilter(norm, evalTarget)
+		})
 	}
 
 	/**
@@ -666,7 +675,102 @@ export class CSearchIndex {
 		if (!filter || filter.active === false) return true
 		const norm = normalizeFilter(filter)
 		if (!norm || norm.active === false) return true
-		return evaluateFilter(norm, (row && row.data) ? row.data : row)
+		const evalTarget = (row && typeof row === 'object' && row.data && typeof row.data === 'object')
+			? { ...row.data, ...row }
+			: row
+		return evaluateFilter(norm, evalTarget)
+	}
+
+	/**
+	 * Determines whether an active filter requires post-decryption verification
+	 * (e.g. for substring / trigram queries, short queries < minSearchLength, range buckets,
+	 * or any queries that may yield candidate false positives in stage-1 blind index filtering).
+	 */
+	requiresPostVerification(filter: IDataFilter | any): boolean {
+		if (!filter || filter.active === false) return false
+		const norm = normalizeFilter(filter)
+		if (!norm || norm.active === false) return false
+
+		const op = norm.operator
+		const isCompound =
+			op === EDataFilterOperator.And ||
+			op === EDataFilterOperator.Or ||
+			op === EDataFilterOperator.Nand ||
+			op === EDataFilterOperator.Nor
+
+		if (isCompound) {
+			const subFilters: IDataFilter[] = Array.isArray(norm.field)
+				? (norm.field as IDataFilter[])
+				: (typeof norm.field === 'object' && norm.field !== null ? Object.values(norm.field as Record<string, any>) : [])
+			return subFilters.some(sf => this.requiresPostVerification(sf))
+		}
+
+		const fields = typeof norm.field === 'object' && norm.field !== null
+			? (Array.isArray(norm.field) ? [] : Object.entries(norm.field))
+			: []
+
+		if (fields.length === 0) {
+			return true
+		}
+
+		for (const [key, filterValue] of fields) {
+			const bucketConfig = this.options.rangeBuckets?.[key] || (this.options as any)?.shadowBuckets?.[key]
+			const isRangeOp =
+				op === EDataFilterOperator.GreaterThan ||
+				op === EDataFilterOperator.GreaterThanOrEqual ||
+				op === EDataFilterOperator.LessThan ||
+				op === EDataFilterOperator.LessThanOrEqual ||
+				op === EDataFilterOperator.Between
+
+			// 1. Range buckets on coarse buckets always have potential false positives
+			if (bucketConfig && (isRangeOp || op === EDataFilterOperator.Equal || op === EDataFilterOperator.In)) {
+				return true
+			}
+
+			// 2. Substring / Like / Contains query always requires post-verification (trigrams or short query)
+			if (
+				op === EDataFilterOperator.Contains ||
+				op === EDataFilterOperator.Like ||
+				(op as any) === 'contains' ||
+				(op as any) === 'like'
+			) {
+				return true
+			}
+
+			// 3. String query in In / NotIn (which acts as substring search)
+			if (
+				(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn || (op as any) === 'in' || (op as any) === 'notIn') &&
+				!(Array.isArray(filterValue) || filterValue instanceof Set)
+			) {
+				return true
+			}
+
+			// 4. Short query (< minSearchLength) on string term
+			if (typeof filterValue === 'string') {
+				const normQuery = normalizeIndexTerm(filterValue, this.options)
+				if (normQuery.length < this.minSearchLength) {
+					return true
+				}
+			}
+
+			// 5. Unindexed field when indexed whitelist is defined
+			const isExplicitlyIndexed = this._indexedFields.size > 0 && this._indexedFields.has(key)
+			if (!isExplicitlyIndexed && this._indexedFields.size > 0) {
+				return true
+			}
+
+			// 6. Any non-equality operator on blind index requires verification
+			if (
+				op !== EDataFilterOperator.Equal &&
+				op !== EDataFilterOperator.NotEqual &&
+				op !== EDataFilterOperator.In &&
+				op !== EDataFilterOperator.NotIn
+			) {
+				return true
+			}
+		}
+
+		return false
 	}
 
 	private async _compileEvaluator(filter: IDataFilter): Promise<((row: any) => boolean) | null> {

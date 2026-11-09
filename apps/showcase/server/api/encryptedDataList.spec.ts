@@ -68,6 +68,31 @@ describe('encryptedDataList.get API endpoint', () => {
 		}
 	})
 
+	it('BUG-055: directSearch with 1-2 char query does not match all 100 rows and returns only verified matches', async () => {
+		const mockEvent: IMockH3Event = {
+			node: {
+				req: { url: '/api/encryptedDataList?search=al' },
+				res: { setHeader: () => {} }
+			}
+		}
+
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		expect(result.rowCount).toBeGreaterThan(0)
+		expect(result.rowCount).toBeLessThan(100)
+
+		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
+		for (const row of result.rows) {
+			const decName = await clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
+			const decEmail = await clientCipher.decryptField(row.email, { recordId: row.id, fieldName: 'email' })
+			const matches =
+				decName.toLowerCase().includes('al') ||
+				decEmail.toLowerCase().includes('al') ||
+				(typeof row.role === 'string' && row.role.toLowerCase().includes('al')) ||
+				(typeof row.department === 'string' && row.department.toLowerCase().includes('al'))
+			expect(matches).toBe(true)
+		}
+	})
+
 	it('supports structured IDataFilter queries on encrypted fields', async () => {
 		const filter = JSON.stringify({
 			operator: 'in',

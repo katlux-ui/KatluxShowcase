@@ -63,17 +63,15 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 
 ---
 
-### 2.1 Client-Side On-the-Fly Lazy Decryption Lifecycle
+### 2.1 Client-Side On-the-Fly Lazy Decryption & Verification Lifecycle
 
 A common misconception is that client-side providers decrypt the entire dataset into memory. **They do not**:
 1. **Bulk Ciphertext Storage**: The entire ingested dataset (`allData` / `_data`) remains 100% encrypted in browser memory (`__encrypted_payload__`).
-2. **Ciphertext Index Evaluation**: When a user filters or searches, [`CSearchIndex`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts) evaluates queries against the in-memory HMAC tokens and bucket tags—never decrypting rows.
-3. **Lazy Page Slicing**: Slicing isolates **only the requested page slice** (e.g., 20 or 25 rows):
-   ```ts
-   const pageSlice = this._rowMap.slice(startIndex, endIndex)
-   const { rows, decrypted } = await this.decryptRows(pageSlice)
-   ```
-4. **Candidate False-Positive Pruning**: The 25 decrypted rows are passed to `verifyDecryptedRows(rows, this.filter)` to eliminate coarse bucket boundary overflows or trigram collisions.
+2. **Ciphertext Index Evaluation (Stage 1)**: When a user filters or searches, [`CSearchIndex`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts) evaluates queries against the in-memory HMAC tokens and bucket tags—without decrypting unneeded rows.
+3. **Stage-2 Verification Dispatch (`requiresPostVerification`)**:
+   - **Exact Matches (`==`, `!=`, discrete array `in`)**: HMAC-SHA256 has zero false positives. Only the active `pageSize` page slice (`_rowMap.slice(startIndex, endIndex)`) is lazily decrypted.
+   - **Fuzzy / Trigram Queries, Range Buckets, and Short Queries ($< 3$ chars)**: Candidate rows identified in stage 1 are decrypted and verified using `verifyDecryptedRows(candidates, filter)` (or `verifyDecryptedRow` in `CTreeClientDataProvider`) to compute the exact `rowCount` and prevent under-filled or empty pages before pagination slicing.
+4. **Tree Provider Verification**: In [`CTreeClientDataProvider`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts), candidate matching nodes are decrypted, verified with `verifyDecryptedRow`, and the visible ancestor and descendant tree hierarchy is built strictly from verified nodes.
 5. **Memory Cleanup**: Decrypted rows are rendered to `pageData`. Navigating away allows the browser to garbage-collect the previous page slice unless `decryptedCache: true` is explicitly opted into.
 
 ---

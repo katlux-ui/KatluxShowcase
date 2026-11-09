@@ -506,4 +506,103 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 			})
 		})
 	})
+
+	describe('BUG-055: requiresPostVerification & Decrypted Row Resolution', () => {
+		const hmacSecret = 'test-hmac-secret-for-bug055-verification'
+
+		it('requiresPostVerification returns true for substring, short query, and range bucket queries', () => {
+			const index = new CSearchIndex(hmacSecret, ['name', 'salary'], {
+				rangeBuckets: {
+					salary: { type: 'stepped', step: 25000, min: 0 }
+				}
+			})
+
+			// Contains query
+			expect(index.requiresPostVerification({
+				field: { name: 'alice' },
+				operator: EDataFilterOperator.Contains,
+				active: true
+			})).toBe(true)
+
+			// Short query (< minSearchLength = 3)
+			expect(index.requiresPostVerification({
+				field: { name: 'al' },
+				operator: EDataFilterOperator.In,
+				active: true
+			})).toBe(true)
+
+			// Range bucket query
+			expect(index.requiresPostVerification({
+				field: { salary: 50000 },
+				operator: EDataFilterOperator.GreaterThanOrEqual,
+				active: true
+			})).toBe(true)
+
+			// Exact equality query on indexed field does NOT require post verification
+			expect(index.requiresPostVerification({
+				field: { name: 'exact-name' },
+				operator: EDataFilterOperator.Equal,
+				active: true
+			})).toBe(false)
+
+			// Discrete array In query does NOT require post verification
+			expect(index.requiresPostVerification({
+				field: { name: ['exact1', 'exact2'] },
+				operator: EDataFilterOperator.In,
+				active: true
+			})).toBe(false)
+
+			// Inactive filter returns false
+			expect(index.requiresPostVerification({
+				field: { name: 'al' },
+				operator: EDataFilterOperator.Contains,
+				active: false
+			})).toBe(false)
+
+			// Compound AND filter with one verification-requiring child returns true
+			expect(index.requiresPostVerification({
+				operator: EDataFilterOperator.And,
+				field: [
+					{ field: { name: 'exact-name' }, operator: EDataFilterOperator.Equal, active: true },
+					{ field: { name: 'al' }, operator: EDataFilterOperator.Contains, active: true }
+				],
+				active: true
+			})).toBe(true)
+		})
+
+		it('hasDecryptedRowResolver detects registered resolver', () => {
+			const index = new CSearchIndex(hmacSecret, ['name'])
+			expect(index.hasDecryptedRowResolver()).toBe(false)
+
+			index.setDecryptedRowResolver(row => row)
+			expect(index.hasDecryptedRowResolver()).toBe(true)
+
+			index.setDecryptedRowResolver(undefined)
+			expect(index.hasDecryptedRowResolver()).toBe(false)
+		})
+
+		it('verifyDecryptedRow supports tree node objects with nested data', () => {
+			const index = new CSearchIndex(hmacSecret, ['title'])
+			const treeNode = {
+				id: 'node-1',
+				parentId: null,
+				depth: 0,
+				hasChildren: false,
+				isExpanded: false,
+				data: { title: 'Decrypted Tree Node' }
+			}
+
+			expect(index.verifyDecryptedRow(treeNode, {
+				field: { title: 'Tree' },
+				operator: EDataFilterOperator.Contains,
+				active: true
+			})).toBe(true)
+
+			expect(index.verifyDecryptedRow(treeNode, {
+				field: { title: 'Missing' },
+				operator: EDataFilterOperator.Contains,
+				active: true
+			})).toBe(false)
+		})
+	})
 })

@@ -1,6 +1,6 @@
 # [BUG-055] Encrypted Search Verification: Post-Pagination `verifyDecryptedRows` Under-Fills Pages & Missing Verification in `CTreeClientDataProvider` and Showcase API
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CFlatClientDataProvider`, `CTreeClientDataProvider`), `@katlux/showcase`
@@ -52,8 +52,8 @@ In `apps/showcase/server/api/encryptedDataList.get.ts:233-269`:
 
 ## 3. Acceptance Criteria
 
-- [ ] In `CFlatClientDataProvider` with `pageSize: 10` and 100 encrypted rows where `"alice"` is at index 25, filtering by `{ name: 'al', operator: 'contains' }` returns `"alice"` on Page 1 (`pageData.length === 1`) with `rowCount === 1`.
-- [ ] In `CFlatClientDataProvider` with trigram false positives (`"abcxyzbcd"` vs `"abcd"`) or `rangeBuckets` boundary candidates, `rowCount` reflects the exact number of verified matches and Page 1 contains a full `pageSize` slice of verified rows.
-- [ ] In `CTreeClientDataProvider` with encrypted `searchIndex`, trigram false positives (`"abcxyzbcd"` for `"abcd"`) are filtered out and 1–2 character queries (`"al"`) return only matching nodes and their tree hierarchy.
-- [ ] Unit tests in `CSearchIndex.spec.ts` and provider spec files cover paginated 1–2 char queries, paginated trigram false positives, and `CTreeClientDataProvider` encrypted search.
+- [x] In `CFlatClientDataProvider` with `pageSize: 10` and 100 encrypted rows where `"alice"` is at index 25, filtering by `{ name: 'al', operator: 'contains' }` returns `"alice"` on Page 1 (`pageData.length === 1`) with `rowCount === 1`.
+- [x] In `CFlatClientDataProvider` with trigram false positives (`"abcxyzbcd"` vs `"abcd"`) or `rangeBuckets` boundary candidates, `rowCount` reflects the exact number of verified matches and Page 1 contains a full `pageSize` slice of verified rows.
+- [x] In `CTreeClientDataProvider` with encrypted `searchIndex`, trigram false positives (`"abcxyzbcd"` for `"abcd"`) are filtered out and 1–2 character queries (`"al"`) return only matching nodes and their tree hierarchy.
+- [x] Unit tests in `CSearchIndex.spec.ts` and provider spec files cover paginated 1–2 char queries, paginated trigram false positives, and `CTreeClientDataProvider` encrypted search.
 

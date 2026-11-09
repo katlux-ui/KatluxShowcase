@@ -616,6 +616,46 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		}
 	}
 
+	private _buildFilteredHierarchy(matchingIds: Set<string | number>): ITreeNode<TRow>[] {
+		const nodeMap = this._nodeMap
+		const sortedIds = this._sortedNodeIds
+		const visibleIds = new Set<string | number>()
+		const filterExpanded = new Set<string | number>(this.expandedNodes)
+
+		const addDescendants = (nodeId: string | number) => {
+			const node = nodeMap.get(nodeId)
+			if (!node || !node.childIds) return
+			filterExpanded.add(nodeId)
+			node.childIds.forEach(childId => {
+				visibleIds.add(childId)
+				addDescendants(childId)
+			})
+		}
+
+		matchingIds.forEach(id => {
+			visibleIds.add(id)
+			addDescendants(id)
+			let current = nodeMap.get(id)
+			while (current) {
+				visibleIds.add(current.id)
+				if (current.parentId != null) {
+					filterExpanded.add(current.parentId)
+				}
+				current = current.parentId != null ? nodeMap.get(current.parentId) : undefined
+			}
+		})
+
+		return sortedIds
+			.filter(id => visibleIds.has(id))
+			.map(id => {
+				const node = nodeMap.get(id)!
+				return {
+					...node,
+					isExpanded: filterExpanded.has(id)
+				}
+			})
+	}
+
 	private updatePageData(): void {
 		if (!this._staticNodesCache || this._staticNodesCache.length !== this.allData.length) {
 			this.invalidateStaticCache()
@@ -639,43 +679,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				}
 				const matchingNodes = this._staticNodes.filter(filterEvaluator)
 				const matchingIds = new Set(matchingNodes.map(node => node.id))
-
-				// Include matching nodes + all ancestors to keep hierarchy visible
-				const visibleIds = new Set<string | number>()
-				const filterExpanded = new Set<string | number>(this.expandedNodes)
-
-				const addDescendants = (nodeId: string | number) => {
-					const node = nodeMap.get(nodeId)
-					if (!node || !node.childIds) return
-					filterExpanded.add(nodeId)
-					node.childIds.forEach(childId => {
-						visibleIds.add(childId)
-						addDescendants(childId)
-					})
-				}
-
-				matchingIds.forEach(id => {
-					visibleIds.add(id)
-					addDescendants(id)
-					let current = nodeMap.get(id)
-					while (current) {
-						visibleIds.add(current.id)
-						if (current.parentId != null) {
-							filterExpanded.add(current.parentId)
-						}
-						current = current.parentId != null ? nodeMap.get(current.parentId) : undefined
-					}
-				})
-
-				this._filteredNodesCache = sortedIds
-					.filter(id => visibleIds.has(id))
-					.map(id => {
-						const node = nodeMap.get(id)!
-						return {
-							...node,
-							isExpanded: filterExpanded.has(id)
-						}
-					})
+				this._filteredNodesCache = this._buildFilteredHierarchy(matchingIds)
 			}
 
 			const filteredNodes = this._filteredNodesCache
@@ -688,6 +692,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					return {
 						...nodeData,
 						...node,
+						data: nodeData,
 						__treeNode: node
 					}
 				}) as unknown as TRow[]
@@ -696,6 +701,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					return {
 						...node.data,
 						...node,
+						data: node.data,
 						__treeNode: node
 					}
 				}) as unknown as TRow[]
@@ -733,7 +739,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		}
 	}
 
-	override async loadPageData(): Promise<void> {
+	protected override async _executeLoadPageData(): Promise<void> {
 		if (this._filterDirty) {
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
 			if (this.searchIndex && this.filter && this.filter.active !== false) {
@@ -774,6 +780,55 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.loading = true
 			this.error = null
 			try {
+				const needsVerification = Boolean(
+					this.searchIndex &&
+					this.filter &&
+					this.filter.active !== false &&
+					this.searchIndex.requiresPostVerification(this.filter)
+				)
+
+				if (needsVerification && !this._filteredNodesCache) {
+					if (!this._staticNodesCache || this._staticNodesCache.length !== this.allData.length) {
+						this.invalidateStaticCache()
+					}
+
+					const candidateNodes = this._staticNodes.filter(node =>
+						this._activeFilterEvaluator ? this._activeFilterEvaluator(node) : true
+					)
+
+					const candidatesToDecrypt = candidateNodes.filter(node => !this._decryptedNodeMap.has(node.id))
+					if (candidatesToDecrypt.length > 0) {
+						const rawRowsToDecrypt = candidatesToDecrypt.map(node => ({
+							...node.data,
+							...node,
+							__treeNode: node
+						}))
+						const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+						if (decrypted) {
+							for (const r of rows) {
+								const id = (r as any)[this.idKey] ?? (r as any).id
+								if (id !== undefined && id !== null) {
+									this._decryptedNodeMap.set(id, r)
+									if (this.encryption?.decryptedCache) {
+										this.cacheDecryptedRow(id, r)
+									}
+								}
+							}
+						}
+					}
+
+					const verifiedMatchingNodes = candidateNodes.filter(node => {
+						const decrypted = this._decryptedNodeMap.get(node.id)
+						const evalData = decrypted ? { ...node.data, ...decrypted } : node.data
+						return this.searchIndex!.verifyDecryptedRow(evalData, this.filter)
+					})
+
+					const matchingIds = new Set(verifiedMatchingNodes.map(node => node.id))
+					this._filteredNodesCache = this._buildFilteredHierarchy(matchingIds)
+					this.filteredData = this._filteredNodesCache as unknown as TRow[]
+					this.rowCount = this._filteredNodesCache.length
+				}
+
 				const targetNodes = this.pageSize <= 0
 					? this.allVisibleNodes
 					: this.allVisibleNodes.slice((this.currentPage - 1) * this.pageSize, (this.currentPage - 1) * this.pageSize + this.pageSize)
@@ -805,6 +860,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					return {
 						...nodeData,
 						...node,
+						data: nodeData,
 						__treeNode: node
 					}
 				})

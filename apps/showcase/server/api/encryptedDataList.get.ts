@@ -80,7 +80,7 @@ const STATUSES = ['Active', 'Active', 'Active', 'Remote', 'Remote', 'On Leave']
  * Deterministically generates exactly 100 enterprise records with encrypted fields
  * and pre-computed HMAC-SHA256 blind indices and trigram search sets.
  */
-async function _generateEncryptedRecords(count: number = 100): Promise<{ rows: TDataRow[]; searchIndex: CSearchIndex }> {
+async function _generateEncryptedRecords(count: number = 100): Promise<{ rows: TDataRow[]; searchIndex: CSearchIndex; plainMap: Map<number, any> }> {
 	const cipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
 	const searchIndex = new CSearchIndex(DEMO_HMAC_KEY, ['name', 'email'])
 
@@ -116,6 +116,9 @@ async function _generateEncryptedRecords(count: number = 100): Promise<{ rows: T
 		})
 	}
 
+	const plainMap = new Map<number, any>(plainRecords.map(p => [p.id, p]))
+	searchIndex.setDecryptedRowResolver(row => plainMap.get(row.id))
+
 	const encryptedRows: TDataRow[] = []
 
 	for (const plain of plainRecords) {
@@ -143,7 +146,7 @@ async function _generateEncryptedRecords(count: number = 100): Promise<{ rows: T
 		encryptedRows.push(encryptedRow)
 	}
 
-	return { rows: encryptedRows, searchIndex }
+	return { rows: encryptedRows, searchIndex, plainMap }
 }
 
 export default defineEventHandler(async (event) => {
@@ -178,13 +181,18 @@ export default defineEventHandler(async (event) => {
 	if (!resultData) {
 		// Ensure data exists (lazy initialization for stateless/serverless Cloudflare workers)
 		if (!globalStorage.encryptedDatatable || globalStorage.encryptedDatatable.length === 0 || !globalStorage.encryptedSearchIndex) {
-			const { rows, searchIndex } = await _generateEncryptedRecords(100)
+			const { rows, searchIndex, plainMap } = await _generateEncryptedRecords(100)
 			globalStorage.encryptedDatatable = rows
 			globalStorage.encryptedSearchIndex = searchIndex
+			;(globalStorage as any).encryptedPlainMap = plainMap
 		}
 
 		const allRows = globalStorage.encryptedDatatable
 		const searchIndex: CSearchIndex = globalStorage.encryptedSearchIndex
+		const plainMap: Map<number, any> | undefined = (globalStorage as any).encryptedPlainMap
+		if (plainMap && searchIndex) {
+			searchIndex.setDecryptedRowResolver(row => plainMap.get(row.id))
+		}
 
 		// Parse pagination parameters
 		const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string, 10) : 1
@@ -243,6 +251,9 @@ export default defineEventHandler(async (event) => {
 
 		// Apply direct search across encrypted fields (name, email) and plain fields (role, department)
 		if (directSearch) {
+			const isShortQuery = directSearch.length < searchIndex.minSearchLength
+			const hasResolver = searchIndex.hasDecryptedRowResolver()
+
 			const nameFilter: IDataFilter = {
 				operator: EDataFilterOperator.In,
 				field: { name: directSearch },
@@ -254,8 +265,12 @@ export default defineEventHandler(async (event) => {
 				active: true
 			}
 
-			const nameEvaluator = await searchIndex.createFilterEvaluator(nameFilter)
-			const emailEvaluator = await searchIndex.createFilterEvaluator(emailFilter)
+			const nameEvaluator = (!isShortQuery || hasResolver)
+				? await searchIndex.createFilterEvaluator(nameFilter)
+				: null
+			const emailEvaluator = (!isShortQuery || hasResolver)
+				? await searchIndex.createFilterEvaluator(emailFilter)
+				: null
 
 			const searchLower = directSearch.toLowerCase()
 
