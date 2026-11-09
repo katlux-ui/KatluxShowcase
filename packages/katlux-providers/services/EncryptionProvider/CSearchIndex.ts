@@ -14,6 +14,11 @@ export interface ISearchIndexOptions extends INormalizeOptions {
 	rangeBuckets?: Record<string, TRangeBucketConfig>
 	shadowBuckets?: Record<string, TRangeBucketConfig>
 	idKey?: string
+	/**
+	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).
+	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
+	 */
+	allowLegacyUnscopedTokens?: boolean
 }
 
 /**
@@ -380,14 +385,21 @@ export class CSearchIndex {
 		if (operator === EDataFilterOperator.Equal) {
 			const queryToken = await this.computeToken(filterValue, field)
 			if (entry.token === queryToken) return true
-			const legacyToken = await this.computeToken(filterValue)
-			return entry.token === legacyToken
+			if (this.options.allowLegacyUnscopedTokens) {
+				const legacyToken = await this.computeToken(filterValue)
+				return entry.token === legacyToken
+			}
+			return false
 		}
 
 		if (operator === EDataFilterOperator.NotEqual) {
 			const queryToken = await this.computeToken(filterValue, field)
-			const legacyToken = await this.computeToken(filterValue)
-			return entry.token !== queryToken && entry.token !== legacyToken
+			if (entry.token === queryToken) return false
+			if (this.options.allowLegacyUnscopedTokens) {
+				const legacyToken = await this.computeToken(filterValue)
+				return entry.token !== legacyToken
+			}
+			return true
 		}
 
 		if (operator === EDataFilterOperator.In) {
@@ -398,9 +410,11 @@ export class CSearchIndex {
 					if (entry.token === queryToken) {
 						return true
 					}
-					const legacyToken = await this.computeToken(val)
-					if (entry.token === legacyToken) {
-						return true
+					if (this.options.allowLegacyUnscopedTokens) {
+						const legacyToken = await this.computeToken(val)
+						if (entry.token === legacyToken) {
+							return true
+						}
 					}
 				}
 				// Secondary Plaintext Verification if row has decrypted / plaintext field
@@ -435,7 +449,7 @@ export class CSearchIndex {
 					break
 				}
 			}
-			if (!allMatched) {
+			if (!allMatched && this.options.allowLegacyUnscopedTokens) {
 				const legacyTrigramTokens = await this.computeTrigramTokens(filterValue)
 				let legacyAllMatched = true
 				for (const tok of legacyTrigramTokens) {
@@ -445,6 +459,8 @@ export class CSearchIndex {
 					}
 				}
 				if (!legacyAllMatched) return false
+			} else if (!allMatched) {
+				return false
 			}
 			// Stage 2: Secondary Plaintext Verification if row has decrypted / plaintext field
 			const rawVal = this._getRowFieldValue(row, field)
@@ -454,14 +470,24 @@ export class CSearchIndex {
 			return true
 		}
 
-		if (operator === EDataFilterOperator.NotIn) {
+		if (
+			operator === EDataFilterOperator.NotIn ||
+			operator === 'nin' ||
+			operator === 'notin' ||
+			operator === 'NotIn'
+		) {
 			if (Array.isArray(filterValue) || filterValue instanceof Set) {
 				const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 				for (const val of values) {
 					const queryToken = await this.computeToken(val, field)
-					const legacyToken = await this.computeToken(val)
-					if (entry.token === queryToken || entry.token === legacyToken) {
+					if (entry.token === queryToken) {
 						return false
+					}
+					if (this.options.allowLegacyUnscopedTokens) {
+						const legacyToken = await this.computeToken(val)
+						if (entry.token === legacyToken) {
+							return false
+						}
 					}
 				}
 				// Secondary Plaintext Verification if row has decrypted / plaintext field
@@ -483,12 +509,27 @@ export class CSearchIndex {
 				return true
 			}
 
-			const queryTrigramTokens = await this.computeTrigramTokens(filterValue)
+			const queryTrigramTokens = await this.computeTrigramTokens(filterValue, field)
 			if (queryTrigramTokens.size === 0) return true
+			let allInEntry = true
 			for (const tok of queryTrigramTokens) {
 				if (!entry.trigrams.has(tok)) {
-					return true
+					allInEntry = false
+					break
 				}
+			}
+			if (!allInEntry && this.options.allowLegacyUnscopedTokens) {
+				const legacyTrigramTokens = await this.computeTrigramTokens(filterValue)
+				let legacyAllInEntry = true
+				for (const tok of legacyTrigramTokens) {
+					if (!entry.trigrams.has(tok)) {
+						legacyAllInEntry = false
+						break
+					}
+				}
+				if (!legacyAllInEntry) return true
+			} else if (!allInEntry) {
+				return true
 			}
 			const rawVal = this._getRowFieldValue(row, field)
 			if (typeof rawVal === 'string') {
@@ -499,7 +540,9 @@ export class CSearchIndex {
 
 		if (
 			operator === EDataFilterOperator.Contains ||
-			operator === EDataFilterOperator.Like
+			operator === EDataFilterOperator.Like ||
+			operator === 'contains' ||
+			operator === 'like'
 		) {
 			const normQuery = normalizeIndexTerm(filterValue, this.options)
 			if (!normQuery) return true
@@ -515,12 +558,27 @@ export class CSearchIndex {
 			}
 
 			// Substring search via trigrams
-			const queryTrigramTokens = await this.computeTrigramTokens(filterValue)
+			const queryTrigramTokens = await this.computeTrigramTokens(filterValue, field)
 			if (queryTrigramTokens.size === 0) return true
+			let matched = true
 			for (const tok of queryTrigramTokens) {
 				if (!entry.trigrams.has(tok)) {
-					return false
+					matched = false
+					break
 				}
+			}
+			if (!matched && this.options.allowLegacyUnscopedTokens) {
+				const legacyTrigramTokens = await this.computeTrigramTokens(filterValue)
+				let legacyMatched = true
+				for (const tok of legacyTrigramTokens) {
+					if (!entry.trigrams.has(tok)) {
+						legacyMatched = false
+						break
+					}
+				}
+				if (!legacyMatched) return false
+			} else if (!matched) {
+				return false
 			}
 
 			// Stage 2: Secondary Plaintext Verification if row has decrypted / plaintext field
@@ -732,29 +790,40 @@ export class CSearchIndex {
 			if (isExplicitlyIndexed && isBlindIndexOp) {
 				if (op === EDataFilterOperator.Equal) {
 					const queryToken = await this.computeToken(filterValue, key)
-					const legacyToken = await this.computeToken(filterValue)
+					const legacyToken = this.options.allowLegacyUnscopedTokens
+						? await this.computeToken(filterValue)
+						: undefined
 					checks.push({
 						isIndexed: true,
 						fn: (row: any) => {
 							const entry = this.getEntry(row, key)
-							return entry ? (entry.token === queryToken || entry.token === legacyToken) : false
+							if (!entry) return false
+							if (entry.token === queryToken) return true
+							return legacyToken !== undefined && entry.token === legacyToken
 						}
 					})
 				} else if (op === EDataFilterOperator.NotEqual) {
 					const queryToken = await this.computeToken(filterValue, key)
-					const legacyToken = await this.computeToken(filterValue)
+					const legacyToken = this.options.allowLegacyUnscopedTokens
+						? await this.computeToken(filterValue)
+						: undefined
 					checks.push({
 						isIndexed: true,
 						fn: (row: any) => {
 							const entry = this.getEntry(row, key)
-							return entry ? (entry.token !== queryToken && entry.token !== legacyToken) : true
+							if (!entry) return true
+							if (entry.token === queryToken) return false
+							if (legacyToken !== undefined && entry.token === legacyToken) return false
+							return true
 						}
 					})
 				} else if (op === EDataFilterOperator.In) {
 					if (Array.isArray(filterValue) || filterValue instanceof Set) {
 						const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 						const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
-						const legacyTokens = await Promise.all(values.map(v => this.computeToken(v)))
+						const legacyTokens = this.options.allowLegacyUnscopedTokens
+							? await Promise.all(values.map(v => this.computeToken(v)))
+							: []
 						const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
 						checks.push({
 							isIndexed: true,
@@ -785,7 +854,9 @@ export class CSearchIndex {
 							})
 						} else {
 							const queryTrigramTokens = await this.computeTrigramTokens(filterValue, key)
-							const legacyTrigramTokens = await this.computeTrigramTokens(filterValue)
+							const legacyTrigramTokens = this.options.allowLegacyUnscopedTokens
+								? await this.computeTrigramTokens(filterValue)
+								: undefined
 							checks.push({
 								isIndexed: true,
 								fn: (row: any) => {
@@ -798,7 +869,7 @@ export class CSearchIndex {
 											break
 										}
 									}
-									if (!matched) {
+									if (!matched && legacyTrigramTokens) {
 										let legacyMatched = true
 										for (const tok of legacyTrigramTokens) {
 											if (!entry.trigrams.has(tok)) {
@@ -807,6 +878,8 @@ export class CSearchIndex {
 											}
 										}
 										if (!legacyMatched) return false
+									} else if (!matched) {
+										return false
 									}
 									const rawVal = this._getRowFieldValue(row, key)
 									if (typeof rawVal === 'string') {
@@ -821,7 +894,9 @@ export class CSearchIndex {
 					if (Array.isArray(filterValue) || filterValue instanceof Set) {
 						const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 						const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
-						const legacyTokens = await Promise.all(values.map(v => this.computeToken(v)))
+						const legacyTokens = this.options.allowLegacyUnscopedTokens
+							? await Promise.all(values.map(v => this.computeToken(v)))
+							: []
 						const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
 						checks.push({
 							isIndexed: true,
@@ -852,7 +927,9 @@ export class CSearchIndex {
 							})
 						} else {
 							const queryTrigramTokens = await this.computeTrigramTokens(filterValue, key)
-							const legacyTrigramTokens = await this.computeTrigramTokens(filterValue)
+							const legacyTrigramTokens = this.options.allowLegacyUnscopedTokens
+								? await this.computeTrigramTokens(filterValue)
+								: undefined
 							checks.push({
 								isIndexed: true,
 								fn: (row: any) => {
@@ -865,7 +942,7 @@ export class CSearchIndex {
 											break
 										}
 									}
-									if (hasMismatch) {
+									if (hasMismatch && legacyTrigramTokens) {
 										let legacyMismatch = false
 										for (const tok of legacyTrigramTokens) {
 											if (!entry.trigrams.has(tok)) {
@@ -874,6 +951,8 @@ export class CSearchIndex {
 											}
 										}
 										if (legacyMismatch) return true
+									} else if (hasMismatch) {
+										return true
 									}
 									const rawVal = this._getRowFieldValue(row, key)
 									if (typeof rawVal === 'string') {
@@ -905,7 +984,9 @@ export class CSearchIndex {
 						})
 					} else {
 						const queryTrigrams = await this.computeTrigramTokens(filterValue, key)
-						const legacyTrigrams = await this.computeTrigramTokens(filterValue)
+						const legacyTrigrams = this.options.allowLegacyUnscopedTokens
+							? await this.computeTrigramTokens(filterValue)
+							: undefined
 						checks.push({
 							isIndexed: true,
 							fn: (row: any) => {
@@ -918,7 +999,7 @@ export class CSearchIndex {
 										break
 									}
 								}
-								if (!matched) {
+								if (!matched && legacyTrigrams) {
 									let legacyMatched = true
 									for (const t of legacyTrigrams) {
 										if (!entry.trigrams.has(t)) {
@@ -927,6 +1008,8 @@ export class CSearchIndex {
 										}
 									}
 									if (!legacyMatched) return false
+								} else if (!matched) {
+									return false
 								}
 								// Stage 2: Secondary Plaintext Verification if row has decrypted / plaintext field
 								const rawVal = this._getRowFieldValue(row, key)
@@ -942,30 +1025,43 @@ export class CSearchIndex {
 				// When whitelist is empty, try blind index entry first, fallback to row field
 				if (op === EDataFilterOperator.Equal) {
 					const queryToken = await this.computeToken(filterValue, key)
-					const legacyToken = await this.computeToken(filterValue)
+					const legacyToken = this.options.allowLegacyUnscopedTokens
+						? await this.computeToken(filterValue)
+						: undefined
 					checks.push({
 						isIndexed: true,
 						fn: (row: any) => {
 							const entry = this.getEntry(row, key)
-							if (entry) return entry.token === queryToken || entry.token === legacyToken
+							if (entry) {
+								if (entry.token === queryToken) return true
+								return legacyToken !== undefined && entry.token === legacyToken
+							}
 							return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
 						}
 					})
 				} else if (op === EDataFilterOperator.NotEqual) {
 					const queryToken = await this.computeToken(filterValue, key)
-					const legacyToken = await this.computeToken(filterValue)
+					const legacyToken = this.options.allowLegacyUnscopedTokens
+						? await this.computeToken(filterValue)
+						: undefined
 					checks.push({
 						isIndexed: true,
 						fn: (row: any) => {
 							const entry = this.getEntry(row, key)
-							if (entry) return entry.token !== queryToken && entry.token !== legacyToken
+							if (entry) {
+								if (entry.token === queryToken) return false
+								if (legacyToken !== undefined && entry.token === legacyToken) return false
+								return true
+							}
 							return applyOperator(op, this._getRowFieldValue(row, key), filterValue, this.options)
 						}
 					})
 				} else if (op === EDataFilterOperator.In) {
 					const values = Array.isArray(filterValue) ? filterValue : (filterValue instanceof Set ? Array.from(filterValue) : [filterValue])
 					const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
-					const legacyTokens = await Promise.all(values.map(v => this.computeToken(v)))
+					const legacyTokens = this.options.allowLegacyUnscopedTokens
+						? await Promise.all(values.map(v => this.computeToken(v)))
+						: []
 					const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
 					checks.push({
 						isIndexed: true,
@@ -978,7 +1074,9 @@ export class CSearchIndex {
 				} else if (op === EDataFilterOperator.NotIn) {
 					const values = Array.isArray(filterValue) ? filterValue : (filterValue instanceof Set ? Array.from(filterValue) : [filterValue])
 					const tokens = await Promise.all(values.map(v => this.computeToken(v, key)))
-					const legacyTokens = await Promise.all(values.map(v => this.computeToken(v)))
+					const legacyTokens = this.options.allowLegacyUnscopedTokens
+						? await Promise.all(values.map(v => this.computeToken(v)))
+						: []
 					const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
 					checks.push({
 						isIndexed: true,
@@ -1008,7 +1106,9 @@ export class CSearchIndex {
 						})
 					} else {
 						const queryTrigrams = await this.computeTrigramTokens(filterValue, key)
-						const legacyTrigrams = await this.computeTrigramTokens(filterValue)
+						const legacyTrigrams = this.options.allowLegacyUnscopedTokens
+							? await this.computeTrigramTokens(filterValue)
+							: undefined
 						checks.push({
 							isIndexed: true,
 							fn: (row: any) => {
@@ -1021,7 +1121,7 @@ export class CSearchIndex {
 											break
 										}
 									}
-									if (!matched) {
+									if (!matched && legacyTrigrams) {
 										let legacyMatched = true
 										for (const t of legacyTrigrams) {
 											if (!entry.trigrams.has(t)) {
@@ -1030,6 +1130,8 @@ export class CSearchIndex {
 											}
 										}
 										if (!legacyMatched) return false
+									} else if (!matched) {
+										return false
 									}
 								}
 								const rawVal = this._getRowFieldValue(row, key)

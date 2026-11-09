@@ -35,10 +35,53 @@ describe('BUG-030: Blind Index Dedicated HMAC Key & Domain Separation', () => {
 			// The secure domain-separated token MUST NOT match the raw HMAC token
 			expect(bidxToken).not.toBe(rawHmacToken)
 
-			// Verify that manually applying HKDF with info 'katlux-blind-index' yields the exact expected token
+			// The hardened token MUST NOT match vulnerable single-round HKDF token (which had zero work factor)
+			const baseKeySingleHkdf = await subtle.importKey(
+				'raw',
+				textEncoder.encode(hmacSecret),
+				'HKDF',
+				false,
+				['deriveKey']
+			)
+			const singleHkdfKey = await subtle.deriveKey(
+				{
+					name: 'HKDF',
+					hash: 'SHA-256',
+					salt: textEncoder.encode('katlux-blind-index-salt-v1'),
+					info: textEncoder.encode('katlux-blind-index')
+				},
+				baseKeySingleHkdf,
+				{ name: 'HMAC', hash: 'SHA-256', length: 256 },
+				false,
+				['sign']
+			)
+			const singleHkdfSig = await subtle.sign('HMAC', singleHkdfKey, textEncoder.encode('admin@corp.com'))
+			const singleHkdfToken = Array.from(new Uint8Array(singleHkdfSig))
+				.map(b => b.toString(16).padStart(2, '0'))
+				.join('')
+			expect(bidxToken).not.toBe(singleHkdfToken)
+
+			// Verify that manually applying PBKDF2 -> HKDF with info 'katlux-blind-index' and type prefix yields the exact expected token
 			const baseKey = await subtle.importKey(
 				'raw',
 				textEncoder.encode(hmacSecret),
+				'PBKDF2',
+				false,
+				['deriveBits']
+			)
+			const masterBits = await subtle.deriveBits(
+				{
+					name: 'PBKDF2',
+					salt: textEncoder.encode('katlux-blind-index-salt-v1'),
+					iterations: 310_000,
+					hash: 'SHA-256'
+				},
+				baseKey,
+				256
+			)
+			const hkdfKey = await subtle.importKey(
+				'raw',
+				masterBits,
 				'HKDF',
 				false,
 				['deriveKey']
@@ -50,12 +93,12 @@ describe('BUG-030: Blind Index Dedicated HMAC Key & Domain Separation', () => {
 					salt: textEncoder.encode('katlux-blind-index-salt-v1'),
 					info: textEncoder.encode('katlux-blind-index')
 				},
-				baseKey,
+				hkdfKey,
 				{ name: 'HMAC', hash: 'SHA-256', length: 256 },
 				false,
 				['sign']
 			)
-			const expectedSig = await subtle.sign('HMAC', expectedHmacKey, textEncoder.encode('admin@corp.com'))
+			const expectedSig = await subtle.sign('HMAC', expectedHmacKey, textEncoder.encode(':eq:admin@corp.com'))
 			const expectedToken = Array.from(new Uint8Array(expectedSig))
 				.map(b => b.toString(16).padStart(2, '0'))
 				.join('')

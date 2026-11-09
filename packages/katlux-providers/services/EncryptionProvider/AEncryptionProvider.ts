@@ -9,7 +9,7 @@ import type {
 	IDecryptErrorInfo,
 	IBlindIndexOptions
 } from './types'
-import { safeSetProperty, isAuthOrDecryptionError, textDecoder, getSubtleCrypto } from './cryptoUtils'
+import { safeSetProperty, isAuthOrDecryptionError, textDecoder, getSubtleCrypto, areKeysIdentical } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 
 /**
@@ -52,6 +52,10 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			this.allowedKids = options.allowedKids
 		}
 		if (options?.hmacKey) {
+			const activeDataKey = (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
+			if (activeDataKey && areKeysIdentical(activeDataKey, options.hmacKey)) {
+				throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
+			}
 			this._hmacKey = options.hmacKey
 		}
 		if (options?.allowInsecureKdf !== undefined) {
@@ -66,6 +70,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 * Sets or updates the default secret key, CryptoKey, or async key provider function.
 	 */
 	setDefaultKey(key: TKeyProvider | IKeyPair): void {
+		if (key && this._hmacKey && areKeysIdentical(key, this._hmacKey)) {
+			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
+		}
 		this.defaultKey = key || undefined
 	}
 
@@ -111,6 +118,10 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 * Sets or updates the dedicated HMAC key or key provider callback for blind indexing.
 	 */
 	setHmacKey(key: TKeyProvider): void {
+		const activeDataKey = (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
+		if (key && activeDataKey && areKeysIdentical(activeDataKey, key)) {
+			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
+		}
 		this._hmacKey = key || undefined
 	}
 
@@ -159,6 +170,11 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		const keyMaterial = actualHmacKey || this._hmacKey
 		if (!keyMaterial) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_MISSING_HMAC_KEY: computeBlindIndex requires a dedicated HMAC key. Configure hmacKey or pass a key directly.')
+		}
+
+		const activeDataKey = (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
+		if (activeDataKey && areKeysIdentical(activeDataKey, keyMaterial)) {
+			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
 
 		const importedHmacKey = await CKeyManager.deriveBlindIndexHmacKey(keyMaterial)

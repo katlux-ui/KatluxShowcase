@@ -33,6 +33,15 @@ import { normalizeFilterValue, type INormalizeOptions } from '../utils/normaliza
  * and standard Key Derivation Functions (PBKDF2 / HKDF).
  */
 export class CKeyManager {
+	private static _bidxHmacKeyCache = new Map<string, CryptoKey>()
+
+	/**
+	 * Clears the in-memory memoization cache for derived blind-index HMAC CryptoKeys.
+	 */
+	static clearBlindIndexKeyCache(): void {
+		CKeyManager._bidxHmacKeyCache.clear()
+	}
+
 	// ── Binary & Encoding Utilities ──────────────────────────────────────────
 
 	/**
@@ -1219,26 +1228,58 @@ export class CKeyManager {
 				throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key passphrase cannot be empty.')
 			}
 
+			const cachedKey = CKeyManager._bidxHmacKeyCache.get(resolvedKey)
+			if (cachedKey) {
+				return cachedKey
+			}
+
+			// Stage 1: PBKDF2 stretching (310,000 iterations per OWASP recommendation)
 			const baseKey = await subtle.importKey(
 				'raw',
 				textEncoder.encode(resolvedKey) as BufferSource,
+				'PBKDF2',
+				false,
+				['deriveBits']
+			)
+
+			const masterBits = await subtle.deriveBits(
+				{
+					name: 'PBKDF2',
+					salt: textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource,
+					iterations: 310_000,
+					hash: 'SHA-256'
+				},
+				baseKey,
+				256
+			)
+
+			// Stage 2: HKDF expansion with domain separation 'katlux-blind-index'
+			const hkdfKey = await subtle.importKey(
+				'raw',
+				masterBits,
 				'HKDF',
 				false,
 				['deriveKey']
 			)
 
-			return await subtle.deriveKey(
+			const derivedHmacKey = await subtle.deriveKey(
 				{
 					name: 'HKDF',
 					hash: 'SHA-256',
 					salt: textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource,
 					info: textEncoder.encode('katlux-blind-index') as BufferSource
 				},
-				baseKey,
+				hkdfKey,
 				{ name: 'HMAC', hash: 'SHA-256', length: 256 },
 				false,
 				['sign']
 			)
+
+			// Immediate zeroization of intermediate masterBits
+			new Uint8Array(masterBits).fill(0)
+
+			CKeyManager._bidxHmacKeyCache.set(resolvedKey, derivedHmacKey)
+			return derivedHmacKey
 		}
 
 		const rawBytes = resolvedKey instanceof Uint8Array
@@ -1262,12 +1303,12 @@ export class CKeyManager {
 	 * Computes a deterministic HMAC-SHA256 blind index hash for an arbitrary term using the supplied CryptoKey.
 	 * Performs Unicode NFKC normalization, trimming, and lowercasing before computing the signature.
 	 *
-	 * When domain context options (field and/or type) are provided, domain separation is enforced:
-	 * `token = HMAC("${fieldName}:${tokenType}:${normalizedValue}", key)`
+	 * Enforces cryptographic domain separation:
+	 * `token = HMAC("${kid ? kid + ':' : ''}${fieldName}:${tokenType}:${normalizedValue}", key)`
 	 *
 	 * @param value - The input string, number, or object to compute the blind index for.
 	 * @param hmacKey - CryptoKey configured for HMAC signing.
-	 * @param options - Normalization options and optional domain separation context ({ field?: string; type?: 'eq' | 'tri' }).
+	 * @param options - Normalization options and optional domain separation context ({ field?: string; type?: 'eq' | 'tri'; kid?: string }).
 	 * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash.
 	 */
 	static async computeBlindIndex(
@@ -1282,12 +1323,10 @@ export class CKeyManager {
 			throw new Error('[CKeyManager] computeBlindIndex requires an HMAC CryptoKey.')
 		}
 
-		let inputToSign = normalized
-		if (options?.field !== undefined || options?.type !== undefined) {
-			const fieldPart = options.field ?? ''
-			const typePart = options.type ?? 'eq'
-			inputToSign = `${fieldPart}:${typePart}:${normalized}`
-		}
+		const fieldPart = options?.field ?? ''
+		const typePart = options?.type ?? 'eq'
+		const kidPart = options?.kid ? `${options.kid}:` : ''
+		const inputToSign = `${kidPart}${fieldPart}:${typePart}:${normalized}`
 
 		const subtle = getSubtleCrypto()
 		const signature = await subtle.sign('HMAC', hmacKey, textEncoder.encode(inputToSign) as BufferSource)

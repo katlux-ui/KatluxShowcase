@@ -10,6 +10,7 @@ import {
 	type ISetDataChunkedOptions
 } from './encryptionHelpers'
 import { CSearchIndex } from '../EncryptionProvider/CSearchIndex'
+import { areKeysIdentical } from '../EncryptionProvider/cryptoUtils'
 import { isEncryptedPayload, extractFilterFieldNames } from '../utils/filterLogic'
 
 export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataProvider<TRow> {
@@ -117,6 +118,9 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 	}
 
 	protected _initSearchIndex(): void {
+		if (this.encryption?.key && this.encryption?.hmacKey && areKeysIdentical(this.encryption.key, this.encryption.hmacKey)) {
+			throw new Error('[AEncryptedClientProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
+		}
 		const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
 		if (this.encryption?.enabled && (this.encryption.searchIndex || rangeBuckets)) {
 			if (this.encryption.searchIndex && !this.encryption.hmacKey) {
@@ -134,7 +138,8 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 					{
 						minSearchLength: this.encryption.minSearchLength ?? 3,
 						rangeBuckets,
-						idKey: this.idKey
+						idKey: this.idKey,
+						allowLegacyUnscopedTokens: this.encryption.allowLegacyUnscopedTokens ?? false
 					}
 				)
 				this._searchIndex.setDecryptedRowResolver((row) => this.getDecryptedRow(row))

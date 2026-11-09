@@ -16,7 +16,7 @@ import type {
 	ISignedKeyResetAttestation
 } from './types'
 
-describe('[DEBT-017] Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
+describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 	const passphrase = 'test-master-passphrase-2026!'
 
 	// ── 1. KDF & Iteration Guardrails ──────────────────────────────────────────

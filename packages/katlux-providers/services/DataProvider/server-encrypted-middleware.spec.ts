@@ -18,7 +18,7 @@ async function createHmacKey(secret = 'test-secret-key-material'): Promise<Crypt
 	)
 }
 
-describe('[TASK-032] Server-Side Data Providers Encrypted Query Rewriting Middleware', () => {
+describe('Server-Side Data Providers Encrypted Query Rewriting Middleware', () => {
 	let keyring: IBlindIndexKeyring
 
 	beforeEach(async () => {

@@ -1,6 +1,6 @@
 # [BUG-054] Searchable Encryption: Blind Index Passphrase KDF Hardening, Key Isolation Guard, and `CSearchIndex` Domain Separation Bugs
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CKeyManager`, `CSearchIndex`, `AEncryptedClientProvider`, `AEncryptionProvider`)
@@ -49,8 +49,8 @@ In `CSearchIndex.ts`:
 
 ## 3. Acceptance Criteria
 
-- [ ] Passing identical `key` and `hmacKey` to `AEncryptedClientProvider` or `AEncryptionProvider` throws `ERR_BIDX_KEY_REUSE_FORBIDDEN`.
-- [ ] `CSearchIndex.evaluateField('contains', row, 'name', 'ali')` and `CSearchIndex.evaluateField(EDataFilterOperator.NotIn, row, 'name', 'ali')` pass `field` to `computeTrigramTokens` and accurately match indexed trigram tokens.
-- [ ] A 3-character string's equality token (`type: 'eq'`) and trigram token (`type: 'tri'`) never collide, and tokens for two different fields (`billing_city` vs `shipping_city`) never collide.
-- [ ] Unit tests in `CSearchIndex.spec.ts` cover `evaluateField` with `contains`, `like`, and `NotIn` on domain-separated fields, as well as `ERR_BIDX_KEY_REUSE_FORBIDDEN`.
+- [x] Passing identical `key` and `hmacKey` to `AEncryptedClientProvider` or `AEncryptionProvider` throws `ERR_BIDX_KEY_REUSE_FORBIDDEN`.
+- [x] `CSearchIndex.evaluateField('contains', row, 'name', 'ali')` and `CSearchIndex.evaluateField(EDataFilterOperator.NotIn, row, 'name', 'ali')` pass `field` to `computeTrigramTokens` and accurately match indexed trigram tokens.
+- [x] A 3-character string's equality token (`type: 'eq'`) and trigram token (`type: 'tri'`) never collide, and tokens for two different fields (`billing_city` vs `shipping_city`) never collide.
+- [x] Unit tests in `CSearchIndex.spec.ts` cover `evaluateField` with `contains`, `like`, and `NotIn` on domain-separated fields, as well as `ERR_BIDX_KEY_REUSE_FORBIDDEN`.
 

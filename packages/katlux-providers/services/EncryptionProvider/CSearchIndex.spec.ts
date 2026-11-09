@@ -5,6 +5,9 @@ import {
 	extractTrigrams
 } from './CSearchIndex'
 import { EDataFilterOperator } from '../types'
+import { CKeyManager } from './CKeyManager'
+import { CWebCryptoEncryptionProvider } from './CWebCryptoEncryptionProvider'
+import { CFlatClientDataProvider } from '../DataProvider/CFlatClientDataProvider'
 
 describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 	const hmacSecret = 'blind-index-hmac-secret-key-32b!'
@@ -376,6 +379,131 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 			expect(verified.length).toBe(1)
 			expect(verified[0].id).toBe(2)
 			expect(verified[0].text).toBe('123abcd456')
+		})
+	})
+
+	describe('BUG-054: Blind Index HMAC Key Isolation, Passphrase KDF Hardening & Domain Separation', () => {
+		const testKey = 'aes-master-key-32b-length-secure!'
+		const testHmacSecret = 'blind-index-hmac-key-different-secret!'
+
+		describe('1. Key Isolation Guard (ERR_BIDX_KEY_REUSE_FORBIDDEN)', () => {
+			it('throws ERR_BIDX_KEY_REUSE_FORBIDDEN when identical key and hmacKey are passed to AEncryptedClientProvider', () => {
+				expect(() => {
+					new CFlatClientDataProvider({
+						idKey: 'id',
+						encryption: {
+							enabled: true,
+							key: testKey,
+							hmacKey: testKey,
+							searchIndex: true,
+							fields: ['name']
+						}
+					})
+				}).toThrow(/ERR_BIDX_KEY_REUSE_FORBIDDEN/)
+			})
+
+			it('throws ERR_BIDX_KEY_REUSE_FORBIDDEN when setEncryption is called with identical key and hmacKey', () => {
+				const provider = new CFlatClientDataProvider({ idKey: 'id' })
+				expect(() => {
+					provider.setEncryption({
+						enabled: true,
+						key: testKey,
+						hmacKey: testKey,
+						searchIndex: true,
+						fields: ['name']
+					})
+				}).toThrow(/ERR_BIDX_KEY_REUSE_FORBIDDEN/)
+			})
+
+			it('throws ERR_BIDX_KEY_REUSE_FORBIDDEN when identical key and hmacKey are passed to AEncryptionProvider constructor', () => {
+				expect(() => {
+					new CWebCryptoEncryptionProvider(testKey, { hmacKey: testKey })
+				}).toThrow(/ERR_BIDX_KEY_REUSE_FORBIDDEN/)
+			})
+
+			it('throws ERR_BIDX_KEY_REUSE_FORBIDDEN when setHmacKey is called with data encryption key', () => {
+				const cipher = new CWebCryptoEncryptionProvider(testKey)
+				expect(() => {
+					cipher.setHmacKey(testKey)
+				}).toThrow(/ERR_BIDX_KEY_REUSE_FORBIDDEN/)
+			})
+
+			it('throws ERR_BIDX_KEY_REUSE_FORBIDDEN when computeBlindIndex receives data key directly', async () => {
+				const cipher = new CWebCryptoEncryptionProvider(testKey)
+				await expect(
+					cipher.computeBlindIndex('term', testKey)
+				).rejects.toThrow(/ERR_BIDX_KEY_REUSE_FORBIDDEN/)
+			})
+		})
+
+		describe('2. Domain-Separated evaluateField (contains, like, NotIn)', () => {
+			it('accurately evaluates contains, like, and NotIn with field domain separation', async () => {
+				const index = new CSearchIndex(testHmacSecret, ['name', 'shipping_name'])
+				const rowAlice = { id: 1, name: 'Alice', shipping_name: 'Bob' }
+				const rowBob = { id: 2, name: 'Bob', shipping_name: 'Alice' }
+
+				await index.indexRows([rowAlice, rowBob])
+
+				// evaluateField('contains', row, 'name', 'ali')
+				expect(await index.evaluateField('contains', rowAlice, 'name', 'ali')).toBe(true)
+				expect(await index.evaluateField('contains', rowAlice, 'name', 'bob')).toBe(false)
+				expect(await index.evaluateField('contains', rowBob, 'name', 'ali')).toBe(false)
+
+				// evaluateField('like', row, 'name', 'lic')
+				expect(await index.evaluateField('like', rowAlice, 'name', 'lic')).toBe(true)
+				expect(await index.evaluateField('like', rowAlice, 'name', 'xyz')).toBe(false)
+
+				// Cross-field domain separation: query 'ali' on shipping_name
+				expect(await index.evaluateField('contains', rowAlice, 'shipping_name', 'ali')).toBe(false)
+				expect(await index.evaluateField('contains', rowAlice, 'shipping_name', 'bob')).toBe(true)
+				expect(await index.evaluateField('contains', rowBob, 'shipping_name', 'ali')).toBe(true)
+
+				// evaluateField(EDataFilterOperator.NotIn, row, 'name', 'ali')
+				// rowAlice contains 'ali', so NotIn is false
+				expect(await index.evaluateField(EDataFilterOperator.NotIn, rowAlice, 'name', 'ali')).toBe(false)
+				// rowBob does NOT contain 'ali', so NotIn is true
+				expect(await index.evaluateField(EDataFilterOperator.NotIn, rowBob, 'name', 'ali')).toBe(true)
+				// neither row contains 'xyz', so NotIn is true for both
+				expect(await index.evaluateField(EDataFilterOperator.NotIn, rowAlice, 'name', 'xyz')).toBe(true)
+				expect(await index.evaluateField(EDataFilterOperator.NotIn, rowBob, 'name', 'xyz')).toBe(true)
+			})
+		})
+
+		describe('3. Token Collision Resistance & Legacy Unscoped Gating', () => {
+			it('never collides a 3-character equality token and trigram token, or tokens across fields', async () => {
+				const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(testHmacSecret)
+
+				const eqToken = await CKeyManager.computeBlindIndex('nyc', hmacKey, { type: 'eq' })
+				const triToken = await CKeyManager.computeBlindIndex('nyc', hmacKey, { type: 'tri' })
+				expect(eqToken).not.toBe(triToken)
+
+				const billingToken = await CKeyManager.computeBlindIndex('nyc', hmacKey, { field: 'billing_city', type: 'eq' })
+				const shippingToken = await CKeyManager.computeBlindIndex('nyc', hmacKey, { field: 'shipping_city', type: 'eq' })
+				expect(billingToken).not.toBe(shippingToken)
+			})
+
+			it('gates unscoped legacy token matching behind allowLegacyUnscopedTokens option', async () => {
+				const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(testHmacSecret)
+				// Manually simulate a legacy row indexed with unscoped token
+				const legacyToken = await CKeyManager.computeBlindIndex('secret-value', hmacKey) // unscoped field
+
+				const legacyRowEnc = {
+					id: 99,
+					tag: { __encrypted: true, ciphertext: 'mock', iv: 'mock' },
+					tag_bidx: legacyToken
+				}
+
+				// Strict index: allowLegacyUnscopedTokens = false (default)
+				const strictIndex = new CSearchIndex(testHmacSecret, ['tag'], { allowLegacyUnscopedTokens: false })
+				await strictIndex.indexRow(legacyRowEnc)
+				// Evaluating field 'tag' with strict index should NOT match unscoped token
+				expect(await strictIndex.evaluateField(EDataFilterOperator.Equal, legacyRowEnc, 'tag', 'secret-value')).toBe(false)
+
+				// Opt-in index: allowLegacyUnscopedTokens = true
+				const optInIndex = new CSearchIndex(testHmacSecret, ['tag'], { allowLegacyUnscopedTokens: true })
+				await optInIndex.indexRow(legacyRowEnc)
+				expect(await optInIndex.evaluateField(EDataFilterOperator.Equal, legacyRowEnc, 'tag', 'secret-value')).toBe(true)
+			})
 		})
 	})
 })

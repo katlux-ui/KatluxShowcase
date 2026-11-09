@@ -93,6 +93,8 @@ export interface IBlindIndexOptions extends INormalizeOptions {
 	field?: string
 	/** Token type domain context ('eq' for exact equality, 'tri' for substring trigrams) */
 	type?: 'eq' | 'tri'
+	/** Optional Key Identifier */
+	kid?: string
 }
 
 /**

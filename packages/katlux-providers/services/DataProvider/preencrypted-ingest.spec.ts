@@ -4,7 +4,7 @@ import { CAPIFlatClientDataProvider } from './CAPIFlatClientDataProvider'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { EDataFilterOperator } from '../types'
 
-describe('TASK-030: Pre-Encrypted Ingest & Search Indexing', () => {
+describe('Pre-Encrypted Ingest & Search Indexing', () => {
 	const encryptionKey = 'pre-enc-master-passphrase-32bytes!'
 	const hmacSecret = 'pre-enc-hmac-indexing-key-1234567!'
 
@@ -130,7 +130,7 @@ describe('TASK-030: Pre-Encrypted Ingest & Search Indexing', () => {
 	it('supports exact-match filtering using precomputed blind index columns', async () => {
 		const cipher = new CWebCryptoEncryptionProvider(encryptionKey, { hmacKey: hmacSecret })
 
-		const blindIndexTin = await cipher.computeBlindIndex('987-654-321')
+		const blindIndexTin = await cipher.computeBlindIndex('987-654-321', { field: 'tin' })
 
 		const rawRecord = {
 			id: 201,

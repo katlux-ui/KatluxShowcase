@@ -7,7 +7,7 @@ import { EDataFilterOperator } from '../types'
 import { CWebCryptoEncryptionProvider } from './CWebCryptoEncryptionProvider'
 import type { IBlindIndexKeyring } from './types'
 
-describe('DEBT-018: Searchable Encryption Domain Separation, Ingest Validation, Sorting Guards & Migration', () => {
+describe('Searchable Encryption Domain Separation, Ingest Validation, Sorting Guards & Migration', () => {
 	let hmacKey: CryptoKey
 
 	beforeEach(async () => {

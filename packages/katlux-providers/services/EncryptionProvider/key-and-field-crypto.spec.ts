@@ -5,7 +5,7 @@ import { CNodeCryptoEncryptionProvider } from './CNodeCryptoEncryptionProvider'
 import { CSearchIndex } from './CSearchIndex'
 import { getSubtleCrypto } from './cryptoUtils'
 
-describe('TASK-030: Cryptographic Key Management & Field Ciphers', () => {
+describe('Cryptographic Key Management & Field Ciphers', () => {
 	describe('Feature 1: wrapHMACKeyForUser & unwrapHMACKeyForUser', () => {
 		it('wraps and unwraps HMAC CryptoKey using RSA-OAEP key pair with signature verification', async () => {
 			const subtle = getSubtleCrypto()

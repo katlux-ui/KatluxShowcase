@@ -164,6 +164,11 @@ export interface IProviderEncryptionOptions {
 	/** Enable HMAC-SHA256 blind indexing and trigram search index on encrypted fields for local DataProviders */
 	searchIndex?: boolean
 	/**
+	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).
+	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
+	 */
+	allowLegacyUnscopedTokens?: boolean
+	/**
 	 * When enabled, maintains an in-memory decrypted row cache to evaluate local client-side filters
 	 * on encrypted fields directly without requiring blind indexing.
 	 */

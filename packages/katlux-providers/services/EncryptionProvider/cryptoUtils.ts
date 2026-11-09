@@ -63,6 +63,26 @@ export function safeSetProperty(target: Record<string, any>, key: string, value:
 }
 
 /**
+ * Checks whether two cryptographic keys, passphrases, or buffers represent the identical key material.
+ * Used to enforce strict key isolation between data encryption keys and HMAC blind index keys.
+ */
+export function areKeysIdentical(key1: any, key2: any): boolean {
+	if (!key1 || !key2) return false
+	if (key1 === key2) return true
+	if (typeof key1 === 'string' && typeof key2 === 'string') {
+		return key1 === key2
+	}
+	if (key1 instanceof Uint8Array && key2 instanceof Uint8Array) {
+		if (key1.byteLength !== key2.byteLength) return false
+		for (let i = 0; i < key1.byteLength; i++) {
+			if (key1[i] !== key2[i]) return false
+		}
+		return true
+	}
+	return false
+}
+
+/**
  * Converts an ArrayBuffer or Uint8Array into a Base64-encoded string.
  */
 export function toBase64(buffer: ArrayBuffer | Uint8Array): string {

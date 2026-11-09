@@ -14,7 +14,7 @@ import { CFlatClientDataProvider } from '../DataProvider/CFlatClientDataProvider
 import { CWebCryptoEncryptionProvider } from './CWebCryptoEncryptionProvider'
 import { EDataFilterOperator } from '../types'
 
-describe('[TASK-031] Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', () => {
+describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', () => {
 	describe('1. Date / Timestamp Bucketing', () => {
 		const sampleIso = '2026-03-15T14:30:00.000Z'
 		const sampleTimestampMs = Date.parse(sampleIso)
