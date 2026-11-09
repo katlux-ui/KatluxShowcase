@@ -48,6 +48,7 @@ export interface IBatchLoadedEvent<TRow = any> {
 export interface IDataProviderOptions {
 	apiUrl?: string
 	idKey?: string
+	fields?: string[]
 	filter?: IDataFilter
 	sortList?: IDataSort[]
 	pageSize?: number
@@ -79,6 +80,7 @@ export interface IDataProviderState<TRow = TDataRow> {
 	initialLoad?: boolean
 	error?: Error | unknown
 	pageData?: TRow[]
+	fields?: string[]
 	isBatchLoading?: boolean
 	batchProgress?: IBatchProgress
 	loadedBatches?: number[]

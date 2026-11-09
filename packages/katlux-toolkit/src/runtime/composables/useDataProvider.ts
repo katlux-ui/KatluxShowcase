@@ -19,6 +19,7 @@ export interface IUseDataProviderReturn<T = TDataRow> {
 	error: Ref<any>
 	filter: Ref<IDataFilter | null>
 	sortList: Ref<IDataSort[]>
+	fields: Ref<string[]>
 	stateVersion: Ref<number>
 	filterSortVersion: Ref<number>
 	setCurrentPage: (page: number) => void
@@ -81,6 +82,11 @@ export function useDataProvider<T = TDataRow>(
 	const error = ref<any>(activeProvider ? extractVal(activeProvider.error, null) : null)
 	const filter = options?.filter || ref<IDataFilter | null>(activeProvider ? extractVal(activeProvider.filter, null) : null)
 	const sortList = options?.sortList || ref<IDataSort[]>(activeProvider ? extractVal(activeProvider.sortList, []) : [])
+	const fields = ref<string[]>(
+		activeProvider && Array.isArray(activeProvider.fields) && activeProvider.fields.length > 0
+			? [...activeProvider.fields]
+			: (pageData.value.length > 0 && pageData.value[0] ? Object.keys(pageData.value[0]).filter(k => !k.startsWith('__')) : [])
+	)
 	const stateVersion = ref<number>(activeProvider ? extractVal(activeProvider.stateVersion, 0) : 0)
 	const filterSortVersion = ref<number>(0)
 
@@ -98,6 +104,7 @@ export function useDataProvider<T = TDataRow>(
 			error.value = null
 			filter.value = null
 			sortList.value = []
+			fields.value = []
 			stateVersion.value++
 			filterSortVersion.value++
 			return
@@ -109,6 +116,13 @@ export function useDataProvider<T = TDataRow>(
 			pageData.value = activeProvider.pageData?.value !== undefined
 				? activeProvider.pageData.value
 				: (Array.isArray(activeProvider.pageData) ? activeProvider.pageData : extractVal(activeProvider.pageData, []))
+			if (Array.isArray(activeProvider.fields) && activeProvider.fields.length > 0) {
+				fields.value = [...activeProvider.fields]
+			} else if (pageData.value.length > 0 && pageData.value[0]) {
+				fields.value = Object.keys(pageData.value[0]).filter(k => !k.startsWith('__'))
+			} else {
+				fields.value = []
+			}
 			rowCount.value = extractVal(activeProvider.rowCount, 0)
 
 			const newPage = extractVal(activeProvider.currentPage, 1)
@@ -380,6 +394,7 @@ export function useDataProvider<T = TDataRow>(
 		error,
 		filter,
 		sortList,
+		fields,
 		stateVersion,
 		filterSortVersion,
 		setCurrentPage,

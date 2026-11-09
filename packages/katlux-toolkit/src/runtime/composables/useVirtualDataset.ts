@@ -140,6 +140,7 @@ export interface IUseVirtualDatasetReturn<T = any> {
 	pageSize: Ref<number>
 	dpPageSize: Ref<number>
 	effectivePageSize: ComputedRef<number>
+	dpFields: ComputedRef<string[]>
 	setCurrentPage: (page: number) => void
 	setPageSize: (size: number) => void
 	setFilter: (filter: IDataFilter | null, immediate?: boolean) => void | Promise<void>
@@ -252,6 +253,18 @@ export function useVirtualDataset<T = any>(
 
 	const isLoading = computed<boolean>(() => {
 		return dpBridge.loading.value || dpBridge.initialLoad.value || false
+	})
+
+	const dpFields = computed<string[]>(() => {
+		const _ver = dpBridge.stateVersion.value
+		const bridgeFields = (dpBridge as any).fields?.value
+		if (Array.isArray(bridgeFields) && bridgeFields.length > 0) return bridgeFields
+		const rawFields = (dpBridge.rawProvider as any)?.fields
+		if (Array.isArray(rawFields) && rawFields.length > 0) return rawFields
+		if (pageRows.value.length > 0 && pageRows.value[0]) {
+			return Object.keys(pageRows.value[0]).filter(k => !k.startsWith('__'))
+		}
+		return []
 	})
 
 	const rowIdKey = computed<string>(() => {
@@ -541,6 +554,7 @@ export function useVirtualDataset<T = any>(
 	const selectedRows: Ref<any[]> = (options.selectedRows ?? ref<any[]>([])) as Ref<any[]>
 	const selectAll: Ref<boolean> = (options.selectAll ?? ref<boolean>(false)) as Ref<boolean>
 	const unselectedRows: Ref<any[]> = (options.unselectedRows ?? ref<any[]>([])) as Ref<any[]>
+	const selectAllFilter = ref<string | null>(null)
 
 	const effectiveSelectAllScope = computed<'page' | 'dataset'>(() => {
 		if (unref(options.virtualScroll)) {
@@ -594,6 +608,10 @@ export function useVirtualDataset<T = any>(
 		const idKey = rowIdKey.value
 		const rowId = (row as any)?.[idKey] ?? (row as any)?.id ?? (row as any)?._id ?? row
 		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
+			if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
+				if (unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)) return false
+				return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
+			}
 			return !unselectedRowIds.value.has(rowId) && !unselectedRowIds.value.has(row)
 		}
 		return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
@@ -615,7 +633,13 @@ export function useVirtualDataset<T = any>(
 		const total = datasetItems.value.length
 		if (total === 0) return false
 		if (effectiveSelectAllScope.value === 'dataset') {
-			return selectAll.value === true && unselectedRows.value.length === 0
+			if (selectAll.value === true) {
+				if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
+					return pageSelectedCount.value === total
+				}
+				return unselectedRows.value.length === 0
+			}
+			return pageSelectedCount.value === total
 		}
 		return pageSelectedCount.value === total
 	})
@@ -623,11 +647,15 @@ export function useVirtualDataset<T = any>(
 	const isIndeterminate = computed<boolean>(() => {
 		const total = datasetItems.value.length
 		if (total === 0) return false
+		if (isAllSelected.value) return false
 		if (effectiveSelectAllScope.value === 'dataset') {
 			if (selectAll.value === true) {
+				if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
+					return pageSelectedCount.value > 0
+				}
 				return unselectedRows.value.length > 0
 			}
-			return !!(selectedRows.value && selectedRows.value.length > 0)
+			return pageSelectedCount.value > 0
 		}
 		return pageSelectedCount.value > 0 && pageSelectedCount.value < total
 	})
@@ -639,10 +667,12 @@ export function useVirtualDataset<T = any>(
 		if (effectiveSelectAllScope.value === 'dataset') {
 			if (isAllSelected.value) {
 				selectAll.value = false
+				selectAllFilter.value = null
 				unselectedRows.value = []
 				selectedRows.value = []
 			} else {
 				selectAll.value = true
+				selectAllFilter.value = JSON.stringify(activeFilter.value)
 				unselectedRows.value = []
 				selectedRows.value = []
 			}
@@ -883,6 +913,7 @@ export function useVirtualDataset<T = any>(
 		pageSize: dpBridge.pageSize,
 		dpPageSize: dpBridge.pageSize,
 		effectivePageSize,
+		dpFields,
 		setCurrentPage: dpBridge.setCurrentPage,
 		setPageSize: dpBridge.setPageSize,
 		setFilter: dpBridge.setFilter,

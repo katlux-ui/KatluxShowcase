@@ -758,6 +758,29 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		}
 	}
 
+	protected override _executeLoadPageDataSync(): void {
+		if (this._filterDirty) {
+			this._activeFilterEvaluator = null
+		} else if (!this.filter || this.filter.active === false) {
+			this._activeFilterEvaluator = null
+		}
+		this._filterDirty = false
+
+		this.batchUpdates(() => {
+			this.loading = true
+			this.error = null
+			try {
+				this.updatePageData()
+			} catch (err) {
+				this.error = err
+				console.warn('[Katlux Providers] CTreeClientDataProvider loadPageData error', err)
+			} finally {
+				this.loading = false
+				this.initialLoad = false
+			}
+		})
+	}
+
 	protected override async _executeLoadPageData(): Promise<void> {
 		if (this._filterDirty) {
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
@@ -997,11 +1020,14 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	get allVisibleRows(): (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
 		if (!this._allVisibleRowsCache) {
 			this._allVisibleRowsCache = this.allVisibleNodes.map(node => {
-				const decrypted = this.isEncryptionEnabled ? this._decryptedNodeMap.get(node.id) : undefined
+				const decrypted = this.isEncryptionEnabled
+					? (this.getDecryptedRow(node.data) || this._decryptedNodeMap.get(node.id))
+					: undefined
 				const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
 				return {
 					...nodeData,
 					...node,
+					data: nodeData,
 					__treeNode: node
 				}
 			})
@@ -1013,6 +1039,53 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			}
 		}
 		return this._allVisibleRowsCache
+	}
+
+	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0) return []
+		const allRows = this.allVisibleRows
+		const slice = allRows.slice(startIndex, endIndex)
+		if (!slice || slice.length === 0) return []
+
+		if (!this.isEncryptionEnabled) {
+			return slice
+		}
+
+		const uncachedNodes = slice.filter(row => {
+			const node = row.__treeNode || row
+			return !this._decryptedNodeMap.has(node.id) && !this.getDecryptedRow(node.data)
+		})
+
+		if (uncachedNodes.length > 0) {
+			const rawRowsToDecrypt = uncachedNodes.map(row => {
+				const node = row.__treeNode || row
+				return {
+					...node.data,
+					...node,
+					__treeNode: node
+				}
+			})
+			const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+			if (decrypted) {
+				for (const r of rows) {
+					const id = (r as any)[this.idKey] ?? (r as any).id
+					if (id !== undefined && id !== null) {
+						this._decryptedNodeMap.set(id, r)
+						if (this.encryption?.decryptedCache) {
+							this.cacheDecryptedRow(id, r)
+						}
+					}
+				}
+				this._allVisibleRowsCache = null
+				this.notify()
+			}
+		}
+
+		return this.allVisibleRows.slice(startIndex, endIndex)
+	}
+
+	override getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		return this.resolveRangeRows(startIndex, endIndex)
 	}
 
 	get visibleRows(): ITreeNode<TRow>[] {

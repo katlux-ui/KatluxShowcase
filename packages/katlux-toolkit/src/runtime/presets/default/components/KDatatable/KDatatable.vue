@@ -23,7 +23,7 @@
 								@update:model-value="handleSelectAll"
 							)
 						th(
-							v-for="field in visibleFields || props.dataProvider.fields"
+							v-for="field in visibleFields || dpFields"
 							:key="field"
 							:data-field="field"
 							:style="getColumnStyle(field)"
@@ -51,7 +51,7 @@
 						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
 							KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 						td(
-							v-for="visibleField in visibleFields || props.dataProvider.fields"
+							v-for="visibleField in visibleFields || dpFields"
 							:key="visibleField"
 							:data-field="visibleField"
 							:style="getColumnStyle(visibleField)"
@@ -201,6 +201,7 @@ const {
 	dpRowCount,
 	dpFilter,
 	dpSortList,
+	dpFields,
 	activeFilter,
 	isCellEncrypted
 } = useVirtualDataset({
@@ -237,7 +238,7 @@ const getColumnStyle = (field: string) => {
 }
 
 const totalColspan = computed(() => {
-	const fieldsCount = (props.visibleFields || (props.dataProvider as any)?.fields || []).length
+	const fieldsCount = (props.visibleFields || dpFields.value || []).length
 	const checkCount = props.bulkActions && props.bulkActions.length > 0 ? 1 : 0
 	const actionCount = props.rowActions && props.rowActions.length > 0 ? 1 : 0
 	return fieldsCount + checkCount + actionCount

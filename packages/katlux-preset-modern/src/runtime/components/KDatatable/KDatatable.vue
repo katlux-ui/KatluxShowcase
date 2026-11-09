@@ -27,7 +27,7 @@
 							:indeterminate="isIndeterminate"
 							@update:model-value="handleSelectAll"
 						)
-					th(v-for="field in visibleFields || props.dataProvider.fields" :key="field" :data-field="field" :style="getColumnStyle(field)")
+					th(v-for="field in visibleFields || dpFields" :key="field" :data-field="field" :style="getColumnStyle(field)")
 						component(v-if="getHeaderSlot(field)" :is="getHeaderSlot(field)" :field="field")
 						span(v-else) {{ columnHeaders?.[field] ?? field }}
 					th.actions-cell(v-if="props.rowActions && props.rowActions.length > 0") {{ t('Actions') }}
@@ -50,7 +50,7 @@
 				)
 					td.check-cell(v-if="props.bulkActions && props.bulkActions.length > 0")
 						KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
-					td(v-for="visibleField in visibleFields || props.dataProvider.fields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
+					td(v-for="visibleField in visibleFields || dpFields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
 						span.cell-skeleton(v-if="row?.__encrypted || isCellEncrypted(row?.[visibleField])" aria-hidden="true")
 						component(v-else-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 						span(v-else) {{ row[visibleField] }}
@@ -198,6 +198,7 @@ const {
 	dpRowCount,
 	dpFilter,
 	dpSortList,
+	dpFields,
 	activeFilter,
 	isCellEncrypted
 } = useVirtualDataset({
@@ -263,7 +264,7 @@ const rootStyle = computed(() => {
 })
 
 const totalColspan = computed(() => {
-	const fieldsCount = (props.visibleFields || (props.dataProvider as any)?.fields || []).length
+	const fieldsCount = (props.visibleFields || dpFields.value || []).length
 	const checkCount = props.bulkActions && props.bulkActions.length > 0 ? 1 : 0
 	const actionCount = props.rowActions && props.rowActions.length > 0 ? 1 : 0
 	return fieldsCount + checkCount + actionCount

@@ -25,6 +25,22 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.notify()
 	}
 
+	protected _fields: string[] = []
+	get fields(): string[] {
+		if (this._fields && this._fields.length > 0) {
+			return this._fields
+		}
+		if (this._pageData && this._pageData.length > 0 && this._pageData[0]) {
+			return Object.keys(this._pageData[0]).filter(k => !k.startsWith('__'))
+		}
+		return []
+	}
+	set fields(val: string[]) {
+		this._fields = Array.isArray(val) ? [...val] : []
+		this._pendingChangedKeys.add('fields')
+		this.notify()
+	}
+
 	protected _rowCount: number = 0
 	get rowCount(): number {
 		return this._rowCount
@@ -151,6 +167,9 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
 		if (options?.idKey) {
 			this.idKey = options.idKey
+		}
+		if (options?.fields && Array.isArray(options.fields)) {
+			this._fields = [...options.fields]
 		}
 
 		this._filter = options?.filter || null
@@ -349,6 +368,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			error: this.error,
 			filter: this._filter,
 			sortList: this._sortList,
+			fields: this.fields,
 			stateVersion: this._stateVersion
 		}
 	}
@@ -381,6 +401,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 				this._currentPage = partial.currentPage
 				this._pendingChangedKeys.add('currentPage')
 				needsLoad = true
+			}
+			if (partial.fields !== undefined && Array.isArray(partial.fields)) {
+				this._fields = [...partial.fields]
+				this._pendingChangedKeys.add('fields')
 			}
 
 			if (needsLoad) {

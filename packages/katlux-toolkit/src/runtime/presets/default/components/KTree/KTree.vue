@@ -213,9 +213,38 @@ const {
 	}
 })
 
+watch(
+	[startIndex, endIndex, () => props.virtualScroll],
+	([start, end, isVirt]) => {
+		if (!isVirt) return
+		const dp = props.dataProvider as any
+		if (!dp) return
+		if (typeof dp.resolveRangeRows === 'function') {
+			dp.resolveRangeRows(start, end)
+		} else if (typeof dp.getWindowRows === 'function') {
+			dp.getWindowRows(start, end)
+		}
+	},
+	{ immediate: true }
+)
+
 const displayRows = computed(() => {
 	if (props.virtualScroll) {
-		return visibleItems.value
+		const dp = props.dataProvider as any
+		return visibleItems.value.map((r: any) => {
+			if (dp && dp.isEncryptionEnabled && typeof dp._decryptedNodeMap?.get === 'function') {
+				const id = r?.[props.idKey] ?? r?.id ?? r?.__treeNode?.id
+				const dec = dp._decryptedNodeMap.get(id)
+				if (dec) {
+					return {
+						...r,
+						...dec,
+						data: { ...(r.data || {}), ...dec }
+					}
+				}
+			}
+			return r
+		})
 	}
 	return props.visibleRows || []
 })
