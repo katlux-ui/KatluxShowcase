@@ -123,15 +123,31 @@ export function parseSingleDate(str: string, format: string): Date | null {
 	return null
 }
 
+export function parseDateValue(val: any): Date | null {
+	if (!val) return null
+	if (val instanceof Date) return isNaN(val.getTime()) ? null : val
+	if (typeof val === 'string') {
+		const isoMatch = val.match(/^(\d{4})-(\d{2})-(\d{2})/)
+		if (isoMatch) {
+			const d = new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10))
+			return isNaN(d.getTime()) ? null : d
+		}
+	}
+	const d = new Date(val)
+	return isNaN(d.getTime()) ? null : d
+}
+
 export function areDateValuesEqual(a: any, b: any): boolean {
 	if (Array.isArray(a) && Array.isArray(b)) {
 		if (a.length !== b.length) return false
 		return a.every((item, i) => areDateValuesEqual(item, b[i]))
 	}
 	if (!a && !b) return true
-	const t1 = a instanceof Date ? a.getTime() : (a ? new Date(a).getTime() : 0)
-	const t2 = b instanceof Date ? b.getTime() : (b ? new Date(b).getTime() : 0)
-	return t1 === t2
+	if (!a || !b) return false
+	const d1 = parseDateValue(a)
+	const d2 = parseDateValue(b)
+	if (d1 && d2) return d1.getTime() === d2.getTime()
+	return false
 }
 
 export function useKDatePickerLogic(props: KDatePickerProps) {
@@ -288,9 +304,9 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 
 		if (props.range) {
 			if (Array.isArray(val) && val.length >= 2 && val[0] && val[1]) {
-				const d1 = val[0] instanceof Date ? val[0] : new Date(val[0])
-				const d2 = val[1] instanceof Date ? val[1] : new Date(val[1])
-				if (!isNaN(d1.getTime()) && !isNaN(d2.getTime())) {
+				const d1 = parseDateValue(val[0])
+				const d2 = parseDateValue(val[1])
+				if (d1 && d2) {
 					_date.value = [d1, d2]
 					maskedModel.value = `${formatDate(d1)} - ${formatDate(d2)}`
 					return
@@ -301,8 +317,8 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 			return
 		}
 
-		const d = val instanceof Date ? val : new Date(val)
-		if (!isNaN(d.getTime())) {
+		const d = parseDateValue(val)
+		if (d) {
 			_date.value = val
 			maskedModel.value = formatDate(d)
 		} else {
