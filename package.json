@@ -42,7 +42,9 @@
 		"typecheck:providers": "tsc -p packages/katlux-providers/tsconfig.json --noEmit",
 		"typecheck:mcp": "tsc -p packages/katlux-mcp/tsconfig.json --noEmit",
 		"typecheck:showcase": "npx nuxi prepare apps/showcase && vue-tsc --noEmit -p apps/showcase/tsconfig.json",
-		"typecheck:all": "npm run typecheck && npm run typecheck:providers && npm run typecheck:mcp && npm run typecheck:showcase"
+		"typecheck:all": "npm run typecheck && npm run typecheck:providers && npm run typecheck:mcp && npm run typecheck:showcase",
+		"verify": "npm run typecheck:all && npm run build && npm run ai:test",
+		"verify:full": "npm run typecheck:all && npm run build && npm test && npm run test:e2e"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.13.0",
