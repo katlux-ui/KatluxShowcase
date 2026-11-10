@@ -6,6 +6,7 @@ import KContextMenu from '#toolkit/components/KContextMenu/KContextMenu.global.v
 describe('ContextMenu Component Page (apps/showcase/pages/components/contextmenu.vue)', () => {
   it('should render contextmenu page and mount context menu component interactively', async () => {
     const wrapper = mount(ContextMenuPage, {
+      attachTo: document.body,
       global: {
         components: {
           KContextMenu
@@ -25,11 +26,30 @@ describe('ContextMenu Component Page (apps/showcase/pages/components/contextmenu
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Context Menu')
+    const contextArea = wrapper.find('.context-area')
+    expect(contextArea.exists()).toBe(true)
 
-    const contextMenus = wrapper.findAllComponents(KContextMenu)
-    expect(contextMenus.length).toBeGreaterThan(0)
+    // Context menu is closed initially
+    expect(document.body.querySelector('.KContextMenu')).toBeNull()
+
+    // Right-click to trigger context menu
+    contextArea.element.dispatchEvent(new MouseEvent('contextmenu', { clientX: 100, clientY: 100, bubbles: true }))
+    await wrapper.vm.$nextTick()
+
+    // Verify teleported context menu items are rendered
+    const menu = document.body.querySelector('.KContextMenu')
+    expect(menu).not.toBeNull()
+    expect(menu?.textContent).toContain('Edit')
+    expect(menu?.textContent).toContain('Duplicate')
+    expect(menu?.textContent).toContain('Delete')
+
+    // Click menu item to dismiss
+    const editLink = document.body.querySelector('.menu-link') as HTMLElement
+    editLink?.click()
+    await wrapper.vm.$nextTick()
+    expect(document.body.querySelector('.KContextMenu')).toBeNull()
+
+    wrapper.unmount()
   })
 })
 

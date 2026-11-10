@@ -18,7 +18,6 @@
 | --- | --- | --- |
 | `@update:currentPage` | `(page: number)` | Emitted when page changes |
 | `@update:pageSize` | `(size: number)` | Emitted when page size changes |
-| `@page-change` | `(page: number)` | Emitted on page transition |
 
 - **Slots**:
 | Slot | Scope | Description |

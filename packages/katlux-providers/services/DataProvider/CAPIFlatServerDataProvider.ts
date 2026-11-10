@@ -27,7 +27,33 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			// started, its generation will be higher. Drop this result silently.
 			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
-				this.pageData = data.rows || data;
+				if (this.encryption?.enabled) {
+					// Redundant double-decryption prevention: when encryption is enabled,
+					// decryption and page data assignment are handled centrally by loadPageData()
+					// to prevent strict-mode decryption violations.
+					return
+				}
+				let rows = data.rows || data;
+				if (this._isAccumulating) {
+					const idKey = this.idKey || 'id'
+					const getId = (r: any) => (r && typeof r === 'object' ? (r[idKey] ?? r.id ?? r._id) : undefined)
+					const existingIds = new Set(
+						this._allData
+							.map(getId)
+							.filter(id => id !== undefined && id !== null)
+					)
+					const uniqueIncoming = existingIds.size > 0
+						? rows.filter((r: any) => {
+							const id = getId(r)
+							return id === undefined || id === null || !existingIds.has(id)
+						})
+						: rows
+					this._allData = [...this._allData, ...uniqueIncoming]
+					this.pageData = this._allData
+				} else {
+					this._allData = rows
+					this.pageData = rows
+				}
 				if (data.rowCount !== undefined) {
 					this.rowCount = data.rowCount;
 				}
@@ -47,9 +73,10 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		if (hardRefresh && this.requestProvider.cacheProvider) {
-			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 		}
-		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
+		this._currentPage = 1
+		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
 	}
 
 	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
@@ -59,7 +86,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 	async setAPIUrl(url: string) {
 		this.apiUrl = url
 		if (!this.contextKey) {
-			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+			this.setContextKey(url)
 		}
 		if (this.cacheStrategy) this.requestProvider.setCacheProvider(this.cacheStrategy)
 		if (this.cacheLifetime) this.requestProvider.setCacheLifetime(this.cacheLifetime)
@@ -85,12 +112,14 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				if (sortList && sortList.length > 0) {
 					queryParams.sortList = sortList
 				}
+				const shouldSkipDecryption = Boolean(this.encryption?.enabled)
 				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: queryParams,
 					deduplicate: this.deduplicate,
 					context: this.context,
 					disableCache: options?.disableCache,
 					signal: options?.signal,
+					skipDecryption: shouldSkipDecryption,
 					_generation: generation
 				})
 				// If a newer request overtook us, return empty so the provider
@@ -101,11 +130,11 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		)
 	}
 
-	async delete(items: any[]): Promise<void> {
+	async delete(items: TRow[]): Promise<void> {
 		if (!this.apiUrl) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => i.id)
+		const ids = items.map(i => (i as Record<string, unknown>).id)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl, {
@@ -118,14 +147,14 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 
 			await this.refresh(true)
 		}
 	}
 
-	async create(item: any): Promise<void> {
+	async create(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
@@ -134,13 +163,13 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		})
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			await this.refresh(true)
 		}
 	}
 
-	async update(item: any): Promise<void> {
+	async update(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
@@ -149,7 +178,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		})
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			await this.refresh(true)
 		}

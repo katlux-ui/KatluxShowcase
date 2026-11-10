@@ -64,7 +64,19 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, url?: string, _defaultIdKey?: string): IEncryptionContext {
 	return {
 		url,
+		aad: encryption?.aad,
+		aadFields: encryption?.aadFields,
+		baseAad: encryption?.baseAad,
+		bindRequestContextAad: encryption?.bindRequestContextAad,
+		strict: encryption?.strict,
+		allowedAlgorithms: encryption?.allowedAlgorithms,
+		allowedKids: encryption?.allowedKids,
+		onDecryptError: encryption?.onDecryptError,
 		key: encryption?.key,
+		kid: encryption?.kid,
+		keyId: encryption?.keyId,
+		keys: encryption?.keys,
+		activeKid: encryption?.activeKid,
 		valueEncryption: encryption?.valueEncryption,
 		fields: encryption?.fields,
 		publicKey: encryption?.publicKey,
@@ -89,6 +101,10 @@ export async function decryptPageRows<T = any>(
 	if (!encryption?.enabled || !rows || rows.length === 0) {
 		return { rows, decrypted: false }
 	}
+	const isServer = typeof window === 'undefined'
+	if (isServer && encryption.decryptOnSSR !== true) {
+		return { rows, decrypted: false }
+	}
 	const cipherProvider = getCipherProvider(encryption)
 	if (!cipherProvider) {
 		return { rows, decrypted: false }
@@ -101,7 +117,7 @@ export async function decryptPageRows<T = any>(
 		}
 		return isDataEncrypted(cipherProvider, row)
 	})
-	if (!hasEncryptedRows) {
+	if (!hasEncryptedRows && !encryption?.strict) {
 		return { rows, decrypted: false }
 	}
 
@@ -122,6 +138,27 @@ export async function encryptRows<T = any>(
 	const cipherProvider = getCipherProvider(encryption)
 	if (!cipherProvider) {
 		return rows
+	}
+	if (encryption.fields && encryption.fields.length > 0) {
+		let allEncrypted = true
+		const fields = encryption.fields
+		for (let i = 0; i < rows.length; i++) {
+			const item = rows[i] as any
+			if (item && typeof item === 'object') {
+				for (let f = 0; f < fields.length; f++) {
+					const val = item[fields[f]]
+					const isEnc = cipherProvider.isEncrypted?.(val) ?? CWebCryptoEncryptionProvider.isEncrypted(val)
+					if (val !== undefined && val !== null && !isEnc) {
+						allEncrypted = false
+						break
+					}
+				}
+				if (!allEncrypted) break
+			}
+		}
+		if (allEncrypted) {
+			return rows
+		}
 	}
 	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)
 	if (typeof cipherProvider.warmupKey === 'function') {
@@ -146,6 +183,29 @@ export async function encryptRowsChunked<T = any>(
 	if (!cipherProvider) {
 		options?.onProgress?.({ processed: rows.length, total: rows.length, percent: 100 })
 		return rows
+	}
+
+	if (!onChunkEncrypted && encryption.fields && encryption.fields.length > 0) {
+		let allEncrypted = true
+		const fields = encryption.fields
+		for (let i = 0; i < rows.length; i++) {
+			const item = rows[i] as any
+			if (item && typeof item === 'object') {
+				for (let f = 0; f < fields.length; f++) {
+					const val = item[fields[f]]
+					const isEnc = cipherProvider.isEncrypted?.(val) ?? CWebCryptoEncryptionProvider.isEncrypted(val)
+					if (val !== undefined && val !== null && !isEnc) {
+						allEncrypted = false
+						break
+					}
+				}
+				if (!allEncrypted) break
+			}
+		}
+		if (allEncrypted) {
+			options?.onProgress?.({ processed: rows.length, total: rows.length, percent: 100 })
+			return rows
+		}
 	}
 
 	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)

@@ -190,10 +190,15 @@ const mode = ref<'clustered' | 'stacked' | 'simple'>('clustered')
 const source = ref<'client' | 'server-small' | 'server-large'>('client')
 const chartRef = ref<any>(null)
 
+const seededRandom = (seed: number) => {
+	const x = Math.sin(seed) * 10000
+	return x - Math.floor(x)
+}
+
 const cats = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
 const groups = ['Group A', 'Group B', 'Group C']
 const clientItems = ref(cats.flatMap((category, i) =>
-	groups.map((group, j) => ({ id: i * 3 + j + 1, category, group, value: 20 + Math.round(Math.random() * 180) }))
+	groups.map((group, j) => ({ id: i * 3 + j + 1, category, group, value: 20 + Math.round(seededRandom(i * 3 + j + 1) * 180) }))
 ))
 const clientProvider = new CFlatClientDataProvider({})
 clientProvider.setData(clientItems.value)

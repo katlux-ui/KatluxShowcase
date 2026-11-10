@@ -123,7 +123,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data provider or raw data array"
       },
@@ -217,7 +217,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
       },
@@ -323,7 +323,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "Required",
         "description": "Current selection array"
       },
@@ -335,13 +335,13 @@
       },
       {
         "name": "unselectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Excluded rows when selectAll is true in dataset scope"
       },
       {
         "name": "filter",
-        "type": "any",
+        "type": "IDataFilter | null",
         "default": "undefined",
         "description": "Active data provider filter to pass to bulk action callbacks"
       },
@@ -405,7 +405,7 @@
   "KCalendar": {
     "name": "KCalendar",
     "description": "KCalendar component",
-    "category": "form",
+    "category": "data",
     "props": [
       {
         "name": "v-model / modelValue",
@@ -474,7 +474,7 @@
     "props": [
       {
         "name": "v-model",
-        "type": "any",
+        "type": "boolean | string | number | unknown[]",
         "default": "null",
         "description": "Binding state"
       },
@@ -486,7 +486,7 @@
       },
       {
         "name": "value",
-        "type": "any",
+        "type": "string | number | boolean | Record<string, unknown>",
         "default": "undefined",
         "description": "Value when selected"
       },
@@ -529,7 +529,7 @@
     "props": [
       {
         "name": "v-model",
-        "type": "any",
+        "type": "boolean | string | number | unknown[]",
         "default": "null",
         "description": "Binding state"
       },
@@ -541,7 +541,7 @@
       },
       {
         "name": "value",
-        "type": "any",
+        "type": "string | number | boolean | Record<string, unknown>",
         "default": "undefined",
         "description": "Value when selected"
       },
@@ -608,7 +608,7 @@
       },
       {
         "name": "v-model",
-        "type": "any",
+        "type": "string | number | Record<string, unknown> | (string | number | Record<string, unknown>)[] | null",
         "default": "null",
         "description": "Selected item(s) (Object or Primitive if valueField is set)"
       },
@@ -730,12 +730,12 @@
         "description": "Emitted when search input changes (v-model:searchtext)"
       },
       {
-        "name": "scroll-state-change",
-        "description": "Emitted when virtual scroll window updates ({ startIndex, endIndex, visibleCount, totalCount, scrollTop })"
+        "name": "update:scrollState",
+        "description": "Emitted when virtual scroll window updates ({ loadedCount, hasMore, lastAppendedPage, totalCount })"
       },
       {
-        "name": "change",
-        "description": "Emitted on option selection"
+        "name": "blur",
+        "description": "Emitted when combobox loses focus"
       }
     ],
     "example": "KCombobox"
@@ -753,13 +753,13 @@
       },
       {
         "name": "selectionValue",
-        "type": "any",
+        "type": "string | number | null",
         "default": "null",
         "description": "Current selection (e.g., language code)"
       },
       {
         "name": "inputValue",
-        "type": "any",
+        "type": "unknown",
         "default": "''",
         "description": "Input value for the active selection"
       },
@@ -977,20 +977,20 @@
         "description": "Search string with two-way binding"
       },
       {
-        "name": "v-model:page / v-model:currentPage / page",
+        "name": "v-model:currentPage / currentPage",
         "type": "number",
         "default": "1",
         "description": "Current page with two-way binding"
       },
       {
-        "name": "v-model:itemsPerPage / v-model:pageSize / itemsPerPage",
+        "name": "v-model:pageSize / pageSize",
         "type": "number",
         "default": "10",
         "description": "Items per page with two-way binding"
       },
       {
         "name": "v-model:selectedRows / selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Selected rows array with two-way binding"
       },
@@ -999,6 +999,24 @@
         "type": "boolean",
         "default": "false",
         "description": "Select-all boolean state with two-way binding"
+      },
+      {
+        "name": "v-model:unselectedRows / unselectedRows",
+        "type": "Record<string, unknown>[]",
+        "default": "[]",
+        "description": "Excluded row objects when selectAll: true in dataset scope"
+      },
+      {
+        "name": "selectAllScope",
+        "type": "'page' | 'dataset'",
+        "default": "'page'",
+        "description": "Scope for select-all toggle. Defaults to 'dataset' when virtualScroll: true"
+      },
+      {
+        "name": "v-model:filter / filter",
+        "type": "IDataFilter | null",
+        "default": "undefined",
+        "description": "Active data provider filter with two-way sync"
       }
     ],
     "slots": [
@@ -1009,16 +1027,8 @@
     ],
     "events": [
       {
-        "name": "update:page",
-        "description": "Emitted when page changes"
-      },
-      {
         "name": "update:currentPage",
         "description": "Emitted when page changes"
-      },
-      {
-        "name": "update:itemsPerPage",
-        "description": "Emitted when page size changes"
       },
       {
         "name": "update:pageSize",
@@ -1035,6 +1045,18 @@
       {
         "name": "update:selectAll",
         "description": "Emitted when selectAll toggles"
+      },
+      {
+        "name": "update:selectAllScope",
+        "description": "Emitted when selectAllScope changes"
+      },
+      {
+        "name": "update:unselectedRows",
+        "description": "Emitted when unselectedRows changes"
+      },
+      {
+        "name": "update:filter",
+        "description": "Emitted when filter changes"
       }
     ],
     "example": "KDataIterator"
@@ -1082,13 +1104,13 @@
       },
       {
         "name": "cellSlots",
-        "type": "Record<string, any>",
+        "type": "Record<string, Slot | Component | Function>",
         "default": "undefined",
         "description": "Custom cell slots map (alternative to template slots)"
       },
       {
         "name": "headerSlots",
-        "type": "Record<string, any>",
+        "type": "Record<string, Slot | Component | Function>",
         "default": "undefined",
         "description": "Custom header slots map (alternative to template slots)"
       },
@@ -1130,7 +1152,7 @@
       },
       {
         "name": "v-model:selectedRows / selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Array of currently selected row objects (preserved across page changes)"
       },
@@ -1142,7 +1164,7 @@
       },
       {
         "name": "v-model:unselectedRows / unselectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Excluded row objects when selectAll: true in dataset scope"
       },
@@ -1219,10 +1241,6 @@
       {
         "name": "update:selectAllScope",
         "description": "Emitted when selectAllScope changes"
-      },
-      {
-        "name": "> - Select All Scope (selectAllScope: 'page'",
-        "description": "'dataset'):"
       }
     ],
     "example": "KDatatable"
@@ -1240,13 +1258,13 @@
       },
       {
         "name": "v-model",
-        "type": "any",
+        "type": "string | Date | number | [Date, Date] | null",
         "default": "undefined",
         "description": "Primary value binding"
       },
       {
         "name": "v-model:day",
-        "type": "any",
+        "type": "string | Date | number | null",
         "default": "undefined",
         "description": "Alias for v-model (Date/Time)"
       },
@@ -1322,13 +1340,13 @@
       },
       {
         "name": "v-model",
-        "type": "any",
+        "type": "string | Date | number | [Date, Date] | null",
         "default": "undefined",
         "description": "Primary value binding"
       },
       {
         "name": "v-model:day",
-        "type": "any",
+        "type": "string | Date | number | null",
         "default": "undefined",
         "description": "Alias for v-model (Date/Time)"
       },
@@ -1440,7 +1458,7 @@
   "KGantt": {
     "name": "KGantt",
     "description": "KGantt component",
-    "category": "form",
+    "category": "data",
     "props": [
       {
         "name": "dataProvider",
@@ -1452,7 +1470,7 @@
         "name": "columns",
         "type": "ITreeViewColumn[]",
         "default": "Required",
-        "description": "Left-side resource columns"
+        "description": "Left-side resource columns (specify width like '260px' to maintain a fixed, stable column width across timeline zoom operations)"
       },
       {
         "name": "treeColumnIndex",
@@ -1504,7 +1522,7 @@
       },
       {
         "name": "taskMapping",
-        "type": "any",
+        "type": "Record<string, string>",
         "default": "undefined",
         "description": "Custom mapping definition for task data structure"
       },
@@ -1546,7 +1564,7 @@
       },
       {
         "name": "v-model:selectedRows / selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Selected resource rows"
       },
@@ -1557,8 +1575,26 @@
         "description": "Global select all"
       },
       {
+        "name": "v-model:unselectedRows / unselectedRows",
+        "type": "Record<string, unknown>[]",
+        "default": "[]",
+        "description": "Excluded row objects when selectAll is true"
+      },
+      {
+        "name": "selectAllScope",
+        "type": "'page' | 'dataset'",
+        "default": "'page'",
+        "description": "Scope for select-all toggle. Defaults to 'dataset' when virtualScroll: true"
+      },
+      {
+        "name": "v-model:filter / filter",
+        "type": "IDataFilter | null",
+        "default": "undefined",
+        "description": "Active filter object forwarded down through KTreeView to KDatatable"
+      },
+      {
         "name": "v-model:task",
-        "type": "any",
+        "type": "IGanttTask | null",
         "default": "null",
         "description": "Selected task"
       },
@@ -1587,7 +1623,24 @@
         "description": "Number of off-screen buffer rows rendered above/below"
       }
     ],
-    "slots": [],
+    "slots": [
+      {
+        "name": "#task",
+        "description": "Custom template for timeline task bars (Props: task, resource)"
+      },
+      {
+        "name": "#timeline-header",
+        "description": "Custom template for the timeline ruler/header"
+      },
+      {
+        "name": "#cell-[fieldName]",
+        "description": "Custom cell renderer for resource columns (e.g. #cell-resource)"
+      },
+      {
+        "name": "#header-[fieldName]",
+        "description": "Custom header renderer for resource columns"
+      }
+    ],
     "events": [
       {
         "name": "task-click",
@@ -1612,6 +1665,18 @@
       {
         "name": "update:selectAll",
         "description": "Triggered when global select all changes"
+      },
+      {
+        "name": "update:selectAllScope",
+        "description": "Triggered when select-all scope changes"
+      },
+      {
+        "name": "update:unselectedRows",
+        "description": "Triggered when excluded rows change"
+      },
+      {
+        "name": "update:filter",
+        "description": "Triggered when filter changes"
       }
     ],
     "example": "KGantt(\n  :dataProvider=\"ganttProvider\"\n  :columns=\"columns\"\n  @task-click=\"handleTaskClick\"\n  @task-contextmenu=\"handleTaskRightClick\"\n)\n\n//- Custom Context Menu or Modal\nKContextMenu(v-model:isOpen=\"isContextMenuOpen\" :x=\"menuPos.x\" :y=\"menuPos.y\")\n  div Menu Content\n\nKModal(v-model=\"isModalOpen\" :title=\"activeTask?.title || 'Task Details'\")\n  p(v-if=\"activeTask\") Task ID: \\#{{ activeTask.id }}\n  p(v-if=\"activeTask\") Resource: \\#{{ activeRow?.name }}"
@@ -1686,7 +1751,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
       },
@@ -1847,7 +1912,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data provider or raw array of data points"
       },
@@ -2048,6 +2113,31 @@
     ],
     "example": "KModal"
   },
+  "KMultiTabs": {
+    "name": "KMultiTabs",
+    "description": "Manage complex layouts involving multiple tabs and vertical split screens dynamically.",
+    "category": "layout",
+    "props": [
+      {
+        "name": "v-model",
+        "type": "KMultiTabsGroup[]",
+        "default": "Required",
+        "description": "The active groupings of tabs. Each group represents a vertical split pane."
+      }
+    ],
+    "slots": [
+      {
+        "name": "#tab-[id]",
+        "description": "Render custom content for a specific tab by its ID."
+      },
+      {
+        "name": "#empty",
+        "description": "Fallback content shown in a pane when it contains no tabs."
+      }
+    ],
+    "events": [],
+    "example": "KMultiTabs"
+  },
   "KPagination": {
     "name": "KPagination",
     "description": "Pagination controls. Operates either connected directly to an `ADataProvider` or in standalone mode with two-way `v-model` binding.",
@@ -2183,7 +2273,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
       },
@@ -2322,10 +2412,6 @@
       {
         "name": "update:pageSize",
         "description": "Emitted when page size changes"
-      },
-      {
-        "name": "page-change",
-        "description": "Emitted on page transition"
       }
     ],
     "example": "KProductList"
@@ -2337,7 +2423,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "ADataProvider | any[]",
+        "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
       },
@@ -2983,7 +3069,7 @@
       },
       {
         "name": "v-model / v-model:selectedNode / selectedNode",
-        "type": "any",
+        "type": "ITreeNode | string | number | null",
         "default": "null",
         "description": "Selected node with two-way binding"
       },
@@ -3083,7 +3169,7 @@
       },
       {
         "name": "v-model",
-        "type": "any",
+        "type": "ITreeNode | string | number | null",
         "default": "null",
         "description": "Selected node(s)"
       },
@@ -3221,15 +3307,19 @@
         "description": "Emitted when expansion changes (v-model:expandedNodes)"
       },
       {
-        "name": "change",
-        "description": "Emitted on selection change"
+        "name": "update:scrollState",
+        "description": "Emitted when virtual scroll state updates"
+      },
+      {
+        "name": "node-toggle",
+        "description": "Emitted when a tree branch node toggles"
       }
     ],
     "example": "KTreePicker"
   },
   "KTreeView": {
     "name": "KTreeView",
-    "description": "Manage complex layouts involving multiple tabs and vertical split screens dynamically.",
+    "description": "KTreeView component",
     "category": "data",
     "props": [
       {
@@ -3288,7 +3378,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "Record<string, unknown>[]",
         "default": "[]",
         "description": "Currently selected rows (supports v-model:selectedRows)"
       },
@@ -3297,6 +3387,42 @@
         "type": "boolean",
         "default": "false",
         "description": "Header select-all state (supports v-model:selectAll)"
+      },
+      {
+        "name": "selectAllScope",
+        "type": "'page' | 'dataset'",
+        "default": "'page'",
+        "description": "Scope for select-all toggle. Defaults to 'dataset' when virtualScroll: true"
+      },
+      {
+        "name": "unselectedRows",
+        "type": "Record<string, unknown>[]",
+        "default": "[]",
+        "description": "Excluded row objects when selectAll is true (supports v-model:unselectedRows)"
+      },
+      {
+        "name": "v-model:filter / filter",
+        "type": "IDataFilter | null",
+        "default": "undefined",
+        "description": "Active filter object forwarded to datatable and bulk actions"
+      },
+      {
+        "name": "virtualScroll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enables virtual DOM scrolling"
+      },
+      {
+        "name": "itemHeight",
+        "type": "number",
+        "default": "40",
+        "description": "Row height in pixels for virtualization"
+      },
+      {
+        "name": "viewportHeight",
+        "type": "number",
+        "default": "500",
+        "description": "Viewport container height in pixels"
       },
       {
         "name": "loading",
@@ -3345,6 +3471,18 @@
       {
         "name": "update:selectAll",
         "description": "Emitted when select-all state toggles (v-model:selectAll)"
+      },
+      {
+        "name": "update:selectAllScope",
+        "description": "Emitted when select-all scope changes"
+      },
+      {
+        "name": "update:unselectedRows",
+        "description": "Emitted when excluded rows change"
+      },
+      {
+        "name": "update:filter",
+        "description": "Emitted when filter changes"
       }
     ],
     "example": "KTreeView"

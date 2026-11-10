@@ -9,7 +9,14 @@
 			KGrid(gap="lg")
 				KPanel
 					template(#header) 🔄 Data Providers
-					p Manage data fetching, pagination, filtering and sorting across flat and tree structures. Choose from four variants per data type: Client-local, Server-local, API-client, and API-server — all sharing the same reactive interface.
+					p Manage data fetching, pagination, filtering and sorting across flat and tree structures. Choose from four variants per data type: Client-local, Server-local, API-client, and API-server — all sharing the same reactive interface. Includes sequential background batch ingestion (#[code batchSize]) for instantaneous UI rendering of large datasets.
+					KGrid
+						p
+							NuxtLink(to="/providers/types/IBatchProgress") 📊 IBatchProgress Telemetry
+						p
+							NuxtLink(to="/providers/types/IBatchLoadedEvent") ⚡ IBatchLoadedEvent Telemetry
+						p
+							NuxtLink(to="/providers/types/IDataProviderOptions") ⚙️ IDataProviderOptions Configuration
 				KPanel
 					template(#header) 💾 Cache Providers
 					p Plug-in caching backends with a single option. Available strategies: #[code Memory], #[code Session], #[code LocalStorage], #[code IndexedDB], #[code Cookie], #[code Application] (server-side), or register your own custom cache strategy.
@@ -44,6 +51,14 @@
 							NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions Interface
 						p
 							NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider Interface
+				KPanel
+					template(#header) ⚡ Vue 3 Reactivity & Virtualization Composables
+					p Idiomatic Vue 3 composables bridging headless data providers to reactive UI components, Pinia stores, and high-performance DOM viewport virtualization:
+					KGrid
+						p
+							NuxtLink(to="/providers/composables/useDataProvider") 🔗 useDataProvider Composable
+						p
+							NuxtLink(to="/providers/composables/useVirtualDataset") 🚀 useVirtualDataset Composable
 
 		KPanel
 			template(#header) Installation

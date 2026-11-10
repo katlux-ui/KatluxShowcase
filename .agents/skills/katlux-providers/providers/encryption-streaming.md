@@ -1,0 +1,84 @@
+# Katlux Encryption Architecture: Web Streams Chunked AEAD Encryption
+
+> Part of the Katlux Cryptographic Architecture (`@katlux/providers`).
+> See [encryption.md](encryption.md) for the master index.
+
+---
+
+## 1. Overview
+
+Streaming AEAD cipher for large files, document payloads, media, and archives using native Web Streams (`TransformStream`). Built on the **STREAM** construction (Hoang, Reyhanitabar, Rogaway, Vizár — 2015) using AES-256-GCM, per-stream wrapped DEKs, deterministic 96-bit nonces, and authenticated header binding.
+
+> [!NOTE]
+> The wire format is Katlux-specific (`KTLXSTRM\x01`) and is **not** interoperable with Tink, `age`, or libsodium.
+
+---
+
+## 2. Wire Format (Version 1)
+
+| Field | Size | Description |
+| :--- | :--- | :--- |
+| **Magic** | 8 bytes | ASCII `KTLXSTRM` (`0x4B 0x54 0x4C 0x58 0x53 0x54 0x52 0x4D`) |
+| **Version** | 1 byte | `0x01` |
+| **Algorithm** | 1 byte | `0x01` (AES-256-GCM) |
+| **Chunk Size** | 4 bytes | Plaintext bytes per block (uint32 BE, default `65536`, range `4096..4194304`) |
+| **Nonce Prefix** | 7 bytes | Cryptographically random bytes generated per stream |
+| **KID Length + KID** | 1 + $n$ bytes | UTF-8 key identifier string ($n \le 255$, `0` if absent) |
+| **Wrapped DEK Length + DEK** | 2 + $m$ bytes | uint16 BE length + binary wrapped 256-bit AES-GCM data encryption key |
+
+- **Chunk Nonce Layout (96 bits / 12 bytes)**:
+  `noncePrefix (7 bytes) ‖ chunkCounter (uint32 BE, 4 bytes) ‖ finalFlag (1 byte: 0x00 non-final, 0x01 final)`
+- **Header Binding**: The entire serialized header bytes serve as Additional Authenticated Data (`AAD`) for every single chunk, preventing header substitution or cipher downgrade attacks.
+- **Constant Memory Guarantee**: Stream transformers enforce a strict internal buffer ceiling ($\le 2 \times (chunkSize + 16)$ bytes).
+
+---
+
+## 3. Usage Examples
+
+```ts
+import {
+  createEncryptionStream,
+  createDecryptionStream,
+  encryptBlob,
+  decryptBlob
+} from '@katlux/providers'
+
+// 1. Streaming file encryption
+const fileStream = file.stream()
+const encryptedStream = fileStream.pipeThrough(
+  createEncryptionStream({ key: wrappingKey, kid: 'v1', chunkSize: 65536 })
+)
+
+// 2. Streaming file decryption
+const decryptedStream = encryptedStream.pipeThrough(
+  createDecryptionStream({ key: wrappingKey })
+)
+
+// 3. Blob helpers
+const encryptedBlob = await encryptBlob(fileBlob, { key: wrappingKey })
+const decryptedBlob = await decryptBlob(encryptedBlob, { key: wrappingKey }, 'application/pdf')
+```
+
+---
+
+## 4. Node.js Stream Interoperability
+
+```ts
+import { Readable } from 'node:stream'
+import { createEncryptionStream } from '@katlux/providers'
+
+// Convert Node.js Readable to Web ReadableStream
+const webStream = Readable.toWeb(nodeReadable)
+const encryptedWebStream = webStream.pipeThrough(createEncryptionStream({ key }))
+
+// Convert back to Node.js Readable
+const nodeEncryptedStream = Readable.fromWeb(encryptedWebStream)
+```
+
+---
+
+## 5. Threat Model & Security Boundaries
+
+- **Header Tamper Resistance**: Modifying any byte in the magic, version, algorithm, chunk size, nonce prefix, kid, or wrapped DEK invalidates the AAD tag and aborts with `ERR_STREAM_AUTH_FAILED`.
+- **Truncation Defense**: Dropping chunks or cutting the stream prematurely fails with `ERR_STREAM_TRUNCATED` on `flush()`.
+- **Reordering & Extension Defense**: Swapping blocks or appending unauthorized chunks alters nonces or final flags, immediately throwing `ERR_STREAM_AUTH_FAILED`.

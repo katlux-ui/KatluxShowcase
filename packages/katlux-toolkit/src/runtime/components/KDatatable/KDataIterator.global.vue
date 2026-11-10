@@ -4,7 +4,7 @@ import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 
 interface Props {
 	dataProvider: ADataProvider
@@ -13,16 +13,19 @@ interface Props {
 	bulkActions?: IKDatatableAction[]
 	loading?: boolean
 	search?: string
-	itemsPerPage?: number
 	pageSize?: number
-	page?: number
 	currentPage?: number
+	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
+	gap?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -30,28 +33,30 @@ const props = withDefaults(defineProps<Props>(), {
 	bulkActions: () => [],
 	loading: false,
 	search: '',
-	itemsPerPage: 10,
 	pageSize: undefined,
-	page: 1,
 	currentPage: undefined,
+	filter: undefined,
 	selectedRows: undefined,
 	selectAll: undefined,
+	selectAllScope: undefined,
+	unselectedRows: undefined,
 	virtualScroll: false,
 	itemHeight: 60,
+	gap: 10,
 	viewportHeight: 500,
-	buffer: 5
+	buffer: 5,
+	urlPageParam: undefined
 })
 
 const emit = defineEmits<{
-	(e: 'update:page', value: number): void
 	(e: 'update:currentPage', value: number): void
-	(e: 'update:itemsPerPage', value: number): void
 	(e: 'update:pageSize', value: number): void
 	(e: 'update:search', value: string): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
-	(e: 'page-change', value: number): void
-	(e: 'search-change', value: string): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
 }>()
 
 const { selectedRows, selectAll, currentPage, pageSize, setCurrentPage, setPageSize } = useKDataIteratorLogic(props as KDataIteratorProps, emit)
@@ -70,15 +75,20 @@ const templateProps = computed(() => ({
 	bulkActions: props.bulkActions,
 	selectedRows: selectedRows.value,
 	selectAll: selectAll.value,
+	selectAllScope: props.selectAllScope,
+	unselectedRows: props.unselectedRows,
 	loading: props.loading,
 	search: props.search,
-	itemsPerPage: pageSize.value,
-	page: currentPage.value,
+	pageSize: pageSize.value,
+	currentPage: currentPage.value,
 	slots: mergedSlots.value,
 	virtualScroll: props.virtualScroll,
 	itemHeight: props.itemHeight,
+	gap: props.gap,
 	viewportHeight: props.viewportHeight,
-	buffer: props.buffer
+	buffer: props.buffer,
+	filter: props.filter,
+	urlPageParam: props.urlPageParam
 }))
 
 const updateSelectedRows = (val: any[]) => {
@@ -89,20 +99,16 @@ const updateSelectAll = (val: boolean) => {
 	selectAll.value = val
 	emit('update:selectAll', val)
 }
-const updatePage = (val: number) => {
+const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)
-	emit('update:page', val)
 	emit('update:currentPage', val)
-	emit('page-change', val)
 }
-const updateItemsPerPage = (val: number) => {
+const updatePageSize = (val: number) => {
 	setPageSize(val)
-	emit('update:itemsPerPage', val)
 	emit('update:pageSize', val)
 }
 const updateSearch = (val: string) => {
 	emit('update:search', val)
-	emit('search-change', val)
 }
 </script>
 
@@ -112,9 +118,12 @@ component(
 	v-bind="templateProps"
 	@update:selectedRows="updateSelectedRows"
 	@update:selectAll="updateSelectAll"
-	@update:page="updatePage"
-	@update:itemsPerPage="updateItemsPerPage"
+	@update:selectAllScope="emit('update:selectAllScope', $event)"
+	@update:unselectedRows="emit('update:unselectedRows', $event)"
+	@update:currentPage="updateCurrentPage"
+	@update:pageSize="updatePageSize"
 	@update:search="updateSearch"
+	@update:filter="emit('update:filter', $event)"
 )
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")

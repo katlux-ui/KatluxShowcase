@@ -19,6 +19,7 @@ KTabs
 						:visibleFields="visibleFields"
 						:rowActions="rowActions"
 						:bulkActions="bulkActions"
+						urlPageParam="page2"
 					)
 			template(#code)
 				CodeBlock
@@ -36,6 +37,63 @@ KTabs
 						  :bulkActions="bulkActions"
 						)
 
+		ShowcaseViewer(title="Datatable with Progressive Batch Ingestion (batchSize: 50)")
+			template(#showcase)
+				p.description Demonstrates client-side sequential batch ingestion. When #[code batchSize: 50] is specified, Batch 1 is queried using standard server pagination (#[code ?pageNumber=1&pageSize=50]) and rendered immediately for instant interaction (zero perceived latency). Remaining batches stream sequentially in the background while #[code isBatchLoading] is active, progressively accumulating into #[code allData] without blocking the UI.
+				KGrid(direction="column" gap="12px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="layers" :width="18" :height="18")
+							strong Batch Ingestion Telemetry Console
+						.status-badges
+							span.badge(:class="batchIsLoading ? 'badge-loading' : 'badge-completed'") {{ batchIsLoading ? 'Streaming Batches in Background...' : 'All Batches Ingested' }}
+							span.badge.badge-info {{ batchProgressLoaded }} / {{ batchProgressTotal }} Rows Loaded ({{ batchProgressPercent }}%)
+							span.badge.badge-batches {{ batchEventsCount }} Batches Received
+						.batch-progress-container
+							.batch-progress-bar(:style="{ width: `${batchProgressPercent}%` }")
+
+					KGrid(align="center")
+						KButton(@click="handleBatchHardRefresh") Hard Refresh (Reload Batches)
+						KButton(@click="batchDataProvider.refresh()") Soft Refresh
+						span.count-badge Displaying Page: {{ batchCurrentPage }} / Page Size: 10
+
+					ClientOnly
+						KDatatable(
+							:dataProvider="batchDataProvider"
+							:visibleFields="['id', 'name', 'email', 'role', 'city']"
+							:columnHeaders="{ id: 'ID', name: 'Full Name', email: 'Email Address', role: 'Role', city: 'City' }"
+							v-model:currentPage="batchCurrentPage"
+							urlPageParam="batchPage"
+						)
+			template(#code)
+				CodeBlock
+					pre.
+						// 1. Initialize client-side provider with batchSize: 50
+						const provider = new CAPIFlatClientDataProvider({
+						  pageSize: 10,
+						  batchSize: 50, // Fetches ?pageNumber=1&pageSize=50 initially, then streams remaining
+						  cacheStrategy: ECacheStrategy.ServerSession,
+						  cacheLifetime: 60 * 60 * 1000,
+						  onBatchLoaded: (event) => {
+						    console.log(`Batch ${event.pageNumber} loaded: ${event.totalLoaded}/${event.rowCount} rows`)
+						  }
+						})
+						provider.setAPIUrl('/api/exampleDataList')
+
+						// 2. React to telemetry state
+						provider.subscribe((state) => {
+						  console.log('Batch streaming active:', provider.isBatchLoading)
+						  console.log('Progress:', provider.batchProgress?.percent + '%')
+						})
+
+						// 3. Render in KDatatable: Batch 1 renders immediately for zero initial latency
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email', 'role', 'city']"
+						  :columnHeaders="{ id: 'ID', name: 'Full Name', email: 'Email Address', role: 'Role', city: 'City' }"
+						  urlPageParam="batchPage"
+						)
+
 		ShowcaseViewer(title="Datatable with server side data provider without bulkActions nor rowActions")
 			template(#showcase)
 				KGrid(direction="column")
@@ -46,6 +104,7 @@ KTabs
 						KDatatable(
 							:dataProvider="serverSideDataProvider"
 							:visibleFields="visibleFields"
+							urlPageParam="page"
 						)
 			template(#code)
 				CodeBlock
@@ -67,6 +126,7 @@ KTabs
 				KDatatable(
 					:dataProvider="customSlotsDataProvider"
 					:visibleFields="visibleFields"
+					urlPageParam="page3"
 				)
 					template(#cell-id="{ value }")
 						span.id-cell \#{{ value }}
@@ -144,32 +204,35 @@ KTabs
 						  :buffer="5"
 						)
 
-		ShowcaseViewer(title="Client-Side Encrypted Dataset with On-Demand Page Decryption (100 Rows)")
+		ShowcaseViewer(title="Client-Side Encrypted Dataset with Virtual Scrolling (100 Rows)")
 			template(#showcase)
-				p.description Demonstrates zero-trust in-memory security using #[code CFlatClientDataProvider]. All 100 employee records are stored strictly encrypted in provider memory (#[code allData]). Only the visible page rows (#[code pageData], 10 items) are decrypted on the fly as pages are navigated. The #[code KDatatable] component is completely encryption-agnostic.
+				p.description Demonstrates zero-trust in-memory security with virtual scrolling using #[code CFlatClientDataProvider] in unpaged mode. All 100 employee records are stored strictly encrypted in provider memory (#[code allData]), while the full dataset is decrypted for seamless virtual scrolling. The #[code KDatatable] component remains completely encryption-agnostic.
 				KGrid(direction="column" gap="16px")
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
 							strong Zero-Trust In-Memory Security Console
 						.status-badges
-							span.badge.badge-encrypted Total In-Memory Rows: 100 (Encrypted)
-							span.badge.badge-decrypted Active Visible Page: {{ encryptedCurrentPage }} ({{ activePageRowsCount }} Rows Decrypted)
-							span.badge.badge-info Dataset at Rest: {{ 100 - activePageRowsCount }} Rows (Remain Encrypted in Memory)
+							span.badge.badge-encrypted Total In-Memory Rows: 100 (Ciphertext in allData)
+							span.badge.badge-decrypted Virtual Scroll View: {{ activePageRowsCount }} Rows Decrypted
+							span.badge.badge-info Security Model: AES-GCM Zero-Trust Storage
 						.inspector-grid
 							.inspector-box
 								.inspector-title
-									span Inactive Row Memory (Row \#{{ inactiveSampleIndex + 1 }} from #[code allData])
+									span Storage Memory (Row \#{{ inactiveSampleIndex + 1 }} from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
 								pre.inspector-code {{ sampleEncryptedRow }}
 							.inspector-box
 								.inspector-title
-									span Active Visible Row (Row \#1 on Current Page from #[code pageData])
+									span Viewport Data (Row \#1 from #[code pageData])
 									span.status-tag.tag-decrypted Decrypted Plaintext
 								pre.inspector-code {{ sampleDecryptedRow }}
 					ClientOnly
 						KDatatable(
 							:dataProvider="encryptedDataProvider"
+							virtualScroll
+							:itemHeight="44"
+							:viewportHeight="400"
 							:visibleFields="['id', 'name', 'role', 'department', 'salary', 'secretCode']"
 							:columnHeaders="{ id: 'ID', name: 'Employee', role: 'Role', department: 'Department', salary: 'Salary (Decrypted on View)', secretCode: 'Access Key (Decrypted on View)' }"
 						)
@@ -180,12 +243,12 @@ KTabs
 			template(#code)
 				CodeBlock
 					pre(v-pre).
-						// 1. Initialize client data provider with AES-GCM field encryption
+						// 1. Initialize client data provider with AES-GCM field encryption (pageSize: 10)
 						const provider = new CFlatClientDataProvider({
 						  pageSize: 10,
 						  encryption: {
 						    enabled: true,
-						    key: 'katlux-client-secret-passphrase-32ch',
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
 						    fields: ['salary', 'secretCode']
 						  }
 						})
@@ -193,15 +256,113 @@ KTabs
 						// 2. Ingest 100 rows: allData immediately converts to ciphertext in memory
 						await provider.setData(oneHundredRecords)
 
-						// 3. KDatatable is completely encryption-agnostic
+						// 3. KDatatable is completely encryption-agnostic and scrolls with virtualScroll
 						// Only the visible page slice (10 rows) is decrypted on demand by the provider
 						KDatatable(
 						  :dataProvider="provider"
+						  virtualScroll
+						  :itemHeight="44"
+						  :viewportHeight="400"
 						  :visibleFields="['id', 'name', 'role', 'department', 'salary', 'secretCode']"
 						  :columnHeaders="{
 						    salary: 'Salary (Decrypted on View)',
 						    secretCode: 'Access Key (Decrypted on View)'
 						  }"
+						)
+
+		ShowcaseViewer(title="Searchable API Server-Side Datatable with Encrypted Data (100 Rows)")
+			template(#showcase)
+				p.description Demonstrates a server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted at rest with AES-256-GCM. When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
+				KGrid(direction="column" gap="16px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="lock" :width="18" :height="18")
+							strong Cloudflare Stateless Encrypted Pipeline Console
+						.status-badges
+							span.badge.badge-encrypted Server Storage: 100 Rows Encrypted (AES-GCM)
+							span.badge.badge-info Architecture: Server-Side Blind Indexing Demo
+							span.badge.badge-decrypted Client Viewport: 10 Page Rows Decrypted
+							span.badge.badge-cloudflare Cloudflare Worker: Stateless & Lazy Hydrated
+						.inspector-grid
+							.inspector-box
+								.inspector-title
+									span Wire Payload (HTTP Response from #[code /api/encryptedDataList])
+									span.status-tag.tag-encrypted AES-GCM Ciphertext
+								pre.inspector-code {{ sampleServerWireRow }}
+							.inspector-box
+								.inspector-title
+									span Client Viewport (Rendered #[code pageData[0]] in Datatable)
+									span.status-tag.tag-decrypted Decrypted Plaintext
+								pre.inspector-code {{ sampleServerDecryptedRow }}
+
+					.disclosure-card
+						.disclosure-header
+							KIcon(iconname="info" :width="16" :height="16")
+							strong Cryptographic Trust Model & Blind Index Disclosure
+						.disclosure-content
+							p
+								strong Trust Model Architecture: 
+								| This demonstration showcases server-side blind indexing where the server evaluates HMAC-SHA256 blind indices and trigrams over encrypted records. In a true end-to-end zero-plaintext deployment, the client calculates HMAC search tokens locally using a client-held HMAC key and transmits only token hashes to the server (#[code rewriteEncryptedFilters]), ensuring the server never observes plaintext search terms over the wire.
+							p
+								strong Security Disclosures on Blind Index Leakage:
+							ul
+								li
+									strong Deterministic Equality Tokens (#[code ==], #[code in]): 
+									| Leak frequency distribution histograms. Vulnerable to frequency analysis and dictionary attacks on low-entropy fields (e.g., gender, marital status, boolean flags, or city).
+								li
+									strong Bloom / Trigram Tokens (#[code in] Substring): 
+									| Leak approximate term length and character combination patterns.
+								li
+									strong Safe Usage: 
+									| Strictly recommended for high-entropy identifiers with dedicated, isolated HMAC keys (e.g., email address, SSN/tax ID, account number). Never index low-entropy enum fields.
+
+					KGrid(align="center")
+						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name, email or role/dept..." showClear style="width: 320px;")
+						KButton(@click="serverSideEncryptedDataProvider.refresh(true)") Hard Refresh (Bust Cache)
+						KButton(@click="serverSideEncryptedDataProvider.refresh()") Soft Refresh
+						span.count-badge Filtered: {{ encryptedServerFilteredCount }} / Total: {{ encryptedServerTotalCount }}
+
+					ClientOnly
+						KDatatable(
+							:dataProvider="serverSideEncryptedDataProvider"
+							:visibleFields="['id', 'name', 'email', 'role', 'department', 'salary', 'status']"
+							:columnHeaders="{ id: 'ID', name: 'Employee (Encrypted)', email: 'Email (Encrypted)', role: 'Role', department: 'Department', salary: 'Salary (Encrypted)', status: 'Status' }"
+							urlPageParam="pageEnc"
+						)
+							template(#cell-salary="{ value }")
+								span.salary-cell {{ value }}
+							template(#cell-status="{ value }")
+								span.status-pill(:class="`status-${String(value).toLowerCase().replace(/\\s+/g, '-')}`") {{ value }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// 1. Configure Server-Side DataProvider with client decryption key & fields
+						const provider = new CAPIFlatServerDataProvider({
+						  pageSize: 10,
+						  cacheStrategy: ECacheStrategy.IndexedDB,
+						  cacheLifetime: 60 * 60 * 1000,
+						  encryption: {
+						    enabled: true,
+						    key: DEMO_SERVER_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    fields: ['name', 'email', 'salary']
+						  }
+						})
+						provider.setAPIUrl('/api/encryptedDataList')
+
+						// 2. Perform search: in this demo, search terms are evaluated via server-side blind indexing.
+						// In strict E2EE zero-plaintext, client rewrites filters to blind index HMAC hashes locally first.
+						watch(searchQuery, (q) => {
+						  provider.setFilter(q ? {
+						    operator: EDataFilterOperator.In,
+						    field: { name: q },
+						    active: true
+						  } : null)
+						})
+
+						// 3. API returns encrypted envelopes over the wire; CAPIFlatServerDataProvider decrypts page rows on arrival
+						KDatatable(
+						  :dataProvider="provider"
+						  :visibleFields="['id', 'name', 'email', 'role', 'department', 'salary', 'status']"
 						)
 
 
@@ -354,14 +515,11 @@ KTabs
 							td @update:selectAll
 							td Triggered when the "Select All" state changes (boolean)
 						tr
-							td @page-change
-							td Triggered on page change (number)
+							td @update:unselectedRows
+							td Triggered when unselected rows change in dataset select-all mode (Array&lt;any&gt;)
 						tr
-							td @sort-change
-							td Triggered on sort update (IDataSort[])
-						tr
-							td @filter-change
-							td Triggered on filter update (IDataFilter | null)
+							td @update:selectAllScope
+							td Triggered when select all scope changes ('page' | 'dataset')
 </template>
 
 <script lang="ts" setup>
@@ -375,6 +533,7 @@ KTabs
 	} from '@katlux/providers'
 	import {EDataFilterOperator} from '@katlux/providers'
 	import { ECacheStrategy } from '@katlux/providers'
+	import { DEMO_CLIENT_PASSPHRASE, DEMO_SERVER_PASSPHRASE } from '~/config/demoCrypto'
 
 	const name = ref('')
 	const email = ref('')
@@ -411,7 +570,7 @@ KTabs
 			type: 'danger',
 			iconOnly: true,
 			visible: (row: TDataRow) => row.id % 2 === 0, // Example: Only show/apply for even IDs
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('delete', selectedRows, selectAll, filter)
 			},
 		},
@@ -420,7 +579,7 @@ KTabs
 			icon: 'edit',
 			type: 'primary',
 			iconOnly: true,
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('edit', selectedRows, selectAll, filter)
 			},
 		},
@@ -429,7 +588,7 @@ KTabs
 			icon: 'more-vertical',
 			type: 'default',
 			iconOnly: true,
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('more', selectedRows, selectAll, filter)
 			},
 		},
@@ -450,16 +609,56 @@ KTabs
 		SSR: true,
 		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
-		urlPageParam: 'page2',
 	})
 	clientSideDataProvider.setAPIUrl('/api/exampleDataList')
+
+	// Progressive Batch Ingestion Provider Setup
+	const batchCurrentPage = ref(1)
+	const batchIsLoading = ref(false)
+	const batchProgressLoaded = ref(0)
+	const batchProgressTotal = ref(0)
+	const batchProgressPercent = ref(0)
+	const batchEventsCount = ref(0)
+
+	const batchDataProvider = new CAPIFlatClientDataProvider({
+		pageSize: 10,
+		batchSize: 50,
+		cacheStrategy: ECacheStrategy.ServerSession,
+		cacheLifetime: 60 * 60 * 1000,
+		onBatchLoaded: () => {
+			batchEventsCount.value++
+			updateBatchTelemetry()
+		}
+	})
+	batchDataProvider.setAPIUrl('/api/exampleDataList')
+
+	const updateBatchTelemetry = () => {
+		batchIsLoading.value = batchDataProvider.isBatchLoading
+		if (batchDataProvider.batchProgress) {
+			batchProgressLoaded.value = batchDataProvider.batchProgress.loaded
+			batchProgressTotal.value = batchDataProvider.batchProgress.total
+			batchProgressPercent.value = batchDataProvider.batchProgress.percent
+		} else {
+			batchProgressLoaded.value = batchDataProvider.allData.length
+			batchProgressTotal.value = batchDataProvider.rowCount
+			batchProgressPercent.value =
+				batchDataProvider.rowCount > 0 && batchDataProvider.allData.length >= batchDataProvider.rowCount ? 100 : 0
+		}
+	}
+
+	const handleBatchHardRefresh = async () => {
+		batchEventsCount.value = 0
+		await batchDataProvider.refresh(true)
+	}
+
+	batchDataProvider.subscribe(updateBatchTelemetry)
+	updateBatchTelemetry()
 
 	const customSlotsDataProvider = new CAPIFlatClientDataProvider({
 		sortList: sortList,
 		SSR: true,
 		cacheStrategy: ECacheStrategy.ServerSession,
 		cacheLifetime: 60 * 60 * 1000,
-		urlPageParam: 'page3',
 	})
 	customSlotsDataProvider.setAPIUrl('/api/exampleDataList')
 
@@ -557,7 +756,6 @@ KTabs
 		cacheLifetime: 60 * 60 * 1000,
 		deduplicate: false,
 		pageSize: 10,
-		urlPageParam: 'page',
 	})
 	serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 
@@ -590,7 +788,7 @@ KTabs
 			label: 'Export Selected',
 			icon: 'download',
 			type: 'primary',
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('Export virtual items:', { selectedRows, selectAll, filter })
 			},
 		},
@@ -598,7 +796,7 @@ KTabs
 			label: 'Delete Selected',
 			icon: 'trash',
 			type: 'danger',
-			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: any) => {
+			action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 				console.log('Delete virtual items:', { selectedRows, selectAll, filter })
 			},
 		},
@@ -619,25 +817,21 @@ KTabs
 		pageSize: 10,
 		encryption: {
 			enabled: true,
-			key: 'katlux-client-secret-passphrase-32ch',
+			key: DEMO_CLIENT_PASSPHRASE,
 			fields: ['salary', 'secretCode'],
 		},
 	})
 
-	const encryptedCurrentPage = ref(1)
 	const activePageRowsCount = ref(0)
-	const inactiveSampleIndex = ref(24)
+	const inactiveSampleIndex = ref(45)
 	const sampleEncryptedRow = ref('Encrypting in-memory rows...')
 	const sampleDecryptedRow = ref('Decrypting visible page slice...')
 
 	const syncEncryptionInspector = () => {
-		const curPage = encryptedDataProvider.currentPage || 1
-		encryptedCurrentPage.value = curPage
 		activePageRowsCount.value = encryptedDataProvider.pageData?.length || 0
 
-		// Sample an inactive row located on a different page to prove it remains ciphertext in memory
-		const activeStart = (curPage - 1) * encryptedDataProvider.pageSize
-		const sampleIdx = activeStart >= 20 ? 4 : 45
+		// Sample an in-memory row from allData to prove it remains ciphertext at rest in memory
+		const sampleIdx = 45
 		inactiveSampleIndex.value = sampleIdx
 
 		const inactive = encryptedDataProvider.allData?.[sampleIdx]
@@ -670,16 +864,90 @@ KTabs
 		syncEncryptionInspector()
 	})
 
+	// Searchable API Server-Side Datatable with Encrypted Data (100 Rows)
+	const encryptedServerSearch = ref('')
+	const encryptedServerFilteredCount = ref(100)
+	const encryptedServerTotalCount = ref(100)
+	const sampleServerWireRow = ref('Fetching wire payload from /api/encryptedDataList...')
+	const sampleServerDecryptedRow = ref('Decrypting visible page slice...')
+
+	const serverSideEncryptedDataProvider = new CAPIFlatServerDataProvider({
+		idKey: 'id',
+		pageSize: 10,
+		SSR: true,
+		cacheStrategy: ECacheStrategy.IndexedDB,
+		cacheLifetime: 60 * 60 * 1000,
+		deduplicate: false,
+		encryption: {
+			enabled: true,
+			key: DEMO_SERVER_PASSPHRASE,
+			fields: ['name', 'email', 'salary']
+		}
+	})
+	serverSideEncryptedDataProvider.setAPIUrl('/api/encryptedDataList')
+
+	serverSideEncryptedDataProvider.requestProvider.onDataReceived((data: any) => {
+		if (data) {
+			if (data.rowCount !== undefined) {
+				encryptedServerFilteredCount.value = data.rowCount
+			}
+			const firstWire = data.rows?.[0]
+			if (firstWire) {
+				sampleServerWireRow.value = JSON.stringify({
+					id: firstWire.id,
+					name: firstWire.name,
+					email: firstWire.email,
+					role: firstWire.role,
+					salary: firstWire.salary
+				}, null, 2)
+			}
+		}
+	})
+
+	serverSideEncryptedDataProvider.subscribe(() => {
+		const firstDec = serverSideEncryptedDataProvider.pageData?.[0]
+		if (firstDec) {
+			sampleServerDecryptedRow.value = JSON.stringify({
+				id: (firstDec as any).id,
+				name: (firstDec as any).name,
+				email: (firstDec as any).email,
+				role: (firstDec as any).role,
+				salary: (firstDec as any).salary
+			}, null, 2)
+		}
+		if (serverSideEncryptedDataProvider.rowCount !== undefined) {
+			encryptedServerFilteredCount.value = serverSideEncryptedDataProvider.rowCount
+		}
+	})
+
+	watch(encryptedServerSearch, (query) => {
+		const q = query?.trim()
+		if (q) {
+			serverSideEncryptedDataProvider.setFilter({
+				operator: EDataFilterOperator.In,
+				field: { name: q },
+				active: true
+			})
+		} else {
+			serverSideEncryptedDataProvider.setFilter(null)
+		}
+	})
+
 	void visibleFields.value
 	void filteredCount.value
 	void totalCount.value
 	void selectedItem.value
 	void comboboxDataProvider
-	void encryptedCurrentPage.value
 	void activePageRowsCount.value
 	void inactiveSampleIndex.value
 	void sampleEncryptedRow.value
 	void sampleDecryptedRow.value
+	void encryptedServerSearch.value
+	void encryptedServerFilteredCount.value
+	void encryptedServerTotalCount.value
+	void sampleServerWireRow.value
+	void sampleServerDecryptedRow.value
+	void serverSideEncryptedDataProvider
 </script>
 
 <style lang="scss" scoped>
@@ -719,8 +987,8 @@ KTabs
 	}
 
 	.encryption-status-card {
-		background: var(--surface-card, #ffffff);
-		border: 1px solid var(--border-color-default, #e2e8f0);
+		background: var(--panel-bg-default, var(--background-color-light, #ffffff));
+		border: 1px solid var(--border-color-light, #e2e8f0);
 		border-radius: var(--border-radius-lg, 12px);
 		padding: 16px 20px;
 		margin-bottom: 8px;
@@ -746,19 +1014,47 @@ KTabs
 		font-weight: 600;
 		&.badge-encrypted {
 			background: rgba(239, 68, 68, 0.12);
-			color: #dc2626;
+			color: var(--error-color, #dc2626);
 			border: 1px solid rgba(239, 68, 68, 0.25);
 		}
 		&.badge-decrypted {
 			background: rgba(16, 185, 129, 0.12);
-			color: #059669;
+			color: var(--success-color, #059669);
 			border: 1px solid rgba(16, 185, 129, 0.25);
 		}
 		&.badge-info {
 			background: rgba(59, 130, 246, 0.12);
-			color: #2563eb;
+			color: var(--info-color, #2563eb);
 			border: 1px solid rgba(59, 130, 246, 0.25);
 		}
+		&.badge-loading {
+			background: rgba(245, 158, 11, 0.12);
+			color: var(--warning-color, #d97706);
+			border: 1px solid rgba(245, 158, 11, 0.25);
+		}
+		&.badge-completed {
+			background: rgba(16, 185, 129, 0.12);
+			color: var(--success-color, #059669);
+			border: 1px solid rgba(16, 185, 129, 0.25);
+		}
+		&.badge-batches {
+			background: rgba(139, 92, 246, 0.12);
+			color: #7c3aed;
+			border: 1px solid rgba(139, 92, 246, 0.25);
+		}
+	}
+	.batch-progress-container {
+		width: 100%;
+		height: 6px;
+		background: var(--neutral-200, #e2e8f0);
+		border-radius: 9999px;
+		overflow: hidden;
+		margin: 8px 0 4px;
+	}
+	.batch-progress-bar {
+		height: 100%;
+		background: linear-gradient(90deg, #3b82f6, #10b981);
+		transition: width 0.3s ease;
 	}
 	.inspector-grid {
 		display: grid;
@@ -807,14 +1103,18 @@ KTabs
 		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		font-size: 11px;
 		line-height: 1.45;
-		color: #e2e8f0;
+		background: #090d16 !important;
+		color: #f1f5f9 !important;
+		border: 1px solid #1e293b;
+		border-radius: 6px;
+		padding: 10px 12px;
 		max-height: 160px;
 		overflow-y: auto;
 		white-space: pre-wrap;
 		word-break: break-all;
 	}
 	.salary-cell {
-		color: #059669;
+		color: var(--success-color, #10b981);
 		font-weight: 600;
 	}
 	.key-cell {
@@ -824,5 +1124,75 @@ KTabs
 		border-radius: 4px;
 		font-family: monospace;
 		font-size: 12px;
+	}
+
+	.badge-cloudflare {
+		background: rgba(249, 115, 22, 0.12);
+		color: #ea580c;
+		border: 1px solid rgba(249, 115, 22, 0.25);
+	}
+	.count-badge {
+		font-size: 13px;
+		color: var(--font-color-secondary, #64748b);
+		font-weight: 500;
+	}
+	.status-pill {
+		display: inline-block;
+		padding: 2px 8px;
+		border-radius: 9999px;
+		font-size: 11px;
+		font-weight: 600;
+		&.status-active {
+			background: rgba(16, 185, 129, 0.12);
+			color: var(--success-color, #10b981);
+		}
+		&.status-remote {
+			background: rgba(59, 130, 246, 0.12);
+			color: var(--info-color, #3b82f6);
+		}
+		&.status-on-leave {
+			background: rgba(234, 179, 8, 0.12);
+			color: var(--warning-color, #f59e0b);
+		}
+	}
+
+	.disclosure-card {
+		background: var(--background-color-light, var(--panel-bg-default, rgba(15, 23, 42, 0.6)));
+		border: 1px solid var(--border-color-medium, #334155);
+		border-left: 4px solid var(--info-color, #3b82f6);
+		border-radius: 8px;
+		padding: 14px 16px;
+		font-size: 0.85rem;
+		line-height: 1.55;
+		color: var(--font-color-primary, #334155);
+
+		.disclosure-header {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-weight: 600;
+			color: var(--info-color, #3b82f6);
+			margin-bottom: 8px;
+		}
+
+		.disclosure-content {
+			p {
+				margin: 0 0 6px 0;
+			}
+			code {
+				background: var(--neutral-200, rgba(30, 41, 59, 0.8));
+				color: var(--font-color-primary);
+				padding: 1px 5px;
+				border-radius: 4px;
+				font-family: monospace;
+			}
+			ul {
+				margin: 4px 0 0 18px;
+				padding: 0;
+				li {
+					margin-bottom: 4px;
+				}
+			}
+		}
 	}
 </style>

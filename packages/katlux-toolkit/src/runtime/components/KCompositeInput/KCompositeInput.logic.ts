@@ -181,7 +181,13 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 		if (props.dataProvider && typeof props.dataProvider === 'object') {
 			// Handle ADataProvider
 			const provider = props.dataProvider as any
-			const data = unref(provider.allData) || unref(provider.pageData) || []
+			const pageData = unref(provider.pageData)
+			const rowMap = unref(provider.rowMap)
+			const data = (Array.isArray(pageData) && pageData.length > 0)
+				? pageData
+				: (Array.isArray(rowMap) && rowMap.length > 0)
+					? rowMap
+					: unref(provider.allData) || []
 			return data.find((item: any) => getSelectionKey(item) === props.selectionValue) || props.selectionValue
 		}
 		return props.selectionValue
@@ -220,7 +226,13 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 	const resolvedValidation = computed(() => {
 		if (props.validateAll) {
 			const provider = props.dataProvider as any
-			const data = unref(provider?.allData) || unref(provider?.pageData) || []
+			const pageData = unref(provider?.pageData)
+			const rowMap = unref(provider?.rowMap)
+			const data = (Array.isArray(pageData) && pageData.length > 0)
+				? pageData
+				: (Array.isArray(rowMap) && rowMap.length > 0)
+					? rowMap
+					: unref(provider?.allData) || []
 			const configField = props.inputConfigField || 'inputConfig'
 			
 			// Prioritize active selection's validation if it has an error or warning
@@ -256,7 +268,13 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 	const resolvedValidationText = computed(() => {
 		if (props.validateAll) {
 			const provider = props.dataProvider as any
-			const data = unref(provider?.allData) || unref(provider?.pageData) || []
+			const pageData = unref(provider?.pageData)
+			const rowMap = unref(provider?.rowMap)
+			const data = (Array.isArray(pageData) && pageData.length > 0)
+				? pageData
+				: (Array.isArray(rowMap) && rowMap.length > 0)
+					? rowMap
+					: unref(provider?.allData) || []
 			const configField = props.inputConfigField || 'inputConfig'
 			
 			// Prioritize active selection's validation text if it is in error/warning

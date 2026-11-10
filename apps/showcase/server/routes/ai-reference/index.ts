@@ -1,6 +1,6 @@
 export default defineEventHandler(async (event) => {
 	// Dynamically generates the Katlux skill index.
-	// This is downloaded by katlux-add-ref and saved as .agents/skills/KATLUX_INDEX.md.
+	// This is downloaded by katlux-ai-init and saved as .agents/skills/KATLUX_INDEX.md.
 	// It is always overwritten on each install/update run, so the skill list
 	// stays current without any manual developer maintenance.
 
@@ -44,7 +44,7 @@ export default defineEventHandler(async (event) => {
 	const content = `# Katlux Toolkit: Skills Index
 
 > [!NOTE]
-> This file is **auto-generated** by \`npx @katlux/toolkit katlux-add-ref\`.
+> This file is **auto-generated** by \`npx @katlux/toolkit katlux-ai-init\`.
 > Do not edit manually — re-run the command to update.
 
 ## Katlux MCP Server (Recommended for AI Agents)

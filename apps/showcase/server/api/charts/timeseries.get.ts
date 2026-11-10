@@ -1,8 +1,15 @@
 import { type IDataResult, CServerSessionCache } from '@katlux/providers'
 import { generateETag } from '../../utils/hash'
 
-function generateTimeseries(count: number) {
-	const rows: any[] = []
+interface ITimeseriesRow {
+	id: number
+	date: string
+	series: string
+	value: number
+}
+
+function generateTimeseries(count: number): ITimeseriesRow[] {
+	const rows: ITimeseriesRow[] = []
 	const now = new Date('2026-01-01T00:00:00Z')
 	let valA = 100
 	let valB = 50

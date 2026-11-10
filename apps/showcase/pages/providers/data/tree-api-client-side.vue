@@ -113,6 +113,24 @@ KTabs
 							td boolean
 							td true
 							td Prevents duplicate concurrent API requests
+						tr
+							td batchSize
+							td number | false
+							td false
+							td Sequential batch size for hierarchical ingestion. Batch 1 displays immediately and remaining batches build parent-child relations progressively in background.
+						tr
+							td batchLoad
+							td 'initially' | 'onDemand'
+							td 'initially'
+							td Batch ingestion loading strategy ('initially' streams automatically, 'onDemand' defers until accessed).
+						tr
+							td onBatchLoaded
+							td
+								| (event: 
+								NuxtLink(to="/providers/types/IBatchLoadedEvent") IBatchLoadedEvent
+								| ) =&gt; void
+							td undefined
+							td Callback executed each time a hierarchical background batch is ingested.
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Control methods for hierarchy and data flow.
@@ -144,16 +162,30 @@ KTabs
 							td Ref&lt;string&gt;
 							td Reactive API endpoint
 						tr
+							td isBatchLoading
+							td boolean
+							td Indicates whether hierarchical background batch streaming is active
+						tr
+							td batchProgress
+							td
+								NuxtLink(to="/providers/types/IBatchProgress") IBatchProgress
+								|  | undefined
+							td Telemetry progress tracking loaded nodes, total nodes, and completion percentage
+						tr
 							td setAPIUrl
 							td (url: string) => Promise&lt;void&gt;
-							td Sets URL and immediately fetches the full dataset
+							td Sets URL and immediately fetches the full dataset or streams batches
 						tr
 							td refresh
 							td (hardRefresh?: boolean) => Promise&lt;void&gt;
-							td Re-fetches the dataset from the API. Cache will only be overridden if hardRefresh is true.
+							td Re-fetches the dataset from the API. Cache will only be overridden if hardRefresh is true. Cancels active batch streams.
+						tr
+							td batchUpdates
+							td &lt;R&gt;(fn: () => R) => R
+							td Batches multiple node updates or expansions so notify() fires once
 						tr
 							td create / update / delete
-							td (item: any) => Promise&lt;void&gt;
+							td (item: TRow) => Promise&lt;void&gt;
 							td API mutations that maintain hierarchy markers
 			p.api-description
 				b Note: 

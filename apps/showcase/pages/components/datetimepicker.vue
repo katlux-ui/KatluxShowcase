@@ -167,7 +167,7 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 import type {
 	IDefinedDay,
 	IRecurringDate,
-} from '@katlux/toolkit/components/KCalendar/types'
+} from '#toolkit/components/KCalendar/types'
 
 const _dateTimeValue = ref('2025-04-11 14:30')
 

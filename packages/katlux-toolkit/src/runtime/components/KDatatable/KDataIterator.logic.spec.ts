@@ -4,30 +4,30 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 import { useKDataIteratorLogic } from './KDataIterator.logic'
 
 describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
-	it('syncs itemsPerPage and page props with dataProvider methods', async () => {
+	it('syncs pageSize and currentPage props with dataProvider methods', async () => {
 		const setPageSizeMock = vi.fn()
 		const setCurrentPageMock = vi.fn()
 
 		const mockProvider = {
-			pageData: ref([]),
-			selectedRows: ref([]),
-			selectAll: ref(false),
-			pageSize: ref(10),
-			currentPage: ref(1),
+			pageData: [],
+			selectedRows: [],
+			selectAll: false,
+			pageSize: 10,
+			currentPage: 1,
 			setPageSize: setPageSizeMock,
 			setCurrentPage: setCurrentPageMock,
 		} as any
 
 		const props = reactive({
 			dataProvider: mockProvider,
-			itemsPerPage: 10,
-			page: 1,
+			pageSize: 10,
+			currentPage: 1,
 		})
 
 		useKDataIteratorLogic(props)
 
-		props.itemsPerPage = 25
-		props.page = 3
+		props.pageSize = 25
+		props.currentPage = 3
 
 		// Wait for watchers
 		await new Promise(r => setTimeout(r, 20))
@@ -46,8 +46,8 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 
 		const props = reactive({
 			dataProvider: provider,
-			itemsPerPage: 5,
-			page: 1
+			pageSize: 5,
+			currentPage: 1
 		})
 
 		const { selectedRows, selectAll } = useKDataIteratorLogic(props as any)
@@ -81,18 +81,20 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		const emitFn = vi.fn()
 		const { setCurrentPage, setPageSize } = useKDataIteratorLogic({
 			dataProvider: provider,
-			page: 1,
-			itemsPerPage: 2
+			currentPage: 1,
+			pageSize: 2
 		}, emitFn as any)
 
 		setCurrentPage(2)
 		await new Promise(r => setTimeout(r, 10))
-		expect(emitFn).toHaveBeenCalledWith('update:page', 2)
 		expect(emitFn).toHaveBeenCalledWith('update:currentPage', 2)
+		expect(emitFn).not.toHaveBeenCalledWith('update:page', 2)
+		expect(emitFn).not.toHaveBeenCalledWith('page-change', 2)
 
 		setPageSize(4)
 		await new Promise(r => setTimeout(r, 10))
-		expect(emitFn).toHaveBeenCalledWith('update:itemsPerPage', 4)
+		expect(emitFn).toHaveBeenCalledWith('update:pageSize', 4)
+		expect(emitFn).not.toHaveBeenCalledWith('update:itemsPerPage', 4)
 	})
 })
 

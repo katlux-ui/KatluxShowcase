@@ -1,0 +1,382 @@
+{
+  "IDataFilter": {
+    "name": "IDataFilter",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IDataFilter } from '@katlux/providers'",
+    "definition": "export interface IDataFilter {\n\toperator: EDataFilterOperator\n\tfield: TDataRow | IDataFilter | IDataFilter[]\n\tactive: boolean\n}",
+    "description": "Atomic filter expression applied to Katlux DataProviders",
+    "relatedTypes": ["EDataFilterOperator", "TDataRow"]
+  },
+  "EDataFilterOperator": {
+    "name": "EDataFilterOperator",
+    "kind": "enum",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import { EDataFilterOperator } from '@katlux/providers'",
+    "definition": "export enum EDataFilterOperator {\n\tEqual = '==',\n\tNotEqual = '!=',\n\tGreaterThan = '>',\n\tLessThan = '<',\n\tGreaterThanOrEqual = '>=',\n\tLessThanOrEqual = '<=',\n\tIn = 'in',\n\tNotIn = 'nin',\n\tAnd = 'and',\n\tOr = 'or',\n\tNand = 'nand',\n\tNor = 'nor',\n\tBetween = 'between',\n\tContains = 'contains',\n\tLike = 'like'\n}",
+    "description": "Operator values for Katlux DataFilter conditions",
+    "relatedTypes": ["IDataFilter"]
+  },
+  "IDataSort": {
+    "name": "IDataSort",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IDataSort } from '@katlux/providers'",
+    "definition": "export interface IDataSort {\n\tfield: string\n\tdirection: 'asc' | 'desc'\n}",
+    "description": "Sorting column and direction applied to Katlux DataProviders",
+    "relatedTypes": ["IDataProviderOptions"]
+  },
+  "TDataRow": {
+    "name": "TDataRow",
+    "kind": "type",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { TDataRow } from '@katlux/providers'",
+    "definition": "export type TDataRow = { [key: string]: any }",
+    "description": "Default index signature for DataProvider records",
+    "relatedTypes": ["IDataResult"]
+  },
+  "IDataResult": {
+    "name": "IDataResult",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IDataResult } from '@katlux/providers'",
+    "definition": "export interface IDataResult<TRow = TDataRow> {\n\trowCount: number\n\trows: TRow[]\n}",
+    "description": "Paginated response envelope containing total rowCount and active page rows",
+    "relatedTypes": ["TDataRow", "TPageDataHandler"]
+  },
+  "TPageDataHandler": {
+    "name": "TPageDataHandler",
+    "kind": "type",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { TPageDataHandler } from '@katlux/providers'",
+    "definition": "export type TPageDataHandler<TRow = TDataRow> = (\n\tcurrentPage: number,\n\tpageSize: number,\n\tfilter: IDataFilter,\n\tsortList: IDataSort[],\n\toptions?: { disableCache?: boolean; signal?: AbortSignal }\n) => IDataResult<TRow> | Promise<IDataResult<TRow>>",
+    "description": "Fetcher callback invoked by server-side DataProviders to retrieve paginated records",
+    "relatedTypes": ["IDataResult", "IDataFilter", "IDataSort"]
+  },
+  "IDataProviderOptions": {
+    "name": "IDataProviderOptions",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IDataProviderOptions } from '@katlux/providers'",
+    "definition": "export interface IDataProviderOptions {\n\tapiUrl?: string\n\tidKey?: string\n\tfilter?: IDataFilter\n\tsortList?: IDataSort[]\n\tpageSize?: number\n\tcurrentPage?: number\n\tSSR?: boolean\n\tinitialLoad?: boolean\n\tcacheStrategy?: ECacheStrategy\n\tcacheLifetime?: number\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tcontextKey?: string\n\trefreshOnMutation?: boolean\n\tfilterDebounce?: number\n\tsortDebounce?: number\n\tencryption?: IProviderEncryptionOptions\n\tbatchSize?: number | false\n\tbatchLoad?: 'initially' | 'onDemand'\n\tonBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void\n}",
+    "description": "Constructor options for configuring ADataProvider and its subclasses",
+    "relatedTypes": ["IDataFilter", "IDataSort", "ECacheStrategy", "IProviderEncryptionOptions", "IBatchLoadedEvent"]
+  },
+  "IDataProviderState": {
+    "name": "IDataProviderState",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IDataProviderState } from '@katlux/providers'",
+    "definition": "export interface IDataProviderState<TRow = TDataRow> {\n\tcurrentPage: number\n\tpageSize: number\n\tfilter: IDataFilter | null\n\tsortList: IDataSort[]\n\trowCount?: number\n\tloading?: boolean\n\tinitialLoad?: boolean\n\terror?: Error | unknown\n\tpageData?: TRow[]\n\tisBatchLoading?: boolean\n\tbatchProgress?: IBatchProgress\n}",
+    "description": "Reactive state snapshot representing current DataProvider query and status",
+    "relatedTypes": ["IDataFilter", "IDataSort", "TDataRow", "IBatchProgress"]
+  },
+  "IBatchProgress": {
+    "name": "IBatchProgress",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IBatchProgress } from '@katlux/providers'",
+    "definition": "export interface IBatchProgress {\n\tloaded: number\n\ttotal: number\n\tpercent: number\n}",
+    "description": "Progress telemetry tracking sequential batch ingestion status",
+    "relatedTypes": ["IDataProviderState", "IBatchLoadedEvent"]
+  },
+  "IBatchLoadedEvent": {
+    "name": "IBatchLoadedEvent",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IBatchLoadedEvent } from '@katlux/providers'",
+    "definition": "export interface IBatchLoadedEvent<TRow = any> {\n\tpageNumber: number\n\trows: TRow[]\n\ttotalLoaded: number\n\trowCount: number\n}",
+    "description": "Event emitted whenever a sequential background batch is ingested into provider memory",
+    "relatedTypes": ["IBatchProgress", "IDataProviderOptions"]
+  },
+  "TDataProviderListener": {
+    "name": "TDataProviderListener",
+    "kind": "type",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { TDataProviderListener } from '@katlux/providers'",
+    "definition": "export type TDataProviderListener<T = unknown> = (provider: T) => void",
+    "description": "Observer callback executed on DataProvider state changes or data loading",
+    "relatedTypes": ["TUnsubscribe"]
+  },
+  "TUnsubscribe": {
+    "name": "TUnsubscribe",
+    "kind": "type",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { TUnsubscribe } from '@katlux/providers'",
+    "definition": "export type TUnsubscribe = () => void",
+    "description": "Unsubscribe handle returned by ADataProvider.subscribe()",
+    "relatedTypes": ["TDataProviderListener"]
+  },
+  "ITreeNode": {
+    "name": "ITreeNode",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { ITreeNode } from '@katlux/providers'",
+    "definition": "export interface ITreeNode<TRow = TDataRow> {\n\tdata: TRow\n\tid: string | number\n\tparentId: string | number | null\n\tdepth: number\n\thasChildren: boolean\n\tisExpanded: boolean\n}",
+    "description": "Active hierarchical tree node wrapper with expansion and depth markers",
+    "relatedTypes": ["TDataRow", "ITreeDataProvider"]
+  },
+  "ITreeDataProvider": {
+    "name": "ITreeDataProvider",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { ITreeDataProvider } from '@katlux/providers'",
+    "definition": "export interface ITreeDataProvider<TRow = TDataRow> {\n\ttoggleNode(id: string | number): void\n\texpandedNodes: Set<string | number> | { value: Set<string | number> }\n\tparentKey?: string\n\texpandedByDefault?: boolean\n\tpaginateBy?: TreePaginationMode\n\tcollapseAll?(): void\n\texpandAll?(): void\n\tisExpanded?(id: string | number): boolean\n\tallVisibleNodes?: ITreeNode<TRow>[]\n\tallVisibleRows?: (TRow & ITreeNode<TRow>)[]\n}",
+    "description": "Contract for hierarchical tree data management, node expansion, and visibility resolution",
+    "relatedTypes": ["ITreeNode", "TreePaginationMode"]
+  },
+  "TreePaginationMode": {
+    "name": "TreePaginationMode",
+    "kind": "type",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { TreePaginationMode } from '@katlux/providers'",
+    "definition": "export type TreePaginationMode = 'all' | 'root'",
+    "description": "Pagination scope for tree providers ('root' paginates root nodes only; 'all' paginates all visible rows)",
+    "relatedTypes": ["ITreeDataProvider"]
+  },
+  "TTreeRow": {
+    "name": "TTreeRow",
+    "kind": "type",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { TTreeRow } from '@katlux/providers'",
+    "definition": "export type TTreeRow<TRow = TDataRow> = TRow & {\n\tid?: string | number\n\t__treeNode?: ITreeNode<TRow>\n\tdepth?: number\n\thasChildren?: boolean\n\tisExpanded?: boolean\n\tparentId?: string | number | null\n}",
+    "description": "Enriched table row augmented with tree hierarchy metadata",
+    "relatedTypes": ["ITreeNode"]
+  },
+  "ECacheStrategy": {
+    "name": "ECacheStrategy",
+    "kind": "enum",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import { ECacheStrategy } from '@katlux/providers'",
+    "definition": "export enum ECacheStrategy {\n\tApplication    = 'Application',\n\tServerSession  = 'ServerSession',\n\tBrowserSession = 'BrowserSession',\n\tMemory         = 'Memory',\n\tLocalStorage   = 'LocalStorage',\n\tIndexedDB      = 'IndexedDB',\n\tCookie         = 'Cookie'\n}",
+    "description": "Built-in caching tiers across client, server SSR, and browser persistence",
+    "relatedTypes": ["ICacheEntry", "IRequestOptions"]
+  },
+  "ICacheEntry": {
+    "name": "ICacheEntry",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { ICacheEntry } from '@katlux/providers'",
+    "definition": "export interface ICacheEntry<T> {\n\tdata: T\n\ttimestamp: number\n\tlifetime: number\n\tlastAccessed?: number\n\taccessCount?: number\n}",
+    "description": "Cached payload wrapper containing expiration timestamp, TTL, and access metrics",
+    "relatedTypes": ["ECacheStrategy"]
+  },
+  "ICacheQuotaOptions": {
+    "name": "ICacheQuotaOptions",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { ICacheQuotaOptions } from '@katlux/providers'",
+    "definition": "export interface ICacheQuotaOptions {\n\tmaxEntries?: number\n\tmaxSizeBytes?: number\n\tquotaThresholdRatio?: number\n\tfallbackToMemory?: boolean\n}",
+    "description": "Storage quota limits and eviction threshold options for cache providers",
+    "relatedTypes": ["ICacheEntry"]
+  },
+  "ICookieCacheOptions": {
+    "name": "ICookieCacheOptions",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { ICookieCacheOptions } from '@katlux/providers'",
+    "definition": "export interface ICookieCacheOptions {\n\tsameSite?: 'strict' | 'lax' | 'none'\n\tsecure?: boolean\n\thttpOnly?: boolean\n\tpath?: string\n}",
+    "description": "Configuration options for CCookieCache storage",
+    "relatedTypes": ["ECacheStrategy"]
+  },
+  "IRequestOptions": {
+    "name": "IRequestOptions",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IRequestOptions } from '@katlux/providers'",
+    "definition": "export interface IRequestOptions {\n\tmethod?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'\n\tbody?: any\n\theaders?: Record<string, string>\n\tcacheStrategy?: ECacheStrategy\n\tlifetime?: number\n\tkey?: string\n\tcacheKey?: string\n\tquery?: Record<string, unknown>\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tdisableCache?: boolean\n\tqueue?: boolean\n\tqueueLabel?: string\n\tlabel?: string\n\ttags?: string[]\n\tsignal?: AbortSignal\n\t_generation?: number\n\tencryption?: IProviderEncryptionOptions\n\tskipDecryption?: boolean\n\tcredentials?: RequestCredentials\n}",
+    "description": "Configuration options for RequestProvider HTTP requests and offline mutations",
+    "relatedTypes": ["ECacheStrategy", "IProviderEncryptionOptions"]
+  },
+  "EQueueStorage": {
+    "name": "EQueueStorage",
+    "kind": "enum",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import { EQueueStorage } from '@katlux/providers'",
+    "definition": "export enum EQueueStorage {\n\tMemory       = 'Memory',\n\tLocalStorage = 'LocalStorage',\n\tIndexedDB    = 'IndexedDB'\n}",
+    "description": "Persistence store strategy for offline RequestQueue operations",
+    "relatedTypes": ["IQueuedOperation"]
+  },
+  "IQueuedOperation": {
+    "name": "IQueuedOperation",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { IQueuedOperation } from '@katlux/providers'",
+    "definition": "export interface IQueuedOperation {\n\tid: string\n\turl: string\n\tmethod: 'POST' | 'PUT' | 'PATCH' | 'DELETE'\n\toptions: IRequestOptions\n\ttags: string[]\n\tlabel?: string\n\tcreatedAt: number\n\tflushAttempts: number\n\tstatus: 'pending' | 'flushing'\n}",
+    "description": "Queued mutation request waiting to be dispatched when connectivity returns",
+    "relatedTypes": ["IRequestOptions"]
+  },
+  "IEncryptedPayload": {
+    "name": "IEncryptedPayload",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IEncryptedPayload } from '@katlux/providers'",
+    "definition": "export interface IEncryptedPayload {\n\t__encrypted: true\n\tciphertext: string\n\talg: string\n\tiv?: string\n\tsalt?: string\n\tkdf?: string\n\titer?: number\n\ttag?: string\n\twrappedKey?: string\n\tsharedKey?: boolean\n\tepk?: JsonWebKey\n\tkid?: string\n\taad?: boolean\n}",
+    "description": "Zero-trust tamper-evident envelope for field and dataset encryption",
+    "relatedTypes": ["IEncryptionContext", "IProviderEncryptionOptions"]
+  },
+  "IEncryptionContext": {
+    "name": "IEncryptionContext",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IEncryptionContext } from '@katlux/providers'",
+    "definition": "export interface IEncryptionContext {\n\turl?: string\n\tmethod?: string\n\tisServer?: boolean\n\tbindRequestContextAad?: boolean\n\tfields?: string[]\n\tstrict?: boolean\n\tallowedAlgorithms?: string[]\n\tallowedKids?: string[]\n\tkeys?: Record<string, TKeyProvider | IKeyPair>\n\tactiveKid?: string\n\tonDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string\n\tkey?: TKeyProvider | IKeyPair\n\tkid?: string\n\taad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)\n\taadFields?: string[]\n\tbaseAad?: string\n\tvalueEncryption?: boolean\n\tpublicKey?: CryptoKey\n\tprivateKey?: CryptoKey\n\tkdf?: 'none' | 'pbkdf2' | 'hkdf'\n\tkdfSalt?: string | Uint8Array | ArrayBuffer\n\tkdfIterations?: number\n\tkdfHash?: 'SHA-256' | 'SHA-512'\n}",
+    "description": "Operational context options for encryption and decryption pipelines",
+    "relatedTypes": ["IEncryptedPayload", "IKeyPair"]
+  },
+  "IProviderEncryptionOptions": {
+    "name": "IProviderEncryptionOptions",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IProviderEncryptionOptions } from '@katlux/providers'",
+    "definition": "export interface IProviderEncryptionOptions {\n\tenabled?: boolean\n\tkey?: TKeyProvider | IKeyPair\n\tkeys?: Record<string, TKeyProvider | IKeyPair>\n\tactiveKid?: string\n\tkid?: string\n\taad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)\n\taadFields?: string[]\n\tbaseAad?: string\n\tbindRequestContextAad?: boolean\n\tdecryptOnSSR?: boolean\n\tvalueEncryption?: boolean\n\tlazy?: boolean\n\tfields?: string[]\n\tstrict?: boolean\n\tallowedAlgorithms?: string[]\n\tallowedKids?: string[]\n\tonDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string\n\tsearchIndex?: boolean\n\tpreEncrypted?: boolean\n\tdecryptedCache?: boolean\n\thmacKey?: TKeyProvider\n\talgorithm?: 'AES-GCM' | string\n\tkdf?: 'none' | 'pbkdf2' | 'hkdf'\n\tkdfIterations?: number\n\tkdfHash?: 'SHA-256' | 'SHA-512'\n}",
+    "description": "Options for enabling field-level encryption on DataProviders or RequestProvider",
+    "relatedTypes": ["IEncryptionContext", "IEncryptedPayload"]
+  },
+  "IKeyPair": {
+    "name": "IKeyPair",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IKeyPair } from '@katlux/providers'",
+    "definition": "export interface IKeyPair {\n\tpublicKey: CryptoKey\n\tprivateKey: CryptoKey\n}",
+    "description": "Container for asymmetric RSA or ECDH public and private keys",
+    "relatedTypes": ["IEncryptionContext"]
+  },
+  "IDecryptErrorInfo": {
+    "name": "IDecryptErrorInfo",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IDecryptErrorInfo } from '@katlux/providers'",
+    "definition": "export interface IDecryptErrorInfo {\n\trecord: any\n\tfield: string\n\tvalue: any\n\terror: Error\n\tindex?: number\n}",
+    "description": "Context delivered to onDecryptError callbacks when envelope decryption fails",
+    "relatedTypes": ["IEncryptionContext"]
+  },
+  "IDomainDerivedKeys": {
+    "name": "IDomainDerivedKeys",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IDomainDerivedKeys } from '@katlux/providers'",
+    "definition": "export interface IDomainDerivedKeys {\n\tauthKey: CryptoKey\n\tencryptionKey: CryptoKey\n\tsalt: string\n}",
+    "description": "Cryptographically separated subkeys generated by CKeyManager.deriveAuthAndEncryptionKeys",
+    "relatedTypes": ["IKeyPair"]
+  },
+  "IBlindIndexKeyring": {
+    "name": "IBlindIndexKeyring",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IBlindIndexKeyring } from '@katlux/providers'",
+    "definition": "export interface IBlindIndexKeyring {\n\tactiveKid: string\n\tkeys: Record<string, { key: CryptoKey; status: 'active' | 'search-only' | 'retired'; algorithm?: string }>\n}",
+    "description": "Multi-KID keyring for HMAC blind index token generation across key rotation lifecycles",
+    "relatedTypes": ["IEncryptedPayload"]
+  },
+  "KToastOptions": {
+    "name": "KToastOptions",
+    "kind": "interface",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { KToastOptions } from '@katlux/toolkit'",
+    "definition": "export interface KToastOptions {\n\ttitle?: string\n\tmessage: string\n\ttype?: 'default' | 'success' | 'warning' | 'error' | 'info'\n\tduration?: number\n\tposition?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | 'top-center' | 'bottom-center'\n\tclosable?: boolean\n\ticon?: string\n}",
+    "description": "Configuration options for imperative useToast notification triggers",
+    "relatedTypes": []
+  },
+  "UseKatluxFormOptions": {
+    "name": "UseKatluxFormOptions",
+    "kind": "interface",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { UseKatluxFormOptions } from '@katlux/toolkit'",
+    "definition": "export interface UseKatluxFormOptions<TValues extends Record<string, unknown> = Record<string, unknown>> {\n\tinitialValues?: Partial<TValues>\n\tschema?: KatluxFormSchema<TValues>\n\tvalidateOn?: 'submit' | 'blur' | 'change' | 'input'\n\trevalidateOn?: 'change' | 'input' | 'blur'\n\tonSubmit?: (values: TValues) => void | Promise<void>\n}",
+    "description": "Configuration options for the useKatluxForm reactive form validation composable",
+    "relatedTypes": []
+  },
+  "FieldBinding": {
+    "name": "FieldBinding",
+    "kind": "interface",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { FieldBinding } from '@katlux/toolkit'",
+    "definition": "export interface FieldBinding<T = unknown> {\n\tvalue: Ref<T>\n\terror: ComputedRef<string | undefined>\n\ttouched: Ref<boolean>\n\tdirty: ComputedRef<boolean>\n\tonBlur: () => void\n\tonInput: (e: Event | T) => void\n\tonChange: (e: Event | T) => void\n}",
+    "description": "Two-way reactive binding object returned by form.register('path')",
+    "relatedTypes": ["UseKatluxFormOptions"]
+  },
+  "IChartPoint": {
+    "name": "IChartPoint",
+    "kind": "interface",
+    "package": "@katlux/block-charts",
+    "category": "charts",
+    "importStatement": "import type { IChartPoint } from '@katlux/block-charts'",
+    "definition": "export interface IChartPoint {\n\tx: number | string\n\ty: number\n\tlabel?: string\n\tcolor?: string\n}",
+    "description": "Scalar Cartesian point for Line, Area, Bar, and Scatter charts",
+    "relatedTypes": []
+  },
+  "ITimeSeriesPoint": {
+    "name": "ITimeSeriesPoint",
+    "kind": "interface",
+    "package": "@katlux/block-charts",
+    "category": "charts",
+    "importStatement": "import type { ITimeSeriesPoint } from '@katlux/block-charts'",
+    "definition": "export interface ITimeSeriesPoint {\n\ttimestamp: number | string | Date\n\tvalue: number\n\tseries?: string\n}",
+    "description": "Chronological time-series data point with timestamp and value",
+    "relatedTypes": ["IChartPoint"]
+  },
+  "IHeatMapData": {
+    "name": "IHeatMapData",
+    "kind": "interface",
+    "package": "@katlux/block-charts",
+    "category": "charts",
+    "importStatement": "import type { IHeatMapData } from '@katlux/block-charts'",
+    "definition": "export interface IHeatMapData {\n\tx: string | number\n\ty: string | number\n\tvalue: number\n}",
+    "description": "Two-dimensional matrix cell value for KHeatMap visualizations",
+    "relatedTypes": []
+  },
+  "IKeyPin": {
+    "name": "IKeyPin",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IKeyPin } from '@katlux/providers'",
+    "definition": "export interface IKeyPin {\n\tentityId: string\n\tfingerprint: string\n\tpinnedAt: number\n\tattestationSequence: number\n\tpublicKeyPem?: string\n\tmetadata?: Record<string, any>\n}",
+    "description": "Public key pin record stored under Trust-On-First-Use (TOFU)",
+    "relatedTypes": ["IKeyPinningStore", "IKeyResetAttestation"]
+  },
+  "IKeyPinningStore": {
+    "name": "IKeyPinningStore",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IKeyPinningStore } from '@katlux/providers'",
+    "definition": "export interface IKeyPinningStore {\n\tget(entityId: string): Promise<IKeyPin | null>\n\tcompareAndSet(entityId: string, expectedFingerprint: string | null, next: IKeyPin): Promise<boolean>\n\tdelete(entityId: string): Promise<void>\n\tclear(): Promise<void>\n}",
+    "description": "Standard storage adapter contract implemented by CMemoryKeyPinningStore, CLocalStorageKeyPinningStore, and CIndexedDBKeyPinningStore",
+    "relatedTypes": ["IKeyPin", "CMemoryKeyPinningStore", "CLocalStorageKeyPinningStore", "CIndexedDBKeyPinningStore"]
+  }
+}

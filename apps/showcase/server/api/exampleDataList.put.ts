@@ -41,7 +41,7 @@ export default defineEventHandler(async (event) => {
 		globalStorage.datatable[index] = newUser
 
 		try {
-			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList')
+			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList', event)
 			await CApplicationCache.getInstance().removeByPrefix('/api/exampleDataList', event)
 		} catch {
 			// Ignore cache invalidation error

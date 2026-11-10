@@ -29,6 +29,7 @@ interface Props {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -49,9 +50,10 @@ const props = withDefaults(defineProps<Props>(), {
 	selectAllScope: undefined,
 	unselectedRows: undefined,
 	virtualScroll: false,
-	itemHeight: 40,
+	itemHeight: undefined,
 	viewportHeight: 500,
-	buffer: 5
+	buffer: 5,
+	urlPageParam: undefined
 })
 
 const emit = defineEmits<{
@@ -63,9 +65,6 @@ const emit = defineEmits<{
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'page-change', value: number): void
-	(e: 'sort-change', value: IDataSort[]): void
-	(e: 'filter-change', value: IDataFilter | null): void
 }>()
 
 const {
@@ -115,7 +114,8 @@ const templateProps = computed(() => ({
 	virtualScroll: props.virtualScroll,
 	itemHeight: props.itemHeight,
 	viewportHeight: props.viewportHeight,
-	buffer: props.buffer
+	buffer: props.buffer,
+	urlPageParam: props.urlPageParam
 }))
 
 const updateSelectedRows = (val: any[]) => {
@@ -137,7 +137,6 @@ const updateSelectAllScope = (val: 'page' | 'dataset') => {
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)
 	emit('update:currentPage', val)
-	emit('page-change', val)
 }
 const updatePageSize = (val: number) => {
 	setPageSize(val)

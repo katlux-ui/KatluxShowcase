@@ -1,0 +1,517 @@
+#!/usr/bin/env node
+/**
+ * @katlux/toolkit katlux-ai-init
+ *
+ * Configures Katlux AI assistant skills, agent rules, and Model Context Protocol (MCP)
+ * servers for your development workspace.
+ *
+ * What it does:
+ *   1. Installs/updates Katlux AI skills in .agents/skills/katlux-* with content-hash protection
+ *   2. Scaffolds AGENTS.md and .agents/rules/rules.md (if missing)
+ *   3. Configures Katlux MCP server in .agents/mcp_config.json (always)
+ *   4. Optionally configures Cursor (.cursor/mcp.json) with --cursor or --all
+ *   5. Optionally configures VS Code (.vscode/mcp.json) with --vscode or --all
+ *   6. Optionally adds "ai:check" script to package.json with --scripts
+ *
+ * Usage:
+ *   npx @katlux/toolkit katlux-ai-init [options]
+ *
+ * Options:
+ *   --cursor     Configure Cursor MCP (.cursor/mcp.json)
+ *   --vscode     Configure VS Code Copilot MCP (.vscode/mcp.json)
+ *   --all        Configure all IDEs (.agents, .cursor, .vscode)
+ *   --scripts    Add token-efficient "ai:check" typechecker script to package.json
+ *   --dry-run    Display changes without modifying any files
+ *   --force      Overwrite local files even if locally modified
+ *   --help, -h   Show this help message
+ */
+
+import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
+import { resolve, join, dirname } from 'node:path'
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
+const RESET = '\x1b[0m'
+const GREEN = '\x1b[32m'
+const CYAN = '\x1b[36m'
+const YELLOW = '\x1b[33m'
+const RED = '\x1b[31m'
+const BOLD = '\x1b[1m'
+const DIM = '\x1b[2m'
+
+export function log(color, prefix, message) {
+	console.log(`${color}${BOLD}${prefix}${RESET} ${message}`)
+}
+
+export function hashContent(content) {
+	return createHash('sha256').update(content, 'utf-8').digest('hex')
+}
+
+/**
+ * Strips single-line and multi-line comments from JSON string while preserving string literals.
+ * Also removes trailing commas before closing braces/brackets.
+ */
+export function stripJsonComments(jsonString) {
+	if (typeof jsonString !== 'string') return ''
+	return jsonString
+		.replace(/\\"|"(?:\\"|[^"])*"|(\/\/.*|\/\*[\s\S]*?\*\/)/g, (match, group) => group ? '' : match)
+		.replace(/,(\s*[}\]])/g, '$1')
+}
+
+/**
+ * Determines current Katlux package version and compatible MCP version.
+ */
+export function resolvePackageVersions(projectRoot) {
+	let toolkitVersion = '0.1.1-alpha.146'
+	let mcpVersion = '0.1.0-alpha.25'
+
+	try {
+		const pkgPath = resolve(__dirname, '../package.json')
+		if (existsSync(pkgPath)) {
+			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			if (pkg.version) toolkitVersion = pkg.version
+			if (pkg.katlux?.mcpVersion) mcpVersion = pkg.katlux.mcpVersion
+		}
+	} catch {}
+
+	try {
+		const mcpPkgPath = resolve(__dirname, '../../katlux-mcp/package.json')
+		if (existsSync(mcpPkgPath)) {
+			const mcpPkg = JSON.parse(readFileSync(mcpPkgPath, 'utf-8'))
+			if (mcpPkg.version) mcpVersion = mcpPkg.version
+		}
+	} catch {}
+
+	if (projectRoot) {
+		try {
+			const consumerMcpPkg = resolve(projectRoot, 'node_modules/@katlux/mcp/package.json')
+			if (existsSync(consumerMcpPkg)) {
+				const mcpPkg = JSON.parse(readFileSync(consumerMcpPkg, 'utf-8'))
+				if (mcpPkg.version) mcpVersion = mcpPkg.version
+			}
+		} catch {}
+	}
+
+	return { toolkitVersion, mcpVersion }
+}
+
+/**
+ * Updates an MCP configuration file non-destructively, supporting JSONC (comments) and
+ * formatting correctly based on target type ('vscode' vs 'cursor' / 'agents').
+ */
+export function updateMcpConfig({
+	filePath,
+	targetType,
+	mcpVersion,
+	isMonorepo = false,
+	dryRun = false
+}) {
+	const dir = dirname(filePath)
+	let rawContent = ''
+	let config = {}
+
+	if (existsSync(filePath)) {
+		try {
+			rawContent = readFileSync(filePath, 'utf-8')
+			const cleanJson = stripJsonComments(rawContent)
+			config = JSON.parse(cleanJson)
+		} catch (err) {
+			return {
+				status: 'parse_error',
+				error: err.message,
+				filePath
+			}
+		}
+	}
+
+	if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+		config = {}
+	}
+
+	if (targetType === 'vscode') {
+		// VS Code native format uses root "servers" and requires "type": "stdio"
+		if (!config.servers || typeof config.servers !== 'object' || Array.isArray(config.servers)) {
+			config.servers = {}
+		}
+		config.servers.katlux = {
+			type: 'stdio',
+			command: isMonorepo ? 'node' : 'npx',
+			args: isMonorepo
+				? ['packages/katlux-mcp/bin/katlux-mcp.mjs']
+				: ['-y', `@katlux/mcp@${mcpVersion}`]
+		}
+	} else {
+		// Cursor & Antigravity/Agents format uses root "mcpServers"
+		if (!config.mcpServers || typeof config.mcpServers !== 'object' || Array.isArray(config.mcpServers)) {
+			config.mcpServers = {}
+		}
+		config.mcpServers.katlux = {
+			command: isMonorepo ? 'node' : 'npx',
+			args: isMonorepo
+				? ['packages/katlux-mcp/bin/katlux-mcp.mjs']
+				: ['-y', `@katlux/mcp@${mcpVersion}`]
+		}
+	}
+
+	if (!dryRun) {
+		if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+		writeFileSync(filePath, JSON.stringify(config, null, 2) + '\n', 'utf-8')
+	}
+
+	return {
+		status: 'success',
+		filePath,
+		config
+	}
+}
+
+/**
+ * Scaffolds AGENTS.md and .agents/rules/rules.md only if missing.
+ */
+export function scaffoldAgentFiles({ projectRoot, dryRun = false }) {
+	const created = []
+	const skipped = []
+
+	const agentsMdPath = resolve(projectRoot, 'AGENTS.md')
+	if (!existsSync(agentsMdPath)) {
+		if (!dryRun) {
+			writeFileSync(agentsMdPath, `# Agent Context and Guidelines
+
+This file serves as the main entry point for AI agents to understand the workspace structure and guidelines.
+
+- [Project Rules](.agents/rules/rules.md)
+- [Katlux Skills Index](.agents/skills/KATLUX_INDEX.md)
+`, 'utf-8')
+		}
+		created.push('AGENTS.md')
+	} else {
+		skipped.push('AGENTS.md')
+	}
+
+	const rulesDir = resolve(projectRoot, '.agents/rules')
+	const rulesMdPath = resolve(rulesDir, 'rules.md')
+	if (!existsSync(rulesMdPath)) {
+		if (!dryRun) {
+			if (!existsSync(rulesDir)) mkdirSync(rulesDir, { recursive: true })
+			writeFileSync(rulesMdPath, `# Agent Rules
+
+## Project-Specific Rules
+
+<!-- Add your own project rules here. -->
+<!-- Example: always use the "users" Pinia store for auth state. -->
+
+## Katlux Code Standards
+
+1. **Zero-Import Standard**: All \`K*\` components (\`KDatatable\`, \`KModal\`, etc.), \`C*\` provider classes (\`CAPIFlatServerDataProvider\`, \`CFlatClientDataProvider\`, etc.), and \`E*\` enums (\`ECacheStrategy\`, \`EDataFilterOperator\`) are globally auto-imported by the Nuxt module. **DO NOT generate top-level import statements for Katlux components, providers, or enums in Vue SFC files.**
+2. **Template**: Always use **Pug** (\`lang="pug"\`). Use **Tabs** for indentation.
+3. **Styling**: Use CSS variables (e.g. \`var(--primary-500)\`, \`var(--border-radius-md)\`). Never hardcode colors or sizes.
+4. **Preset Selectors**: Scope CSS rules under \`[data-preset~="preset-name"]\`. Avoid \`!important\`.
+5. **Imports**: Use workspace aliases (e.g. \`#toolkit/composables/...\`). Avoid deep relative imports.
+6. **i18n**: Use \`t('...')\` for all user-facing strings and ARIA labels.
+
+## Katlux AI Pairing & Token Efficiency Standards
+
+1. **MCP Tools First**: Always call Katlux MCP tools (\`katlux_get_component\`, \`katlux_get_provider\`, \`katlux_get_tokens\`) for exact component APIs, slots, props, and provider options (~200 tokens) instead of searching or reading deep package source files.
+2. **Surgical File Reads**: When inspecting code, use targeted line ranges (30–50 lines maximum). Pinpoint lines with symbol searches or grep before reading.
+3. **Compact Test Execution**: When running tests during AI pairing, use compact flags (e.g. \`--changed\`, \`--reporter=summary\`, or \`--reporter=agent\`) to prevent verbose logs from consuming context tokens.
+4. **Focused Sessions**: Complete one feature or bug per conversation session. Start a fresh session when moving to an unrelated task to keep the AI context lean and token-efficient.
+`, 'utf-8')
+		}
+		created.push('.agents/rules/rules.md')
+	} else {
+		skipped.push('.agents/rules/rules.md')
+	}
+
+	return { created, skipped }
+}
+
+/**
+ * Injects token-efficient typechecker into package.json preserving formatting.
+ */
+export function injectPackageScript({ projectRoot, dryRun = false }) {
+	const pkgPath = resolve(projectRoot, 'package.json')
+	if (!existsSync(pkgPath)) return { status: 'no_package_json' }
+
+	try {
+		const raw = readFileSync(pkgPath, 'utf-8')
+		const indent = raw.includes('\t') ? '\t' : (raw.match(/^[ ]+/m)?.[0]?.length || 2)
+		const pkg = JSON.parse(raw)
+
+		if (!pkg.scripts) pkg.scripts = {}
+		if (pkg.scripts['ai:check']) {
+			return { status: 'already_exists', script: pkg.scripts['ai:check'] }
+		}
+
+		// Cross-platform command avoiding grep/head pipelines
+		pkg.scripts['ai:check'] = 'vue-tsc --noEmit --pretty false'
+
+		if (!dryRun) {
+			writeFileSync(pkgPath, JSON.stringify(pkg, null, indent) + '\n', 'utf-8')
+		}
+		return { status: 'injected', script: pkg.scripts['ai:check'] }
+	} catch (err) {
+		return { status: 'error', error: err.message }
+	}
+}
+
+/**
+ * Syncs Katlux skill files with hash-based modification protection.
+ */
+export async function syncSkills({
+	projectRoot,
+	skillsDir,
+	packagedSkillsDir,
+	force = false,
+	dryRun = false
+}) {
+	const manifestFile = resolve(skillsDir, '.katlux-manifest.json')
+	const versionFile = resolve(skillsDir, '.katlux-version')
+
+	let manifest = {}
+	if (existsSync(manifestFile)) {
+		try {
+			manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
+		} catch {}
+	}
+	if (!manifest.hashes) manifest.hashes = {}
+
+	let copied = 0
+	let skippedUserModified = 0
+	let preservedFiles = []
+
+	const hasPackaged = packagedSkillsDir && existsSync(join(packagedSkillsDir, 'KATLUX_INDEX.md'))
+	if (!hasPackaged) {
+		return {
+			status: 'no_packaged_skills',
+			error: `Packaged skills not found in ${packagedSkillsDir || 'default location'}`,
+			copied: 0,
+			skippedUserModified: 0,
+			preservedFiles: []
+		}
+	}
+
+	// Helper to copy directory files
+	function copyFilesRecursive(src, dest, relBase = '') {
+		if (!dryRun && !existsSync(dest)) mkdirSync(dest, { recursive: true })
+		const entries = readdirSync(src, { withFileTypes: true })
+		for (const entry of entries) {
+			const relPath = relBase ? `${relBase}/${entry.name}` : entry.name
+			if (!relBase && entry.name !== 'KATLUX_INDEX.md' && !entry.name.startsWith('katlux-')) {
+				continue
+			}
+
+			const srcPath = join(src, entry.name)
+			const destPath = join(dest, entry.name)
+
+			if (entry.isDirectory()) {
+				copyFilesRecursive(srcPath, destPath, relPath)
+			} else if (entry.name.endsWith('.md')) {
+				const srcContent = readFileSync(srcPath, 'utf-8')
+				const newHash = hashContent(srcContent)
+
+				if (existsSync(destPath) && !force) {
+					const diskContent = readFileSync(destPath, 'utf-8')
+					const diskHash = hashContent(diskContent)
+					const prevHash = manifest.hashes?.[relPath]
+
+					if (prevHash && diskHash !== prevHash && diskHash !== newHash) {
+						skippedUserModified++
+						preservedFiles.push(relPath)
+						continue
+					}
+				}
+
+				if (!dryRun) {
+					const targetDir = dirname(destPath)
+					if (!existsSync(targetDir)) mkdirSync(targetDir, { recursive: true })
+					writeFileSync(destPath, srcContent, 'utf-8')
+					manifest.hashes[relPath] = newHash
+				}
+				copied++
+			}
+		}
+	}
+
+	copyFilesRecursive(packagedSkillsDir, skillsDir)
+
+	if (!dryRun) {
+		const { toolkitVersion } = resolvePackageVersions(projectRoot)
+		manifest.version = toolkitVersion
+		if (!existsSync(skillsDir)) mkdirSync(skillsDir, { recursive: true })
+		writeFileSync(manifestFile, JSON.stringify(manifest, null, 2), 'utf-8')
+		writeFileSync(versionFile, toolkitVersion, 'utf-8')
+	}
+
+	return {
+		status: 'success',
+		copied,
+		skippedUserModified,
+		preservedFiles
+	}
+}
+
+/**
+ * Main dispatcher for katlux-ai-init CLI
+ */
+export async function runAiInit(options = {}) {
+	const projectRoot = options.projectRoot || process.cwd()
+	const args = options.args || process.argv.slice(2)
+
+	const isHelp = args.includes('--help') || args.includes('-h')
+	if (isHelp) {
+		console.log(`
+${BOLD}Katlux AI Assistant & MCP Initializer${RESET}
+
+${BOLD}Usage:${RESET}
+  npx @katlux/toolkit katlux-ai-init [options]
+
+${BOLD}Options:${RESET}
+  ${CYAN}--cursor${RESET}     Configure Cursor MCP (.cursor/mcp.json)
+  ${CYAN}--vscode${RESET}     Configure VS Code Copilot MCP (.vscode/mcp.json)
+  ${CYAN}--all${RESET}        Configure all IDEs (.agents, .cursor, .vscode)
+  ${CYAN}--scripts${RESET}    Inject token-efficient "ai:check" script into package.json
+  ${CYAN}--dry-run${RESET}    Preview all changes without writing to disk
+  ${CYAN}--force${RESET}      Overwrite skill files even if locally modified
+  ${CYAN}--help, -h${RESET}   Show this help screen
+`)
+		return 0
+	}
+
+	const dryRun = args.includes('--dry-run') || options.dryRun || false
+	const force = args.includes('--force') || options.force || false
+	const withCursor = args.includes('--cursor') || args.includes('--all') || options.cursor || false
+	const withVsCode = args.includes('--vscode') || args.includes('--all') || options.vscode || false
+	const withScripts = args.includes('--scripts') || options.scripts || false
+
+	const localMcpPath = resolve(projectRoot, 'packages/katlux-mcp/bin/katlux-mcp.mjs')
+	const isMonorepo = existsSync(localMcpPath)
+
+	const { toolkitVersion, mcpVersion } = resolvePackageVersions(projectRoot)
+
+	console.log()
+	log(CYAN, '[katlux-ai-init]', `Initializing Katlux AI assistant context & tools...${dryRun ? ` ${YELLOW}(dry-run)${RESET}` : ''}`)
+	console.log()
+
+	const skillsDir = resolve(projectRoot, '.agents/skills')
+	const packagedSkillsDir = resolve(__dirname, '../dist/skills')
+
+	// 1. Sync skills
+	process.stdout.write(`  ${DIM}Syncing Katlux AI skill files to .agents/skills/...${RESET}`)
+	const skillResult = await syncSkills({
+		projectRoot,
+		skillsDir,
+		packagedSkillsDir,
+		force,
+		dryRun
+	})
+	if (skillResult.status === 'no_packaged_skills') {
+		process.stdout.write(` ${YELLOW}⚠ (${skillResult.error})${RESET}\n`)
+	} else {
+		process.stdout.write(` ${GREEN}✔ (${skillResult.copied} files synced)${RESET}\n`)
+	}
+	if (skillResult.skippedUserModified > 0) {
+		log(YELLOW, '  preserved', `${skillResult.skippedUserModified} locally modified skill files were kept intact (use --force to overwrite)`)
+	}
+
+	// 2. Scaffold agent files
+	const agentScaffold = scaffoldAgentFiles({ projectRoot, dryRun })
+	if (agentScaffold.created.includes('AGENTS.md')) {
+		log(GREEN, '  created', `AGENTS.md ${DIM}(primary entry point for AI context)${RESET}`)
+	} else {
+		log(DIM, '  skipped', `AGENTS.md (already exists)`)
+	}
+
+	if (agentScaffold.created.includes('.agents/rules/rules.md')) {
+		log(GREEN, '  created', `.agents/rules/rules.md ${DIM}(project-specific agent rules)${RESET}`)
+	} else {
+		log(DIM, '  skipped', `.agents/rules/rules.md (already exists)`)
+	}
+
+	// 3. Configure .agents/mcp_config.json (standard)
+	const agentsMcpPath = resolve(projectRoot, '.agents/mcp_config.json')
+	const agentsMcp = updateMcpConfig({
+		filePath: agentsMcpPath,
+		targetType: 'agents',
+		mcpVersion,
+		isMonorepo,
+		dryRun
+	})
+	if (agentsMcp.status === 'success') {
+		log(GREEN, '  configured', `.agents/mcp_config.json ${DIM}(@katlux/mcp@${mcpVersion})${RESET}`)
+	} else {
+		log(YELLOW, '  warning', `Failed to parse .agents/mcp_config.json: ${agentsMcp.error}. File was left untouched.`)
+	}
+
+	// 4. Configure Cursor if requested
+	if (withCursor) {
+		const cursorMcpPath = resolve(projectRoot, '.cursor/mcp.json')
+		const cursorMcp = updateMcpConfig({
+			filePath: cursorMcpPath,
+			targetType: 'cursor',
+			mcpVersion,
+			isMonorepo,
+			dryRun
+		})
+		if (cursorMcp.status === 'success') {
+			log(GREEN, '  configured', `.cursor/mcp.json ${DIM}(Cursor MCP server enabled)${RESET}`)
+		} else {
+			log(YELLOW, '  warning', `Failed to parse .cursor/mcp.json: ${cursorMcp.error}. File was left untouched.`)
+		}
+	} else {
+		log(DIM, '  info', `Run with --cursor to configure Cursor (.cursor/mcp.json)`)
+	}
+
+	// 5. Configure VS Code if requested
+	if (withVsCode) {
+		const vscodeMcpPath = resolve(projectRoot, '.vscode/mcp.json')
+		const vscodeMcp = updateMcpConfig({
+			filePath: vscodeMcpPath,
+			targetType: 'vscode',
+			mcpVersion,
+			isMonorepo,
+			dryRun
+		})
+		if (vscodeMcp.status === 'success') {
+			log(GREEN, '  configured', `.vscode/mcp.json ${DIM}(VS Code Copilot "servers" with type: stdio)${RESET}`)
+		} else {
+			log(YELLOW, '  warning', `Failed to parse .vscode/mcp.json: ${vscodeMcp.error}. File was left untouched.`)
+		}
+	} else {
+		log(DIM, '  info', `Run with --vscode to configure VS Code (.vscode/mcp.json)`)
+	}
+
+	// 6. Scripts injection if requested
+	if (withScripts) {
+		const scriptResult = injectPackageScript({ projectRoot, dryRun })
+		if (scriptResult.status === 'injected') {
+			log(GREEN, '  injected', `package.json "ai:check" script: ${scriptResult.script}`)
+		} else if (scriptResult.status === 'already_exists') {
+			log(DIM, '  skipped', `package.json "ai:check" already exists`)
+		}
+	}
+
+	console.log()
+	log(GREEN, '[katlux-ai-init] ✔', `Katlux AI assistant integration successfully initialized!`)
+	console.log()
+	console.log(`  ${CYAN}Skills:${RESET}     .agents/skills/katlux-*/SKILL.md`)
+	console.log(`  ${CYAN}Index:${RESET}      .agents/skills/KATLUX_INDEX.md`)
+	console.log(`  ${CYAN}Context:${RESET}    AGENTS.md`)
+	console.log(`  ${CYAN}Rules:${RESET}      .agents/rules/rules.md`)
+	console.log(`  ${CYAN}MCP Server:${RESET} @katlux/mcp@${mcpVersion}`)
+	console.log()
+	return 0
+}
+
+// Execute directly if run as CLI script
+const isMain = process.argv[1] && (
+	process.argv[1].endsWith('ai-init.mjs') ||
+	process.argv[1].endsWith('katlux-ai-init')
+)
+if (isMain) {
+	runAiInit().catch(err => {
+		console.error(`${RED}[katlux-ai-init] ✖${RESET} ${err.message}`)
+		process.exit(1)
+	})
+}

@@ -147,4 +147,65 @@ describe('CServerSessionCache', () => {
 			expect(CServerSessionCache.storage.size).toBe(0)
 		})
 	})
+
+	// ─── removeByPrefix Scoped Invalidation (DEBT-024) ───────────────────────
+
+	describe('removeByPrefix scoped invalidation (DEBT-024)', () => {
+		it('scopes prefix invalidation strictly to caller session context', async () => {
+			const { CServerSessionCache } = await import('./CServerSessionCache')
+			const cache = new CServerSessionCache()
+
+			const ctxA = { event: { context: { sessionId: 'session-alpha' } } }
+			const ctxB = { event: { context: { sessionId: 'session-beta' } } }
+
+			await cache.set('api/users/list', [{ id: 1, name: 'AlphaUser' }], 60_000, ctxA)
+			await cache.set('api/users/list', [{ id: 2, name: 'BetaUser' }], 60_000, ctxB)
+			await cache.set('api/orders/list', [{ id: 10, total: 100 }], 60_000, ctxA)
+
+			// Remove api/users only for session A
+			await cache.removeByPrefix('api/users', ctxA)
+
+			// Session A api/users is invalidated; Session A orders remains
+			expect(await cache.get('api/users/list', ctxA)).toBeNull()
+			expect(await cache.get('api/orders/list', ctxA)).toEqual([{ id: 10, total: 100 }])
+
+			// Session B api/users MUST remain intact (no cross-session blast radius)
+			expect(await cache.get('api/users/list', ctxB)).toEqual([{ id: 2, name: 'BetaUser' }])
+		})
+
+		it('does NOT purge sessions when called without session context', async () => {
+			const { CServerSessionCache } = await import('./CServerSessionCache')
+			const cache = new CServerSessionCache()
+
+			const ctxA = { event: { context: { sessionId: 'session-alpha' } } }
+			const ctxB = { event: { context: { sessionId: 'session-beta' } } }
+
+			await cache.set('api/data/1', 'data-A', 60_000, ctxA)
+			await cache.set('api/data/1', 'data-B', 60_000, ctxB)
+
+			// Call removeByPrefix without context
+			await cache.removeByPrefix('api/data')
+
+			// Both sessions must still retain their cached entries
+			expect(await cache.get('api/data/1', ctxA)).toBe('data-A')
+			expect(await cache.get('api/data/1', ctxB)).toBe('data-B')
+		})
+
+		it('allows explicit global invalidation across all sessions via allSessions: true', async () => {
+			const { CServerSessionCache } = await import('./CServerSessionCache')
+			const cache = new CServerSessionCache()
+
+			const ctxA = { event: { context: { sessionId: 'session-alpha' } } }
+			const ctxB = { event: { context: { sessionId: 'session-beta' } } }
+
+			await cache.set('api/global/item', 'val-A', 60_000, ctxA)
+			await cache.set('api/global/item', 'val-B', 60_000, ctxB)
+
+			// Explicit global purge
+			await cache.removeByPrefix('api/global', { allSessions: true })
+
+			expect(await cache.get('api/global/item', ctxA)).toBeNull()
+			expect(await cache.get('api/global/item', ctxB)).toBeNull()
+		})
+	})
 })

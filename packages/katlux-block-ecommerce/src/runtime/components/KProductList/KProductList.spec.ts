@@ -167,15 +167,14 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 
 		await nextTick()
 
-		// Changing provider page emits update:currentPage and page-change
+		// Changing provider page emits update:currentPage
 		provider.setCurrentPage(2)
 		await nextTick()
 		await nextTick()
 
 		expect(wrapper.emitted('update:currentPage')).toBeTruthy()
 		expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([2])
-		expect(wrapper.emitted('page-change')).toBeTruthy()
-		expect(wrapper.emitted('page-change')?.[0]).toEqual([2])
+		expect(wrapper.emitted('page-change')).toBeFalsy()
 
 		// Setting prop currentPage updates provider
 		await wrapper.setProps({ currentPage: 3 })

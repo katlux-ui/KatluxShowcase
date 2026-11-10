@@ -33,6 +33,11 @@ KTabs
 							b E2EE Threat Model & Multi-User SaaS Scope: 
 							| Designed to eliminate risk from catastrophic server-side or database leaks. All GDPR data is stored as ciphertext in the database. Shared access across users in the same tenant is governed by database roles holding encrypted/wrapped keys. Local device protection against trojans/malware is out of scope and remains the endpoint device owner's responsibility.
 						p
+							b Searchable Encryption & Controlled Leakage: 
+							| To filter encrypted fields, use the 
+							NuxtLink(to="/providers/encryption/blind-index-search") Multi-KID Blind Index Search
+							|  pipeline. In searchable encryption, features (exact blind indexing, trigrams, range buckets) are opt-in toggles with documented cryptographic leakage trade-offs. Client providers never keep bulk decrypted data in RAM—only the visible page slice is decrypted on the fly.
+						p
 							| Configured via #[NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions] on data providers (such as #[NuxtLink(to="/providers/classes/ADataProvider") ADataProvider] implementations) or directly on #[NuxtLink(to="/providers/request/request-provider") RequestProvider] and #[NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions].
 
 					KPanel
@@ -51,6 +56,7 @@ KTabs
 							KGrid(align="center")
 								KButton(@click="handleEncrypt" type="primary") Encrypt Payload
 								KButton(@click="handleDecrypt" type="default" :disabled="!encryptedEnvelope") Decrypt Payload
+								KButton(@click="regenerateKey" type="default") 🔄 Regenerate Ephemeral Key
 
 							KPanel(v-if="encryptedEnvelope")
 								template(#header) Encrypted Envelope (Wire Transmission)
@@ -204,6 +210,32 @@ KTabs
 							b ⚠️ Never implement custom crypto in consumer code: 
 							| When loading sensitive PII into client-side data providers, always configure the provider's native #[code encryption] options.
 
+					KPanel
+						template(#header) Blind Indexing Trust Model &amp; Security Disclosures
+						p
+							strong Cryptographic Trust Model:
+						p
+							| When searching across encrypted records, Katlux supports two architectural trust models:
+						ul
+							li
+								strong End-to-End Zero-Plaintext (Client-Side Indexing): 
+								| The client holds the HMAC blind indexing key and computes token hashes locally (using #[code rewriteEncryptedFilters]). The client transmits only opaque HMAC tokens to the server. The server performs database lookups against indexed columns (e.g., #[code email_bidx]) without ever observing plaintext search queries or decrypting records.
+							li
+								strong Server-Side Blind Indexing (Protected Persistence): 
+								| In environments where backend services are trusted with search terms but database storage must remain encrypted at rest, the server derives blind index tokens in memory to query encrypted records. Note: in this model, wire transport carries search terms, so claims of "zero plaintext over HTTP" do not apply.
+						p
+							strong Security &amp; Information Leakage Disclosures:
+						ul
+							li
+								strong Deterministic Equality Tokens (#[code ==], #[code in]): 
+								| Because the HMAC-SHA256 hash is deterministic for a given input, tokens leak the exact frequency distribution of the dataset. For low-entropy fields (such as gender, marital status, boolean flags, or cities), an attacker with database read access can infer plaintexts using frequency analysis and dictionary matching.
+							li
+								strong Trigram / Substring Tokens: 
+								| Substring searching via trigrams leaks approximate string length and character co-occurrence patterns.
+							li
+								strong Production Best Practice &amp; Low-Cardinality Prohibition: 
+								| Only apply blind indexing to high-entropy, unique or semi-unique identifiers (e.g., email addresses, tax IDs, SSNs, phone numbers, account numbers) using a dedicated HMAC key (#[code hmacKey]) completely separated from the data encryption key (DEK). #[strong Strictly avoid blind indexing on low-cardinality enumerations, boolean flags, or predictable dictionary fields] ($< 1,000$ values), which can be trivially cracked by comparing token frequencies to public population baselines. See the #[strong Field Suitability &amp; Threat Model] tab for full matrix guidance.
+
 			template(#code)
 				p.code-note Local provider encryption and chunked ingestion usage:
 				CodeBlock
@@ -216,7 +248,8 @@ KTabs
 						    pageSize: 10,
 						    encryption: {
 						        enabled: true,
-						        key: 'master-tenant-secret-key-32b!',
+						        // In production, resolve tenant key from authenticated session callback or KMS:
+						        key: async () => await fetchSessionTenantKey(),
 						        fields: ['name', 'ssn'],
 						        searchIndex: true // Enables search/filter on encrypted fields
 						    }
@@ -241,6 +274,90 @@ KTabs
 						    active: true
 						})
 						await customerProvider.loadPageData()
+
+	KTabItem(title="Field Suitability & Threat Model")
+		KGrid(direction="column" gap="1.5rem")
+			KPanel
+				template(#header) Field Suitability Matrix ("Hangi Alanlar İçin?")
+				p
+					| Choosing the right encryption strategy requires balancing #[strong query utility] against #[strong information leakage].
+					| Storing data with deterministic blind indexing or trigrams improves searchable convenience but leaks frequency distributions.
+				p
+					| Review this matrix before defining encrypted columns or creating search indices:
+
+				.matrix-table-wrapper(style="overflow-x: auto;")
+					table.api-table
+						thead
+							tr
+								th Strategy
+								th Suitable Fields &amp; Data
+								th Required Entropy
+								th Query Capabilities
+								th Information Leakage / Tradeoffs
+								th Architecture Recommendation
+						tbody
+							tr
+								td
+									strong Plaintext / Unencrypted
+								td Public IDs, system timestamps, foreign keys, non-sensitive categories (#[code id], #[code created_at], #[code status], #[code role])
+								td Public / Any
+								td Full SQL &amp; AST expressions (#[code =], #[code !=], #[code <], #[code >], #[code LIKE], #[code IN], Sorting, Grouping)
+								td Zero confidentiality. Stored in cleartext, visible to database admins, dumps, and query logs.
+								td #[strong Operational metadata &amp; relations]. Do not encrypt fields needed for heavy relational joins or non-sensitive filters.
+							tr
+								td
+									strong Standard AES-256-GCM Envelope Encryption
+								td Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv])
+								td High or Low
+								td None (direct ciphertext storage only; decrypted in client memory or authorized application layer)
+								td Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis.
+								td #[strong Gold standard for confidential data]. Use whenever fields do not require server-side filtering, searching, or indexing.
+							tr
+								td
+									strong Blind Index Equality Token (HMAC-SHA256)
+								td High-entropy unique / semi-unique identifiers: #[code email], #[code ssn], #[code tax_id], #[code phone_number], #[code national_id], #[code uuid]
+								td
+									strong(style="color: var(--k-color-warning, #d97706);") High Entropy Only
+								td Exact match (#[code ==], #[code !=], #[code IN], #[code NOT IN]) via B-Tree index on #[code *_bidx]
+								td Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable.
+								td #[strong Use strictly for high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields.
+							tr
+								td
+									strong Trigram Substring Search
+								td Long, high-entropy textual strings requiring substring queries: #[code full_name], #[code address_line], #[code company_name]
+								td High to Medium
+								td Substring / Contains search via GIN inverted index (#[code @>] array containment) on #[code *_trigrams]
+								td Leaks approximate string length and character co-occurrence patterns.
+								td #[strong Use with caution on high-entropy text]. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets.
+							tr
+								td
+									strong Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)
+								td Numeric ranges, dates, monetary amounts, age groups, salaries (#[code salary_bucket], #[code created_date_bucket], #[code credit_score_range])
+								td Low to Medium
+								td Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket values
+								td Coarse range leakage. Reveals which discrete bucket a record falls into.
+								td #[strong Recommended when range search is strictly necessary]. Tune bucket granularity to balance query precision against distribution leakage.
+
+			KPanel
+				template(#header) Threat Model: Low-Cardinality &amp; Frequency Analysis Attacks
+				p.security-warning-sandbox(style="color: var(--k-color-error, #ef4444); background: rgba(239, 68, 68, 0.1); padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 0.92rem;")
+					strong 🚨 Critical Vulnerability Warning: Never Blind-Index Low-Cardinality Fields
+				p
+					| Blind indexing uses a keyed cryptographic hash (HMAC-SHA256) without random IVs to ensure that identical plaintexts generate identical hash digests.
+					| While computationally infeasible to reverse via brute-force, deterministic tokens #[strong preserve the exact frequency distribution of the underlying data].
+				ul
+					li
+						strong How the Frequency Attack Works: 
+						| If a low-cardinality field like #[code gender] ([M, F, O]), boolean flags (#[code true/false]), or #[code marital_status] is blind-indexed, an attacker with read access to the encrypted table needs #[strong zero cryptographic keys] to recover the data.
+					li
+						strong Demographic Statistical Correlation: 
+						| In a database of 100,000 users, the gender distribution closely reflects known national statistics (~50.5% female, 49.5% male). The attacker simply counts the token hashes: the hash appearing 50,500 times is Female, and the hash appearing 49,500 times is Male. The entire column is 100% de-anonymized.
+					li
+						strong The Cardinality Rule: 
+						| If a column has fewer than #[strong 1,000 distinct possibilities] in the domain, or values consist of predictable dictionary terms, #[strong do NOT create a blind index].
+					li
+						strong Safer Alternatives: 
+						| Leave low-sensitivity categories in plaintext, or use standard envelope encryption (AES-256-GCM) combined with in-memory client filtering (#[code decryptedCache: true]).
 
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
@@ -285,6 +402,17 @@ KTabs
 							td string[]
 							td undefined
 							td Optional list of field names. When specified, only these properties are encrypted/decrypted, leaving metadata in plaintext.
+						tr
+							td decryptedCache
+							td boolean
+							td false
+							td
+								| Enables an in-memory decrypted row cache on client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]) to evaluate local filters without a blind index.
+						tr
+							td searchIndex
+							td boolean
+							td false
+							td Enables HMAC-SHA256 blind indexing and trigram substring search over encrypted fields via #[code CSearchIndex], keeping dataset encrypted at rest.
 						tr
 							td algorithm
 							td 'AES-GCM' | string
@@ -334,7 +462,7 @@ KTabs
 								NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
 							td AES-GCM-256 + #[code kdf: 'hkdf'] (High-throughput key expansion)
 						tr
-							td Multi-user role sharing (e.g. Kazan Ledger)
+							td Multi-user role sharing (Account Key wrapping)
 							td
 								NuxtLink(to="/providers/classes/CECDHEncryptionProvider") CECDHEncryptionProvider
 							td ECDH P-256 + HKDF + AES-GCM (Sender-ephemeral Account Key wrapping)
@@ -437,17 +565,24 @@ KTabs
 
 <script lang="ts" setup>
 	import { ref, reactive } from 'vue'
-	import { CKeyManager, CWebCryptoEncryptionProvider } from '@katlux/providers'
+	import { CKeyManager, CWebCryptoEncryptionProvider, type IEncryptedPayload } from '@katlux/providers'
+	import { generateEphemeralTenantKey } from '~/config/demoCrypto'
 
-	const secretKey = ref('secure-passphrase-32-characters!')
+	const secretKey = ref(generateEphemeralTenantKey())
+
+	const regenerateKey = () => {
+		secretKey.value = generateEphemeralTenantKey()
+		encryptedEnvelope.value = null
+		decryptedResult.value = null
+	}
 	const sampleData = reactive({
 		customer: 'Global Logistics Corp',
 		balance: '$2,450,000.00',
 		accountNumber: 'ACC-98234-X'
 	})
 
-	const encryptedEnvelope = ref<any>(null)
-	const decryptedResult = ref<any>(null)
+	const encryptedEnvelope = ref<IEncryptedPayload | null>(null)
+	const decryptedResult = ref<unknown>(null)
 
 	const handleEncrypt = async () => {
 		const cipher = new CWebCryptoEncryptionProvider(secretKey.value)
@@ -464,8 +599,8 @@ KTabs
 	// Multi-User Envelope Simulation State
 	const simulating = ref(false)
 	const simLog = ref<string[]>([])
-	const simInsertedRecord = ref<any>(null)
-	const simDecryptedRecord = ref<any>(null)
+	const simInsertedRecord = ref<Record<string, unknown> | null>(null)
+	const simDecryptedRecord = ref<Record<string, unknown> | null>(null)
 
 	const runMultiUserSimulation = async () => {
 		simulating.value = true
@@ -512,12 +647,12 @@ KTabs
 			try {
 				await CKeyManager.unwrapAccountKeyForUser(wrappedB, userCPair.privateKey)
 				simLog.value.push('   - CRITICAL ERROR: Charlie unwrapped the key!')
-			} catch (err: any) {
-				simLog.value.push(`   - [ACCESS DENIED] Decryption rejected: ${err.message}`)
+			} catch (err: unknown) {
+				simLog.value.push(`   - [ACCESS DENIED] Decryption rejected: ${(err as Error).message}`)
 			}
 			simLog.value.push('✔ Multi-user envelope encryption lifecycle completed successfully!')
-		} catch (err: any) {
-			simLog.value.push(`Error: ${err.message}`)
+		} catch (err: unknown) {
+			simLog.value.push(`Error: ${(err as Error).message}`)
 		} finally {
 			simulating.value = false
 		}

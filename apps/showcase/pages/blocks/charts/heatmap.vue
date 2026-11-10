@@ -161,14 +161,24 @@ import { CFlatClientDataProvider, CAPIFlatClientDataProvider } from '@katlux/pro
 const source = ref<'client' | 'server-small' | 'server-large'>('client')
 const chartRef = ref<any>(null)
 
+const seededRandom = (seed: number) => {
+	const x = Math.sin(seed) * 10000
+	return x - Math.floor(x)
+}
+
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const HOURS = Array.from({ length: 24 }, (_, i) => `${i.toString().padStart(2, '0')}:00`)
 const clientItems = ref(DAYS.flatMap((row, ri) =>
-	HOURS.map((col, ci) => ({
-		id: ri * 24 + ci + 1,
-		row, column: col,
-		value: (row === 'Sat' || row === 'Sun') ? Math.round(5 + Math.random() * 30) : (ci >= 9 && ci <= 18 ? Math.round(60 + Math.random() * 40) : Math.round(5 + Math.random() * 30))
-	}))
+	HOURS.map((col, ci) => {
+		const seed = ri * 24 + ci + 1
+		return {
+			id: seed,
+			row, column: col,
+			value: (row === 'Sat' || row === 'Sun')
+				? Math.round(5 + seededRandom(seed) * 30)
+				: (ci >= 9 && ci <= 18 ? Math.round(60 + seededRandom(seed) * 40) : Math.round(5 + seededRandom(seed) * 30))
+		}
+	})
 ))
 const clientProvider = new CFlatClientDataProvider({})
 clientProvider.setData(clientItems.value)

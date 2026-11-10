@@ -14,22 +14,25 @@
 		.gantt-bar(
 			v-for="task in displayTasks"
 			:key="task.id"
+			:data-task-id="task.id"
 			:style="getBarStyle(task)"
 			:title="task[titleField] || ''"
 			:class="[{ 'is-dragging': isDraggingThisTask(task.id) }, 'gantt-bar--' + getTaskAppearance(task)]"
-			@mousedown="editable ? $emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'move', wrapperEl: wrapperRef }) : null"
-			@click.stop="$emit('task-click', { task, row })"
-			@dblclick.stop="$emit('task-dblclick', { task, row })"
+			@mousedown.left="editable ? $emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'move', wrapperEl: wrapperRef }) : null"
+			@click.left.stop="$emit('task-click', { task, row })"
+			@dblclick.left.stop="$emit('task-dblclick', { task, row })"
 			@contextmenu.stop="onContextMenu($event, task)"
 		)
 			.gantt-resize-handle.left(
 				v-if="editable"
-				@mousedown.stop="$emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'resize-left', wrapperEl: wrapperRef })"
+				@mousedown.left.stop="$emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'resize-left', wrapperEl: wrapperRef })"
+				@click.stop
 			)
 			span.gantt-title {{ task[titleField] || '' }}
 			.gantt-resize-handle.right(
 				v-if="editable"
-				@mousedown.stop="$emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'resize-right', wrapperEl: wrapperRef })"
+				@mousedown.left.stop="$emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'resize-right', wrapperEl: wrapperRef })"
+				@click.stop
 			)
 </template>
 

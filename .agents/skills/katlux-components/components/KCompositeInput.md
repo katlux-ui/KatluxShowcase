@@ -4,8 +4,8 @@
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `label` | `string` | `''` | There will be a label. |
-| `selectionValue` | `any` | `null` | Current selection (e.g., language code) |
-| `inputValue` | `any` | `''` | Input value for the active selection |
+| `selectionValue` | `string \| number \| null` | `null` | Current selection (e.g., language code) |
+| `inputValue` | `unknown` | `''` | Input value for the active selection |
 | `modelValue` | `ICompositeItem[]` | `[]` | Collection of active selection-value pairs |
 | `dataProvider` | `ADataProvider` | **Required** | Data source for the selection combobox |
 | `type` | `string` | `'textbox'` | Default input type: `'textbox'`, `'textarea'`, `'maskedtextbox'`, `'combobox'`, `'datepicker'`, `'datetimepicker'`, `'hourpicker'`. Can be overridden per-selection via `inputConfig`. |
@@ -47,8 +47,8 @@
 - **Events**:
 | Event | Payload | Description |
 | --- | --- | --- |
-| `update:selectionValue`| `any` | Fired when the active selection changes |
-| `update:inputValue` | `any` | Fired when the active input value changes |
+| `update:selectionValue`| `string \| number \| null` | Fired when the active selection changes |
+| `update:inputValue` | `unknown` | Fired when the active input value changes |
 | `update:modelValue` | `ICompositeItem[]` | Fired when the multi-value collection updates |
 
 - **Usage Examples**:

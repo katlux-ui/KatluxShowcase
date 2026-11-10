@@ -4,16 +4,16 @@
  *
  * Supported commands:
  *   npx @katlux/toolkit create-preset <preset-name> [--base=<base>]
- *   npx @katlux/toolkit katlux-add-ref
- *
- * katlux-add-ref installs 5 focused AI skill files under .agents/skills/katlux-*
- * and scaffolds AGENTS.md + .agents/rules/rules.md if they don't exist.
+ *   npx @katlux/toolkit katlux-ai-init [options]
+ *   npx @katlux/toolkit tokens [--report]
+ *   npx @katlux/toolkit mcp [args...]
  */
 
 import { spawn } from 'child_process'
 import { existsSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { resolvePackageVersions } from './ai-init.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -21,11 +21,10 @@ const RESET = '\x1b[0m'
 const CYAN = '\x1b[36m'
 const BOLD = '\x1b[1m'
 const RED = '\x1b[31m'
+const YELLOW = '\x1b[33m'
+const DIM = '\x1b[2m'
 
-const args = process.argv.slice(2)
-const command = args[0]
-
-function printHelp() {
+export function printHelp() {
 	console.log(`
 ${BOLD}Katlux Toolkit CLI${RESET}
 
@@ -37,55 +36,93 @@ ${BOLD}Commands:${RESET}
       Scaffold a new custom preset (e.g. "cyber-brand --base=modern").
       Any preset can be token-only. Base presets leverage cascading inheritance without copying files.
 
-  ${CYAN}katlux-add-ref${RESET}
-      Download or update 5 focused Katlux AI skill files into .agents/skills/katlux-*/SKILL.md.
-      Also scaffolds AGENTS.md, rules, and auto-configures MCP server for your IDE.
+  ${CYAN}katlux-ai-init [options]${RESET}
+      Initialize Katlux AI skills, context (AGENTS.md), and configure MCP server.
+      Flags: --cursor, --vscode, --all, --scripts, --dry-run, --force.
+
+  ${CYAN}tokens [--report] [-w <week>] [-p <page>]${RESET}
+      Analyze AI conversation token usage, week-by-week trends, and session logs.
 
   ${CYAN}mcp${RESET}
       Start the Katlux Model Context Protocol (MCP) server over stdio for AI coding assistants.
+      Pins @katlux/mcp version to match installed @katlux/toolkit.
 
 ${BOLD}Examples:${RESET}
+  npx @katlux/toolkit katlux-ai-init --all
+  npx @katlux/toolkit katlux-ai-init --cursor
+  npx @katlux/toolkit tokens --report
   npx @katlux/toolkit create-preset cyber-brand --base=modern
-  npx @katlux/toolkit create-preset my-theme
-  npx @katlux/toolkit katlux-add-ref
   npx @katlux/toolkit mcp
 `)
 }
 
-if (!command || command === '--help' || command === '-h' || command === 'help') {
-	printHelp()
-	process.exit(0)
-}
-
-let scriptPath = null
-let forwardedArgs = []
-
-if (command === 'create-preset') {
-	scriptPath = resolve(__dirname, 'create-preset.mjs')
-	forwardedArgs = args.slice(1)
-} else if (command === 'katlux-add-ref' || command === 'add-ref') {
-	scriptPath = resolve(__dirname, 'add-ai-reference.mjs')
-	forwardedArgs = args.slice(1)
-} else if (command === 'mcp') {
-	const localMcpBin = resolve(__dirname, '../../katlux-mcp/bin/katlux-mcp.mjs')
-	if (existsSync(localMcpBin)) {
-		scriptPath = localMcpBin
-		forwardedArgs = args.slice(1)
-	} else {
-		const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
-		const child = spawn(npxCmd, ['-y', '@katlux/mcp', ...args.slice(1)], { stdio: 'inherit' })
-		child.on('exit', (code) => process.exit(code ?? 0))
+/**
+ * Resolves the pinned MCP command and arguments for spawning npx.
+ */
+export function resolveMcpCommand(projectRoot = process.cwd(), extraArgs = []) {
+	const { mcpVersion } = resolvePackageVersions(projectRoot)
+	const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+	return {
+		command: npxCmd,
+		args: ['-y', `@katlux/mcp@${mcpVersion}`, ...extraArgs],
+		mcpVersion
 	}
-} else {
-	console.log(`${RED}${BOLD}[katlux] ✖${RESET} Unknown command: "${command}"`)
-	printHelp()
-	process.exit(1)
 }
 
-const child = spawn(process.execPath, [scriptPath, ...forwardedArgs], {
-	stdio: 'inherit',
-})
+/**
+ * Main dispatcher logic
+ */
+export function runCli(argv = process.argv.slice(2)) {
+	const command = argv[0]
 
-child.on('exit', (code) => {
-	process.exit(code ?? 0)
-})
+	if (!command || command === '--help' || command === '-h' || command === 'help') {
+		printHelp()
+		return { status: 'help' }
+	}
+
+	let scriptPath = null
+	let forwardedArgs = []
+
+	if (command === 'create-preset') {
+		scriptPath = resolve(__dirname, 'create-preset.mjs')
+		forwardedArgs = argv.slice(1)
+	} else if (command === 'katlux-ai-init' || command === 'ai-init') {
+		scriptPath = resolve(__dirname, 'ai-init.mjs')
+		forwardedArgs = argv.slice(1)
+	} else if (command === 'tokens' || command === 'ai-tokens') {
+		scriptPath = resolve(__dirname, 'ai-tokens.mjs')
+		forwardedArgs = argv.slice(1)
+	} else if (command === 'mcp') {
+		const { command: npxCmd, args: mcpArgs, mcpVersion } = resolveMcpCommand(process.cwd(), argv.slice(1))
+		const child = spawn(npxCmd, mcpArgs, { stdio: 'inherit' })
+		child.on('exit', (code) => process.exit(code ?? 0))
+		return { status: 'spawned', child, command: npxCmd, args: mcpArgs, mcpVersion }
+	} else {
+		console.log(`${RED}${BOLD}[katlux] ✖${RESET} Unknown command: "${command}"`)
+		printHelp()
+		process.exit(1)
+	}
+
+	if (scriptPath) {
+		const child = spawn(process.execPath, [scriptPath, ...forwardedArgs], {
+			stdio: 'inherit',
+		})
+
+		child.on('exit', (code) => {
+			process.exit(code ?? 0)
+		})
+		return { status: 'spawned', child, scriptPath, args: forwardedArgs }
+	}
+}
+
+// Execute directly if run as CLI script
+const isMain = process.argv[1] && (
+	process.argv[1].endsWith('cli.mjs') ||
+	process.argv[1].endsWith('katlux') ||
+	process.argv[1].endsWith('katlux-toolkit') ||
+	process.argv[1].endsWith('toolkit')
+)
+
+if (isMain) {
+	runCli()
+}

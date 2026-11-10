@@ -1,5 +1,5 @@
 <template lang="pug">
-.KGantt(:class="{ 'is-virtual-scroll': virtualScroll }")
+.KGantt(ref="chartRef" :class="{ 'is-virtual-scroll': virtualScroll }")
 	.KGantt__scroll-container(
 		ref="scrollContainer"
 		@wheel="onWheel"
@@ -16,12 +16,18 @@
 				:headerSlots="headerSlots"
 				:selectedRows="selectedRows"
 				:selectAll="selectAll"
+				:selectAllScope="selectAllScope"
+				:unselectedRows="unselectedRows"
+				:filter="filter"
 				:virtualScroll="virtualScroll"
 				:itemHeight="itemHeight"
 				:viewportHeight="viewportHeight"
 				:buffer="buffer"
 				@update:selectedRows="$emit('update:selectedRows', $event)"
 				@update:selectAll="$emit('update:selectAll', $event)"
+				@update:selectAllScope="$emit('update:selectAllScope', $event)"
+				@update:unselectedRows="$emit('update:unselectedRows', $event)"
+				@update:filter="$emit('update:filter', $event)"
 			)
 				template(#cell-_ganttActions="{ row }")
 					.gantt-actions
@@ -66,7 +72,7 @@ import { computed, ref, onBeforeUnmount } from 'vue'
 import KGanttRuler from './KGanttRuler.vue'
 import KGanttTimeline from './KGanttTimeline.vue'
 import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import type { IGanttTask } from '#toolkit/components/KGantt/KGantt.logic'
 import { getSnapMs, isTaskOverlapping, calculateGanttMinWidth } from '#toolkit/components/KGantt/KGantt.logic'
 
@@ -90,14 +96,18 @@ const props = defineProps<{
 
 	selectedRows?: any[]
 	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
+	filter?: IDataFilter | null
 	cellSlots?: any
 	headerSlots?: any
 
 	endingPoint?: Date | string | number
 	mode?: 'date' | 'numeric'
+	inclusiveEndDate?: boolean
 
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 
@@ -109,6 +119,9 @@ const emit = defineEmits<{
 	(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'task-click', payload: { task: IGanttTask; row: any }): void
 	(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void
 	(e: 'task-contextmenu', payload: any): void
@@ -119,11 +132,13 @@ const emit = defineEmits<{
 interface ActiveDrag {
 	taskId: string | number
 	task: IGanttTask
+	taskElement?: HTMLElement | null
 	sourceRow: any
 	sourceRowId: string | number
 	currentHoverRow: any
 	mode: 'move' | 'resize-left' | 'resize-right'
 	startX: number
+	startY: number
 	wrapperWidth: number
 	originalStartMs: number
 	originalEndMs: number
@@ -133,6 +148,7 @@ interface ActiveDrag {
 
 const activeDragState = ref<ActiveDrag | null>(null)
 const scrollContainer = ref<HTMLElement | null>(null)
+const chartRef = ref<HTMLElement | null>(null)
 
 // ── Drag to pan state ─────────────
 const isDraggingGantt = ref(false)
@@ -196,10 +212,29 @@ const onWheel = (e: WheelEvent) => {
 }
 
 let wasDragging = false
+let draggedTaskIdForClick: string | number | null = null
+let captureClickTimer: ReturnType<typeof setTimeout> | null = null
+let activeCaptureHandler: ((e: MouseEvent) => void) | null = null
 
 const onTaskClick = (payload: { task: IGanttTask; row: any }) => {
-	if (wasDragging) return
+	if (wasDragging && draggedTaskIdForClick !== null && payload.task?.id === draggedTaskIdForClick) return
 	emit('task-click', payload)
+}
+
+function formatTaskDate(originalValue: any, ms: number, mode?: 'date' | 'numeric') {
+	if (mode === 'numeric' || typeof originalValue === 'number') return ms
+	if (originalValue instanceof Date) return new Date(ms)
+	if (typeof originalValue === 'string') {
+		if (/^\d{4}-\d{2}-\d{2}$/.test(originalValue)) {
+			const d = new Date(ms)
+			const year = d.getFullYear()
+			const month = String(d.getMonth() + 1).padStart(2, '0')
+			const day = String(d.getDate()).padStart(2, '0')
+			return `${year}-${month}-${day}`
+		}
+		return new Date(ms).toISOString()
+	}
+	return ms
 }
 
 const onTaskDragStart = (
@@ -207,7 +242,8 @@ const onTaskDragStart = (
 	row: any
 ) => {
 	wasDragging = false
-	if (!props.editable) { return }
+	draggedTaskIdForClick = null
+	if (!props.editable || event.button !== 0) { return }
 	event.preventDefault()
 
 	const wrapperRect = wrapperEl?.getBoundingClientRect()
@@ -217,15 +253,18 @@ const onTaskDragStart = (
 	const endField = props.resolvedMapping?.endDate ?? 'endDate'
 	const originalStartMs = new Date(task[startField]).getTime()
 	const originalEndMs = new Date(task[endField]).getTime()
+	const taskElement = (event.target as HTMLElement)?.closest('.gantt-bar') as HTMLElement | null
 
 	activeDragState.value = {
 		taskId: task.id,
 		task,
+		taskElement,
 		sourceRow: row,
 		sourceRowId: row?.id,
 		currentHoverRow: row,
 		mode: mode as ActiveDrag['mode'],
 		startX: event.clientX,
+		startY: event.clientY,
 		wrapperWidth,
 		originalStartMs,
 		originalEndMs,
@@ -250,7 +289,8 @@ const onMouseMove = (e: MouseEvent) => {
 
 	const state = activeDragState.value
 	const deltaX = e.clientX - state.startX
-	if (Math.abs(deltaX) > 4) {
+	const deltaY = e.clientY - state.startY
+	if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4) {
 		wasDragging = true
 	}
 	const msPerPx = (props.globalDateRange.end - props.globalDateRange.start) / state.wrapperWidth
@@ -280,23 +320,81 @@ const onMouseUp = () => {
 	window.removeEventListener('mousemove', onMouseMove)
 	window.removeEventListener('mouseup', onMouseUp)
 
-	if (wasDragging) {
-		setTimeout(() => {
-			wasDragging = false
-		}, 60)
-	}
-
-	if (!activeDragState.value) { console.warn('[KGantt] onMouseUp: no activeDragState'); return }
+	if (!activeDragState.value) { return }
 
 	const state = activeDragState.value
 	const startField = props.resolvedMapping?.startDate ?? 'startDate'
 	const endField = props.resolvedMapping?.endDate ?? 'endDate'
 	const tasksField = props.resolvedMapping?.tasksField ?? 'tasks'
 
+	// If the task was not actually moved or resized, do not emit update:task
+	const hasMoved = wasDragging ||
+		state.currentStartMs !== state.originalStartMs ||
+		state.currentEndMs !== state.originalEndMs ||
+		(state.currentHoverRow && state.currentHoverRow !== state.sourceRow)
+
+	if (hasMoved || wasDragging) {
+		wasDragging = true
+		draggedTaskIdForClick = state.taskId
+		const draggedTaskId = state.taskId
+		const draggedEl = state.taskElement
+		const root = chartRef.value
+
+		if (activeCaptureHandler && root) {
+			root.removeEventListener('click', activeCaptureHandler, true)
+			activeCaptureHandler = null
+		}
+		if (captureClickTimer) {
+			clearTimeout(captureClickTimer)
+			captureClickTimer = null
+		}
+
+		// Intercept and prevent the browser's subsequent click event in the capture phase
+		// strictly on the Gantt root container, never on window
+		const captureClick = (e: MouseEvent) => {
+			const target = e.target as Element | null
+			const bar = target?.closest?.('.gantt-bar')
+			const isFromDraggedBar = Boolean(
+				(draggedEl && (draggedEl === bar || (target && draggedEl.contains(target)))) ||
+				(bar && draggedTaskId != null && bar.getAttribute('data-task-id') === String(draggedTaskId))
+			)
+
+			if (isFromDraggedBar) {
+				e.stopPropagation()
+				e.stopImmediatePropagation()
+				e.preventDefault()
+				root?.removeEventListener('click', captureClick, true)
+				activeCaptureHandler = null
+			}
+		}
+
+		if (root) {
+			activeCaptureHandler = captureClick
+			root.addEventListener('click', captureClick, true)
+			captureClickTimer = setTimeout(() => {
+				root.removeEventListener('click', captureClick, true)
+				if (activeCaptureHandler === captureClick) {
+					activeCaptureHandler = null
+				}
+				captureClickTimer = null
+				wasDragging = false
+				draggedTaskIdForClick = null
+			}, 100)
+		} else {
+			wasDragging = false
+			draggedTaskIdForClick = null
+		}
+	}
+
+	if (!hasMoved) {
+		activeDragState.value = null
+		return
+	}
+
 	const updatedTask = {
 		...state.task,
-		[startField]: state.currentStartMs,
-		[endField]: state.currentEndMs
+		[startField]: formatTaskDate(state.task[startField], state.currentStartMs, props.mode),
+		[endField]: formatTaskDate(state.task[endField], state.currentEndMs, props.mode)
 	}
 
 	let targetRow = state.sourceRow
@@ -336,19 +434,26 @@ const onMouseUp = () => {
 		? props.getTasksForRow(targetRow)
 		: (targetRow?.[tasksField] || [])
 
-	const overlapping = isTaskOverlapping(updatedTask, targetTasks, startField, endField)
+	const overlapping = isTaskOverlapping(
+		updatedTask,
+		targetTasks,
+		startField,
+		endField,
+		props.inclusiveEndDate ?? (props.mode === 'date')
+	)
 
 	if (overlapping) {
 		activeDragState.value = null
 		return
 	}
 
-	emit('update:task', {
-
+	const emitPayload = {
 		task: updatedTask,
 		sourceRow: state.sourceRow,
 		targetRow: targetRow !== state.sourceRow ? targetRow : undefined
-	})
+	}
+
+	emit('update:task', emitPayload)
 
 	activeDragState.value = null
 }
@@ -359,6 +464,14 @@ onBeforeUnmount(() => {
 		window.removeEventListener('mouseup', onMouseUp)
 		window.removeEventListener('mousemove', onGanttMouseMove)
 		window.removeEventListener('mouseup', onGanttMouseUp)
+	}
+	if (activeCaptureHandler && chartRef.value) {
+		chartRef.value.removeEventListener('click', activeCaptureHandler, true)
+		activeCaptureHandler = null
+	}
+	if (captureClickTimer) {
+		clearTimeout(captureClickTimer)
+		captureClickTimer = null
 	}
 })
 
@@ -417,6 +530,7 @@ const ganttColumns = computed(() => {
 	:deep(th[data-field="ganttTimeline"]),
 	:deep(td[data-field="ganttTimeline"]) {
 		padding: 0;
+		width: 100% !important;
 	}
 
 	.gantt-actions {

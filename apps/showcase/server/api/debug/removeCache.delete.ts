@@ -4,7 +4,8 @@ import { ECacheStrategy } from '@katlux/providers'
 
 export default defineEventHandler(async (event) => {
 	// Guard: never expose cache manipulation in production environments
-	if (process.env.NODE_ENV === 'production' || (typeof (import.meta as any).dev !== 'undefined' && !(import.meta as any).dev)) {
+	const meta = import.meta as unknown as { dev?: boolean }
+	if (process.env.NODE_ENV === 'production' || (typeof meta.dev !== 'undefined' && !meta.dev)) {
 		throw createError({
 			statusCode: 404,
 			statusMessage: 'Not Found'

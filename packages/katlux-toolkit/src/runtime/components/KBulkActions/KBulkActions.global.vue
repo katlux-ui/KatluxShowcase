@@ -3,21 +3,25 @@ import { useKBulkActionsLogic, KBulkActionsDefaultProps, type KBulkActionsProps 
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KBulkActionsDefault from '../../presets/default/components/KBulkActions/KBulkActions.vue'
-import type { IKDatatableAction, TDataRow } from '@katlux/providers'
+import type { IKDatatableAction, TDataRow, IDataFilter, CFlatClientDataProvider } from '@katlux/providers'
 
 interface Props {
 	bulkActions?: IKDatatableAction[]
 	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	unselectedRows?: TDataRow[]
-	filter?: any
+	totalCount?: number
+	filter?: IDataFilter | null
+	dataProvider?: CFlatClientDataProvider
 }
 const props = withDefaults(defineProps<Props>(), {
 	selectAll: false,
 	bulkActions: () => [],
 	selectedRows: () => [],
 	unselectedRows: () => [],
-	filter: undefined
+	totalCount: undefined,
+	filter: undefined,
+	dataProvider: undefined
 })
 
 const { selected, dp, doAction, visibleBulkActions } = useKBulkActionsLogic(props as KBulkActionsProps)
@@ -29,6 +33,7 @@ const templateProps = computed(() => ({
 	selectedRows: props.selectedRows,
 	selectAll: props.selectAll,
 	unselectedRows: props.unselectedRows,
+	totalCount: props.totalCount,
 	filter: props.filter,
 	selected: selected.value,
 	dp,

@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
 		if (Array.isArray(body.id)) {
 			filter = {
 				operator: EDataFilterOperator.Or,
-				field: body.id.map((id: any) => ({
+				field: body.id.map((id: string | number) => ({
 					operator: EDataFilterOperator.Equal,
 					field: { id: id },
 					active: true
@@ -51,7 +51,7 @@ export default defineEventHandler(async (event) => {
 		}
 
 		try {
-			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList')
+			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList', event)
 			await CApplicationCache.getInstance().removeByPrefix('/api/exampleDataList', event)
 		} catch {
 			// Ignore cache invalidation error

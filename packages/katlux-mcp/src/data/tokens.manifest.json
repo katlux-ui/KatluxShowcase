@@ -198,6 +198,10 @@
       {
         "name": "--checkbox-border-color",
         "value": "var(--neutral-400)"
+      },
+      {
+        "name": "--calendar-range-color",
+        "value": "var(--primary-700)"
       }
     ]
   },
@@ -284,6 +288,14 @@
       {
         "name": "--layout-content-bg",
         "value": "#ffffff"
+      },
+      {
+        "name": "--calendar-range-bg",
+        "value": "var(--primary-100)"
+      },
+      {
+        "name": "--calendar-range-hover-bg",
+        "value": "var(--primary-300)"
       }
     ]
   },
@@ -441,6 +453,10 @@
       {
         "name": "--table-row-selected",
         "value": "#eff6ff"
+      },
+      {
+        "name": "--k-datatable-row-height",
+        "value": "50px"
       }
     ]
   },

@@ -60,7 +60,7 @@ KTabs
 					KGrid(direction="column")
 						KPanel
 							template(#header) Attributes
-							p.api-description Configure the KScatterChart component using these attributes.
+							p.api-description Configure the KScatterChart component using these attributes. Server-side data providers draw one page by design to support future zooming/navigation; configure pageSize: -1 or use client-side providers for full datasets.
 							table.api-table
 								thead
 									tr
@@ -188,11 +188,16 @@ import { CFlatClientDataProvider, CAPIFlatClientDataProvider } from '@katlux/pro
 const source = ref<'client' | 'server-small' | 'server-large'>('client')
 const chartRef = ref<any>(null)
 
+const seededRandom = (seed: number) => {
+	const x = Math.sin(seed) * 10000
+	return x - Math.floor(x)
+}
+
 const clientItems = ref(Array.from({ length: 50 }, (_, i) => ({
 	id: i + 1,
-	x: Math.round(Math.random() * 100 * 10) / 10,
-	y: Math.round(Math.random() * 100 * 10) / 10,
-	size: Math.round(1 + Math.random() * 30),
+	x: Math.round(seededRandom(i * 3 + 1) * 100 * 10) / 10,
+	y: Math.round(seededRandom(i * 3 + 2) * 100 * 10) / 10,
+	size: Math.round(1 + seededRandom(i * 3 + 3) * 30),
 	series: i < 25 ? 'Alpha' : 'Beta',
 	label: `Point ${i + 1}`
 })))

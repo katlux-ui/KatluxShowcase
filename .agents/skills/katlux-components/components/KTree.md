@@ -10,7 +10,7 @@
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
 | `isNodeSelected`| `Function` | `() => false` | Custom selection logic handler |
 | `selectable` | `boolean` | `false` | Enable node clicking for selection |
-| `v-model` / `v-model:selectedNode` / `selectedNode` | `any` | `null` | Selected node with two-way binding |
+| `v-model` / `v-model:selectedNode` / `selectedNode` | `ITreeNode \| string \| number \| null` | `null` | Selected node with two-way binding |
 | `v-model:expandedNodes` / `expandedNodes` | `Set<string \| number> \| (string \| number)[]` | `undefined` | Expanded node IDs with two-way binding |
 | `v-model:searchtext` / `searchtext` | `string` | `''` | Live filtering search text with two-way binding |
 | `virtualScroll` | `boolean` | `false` | Enable virtual windowing for massive hierarchies (5,000+ nodes) |
@@ -20,19 +20,19 @@
 - **Events / Emits**:
 | Event | Payload | Description |
 | --- | --- | --- |
-| `@update:modelValue` | `node: any` | Emitted when selected node changes (`v-model`) |
-| `@update:selectedNode` | `node: any` | Emitted when selected node changes (`v-model:selectedNode`) |
-| `@select` | `node: any` | Emitted when a node is selected / clicked |
-| `@node-click` | `node: any` | Emitted when a node is clicked |
+| `@update:modelValue` | `node: ITreeNode \| null` | Emitted when selected node changes (`v-model`) |
+| `@update:selectedNode` | `node: ITreeNode \| null` | Emitted when selected node changes (`v-model:selectedNode`) |
+| `@select` | `node: ITreeNode` | Emitted when a node is selected / clicked |
+| `@node-click` | `node: ITreeNode` | Emitted when a node is clicked |
 | `@node-toggle` | `nodeId: string \| number` | Emitted when a node's chevron is toggled |
 | `@update:expandedNodes`| `nodes: Set<string \| number> \| (string \| number)[]` | Emitted when expansion state changes (`v-model:expandedNodes`) |
 | `@update:searchtext` | `text: string` | Emitted when search text changes (`v-model:searchtext`) |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
-| `#node` | `{ node: ITreeNode, data: any }` | Top-priority slot for custom node content |
-| `#item` | `{ node: ITreeNode, data: any }` | Custom content for node (falls back to `#node`) |
-| `#default` | `{ node: ITreeNode, data: any }` | Fallback for `#item` slot |
+| `#node` | `{ node: ITreeNode, data: Record<string, unknown> }` | Top-priority slot for custom node content |
+| `#item` | `{ node: ITreeNode, data: Record<string, unknown> }` | Custom content for node (falls back to `#node`) |
+| `#default` | `{ node: ITreeNode, data: Record<string, unknown> }` | Fallback for `#item` slot |
 - **WAI-ARIA Tree View Keyboard Accessibility**:
   - `ArrowRight`: On a closed parent, expands the node without moving focus. On an open parent, moves focus to the first child. On a leaf node, does nothing.
   - `ArrowLeft`: On an open parent, collapses the node without moving focus. On a child node or closed node, moves focus to its parent node.

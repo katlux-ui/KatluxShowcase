@@ -21,7 +21,6 @@ KTabs
 						    cacheStrategy: 'Memory',
 						    cacheLifetime: 60000,    // 1 minute TTL
 						    deduplicate: true,
-						    urlPageParam: 'page',    // syncs ?page= in browser URL
 						    refreshOnMutation: true
 						})
 	KTabItem(title="API Reference")
@@ -83,11 +82,6 @@ KTabs
 							td true
 							td Prevents duplicate concurrent requests with the same key.
 						tr
-							td urlPageParam
-							td string
-							td ''
-							td When set, syncs #[code currentPage] with a browser URL query param (e.g. #[code 'page'] → #[code ?page=2]).
-						tr
 							td refreshOnMutation
 							td boolean
 							td true
@@ -102,6 +96,24 @@ KTabs
 							td number
 							td 0
 							td Debounce delay in milliseconds before re-sorting / reloading data.
+						tr
+							td batchSize
+							td number | false
+							td false
+							td (Client-side) Sequential batch ingestion chunk size. When false, loads all data at once. When number, renders Batch 1 immediately and streams remaining batches in the background.
+						tr
+							td batchLoad
+							td 'initially' | 'onDemand'
+							td 'initially'
+							td (Client-side) Batch ingestion loading strategy. 'initially' streams batches automatically, 'onDemand' defers until accessed.
+						tr
+							td onBatchLoaded
+							td
+								| (event: 
+								NuxtLink(to="/providers/types/IBatchLoadedEvent") IBatchLoadedEvent
+								| ) =&gt; void
+							td undefined
+							td (Client-side) Telemetry callback fired each time a background batch arrives and ingests into provider memory.
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

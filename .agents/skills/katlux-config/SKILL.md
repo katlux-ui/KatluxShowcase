@@ -27,6 +27,13 @@ description: Katlux Toolkit project configuration, development standards, and in
 ```typescript
 export default defineNuxtConfig({
 	modules: ['@katlux/toolkit'],
+	katluxToolkit: {
+		// Module Options
+		// autoAiReference: Opt-in automatic sync of AI skill references to .agents/skills/katlux-* during `nuxt dev`.
+		// Default is false (zero repository side-effects). Set to true to automatically sync skills in dev mode,
+		// or initialize once on-demand via `npx @katlux/toolkit ai-init`.
+		autoAiReference: false, // Default is false (opt-in)
+	},
 	runtimeConfig: {
 		public: {
 			katluxToolkit: {
@@ -37,6 +44,10 @@ export default defineNuxtConfig({
 	},
 })
 ```
+
+> [!NOTE]
+> **AI Skills Auto-Sync (`autoAiReference`)**:
+> By default, `autoAiReference` is `false` to ensure `nuxt dev` never creates unprompted files in consumer repositories. Set `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts` to automatically synchronize modular skill documentation to `.agents/skills/` during development with cryptographic hash protection (user-modified files are never overwritten). Alternatively, generate references and IDE configurations on demand via `npx @katlux/toolkit ai-init`.
 
 > [!NOTE]
 > `@katlux/toolkit` automatically installs `@nuxtjs/i18n` with a minimal English default if it is not already present in the consumer's `modules` array. Katlux components rely on `nuxtApp.$t` for all user-facing labels and ARIA strings. If you need custom locales or translation files, add `'@nuxtjs/i18n'` with your own configuration to `modules` **before** `'@katlux/toolkit'` and the toolkit will skip its default installation.
@@ -104,13 +115,13 @@ export default defineAppConfig({
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.131` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.118` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.106` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.37` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.106` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.106` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
-| `@katlux/mcp` | `0.1.0-alpha.10` | Model Context Protocol server for AI assistant integration | `npm install @katlux/mcp@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.146` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.133` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.120` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.51` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.120` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.120` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/mcp` | `0.1.0-alpha.25` | Model Context Protocol server for AI assistant integration | `npm install @katlux/mcp@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
@@ -138,7 +149,7 @@ cd packages/katlux-providers && npm run build
 
 ```bash
 # Publish packages to the beta npm tag
-node publish-beta.mjs
+node publish.mjs
 ```
 
 ---

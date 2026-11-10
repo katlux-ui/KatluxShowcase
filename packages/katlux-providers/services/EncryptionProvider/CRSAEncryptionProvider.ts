@@ -124,16 +124,16 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		return await CKeyManager.importPublicKey(jwk, 'RSA-OAEP')
 	}
 
-	static async importPrivateKey(jwk: JsonWebKey): Promise<CryptoKey> {
-		return await CKeyManager.importPrivateKey(jwk, 'RSA-OAEP')
+	static async importPrivateKey(jwk: JsonWebKey, extractable: boolean = false): Promise<CryptoKey> {
+		return await CKeyManager.importPrivateKey(jwk, 'RSA-OAEP', extractable)
 	}
 
 	static async importPublicKeyFromPEM(pem: string, hash: 'SHA-256' | 'SHA-512' = 'SHA-256'): Promise<CryptoKey> {
 		return await CKeyManager.importPublicKeyFromPEM(pem, 'RSA-OAEP', 'P-256', hash)
 	}
 
-	static async importPrivateKeyFromPEM(pem: string, hash: 'SHA-256' | 'SHA-512' = 'SHA-256'): Promise<CryptoKey> {
-		return await CKeyManager.importPrivateKeyFromPEM(pem, 'RSA-OAEP', 'P-256', hash)
+	static async importPrivateKeyFromPEM(pem: string, hash: 'SHA-256' | 'SHA-512' = 'SHA-256', extractable: boolean = false): Promise<CryptoKey> {
+		return await CKeyManager.importPrivateKeyFromPEM(pem, 'RSA-OAEP', 'P-256', hash, extractable)
 	}
 
 	static async exportPublicKeyToPEM(key: CryptoKey): Promise<string> {

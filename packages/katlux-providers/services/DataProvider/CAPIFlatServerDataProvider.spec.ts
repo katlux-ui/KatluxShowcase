@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CAPIFlatServerDataProvider } from './CAPIFlatServerDataProvider'
+import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 
 describe('CAPIFlatServerDataProvider Unit & Error Boundary Tests', () => {
 	beforeEach(() => {
@@ -95,5 +96,102 @@ describe('CAPIFlatServerDataProvider Unit & Error Boundary Tests', () => {
 			expect(err).toBeDefined()
 		}
 		expect(provider.pageData.length).toBe(0)
+	})
+
+	describe('BUG-059: strict: true mode & double-decryption prevention', () => {
+		it('successfully decrypts rows with strict: true and fields without double-decryption violation', async () => {
+			const passphrase = 'test-server-encryption-key-passphrase-strict'
+			const cipher = new CWebCryptoEncryptionProvider(passphrase)
+
+			const secretVal = 'top-secret-clearance-data'
+			const encryptedSecret = await cipher.encryptField(secretVal, { recordId: 101, fieldName: 'secret' })
+
+			const encryptedRow = {
+				id: 101,
+				name: 'Agent Fox',
+				secret: encryptedSecret
+			}
+
+			const mockFetch = vi.fn().mockImplementation(async () => {
+				return {
+					rows: [{ ...encryptedRow }],
+					rowCount: 1
+				}
+			})
+			vi.stubGlobal('$fetch', mockFetch)
+			;(globalThis as any).$fetch = mockFetch
+
+			const provider = new CAPIFlatServerDataProvider({
+				idKey: 'id',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					strict: true,
+					key: passphrase,
+					fields: ['secret']
+				}
+			})
+
+			await provider.setAPIUrl('/api/v1/classified-agents')
+
+			expect(provider.pageData.length).toBe(1)
+			expect(provider.pageData[0].secret).toBe(secretVal)
+			expect(provider.pageData[0].name).toBe('Agent Fox')
+
+			// Reloading / refreshing page data must succeed on subsequent calls without strict violation
+			await provider.refresh()
+			expect(provider.pageData.length).toBe(1)
+			expect(provider.pageData[0].secret).toBe(secretVal)
+
+			await provider.loadPageData({ disableCache: true })
+			expect(provider.pageData.length).toBe(1)
+			expect(provider.pageData[0].secret).toBe(secretVal)
+		})
+
+		it('supports fetchAll() unpaged full-dataset loading with strict decryption', async () => {
+			const passphrase = 'test-server-encryption-key-passphrase-fetchall'
+			const cipher = new CWebCryptoEncryptionProvider(passphrase)
+
+			const row1 = {
+				id: 1,
+				secret: await cipher.encryptField('salary-1', { recordId: 1, fieldName: 'secret' })
+			}
+			const row2 = {
+				id: 2,
+				secret: await cipher.encryptField('salary-2', { recordId: 2, fieldName: 'secret' })
+			}
+
+			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
+				if (opts?.query?.pageSize === 0) {
+					return { rows: [{ ...row1 }, { ...row2 }], rowCount: 2 }
+				}
+				return { rows: [{ ...row1 }], rowCount: 2 }
+			})
+			vi.stubGlobal('$fetch', mockFetch)
+			;(globalThis as any).$fetch = mockFetch
+
+			const provider = new CAPIFlatServerDataProvider({
+				idKey: 'id',
+				pageSize: 1,
+				encryption: {
+					enabled: true,
+					strict: true,
+					key: passphrase,
+					fields: ['secret']
+				}
+			})
+
+			await provider.setAPIUrl('/api/v1/records')
+			expect(provider.pageSize).toBe(1)
+			expect(provider.pageData.length).toBe(1)
+
+			const allRows = await provider.fetchAll()
+			expect(allRows.length).toBe(2)
+			expect(allRows[0].secret).toBe('salary-1')
+			expect(allRows[1].secret).toBe('salary-2')
+			// Active paginated pageSize must remain 1
+			expect(provider.pageSize).toBe(1)
+			expect(provider.allData.length).toBe(2)
+		})
 	})
 })

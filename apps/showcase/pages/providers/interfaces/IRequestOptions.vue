@@ -80,7 +80,7 @@ KTabs
 							td Additional HTTP headers merged with the defaults.
 						tr
 							td query
-							td Record&lt;string, any&gt;
+							td Record&lt;string, unknown&gt;
 							td —
 							td URL query parameters appended to the request URL.
 						tr

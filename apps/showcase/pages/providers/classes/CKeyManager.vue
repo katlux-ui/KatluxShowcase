@@ -57,8 +57,9 @@ KTabs
 						const importedPriv = await CKeyManager.importPrivateKey(privJwk)
 
 						// ── 3. High-Throughput HKDF Key Expansion ────────────────
+						// In production, pass high-entropy IKM from environment / KMS
 						const { key: hkdfKey, salt: hkdfSalt } = await CKeyManager.deriveKey(
-						    'machine-generated-secret-key',
+						    DEMO_MACHINE_KEY,
 						    {
 						        kdf: 'hkdf',
 						        hash: 'SHA-256',
@@ -160,8 +161,13 @@ KTabs
 						tr
 							td unwrapAccountKeyForUser
 							td
-								code unwrapAccountKeyForUser(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: any, extractable?: boolean): Promise&lt;CryptoKey&gt;
+								code unwrapAccountKeyForUser(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: RsaHashedImportParams | AlgorithmIdentifier, extractable?: boolean): Promise&lt;CryptoKey&gt;
 							td Unwraps an ADEK using a user's private key. Yields a non-extractable (extractable: false default) AES-GCM CryptoKey.
+						tr
+							td rewrapAccountKeyForUser
+							td
+								code rewrapAccountKeyForUser(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey, algorithm?: RsaHashedImportParams | AlgorithmIdentifier): Promise&lt;string&gt;
+							td Atomically decrypts and re-wraps an Account Data Encryption Key (ADEK) for a new user without ever exposing the raw extractable symmetric key to caller application memory. Guarantees memory zeroization via #[code finally].
 						tr
 							td deriveKey
 							td
@@ -172,6 +178,56 @@ KTabs
 							td
 								code deriveKeyFromSecret(secretKey: CryptoKey, options?: Omit&lt;IKDFOptions, 'kdf'&gt;): Promise&lt;CryptoKey&gt;
 							td Derives an AES-GCM key from high-entropy secrets (e.g. ECDH shared secret) using HKDF.
+						tr
+							td deriveAuthAndEncryptionKeys
+							td
+								code deriveAuthAndEncryptionKeys(password: string, salt?: Uint8Array | string, options?: IDerivationOptions): Promise&lt;IDomainDerivedKeys&gt;
+							td Two-stage domain-separated key derivation pipeline. PBKDF2 stretches password, then HKDF-Expand produces two mathematically isolated keys: #[code authKey] for authentication challenges and #[code encryptionKey] for AES-GCM data encryption.
+
+			KPanel
+				template(#header) Digital Signatures &amp; Access Grants
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td generateSigningKeyPair
+							td
+								code generateSigningKeyPair(curve?: 'P-256' | 'P-384' | 'P-521', extractable?: boolean): Promise&lt;IKeyPair&gt;
+							td Generates an ECDSA keypair for digital signing and verification.
+						tr
+							td getKeyFingerprint
+							td
+								code getKeyFingerprint(publicKey: CryptoKey): Promise&lt;string&gt;
+							td Produces a deterministic SHA-256 fingerprint for a public key formatted as #[code SHA256:&lt;base64url&gt;].
+						tr
+							td canonicalizeJson
+							td
+								code canonicalizeJson(value: unknown): string
+							td Serializes JavaScript objects to a deterministic canonical JSON string conforming to RFC 8785 (JSON Canonicalization Scheme / JCS).
+						tr
+							td sign
+							td
+								code sign(data: string | Uint8Array | Record&lt;string, unknown&gt;, privateKey: CryptoKey): Promise&lt;string&gt;
+							td Signs arbitrary data or JSON objects using ECDSA P-256. Automatically canonicalizes objects using RFC 8785 JCS before signing.
+						tr
+							td verify
+							td
+								code verify(data: string | Uint8Array | Record&lt;string, unknown&gt;, signatureBase64: string, publicKey: CryptoKey): Promise&lt;boolean&gt;
+							td Verifies an ECDSA P-256 digital signature against arbitrary data or canonicalized JSON object.
+						tr
+							td signGrant
+							td
+								code signGrant(grant: IAccessGrant, granterPrivateKey: CryptoKey, granterPublicKey?: CryptoKey): Promise&lt;ISignedGrant&gt;
+							td Signs a structured access grant, embedding the digital signature and granter public key fingerprint.
+						tr
+							td verifyGrant
+							td
+								code verifyGrant(signedGrant: ISignedGrant, granterPublicKey: CryptoKey, options?: { expectedGranteeId?: string }): Promise&lt;boolean&gt;
+							td Verifies authenticity, integrity, and granter key fingerprint of an access grant, defeating key-substitution attacks.
 </template>
 
 <script lang="ts" setup>

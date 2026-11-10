@@ -1,13 +1,13 @@
 <template lang="pug">
 .k-datatable.modern-datatable(
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
-	:style="props.virtualScroll ? { ...containerCssVars, '--k-datatable-viewport-height': (props.viewportHeight || 500) + 'px' } : { '--page-size': effectivePageSize }"
+	:style="rootStyle"
 	role="region"
 	:aria-label="t('Data Table')"
 )
 	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && (selectedRows.length > 0 || selectAll)")
-		.selected-count {{ selectAll ? (unselectedRows && unselectedRows.length > 0 ? (props.dataProvider.filter?.active ? t('All filtered items selected ({count} excluded)').replace('{count}', unselectedRows.length.toString()) : t('All items selected ({count} excluded)').replace('{count}', unselectedRows.length.toString())) : (props.dataProvider.filter?.active ? t('All filtered items selected') : t('All items selected'))) : t('{count} items selected').replace('{count}', (selectedRows?.length || 0).toString()) }}
-		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :filter="props.dataProvider.filter")
+		.selected-count {{ selectedInfoText }}
+		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="dpFilter")
 	
 	.k-datatable-wrapper(
 		ref="containerRef"
@@ -27,7 +27,7 @@
 							:indeterminate="isIndeterminate"
 							@update:model-value="handleSelectAll"
 						)
-					th(v-for="field in visibleFields || props.dataProvider.fields" :key="field" :data-field="field" :style="getColumnStyle(field)")
+					th(v-for="field in visibleFields || dpFields" :key="field" :data-field="field" :style="getColumnStyle(field)")
 						component(v-if="getHeaderSlot(field)" :is="getHeaderSlot(field)" :field="field")
 						span(v-else) {{ columnHeaders?.[field] ?? field }}
 					th.actions-cell(v-if="props.rowActions && props.rowActions.length > 0") {{ t('Actions') }}
@@ -35,7 +35,7 @@
 			tbody
 				tr.empty-row(v-if="!isLoading && (!datatableItems || datatableItems.length === 0)")
 					td.empty-state(:colspan="totalColspan")
-						span(v-if="dpFilter?.active || props.dataProvider.filter?.value?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
+						span(v-if="dpFilter?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 						span(v-else) {{ props.emptyStateText || t('No result') }}
 				tr.k-virtual-spacer.is-top(
 					v-if="props.virtualScroll && topSpacerHeight > 0"
@@ -50,8 +50,9 @@
 				)
 					td.check-cell(v-if="props.bulkActions && props.bulkActions.length > 0")
 						KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
-					td(v-for="visibleField in visibleFields || props.dataProvider.fields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
-						component(v-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
+					td(v-for="visibleField in visibleFields || dpFields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
+						span.cell-skeleton(v-if="row?.__encrypted || isCellEncrypted(row?.[visibleField])" aria-hidden="true")
+						component(v-else-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
 						span(v-else) {{ row[visibleField] }}
 					td.actions-cell(v-if="props.rowActions && props.rowActions.length > 0")
 						.action-buttons
@@ -78,16 +79,15 @@
 					td(:colspan="totalColspan")
 
 	.footer(v-if="!props.virtualScroll")
-		KPagination.pagination(:dataProvider="props.dataProvider")
+		KPagination.pagination(:dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 </template>
 
 <script setup lang="ts">
-import { ref, computed, isRef } from 'vue'
+import { ref, computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useDataProvider } from '#toolkit/composables/useDataProvider'
-import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 
 const { t } = useKatluxI18n()
 
@@ -109,9 +109,10 @@ const props = withDefaults(defineProps<{
 	emptyStateText?: string
 	emptyFilterStateText?: string
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }>(), {
 	visibleFields: null,
 	rowActions: () => [],
@@ -130,6 +131,7 @@ const props = withDefaults(defineProps<{
 	itemHeight: 50,
 	viewportHeight: 500,
 	buffer: 5,
+	urlPageParam: undefined,
 })
 
 const emit = defineEmits<{
@@ -157,168 +159,78 @@ const unselectedRows = computed({
 	set: (val) => emit('update:unselectedRows', val)
 })
 
-const effectiveSelectAllScope = computed<'page' | 'dataset'>(() => {
-	if (props.virtualScroll) {
-		if (props.selectAllScope === 'page') {
-			console.warn('[KDatatable] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
+const selectAllScope = computed({
+	get: () => props.selectAllScope,
+	set: (val) => emit('update:selectAllScope', val as any)
+})
+
+const pageSize = computed({
+	get: () => props.pageSize,
+	set: (val) => emit('update:pageSize', val as any)
+})
+
+const {
+	datatableItems,
+	displayRows,
+	startIndex,
+	endIndex,
+	topSpacerHeight,
+	bottomSpacerHeight,
+	containerRef,
+	onScroll,
+	scrollToIndex,
+	containerCssVars,
+	scrollTop,
+	rowIdKey,
+	getRowKey,
+	isRowSelected,
+	isAllSelected,
+	isIndeterminate,
+	pageSelectedCount,
+	handleSelectAll,
+	toggleRow,
+	effectiveSelectAllScope,
+	focusedIndex,
+	handleKeyDown,
+	effectivePageSize,
+	isLoading,
+	pageRows,
+	dpRowCount,
+	dpFilter,
+	dpSortList,
+	dpFields,
+	activeFilter,
+	isCellEncrypted
+} = useVirtualDataset({
+	dataProvider: () => props.dataProvider,
+	virtualScroll: computed(() => props.virtualScroll),
+	itemHeight: computed(() => props.itemHeight || 50),
+	viewportHeight: computed(() => props.viewportHeight || 500),
+	buffer: computed(() => props.buffer ?? 5),
+	pageSize,
+	selectedRows,
+	selectAll,
+	unselectedRows,
+	selectAllScope
+})
+
+const selectedInfoText = computed(() => {
+	const excluded = unselectedRows.value?.length || 0
+	if (selectAll.value) {
+		if (dpRowCount?.value !== undefined) {
+			const count = Math.max(0, dpRowCount.value - excluded)
+			if (excluded > 0) {
+				return t('{count} items selected ({excluded} excluded)', { count, excluded })
+			}
+			return t('{count} items selected', { count })
 		}
-		return 'dataset'
-	}
-	return props.selectAllScope || 'page'
-})
-
-const effectivePageSize = computed(() => {
-	const ps = props.pageSize ?? props.dataProvider?.pageSize
-	return isRef(ps) ? ps.value : ((ps as any)?.value ?? ps ?? 10)
-})
-
-const getRowKey = (row: any, index: number): string | number => {
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	if (row && row[idKey] !== undefined && row[idKey] !== null) {
-		return row[idKey]
-	}
-	if (row && row.id !== undefined && row.id !== null) {
-		return row.id
-	}
-	if (row && row._id !== undefined && row._id !== null) {
-		return row._id
-	}
-	return props.virtualScroll ? startIndex.value + index : index
-}
-
-const selectedRowIds = computed(() => {
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	const set = new Set<any>()
-	for (const r of selectedRows.value || []) {
-		const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
-		set.add(id)
-		set.add(r)
-	}
-	return set
-})
-
-const unselectedRowIds = computed(() => {
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	const set = new Set<any>()
-	for (const r of unselectedRows.value || []) {
-		const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
-		set.add(id)
-		set.add(r)
-	}
-	return set
-})
-
-const rowIdKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
-
-const pageSelectedCount = computed(() => {
-	if (!datatableItems.value || datatableItems.value.length === 0) return 0
-	let count = 0
-	const ids = selectedRowIds.value
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	for (const r of datatableItems.value) {
-		const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
-		if (ids.has(id) || ids.has(r)) count++
-	}
-	return count
-})
-
-const isAllSelected = computed(() => {
-	const total = datatableItems.value.length
-	if (total === 0) return false
-	if (effectiveSelectAllScope.value === 'dataset') {
-		return selectAll.value === true && unselectedRows.value.length === 0
-	}
-	return pageSelectedCount.value === total
-})
-
-const isIndeterminate = computed(() => {
-	const total = datatableItems.value.length
-	if (total === 0) return false
-	if (effectiveSelectAllScope.value === 'dataset') {
-		if (selectAll.value === true) {
-			return unselectedRows.value.length > 0
+		if (excluded > 0) {
+			return t('All items selected ({count} excluded)', { count: excluded })
 		}
-		return (selectedRows.value && selectedRows.value.length > 0)
+		return t('All items selected')
 	}
-	return pageSelectedCount.value > 0 && pageSelectedCount.value < total
+	return t('{count} items selected', { count: selectedRows.value?.length || 0 })
 })
-
-const handleSelectAll = () => {
-	const total = datatableItems.value.length
-	if (total === 0) return
-
-	if (effectiveSelectAllScope.value === 'dataset') {
-		if (isAllSelected.value) {
-			selectAll.value = false
-			unselectedRows.value = []
-			selectedRows.value = []
-		} else {
-			selectAll.value = true
-			unselectedRows.value = []
-			selectedRows.value = []
-		}
-		return
-	}
-
-	// page scope: retain selections from other pages
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	if (isAllSelected.value) {
-		const pageIdSet = new Set(datatableItems.value.map((r: any) => r?.[idKey] ?? r?.id ?? r?._id ?? r))
-		selectedRows.value = (selectedRows.value || []).filter((r: any) => {
-			const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
-			return !pageIdSet.has(id) && !pageIdSet.has(r)
-		})
-		unselectedRows.value = []
-		selectAll.value = false
-	} else {
-		const existingIds = selectedRowIds.value
-		const toAdd = datatableItems.value.filter((r: any) => {
-			const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
-			return !existingIds.has(id) && !existingIds.has(r)
-		})
-		selectedRows.value = [...(selectedRows.value || []), ...toAdd]
-		unselectedRows.value = []
-		selectAll.value = false
-	}
-}
-
-const isRowSelected = (row: any) => {
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
-	if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
-		return !unselectedRowIds.value.has(rowId) && !unselectedRowIds.value.has(row)
-	}
-	return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
-}
-
-const toggleRow = (row: any) => {
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	const rowId = row?.[idKey] ?? row?.id ?? row?._id ?? row
-
-	if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
-		const isCurrentlyExcluded = unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)
-		if (isCurrentlyExcluded) {
-			unselectedRows.value = (unselectedRows.value || []).filter((r: any) => {
-				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-				return rId !== rowId && r !== row
-			})
-		} else {
-			unselectedRows.value = [...(unselectedRows.value || []), row]
-		}
-		return
-	}
-
-	const isSelected = isRowSelected(row)
-	if (isSelected) {
-		const next = (selectedRows.value || []).filter((r: any) => {
-			const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-			return rId !== rowId && r !== row
-		})
-		selectedRows.value = next
-	} else {
-		selectedRows.value = [...(selectedRows.value || []), row]
-	}
-}
 
 const getCellSlot = (fieldName: string) => {
 	const slotName = 'cell-' + fieldName
@@ -336,147 +248,27 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
-const { pageData, virtualRows, filter: dpFilter, loading: dpLoading, initialLoad: dpInitialLoad, pageSize: dpPageSize } = useDataProvider(props.dataProvider)
-const pageRows = computed(() => pageData.value || [])
-
-const isLoading = computed(() => {
-	return dpLoading.value || dpInitialLoad.value || false
-})
-
-// Data source for virtualization: full items array when virtualScroll is true
-const datatableItems = computed(() => {
-	const currentRows = pageRows.value
-	const dp = props.dataProvider as any
+const rootStyle = computed(() => {
+	const rowHeight = `${props.itemHeight || 50}px`
 	if (props.virtualScroll) {
-		// In zero-trust encryption mode with page-level decryption (pageSize > 0), only pageRows is decrypted
-		if (dp?.isEncryptionEnabled && (dp?.pageSize > 0 || (isRef(dp?.pageSize) && dp.pageSize.value > 0))) {
-			return currentRows
-		}
-		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
-		if (Array.isArray(dp?.rowMap)) return dp.rowMap
-		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
-		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
-		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
-		if (Array.isArray(dp?.allVisibleNodes?.value)) return dp.allVisibleNodes.value
-		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
-		if (Array.isArray(dp?.allData)) return dp.allData
-		if (Array.isArray(dp?.data)) return dp.data
-	}
-	return currentRows
-})
-
-const {
-	visibleItems,
-	startIndex,
-	endIndex,
-	topSpacerHeight,
-	bottomSpacerHeight,
-	containerRef,
-	onScroll,
-	scrollToIndex,
-	containerCssVars,
-	scrollTop
-} = useVirtualScroll({
-	items: datatableItems,
-	itemHeight: computed(() => props.itemHeight || 50),
-	containerHeight: computed(() => props.viewportHeight || 500),
-	buffer: computed(() => props.buffer ?? 5),
-	virtualScroll: computed(() => !!props.virtualScroll),
-	onThresholdReach: () => {
-		const dp = props.dataProvider as any
-		if (typeof dp?.loadMore === 'function') {
-			dp.loadMore()
-		} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
-			dp.nextPage()
+		return {
+			...containerCssVars.value,
+			'--k-datatable-viewport-height': `${props.viewportHeight || 500}px`,
+			'--k-datatable-row-height': rowHeight
 		}
 	}
-})
-
-const displayRows = computed(() => {
-	if (props.virtualScroll) {
-		return visibleItems.value
+	return {
+		'--page-size': String(effectivePageSize.value),
+		'--k-datatable-row-height': rowHeight
 	}
-	return pageRows.value
 })
 
 const totalColspan = computed(() => {
-	const fieldsCount = (props.visibleFields || (props.dataProvider as any)?.fields || []).length
+	const fieldsCount = (props.visibleFields || dpFields.value || []).length
 	const checkCount = props.bulkActions && props.bulkActions.length > 0 ? 1 : 0
 	const actionCount = props.rowActions && props.rowActions.length > 0 ? 1 : 0
 	return fieldsCount + checkCount + actionCount
 })
-
-const focusedIndex = ref<number>(-1)
-const theadStickyOffset = 40
-const handleKeyDown = (e: KeyboardEvent) => {
-	if (!props.virtualScroll) return
-	const total = datatableItems.value.length
-	if (total === 0) return
-
-	const itemH = props.itemHeight || 50
-	const vpH = props.viewportHeight || 500
-	const firstInView = Math.floor(scrollTop.value / itemH)
-	const lastInView = Math.min(total - 1, Math.floor((scrollTop.value + vpH) / itemH) - 1)
-
-	const ensureVisible = (index: number) => {
-		const rowTop = index * itemH
-		const rowBottom = rowTop + itemH
-		if (rowTop < scrollTop.value) {
-			scrollToIndex(index, 'auto', index > 0 ? theadStickyOffset : 0)
-		} else if (rowBottom > scrollTop.value + vpH) {
-			const targetScroll = Math.max(0, rowBottom - vpH)
-			scrollTop.value = targetScroll
-			if (containerRef.value) {
-				containerRef.value.scrollTop = targetScroll
-			}
-		}
-	}
-
-	if (e.key === 'ArrowDown') {
-		e.preventDefault()
-		if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
-			focusedIndex.value = Math.min(total - 1, firstInView)
-		} else {
-			focusedIndex.value = Math.min(total - 1, focusedIndex.value + 1)
-		}
-		ensureVisible(focusedIndex.value)
-	} else if (e.key === 'ArrowUp') {
-		e.preventDefault()
-		if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
-			focusedIndex.value = Math.max(0, lastInView)
-		} else {
-			focusedIndex.value = Math.max(0, focusedIndex.value - 1)
-		}
-		ensureVisible(focusedIndex.value)
-	} else if (e.key === 'PageDown') {
-		e.preventDefault()
-		const step = Math.max(1, Math.floor(vpH / itemH))
-		if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
-			focusedIndex.value = Math.min(total - 1, firstInView + step)
-		} else {
-			focusedIndex.value = Math.min(total - 1, focusedIndex.value + step)
-		}
-		ensureVisible(focusedIndex.value)
-	} else if (e.key === 'PageUp') {
-		e.preventDefault()
-		const step = Math.max(1, Math.floor(vpH / itemH))
-		if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
-			focusedIndex.value = Math.max(0, lastInView - step)
-		} else {
-			focusedIndex.value = Math.max(0, focusedIndex.value - step)
-		}
-		ensureVisible(focusedIndex.value)
-	} else if (e.key === 'Home') {
-		e.preventDefault()
-		focusedIndex.value = 0
-		scrollToIndex(0)
-	} else if (e.key === 'End') {
-		e.preventDefault()
-		focusedIndex.value = total - 1
-		scrollToIndex(total - 1, 'auto', theadStickyOffset)
-	}
-}
 </script>
 
 <style lang="scss" scoped>
@@ -560,7 +352,10 @@ const handleKeyDown = (e: KeyboardEvent) => {
 		}
 
 		tbody {
-			tr {
+			tr:not(.k-virtual-spacer):not(.empty-row) {
+				height: var(--k-datatable-row-height, 50px);
+				max-height: var(--k-datatable-row-height, 50px);
+				box-sizing: border-box;
 				transition: background-color var(--transition-fast);
 
 				&:hover {
@@ -577,11 +372,32 @@ const handleKeyDown = (e: KeyboardEvent) => {
 				}
 
 				td {
-					padding: var(--gap-md);
+					height: var(--k-datatable-row-height, 50px);
+					max-height: var(--k-datatable-row-height, 50px);
+					box-sizing: border-box;
+					padding: 0 var(--gap-md);
 					border-bottom: 1px solid var(--table-border-color);
 					color: var(--table-row-text-color);
 					font-size: var(--font-size-md);
 					white-space: nowrap;
+					vertical-align: middle;
+
+					.cell-skeleton {
+						display: inline-block;
+						width: 65%;
+						min-width: 48px;
+						height: 1em;
+						border-radius: var(--border-radius-sm, 4px);
+						background: linear-gradient(
+							90deg,
+							var(--color-bg-subtle, rgba(0, 0, 0, 0.06)) 25%,
+							var(--color-bg-muted, rgba(0, 0, 0, 0.12)) 50%,
+							var(--color-bg-subtle, rgba(0, 0, 0, 0.06)) 75%
+						);
+						background-size: 200% 100%;
+						animation: k-skeleton-pulse 1.5s ease-in-out infinite;
+						vertical-align: middle;
+					}
 
 					&.check-cell {
 						text-align: center;
@@ -598,6 +414,8 @@ const handleKeyDown = (e: KeyboardEvent) => {
 					}
 
 					&.empty-state {
+						height: auto;
+						max-height: none;
 						text-align: center;
 						padding: var(--gap-xl);
 						color: var(--font-color-secondary);
@@ -607,6 +425,15 @@ const handleKeyDown = (e: KeyboardEvent) => {
 
 				&:last-child td {
 					border-bottom: none;
+				}
+			}
+
+			tr.empty-row {
+				td.empty-state {
+					text-align: center;
+					padding: var(--gap-xl);
+					color: var(--font-color-secondary);
+					white-space: normal;
 				}
 			}
 		}
@@ -663,6 +490,15 @@ const handleKeyDown = (e: KeyboardEvent) => {
 				margin: 0;
 				background: transparent !important;
 			}
+		}
+	}
+
+	@keyframes k-skeleton-pulse {
+		0% {
+			background-position: 200% 0;
+		}
+		100% {
+			background-position: -200% 0;
 		}
 	}
 }

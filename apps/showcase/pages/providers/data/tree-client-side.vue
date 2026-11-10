@@ -94,7 +94,25 @@ KTabs
 							td
 								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions
 							td undefined
-							td Optional AES-GCM encryption configuration. Encrypts node fields eagerly on setData() while keeping id and parentId in plaintext.
+							td Optional AES-GCM encryption configuration. Encrypts node fields eagerly on setData() while keeping structural keys (id, parentId) in plaintext. Supports tree hierarchy filtering via decryptedCache or searchIndex.
+						tr
+							td batchSize
+							td number | false
+							td false
+							td Progressive batch ingestion size. Ingests hierarchical tree nodes in chunks while yielding to the event loop.
+						tr
+							td batchLoad
+							td 'initially' | 'onDemand'
+							td 'initially'
+							td Batch loading strategy ('initially' streams automatically, 'onDemand' defers until accessed).
+						tr
+							td onBatchLoaded
+							td
+								| (event: 
+								NuxtLink(to="/providers/types/IBatchLoadedEvent") IBatchLoadedEvent
+								| ) =&gt; void
+							td undefined
+							td Telemetry callback fired each time a hierarchical batch is processed.
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Control methods for local hierarchy and state.
@@ -131,20 +149,34 @@ KTabs
 							td Re-applies internal data mechanisms
 						tr
 							td setData
-							td (data: any[]) => Promise&lt;void&gt; | void
+							td (data: TRow[]) => Promise&lt;void&gt; | void
 							td Ingests tree nodes. When encryption is enabled, encrypts sensitive fields eagerly and stores ciphertext in allData.
 						tr
 							td setDataChunked
-							td (data: any[], options?: ISetDataChunkedOptions) => Promise&lt;void&gt;
+							td (data: TRow[], options?: ISetDataChunkedOptions) => Promise&lt;void&gt;
 							td Ingests large tree datasets in chunks, yielding between batches to prevent main-thread freezing.
 						tr
 							td setEncryption
 							td (encryption?: IProviderEncryptionOptions) => void
 							td Updates or rotates the encryption configuration at runtime.
 						tr
+							td isBatchLoading
+							td boolean
+							td Indicates whether progressive batch ingestion is currently active
+						tr
+							td batchProgress
+							td
+								NuxtLink(to="/providers/types/IBatchProgress") IBatchProgress
+								|  | undefined
+							td Real-time progress telemetry ({ loaded, total, percent })
+						tr
 							td clearEncryption
 							td () => void
 							td Clears encryption and zeroes cached cipher keys.
+						tr
+							td batchUpdates
+							td &lt;R&gt;(fn: () => R) => R
+							td Batches multiple node updates or expansions so notify() fires once
 						tr
 							td getNode / getChildren
 							td

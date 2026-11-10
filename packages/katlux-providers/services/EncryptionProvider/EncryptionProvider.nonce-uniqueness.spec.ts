@@ -5,19 +5,6 @@ import { CWebCryptoAESCBCProvider } from './CWebCryptoAESCBCProvider'
 import { CSearchIndex } from './CSearchIndex'
 import { CKeyManager } from './CKeyManager'
 
-const randomBytesSpy = vi.fn()
-
-vi.mock('node:crypto', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('node:crypto')>()
-	return {
-		...actual,
-		randomBytes: (...args: any[]) => {
-			randomBytesSpy(...args)
-			return (actual.randomBytes as any)(...args)
-		}
-	}
-})
-
 describe('C5: IV & Nonce Uniqueness Security Integration Tests (TASK-025-5)', () => {
 	const secretKey = '32-bytes-super-secret-key-katlux!'
 	const testPayload = { message: 'confidential payroll record', salary: 125000 }
@@ -212,7 +199,7 @@ describe('C5: IV & Nonce Uniqueness Security Integration Tests (TASK-025-5)', ()
 			getRandomValuesSpy.mockRestore()
 
 			// 2. Node: crypto.randomBytes must be called with length 12
-			randomBytesSpy.mockClear()
+			const randomBytesSpy = vi.spyOn(CNodeCryptoEncryptionProvider, 'randomBytes')
 			const nodeProvider = new CNodeCryptoEncryptionProvider(secretKey)
 
 			for (let i = 0; i < opCount; i++) {
@@ -224,6 +211,7 @@ describe('C5: IV & Nonce Uniqueness Security Integration Tests (TASK-025-5)', ()
 			// Check that 12 bytes was requested for GCM IVs
 			const has12ByteCall = randomBytesSpy.mock.calls.some(([len]) => len === 12)
 			expect(has12ByteCall).toBe(true)
+			randomBytesSpy.mockRestore()
 		})
 	})
 

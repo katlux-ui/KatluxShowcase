@@ -9,13 +9,12 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | `filter` | `IDataFilter \| null` | `null` | Initial filter structure |
 | `sortList` | `IDataSort[]` | `[]` | Initial sorting rules |
 | `SSR` | `boolean` | `false` | Enable Nuxt SSR hydration via `getAsyncData` |
-| `urlPageParam` | `string` | `''` | Optional URL query parameter for page syncing |
 | `deduplicate` | `boolean` | `true` | Prevent duplicate concurrent fetches |
 
 - **Reactive Properties**:
 | Property | Type | Description |
 | --- | --- | --- |
-| `pageData` | `Ref<any[]>` | Current page slice of records |
+| `pageData` | `Ref<TRow[]>` | Current page slice of records |
 | `rowCount` | `Ref<number>` | Total matching record count returned by the handler |
 | `loading` | `Ref<boolean>` | Reactive fetching indicator |
 | `currentPage` | `Ref<number>` | Current page index (triggers reload when modified) |
@@ -27,10 +26,13 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | --- | --- | --- |
 | `setContextKey(key)` | `string` | Sets a stable unique key for Nuxt SSR hydration |
 | `setPageDataHandler(handler)` | `TPageDataHandler` | Sets the async fetching function and triggers initial load |
-| `loadPageData(opts?)` | `{ disableCache?: boolean }` | Triggers the registered handler |
+| `loadPageData(opts?)` | `{ disableCache?: boolean; page?: number }` | Triggers the registered handler |
+| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`) into `_allData` without altering active `pageSize` |
+| `loadMore()` | `none` | Progressively fetches and accumulates the next page into `allData` with deduplication |
 | `refresh(hardRefresh?)` | `boolean` | Re-runs the handler; overrides cache if `hardRefresh = true` |
 | `setFilter(filter)` | `IDataFilter \| null` | Updates active filter criteria and resets to page 1 |
 | `setSortList(sorts)` | `IDataSort[]` | Updates sort order and resets to page 1 |
+| `batchUpdates(fn)` | `() => R` | Inherited from `ADataProvider`. Groups multiple mutations or state changes so `notify()` fires once. |
 
 - **Example Usage**:
   ```ts

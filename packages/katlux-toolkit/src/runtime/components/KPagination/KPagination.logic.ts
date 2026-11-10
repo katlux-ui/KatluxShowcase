@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ADataProvider } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -10,6 +10,7 @@ export interface KPaginationProps {
 	pageSize?: number
 	totalItems?: number
 	maxVisiblePages?: number
+	urlPageParam?: string
 }
 
 export type KPaginationEmits = {
@@ -82,11 +83,65 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	})
 
 	let route: any
+	let router: any
 	try {
 		route = useRoute()
+		router = useRouter()
 	} catch {
 		// outside vue-router context
 	}
+
+	const urlParamKey = computed(() => props.urlPageParam)
+
+	// Read initial page from URL if present
+	if (urlParamKey.value && route?.query?.[urlParamKey.value]) {
+		const parsed = parseInt(String(route.query[urlParamKey.value]), 10)
+		if (!isNaN(parsed) && parsed > 0 && parsed !== currentPage.value) {
+			localCurrentPage.value = parsed
+			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+				dp.setCurrentPage(parsed)
+			}
+		}
+	}
+
+	const updateUrlQuery = (page: number) => {
+		const param = urlParamKey.value
+		if (!param || !router || !route) return
+		const currentQuery = { ...(route.query || {}) }
+		if (page === 1) {
+			delete currentQuery[param]
+		} else {
+			currentQuery[param] = String(page)
+		}
+		router.replace({ query: currentQuery }).catch(() => {})
+	}
+
+	// Two-way sync: update URL when currentPage changes
+	watch(currentPage, (newVal) => {
+		if (urlParamKey.value && newVal) {
+			updateUrlQuery(newVal)
+		}
+	})
+
+	// Watch URL query param changes (browser back/forward button)
+	watch(() => (urlParamKey.value && route?.query ? route.query[urlParamKey.value] : undefined), (val) => {
+		if (!urlParamKey.value) return
+		if (val !== undefined && val !== null) {
+			const parsed = parseInt(String(val), 10)
+			const target = !isNaN(parsed) && parsed > 0 ? parsed : 1
+			if (target !== currentPage.value) {
+				localCurrentPage.value = target
+				if (dp && typeof (dp as any).setCurrentPage === 'function') {
+					dp.setCurrentPage(target)
+				}
+			}
+		} else if (currentPage.value !== 1) {
+			localCurrentPage.value = 1
+			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+				dp.setCurrentPage(1)
+			}
+		}
+	})
 
 	const totalPages = computed(() =>
 		Math.max(1, Math.ceil(rowCount.value / (pageSize.value || 10)))
@@ -94,14 +149,20 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	const maxVisiblePages = props.maxVisiblePages || 10
 
 	const getPageHref = (page: number): string | undefined => {
-		const param = (dp as any)?.urlPageParam?.value ?? (dp as any)?.urlPageParam
+		const param = urlParamKey.value
 		if (!param || !route?.path) return undefined
 
-		const query = { ...(route.query || {}), [param]: page.toString() }
+		const query = { ...(route.query || {}) }
+		if (page === 1) {
+			delete query[param]
+		} else {
+			query[param] = page.toString()
+		}
 		const queryString = Object.entries(query)
+			.filter(([_, value]) => value !== undefined && value !== null)
 			.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value as string)}`)
 			.join('&')
-		return `${route.path}?${queryString}`
+		return queryString ? `${route.path}?${queryString}` : route.path
 	}
 
 	const visiblePages = computed(() => {

@@ -18,20 +18,28 @@ describe('Radiobox Component Page (apps/showcase/pages/components/radiobox.vue)'
           KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
           KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
           KIcon: { template: '<span class="k-icon-stub"></span>' },
+          KCombobox: { template: '<div class="k-combobox-stub"></div>' },
+          KTextbox: { template: '<div class="k-textbox-stub"></div>' },
           NuxtLink: { template: '<a><slot /></a>' }
         }
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Radiobox')
-
     const radioboxes = wrapper.findAllComponents(KRadiobox)
-    expect(radioboxes.length).toBeGreaterThan(0)
+    expect(radioboxes.length).toBeGreaterThanOrEqual(3)
 
-    const firstRadio = radioboxes[0]
-    await firstRadio.trigger('click')
-    expect(firstRadio.exists()).toBe(true)
+    // Initial selected state
+    expect(wrapper.text()).toContain('Selected: radio1')
+
+    // Click second radio option
+    await radioboxes[1].find('label.KRadiobox').trigger('click')
+    expect(wrapper.text()).toContain('Selected: radio2')
+
+    // Disabled radio option rejects click / cannot change selection
+    const disabledRadio = radioboxes[2]
+    expect(disabledRadio.find('input[type="radio"]').attributes('disabled')).toBeDefined()
+    await disabledRadio.find('label.KRadiobox').trigger('click')
+    expect(wrapper.text()).toContain('Selected: radio2')
   })
 })
 

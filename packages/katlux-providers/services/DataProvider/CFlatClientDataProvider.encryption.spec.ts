@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
+import { getCipherProvider } from './encryptionHelpers'
 import { EDataFilterOperator } from '../types'
 
 describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
@@ -221,6 +222,7 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 			encryption: {
 				enabled: true,
 				key: secretKey,
+				hmacKey: 'dedicated-test-hmac-key',
 				fields: ['name'],
 				searchIndex: true
 			}
@@ -362,5 +364,271 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 		expect((provider.allData[0] as any).salary.__encrypted).toBe(true)
 		expect((provider.allData[50] as any).salary.__encrypted).toBe(true)
 		expect((provider.allData[99] as any).salary.__encrypted).toBe(true)
+	})
+
+	it('evaluates hybrid compound filters across encrypted and unindexed plaintext fields (BUG-031)', async () => {
+		const rawUsers = [
+			{ id: 1, email: 'alice@example.com', status: 'Active' },
+			{ id: 2, email: 'alice@example.com', status: 'Suspended' },
+			{ id: 3, email: 'bob@example.com', status: 'Active' },
+			{ id: 4, email: 'bob@example.com', status: 'Inactive' }
+		]
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				hmacKey: 'dedicated-bidx-hmac-key32bytes!',
+				searchIndex: true,
+				fields: ['email'] // ONLY email is encrypted and blind-indexed; status is plaintext
+			}
+		})
+
+		await provider.setData(rawUsers)
+
+		// 1. Filter with mixed blind-indexed and unindexed shorthand compound filter
+		provider.setFilter({
+			and: [
+				{ email: 'alice@example.com' },
+				{ status: 'Active' }
+			]
+		} as any, true)
+
+		await provider.loadPageData()
+
+		expect(provider.filteredData.length).toBe(1)
+		expect(provider.pageData.length).toBe(1)
+		expect((provider.pageData[0] as any).id).toBe(1)
+		expect((provider.pageData[0] as any).email).toBe('alice@example.com')
+		expect((provider.pageData[0] as any).status).toBe('Active')
+
+		// 2. Filter matching the other email with Active status
+		provider.setFilter({
+			operator: EDataFilterOperator.And,
+			field: [
+				{ operator: EDataFilterOperator.Equal, field: { email: 'bob@example.com' }, active: true },
+				{ operator: EDataFilterOperator.Equal, field: { status: 'Inactive' }, active: true }
+			],
+			active: true
+		}, true)
+
+		await provider.loadPageData()
+
+		expect(provider.filteredData.length).toBe(1)
+		expect(provider.pageData.length).toBe(1)
+		expect((provider.pageData[0] as any).id).toBe(4)
+		expect((provider.pageData[0] as any).email).toBe('bob@example.com')
+		expect((provider.pageData[0] as any).status).toBe('Inactive')
+	})
+
+	it('eliminates non-contiguous trigram false positives and handles short queries in CFlatClientDataProvider (BUG-032)', async () => {
+		const dataset = [
+			{ id: 1, name: 'Alice Smith', notes: 'abcxyzbcd' }, // False positive candidate for 'abcd'
+			{ id: 2, name: 'Bob Jones', notes: 'document_abcd_verified' }, // True positive match for 'abcd'
+			{ id: 3, name: 'Charlie Day', notes: 'plain note' }
+		]
+
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				hmacKey: 'dedicated-bidx-hmac-key32bytes!',
+				searchIndex: true,
+				fields: ['name', 'notes']
+			}
+		})
+
+		await provider.setData(dataset)
+
+		// 1. Query 'abcd' across encrypted 'notes' field
+		provider.setFilter({
+			operator: EDataFilterOperator.In,
+			field: { notes: 'abcd' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+
+		// Secondary plaintext verification MUST filter out "abcxyzbcd" and keep only "document_abcd_verified"
+		expect(provider.pageData.length).toBe(1)
+		expect((provider.pageData[0] as any).id).toBe(2)
+		expect((provider.pageData[0] as any).notes).toBe('document_abcd_verified')
+
+		// 2. Short query 'al' (length 2 < 3) across encrypted 'name' field
+		provider.setFilter({
+			operator: EDataFilterOperator.In,
+			field: { name: 'al' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+
+		// Short query fallback MUST return Alice without false negatives
+		expect(provider.pageData.length).toBe(1)
+		expect((provider.pageData[0] as any).id).toBe(1)
+		expect((provider.pageData[0] as any).name).toBe('Alice Smith')
+	})
+
+	describe('BUG-058 Invariants and Encrypted Sorting', () => {
+		it('handles repeated loadPageData() calls with pageSize: 0 and encryption.strict: true without strict decryption violation', async () => {
+			const users = [
+				{ id: 1, name: 'Alice Smith', ssn: '000-11-2222' },
+				{ id: 2, name: 'Bob Jones', ssn: '333-44-5555' }
+			]
+
+			// Test with decryptedCache: false
+			const providerUncached = new CFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 0,
+				encryption: {
+					enabled: true,
+					strict: true,
+					key: secretKey,
+					fields: ['name', 'ssn'],
+					decryptedCache: false
+				}
+			})
+
+			await providerUncached.setData(users)
+			expect(providerUncached.pageData.length).toBe(2)
+			expect((providerUncached.pageData[0] as any).name).toBe('Alice Smith')
+			// _rowMap must retain ciphertext envelopes
+			expect((providerUncached.rowMap[0] as any).name.__encrypted).toBe(true)
+
+			// Subsequent calls to loadPageData() must not throw strict decryption violations
+			await expect(providerUncached.loadPageData()).resolves.not.toThrow()
+			await expect(providerUncached.loadPageData()).resolves.not.toThrow()
+			expect(providerUncached.pageData.length).toBe(2)
+			expect((providerUncached.pageData[0] as any).name).toBe('Alice Smith')
+			expect((providerUncached.rowMap[0] as any).name.__encrypted).toBe(true)
+
+			// Test with decryptedCache: true
+			const providerCached = new CFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 0,
+				encryption: {
+					enabled: true,
+					strict: true,
+					key: secretKey,
+					fields: ['name', 'ssn'],
+					decryptedCache: true
+				}
+			})
+
+			await providerCached.setData(users)
+			expect(providerCached.pageData.length).toBe(2)
+			expect((providerCached.pageData[0] as any).name).toBe('Alice Smith')
+			expect((providerCached.rowMap[0] as any).name.__encrypted).toBe(true)
+
+			await expect(providerCached.loadPageData()).resolves.not.toThrow()
+			await expect(providerCached.loadPageData()).resolves.not.toThrow()
+			expect(providerCached.pageData.length).toBe(2)
+			expect((providerCached.pageData[0] as any).name).toBe('Alice Smith')
+			expect((providerCached.rowMap[0] as any).name.__encrypted).toBe(true)
+		})
+
+		it('memoizes page decryption verifying cipherProvider.decrypt is not re-invoked when navigating back to an already-decrypted page with decryptedCache: true', async () => {
+			const dataset = [
+				{ id: 1, info: 'Alpha Item' },
+				{ id: 2, info: 'Beta Item' },
+				{ id: 3, info: 'Gamma Item' },
+				{ id: 4, info: 'Delta Item' }
+			]
+
+			const provider = new CFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 2,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					fields: ['info'],
+					decryptedCache: true
+				}
+			})
+
+			await provider.setData(dataset)
+			// Clear cache to simulate lazy page decryption from ciphertext at rest
+			provider.clearDecryptedCache()
+
+			const cipher = getCipherProvider(provider.encryption!)!
+			expect(cipher).toBeDefined()
+			const decryptSpy = vi.spyOn(cipher, 'decrypt')
+
+			// 1. Initial Page 1 load decrypts and memoizes Page 1 (items 1 & 2)
+			await provider.loadPageData()
+			expect(provider.pageData.length).toBe(2)
+			expect((provider.pageData[0] as any).info).toBe('Alpha Item')
+			expect(decryptSpy).toHaveBeenCalledTimes(1)
+
+			decryptSpy.mockClear()
+
+			// 2. Navigate to Page 2: decrypts and memoizes Page 2 (items 3 & 4)
+			provider.setCurrentPage(2)
+			await provider.loadPageData()
+			expect(provider.pageData.length).toBe(2)
+			expect((provider.pageData[0] as any).info).toBe('Gamma Item')
+			expect(decryptSpy).toHaveBeenCalledTimes(1)
+
+			decryptSpy.mockClear()
+
+			// 3. Navigate back to Page 1: all items (1 & 2) are already cached in decryptedCache
+			provider.setCurrentPage(1)
+			await provider.loadPageData()
+			expect(provider.pageData.length).toBe(2)
+			expect((provider.pageData[0] as any).info).toBe('Alpha Item')
+			expect((provider.pageData[1] as any).info).toBe('Beta Item')
+
+			// cipherProvider.decrypt must NOT be invoked again
+			expect(decryptSpy).not.toHaveBeenCalled()
+
+			decryptSpy.mockRestore()
+		})
+
+		it('sorts rows on encrypted field when decryptedCache: true is enabled in CFlatClientDataProvider', async () => {
+			const users = [
+				{ id: 1, name: 'Zack Morris', role: 'Student' },
+				{ id: 2, name: 'Alice Smith', role: 'Teacher' },
+				{ id: 3, name: 'Bob Jones', role: 'Counselor' }
+			]
+
+			const provider = new CFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					fields: ['name'],
+					decryptedCache: true
+				}
+			})
+
+			const warnSpy = vi.spyOn(console, 'warn')
+
+			await provider.setData(users)
+			expect(provider.rowCount).toBe(3)
+
+			// Sort ascending on encrypted field 'name'
+			await provider.setSortList([{ field: 'name', direction: 'asc' }], true)
+
+			expect(provider.pageData.map((r: any) => r.name)).toEqual(['Alice Smith', 'Bob Jones', 'Zack Morris'])
+			// Memory at rest stays encrypted
+			expect((provider.allData[0] as any).name.__encrypted).toBe(true)
+			expect((provider.rowMap[0] as any).name.__encrypted).toBe(true)
+
+			// Sort descending on encrypted field 'name'
+			await provider.setSortList([{ field: 'name', direction: 'desc' }], true)
+
+			expect(provider.pageData.map((r: any) => r.name)).toEqual(['Zack Morris', 'Bob Jones', 'Alice Smith'])
+
+			// Verify no warning about direct sorting without shadow buckets was logged
+			const directSortWarnings = warnSpy.mock.calls.filter(call =>
+				String(call[0]).includes('Direct sorting on encrypted column')
+			)
+			expect(directSortWarnings.length).toBe(0)
+
+			warnSpy.mockRestore()
+		})
 	})
 })

@@ -23,11 +23,27 @@ describe('HourSelect Component Page (apps/showcase/pages/components/hourselect.v
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('HourSelect')
-
     const hourSelects = wrapper.findAllComponents(KHourSelect)
-    expect(hourSelects.length).toBeGreaterThan(0)
+    expect(hourSelects.length).toBe(4)
+
+    // Initial selected state
+    expect(wrapper.text()).toContain('Selected: None')
+
+    // Click a time slot in the first hour select
+    const timeItems = hourSelects[0].findAll('.time-item')
+    expect(timeItems.length).toBeGreaterThan(0)
+    const targetItem = timeItems.find((item) => item.text() === '09:30')
+    expect(targetItem).toBeDefined()
+    await targetItem!.trigger('click')
+
+    // Selected text updates and item gets selected class
+    expect(wrapper.text()).toContain('Selected: 09:30')
+    expect(targetItem!.classes()).toContain('selected')
+
+    // Custom range check on 4th hour select (09:00 to 17:00)
+    const rangeItems = hourSelects[3].findAll('.time-item')
+    expect(rangeItems[0].text()).toBe('09:00')
+    expect(rangeItems[rangeItems.length - 1].text()).toBe('17:00')
   })
 })
 

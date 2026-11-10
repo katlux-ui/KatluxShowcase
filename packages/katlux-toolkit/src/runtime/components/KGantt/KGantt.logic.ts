@@ -1,5 +1,5 @@
-import { computed, isRef, ref } from 'vue'
-import type { IKDatatableAction } from '@katlux/providers'
+import { computed, unref, type PropType } from 'vue'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import type { ITreeViewColumn } from '../KTreeView/KTreeView.logic'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -72,11 +72,21 @@ export interface KGanttProps {
 	/** 'date' (Standard calendar) or 'numeric' (Plain numbers) */
 	mode?: 'date' | 'numeric'
 
+	/** When true in date mode, date-only string end dates span the full day (+24h) and single-day tasks remain visible */
+	inclusiveEndDate?: boolean
+
 	// Virtual scrolling props
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
+
+	// Selection props
+	selectedRows?: any[]
+	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
+	filter?: IDataFilter | null
 }
 
 export const KGanttDefaultProps = {
@@ -148,6 +158,10 @@ export const KGanttDefaultProps = {
 		type: String,
 		default: 'date', // 'date' | 'numeric'
 	},
+	inclusiveEndDate: {
+		type: Boolean,
+		default: true,
+	},
 	cellSlots: {
 		type: Object,
 		default: () => ({})
@@ -161,7 +175,7 @@ export const KGanttDefaultProps = {
 		default: false,
 	},
 	itemHeight: {
-		type: Number,
+		type: [Number, Function] as PropType<number | ((row: any, index: number) => number)>,
 		default: 40,
 	},
 	viewportHeight: {
@@ -171,12 +185,32 @@ export const KGanttDefaultProps = {
 	buffer: {
 		type: Number,
 		default: 5,
+	},
+	selectedRows: {
+		type: Array as PropType<any[]>,
+		default: () => []
+	},
+	selectAll: {
+		type: Boolean,
+		default: false
+	},
+	selectAllScope: {
+		type: String as PropType<'page' | 'dataset'>,
+		default: undefined
+	},
+	unselectedRows: {
+		type: Array as PropType<any[]>,
+		default: () => []
+	},
+	filter: {
+		type: null as any,
+		default: undefined
 	}
 }
 
 export function useKGanttLogic(props: KGanttProps) {
-	// Stable reference timestamp initialized once at component setup, avoiding SSR hydration mismatch
-	const baseNow = Date.now()
+	// Stable reference timestamp rounded to start of current UTC day, avoiding SSR hydration mismatch
+	const baseNow = Math.floor(Date.now() / 86_400_000) * 86_400_000
 
 	const globalDateRange = computed(() => {
 		const now = baseNow
@@ -215,8 +249,16 @@ export function useKGanttLogic(props: KGanttProps) {
 	const getTaskStyle = (task: any) => {
 		const m = resolvedMapping.value
 		const isDate = props.mode === 'date'
-		const startMs = isDate ? new Date(task[m.startDate!]).getTime() : Number(task[m.startDate!])
-		const endMs = isDate ? new Date(task[m.endDate!]).getTime() : Number(task[m.endDate!])
+		const rawStart = task[m.startDate!]
+		const rawEnd = task[m.endDate!]
+		const startMs = isDate ? new Date(rawStart).getTime() : Number(rawStart)
+		let endMs = isDate ? new Date(rawEnd).getTime() : Number(rawEnd)
+
+		const isDateOnly = typeof rawEnd === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawEnd)
+		const inclusive = props.inclusiveEndDate !== false
+		if (isDate && inclusive && (isDateOnly || endMs === startMs)) {
+			endMs += 24 * 60 * 60 * 1000
+		}
 
 		const rangeStart = globalDateRange.value.start
 		const totalMs = totalDuration.value
@@ -298,12 +340,21 @@ export function useKGanttLogic(props: KGanttProps) {
 		}
 	}
 
-	const selectedRows = isRef(props.dataProvider?.selectedRows)
-		? props.dataProvider.selectedRows
-		: ref([])
-	const selectAll = isRef(props.dataProvider?.selectAll)
-		? props.dataProvider.selectAll
-		: ref(false)
+	const rawScope = unref(props.selectAllScope)
+	if (props.virtualScroll && rawScope === 'page') {
+		console.warn('[KGantt] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
+	}
+
+	const selectAllScope = computed<'page' | 'dataset'>(() => {
+		if (props.virtualScroll) {
+			return 'dataset'
+		}
+		return props.selectAllScope || 'page'
+	})
+
+	const selectedRows = computed(() => props.selectedRows || [])
+	const selectAll = computed(() => props.selectAll || false)
+	const unselectedRows = computed(() => props.unselectedRows || [])
 
 	return {
 		globalDateRange,
@@ -314,7 +365,9 @@ export function useKGanttLogic(props: KGanttProps) {
 		moveTime,
 		zoom,
 		selectedRows,
-		selectAll
+		selectAll,
+		selectAllScope,
+		unselectedRows
 	}
 }
 
@@ -451,13 +504,28 @@ export function getSnapMs(snapTo: string): number {
 	}
 }
 
-export function isTaskOverlapping(task: any, tasks: any[], startDateField: string, endDateField: string): boolean {
-	const tStart = new Date(task[startDateField]).getTime()
-	const tEnd = new Date(task[endDateField]).getTime()
+export function isTaskOverlapping(
+	task: any,
+	tasks: any[],
+	startDateField: string,
+	endDateField: string,
+	inclusiveEndDate: boolean = false
+): boolean {
+	const isDateOnly = (val: any) => typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)
+	const getMs = (val: any, isEnd: boolean) => {
+		const ms = new Date(val).getTime()
+		if (inclusiveEndDate && isEnd && isDateOnly(val)) {
+			return ms + 24 * 60 * 60 * 1000
+		}
+		return ms
+	}
+	const tStart = getMs(task[startDateField], false)
+	const tEnd = getMs(task[endDateField], true)
+
 	return tasks.some(other => {
 		if (other.id === task.id) return false
-		const oStart = new Date(other[startDateField]).getTime()
-		const oEnd = new Date(other[endDateField]).getTime()
+		const oStart = getMs(other[startDateField], false)
+		const oEnd = getMs(other[endDateField], true)
 		return tStart < oEnd && tEnd > oStart // Strict overlap
 	})
 }

@@ -1,6 +1,6 @@
 export default defineEventHandler(async (event) => {
 	// Serves the full Katlux AI skills bundle as a single JSON object.
-	// Used by `katlux-add-ref` to download all modular skills and fragmented atomic
+	// Used by `katlux-ai-init` to download all modular skills and fragmented atomic
 	// component/provider specifications in a single fast HTTP request.
 
 	const storage = useStorage('assets:ai-reference')

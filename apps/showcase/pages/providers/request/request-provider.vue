@@ -234,11 +234,12 @@ KTabs
 	requestProvider.setCacheLifetime(60000)
 
 	const loading = ref(false)
-	const receivedData = ref<any>(null)
+	const receivedData = ref<unknown>(null)
 
 	requestProvider.onDataReceived((data) => {
 		// Just take the first few items to not overflow the screen
-		receivedData.value = Array.isArray(data?.rows) ? data.rows.slice(0, 3) : data
+		const maybeResult = data as { rows?: unknown[] } | null
+		receivedData.value = Array.isArray(maybeResult?.rows) ? maybeResult.rows.slice(0, 3) : data
 	})
 
 	const fetchData = async () => {

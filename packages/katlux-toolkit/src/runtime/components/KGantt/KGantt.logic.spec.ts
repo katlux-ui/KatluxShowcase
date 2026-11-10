@@ -63,6 +63,31 @@ describe('KGantt Logic & Math Unit Tests', () => {
 		expect(nonOverlapping).toBe(false)
 	})
 
+	it('renders single-day tasks with non-zero width and supports inclusive end dates', () => {
+		const mockProvider = { selectedRows: ref([]), selectAll: ref(false) }
+		const { getTaskStyle } = useKGanttLogic({
+			dataProvider: mockProvider,
+			columns: [],
+			startDate: '2026-03-01',
+			endDate: '2026-03-31',
+			mode: 'date',
+			inclusiveEndDate: true
+		})
+
+		// 1-day task where startDate === endDate
+		const singleDayStyle = getTaskStyle({
+			startDate: '2026-03-05',
+			endDate: '2026-03-05'
+		})
+		expect(singleDayStyle.display).not.toBe('none')
+		expect(singleDayStyle.width).toBeDefined()
+
+		// Adjacent tasks: Task A (March 1-5) and Task B (March 6-10) should not overlap when inclusive
+		const taskA = { id: 'A', startDate: '2026-03-01', endDate: '2026-03-05' }
+		const taskB = { id: 'B', startDate: '2026-03-06', endDate: '2026-03-10' }
+		expect(isTaskOverlapping(taskB, [taskA], 'startDate', 'endDate', true)).toBe(false)
+	})
+
 	it('moveTime and zoom do not fall back to 1970 epoch when startingPoint is omitted (Finding 6)', () => {
 		const mockProvider = { selectedRows: ref([]), selectAll: ref(false) }
 		const { moveTime, zoom, globalDateRange } = useKGanttLogic({
@@ -88,5 +113,26 @@ describe('KGantt Logic & Math Unit Tests', () => {
 		expect(KGanttDefaultProps.itemHeight.default).toBe(40)
 		expect(KGanttDefaultProps.viewportHeight.default).toBe(500)
 		expect(KGanttDefaultProps.buffer.default).toBe(5)
+		expect(KGanttDefaultProps.selectAllScope.default).toBeUndefined()
+		expect(KGanttDefaultProps.selectedRows.default()).toEqual([])
+		expect(KGanttDefaultProps.unselectedRows.default()).toEqual([])
+	})
+
+	describe('BUG-045: selectAllScope & unselectedRows in KGantt', () => {
+		it('overrides selectAllScope to "dataset" and warns when virtualScroll is true with selectAllScope="page"', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const { selectAllScope } = useKGanttLogic({
+				dataProvider: {},
+				columns: [],
+				virtualScroll: true,
+				selectAllScope: 'page'
+			} as any)
+
+			expect(warnSpy).toHaveBeenCalledWith(
+				expect.stringContaining('[KGantt] virtualScroll is enabled with selectAllScope="page"')
+			)
+			expect(selectAllScope.value).toBe('dataset')
+			warnSpy.mockRestore()
+		})
 	})
 })

@@ -1,151 +1,69 @@
-### `EncryptionProvider` (`CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CRSAEncryptionProvider`, `CECDHEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CKeyManager`, `AEncryptionProvider`)
-Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-flight, and server-side encryption/decryption using native Web Crypto API (`crypto.subtle`) and `node:crypto`. Zero WASM, zero npm dependencies.
+# Katlux Cryptographic Architecture & Encryption Suite (`@katlux/providers`) Master Index
 
-> [!IMPORTANT]
-> **E2EE Architecture & Threat Model Boundary**:
-> - **Primary Objective**: Provide robust **End-to-End Encryption (E2EE)** to prevent catastrophic server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (`__encrypted: true`).
-> - **Multi-User Role-Based Key Sharing**: Users with appropriate roles (defined in database permissions) can encrypt and decrypt shared tenant data. Roles may contain symmetric keys or wrapped/encrypted keys. Keys may exist in memory or be wrapped for secure transport across the network to client sessions.
-> - **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).
-> - **Explicit Non-Goals (Client Endpoint Security)**: The encryption system does **not** protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, or malicious browser extensions). Once data is legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the user's/device owner's responsibility.
+> **Atomic Architecture**: To minimize prompt context and token consumption, the Katlux encryption architecture is split into 7 focused atomic specifications. Read **only** the atomic document required for your task.
 
-> **Showcase Pages**:
-> - **Overview & SSR**: `/providers/request/encryption`
-> - **Symmetric**: `/providers/classes/CWebCryptoEncryptionProvider` (AES-GCM) · `/providers/classes/CWebCryptoAESCBCProvider` (AES-CBC) · `/providers/classes/CNodeCryptoEncryptionProvider` (Node Sync)
-> - **Asymmetric / Hybrid**: `/providers/classes/CRSAEncryptionProvider` (RSA-OAEP) · `/providers/classes/CECDHEncryptionProvider` (ECDH)
-> - **Key Management**: `/providers/classes/CKeyManager`
-> - **Base & Contracts**: `/providers/classes/AEncryptionProvider` · `/providers/interfaces/IEncryptionProvider` · `/providers/interfaces/IProviderEncryptionOptions` · `/providers/interfaces/IKeyPair` · `/providers/interfaces/IKDFOptions` · `/providers/interfaces/IHKDFFromSecretOptions`
+---
 
-- **Available Providers**:
-  - `CWebCryptoEncryptionProvider`: AES-GCM-256 with optional PBKDF2/HKDF key derivation. Built-in AEAD, 100% backward-compatible.
-  - `CWebCryptoAESCBCProvider`: Authenticated AES-CBC-256 + HMAC-SHA-256 (Encrypt-then-MAC) for legacy system compatibility.
-  - `CRSAEncryptionProvider`: Asymmetric RSA-OAEP-4096 + AES-GCM-256 hybrid cipher for arbitrary-sized single-recipient payloads.
-  - `CECDHEncryptionProvider`: Forward-secure Elliptic Curve Diffie-Hellman (P-256/384/521) + HKDF + AES-GCM. Ephemeral key per encryption. Ideal for multi-user role sharing (e.g. Kazan Ledger Account Symmetric Key wrapping).
-  - `CNodeCryptoEncryptionProvider`: Server-side synchronous AES-GCM via `node:crypto` (`encryptSync`/`decryptSync`). 100% binary-interoperable with `CWebCryptoEncryptionProvider`.
-- **Provider Methods (`IEncryptionProvider` / `AEncryptionProvider`)**:
-  - `encrypt(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload | any>`: Encrypts data into an envelope or field-encrypted record (strictly idempotent; already-encrypted fields/envelopes are never double-encrypted). Attaches `kid` when specified.
-  - `decrypt(payload: any, options?: IEncryptionContext): Promise<any>`: Decrypts envelope back into original data, immediately zeroing plaintext byte buffers in memory. Automatically leverages record-level DEK caching across multi-field records for up to 90% latency reduction.
-  - `warmupKey(options?: IEncryptionContext): Promise<void>`: Pre-derives and caches CryptoKey / Buffer in memory. Supported on `CWebCrypto`, `CWebCryptoAESCBC`, and `CNodeCrypto`.
-  - `isEncrypted(payload: any): boolean`: Polymorphic check if given object is an encrypted envelope. Also available as static `AEncryptionProvider.isEncrypted(payload)`.
-  - `clearKeys() / dispose()`: Wipes in-memory key caches, zeroes mutable Buffer bytes, and clears sensitive asymmetric keys upon logout/session end.
-  - `resolveRawKey(keyProvider?: TKeyProvider)`: (Protected on `AEncryptionProvider`) Resolves key or async keyProvider callback. Supports `string`, `Uint8Array`, `ArrayBuffer`, and `CryptoKey` without byte corruption.
-  - **PEM Import/Export (`CKeyManager` / `CRSA` / `CECDH`)**:
-    - `importPublicKeyFromPEM(pem, ...)`: Imports SPKI PEM string to `CryptoKey`.
-    - `importPrivateKeyFromPEM(pem, ...)`: Imports PKCS#8 PEM string to `CryptoKey`.
-    - `exportPublicKeyToPEM(key)`: Exports `CryptoKey` to standard SPKI PEM string.
-    - `exportPrivateKeyToPEM(key)`: Exports `CryptoKey` to standard PKCS#8 PEM string.
+## 1. Atomic Encryption Specifications
 
-- **Envelope Contract (`IEncryptedPayload`)**:
-```ts
-interface IEncryptedPayload {
-  __encrypted: true
-  ciphertext: string      // Base64 ciphertext (always present)
-  alg: string             // 'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'
-  kid?: string            // Key identifier / version for key rotation tracking
-  iv?: string             // Base64 IV
-  salt?: string           // Base64 KDF salt
-  kdf?: string            // 'PBKDF2' | 'HKDF'
-  iter?: number           // PBKDF2 iteration count (default: 310,000, clamped [1,000, 600,000])
-  tag?: string            // Explicit HMAC tag (AES-CBC)
-  wrappedKey?: string     // Base64 RSA-wrapped AES key (RSA hybrid)
-  sharedKey?: boolean     // Shared DEK marker for field-level encryption
-  epk?: JsonWebKey        // Ephemeral public key (ECDH)
-}
-```
+| Document | Topic & Focus | Core Classes & Primitives | Document Link |
+| :--- | :--- | :--- | :--- |
+| **Threat Model & Contracts** | E2EE architecture, boundary rules, non-goals, envelope schema, provider options | `IEncryptedPayload`, `IProviderEncryptionOptions`, `createEncryptionProvider`, `isEncrypted` | [encryption-threat-model.md](encryption-threat-model.md) |
+| **Symmetric Ciphers** | AES-GCM-256, authenticated AES-CBC, Node sync cipher, keyring rotation, strict decryption, dynamic AAD | `CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CNodeCryptoEncryptionProvider` | [encryption-symmetric.md](encryption-symmetric.md) |
+| **Asymmetric Hybrid Ciphers** | RSA-OAEP-4096 and ECDH ephemeral hybrid encryption, SPKI/PKCS#8 PEM import/export | `CRSAEncryptionProvider`, `CECDHEncryptionProvider`, `importPublicKeyFromPEM` | [encryption-asymmetric.md](encryption-asymmetric.md) |
+| **Key Lifecycle & Derivation** | Tenant key generation, ADEK wrapping/rewrapping, RFC 8785 canonical JSON access grants, domain-separated KDF, master passphrase re-keying | `CKeyManager`, `canonicalizeJson`, `deriveAuthAndEncryptionKeys`, `rekeyUserKeypair` | [encryption-key-management.md](encryption-key-management.md) |
+| **Key Pinning (TOFU) & Attestations** | Trust-On-First-Use key store, signed key-reset attestation protocol, 6 strict verification rules, memory/storage adapters | `IKeyPinningStore`, `CKeyPinningStore`, `CMemoryKeyPinningStore`, `CLocalStorageKeyPinningStore`, `CIndexedDBKeyPinningStore`, `verifyAndPinKey`, `signKeyResetAttestation` | [encryption-key-pinning.md](encryption-key-pinning.md) |
+| **Web Streams Chunked AEAD** | Constant-memory chunked streaming cipher, 16-byte header framing protocol, blob helpers, Node stream interoperability | `CWebCryptoStreamCipher`, `createEncryptionStream`, `createDecryptionStream`, `encryptBlob`, `decryptBlob` | [encryption-streaming.md](encryption-streaming.md) |
+| **Field Encryption & Ingestion** | Row scalar encryption, eager client ingestion, pre-encrypted datasets, blind indexing, trigram substring queries, SQL schema | `encryptField`, `decryptField`, `AEncryptedClientProvider`, `CSearchIndex`, `computeBlindIndex` | [encryption-field-level.md](encryption-field-level.md) |
+| **Searchable Encryption & Threat Model** | HMAC-SHA256 blind indexing, frequency analysis threats, low-cardinality prohibitions, field suitability matrix | `rewriteEncryptedFilters`, `computeMultiBlindIndex`, `IBlindIndexKeyring` | [encryption-searchable.md](encryption-searchable.md) |
 
-- **`IProviderEncryptionOptions`**:
-```ts
-interface IProviderEncryptionOptions {
-  enabled?: boolean           // Master toggle (default: false)
-  key?: TKeyProvider          // string | Uint8Array | ArrayBuffer | CryptoKey | (() => Promise<...>)
-  kid?: string                // Key identifier / version (e.g. 'v1', 'tenant-a-key-2026')
-  decryptOnSSR?: boolean      // default: false. Prevents SSR decryption unless explicitly enabled with server secrets
-  fields?: string[]           // Field-level encryption: only encrypt listed fields
-  searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
-  hmacKey?: TKeyProvider      // Optional dedicated HMAC key for search indexing (defaults to encryption key)
-  algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'
-  customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
-  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
-                              // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
-                              // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
-                              // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
-  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP, clamped [1,000, 600,000])
-  kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
-  kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
-  publicKey?: CryptoKey       // Optional public key for asymmetric encryption
-  privateKey?: CryptoKey      // Optional private key for asymmetric decryption
-  recipientPublicKey?: CryptoKey // Recipient public key for hybrid encryption
-  recipientPrivateKey?: CryptoKey // Recipient private key for hybrid decryption
-  curve?: 'P-256' | 'P-384' | 'P-521' // Curve for ECDH providers
-  info?: string               // Optional context/info string for HKDF
-}
-```
+---
 
-- **Factory & Provider Creation**:
-  - `createEncryptionProvider(options: IProviderEncryptionOptions): IEncryptionProvider`: Unified factory that instantiates and configures the appropriate cipher provider based on `options.algorithm` (`'AES-GCM'`, `'AES-CBC'`, `'RSA-OAEP'`, `'ECDH'`) or returns `options.customProvider`. Supports `IKeyPair` or individual keys, HKDF info, curve configuration, and KDF options.
+## 2. Decision Matrix: Which Cryptographic Tool to Use?
 
-- **Usage in DataProvider (Client & Server)**:
-Supported uniformly across **all** client and server data providers:
-- **Local (Non-API)**: `CFlatClientDataProvider`, `CTreeClientDataProvider` (via `AEncryptedClientProvider`)
-- **API Client-Side**: `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`
-- **Server-Side**: `CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`
+| Requirement / Scenario | Recommended Solution | Documentation |
+| :--- | :--- | :--- |
+| Encrypting database rows or API payloads in browser/server | `CWebCryptoEncryptionProvider` (AES-GCM-256) | [encryption-symmetric.md](encryption-symmetric.md) |
+| Fast synchronous encryption in high-throughput Node.js server routes | `CNodeCryptoEncryptionProvider.encryptSync` | [encryption-symmetric.md](encryption-symmetric.md) |
+| Encrypting large files, media, or archives (> 5 MB) without memory bloat | `createEncryptionStream` / `encryptBlob` | [encryption-streaming.md](encryption-streaming.md) |
+| Sharing tenant symmetric keys with specific users | `CKeyManager.wrapAccountKeyForUser` (RSA-OAEP) | [encryption-key-management.md](encryption-key-management.md) |
+| Re-wrapping keys between users without exposing raw bytes | `CKeyManager.rewrapAccountKeyForUser` | [encryption-key-management.md](encryption-key-management.md) |
+| Forward-secure ephemeral key exchange | `CECDHEncryptionProvider` | [encryption-asymmetric.md](encryption-asymmetric.md) |
+| User password change without re-encrypting database payloads | `CKeyManager.rekeyUserKeypair` | [encryption-key-management.md](encryption-key-management.md) |
+| Preventing rogue-admin public key substitution on peers | `CKeyManager.verifyAndPinKey` (TOFU store) | [encryption-key-pinning.md](encryption-key-pinning.md) |
+| Encrypting sensitive columns while leaving IDs plaintext for sorting | `encryptField` / `AEncryptedClientProvider` | [encryption-field-level.md](encryption-field-level.md) |
+| Exact-match lookups or substring search on encrypted database fields | `CSearchIndex` (HMAC-SHA256 blind indices & trigrams) | [encryption-field-level.md](encryption-field-level.md) |
 
-#### Local DataProvider Encryption Architecture
-- **Eager Encryption**: `setData(rows)` encrypts designated `fields` immediately before storing in `allData`. Plaintext never persists in `allData`.
-- **Non-blocking Ingestion**: `setDataChunked(rows, { chunkSize: 250, yieldStrategy: 'idle' })` yields between chunks to prevent main-thread freezing on large datasets.
-- **Idempotent Ingestion**: Pre-encrypted envelopes (`__encrypted: true`, e.g. from IndexedDB or Web Workers) pass through untouched without double-encryption.
-- **Lazy Page-Level Decryption**: `loadPageData()` slices `allData` and decrypts only the active page (`pageSize` rows) into `pageData`. Only visible rows are plaintext in memory.
-- **Blind Index Search (`CSearchIndex`)**: When `searchIndex: true`, exact match (`==`, `!=`) and substring search (`in`) operate directly on encrypted fields via deterministic HMAC-SHA256 blind tokens and trigram sets without full dataset decryption.
-- **Zero-Cost Path**: When `enabled` is false, `setData` runs 100% synchronously with zero microtask overhead.
+---
 
-```ts
-import { CFlatClientDataProvider } from '@katlux/providers'
+## 3. Showcase Live Reference Pages
 
-const customerProvider = new CFlatClientDataProvider({
-  pageSize: 20,
-  encryption: {
-    enabled: true,
-    key: 'secret-key-32-chars-long-12345!',
-    kid: 'tenant-key-v1',
-    fields: ['ssn', 'salary', 'creditCard'],
-    searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex
-  }
-})
+- **Overview & SSR**: `/providers/request/encryption`
+- **Symmetric**: `/providers/classes/CWebCryptoEncryptionProvider` · `/providers/classes/CWebCryptoAESCBCProvider` · `/providers/classes/CNodeCryptoEncryptionProvider`
+- **Asymmetric / Hybrid**: `/providers/classes/CRSAEncryptionProvider` · `/providers/classes/CECDHEncryptionProvider`
+- **Key Management**: `/providers/classes/CKeyManager`
+- **Base & Contracts**: `/providers/classes/AEncryptionProvider` · `/providers/interfaces/IEncryptionProvider` · `/providers/interfaces/IProviderEncryptionOptions`
 
-// Eagerly encrypts sensitive fields; leaves id, role, department in plaintext
-await customerProvider.setData(rawEmployees)
+---
 
-// Large dataset ingestion with progress reporting:
-await customerProvider.setDataChunked(largeEmployees, {
-  chunkSize: 500,
-  onProgress: (p) => console.log(`Encryption progress: ${(p * 100).toFixed(0)}%`)
-})
+## 4. Production Secret Hygiene & Runtime Configuration
 
-// Dynamically rotate key:
-customerProvider.setEncryption({ enabled: true, key: newKey, kid: 'tenant-key-v2', fields: ['ssn', 'salary'] })
+- **Never Hardcode Secrets**: Passphrases, symmetric keys, and private keys must never be hardcoded into frontend bundles or repository source files.
+- **Dynamic Key Resolution**:
+  - **Web & SSR**: Use Nuxt `useRuntimeConfig()` or environment variables (`process.env.DATA_KEY`).
+  - **Interactive & Multi-Tenant**: Pass an asynchronous key getter callback `key: async () => await fetchSessionKey()` to dynamically retrieve keys from an authenticated session or secure KMS ceremony.
+  - **Showcase & Local Sandbox**: Use centralized demo constants via `apps/showcase/config/demoCrypto.ts` or runtime generated ephemeral keys (`generateEphemeralTenantKey()`).
 
-// Upon user logout / session termination:
-customerProvider.clearEncryption() // Clears keys, zeroes memory, and disables encryption
-```
+---
 
-- **Usage with RequestProvider**:
-```ts
-const rp = new RequestProvider()
-rp.setEncryption({ enabled: true, key: 'my-secret-32-char-key!!!', kid: 'tenant-key-2026' })
-// Outbound POST/PUT/PATCH bodies encrypted; encrypted responses auto-decrypted
+## 5. Controlled Information Leakage & Searchable Feature Toggles
 
-// Upon user logout:
-rp.clearEncryption() // Safely clears cached cipher instance, scoped WeakMap instances, and zeroes keys
-```
+> [!WARNING]
+> Searchable Symmetric Encryption (SSE) always involves deliberate, controlled metadata leakage. In Katlux, all searchable features are **opt-in dials** so developers maintain governance over exposure:
+> - **`blindIndex` (`_bidx`)**: Enables `==`, `!=`, `in`, `nin`. Leaks frequency distribution. **Strictly forbidden on low-cardinality fields** (status, gender, boolean, small enums).
+> - **`trigrams` (`_trigrams`)**: Enables substring `contains`, `like` $\ge 3$ characters. Leaks substring overlap patterns and length.
+> - **`rangeBuckets` (`_bucket`)**: Enables `<`, `<=`, `>`, `>=`, `between` and coarse sorting. Leaks coarse interval membership. Coarser intervals maximize $k$-anonymity.
+> - **`decryptedCache`**: Enables fast client-side paging. Retains decrypted rows in browser RAM until page unmount. Disabled by default for zero-trust terminal security.
+> - **Client Memory Lifecycle**: Client data providers keep the entire dataset encrypted in RAM (`allData`). Queries filter ciphertext tags via `CSearchIndex`, and only the visible page slice (e.g. 20-50 rows) is decrypted on the fly with candidate false-positive pruning.
+> - **Server Limitations**: In backend SQL databases, encrypted columns cannot be sorted (`ORDER BY`) or aggregated (`SUM`, `AVG`) without client-side decryption.
 
-#### Authenticated Additional Data (AAD) & Security Guarantees
-In multi-tenant, field-encrypted, and SSR scenarios, Katlux cryptographic providers enforce strict, integration-tested security guarantees:
-- **Field & Record Binding**: During value-level and field-level encryption, `AEncryptionProvider` and `CNodeCryptoEncryptionProvider` automatically bind:
-  `aad:${baseAad}|record:${recordId}|field:${fieldName}`
-  Where `recordId` is extracted from `record.id`, `record._id`, or `options.recordId`.
-- **Transposition Tamper Resistance**: Moving or swapping an encrypted envelope from one database row to another, or from one column (`ssn`) to another (`phone`), causes AES-GCM tag verification to immediately fail with an authentication error.
-- **Cache-at-Rest Full Envelope**: When caching responses where field-level encryption is active (`fields: [...]`), `RequestProvider` automatically wraps the entire object in a full envelope at rest. Neither targeted sensitive fields nor unlisted metadata fields appear as plaintext in raw storage across any client or server cache adapter.
-- **Node GCM 16-Byte Tag Enforcement**: `CNodeCryptoEncryptionProvider` strictly validates a 16-byte (128-bit) authentication tag across all synchronous and asynchronous decryption paths (rejecting truncated 12, 8, or 4-byte tags).
-- **Nonce Misuse Resistance**: Initialization Vectors (IVs) are freshly generated via cryptographically secure RNG per operation (12 bytes for GCM, 16 bytes for CBC) with proven uniqueness across sibling fields, batch arrays, and concurrent executions.
-- **Deterministic Search Token Segregation**: `CSearchIndex` HMAC-SHA256 blind index tokens are deterministic for search matching and strictly segregated from non-deterministic ciphertext IVs.
-- **Non-Extractable Tenant Keys**: `CKeyManager.generateAccountDataKey()` and `CKeyManager.unwrapAccountKeyForUser()` produce `CryptoKey` instances with `extractable: false` by default, safeguarding unwrapped symmetric tenant keys against exfiltration via developer tools or malicious extensions.
-- **SSR Confidentiality & Cache Auth Guard**: With `decryptOnSSR: false` (the secure zero-trust default), plaintext is never exposed in server memory or serialized HTML hydration payloads. Requests with `cookie` or `Authorization` headers automatically bypass shared server caches (`CApplicationCache`), preventing cross-user session cache poisoning.

@@ -25,11 +25,26 @@ describe('CompositeInput Component Page (apps/showcase/pages/components/composit
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Composite Input')
-
     const compositeInputs = wrapper.findAllComponents(KCompositeInput)
-    expect(compositeInputs.length).toBeGreaterThan(0)
+    expect(compositeInputs.length).toBeGreaterThanOrEqual(4)
+
+    // Verify initial multiLangData preview
+    expect(wrapper.text()).toContain('Hello World')
+
+    // Interactively update modelValue on first composite input
+    await compositeInputs[0].vm.$emit('update:modelValue', [
+      { selection: 'fr', value: 'Bonjour le monde' }
+    ])
+    expect(wrapper.text()).toContain('Bonjour le monde')
+
+    // Verify single-value composite input mode
+    const singleValInput = compositeInputs.find((c) => c.props('singleValue') === true)
+    expect(singleValInput).toBeDefined()
+    expect(singleValInput!.props('type')).toBe('datepicker')
+
+    // Verify zero-trust encrypted composite input security disclosure
+    expect(wrapper.text()).toContain('Zero-Trust In-Memory Security Console')
+    expect(wrapper.text()).toContain('In-Memory Channels: 3 (Encrypted)')
   })
 })
 

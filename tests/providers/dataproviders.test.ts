@@ -87,6 +87,16 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
 
       expect(provider.filteredData.length).toBe(1)
       expect(provider.filteredData[0].name).toBe('Smartphone')
+
+      // Filter by name set membership (In operator)
+      provider.setFilter({
+        operator: EDataFilterOperator.In,
+        field: { name: ['Smartphone', 'Laptop'] },
+        active: true
+      })
+      provider.loadPageData()
+
+      expect(provider.filteredData.length).toBe(2)
     })
   })
 
@@ -102,13 +112,11 @@ describe('Katlux DataProviders Integration & Unit Tests', () => {
       const provider = new CAPIFlatServerDataProvider({
         pageSize: 15,
         SSR: true,
-        cacheStrategy: ECacheStrategy.ServerSession,
-        urlPageParam: 'page'
+        cacheStrategy: ECacheStrategy.ServerSession
       })
 
       expect(provider.pageSize).toBe(15)
       expect(provider.SSR).toBe(true)
-      expect(provider.urlPageParam).toBe('page')
     })
 
     it('should allow setting API URL and triggering refresh', async () => {

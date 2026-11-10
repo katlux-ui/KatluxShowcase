@@ -6,8 +6,9 @@
 		:aria-disabled="isDisabled"
 		tabindex="0"
 		@keydown.space.prevent="handleSpace"
+		@blur="emit('blur', $event)"
 	)
-		input(ref="inputRef" type="checkbox" :checked="isChecked" :indeterminate.prop="props.indeterminate" :value="checkboxValue" :disabled="isDisabled" tabindex="-1" @change="handleSpace")
+		input(ref="inputRef" type="checkbox" :checked="isChecked" :indeterminate.prop="props.indeterminate" :value="checkboxValue" :disabled="isDisabled" tabindex="-1" @change="handleSpace" @blur="emit('blur', $event)")
 		.checkbox-box(:class="[validation ? `is-${validation}` : '', { 'is-indeterminate': props.indeterminate }]")
 			.checkbox-checkmark
 				KIcon.icon(:iconname="props.indeterminate ? 'minus' : 'check'")
@@ -38,6 +39,7 @@ const emit = defineEmits<{
 	(e: 'update:model', value: any): void
 	(e: 'update:modelValue', value: any): void
 	(e: 'update:indeterminate', value: boolean): void
+	(e: 'blur', event: FocusEvent): void
 }>()
 
 const formattedModel = computed({

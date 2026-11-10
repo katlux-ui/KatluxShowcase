@@ -3,9 +3,10 @@
 	role="region" 
 	:aria-label="t('Data Iterator')"
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
+	:style="{ '--k-data-iterator-gap': (props.gap ?? 10) + 'px' }"
 )
 	KLoader(:loading="isLoading" overlay)
-	KGrid(v-if="hasData" direction="column" gap="10px" align="stretch")
+	KGrid(v-if="hasData" direction="column" align="stretch")
 		//- Virtual scrolling mode
 		.k-data-iterator-virtual-container(
 			v-if="props.virtualScroll"
@@ -13,7 +14,7 @@
 			tabindex="0"
 			role="feed"
 			aria-busy="false"
-			:style="containerCssVars"
+			:style="{ ...containerCssVars, '--k-data-iterator-gap': (props.gap ?? 10) + 'px' }"
 			@scroll.passive="onScroll"
 			@keydown.down.prevent="onKeyDownDown"
 			@keydown.up.prevent="onKeyDownUp"
@@ -29,7 +30,7 @@
 			.k-virtual-spacer.is-bottom(aria-hidden="true")
 
 		//- Traditional paginated mode
-		KGrid(v-else direction="column" gap="10px" align="stretch")
+		KGrid(v-else direction="column" align="stretch")
 			.k-data-iterator-item(v-for="(row, index) in pageRows" :key="getRowKey(row, index)")
 				slot(name="row" :row="row" :index="index" :rowActions="props.rowActions")
 					slot(:row="row" :index="index" :rowActions="props.rowActions")
@@ -40,18 +41,20 @@
 				:bulkActions="props.bulkActions" 
 				:selectedRows="selectedRows" 
 				:selectAll="selectAll"
+				:unselectedRows="unselectedRows"
+				:totalCount="dpRowCount"
+				:filter="activeFilter"
 			)
-			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider")
+			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 	span.no-record(v-if="showNoRecord") {{ t('No record') }}
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useDataProvider } from '#toolkit/composables/useDataProvider'
-import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 
 const { t } = useKatluxI18n()
 
@@ -60,66 +63,81 @@ const props = withDefaults(defineProps<{
 	visibleFields?: Array<string> | null
 	rowActions?: Array<IKDatatableAction>
 	bulkActions?: Array<IKDatatableAction>
-	selectedRows: any[]
-	selectAll: boolean
+	selectedRows?: any[]
+	selectAll?: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
+	filter?: IDataFilter | null
 	loading?: boolean
 	search?: string
-	itemsPerPage?: number
-	page?: number
+	pageSize?: number
+	currentPage?: number
 	slots?: any
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
+	gap?: number
 	viewportHeight?: number
 	buffer?: number
-	gap?: number
+	urlPageParam?: string
 }>(), {
+	selectedRows: () => [],
+	selectAll: false,
+	selectAllScope: undefined,
+	unselectedRows: () => [],
+	filter: undefined,
 	virtualScroll: false,
 	itemHeight: 60,
+	gap: 10,
 	viewportHeight: 500,
 	buffer: 5,
-	gap: 10
+	urlPageParam: undefined
 })
 
 const emit = defineEmits<{
+	(e: 'update:currentPage', value: number): void
+	(e: 'update:pageSize', value: number): void
+	(e: 'update:search', value: string): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
 }>()
 
 const selectedRows = computed({
-	get: () => props.selectedRows,
+	get: () => props.selectedRows || [],
 	set: (val) => emit('update:selectedRows', val)
 })
 
 const selectAll = computed({
-	get: () => props.selectAll,
+	get: () => props.selectAll || false,
 	set: (val) => emit('update:selectAll', val)
 })
 
-const { pageData, virtualRows, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
-const pageRows = computed(() => pageData.value || [])
+const unselectedRows = computed({
+	get: () => props.unselectedRows || [],
+	set: (val) => emit('update:unselectedRows', val)
+})
 
-// Virtual scroll data source
-const iteratorItems = computed(() => {
-	const currentRows = pageRows.value
-	const dp = props.dataProvider as any
-	if (props.virtualScroll) {
-		if (Array.isArray(dp?.rowMap)) return dp.rowMap
-		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-		if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
-		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
-		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
-		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
-		if (Array.isArray(dp?.allData)) return dp.allData
-		if (Array.isArray(dp?.data)) return dp.data
-	}
-	return currentRows
+const selectAllScope = computed({
+	get: () => props.selectAllScope,
+	set: (val) => emit('update:selectAllScope', val as any)
 })
 
 // Pitch height includes gap between items
-const effectivePitchHeight = computed(() => (props.itemHeight || 60) + (props.gap ?? 10))
+const effectivePitchHeight = computed(() => {
+	const gap = props.gap ?? 10
+	if (typeof props.itemHeight === 'function') {
+		const fn = props.itemHeight
+		return (item: any, index: number) => fn(item, index) + gap
+	}
+	const base = typeof props.itemHeight === 'number' && props.itemHeight > 0 ? props.itemHeight : 60
+	return base + gap
+})
 
 const {
-	visibleItems,
+	datasetItems: iteratorItems,
+	displayRows,
 	startIndex,
 	endIndex,
 	topSpacerHeight,
@@ -127,39 +145,40 @@ const {
 	containerRef,
 	onScroll,
 	scrollToIndex,
-	containerCssVars
-} = useVirtualScroll({
-	items: iteratorItems,
+	containerCssVars,
+	pageRows,
+	dpRowCount,
+	dpFilter,
+	dpLoading,
+	dpInitialLoad,
+	activeFilter,
+	rowIdKey,
+	getRowKey
+} = useVirtualDataset({
+	dataProvider: () => props.dataProvider,
+	virtualScroll: computed(() => props.virtualScroll),
 	itemHeight: effectivePitchHeight,
-	containerHeight: props.viewportHeight || 500,
-	buffer: props.buffer ?? 5,
-	virtualScroll: computed(() => !!props.virtualScroll),
-	onThresholdReach: () => {
-		const dp = props.dataProvider as any
-		if (typeof dp?.loadMore === 'function') {
-			dp.loadMore()
-		} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
-			dp.nextPage()
-		}
-	}
-})
-
-const displayRows = computed(() => {
-	if (props.virtualScroll) {
-		return visibleItems.value
-	}
-	return pageRows.value
+	viewportHeight: computed(() => props.viewportHeight || 500),
+	buffer: computed(() => props.buffer ?? 5),
+	selectedRows,
+	selectAll,
+	unselectedRows,
+	selectAllScope
 })
 
 const onKeyDownDown = () => {
 	if (containerRef.value) {
-		containerRef.value.scrollTop += effectivePitchHeight.value
+		const gap = props.gap ?? 10
+		const step = typeof props.itemHeight === 'number' ? props.itemHeight + gap : 60 + gap
+		containerRef.value.scrollTop += step
 	}
 }
 
 const onKeyDownUp = () => {
 	if (containerRef.value) {
-		containerRef.value.scrollTop = Math.max(0, containerRef.value.scrollTop - effectivePitchHeight.value)
+		const gap = props.gap ?? 10
+		const step = typeof props.itemHeight === 'number' ? props.itemHeight + gap : 60 + gap
+		containerRef.value.scrollTop = Math.max(0, containerRef.value.scrollTop - step)
 	}
 }
 
@@ -167,19 +186,7 @@ const isLoading = computed(() => props.loading || dpLoading.value || dpInitialLo
 const hasData = computed(() => (props.virtualScroll ? iteratorItems.value.length > 0 : pageRows.value.length > 0))
 const showNoRecord = computed(() => !isLoading.value && !hasData.value)
 
-const getRowKey = (row: any, index: number): string | number => {
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	if (row && row[idKey] !== undefined && row[idKey] !== null) {
-		return row[idKey]
-	}
-	if (row && row.id !== undefined && row.id !== null) {
-		return row.id
-	}
-	if (row && row._id !== undefined && row._id !== null) {
-		return row._id
-	}
-	return index
-}
+
 </script>
 
 <style lang="scss" scoped>
@@ -208,7 +215,7 @@ const getRowKey = (row: any, index: number): string | number => {
 		}
 
 		.k-data-iterator-item {
-			margin-bottom: 10px;
+			margin-bottom: var(--k-data-iterator-gap, var(--component-gap, var(--grid-gap, 10px)));
 		}
 
 		.k-virtual-spacer {

@@ -6,14 +6,18 @@ import { fileURLToPath } from 'url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const distPath = resolve(__dirname, '../dist/index.mjs')
 
-if (existsSync(distPath)) {
-	const mod = await import(distPath)
-	const startServer = mod.startServer || mod.default?.startServer
-	await startServer()
-} else {
-	// Fallback to local TypeScript in dev if dist doesn't exist yet
-	const srcPath = resolve(__dirname, '../src/index.ts')
-	const mod = await import(srcPath)
-	const startServer = mod.startServer || mod.default?.startServer
-	await startServer()
+const mod = existsSync(distPath)
+	? await import(distPath)
+	: await import(resolve(__dirname, '../src/index.ts'))
+
+if (process.argv.includes('--stats')) {
+	const handleInspectProject = mod.handleInspectProject
+	if (handleInspectProject) {
+		const res = await handleInspectProject({ scope: 'stats', cwd: process.cwd() })
+		console.log(res.content?.[0]?.text || '')
+		process.exit(0)
+	}
 }
+
+const startServer = mod.startServer || mod.default?.startServer
+await startServer()

@@ -7,7 +7,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
-| `onDataReceived(cb)` | `(data: any, generation?: number) => void` | Registers a callback triggered when data is successfully received (passes request generation if available) |
+| `onDataReceived(cb)` | `<T = unknown>(data: T, generation?: number) => void` | Registers a callback triggered when data is successfully received (passes request generation if available) |
 | `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?, tags?)`
@@ -20,8 +20,8 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | Property | Type | Description |
 | --- | --- | --- |
 | `method` | `string` | HTTP method (`'GET'`, `'POST'`, `'PUT'`, `'DELETE'`, `'PATCH'`. Default: `'GET'`) |
-| `body` | `any` | Request body data |
-| `query` | `Record<string, any>` | URL query parameters |
+| `body` | `any` | Request body data (transport payload) |
+| `query` | `Record<string, unknown>` | URL query parameters |
 | `headers` | `Record<string, string>` | Custom HTTP headers |
 | `cacheStrategy` | `ECacheStrategy` | Override global strategy for this request |
 | `lifetime` | `number` | Override global expiration for this request |
@@ -29,11 +29,21 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `cacheKey` | `string` | Namespace/context key for shared cache storage |
 | `deduplicate` | `boolean` | Override global deduplication setting |
 | `disableCache` | `boolean` | Explicitly override cache for this request |
+| `signal` | `AbortSignal` | Caller abort signal; bridged across deduplicated callers so aborting one does not cancel others |
+| `context` | `any` | Framework or SSR request context (e.g., `{ event }` or Nitro H3Event) |
+| `event` | `any` | Direct H3Event/SSR event forwarding for server cookie and tenant resolution |
 | `tags` | `string[]` | Associated tags for invalidation / auto-refresh upon mutation |
 | `queue` | `boolean` | When true (for non-GET requests), enqueues the mutation into `RequestQueue` instead of dispatching immediately |
 | `label` | `string` | Human-readable description for queued mutation display in UI |
-| `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
+| `encryption` | `IProviderEncryptionOptions` | Per-request encryption overrides (e.g. `encryptBinary: true` for offline queue) |
+| `nuxtApp` | `unknown` | Nuxt app instance — enables SSR cookie forwarding via h3 |
 | `_generation` | `number` | Internal request generation counter to discard stale responses |
+
+- **Static Context Resolution & Multi-Subscriber Abort Bridge**:
+  - `RequestProvider.setContextResolver(fn)`: Pluggable resolver returning `{ event }` for SSR environments (e.g. Nuxt `useRequestEvent()`).
+  - **Multi-Subscriber Abort Bridge**: Concurrent GET requests joining an in-flight deduplication promise register independent subscriber listeners. The underlying network request is only aborted when **all** active subscribers have aborted their signals.
+  - **Offline Queue Binary Encryption**: When `encryption.enabled = true` and `encryption.encryptBinary = true`, binary payloads (`FormData`, `Blob`, `File`, `ArrayBuffer`) are encrypted into ciphertext envelopes before persistence into IndexedDB, and transparently decrypted on flush.
+  - **SSR Cache & Tenant Isolation**: On SSR (`isServer`), when request context is uncontextualized (`!event`) and per-tenant encryption key ID is missing, shared server cache reads and writes are automatically bypassed to prevent cross-tenant data leaks. A developer warning is logged if relative same-origin requests lack event context to forward Cookies.
 
 ### `RequestProviderRegistry`
 Framework-agnostic static registry mapping active `RequestProvider` instances to tag arrays. When mutations complete (or offline queues flush), `RequestProviderRegistry` automatically triggers `refresh(true)` on all matching registered GET providers.

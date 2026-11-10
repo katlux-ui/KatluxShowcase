@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/providers",
-	"version": "0.1.1-alpha.118",
+	"version": "0.1.1-alpha.133",
 	"description": "Core data calculation and caching providers for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -19,6 +19,9 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.mjs",
 			"require": "./dist/index.cjs"
+		},
+		"./global": {
+			"types": "./global.d.ts"
 		}
 	},
 	"sideEffects": false,
@@ -27,6 +30,7 @@
 		"ofetch": "^1.4.0"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"global.d.ts"
 	]
 }

@@ -28,8 +28,20 @@ export const en: Record<string, string> = {
 	'Close': 'Close',
 	'Alert': 'Alert',
 	'Today': 'Today',
+	'Yesterday': 'Yesterday',
+	'Last 7 Days': 'Last 7 Days',
+	'Last 30 Days': 'Last 30 Days',
+	'This Month': 'This Month',
 	'Clear': 'Clear',
-	'No data found': 'No data found'
+	'No data found': 'No data found',
+	'No tabs open': 'No tabs open',
+	'{count} items selected': '{count} items selected',
+	'{count} items selected ({excluded} excluded)': '{count} items selected ({excluded} excluded)',
+	'All items selected': 'All items selected',
+	'All items selected ({count} excluded)': 'All items selected ({count} excluded)',
+	'Actions': 'Actions',
+	'Data Iterator': 'Data Iterator',
+	'No record': 'No record'
 }
 
 export const es: Record<string, string> = {
@@ -59,7 +71,15 @@ export const es: Record<string, string> = {
 	'Alert': 'Alerta',
 	'Today': 'Hoy',
 	'Clear': 'Limpiar',
-	'No data found': 'No se encontraron datos'
+	'No data found': 'No se encontraron datos',
+	'No tabs open': 'No hay pestañas abiertas',
+	'{count} items selected': '{count} elementos seleccionados',
+	'{count} items selected ({excluded} excluded)': '{count} elementos seleccionados ({excluded} excluidos)',
+	'All items selected': 'Todos los elementos seleccionados',
+	'All items selected ({count} excluded)': 'Todos los elementos seleccionados ({count} excluidos)',
+	'Actions': 'Acciones',
+	'Data Iterator': 'Iterador de datos',
+	'No record': 'Sin registros'
 }
 
 export const fr: Record<string, string> = {
@@ -89,7 +109,15 @@ export const fr: Record<string, string> = {
 	'Alert': 'Alerte',
 	'Today': 'Aujourd\'hui',
 	'Clear': 'Effacer',
-	'No data found': 'Aucune donnée trouvée'
+	'No data found': 'Aucune donnée trouvée',
+	'No tabs open': 'Aucun onglet ouvert',
+	'{count} items selected': '{count} éléments sélectionnés',
+	'{count} items selected ({excluded} excluded)': '{count} éléments sélectionnés ({excluded} exclus)',
+	'All items selected': 'Tous les éléments sélectionnés',
+	'All items selected ({count} excluded)': 'Tous les éléments sélectionnés ({count} exclus)',
+	'Actions': 'Actions',
+	'Data Iterator': 'Itérateur de données',
+	'No record': 'Aucun enregistrement'
 }
 
 export const de: Record<string, string> = {
@@ -119,7 +147,15 @@ export const de: Record<string, string> = {
 	'Alert': 'Warnung',
 	'Today': 'Heute',
 	'Clear': 'Löschen',
-	'No data found': 'Keine Daten gefunden'
+	'No data found': 'Keine Daten gefunden',
+	'No tabs open': 'Keine Tabs geöffnet',
+	'{count} items selected': '{count} Elemente ausgewählt',
+	'{count} items selected ({excluded} excluded)': '{count} Elemente ausgewählt ({excluded} ausgeschlossen)',
+	'All items selected': 'Alle Elemente ausgewählt',
+	'All items selected ({count} excluded)': 'Alle Elemente ausgewählt ({count} ausgeschlossen)',
+	'Actions': 'Aktionen',
+	'Data Iterator': 'Dateniterator',
+	'No record': 'Keine Datensätze'
 }
 
 export const pt: Record<string, string> = {
@@ -149,7 +185,15 @@ export const pt: Record<string, string> = {
 	'Alert': 'Alerta',
 	'Today': 'Hoje',
 	'Clear': 'Limpar',
-	'No data found': 'Nenhum dado encontrado'
+	'No data found': 'Nenhum dado encontrado',
+	'No tabs open': 'Nenhuma aba aberta',
+	'{count} items selected': '{count} itens selecionados',
+	'{count} items selected ({excluded} excluded)': '{count} itens selecionados ({excluded} excluídos)',
+	'All items selected': 'Todos os itens selecionados',
+	'All items selected ({count} excluded)': 'Todos os itens selecionados ({count} excluídos)',
+	'Actions': 'Ações',
+	'Data Iterator': 'Iterador de dados',
+	'No record': 'Nenhum registro'
 }
 
 export const it: Record<string, string> = {
@@ -179,7 +223,15 @@ export const it: Record<string, string> = {
 	'Alert': 'Avviso',
 	'Today': 'Oggi',
 	'Clear': 'Cancella',
-	'No data found': 'Nessun dato trovato'
+	'No data found': 'Nessun dato trovato',
+	'No tabs open': 'Nessuna scheda aperta',
+	'{count} items selected': '{count} elementi selezionati',
+	'{count} items selected ({excluded} excluded)': '{count} elementi selezionati ({excluded} esclusi)',
+	'All items selected': 'Tutti gli elementi selezionati',
+	'All items selected ({count} excluded)': 'Tutti gli elementi selezionati ({count} esclusi)',
+	'Actions': 'Azioni',
+	'Data Iterator': 'Iteratore di dati',
+	'No record': 'Nessun record'
 }
 
 export const nl: Record<string, string> = {
@@ -209,7 +261,15 @@ export const nl: Record<string, string> = {
 	'Alert': 'Waarschuwing',
 	'Today': 'Vandaag',
 	'Clear': 'Wissen',
-	'No data found': 'Geen gegevens gevonden'
+	'No data found': 'Geen gegevens gevonden',
+	'No tabs open': 'Geen tabbladen geopend',
+	'{count} items selected': '{count} items geselecteerd',
+	'{count} items selected ({excluded} excluded)': '{count} items geselecteerd ({excluded} uitgesloten)',
+	'All items selected': 'Alle items geselecteerd',
+	'All items selected ({count} excluded)': 'Alle items geselecteerd ({count} uitgesloten)',
+	'Actions': 'Acties',
+	'Data Iterator': 'Gegevensiterator',
+	'No record': 'Geen records'
 }
 
 export const pl: Record<string, string> = {
@@ -239,7 +299,15 @@ export const pl: Record<string, string> = {
 	'Alert': 'Ostrzeżenie',
 	'Today': 'Dzisiaj',
 	'Clear': 'Wyczyść',
-	'No data found': 'Nie znaleziono danych'
+	'No data found': 'Nie znaleziono danych',
+	'No tabs open': 'Brak otwartych kart',
+	'{count} items selected': 'Wybrano {count} elementów',
+	'{count} items selected ({excluded} excluded)': 'Wybrano {count} elementów ({excluded} wykluczonych)',
+	'All items selected': 'Wszystkie elementy wybrane',
+	'All items selected ({count} excluded)': 'Wszystkie elementy wybrane ({count} wykluczonych)',
+	'Actions': 'Działania',
+	'Data Iterator': 'Iterator danych',
+	'No record': 'Brak rekordów'
 }
 
 export const ru: Record<string, string> = {
@@ -269,7 +337,15 @@ export const ru: Record<string, string> = {
 	'Alert': 'Предупреждение',
 	'Today': 'Сегодня',
 	'Clear': 'Очистить',
-	'No data found': 'Данные не найдены'
+	'No data found': 'Данные не найдены',
+	'No tabs open': 'Нет открытых вкладок',
+	'{count} items selected': 'Выбрано элементов: {count}',
+	'{count} items selected ({excluded} excluded)': 'Выбрано элементов: {count} ({excluded} исключено)',
+	'All items selected': 'Выбраны все элементы',
+	'All items selected ({count} excluded)': 'Выбраны все элементы ({count} исключено)',
+	'Actions': 'Действия',
+	'Data Iterator': 'Итератор данных',
+	'No record': 'Нет записей'
 }
 
 export const uk: Record<string, string> = {
@@ -299,7 +375,15 @@ export const uk: Record<string, string> = {
 	'Alert': 'Попередження',
 	'Today': 'Сьогодні',
 	'Clear': 'Очистити',
-	'No data found': 'Дані не знайдено'
+	'No data found': 'Дані не знайдено',
+	'No tabs open': 'Немає відкритих вкладок',
+	'{count} items selected': 'Обрано елементів: {count}',
+	'{count} items selected ({excluded} excluded)': 'Обрано елементів: {count} ({excluded} виключено)',
+	'All items selected': 'Всі елементи обрані',
+	'All items selected ({count} excluded)': 'Всі елементи обрані ({count} виключено)',
+	'Actions': 'Дії',
+	'Data Iterator': 'Ітератор даних',
+	'No record': 'Немає записів'
 }
 
 export const zh: Record<string, string> = {
@@ -329,7 +413,15 @@ export const zh: Record<string, string> = {
 	'Alert': '警告',
 	'Today': '今天',
 	'Clear': '清除',
-	'No data found': '未找到数据'
+	'No data found': '未找到数据',
+	'No tabs open': '没有打开的标签页',
+	'{count} items selected': '已选择 {count} 项',
+	'{count} items selected ({excluded} excluded)': '已选择 {count} 项（排除 {excluded} 项）',
+	'All items selected': '已选择所有项',
+	'All items selected ({count} excluded)': '已选择所有项（排除 {count} 项）',
+	'Actions': '操作',
+	'Data Iterator': '数据迭代器',
+	'No record': '无记录'
 }
 
 export const ja: Record<string, string> = {
@@ -359,7 +451,15 @@ export const ja: Record<string, string> = {
 	'Alert': '警告',
 	'Today': '今日',
 	'Clear': 'クリア',
-	'No data found': 'データが見つかりません'
+	'No data found': 'データが見つかりません',
+	'No tabs open': '開いているタブはありません',
+	'{count} items selected': '{count} 件を選択中',
+	'{count} items selected ({excluded} excluded)': '{count} 件を選択中（{excluded} 件を除外）',
+	'All items selected': 'すべての項目を選択中',
+	'All items selected ({count} excluded)': 'すべての項目を選択中（{count} 件を除外）',
+	'Actions': 'アクション',
+	'Data Iterator': 'データ反復子',
+	'No record': 'レコードがありません'
 }
 
 export const ko: Record<string, string> = {
@@ -389,7 +489,15 @@ export const ko: Record<string, string> = {
 	'Alert': '알림',
 	'Today': '오늘',
 	'Clear': '지우기',
-	'No data found': '데이터가 없습니다'
+	'No data found': '데이터가 없습니다',
+	'No tabs open': '열린 탭이 없습니다',
+	'{count} items selected': '{count}개 항목 선택됨',
+	'{count} items selected ({excluded} excluded)': '{count}개 항목 선택됨 ({excluded}개 제외)',
+	'All items selected': '모든 항목 선택됨',
+	'All items selected ({count} excluded)': '모든 항목 선택됨 ({count}개 제외)',
+	'Actions': '작업',
+	'Data Iterator': '데이터 반복자',
+	'No record': '기록 없음'
 }
 
 export const hi: Record<string, string> = {
@@ -419,7 +527,15 @@ export const hi: Record<string, string> = {
 	'Alert': 'चेतावनी',
 	'Today': 'आज',
 	'Clear': 'साफ़ करें',
-	'No data found': 'कोई डेटा नहीं मिला'
+	'No data found': 'कोई डेटा नहीं मिला',
+	'No tabs open': 'कोई टैब खुला नहीं है',
+	'{count} items selected': '{count} आइटम चुने गए',
+	'{count} items selected ({excluded} excluded)': '{count} आइटम चुने गए ({excluded} बाहर रखे गए)',
+	'All items selected': 'सभी आइटम चुने गए',
+	'All items selected ({count} excluded)': 'सभी आइटम चुने गए ({count} बाहर रखे गए)',
+	'Actions': 'कार्रवाइयां',
+	'Data Iterator': 'डेटा पुनरावर्तक',
+	'No record': 'कोई रिकॉर्ड नहीं'
 }
 
 export const bn: Record<string, string> = {
@@ -449,7 +565,15 @@ export const bn: Record<string, string> = {
 	'Alert': 'সতর্কতা',
 	'Today': 'আজ',
 	'Clear': 'মুছুন',
-	'No data found': 'কোন তথ্য পাওয়া যায়নি'
+	'No data found': 'কোন তথ্য পাওয়া যায়নি',
+	'No tabs open': 'কোনো ট্যাব খোলা নেই',
+	'{count} items selected': '{count} টি আইটেম নির্বাচিত',
+	'{count} items selected ({excluded} excluded)': '{count} টি আইটেম নির্বাচিত ({excluded} টি বাদ)',
+	'All items selected': 'সবগুলো আইটেম নির্বাচিত',
+	'All items selected ({count} excluded)': 'সবগুলো আইটেম নির্বাচিত ({count} টি বাদ)',
+	'Actions': 'ক্রিয়াকলাপ',
+	'Data Iterator': 'ডেটা ইটারেটর',
+	'No record': 'কোনো রেকর্ড নেই'
 }
 
 export const id: Record<string, string> = {
@@ -479,7 +603,15 @@ export const id: Record<string, string> = {
 	'Alert': 'Peringatan',
 	'Today': 'Hari ini',
 	'Clear': 'Hapus',
-	'No data found': 'Data tidak ditemukan'
+	'No data found': 'Data tidak ditemukan',
+	'No tabs open': 'Tidak ada tab terbuka',
+	'{count} items selected': '{count} item dipilih',
+	'{count} items selected ({excluded} excluded)': '{count} item dipilih ({excluded} dikecualikan)',
+	'All items selected': 'Semua item dipilih',
+	'All items selected ({count} excluded)': 'Semua item dipilih ({count} dikecualikan)',
+	'Actions': 'Aksi',
+	'Data Iterator': 'Iterator Data',
+	'No record': 'Tidak ada rekaman'
 }
 
 export const vi: Record<string, string> = {
@@ -509,7 +641,15 @@ export const vi: Record<string, string> = {
 	'Alert': 'Cảnh báo',
 	'Today': 'Hôm nay',
 	'Clear': 'Xóa',
-	'No data found': 'Không tìm thấy dữ liệu'
+	'No data found': 'Không tìm thấy dữ liệu',
+	'No tabs open': 'Không có tab nào đang mở',
+	'{count} items selected': 'Đã chọn {count} mục',
+	'{count} items selected ({excluded} excluded)': 'Đã chọn {count} mục ({excluded} bị loại trừ)',
+	'All items selected': 'Đã chọn tất cả các mục',
+	'All items selected ({count} excluded)': 'Đã chọn tất cả các mục ({count} bị loại trừ)',
+	'Actions': 'Hành động',
+	'Data Iterator': 'Bộ lặp dữ liệu',
+	'No record': 'Không có hồ sơ'
 }
 
 export const th: Record<string, string> = {
@@ -539,7 +679,15 @@ export const th: Record<string, string> = {
 	'Alert': 'แจ้งเตือน',
 	'Today': 'วันนี้',
 	'Clear': 'ล้าง',
-	'No data found': 'ไม่พบข้อมูล'
+	'No data found': 'ไม่พบข้อมูล',
+	'No tabs open': 'ไม่มีแท็บที่เปิดอยู่',
+	'{count} items selected': 'เลือก {count} รายการ',
+	'{count} items selected ({excluded} excluded)': 'เลือก {count} รายการ (ยกเว้น {excluded} รายการ)',
+	'All items selected': 'เลือกรายการทั้งหมด',
+	'All items selected ({count} excluded)': 'เลือกรายการทั้งหมด (ยกเว้น {count} รายการ)',
+	'Actions': 'การกระทำ',
+	'Data Iterator': 'ตัววนซ้ำข้อมูล',
+	'No record': 'ไม่มีบันทึก'
 }
 
 export const sv: Record<string, string> = {
@@ -569,7 +717,15 @@ export const sv: Record<string, string> = {
 	'Alert': 'Varning',
 	'Today': 'Idag',
 	'Clear': 'Rensa',
-	'No data found': 'Inga data hittades'
+	'No data found': 'Inga data hittades',
+	'No tabs open': 'Inga flikar öppna',
+	'{count} items selected': '{count} objekt markerade',
+	'{count} items selected ({excluded} excluded)': '{count} objekt markerade ({excluded} exkluderade)',
+	'All items selected': 'Alla objekt markerade',
+	'All items selected ({count} excluded)': 'Alla objekt markerade ({count} exkluderade)',
+	'Actions': 'Åtgärder',
+	'Data Iterator': 'Dataiterator',
+	'No record': 'Inga poster'
 }
 
 export const da: Record<string, string> = {
@@ -599,7 +755,15 @@ export const da: Record<string, string> = {
 	'Alert': 'Advarsel',
 	'Today': 'I dag',
 	'Clear': 'Ryd',
-	'No data found': 'Ingen data fundet'
+	'No data found': 'Ingen data fundet',
+	'No tabs open': 'Ingen åbne faner',
+	'{count} items selected': '{count} valgte elementer',
+	'{count} items selected ({excluded} excluded)': '{count} valgte elementer ({excluded} udeladt)',
+	'All items selected': 'Alle elementer valgt',
+	'All items selected ({count} excluded)': 'Alle elementer valgt ({count} udeladt)',
+	'Actions': 'Handlinger',
+	'Data Iterator': 'Dataiterator',
+	'No record': 'Ingen poster'
 }
 
 export const fi: Record<string, string> = {
@@ -629,7 +793,15 @@ export const fi: Record<string, string> = {
 	'Alert': 'Varoitus',
 	'Today': 'Tänään',
 	'Clear': 'Tyhjennä',
-	'No data found': 'Tietoja ei löytynyt'
+	'No data found': 'Tietoja ei löytynyt',
+	'No tabs open': 'Ei avoimia välilehtiä',
+	'{count} items selected': '{count} kohdetta valittu',
+	'{count} items selected ({excluded} excluded)': '{count} kohdetta valittu ({excluded} jätetty pois)',
+	'All items selected': 'Kaikki kohteet valittu',
+	'All items selected ({count} excluded)': 'Kaikki kohteet valittu ({count} jätetty pois)',
+	'Actions': 'Toiminnot',
+	'Data Iterator': 'Datan iteraattori',
+	'No record': 'Ei tietuetta'
 }
 
 export const cs: Record<string, string> = {
@@ -659,7 +831,15 @@ export const cs: Record<string, string> = {
 	'Alert': 'Upozornění',
 	'Today': 'Dnes',
 	'Clear': 'Vymazat',
-	'No data found': 'Nenalezena žádná data'
+	'No data found': 'Nenalezena žádná data',
+	'No tabs open': 'Žádné otevřené karty',
+	'{count} items selected': 'Vybráno položek: {count}',
+	'{count} items selected ({excluded} excluded)': 'Vybráno položek: {count} ({excluded} vyloučeno)',
+	'All items selected': 'Všechny položky vybrány',
+	'All items selected ({count} excluded)': 'Všechny položky vybrány ({count} vyloučeno)',
+	'Actions': 'Akce',
+	'Data Iterator': 'Datový iterátor',
+	'No record': 'Žádný záznam'
 }
 
 export const el: Record<string, string> = {
@@ -689,7 +869,15 @@ export const el: Record<string, string> = {
 	'Alert': 'Ειδοποίηση',
 	'Today': 'Σήμερα',
 	'Clear': 'Καθαρισμός',
-	'No data found': 'Δεν βρέθηκαν δεδομένα'
+	'No data found': 'Δεν βρέθηκαν δεδομένα',
+	'No tabs open': 'Δεν υπάρχουν ανοιχτές καρτέλες',
+	'{count} items selected': 'Επιλέχθηκαν {count} στοιχεία',
+	'{count} items selected ({excluded} excluded)': 'Επιλέχθηκαν {count} στοιχεία ({excluded} εξαιρέθηκαν)',
+	'All items selected': 'Όλα τα στοιχεία επιλέχθηκαν',
+	'All items selected ({count} excluded)': 'Όλα τα στοιχεία επιλέχθηκαν ({count} εξαιρέθηκαν)',
+	'Actions': 'Ενέργειες',
+	'Data Iterator': 'Επαναλήπτης δεδομένων',
+	'No record': 'Δεν υπάρχει εγγραφή'
 }
 
 export const tr: Record<string, string> = {
@@ -718,10 +906,26 @@ export const tr: Record<string, string> = {
 	'Close': 'Kapat',
 	'Alert': 'Uyarı',
 	'Today': 'Bugün',
+	'Yesterday': 'Dün',
+	'Last 7 Days': 'Son 7 Gün',
+	'Last 30 Days': 'Son 30 Gün',
+	'This Month': 'Bu Ay',
 	'Clear': 'Temizle',
-	'No data found': 'Veri bulunamadı'
+	'No data found': 'Veri bulunamadı',
+	'No tabs open': 'Açık sekme yok',
+	'{count} items selected': '{count} öğe seçildi',
+	'{count} items selected ({excluded} excluded)': '{count} öğe seçildi ({excluded} hariç)',
+	'All items selected': 'Tüm öğeler seçildi',
+	'All items selected ({count} excluded)': 'Tüm öğeler seçildi ({count} hariç)',
+	'Actions': 'İşlemler',
+	'Data Iterator': 'Veri Yineleyici',
+	'No record': 'Kayıt bulunamadı'
 }
 
-export const builtInLocales: Record<string, Record<string, string>> = {
+const rawLocales: Record<string, Record<string, string>> = {
 	en, tr, es, fr, de, pt, it, nl, pl, ru, uk, zh, ja, ko, hi, bn, id, vi, th, sv, da, fi, cs, el
 }
+
+export const builtInLocales: Record<string, Record<string, string>> = Object.fromEntries(
+	Object.entries(rawLocales).map(([code, dict]) => [code, { ...en, ...dict }])
+)

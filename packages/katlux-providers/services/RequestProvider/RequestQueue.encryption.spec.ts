@@ -251,21 +251,24 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 		await expect(
 			receiverCipher.decrypt(flushedPayload, {
 				url: '/api/transfer-funds/other',
-				method: 'POST'
+				method: 'POST',
+				bindRequestContextAad: true
 			})
 		).rejects.toThrow()
 
 		await expect(
 			receiverCipher.decrypt(flushedPayload, {
 				url: '/api/transfer-funds',
-				method: 'PUT'
+				method: 'PUT',
+				bindRequestContextAad: true
 			})
 		).rejects.toThrow()
 
 		// Decrypting with matching URL and method succeeds
 		const validDecrypted = await receiverCipher.decrypt(flushedPayload, {
 			url: '/api/transfer-funds',
-			method: 'POST'
+			method: 'POST',
+			bindRequestContextAad: true
 		})
 		expect(validDecrypted).toEqual({ amount: 50000, recipient: 'Account-777' })
 	})
@@ -311,7 +314,8 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 		// Receiver decrypts passing request context: fallback allows successful decryption
 		const decrypted = await rawCipher.decrypt(legacyPayload, {
 			url: '/api/legacy-endpoint',
-			method: 'POST'
+			method: 'POST',
+			bindRequestContextAad: true
 		})
 		expect(decrypted).toEqual({ legacyData: 'legacy-123' })
 	})
@@ -329,18 +333,19 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 
 		// Wrong URL rejects
 		await expect(
-			nodeCipher.decrypt(boundPayload, { url: '/api/tampered-url', method: 'POST' })
+			nodeCipher.decrypt(boundPayload, { url: '/api/tampered-url', method: 'POST', bindRequestContextAad: true })
 		).rejects.toThrow()
 
 		// Wrong method rejects
 		await expect(
-			nodeCipher.decrypt(boundPayload, { url: '/api/node-audit', method: 'GET' })
+			nodeCipher.decrypt(boundPayload, { url: '/api/node-audit', method: 'GET', bindRequestContextAad: true })
 		).rejects.toThrow()
 
 		// Correct context succeeds
 		const validNode = await nodeCipher.decrypt(boundPayload, {
 			url: '/api/node-audit',
-			method: 'POST'
+			method: 'POST',
+			bindRequestContextAad: true
 		})
 		expect(validNode).toEqual({ action: 'audit-log', recordId: 999 })
 
@@ -353,7 +358,8 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 
 		const legacyDecrypted = await nodeCipher.decrypt(unboundPayload, {
 			url: '/api/node-audit',
-			method: 'POST'
+			method: 'POST',
+			bindRequestContextAad: true
 		})
 		expect(legacyDecrypted).toEqual({ action: 'legacy-audit' })
 	})

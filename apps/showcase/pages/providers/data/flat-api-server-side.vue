@@ -112,11 +112,6 @@ KTabs
 							td boolean
 							td true
 							td Re-runs refresh automatically on delete
-						tr
-							td urlPageParam
-							td string
-							td ''
-							td URL query parameter key for two-way page synchronization
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for controlling the server-side data flow.
@@ -223,7 +218,9 @@ KTabs
 
 						// IDataFilter shape
 						interface IDataFilter {
-						    [key: string]: any  // key-value pairs matching your data model fields
+						    field?: string | IDataFilter | IDataFilter[]
+						    operator?: string
+						    value?: unknown
 						}
 			KPanel
 				template(#header) Expected Row Structure

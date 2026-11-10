@@ -82,7 +82,7 @@ describe('KTreePicker Virtualization Unit Tests', () => {
 		expect(renderedNodes.length).toBeGreaterThan(10)
 	})
 
-	it('emits update:modelValue and change when a virtual tree node is selected', async () => {
+	it('emits update:modelValue when a virtual tree node is selected', async () => {
 		const nodes = [
 			{ id: 1, parentId: null, name: 'Root Node' },
 			{ id: 2, parentId: 1, name: 'Child Node' }
