@@ -19,7 +19,7 @@ KTabs
 			KPanel
 				template(#header) Basic Usage
 				CodeBlock(lang="typescript")
-					pre.
+					pre(v-pre).
 						import { CAPIFlatServerDataProvider } from '@katlux/providers'
 						import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 
@@ -34,17 +34,17 @@ KTabs
 
 						// 2. Initialize virtual dataset bridge
 						const {
-						  visibleRows,          // ComputedRef<T[]> - currently visible slice
-						  topSpacerHeight,      // ComputedRef<number> - top padding height (px)
-						  bottomSpacerHeight,   // ComputedRef<number> - bottom padding height (px)
-						  startIndex,           // ComputedRef<number> - first visible index
-						  endIndex,             // ComputedRef<number> - last visible index
-						  selectedRows,         // Ref<T[]> - selected rows array
+						  visibleRows,          // ComputedRef&lt;T[]&gt; - currently visible slice
+						  topSpacerHeight,      // ComputedRef&lt;number&gt; - top padding height (px)
+						  bottomSpacerHeight,   // ComputedRef&lt;number&gt; - bottom padding height (px)
+						  startIndex,           // ComputedRef&lt;number&gt; - first visible index
+						  endIndex,             // ComputedRef&lt;number&gt; - last visible index
+						  selectedRows,         // Ref&lt;T[]&gt; - selected rows array
 						  toggleSelection,      // (row) => void
 						  toggleSelectAll,      // () => void
 						  onScroll,             // Attach to container @scroll
 						  scrollToIndex,        // (index) => void
-						  loading               // Ref<boolean>
+						  loading               // Ref&lt;boolean&gt;
 						} = useVirtualDataset({
 						  provider,
 						  itemHeight: 40,
