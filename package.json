@@ -34,6 +34,9 @@
 		"ai:check": "node scripts/ai-check.mjs",
 		"ai:test": "node scripts/ai-test.mjs",
 		"ai:test:changed": "node scripts/ai-test.mjs --changed",
+		"ai:test:e2e": "node scripts/ai-e2e.mjs",
+		"ai:test:bdd": "node scripts/ai-bdd.mjs",
+		"ai:test:all": "npm run ai:test && npm run ai:test:e2e && npm run ai:test:bdd",
 		"audit:coverage": "node scripts/audit-test-coverage.mjs",
 		"ai:mcp:stats": "node packages/katlux-mcp/bin/katlux-mcp.mjs --stats",
 		"ai:tokens": "node packages/katlux-toolkit/bin/ai-tokens.mjs",
@@ -44,7 +47,7 @@
 		"typecheck:showcase": "npx nuxi prepare apps/showcase && vue-tsc --noEmit -p apps/showcase/tsconfig.json",
 		"typecheck:all": "npm run typecheck && npm run typecheck:providers && npm run typecheck:mcp && npm run typecheck:showcase",
 		"verify": "npm run build:packages && npm run typecheck:all && npm run build:showcase && npm run ai:test",
-		"verify:full": "npm run build:packages && npm run typecheck:all && npm run build:showcase && npm test && npm run test:e2e"
+		"verify:full": "npm run build:packages && npm run typecheck:all && npm run build:showcase && npm test && npm run test:e2e && npm run test:bdd"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.13.0",
