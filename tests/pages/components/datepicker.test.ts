@@ -41,8 +41,7 @@ describe('DatePicker Component Page (apps/showcase/pages/components/datepicker.v
 
     // Interactively update date model
     await datePickers[0].vm.$emit('update:modelValue', '2025-10-31')
-    expect(wrapper.text()).toContain('Selected Date:')
-    expect(wrapper.text()).toContain('Oct 31 2025')
+    expect(wrapper.text()).toContain('Selected Date: 2025-10-31')
   })
 })
 

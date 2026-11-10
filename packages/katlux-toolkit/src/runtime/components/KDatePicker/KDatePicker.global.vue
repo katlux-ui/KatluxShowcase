@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useKDatePickerLogic, KDatePickerDefaultProps, type KDatePickerProps } from './KDatePicker.logic'
+import { useKDatePickerLogic, KDatePickerDefaultProps, type KDatePickerProps, areDateValuesEqual } from './KDatePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, watch } from 'vue'
 import KDatePickerDefault from '../../presets/default/components/KDatePicker/KDatePicker.vue'
@@ -93,18 +93,7 @@ watch(_date, (newDate) => {
 			}
 		}
 	} else {
-		// Value comparison guard to avoid loops
-		const d1 = (newDate && (newDate instanceof Date || typeof newDate === 'string')) 
-			? (newDate instanceof Date ? newDate.getTime() : new Date(newDate).getTime()) 
-			: 0
-		const d2 = (props.modelValue && (props.modelValue instanceof Date || typeof props.modelValue === 'string')) 
-			? (props.modelValue instanceof Date ? props.modelValue.getTime() : new Date(props.modelValue).getTime()) 
-			: 0
-		const d3 = (props.day && (props.day instanceof Date || typeof props.day === 'string')) 
-			? (props.day instanceof Date ? props.day.getTime() : new Date(props.day).getTime()) 
-			: 0
-		
-		if (d1 !== d2 && d1 !== d3) {
+		if (!areDateValuesEqual(newDate, props.modelValue) && !areDateValuesEqual(newDate, props.day)) {
 			emit('update:day', newDate)
 			emit('update:modelValue', newDate)
 		}
