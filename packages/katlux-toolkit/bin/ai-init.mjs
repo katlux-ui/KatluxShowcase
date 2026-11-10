@@ -64,8 +64,8 @@ export function stripJsonComments(jsonString) {
  * Determines current Katlux package version and compatible MCP version.
  */
 export function resolvePackageVersions(projectRoot) {
-	let toolkitVersion = '0.1.1-alpha.145'
-	let mcpVersion = '0.1.0-alpha.24'
+	let toolkitVersion = '0.1.1-alpha.146'
+	let mcpVersion = '0.1.0-alpha.25'
 
 	try {
 		const pkgPath = resolve(__dirname, '../package.json')

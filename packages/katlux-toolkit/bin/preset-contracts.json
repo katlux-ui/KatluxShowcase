@@ -191,6 +191,11 @@
         "required": true
       },
       {
+        "name": "range",
+        "type": "boolean",
+        "required": false
+      },
+      {
         "name": "actualYear",
         "type": "any",
         "required": true
@@ -213,6 +218,16 @@
       {
         "name": "rawMarkedDays",
         "type": "IMarkedDay[]",
+        "required": false
+      },
+      {
+        "name": "hoverDate",
+        "type": "Date | null",
+        "required": false
+      },
+      {
+        "name": "onDayHover",
+        "type": "(date: Date | null) => void",
         "required": false
       },
       {
@@ -772,6 +787,11 @@
       },
       {
         "name": "itemHeight",
+        "type": "number | ((row: any, index: number) => number)",
+        "required": false
+      },
+      {
+        "name": "gap",
         "type": "number",
         "required": false
       },
@@ -799,6 +819,7 @@
       "filter": "undefined",
       "virtualScroll": "false",
       "itemHeight": "60",
+      "gap": "10",
       "viewportHeight": "500",
       "buffer": "5",
       "urlPageParam": "undefined"
@@ -939,7 +960,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number",
+        "type": "number | ((row: any, index: number) => number)",
         "required": false
       },
       {
@@ -1044,6 +1065,11 @@
         "required": true
       },
       {
+        "name": "effectiveMask",
+        "type": "string",
+        "required": false
+      },
+      {
         "name": "showClear",
         "type": "boolean",
         "required": true
@@ -1097,6 +1123,26 @@
         "name": "align",
         "type": "'left' | 'right'",
         "required": false
+      },
+      {
+        "name": "range",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "viewCount",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "quickPresets",
+        "type": "IDatePickerQuickPreset[]",
+        "required": false
+      },
+      {
+        "name": "applyQuickPreset",
+        "type": "(id: string) => void",
+        "required": false
       }
     ],
     "defaults": {},
@@ -1116,7 +1162,9 @@
     ],
     "slots": [],
     "typeImports": [
-      "import type {\n\tIMarkedDay,\n\tIDefinedDay,\n} from '#toolkit/components/KCalendar/types'"
+      "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
+      "import type {\n\tIMarkedDay,\n\tIDefinedDay,\n} from '#toolkit/components/KCalendar/types'",
+      "import type { IDatePickerQuickPreset } from '#toolkit/components/KDatePicker/KDatePicker.logic'"
     ]
   },
   "KDateTimePicker": {
@@ -1436,7 +1484,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number",
+        "type": "number | ((row: any, index: number) => number)",
         "required": false
       },
       {
@@ -2515,7 +2563,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number",
+        "type": "number | ((node: any, index: number) => number)",
         "required": false
       },
       {
@@ -2845,7 +2893,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number",
+        "type": "number | ((row: any, index: number) => number)",
         "required": false
       },
       {

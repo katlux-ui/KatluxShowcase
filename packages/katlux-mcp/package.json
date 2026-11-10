@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/mcp",
-	"version": "0.1.0-alpha.24",
+	"version": "0.1.0-alpha.25",
 	"description": "Model Context Protocol (MCP) server for Katlux UI Toolkit APIs, presets, and data providers",
 	"author": "Katlux",
 	"license": "Apache-2.0",
