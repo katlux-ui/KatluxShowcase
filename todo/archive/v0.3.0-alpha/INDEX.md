@@ -75,6 +75,7 @@
 | `[DEBT-027]` | `@katlux/toolkit`, `@katlux/mcp`, `tests/` | Resolve Monorepo Typecheck Errors (`useKatluxForm`, `KDatatable` Virtual Tests, MCP) & Enforce CI Typecheck Gate | [DEBT-027](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/DEBT-027-resolve-monorepo-typecheck-errors.md) |
 | `[DEBT-028]` | `@katlux/providers`, `@katlux/toolkit`, `apps/showcase` | Searchable Encryption Threat Model Documentation, Field Suitability Matrix & `autoAiReference` Documentation | [DEBT-028](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/DEBT-028-searchable-encryption-threat-model-and-field-suitability-matrix.md) |
 | `[TASK-033]` | `@katlux/toolkit`, `@katlux/presets`, `@katlux/showcase` | Katlux Brand Identity: Custom Logo, Favicon, and Multi-Preset Theme Integration | [TASK-033](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-033-katlux-logo-and-favicon.md) |
+| `[TASK-004]` | `@katlux/toolkit` | KDatePicker Range Selection Mode | [TASK-004](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.3.0-alpha/tasks/TASK-004-datepicker-range-mode.md) |
 
 
 
