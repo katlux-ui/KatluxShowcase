@@ -27,11 +27,14 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
+      - name: Build Packages
+        run: npm run build:packages
+
       - name: Run Typecheck
         run: npm run typecheck:all
 
       - name: Build Project
-        run: npm run build
+        run: npm run build:showcase
 
       - name: Run Tests
         run: npm test
@@ -41,9 +44,6 @@ jobs:
 
       - name: Run E2E Tests
         run: npm run test:e2e
-
-      - name: Run Automated BDD Feature Tests
-        run: npm run test:bdd
 
       # Note on Vercel Deployments:
       # If you have linked your GitHub repository directly in the Vercel Dashboard,

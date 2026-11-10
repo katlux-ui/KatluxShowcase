@@ -399,7 +399,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
 					resolveValue: (row: any, field: string) => {
 						if (this.encryption?.decryptedCache) {
-							const dec = this.getDecryptedRow(row)
+							const dec: any = this.getDecryptedRow(row)
 							if (dec && dec[field] !== undefined) {
 								return dec[field]
 							}
@@ -559,7 +559,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 							this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
 								resolveValue: (row: any, field: string) => {
 									if (this.encryption?.decryptedCache) {
-										const dec = this.getDecryptedRow(row)
+										const dec: any = this.getDecryptedRow(row)
 										if (dec && dec[field] !== undefined) {
 											return dec[field]
 										}
@@ -584,7 +584,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 							this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
 								resolveValue: (row: any, field: string) => {
 									if (this.encryption?.decryptedCache) {
-										const dec = this.getDecryptedRow(row)
+										const dec: any = this.getDecryptedRow(row)
 										if (dec && dec[field] !== undefined) {
 											return dec[field]
 										}

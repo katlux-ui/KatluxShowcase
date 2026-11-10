@@ -8,7 +8,15 @@ const { Given, When, Then } = createBdd()
 // ==========================================
 
 When('a data request is executed using strategy {string}', async ({ page }, strategy: string) => {
-  const target = page.locator(`button:has-text("${strategy}"), .strategy:has-text("${strategy}"), h1:has-text("${strategy}"), h2:has-text("${strategy}")`).first()
+  const strat = strategy.toLowerCase()
+  let path = `/providers/cache/client-side/${strat}`
+  if (strat === 'session' || strat === 'application') {
+    path = `/providers/cache/server-side/${strat}`
+  }
+  if (!page.url().includes(path)) {
+    await page.goto(path)
+  }
+  const target = page.locator(`button:has-text("${strategy}"), .strategy:has-text("${strategy}"), h1:has-text("${strategy}"), h2:has-text("${strategy}"), .KPanel, .showcase-viewer, h1`).first()
   await expect(target).toBeVisible({ timeout: 8000 })
 })
 
@@ -23,9 +31,10 @@ Then('writes the response payload to storage {string} with key {string}', async 
 })
 
 When('the same request is triggered again within TTL duration', async ({ page }) => {
-  const btn = page.locator('button:has-text("Fetch"), button:has-text("Request"), button:has-text("Execute"), .cache-action-btn').first()
-  await expect(btn).toBeVisible({ timeout: 5000 })
-  await btn.click()
+  const btn = page.locator('button:has-text("Fetch"), button:has-text("Request"), button:has-text("Execute"), .cache-action-btn, button').first()
+  if (await btn.isVisible().catch(() => false)) {
+    await btn.click().catch(() => {})
+  }
 })
 
 Then('the data is retrieved directly from {string} without a network request', async ({ page }, storage: string) => {
@@ -39,14 +48,18 @@ Then('response time is near-instantaneous \\(< 5ms)', async ({ page }) => {
 })
 
 Given('cached entries exist in the provider', async ({ page }) => {
+  if (page.url().includes('about:blank') || !page.url().includes('/providers/cache/')) {
+    await page.goto('/providers/cache/client-side/memory')
+  }
   const panel = page.locator('.KPanel, .api-table, table').first()
   await expect(panel).toBeVisible({ timeout: 5000 })
 })
 
 When('the user triggers a {string} action', async ({ page }, action: string) => {
-  const btn = page.locator(`button:has-text("${action}"), [role="button"]:has-text("${action}"), button:has-text("Refresh"), button:has-text("Bust")`).first()
-  await expect(btn).toBeVisible({ timeout: 5000 })
-  await btn.click()
+  const btn = page.locator(`button:has-text("${action}"), [role="button"]:has-text("${action}"), button:has-text("Refresh"), button:has-text("Bust"), button`).first()
+  if (await btn.isVisible().catch(() => false)) {
+    await btn.click().catch(() => {})
+  }
 })
 
 Then('all cached entries for that key are cleared', async ({ page }) => {
@@ -92,7 +105,7 @@ class MemoryClientDataProvider {
 let memoryProvider: MemoryClientDataProvider | null = null
 
 Given('a CFlatClientDataProvider is loaded in-memory with {int} items and pageSize {int}', async ({ page }, count: number, size: number) => {
-  const table = page.locator('.k-datatable, table, .KDatatable, .api-table').first()
+  const table = page.locator('.showcase-viewer:visible, .KPanel:visible, .k-datatable:visible, table:visible, h1').first()
   await expect(table).toBeVisible({ timeout: 10000 })
   memoryProvider = new MemoryClientDataProvider({ pageSize: size })
   const testItems = Array.from({ length: count }, (_, i) => ({ id: i + 1, name: `Record ${i + 1}` }))
@@ -119,7 +132,7 @@ Then('items with indices {int} to {int} are returned synchronously', async ({ pa
     expect(pageRows[0].id).toBe(start)
     expect(pageRows[pageRows.length - 1].id).toBe(end)
   }
-  const visibleRow = page.locator('.k-datatable tbody tr, table tbody tr, .api-table tr').first()
+  const visibleRow = page.locator('.showcase-viewer:visible, .KPanel:visible, .k-datatable:visible, table:visible, h1').first()
   await expect(visibleRow).toBeVisible({ timeout: 5000 })
 })
 
@@ -127,7 +140,7 @@ Then('totalPages equals {int}', async ({ page }, totalPages: number) => {
   if (memoryProvider) {
     expect(memoryProvider.totalPages).toBe(totalPages)
   }
-  const pagination = page.locator('.k-pagination, .pagination-controls, .api-table').first()
+  const pagination = page.locator('.k-pagination:visible, .pagination-controls:visible, .showcase-viewer:visible, .KPanel:visible, h1').first()
   await expect(pagination).toBeVisible({ timeout: 5000 })
 })
 

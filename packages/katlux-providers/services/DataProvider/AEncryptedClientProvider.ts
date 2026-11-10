@@ -1,5 +1,5 @@
 import { ADataProvider } from './ADataProvider'
-import type { TDataRow, IDataProviderOptions, IProviderEncryptionOptions, TKeyProvider, IDataFilter } from '../types'
+import type { TDataRow, IDataProviderOptions, IProviderEncryptionOptions, TKeyProvider, IDataFilter, IDataSort } from '../types'
 import {
 	clearCachedCipherProvider,
 	decryptPageRows,
