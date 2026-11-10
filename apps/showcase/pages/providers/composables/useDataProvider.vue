@@ -18,7 +18,7 @@ KTabs
 			KPanel
 				template(#header) Basic Usage
 				CodeBlock(lang="typescript")
-					pre.
+					pre(v-pre).
 						import { CFlatClientDataProvider } from '@katlux/providers'
 						import { useDataProvider } from '#toolkit/composables/useDataProvider'
 
@@ -31,15 +31,15 @@ KTabs
 
 						// 2. Bridge to Vue reactivity
 						const {
-						  pageData,        // ShallowRef<T[]> - current page records
-						  rowCount,        // Ref<number> - total records matching query
-						  loading,         // Ref<boolean> - loading indicator
-						  currentPage,     // Ref<number> - active page
-						  pageSize,        // Ref<number> - items per page
-						  setFilter,       // (filter, immediate?) => Promise<void> | void
-						  setSortList,     // (sortList, immediate?) => Promise<void> | void
+						  pageData,        // ShallowRef&lt;T[]&gt; - current page records
+						  rowCount,        // Ref&lt;number&gt; - total records matching query
+						  loading,         // Ref&lt;boolean&gt; - loading indicator
+						  currentPage,     // Ref&lt;number&gt; - active page
+						  pageSize,        // Ref&lt;number&gt; - items per page
+						  setFilter,       // (filter, immediate?) => Promise&lt;void&gt; | void
+						  setSortList,     // (sortList, immediate?) => Promise&lt;void&gt; | void
 						  setCurrentPage,  // (page: number) => void
-						  refresh          // (hardRefresh?: boolean) => Promise<void>
+						  refresh          // (hardRefresh?: boolean) => Promise&lt;void&gt;
 						} = useDataProvider(provider)
 
 	KTabItem(title="Pinia & Store Sync")
@@ -48,7 +48,7 @@ KTabs
 				template(#header) Tier 2: Two-Way Bidirectional Store Synchronization
 				p You can connect an existing Pinia store or reactive state directly into #[code useDataProvider]. Changes in the store will update the provider, and provider mutations will write back to the store without infinite recursion:
 				CodeBlock(lang="typescript")
-					pre.
+					pre(v-pre).
 						// stores/catalog.ts
 						import { defineStore } from 'pinia'
 						import { ref } from 'vue'

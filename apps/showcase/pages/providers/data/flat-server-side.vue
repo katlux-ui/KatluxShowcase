@@ -15,7 +15,7 @@ KTabs
 						NuxtLink(to="/providers/data/flat-api-server-side") Flat API ServerSide DataProvider
 			template(#code)
 				CodeBlock
-					pre.
+					pre(v-pre).
 						import { CFlatServerDataProvider } from '@katlux/providers'
 
 						const provider = new CFlatServerDataProvider({
@@ -38,7 +38,7 @@ KTabs
 						        }
 						    })
 
-						    // Expected return format: { rows: Record<string, unknown>[], rowCount: number }
+						    // Expected return format: { rows: Record&lt;string, unknown&gt;[], rowCount: number }
 						    return {
 						        rows: response.rows,
 						        rowCount: response.rowCount
