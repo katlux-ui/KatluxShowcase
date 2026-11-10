@@ -19,7 +19,8 @@ Feature: Data Display Components (/components/datatable, dataIterator, gantt)
     Then the datatable transitions to page 2
 
   Scenario: Row actions and bulk actions execution (/components/datatable)
-    Given the datatable has row actions ["Edit", "Delete"] and bulk actions ["Export", "Delete Selected"]
+    Given the user navigates to "/components/datatable"
+    And the datatable has row actions ["Edit", "Delete"] and bulk actions ["Export", "Delete Selected"]
     When the user selects rows 1 and 2 using row checkboxes
     Then the bulk action toolbar becomes enabled
     When the user clicks the "Delete" row action on row 1

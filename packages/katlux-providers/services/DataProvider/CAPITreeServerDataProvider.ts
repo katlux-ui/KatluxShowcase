@@ -83,7 +83,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			async (
 				currentPage: number,
 				pageSize: number,
-				filter: IDataFilter,
+				filter: IDataFilter | null,
 				sortList: IDataSort[],
 				treeParams: {
 					expandedNodes: (string | number)[] | Set<string | number>,

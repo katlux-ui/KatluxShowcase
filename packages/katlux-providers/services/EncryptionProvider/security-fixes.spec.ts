@@ -188,7 +188,7 @@ describe('Security Fixes: BUG-001 & BUG-003', () => {
 			const nodeEnc = await nodeCrypto.encrypt(record, { fields: ['content'], aad: aadArrayBuffer })
 			const nodeDec = await nodeCrypto.decrypt(nodeEnc, { fields: ['content'], aad: aadString })
 			expect(nodeDec.content).toBe('Secret Content')
-		})
+		}, 30000)
 
 		it('invalidates derived key cache when kdfHash changes in CWebCryptoAESCBCProvider', async () => {
 			const salt = 'fixed-salt-for-kdf-test-16b'

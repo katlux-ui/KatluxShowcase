@@ -293,7 +293,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		const mockFetch = vi.fn().mockResolvedValue(encryptedItems)
 		;(globalThis as any).$fetch = mockFetch
 
-		const { CAPIFlatClientDataProvider } = await import('../packages/katlux-providers')
+		const { CAPIFlatClientDataProvider } = await import('@katlux/providers')
 		const provider = new CAPIFlatClientDataProvider({
 			idKey: 'id',
 			pageSize: 10,
@@ -356,7 +356,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		const mockFetch = vi.fn().mockResolvedValue(encryptedItems)
 		;(globalThis as any).$fetch = mockFetch
 
-		const { CAPITreeClientDataProvider } = await import('../packages/katlux-providers')
+		const { CAPITreeClientDataProvider } = await import('@katlux/providers')
 		const provider = new CAPITreeClientDataProvider({
 			idKey: 'id',
 			parentKey: 'parentId',

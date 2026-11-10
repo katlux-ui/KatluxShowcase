@@ -95,7 +95,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			async (
 				currentPage: number,
 				pageSize: number,
-				filter: IDataFilter,
+				filter: IDataFilter | null,
 				sortList: IDataSort[],
 				options?: { disableCache?: boolean; signal?: AbortSignal }
 			): Promise<IDataResult<TRow>> => {
