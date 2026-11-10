@@ -23,11 +23,34 @@ describe('RangeSlider Component Page (apps/showcase/pages/components/rangeslider
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('RangeSlider')
-
     const rangeSliders = wrapper.findAllComponents(KRangeSlider)
-    expect(rangeSliders.length).toBeGreaterThan(0)
+    expect(rangeSliders.length).toBe(5)
+
+    // Initial values verification
+    expect(wrapper.text()).toContain('Range: [25, 75]')
+    expect(wrapper.text()).toContain('Min: 20 | Max: 80')
+    expect(wrapper.text()).toContain('Min: 200 | Max: 800')
+    expect(wrapper.text()).toContain('Min: 2.5 | Max: 7.5')
+    expect(wrapper.text()).toContain('Disabled')
+
+    // Interactive update of tuple model range slider
+    const minInput0 = rangeSliders[0].find('input.slider-min')
+    await minInput0.setValue('30')
+    expect(wrapper.text()).toContain('Range: [30, 75]')
+
+    const maxInput0 = rangeSliders[0].find('input.slider-max')
+    await maxInput0.setValue('85')
+    expect(wrapper.text()).toContain('Range: [30, 85]')
+
+    // Interactive update of dual-props range slider
+    const maxInput1 = rangeSliders[1].find('input.slider-max')
+    await maxInput1.setValue('90')
+    expect(wrapper.text()).toContain('Min: 20 | Max: 90')
+
+    // Verify disabled range slider state
+    expect(rangeSliders[4].classes()).toContain('disabled')
+    expect(rangeSliders[4].find('input.slider-min').attributes('disabled')).toBeDefined()
+    expect(rangeSliders[4].find('input.slider-max').attributes('disabled')).toBeDefined()
   })
 })
 

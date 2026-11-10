@@ -18,7 +18,7 @@ description: Complete Katlux UI component API index. Links to atomic component d
 | `KPanel` | Bordered card/surface container | Header, body, footer, collapsibility, elevation | [KPanel.md](components/KPanel.md) |
 | `KAccordion` | Collapsible accordion sections | Single or multi-expand modes, animated transitions | [KAccordion.md](components/KAccordion.md) |
 | `KTabs` / `KTabItem` | WAI-ARIA tab navigation bar | Keyboard navigation, active indicator, customizable tab headers | [KTabs.md](components/KTabs.md) |
-| `MultiTabs` | Multi-pane split screen workspace | Dynamic vertical panes, tab grouping, pane closure | [MultiTabs.md](components/MultiTabs.md) |
+| `KMultiTabs` / `MultiTabs` | Multi-pane split screen workspace | Dynamic vertical panes, tab grouping, pane closure | [KMultiTabs.md](components/KMultiTabs.md) |
 
 ---
 
@@ -95,6 +95,8 @@ description: Complete Katlux UI component API index. Links to atomic component d
 | `KPieChart` | Donut / pie chart | Segment percentages, legend, center text | [KPieChart.md](components/KPieChart.md) |
 | `KScatterChart` | 2D coordinate plot | Point clusters, custom coordinate scaling | [KScatterChart.md](components/KScatterChart.md) |
 | `KHeatMap` | Activity & matrix heatmap | Color intensity scaling, day-of-week matrices | [KHeatMap.md](components/KHeatMap.md) |
+
+> **Server Provider Chart Single-Page Architecture**: By design, server-side data providers draw one page to support future charting features (pagination, zooming/virtual navigation). To fetch the entire dataset or plot aggregated series across all records, configure `pageSize: -1` on the provider or use a client-side provider (`CFlatClientDataProvider`).
 
 ---
 

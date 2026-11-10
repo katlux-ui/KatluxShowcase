@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IProviderDefinition } from '../types.js'
+import type { IProviderDefinition, IMcpToolResult } from '../types.js'
 import providersData from '../data/providers.manifest.json' with { type: 'json' }
 
 export const getProviderSchema = {
@@ -8,7 +8,7 @@ export const getProviderSchema = {
 		.describe("Provider class name, e.g. 'CFlatClientDataProvider', 'CAPIFlatServerDataProvider', 'RequestProvider'")
 }
 
-export function handleGetProvider(args: { name: string }) {
+export function handleGetProvider(args: { name: string }): IMcpToolResult {
 	const providers = providersData as Record<string, IProviderDefinition>
 	const target = args.name.trim()
 

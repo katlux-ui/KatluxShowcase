@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IComponentDefinition } from '../types.js'
+import type { IComponentDefinition, IMcpToolResult } from '../types.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 
 export const getComponentSchema = {
@@ -7,7 +7,7 @@ export const getComponentSchema = {
 	filter: z.string().optional().describe("Optional keyword filter to return only matching props, slots, or events (e.g. 'selection', 'virtual', 'modelValue') to minimize token consumption")
 }
 
-export function handleGetComponent(args: { name: string; filter?: string }) {
+export function handleGetComponent(args: { name: string; filter?: string }): IMcpToolResult {
 	const rawName = args.name.trim()
 	const targetName = rawName.startsWith('K') ? rawName : `K${rawName}`
 

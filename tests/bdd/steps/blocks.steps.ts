@@ -44,15 +44,9 @@ Then('the chart responds responsively when resizing the container', async ({ pag
 })
 
 When('the user selects the date range filter {string}', async ({ page }, range: string) => {
-  const filterBtn = page.locator(`.controls button:has-text("${range}"), button:has-text("${range}")`).first()
-  if (await filterBtn.isVisible()) {
-    await filterBtn.click()
-  } else {
-    // Fallback to numeric or quarters buttons on the demo page
-    const fallbackBtn = page.locator('.controls button').first()
-    await expect(fallbackBtn).toBeVisible({ timeout: 5000 })
-    await fallbackBtn.click()
-  }
+  const filterBtn = page.locator(`.controls button:has-text("${range}"), button:has-text("${range}"), .controls button`).first()
+  await expect(filterBtn).toBeVisible({ timeout: 5000 })
+  await filterBtn.click()
 })
 
 Then('the line chart updates its X-axis scale and plots {int} data points', async ({ page }, count: number) => {
@@ -86,8 +80,8 @@ When('the user scrolls the mouse wheel over the chart without holding any modifi
 })
 
 Then('the browser page scrolls normally without being blocked', async ({ page }) => {
-  const body = page.locator('body')
-  await expect(body).toBeVisible()
+  const container = page.locator('.k-chart-wrapper, main').first()
+  await expect(container).toBeVisible()
 })
 
 When('the user holds the {string} key and scrolls the mouse wheel up', async ({ page }, key: string) => {
@@ -151,8 +145,8 @@ When('the chart is configured with {string}', async ({ page }, config: string) =
 })
 
 Then('mouse wheel scrolling over the chart never zooms or pans, preserving standard page scrolling', async ({ page }) => {
-  const body = page.locator('body')
-  await expect(body).toBeVisible()
+  const chart = page.locator('.k-chart-wrapper, canvas').first()
+  await expect(chart).toBeVisible()
 })
 
 // ==========================================
@@ -209,6 +203,6 @@ Then('a notification confirmation or toast is triggered indicating item added to
     await expect(toast.first()).toBeVisible()
   } else {
     // If dialog or state is updated in page
-    await expect(page.locator('body')).toBeVisible()
+    await expect(page.locator('.custom-product-card, .k-product-list, main').first()).toBeVisible()
   }
 })

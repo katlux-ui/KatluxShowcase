@@ -1,0 +1,173 @@
+# Katlux Encryption Architecture: Threat Model, Boundaries & Contracts
+
+> Part of the Katlux Cryptographic Architecture (`@katlux/providers`).
+> See [encryption.md](encryption.md) for the master index.
+
+---
+
+## 1. E2EE Architecture & Threat Model Boundary
+
+- **Primary Objective**: Provide robust **End-to-End Encryption (E2EE)** to prevent catastrophic server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (`__encrypted: true`).
+- **Multi-User Role-Based Key Sharing**: Users with appropriate roles (defined in database permissions) can encrypt and decrypt shared tenant data. Roles may contain symmetric keys or wrapped/encrypted keys. Keys may exist in memory or be wrapped for secure transport across the network to client sessions.
+- **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).
+- **Explicit Non-Goals (Client Endpoint Security)**: The encryption system does **not** protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, or malicious browser extensions). Once data is legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the user's/device owner's responsibility.
+
+---
+
+## 2. Envelope Contract (`IEncryptedPayload`)
+
+All Katlux encrypted payloads conform to a standardized envelope format:
+
+```ts
+export interface IEncryptedPayload {
+  __encrypted: true
+  ciphertext: string      // Base64 ciphertext (always present)
+  alg: string             // 'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'
+  kid?: string            // Key identifier / version for key rotation tracking
+  iv?: string             // Base64 IV
+  salt?: string           // Base64 KDF salt
+  kdf?: string            // 'PBKDF2' | 'HKDF'
+  iter?: number           // PBKDF2 iteration count (default: 310,000, clamped [1,000, 600,000])
+  tag?: string            // Explicit HMAC tag (AES-CBC)
+  wrappedKey?: string     // Base64 RSA-wrapped AES key (RSA hybrid)
+  sharedKey?: boolean     // Shared DEK marker for field-level encryption
+  epk?: JsonWebKey        // Ephemeral public key (ECDH)
+}
+```
+
+### Polymorphic Verification
+```ts
+import { isEncrypted, AEncryptionProvider } from '@katlux/providers'
+
+// Fast runtime envelope check:
+if (isEncrypted(data)) {
+  // Safe to route to decrypt()
+}
+```
+
+---
+
+## 3. Provider Options (`IProviderEncryptionOptions`)
+
+```ts
+export interface IProviderEncryptionOptions {
+  enabled?: boolean           // Master toggle (default: false)
+  key?: TKeyProvider          // Single key or key provider (legacy/simple mode)
+  keys?: Record<string, TKeyProvider | IKeyPair> // Built-in Keyring dictionary mapping kid to keys
+  activeKid?: string          // Active key identifier from keys to use for outbound encryption
+  kid?: string                // Key identifier / version (e.g. 'v1', 'tenant-a-key-2026')
+  aad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown>, field: string) => string | Uint8Array | ArrayBuffer) // AEAD Additional Data or dynamic callback
+  aadFields?: string[]        // Sibling record fields to deterministically bind into AAD (e.g. ['contact_id', 'version'])
+  baseAad?: string            // Optional base prefix for AAD context binding
+  bindRequestContextAad?: boolean // default: false. Opt-in request context binding (req:${method}:${normalizedUrl}) into outer transport AEAD AAD
+  decryptOnSSR?: boolean      // default: false. Prevents SSR decryption unless explicitly enabled with server secrets
+  fields?: string[]           // Field-level encryption: only encrypt listed fields
+  strict?: boolean            // Enforces strict decryption: unencrypted plaintext in `fields` triggers injection violation; defaults allowedAlgorithms to ['AES-GCM']
+  allowedAlgorithms?: string[] // Whitelist of permitted cipher algorithms (e.g. ['AES-GCM'])
+  allowedKids?: string[]      // Whitelist of permitted Key Identifiers (kid); defaults to Object.keys(keys)
+  onDecryptError?: ((info: IDecryptErrorInfo) => unknown) | boolean | string // Per-field error hook, safe fallback marker, or true for '[⚠ Decryption Error]'
+  searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
+  decryptedCache?: boolean    // default: false. Enables in-memory decrypted row cache for local filtering without blind index
+  preEncrypted?: boolean      // Set to true if API endpoints return pre-encrypted ciphertext envelopes; enables in-memory index decryption
+  hmacKey?: TKeyProvider      // Optional dedicated HMAC key for search indexing (defaults to encryption key)
+  algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'
+  customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
+  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
+                              // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
+                              // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
+                              // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
+  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP, clamped [1,000, 600,000])
+  kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
+  kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
+  publicKey?: CryptoKey       // Optional public key for asymmetric encryption
+  privateKey?: CryptoKey      // Optional private key for asymmetric decryption
+  recipientPublicKey?: CryptoKey // Recipient public key for hybrid encryption
+  recipientPrivateKey?: CryptoKey // Recipient private key for hybrid decryption
+  curve?: 'P-256' | 'P-384' | 'P-521' // Curve for ECDH providers
+  info?: string               // Optional context/info string for HKDF
+}
+```
+
+---
+
+## 4. Factory & Base Provider Creation
+
+```ts
+import { createEncryptionProvider } from '@katlux/providers'
+
+// Automatically selects and configures the appropriate cipher engine:
+const cipher = createEncryptionProvider({
+  algorithm: 'AES-GCM',
+  key: process.env.DATA_KEY,
+  kid: 'v1'
+})
+```
+
+---
+
+## 5. Security Lifecycle & Memory Hygiene
+
+- **Memory Zeroization**: Intermediate plaintext byte buffers (`Uint8Array`, `Buffer`) are immediately zeroed in memory via `.fill(0)` within `finally` blocks.
+- **Session Cleanup (`clearKeys()` / `dispose()`)**: Calling `clearKeys()` or `dispose()` on any provider clears in-memory CryptoKeys, zeroes cached key buffers, and invalidates derived key caches upon user logout.
+- **SSR Confidentiality Guard**: With `decryptOnSSR: false` (default zero-trust setting), sensitive payloads remain as encrypted envelopes in server memory and HTML hydration strings.
+
+---
+
+## 6. Blind Indexing Trust Models & Cryptographic Threat Analysis (BUG-034 / DEBT-028)
+
+### Architectural Trust Models
+1. **End-to-End Zero-Plaintext (Client-Side Query Rewriting)**:
+   - The client holds the dedicated HMAC search key (`hmacKey`).
+   - The client computes HMAC blind index tokens locally using `rewriteEncryptedFilters` before query transmission.
+   - The client transmits **only** opaque HMAC token hashes (`name_bidx = <hash>`) over the wire. The server queries encrypted index columns and never observes plaintext search terms.
+2. **Server-Side Blind Indexing (Protected Persistence)**:
+   - The client transmits the search string to the server over HTTPS.
+   - The server computes HMAC blind index tokens in memory and filters encrypted rows without decrypting records or persisting plaintext.
+   - *Boundary Note*: Because search terms travel over HTTP in this model, it protects database persistence at rest but does **not** constitute "zero plaintext over HTTP".
+
+### Controlled Information Leakage & The 4 Opt-In Feature Toggles
+In enterprise cryptography, Searchable Symmetric Encryption (SSE) always introduces controlled information leakage. To ensure zero accidental exposure, Katlux treats all searchable encryption capabilities as **opt-in dials**:
+
+1. **`blindIndex` (`_bidx`)**: Enables exact match (`==`, `!=`, `in`, `nin`). Leaks frequency distribution. **Strictly prohibited on low-cardinality columns** (status, gender, boolean, small enums).
+2. **`trigrams` (`_trigrams`)**: Enables substring search (`contains`, `like`) $\ge 3$ characters. Leaks approximate term length and character overlap patterns. Disabled by default.
+3. **`rangeBuckets` (`_bucket`)**: Enables range queries (`<`, `<=`, `>`, `>=`, `between`) and coarse sorting. Leaks discrete interval membership (e.g. `[50k, 60k)`). Coarse buckets maximize $k$-anonymity.
+4. **`decryptedCache`**: Client-side in-memory cache for fast paging. Leaks decrypted plaintext to browser RAM until page unmount. Disabled by default.
+
+### Client-Side Lazy Decryption Lifecycle (Zero-Bulk Plaintext in Memory)
+- In `CFlatClientDataProvider` and `CTreeClientDataProvider`, the entire dataset (`allData`) **remains 100% encrypted in RAM**.
+- Client filtering evaluates against ciphertext HMAC tokens and bucket tags in `CSearchIndex`.
+- Only the visible page slice (e.g., 20 or 25 rows) is decrypted on the fly in `loadPageData()`.
+- Coarse bucket or trigram false-positive candidates are pruned via `verifyDecryptedRows()` before render.
+- Navigating away allows previous page rows to be garbage-collected immediately when `decryptedCache: false`.
+
+### Cryptographic Leakage Disclosures & Threat Model
+- **Deterministic Equality Tokens (`==`, `in`)**:
+  - Deterministic HMAC digests preserve 1-to-1 equivalence (`HMAC(x) === HMAC(x)`). Any observer with read access to the encrypted database or query stream can observe token equality and compute exact frequency distributions.
+  - **Frequency Analysis & Dictionary Recovery on Low-Cardinality Fields**:
+    - For low-entropy columns with small sets of possible values (e.g. `gender` [M/F/O], `status` ['active', 'inactive'], `country`, boolean flags), an attacker does **not** need the HMAC secret key.
+    - By comparing the relative frequencies of distinct token hashes against known real-world demographic or business distributions (e.g. 51% female vs 49% male, or 92% active vs 8% inactive), the attacker can map HMAC tokens back to plaintext with high confidence.
+    - **CRITICAL PROHIBITION**: Never use blind indexing on low-cardinality, enum, boolean, or predictable dictionary fields.
+- **Trigram Tokens (Substring Search)**:
+  - Substring matching via character trigram sets leaks approximate term lengths and character co-occurrence patterns.
+  - An attacker observing trigram sets across rows can deduce language, spelling patterns, and common affixes.
+  - UI client queries must enforce a minimum query threshold (≥ 3 characters) to avoid generating trivial or overly broad candidate sets.
+- **Shadow Bucketing (Range Query Leakage)**:
+  - Discrete bucket tokens (`2026-Q1`, `50k-60k`) are stored alongside ciphertext. Anyone with database read access sees the coarse range of the encrypted value.
+  - Enterprise mitigation: Keep bucket intervals wide (e.g. $25k+ or year intervals) to maximize privacy.
+- **Entropy Separation & Scope Recommendations**:
+  - **Safe & Recommended**: High-entropy, unique or semi-unique identifiers with dedicated, domain-isolated HMAC keys (`email`, `ssn`, `tax_id`, `phone_number`, `uuid`, `account_number`).
+  - **Actively Discouraged / Unsafe**: Low-entropy enum fields, statuses, boolean flags, small categorical datasets, or common dictionary words.
+
+---
+
+## 7. Field Suitability Matrix ("Hangi Alanlar İçin?")
+
+| Storage / Query Strategy | Suitable Fields / Data Types | Required Entropy | Supported Query Capabilities | Information Leakage & Cryptographic Tradeoffs | Recommended Best Practice |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Plaintext / Unencrypted** | Public IDs, system timestamps, foreign keys, non-sensitive categories (e.g. `id`, `created_at`, `status`, `role`) | Public / Any | Full SQL & AST query expressions (`=`, `!=`, `<`, `>`, `LIKE`, `IN`, Sorting, Grouping) | Zero confidentiality. Visible to storage admins, database dumps, and query logs. | **Use for operational metadata & relations**. Do not encrypt fields required for high-throughput relational joins or non-sensitive filters. |
+| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
+| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
+| **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
+| **Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)** | Numeric ranges, dates, monetary amounts, age groups, salaries (e.g. `salary_bucket`, `created_date_bucket`, `credit_score_range`) | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket values | Coarse range leakage. Reveals which discrete bucket (e.g. `$50k-$75k`, `2026-Q1`) a record falls into. | **Recommended when range search is strictly necessary**. Tune bucket granularity to balance query precision against distribution leakage. |
+
+

@@ -10,6 +10,18 @@ import { CAPITreeServerDataProvider } from './CAPITreeServerDataProvider'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import { isDataEncrypted } from './AAPIDataProvider'
+import { ECacheStrategy } from '../types'
+import { CMemoryCache } from '../CacheProvider/CMemoryCache'
+
+class MockStorage implements Storage {
+	private store = new Map<string, string>()
+	get length() { return this.store.size }
+	clear() { this.store.clear() }
+	getItem(key: string) { return this.store.get(key) ?? null }
+	key(index: number) { return [...this.store.keys()][index] ?? null }
+	removeItem(key: string) { this.store.delete(key) }
+	setItem(key: string, value: string) { this.store.set(key, String(value)) }
+}
 
 describe('DataProvider Encryption & SSR Hydration Tests', () => {
 	const secretKey = 'dataProvider-encryption-key-32b!'
@@ -530,5 +542,88 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		expect(apiTreeServer.encryption?.enabled).toBe(true)
 		expect(apiTreeServer.requestProvider.encryption?.enabled).toBe(true)
 	})
+
+	for (const strategy of [ECacheStrategy.Memory, ECacheStrategy.LocalStorage]) {
+		it(`CAPIFlatClientDataProvider renders rows on initial load and cached hits with fields: ['ssn'] using ${strategy} cache (BUG-020)`, async () => {
+			const mockStorage = new MockStorage()
+			vi.stubGlobal('window', { localStorage: mockStorage })
+			vi.stubGlobal('localStorage', mockStorage)
+			;(CMemoryCache as any).storage?.clear()
+
+			const innerSsnEnvelope1 = await cryptoProvider.encrypt('111-22-3333', {
+				aad: 'aad:|record:1|field:ssn'
+			})
+			const innerSsnEnvelope2 = await cryptoProvider.encrypt('444-55-6666', {
+				aad: 'aad:|record:2|field:ssn'
+			})
+			const rawRows = [
+				{ id: 1, name: 'Alice Smith', ssn: innerSsnEnvelope1 },
+				{ id: 2, name: 'Bob Jones', ssn: innerSsnEnvelope2 }
+			]
+
+			const mockFetch = vi.fn().mockResolvedValue(rawRows)
+			;(globalThis as any).$fetch = mockFetch
+
+			const provider = new CAPIFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 10,
+				cacheStrategy: strategy,
+				cacheLifetime: 60_000,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					fields: ['ssn']
+				}
+			})
+
+			// 1. Initial load from API
+			await provider.setAPIUrl('/api/v1/patients')
+
+			expect(mockFetch).toHaveBeenCalledTimes(1)
+			expect(provider.rowCount).toBe(2)
+			expect(provider.allData).toHaveLength(2)
+			expect(provider.pageData).toHaveLength(2)
+			expect((provider.pageData[0] as any).name).toBe('Alice Smith')
+			expect((provider.pageData[0] as any).ssn).toBe('111-22-3333')
+			expect((provider.pageData[1] as any).name).toBe('Bob Jones')
+			expect((provider.pageData[1] as any).ssn).toBe('444-55-6666')
+
+			// 2. Subsequent load from cache (e.g. simulated re-mount or navigation back)
+			mockFetch.mockRejectedValue(new Error('Network offline — must read from cache'))
+
+			const reloadedProvider = new CAPIFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 10,
+				cacheStrategy: strategy,
+				cacheLifetime: 60_000,
+				encryption: {
+					enabled: true,
+					key: secretKey,
+					fields: ['ssn']
+				}
+			})
+
+			await reloadedProvider.setAPIUrl('/api/v1/patients')
+
+			expect(mockFetch).toHaveBeenCalledTimes(1) // No second fetch triggered
+			expect(reloadedProvider.rowCount).toBe(2)
+			expect(reloadedProvider.allData).toHaveLength(2)
+			expect(reloadedProvider.pageData).toHaveLength(2)
+			expect((reloadedProvider.pageData[0] as any).name).toBe('Alice Smith')
+			expect((reloadedProvider.pageData[0] as any).ssn).toBe('111-22-3333')
+			expect((reloadedProvider.pageData[1] as any).name).toBe('Bob Jones')
+			expect((reloadedProvider.pageData[1] as any).ssn).toBe('444-55-6666')
+
+			// 3. In-place refreshData on existing provider instance from cache
+			await provider.refreshData()
+			expect(provider.rowCount).toBe(2)
+			expect(provider.pageData).toHaveLength(2)
+			expect((provider.pageData[0] as any).name).toBe('Alice Smith')
+			expect((provider.pageData[0] as any).ssn).toBe('111-22-3333')
+
+			vi.unstubAllGlobals()
+		})
+	}
 })
+
 

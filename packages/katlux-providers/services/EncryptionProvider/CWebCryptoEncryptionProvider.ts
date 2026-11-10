@@ -18,6 +18,12 @@ export interface ICWebCryptoOptions {
 	info?: string | Uint8Array | ArrayBuffer
 	kid?: string
 	keyId?: string
+	keys?: Record<string, TKeyProvider | IKeyPair>
+	activeKid?: string
+	allowedKids?: string[]
+	hmacKey?: TKeyProvider
+	allowInsecureKdf?: boolean
+	maxAllowedIterations?: number
 }
 
 /**
@@ -33,6 +39,8 @@ export interface ICWebCryptoOptions {
  */
 export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
+	private _allowInsecureKdf?: boolean
+	private _maxAllowedIterations?: number
 	private _cachedKey?: CryptoKey
 	private _kdfOptions?: IKDFOptions
 	private _cachedSalt?: string
@@ -42,6 +50,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _cachedKeyId?: string
 	private _configuredKid?: string
 	private _decryptSaltCache: Map<string, Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }>> = new Map()
+	private _keyringCache: Map<string, { cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> = new Map()
 
 	override setDefaultKey(key: TKeyProvider): void {
 		super.setDefaultKey(key)
@@ -52,6 +61,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedHash = undefined
 		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
+		this._keyringCache.clear()
 	}
 
 	override clearKeys(): void {
@@ -63,13 +73,20 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedHash = undefined
 		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
+		this._keyringCache.clear()
 	}
 
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoOptions) {
-		super(key)
+		super(key, options)
 		if (options) {
 			if (options.kid || (options as any).keyId) {
 				this._configuredKid = options.kid || (options as any).keyId
+			}
+			if (options.allowInsecureKdf !== undefined) {
+				this._allowInsecureKdf = options.allowInsecureKdf
+			}
+			if (options.maxAllowedIterations !== undefined) {
+				this._maxAllowedIterations = options.maxAllowedIterations
 			}
 			this._defaultKdf = options.kdf || 'pbkdf2'
 			if (options.kdf && options.kdf !== 'none') {
@@ -133,17 +150,24 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		iterationsOverride?: number
 	): Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> {
 		const rawKey = await this.resolveRawKey(keyProvider)
+		const currentKeyId = getSafeKeyIdentifier(rawKey)
 
 		// Direct CryptoKey provided
 		if (typeof rawKey !== 'string' && (rawKey as CryptoKey).algorithm) {
-			if (!keyProvider) {
+			const res = { cryptoKey: rawKey as CryptoKey, kdf: 'direct' }
+			this._keyringCache.set(currentKeyId, res)
+			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._cachedKey = rawKey as CryptoKey
 				this._cachedKdf = 'direct'
 			}
-			return { cryptoKey: rawKey as CryptoKey, kdf: 'direct' }
+			return res
 		}
 
 		if (rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer) {
+			const cached = this._keyringCache.get(currentKeyId)
+			if (cached) {
+				return cached
+			}
 			if (!keyProvider && this._cachedKey && this._cachedKdf === 'raw') {
 				return { cryptoKey: this._cachedKey, kdf: 'raw' }
 			}
@@ -160,11 +184,13 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				false,
 				['encrypt', 'decrypt']
 			)
-			if (!keyProvider) {
+			const res = { cryptoKey, kdf: 'raw' }
+			this._keyringCache.set(currentKeyId, res)
+			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._cachedKey = cryptoKey
 				this._cachedKdf = 'raw'
 			}
-			return { cryptoKey, kdf: 'raw' }
+			return res
 		}
 
 		const passphrase = rawKey as string
@@ -178,10 +204,21 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		const matchesKdf = this._cachedKdf !== undefined && kdf === this._cachedKdf.toLowerCase()
 		const matchesSalt = !saltOverride || (this._cachedSalt !== undefined && saltOverride === this._cachedSalt)
 
-		const currentKeyId = getSafeKeyIdentifier(rawKey)
 		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
 			if (this._cachedKeyId === currentKeyId) {
 				return { cryptoKey: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+			}
+		}
+
+		// Check multi-key keyring cache if no saltOverride or options.kdfSalt
+		if (!saltOverride && !options?.kdfSalt) {
+			const cached = this._keyringCache.get(currentKeyId)
+			if (cached) {
+				const cMatchesKdf = !cached.kdf || cached.kdf.toLowerCase() === kdf
+				const cMatchesIter = !targetIter || cached.iter === targetIter
+				if (cMatchesKdf && cMatchesIter) {
+					return cached
+				}
 			}
 		}
 
@@ -189,6 +226,10 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		if (kdf === 'pbkdf2') {
 			const salt = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
 			const rawIterations = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
+			const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
+			if (rawIterations > maxAllowed) {
+				throw new Error(`[CWebCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIterations}) exceed maximum allowed ceiling of ${maxAllowed}.`)
+			}
 			const iterations = Math.min(Math.max(rawIterations, 1000), 600_000)
 			const hash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
 			const derived = await CKeyManager.deriveKey(passphrase, {
@@ -197,15 +238,19 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				iterations,
 				hash
 			})
+			const res = { cryptoKey: derived.key, salt: derived.salt, kdf: 'PBKDF2', iter: iterations }
 			if (!saltOverride && !options?.kdfSalt) {
-				this._cachedKey = derived.key
-				this._cachedSalt = derived.salt
-				this._cachedKdf = 'PBKDF2'
-				this._cachedIter = iterations
-				this._cachedHash = hash
-				this._cachedKeyId = currentKeyId
+				this._keyringCache.set(currentKeyId, res)
+				if (!keyProvider || keyProvider === this.defaultKey) {
+					this._cachedKey = derived.key
+					this._cachedSalt = derived.salt
+					this._cachedKdf = 'PBKDF2'
+					this._cachedIter = iterations
+					this._cachedHash = hash
+					this._cachedKeyId = currentKeyId
+				}
 			}
-			return { cryptoKey: derived.key, salt: derived.salt, kdf: 'PBKDF2', iter: iterations }
+			return res
 		}
 
 		// 2. HKDF
@@ -225,14 +270,18 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				hash,
 				info
 			})
+			const res = { cryptoKey: derived.key, salt: derived.salt, kdf: 'HKDF' }
 			if (!saltOverride && !options?.kdfSalt) {
-				this._cachedKey = derived.key
-				this._cachedSalt = derived.salt
-				this._cachedKdf = 'HKDF'
-				this._cachedHash = hash
-				this._cachedKeyId = currentKeyId
+				this._keyringCache.set(currentKeyId, res)
+				if (!keyProvider || keyProvider === this.defaultKey) {
+					this._cachedKey = derived.key
+					this._cachedSalt = derived.salt
+					this._cachedKdf = 'HKDF'
+					this._cachedHash = hash
+					this._cachedKeyId = currentKeyId
+				}
 			}
-			return { cryptoKey: derived.key, salt: derived.salt, kdf: 'HKDF' }
+			return res
 		}
 
 		// 3. Fallback: SHA-256 digest directly (Backward compatible, zero salt)
@@ -270,12 +319,14 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			new Uint8Array(keyHash).fill(0)
 		}
 
-		if (!keyProvider) {
+		const res = { cryptoKey, kdf: 'none' }
+		this._keyringCache.set(currentKeyId, res)
+		if (!keyProvider || keyProvider === this.defaultKey) {
 			this._cachedKey = cryptoKey
 			this._cachedKdf = 'none'
 		}
 
-		return { cryptoKey, kdf: 'none' }
+		return res
 	}
 
 	static override isEncrypted(payload: any): boolean {
@@ -288,6 +339,30 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
+		const effectiveKeys = options?.keys || this.keys
+		if (effectiveKeys && Object.keys(effectiveKeys).length > 0) {
+			const promises = Object.entries(effectiveKeys).map(async ([kid, keyProv]) => {
+				const res = await this.resolveCryptoKey(keyProv, undefined, undefined, { ...options, key: keyProv, kid })
+				const rawKey = await this.resolveRawKey(keyProv)
+				const keyId = getSafeKeyIdentifier(rawKey)
+				this._keyringCache.set(keyId, res)
+				this._keyringCache.set(`kid:${kid}`, res)
+				return { kid, res }
+			})
+			const results = await Promise.all(promises)
+			const effectiveActiveKid = options?.activeKid || this.activeKid
+			const primary = (effectiveActiveKid && results.find(r => r.kid === effectiveActiveKid)?.res) || results[0]?.res
+			if (primary) {
+				this._cachedKey = primary.cryptoKey
+				this._cachedSalt = primary.salt
+				this._cachedKdf = primary.kdf
+				this._cachedIter = primary.iter
+				this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+				this._cachedKeyId = getKeyIdentifier(options?.key, this.defaultKey)
+			}
+			return
+		}
+
 		const res = await this.resolveCryptoKey(options?.key, undefined, undefined, options)
 		this._cachedKey = res.cryptoKey
 		this._cachedSalt = res.salt
@@ -334,7 +409,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			textEncoder.encode(jsonString)
 		)
 
-		const kid = options?.kid || options?.keyId || this._configuredKid
+		const kid = options?.kid || options?.keyId || this.activeKid || this._configuredKid
 
 		return {
 			__encrypted: true,
@@ -353,8 +428,23 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	 * Decrypts a single AES-GCM envelope back into its plaintext.
 	 */
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		const metaErr = this._validateEnvelopeMetadata(payload, options)
+		if (metaErr) throw metaErr
+
 		if (payload.alg && payload.alg !== 'AES-GCM') {
 			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
+		}
+
+		if (options?.strict && !options?.allowInsecureKdf && !this._allowInsecureKdf) {
+			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
+			if (!kdf || kdf === 'none') {
+				throw new Error(`[CWebCryptoEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+			}
+		}
+
+		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
+		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
+			throw new Error(`[CWebCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
 		}
 
 		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
@@ -391,15 +481,35 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 			const aad = this._resolveEffectiveAad(options, true)
 			let hasAad = false
-			if (payload.aad || aad) {
-				if (aad) {
-					const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-					if (aadBytes.byteLength > 0) {
-						decryptParams.additionalData = aadBytes as BufferSource
-						hasAad = true
-					}
-				} else if (payload.aad) {
-					throw new Error('[CWebCryptoEncryptionProvider] Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.')
+
+			const aadExpected = Boolean(
+				aad ||
+				options?.aad !== undefined ||
+				options?.baseAad !== undefined ||
+				options?.bindRequestContextAad === true ||
+				(options?.aadFields && options.aadFields.length > 0)
+			)
+
+			if (options?.strict && aadExpected) {
+				if (payload.aad === false) {
+					throw new Error('[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
+				}
+				if (!aad) {
+					throw new Error('[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
+				}
+			}
+
+			if (payload.aad === true && !aad) {
+				const prefix = options?.strict ? '[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CWebCryptoEncryptionProvider]'
+				throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
+			}
+
+			const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
+			if (shouldApplyAad && aad) {
+				const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+				if (aadBytes.byteLength > 0) {
+					decryptParams.additionalData = aadBytes as BufferSource
+					hasAad = true
 				}
 			}
 
@@ -412,7 +522,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				)
 			} catch (firstErr: any) {
 				// Backwards-compatible fallback for legacy unbound envelopes lacking request context AAD
-				if (!payload.aad && hasAad) {
+				if (!payload.aad && hasAad && !options?.strict) {
 					try {
 						const fallbackParams: AesGcmParams = {
 							name: 'AES-GCM',

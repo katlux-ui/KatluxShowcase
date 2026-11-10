@@ -29,6 +29,9 @@
 					:definedDays="getExpandedDefinedDays(i)"
 					:markedDays="getExpandedMarkedDays(i)"
 					:selectedDay="monthSelectedDay"
+					:range="range"
+					:hoverDate="hoverDate"
+					@dayHover="onDayHover ? onDayHover($event) : null"
 					@dayClicked="dayClicked"
 				)
 </template>
@@ -39,11 +42,14 @@ import type { IMarkedDay, IDefinedDay } from '#toolkit/components/KCalendar/type
 const props = defineProps<{
 	view: string
 	viewCount: number
+	range?: boolean
 	actualYear: any
 	actualMonth: any
 	activeDate: Date
 	monthSelectedDay: any
 	rawMarkedDays?: IMarkedDay[]
+	hoverDate?: Date | null
+	onDayHover?: (date: Date | null) => void
 	goToPrev: () => void
 	goToNext: () => void
 	getMonthName: (i: number) => string

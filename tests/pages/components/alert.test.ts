@@ -23,11 +23,27 @@ describe('Alert Component Page (apps/showcase/pages/components/alert.vue)', () =
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Alert')
-
     const alerts = wrapper.findAllComponents(KAlert)
-    expect(alerts.length).toBeGreaterThan(0)
+    expect(alerts.length).toBeGreaterThanOrEqual(8)
+
+    // Verify presence of all 4 semantic alert types
+    expect(alerts.some((a) => a.props('type') === 'info')).toBe(true)
+    expect(alerts.some((a) => a.props('type') === 'success')).toBe(true)
+    expect(alerts.some((a) => a.props('type') === 'warning')).toBe(true)
+    expect(alerts.some((a) => a.props('type') === 'danger')).toBe(true)
+
+    // Verify title rendering on titled alerts
+    const titledAlert = alerts.find((a) => a.props('title') === 'Action Required')
+    expect(titledAlert).toBeDefined()
+    expect(titledAlert!.text()).toContain('Your session will expire in 5 minutes')
+
+    // Test dismiss action on dismissible alert
+    const dismissibleAlert = alerts.find((a) => a.props('dismissible') === true)
+    expect(dismissibleAlert).toBeDefined()
+    const dismissBtn = dismissibleAlert!.find('button.alert-dismiss')
+    expect(dismissBtn.exists()).toBe(true)
+    await dismissBtn.trigger('click')
+    expect(dismissibleAlert!.find('.KAlert').exists()).toBe(false)
   })
 })
 

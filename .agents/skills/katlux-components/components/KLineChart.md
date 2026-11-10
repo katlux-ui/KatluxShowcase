@@ -3,7 +3,7 @@
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data provider or raw array of data points |
+| `dataProvider` | `ADataProvider \| Record<string, unknown>[]` | `undefined` | Data provider or raw array of data points |
 | `xField` | `string` | `'x'` | Key for horizontal X-axis values |
 | `yField` | `string` | `'y'` | Key for vertical Y-axis values |
 | `seriesField` | `string` | `undefined` | Key for multi-series grouping |
@@ -16,3 +16,6 @@
 | `showLegend` | `boolean` | `true` | Displays color-coded legend |
 | `xAxisTitle` | `string` | `undefined` | Label displayed on X axis |
 | `yAxisTitle` | `string` | `undefined` | Label displayed on Y axis |
+
+> **Server Provider Chart Single-Page Architecture**: By design, server-side data providers draw one page to support future charting features (pagination, zooming/virtual navigation). To fetch the entire dataset or plot aggregated series across all records, configure `pageSize: -1` on the provider or use a client-side provider (`CFlatClientDataProvider`).
+

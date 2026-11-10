@@ -1,4 +1,4 @@
-export function generateETag(data: any): string {
+export function generateETag(data: unknown): string {
 	try {
 		const str = typeof data === 'string' ? data : JSON.stringify(data)
 		let hash = 5381

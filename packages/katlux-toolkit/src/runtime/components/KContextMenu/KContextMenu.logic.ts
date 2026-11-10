@@ -145,6 +145,12 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		}
 	}
 
+	onMounted(() => {
+		nextTick(() => {
+			setupTriggerListener()
+		})
+	})
+
 	watch(() => [props.target, sourceRef.value, props.x, props.y], () => {
 		setupTriggerListener()
 	})

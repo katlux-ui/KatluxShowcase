@@ -135,12 +135,12 @@ KTabs
 						tr
 							td encrypt
 							td
-								code encrypt(data: any, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | any&gt;
+								code encrypt&lt;T = unknown&gt;(data: T, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | T&gt;
 							td Generates an ephemeral AES-GCM data key, encrypts the data, wraps the AES key with the public key, and returns the envelope.
 						tr
 							td decrypt
 							td
-								code decrypt(payload: any, options?: IEncryptionContext): Promise&lt;any&gt;
+								code decrypt&lt;T = unknown&gt;(payload: IEncryptedPayload | T, options?: IEncryptionContext): Promise&lt;T&gt;
 							td Unwraps the AES data key using the private key and decrypts the ciphertext.
 </template>
 

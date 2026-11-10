@@ -68,4 +68,88 @@ describe('CAPIFlatClientDataProvider Generic Typing Tests', () => {
 		expect(provider.pageData[0].username).toBe('eve')
 		expect(provider.hasMore).toBe(false)
 	})
+
+	it('fetches dataset from API once and performs pagination, filtering, and rowCount purely client-side (BUG-021)', async () => {
+		const provider = new CAPIFlatClientDataProvider<IUserRow>({
+			idKey: 'id',
+			pageSize: 10
+		})
+
+		const allUsers: IUserRow[] = Array.from({ length: 30 }, (_, i) => ({
+			id: i + 1,
+			username: `user_${i + 1}`,
+			email: `user_${i + 1}@example.com`
+		}))
+
+		const mockFetch = vi.fn().mockResolvedValue({ rows: allUsers, rowCount: 30 })
+		;(globalThis as any).$fetch = mockFetch
+
+		// 1. Initial load - fetches dataset once
+		await provider.setAPIUrl('/api/users')
+
+		expect(mockFetch).toHaveBeenCalledTimes(1)
+		expect(provider.rowCount).toBe(30)
+		expect(provider.allData.length).toBe(30)
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.currentPage).toBe(1)
+		expect(provider.hasMore).toBe(true)
+
+		// 2. Client-side pagination via loadMore / nextPage - does NOT refetch from server
+		await provider.loadMore()
+		expect(mockFetch).toHaveBeenCalledTimes(1) // Still 1! Zero extra HTTP requests
+		expect(provider.currentPage).toBe(2)
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].username).toBe('user_11')
+		expect(provider.pageData[9].username).toBe('user_20')
+		expect(provider.rowCount).toBe(30)
+		expect(provider.hasMore).toBe(true)
+
+		// 3. Client-side filtering updates rowCount to filtered count
+		const { EDataFilterOperator } = await import('../types')
+		provider.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { username: 'user_11' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+		expect(provider.rowCount).toBe(1)
+		expect(provider.filteredData.length).toBe(1)
+		expect(provider.pageData.length).toBe(1)
+		expect(provider.pageData[0].username).toBe('user_11')
+	})
+
+	it('server provider accumulates rows on loadMore without shifting or vanishing rows (BUG-021)', async () => {
+		const { CFlatServerDataProvider } = await import('./CFlatServerDataProvider')
+		const provider = new CFlatServerDataProvider<IUserRow>({
+			idKey: 'id',
+			pageSize: 10
+		})
+
+		await provider.setPageDataHandler(async (currentPage, pageSize) => {
+			const start = (currentPage - 1) * pageSize
+			const rows = Array.from({ length: pageSize }, (_, i) => ({
+				id: start + i + 1,
+				username: `server_user_${start + i + 1}`,
+				email: `server_user_${start + i + 1}@example.com`
+			}))
+			return { rows, rowCount: 40 }
+		})
+
+		// Page 1 initial
+		expect(provider.rowCount).toBe(40)
+		expect(provider.allData.length).toBe(10)
+		expect(provider.pageData.length).toBe(10)
+		expect(provider.pageData[0].username).toBe('server_user_1')
+		expect(provider.hasMore).toBe(true)
+
+		// loadMore accumulates page 2
+		await provider.loadMore()
+		expect(provider.currentPage).toBe(2)
+		expect(provider.allData.length).toBe(20)
+		expect(provider.pageData.length).toBe(20)
+		expect(provider.allData[0].username).toBe('server_user_1')
+		expect(provider.allData[19].username).toBe('server_user_20')
+		expect(provider.hasMore).toBe(true)
+	})
 })
+

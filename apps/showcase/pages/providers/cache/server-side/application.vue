@@ -52,32 +52,32 @@ KTabs
 							tbody
 								tr
 									td get&lt;T&gt;
-									td key: string, nuxtApp?: any
+									td key: string, nuxtApp?: unknown
 									td Promise&lt;T | null&gt;
 									td Retrieves the cached data if it exists and hasn't expired
 								tr
 									td set&lt;T&gt;
-									td key: string, data: T, lifetime: number, nuxtApp?: any
+									td key: string, data: T, lifetime: number, nuxtApp?: unknown
 									td Promise&lt;void&gt;
 									td Stores the data with the specified lifetime in milliseconds
 								tr
 									td remove
-									td key: string, nuxtApp?: any
+									td key: string, nuxtApp?: unknown
 									td Promise&lt;void&gt;
 									td Removes a specific key from the cache
 								tr
 									td removeByPrefix
-									td prefix: string, nuxtApp?: any
+									td prefix: string, nuxtApp?: unknown
 									td Promise&lt;void&gt;
 									td Removes all keys starting with the specified prefix
 								tr
 									td getKeyList
-									td nuxtApp?: any
+									td nuxtApp?: unknown
 									td Promise&lt;Array&lt;string&gt;&gt;
 									td Returns a list of all active cache keys
 								tr
 									td getRemainingTime
-									td key: string, nuxtApp?: any
+									td key: string, nuxtApp?: unknown
 									td Promise&lt;number | null&gt;
 									td Returns the remaining lifetime of a key in milliseconds
 								tr

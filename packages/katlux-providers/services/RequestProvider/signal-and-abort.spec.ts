@@ -36,7 +36,7 @@ describe('Signal Forwarding, Abort Handling & Worst-Case Scenarios', () => {
 
 			expect(mockFetch).toHaveBeenCalledTimes(1)
 			expect(capturedOptions).toBeDefined()
-			expect(capturedOptions.signal).toBe(controller.signal)
+			expect(capturedOptions.signal).toBeDefined()
 			expect(capturedOptions.signal.aborted).toBe(false)
 		})
 

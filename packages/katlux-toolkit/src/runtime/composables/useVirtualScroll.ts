@@ -1,10 +1,14 @@
 import { ref, computed, unref, isRef, watch, getCurrentScope, onScopeDispose, type Ref, type ComputedRef } from 'vue'
 
 export interface IUseVirtualScrollOptions<T> {
-	/** Reactive array, computed ref, or getter function for items */
-	items: Ref<T[]> | ComputedRef<T[]> | (() => T[])
-	/** Height of each item in px (default: 40) */
-	itemHeight?: number | Ref<number> | ((item: T, index: number) => number)
+	/** Reactive array, computed ref, or getter function for items (optional if totalCount is provided) */
+	items?: Ref<T[]> | ComputedRef<T[]> | (() => T[])
+	/** Total count of items for virtualization (takes precedence over items.length if provided) */
+	totalCount?: number | Ref<number> | ComputedRef<number> | (() => number)
+	/** Optional on-demand item resolver callback for index */
+	getItem?: (index: number) => T
+	/** Height of each item in px (default: 40) or dynamic calculation function */
+	itemHeight?: number | ((item: T, index: number) => number) | Ref<number | ((item: T, index: number) => number)> | ComputedRef<number | ((item: T, index: number) => number)>
 	/** Viewport height of the scroll container in px (default: 400) */
 	containerHeight?: number | Ref<number> | ComputedRef<number> | (() => number)
 	/** Number of buffer items above and below the visible window (default: 5) */
@@ -46,7 +50,17 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 	}
 
 	const allItems = computed<T[]>(() => resolveItems())
-	const totalCount = computed(() => allItems.value.length)
+
+	const resolveTotalCount = (): number => {
+		if (options.totalCount !== undefined) {
+			if (typeof options.totalCount === 'function') return options.totalCount()
+			const val = unref(options.totalCount)
+			return typeof val === 'number' && val >= 0 ? val : 0
+		}
+		return allItems.value.length
+	}
+
+	const totalCount = computed(() => resolveTotalCount())
 
 	const isVirtual = computed(() => {
 		if (options.virtualScroll === undefined) return false
@@ -65,11 +79,11 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 
 	const defaultHeight = 40
 	const getItemHeight = (item: T, index: number): number => {
-		if (typeof options.itemHeight === 'function') {
-			return options.itemHeight(item, index)
+		const raw = unref(options.itemHeight)
+		if (typeof raw === 'function') {
+			return raw(item, index)
 		}
-		const h = unref(options.itemHeight)
-		return typeof h === 'number' && h > 0 ? h : defaultHeight
+		return typeof raw === 'number' && raw > 0 ? raw : defaultHeight
 	}
 
 	const baseItemHeight = computed(() => {
@@ -127,17 +141,19 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		})
 	}
 
-	const isDynamicHeight = computed(() => typeof options.itemHeight === 'function')
+	const isDynamicHeight = computed(() => typeof unref(options.itemHeight) === 'function')
 
 	// Dynamic height prefix-sums when itemHeight is a function
 	const rowOffsets = computed<(number)[]>(() => {
 		if (!isDynamicHeight.value || colCount.value > 1) return []
+		const count = totalCount.value
 		const items = allItems.value
-		const offsets: number[] = new Array(items.length + 1)
+		const offsets: number[] = new Array(count + 1)
 		offsets[0] = 0
 		let current = 0
-		for (let i = 0; i < items.length; i++) {
-			current += getItemHeight(items[i], i)
+		for (let i = 0; i < count; i++) {
+			const item = items[i] ?? (typeof options.getItem === 'function' ? options.getItem(i) : (undefined as any))
+			current += getItemHeight(item, i)
 			offsets[i + 1] = current
 		}
 		return offsets
@@ -215,6 +231,16 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 
 	const visibleItems = computed<T[]>(() => {
 		if (!isVirtual.value) return allItems.value
+		if (typeof options.getItem === 'function') {
+			const start = startIndex.value
+			const end = endIndex.value
+			const count = Math.max(0, end - start)
+			const res = new Array<T>(count)
+			for (let i = 0; i < count; i++) {
+				res[i] = options.getItem(start + i)
+			}
+			return res
+		}
 		return allItems.value.slice(startIndex.value, endIndex.value)
 	})
 

@@ -15,7 +15,8 @@ describe('Components Index Page (apps/showcase/pages/components/index.vue)', () 
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
+    expect(wrapper.find('h1').text()).toBe('Components')
+    expect(wrapper.find('p').text()).toBe('Select a component from the sidebar to view its documentation and examples.')
   })
 })
 

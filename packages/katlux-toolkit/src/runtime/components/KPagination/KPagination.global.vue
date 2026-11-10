@@ -12,6 +12,7 @@ interface Props {
 	pageSize?: number
 	totalItems?: number
 	maxVisiblePages?: number
+	urlPageParam?: string
 }
 const props = withDefaults(defineProps<Props>(), {
 	dataProvider: undefined,
@@ -19,7 +20,8 @@ const props = withDefaults(defineProps<Props>(), {
 	currentPage: undefined,
 	pageSize: undefined,
 	totalItems: undefined,
-	maxVisiblePages: 10
+	maxVisiblePages: 10,
+	urlPageParam: undefined
 })
 
 const emit = defineEmits<{

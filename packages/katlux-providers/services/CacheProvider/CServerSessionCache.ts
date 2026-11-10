@@ -109,6 +109,12 @@ export class CServerSessionCache extends ACacheProvider {
 	 * Returns '__no_session__' sentinel when no isolatable H3 event context is available.
 	 */
 	private async getSessionId(context?: any): Promise<string> {
+		if (typeof context === 'string' && context.length > 0) {
+			return context
+		}
+		if (context?.sessionId && typeof context.sessionId === 'string') {
+			return context.sessionId
+		}
 		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 
 		// Guard: server path with no event context cannot isolate per-request.
@@ -275,8 +281,8 @@ export class CServerSessionCache extends ACacheProvider {
 		const fullPrefix = 'cache:' + prefix
 
 		try {
-			if (!context || context === true || context?.allSessions === true) {
-				// Global invalidation across all active server sessions
+			if (context === true || context?.allSessions === true) {
+				// Explicit global opt-in: Invalidation across all active server sessions
 				for (const sessionData of CServerSessionCache.storage.values()) {
 					const keysToDelete: string[] = []
 					for (const key of sessionData.keys()) {
@@ -292,6 +298,11 @@ export class CServerSessionCache extends ACacheProvider {
 			}
 
 			const sessionId = await this.getSessionId(context)
+			if (!sessionId || sessionId === '__no_session__') {
+				console.warn('[Katlux Cache] CServerSessionCache.removeByPrefix called without session context; skipping invalidation to prevent cross-session cache purge. Provide event context or pass { allSessions: true } for global invalidation.')
+				return
+			}
+
 			const sessionData = CServerSessionCache.storage.get(sessionId)
 
 			if (sessionData) {
@@ -307,7 +318,7 @@ export class CServerSessionCache extends ACacheProvider {
 			}
 
 			// Payload cleanup
-			if (context) {
+			if (context && typeof context === 'object') {
 				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload) {
 					for (const key in payload) {

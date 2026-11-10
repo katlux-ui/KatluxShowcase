@@ -1,6 +1,5 @@
 import { defineNuxtPlugin } from '#app'
-// @ts-ignore: This is auto-exported by the toolkit Nuxt module in runtime
-import { registerPresetComponents } from '#imports'
+import { registerPresetComponents } from '#toolkit/composables/usePresetComponent'
 
 export default defineNuxtPlugin(() => {
 	// 1. Gather all components in this preset package (Explicit imports prevent Vite node_modules ignore bugs)

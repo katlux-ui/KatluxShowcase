@@ -4,11 +4,16 @@ import { useKTreeViewLogic, KTreeViewDefaultProps, type KTreeViewProps } from '.
 import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
 import KTreeViewDefault from '#toolkit/presets/default/components/KTreeView/KTreeView.vue'
 
+import type { IDataFilter } from '@katlux/providers'
+
 const props = defineProps(KTreeViewDefaultProps)
 
 const emit = defineEmits<{
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:expandedNodes', value: any): void
 	(e: 'node-toggle', nodeId: string | number): void
 }>()
@@ -18,6 +23,8 @@ const {
 	expandedNodes,
 	selectedRows,
 	selectAll,
+	selectAllScope,
+	unselectedRows,
 	showCheckboxes,
 	toggleNode,
 	toggleRowSelection,
@@ -65,6 +72,9 @@ const templateProps = computed(() => ({
 	showCheckboxes: showCheckboxes.value,
 	selectedRows: selectedRows.value,
 	selectAll: selectAll.value,
+	selectAllScope: selectAllScope.value,
+	unselectedRows: unselectedRows.value,
+	filter: props.filter,
 	expandedNodes: expandedNodes.value,
 	toggleNode,
 	toggleRowSelection,
@@ -90,6 +100,19 @@ const onUpdateSelectAll = (val: boolean) => {
 	emit('update:selectAll', val)
 }
 
+const onUpdateSelectAllScope = (val: 'page' | 'dataset') => {
+	emit('update:selectAllScope', val)
+}
+
+const onUpdateUnselectedRows = (val: any[]) => {
+	unselectedRows.value = val
+	emit('update:unselectedRows', val)
+}
+
+const onUpdateFilter = (val: any) => {
+	emit('update:filter', val)
+}
+
 const onToggleNode = (nodeId: string | number) => {
 	toggleNode(nodeId)
 }
@@ -101,6 +124,9 @@ component(
 	v-bind="templateProps"
 	@update:selectedRows="onUpdateSelectedRows"
 	@update:selectAll="onUpdateSelectAll"
+	@update:selectAllScope="onUpdateSelectAllScope"
+	@update:unselectedRows="onUpdateUnselectedRows"
+	@update:filter="onUpdateFilter"
 )
 </template>
 

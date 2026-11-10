@@ -1,16 +1,113 @@
 import type { TDataRow, IDataFilter } from '../types'
 import { EDataFilterOperator } from '../types'
+import { normalizeFilterValue, foldAscii, type INormalizeOptions } from './normalization'
 
-export const compareIn = (rowValue: any, filterValue: any): boolean => {
-	if (typeof rowValue === 'string' && typeof filterValue === 'string') {
-		return rowValue.toLowerCase().includes(filterValue.toLowerCase())
-	}
-	return false
+/**
+ * Detects whether an arbitrary value is an encrypted payload envelope.
+ */
+export const isEncryptedPayload = (payload: any): boolean => {
+	if (!payload || typeof payload !== 'object') return false
+	return payload.__encrypted === true
 }
 
-export const compareEqual = (rowValue: any, filterValue: any): boolean => {
+/**
+ * Recursively extracts all target field names referenced by an active filter.
+ */
+export const extractFilterFieldNames = (filter: any): string[] => {
+	if (!filter || typeof filter !== 'object') return []
+	const fields = new Set<string>()
+	const walk = (f: any) => {
+		if (!f || typeof f !== 'object') return
+		if (Array.isArray(f.and)) f.and.forEach(walk)
+		if (Array.isArray(f.or)) f.or.forEach(walk)
+		if (Array.isArray(f.nand)) f.nand.forEach(walk)
+		if (Array.isArray(f.nor)) f.nor.forEach(walk)
+		if (Array.isArray(f.field)) {
+			f.field.forEach(walk)
+		} else if (f.field && typeof f.field === 'object') {
+			if ('operator' in f.field || 'and' in f.field || 'or' in f.field) {
+				walk(f.field)
+			} else {
+				Object.keys(f.field).forEach(k => fields.add(k))
+			}
+		} else if (typeof f.field === 'string') {
+			fields.add(f.field)
+		} else {
+			Object.keys(f).filter(k => k !== 'operator' && k !== 'active').forEach(k => fields.add(k))
+		}
+	}
+	walk(filter)
+	return Array.from(fields)
+}
+
+/**
+ * Checks substring containment (`needle` in `haystack`) using shared normalization.
+ */
+export const compareContains = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
+	if (filterValue === null || filterValue === undefined || filterValue === '') {
+		return true
+	}
+	if (rowValue === null || rowValue === undefined) {
+		return false
+	}
+	if (isEncryptedPayload(rowValue) || isEncryptedPayload(filterValue)) {
+		return false
+	}
+	if (Array.isArray(rowValue)) {
+		return rowValue.some(item => compareContains(item, filterValue, options))
+	}
+	if (Array.isArray(filterValue)) {
+		return filterValue.some(item => compareContains(rowValue, item, options))
+	}
+	const normRow = normalizeFilterValue(rowValue, options)
+	const normFilter = normalizeFilterValue(filterValue, options)
+	return normRow.includes(normFilter)
+}
+
+/**
+ * Standard set membership check (`val IN [a, b, c]`).
+ */
+export const compareIn = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
+	if (filterValue === null || filterValue === undefined) {
+		return false
+	}
+	if (isEncryptedPayload(rowValue)) {
+		return false
+	}
+	if (Array.isArray(filterValue)) {
+		if (Array.isArray(rowValue)) {
+			return rowValue.some(r => filterValue.some(f => compareEqual(r, f, options)))
+		}
+		return filterValue.some(f => compareEqual(rowValue, f, options))
+	}
+	if (filterValue instanceof Set) {
+		if (Array.isArray(rowValue)) {
+			return rowValue.some(r => filterValue.has(r))
+		}
+		if (filterValue.has(rowValue)) return true
+		for (const item of filterValue) {
+			if (compareEqual(rowValue, item, options)) return true
+		}
+		return false
+	}
+	if (typeof filterValue === 'string') {
+		return compareContains(rowValue, filterValue, options)
+	}
+	if (Array.isArray(rowValue)) {
+		return rowValue.some(r => compareEqual(r, filterValue, options))
+	}
+	return compareEqual(rowValue, filterValue, options)
+}
+
+export const compareEqual = (rowValue: any, filterValue: any, options?: INormalizeOptions): boolean => {
+	if (isEncryptedPayload(rowValue) || isEncryptedPayload(filterValue)) {
+		return false
+	}
+	if (rowValue === filterValue) return true
+	if (rowValue == null || filterValue == null) return rowValue === filterValue
+
 	if (typeof rowValue === 'string' && typeof filterValue === 'string') {
-		return rowValue.toLowerCase() == filterValue.toLowerCase()
+		return normalizeFilterValue(rowValue, options) === normalizeFilterValue(filterValue, options)
 	}
 	if (typeof rowValue === 'number' && typeof filterValue === 'number') {
 		return rowValue === filterValue
@@ -18,23 +115,31 @@ export const compareEqual = (rowValue: any, filterValue: any): boolean => {
 	if (typeof rowValue === 'boolean' && typeof filterValue === 'boolean') {
 		return rowValue === filterValue
 	}
+	if (typeof rowValue === 'string' || typeof filterValue === 'string') {
+		return normalizeFilterValue(rowValue, options) === normalizeFilterValue(filterValue, options)
+	}
 	return rowValue === filterValue
 }
 
-export const compareValues = (rowValue: any, filterValue: any): number => {
+export const compareValues = (rowValue: any, filterValue: any, options?: INormalizeOptions): number => {
+	if (isEncryptedPayload(rowValue) || isEncryptedPayload(filterValue)) {
+		return 0
+	}
 	if (rowValue == null || filterValue == null) {
 		return rowValue == null ? -1 : 1
 	}
 	if (typeof rowValue === 'string' && typeof filterValue === 'string') {
-		return rowValue.localeCompare(filterValue)
+		const normRow = normalizeFilterValue(rowValue, options)
+		const normFilter = normalizeFilterValue(filterValue, options)
+		return normRow.localeCompare(normFilter, options?.locale)
 	}
 	if (typeof rowValue === 'number' && typeof filterValue === 'number') {
 		return rowValue - filterValue
 	}
-	return String(rowValue).localeCompare(String(filterValue))
+	return String(rowValue).localeCompare(String(filterValue), options?.locale)
 }
 
-export const compareAnd = (row: TDataRow, nested: any): boolean => {
+export const compareAnd = (row: TDataRow, nested: any, options?: INormalizeOptions): boolean => {
 	if (!nested) return true
 	const subFilters: any[] = Array.isArray(nested)
 		? nested
@@ -42,9 +147,9 @@ export const compareAnd = (row: TDataRow, nested: any): boolean => {
 	const len = subFilters.length
 	for (let i = 0; i < len; i++) {
 		const f = subFilters[i]
-		if (f && typeof f === 'object' && 'operator' in f && 'field' in f) {
+		if (f && typeof f === 'object') {
 			const active = (f as any).active !== false
-			if (active && !evaluateFilter(f, row)) {
+			if (active && !evaluateFilter(f, row, options)) {
 				return false
 			}
 		}
@@ -52,7 +157,7 @@ export const compareAnd = (row: TDataRow, nested: any): boolean => {
 	return true
 }
 
-export const compareOr = (row: TDataRow, nested: any): boolean => {
+export const compareOr = (row: TDataRow, nested: any, options?: INormalizeOptions): boolean => {
 	if (!nested) return true
 	const subFilters: any[] = Array.isArray(nested)
 		? nested
@@ -61,11 +166,11 @@ export const compareOr = (row: TDataRow, nested: any): boolean => {
 	let hasActive = false
 	for (let i = 0; i < len; i++) {
 		const f = subFilters[i]
-		if (f && typeof f === 'object' && 'operator' in f && 'field' in f) {
+		if (f && typeof f === 'object') {
 			const active = (f as any).active !== false
 			if (active) {
 				hasActive = true
-				if (evaluateFilter(f, row)) {
+				if (evaluateFilter(f, row, options)) {
 					return true
 				}
 			}
@@ -74,63 +179,188 @@ export const compareOr = (row: TDataRow, nested: any): boolean => {
 	return !hasActive
 }
 
-export const applyOperator = (operator: string, rowValue: any, filterValue: any): boolean => {
+export const applyOperator = (
+	operator: string,
+	rowValue: any,
+	filterValue: any,
+	options?: INormalizeOptions
+): boolean => {
 	switch (operator) {
 		case EDataFilterOperator.And:
-			return compareAnd(rowValue as TDataRow, filterValue)
+			return compareAnd(rowValue as TDataRow, filterValue, options)
 		case EDataFilterOperator.Or:
-			return compareOr(rowValue as TDataRow, filterValue)
+			return compareOr(rowValue as TDataRow, filterValue, options)
 		case EDataFilterOperator.Nand:
-			return !compareAnd(rowValue as TDataRow, filterValue)
+			return !compareAnd(rowValue as TDataRow, filterValue, options)
 		case EDataFilterOperator.Nor:
-			return !compareOr(rowValue as TDataRow, filterValue)
+			return !compareOr(rowValue as TDataRow, filterValue, options)
 		case EDataFilterOperator.Equal:
-			return compareEqual(rowValue, filterValue)
+			return compareEqual(rowValue, filterValue, options)
 		case EDataFilterOperator.NotEqual:
-			return !compareEqual(rowValue, filterValue)
+			return !compareEqual(rowValue, filterValue, options)
 		case EDataFilterOperator.GreaterThan:
-			return compareValues(rowValue, filterValue) > 0
+			return compareValues(rowValue, filterValue, options) > 0
 		case EDataFilterOperator.LessThan:
-			return compareValues(rowValue, filterValue) < 0
+			return compareValues(rowValue, filterValue, options) < 0
 		case EDataFilterOperator.GreaterThanOrEqual:
-			return compareValues(rowValue, filterValue) >= 0
+			return compareValues(rowValue, filterValue, options) >= 0
 		case EDataFilterOperator.LessThanOrEqual:
-			return compareValues(rowValue, filterValue) <= 0
+			return compareValues(rowValue, filterValue, options) <= 0
 		case EDataFilterOperator.In:
-			return compareIn(rowValue, filterValue)
+			return compareIn(rowValue, filterValue, options)
 		case EDataFilterOperator.NotIn:
-			return !compareIn(rowValue, filterValue)
+			return !compareIn(rowValue, filterValue, options)
+		case EDataFilterOperator.Contains:
+		case EDataFilterOperator.Like:
+			return compareContains(rowValue, filterValue, options)
 		default:
-			return compareEqual(rowValue, filterValue)
+			return compareEqual(rowValue, filterValue, options)
 	}
 }
 
-export const evaluateFilter = (filter: IDataFilter, row: TDataRow): boolean => {
-	if (!filter || !filter.operator || filter.active === false) return true
+/**
+ * Normalizes standard and shorthand filter structures into a canonical IDataFilter tree.
+ */
+export const normalizeFilter = (filter: any): IDataFilter | null => {
+	if (!filter || typeof filter !== 'object') return null
+	if (filter.active === false) return null
 
-	const op = filter.operator
+	// Compound shorthands: { and: [...] }, { or: [...] }, { nand: [...] }, { nor: [...] }
+	if (Array.isArray(filter.and)) {
+		return {
+			operator: EDataFilterOperator.And,
+			field: filter.and.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+			active: filter.active !== false
+		}
+	}
+	if (Array.isArray(filter.or)) {
+		return {
+			operator: EDataFilterOperator.Or,
+			field: filter.or.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+			active: filter.active !== false
+		}
+	}
+	if (Array.isArray(filter.nand)) {
+		return {
+			operator: EDataFilterOperator.Nand,
+			field: filter.nand.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+			active: filter.active !== false
+		}
+	}
+	if (Array.isArray(filter.nor)) {
+		return {
+			operator: EDataFilterOperator.Nor,
+			field: filter.nor.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+			active: filter.active !== false
+		}
+	}
+
+	// Filter with operator
+	if (filter.operator) {
+		const op = filter.operator
+		if (
+			op === EDataFilterOperator.And ||
+			op === EDataFilterOperator.Or ||
+			op === EDataFilterOperator.Nand ||
+			op === EDataFilterOperator.Nor
+		) {
+			const subFilters: any[] = Array.isArray(filter.field)
+				? filter.field
+				: (filter.field && typeof filter.field === 'object' ? Object.values(filter.field) : [])
+			return {
+				operator: op as EDataFilterOperator,
+				field: subFilters.map(normalizeFilter).filter(Boolean) as IDataFilter[],
+				active: filter.active !== false
+			}
+		}
+
+		if (
+			filter.field &&
+			typeof filter.field === 'object' &&
+			(
+				'operator' in filter.field ||
+				EDataFilterOperator.And in filter.field ||
+				EDataFilterOperator.Or in filter.field ||
+				EDataFilterOperator.Nand in filter.field ||
+				EDataFilterOperator.Nor in filter.field
+			)
+		) {
+			return normalizeFilter(filter.field)
+		}
+
+		return {
+			operator: filter.operator,
+			field: filter.field,
+			active: filter.active !== false
+		}
+	}
+
+	// Field descriptor: { field: 'email', value: 'foo', operator?: '==' }
+	if (typeof filter.field === 'string' && 'value' in filter) {
+		return {
+			operator: (filter.operator || EDataFilterOperator.Equal) as EDataFilterOperator,
+			field: { [filter.field]: filter.value },
+			active: filter.active !== false
+		}
+	}
+
+	// Shorthand leaf: { email: 'alice@example.com' }
+	const keys = Object.keys(filter).filter(k => k !== 'active')
+	if (keys.length === 1) {
+		return {
+			operator: EDataFilterOperator.Equal,
+			field: { [keys[0]]: filter[keys[0]] },
+			active: filter.active !== false
+		}
+	}
+	if (keys.length > 1) {
+		return {
+			operator: EDataFilterOperator.And,
+			field: keys.map(k => ({
+				operator: EDataFilterOperator.Equal,
+				field: { [k]: filter[k] },
+				active: true
+			})),
+			active: filter.active !== false
+		}
+	}
+
+	return null
+}
+
+export const evaluateFilter = (
+	filter: IDataFilter | any,
+	row: TDataRow,
+	options?: INormalizeOptions
+): boolean => {
+	if (!filter || filter.active === false) return true
+
+	const norm = normalizeFilter(filter)
+	if (!norm || norm.active === false) return true
+
+	const op = norm.operator
 	if (
 		op === EDataFilterOperator.And ||
 		op === EDataFilterOperator.Or ||
 		op === EDataFilterOperator.Nand ||
 		op === EDataFilterOperator.Nor
 	) {
-		return applyOperator(op, row, filter.field)
+		return applyOperator(op, row, norm.field, options)
 	}
 
-	if (filter.field && typeof filter.field === 'object' && 'operator' in filter.field && 'field' in filter.field) {
-		return evaluateFilter(filter.field as IDataFilter, row)
-	}
-
-	const field = filter.field as Record<string, any>
+	const field = norm.field as Record<string, any>
 	if (!field || typeof field !== 'object') return true
 
 	// Zero-allocation iteration: for...in loop directly inspects properties without creating keys arrays
 	for (const key in field) {
 		if (Object.prototype.hasOwnProperty.call(field, key)) {
 			const filterValue = field[key]
-			const rowValue = row ? row[key] : undefined
-			if (!applyOperator(op, rowValue, filterValue)) {
+			const rowValue = row
+				? (row[key] !== undefined
+					? row[key]
+					: (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
+				: undefined
+			if (!applyOperator(op, rowValue, filterValue, options)) {
 				return false
 			}
 		}
@@ -141,9 +371,13 @@ export const evaluateFilter = (filter: IDataFilter, row: TDataRow): boolean => {
 export const filterTreeData = (
 	nodes: any[],
 	filter: IDataFilter,
-	options: { idKey: string; parentKey: string }
+	options: {
+		idKey: string
+		parentKey: string
+		normalizeOptions?: INormalizeOptions
+	}
 ): { visibleNodes: any[]; expandedNodes: Set<string | number> } => {
-	const { idKey, parentKey } = options
+	const { idKey, parentKey, normalizeOptions } = options
 	const nodeMap = new Map(nodes.map(node => [node[idKey], node]))
 
 	const childrenMap = new Map<string | number, any[]>()
@@ -163,7 +397,7 @@ export const filterTreeData = (
 
 	nodes.forEach(node => {
 		const evalRow = node.data ? { ...node.data, ...node } : node
-		if (evaluateFilter(filter, evalRow)) {
+		if (evaluateFilter(filter, evalRow, normalizeOptions)) {
 			matchingNodeIds.add(node[idKey])
 		}
 	})
@@ -213,9 +447,10 @@ export const filterData = (
 			parentKey: string
 		}
 		rowEvaluator?: (row: any) => boolean
+		normalizeOptions?: INormalizeOptions
 	}
 ): { results: any[]; expandedNodes?: Set<string | number> } => {
-	if (!filter || !filter.active) {
+	if (!filter || filter.active === false) {
 		return { results: [...data] }
 	}
 
@@ -223,16 +458,33 @@ export const filterData = (
 		const { visibleNodes, expandedNodes } = filterTreeData(
 			data,
 			filter,
-			options.treeOptions
+			{
+				...options.treeOptions,
+				normalizeOptions: options.normalizeOptions
+			}
 		)
 		return { results: visibleNodes, expandedNodes }
 	}
 
 	const len = data.length
 	const results: any[] = []
+
+	// If no custom rowEvaluator is provided, detect if filter targets an encrypted field on raw envelopes
+	if (!options?.rowEvaluator && len > 0) {
+		const filterFields = extractFilterFieldNames(filter)
+		for (const field of filterFields) {
+			const hasEncryptedInSample = data.some(item => isEncryptedPayload(item?.[field]))
+			if (hasEncryptedInSample) {
+				console.warn(
+					`[Katlux Providers] Filtering on encrypted field "${field}" without a searchIndex or decryptedCache is not supported. Encrypted records cannot be evaluated against plaintext filter values.`
+				)
+			}
+		}
+	}
+
 	const evaluator = options?.rowEvaluator
 		? options.rowEvaluator
-		: (item: any) => evaluateFilter(filter, item)
+		: (item: any) => evaluateFilter(filter, item, options?.normalizeOptions)
 
 	for (let i = 0; i < len; i++) {
 		if (evaluator(data[i])) {
@@ -242,10 +494,46 @@ export const filterData = (
 	return { results }
 }
 
-export const useFilterLogic = () => {
+export const useFilterLogic = (defaultOptions?: INormalizeOptions) => {
 	return {
-		evaluateFilter,
-		filterTreeData,
-		filterData
+		isEncryptedPayload,
+		extractFilterFieldNames,
+		normalizeFilter,
+		normalizeFilterValue,
+		foldAscii,
+		compareEqual: (rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			compareEqual(rowValue, filterValue, options ?? defaultOptions),
+		compareIn: (rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			compareIn(rowValue, filterValue, options ?? defaultOptions),
+		compareContains: (rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			compareContains(rowValue, filterValue, options ?? defaultOptions),
+		compareValues: (rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			compareValues(rowValue, filterValue, options ?? defaultOptions),
+		applyOperator: (operator: string, rowValue: any, filterValue: any, options?: INormalizeOptions) =>
+			applyOperator(operator, rowValue, filterValue, options ?? defaultOptions),
+		evaluateFilter: (filter: IDataFilter | any, row: TDataRow, options?: INormalizeOptions) =>
+			evaluateFilter(filter, row, options ?? defaultOptions),
+		filterTreeData: (
+			nodes: any[],
+			filter: IDataFilter,
+			options: { idKey: string; parentKey: string; normalizeOptions?: INormalizeOptions }
+		) =>
+			filterTreeData(nodes, filter, {
+				...options,
+				normalizeOptions: options.normalizeOptions ?? defaultOptions
+			}),
+		filterData: (
+			data: any[],
+			filter: IDataFilter,
+			options?: {
+				treeOptions?: { idKey: string; parentKey: string }
+				rowEvaluator?: (row: any) => boolean
+				normalizeOptions?: INormalizeOptions
+			}
+		) =>
+			filterData(data, filter, {
+				...options,
+				normalizeOptions: options?.normalizeOptions ?? defaultOptions
+			})
 	}
 }

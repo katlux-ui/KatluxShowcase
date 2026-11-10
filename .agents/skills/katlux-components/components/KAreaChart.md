@@ -3,7 +3,7 @@
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data provider or raw data array |
+| `dataProvider` | `ADataProvider \| Record<string, unknown>[]` | `undefined` | Data provider or raw data array |
 | `xField` | `string` | `'x'` | Key for horizontal X-axis values |
 | `yField` | `string` | `'y'` | Key for vertical Y-axis values |
 | `seriesField` | `string` | `undefined` | Key for multi-series grouping |

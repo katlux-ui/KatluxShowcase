@@ -1,0 +1,304 @@
+# Katlux Encryption Architecture: Field-Level Encryption, Ingestion & Blind Indexing
+
+> Part of the Katlux Cryptographic Architecture (`@katlux/providers`).
+> See [encryption.md](encryption.md) for the master index.
+
+---
+
+## 1. Overview
+
+Katlux supports selective **field-level encryption** across data rows, allowing public identifiers (such as `id`, `status`, `role`) to remain in plaintext for sorting and routing, while sensitive PII (such as `ssn`, `salary`, `email`) is encrypted into individual `IEncryptedPayload` envelopes.
+
+---
+
+## 2. Scalar Field Encryption (`encryptField` / `decryptField`)
+
+Encrypt single fields with contextual AAD binding without allocating dummy wrapper objects:
+
+```ts
+import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+
+const cipher = new CWebCryptoEncryptionProvider({
+  key: process.env.DATA_KEY,
+  kid: 'v1',
+  baseAad: 'tenant:corp'
+})
+
+// Encrypt a single field:
+const envelope = await cipher.encryptField('123-45-6789', {
+  recordId: 'REC-101',
+  fieldName: 'ssn'
+})
+
+// Decrypt verifying contextual AAD:
+const plainSSN = await cipher.decryptField(envelope, {
+  recordId: 'REC-101',
+  fieldName: 'ssn'
+})
+```
+
+---
+
+## 3. DataProvider Integration (`AEncryptedClientProvider`)
+
+Supported uniformly across all client providers (`CFlatClientDataProvider`, `CTreeClientDataProvider`):
+
+```ts
+import { CFlatClientDataProvider } from '@katlux/providers'
+
+const customerProvider = new CFlatClientDataProvider({
+  pageSize: 20,
+  encryption: {
+    enabled: true,
+    // In production, retrieve credentials dynamically from environment variables, KMS, or runtime config:
+    key: () => useRuntimeConfig().public.dataEncryptionKey, // or process.env.DATA_KEY
+    kid: 'tenant-key-v1',
+    fields: ['ssn', 'salary', 'creditCard'],
+    searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex
+  }
+})
+
+// Eagerly encrypts sensitive fields; leaves id, role, department in plaintext:
+await customerProvider.setData(rawEmployees)
+
+// Large dataset ingestion with progress reporting:
+await customerProvider.setDataChunked(largeEmployees, {
+  chunkSize: 500,
+  onProgress: (p) => console.log(`Encryption progress: ${(p * 100).toFixed(0)}%`)
+})
+
+// Lazy Page-Level Decryption:
+// loadPageData() decrypts only the active page (pageSize rows) into pageData.
+// Plaintext never persists in allData.
+```
+
+### Pre-Encrypted Dataset Ingestion (`preEncrypted: true`)
+When datasets arrive already encrypted from server endpoints, data providers perform a transient in-memory decryption pass on indexed fields to populate `CSearchIndex` without modifying or leaking persistent ciphertext rows in `allData`.
+
+> [!IMPORTANT]
+> **Production Key Security**: Never hardcode secret passphrases or master encryption keys in client-side bundles or source code. Always retrieve keys dynamically from secure environment variables (`process.env.DATA_KEY`), Nuxt `useRuntimeConfig()`, an authenticated user session, or an async callback (`key: async () => await fetchSessionKey()`).
+
+---
+
+## 4. Blind Index Search & Substring Trigram Indexing (`CSearchIndex`)
+
+Enables fast exact match (`==`, `!=`) and substring search (`in`) over encrypted fields without full dataset decryption.
+
+### Ingestion Pipeline
+1. **Normalization**: Normalize plaintext (`NFKC` + lowercase).
+2. **Blind Index Token**: Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)`.
+3. **Trigram Slices**: Extract 3-character slices via `extractTrigrams(plain)` and hash each trigram with `searchIndex.computeTrigramTokens(plain)`.
+
+### Client Filtering & Sorting on Encrypted Envelopes (`decryptedCache` & Sort Guards)
+In client-side data providers (`CFlatClientDataProvider` and `CTreeClientDataProvider`), data records in `allData` remain encrypted at rest as ciphertext envelopes (`{ __encrypted: true, ciphertext, iv }`).
+
+1. **Filtering on Encrypted Fields**:
+   - **Blind Index (`searchIndex: true`)**: Recommended for large datasets (10,000+ rows). Uses HMAC tokens and trigram hashes without holding plaintext copies of records at rest.
+   - **Decrypted Row Cache (`decryptedCache: true`)**: Opt-in in-memory cache holding plaintext row representations for instant local evaluation across any filter operator (`Equal`, `Contains`, `In`, custom predicates) without blind index setup.
+   - **Unconfigured Guard**: Attempting to filter on an encrypted field without `searchIndex` or `decryptedCache` emits an informative console warning. Filter comparisons explicitly guard against `"[object Object]"` string coercion, ensuring raw envelopes never match plaintext queries.
+
+2. **Sorting on Encrypted Fields (Sort Guard)**:
+   - Client sorting on encrypted fields without deterministic sortable shadow buckets (`TASK-031`) emits a development warning and leaves dataset order unchanged, preventing broken `"[object Object]"` comparisons.
+
+---
+
+## 5. Backend Persistence & Datatable Encrypted Search
+
+To enable fast exact-match and substring search across AES-256-GCM encrypted records in persisted PostgreSQL/MySQL databases:
+
+### 1. Database Schema
+```sql
+CREATE TABLE contacts (
+    id SERIAL PRIMARY KEY,
+    name_encrypted      JSONB NOT NULL,
+    email_encrypted     JSONB NOT NULL,
+    salary_encrypted    JSONB,
+    name_bidx           CHAR(64) NOT NULL,
+    email_bidx          CHAR(64) NOT NULL,
+    name_trigrams       TEXT[] NOT NULL,
+    email_trigrams      TEXT[] NOT NULL,
+    role                VARCHAR(100),
+    department          VARCHAR(100),
+    status              VARCHAR(50) DEFAULT 'Active'
+);
+
+-- B-Tree for O(log N) exact lookups:
+CREATE INDEX idx_contacts_name_bidx ON contacts (name_bidx);
+CREATE INDEX idx_contacts_email_bidx ON contacts (email_bidx);
+
+-- Inverted index for fast array containment substring search:
+CREATE INDEX idx_contacts_name_trigrams ON contacts USING GIN (name_trigrams);
+CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
+```
+
+### 2. Query Execution
+- **Exact Match (`name = $1`)**:
+  ```sql
+  -- Compute HMAC token in API, then point-lookup using B-Tree:
+  SELECT id, name_encrypted, email_encrypted, role FROM contacts WHERE name_bidx = $1;
+  ```
+- **Substring Search (`name CONTAINS $1`)**:
+  ```sql
+  -- Extract & hash search query trigrams, then query via array containment operator (@>):
+  SELECT id, name_encrypted, email_encrypted, role
+  FROM contacts
+  WHERE name_trigrams @> $1::text[]
+  ORDER BY id ASC
+  LIMIT 10 OFFSET 0;
+  ```
+- **Compound Filtering**:
+  ```sql
+  WHERE name_trigrams @> $1::text[] AND department = 'Security'
+  ```
+
+### 3. Production Best Practices & Security Disclosures (BUG-034)
+- **Strict Key Isolation**: Isolate `DATA_ENCRYPTION_KEY` (AES-256-GCM) from `BLIND_INDEX_HMAC_KEY`.
+- **Architectural Trust Models**:
+  - *End-to-End Zero-Plaintext (Client-Side Query Rewriting)*: In true zero-plaintext architectures, the client computes HMAC search tokens locally using client-held keys (`rewriteEncryptedFilters`) and dispatches only opaque hashes (`name_bidx = <hash>`). The server never observes plaintext search strings.
+  - *Server-Side Blind Indexing (Protected Persistence)*: When search queries are sent over HTTP and evaluated on the server, backend database records remain encrypted at rest, but wire transport carries search terms (claims of "zero plaintext over HTTP" do not apply).
+- **Leakage Disclosures**:
+  - *Deterministic Equality Tokens (`==`, `in`)*: Deterministic HMAC tokens expose dataset frequency distributions. Highly susceptible to dictionary matching and frequency analysis on low-entropy fields. Never blind-index low-cardinality fields (gender, boolean flags, status, city).
+  - *Trigram Tokens (Substring Search)*: Expose approximate string length and character combinations.
+  - *Safe Fields*: Restrict blind indexing strictly to high-entropy identifiers with dedicated index keys (email addresses, SSNs, tax IDs, account numbers, UUIDs).
+- **Short Queries (< 3 chars)**: Substring search requires at least 3 characters to form a valid trigram. Enforce a 3-character minimum in client UI.
+- **Client Decryption Pipeline**: API responses return encrypted envelopes (`__encrypted: true`). Frontend `CAPIFlatServerDataProvider` decrypts only the received page slice via `decryptPageRows()` on arrival.
+
+---
+
+## 6. Multi-KID Blind Index Search & Query Resolution (`IBlindIndexKeyring`)
+
+In production environments with periodic cryptographic key rotation, records in storage will be indexed under different key versions (`v1`, `v2`, etc.). Blind index HMAC tokens are deterministic with respect to their key, meaning searching for an exact value under only the active key would fail to find records created before the rotation.
+
+Katlux solves this using `IBlindIndexKeyring` and multi-token query expansion (`computeMultiBlindIndex` and `rewriteEncryptedFilters`).
+
+### Keyring Schema & Lifecycle Statuses
+
+```ts
+import type { IBlindIndexKeyring, TBlindIndexKeyStatus } from '@katlux/providers'
+
+const keyring: IBlindIndexKeyring = {
+  activeKid: 'bidx-v2',
+  keys: {
+    'bidx-v2': {
+      key: activeHmacKey,
+      status: 'active', // Exactly ONE key must be active
+      algorithm: 'HMAC'
+    },
+    'bidx-v1': {
+      key: oldHmacKey,
+      status: 'search-only', // Historical key used for querying existing rows
+      algorithm: 'HMAC'
+    },
+    'bidx-v0': {
+      key: retiredHmacKey,
+      status: 'retired', // Completely ignored; rows must already be re-indexed
+      algorithm: 'HMAC'
+    }
+  }
+}
+```
+
+- `'active'`: Used for all outbound writes (`computeWriteBlindIndex`) and included first in search tokens.
+- `'search-only'`: Used during queries (`computeMultiBlindIndex`) to match rows created under historical key versions.
+- `'retired'`: Excluded from all token generation. Zero candidate tokens are generated.
+
+### Candidate Token Generation
+
+```ts
+import { CKeyManager } from '@katlux/providers'
+
+// Multi-token generation for search (returns tokens for active + search-only keys):
+const tokens = await CKeyManager.computeMultiBlindIndex('user@example.com', keyring)
+// Output: [token_v2, token_v1] (active key token is always first, de-duplicated)
+
+// Single-token generation for record insertion / update:
+const writeToken = await CKeyManager.computeWriteBlindIndex('user@example.com', keyring)
+// Output: token_v2
+```
+
+### Encrypted Query Rewriting (`rewriteEncryptedFilters`)
+
+When an application receives datatable filter criteria targeting encrypted fields, `rewriteEncryptedFilters` acts as a pure `IDataFilter` AST transformation function (No ORM / No SQL generation), expanding equality and negation predicates into candidate tokens across multi-KID keyrings while preserving compound logical hierarchies (`and`, `or`, `nor`, `nand`):
+
+```ts
+import { rewriteEncryptedFilters, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
+
+const rewritten = await rewriteEncryptedFilters(
+  [
+    { operator: EDataFilterOperator.Equal, field: { email: 'user@example.com' }, active: true },
+    { operator: EDataFilterOperator.Equal, field: { status: 'Active' }, active: true } // unencrypted passthrough
+  ],
+  {
+    blindIndexFields: {
+      email: {
+        keyring: emailKeyring,
+        column: 'email_bidx'
+      }
+    },
+    maxCandidateTokens: 500
+  }
+)
+
+// Output AST (Pure IDataFilter[]):
+// [
+//   { operator: EDataFilterOperator.In, field: { email_bidx: ['bidx_v2', 'bidx_v1'] }, active: true },
+//   { operator: EDataFilterOperator.Equal, field: { status: 'Active' }, active: true }
+// ]
+// Total tokens generated: rewritten.totalCandidateTokens
+```
+
+#### Operator Mapping & Security Guards
+- **Equality (`==`) / Set Membership (`in`)**: Expands to `{ operator: EDataFilterOperator.In, field: { [col_bidx]: tokenCandidates }, active: true }` over candidate tokens generated from active and `search-only` keys.
+- **Negation (`!=`) / Exclusion (`nin` / `not in`)**: Expands to `{ operator: EDataFilterOperator.NotIn, field: { [col_bidx]: tokenCandidates }, active: true }`.
+- **Compound Hierarchies**: Fully preserves logical groupings (`or`, `and`, `nor`, `nand`) without flattening into `AND`.
+- **Unsupported Operators Guard (`ERR_BIDX_UNSUPPORTED_OPERATOR`)**: Querying a blind-indexed column with unsupported operators (e.g. `>`, `<`, `>=`, `<=`, `contains`, `startsWith`, `endsWith`, `like`) immediately throws `ERR_BIDX_UNSUPPORTED_OPERATOR`. Plaintext fallback values are never leaked.
+- **Pass-through**: Unencrypted fields (e.g. `status = 'Active'`) pass through unmodified in their tree positions.
+
+#### Guard Rails
+- `maxCandidateTokens` (default: 500): Prevents query explosion from large `in` lists combined with multiple key versions. Throws `ERR_BIDX_TOO_MANY_CANDIDATES` if exceeded.
+
+---
+
+## 7. Key Rotation Runbook for Blind-Indexed Fields
+
+When rotating a blind index HMAC key:
+
+1. **Step 1: Introduce New Key**:
+   - Generate a new HMAC key (`v2`).
+   - Add `v2` to the keyring with `status: 'active'`.
+   - Demote `v1` from `'active'` to `'search-only'`.
+   - Deploy backend/client updates. Queries will now check both `v2` and `v1` tokens; new/updated rows will receive `v2` tokens.
+
+2. **Step 2: Background Re-Indexing**:
+   - Run a background migration job iterating over records that still have `v1` blind indexes.
+   - For each record, recompute the blind index using `computeWriteBlindIndex` (`v2`) and update the row's `_bidx` column.
+
+3. **Step 3: Retire Old Key**:
+   - Once all rows have been updated to `v2`, update `v1` to `status: 'retired'`.
+   - Remove `v1` key material in the subsequent release.
+
+> [!TIP]
+> **Information Leakage Trade-off**: Keeping historical keys in `'search-only'` mode expands SQL queries to test multiple HMAC hashes per search term. To minimize index leakage and maintain optimal query performance, complete Step 2 (background re-indexing) promptly so older keys can be transitioned to `'retired'`.
+
+---
+
+## 8. Field Suitability Matrix & Threat Modeling ("Hangi Alanlar İçin?")
+
+Selecting an appropriate cryptographic representation for data fields requires balancing **query capability** against **information leakage**:
+
+| Storage / Query Strategy | Suitable Fields / Data Types | Required Entropy | Supported Query Capabilities | Information Leakage & Cryptographic Tradeoffs | Recommended Best Practice |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Plaintext / Unencrypted** | Public IDs, system timestamps, foreign keys, non-sensitive categories (e.g. `id`, `created_at`, `status`, `role`) | Public / Any | Full SQL & AST query expressions (`=`, `!=`, `<`, `>`, `LIKE`, `IN`, Sorting, Grouping) | Zero confidentiality. Visible to storage admins, database dumps, and query logs. | **Use for operational metadata & relations**. Do not encrypt fields required for high-throughput relational joins or non-sensitive filters. |
+| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
+| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
+| **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
+| **Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)** | Numeric ranges, dates, monetary amounts, age groups, salaries (e.g. `salary_bucket`, `created_date_bucket`, `credit_score_range`) | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket values | Coarse range leakage. Reveals which discrete bucket (e.g. `$50k-$75k`, `2026-Q1`) a record falls into. | **Recommended when range search is strictly necessary**. Tune bucket granularity to balance query precision against distribution leakage. |
+
+### Low-Cardinality Column Warning & Frequency Analysis Attacks
+> [!CAUTION]
+> **Strict Prohibition on Low-Cardinality Blind Indexing**:
+> Deterministic HMAC tokens preserve frequency distribution. In low-cardinality columns (e.g. `gender` [M/F], boolean flags [true/false], order status ['pending', 'shipped', 'delivered'], or country codes), an observer who accesses the encrypted table or query stream can match token frequencies against known population statistics (e.g., 51% female vs 49% male) and instantly deduce the plaintext values without knowing the HMAC secret key.
+>
+> If a field has fewer than 1,000 distinct possible values in the domain, or consists of common dictionary words, **do NOT blind index it**. Use standard envelope encryption combined with in-memory client filtering (`decryptedCache: true`) or leave operational flags in plaintext.
+
+

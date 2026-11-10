@@ -24,11 +24,11 @@ KTabs
 				CodeBlock
 					pre.
 						// 1. Define your custom cache driver (e.g. ~/services/cache/CMyCustomCache.ts)
-						import { ACacheProvider, type ICacheEntry } from '@katlux/providers'
+						import { ACacheProvider, type ICacheEntry, type ECacheStrategy } from '@katlux/providers'
 
 						export class CMyCustomCache extends ACacheProvider {
 						    private static instance: CMyCustomCache | null = null
-						    private storage = new Map&lt;string, ICacheEntry&lt;any&gt;&gt;()
+						    private storage = new Map&lt;string, ICacheEntry&lt;unknown&gt;&gt;()
 
 						    public static getInstance(): CMyCustomCache {
 						        if (!this.instance) {
@@ -37,11 +37,11 @@ KTabs
 						        return this.instance
 						    }
 
-						    async getKeyList(nuxtApp?: any): Promise&lt;string[]&gt; {
+						    async getKeyList(nuxtApp?: unknown): Promise&lt;string[]&gt; {
 						        return Array.from(this.storage.keys())
 						    }
 
-						    async get&lt;T&gt;(key: string, nuxtApp?: any): Promise&lt;T | null&gt; {
+						    async get&lt;T&gt;(key: string, nuxtApp?: unknown): Promise&lt;T | null&gt; {
 						        const entry = this.storage.get(key)
 						        if (!entry) return null
 						        if (Date.now() > entry.timestamp + entry.lifetime) {
@@ -51,21 +51,21 @@ KTabs
 						        return entry.data as T
 						    }
 
-						    async set&lt;T&gt;(key: string, data: T, lifetime: number, nuxtApp?: any): Promise&lt;void&gt; {
+						    async set&lt;T&gt;(key: string, data: T, lifetime: number, nuxtApp?: unknown): Promise&lt;void&gt; {
 						        this.storage.set(key, { data, timestamp: Date.now(), lifetime })
 						    }
 
-						    async remove(key: string, nuxtApp?: any): Promise&lt;void&gt; {
+						    async remove(key: string, nuxtApp?: unknown): Promise&lt;void&gt; {
 						        this.storage.delete(key)
 						    }
 
-						    async removeByPrefix(prefix: string, nuxtApp?: any): Promise&lt;void&gt; {
+						    async removeByPrefix(prefix: string, nuxtApp?: unknown): Promise&lt;void&gt; {
 						        for (const key of this.storage.keys()) {
 						            if (key.startsWith(prefix)) this.storage.delete(key)
 						        }
 						    }
 
-						    async getRemainingTime(key: string, nuxtApp?: any): Promise&lt;number | null&gt; {
+						    async getRemainingTime(key: string, nuxtApp?: unknown): Promise&lt;number | null&gt; {
 						        const entry = this.storage.get(key)
 						        if (!entry) return null
 						        const remaining = (entry.timestamp + entry.lifetime) - Date.now()
@@ -98,12 +98,12 @@ KTabs
 						import { RequestProvider, CAPIFlatServerDataProvider } from '@katlux/providers'
 
 						// Using with RequestProvider
-						const request = new RequestProvider('MyCustom' as any, 60_000)
+						const request = new RequestProvider('MyCustom' as unknown as ECacheStrategy, 60_000)
 
 						// Using with DataProvider
 						const dataProvider = new CAPIFlatServerDataProvider({
 						    pageSize: 20,
-						    cacheStrategy: 'MyCustom' as any,
+						    cacheStrategy: 'MyCustom' as unknown as ECacheStrategy,
 						    cacheLifetime: 300_000
 						})
 
@@ -158,32 +158,32 @@ KTabs
 					tbody
 						tr
 							td get&lt;T&gt;
-							td key: string, nuxtApp?: any
+							td key: string, nuxtApp?: unknown
 							td Promise&lt;T | null&gt;
 							td Retrieves cached value or null if expired/missing
 						tr
 							td set&lt;T&gt;
-							td key: string, data: T, lifetime: number, nuxtApp?: any
+							td key: string, data: T, lifetime: number, nuxtApp?: unknown
 							td Promise&lt;void&gt;
 							td Stores the value with lifetime in milliseconds
 						tr
 							td remove
-							td key: string, nuxtApp?: any
+							td key: string, nuxtApp?: unknown
 							td Promise&lt;void&gt;
 							td Removes a single entry by key
 						tr
 							td removeByPrefix
-							td prefix: string, nuxtApp?: any
+							td prefix: string, nuxtApp?: unknown
 							td Promise&lt;void&gt;
 							td Removes all entries matching key prefix
 						tr
 							td getKeyList
-							td nuxtApp?: any
+							td nuxtApp?: unknown
 							td Promise&lt;Array&lt;string&gt;&gt; | Array&lt;string&gt;
 							td Returns list of all active cache keys
 						tr
 							td getRemainingTime
-							td key: string, nuxtApp?: any
+							td key: string, nuxtApp?: unknown
 							td Promise&lt;number | null&gt;
 							td Returns remaining TTL in milliseconds
 						tr

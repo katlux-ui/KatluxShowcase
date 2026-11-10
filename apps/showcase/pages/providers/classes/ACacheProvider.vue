@@ -21,18 +21,18 @@ KTabs
 
 						export class CMyCustomCache extends ACacheProvider {
 						    private static instance: CMyCustomCache | null = null
-						    private storage = new Map&lt;string, ICacheEntry&lt;any&gt;&gt;()
+						    private storage = new Map&lt;string, ICacheEntry&lt;unknown&gt;&gt;()
 
 						    public static getInstance(): CMyCustomCache {
 						        if (!this.instance) this.instance = new CMyCustomCache()
 						        return this.instance
 						    }
 
-						    async getKeyList(nuxtApp?: any): Promise&lt;string[]&gt; {
+						    async getKeyList(nuxtApp?: unknown): Promise&lt;string[]&gt; {
 						        return Array.from(this.storage.keys())
 						    }
 
-						    async get&lt;T&gt;(key: string, nuxtApp?: any): Promise&lt;T | null&gt; {
+						    async get&lt;T&gt;(key: string, nuxtApp?: unknown): Promise&lt;T | null&gt; {
 						        const entry = this.storage.get(key)
 						        if (!entry) return null
 						        if (Date.now() > entry.timestamp + entry.lifetime) {
@@ -42,21 +42,21 @@ KTabs
 						        return entry.data as T
 						    }
 
-						    async set&lt;T&gt;(key: string, data: T, lifetime: number, nuxtApp?: any): Promise&lt;void&gt; {
+						    async set&lt;T&gt;(key: string, data: T, lifetime: number, nuxtApp?: unknown): Promise&lt;void&gt; {
 						        this.storage.set(key, { data, timestamp: Date.now(), lifetime })
 						    }
 
-						    async remove(key: string, nuxtApp?: any): Promise&lt;void&gt; {
+						    async remove(key: string, nuxtApp?: unknown): Promise&lt;void&gt; {
 						        this.storage.delete(key)
 						    }
 
-						    async removeByPrefix(prefix: string, nuxtApp?: any): Promise&lt;void&gt; {
+						    async removeByPrefix(prefix: string, nuxtApp?: unknown): Promise&lt;void&gt; {
 						        for (const key of this.storage.keys()) {
 						            if (key.startsWith(prefix)) this.storage.delete(key)
 						        }
 						    }
 
-						    async getRemainingTime(key: string, nuxtApp?: any): Promise&lt;number | null&gt; {
+						    async getRemainingTime(key: string, nuxtApp?: unknown): Promise&lt;number | null&gt; {
 						        const entry = this.storage.get(key)
 						        if (!entry) return null
 						        const remaining = (entry.timestamp + entry.lifetime) - Date.now()
@@ -87,32 +87,32 @@ KTabs
 									td
 										pre
 											code
-												| abstract getKeyList(nuxtApp?: any): Array&lt;string&gt; | Promise&lt;Array&lt;string&gt;&gt;
+												| abstract getKeyList(nuxtApp?: unknown): Array&lt;string&gt; | Promise&lt;Array&lt;string&gt;&gt;
 								tr
 									td
 										pre
 											code
-												| abstract get&lt;T&gt;(key: string, nuxtApp?: any): Promise&lt;T | null&gt;
+												| abstract get&lt;T&gt;(key: string, nuxtApp?: unknown): Promise&lt;T | null&gt;
 								tr
 									td
 										pre
 											code
-												| abstract set&lt;T&gt;(key: string, data: T, lifetime: number, nuxtApp?: any): Promise&lt;void&gt;
+												| abstract set&lt;T&gt;(key: string, data: T, lifetime: number, nuxtApp?: unknown): Promise&lt;void&gt;
 								tr
 									td
 										pre
 											code
-												| abstract remove(key: string, nuxtApp?: any): Promise&lt;void&gt;
+												| abstract remove(key: string, nuxtApp?: unknown): Promise&lt;void&gt;
 								tr
 									td
 										pre
 											code
-												| abstract removeByPrefix(prefix: string, nuxtApp?: any): Promise&lt;void&gt;
+												| abstract removeByPrefix(prefix: string, nuxtApp?: unknown): Promise&lt;void&gt;
 								tr
 									td
 										pre
 											code
-												| abstract getRemainingTime(key: string, nuxtApp?: any): Promise&lt;number | null&gt;
+												| abstract getRemainingTime(key: string, nuxtApp?: unknown): Promise&lt;number | null&gt;
 								tr
 									td
 										pre

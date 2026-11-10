@@ -29,12 +29,12 @@ KTabs
 							| :
 						KGrid(:columns="2")
 							KPanel
-								template(#header) 1 · Simple key string
+								template(#header) 1 · Runtime config / environment key
 								pre.code-preview.
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'my-32-char-secret-passphrase!!!'
+									    key: useRuntimeConfig().public.dataEncryptionKey
 									  }
 									})
 							KPanel
@@ -43,7 +43,7 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'my-32-char-secret-passphrase!!!',
+									    key: () => getSessionMasterKey(),
 									    decryptOnSSR: false
 									  }
 									})
@@ -63,8 +63,57 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: 'secret',
+									    key: DEMO_CLIENT_PASSPHRASE,
 									    fields: ['ssn', 'balance', 'fullName']
+									  }
+									})
+						KGrid(:columns="2")
+							KPanel
+								template(#header) 5 · Multi-Key Rotation Keyring
+								pre.code-preview.
+									const provider = new CAPIFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    keys: { 'k2025': oldKey, 'k2026': newKey },
+									    activeKid: 'k2026',
+									    fields: ['ssn']
+									  }
+									})
+							KPanel
+								template(#header) 6 · Strict Decryption &amp; AAD Context Binding
+								pre.code-preview.
+									const provider = new CAPIFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: DEMO_CLIENT_PASSPHRASE,
+									    fields: ['email'],
+									    aadFields: ['contact_id', 'version'],
+									    strict: true,
+									    onDecryptError: true
+									  }
+									})
+						KGrid(:columns="2")
+							KPanel
+								template(#header) 7 · Local Filter Decrypted Cache
+								pre.code-preview.
+									const provider = new CFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: useRuntimeConfig().public.dataEncryptionKey,
+									    fields: ['secretNote', 'ssn'],
+									    decryptedCache: true // Evaluates filters locally without blind index
+									  }
+									})
+							KPanel
+								template(#header) 8 · Blind Index Search (CSearchIndex)
+								pre.code-preview.
+									const provider = new CFlatClientDataProvider({
+									  encryption: {
+									    enabled: true,
+									    key: useRuntimeConfig().public.dataEncryptionKey,
+									    hmacKey: useRuntimeConfig().public.hmacIndexKey,
+									    fields: ['email', 'phone'],
+									    searchIndex: true // Keeps memory encrypted at rest
 									  }
 									})
 			template(#code)
@@ -121,6 +170,46 @@ KTabs
 							td undefined
 							td Secret key, passphrase string, native #[code CryptoKey], or an async callback function returning any of the above. The callback is resolved fresh on every encrypt/decrypt call, enabling session-scoped or KMS-sourced keys.
 						tr
+							td keys
+							td Record&lt;string, TKeyProvider | IKeyPair&gt;
+							td undefined
+							td Built-in Keyring dictionary mapping key identifiers (kid) to keys or keypairs. Enables zero-downtime key rotation across historical and active keys.
+						tr
+							td activeKid
+							td string
+							td undefined
+							td Active key identifier from #[code keys] used for outbound encryption. All new envelopes are stamped with this kid.
+						tr
+							td allowedKids
+							td string[]
+							td undefined
+							td Whitelist of permitted Key Identifiers. Envelopes carrying unauthorized or unrecognized kids are rejected. Defaults to #[code Object.keys(keys)].
+						tr
+							td allowedAlgorithms
+							td string[]
+							td undefined
+							td Whitelist of permitted decryption algorithms (e.g. #[code ['AES-GCM']]). Protects against cipher downgrade attacks.
+						tr
+							td strict
+							td boolean
+							td false
+							td When #[code true], enables strict decryption enforcement: unencrypted plain values in configured #[code fields] throw an injection violation instead of passing through, and #[code allowedAlgorithms] defaults to #[code ['AES-GCM']].
+						tr
+							td aadFields
+							td string[]
+							td undefined
+							td Sibling record fields (e.g. #[code ['tenant_id', 'contact_id', 'version']]) deterministically bound into AES-GCM Authenticated Additional Data to prevent cross-row and cross-parent transposition tampering.
+						tr
+							td baseAad
+							td string
+							td undefined
+							td Base domain prefix prepended to Authenticated Additional Data context strings.
+						tr
+							td onDecryptError
+							td ((info: IDecryptErrorInfo) =&gt; unknown) | boolean | string
+							td undefined
+							td Per-field decryption error handler. Can be a custom callback returning fallback data, a safe placeholder string, or #[code true] to yield #[code '[⚠ Decryption Error]']. Prevents single corrupted fields from crashing entire table views.
+						tr
 							td decryptOnSSR
 							td boolean
 							td false
@@ -133,6 +222,29 @@ KTabs
 							td string[]
 							td undefined
 							td Optional array of field names for #[strong field-level encryption]. Only the listed properties on each record are encrypted/decrypted. All other fields (e.g. #[code id], #[code status]) remain in plaintext, preserving server-side indexing while protecting PII.
+						tr
+							td decryptedCache
+							td boolean
+							td false
+							td
+								| Enables an in-memory decrypted row cache on client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]).
+								br
+								| Allows instantaneous local filtering across any operator without blind index indexing. Plaintext is kept in memory while data in #[code allData] remains encrypted.
+						tr
+							td searchIndex
+							td boolean
+							td false
+							td Enables HMAC-SHA256 blind indexing and trigram substring search over encrypted fields via #[code CSearchIndex]. Recommended for large datasets to keep data encrypted at rest in memory.
+						tr
+							td hmacKey
+							td string | CryptoKey | (() =&gt; Promise&lt;string | CryptoKey&gt;)
+							td undefined
+							td Dedicated HMAC key used for blind indexing and trigram generation (independent of data encryption key for domain separation).
+						tr
+							td preEncrypted
+							td boolean
+							td false
+							td Informs the data provider that records arrive pre-encrypted as ciphertext envelopes; enables in-memory index decryption during ingestion.
 						tr
 							td algorithm
 							td 'AES-GCM' | string
@@ -172,7 +284,7 @@ KTabs
 							td Key Identifier tag embedded into ciphertext envelopes to facilitate multi-key rotation and KMS lookups.
 						tr
 							td aad
-							td string | Uint8Array | Record&lt;string, any&gt;
+							td string | Uint8Array | Record&lt;string, unknown&gt;
 							td undefined
 							td Additional Authenticated Data (AAD) cryptographically bound to AES-GCM tags for tamper-proofing context metadata.
 						tr

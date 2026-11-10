@@ -1,11 +1,12 @@
 import { z } from 'zod'
+import type { IMcpToolResult } from '../types.js'
 import iconsData from '../data/icons.manifest.json' with { type: 'json' }
 
 export const listIconsSchema = {
 	query: z.string().optional().describe("Fuzzy search term for icons, e.g. 'arrow', 'check', 'user', 'menu'")
 }
 
-export function handleListIcons(args: { query?: string }) {
+export function handleListIcons(args: { query?: string }): IMcpToolResult {
 	const icons = iconsData as string[]
 
 	if (!args.query) {

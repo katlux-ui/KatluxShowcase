@@ -22,7 +22,8 @@ KTabs
 					pre.code-preview.
 						import { CWebCryptoAESCBCProvider } from '@katlux/providers'
 
-						const cipher = new CWebCryptoAESCBCProvider('legacy-db-passphrase-32chars!')
+						// In production, retrieve credentials dynamically from environment variables or KMS:
+						const cipher = new CWebCryptoAESCBCProvider(DEMO_LEGACY_CBC_PASSPHRASE)
 
 						// Encrypt payload
 						const envelope = await cipher.encrypt({
@@ -102,19 +103,21 @@ KTabs
 							td encrypt
 							td
 								code
-									| encrypt(data: any, options?: 
+									| encrypt&lt;T = unknown&gt;(data: T, options?: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
 									| ): Promise&lt;
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
-									|  | any&gt;
+									|  | T&gt;
 							td Encrypts data into an AES-CBC envelope with a 16-byte random IV and HMAC-SHA-256 authentication tag.
 						tr
 							td decrypt
 							td
 								code
-									| decrypt(payload: any, options?: 
+									| decrypt&lt;T = unknown&gt;(payload: 
+									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
+									|  | T, options?: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
-									| ): Promise&lt;any&gt;
+									| ): Promise&lt;T&gt;
 							td Verifies HMAC tag first, then decrypts CBC ciphertext. Rejects immediately if HMAC tag is missing or invalid.
 						tr
 							td warmupKey

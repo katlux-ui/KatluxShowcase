@@ -17,17 +17,32 @@ describe('DatePicker Component Page (apps/showcase/pages/components/datepicker.v
           CodeBlock: { template: '<div class="code-block-stub"><slot /></div>' },
           KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
           KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
+          KButton: { template: '<button class="k-button-stub" @click="$emit(\'click\')"><slot /></button>' },
+          KCombobox: { template: '<div class="k-combobox-stub"></div>' },
+          KTextbox: { template: '<div class="k-textbox-stub"></div>' },
           KIcon: { template: '<span class="k-icon-stub"></span>' },
           NuxtLink: { template: '<a><slot /></a>' }
         }
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('DatePicker')
-
     const datePickers = wrapper.findAllComponents(KDatePicker)
     expect(datePickers.length).toBeGreaterThan(0)
+
+    // Initial date and calendar open state readouts
+    expect(wrapper.text()).toContain('Selected Date: 2025-04-11')
+    expect(wrapper.text()).toContain('Calendar Open: false')
+
+    // Open calendar via prop button trigger
+    const openBtn = wrapper.findAll('button').find((b) => b.text().includes('Open via Prop'))
+    expect(openBtn).toBeDefined()
+    await openBtn!.trigger('click')
+    expect(wrapper.text()).toContain('Calendar Open: true')
+
+    // Interactively update date model
+    await datePickers[0].vm.$emit('update:modelValue', '2025-10-31')
+    expect(wrapper.text()).toContain('Selected Date:')
+    expect(wrapper.text()).toContain('Oct 31 2025')
   })
 })
 

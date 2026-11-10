@@ -74,9 +74,10 @@
 							{
 							  "No result": "Keine Ergebnisse gefunden",
 							  "Apply": "Anwenden",
-							  "Selected {count} items": "{count} Elemente ausgewählt"
+							  "{count} items selected": "{count} Elemente ausgewählt",
+							  "{count} items selected ({excluded} excluded)": "{count} Elemente ausgewählt ({excluded} ausgeschlossen)",
+							  "All items selected": "Alle Elemente ausgewählt"
 							}
-
 		KTabItem(title="Built-in LTR Country Locales")
 			KGrid(direction="column" gap="lg")
 				KPanel
@@ -117,7 +118,11 @@
 						li #[code No result found for filter] - Filtered empty state in KDatatable
 						li #[code Select an action] - KBulkActions action picker placeholder
 						li #[code Apply] - KBulkActions execute button label
-						li #[code Selected {count} items] - KBulkActions selection counter
+						li #[code {count} items selected] - KBulkActions selection counter
+						li #[code {count} items selected ({excluded} excluded)] - KBulkActions selection counter with excluded records
+						li #[code All items selected] - Dataset-level select-all counter
+						li #[code All items selected ({count} excluded)] - Dataset-level select-all counter with exclusions
+						li #[code Actions] - KDatatable row actions column header
 						li #[code Dismiss] - KAlert close button screen-reader label
 						li #[code Dialog Window] - KModal ARIA label
 						li #[code Clear input] - KTextbox clear button ARIA label

@@ -3,7 +3,7 @@
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data source |
+| `dataProvider` | `ADataProvider \| Record<string, unknown>[]` | `undefined` | Data source |
 | `rowField` | `string` | `'row'` | Vertical matrix row key |
 | `columnField` | `string` | `'column'` | Horizontal matrix column key |
 | `valueField` | `string` | `'value'` | Numeric matrix cell value key |

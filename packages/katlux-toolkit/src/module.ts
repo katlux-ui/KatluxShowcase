@@ -1,11 +1,21 @@
-import { defineNuxtModule, addComponentsDir, addImportsDir, addPlugin, addPluginTemplate, addServerHandler, createResolver, hasNuxtModule, installModule } from '@nuxt/kit'
-import { existsSync } from 'node:fs'
+import { defineNuxtModule, addComponent, addComponentsDir, addImports, addImportsDir, addServerImports, addPlugin, addPluginTemplate, addServerHandler, addTypeTemplate, createResolver, resolvePath, resolveModule, hasNuxtModule, installModule } from '@nuxt/kit'
+import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 
-export default defineNuxtModule({
+export interface ModuleOptions {
+	autoAiReference?: boolean
+	[key: string]: any
+}
+
+export default defineNuxtModule<ModuleOptions>({
 	meta: {
 		name: '@katlux/toolkit',
 		configKey: 'katluxToolkit'
+	},
+	defaults: {
+		autoAiReference: false
 	},
 	async setup(options, nuxt) {
 		const { resolve } = createResolver(import.meta.url)
@@ -43,8 +53,175 @@ export default defineNuxtModule({
 			global: true
 		})
 
+		// Backward-compatible component aliases
+		addComponent({
+			name: 'MultiTabs',
+			filePath: resolve('./runtime/components/KMultiTabs/MultiTabs.global.vue'),
+			global: true
+		})
+
 		// 2. Auto-import composables
 		addImportsDir(resolve('./runtime/composables'))
+
+		// 2.1 Auto-import @katlux/providers classes, ciphers, and runtime enums
+		const providerRuntimeExports = [
+			// Data Providers
+			'CFlatClientDataProvider',
+			'CFlatServerDataProvider',
+			'CAPIFlatClientDataProvider',
+			'CAPIFlatServerDataProvider',
+			'CTreeClientDataProvider',
+			'CTreeServerDataProvider',
+			'CAPITreeClientDataProvider',
+			'CAPITreeServerDataProvider',
+			'ADataProvider',
+			'AEncryptedClientProvider',
+			'AAPIDataProvider',
+			// Encryption & Security
+			'CWebCryptoEncryptionProvider',
+			'CWebCryptoAESCBCProvider',
+			'CECDHEncryptionProvider',
+			'CRSAEncryptionProvider',
+			'CNodeCryptoEncryptionProvider',
+			'AEncryptionProvider',
+			'CKeyManager',
+			'CSearchIndex',
+			'CWebCryptoStreamCipher',
+			'CKeyPinningStore',
+			'CMemoryKeyPinningStore',
+			'CLocalStorageKeyPinningStore',
+			'CIndexedDBKeyPinningStore',
+			'isEncrypted',
+			'createEncryptionProvider',
+			'rewriteEncryptedFilters',
+			'reencryptDataset',
+			// HTTP, Cache & Queue Providers
+			'RequestProvider',
+			'RequestQueue',
+			'RequestProviderRegistry',
+			'QueueStorageFactory',
+			'CApplicationCache',
+			'CBrowserSessionCache',
+			'CServerSessionCache',
+			'CMemoryCache',
+			'CLocalStorageCache',
+			'CIndexedDBCache',
+			'CCookieCache',
+			'CacheProviderFactory',
+			'KatluxIndexedDB',
+			// Runtime Enums
+			'ECacheStrategy',
+			'EDataFilterOperator',
+			'EQueueStorage'
+		]
+
+		let providersImportPath = '@katlux/providers'
+		try {
+			providersImportPath = await resolvePath('@katlux/providers')
+		} catch {
+			try {
+				providersImportPath = resolveModule('@katlux/providers')
+			} catch {}
+		}
+
+		addImports(
+			providerRuntimeExports.map((name) => ({
+				name,
+				as: name,
+				from: providersImportPath
+			}))
+		)
+
+		// Prevent auto-import transform from injecting imports into internal library source files
+		nuxt.options.imports = (nuxt.options.imports || {}) as typeof nuxt.options.imports
+		nuxt.options.imports.transform = nuxt.options.imports.transform || {}
+		nuxt.options.imports.transform.exclude = nuxt.options.imports.transform.exclude || []
+		nuxt.options.imports.transform.exclude.push(/[\\/]packages[\\/]katlux-providers[\\/]/)
+
+		// 2.2 Server auto-imports for Nitro server routes
+		addServerImports(
+			providerRuntimeExports.map((name) => ({
+				name,
+				as: name,
+				from: '@katlux/providers'
+			}))
+		)
+
+		// 2.3 Global ambient types for @katlux/providers
+		addTypeTemplate({
+			filename: 'types/katlux-providers-global.d.ts',
+			getContents: () => `
+import type {
+	IDataFilter as _IDataFilter,
+	IDataSort as _IDataSort,
+	IDataResult as _IDataResult,
+	IDataProviderOptions as _IDataProviderOptions,
+	IDataProviderState as _IDataProviderState,
+	TDataRow as _TDataRow,
+	TPageDataHandler as _TPageDataHandler,
+	TDataProviderListener as _TDataProviderListener,
+	TUnsubscribe as _TUnsubscribe,
+	ITreeNode as _ITreeNode,
+	ITreeNodeStatic as _ITreeNodeStatic,
+	ITreeDataProvider as _ITreeDataProvider,
+	ITreeDataProviderOptions as _ITreeDataProviderOptions,
+	TreePaginationMode as _TreePaginationMode,
+	TTreeRow as _TTreeRow,
+	IKDatatableAction as _IKDatatableAction,
+	KProductItemData as _KProductItemData,
+	KProductRowAction as _KProductRowAction,
+	ICacheEntry as _ICacheEntry,
+	ICacheQuotaOptions as _ICacheQuotaOptions,
+	ICookieCacheOptions as _ICookieCacheOptions,
+	IRequestOptions as _IRequestOptions,
+	IQueuedOperation as _IQueuedOperation,
+	IDeadLetterItem as _IDeadLetterItem,
+	IFlushOptions as _IFlushOptions,
+	IEncryptedPayload as _IEncryptedPayload,
+	IEncryptionContext as _IEncryptionContext,
+	IFieldEncryptionConfig as _IFieldEncryptionConfig,
+	IHybridKeyExport as _IHybridKeyExport,
+	IExportedKeyStore as _IExportedKeyStore,
+	ISearchIndexDump as _ISearchIndexDump
+} from '@katlux/providers'
+
+declare global {
+	type IDataFilter = _IDataFilter
+	type IDataSort = _IDataSort
+	type IDataResult<TRow = _TDataRow> = _IDataResult<TRow>
+	type IDataProviderOptions<TRow = _TDataRow> = _IDataProviderOptions
+	type IDataProviderState<TRow = _TDataRow> = _IDataProviderState<TRow>
+	type TDataRow = _TDataRow
+	type TPageDataHandler<TRow = _TDataRow> = _TPageDataHandler<TRow>
+	type TDataProviderListener<T = unknown> = _TDataProviderListener<T>
+	type TUnsubscribe = _TUnsubscribe
+	type ITreeNode<TRow = _TDataRow> = _ITreeNode<TRow>
+	type ITreeNodeStatic<TRow = _TDataRow> = _ITreeNodeStatic<TRow>
+	type ITreeDataProvider<TRow = _TDataRow> = _ITreeDataProvider<TRow>
+	type ITreeDataProviderOptions = _ITreeDataProviderOptions
+	type TreePaginationMode = _TreePaginationMode
+	type TTreeRow<TRow = _TDataRow> = _TTreeRow<TRow>
+	type IKDatatableAction = _IKDatatableAction
+	type KProductItemData = _KProductItemData
+	type KProductRowAction = _KProductRowAction
+	type ICacheEntry<T = any> = _ICacheEntry<T>
+	type ICacheQuotaOptions = _ICacheQuotaOptions
+	type ICookieCacheOptions = _ICookieCacheOptions
+	type IRequestOptions = _IRequestOptions
+	type IQueuedOperation = _IQueuedOperation
+	type IDeadLetterItem = _IDeadLetterItem
+	type IFlushOptions = _IFlushOptions
+	type IEncryptedPayload = _IEncryptedPayload
+	type IEncryptionContext = _IEncryptionContext
+	type IFieldEncryptionConfig = _IFieldEncryptionConfig
+	type IHybridKeyExport = _IHybridKeyExport
+	type IExportedKeyStore = _IExportedKeyStore
+	type ISearchIndexDump = _ISearchIndexDump
+}
+
+export {}
+`
+		})
 
 		// 3. Register plugins
 		addPlugin(resolve('./runtime/plugins/registerDirectives'))
@@ -111,7 +288,7 @@ export default defineNuxtModule({
 				getContents() {
 					return `
 import { defineNuxtPlugin } from '#app'
-import { registerPresetComponents } from '#imports'
+import { registerPresetComponents } from '#toolkit/composables/usePresetComponent'
 
 export default defineNuxtPlugin(() => {
   const userPresetLoaders = import.meta.glob([
@@ -138,11 +315,140 @@ export default defineNuxtPlugin(() => {
 			})
 		}
 
-		// 6. Inject TypeScript compilerOptions into the generated tsconfig.json 
-		// so users don't have to manually configure 'allowArbitraryExtensions'
+		// 6. Inject TypeScript compilerOptions and global type references into generated tsconfig.json
 		nuxt.hook('prepare:types', (options) => {
 			options.tsConfig.compilerOptions = options.tsConfig.compilerOptions || {}
 			options.tsConfig.compilerOptions.allowArbitraryExtensions = true
+			if (!options.references.some((ref: any) => ref?.types === '@katlux/providers/global')) {
+				options.references.push({ types: '@katlux/providers/global' })
+			}
+			if (!options.references.some((ref: any) => ref?.path?.includes('katlux-providers-global.d.ts'))) {
+				options.references.push({ path: './types/katlux-providers-global.d.ts' })
+			}
 		})
+
+		// 7. Auto-sync Katlux AI Skills in development (opt-in)
+		if (nuxt.options.dev && options.autoAiReference === true) {
+			try {
+				const isMonorepo = existsSync(resolve(nuxt.options.rootDir, 'packages/katlux-toolkit')) ||
+					existsSync(resolve(nuxt.options.rootDir, '../../packages/katlux-toolkit'))
+
+				if (!isMonorepo) {
+					syncAiReference(nuxt.options.rootDir, resolve)
+				}
+			} catch (e) {
+				console.warn('[Katlux] Failed to auto-sync AI skills:', e)
+			}
+		}
 	}
 })
+
+export function hashContent(content: string): string {
+	return createHash('sha256').update(content, 'utf-8').digest('hex')
+}
+
+export function syncAiReference(rootDir: string, resolve: (...paths: string[]) => string) {
+	const possibleSkillsDirs = [
+		resolve('./skills'),
+		resolve('../dist/skills'),
+		resolve('../../.agents/skills')
+	]
+
+	let packagedSkillsDir: string | null = null
+	for (const dir of possibleSkillsDirs) {
+		if (existsSync(join(dir, 'KATLUX_INDEX.md'))) {
+			packagedSkillsDir = dir
+			break
+		}
+	}
+
+	if (!packagedSkillsDir) return
+
+	let packageVersion = '0.0.0'
+	try {
+		const pkgPath = resolve('../package.json')
+		if (existsSync(pkgPath)) {
+			packageVersion = JSON.parse(readFileSync(pkgPath, 'utf-8')).version || '0.0.0'
+		}
+	} catch {}
+
+	const agentsDir = resolve(rootDir, '.agents')
+	const skillsDir = resolve(agentsDir, 'skills')
+	const manifestFile = resolve(skillsDir, '.katlux-manifest.json')
+	const versionFile = resolve(skillsDir, '.katlux-version')
+
+	let manifest: { version?: string; hashes?: Record<string, string> } = {}
+	if (existsSync(manifestFile)) {
+		try {
+			manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
+		} catch {}
+	}
+	if (!manifest.hashes) manifest.hashes = {}
+
+	// If already synced for this exact version and index exists, no-op
+	if (existsSync(versionFile) && existsSync(resolve(skillsDir, 'KATLUX_INDEX.md'))) {
+		try {
+			const recordedVersion = readFileSync(versionFile, 'utf-8').trim()
+			if (recordedVersion === packageVersion) {
+				return
+			}
+		} catch {}
+	}
+
+	if (!existsSync(skillsDir)) mkdirSync(skillsDir, { recursive: true })
+
+	let copied = 0
+	let skippedUserModified = 0
+
+	function syncDirRecursive(src: string, dest: string, relBase = '') {
+		if (!existsSync(dest)) mkdirSync(dest, { recursive: true })
+		const entries = readdirSync(src, { withFileTypes: true })
+		for (const entry of entries) {
+			const relPath = relBase ? `${relBase}/${entry.name}` : entry.name
+			// Strictly scope to Katlux skills namespace (KATLUX_INDEX.md and katlux-*)
+			if (!relBase && entry.name !== 'KATLUX_INDEX.md' && !entry.name.startsWith('katlux-')) {
+				continue
+			}
+
+			const srcPath = join(src, entry.name)
+			const destPath = join(dest, entry.name)
+
+			if (entry.isDirectory()) {
+				syncDirRecursive(srcPath, destPath, relPath)
+			} else if (entry.name.endsWith('.md')) {
+				const srcContent = readFileSync(srcPath, 'utf-8')
+				const newHash = hashContent(srcContent)
+
+				if (existsSync(destPath)) {
+					const diskContent = readFileSync(destPath, 'utf-8')
+					const diskHash = hashContent(diskContent)
+					const prevHash = manifest.hashes?.[relPath]
+
+					// If disk was modified by user compared to what we last synced, preserve it!
+					if (prevHash && diskHash !== prevHash && diskHash !== newHash) {
+						skippedUserModified++
+						continue
+					}
+				}
+
+				writeFileSync(destPath, srcContent, 'utf-8')
+				if (!manifest.hashes) manifest.hashes = {}
+				manifest.hashes[relPath] = newHash
+				copied++
+			}
+		}
+	}
+
+	syncDirRecursive(packagedSkillsDir, skillsDir)
+
+	manifest.version = packageVersion
+	writeFileSync(manifestFile, JSON.stringify(manifest, null, 2), 'utf-8')
+	writeFileSync(versionFile, packageVersion, 'utf-8')
+
+	if (copied > 0) {
+		console.log(`[Katlux] Synced ${copied} AI skill files to .agents/skills/ (enabled via katluxToolkit: { autoAiReference: true })`)
+		if (skippedUserModified > 0) {
+			console.log(`[Katlux] Preserved ${skippedUserModified} locally modified skill files.`)
+		}
+	}
+}

@@ -3,8 +3,16 @@ import { generateETag } from '../../utils/hash'
 
 const GROUPS = ['Group A', 'Group B', 'Group C']
 
-function generateScatter(count: number) {
-	const rows: any[] = []
+interface IScatterRow {
+	id: number
+	group: string
+	x: number
+	y: number
+	size: number
+}
+
+function generateScatter(count: number): IScatterRow[] {
+	const rows: IScatterRow[] = []
 	for (let i = 1; i <= count; i++) {
 		const group = GROUPS[(i - 1) % GROUPS.length]
 		rows.push({

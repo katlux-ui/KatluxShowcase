@@ -44,12 +44,24 @@ ul
 		strong Debounced Searching & Sorting: 
 		| Configure #[code filterDebounce] and #[code sortDebounce] in #[code IDataProviderOptions] to prevent excessive re-computations during rapid user keystrokes.
 	li
-		strong Immediate Execution: 
-		| Both #[code setFilter(filter, immediate)] and #[code setSortList(sortList, immediate)] accept an optional boolean parameter to bypass debouncing when instant updates are required (e.g., button clicks or programmatic resets).
+		strong Progressive Batch Ingestion: 
+		| Client providers support #[code batchSize: number] to render Batch 1 immediately with zero initial latency, then sequentially stream remaining batches in the background while updating #[code isBatchLoading] and #[code batchProgress].
+	li
+		strong Batched Notifications (#[code batchUpdates]): 
+		| Use #[code provider.batchUpdates(() =&gt; { ... })] to execute multiple state changes or mutations atomically, guaranteeing that #[code notify()] and observer listeners fire exactly once upon completion rather than on every intermediate state change.
 
-h2 Base Architecture &amp; Related Classes
+h2 Base Architecture &amp; Related Interfaces
 p.api-description Katlux base abstractions working in unison:
 ul
+	li
+		NuxtLink(to="/providers/types/IDataProviderOptions") IDataProviderOptions
+		|  &mdash; Unified configuration options for all data providers, including batching and debounce flags.
+	li
+		NuxtLink(to="/providers/types/IBatchProgress") IBatchProgress
+		|  &mdash; Telemetry progress interface tracking background batch ingestion percentage and row counts.
+	li
+		NuxtLink(to="/providers/types/IBatchLoadedEvent") IBatchLoadedEvent
+		|  &mdash; Telemetry event emitted whenever a sequential background batch is received.
 	li
 		NuxtLink(to="/providers/classes/ACacheProvider") ACacheProvider
 		|  &mdash; Foundational abstract class for client and server cache providers.

@@ -3,7 +3,7 @@
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data source |
+| `dataProvider` | `ADataProvider \| Record<string, unknown>[]` | `undefined` | Data source |
 | `categoryField` | `string` | `'category'` | Key for categorical axis labels |
 | `valueField` | `string` | `'value'` | Key for numeric bar lengths |
 | `groupField` | `string` | `undefined` | Key for clustering or stacking subgroups |

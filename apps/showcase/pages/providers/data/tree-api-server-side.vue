@@ -170,7 +170,7 @@ KTabs
 							td Re-runs the request with current expandedNodes set
 						tr
 							td delete
-							td (items: any[]) => Promise&lt;void&gt;
+							td (items: TRow[]) => Promise&lt;void&gt;
 							td Sends a DELETE request and invalidates the tree cache on success
 			KPanel
 				template(#header) Expected API Parameters
@@ -242,7 +242,9 @@ KTabs
 
 						// IDataFilter shape
 						interface IDataFilter {
-						    [key: string]: any
+						    field?: string | IDataFilter | IDataFilter[]
+						    operator?: string
+						    value?: unknown
 						}
 				KPanel
 					template(#header) Expected Row Structure

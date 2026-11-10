@@ -3,7 +3,7 @@
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P2 (Medium)`
 - **Completed Date**: 2026-10-03
-- **Target Milestone**: `v1.0.0-GA`
+- **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` build output
 - **Assignee**: Antigravity Agent
 

@@ -50,7 +50,7 @@ KTabs
 					pre.
 						import { CECDHEncryptionProvider, CKeyManager } from '@katlux/providers'
 
-						// ── Kazan Multi-User Role Pattern ────────────────────────
+						// ── Enterprise Multi-User Role Pattern ───────────────────
 						// Scenario: An Account has an Account Symmetric Key (ASK).
 						// Any authorized user with a role on the account can decrypt the ASK.
 
@@ -151,12 +151,12 @@ KTabs
 						tr
 							td encrypt
 							td
-								code encrypt(data: any, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | any&gt;
+								code encrypt&lt;T = unknown&gt;(data: T, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | T&gt;
 							td Generates an ephemeral key pair, agrees shared secret with recipient public key, derives AES key via HKDF, and outputs envelope with #[code epk].
 						tr
 							td decrypt
 							td
-								code decrypt(payload: any, options?: IEncryptionContext): Promise&lt;any&gt;
+								code decrypt&lt;T = unknown&gt;(payload: IEncryptedPayload | T, options?: IEncryptionContext): Promise&lt;T&gt;
 							td Imports #[code epk] from envelope, agrees shared secret with private key, derives identical AES key via HKDF, and decrypts ciphertext.
 </template>
 

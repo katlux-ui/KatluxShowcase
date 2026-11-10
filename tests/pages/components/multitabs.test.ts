@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import MultiTabsPage from '~/pages/components/multitabs.vue'
-import MultiTabs from '#toolkit/components/MultiTabs/MultiTabs.global.vue'
+import KMultiTabsPage from '~/pages/components/kmultitabs.vue'
+import KMultiTabs from '#toolkit/components/KMultiTabs/KMultiTabs.global.vue'
 
-describe('MultiTabs Component Page (apps/showcase/pages/components/multitabs.vue)', () => {
-  it('should render multitabs page and mount multi-tabs component interactively', async () => {
-    const wrapper = mount(MultiTabsPage, {
+describe('KMultiTabs Component Page (apps/showcase/pages/components/kmultitabs.vue)', () => {
+  it('should render kmultitabs page and mount KMultiTabs component interactively', async () => {
+    const wrapper = mount(KMultiTabsPage, {
       global: {
         components: {
-          MultiTabs
+          KMultiTabs
         },
         stubs: {
           KTabs: { template: '<div class="k-tabs-stub"><slot /></div>' },
@@ -24,11 +24,23 @@ describe('MultiTabs Component Page (apps/showcase/pages/components/multitabs.vue
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('MultiTabs')
+    const kMultiTabs = wrapper.findComponent(KMultiTabs)
+    expect(kMultiTabs.exists()).toBe(true)
 
-    const multiTabs = wrapper.findAllComponents(MultiTabs)
-    expect(multiTabs.length).toBeGreaterThan(0)
+    // Initial tab content verification
+    expect(wrapper.text()).toContain('User Profile')
+
+    // Click Split Screen button
+    const splitBtn = wrapper.find('.action-bar button')
+    await splitBtn.trigger('click')
+
+    // Close Split button becomes visible when split panes exist
+    expect(wrapper.text()).toContain('Close Split')
+
+    // Click Close Split button
+    const closeBtn = wrapper.findAll('.action-bar button').find((b) => b.text().includes('Close Split'))
+    expect(closeBtn).toBeDefined()
+    await closeBtn!.trigger('click')
+    expect(wrapper.text()).not.toContain('Close Split')
   })
 })
-

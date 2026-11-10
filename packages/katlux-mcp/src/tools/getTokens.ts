@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ITokenCategory } from '../types.js'
+import type { ITokenCategory, IMcpToolResult } from '../types.js'
 import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
 
 export const getTokensSchema = {
@@ -9,7 +9,7 @@ export const getTokensSchema = {
 		.describe('Filter tokens by category')
 }
 
-export function handleGetTokens(args: { category?: string }) {
+export function handleGetTokens(args: { category?: string }): IMcpToolResult {
 	const categories = tokensData as ITokenCategory[]
 
 	if (args.category) {

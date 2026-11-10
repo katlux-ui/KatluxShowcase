@@ -35,11 +35,17 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			// Discard stale responses: a newer request already fired.
 			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
-				this.pageData = data.rows || data
+				if (this.encryption?.enabled) {
+					// Redundant double-decryption prevention: when encryption is enabled,
+					// decryption and page data assignment are handled centrally by loadPageData()
+					// to prevent strict-mode decryption violations.
+					return
+				}
+				let rows = data.rows || data
+				this.pageData = rows
 				if (data.rowCount !== undefined) {
 					this.rowCount = data.rowCount
 				}
-				this.notify()
 			}
 		})
 	}
@@ -56,7 +62,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		if (hardRefresh && this.requestProvider.cacheProvider) {
-			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 		}
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
@@ -68,7 +74,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 	async setAPIUrl(url: string) {
 		this.apiUrl = url
 		if (!this.contextKey) {
-			this.setContextKey(this.urlPageParam ? `${url}:${this.urlPageParam}` : url)
+			this.setContextKey(url)
 		}
 		if (this.cacheStrategy) this.requestProvider.setCacheProvider(this.cacheStrategy)
 		if (this.cacheLifetime) this.requestProvider.setCacheLifetime(this.cacheLifetime)
@@ -107,6 +113,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					context: this.context,
 					disableCache: options?.disableCache,
 					signal: options?.signal,
+					skipDecryption: Boolean(this.encryption?.enabled),
 					_generation: generation
 				})
 				// If a newer request overtook us, return empty so the provider
@@ -117,11 +124,11 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		)
 	}
 
-	async delete(items: any[]): Promise<void> {
+	async delete(items: TRow[]): Promise<void> {
 		if (!this.apiUrl) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => i[this.idKey] ?? i.id)
+		const ids = items.map(i => (i as Record<string, unknown>)[this.idKey] ?? (i as Record<string, unknown>).id)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl, {
@@ -133,7 +140,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource to ensure consistency (e.g. other pages/filters)
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 
 			// Trigger reload which calls the setPageDataHandler defined above
@@ -142,7 +149,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		}
 	}
 
-	async create(item: any): Promise<void> {
+	async create(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
@@ -151,13 +158,13 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		})
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			await this.refresh(true)
 		}
 	}
 
-	async update(item: any): Promise<void> {
+	async update(item: TRow): Promise<void> {
 		if (!this.apiUrl) return
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
@@ -166,7 +173,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		})
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl)
+				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 			}
 			await this.refresh(true)
 		}

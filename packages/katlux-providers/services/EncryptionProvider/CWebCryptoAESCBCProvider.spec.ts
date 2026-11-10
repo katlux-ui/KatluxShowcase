@@ -552,6 +552,65 @@ describe('CWebCryptoAESCBCProvider', () => {
 
 		await expect(provider.decrypt(encA, { key: keyFnB })).rejects.toThrow()
 	})
+
+	describe('BUG-057: activeKid and allowedKids enforcement', () => {
+		it('configured with keys and activeKid embeds activeKid in encrypted envelopes', async () => {
+			const key1 = 'first-secret-cbc-passphrase-v1-long'
+			const key2 = 'second-secret-cbc-passphrase-v2-long'
+
+			const provider = new CWebCryptoAESCBCProvider(undefined, {
+				keys: { v1: key1, v2: key2 },
+				activeKid: 'v2'
+			})
+
+			const envelope = await provider.encryptValue('test-payload')
+			expect(envelope.kid).toBe('v2')
+
+			const decrypted = await provider.decryptValue(envelope)
+			expect(decrypted).toBe('test-payload')
+
+			// Whole-payload encrypt also embeds kid: 'v2'
+			const wholeEnvelope = await provider.encrypt('whole-string-secret')
+			expect(wholeEnvelope.__encrypted).toBe(true)
+			expect(wholeEnvelope.kid).toBe('v2')
+
+			const wholeDecrypted = await provider.decrypt(wholeEnvelope)
+			expect(wholeDecrypted).toBe('whole-string-secret')
+
+			// Field-level encrypt also embeds kid: 'v2'
+			const fieldEncrypted = await provider.encrypt({ test: 123 }, { fields: ['test'] })
+			expect(fieldEncrypted.test.__encrypted).toBe(true)
+			expect(fieldEncrypted.test.kid).toBe('v2')
+
+			const fieldDecrypted = await provider.decrypt(fieldEncrypted, { fields: ['test'] })
+			expect(fieldDecrypted).toEqual({ test: 123 })
+		})
+
+		it('decryptValue in strict mode with allowedKids rejects envelope when kid is stripped', async () => {
+			const key1 = 'first-secret-cbc-passphrase-v1-long'
+			const key2 = 'second-secret-cbc-passphrase-v2-long'
+
+			const provider = new CWebCryptoAESCBCProvider(undefined, {
+				keys: { v1: key1, v2: key2 },
+				activeKid: 'v2'
+			})
+
+			const envelope = await provider.encryptValue('confidential-cbc-data')
+			expect(envelope.kid).toBe('v2')
+
+			// Create a copy with stripped kid field
+			const strippedEnvelope = { ...envelope, kid: undefined }
+
+			// Without strict mode, decryptValue might proceed
+			// In strict mode with allowedKids, it MUST reject stripped kid
+			await expect(
+				provider.decryptValue(strippedEnvelope, {
+					strict: true,
+					allowedKids: ['v2']
+				})
+			).rejects.toThrow(/Unauthorized key: missing kid in envelope while allowedKids is enforced under strict mode/)
+		})
+	})
 })
 
 

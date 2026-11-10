@@ -16,9 +16,10 @@ export interface KTreeProps {
 	selectedNode?: any
 	expandedNodes?: Set<string | number> | (string | number)[]
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((node: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
+	loading?: boolean
 }
 
 export type KTreeEmits = {
@@ -85,7 +86,7 @@ export const KTreeDefaultProps = {
 		default: false,
 	},
 	itemHeight: {
-		type: Number,
+		type: [Number, Function] as PropType<number | ((node: any, index: number) => number)>,
 		default: 32,
 	},
 	viewportHeight: {
@@ -95,11 +96,22 @@ export const KTreeDefaultProps = {
 	buffer: {
 		type: Number,
 		default: 5,
+	},
+	loading: {
+		type: Boolean,
+		default: undefined,
 	}
 }
 
 export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
-	const { pageData, setFilter } = useDataProvider(props.dataProvider)
+	const { pageData, setFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+
+	const isLoading = computed(() => {
+		if (typeof props.loading === 'boolean') {
+			return props.loading
+		}
+		return Boolean(dpLoading.value || dpInitialLoad.value)
+	})
 
 	const visibleRows = computed<TTreeRow[]>(() => (pageData.value as TTreeRow[]) || [])
 
@@ -125,15 +137,21 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 
 	const syncProviderExpanded = (nodes: Set<string | number>) => {
 		if (props.dataProvider) {
-			props.dataProvider.expandedNodes = nodes
-			if ('_allVisibleRowsCache' in props.dataProvider) {
-				(props.dataProvider as any)._allVisibleRowsCache = null
-			}
-			if (typeof (props.dataProvider as any).updatePageData === 'function') {
-				(props.dataProvider as any).updatePageData()
-			}
-			if (typeof (props.dataProvider as any).notify === 'function') {
-				(props.dataProvider as any).notify()
+			if (typeof (props.dataProvider as any).setExpandedNodes === 'function') {
+				(props.dataProvider as any).setExpandedNodes(nodes)
+			} else {
+				props.dataProvider.expandedNodes = nodes
+				if (typeof (props.dataProvider as any).clearVisibleCache === 'function') {
+					(props.dataProvider as any).clearVisibleCache()
+				}
+				if (typeof (props.dataProvider as any).updatePageData === 'function') {
+					(props.dataProvider as any).updatePageData()
+				}
+				if ((props.dataProvider as any).isEncryptionEnabled && typeof (props.dataProvider as any).loadPageData === 'function') {
+					(props.dataProvider as any).loadPageData()
+				} else if (typeof (props.dataProvider as any).notify === 'function') {
+					(props.dataProvider as any).notify()
+				}
 			}
 		}
 	}
@@ -195,6 +213,7 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 		visibleRows,
 		expandedNodes,
 		toggleNode,
-		selectNode
+		selectNode,
+		loading: isLoading
 	}
 }

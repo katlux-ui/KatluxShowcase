@@ -11,12 +11,18 @@
 		:columnWidths="columnWidths"
 		:selectedRows="selectedRows"
 		:selectAll="selectAll"
+		:selectAllScope="selectAllScope"
+		:unselectedRows="unselectedRows"
+		:filter="filter"
 		:virtualScroll="virtualScroll"
 		:itemHeight="itemHeight"
 		:viewportHeight="viewportHeight"
 		:buffer="buffer"
 		@update:selectedRows="$emit('update:selectedRows', $event)"
 		@update:selectAll="$emit('update:selectAll', $event)"
+		@update:selectAllScope="$emit('update:selectAllScope', $event)"
+		@update:unselectedRows="$emit('update:unselectedRows', $event)"
+		@update:filter="$emit('update:filter', $event)"
 	)
 		//- Tree column cell: rendered natively via dynamic slot name — no h() needed
 		template(v-if="treeColumnField" v-slot:[treeCellSlotName]="slotProps")
@@ -33,7 +39,7 @@
 import { computed } from 'vue'
 import KTreeCell from './KTreeCell.vue'
 import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 
 const props = defineProps<{
 	dataProvider: any
@@ -44,6 +50,9 @@ const props = defineProps<{
 	showCheckboxes: boolean
 	selectedRows: any[]
 	selectAll: boolean
+	selectAllScope?: 'page' | 'dataset'
+	unselectedRows?: any[]
+	filter?: IDataFilter | null
 	expandedNodes: Set<string | number>
 	toggleNode: (id: string | number) => void
 	toggleRowSelection: (row: any) => void
@@ -55,7 +64,7 @@ const props = defineProps<{
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: any, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 }>()
@@ -63,6 +72,9 @@ const props = defineProps<{
 const emit = defineEmits<{
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
+	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
+	(e: 'update:unselectedRows', value: any[]): void
+	(e: 'update:filter', value: IDataFilter | null): void
 }>()
 
 const visibleFields = computed(() => (props.columns as ITreeViewColumn[]).map(col => col.field))

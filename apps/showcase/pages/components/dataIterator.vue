@@ -76,7 +76,62 @@ KTabs
 						  template(#row="{ row }")
 						    .my-card
 						      strong {{ row.name }}
-						      span {{ row.email }}
+		ShowcaseViewer(title="Zero-Trust Encrypted Cards (On-Demand Page Decryption)")
+			template(#showcase)
+				p.api-description Demonstrates rendering custom cards from a client data provider where sensitive patient medical records (SSN, medical condition, confidential treatment billing) are encrypted at rest with AES-GCM. The #[code KDataIterator] seamlessly iterates over decrypted page records while records in memory remain ciphertext.
+				KGrid(direction="column" gap="16px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="lock" :width="18" :height="18")
+							strong Zero-Trust In-Memory Security Console
+						.status-badges
+							span.badge.badge-encrypted Total Encrypted Cards: {{ encryptedPatientCards.length }} (In-Memory)
+							span.badge.badge-decrypted Active Page Cards: {{ encryptedIteratorProvider.pageData?.length || 0 }} (Decrypted)
+							span.badge.badge-info Algorithm: AES-GCM (Hardware Accelerated)
+						.inspector-grid
+							.inspector-box
+								.inspector-title
+									span Inactive Record Memory (from #[code allData])
+									span.status-tag.tag-encrypted AES-GCM Ciphertext
+								pre.inspector-code {{ sampleEncryptedIteratorRow }}
+							.inspector-box
+								.inspector-title
+									span Active Decrypted Card (from #[code pageData])
+									span.status-tag.tag-decrypted Decrypted Plaintext
+								pre.inspector-code {{ sampleDecryptedIteratorRow }}
+					KDataIterator(:dataProvider="encryptedIteratorProvider")
+						template(#row="{ row }")
+							KPanel.iterator-card
+								template(#header)
+									span 🩺 {{ row.name }}
+								KGrid(justify="space-between" align="center")
+									KGrid(gap="15px")
+										span.data-id ID: {{ row.id }}
+										span.data-tag Condition: {{ row.diagnosis }}
+										span.data-secret SSN: {{ row.ssn }}
+									span.billing-amount Cost: {{ row.billing }}
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// 1. Setup Data Provider with AES-GCM Field Encryption
+						const provider = new CFlatClientDataProvider({
+						  pageSize: 4,
+						  encryption: {
+						    enabled: true,
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    fields: ['diagnosis', 'ssn', 'billing']
+						  }
+						})
+						await provider.setData(patientRecords)
+
+						// 2. KDataIterator remains completely encryption-agnostic
+						KDataIterator(:dataProvider="provider")
+						  template(#row="{ row }")
+						    .patient-card
+						      strong {{ row.name }}
+						      span Condition: {{ row.diagnosis }}
+						      span SSN: {{ row.ssn }}
+						      span Cost: {{ row.billing }}
 
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
@@ -115,12 +170,12 @@ KTabs
 									td ''
 									td Search string with two-way binding
 								tr
-									td page / currentPage (v-model:page / v-model:currentPage)
+									td currentPage (v-model:currentPage)
 									td number
 									td 1
 									td Current active page with two-way binding
 								tr
-									td itemsPerPage / pageSize (v-model:itemsPerPage / v-model:pageSize)
+									td pageSize (v-model:pageSize)
 									td number
 									td 10
 									td Number of items to display per page with two-way binding
@@ -144,6 +199,12 @@ KTabs
 									td string[]
 									td null
 									td Array of field keys to expose to item rendering (null = all fields).
+								tr
+									td v-model:filter / filter
+									td 
+										NuxtLink(to="/providers/types/IDataFilter") IDataFilter | null
+									td undefined
+									td Active data provider filter with two-way sync
 								tr
 									td virtualScroll
 									td boolean
@@ -175,11 +236,11 @@ KTabs
 									th Description
 							tbody
 								tr
-									td update:page / update:currentPage
+									td update:currentPage
 									td number
 									td Emitted when current page changes
 								tr
-									td update:itemsPerPage / update:pageSize
+									td update:pageSize
 									td number
 									td Emitted when page size changes
 								tr
@@ -195,13 +256,9 @@ KTabs
 									td boolean
 									td Emitted when selectAll toggles
 								tr
-									td page-change
-									td number
-									td Emitted on page transition
-								tr
-									td search-change
-									td string
-									td Emitted when search value changes
+									td update:filter
+									td IDataFilter | null
+									td Emitted when filter changes
 					KPanel
 						template(#header) Slots
 						table.api-table
@@ -222,9 +279,10 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { CAPIFlatServerDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 import { EDataFilterOperator, type IDataFilter, type TDataRow, type IKDatatableAction } from '@katlux/providers'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 10,
@@ -242,6 +300,60 @@ const virtualIteratorItems = Array.from({ length: 5000 }, (_, i) => ({
 }))
 const virtualIteratorProvider = new CFlatClientDataProvider()
 virtualIteratorProvider.setData(virtualIteratorItems)
+
+// Encrypted Cards Data Provider (Medical / Patient Records)
+const encryptedPatientCards = Array.from({ length: 30 }, (_, i) => ({
+	id: i + 1,
+	name: ['Alexander Reed', 'Beatrice Thorne', 'Charles Montgomery', 'Diana Prince', 'Edward Norton', 'Fiona Gallagher'][i % 6] + ` (#${i + 1})`,
+	diagnosis: ['Hypertension Tier 2', 'Acute Bronchitis', 'Type 1 Diabetes', 'Coronary Angioplasty', 'Lumbar Radiculopathy'][i % 5],
+	ssn: `***-**-${(1000 + i * 43) % 9999}`,
+	billing: `$${(2400 + i * 180).toLocaleString()}.00`
+}))
+
+const encryptedIteratorProvider = new CFlatClientDataProvider({
+	idKey: 'id',
+	pageSize: 4,
+	encryption: {
+		enabled: true,
+		key: DEMO_CLIENT_PASSPHRASE,
+		fields: ['diagnosis', 'ssn', 'billing']
+	}
+})
+
+const sampleEncryptedIteratorRow = ref('Encrypting in-memory records...')
+const sampleDecryptedIteratorRow = ref('Decrypting active card slice...')
+
+const syncIteratorEncryptionInspector = () => {
+	const inactive = encryptedIteratorProvider.allData?.[12]
+	if (inactive) {
+		sampleEncryptedIteratorRow.value = JSON.stringify({
+			id: (inactive as any).id,
+			name: (inactive as any).name,
+			diagnosis: (inactive as any).diagnosis,
+			ssn: (inactive as any).ssn,
+			billing: (inactive as any).billing
+		}, null, 2)
+	}
+	const active = encryptedIteratorProvider.pageData?.[0]
+	if (active) {
+		sampleDecryptedIteratorRow.value = JSON.stringify({
+			id: (active as any).id,
+			name: (active as any).name,
+			diagnosis: (active as any).diagnosis,
+			ssn: (active as any).ssn,
+			billing: (active as any).billing
+		}, null, 2)
+	}
+}
+
+encryptedIteratorProvider.subscribe(() => {
+	syncIteratorEncryptionInspector()
+})
+
+onMounted(async () => {
+	await encryptedIteratorProvider.setData(encryptedPatientCards)
+	syncIteratorEncryptionInspector()
+})
 
 watch(search, () => {
 	const nameFilter = {
@@ -314,5 +426,123 @@ function deleteRecord(row: TDataRow){
 }
 .data-email {
 	color: var(--primary-500);
+}
+.data-tag {
+	background: var(--neutral-200, #f1f5f9);
+	padding: 2px 6px;
+	border-radius: 4px;
+	font-size: 13px;
+	color: var(--font-color-primary, #0f172a);
+}
+.data-secret {
+	color: #ef4444;
+	font-family: monospace;
+	font-weight: 600;
+}
+.billing-amount {
+	color: #059669;
+	font-weight: 700;
+	font-family: monospace;
+	font-size: 14px;
+}
+
+.encryption-status-card {
+	background: var(--surface-card, #ffffff);
+	border: 1px solid var(--border-color-default, #e2e8f0);
+	border-radius: var(--border-radius-lg, 12px);
+	padding: 16px 20px;
+	margin-bottom: 8px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.status-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--font-color-primary, #0f172a);
+	font-size: 15px;
+}
+.status-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 12px 0 16px;
+}
+.badge {
+	padding: 4px 10px;
+	border-radius: 9999px;
+	font-size: 12px;
+	font-weight: 600;
+	&.badge-encrypted {
+		background: rgba(239, 68, 68, 0.12);
+		color: #dc2626;
+		border: 1px solid rgba(239, 68, 68, 0.25);
+	}
+	&.badge-decrypted {
+		background: rgba(16, 185, 129, 0.12);
+		color: #059669;
+		border: 1px solid rgba(16, 185, 129, 0.25);
+	}
+	&.badge-info {
+		background: rgba(59, 130, 246, 0.12);
+		color: #2563eb;
+		border: 1px solid rgba(59, 130, 246, 0.25);
+	}
+}
+.inspector-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 16px;
+}
+.inspector-box {
+	background: #0f172a;
+	border: 1px solid #1e293b;
+	border-radius: 8px;
+	padding: 12px 14px;
+}
+.inspector-title {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 11px;
+	font-weight: 600;
+	color: #94a3b8;
+	margin-bottom: 8px;
+	code {
+		background: #1e293b;
+		color: #38bdf8;
+		padding: 1px 4px;
+		border-radius: 4px;
+	}
+}
+.status-tag {
+	font-size: 10px;
+	font-weight: 700;
+	padding: 2px 6px;
+	border-radius: 4px;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	&.tag-encrypted {
+		background: #7f1d1d;
+		color: #fca5a5;
+	}
+	&.tag-decrypted {
+		background: #064e3b;
+		color: #6ee7b7;
+	}
+}
+.inspector-code {
+	margin: 0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 11px;
+	line-height: 1.45;
+	background: #090d16 !important;
+	color: #f1f5f9 !important;
+	border: 1px solid #1e293b;
+	border-radius: 6px;
+	padding: 10px 12px;
+	max-height: 160px;
+	overflow-y: auto;
+	white-space: pre-wrap;
+	word-break: break-all;
 }
 </style>

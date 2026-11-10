@@ -28,7 +28,7 @@ const componentHeaders = [
 	{ match: /^###\s*`KPanel`/, file: 'KPanel.md' },
 	{ match: /^###\s*`KAccordion`/, file: 'KAccordion.md' },
 	{ match: /^###\s*`KTabs`/, file: 'KTabs.md' },
-	{ match: /^###\s*`MultiTabs`/, file: 'MultiTabs.md' },
+	{ match: /^###\s*`KMultiTabs`/, file: 'KMultiTabs.md' },
 	{ match: /^###\s*`KModal`/, file: 'KModal.md' },
 	{ match: /^###\s*`KLoader`/, file: 'KLoader.md' },
 	{ match: /^###\s*`KTooltip`/, file: 'KTooltip.md' },
