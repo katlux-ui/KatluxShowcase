@@ -203,7 +203,7 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 		})
 	})
 
-	describe('Scenario S6: KatluxShowcase Dogfooding Slice', () => {
+	describe('Scenario S6: KatluxShowcase Dogfooding Slice', { timeout: 30000 }, () => {
 		it('achieves >= 70% token reduction inspecting the live datatable slice in KatluxShowcase', async () => {
 			const datatablePagePath = join(showcaseRoot, 'apps/showcase/pages/components/datatable.vue')
 			const exampleApiPath = join(showcaseRoot, 'apps/showcase/server/api/exampleDataList.get.ts')

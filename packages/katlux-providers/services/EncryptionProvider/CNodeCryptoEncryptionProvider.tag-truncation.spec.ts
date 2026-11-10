@@ -6,19 +6,6 @@ import { CKeyManager } from './CKeyManager'
 import { isAuthOrDecryptionError } from './cryptoUtils'
 import type { IEncryptedPayload } from './types'
 
-const createDecipherivSpy = vi.fn()
-
-vi.mock('node:crypto', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('node:crypto')>()
-	return {
-		...actual,
-		createDecipheriv: (...args: any[]) => {
-			createDecipherivSpy(...args)
-			return (actual.createDecipheriv as any)(...args)
-		}
-	}
-})
-
 describe('C2: Node GCM Authentication Tag Truncation Security (TASK-025-2)', { timeout: 20000 }, () => {
 	const secretKey = 'gcm-tag-truncation-test-secret-key-32b!'
 	let provider: CNodeCryptoEncryptionProvider
@@ -239,7 +226,7 @@ describe('C2: Node GCM Authentication Tag Truncation Security (TASK-025-2)', { t
 		const payload = { auditLogId: 'AUDIT-44321', action: 'ADMIN_LOGIN' }
 		const encrypted = await provider.encrypt(payload)
 
-		createDecipherivSpy.mockClear()
+		const createDecipherivSpy = vi.spyOn(CNodeCryptoEncryptionProvider, 'createDecipheriv')
 		const decrypted = await provider.decrypt(encrypted)
 		expect(decrypted).toEqual(payload)
 
@@ -250,5 +237,6 @@ describe('C2: Node GCM Authentication Tag Truncation Security (TASK-025-2)', { t
 		// 4th argument is CipherCCMOptions or { authTagLength: 16 }
 		const optionsArg = gcmCall?.[3]
 		expect(optionsArg).toEqual(expect.objectContaining({ authTagLength: 16 }))
+		createDecipherivSpy.mockRestore()
 	})
 })

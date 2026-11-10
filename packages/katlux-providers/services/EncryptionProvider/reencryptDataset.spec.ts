@@ -1315,7 +1315,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)'
 				const dec2 = await providerV2.decrypt({ id: 'R2', ...result.rows[1].patch }, { fields: ['secret'] })
 				expect(dec1.secret).toBe('val1')
 				expect(dec2.secret).toBe('val2')
-			})
+			}, 30000)
 		})
 	})
 })

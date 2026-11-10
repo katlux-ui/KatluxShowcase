@@ -219,16 +219,16 @@ describe('User Reported Bug Fixes Verification', () => {
 		provider.setPageSize(0)
 		await provider.loadPageData()
 
-		// Both pageData and _rowMap MUST now be fully decrypted
+		// Both pageData is fully decrypted, while _rowMap retains ciphertext invariant
 		expect(provider.pageData.length).toBe(50)
 		expect(provider.rowMap.length).toBe(50)
 		expect(provider.pageData[0].name).toBe('Task Item 1')
-		expect(provider.rowMap[0].name).toBe('Task Item 1')
-		expect((provider.rowMap[0] as any).name.__encrypted).toBeUndefined()
-		expect(provider.rowMap[15].name).toBe('Task Item 16')
-		expect((provider.rowMap[15] as any).name.__encrypted).toBeUndefined()
-		expect(provider.rowMap[49].name).toBe('Task Item 50')
-		expect((provider.rowMap[49] as any).name.__encrypted).toBeUndefined()
+		expect((provider.pageData[0] as any).name.__encrypted).toBeUndefined()
+		expect(provider.pageData[15].name).toBe('Task Item 16')
+		expect((provider.pageData[15] as any).name.__encrypted).toBeUndefined()
+		expect(provider.pageData[49].name).toBe('Task Item 50')
+		expect((provider.pageData[49] as any).name.__encrypted).toBeUndefined()
+		expect((provider.rowMap[0] as any).name.__encrypted).toBe(true)
 	})
 
 	it('Issue 7: CTreeClientDataProvider only decrypts active page slice when pageSize > 0, and decrypts all visible nodes when pageSize <= 0', async () => {
@@ -335,10 +335,10 @@ describe('User Reported Bug Fixes Verification', () => {
 		expect(provider.pageData.length).toBe(30)
 		expect(provider.rowMap.length).toBe(30)
 		expect(provider.pageData[0].name).toBe('API Customer 1')
-		expect(provider.rowMap[0].name).toBe('API Customer 1')
-		expect((provider.rowMap[0] as any).name.__encrypted).toBeUndefined()
-		expect(provider.rowMap[15].name).toBe('API Customer 16')
-		expect((provider.rowMap[15] as any).name.__encrypted).toBeUndefined()
+		expect((provider.pageData[0] as any).name.__encrypted).toBeUndefined()
+		expect(provider.pageData[15].name).toBe('API Customer 16')
+		expect((provider.pageData[15] as any).name.__encrypted).toBeUndefined()
+		expect((provider.rowMap[0] as any).name.__encrypted).toBe(true)
 	}, 15000)
 
 	it('Issue 9: CAPITreeClientDataProvider only decrypts active page slice when pageSize > 0, and decrypts all visible nodes when pageSize <= 0', async () => {

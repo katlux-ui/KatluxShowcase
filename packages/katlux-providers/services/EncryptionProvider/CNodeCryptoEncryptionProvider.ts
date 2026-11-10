@@ -37,6 +37,20 @@ export interface ICNodeCryptoOptions {
  * (`encrypt`, `decrypt`) methods for Nitro routes, worker threads, and CLI tools.
  */
 export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
+	/**
+	 * Cryptographically secure random bytes generator for Node.js.
+	 */
+	static randomBytes(length: number): Buffer {
+		return crypto.randomBytes(length)
+	}
+
+	/**
+	 * Creates a decipher instance for AES decryption in Node.js.
+	 */
+	static createDecipheriv(algorithm: string, key: crypto.CipherKey, iv: crypto.BinaryLike | null, options?: crypto.CipherCCMOptions): crypto.DecipherGCM {
+		return (crypto.createDecipheriv as any)(algorithm, key, iv, options)
+	}
+
 	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
 	private _allowInsecureKdf?: boolean
 	private _maxAllowedIterations?: number
@@ -739,7 +753,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		try {
 			const jsonString = JSON.stringify(data)
-			const iv = crypto.randomBytes(12)
+			const iv = CNodeCryptoEncryptionProvider.randomBytes(12)
 
 			const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
 			const aad = this._resolveEffectiveAad(options, false)
@@ -799,7 +813,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			authTag = fullCiphertext.subarray(fullCiphertext.length - 16)
 		}
 
-		const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
+		const decipher = CNodeCryptoEncryptionProvider.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 		decipher.setAuthTag(authTag)
 
 		const aad = this._resolveEffectiveAad(options, true)
@@ -846,7 +860,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			// Backwards-compatible fallback for legacy unbound envelopes lacking request context AAD
 			if (!payload.aad && hasAad && !options?.strict) {
 				try {
-					const fallbackDecipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
+					const fallbackDecipher = CNodeCryptoEncryptionProvider.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 					fallbackDecipher.setAuthTag(authTag)
 					decrypted = Buffer.concat([
 						fallbackDecipher.update(ciphertext),
@@ -1119,7 +1133,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		)
 		try {
 			const jsonString = JSON.stringify(data)
-			const iv = crypto.randomBytes(12)
+			const iv = CNodeCryptoEncryptionProvider.randomBytes(12)
 			const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
 			const aad = this._resolveEffectiveAad(options, false)
 			let hasAad = false

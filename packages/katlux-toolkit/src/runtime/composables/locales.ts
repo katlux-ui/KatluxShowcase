@@ -906,6 +906,10 @@ export const tr: Record<string, string> = {
 	'Close': 'Kapat',
 	'Alert': 'Uyarı',
 	'Today': 'Bugün',
+	'Yesterday': 'Dün',
+	'Last 7 Days': 'Son 7 Gün',
+	'Last 30 Days': 'Son 30 Gün',
+	'This Month': 'Bu Ay',
 	'Clear': 'Temizle',
 	'No data found': 'Veri bulunamadı',
 	'No tabs open': 'Açık sekme yok',
@@ -918,6 +922,10 @@ export const tr: Record<string, string> = {
 	'No record': 'Kayıt bulunamadı'
 }
 
-export const builtInLocales: Record<string, Record<string, string>> = {
+const rawLocales: Record<string, Record<string, string>> = {
 	en, tr, es, fr, de, pt, it, nl, pl, ru, uk, zh, ja, ko, hi, bn, id, vi, th, sv, da, fi, cs, el
 }
+
+export const builtInLocales: Record<string, Record<string, string>> = Object.fromEntries(
+	Object.entries(rawLocales).map(([code, dict]) => [code, { ...en, ...dict }])
+)

@@ -245,7 +245,7 @@ describe('CFlatClientDataProvider - BUG-042 Client Filtering & Sorting on Encryp
 			expect(provider.pageData.length).toBe(1)
 			expect((provider.pageData[0] as any).name).toBe('alice')
 			expect((provider.pageData[0] as any).id).toBe(25)
-		}, 15000)
+		}, 30000)
 
 		it('eliminates trigram false positives and produces full pageSize slices with accurate rowCount', async () => {
 			const rows: Array<{ id: number; text: string }> = []

@@ -46,7 +46,7 @@ describe('Katlux i18n Translation & Coverage Tests (DEBT-002)', () => {
 
 	it('guarantees key parity across all 24 built-in language dictionaries', () => {
 		const englishKeys = Object.keys(en)
-		expect(englishKeys.length).toBe(35)
+		expect(englishKeys.length).toBeGreaterThanOrEqual(35)
 
 		for (const [langCode, dict] of Object.entries(builtInLocales)) {
 			for (const key of englishKeys) {

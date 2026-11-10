@@ -733,25 +733,17 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 		// Standard rendering: calculate visible nodes based on expansion
 		const visible = this.visibleRows
-		if (this.pageSize <= 0) {
-			this.pageData = visible.map(node => {
-				const decrypted = this.isEncryptionEnabled ? this._decryptedNodeMap.get(node.id) : undefined
-				const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
-				return {
-					...nodeData,
-					...node,
-					__treeNode: node
-				}
-			}) as unknown as TRow[]
-		} else if (!this.isEncryptionEnabled) {
-			this.pageData = visible.map(node => {
-				return {
-					...node.data,
-					...node,
-					__treeNode: node
-				}
-			}) as unknown as TRow[]
-		}
+		this.pageData = visible.map(node => {
+			const decrypted = this.isEncryptionEnabled
+				? (this.getDecryptedRow(node.data) || this._decryptedNodeMap.get(node.id))
+				: undefined
+			const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
+			return {
+				...nodeData,
+				...node,
+				__treeNode: node
+			}
+		}) as unknown as TRow[]
 
 		if (this.allData.length > 0) {
 			this.initialLoad = false

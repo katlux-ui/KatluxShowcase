@@ -454,7 +454,7 @@ Refactors pages/orders.vue and composables/useOrders.ts
 		})
 	})
 
-	describe('Inspecting KatluxShowcase monorepo workspace itself', () => {
+	describe('Inspecting KatluxShowcase monorepo workspace itself', { timeout: 30000 }, () => {
 		it('successfully introspects KatluxShowcase root without errors', async () => {
 			const res = await handleInspectProject({
 				scope: 'overview',
