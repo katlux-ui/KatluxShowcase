@@ -987,8 +987,8 @@ KTabs
 	}
 
 	.encryption-status-card {
-		background: var(--surface-card, #ffffff);
-		border: 1px solid var(--border-color-default, #e2e8f0);
+		background: var(--panel-bg-default, var(--background-color-light, #ffffff));
+		border: 1px solid var(--border-color-light, #e2e8f0);
 		border-radius: var(--border-radius-lg, 12px);
 		padding: 16px 20px;
 		margin-bottom: 8px;
@@ -1014,27 +1014,27 @@ KTabs
 		font-weight: 600;
 		&.badge-encrypted {
 			background: rgba(239, 68, 68, 0.12);
-			color: #dc2626;
+			color: var(--error-color, #dc2626);
 			border: 1px solid rgba(239, 68, 68, 0.25);
 		}
 		&.badge-decrypted {
 			background: rgba(16, 185, 129, 0.12);
-			color: #059669;
+			color: var(--success-color, #059669);
 			border: 1px solid rgba(16, 185, 129, 0.25);
 		}
 		&.badge-info {
 			background: rgba(59, 130, 246, 0.12);
-			color: #2563eb;
+			color: var(--info-color, #2563eb);
 			border: 1px solid rgba(59, 130, 246, 0.25);
 		}
 		&.badge-loading {
 			background: rgba(245, 158, 11, 0.12);
-			color: #d97706;
+			color: var(--warning-color, #d97706);
 			border: 1px solid rgba(245, 158, 11, 0.25);
 		}
 		&.badge-completed {
 			background: rgba(16, 185, 129, 0.12);
-			color: #059669;
+			color: var(--success-color, #059669);
 			border: 1px solid rgba(16, 185, 129, 0.25);
 		}
 		&.badge-batches {
@@ -1114,7 +1114,7 @@ KTabs
 		word-break: break-all;
 	}
 	.salary-cell {
-		color: #059669;
+		color: var(--success-color, #10b981);
 		font-weight: 600;
 	}
 	.key-cell {
@@ -1144,22 +1144,22 @@ KTabs
 		font-weight: 600;
 		&.status-active {
 			background: rgba(16, 185, 129, 0.12);
-			color: #059669;
+			color: var(--success-color, #10b981);
 		}
 		&.status-remote {
 			background: rgba(59, 130, 246, 0.12);
-			color: #2563eb;
+			color: var(--info-color, #3b82f6);
 		}
 		&.status-on-leave {
 			background: rgba(234, 179, 8, 0.12);
-			color: #ca8a04;
+			color: var(--warning-color, #f59e0b);
 		}
 	}
 
 	.disclosure-card {
-		background: var(--surface-secondary, rgba(248, 250, 252, 0.8));
-		border: 1px solid var(--border-color, #e2e8f0);
-		border-left: 4px solid #3b82f6;
+		background: var(--background-color-light, var(--panel-bg-default, rgba(15, 23, 42, 0.6)));
+		border: 1px solid var(--border-color-medium, #334155);
+		border-left: 4px solid var(--info-color, #3b82f6);
 		border-radius: 8px;
 		padding: 14px 16px;
 		font-size: 0.85rem;
@@ -1171,13 +1171,20 @@ KTabs
 			align-items: center;
 			gap: 8px;
 			font-weight: 600;
-			color: #1d4ed8;
+			color: var(--info-color, #3b82f6);
 			margin-bottom: 8px;
 		}
 
 		.disclosure-content {
 			p {
 				margin: 0 0 6px 0;
+			}
+			code {
+				background: var(--neutral-200, rgba(30, 41, 59, 0.8));
+				color: var(--font-color-primary);
+				padding: 1px 5px;
+				border-radius: 4px;
+				font-family: monospace;
 			}
 			ul {
 				margin: 4px 0 0 18px;
