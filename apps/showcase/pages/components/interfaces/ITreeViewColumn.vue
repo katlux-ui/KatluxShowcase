@@ -40,7 +40,7 @@ KTabs
 								tr
 									td width?
 									td string
-									td Direct CSS inline widths securely
+									td Explicit CSS width (e.g. '260px'). Recommended for KGantt and KTreeView to guarantee stable column sizing and prevent layout shifts during timeline zooming.
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

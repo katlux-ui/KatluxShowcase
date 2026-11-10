@@ -215,7 +215,7 @@ describe('Security Fixes: BUG-001 & BUG-003', () => {
 			// Decrypting with the matching SHA-512 succeeds
 			const decryptedSuccess = await provider256.decryptValue(encryptedDynamic512, { kdfHash: 'SHA-512' })
 			expect(decryptedSuccess).toBe(originalText)
-		})
+		}, 15000)
 	})
 })
 

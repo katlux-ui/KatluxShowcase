@@ -17,16 +17,30 @@ describe('Pagination Component Page (apps/showcase/pages/components/pagination.v
           CodeBlock: { template: '<div class="code-block-stub"><slot /></div>' },
           KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
           KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
+          KButton: { template: '<button class="k-button-stub" @click="$emit(\'click\')"><slot /></button>' },
           KIcon: { template: '<span class="k-icon-stub"></span>' },
           NuxtLink: { template: '<a><slot /></a>' }
         }
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Pagination')
-
     const paginations = wrapper.findAllComponents(KPagination)
-    expect(paginations.length).toBeGreaterThan(0)
+    expect(paginations.length).toBeGreaterThanOrEqual(2)
+
+    // Initial standalone page readout
+    expect(wrapper.text()).toContain('Active Page:')
+    expect(wrapper.find('.values .value').text()).toBe('1')
+
+    // Click next page button
+    const nextBtn = paginations[0].find('li.nav-next button')
+    expect(nextBtn.exists()).toBe(true)
+    await nextBtn.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.values .value').text()).toBe('2')
+
+    // Interactively update page model to 3
+    await paginations[0].vm.$emit('update:modelValue', 3)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.values .value').text()).toBe('3')
   })
 })

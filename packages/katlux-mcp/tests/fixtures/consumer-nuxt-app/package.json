@@ -1,0 +1,12 @@
+{
+  "name": "fixture-consumer-nuxt-app",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@katlux/providers": "^0.1.0-alpha.24",
+    "@katlux/toolkit": "^0.1.0-alpha.24",
+    "nuxt": "^3.15.0",
+    "vue": "^3.5.0"
+  }
+}
+

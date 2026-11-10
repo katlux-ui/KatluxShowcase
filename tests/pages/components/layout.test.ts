@@ -22,10 +22,17 @@ describe('Layout Component Page (apps/showcase/pages/components/layout.vue)', ()
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Layout')
-
     const layouts = wrapper.findAllComponents(KLayout)
-    expect(layouts.length).toBeGreaterThan(0)
+    expect(layouts.length).toBeGreaterThanOrEqual(2)
+
+    // Verify full application layout slot rendering (header, aside, main, footer)
+    expect(layouts[0].text()).toContain('🚀 App Brand')
+    expect(layouts[0].text()).toContain('📂 Dashboard')
+    expect(layouts[0].text()).toContain('Main Content Area')
+    expect(layouts[0].text()).toContain('© 2026 Katlux UI Toolkit')
+
+    // Verify presence-based adaptation layout (header and main only)
+    expect(layouts[1].text()).toContain('🛒 Store Checkout')
+    expect(layouts[1].text()).toContain('Full-Width Content (No Aside)')
   })
 })

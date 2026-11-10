@@ -64,7 +64,7 @@ KTabs
 							td The button label displayed in the action column or bulk actions menu.
 						tr
 							td action
-							td (rows: any, selectAll?: boolean) => void
+							td (rows: TRow | TRow[], selectAll?: boolean) => void
 							td ✓
 							td Callback invoked when the action button is clicked.
 						tr
@@ -84,7 +84,7 @@ KTabs
 							td Optional visual color variant for the action button.
 						tr
 							td visible
-							td (rowOrSelectedRows: any, selectAll?: boolean) => boolean
+							td (rowOrSelectedRows: TRow | TRow[], selectAll?: boolean) => boolean
 							td
 							td Optional visibility callback. Row Action: `(row) => boolean`. Bulk Action: `(selectedRows, selectAll) => boolean`.
 </template>

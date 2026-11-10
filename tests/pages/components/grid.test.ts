@@ -22,11 +22,19 @@ describe('Grid Component Page (apps/showcase/pages/components/grid.vue)', () => 
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Grid')
-
     const grids = wrapper.findAllComponents(KGrid)
-    expect(grids.length).toBeGreaterThan(0)
+    expect(grids.length).toBeGreaterThanOrEqual(3)
+
+    // Verify grid layout properties (direction and flexChild)
+    const columnGrids = grids.filter((g) => g.props('direction') === 'column')
+    expect(columnGrids.length).toBeGreaterThanOrEqual(1)
+
+    const flexGrid = grids.find((g) => Boolean(g.props('flexChild')))
+    expect(flexGrid).toBeDefined()
+    expect(flexGrid!.props('align')).toBe('stretch')
+
+    // Verify slotted content renders properly inside grids
+    expect(wrapper.text()).toContain('content1asdasdasdasd')
   })
 })
 

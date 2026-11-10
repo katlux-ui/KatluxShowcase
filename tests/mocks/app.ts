@@ -46,16 +46,26 @@ export const clearNuxtData = (key?: string) => {}
 
 export const useCookie = (name: string) => ref('')
 
-export const useRoute = () => ({
-  query: {},
-  params: {},
-  path: '/'
-})
+export const useRoute = () => {
+  if (typeof (globalThis as any).useRoute === 'function') {
+    return (globalThis as any).useRoute()
+  }
+  return {
+    query: {},
+    params: {},
+    path: '/'
+  }
+}
 
-export const useRouter = () => ({
-  push: async () => {},
-  replace: async () => {}
-})
+export const useRouter = () => {
+  if (typeof (globalThis as any).useRouter === 'function') {
+    return (globalThis as any).useRouter()
+  }
+  return {
+    push: async () => {},
+    replace: async () => {}
+  }
+}
 
 export const useId = () => Math.random().toString(36).substring(2, 9)
 

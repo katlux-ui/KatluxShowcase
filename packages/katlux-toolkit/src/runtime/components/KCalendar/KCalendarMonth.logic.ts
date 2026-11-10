@@ -8,12 +8,15 @@ export interface KCalendarMonthProps {
 	startingWeekday?: string
 	definedDays?: IDefinedDay[]
 	markedDays?: IMarkedDay[]
-	selectedDay?: Date | string
+	selectedDay?: Date | string | (Date | string | null)[]
+	range?: boolean
+	hoverDate?: Date | null
 }
 
 export interface KCalendarMonthEmits {
-	(e: 'update:selectedDay', value: Date | string): void
+	(e: 'update:selectedDay', value: Date | string | (Date | string | null)[]): void
 	(e: 'dayClicked', value: Date | string): void
+	(e: 'dayHover', value: Date | null): void
 }
 
 export const KCalendarMonthDefaultProps = {
@@ -46,7 +49,15 @@ export const KCalendarMonthDefaultProps = {
 		default: () => [],
 	},
 	selectedDay: {
-		type: [Date, String] as PropType<Date | string>,
+		type: [Date, String, Array] as PropType<Date | string | (Date | string | null)[]>,
+		default: null,
+	},
+	range: {
+		type: Boolean,
+		default: false,
+	},
+	hoverDate: {
+		type: [Date, Object] as PropType<Date | null>,
 		default: null,
 	},
 }
@@ -128,8 +139,24 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		})
 	}
 
+	function isSameDay(a: Date | string, b: Date | string): boolean {
+		const da = a instanceof Date ? a : new Date(a)
+		const db = b instanceof Date ? b : new Date(b)
+		if (isNaN(da.getTime()) || isNaN(db.getTime())) return false
+		return da.getFullYear() === db.getFullYear() &&
+			da.getMonth() === db.getMonth() &&
+			da.getDate() === db.getDate()
+	}
+
 	function isSelectedDay(day: number): boolean {
 		if (!props.selectedDay || !day) return false
+		if (Array.isArray(props.selectedDay)) {
+			const [d1, d2] = props.selectedDay
+			const cur = new Date(props.year, props.month - 1, day)
+			const isD1 = d1 ? isSameDay(cur, d1) : false
+			const isD2 = d2 ? isSameDay(cur, d2) : false
+			return isD1 || isD2
+		}
 		const selected =
 			typeof props.selectedDay === 'string'
 				? new Date(props.selectedDay)
@@ -139,6 +166,100 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 			selected.getMonth() + 1 === props.month &&
 			selected.getFullYear() === props.year
 		)
+	}
+
+	function isRangeStart(day: number): boolean {
+		if (!props.range || !props.selectedDay || !day) return false
+		if (Array.isArray(props.selectedDay)) {
+			const [d1, d2] = props.selectedDay
+			if (!d1) return false
+			const cur = new Date(props.year, props.month - 1, day)
+			if (d1 && d2) {
+				const start = new Date(d1).getTime() <= new Date(d2).getTime() ? d1 : d2
+				return isSameDay(cur, start)
+			}
+			return isSameDay(cur, d1)
+		}
+		return false
+	}
+
+	function isRangeEnd(day: number): boolean {
+		if (!props.range || !props.selectedDay || !day) return false
+		if (Array.isArray(props.selectedDay)) {
+			const [d1, d2] = props.selectedDay
+			const cur = new Date(props.year, props.month - 1, day)
+			if (d1 && d2) {
+				const end = new Date(d1).getTime() <= new Date(d2).getTime() ? d2 : d1
+				return isSameDay(cur, end)
+			}
+			if (d1 && !d2 && props.hoverDate) {
+				if (new Date(props.hoverDate).getTime() >= new Date(d1).getTime()) {
+					return isSameDay(cur, props.hoverDate)
+				}
+			}
+		}
+		return false
+	}
+
+	function isInRange(day: number): boolean {
+		if (!props.range || !props.selectedDay || !day) return false
+		if (Array.isArray(props.selectedDay)) {
+			const [d1, d2] = props.selectedDay
+			let start = d1 ? (d1 instanceof Date ? d1 : new Date(d1)) : null
+			let end = d2 ? (d2 instanceof Date ? d2 : new Date(d2)) : null
+			if (start && !end && props.hoverDate) {
+				end = props.hoverDate instanceof Date ? props.hoverDate : new Date(props.hoverDate)
+			}
+			if (!start || !end) return false
+			let minTime = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime()
+			let maxTime = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime()
+			if (minTime > maxTime) {
+				const tmp = minTime
+				minTime = maxTime
+				maxTime = tmp
+			}
+			const curTime = new Date(props.year, props.month - 1, day).getTime()
+			return curTime > minTime && curTime < maxTime
+		}
+		return false
+	}
+
+	function onDayHover(day: number | string) {
+		if (!props.range) return
+		if (!day) {
+			emit('dayHover', null)
+			return
+		}
+		const dayNum = typeof day === 'number' ? day : parseInt(day, 10)
+		if (isNaN(dayNum) || dayNum <= 0) {
+			emit('dayHover', null)
+			return
+		}
+		const date = new Date(props.year, props.month - 1, dayNum)
+		emit('dayHover', date)
+	}
+
+	function onDayKeyDown(e: KeyboardEvent, day: number) {
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault()
+			selectDay(day)
+			return
+		}
+		let targetDay: number | null = null
+		if (e.key === 'ArrowLeft') targetDay = day - 1
+		else if (e.key === 'ArrowRight') targetDay = day + 1
+		else if (e.key === 'ArrowUp') targetDay = day - 7
+		else if (e.key === 'ArrowDown') targetDay = day + 7
+
+		if (targetDay !== null) {
+			e.preventDefault()
+			const daysInMonth = new Date(props.year, props.month, 0).getDate()
+			if (targetDay >= 1 && targetDay <= daysInMonth) {
+				const container = (e.currentTarget as HTMLElement)?.parentElement
+				const el = container?.querySelector<HTMLElement>(`[data-day="${targetDay}"]`)
+				el?.focus()
+			}
+		}
 	}
 
 	function getMarkedDayClass(day: number): string {
@@ -172,6 +293,11 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		calendarDays,
 		isMarked,
 		isSelectedDay,
+		isRangeStart,
+		isRangeEnd,
+		isInRange,
+		onDayHover,
+		onDayKeyDown,
 		getMarkedDayClass,
 		selectDay,
 		getCalendarDaysData

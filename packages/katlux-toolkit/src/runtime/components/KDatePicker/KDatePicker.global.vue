@@ -9,10 +9,9 @@ const props = defineProps(KDatePickerDefaultProps)
 const emit = defineEmits<{
 	(e: 'update:maskedModel', value: string): void
 	(e: 'update:calendarShow', value: boolean): void
-	(e: 'update:day', value: Date | string): void
-	(e: 'update:modelValue', value: Date | string): void
+	(e: 'update:day', value: any): void
+	(e: 'update:modelValue', value: any): void
 	(e: 'update:isOpen', value: boolean): void
-	(e: 'change', value: Date | string): void
 	(e: 'blur', event: FocusEvent): void
 }>()
 
@@ -22,6 +21,10 @@ const {
 	maskedModel,
 	calendarShow,
 	calendarDay,
+	effectiveMask,
+	effectivePlaceholder,
+	quickPresets,
+	applyQuickPreset,
 	textboxClicked,
 	dateSelected,
 } = useKDatePickerLogic(props as KDatePickerProps)
@@ -37,6 +40,7 @@ const templateProps = computed(() => ({
 	_date: _date.value,
 	calendarDay: calendarDay.value,
 	format: props.format,
+	effectiveMask: effectiveMask.value,
 	showClear: props.showClear,
 	definedDays: props.definedDays,
 	markedDays: props.markedDays,
@@ -47,15 +51,18 @@ const templateProps = computed(() => ({
 	validation: props.validation,
 	validationText: props.validationText,
 	align: props.align,
-	placeholder: props.placeholder,
+	placeholder: effectivePlaceholder.value,
+	range: props.range,
+	viewCount: props.viewCount,
+	quickPresets,
+	applyQuickPreset,
 }))
 
 const handleClear = () => {
-	_date.value = ''
+	_date.value = props.range ? [] : ''
 	maskedModel.value = ''
-	emit('update:day', '')
-	emit('update:modelValue', '')
-	emit('change', '')
+	emit('update:day', props.range ? [] : '')
+	emit('update:modelValue', props.range ? [] : '')
 }
 
 const updateMaskedModel = (val: string) => { maskedModel.value = val }
@@ -68,21 +75,39 @@ const handleDateSelected = (date: Date) => {
 
 // Watch internal _date and emit updates
 watch(_date, (newDate) => {
-	// Value comparison guard to avoid loops
-	const d1 = (newDate && (newDate instanceof Date || typeof newDate === 'string')) 
-		? (newDate instanceof Date ? newDate.getTime() : new Date(newDate).getTime()) 
-		: 0
-	const d2 = (props.modelValue && (props.modelValue instanceof Date || typeof props.modelValue === 'string')) 
-		? (props.modelValue instanceof Date ? props.modelValue.getTime() : new Date(props.modelValue).getTime()) 
-		: 0
-	const d3 = (props.day && (props.day instanceof Date || typeof props.day === 'string')) 
-		? (props.day instanceof Date ? props.day.getTime() : new Date(props.day).getTime()) 
-		: 0
-	
-	if (d1 !== d2 && d1 !== d3) {
-		emit('update:day', newDate)
-		emit('update:modelValue', newDate)
-		emit('change', newDate)
+	if (Array.isArray(newDate)) {
+		if (newDate.length === 2 && newDate[0] && newDate[1]) {
+			const [s1, e1] = newDate
+			const t1 = s1 instanceof Date ? s1.getTime() : new Date(s1).getTime()
+			const t2 = e1 instanceof Date ? e1.getTime() : new Date(e1).getTime()
+
+			let isDifferent = true
+			if (Array.isArray(props.modelValue) && props.modelValue.length === 2) {
+				const pt1 = props.modelValue[0] instanceof Date ? props.modelValue[0].getTime() : new Date(props.modelValue[0] || '').getTime()
+				const pt2 = props.modelValue[1] instanceof Date ? props.modelValue[1].getTime() : new Date(props.modelValue[1] || '').getTime()
+				if (t1 === pt1 && t2 === pt2) isDifferent = false
+			}
+			if (isDifferent) {
+				emit('update:day', newDate)
+				emit('update:modelValue', newDate)
+			}
+		}
+	} else {
+		// Value comparison guard to avoid loops
+		const d1 = (newDate && (newDate instanceof Date || typeof newDate === 'string')) 
+			? (newDate instanceof Date ? newDate.getTime() : new Date(newDate).getTime()) 
+			: 0
+		const d2 = (props.modelValue && (props.modelValue instanceof Date || typeof props.modelValue === 'string')) 
+			? (props.modelValue instanceof Date ? props.modelValue.getTime() : new Date(props.modelValue).getTime()) 
+			: 0
+		const d3 = (props.day && (props.day instanceof Date || typeof props.day === 'string')) 
+			? (props.day instanceof Date ? props.day.getTime() : new Date(props.day).getTime()) 
+			: 0
+		
+		if (d1 !== d2 && d1 !== d3) {
+			emit('update:day', newDate)
+			emit('update:modelValue', newDate)
+		}
 	}
 })
 

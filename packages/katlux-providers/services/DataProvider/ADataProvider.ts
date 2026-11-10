@@ -10,7 +10,7 @@ import type {
 	TDataProviderStateChangeListener
 } from '../types'
 import { useDebounce } from '../utils/debounce'
-import { getPlatformApp, getAppRoute, getAppRouter } from '../hydration'
+import { getPlatformApp } from '../hydration'
 
 // DataProvider abstract class
 export abstract class ADataProvider<TRow = TDataRow> {
@@ -22,6 +22,22 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	set pageData(val: TRow[]) {
 		this._pageData = Array.isArray(val) ? val : []
 		this._pendingChangedKeys.add('pageData')
+		this.notify()
+	}
+
+	protected _fields: string[] = []
+	get fields(): string[] {
+		if (this._fields && this._fields.length > 0) {
+			return this._fields
+		}
+		if (this._pageData && this._pageData.length > 0 && this._pageData[0]) {
+			return Object.keys(this._pageData[0]).filter(k => !k.startsWith('__'))
+		}
+		return []
+	}
+	set fields(val: string[]) {
+		this._fields = Array.isArray(val) ? [...val] : []
+		this._pendingChangedKeys.add('fields')
 		this.notify()
 	}
 
@@ -77,8 +93,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	deduplicate: boolean = true
 	context: any = null
 
-	urlPageParam: string = ''
-
 	protected _currentPage: number = 1
 	protected _pageSize: number = 10
 	protected _filter: IDataFilter | null = null
@@ -127,16 +141,35 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		await this.nextPage()
 	}
 
+	async prevPage(): Promise<void> {
+		if (this._currentPage > 1 && !this._loading) {
+			await this.setCurrentPage(this._currentPage - 1)
+		}
+	}
+
+	protected _stateVersion: number = 0
+	get stateVersion(): number {
+		return this._stateVersion
+	}
+
 	private _listeners: Set<TDataProviderListener<any>> = new Set()
 	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
-	private _pendingChangedKeys: Set<keyof IDataProviderState<TRow>> = new Set()
+	private _sortListeners: Set<(sortList: IDataSort[]) => void> = new Set()
+	private _filterListeners: Set<(filter: IDataFilter | null) => void> = new Set()
+	private _dataListeners: Set<(pageData: TRow[]) => void> = new Set()
+	protected _pendingChangedKeys: Set<keyof IDataProviderState<TRow>> = new Set()
+	protected _options?: IDataProviderOptions
 	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
 	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
 
 	constructor(options?: IDataProviderOptions) {
+		this._options = options
 		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
 		if (options?.idKey) {
 			this.idKey = options.idKey
+		}
+		if (options?.fields && Array.isArray(options.fields)) {
+			this._fields = [...options.fields]
 		}
 
 		this._filter = options?.filter || null
@@ -146,28 +179,9 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.initialLoad = options?.initialLoad !== undefined ? options.initialLoad : true
 		this.SSR = options?.SSR || false
 		this.deduplicate = options?.deduplicate !== undefined ? options.deduplicate : true
-		this.urlPageParam = options?.urlPageParam || ''
 
 		if (options?.context) {
 			this.context = options.context
-		}
-
-		// URL-based pagination: read initial page from URL
-		if (options?.urlPageParam && typeof window !== 'undefined') {
-			try {
-				const route = getAppRoute()
-				if (route) {
-					const pageFromUrl = route.query[options.urlPageParam]
-					if (pageFromUrl) {
-						const parsedPage = parseInt(pageFromUrl as string, 10)
-						if (!isNaN(parsedPage) && parsedPage > 0) {
-							this._currentPage = parsedPage
-						}
-					}
-				}
-			} catch {
-				// Route not available
-			}
 		}
 
 		const filterDebounceTime = typeof options?.filterDebounce === 'number' ? options.filterDebounce : 300
@@ -175,12 +189,22 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 		this._debouncedFilterLoad = useDebounce(() => {
 			this._currentPage = 1
-			this.loadPageData()
+			const res = this.loadPageData()
+			if (res instanceof Promise) {
+				res.finally(() => this.notify())
+			} else {
+				this.notify()
+			}
 		}, filterDebounceTime)
 
 		this._debouncedSortLoad = useDebounce(() => {
 			this._currentPage = 1
-			this.loadPageData()
+			const res = this.loadPageData()
+			if (res instanceof Promise) {
+				res.finally(() => this.notify())
+			} else {
+				this.notify()
+			}
 		}, sortDebounceTime)
 
 		// Auto-bind public methods so destructuring never loses 'this'
@@ -195,6 +219,9 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.getState = this.getState.bind(this)
 		this.setState = this.setState.bind(this)
 		this.onStateChange = this.onStateChange.bind(this)
+		this.onSortChanged = this.onSortChanged.bind(this)
+		this.onFilterChanged = this.onFilterChanged.bind(this)
+		this.onDataChanged = this.onDataChanged.bind(this)
 		this.serializeState = this.serializeState.bind(this)
 		this.deserializeState = this.deserializeState.bind(this)
 		this.cancelPending = this.cancelPending.bind(this)
@@ -251,6 +278,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 
 		this._isNotifying = true
+		this._stateVersion++
 		try {
 			this._listeners.forEach((listener) => {
 				try {
@@ -259,6 +287,33 @@ export abstract class ADataProvider<TRow = TDataRow> {
 					console.error('[Katlux Providers] Listener error:', e)
 				}
 			})
+			if (this._sortListeners.size > 0 && this._pendingChangedKeys.has('sortList')) {
+				this._sortListeners.forEach((listener) => {
+					try {
+						listener(this._sortList)
+					} catch (e) {
+						console.error('[Katlux Providers] Sort listener error:', e)
+					}
+				})
+			}
+			if (this._filterListeners.size > 0 && this._pendingChangedKeys.has('filter')) {
+				this._filterListeners.forEach((listener) => {
+					try {
+						listener(this._filter)
+					} catch (e) {
+						console.error('[Katlux Providers] Filter listener error:', e)
+					}
+				})
+			}
+			if (this._dataListeners.size > 0 && this._pendingChangedKeys.has('pageData')) {
+				this._dataListeners.forEach((listener) => {
+					try {
+						listener(this._pageData)
+					} catch (e) {
+						console.error('[Katlux Providers] Data listener error:', e)
+					}
+				})
+			}
 			if (this._stateListeners.size > 0) {
 				const state = this.getState()
 				const changed = Array.from(this._pendingChangedKeys)
@@ -287,6 +342,21 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return () => this._stateListeners.delete(listener)
 	}
 
+	onSortChanged(listener: (sortList: IDataSort[]) => void): TUnsubscribe {
+		this._sortListeners.add(listener)
+		return () => this._sortListeners.delete(listener)
+	}
+
+	onFilterChanged(listener: (filter: IDataFilter | null) => void): TUnsubscribe {
+		this._filterListeners.add(listener)
+		return () => this._filterListeners.delete(listener)
+	}
+
+	onDataChanged(listener: (pageData: TRow[]) => void): TUnsubscribe {
+		this._dataListeners.add(listener)
+		return () => this._dataListeners.delete(listener)
+	}
+
 	getState(): IDataProviderState<TRow> {
 		return {
 			pageData: this.pageData,
@@ -297,12 +367,14 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			initialLoad: this.initialLoad,
 			error: this.error,
 			filter: this._filter,
-			sortList: this._sortList
+			sortList: this._sortList,
+			fields: this.fields,
+			stateVersion: this._stateVersion
 		}
 	}
 
-	protected onFilterUpdated(): void {}
-	protected onSortUpdated(): void {}
+	protected onFilterUpdated(): void { }
+	protected onSortUpdated(): void { }
 
 	setState(partial: Partial<IDataProviderState<TRow>>, options?: IDataProviderSetStateOptions): void {
 		this.batchUpdates(() => {
@@ -329,6 +401,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 				this._currentPage = partial.currentPage
 				this._pendingChangedKeys.add('currentPage')
 				needsLoad = true
+			}
+			if (partial.fields !== undefined && Array.isArray(partial.fields)) {
+				this._fields = [...partial.fields]
+				this._pendingChangedKeys.add('fields')
 			}
 
 			if (needsLoad) {
@@ -368,7 +444,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.setState(parsed, options)
 	}
 
-	setFilter(filter: IDataFilter | null, immediate: boolean = false) {
+	setFilter(filter: IDataFilter | null, immediate: boolean = false): void | Promise<void> {
 		this._filter = filter
 		this.onFilterUpdated()
 		this._currentPage = 1
@@ -376,64 +452,98 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
 			this._debouncedFilterLoad?.cancel?.()
-			this.loadPageData()
+			const res = this.loadPageData()
+			if (res instanceof Promise) {
+				return res.then(() => {
+					this.notify()
+				})
+			}
+			this.notify()
+			return res
 		} else {
+			this.notify()
 			this._debouncedFilterLoad()
 		}
 	}
 
-	setSortList(sortList: IDataSort[], immediate: boolean = false) {
+	setSortList(sortList: IDataSort[], immediate: boolean = false): void | Promise<void> {
 		this._sortList = sortList
+		this._guardEncryptedSorting(sortList)
 		this.onSortUpdated()
 		this._currentPage = 1
 		this._pendingChangedKeys.add('sortList')
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
 			this._debouncedSortLoad?.cancel?.()
-			this.loadPageData()
+			const res = this.loadPageData()
+			if (res instanceof Promise) {
+				return res.then(() => {
+					this.notify()
+				})
+			}
+			this.notify()
+			return res
 		} else {
+			this.notify()
 			this._debouncedSortLoad()
 		}
 	}
 
-	setCurrentPage(currentPage: number) {
-		this._currentPage = currentPage
-		this._pendingChangedKeys.add('currentPage')
-		this.loadPageData()
+	protected _guardEncryptedSorting(sortList: IDataSort[]): void {
+		if (!sortList || sortList.length === 0) return
+		const encryption = (this as any).encryption || this._options?.encryption
+		if (!encryption || encryption.enabled === false || !Array.isArray(encryption.fields)) return
 
-		// URL-based pagination: update URL when page changes (client-side only)
-		if (typeof window !== 'undefined' && this.urlPageParam) {
-			try {
-				const router = getAppRouter()
-				if (router) {
-					const currentRoute = router.currentRoute?.value || getAppRoute()
-					const currentQuery = { ...(currentRoute?.query || {}) }
-					if (currentPage === 1) {
-						delete currentQuery[this.urlPageParam]
-					} else {
-						currentQuery[this.urlPageParam] = String(currentPage)
-					}
-					router.replace({ query: currentQuery })
+		const rangeBuckets = (encryption as any).rangeBuckets || (encryption as any).shadowBuckets
+		const hasDecryptedCache = Boolean(encryption.decryptedCache)
+		for (const sortItem of sortList) {
+			if (sortItem?.field && encryption.fields.includes(sortItem.field)) {
+				const hasShadowBucket = Boolean(rangeBuckets?.[sortItem.field])
+				if (!hasShadowBucket && !hasDecryptedCache) {
+					console.warn(
+						`[Katlux Providers] Warning: Direct sorting on encrypted column "${sortItem.field}" is not supported without shadow buckets (TASK-031) or decryptedCache. Sorting AES-GCM ciphertexts produces non-deterministic or meaningless order.`
+					)
 				}
-			} catch {
-				// Router not available
 			}
 		}
-		this.notify()
 	}
 
-	setPageSize(pageSize: number, resetPage = true) {
+	setCurrentPage(currentPage: number): void | Promise<void> {
+		this._currentPage = currentPage
+		this._pendingChangedKeys.add('currentPage')
+		const result = this.loadPageData()
+		if (result instanceof Promise) {
+			return result.then(() => {
+				this.notify()
+			})
+		}
+		this.notify()
+		return result
+	}
+
+	setPageSize(pageSize: number, resetPage = true): void | Promise<void> {
 		this._pageSize = pageSize
 		if (resetPage) {
 			this._currentPage = 1
 			this._pendingChangedKeys.add('currentPage')
 		}
 		this._pendingChangedKeys.add('pageSize')
-		this.loadPageData()
+		const result = this.loadPageData()
+		if (result instanceof Promise) {
+			return result.then(() => {
+				this.notify()
+			})
+		}
 		this.notify()
+		return result
 	}
 
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>
+
+	/**
+	 * Fetches or returns the full unpaginated dataset (e.g. for charts, analytics, or bulk exports).
+	 */
+	fetchAll?(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]>
 
 	async refresh(hardRefresh: boolean = false): Promise<void> {
 		await this.loadPageData({ disableCache: hardRefresh });
@@ -442,5 +552,21 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	cancelPending(): void {
 		this._debouncedFilterLoad?.cancel?.()
 		this._debouncedSortLoad?.cancel?.()
+	}
+
+	/**
+	 * Side-channel visible window slice resolution without reading or mutating currentPage or pageData.
+	 */
+	async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0) return []
+		const data = (this as any).allData || (this as any).pageData
+		if (Array.isArray(data)) {
+			return data.slice(startIndex, endIndex)
+		}
+		return []
+	}
+
+	getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		return this.resolveRangeRows(startIndex, endIndex)
 	}
 }

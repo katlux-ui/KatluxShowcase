@@ -45,6 +45,52 @@ KTabs
 
 						KPagination(:dataProvider="dataProvider" :maxVisiblePages="5")
 
+		ShowcaseViewer(title="Encrypted Provider Pagination" subtitle="Navigating encrypted datasets with on-demand page-level decryption")
+			template(#showcase)
+				p.description Demonstrates navigating an encrypted financial ledger where balances, transaction amounts, and confidential audit hashes are stored encrypted with AES-GCM in memory (#[code allData]). As the user paginates with #[code KPagination], the provider lazily decrypts only the active page's records (#[code pageData]) while all other rows remain ciphertext.
+				KGrid(direction="column" gap="16px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="lock" :width="18" :height="18")
+							strong Zero-Trust Pagination Security Console
+						.status-badges
+							span.badge.badge-encrypted Total Ledger Rows: {{ encryptedLedgerRows.length }} (Encrypted)
+							span.badge.badge-decrypted Active Page: {{ encryptedPaginationProvider.currentPage }} ({{ encryptedPaginationProvider.pageData?.length || 0 }} Rows Decrypted)
+							span.badge.badge-info Dataset at Rest: {{ encryptedLedgerRows.length - (encryptedPaginationProvider.pageData?.length || 0) }} Rows (Remain Encrypted in Memory)
+						.inspector-grid
+							.inspector-box
+								.inspector-title
+									span Inactive Ledger Memory (from #[code allData])
+									span.status-tag.tag-encrypted AES-GCM Ciphertext
+								pre.inspector-code {{ sampleEncryptedPaginationRow }}
+							.inspector-box
+								.inspector-title
+									span Active Page Row (Decrypted on Page {{ encryptedPaginationProvider.currentPage }})
+									span.status-tag.tag-decrypted Decrypted Plaintext
+								pre.inspector-code {{ sampleDecryptedPaginationRow }}
+					.values
+						span.label Active Page:
+						span.value {{ encryptedPaginationProvider.currentPage }}
+						span.label Total Pages:
+						span.value {{ Math.ceil(encryptedPaginationProvider.rowCount / encryptedPaginationProvider.pageSize) }}
+					KPagination(:dataProvider="encryptedPaginationProvider" :maxVisiblePages="5")
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// 1. Setup client data provider with AES-GCM field encryption
+						const provider = new CFlatClientDataProvider({
+						  pageSize: 5,
+						  encryption: {
+						    enabled: true,
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    fields: ['amount', 'secretHash']
+						  }
+						})
+						await provider.setData(ledgerRecords)
+
+						// 2. KPagination drives on-demand page decryption
+						KPagination(:dataProvider="provider" :maxVisiblePages="5")
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -118,8 +164,9 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 const standalonePage = ref(1)
 const totalItems = ref(100)
@@ -133,6 +180,64 @@ const sampleData = Array.from({ length: 85 }, (_, i) => ({
 
 const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
 dataProvider.setData(sampleData)
+
+// Encrypted Pagination Ledger Provider
+const encryptedLedgerRows = Array.from({ length: 50 }, (_, i) => ({
+	id: i + 1,
+	account: `ACC-${String(1000 + i * 17)}`,
+	holder: ['Apex Global', 'Zenith Capital', 'Quantum Assets', 'Meridian Trust', 'Vanguard Prime'][i % 5],
+	amount: `$${(120000 + i * 14500).toLocaleString()}.00`,
+	secretHash: `0x${((i + 1) * 987654321).toString(16).padStart(16, '0')}`
+}))
+
+const encryptedPaginationProvider = new CFlatClientDataProvider({
+	idKey: 'id',
+	pageSize: 5,
+	encryption: {
+		enabled: true,
+		key: DEMO_CLIENT_PASSPHRASE,
+		fields: ['amount', 'secretHash']
+	}
+})
+
+const sampleEncryptedPaginationRow = ref('Encrypting in-memory ledger...')
+const sampleDecryptedPaginationRow = ref('Decrypting active page slice...')
+
+const syncPaginationEncryptionInspector = () => {
+	const curPage = encryptedPaginationProvider.currentPage || 1
+	const activeStart = (curPage - 1) * encryptedPaginationProvider.pageSize
+	const sampleIdx = activeStart >= 10 ? 2 : 25
+
+	const inactive = encryptedPaginationProvider.allData?.[sampleIdx]
+	if (inactive) {
+		sampleEncryptedPaginationRow.value = JSON.stringify({
+			id: (inactive as any).id,
+			account: (inactive as any).account,
+			holder: (inactive as any).holder,
+			amount: (inactive as any).amount,
+			secretHash: (inactive as any).secretHash
+		}, null, 2)
+	}
+	const active = encryptedPaginationProvider.pageData?.[0]
+	if (active) {
+		sampleDecryptedPaginationRow.value = JSON.stringify({
+			id: (active as any).id,
+			account: (active as any).account,
+			holder: (active as any).holder,
+			amount: (active as any).amount,
+			secretHash: (active as any).secretHash
+		}, null, 2)
+	}
+}
+
+encryptedPaginationProvider.subscribe(() => {
+	syncPaginationEncryptionInspector()
+})
+
+onMounted(async () => {
+	await encryptedPaginationProvider.setData(encryptedLedgerRows)
+	syncPaginationEncryptionInspector()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -151,5 +256,111 @@ dataProvider.setData(sampleData)
 		color: var(--primary-500);
 		font-family: monospace;
 	}
+}
+
+.description {
+	color: var(--font-color-secondary);
+	font-size: 14px;
+	margin-bottom: 12px;
+}
+
+.encryption-status-card {
+	background: var(--surface-card, #ffffff);
+	border: 1px solid var(--border-color-default, #e2e8f0);
+	border-radius: var(--border-radius-lg, 12px);
+	padding: 16px 20px;
+	margin-bottom: 8px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.status-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--font-color-primary, #0f172a);
+	font-size: 15px;
+}
+.status-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 12px 0 16px;
+}
+.badge {
+	padding: 4px 10px;
+	border-radius: 9999px;
+	font-size: 12px;
+	font-weight: 600;
+	&.badge-encrypted {
+		background: rgba(239, 68, 68, 0.12);
+		color: #dc2626;
+		border: 1px solid rgba(239, 68, 68, 0.25);
+	}
+	&.badge-decrypted {
+		background: rgba(16, 185, 129, 0.12);
+		color: #059669;
+		border: 1px solid rgba(16, 185, 129, 0.25);
+	}
+	&.badge-info {
+		background: rgba(59, 130, 246, 0.12);
+		color: #2563eb;
+		border: 1px solid rgba(59, 130, 246, 0.25);
+	}
+}
+.inspector-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 16px;
+}
+.inspector-box {
+	background: #0f172a;
+	border: 1px solid #1e293b;
+	border-radius: 8px;
+	padding: 12px 14px;
+}
+.inspector-title {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 11px;
+	font-weight: 600;
+	color: #94a3b8;
+	margin-bottom: 8px;
+	code {
+		background: #1e293b;
+		color: #38bdf8;
+		padding: 1px 4px;
+		border-radius: 4px;
+	}
+}
+.status-tag {
+	font-size: 10px;
+	font-weight: 700;
+	padding: 2px 6px;
+	border-radius: 4px;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	&.tag-encrypted {
+		background: #7f1d1d;
+		color: #fca5a5;
+	}
+	&.tag-decrypted {
+		background: #064e3b;
+		color: #6ee7b7;
+	}
+}
+.inspector-code {
+	margin: 0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 11px;
+	line-height: 1.45;
+	background: #090d16 !important;
+	color: #f1f5f9 !important;
+	border: 1px solid #1e293b;
+	border-radius: 6px;
+	padding: 10px 12px;
+	max-height: 160px;
+	overflow-y: auto;
+	white-space: pre-wrap;
+	word-break: break-all;
 }
 </style>

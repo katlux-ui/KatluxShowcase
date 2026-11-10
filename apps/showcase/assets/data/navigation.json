@@ -111,8 +111,8 @@
 					"path": "/components/tabs"
 				},
 				{
-					"label": "MultiTabs",
-					"path": "/components/multitabs"
+					"label": "KMultiTabs",
+					"path": "/components/kmultitabs"
 				},
 				{
 					"label": "Panel",
@@ -343,6 +343,19 @@
 			]
 		},
 		{
+			"title": "Vue Composables",
+			"items": [
+				{
+					"label": "useDataProvider",
+					"path": "/providers/composables/useDataProvider"
+				},
+				{
+					"label": "useVirtualDataset",
+					"path": "/providers/composables/useVirtualDataset"
+				}
+			]
+		},
+		{
 			"title": "Request Providers",
 			"items": [
 				{
@@ -365,6 +378,23 @@
 				{
 					"label": "Overview & SSR Security",
 					"path": "/providers/request/encryption"
+				},
+				{
+					"title": "Encryption Workflows",
+					"items": [
+						{
+							"label": "Key Pinning & Storage",
+							"path": "/providers/encryption/key-pinning"
+						},
+						{
+							"label": "Re-encryption & Migration",
+							"path": "/providers/encryption/migration"
+						},
+						{
+							"label": "Multi-KID Blind Index Search",
+							"path": "/providers/encryption/blind-index-search"
+						}
+					]
 				},
 				{
 					"title": "Symmetric Providers",
@@ -470,6 +500,14 @@
 						{
 							"label": "IDataProviderOptions",
 							"path": "/providers/types/IDataProviderOptions"
+						},
+						{
+							"label": "IBatchProgress",
+							"path": "/providers/types/IBatchProgress"
+						},
+						{
+							"label": "IBatchLoadedEvent",
+							"path": "/providers/types/IBatchLoadedEvent"
 						},
 						{
 							"label": "TPageDataHandler",

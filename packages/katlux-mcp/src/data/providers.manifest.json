@@ -1,13 +1,120 @@
 {
+  "ADataProvider": {
+    "name": "ADataProvider",
+    "description": "Abstract base data provider class in @katlux/providers. Manages pagination, filtering AST, sorting, batching lifecycle, observer pattern subscriptions, and SSR context.",
+    "type": "base",
+    "constructorOptions": [
+      {
+        "name": "pageSize",
+        "type": "number",
+        "description": "Items per page (default: 10). Set <= 0 for unpaged mode. It shows how many rows will be rendered in page"
+      },
+      {
+        "name": "currentPage",
+        "type": "number",
+        "description": "Starting page number (default: 1)"
+      },
+      {
+        "name": "filter",
+        "type": "IDataFilter",
+        "description": "Initial filter AST"
+      },
+      {
+        "name": "sortList",
+        "type": "IDataSort[]",
+        "description": "Initial sort configuration"
+      },
+      {
+        "name": "SSR",
+        "type": "boolean",
+        "description": "Server-side rendering flag (default: false)"
+      },
+      {
+        "name": "cacheStrategy",
+        "type": "ECacheStrategy",
+        "description": "Persistence engine"
+      },
+      {
+        "name": "cacheLifetime",
+        "type": "number",
+        "description": "Cache expiration in ms"
+      },
+      {
+        "name": "context",
+        "type": "Record<string, unknown>",
+        "description": "Framework-agnostic SSR context"
+      },
+      {
+        "name": "refreshOnMutation",
+        "type": "boolean",
+        "description": "Reload data after mutations (default: true)"
+      }
+    ],
+    "methods": [
+      {
+        "name": "subscribe",
+        "signature": "(listener: TDataProviderListener) => TUnsubscribe",
+        "description": "Subscribes to provider state changes"
+      },
+      {
+        "name": "setCurrentPage",
+        "signature": "(page: number) => Promise<void>",
+        "description": "Changes current page"
+      },
+      {
+        "name": "setPageSize",
+        "signature": "(pageSize: number) => Promise<void>",
+        "description": "Updates page size"
+      },
+      {
+        "name": "setFilter",
+        "signature": "(filter: IDataFilter) => Promise<void>",
+        "description": "Applies filter criteria"
+      },
+      {
+        "name": "setSortList",
+        "signature": "(sortList: IDataSort[]) => Promise<void>",
+        "description": "Applies sorting order"
+      },
+      {
+        "name": "refresh",
+        "signature": "(hardRefresh?: boolean) => Promise<void>",
+        "description": "Refreshes provider data"
+      },
+      {
+        "name": "batchUpdates",
+        "signature": "<R>(fn: () => R) => R",
+        "description": "Batches multiple mutations to trigger a single notification"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "// Abstract base class extended by CFlatClientDataProvider, CAPIFlatServerDataProvider, etc."
+  },
   "CFlatClientDataProvider": {
     "name": "CFlatClientDataProvider",
-    "description": "In-memory client-side data provider for flat tabular datasets. Supports client-side sorting, filtering, pagination, field encryption on ingest, and chunked loading.",
+    "description": "In-memory client-side data provider for flat tabular datasets. Supports client-side sorting, filtering, pagination, field encryption on ingest, chunked loading, and sequential batch ingestion.",
     "type": "client",
     "constructorOptions": [
       {
         "name": "pageSize",
         "type": "number",
-        "description": "Default items per page (default: 10)"
+        "description": "Items per page (default: 10). Set <= 0 for unpaged mode."
+      },
+      {
+        "name": "batchSize",
+        "type": "number | false",
+        "description": "Batch ingestion size (default: false). When set, yields to event loop between chunks."
+      },
+      {
+        "name": "batchLoad",
+        "type": "'initially' | 'onDemand'",
+        "description": "Batch loading strategy (default: 'initially')"
+      },
+      {
+        "name": "onBatchLoaded",
+        "type": "(event: IBatchLoadedEvent) => void",
+        "description": "Telemetry callback fired when each sequential batch is ingested"
       },
       {
         "name": "encryption",
@@ -29,12 +136,17 @@
       {
         "name": "setData",
         "signature": "(data: TDataRow[]) => Promise<void>",
-        "description": "Ingests array of data rows with automatic eager encryption if encryption option configured"
+        "description": "Ingests array of data rows with automatic eager encryption and progressive batching if batchSize is configured"
       },
       {
         "name": "setDataChunked",
         "signature": "(rows: TDataRow[], options?: { chunkSize?: number }) => Promise<void>",
         "description": "Ingests large datasets yielding to the event loop every chunk"
+      },
+      {
+        "name": "batchUpdates",
+        "signature": "<R>(fn: () => R) => R",
+        "description": "Batches multiple state updates or mutations so notify() fires once upon completion"
       },
       {
         "name": "setFilter",
@@ -59,7 +171,104 @@
     ],
     "cachingSupported": true,
     "encryptionSupported": true,
-    "recipe": "const provider = new CFlatClientDataProvider({\n  pageSize: 20,\n  cacheStrategy: ECacheStrategy.LocalStorage,\n  cacheLifetime: 3600000\n})\nawait provider.setData(items)"
+    "recipe": "const provider = new CFlatClientDataProvider({\n  pageSize: 20,\n  batchSize: 50,\n  cacheStrategy: ECacheStrategy.LocalStorage,\n  cacheLifetime: 3600000\n})\nawait provider.setData(items)"
+  },
+  "CAPIFlatClientDataProvider": {
+    "name": "CAPIFlatClientDataProvider",
+    "description": "Client-side data provider that fetches records once or via sequential background batching from an API endpoint, then manages sorting, filtering, and pagination locally.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "apiUrl",
+        "type": "string",
+        "description": "Remote REST endpoint URL"
+      },
+      {
+        "name": "pageSize",
+        "type": "number",
+        "description": "Visible items per page (default: 10). Set <= 0 for unpaged mode."
+      },
+      {
+        "name": "batchSize",
+        "type": "number | false",
+        "description": "When number, renders Batch 1 immediately and streams remaining batches sequentially in the background"
+      },
+      {
+        "name": "batchLoad",
+        "type": "'initially' | 'onDemand'",
+        "description": "Batch loading strategy ('initially' streams immediately, 'onDemand' defers until accessed)"
+      },
+      {
+        "name": "onDemandFilterPolicy",
+        "type": "'ingestAll' | 'warnOnly'",
+        "description": "Filter & sort invalidation policy for on-demand batches (default: 'ingestAll')"
+      },
+      {
+        "name": "onBatchLoaded",
+        "type": "(event: IBatchLoadedEvent) => void",
+        "description": "Callback triggered whenever a sequential background batch arrives"
+      },
+      {
+        "name": "cacheStrategy",
+        "type": "ECacheStrategy",
+        "description": "Cache engine (Memory, LocalStorage, IndexedDB)"
+      },
+      {
+        "name": "cacheLifetime",
+        "type": "number",
+        "description": "Cache expiration in ms"
+      }
+    ],
+    "methods": [
+      {
+        "name": "setAPIUrl",
+        "signature": "(url: string) => Promise<void>",
+        "description": "Sets API endpoint and initiates fetch or batch streaming"
+      },
+      {
+        "name": "refresh",
+        "signature": "(hardRefresh?: boolean) => Promise<void>",
+        "description": "Refetches data or restarts batch ingestion from source"
+      },
+      {
+        "name": "loadBatch",
+        "signature": "(batchNumber: number) => Promise<void>",
+        "description": "Loads a specific batch on demand into allData"
+      },
+      {
+        "name": "ensureRangeLoaded",
+        "signature": "(startIndex: number, endIndex: number) => Promise<void>",
+        "description": "Ensures batches covering record range are loaded"
+      },
+      {
+        "name": "ingestAllBatches",
+        "signature": "() => Promise<void>",
+        "description": "Sequentially ingests all remaining batches in background"
+      },
+      {
+        "name": "batchUpdates",
+        "signature": "<R>(fn: () => R) => R",
+        "description": "Batches multiple state updates or mutations so notify() fires once upon completion"
+      },
+      {
+        "name": "setFilter",
+        "signature": "(filter: IDataFilter, immediate?: boolean) => void",
+        "description": "Applies client-side filter AST (debounced by default, immediate optional)"
+      },
+      {
+        "name": "setSortList",
+        "signature": "(sortList: IDataSort[], immediate?: boolean) => void",
+        "description": "Applies client-side sorting (debounced by default, immediate optional)"
+      },
+      {
+        "name": "setCurrentPage",
+        "signature": "(page: number) => void",
+        "description": "Navigates to page, loading missing batches on demand if needed"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const provider = new CAPIFlatClientDataProvider({\n  pageSize: 10,\n  batchSize: 50,\n  onBatchLoaded: (e) => console.log(`Loaded ${e.totalLoaded}/${e.rowCount}`)\n})\nprovider.setAPIUrl('/api/users')"
   },
   "CAPIFlatServerDataProvider": {
     "name": "CAPIFlatServerDataProvider",
@@ -74,7 +283,7 @@
       {
         "name": "pageSize",
         "type": "number",
-        "description": "Page size requested from server"
+        "description": "Page size requested from server (default: 15). Set <= 0 for unpaged mode."
       },
       {
         "name": "cacheStrategy",
@@ -107,6 +316,11 @@
         "name": "refresh",
         "signature": "() => Promise<void>",
         "description": "Refetches current view from server"
+      },
+      {
+        "name": "batchUpdates",
+        "signature": "<R>(fn: () => R) => R",
+        "description": "Batches multiple state updates or mutations so notify() fires once upon completion"
       }
     ],
     "cachingSupported": true,
@@ -115,7 +329,7 @@
   },
   "CTreeClientDataProvider": {
     "name": "CTreeClientDataProvider",
-    "description": "Client-side hierarchical tree provider supporting parent-child node relationships, recursive expansion, and node selection.",
+    "description": "Client-side hierarchical tree provider supporting parent-child node relationships, recursive expansion, node selection, and sequential batching.",
     "type": "client",
     "constructorOptions": [
       {
@@ -127,23 +341,100 @@
         "name": "parentIdKey",
         "type": "string",
         "description": "Key identifying parent node (default: parentId)"
+      },
+      {
+        "name": "batchSize",
+        "type": "number | false",
+        "description": "Progressive chunked ingestion size"
+      },
+      {
+        "name": "batchLoad",
+        "type": "'initially' | 'onDemand'",
+        "description": "Batch loading strategy (default: 'initially')"
+      },
+      {
+        "name": "onBatchLoaded",
+        "type": "(event: IBatchLoadedEvent) => void",
+        "description": "Telemetry callback fired when each sequential batch is ingested"
       }
     ],
     "methods": [
       {
         "name": "setData",
         "signature": "(data: TDataRow[]) => Promise<void>",
-        "description": "Loads flat array and builds tree node hierarchy"
+        "description": "Loads flat array and builds tree node hierarchy, batching progressively if batchSize is set"
       },
       {
         "name": "toggleNode",
         "signature": "(nodeId: any) => void",
         "description": "Expands or collapses node"
+      },
+      {
+        "name": "batchUpdates",
+        "signature": "<R>(fn: () => R) => R",
+        "description": "Batches multiple state updates or mutations so notify() fires once upon completion"
       }
     ],
     "cachingSupported": true,
     "encryptionSupported": true,
-    "recipe": "const provider = new CTreeClientDataProvider({\n  idKey: 'id',\n  parentIdKey: 'parentId'\n})\nawait provider.setData(nodes)"
+    "recipe": "const provider = new CTreeClientDataProvider({\n  idKey: 'id',\n  parentIdKey: 'parentId',\n  batchSize: 50\n})\nawait provider.setData(nodes)"
+  },
+  "CAPITreeClientDataProvider": {
+    "name": "CAPITreeClientDataProvider",
+    "description": "Client-side hierarchical tree provider that fetches records from an API and builds tree hierarchy locally with progressive sequential batch streaming.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "idKey",
+        "type": "string",
+        "description": "Key identifying node ID (default: id)"
+      },
+      {
+        "name": "parentIdKey",
+        "type": "string",
+        "description": "Key identifying parent node (default: parentId)"
+      },
+      {
+        "name": "batchSize",
+        "type": "number | false",
+        "description": "Progressive batch ingestion size (queries ?pageNumber=1&pageSize=batchSize initially, then streams remaining)"
+      },
+      {
+        "name": "batchLoad",
+        "type": "'initially' | 'onDemand'",
+        "description": "Batch loading strategy (default: 'initially')"
+      },
+      {
+        "name": "onBatchLoaded",
+        "type": "(event: IBatchLoadedEvent) => void",
+        "description": "Telemetry callback fired when each sequential batch is ingested"
+      }
+    ],
+    "methods": [
+      {
+        "name": "setAPIUrl",
+        "signature": "(url: string) => Promise<void>",
+        "description": "Sets API endpoint and initiates hierarchical batch streaming"
+      },
+      {
+        "name": "refresh",
+        "signature": "(hardRefresh?: boolean) => Promise<void>",
+        "description": "Restarts tree data fetching or batch streaming"
+      },
+      {
+        "name": "toggleNode",
+        "signature": "(nodeId: any) => void",
+        "description": "Expands or collapses node"
+      },
+      {
+        "name": "batchUpdates",
+        "signature": "<R>(fn: () => R) => R",
+        "description": "Batches multiple state updates or mutations so notify() fires once upon completion"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const provider = new CAPITreeClientDataProvider({\n  idKey: 'id',\n  parentIdKey: 'parentId',\n  batchSize: 50\n})\nprovider.setAPIUrl('/api/tree-nodes')"
   },
   "RequestProvider": {
     "name": "RequestProvider",
@@ -181,5 +472,319 @@
     "cachingSupported": true,
     "encryptionSupported": false,
     "recipe": "const request = new RequestProvider({\n  cacheStrategy: ECacheStrategy.Memory,\n  cacheLifetime: 60000\n})\nconst data = await request.get('/api/stats')"
+  },
+  "EncryptionProvider": {
+    "name": "EncryptionProvider",
+    "description": "Zero-dependency native cryptographic provider suite. Factory and unified entry for AES-GCM, RSA-OAEP, ECDH, and Node sync ciphers.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "algorithm",
+        "type": "'AES-GCM' | 'AES-CBC' | 'RSA-OAEP' | 'ECDH'",
+        "description": "Cryptographic algorithm suite (default: AES-GCM)"
+      },
+      {
+        "name": "key",
+        "type": "TKeyProvider",
+        "description": "Passphrase, raw key buffer, or CryptoKey"
+      },
+      {
+        "name": "kid",
+        "type": "string",
+        "description": "Key version identifier (e.g. tenant-key-2026)"
+      },
+      {
+        "name": "fields",
+        "type": "string[]",
+        "description": "Field-level encryption target field list"
+      },
+      {
+        "name": "searchIndex",
+        "type": "boolean",
+        "description": "Enables deterministic HMAC blind indexing and trigram search sets"
+      },
+      {
+        "name": "decryptedCache",
+        "type": "boolean",
+        "description": "Enables in-memory decrypted row cache for local filtering without blind index"
+      }
+    ],
+    "methods": [
+      {
+        "name": "encrypt",
+        "signature": "(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>",
+        "description": "Encrypts payload or fields into authenticated envelope"
+      },
+      {
+        "name": "decrypt",
+        "signature": "(payload: any, options?: IEncryptionContext) => Promise<any>",
+        "description": "Decrypts envelope back into original object"
+      },
+      {
+        "name": "clearKeys",
+        "signature": "() => void",
+        "description": "Wipes cached keys and zeroes memory buffers upon session termination"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "import { createEncryptionProvider } from '@katlux/providers'\n\nconst cipher = createEncryptionProvider({\n  algorithm: 'AES-GCM',\n  key: 'my-32-byte-secret-key-string!!',\n  kid: 'v1'\n})\nconst envelope = await cipher.encrypt({ ssn: '000-11-2222' })"
+  },
+  "CWebCryptoEncryptionProvider": {
+    "name": "CWebCryptoEncryptionProvider",
+    "description": "Native Web Crypto API AES-GCM-256 authenticated encryption engine. Built-in PBKDF2/HKDF key derivation, AAD field/record binding, and DEK caching.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "key",
+        "type": "TKeyProvider",
+        "description": "Key string, Buffer, or CryptoKey"
+      },
+      {
+        "name": "kid",
+        "type": "string",
+        "description": "Key version identifier"
+      },
+      {
+        "name": "kdf",
+        "type": "'pbkdf2' | 'hkdf' | 'none'",
+        "description": "Key derivation mode"
+      }
+    ],
+    "methods": [
+      {
+        "name": "encrypt",
+        "signature": "(data: any) => Promise<IEncryptedPayload>",
+        "description": "AES-GCM 256-bit encryption"
+      },
+      {
+        "name": "decrypt",
+        "signature": "(payload: any) => Promise<any>",
+        "description": "AES-GCM decryption with memory zeroing"
+      },
+      {
+        "name": "clearKeys",
+        "signature": "() => void",
+        "description": "Clears cached keys and zeroes buffers"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const cipher = new CWebCryptoEncryptionProvider({ key: 'secret', kid: 'v1' })\nconst envelope = await cipher.encrypt({ sensitive: 'data' })"
+  },
+  "CECDHEncryptionProvider": {
+    "name": "CECDHEncryptionProvider",
+    "description": "Forward-secure Elliptic Curve Diffie-Hellman (P-256/384/521) + HKDF + AES-GCM hybrid cipher. Ideal for tenant Account Symmetric Key wrapping.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "curve",
+        "type": "'P-256' | 'P-384' | 'P-521'",
+        "description": "Curve identifier"
+      },
+      {
+        "name": "recipientPublicKey",
+        "type": "CryptoKey",
+        "description": "Recipient public key for encryption"
+      },
+      {
+        "name": "privateKey",
+        "type": "CryptoKey",
+        "description": "Recipient private key for decryption"
+      }
+    ],
+    "methods": [
+      {
+        "name": "encrypt",
+        "signature": "(data: any) => Promise<IEncryptedPayload>",
+        "description": "Encrypts payload with ephemeral ECDH keypair"
+      },
+      {
+        "name": "decrypt",
+        "signature": "(payload: any) => Promise<any>",
+        "description": "Decrypts payload using private key and envelope epk"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const cipher = new CECDHEncryptionProvider({ recipientPublicKey })\nconst envelope = await cipher.encrypt({ sharedTenantKey })"
+  },
+  "CNodeCryptoEncryptionProvider": {
+    "name": "CNodeCryptoEncryptionProvider",
+    "description": "Server-side synchronous AES-GCM via node:crypto (encryptSync/decryptSync). Strict 16-byte tag enforcement.",
+    "type": "server",
+    "constructorOptions": [
+      {
+        "name": "key",
+        "type": "string | Buffer",
+        "description": "32-byte key or passphrase"
+      },
+      {
+        "name": "kid",
+        "type": "string",
+        "description": "Key version identifier"
+      }
+    ],
+    "methods": [
+      {
+        "name": "encryptSync",
+        "signature": "(data: any) => IEncryptedPayload",
+        "description": "Synchronous AES-GCM encryption"
+      },
+      {
+        "name": "decryptSync",
+        "signature": "(payload: any) => any",
+        "description": "Synchronous AES-GCM decryption"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const nodeCipher = new CNodeCryptoEncryptionProvider({ key: process.env.KEY })\nconst envelope = nodeCipher.encryptSync(payload)"
+  },
+  "CKeyManager": {
+    "name": "CKeyManager",
+    "description": "Key management, non-extractable CryptoKey generation (extractable: false), tenant key wrapping, and PEM SPKI/PKCS#8 import/export.",
+    "type": "client",
+    "constructorOptions": [],
+    "methods": [
+      {
+        "name": "generateAccountDataKey",
+        "signature": "() => Promise<CryptoKey>",
+        "description": "Generates 256-bit AES-GCM tenant key"
+      },
+      {
+        "name": "wrapAccountKeyForUser",
+        "signature": "(key: CryptoKey, pub: CryptoKey) => Promise<IEncryptedPayload>",
+        "description": "Wraps tenant key with user public key"
+      },
+      {
+        "name": "unwrapAccountKeyForUser",
+        "signature": "(env: IEncryptedPayload, priv: CryptoKey) => Promise<CryptoKey>",
+        "description": "Unwraps tenant key into non-extractable CryptoKey"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const tenantKey = await CKeyManager.generateAccountDataKey()\nconst wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)"
+  },
+  "CKeyPinningStore": {
+    "name": "CKeyPinningStore",
+    "description": "Umbrella factory and namespace for Katlux Trust-On-First-Use (TOFU) key pinning storage adapters (Memory, LocalStorage, IndexedDB).",
+    "type": "hybrid",
+    "constructorOptions": [],
+    "methods": [],
+    "cachingSupported": false,
+    "encryptionSupported": true,
+    "recipe": "const memoryStore = new CKeyPinningStore.Memory()\nconst localStore = new CKeyPinningStore.LocalStorage('my-namespace')\nconst idbStore = new CKeyPinningStore.IndexedDB('my_pins')"
+  },
+  "CMemoryKeyPinningStore": {
+    "name": "CMemoryKeyPinningStore",
+    "description": "In-memory Map key pinning storage adapter implementing IKeyPinningStore. Ideal for server runtimes, worker pools, and automated testing.",
+    "type": "hybrid",
+    "constructorOptions": [],
+    "methods": [
+      {
+        "name": "get",
+        "signature": "(entityId: string) => Promise<IKeyPin | null>",
+        "description": "Retrieves pinned public key and fingerprint"
+      },
+      {
+        "name": "compareAndSet",
+        "signature": "(entityId: string, expectedFingerprint: string | null, next: IKeyPin) => Promise<boolean>",
+        "description": "Atomic compare-and-set key pinning"
+      },
+      {
+        "name": "delete",
+        "signature": "(entityId: string) => Promise<void>",
+        "description": "Deletes key pin for entity"
+      },
+      {
+        "name": "clear",
+        "signature": "() => Promise<void>",
+        "description": "Clears all pinned keys in memory"
+      }
+    ],
+    "cachingSupported": false,
+    "encryptionSupported": true,
+    "recipe": "const store = new CMemoryKeyPinningStore()\nawait store.compareAndSet('tenant-01', null, { entityId: 'tenant-01', fingerprint, pinnedAt: Date.now(), attestationSequence: 0 })"
+  },
+  "CLocalStorageKeyPinningStore": {
+    "name": "CLocalStorageKeyPinningStore",
+    "description": "Browser LocalStorage key pinning storage adapter implementing IKeyPinningStore. Namespaces keys under katlux:pin:<namespace>:<entityId>.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "namespace",
+        "type": "string",
+        "description": "Storage namespace prefix (default: 'default')"
+      }
+    ],
+    "methods": [
+      {
+        "name": "get",
+        "signature": "(entityId: string) => Promise<IKeyPin | null>",
+        "description": "Retrieves pinned public key and fingerprint"
+      },
+      {
+        "name": "compareAndSet",
+        "signature": "(entityId: string, expectedFingerprint: string | null, next: IKeyPin) => Promise<boolean>",
+        "description": "Atomic compare-and-set key pinning"
+      },
+      {
+        "name": "delete",
+        "signature": "(entityId: string) => Promise<void>",
+        "description": "Deletes key pin for entity"
+      },
+      {
+        "name": "clear",
+        "signature": "() => Promise<void>",
+        "description": "Clears all pinned keys in namespace"
+      }
+    ],
+    "cachingSupported": false,
+    "encryptionSupported": true,
+    "recipe": "const store = new CLocalStorageKeyPinningStore('auth-service')\nawait store.compareAndSet('tenant-01', null, keyPinRecord)"
+  },
+  "CIndexedDBKeyPinningStore": {
+    "name": "CIndexedDBKeyPinningStore",
+    "description": "High-capacity, transactionally safe browser IndexedDB key pinning storage adapter implementing IKeyPinningStore. Backed by KatluxIndexedDB.",
+    "type": "client",
+    "constructorOptions": [
+      {
+        "name": "dbName",
+        "type": "string",
+        "description": "IndexedDB database name (default: 'katlux_pins')"
+      },
+      {
+        "name": "storeName",
+        "type": "string",
+        "description": "Object store name (default: 'key_pins')"
+      }
+    ],
+    "methods": [
+      {
+        "name": "get",
+        "signature": "(entityId: string) => Promise<IKeyPin | null>",
+        "description": "Retrieves pinned public key and fingerprint"
+      },
+      {
+        "name": "compareAndSet",
+        "signature": "(entityId: string, expectedFingerprint: string | null, next: IKeyPin) => Promise<boolean>",
+        "description": "Atomic compare-and-set key pinning"
+      },
+      {
+        "name": "delete",
+        "signature": "(entityId: string) => Promise<void>",
+        "description": "Deletes key pin for entity"
+      },
+      {
+        "name": "clear",
+        "signature": "() => Promise<void>",
+        "description": "Clears all pinned keys in store"
+      }
+    ],
+    "cachingSupported": false,
+    "encryptionSupported": true,
+    "recipe": "const store = new CIndexedDBKeyPinningStore('app_pins')\nawait store.compareAndSet('peer-server', null, keyPinRecord)"
   }
 }

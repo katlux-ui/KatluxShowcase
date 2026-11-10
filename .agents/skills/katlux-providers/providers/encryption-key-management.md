@@ -1,0 +1,214 @@
+# Katlux Encryption Architecture: Key Lifecycle, Wrapping & Derivation (`CKeyManager`)
+
+> Part of the Katlux Cryptographic Architecture (`@katlux/providers`).
+> See [encryption.md](encryption.md) for the master index.
+
+---
+
+## 1. Overview of `CKeyManager`
+
+`CKeyManager` is a static cryptographic utility that manages key generation, tenant key wrapping, RFC 8785 canonical JSON serialization, ECDSA P-256 access grants, domain-separated key derivation, and master passphrase re-keying.
+
+Under the hood, `CKeyManager` acts as a lightweight facade delegating to focused domain-specific submodules in `keyManager/`:
+- `encodingUtils.ts`: `randomBytes`, `toBase64`, `fromBase64`, `resolveSalt`
+- `symmetricKeys.ts`: `generateAESKey`, `exportAESKey`, `importAESKey`
+- `asymmetricKeys.ts`: RSA/ECDH keypairs, JWK & PKCS#8/SPKI PEM import/export
+- `keyWrapping.ts`: AES-KW, AES-GCM, RSA-OAEP wrap & ADEK/HMAC sharing
+- `keyDerivation.ts`: PBKDF2 & HKDF-Expand pipelines, `deriveAuthAndEncryptionKeys`
+- `keySignatures.ts`: ECDSA signing, fingerprints, blind index HMAC & grants
+- `keyRekeying.ts`: Multi-user zero-knowledge keypair rekeying
+- `keyPinning.ts`: TOFU key pinning & reset attestation protocol
+- `blindIndexKeyring.ts`: Multi-KID blind index candidate resolution
+
+---
+
+## 2. Non-Extractable Tenant Keys & ADEK Wrapping
+
+To prevent database-wide key exposure in multi-user SaaS architectures:
+- An **Account Data Encryption Key (ADEK)** is generated for a tenant.
+- The ADEK is wrapped for authorized users using their individual RSA-OAEP public keys.
+- When an authorized user logs in, the ADEK is unwrapped as a **non-extractable** `CryptoKey` (`extractable: false`), preventing key exfiltration via browser memory or extensions.
+
+### Workflow
+```ts
+import { CKeyManager } from '@katlux/providers'
+
+// 1. Admin generates tenant account key (extractable: false for security):
+const adek = await CKeyManager.generateAccountDataKey({ extractable: false })
+
+// 2. Admin wraps ADEK for employee using employee's RSA public key:
+const wrappedForAlice = await CKeyManager.wrapAccountKeyForUser(adek, alicePublicKey)
+
+// 3. Alice unwraps ADEK in her session:
+const aliceAdek = await CKeyManager.unwrapAccountKeyForUser(wrappedForAlice, alicePrivateKey)
+```
+
+### Zero-Leak Atomic Key Re-Wrapping (`rewrapAccountKeyForUser`)
+When an existing user shares access with a colleague:
+```ts
+// Atomically decrypts ADEK and re-encrypts for Bob without exposing raw key bytes:
+const wrappedForBob = await CKeyManager.rewrapAccountKeyForUser(
+  wrappedForAlice,
+  alicePrivateKey,
+  bobPublicKey
+)
+```
+- Immediate memory zeroization (`.fill(0)`) is guaranteed in `finally` blocks.
+
+---
+
+## 3. RFC 8785 Canonical JSON & Access Grants
+
+### Deterministic JSON Canonicalization (`canonicalizeJson`)
+Eliminates cross-platform formatting differences (whitespace, property order) to produce identical cryptographic hashes:
+```ts
+import { canonicalizeJson } from '@katlux/providers'
+
+const canonical = canonicalizeJson({ b: 2, a: 1 })
+// Guaranteed: '{"a":1,"b":2}'
+```
+
+### Digital Access Grants (`signGrant` / `verifyGrant`)
+Protects against key-substitution attacks by embedding the granter's key fingerprint:
+```ts
+const grant = {
+  version: 1,
+  tenantId: 'tenant-42',
+  granteeId: 'user-bob',
+  scope: 'read:records',
+  issuedAt: Date.now(),
+  expiresAt: Date.now() + 3600000
+}
+
+// 1. Granter signs the grant:
+const signedGrant = await CKeyManager.signGrant(grant, adminPrivateKey, adminPublicKey)
+
+// 2. Verifier checks signature and key fingerprint:
+const isValid = await CKeyManager.verifyGrant(signedGrant, adminPublicKey, {
+  checkExpiry: true
+})
+```
+
+---
+
+## 4. Domain-Separated Key Derivation (`deriveAuthAndEncryptionKeys`)
+
+Derives two cryptographically isolated keys from a single master passphrase and salt using a hardened two-stage PBKDF2 & HKDF-Expand pipeline:
+1. **PBKDF2** stretches the low-entropy passphrase into a high-entropy intermediate master key.
+2. **HKDF-Expand** derives two cryptographically isolated keys using context tags:
+   - `authKey`: For authentication challenges (`katlux-auth-key-v1`).
+   - `encryptionKey`: For AES-GCM data encryption (`katlux-encryption-key-v1`).
+
+```ts
+const derived = await CKeyManager.deriveAuthAndEncryptionKeys(passphrase, salt, {
+  iterations: 310000,
+  hash: 'SHA-256'
+})
+
+// Compromise of authKey reveals zero mathematical information about encryptionKey:
+const authKey = derived.authKey
+const dataKey = derived.encryptionKey
+```
+
+---
+
+## 5. Master Passphrase Re-Keying & Keypair Lifecycle (`rekeyUserKeypair`)
+
+Zero-knowledge client-side user keypair re-keying pipeline that updates the user's master passphrase without changing their underlying RSA decryption or ECDSA signing keys.
+
+```ts
+// In production, passphrases must be obtained interactively from the user via secure password prompts
+const result = await CKeyManager.rekeyUserKeypair({
+  encryptedPrivateKey: userEncryptedRsaKey,
+  encryptedSigningKey: userEncryptedEcdsaKey,
+  currentPassphrase: userPromptCurrentPassword, // Prompted securely from user
+  newPassphrase: userPromptNewPassword,         // Prompted securely from user
+  currentSalt: oldSaltBase64,
+  publicKeys: {
+    encryption: rsaPublicKey,
+    signing: ecdsaPublicKey
+  }
+})
+
+// Returns re-encrypted private key envelopes, fresh salt, and newly derived keys:
+const { encryptedPrivateKey, encryptedSigningKey, newSalt, newKeys } = result
+```
+
+### Security Guarantees:
+- **Failure Atomicity**: Invalid current passphrase throws `ERR_INVALID_CURRENT_PASSPHRASE` before generating any new salt or keys.
+- **Passphrase Identity Guard**: Disallows identical passphrase (`ERR_REKEY_SAME_PASSPHRASE`).
+- **Cryptographic Self-Check**: Performs a transient test decrypt and verifies consistency against `publicKeys` before returning.
+- **Persistence Contract**: The caller must persist `encryptedPrivateKey`, `encryptedSigningKey`, `newSalt`, and the server auth verifier within a single atomic transaction.
+- **Key Pin Continuity**: Because the underlying public keys do not change, existing peers holding public key pins continue without interruption.
+
+---
+
+## 6. Batch Re-Encryption & Key Migration Orchestrator (`reencryptDataset`, `reencryptBatch`)
+
+When rotating persistence data encryption keys (e.g. retiring `v1` in favor of `v2`) or rotating HMAC blind index keys, rows already in persistence retain old ciphertext envelopes and deprecated blind index tokens until rewritten.
+
+`reencryptDataset` provides a storage-agnostic, memory-bounded batch migration orchestrator:
+
+```ts
+import { reencryptDataset } from '@katlux/providers'
+
+const summary = await reencryptDataset({
+  targetKid: 'v2',
+  keyring: {
+    v1: oldKey,
+    v2: newKey
+  },
+  encryptedFields: ['ssn', 'salary', 'email'],
+  blindIndex: {
+    fields: ['email'],
+    keyring: blindKeyring // Automatically computes and updates email_bidx to active HMAC key!
+  },
+  batchSize: 100,
+  versionField: 'updatedAt',
+  maxRetries: 3,
+
+  // 1. Adapter: fetch batch by cursor
+  fetchBatch: async (cursor, limit) => {
+    const records = await db.select().from(users)
+      .where(cursor ? gt(users.id, cursor) : undefined)
+      .limit(limit)
+      .orderBy(users.id)
+    return {
+      rows: records,
+      nextCursor: records.length === limit ? records[records.length - 1].id : undefined
+    }
+  },
+
+  // 2. Adapter: update with optimistic concurrency verification
+  updateRow: async (id, patch, expectedVersion) => {
+    const result = await db.update(users)
+      .set(patch)
+      .where(and(eq(users.id, id), eq(users.updatedAt, expectedVersion)))
+    return result.rowCount > 0 // returns false on concurrency conflict
+  },
+
+  // 3. Adapter: refetch single row on optimistic lock conflict
+  refetchRow: async (id) => {
+    return await db.select().from(users).where(eq(users.id, id)).first()
+  },
+
+  onProgress: (progress) => {
+    console.log(`Progress: ${progress.migratedRows} migrated, ${progress.skippedRows} skipped`)
+  }
+})
+```
+
+### Key Capabilities:
+- **Zero Database Coupling**: Pure callback adapters compatible with Drizzle, Kysely, Prisma, TypeORM, Mongo, or REST endpoints.
+- **Selective Migration & Idempotency**: Automatically skips fields that are already on `targetKid` or unencrypted, resulting in 0 updates on already-migrated datasets.
+- **Optimistic Concurrency Protection**: Verifies `expectedVersion` before updating. If a concurrent writer modifies the row, `refetchRow` pulls the latest version, re-applies re-encryption, and retries up to `maxRetries`.
+- **Blind Index Synchronization**: Simultaneously generates fresh blind index tokens using `computeWriteBlindIndex` from the active HMAC key and updates `<field>_bidx`.
+- **Bounded Memory & Resumability**: Cursor pagination guarantees flat memory footprint even over millions of rows. Supports `AbortSignal` for graceful pause and resume from `lastProcessedCursor`.
+- **Dry-Run Mode (`dryRun: true`)**: Validates key availability, decodes headers, and simulates re-encryption without invoking `updateRow`.
+- **Resilient Error Strategies (`onRowError`)**: Configure `'abort'` (default), `'skip'`, or `'record'`. In `'skip'` and `'record'` modes, decryption failures on corrupted rows are collected into `failedRows: Array<{ id, field, error }>` without terminating batch processing.
+- **Native Provider AAD Protocol Alignment**: Automatically reconstructs Katlux provider field envelopes (`aad:<base>|record:<id>|ctx:<fields>|field:<name>`) with lexicographically sorted `aadFields`, allowing migration without manual `buildAad` callback glue. Automatically retries with `aad: undefined` for legacy unbound envelopes.
+- **Blind Index & Trigram Synchronization**: Simultaneously generates fresh blind index tokens (`computeWriteBlindIndex`) and trigram substring search token arrays (`trigramFields?: string[]`, `<field>_trigrams`) from the active HMAC key in `blindIndexKeyring`.
+- **Standard PBKDF2 / HKDF Derivation for Passphrases**: When string passphrases are provided in the keyring, keys are derived using PBKDF2 (310,000 iterations with cryptographic salt) matching provider standards, and newly re-encrypted envelopes retain valid KDF metadata (`kdf: 'pbkdf2'`, `iter: 310000`, `salt`). Legacy unsalted envelopes (`kdf: 'none'`) are smoothly decrypted and upgraded.
+- **KDF DoS & Iteration Guards**: Enforces `maxAllowedIterations` (default 350,000 ceiling) to prevent iteration amplification attacks from modified envelopes.
+- **Flexible Salt Strategies**: Automatically shares salt across batches for high-throughput caching efficiency, or generates unique cryptographic salts per record when `perRowSalt: true` is configured.
+

@@ -63,6 +63,26 @@ export function safeSetProperty(target: Record<string, any>, key: string, value:
 }
 
 /**
+ * Checks whether two cryptographic keys, passphrases, or buffers represent the identical key material.
+ * Used to enforce strict key isolation between data encryption keys and HMAC blind index keys.
+ */
+export function areKeysIdentical(key1: any, key2: any): boolean {
+	if (!key1 || !key2) return false
+	if (key1 === key2) return true
+	if (typeof key1 === 'string' && typeof key2 === 'string') {
+		return key1 === key2
+	}
+	if (key1 instanceof Uint8Array && key2 instanceof Uint8Array) {
+		if (key1.byteLength !== key2.byteLength) return false
+		for (let i = 0; i < key1.byteLength; i++) {
+			if (key1[i] !== key2[i]) return false
+		}
+		return true
+	}
+	return false
+}
+
+/**
  * Converts an ArrayBuffer or Uint8Array into a Base64-encoded string.
  */
 export function toBase64(buffer: ArrayBuffer | Uint8Array): string {
@@ -138,23 +158,115 @@ export function getKeyIdentifier(keyProvider?: any, defaultKey?: any): string {
  * (e.g. tag mismatch, invalid AAD, corrupted ciphertext) across Web Crypto and Node.js runtimes.
  * Conforms to W3C Web Cryptography API specification (OperationError) and Node.js crypto error codes.
  */
+export const ERR_CRYPTO_DECRYPT_FAILED = 'ERR_CRYPTO_DECRYPT_FAILED'
+export const ERR_AUTH_UNAUTHORIZED = 'ERR_AUTH_UNAUTHORIZED'
+export const ERR_CRYPTO_TAG_MISMATCH = 'ERR_CRYPTO_TAG_MISMATCH'
+export const ERR_CRYPTO_AUTH_FAILED = 'ERR_CRYPTO_AUTH_FAILED'
+
+const KNOWN_AUTH_DECRYPT_ERROR_CODES = new Set([
+	'ERR_CRYPTO_OPERATION_FAILED',
+	'ERR_OSSL_EVP_BAD_DECRYPT',
+	'ERR_CRYPTO_DECRYPT_FAILED',
+	'ERR_AUTH_UNAUTHORIZED',
+	'ERR_CRYPTO_TAG_MISMATCH',
+	'ERR_CRYPTO_AUTH_FAILED',
+	'ERR_STREAM_AUTH_FAILED'
+])
+
+/**
+ * Detects whether an error thrown during ciphertext decryption is an authentication failure
+ * (e.g. tag mismatch, invalid AAD, corrupted ciphertext) across Web Crypto and Node.js runtimes.
+ * Conforms to W3C Web Cryptography API specification (OperationError) and Node.js crypto error codes.
+ */
 export function isAuthOrDecryptionError(err: any): boolean {
 	if (!err) return false
 	// Standard W3C Web Cryptography API error for AES-GCM MAC validation failure
 	if (err.name === 'OperationError') return true
-	// Node.js crypto errors for auth tag validation failure
-	if (err.code === 'ERR_CRYPTO_OPERATION_FAILED' || err.code === 'ERR_OSSL_EVP_BAD_DECRYPT') return true
+	// Typed error codes across Node.js crypto and Katlux provider error contracts
+	if (err.code && KNOWN_AUTH_DECRYPT_ERROR_CODES.has(err.code)) return true
 	// Check underlying cause if wrapped
 	if (err.cause && isAuthOrDecryptionError(err.cause)) return true
-	// Fallback heuristic for various JS engines or custom wrapped messages
+
+	// Strict discriminating runtime messages (avoid generic "decrypt", "tag", "mac" substring collisions)
 	const msg = String(err.message || '').toLowerCase()
 	return (
 		msg.includes('operationerror') ||
-		msg.includes('decrypt') ||
-		msg.includes('tag') ||
-		msg.includes('aad') ||
+		msg.includes('unable to authenticate data') ||
 		msg.includes('authenticated additional data') ||
-		msg.includes('authenticate data') ||
-		msg.includes('mac')
+		msg.includes('authentication tag mismatch') ||
+		msg.includes('mac check failed') ||
+		msg.includes('bad decrypt') ||
+		msg.includes('err_stream_auth_failed')
 	)
 }
+
+/**
+ * Serializes a JavaScript value to a deterministic, canonical JSON string conforming to RFC 8785 (JCS).
+ * Guarantees consistent property sorting by UTF-16 code units, omission of undefined/symbol/function values,
+ * standard ECMAScript number formatting (-0 serialized as 0), and detection of circular references.
+ */
+export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string {
+	if (value === undefined) {
+		return ''
+	}
+	if (value === null || typeof value === 'boolean') {
+		return JSON.stringify(value)
+	}
+	if (typeof value === 'number') {
+		if (!Number.isFinite(value)) return 'null'
+		if (Object.is(value, -0)) return '0'
+		return JSON.stringify(value)
+	}
+	if (typeof value === 'string') {
+		return JSON.stringify(value)
+	}
+	if (typeof value === 'bigint') {
+		throw new TypeError('Do not know how to serialize a BigInt')
+	}
+	if (typeof value === 'symbol' || typeof value === 'function') {
+		return ''
+	}
+
+	if (typeof value === 'object') {
+		if (typeof value.toJSON === 'function') {
+			return canonicalizeJson(value.toJSON(), seen)
+		}
+		if (seen.has(value)) {
+			throw new TypeError('Converting circular structure to JSON')
+		}
+		seen.add(value)
+
+		try {
+			if (Array.isArray(value)) {
+				const items = value.map(item => {
+					if (item === undefined || typeof item === 'function' || typeof item === 'symbol') {
+						return 'null'
+					}
+					const res = canonicalizeJson(item, seen)
+					return res === '' ? 'null' : res
+				})
+				return `[${items.join(',')}]`
+			}
+
+			// Sort object keys by UTF-16 code unit values (RFC 8785 section 3.2.2)
+			const keys = Object.keys(value).sort()
+			const entries: string[] = []
+			for (const key of keys) {
+				const val = value[key]
+				if (val === undefined || typeof val === 'function' || typeof val === 'symbol') {
+					continue
+				}
+				const serialized = canonicalizeJson(val, seen)
+				if (serialized !== '') {
+					entries.push(`${JSON.stringify(key)}:${serialized}`)
+				}
+			}
+			return `{${entries.join(',')}}`
+		} finally {
+			seen.delete(value)
+		}
+	}
+
+	return JSON.stringify(value)
+}
+

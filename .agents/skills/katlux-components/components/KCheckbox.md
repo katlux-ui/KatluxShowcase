@@ -2,9 +2,9 @@
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `v-model` | `any` | `null` | Binding state |
+| `v-model` | `boolean \| string \| number \| unknown[]` | `null` | Binding state |
 | `label` | `string` | `''` | Label text |
-| `value` | `any` | `undefined` | Value when selected |
+| `value` | `string \| number \| boolean \| Record<string, unknown>` | `undefined` | Value when selected |
 | `disabled` | `boolean` | `false` | Disable input |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below input |

@@ -16,8 +16,27 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.ts', 'packages/**/*.spec.ts', '!**/dist/**'],
-    exclude: ['**/dist/**', '**/node_modules/**'],
+    include: ['tests/**/*.test.ts', 'packages/**/*.spec.ts', 'apps/**/*.spec.ts', '!**/dist/**'],
+    exclude: ['**/dist/**', '**/node_modules/**', '**/fixtures/**'],
+    coverage: {
+      provider: 'v8',
+      include: [
+        'packages/katlux-providers/services/**',
+        'packages/katlux-toolkit/src/runtime/**'
+      ],
+      exclude: [
+        '**/*.spec.ts',
+        '**/*.test.ts',
+        '**/dist/**',
+        '**/types/**'
+      ],
+      thresholds: {
+        statements: 80,
+        branches: 80,
+        functions: 80,
+        lines: 80
+      }
+    },
     alias: {
       '~': path.resolve(__dirname, './apps/showcase'),
       '@': path.resolve(__dirname, './apps/showcase'),

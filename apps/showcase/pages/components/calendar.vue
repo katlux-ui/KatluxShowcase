@@ -128,7 +128,7 @@ KTabs
 		IMarkedDay,
 		IDefinedDay,
 		IRecurringDate,
-	} from '@katlux/toolkit/components/KCalendar/types'
+	} from '#toolkit/components/KCalendar/types'
 
 	// DataProvider instance for Calendar events
 	const calendarDataProvider = new CAPIFlatServerDataProvider({

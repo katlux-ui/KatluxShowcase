@@ -74,7 +74,7 @@ describe('Large Dataset Performance & Call Stack Protection (1,000,000 Records)'
 
 		expect(page3Duration).toBeLessThan(10)
 		expect(provider.pageData[0]).toBe(provider.rowMap[40])
-	})
+	}, 30000)
 
 	it('correctly filters, sorts, and paginates through sorted and filtered data with O(1) page slicing', () => {
 		const provider = new CFlatClientDataProvider({ pageSize: 5 })

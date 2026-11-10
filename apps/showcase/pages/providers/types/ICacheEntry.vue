@@ -12,10 +12,10 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import type { ICacheEntry } from '@katlux/providers'
+						import type { ICacheEntry, TDataRow } from '@katlux/providers'
 
 						// Example: what a stored cache entry looks like
-						const entry: ICacheEntry&lt;{ rows: any[], rowCount: number }&gt; = {
+						const entry: ICacheEntry&lt;{ rows: TDataRow[], rowCount: number }&gt; = {
 						    data: { rows: [...], rowCount: 42 },
 						    timestamp: Date.now(),   // when the entry was written
 						    lifetime: 30000          // TTL in milliseconds (0 = never expires)

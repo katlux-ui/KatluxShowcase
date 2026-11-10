@@ -47,7 +47,7 @@
 								ganttProvider.setData([...tasksData])
 
 								// 2. Setup Columns for Resource List
-								const columns = [{ field: 'resource', header: 'Resource' }]
+								const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 
 								// 3. Define Bulk and Row Actions
 								const bulkActions = [
@@ -108,7 +108,7 @@
 								virtualGanttProvider.setData(massiveResourceData) // 500+ resources
 
 								// 2. Setup Columns for Resource List
-								const columns = [{ field: 'resource', header: 'Resource' }]
+								const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 
 								// 3. Define Virtual Bulk Actions
 								const bulkActions = [
@@ -131,6 +131,72 @@
 								  :viewportHeight="450"
 								  :buffer="5"
 								)
+
+			ShowcaseViewer(title="Zero-Trust Encrypted Gantt Resources & Timeline")
+				template(#showcase)
+					p.description Demonstrates an interactive Gantt chart schedule where sensitive resource names, departmental designations, and confidential project budgets are stored strictly encrypted with AES-GCM in #[code allData]. As resources and hierarchical projects are expanded and rendered, the tree data provider lazily decrypts the resource rows on demand. The #[code KGantt] component remains completely encryption-agnostic.
+					KGrid(direction="column" gap="16px")
+						.encryption-status-card
+							.status-header
+								KIcon(iconname="lock" :width="18" :height="18")
+								strong Zero-Trust Gantt Resource Security Console
+							.status-badges
+								span.badge.badge-encrypted In-Memory Resources: {{ encryptedGanttResources.length }} (Encrypted)
+								span.badge.badge-decrypted Visible Rendered Rows: {{ encryptedGanttProvider.allVisibleRows?.length || 0 }} (Decrypted)
+								span.badge.badge-info Algorithm: AES-GCM (Hardware Accelerated)
+							.inspector-grid
+								.inspector-box
+									.inspector-title
+										span Inactive In-Memory Resource (from #[code allData])
+										span.status-tag.tag-encrypted AES-GCM Ciphertext
+									pre.inspector-code {{ sampleEncryptedGanttRow }}
+								.inspector-box
+									.inspector-title
+										span Active Visible Resource (Rendered by #[code KGantt])
+										span.status-tag.tag-decrypted Decrypted Plaintext
+									pre.inspector-code {{ sampleDecryptedGanttRow }}
+						KGantt(
+							ref="encryptedGanttRef"
+							:dataProvider="encryptedGanttProvider"
+							:columns="encryptedGanttColumns"
+							:treeColumnIndex="0"
+							v-model:startingPoint="encryptedGanttStartingPoint"
+							v-model:endingPoint="encryptedGanttEndingPoint"
+							mode="date"
+							resourceTypeField="type"
+						)
+				template(#code)
+					CodeBlock
+						pre(v-pre).
+							// 1. Initialize hierarchical tree data provider with AES-GCM field encryption
+							const ganttProvider = new CTreeClientDataProvider({
+							  idKey: 'id',
+							  parentKey: 'parentId',
+							  expandedByDefault: true,
+							  encryption: {
+							    enabled: true,
+							    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+							    fields: ['resource', 'department', 'budget']
+							  }
+							})
+
+							// 2. Ingest defense / classified project schedule
+							await ganttProvider.setData(classifiedProjectTimeline)
+
+							// 3. KGantt is completely encryption-agnostic
+							KGantt(
+							  :dataProvider="ganttProvider"
+							  :columns="[
+							    { field: 'resource', header: 'Classified Resource' },
+							    { field: 'department', header: 'Department' },
+							    { field: 'budget', header: 'Milestone Budget' }
+							  ]"
+							  :treeColumnIndex="0"
+							  v-model:startingPoint="start"
+							  v-model:endingPoint="end"
+							  mode="date"
+							)
+
 		KTabItem(title="API Reference")
 			KGrid(direction="column")
 				KPanel
@@ -154,7 +220,7 @@
 								td 
 									NuxtLink(to="/components/interfaces/ITreeViewColumn") ITreeViewColumn[]
 								td -
-								td Required. Column configuration for the left-side resource tree
+								td Required. Column configuration for the left-side resource tree. Specify 'width' (e.g. '260px') to preserve stable column widths across timeline zoom operations.
 							tr
 								td treeColumnIndex
 								td number
@@ -223,6 +289,12 @@
 									NuxtLink(to="/components/interfaces/IKDatatableAction") Array&lt;IKDatatableAction&gt;
 								td []
 								td Global bulk actions for selected resource rows
+							tr
+								td filter (v-model:filter)
+								td 
+									NuxtLink(to="/providers/types/IDataFilter") IDataFilter | null
+								td undefined
+								td Active filter object forwarded down through KTreeView to KDatatable
 							tr
 								td virtualScroll
 								td boolean
@@ -294,12 +366,17 @@
 								td @update:selectAll
 								td boolean
 								td Triggered when 'select all' is toggled
+							tr
+								td @update:filter
+								td IDataFilter | null
+								td Triggered when filter changes
 </template>
 
 <script lang="ts" setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { CTreeClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 // ── Modes Configuration ──────────────────────────────────────────
 const modes = [
@@ -639,7 +716,7 @@ onMounted(() => {
 	expandAll()
 })
 
-const columns = [{ field: 'resource', header: 'Resource' }]
+const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 
 const rowActions = [
 	{ label: 'Edit', action: (row: any) => alert('Edit ' + row.resource) },
@@ -665,12 +742,13 @@ const bulkActions: IKDatatableAction[] = [
 			const ids = new Set(rows.map(r => r.id ?? r.__treeNode?.id))
 			const isDateMode = mode.value === 'date'
 			const currentData = isDateMode ? dateMockData : numericMockData
-			const next = currentData.filter(r => !ids.has(r.id))
 			if (isDateMode) {
+				const next = dateMockData.filter(r => !ids.has(r.id))
 				dateMockData.length = 0
 				dateMockData.push(...next)
 				ganttProvider.setData([...dateMockData])
 			} else {
+				const next = numericMockData.filter(r => !ids.has(r.id))
 				numericMockData.length = 0
 				numericMockData.push(...next)
 				ganttProvider.setData([...numericMockData])
@@ -732,7 +810,7 @@ const virtualEndingPoint = ref<any>('2026-03-10')
 const allVirtualExpanded = ref(true)
 
 const virtualColumns = [
-	{ field: 'resource', header: 'Resource' }
+	{ field: 'resource', header: 'Resource', width: '260px' }
 ]
 
 const generateVirtualGanttData = () => {
@@ -833,6 +911,108 @@ const toggleAllVirtualNodes = () => {
 		allVirtualExpanded.value = true
 	}
 }
+
+// ── Encrypted Gantt Provider ──────────────────────────────────────────
+const encryptedGanttColumns = [
+	{ field: 'resource', header: 'Classified Resource' },
+	{ field: 'department', header: 'Department' },
+	{ field: 'budget', header: 'Milestone Budget' }
+]
+
+const encryptedGanttStartingPoint = ref('2026-03-01')
+const encryptedGanttEndingPoint = ref('2026-03-15')
+const encryptedGanttRef = ref<any>(null)
+
+const encryptedGanttResources = [
+	{
+		id: 1,
+		parentId: null,
+		resource: 'Operation Aegis Shield',
+		department: 'Defense Command',
+		budget: '$15,000,000',
+		type: 'project',
+		tasks: [
+			{ id: 'task-e-1', title: 'Phase 1: Architecture Review', startDate: '2026-03-01', endDate: '2026-03-05', color: '#6366f1', appearance: 'solid' }
+		]
+	},
+	{
+		id: 2,
+		parentId: 1,
+		resource: 'Cryptographic Core Team',
+		department: 'Information Assurance',
+		budget: '$4,500,000',
+		type: 'resource',
+		tasks: [
+			{ id: 'task-e-2', title: 'AES-GCM Zero-Trust Migration', startDate: '2026-03-04', endDate: '2026-03-10', color: '#10b981', appearance: 'solid' }
+		]
+	},
+	{
+		id: 3,
+		parentId: 1,
+		resource: 'Penetration Testing Taskforce',
+		department: 'Red Team Ops',
+		budget: '$2,800,000',
+		type: 'resource',
+		tasks: [
+			{ id: 'task-e-3', title: 'Fuzzing & Formal Verification', startDate: '2026-03-08', endDate: '2026-03-14', color: '#f59e0b', appearance: 'striped' }
+		]
+	},
+	{
+		id: 4,
+		parentId: null,
+		resource: 'Project Hyperion Mesh',
+		department: 'Advanced Research',
+		budget: '$22,000,000',
+		type: 'project',
+		tasks: [
+			{ id: 'task-e-4', title: 'Satellite Comms Handshake', startDate: '2026-03-02', endDate: '2026-03-12', color: '#ec4899', appearance: 'solid' }
+		]
+	}
+]
+
+const encryptedGanttProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	expandedByDefault: true,
+	encryption: {
+		enabled: true,
+		key: DEMO_CLIENT_PASSPHRASE,
+		fields: ['resource', 'department', 'budget']
+	}
+})
+
+const sampleEncryptedGanttRow = ref('Encrypting in-memory resources...')
+const sampleDecryptedGanttRow = ref('Decrypting active timeline resources...')
+
+const syncGanttEncryptionInspector = () => {
+	const inactive = encryptedGanttProvider.allData?.[1]
+	if (inactive) {
+		sampleEncryptedGanttRow.value = JSON.stringify({
+			id: (inactive as any).id,
+			resource: (inactive as any).resource,
+			department: (inactive as any).department,
+			budget: (inactive as any).budget
+		}, null, 2)
+	}
+	const active = (encryptedGanttProvider as any).allVisibleRows?.[0] || encryptedGanttProvider.pageData?.[0]
+	if (active) {
+		sampleDecryptedGanttRow.value = JSON.stringify({
+			id: (active as any).id,
+			resource: (active as any).resource,
+			department: (active as any).department,
+			budget: (active as any).budget
+		}, null, 2)
+	}
+}
+
+encryptedGanttProvider.subscribe(() => {
+	syncGanttEncryptionInspector()
+})
+
+onMounted(async () => {
+	await encryptedGanttProvider.setData(encryptedGanttResources)
+	syncGanttEncryptionInspector()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -882,5 +1062,105 @@ const toggleAllVirtualNodes = () => {
 	margin-bottom: 1rem;
 	color: var(--font-color-secondary);
 	font-size: 0.875rem;
+}
+
+.encryption-status-card {
+	background: var(--surface-card, #ffffff);
+	border: 1px solid var(--border-color-default, #e2e8f0);
+	border-radius: var(--border-radius-lg, 12px);
+	padding: 16px 20px;
+	margin-bottom: 8px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.status-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--font-color-primary, #0f172a);
+	font-size: 15px;
+}
+.status-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 12px 0 16px;
+}
+.badge {
+	padding: 4px 10px;
+	border-radius: 9999px;
+	font-size: 12px;
+	font-weight: 600;
+	&.badge-encrypted {
+		background: rgba(239, 68, 68, 0.12);
+		color: #dc2626;
+		border: 1px solid rgba(239, 68, 68, 0.25);
+	}
+	&.badge-decrypted {
+		background: rgba(16, 185, 129, 0.12);
+		color: #059669;
+		border: 1px solid rgba(16, 185, 129, 0.25);
+	}
+	&.badge-info {
+		background: rgba(59, 130, 246, 0.12);
+		color: #2563eb;
+		border: 1px solid rgba(59, 130, 246, 0.25);
+	}
+}
+.inspector-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 16px;
+}
+.inspector-box {
+	background: #0f172a;
+	border: 1px solid #1e293b;
+	border-radius: 8px;
+	padding: 12px 14px;
+}
+.inspector-title {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 11px;
+	font-weight: 600;
+	color: #94a3b8;
+	margin-bottom: 8px;
+	code {
+		background: #1e293b;
+		color: #38bdf8;
+		padding: 1px 4px;
+		border-radius: 4px;
+	}
+}
+.status-tag {
+	font-size: 10px;
+	font-weight: 700;
+	padding: 2px 6px;
+	border-radius: 4px;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	&.tag-encrypted {
+		background: #7f1d1d;
+		color: #fca5a5;
+	}
+	&.tag-decrypted {
+		background: #064e3b;
+		color: #6ee7b7;
+	}
+}
+.inspector-code {
+	margin: 0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 11px;
+	line-height: 1.45;
+	background: #090d16 !important;
+	color: #f1f5f9 !important;
+	border: 1px solid #1e293b;
+	border-radius: 6px;
+	padding: 10px 12px;
+	max-height: 160px;
+	overflow-y: auto;
+	white-space: pre-wrap;
+	word-break: break-all;
 }
 </style>

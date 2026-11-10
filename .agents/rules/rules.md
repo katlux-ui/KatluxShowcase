@@ -2,6 +2,7 @@
 
 **Core Identity**: 
 - **This is a UI toolkit.** All code written should be generic, reusable, and structured for a UI component library.
+- **Strict Project Isolation & Confidentiality**: Never ever mention or reference any other user project, client repository, or internal application name in this codebase, documentation, commit messages, or comments. Katlux is an independent open toolkit.
 
 **Component Development Standards (Toolkit, Presets, Blocks)**:
 1. **Unit & Edge-Case Testing**:
@@ -21,6 +22,9 @@
    - Do not use inline styling (`style="..."` attributes) in template components. All styling is implemented within scoped CSS/SCSS blocks (`<style lang="scss" scoped>`) using semantic class names.
 6. **No Deep Relative Imports (Use Defined Aliases)**:
    - Do not use deep relative imports (e.g., `../../../../composables/...`). Use defined framework or workspace module aliases (such as `#toolkit/composables/...`, `#toolkit/components/...`, etc.) for clean import paths.
+7. **Zero-Import Standard**:
+   - All `K*` components (`KDatatable`, `KModal`, etc.), `C*` provider classes (`CAPIFlatServerDataProvider`, `CFlatClientDataProvider`, etc.), and `E*` enums (`ECacheStrategy`, `EDataFilterOperator`) are globally auto-imported by the Nuxt module.
+   - **DO NOT generate top-level import statements for Katlux components, providers, or enums in Vue SFC files.**
 
 **Documentation & Synchronization Rules**:
 - **Continuous Reference Sync**: Whenever the project is updated, a component/preset/block is added, core logic is refactored, or NPM packages are published/bumped, update the relevant split skill file(s) to keep all package versions, component APIs, design tokens, and instructions accurate and up-to-date.
@@ -29,7 +33,32 @@
   - Always read `todo/INDEX.md` first to check task statuses, priorities, or pick up a task (~500 tokens).
   - When working on a task, load **only** its specific atomic file in `todo/tasks/TASK-XXX-*.md` (~300 tokens).
   - Do **not** read or scan files in `todo/archive/` unless explicitly instructed to review historical release manifests.
-  - When completing a task, update its checkbox to `[x] DONE` in `todo/tasks/`, move the file to `todo/archive/<milestone>/tasks/`, and update `todo/archive/<milestone>/INDEX.md` and `todo/INDEX.md`.
+  - When completing a task, update its checkbox to `[x] CLOSED` in `todo/tasks/`, and update `todo/INDEX.md`.
+  - **Session Scoping (Zero History Compounding)**: Complete one task or bug per conversation session. When a task is verified and closed, create a git commit/checkpoint and start a fresh session for the next task rather than compounding conversation trajectory tokens across unrelated epics.
+- **Mandatory Tool Gatekeeper & MCP-First Discipline**:
+  - **🛑 STRICT PROHIBITION**: NEVER execute shell commands containing `grep`, `egrep`, `rg`, `find`, or `git grep` via `run_command` for codebase search or symbol exploration. Emitting a raw grep or find command for codebase investigation is a strict rule violation.
+  - **Pre-Tool Thinking Checkpoint**: In your reasoning before initiating any codebase lookup, you must explicitly verify:
+    ```
+    [Tool Selection Check]
+    - Looking up component, prop, slot, provider, type, or token? -> call_mcp_tool(katlux, katlux_query)
+    - Finding usages, routes, or exact line boundaries [Lstart-Lend]? -> call_mcp_tool(katlux, katlux_inspect_project)
+    - Shell grep/find needed? -> NO (strictly prohibited)
+    ```
+  - **Symbol / Component / Provider Lookup**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_query"`, e.g.:
+    - `query: "component:KDatatable"`
+    - `query: "provider:CTreeClientDataProvider"`
+    - `query: "type:IDataProviderOptions"`
+    - `query: "token:color"`
+  - **Usages, Line Boundaries & Cross-Stack Traversal**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_inspect_project"`, e.g.:
+    - `scope: "slice", target: "<symbol>"` — obtains all usage sites with exact `[Lstart-Lend]` line boundaries in ~150ms.
+    - `scope: "overview"` / `scope: "stats"` — project architectural summary.
+  - **No Staircase Micro-Reads**: Once `[Lstart-Lend]` is obtained from `katlux_inspect_project`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**. NEVER make multiple consecutive 30-line micro-reads.
+  - **Inspect Changes via `git diff`**: Check edits with `git diff <file>` (~50 tokens) instead of re-reading modified files with `read_file`.
+  - **Restricted `run_command` Scope**: `run_command` is reserved strictly for executing targeted tests (`npm run ai:test`), global checks (`npm run ai:check`), build scripts, and git operations.
+- **AI-Condensed Testing & Diagnostics**:
+  - **Targeted Tests on Minor Edits**: Rather than running full workspace type checks on every minor edit, run unit tests strictly on the exact test file affected using `npm run ai:test -- <test-file>` (or `-t "test name"`). NEVER run verbose `npm test` or `npx vitest run` without filters.
+  - **Run `npm run ai:check` Only Once at the End**: Do not run full workspace type checks (`npm run ai:check`) repeatedly during incremental development. Run `npm run ai:check` once at the very end of the task after all edits and targeted tests pass to verify global compilation integrity before closing.
+  - NEVER execute full Playwright end-to-end suites (`npm run test:e2e`, `npm run test:bdd`) during pairing unless explicitly requested by the user.
 
 Please refer to the Katlux skill files for specific APIs, styling guidelines, and best practices. **Load only the skill(s) relevant to your current task**:
 - [katlux-config](../skills/katlux-config/SKILL.md) — project setup, packages, dev standards

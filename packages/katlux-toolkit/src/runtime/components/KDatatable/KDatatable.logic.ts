@@ -1,4 +1,4 @@
-import { ref, computed, watch, isRef, type Ref } from 'vue'
+import { ref, computed, watch, unref, isRef, type Ref } from 'vue'
 import { ADataProvider, type IDataSort, type IDataFilter } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -19,6 +19,7 @@ export interface KDatatableProps {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }
 
 export type KDatatableEmits = {
@@ -30,9 +31,6 @@ export type KDatatableEmits = {
 	(e: 'update:selectAll', selectAll: boolean): void
 	(e: 'update:unselectedRows', rows: any[]): void
 	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
-	(e: 'page-change', page: number): void
-	(e: 'sort-change', sortList: IDataSort[]): void
-	(e: 'filter-change', filter: IDataFilter | null): void
 }
 
 export const KDatatableDefaultProps = {
@@ -40,7 +38,7 @@ export const KDatatableDefaultProps = {
 	emptyStateText: 'no result',
 	emptyFilterStateText: 'no result found for filter',
 	virtualScroll: false,
-	itemHeight: 40,
+	itemHeight: undefined,
 	viewportHeight: 500,
 	buffer: 5,
 }
@@ -48,7 +46,6 @@ export const KDatatableDefaultProps = {
 export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmits) {
 	const {
 		pageData,
-		virtualRows,
 		currentPage: dpCurrentPage,
 		pageSize: dpPageSize,
 		sortList: dpSortList,
@@ -66,7 +63,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		? (props.selectAll as Ref<boolean>)
 		: ref(props.selectAll !== undefined ? props.selectAll : false)
 
-	const rawScope = isRef(props.selectAllScope) ? (props.selectAllScope as Ref<'page' | 'dataset'>).value : props.selectAllScope
+	const rawScope = unref(props.selectAllScope)
 	const effectiveInitialScope: 'page' | 'dataset' = props.virtualScroll
 		? (() => {
 			if (rawScope === 'page') {
@@ -88,9 +85,6 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
 
 	const pageRows = computed<any[]>((): any[] => {
-		if (props.dataProvider?.pageData && isRef(props.dataProvider.pageData)) {
-			return (props.dataProvider.pageData.value as any[]) || []
-		}
 		return (pageData.value as any[]) || []
 	})
 
@@ -137,7 +131,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 			if (val !== undefined && val !== selectedRows.value) {
 				selectedRows.value = val
 			}
-		}, { deep: true })
+		})
 	}
 
 	if (!isRef(props.selectAll)) {
@@ -166,27 +160,37 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 			if (val !== undefined && val !== unselectedRows.value) {
 				unselectedRows.value = val
 			}
-		}, { deep: true })
+		})
 	}
 
 	// Two-way sync: provider changes emit update events to parent
 	watch(dpCurrentPage, (newVal) => {
+		if (props.virtualScroll) return
 		emit?.('update:currentPage', newVal)
-		emit?.('page-change', newVal)
 	})
 
 	watch(dpPageSize, (newVal) => {
 		emit?.('update:pageSize', newVal)
 	})
 
-	watch(dpSortList, (newVal) => {
-		emit?.('update:sortList', newVal)
-		emit?.('sort-change', newVal)
+	watch(dpSortList, (newVal, oldVal) => {
+		if (JSON.stringify(newVal) !== JSON.stringify(oldVal)) {
+			emit?.('update:sortList', newVal)
+		}
 	}, { deep: true })
 
-	watch(dpFilter, (newVal) => {
-		emit?.('update:filter', newVal)
-		emit?.('filter-change', newVal)
+	watch(dpFilter, (newVal, oldVal) => {
+		if (JSON.stringify(newVal) !== JSON.stringify(oldVal)) {
+			if (selectAll.value) {
+				selectAll.value = false
+				unselectedRows.value = []
+				selectedRows.value = []
+				emit?.('update:selectAll', false)
+				emit?.('update:unselectedRows', [])
+				emit?.('update:selectedRows', [])
+			}
+			emit?.('update:filter', newVal)
+		}
 	}, { deep: true })
 
 	let lastSyncedSelectAll: boolean = Boolean(selectAll.value)
@@ -196,9 +200,10 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 			const dp = props.dataProvider as any
 			if (Array.isArray(dp?.rowMap)) return dp.rowMap
 			if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-			if (Array.isArray(virtualRows?.value) && virtualRows.value.length > 0) return virtualRows.value
 			if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
 			if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
+			if (Array.isArray(dp?.filteredData?.value)) return dp.filteredData.value
+			if (Array.isArray(dp?.filteredData)) return dp.filteredData
 			if (Array.isArray(dp?.allData?.value)) return dp.allData.value
 			if (Array.isArray(dp?.allData)) return dp.allData
 			if (Array.isArray(dp?.data)) return dp.data
@@ -232,11 +237,11 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 	// When selectedRows change, emit
 	watch(() => selectedRows.value, (newVal) => {
 		emit?.('update:selectedRows', newVal || [])
-	}, { deep: true })
+	})
 
 	watch(() => unselectedRows.value, (newVal) => {
 		emit?.('update:unselectedRows', newVal || [])
-	}, { deep: true })
+	})
 
 	watch(() => selectAllScope.value, (newVal) => {
 		emit?.('update:selectAllScope', newVal)

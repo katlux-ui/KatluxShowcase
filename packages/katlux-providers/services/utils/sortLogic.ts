@@ -1,16 +1,34 @@
 import type { TDataRow, IDataSort } from '../types'
+import { isEncryptedPayload } from './filterLogic'
 
-export const sortData = (sortList: IDataSort[], rows: TDataRow[]): TDataRow[] => {
+export interface ISortDataOptions {
+	resolveValue?: (row: TDataRow, field: string) => any
+}
+
+export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISortDataOptions): TDataRow[] => {
 	if (!sortList || sortList.length === 0 || !rows || rows.length === 0) {
 		return rows
+	}
+
+	const getValue = options?.resolveValue ?? ((row: TDataRow, field: string) => row[field])
+
+	// Explicit sort guard for encrypted fields: warn in development and do not execute raw object string comparisons
+	for (const sort of sortList) {
+		const field = sort.field
+		const isEncryptedField = rows.some(r => isEncryptedPayload(getValue(r, field)))
+		if (isEncryptedField) {
+			console.warn(
+				`[Katlux Providers] Sorting on encrypted field "${field}" is not supported without deterministic sortable shadow buckets (TASK-031). Skipping raw envelope comparisons for this field.`
+			)
+		}
 	}
 
 	const sortedRows = [...rows]
 
 	const compare = (a: TDataRow, b: TDataRow): number => {
 		for (const sort of sortList) {
-			const aVal = a[sort.field]
-			const bVal = b[sort.field]
+			const aVal = getValue(a, sort.field)
+			const bVal = getValue(b, sort.field)
 
 			if (aVal === null || aVal === undefined) {
 				if (bVal === null || bVal === undefined) continue
@@ -18,6 +36,11 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[]): TDataRow[] =>
 			}
 			if (bVal === null || bVal === undefined) {
 				return sort.direction === 'asc' ? 1 : -1
+			}
+
+			// Sort guard: do not execute raw object string comparisons on encrypted envelopes
+			if (isEncryptedPayload(aVal) || isEncryptedPayload(bVal)) {
+				continue
 			}
 
 			if (aVal < bVal) {

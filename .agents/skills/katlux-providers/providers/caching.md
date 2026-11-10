@@ -25,7 +25,7 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 | Method | Params | Description |
 | --- | --- | --- |
 | `get<T>(key)` | `string` | Retrieves cached value |
-| `set<T>(key, val, life)`| `string, any, number`| Persists value with lifetime (ms) |
+| `set<T>(key, val, life)`| `string, T, number`| Persists value with lifetime (ms) |
 | `remove(key)` | `string` | Evicts specific entry |
 | `removeByPrefix(pre)`| `string` | Bulk eviction (e.g., by resource URL) |
 | `getRemainingTime(key)`| `string` | Returns remaining TTL in ms |
@@ -66,7 +66,7 @@ import { ACacheProvider, type ICacheEntry } from '@katlux/providers'
 
 export class CMyCustomCache extends ACacheProvider {
 	private static instance: CMyCustomCache | null = null
-	private storage = new Map<string, ICacheEntry<any>>()
+	private storage = new Map<string, ICacheEntry<unknown>>()
 
 	public static getInstance(): CMyCustomCache {
 		if (!this.instance) {
@@ -75,11 +75,11 @@ export class CMyCustomCache extends ACacheProvider {
 		return this.instance
 	}
 
-	async getKeyList(nuxtApp?: any): Promise<string[]> {
+	async getKeyList(nuxtApp?: unknown): Promise<string[]> {
 		return Array.from(this.storage.keys())
 	}
 
-	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+	async get<T>(key: string, nuxtApp?: unknown): Promise<T | null> {
 		const entry = this.storage.get(key)
 		if (!entry) return null
 		if (Date.now() > entry.timestamp + entry.lifetime) {
@@ -89,21 +89,21 @@ export class CMyCustomCache extends ACacheProvider {
 		return entry.data as T
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: unknown): Promise<void> {
 		this.storage.set(key, { data, timestamp: Date.now(), lifetime })
 	}
 
-	async remove(key: string, nuxtApp?: any): Promise<void> {
+	async remove(key: string, nuxtApp?: unknown): Promise<void> {
 		this.storage.delete(key)
 	}
 
-	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+	async removeByPrefix(prefix: string, nuxtApp?: unknown): Promise<void> {
 		for (const key of this.storage.keys()) {
 			if (key.startsWith(prefix)) this.storage.delete(key)
 		}
 	}
 
-	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+	async getRemainingTime(key: string, nuxtApp?: unknown): Promise<number | null> {
 		const entry = this.storage.get(key)
 		if (!entry) return null
 		const remaining = (entry.timestamp + entry.lifetime) - Date.now()
@@ -151,14 +151,14 @@ Pass the strategy name to any provider or fetch directly via `CacheProviderFacto
 
 ```typescript
 // 1. With RequestProvider:
-const request = new RequestProvider('MyCustom' as any, 60_000)
+const request = new RequestProvider('MyCustom' as unknown as ECacheStrategy, 60_000)
 // or dynamically:
-request.setCacheProvider('MyCustom' as any)
+request.setCacheProvider('MyCustom' as unknown as ECacheStrategy)
 
 // 2. With Data Providers:
 const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 20,
-	cacheStrategy: 'MyCustom' as any,
+	cacheStrategy: 'MyCustom' as unknown as ECacheStrategy,
 	cacheLifetime: 300_000
 })
 

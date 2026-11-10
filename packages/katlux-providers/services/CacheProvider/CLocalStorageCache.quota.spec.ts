@@ -17,6 +17,7 @@ describe('CLocalStorageCache Quota Guard & LRU Eviction (TASK-007)', () => {
 	})
 
 	it('tracks lastAccessed and accessCount on get()', async () => {
+		cache.configureQuota({ accessThrottleMs: 0 })
 		await cache.set('item1', { name: 'Alice' }, 10000)
 		const storedRawBefore = localStorage.getItem('cache:item1')
 		expect(storedRawBefore).toBeTruthy()
@@ -100,7 +101,7 @@ describe('CLocalStorageCache Quota Guard & LRU Eviction (TASK-007)', () => {
 
 	it('gracefully falls back to CMemoryCache when storage repeatedly fails', async () => {
 		// Mock localStorage.setItem to persistently throw QuotaExceededError
-		vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+		const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 			throw new DOMException('Storage quota reached', 'QuotaExceededError')
 		})
 
@@ -111,6 +112,24 @@ describe('CLocalStorageCache Quota Guard & LRU Eviction (TASK-007)', () => {
 		const fallbackValue = await memCache.get('unwriteable')
 		expect(fallbackValue).toEqual({ secret: 42 })
 
-		vi.restoreAllMocks()
+		spy.mockRestore()
+	})
+
+	it('throttles localStorage.setItem writes during rapid reads within accessThrottleMs (DEBT-024)', async () => {
+		cache.configureQuota({ accessThrottleMs: 60000 })
+		await cache.set('throttled-item', { value: 123 }, 60000)
+
+		const setItemSpy = vi.spyOn(localStorage, 'setItem')
+
+		// Read 10 times in rapid succession
+		for (let i = 0; i < 10; i++) {
+			const res = await cache.get('throttled-item')
+			expect(res).toEqual({ value: 123 })
+		}
+
+		// Zero disk writes triggered by get() due to 60s throttle!
+		expect(setItemSpy).not.toHaveBeenCalled()
+
+		setItemSpy.mockRestore()
 	})
 })

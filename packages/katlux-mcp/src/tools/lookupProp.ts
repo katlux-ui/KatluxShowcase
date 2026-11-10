@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IComponentDefinition, IComponentProp } from '../types.js'
+import type { IComponentDefinition, IComponentProp, IMcpToolResult } from '../types.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 
 export const lookupPropSchema = {
@@ -7,7 +7,7 @@ export const lookupPropSchema = {
 	prop: z.string().describe("Exact or partial prop or event name to look up (e.g. 'selectAllScope', 'dataProvider', 'virtualScroll')")
 }
 
-export function handleLookupProp(args: { component: string; prop: string }) {
+export function handleLookupProp(args: { component: string; prop: string }): IMcpToolResult {
 	const rawComp = args.component.trim()
 	const targetComp = rawComp.startsWith('K') ? rawComp : `K${rawComp}`
 	const propQuery = args.prop.trim().toLowerCase()

@@ -37,7 +37,7 @@ export namespace StandardSchemaV1 {
 /**
  * Zod-compatible schema interface
  */
-export interface ZodLikeSchema<TOutput = any> {
+export interface ZodLikeSchema<TOutput = unknown> {
 	safeParse?: (data: unknown) => { success: true; data: TOutput } | { success: false; error: { issues: Array<{ path: Array<string | number>; message: string }> } }
 	safeParseAsync?: (data: unknown) => Promise<{ success: true; data: TOutput } | { success: false; error: { issues: Array<{ path: Array<string | number>; message: string }> } }>
 }
@@ -45,13 +45,13 @@ export interface ZodLikeSchema<TOutput = any> {
 /**
  * Custom validation function
  */
-export type CustomValidator<T = any> = (values: T) => Record<string, string> | Promise<Record<string, string>>
+export type CustomValidator<T = unknown> = (values: T) => Record<string, string> | Promise<Record<string, string>>
 
-export type KatluxFormSchema<T = any> = StandardSchemaV1<any, T> | ZodLikeSchema<T> | CustomValidator<T>
+export type KatluxFormSchema<T = any> = StandardSchemaV1<unknown, T> | ZodLikeSchema<T> | CustomValidator<T>
 
 export type ValidationMode = 'onBlur' | 'onChange' | 'onSubmit'
 
-export interface UseKatluxFormOptions<TValues extends Record<string, any> = Record<string, any>> {
+export interface UseKatluxFormOptions<TValues extends Record<string, unknown> = Record<string, unknown>, TOutput = TValues> {
 	/**
 	 * Initial form values
 	 */
@@ -59,7 +59,7 @@ export interface UseKatluxFormOptions<TValues extends Record<string, any> = Reco
 	/**
 	 * Schema or validator function (Standard Schema, Zod, or custom callback)
 	 */
-	schema?: KatluxFormSchema<TValues>
+	schema?: KatluxFormSchema<TOutput> | KatluxFormSchema<TValues> | KatluxFormSchema<any>
 	/**
 	 * When to trigger validation for fields
 	 * @default 'onBlur'
@@ -81,7 +81,7 @@ export interface RegisterOptions {
 	/**
 	 * Transform value before saving to form state
 	 */
-	transform?: (value: any) => any
+	transform?: (value: unknown) => unknown
 	/**
 	 * Custom validation state override (e.g. 'warning')
 	 */
@@ -92,7 +92,7 @@ export interface RegisterOptions {
 	validationText?: string
 }
 
-export interface FieldBinding<T = any> {
+export interface FieldBinding<T = unknown> {
 	name: string
 	modelValue: T
 	'onUpdate:modelValue': (value: T) => void
@@ -106,13 +106,13 @@ export interface FieldBinding<T = any> {
 /**
  * Deep getter using dot notation (e.g. 'address.city')
  */
-function getByPath(obj: any, path: string): any {
-	if (!obj || !path) return undefined
+function getByPath(obj: unknown, path: string): unknown {
+	if (!obj || !path || typeof obj !== 'object') return undefined
 	const parts = path.replace(/\[(\w+)\]/g, '.$1').split('.')
-	let current = obj
+	let current: unknown = obj
 	for (const part of parts) {
-		if (current == null) return undefined
-		current = current[part]
+		if (current == null || typeof current !== 'object') return undefined
+		current = (current as Record<string, unknown>)[part]
 	}
 	return current
 }
@@ -120,17 +120,17 @@ function getByPath(obj: any, path: string): any {
 /**
  * Deep setter using dot notation (e.g. 'address.city')
  */
-function setByPath(obj: any, path: string, value: any): void {
-	if (!obj || !path) return
+function setByPath(obj: unknown, path: string, value: unknown): void {
+	if (!obj || !path || typeof obj !== 'object') return
 	const parts = path.replace(/\[(\w+)\]/g, '.$1').split('.')
-	let current = obj
+	let current: Record<string, unknown> = obj as Record<string, unknown>
 	for (let i = 0; i < parts.length - 1; i++) {
 		const part = parts[i]
 		if (!(part in current) || current[part] == null || typeof current[part] !== 'object') {
 			const nextPart = parts[i + 1]
 			current[part] = /^\d+$/.test(nextPart) ? [] : {}
 		}
-		current = current[part]
+		current = current[part] as Record<string, unknown>
 	}
 	current[parts[parts.length - 1]] = value
 }
@@ -141,9 +141,9 @@ function setByPath(obj: any, path: string, value: any): void {
 function deepClone<T>(val: T): T {
 	if (val === null || typeof val !== 'object') return val
 	if (Array.isArray(val)) return val.map(deepClone) as unknown as T
-	const copy: Record<string, any> = {}
-	for (const key of Object.keys(val as any)) {
-		copy[key] = deepClone((val as any)[key])
+	const copy: Record<string, unknown> = {}
+	for (const key of Object.keys(val as Record<string, unknown>)) {
+		copy[key] = deepClone((val as Record<string, unknown>)[key])
 	}
 	return copy as T
 }
@@ -154,8 +154,8 @@ function deepClone<T>(val: T): T {
  * Provides reactive form state, zero-boilerplate component binding (`v-bind="register('fieldName')"`),
  * standard schema / Zod validation interoperability, granular triggers, and error focus handling.
  */
-export function useKatluxForm<TValues extends Record<string, any> = Record<string, any>, TOutput = TValues>(
-	options: UseKatluxFormOptions<TValues> = {}
+export function useKatluxForm<TValues extends Record<string, unknown> = Record<string, unknown>, TOutput = TValues>(
+	options: UseKatluxFormOptions<TValues, TOutput> = {}
 ) {
 	const initialValues = deepClone(options.initialValues || ({} as TValues))
 	const values = reactive<TValues>(deepClone(initialValues))
@@ -192,54 +192,58 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 	}
 
 	function parseValidationResult(
-		rawResult: any,
+		rawResult: unknown,
 		schemaType: 'standard' | 'zod' | 'custom',
-		dataToValidate: any
+		dataToValidate: unknown
 	): { valid: boolean; output: TOutput; errors: Record<string, string> } {
 		if (schemaType === 'standard') {
-			if (rawResult.issues && rawResult.issues.length > 0) {
+			const res = rawResult as StandardSchemaV1.Result<TOutput>
+			if (res.issues && res.issues.length > 0) {
 				const errorMap: Record<string, string> = {}
-				for (const issue of rawResult.issues) {
+				for (const issue of res.issues) {
 					const pathStr = issue.path && issue.path.length > 0
-						? issue.path.map((seg: any) => typeof seg === 'object' && seg !== null && 'key' in seg ? seg.key : seg).join('.')
+						? issue.path.map((seg: unknown) => typeof seg === 'object' && seg !== null && 'key' in seg ? String((seg as { key: PropertyKey }).key) : String(seg)).join('.')
 						: ''
 					registerErrorPaths(errorMap, pathStr, issue.message)
 				}
-				return { valid: false, output: dataToValidate, errors: errorMap }
+				return { valid: false, output: dataToValidate as TOutput, errors: errorMap }
 			}
-			return { valid: true, output: rawResult.value ?? dataToValidate, errors: {} }
+			return { valid: true, output: (res as StandardSchemaV1.SuccessResult<TOutput>).value ?? (dataToValidate as TOutput), errors: {} }
 		}
 
 		if (schemaType === 'zod') {
-			if (!rawResult.success) {
+			const res = rawResult as { success: true; data: TOutput } | { success: false; error: { issues: Array<{ path: Array<string | number>; message: string }> } }
+			if (res.success === false) {
 				const errorMap: Record<string, string> = {}
-				for (const issue of rawResult.error.issues) {
-					const pathStr = issue.path ? issue.path.join('.') : ''
-					registerErrorPaths(errorMap, pathStr, issue.message)
+				if ('error' in res && res.error && Array.isArray(res.error.issues)) {
+					for (const issue of res.error.issues) {
+						const pathStr = issue.path ? issue.path.join('.') : ''
+						registerErrorPaths(errorMap, pathStr, issue.message)
+					}
 				}
-				return { valid: false, output: dataToValidate, errors: errorMap }
+				return { valid: false, output: dataToValidate as TOutput, errors: errorMap }
 			}
-			return { valid: true, output: rawResult.data ?? dataToValidate, errors: {} }
+			return { valid: true, output: res.data ?? (dataToValidate as TOutput), errors: {} }
 		}
 
 		if (schemaType === 'custom') {
 			const errorMap: Record<string, string> = {}
-			const rawErrors = rawResult || {}
+			const rawErrors = (rawResult || {}) as Record<string, string>
 			for (const [key, msg] of Object.entries(rawErrors)) {
 				registerErrorPaths(errorMap, key, String(msg))
 			}
 			const valid = Object.keys(errorMap).length === 0
-			return { valid, output: dataToValidate, errors: errorMap }
+			return { valid, output: dataToValidate as TOutput, errors: errorMap }
 		}
 
-		return { valid: true, output: dataToValidate, errors: {} }
+		return { valid: true, output: dataToValidate as TOutput, errors: {} }
 	}
 
 	/**
 	 * Run validation against provided schema or custom validator (sync or async)
 	 */
 	function runValidation(
-		dataToValidate: any
+		dataToValidate: unknown
 	): { valid: boolean; output: TOutput; errors: Record<string, string> } | Promise<{ valid: boolean; output: TOutput; errors: Record<string, string> }> {
 		const schema = options.schema
 		if (!schema) {
@@ -247,28 +251,34 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 		}
 
 		// 1. Standard Schema specification v1
-		if ('~standard' in schema && typeof (schema as any)['~standard']?.validate === 'function') {
-			const res = (schema as unknown as StandardSchemaV1<any, TOutput>)['~standard'].validate(dataToValidate)
-			if (res && typeof (res as any).then === 'function') {
-				return (res as Promise<any>).then((r) => parseValidationResult(r, 'standard', dataToValidate))
+		if (typeof schema === 'object' && schema !== null && '~standard' in schema) {
+			const standardSchema = schema as unknown as StandardSchemaV1<unknown, TOutput>
+			if (typeof standardSchema['~standard']?.validate === 'function') {
+				const res = standardSchema['~standard'].validate(dataToValidate)
+				if (res && typeof (res as Promise<unknown>).then === 'function') {
+					return (res as Promise<StandardSchemaV1.Result<TOutput>>).then((r) => parseValidationResult(r, 'standard', dataToValidate))
+				}
+				return parseValidationResult(res, 'standard', dataToValidate)
 			}
-			return parseValidationResult(res, 'standard', dataToValidate)
 		}
 
 		// 2. Zod-like schema (safeParse or safeParseAsync)
-		if (typeof (schema as any).safeParse === 'function') {
-			const res = (schema as any).safeParse(dataToValidate)
-			return parseValidationResult(res, 'zod', dataToValidate)
-		}
-		if (typeof (schema as any).safeParseAsync === 'function') {
-			return (schema as any).safeParseAsync(dataToValidate).then((res: any) => parseValidationResult(res, 'zod', dataToValidate))
+		if (typeof schema === 'object' && schema !== null) {
+			const zodSchema = schema as ZodLikeSchema<TOutput>
+			if (typeof zodSchema.safeParse === 'function') {
+				const res = zodSchema.safeParse(dataToValidate)
+				return parseValidationResult(res, 'zod', dataToValidate)
+			}
+			if (typeof zodSchema.safeParseAsync === 'function') {
+				return zodSchema.safeParseAsync(dataToValidate).then((res) => parseValidationResult(res, 'zod', dataToValidate))
+			}
 		}
 
 		// 3. Custom validator function
 		if (typeof schema === 'function') {
-			const res = (schema as CustomValidator<TValues>)(dataToValidate)
-			if (res && typeof (res as any).then === 'function') {
-				return (res as Promise<any>).then((r) => parseValidationResult(r, 'custom', dataToValidate))
+			const res = (schema as CustomValidator<TValues>)(dataToValidate as TValues)
+			if (res && typeof (res as Promise<Record<string, string>>).then === 'function') {
+				return (res as Promise<Record<string, string>>).then((r) => parseValidationResult(r, 'custom', dataToValidate))
 			}
 			return parseValidationResult(res, 'custom', dataToValidate)
 		}
@@ -307,8 +317,8 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 	function validate(targetPath?: string): boolean | Promise<boolean> {
 		const seq = ++validationSeq
 		const result = runValidation(values)
-		if (result && typeof (result as any).then === 'function') {
-			return (result as Promise<any>).then(({ errors: newErrors }) => {
+		if (result && typeof (result as Promise<unknown>).then === 'function') {
+			return (result as Promise<{ valid: boolean; output: TOutput; errors: Record<string, string> }>).then(({ errors: newErrors }) => {
 				if (seq !== validationSeq) {
 					// Discard stale async validation result
 					return Object.keys(errors.value).length === 0
@@ -316,13 +326,13 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 				return applyErrors(targetPath, newErrors)
 			})
 		}
-		return applyErrors(targetPath, (result as any).errors)
+		return applyErrors(targetPath, (result as { errors: Record<string, string> }).errors)
 	}
 
 	/**
 	 * Programmatically set field value
 	 */
-	function setValue(path: string, val: any, opts: { shouldDirty?: boolean; shouldValidate?: boolean } = {}) {
+	function setValue(path: string, val: unknown, opts: { shouldDirty?: boolean; shouldValidate?: boolean } = {}) {
 		setByPath(values, path, val)
 		if (opts.shouldDirty !== false) {
 			dirtyFields.value = { ...dirtyFields.value, [path]: true }
@@ -335,7 +345,7 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 	/**
 	 * Programmatically get field value
 	 */
-	function getValue(path: string): any {
+	function getValue(path: string): unknown {
 		return getByPath(values, path)
 	}
 
@@ -372,7 +382,7 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 	function reset(newValues?: Partial<TValues>) {
 		const targetValues = newValues ? deepClone(newValues) : deepClone(initialValues)
 		for (const key of Object.keys(values)) {
-			delete (values as any)[key]
+			delete (values as Record<string, unknown>)[key]
 		}
 		Object.assign(values, targetValues)
 
@@ -388,13 +398,13 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 	/**
 	 * Register input field with Katlux binding contract
 	 */
-	function register<T = any>(path: string, regOptions: RegisterOptions = {}): FieldBinding<T> {
+	function register<T = unknown>(path: string, regOptions: RegisterOptions = {}): FieldBinding<T> {
 		return {
 			name: path,
 			get modelValue() {
-				return getByPath(values, path)
+				return getByPath(values, path) as T
 			},
-			'onUpdate:modelValue': (newVal: any) => {
+			'onUpdate:modelValue': (newVal: unknown) => {
 				let transformed = newVal
 				if (regOptions.transform) {
 					if (regOptions.transform === Number) {
@@ -463,8 +473,8 @@ export function useKatluxForm<TValues extends Record<string, any> = Record<strin
 	 * Form submit handler with validation and automatic focus
 	 */
 	function handleSubmit(
-		onValid: (values: TOutput, event?: Event) => any | Promise<any>,
-		onInvalid?: (errors: Record<string, string>, values: TValues) => any | Promise<any>
+		onValid: (values: TOutput, event?: Event) => unknown | Promise<unknown>,
+		onInvalid?: (errors: Record<string, string>, values: TValues) => unknown | Promise<unknown>
 	) {
 		return async (event?: Event) => {
 			if (isSubmitting.value) return

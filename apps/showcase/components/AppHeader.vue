@@ -6,6 +6,9 @@ header.app-header
 				span.hamburger-bar
 				span.hamburger-bar
 				span.hamburger-bar
+			NuxtLink.brand-link(to="/" :aria-label="t('Katlux Home')")
+				KatluxLogo.brand-logo-full(variant="full" size="md")
+				KatluxLogo.brand-logo-icon(variant="icon" size="md")
 			nav.header-navigation
 				NuxtLink.header-link(to="/" :class="{ active: isCurrentSection('home') }") Home
 				NuxtLink.header-link(to="/components" :class="{ active: isCurrentSection('components') }") Components
@@ -20,6 +23,9 @@ header.app-header
 	Teleport(to="body")
 		Transition(name="fade")
 			.mobile-drawer(v-if="isMobileOpen" @click.self="isMobileOpen = false")
+				.mobile-drawer-header
+					NuxtLink.mobile-brand-link(to="/" :aria-label="t('Katlux Home')" @click="isMobileOpen = false")
+						KatluxLogo(variant="full" size="md")
 				nav.mobile-navigation
 					NuxtLink.mobile-link(to="/" :class="{ active: isCurrentSection('home') }" @click="isMobileOpen = false") Home
 					NuxtLink.mobile-link(to="/components" :class="{ active: isCurrentSection('components') }" @click="isMobileOpen = false") Components
@@ -144,6 +150,32 @@ function isCurrentSection(section: string) {
 			align-items: center;
 			height: 100%;
 			gap: 12px;
+
+			.brand-link {
+				display: flex;
+				align-items: center;
+				text-decoration: none;
+				color: var(--font-color-primary);
+				margin-right: 12px;
+				flex-shrink: 0;
+
+				.brand-logo-icon {
+					display: none;
+				}
+
+				.brand-logo-full {
+					display: inline-flex;
+				}
+
+				@media (max-width: 640px) {
+					.brand-logo-full {
+						display: none;
+					}
+					.brand-logo-icon {
+						display: inline-flex;
+					}
+				}
+			}
 		}
 
 		.header-right {
@@ -254,6 +286,21 @@ function isCurrentSection(section: string) {
 		overflow-y: auto;
 		border-top: 1px solid var(--border-color-medium);
 
+
+		.mobile-drawer-header {
+			display: flex;
+			align-items: center;
+			padding-bottom: 16px;
+			margin-bottom: 16px;
+			border-bottom: 1px solid var(--border-color-medium);
+
+			.mobile-brand-link {
+				text-decoration: none;
+				color: var(--font-color-primary);
+				display: inline-flex;
+				align-items: center;
+			}
+		}
 
 		.mobile-navigation {
 			display: flex;

@@ -3,7 +3,7 @@
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data source |
+| `dataProvider` | `ADataProvider \| Record<string, unknown>[]` | `undefined` | Data source |
 | `labelField` | `string` | `'label'` | Slice category label key |
 | `valueField` | `string` | `'value'` | Numeric slice magnitude key |
 | `donut` | `boolean` | `false` | When true, renders with an inner cutout ring |

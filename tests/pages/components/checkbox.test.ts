@@ -18,20 +18,40 @@ describe('Checkbox Component Page (apps/showcase/pages/components/checkbox.vue)'
           KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
           KPanel: { template: '<div class="k-panel-stub"><slot name="header" /><slot /></div>' },
           KIcon: { template: '<span class="k-icon-stub"></span>' },
+          KCombobox: { template: '<div class="k-combobox-stub"></div>' },
+          KTextbox: { template: '<div class="k-textbox-stub"></div>' },
+          KButton: { template: '<button class="k-button-stub" @click="$emit(\'click\')"><slot /></button>' },
           NuxtLink: { template: '<a><slot /></a>' }
         }
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Checkbox')
-
     const checkboxes = wrapper.findAllComponents(KCheckbox)
-    expect(checkboxes.length).toBeGreaterThan(0)
+    expect(checkboxes.length).toBe(5)
 
-    const firstCheckbox = checkboxes[0]
-    await firstCheckbox.trigger('click')
-    expect(firstCheckbox.exists()).toBe(true)
+    // Initial indeterminate state readout
+    expect(wrapper.text()).toContain('State: Indeterminate (-)')
+
+    // Interactive toggle of first checkbox
+    const firstCheckboxInput = checkboxes[0].find('input[type="checkbox"]')
+    expect((firstCheckboxInput.element as HTMLInputElement).checked).toBe(false)
+    await firstCheckboxInput.setValue(true)
+    expect((firstCheckboxInput.element as HTMLInputElement).checked).toBe(true)
+
+    // Disabled checkbox state verification
+    const disabledCheckboxInput = checkboxes[2].find('input[type="checkbox"]')
+    expect(disabledCheckboxInput.attributes('disabled')).toBeDefined()
+
+    // Tri-state checkbox toggle
+    const triStateInput = checkboxes[4].find('input[type="checkbox"]')
+    await triStateInput.trigger('change')
+    expect(wrapper.text()).toContain('State: Checked (✓)')
+
+    // Reset button interaction resets state back to indeterminate
+    const resetButton = wrapper.find('.indeterminate-controls button')
+    expect(resetButton.exists()).toBe(true)
+    await resetButton.trigger('click')
+    expect(wrapper.text()).toContain('State: Indeterminate (-)')
   })
 })
 

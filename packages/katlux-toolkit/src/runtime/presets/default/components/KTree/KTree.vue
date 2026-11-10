@@ -35,7 +35,7 @@
 					// Toggle
 					.tree-toggle(
 						v-if="(row.__treeNode?.hasChildren || row.hasChildren)" 
-						@click.stop="toggleNode(row.__treeNode?.id ?? row.id)"
+						@click.stop="toggleNode(getNodeKey(row))"
 						:class="{ expanded: (row.__treeNode?.isExpanded ?? row.isExpanded) }"
 						role="button"
 						:aria-label="t('Toggle node')"
@@ -83,10 +83,11 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, nextTick, isRef } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import type { TTreeRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
+import { useDataProvider } from '#toolkit/composables/useDataProvider'
 import KTreeNodeItem, { type ITreeRenderNode } from './KTreeNodeItem.vue'
 
 const { t } = useKatluxI18n()
@@ -109,9 +110,10 @@ const props = withDefaults(
 		modelValue?: any
 		selectedNode?: any
 		virtualScroll?: boolean
-		itemHeight?: number
+		itemHeight?: number | ((node: any, index: number) => number)
 		viewportHeight?: number
 		buffer?: number
+		loading?: boolean
 	}>(),
 	{
 		labelField: 'name',
@@ -126,6 +128,7 @@ const props = withDefaults(
 		itemHeight: 32,
 		viewportHeight: 400,
 		buffer: 5,
+		loading: undefined,
 	}
 )
 
@@ -158,16 +161,21 @@ const isSelected = (row: TTreeRow): boolean => {
 	return false
 }
 
+const { loading: dpLoading, initialLoad: dpInitialLoad, stateVersion: dpStateVersion } = useDataProvider(() => props.dataProvider)
+
 const isLoading = computed(() => {
-	const l = props.dataProvider?.loading
-	const init = props.dataProvider?.initialLoad
-	const loadingVal = isRef(l) ? l.value : (l?.value ?? l ?? false)
-	const initVal = isRef(init) ? init.value : (init?.value ?? init ?? false)
-	return Boolean(loadingVal || initVal)
+	if (typeof props.loading === 'boolean') {
+		return props.loading
+	}
+	if (props.dataProvider) {
+		return Boolean(dpLoading.value || dpInitialLoad.value)
+	}
+	return false
 })
 
 // Virtual scrolling data source
 const treeRows = computed<TTreeRow[]>(() => {
+	const _ver = dpStateVersion?.value
 	const currentVisible = props.visibleRows || []
 	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
@@ -193,7 +201,7 @@ const {
 	containerCssVars
 } = useVirtualScroll({
 	items: treeRows,
-	itemHeight: props.itemHeight || 32,
+	itemHeight: computed(() => (typeof props.itemHeight === 'function' ? props.itemHeight : (props.itemHeight || 32))),
 	containerHeight: computed(() => props.viewportHeight || 400),
 	buffer: props.buffer ?? 5,
 	virtualScroll: computed(() => !!props.virtualScroll),
@@ -205,9 +213,38 @@ const {
 	}
 })
 
+watch(
+	[startIndex, endIndex, () => props.virtualScroll],
+	([start, end, isVirt]) => {
+		if (!isVirt) return
+		const dp = props.dataProvider as any
+		if (!dp) return
+		if (typeof dp.resolveRangeRows === 'function') {
+			dp.resolveRangeRows(start, end)
+		} else if (typeof dp.getWindowRows === 'function') {
+			dp.getWindowRows(start, end)
+		}
+	},
+	{ immediate: true }
+)
+
 const displayRows = computed(() => {
 	if (props.virtualScroll) {
-		return visibleItems.value
+		const dp = props.dataProvider as any
+		return visibleItems.value.map((r: any) => {
+			if (dp && dp.isEncryptionEnabled && typeof dp._decryptedNodeMap?.get === 'function') {
+				const id = r?.[props.idKey] ?? r?.id ?? r?.__treeNode?.id
+				const dec = dp._decryptedNodeMap.get(id)
+				if (dec) {
+					return {
+						...r,
+						...dec,
+						data: { ...(r.data || {}), ...dec }
+					}
+				}
+			}
+			return r
+		})
 	}
 	return props.visibleRows || []
 })
@@ -305,7 +342,9 @@ const setFocusToNode = (row: TTreeRow, idx?: number) => {
 	const key = getNodeKey(row, idx)
 	focusedNodeId.value = key
 	if (props.virtualScroll && idx !== undefined) {
-		const itemH = props.itemHeight || 32
+		const itemH = typeof props.itemHeight === 'number' && props.itemHeight > 0
+			? props.itemHeight
+			: (typeof props.itemHeight === 'function' ? props.itemHeight(row, idx) : 32)
 		const vpH = props.viewportHeight || 400
 		const targetTop = idx * itemH
 		if (containerRef.value) {
@@ -362,7 +401,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		const isExpanded = Boolean(currentRow.__treeNode?.isExpanded ?? currentRow.isExpanded)
 		if (hasChildren) {
 			if (!isExpanded) {
-				toggleNode(currentRow.__treeNode?.id ?? currentRow.id)
+				toggleNode(getNodeKey(currentRow))
 			} else if (currentIdx < visibleList.length - 1) {
 				setFocusToNode(visibleList[currentIdx + 1], currentIdx + 1)
 			}
@@ -372,7 +411,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		const hasChildren = Boolean(currentRow.__treeNode?.hasChildren ?? currentRow.hasChildren)
 		const isExpanded = Boolean(currentRow.__treeNode?.isExpanded ?? currentRow.isExpanded)
 		if (hasChildren && isExpanded) {
-			toggleNode(currentRow.__treeNode?.id ?? currentRow.id)
+			toggleNode(getNodeKey(currentRow))
 		} else {
 			const parentId = currentRow.__treeNode?.parentId ?? currentRow.parentId
 			if (parentId !== null && parentId !== undefined) {
@@ -402,7 +441,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		e.preventDefault()
 		const hasChildren = Boolean(currentRow.__treeNode?.hasChildren ?? currentRow.hasChildren)
 		if (hasChildren) {
-			toggleNode(currentRow.__treeNode?.id ?? currentRow.id)
+			toggleNode(getNodeKey(currentRow))
 		} else {
 			onNodeClick(currentRow)
 		}

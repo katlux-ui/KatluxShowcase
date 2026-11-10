@@ -19,7 +19,9 @@ const {
 	showingYear,
 	getExpandedDefinedDays,
 	getExpandedMarkedDays,
-	dayClicked
+	dayClicked,
+	hoverDate,
+	onDayHover
 } = useKCalendarLogic(props as KCalendarProps, emit)
 
 const presetComponent = usePresetComponent('KCalendar', KCalendarDefault)
@@ -27,6 +29,7 @@ const presetComponent = usePresetComponent('KCalendar', KCalendarDefault)
 const templateProps = computed(() => ({
 	view: props.view,
 	viewCount: props.viewCount,
+	range: props.range,
 	actualYear: actualYear.value,
 	actualMonth: actualMonth.value,
 	activeDate: activeDate.value,
@@ -39,7 +42,9 @@ const templateProps = computed(() => ({
 	showingYear,
 	getExpandedDefinedDays,
 	getExpandedMarkedDays,
-	dayClicked
+	dayClicked,
+	hoverDate: hoverDate.value,
+	onDayHover
 }))
 </script>
 

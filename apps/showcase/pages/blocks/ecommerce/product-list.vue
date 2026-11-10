@@ -179,10 +179,6 @@ KTabs
 										td update:pageSize
 										td number
 										td Emitted when the page size changes
-									tr
-										td page-change
-										td number
-										td Emitted when a page transition occurs
 
 						KPanel
 							template(#header) Slots

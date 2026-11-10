@@ -1,5 +1,5 @@
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
-import { evaluateFilter } from '../utils/filterLogic'
+import { evaluateFilter, isEncryptedPayload } from '../utils/filterLogic'
 import { sortData } from '../utils/sortLogic'
 import type {
 	TDataRow,
@@ -11,7 +11,7 @@ import type {
 	IDataFilter,
 	IDataSort
 } from '../types'
-import type { ISetDataChunkedOptions } from './encryptionHelpers'
+import { isDataEncrypted, type ISetDataChunkedOptions } from './encryptionHelpers'
 
 export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CFlatClientDataProvider<TRow> implements ITreeDataProvider<TRow> {
 	// Tree configuration
@@ -29,6 +29,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	private _sortedNodeIdsCache: (string | number)[] | null = null
 	private _filteredNodesCache: ITreeNode<TRow>[] | null = null
 	private _allVisibleRowsCache: (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] | null = null
+	private _decryptedNodeMap: Map<string | number, TRow> = new Map()
 
 	invalidateStaticCache() {
 		this._staticNodesCache = null
@@ -38,15 +39,20 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._allVisibleRowsCache = null
 	}
 
-	override setFilter(filter: IDataFilter | null, immediate: boolean = false) {
+	clearVisibleCache(): void {
+		this._allVisibleRowsCache = null
+	}
+
+	override setFilter(filter: IDataFilter | null, immediate: boolean = false): void | Promise<void> {
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
-		super.setFilter(filter, immediate)
+		return super.setFilter(filter, immediate)
 	}
 
 	protected override onFilterUpdated(): void {
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
+		super.onFilterUpdated()
 	}
 
 	private get _staticNodes(): ITreeNodeStatic<TRow>[] {
@@ -87,6 +93,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	protected _applyTreeData(rows: TRow[]): void {
+		this._decryptedNodeMap.clear()
 		this.invalidateStaticCache()
 		this.allData = rows
 		this._filterDirty = true
@@ -104,6 +111,9 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	override setData(data: TRow[]): Promise<void> | void {
+		if (typeof this.batchSize === 'number' && this.batchSize > 0 && Array.isArray(data) && data.length > this.batchSize) {
+			return this._setDataBatchedTree(data)
+		}
 		if (!this.isEncryptionEnabled) {
 			this._applyTreeData(Array.isArray(data) ? data : [])
 			this.loadPageData()
@@ -112,12 +122,188 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		return this._setDataEncrypted(data)
 	}
 
+	protected async _setDataBatchedTree(data: TRow[]): Promise<void> {
+		const batchGen = ++this._batchGeneration
+		const batchSize = this.batchSize as number
+		const total = data.length
+		this.rowCount = total
+		this.loadedBatches.clear()
+		this.loadedBatches.add(1)
+
+		// Batch 1: Immediate ingestion and render
+		const batch1 = data.slice(0, batchSize)
+		let processedBatch1 = batch1
+		if (this.isEncryptionEnabled) {
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, batch1)
+			if (isPreEnc) {
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(batch1)
+				}
+				this._applyTreeData(batch1)
+				if (this.encryption?.decryptedCache) {
+					await this.populateDecryptedCache(batch1)
+					for (const r of batch1) {
+						const dec = this.getDecryptedRow(r)
+						const id = (r as any)[this.idKey] ?? (r as any).id
+						if (dec && id !== undefined && id !== null) {
+							this._decryptedNodeMap.set(id, dec)
+						}
+					}
+				}
+			} else {
+				processedBatch1 = await this.encryptRows(batch1)
+				this._applyTreeData(processedBatch1)
+				if (this.encryption?.decryptedCache) {
+					for (let i = 0; i < processedBatch1.length; i++) {
+						this.cacheDecryptedRow(processedBatch1[i], batch1[i])
+						const id = (batch1[i] as any)[this.idKey] ?? (batch1[i] as any).id
+						if (id !== undefined && id !== null) {
+							this._decryptedNodeMap.set(id, batch1[i])
+						}
+					}
+				}
+			}
+		} else {
+			this._applyTreeData(processedBatch1)
+		}
+
+		if (this.onBatchLoaded) {
+			try {
+				this.onBatchLoaded({
+					pageNumber: 1,
+					rows: batch1,
+					totalLoaded: this.allData.length,
+					rowCount: total
+				})
+			} catch (e) {
+				console.error('[Katlux Providers] onBatchLoaded error:', e)
+			}
+		}
+
+		if (this.batchLoad !== 'onDemand' && total > batchSize) {
+			this.isBatchLoading = true
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total,
+				percent: Math.min(99, Math.round((this.allData.length / total) * 100))
+			}
+		}
+
+		await this.loadPageData()
+
+		if (this.batchLoad === 'onDemand' || this.allData.length >= total) {
+			this.isBatchLoading = false
+			this.batchProgress = { loaded: this.allData.length, total, percent: Math.round((this.allData.length / total) * 100) }
+			this.notify()
+			return
+		}
+
+		this.isBatchLoading = true
+		this.batchProgress = {
+			loaded: this.allData.length,
+			total,
+			percent: Math.min(99, Math.round((this.allData.length / total) * 100))
+		}
+		this.notify()
+
+		let pageNum = 2
+		for (let i = batchSize; i < total; i += batchSize) {
+			await new Promise(resolve => setTimeout(resolve, 0))
+			if (batchGen !== this._batchGeneration) return
+
+			const nextChunk = data.slice(i, i + batchSize)
+			let processedChunk = nextChunk
+			if (this.isEncryptionEnabled) {
+				const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, nextChunk)
+				if (isPreEnc) {
+					if (this.searchIndex) {
+						await this.indexPreEncryptedRows(nextChunk)
+					}
+					if (this.encryption?.decryptedCache) {
+						await this.populateDecryptedCache(nextChunk)
+					}
+				} else {
+					processedChunk = await this.encryptRows(nextChunk)
+					if (this.encryption?.decryptedCache) {
+						for (let j = 0; j < processedChunk.length; j++) {
+							this.cacheDecryptedRow(processedChunk[j], nextChunk[j])
+						}
+					}
+				}
+			}
+
+			this._applyTreeData([...this.allData, ...processedChunk])
+			if (this.isEncryptionEnabled && this.encryption?.decryptedCache) {
+				for (const [id, dec] of this._decryptedCache.entries()) {
+					this._decryptedNodeMap.set(id, dec)
+				}
+			}
+			await this.loadPageData()
+
+			if (this.onBatchLoaded) {
+				try {
+					this.onBatchLoaded({
+						pageNumber: pageNum,
+						rows: nextChunk,
+						totalLoaded: this.allData.length,
+						rowCount: total
+					})
+				} catch (e) {
+					console.error('[Katlux Providers] onBatchLoaded error:', e)
+				}
+			}
+
+			this.loadedBatches.add(pageNum)
+			this.batchProgress = {
+				loaded: this.allData.length,
+				total,
+				percent: Math.min(100, Math.round((this.allData.length / total) * 100))
+			}
+			this.notify()
+			pageNum++
+		}
+
+		if (batchGen === this._batchGeneration) {
+			this.isBatchLoading = false
+			this.batchProgress = { loaded: this.allData.length, total, percent: 100 }
+			this.notify()
+		}
+	}
+
 	protected override async _setDataEncrypted(data: TRow[]): Promise<void> {
 		this.loading = true
 		try {
 			const rows = Array.isArray(data) ? data : []
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+			if (isPreEnc) {
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(rows)
+				}
+				this._applyTreeData(rows)
+				if (this.encryption?.decryptedCache) {
+					await this.populateDecryptedCache(rows)
+					for (const r of rows) {
+						const dec = this.getDecryptedRow(r)
+						const id = (r as any)[this.idKey] ?? (r as any).id
+						if (dec && id !== undefined && id !== null) {
+							this._decryptedNodeMap.set(id, dec)
+						}
+					}
+				}
+				await this.loadPageData()
+				return
+			}
 			const encryptedRows = await this.encryptRows(rows)
 			this._applyTreeData(encryptedRows)
+			if (this.encryption?.decryptedCache) {
+				for (let i = 0; i < encryptedRows.length; i++) {
+					this.cacheDecryptedRow(encryptedRows[i], rows[i])
+					const id = (rows[i] as any)[this.idKey] ?? (rows[i] as any).id
+					if (id !== undefined && id !== null) {
+						this._decryptedNodeMap.set(id, rows[i])
+					}
+				}
+			}
 			await this.loadPageData()
 		} catch (err) {
 			this.error = err
@@ -137,8 +323,37 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this.loading = true
 		try {
 			const rows = Array.isArray(data) ? data : []
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+			if (isPreEnc) {
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(rows)
+				}
+				this._applyTreeData(rows)
+				if (this.encryption?.decryptedCache) {
+					await this.populateDecryptedCache(rows)
+					for (const r of rows) {
+						const dec = this.getDecryptedRow(r)
+						const id = (r as any)[this.idKey] ?? (r as any).id
+						if (dec && id !== undefined && id !== null) {
+							this._decryptedNodeMap.set(id, dec)
+						}
+					}
+				}
+				options?.onProgress?.({ processed: rows.length, total: rows.length, percent: 100 })
+				await this.loadPageData()
+				return
+			}
 			const encryptedRows = await this.encryptRowsChunked(rows, options)
 			this._applyTreeData(encryptedRows)
+			if (this.encryption?.decryptedCache) {
+				for (let i = 0; i < encryptedRows.length; i++) {
+					this.cacheDecryptedRow(encryptedRows[i], rows[i])
+					const id = (rows[i] as any)[this.idKey] ?? (rows[i] as any).id
+					if (id !== undefined && id !== null) {
+						this._decryptedNodeMap.set(id, rows[i])
+					}
+				}
+			}
 			await this.loadPageData()
 		} catch (err) {
 			this.error = err
@@ -230,12 +445,13 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	protected override onSortUpdated(): void {
 		this._sortedNodeIdsCache = null
 		this._allVisibleRowsCache = null
+		super.onSortUpdated()
 	}
 
-	override setSortList(sortList: IDataSort[], immediate: boolean = false): void {
+	override setSortList(sortList: IDataSort[], immediate: boolean = false): void | Promise<void> {
 		this._sortedNodeIdsCache = null
 		this._allVisibleRowsCache = null
-		super.setSortList(sortList, immediate)
+		return super.setSortList(sortList, immediate)
 	}
 
 	private computeSortedIds(): (string | number)[] {
@@ -254,7 +470,26 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				if (n.data) nodeByData.set(n.data, n)
 			}
 			const dataRows = nodesToSort.map(n => n.data as TDataRow)
-			const sortedData = sortData(this.sortList, dataRows)
+			const encryption = this.encryption
+			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+			const sortedData = sortData(this.sortList, dataRows, {
+				resolveValue: (row: any, field: string) => {
+					if (this.encryption?.decryptedCache) {
+						const decrypted = this.getDecryptedRow(row)
+							?? (this._decryptedNodeMap.get((row as any)?.[this.idKey] ?? (row as any)?.id) as any)
+						if (decrypted && decrypted[field] !== undefined) {
+							return decrypted[field]
+						}
+					}
+					const val = row[field]
+					if (isEncryptedPayload(val) && rangeBuckets?.[field]) {
+						if (row[`${field}_bucket`] !== undefined) return row[`${field}_bucket`]
+						const entry = this.searchIndex?.getEntry(row, field)
+						if (entry?.bucket !== undefined) return entry.bucket
+					}
+					return val
+				}
+			})
 			const sortedNodes: ITreeNodeStatic<TRow>[] = []
 			const visited = new Set<ITreeNodeStatic<TRow>>()
 			for (const row of sortedData) {
@@ -400,6 +635,46 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		}
 	}
 
+	private _buildFilteredHierarchy(matchingIds: Set<string | number>): ITreeNode<TRow>[] {
+		const nodeMap = this._nodeMap
+		const sortedIds = this._sortedNodeIds
+		const visibleIds = new Set<string | number>()
+		const filterExpanded = new Set<string | number>(this.expandedNodes)
+
+		const addDescendants = (nodeId: string | number) => {
+			const node = nodeMap.get(nodeId)
+			if (!node || !node.childIds) return
+			filterExpanded.add(nodeId)
+			node.childIds.forEach(childId => {
+				visibleIds.add(childId)
+				addDescendants(childId)
+			})
+		}
+
+		matchingIds.forEach(id => {
+			visibleIds.add(id)
+			addDescendants(id)
+			let current = nodeMap.get(id)
+			while (current) {
+				visibleIds.add(current.id)
+				if (current.parentId != null) {
+					filterExpanded.add(current.parentId)
+				}
+				current = current.parentId != null ? nodeMap.get(current.parentId) : undefined
+			}
+		})
+
+		return sortedIds
+			.filter(id => visibleIds.has(id))
+			.map(id => {
+				const node = nodeMap.get(id)!
+				return {
+					...node,
+					isExpanded: filterExpanded.has(id)
+				}
+			})
+	}
+
 	private updatePageData(): void {
 		if (!this._staticNodesCache || this._staticNodesCache.length !== this.allData.length) {
 			this.invalidateStaticCache()
@@ -409,60 +684,47 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		const sortedIds = this._sortedNodeIds
 
 		// Apply filtering if present
-		if (this.filter && this.filter.active) {
+		if (this.filter && this.filter.active !== false) {
 			if (!this._filteredNodesCache) {
-				const filterEvaluator = this._activeFilterEvaluator
-					? (node: any) => this._activeFilterEvaluator!(node.data || node)
-					: (node: any) => evaluateFilter(this.filter!, node.data || (node as any))
+				const filterEvaluator = (node: any) => {
+					if (this._activeFilterEvaluator) {
+						return this._activeFilterEvaluator(node)
+					}
+					const rowData = node.data || (node as any)
+					const evalData = this.encryption?.decryptedCache
+						? (this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id) || rowData)
+						: rowData
+					return evaluateFilter(this.filter!, evalData, this._getNormalizeOptions())
+				}
 				const matchingNodes = this._staticNodes.filter(filterEvaluator)
 				const matchingIds = new Set(matchingNodes.map(node => node.id))
-
-				// Include matching nodes + all ancestors to keep hierarchy visible
-				const visibleIds = new Set<string | number>()
-				const filterExpanded = new Set<string | number>(this.expandedNodes)
-
-				const addDescendants = (nodeId: string | number) => {
-					const node = nodeMap.get(nodeId)
-					if (!node || !node.childIds) return
-					filterExpanded.add(nodeId)
-					node.childIds.forEach(childId => {
-						visibleIds.add(childId)
-						addDescendants(childId)
-					})
-				}
-
-				matchingIds.forEach(id => {
-					visibleIds.add(id)
-					addDescendants(id)
-					let current = nodeMap.get(id)
-					while (current) {
-						visibleIds.add(current.id)
-						if (current.parentId != null) {
-							filterExpanded.add(current.parentId)
-						}
-						current = current.parentId != null ? nodeMap.get(current.parentId) : undefined
-					}
-				})
-
-				this._filteredNodesCache = sortedIds
-					.filter(id => visibleIds.has(id))
-					.map(id => {
-						const node = nodeMap.get(id)!
-						return {
-							...node,
-							isExpanded: filterExpanded.has(id)
-						}
-					})
+				this._filteredNodesCache = this._buildFilteredHierarchy(matchingIds)
 			}
 
 			const filteredNodes = this._filteredNodesCache
 			this.filteredData = filteredNodes as unknown as TRow[]
 			const paginated = this.paginateNodes(filteredNodes)
-			this.pageData = paginated.map(node => ({
-				...node.data,
-				...node,
-				__treeNode: node
-			})) as unknown as TRow[]
+			if (this.pageSize <= 0) {
+				this.pageData = paginated.map(node => {
+					const decrypted = this.isEncryptionEnabled ? this._decryptedNodeMap.get(node.id) : undefined
+					const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
+					return {
+						...nodeData,
+						...node,
+						data: nodeData,
+						__treeNode: node
+					}
+				}) as unknown as TRow[]
+			} else if (!this.isEncryptionEnabled) {
+				this.pageData = paginated.map(node => {
+					return {
+						...node.data,
+						...node,
+						data: node.data,
+						__treeNode: node
+					}
+				}) as unknown as TRow[]
+			}
 			if (this.allData.length > 0) {
 				this.initialLoad = false
 			}
@@ -471,25 +733,61 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 		// Standard rendering: calculate visible nodes based on expansion
 		const visible = this.visibleRows
-		this.pageData = visible.map(node => ({
-			...node.data,
-			...node,
-			__treeNode: node
-		})) as unknown as TRow[]
+		this.pageData = visible.map(node => {
+			const decrypted = this.isEncryptionEnabled
+				? (this.getDecryptedRow(node.data) || this._decryptedNodeMap.get(node.id))
+				: undefined
+			const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
+			return {
+				...nodeData,
+				...node,
+				__treeNode: node
+			}
+		}) as unknown as TRow[]
 
 		if (this.allData.length > 0) {
 			this.initialLoad = false
 		}
 	}
 
-	override async loadPageData(): Promise<void> {
+	protected override _executeLoadPageDataSync(): void {
 		if (this._filterDirty) {
-			if (this.searchIndex && this.filter && this.filter.active) {
+			this._activeFilterEvaluator = null
+		} else if (!this.filter || this.filter.active === false) {
+			this._activeFilterEvaluator = null
+		}
+		this._filterDirty = false
+
+		this.batchUpdates(() => {
+			this.loading = true
+			this.error = null
+			try {
+				this.updatePageData()
+			} catch (err) {
+				this.error = err
+				console.warn('[Katlux Providers] CTreeClientDataProvider loadPageData error', err)
+			} finally {
+				this.loading = false
+				this.initialLoad = false
+			}
+		})
+	}
+
+	protected override async _executeLoadPageData(): Promise<void> {
+		if (this._filterDirty) {
+			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
+			if (this.searchIndex && this.filter && this.filter.active !== false) {
 				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
+			} else if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
+				this._activeFilterEvaluator = (node: any) => {
+					const rowData = node.data || (node as any)
+					const evalData = this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id) || rowData
+					return evaluateFilter(this.filter!, evalData, this._getNormalizeOptions())
+				}
 			} else {
 				this._activeFilterEvaluator = null
 			}
-		} else if (!this.filter || !this.filter.active) {
+		} else if (!this.filter || this.filter.active === false) {
 			this._activeFilterEvaluator = null
 		}
 		this._filterDirty = false
@@ -516,15 +814,141 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.loading = true
 			this.error = null
 			try {
-				this.updatePageData()
-				if (this.pageData && this.pageData.length > 0) {
-					const { rows, decrypted } = await this.decryptRows(this.pageData)
-					if (decrypted) {
-						this.pageData = rows
-						if (this.pageSize <= 0) {
-							this._rowMap = rows as any
+				if (this.encryption?.decryptedCache && this.sortList.length > 0) {
+					const hasEncryptedSort = this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData))
+					if (hasEncryptedSort) {
+						const nodesToDecrypt = this._staticNodes.filter(
+							node => !this._decryptedNodeMap.has(node.id) && !this.getDecryptedRow(node.data)
+						)
+						if (nodesToDecrypt.length > 0) {
+							const rawRowsToDecrypt = nodesToDecrypt.map(node => ({
+								...node.data,
+								...node,
+								__treeNode: node
+							}))
+							const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+							if (decrypted) {
+								for (const r of rows) {
+									const id = (r as any)[this.idKey] ?? (r as any).id
+									if (id !== undefined && id !== null) {
+										this._decryptedNodeMap.set(id, r)
+										if (this.encryption?.decryptedCache) {
+											this.cacheDecryptedRow(id, r)
+											const matchingNode = nodesToDecrypt.find(n => n.id === id)
+											if (matchingNode?.data) {
+												this.cacheDecryptedRow(matchingNode.data, r)
+											}
+										}
+									}
+								}
+								this._sortedNodeIdsCache = null
+							}
 						}
 					}
+				}
+
+				const needsVerification = Boolean(
+					this.searchIndex &&
+					this.filter &&
+					this.filter.active !== false &&
+					this.searchIndex.requiresPostVerification(this.filter)
+				)
+
+				if (needsVerification && !this._filteredNodesCache) {
+					if (!this._staticNodesCache || this._staticNodesCache.length !== this.allData.length) {
+						this.invalidateStaticCache()
+					}
+
+					const candidateNodes = this._staticNodes.filter(node =>
+						this._activeFilterEvaluator ? this._activeFilterEvaluator(node) : true
+					)
+
+					const candidatesToDecrypt = candidateNodes.filter(node => !this._decryptedNodeMap.has(node.id))
+					if (candidatesToDecrypt.length > 0) {
+						const rawRowsToDecrypt = candidatesToDecrypt.map(node => ({
+							...node.data,
+							...node,
+							__treeNode: node
+						}))
+						const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+						if (decrypted) {
+							for (const r of rows) {
+								const id = (r as any)[this.idKey] ?? (r as any).id
+								if (id !== undefined && id !== null) {
+									this._decryptedNodeMap.set(id, r)
+									if (this.encryption?.decryptedCache) {
+										this.cacheDecryptedRow(id, r)
+										const matchingNode = candidatesToDecrypt.find(n => n.id === id)
+										if (matchingNode?.data) {
+											this.cacheDecryptedRow(matchingNode.data, r)
+										}
+									}
+								}
+							}
+						}
+					}
+
+					const verifiedMatchingNodes = candidateNodes.filter(node => {
+						const decrypted = this._decryptedNodeMap.get(node.id)
+						const evalData = decrypted ? { ...node.data, ...decrypted } : node.data
+						return this.searchIndex!.verifyDecryptedRow(evalData, this.filter)
+					})
+
+					const matchingIds = new Set(verifiedMatchingNodes.map(node => node.id))
+					this._filteredNodesCache = this._buildFilteredHierarchy(matchingIds)
+					this.filteredData = this._filteredNodesCache as unknown as TRow[]
+					this.rowCount = this._filteredNodesCache.length
+				}
+
+				const targetNodes = this.pageSize <= 0
+					? this.allVisibleNodes
+					: this.allVisibleNodes.slice((this.currentPage - 1) * this.pageSize, (this.currentPage - 1) * this.pageSize + this.pageSize)
+
+				const nodesToDecrypt = targetNodes.filter(node => !this._decryptedNodeMap.has(node.id) && !this.getDecryptedRow(node.data))
+				if (nodesToDecrypt.length > 0) {
+					const rawRowsToDecrypt = nodesToDecrypt.map(node => ({
+						...node.data,
+						...node,
+						__treeNode: node
+					}))
+					const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+					if (decrypted) {
+						for (const r of rows) {
+							const id = (r as any)[this.idKey] ?? (r as any).id
+							if (id !== undefined && id !== null) {
+								this._decryptedNodeMap.set(id, r)
+								if (this.encryption?.decryptedCache) {
+									this.cacheDecryptedRow(id, r)
+									const matchingNode = nodesToDecrypt.find(n => n.id === id)
+									if (matchingNode?.data) {
+										this.cacheDecryptedRow(matchingNode.data, r)
+									}
+								}
+							}
+						}
+					}
+				}
+
+				const fullyDecryptedNodes = targetNodes.map(node => {
+					const decrypted = this._decryptedNodeMap.get(node.id)
+					const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
+					return {
+						...nodeData,
+						...node,
+						data: nodeData,
+						__treeNode: node
+					}
+				})
+
+				if (this.pageSize <= 0) {
+					this._allVisibleRowsCache = fullyDecryptedNodes as any
+					this.pageData = [...(this._allVisibleRowsCache ?? [])]
+				} else {
+					this._allVisibleRowsCache = null
+					this.pageData = fullyDecryptedNodes as any
+				}
+				if (this.allData.length > 0) {
+					this.initialLoad = false
 				}
 			} catch (err) {
 				this.error = err
@@ -534,6 +958,15 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				this.initialLoad = false
 			}
 		})
+	}
+
+	override clearEncryption(): void {
+		super.clearEncryption()
+		this._decryptedNodeMap.clear()
+		this._filterDirty = true
+		this._sortDirty = true
+		this._filteredNodesCache = null
+		this._allVisibleRowsCache = null
 	}
 
 	// Public Tree API
@@ -578,13 +1011,73 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 	get allVisibleRows(): (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
 		if (!this._allVisibleRowsCache) {
-			this._allVisibleRowsCache = this.allVisibleNodes.map(node => ({
-				...node.data,
-				...node,
-				__treeNode: node
-			}))
+			this._allVisibleRowsCache = this.allVisibleNodes.map(node => {
+				const decrypted = this.isEncryptionEnabled
+					? (this.getDecryptedRow(node.data) || this._decryptedNodeMap.get(node.id))
+					: undefined
+				const nodeData = decrypted ? { ...node.data, ...decrypted } : node.data
+				return {
+					...nodeData,
+					...node,
+					data: nodeData,
+					__treeNode: node
+				}
+			})
+			if (this.isEncryptionEnabled && this.pageData && this.pageData.length > 0) {
+				const startIndex = this.pageSize <= 0 ? 0 : (this.currentPage - 1) * this.pageSize
+				for (let i = 0; i < this.pageData.length; i++) {
+					this._allVisibleRowsCache[startIndex + i] = this.pageData[i] as any
+				}
+			}
 		}
 		return this._allVisibleRowsCache
+	}
+
+	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0) return []
+		const allRows = this.allVisibleRows
+		const slice = allRows.slice(startIndex, endIndex)
+		if (!slice || slice.length === 0) return []
+
+		if (!this.isEncryptionEnabled) {
+			return slice
+		}
+
+		const uncachedNodes = slice.filter(row => {
+			const node = row.__treeNode || row
+			return !this._decryptedNodeMap.has(node.id) && !this.getDecryptedRow(node.data)
+		})
+
+		if (uncachedNodes.length > 0) {
+			const rawRowsToDecrypt = uncachedNodes.map(row => {
+				const node = row.__treeNode || row
+				return {
+					...node.data,
+					...node,
+					__treeNode: node
+				}
+			})
+			const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+			if (decrypted) {
+				for (const r of rows) {
+					const id = (r as any)[this.idKey] ?? (r as any).id
+					if (id !== undefined && id !== null) {
+						this._decryptedNodeMap.set(id, r)
+						if (this.encryption?.decryptedCache) {
+							this.cacheDecryptedRow(id, r)
+						}
+					}
+				}
+				this._allVisibleRowsCache = null
+				this.notify()
+			}
+		}
+
+		return this.allVisibleRows.slice(startIndex, endIndex)
+	}
+
+	override getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		return this.resolveRangeRows(startIndex, endIndex)
 	}
 
 	get visibleRows(): ITreeNode<TRow>[] {
@@ -610,7 +1103,11 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.expandedNodes.add(nodeId)
 		}
 		this.updatePageData()
-		this.notify()
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
+			this.loadPageData()
+		}
 	}
 
 	expand(nodeId: string | number): void {
@@ -620,7 +1117,11 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._allVisibleRowsCache = null
 		this.expandedNodes.add(nodeId)
 		this.updatePageData()
-		this.notify()
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
+			this.loadPageData()
+		}
 	}
 
 	collapse(nodeId: string | number): void {
@@ -630,7 +1131,11 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._allVisibleRowsCache = null
 		this.expandedNodes.delete(nodeId)
 		this.updatePageData()
-		this.notify()
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
+			this.loadPageData()
+		}
 	}
 
 	expandNode(nodeId: string | number): void {
@@ -649,7 +1154,11 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		const allIds = this._staticNodes.filter(n => n.hasChildren).map(n => n.id)
 		this.expandedNodes = new Set(allIds)
 		this.updatePageData()
-		this.notify()
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
+			this.loadPageData()
+		}
 	}
 
 	collapseAll(): void {
@@ -659,7 +1168,25 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._allVisibleRowsCache = null
 		this.expandedNodes = new Set()
 		this.updatePageData()
-		this.notify()
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
+			this.loadPageData()
+		}
+	}
+
+	setExpandedNodes(nodes: Set<string | number> | (string | number)[]): void {
+		if (this.filter && this.filter.active) {
+			this._filteredNodesCache = null
+		}
+		this._allVisibleRowsCache = null
+		this.expandedNodes = nodes instanceof Set ? new Set(nodes) : new Set(nodes || [])
+		this.updatePageData()
+		if (!this.isEncryptionEnabled) {
+			this.notify()
+		} else {
+			this.loadPageData()
+		}
 	}
 
 	getNode(nodeId: string | number): ITreeNode<TRow> | undefined {

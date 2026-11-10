@@ -2,12 +2,18 @@
 .KCalendarMonth
 	.calendar-header
 		.weekday(v-for="weekday of weekdays") {{weekday}}
-	.calendar-days
+	.calendar-days(@mouseleave="onDayHover ? onDayHover('') : null")
 		.day(
 			v-for="(day, index) of calendarDays" 
 			:key="`${year}-${month}-${index}`"
-			:class="[{ marked: isMarked(day), empty: !day, selected: isSelectedDay(day) }, getMarkedDayClass(day)]"
+			:data-day="day || undefined"
+			:tabindex="day ? 0 : -1"
+			:role="day ? 'button' : undefined"
+			:aria-label="day ? `${year}-${month}-${day}` : undefined"
+			:class="[{ marked: isMarked(day), empty: !day, selected: isSelectedDay(day), 'range-start': isRangeStart && isRangeStart(day), 'range-end': isRangeEnd && isRangeEnd(day), 'in-range': isInRange && isInRange(day) }, getMarkedDayClass(day)]"
 			@click="day ? selectDay(day) : null"
+			@keydown="day && onDayKeyDown ? onDayKeyDown($event, day) : null"
+			@mouseenter="day && onDayHover ? onDayHover(day) : null"
 		) 
 			span.day-number(
 				v-if="day"
@@ -31,6 +37,11 @@ const props = defineProps<{
 	calendarDays: (number|string)[]
 	isMarked: (day: number | string) => boolean
 	isSelectedDay: (day: number) => boolean
+	isRangeStart?: (day: number) => boolean
+	isRangeEnd?: (day: number) => boolean
+	isInRange?: (day: number) => boolean
+	onDayHover?: (day: number | string) => void
+	onDayKeyDown?: (e: KeyboardEvent, day: number) => void
 	getMarkedDayClass: (day: number) => string
 	selectDay: (day: number) => void
 	getCalendarDaysData: (day: number) => IMarkedDay[]
@@ -181,6 +192,26 @@ const props = defineProps<{
 					width: 24px;
 					height: 24px;
 				}
+			}
+			&.in-range {
+				background-color: var(--calendar-range-bg, var(--primary-100));
+				color: var(--calendar-range-color, var(--primary-700));
+				border-radius: 0;
+
+				&:hover {
+					background-color: var(--calendar-range-hover-bg, var(--primary-300));
+				}
+			}
+			&.range-start {
+				border-top-right-radius: 0;
+				border-bottom-right-radius: 0;
+			}
+			&.range-end {
+				border-top-left-radius: 0;
+				border-bottom-left-radius: 0;
+			}
+			&.range-start.range-end {
+				border-radius: 4px;
 			}
 			.marked-indicators-row {
 				position: absolute;

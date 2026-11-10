@@ -77,6 +77,8 @@ const DOCS_MAP: Record<string, string> = {
   ACacheProvider: '/providers/classes/ACacheProvider',
   CacheProviderFactory: '/providers/cache/custom',
   RequestProvider: '/providers/request/request-provider',
+  useDataProvider: '/providers/composables/useDataProvider',
+  useVirtualDataset: '/providers/composables/useVirtualDataset',
 
   // Encryption & Request Classes & Interfaces
   CWebCryptoEncryptionProvider: '/providers/classes/CWebCryptoEncryptionProvider',
@@ -101,6 +103,10 @@ const DOCS_MAP: Record<string, string> = {
   TDataRow: '/providers/types/TDataRow',
   ECacheStrategy: '/providers/types/ECacheStrategy',
   EDataFilterOperator: '/providers/types/EDataFilterOperator',
+  IBatchProgress: '/providers/types/IBatchProgress',
+  IBatchLoadedEvent: '/providers/types/IBatchLoadedEvent',
+  CAPITreeClientDataProvider: '/providers/data/tree-api-client-side',
+  CTreeClientDataProvider: '/providers/data/tree-client-side',
   IMarkedDay: '/components/interfaces/IMarkedDay',
   IDefinedDay: '/components/interfaces/IDefinedDay',
   IKDatatableAction: '/components/interfaces/IKDatatableAction',

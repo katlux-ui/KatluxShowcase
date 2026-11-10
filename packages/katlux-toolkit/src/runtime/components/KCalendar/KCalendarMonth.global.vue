@@ -12,6 +12,11 @@ const {
 	calendarDays,
 	isMarked,
 	isSelectedDay,
+	isRangeStart,
+	isRangeEnd,
+	isInRange,
+	onDayHover,
+	onDayKeyDown,
 	getMarkedDayClass,
 	selectDay,
 	getCalendarDaysData
@@ -26,6 +31,11 @@ const templateProps = computed(() => ({
 	calendarDays: calendarDays.value,
 	isMarked,
 	isSelectedDay,
+	isRangeStart,
+	isRangeEnd,
+	isInRange,
+	onDayHover,
+	onDayKeyDown,
 	getMarkedDayClass,
 	selectDay,
 	getCalendarDaysData

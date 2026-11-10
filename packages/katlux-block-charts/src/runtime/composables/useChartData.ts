@@ -8,6 +8,14 @@ export interface IChartDataContext<T = any> {
 	reload: () => Promise<void>
 }
 
+export interface IUseChartDataOptions {
+	/**
+	 * When true, automatically requests the full unpaginated dataset from server providers
+	 * that support unpaged fetching (e.g. by invoking `provider.fetchAll()`).
+	 */
+	fetchAll?: boolean
+}
+
 /**
  * Extracts item rows from a Katlux DataProvider instance.
  * Prioritizes complete unpaginated datasets (filteredData or allData)
@@ -62,7 +70,16 @@ export function extractProviderItems<T = any>(
 		return all as T[]
 	}
 
-	// 3. Fallback to pageData
+	// 3. Check accumulated _allData (accumulated dataset on server providers)
+	const accumulated = isRef((instance as any)._allData) ? (instance as any)._allData.value : (instance as any)._allData
+	if (Array.isArray(accumulated) && accumulated.length > 0) {
+		if (hasActiveFilter && Array.isArray(filtered)) {
+			return []
+		}
+		return accumulated as T[]
+	}
+
+	// 4. Fallback to pageData
 	let raw = isRef(instance.pageData) ? instance.pageData.value : instance.pageData
 	if (!raw) return []
 
@@ -81,9 +98,16 @@ export function extractProviderItems<T = any>(
  * Provider-agnostic data watcher for Katlux chart components.
  * Consumes data through Katlux DataProvider instances (Server-side or Client-side).
  * Uses provider.subscribe() instead of Vue watch() so it works with __v_skip providers.
+ *
+ * For server providers (CFlatServerDataProvider, CAPIFlatServerDataProvider):
+ * - By default, uses available full datasets (`allData`, `filteredData`, or accumulated `_allData`).
+ * - If bound to a paginated server provider without accumulation, pass `{ fetchAll: true }`
+ *   to trigger `provider.fetchAll()` (which requests `pageSize: 0` without overwriting table pagination),
+ *   or enable accumulation on the provider via `provider.setAccumulating(true)`.
  */
 export function useChartData<T = any>(
-	dataProvider: Ref<ADataProvider | null | undefined> | ADataProvider | null | undefined
+	dataProvider: Ref<ADataProvider | null | undefined> | ADataProvider | null | undefined,
+	options?: IUseChartDataOptions
 ): IChartDataContext<T> {
 	const items = shallowRef<T[]>([])
 	const loading = ref(false)
@@ -121,6 +145,12 @@ export function useChartData<T = any>(
 			// Skip on SSR to prevent leaking subscriptions across server requests.
 			unsubscribe = provider.subscribe(() => updateItems())
 		}
+		if (options?.fetchAll) {
+			const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+			if (provider && typeof (provider as any).fetchAll === 'function') {
+				;(provider as any).fetchAll().then(() => updateItems()).catch(() => {})
+			}
+		}
 		updateItems()
 	}
 
@@ -157,7 +187,9 @@ export function useChartData<T = any>(
 		error.value = null
 
 		try {
-			if (provider.refresh) {
+			if (options?.fetchAll && typeof (provider as any).fetchAll === 'function') {
+				await (provider as any).fetchAll()
+			} else if (provider.refresh) {
 				await provider.refresh()
 			} else if (provider.loadPageData) {
 				await provider.loadPageData()

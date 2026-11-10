@@ -38,7 +38,11 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			kdfIterations: options.kdfIterations,
 			kdfHash: options.kdfHash,
 			kdfSalt: options.kdfSalt,
-			info: options.info
+			info: options.info,
+			kid: options.kid || options.keyId,
+			keys: options.keys,
+			activeKid: options.activeKid,
+			allowedKids: options.allowedKids
 		})
 	}
 
@@ -79,7 +83,11 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			kdfIterations: options.kdfIterations,
 			kdfHash: options.kdfHash,
 			kdfSalt: options.kdfSalt,
-			info: options.info
+			info: options.info,
+			kid: options.kid || options.keyId,
+			keys: options.keys,
+			activeKid: options.activeKid,
+			allowedKids: options.allowedKids
 		})
 	}
 

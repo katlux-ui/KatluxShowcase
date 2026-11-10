@@ -15,7 +15,9 @@ const {
 	moveTime: moveTimeLogic,
 	zoom: zoomLogic,
 	selectedRows,
-	selectAll
+	selectAll,
+	selectAllScope,
+	unselectedRows
 } = useKGanttLogic(props as KGanttProps)
 
 const emit = defineEmits([
@@ -24,6 +26,9 @@ const emit = defineEmits([
 	'update:task',
 	'update:selectedRows',
 	'update:selectAll',
+	'update:selectAllScope',
+	'update:unselectedRows',
+	'update:filter',
 	'task-click',
 	'task-dblclick',
 	'task-contextmenu',
@@ -73,10 +78,14 @@ const templateProps = computed(() => ({
 	startingPoint: props.startingPoint,
 	endingPoint: props.endingPoint,
 	mode: props.mode,
+	inclusiveEndDate: props.inclusiveEndDate,
 	moveTime,
 	zoom,
 	selectedRows: selectedRows.value,
 	selectAll: selectAll.value,
+	selectAllScope: selectAllScope.value,
+	unselectedRows: unselectedRows.value,
+	filter: (props as any).filter,
 	cellSlots: { ...slots, ...((props as any).cellSlots || {}) },
 	virtualScroll: props.virtualScroll,
 	itemHeight: props.itemHeight,
@@ -92,6 +101,9 @@ component(
 	@update:task="$emit('update:task', $event)"
 	@update:selectedRows="$emit('update:selectedRows', $event)"
 	@update:selectAll="$emit('update:selectAll', $event)"
+	@update:selectAllScope="$emit('update:selectAllScope', $event)"
+	@update:unselectedRows="$emit('update:unselectedRows', $event)"
+	@update:filter="$emit('update:filter', $event)"
 	@task-click="$emit('task-click', $event)"
 	@task-dblclick="$emit('task-dblclick', $event)"
 	@task-contextmenu="$emit('task-contextmenu', $event)"

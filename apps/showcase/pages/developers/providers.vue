@@ -72,6 +72,41 @@
 							} = useDataProvider(provider)
 
 				KPanel
+					template(#header) Virtual Dataset & Viewport Windowing (useVirtualDataset)
+					p For rendering massive datasets (10,000+ rows) with DOM viewport virtualization, row delivery caching, and off-screen encryption retention, use #[code useVirtualDataset]:
+					CodeBlock(lang="typescript")
+						pre.
+							import { CAPIFlatServerDataProvider } from '@katlux/providers'
+							import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+
+							const provider = new CAPIFlatServerDataProvider({
+							  url: '/api/records',
+							  pageSize: 50,
+							  isVirtual: true
+							})
+
+							const scrollContainerRef = ref&lt;HTMLElement | null&gt;(null)
+
+							// Centralized virtual dataset bridge:
+							const {
+							  visibleRows,          // Sliced array of visible items for current scroll offset
+							  topSpacerHeight,      // px height for top spacer element
+							  bottomSpacerHeight,   // px height for bottom spacer element
+							  startIndex,           // Zero-based index of first visible row
+							  endIndex,             // Zero-based index of last visible row
+							  selectedRows,         // Reactive selection array
+							  toggleSelection,      // (row) =&gt; void
+							  toggleSelectAll,      // () =&gt; void
+							  onScroll,             // Bind to container @scroll event
+							  loading
+							} = useVirtualDataset({
+							  provider,
+							  itemHeight: 40,
+							  viewportHeight: 500,
+							  scrollContainerRef
+							})
+
+				KPanel
 					template(#header) Implementing Custom Data Providers
 					p Extend the base data provider class #[code ADataProvider] to implement custom backends:
 					CodeBlock(lang="typescript")
@@ -197,7 +232,7 @@
 							KCombobox(
 							  :dataProvider="provider"
 							  v-model:searchtext="searchQuery"
-							  @scroll-state-change="onScrollStateChange"
+							  @update:scrollState="onScrollStateChange"
 							)
 
 							// KProductList eCommerce Block

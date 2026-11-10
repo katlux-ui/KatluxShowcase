@@ -23,15 +23,30 @@ describe('Button Component Page (apps/showcase/pages/components/button.vue)', ()
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Button')
-
     const buttons = wrapper.findAllComponents(KButton)
     expect(buttons.length).toBeGreaterThan(0)
 
-    // Click first mounted button
-    await buttons[0].trigger('click')
-    expect(buttons[0].exists()).toBe(true)
+    // Interactive click on primary button
+    const firstBtn = buttons[0]
+    await firstBtn.trigger('click')
+    expect(firstBtn.emitted('click')).toHaveLength(1)
+
+    // Verify disabled button rejects interaction
+    const disabledBtn = buttons.find((b) => b.props('disabled') === true)
+    expect(disabledBtn).toBeDefined()
+    expect(disabledBtn!.attributes('disabled')).toBeDefined()
+    await disabledBtn!.trigger('click')
+    expect(disabledBtn!.emitted('click')).toBeUndefined()
+
+    // Verify loading button state
+    const loadingBtn = buttons.find((b) => b.props('loading') === true)
+    expect(loadingBtn).toBeDefined()
+    expect(loadingBtn!.props('loading')).toBe(true)
+
+    // Verify size prop application
+    const largeBtn = buttons.find((b) => b.props('size') === 'large')
+    expect(largeBtn).toBeDefined()
+    expect(largeBtn!.classes()).toContain('large')
   })
 })
 

@@ -19,13 +19,13 @@
 				template(#icon v-if="action.icon")
 					KIcon(:iconname="action.icon" :width="16" :height="16")
 				template(#default v-if="!action.iconOnly && !action.icon") {{action.label}}
-	.info {{ props.selectAll ? (props.unselectedRows && props.unselectedRows.length > 0 ? (props.filter?.active ? t('All filtered items selected ({count} excluded)').replace('{count}', props.unselectedRows.length.toString()) : t('All items selected ({count} excluded)').replace('{count}', props.unselectedRows.length.toString())) : (props.filter?.active ? t('All filtered items selected') : t('All items selected'))) : t('Selected {count} items').replace('{count}', props.selectedRows.length.toString()) }}
+	.info {{ infoText }}
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
@@ -35,11 +35,39 @@ const props = defineProps<{
 	selectedRows: any[]
 	selectAll: boolean
 	unselectedRows?: any[]
-	filter?: any
+	totalCount?: number
+	filter?: IDataFilter | null
 	selected: any
 	dp: CFlatClientDataProvider
 	doAction: (action: any) => void
 }>()
+
+const selectedCount = computed(() => {
+	if (props.selectAll) {
+		if (props.totalCount !== undefined) {
+			return Math.max(0, props.totalCount - (props.unselectedRows?.length || 0))
+		}
+		return props.selectedRows?.length || 0
+	}
+	return props.selectedRows?.length || 0
+})
+
+const infoText = computed(() => {
+	const excluded = props.unselectedRows?.length || 0
+	if (props.selectAll) {
+		if (props.totalCount !== undefined) {
+			if (excluded > 0) {
+				return t('{count} items selected ({excluded} excluded)', { count: selectedCount.value, excluded })
+			}
+			return t('{count} items selected', { count: selectedCount.value })
+		}
+		if (excluded > 0) {
+			return t('All items selected ({count} excluded)', { count: excluded })
+		}
+		return t('All items selected')
+	}
+	return t('{count} items selected', { count: selectedCount.value })
+})
 
 const emit = defineEmits<{
 	(e: 'update:selected', value: any): void

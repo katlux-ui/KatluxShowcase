@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IComponentDefinition, ComponentCategory } from '../types.js'
+import type { IComponentDefinition, ComponentCategory, IMcpToolResult } from '../types.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 
 export const listComponentsSchema = {
@@ -10,7 +10,7 @@ export const listComponentsSchema = {
 	query: z.string().optional().describe('Search filter for component name or description')
 }
 
-export function handleListComponents(args: { category?: ComponentCategory; query?: string }) {
+export function handleListComponents(args: { category?: ComponentCategory; query?: string }): IMcpToolResult {
 	const components = componentsData as Record<string, IComponentDefinition>
 	let list = Object.values(components)
 

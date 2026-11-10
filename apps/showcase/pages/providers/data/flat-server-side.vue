@@ -38,7 +38,7 @@ KTabs
 						        }
 						    })
 
-						    // Expected return format: { rows: any[], rowCount: number }
+						    // Expected return format: { rows: Record<string, unknown>[], rowCount: number }
 						    return {
 						        rows: response.rows,
 						        rowCount: response.rowCount
@@ -91,11 +91,6 @@ KTabs
 							td boolean
 							td false
 							td Enables Nuxt useAsyncData integration
-						tr
-							td urlPageParam
-							td string
-							td ''
-							td URL parameter for page synchronization
 						tr
 							td deduplicate
 							td boolean

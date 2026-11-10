@@ -25,22 +25,28 @@ describe('Accordion Component Page (apps/showcase/pages/components/accordion.vue
       }
     })
 
-    expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('h1').text()).toContain('Accordion')
-
     // Find real KAccordionItem components
     const accordionItems = wrapper.findAllComponents(KAccordionItem)
-    expect(accordionItems.length).toBeGreaterThan(0)
+    expect(accordionItems.length).toBeGreaterThanOrEqual(6)
 
-    // Section 1 is open by default (:isOpen="true")
-    expect(accordionItems[0].text()).toContain('This is the first accordion section content')
+    // Section 1 is open by default (:isOpen="true") in basic accordion
+    expect(accordionItems[0].text()).toContain('first accordion section content')
 
     // Click Section 2 header to expand it
-    const section2Header = accordionItems[1].find('.k-accordion-item__header')
-    if (section2Header.exists()) {
-      await section2Header.trigger('click')
-      expect(accordionItems[1].text()).toContain('This is the second accordion section')
-    }
+    const section2Header = accordionItems[1].find('.accordion-item__header')
+    expect(section2Header.exists()).toBe(true)
+    await section2Header.trigger('click')
+    expect(accordionItems[1].text()).toContain('second accordion section')
+
+    // Controlled accordion interaction with v-model
+    expect(wrapper.text()).toContain('Currently Open Panel: general')
+
+    const securityItem = accordionItems.find((item) => item.props('title') === 'Security & Access')
+    expect(securityItem).toBeDefined()
+    const securityHeader = securityItem!.find('.accordion-item__header')
+    expect(securityHeader.exists()).toBe(true)
+    await securityHeader.trigger('click')
+    expect(wrapper.text()).toContain('Currently Open Panel: Security & Access')
   })
 })
 

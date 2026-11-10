@@ -5,6 +5,23 @@ import { visualizer } from 'rollup-plugin-visualizer'
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
+	app: {
+		head: {
+			title: 'Katlux UI Showcase',
+			meta: [
+				{ name: 'description', content: 'Enterprise UI toolkit for Nuxt 3 tailored for AI-assisted engineering.' },
+				{ name: 'theme-color', content: '#09090b' },
+			],
+			link: [
+				{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+				{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
+				{ rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+				{ rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
+				{ rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+				{ rel: 'manifest', href: '/site.webmanifest' },
+			],
+		},
+	},
 	components: [
 		{
 			path: '~/templates',
@@ -46,6 +63,12 @@ export default defineNuxtConfig({
 	},
 	build: {
 		transpile: ['@katlux/providers']
+	},
+	imports: {
+		dirs: ['config'],
+		transform: {
+			exclude: [/[\\/]packages[\\/]katlux-providers[\\/]/]
+		}
 	},
 	vite: {
 		plugins: [
@@ -104,6 +127,13 @@ export default defineNuxtConfig({
 			katluxToolkit: {
 				template: 'default',
 				templatesDir: '~/templates',
+			},
+			demoCrypto: {
+				clientPassphrase: 'katlux-client-secret-passphrase-32ch',
+				serverPassphrase: 'katlux-demo-aes-256-secret-passphrase',
+				hmacKey: 'katlux-demo-hmac-blind-index-key-32ch',
+				legacyCbcPassphrase: 'legacy-db-passphrase-32chars!',
+				machineKey: 'machine-generated-secret-key',
 			},
 		},
 	},

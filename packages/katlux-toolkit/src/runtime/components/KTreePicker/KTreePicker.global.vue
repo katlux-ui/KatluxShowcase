@@ -7,12 +7,11 @@ import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTr
 const props = defineProps(KTreePickerDefaultProps)
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: any): void
-	(e: 'change', value: any): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:expandedNodes', value: any): void
 	(e: 'node-toggle', nodeId: string | number): void
-	(e: 'scroll-state-change', value: any): void
+	(e: 'update:scrollState', value: any): void
 }>()
 
 // Use the logic composable
@@ -26,7 +25,8 @@ const {
 	toggleDropdown,
 	closeDropdown,
 	filteredOptions, 
-	loading
+	loading,
+	initialLoading
 } = useKTreePickerLogic(props as KTreePickerProps, emit)
 
 watch(isOptionsOpen, (newVal) => {
@@ -63,7 +63,7 @@ const templateProps = computed(() => ({
 	closeDropdown,
 	selectItem,
 	isSelected,
-	loading: loading.value || props.loading,
+	loading: Boolean(loading.value || initialLoading?.value || props.loading),
 	closeOnSelect: props.closeOnSelect,
 	valueField: props.valueField || props.idKey,
 	validation: props.validation,
@@ -77,10 +77,6 @@ const templateProps = computed(() => ({
 
 function onUpdateModelValue(val: any) {
 	emit('update:modelValue', val)
-}
-
-function onChange(val: any) {
-	emit('change', val)
 }
 
 function updateSearchText(val: string) {
@@ -120,7 +116,6 @@ component(
 	ref="presetRef"
 	v-bind="templateProps"
 	@update:modelValue="onUpdateModelValue"
-	@change="onChange"
 	@update:searchtext="updateSearchText"
 	@update:isOptionsOpen="updateIsOptionsOpen"
 	@node-toggle="onNodeToggle"

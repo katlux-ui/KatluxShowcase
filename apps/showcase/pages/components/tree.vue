@@ -87,8 +87,59 @@ KTabs
 						  :virtualScroll="true"
 						  :itemHeight="32"
 						  :viewportHeight="360"
-						  :buffer="5"
+		ShowcaseViewer(title="Zero-Trust Encrypted Tree Hierarchy (CTreeClientDataProvider)")
+			template(#showcase)
+				p.description Demonstrates end-to-end client-side encryption on a hierarchical tree dataset. Node labels, clearance levels, and classified filenames are encrypted with AES-GCM in provider storage (#[code allData]). As branches are expanded, #[code CTreeClientDataProvider] lazily decrypts the visible tree nodes on the fly. The #[code KTree] component is completely encryption-agnostic.
+				KGrid(direction="column" gap="16px")
+					.encryption-status-card
+						.status-header
+							KIcon(iconname="lock" :width="18" :height="18")
+							strong Zero-Trust Hierarchical Security Console
+						.status-badges
+							span.badge.badge-encrypted Total Tree Nodes: {{ encryptedTreeNodes.length }} (Encrypted)
+							span.badge.badge-decrypted Active Rendered Nodes: {{ encryptedTreeProvider.allVisibleRows?.length || 0 }} (Decrypted)
+							span.badge.badge-info Algorithm: AES-GCM (Hardware Accelerated)
+						.inspector-grid
+							.inspector-box
+								.inspector-title
+									span Inactive In-Memory Node (from #[code allData])
+									span.status-tag.tag-encrypted AES-GCM Ciphertext
+								pre.inspector-code {{ sampleEncryptedTreeNode }}
+							.inspector-box
+								.inspector-title
+									span Active Visible Node (Decrypted for #[code KTree])
+									span.status-tag.tag-decrypted Decrypted Plaintext
+								pre.inspector-code {{ sampleDecryptedTreeNode }}
+					KTree(
+						:dataProvider="encryptedTreeProvider"
+						labelField="name"
+						iconField="icon"
+					)
+			template(#code)
+				CodeBlock
+					pre(v-pre).
+						// 1. Initialize hierarchical provider with AES-GCM field encryption
+						const treeProvider = new CTreeClientDataProvider({
+						  idKey: 'id',
+						  parentKey: 'parentId',
+						  expandedByDefault: true,
+						  encryption: {
+						    enabled: true,
+						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    fields: ['name', 'classification']
+						  }
+						})
+
+						// 2. Ingest hierarchical data: nodes are encrypted in allData
+						await treeProvider.setData(classifiedOrgHierarchy)
+
+						// 3. KTree is completely encryption-agnostic
+						KTree(
+						  :dataProvider="treeProvider"
+						  labelField="name"
+						  iconField="icon"
 						)
+
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 			KPanel
@@ -257,7 +308,8 @@ KTabs
 import { CTreeClientDataProvider } from '@katlux/providers'
 import { CAPITreeServerDataProvider } from '@katlux/providers'
 import { ECacheStrategy } from '@katlux/providers'
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
 
 const _staticTreeData = [
 	{ id: 1, parentId: null, name: 'Root Folder', type: 'folder' },
@@ -322,6 +374,62 @@ const generate5000Nodes = () => {
 	return nodes
 }
 _virtualTreeProvider.setData(generate5000Nodes())
+
+// Encrypted Tree Provider
+const encryptedTreeNodes = [
+	{ id: 1, parentId: null, name: 'Project Vault [Top Secret]', icon: 'folder', classification: 'Cosmic Top Secret' },
+	{ id: 2, parentId: 1, name: 'Cryptographic Modules', icon: 'folder', classification: 'Restricted' },
+	{ id: 3, parentId: 2, name: 'quantum-mesh-cipher.key', icon: 'file', classification: 'Level 5 Encrypted' },
+	{ id: 4, parentId: 2, name: 'zero-trust-audit-spec.pdf', icon: 'file', classification: 'Internal Clearance Only' },
+	{ id: 5, parentId: 1, name: 'Security Personnel Directory', icon: 'folder', classification: 'Classified Staff' },
+	{ id: 6, parentId: 5, name: 'director-rostova-clearance.doc', icon: 'file', classification: 'Eyes Only' },
+	{ id: 7, parentId: null, name: 'Public Knowledge Base', icon: 'folder', classification: 'Unclassified' },
+	{ id: 8, parentId: 7, name: 'public-api-manifest.json', icon: 'file', classification: 'Public' },
+]
+
+const encryptedTreeProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	expandedByDefault: true,
+	encryption: {
+		enabled: true,
+		key: DEMO_CLIENT_PASSPHRASE,
+		fields: ['name', 'classification']
+	}
+})
+
+const sampleEncryptedTreeNode = ref('Encrypting hierarchical nodes...')
+const sampleDecryptedTreeNode = ref('Decrypting visible tree slice...')
+
+const syncTreeEncryptionInspector = () => {
+	const inactive = encryptedTreeProvider.allData?.[2]
+	if (inactive) {
+		sampleEncryptedTreeNode.value = JSON.stringify({
+			id: (inactive as any).id,
+			parentId: (inactive as any).parentId,
+			name: (inactive as any).name,
+			classification: (inactive as any).classification
+		}, null, 2)
+	}
+	const active = (encryptedTreeProvider as any).allVisibleRows?.[0] || encryptedTreeProvider.pageData?.[0]
+	if (active) {
+		sampleDecryptedTreeNode.value = JSON.stringify({
+			id: (active as any).id,
+			parentId: (active as any).parentId,
+			name: (active as any).name,
+			classification: (active as any).classification
+		}, null, 2)
+	}
+}
+
+encryptedTreeProvider.subscribe(() => {
+	syncTreeEncryptionInspector()
+})
+
+onMounted(async () => {
+	await encryptedTreeProvider.setData(encryptedTreeNodes)
+	syncTreeEncryptionInspector()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -343,5 +451,105 @@ _virtualTreeProvider.setData(generate5000Nodes())
 	color: var(--font-color-secondary);
 	font-size: 14px;
 	margin-bottom: 12px;
+}
+
+.encryption-status-card {
+	background: var(--surface-card, #ffffff);
+	border: 1px solid var(--border-color-default, #e2e8f0);
+	border-radius: var(--border-radius-lg, 12px);
+	padding: 16px 20px;
+	margin-bottom: 8px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.status-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--font-color-primary, #0f172a);
+	font-size: 15px;
+}
+.status-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 12px 0 16px;
+}
+.badge {
+	padding: 4px 10px;
+	border-radius: 9999px;
+	font-size: 12px;
+	font-weight: 600;
+	&.badge-encrypted {
+		background: rgba(239, 68, 68, 0.12);
+		color: #dc2626;
+		border: 1px solid rgba(239, 68, 68, 0.25);
+	}
+	&.badge-decrypted {
+		background: rgba(16, 185, 129, 0.12);
+		color: #059669;
+		border: 1px solid rgba(16, 185, 129, 0.25);
+	}
+	&.badge-info {
+		background: rgba(59, 130, 246, 0.12);
+		color: #2563eb;
+		border: 1px solid rgba(59, 130, 246, 0.25);
+	}
+}
+.inspector-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 16px;
+}
+.inspector-box {
+	background: #0f172a;
+	border: 1px solid #1e293b;
+	border-radius: 8px;
+	padding: 12px 14px;
+}
+.inspector-title {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 11px;
+	font-weight: 600;
+	color: #94a3b8;
+	margin-bottom: 8px;
+	code {
+		background: #1e293b;
+		color: #38bdf8;
+		padding: 1px 4px;
+		border-radius: 4px;
+	}
+}
+.status-tag {
+	font-size: 10px;
+	font-weight: 700;
+	padding: 2px 6px;
+	border-radius: 4px;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	&.tag-encrypted {
+		background: #7f1d1d;
+		color: #fca5a5;
+	}
+	&.tag-decrypted {
+		background: #064e3b;
+		color: #6ee7b7;
+	}
+}
+.inspector-code {
+	margin: 0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 11px;
+	line-height: 1.45;
+	background: #090d16 !important;
+	color: #f1f5f9 !important;
+	border: 1px solid #1e293b;
+	border-radius: 6px;
+	padding: 10px 12px;
+	max-height: 160px;
+	overflow-y: auto;
+	white-space: pre-wrap;
+	word-break: break-all;
 }
 </style>

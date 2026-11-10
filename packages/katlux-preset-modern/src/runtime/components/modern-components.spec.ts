@@ -20,7 +20,7 @@ describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () =>
 			const wrapper = mount(KPagination, {
 				props: {
 					currentPage: 2,
-					dp: { currentPage: ref(2) },
+					dp: { currentPage: 2 },
 					totalPages: 5,
 					getPageHref: (page: number) => `/page/${page}`,
 					visiblePages: [1, 2, 3, 4, 5],
@@ -129,6 +129,24 @@ describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () =>
 
 			await label.trigger('keydown.space')
 			expect(model.value).toEqual(['item-1', 'item-2'])
+		})
+
+		it('emits blur event when element loses focus', async () => {
+			const wrapper = mount(KCheckbox, {
+				props: {
+					model: false,
+					label: 'Accept'
+				},
+				global: {
+					stubs: {
+						KIcon: { template: '<span class="k-icon-stub"></span>' }
+					}
+				}
+			})
+
+			const label = wrapper.find('label.modern-checkbox')
+			await label.trigger('blur')
+			expect(wrapper.emitted('blur')).toHaveLength(1)
 		})
 	})
 

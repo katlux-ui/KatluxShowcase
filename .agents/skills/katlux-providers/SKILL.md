@@ -16,17 +16,19 @@ description: Complete reference and atomic index for Katlux data management arch
 | `ADataProvider` | Core abstract base class | Foundation for all providers. Constructor options, native state properties, observer events, URL serialization | [ADataProvider.md](providers/ADataProvider.md) |
 | Core Types & Interfaces | Standard interfaces and enums | `IDataResult`, `IDataFilter`, `IDataSort`, `ECacheStrategy`, filter operators | [types.md](providers/types.md) |
 | `useDataProvider` | Vue 3 reactivity bridge composable | Binds native `ADataProvider` to Vue refs (`pageData`, `loading`, `rowCount`), Pinia store sync, SSR cleanup | [useDataProvider.md](providers/useDataProvider.md) |
+| `useVirtualDataset` | Virtual dataset & windowing bridge | Combines `useDataProvider` and `useVirtualScroll`, row delivery cache, encryption retention, page queue, selection | [useVirtualDataset.md](providers/useVirtualDataset.md) |
 | React 18+ Integration | React integration guide | `useSyncExternalStore` binding for zero-overhead React 18+ concurrent rendering | [react-integration.md](providers/react-integration.md) |
 
 ---
 
 ## 2. Client-Side Data Providers
 
-| Class | Description | Caching / Performance | Spec Link |
+| Class | Description | Caching / Performance / Batching | Spec Link |
 | :--- | :--- | :--- | :--- |
-| `CFlatClientDataProvider` | In-memory client data engine | Instant sorting, complex AST filtering, local pagination for preloaded arrays | [CFlatClientDataProvider.md](providers/CFlatClientDataProvider.md) |
-| `CTreeClientDataProvider` | Hierarchical client tree engine | Parent-child relationship management, recursive expansion, tree filtering | [CTreeClientDataProvider.md](providers/CTreeClientDataProvider.md) |
-| `CAPIFlatClientDataProvider` | Remote fetch with client-side ops | Fetches dataset from API once, then performs all filtering/sorting locally | [CAPIFlatClientDataProvider.md](providers/CAPIFlatClientDataProvider.md) |
+| `CFlatClientDataProvider` | In-memory client data engine | Instant sorting, complex AST filtering, local pagination for preloaded arrays. Progressive chunked ingestion via `batchSize`. | [CFlatClientDataProvider.md](providers/CFlatClientDataProvider.md) |
+| `CTreeClientDataProvider` | Hierarchical client tree engine | Parent-child relationship management, recursive expansion, tree filtering. Progressive chunked tree ingestion via `batchSize`. | [CTreeClientDataProvider.md](providers/CTreeClientDataProvider.md) |
+| `CAPIFlatClientDataProvider` | Remote fetch with client-side ops | Fetches dataset from API once, then performs all filtering/sorting locally. Supports sequential background batch ingestion (`batchSize`, `batchLoad: 'initially' \| 'onDemand'`). | [CAPIFlatClientDataProvider.md](providers/CAPIFlatClientDataProvider.md) |
+| `CAPITreeClientDataProvider` | Remote hierarchical tree client provider | Fetches hierarchical data with client-side tree traversal, local filtering, and incremental batch ingestion (`batchSize`). | [CAPIFlatClientDataProvider.md](providers/CAPIFlatClientDataProvider.md) |
 
 ---
 
@@ -50,7 +52,7 @@ description: Complete reference and atomic index for Katlux data management arch
 | `RequestQueue` | Offline PWA operation queue | Queues mutations offline in IndexedDB, auto-flushes on reconnect | [RequestQueue.md](providers/RequestQueue.md) |
 | `KatluxIndexedDB` | High-performance IndexedDB wrapper | Client-side persistent storage for offline data and large cache entries | [KatluxIndexedDB.md](providers/KatluxIndexedDB.md) |
 | `CacheProvider` | Tiered multi-layer caching engine | Memory, BrowserSession, LocalStorage, IndexedDB, Cookie tiers | [caching.md](providers/caching.md) |
-| `EncryptionProvider` | WebCrypto & NodeCrypto encryption | AES-GCM 256-bit payload encryption, SSR zero-knowledge transit, AAD validation | [encryption.md](providers/encryption.md) |
+| `EncryptionProvider` & `CKeyManager` | WebCrypto & NodeCrypto cryptographic suite | AES-GCM, asymmetric hybrid, ADEK re-wrapping, RFC 8785 grants, domain KDF, TOFU pinning, streaming AEAD, blind indexing | [encryption.md](providers/encryption.md) (Index: [threat-model](providers/encryption-threat-model.md) · [symmetric](providers/encryption-symmetric.md) · [asymmetric](providers/encryption-asymmetric.md) · [key-mgmt](providers/encryption-key-management.md) · [key-pinning](providers/encryption-key-pinning.md) · [streaming](providers/encryption-streaming.md) · [field-level](providers/encryption-field-level.md) · [searchable](providers/encryption-searchable.md)) |
 
 ---
 

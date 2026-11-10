@@ -17,7 +17,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import KPanel from '../KPanel/KPanel.vue'
 
 defineOptions({
@@ -139,6 +139,12 @@ watch(() => props.open, (isOpen) => {
 		}
 	}
 }, { immediate: true })
+
+onMounted(() => {
+	if (sourceElementRef.value) {
+		emit('registerSourceRef', sourceElementRef.value)
+	}
+})
 
 onBeforeUnmount(() => {
 	if (typeof window !== 'undefined') {

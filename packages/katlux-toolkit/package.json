@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/toolkit",
-	"version": "0.1.1-alpha.131",
+	"version": "0.1.1-alpha.146",
 	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -11,8 +11,10 @@
 	"bin": {
 		"katlux": "./bin/cli.mjs",
 		"katlux-toolkit": "./bin/cli.mjs",
+		"toolkit": "./bin/cli.mjs",
 		"create-preset": "./bin/create-preset.mjs",
-		"katlux-add-ref": "./bin/add-ai-reference.mjs"
+		"katlux-ai-init": "./bin/ai-init.mjs",
+		"katlux-tokens": "./bin/ai-tokens.mjs"
 	},
 	"scripts": {
 		"build": "nuxt-module-build build && unbuild && node -e \"const fs=require('fs'); fs.mkdirSync('dist/runtime', {recursive:true}); fs.cpSync('src/runtime/presets', 'dist/runtime/presets', {recursive:true}); const clean=(d)=>{if(!fs.existsSync(d))return;for(const f of fs.readdirSync(d,{withFileTypes:true})){const p=d+'/'+f.name;if(f.isDirectory())clean(p);else if(f.name.includes('.spec.'))fs.unlinkSync(p);}};clean('dist'); const sRoot='../../.agents/skills'; if(fs.existsSync(sRoot)){fs.mkdirSync('dist/skills', {recursive:true}); fs.cpSync(sRoot, 'dist/skills', {recursive:true, filter:(s)=>!s.includes('.DS_Store')});}\"",
@@ -49,16 +51,20 @@
 		}
 	},
 	"sideEffects": [
+		"**/*.vue",
 		"**/*.css",
 		"**/*.scss",
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/providers": "^0.1.1-alpha.118",
+		"@katlux/providers": "^0.1.1-alpha.133",
 		"@nuxt/kit": "^3.12.0",
 		"@nuxtjs/i18n": "^10.4.0",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
+	},
+	"katlux": {
+		"mcpVersion": "0.1.0-alpha.25"
 	},
 	"files": [
 		"dist",

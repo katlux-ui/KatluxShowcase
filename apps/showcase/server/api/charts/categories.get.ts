@@ -6,8 +6,15 @@ const GROUPS = ['Group A', 'Group B', 'Group C']
 const CATS_SMALL = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
 const CATS_LARGE = Array.from({ length: 100 }, (_, i) => `Cat ${i + 1}`)
 
-function generateCategories(cats: string[]) {
-	const rows: any[] = []
+interface ICategoryRow {
+	id: number
+	category: string
+	group: string
+	value: number
+}
+
+function generateCategories(cats: string[]): ICategoryRow[] {
+	const rows: ICategoryRow[] = []
 	let id = 1
 	for (const category of cats) {
 		for (const group of GROUPS) {

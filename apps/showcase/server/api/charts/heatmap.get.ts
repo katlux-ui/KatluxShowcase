@@ -3,8 +3,15 @@ import { generateETag } from '../../utils/hash'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-function generateHeatmap(days: string[], hoursCount: number) {
-	const rows: any[] = []
+interface IHeatmapRow {
+	id: number
+	row: string
+	column: string
+	value: number
+}
+
+function generateHeatmap(days: string[], hoursCount: number): IHeatmapRow[] {
+	const rows: IHeatmapRow[] = []
 	let id = 1
 	for (const day of days) {
 		for (let h = 0; h < hoursCount; h++) {

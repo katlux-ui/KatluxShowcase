@@ -27,7 +27,7 @@ KTabs
 						import { AEncryptionProvider, type IEncryptedPayload, type IEncryptionContext } from '@katlux/providers'
 
 						export class CMyCustomEncryptionProvider extends AEncryptionProvider {
-						    async encrypt(data: any, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | any&gt; {
+						    async encrypt&lt;T = unknown&gt;(data: T, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | T&gt; {
 						        const key = options?.key || this.getDefaultKey()
 						        // Implement custom encryption logic
 						        return {
@@ -38,11 +38,11 @@ KTabs
 						        }
 						    }
 
-						    async decrypt(payload: IEncryptedPayload | any, options?: IEncryptionContext): Promise&lt;any&gt; {
-						        if (!payload?.__encrypted) return payload
+						    async decrypt&lt;T = unknown&gt;(payload: IEncryptedPayload | T, options?: IEncryptionContext): Promise&lt;T&gt; {
+						        if (!payload || typeof payload !== 'object' || !('__encrypted' in payload)) return payload as T
 						        const key = options?.key || this.getDefaultKey()
 						        // Implement custom decryption logic
-						        return JSON.parse(decryptedText)
+						        return JSON.parse(decryptedText) as T
 						    }
 						}
 			template(#code)
@@ -58,7 +58,7 @@ KTabs
 						        this.endpoint = kmsEndpoint
 						    }
 
-						    async encrypt(data: any, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | any&gt; {
+						    async encrypt&lt;T = unknown&gt;(data: T, options?: IEncryptionContext): Promise&lt;IEncryptedPayload | T&gt; {
 						        const key = options?.key || this.getDefaultKey()
 						        const res = await fetch(`${this.endpoint}/encrypt`, {
 						            method: 'POST',
@@ -67,8 +67,8 @@ KTabs
 						        return await res.json()
 						    }
 
-						    async decrypt(payload: IEncryptedPayload | any, options?: IEncryptionContext): Promise&lt;any&gt; {
-						        if (!payload?.__encrypted) return payload
+						    async decrypt&lt;T = unknown&gt;(payload: IEncryptedPayload | T, options?: IEncryptionContext): Promise&lt;T&gt; {
+						        if (!payload || typeof payload !== 'object' || !('__encrypted' in payload)) return payload as T
 						        const key = options?.key || this.getDefaultKey()
 						        const res = await fetch(`${this.endpoint}/decrypt`, {
 						            method: 'POST',
@@ -137,29 +137,44 @@ KTabs
 							td encrypt
 							td
 								code
-									| abstract encrypt(data: any, options?: 
+									| abstract encrypt&lt;T = unknown&gt;(data: T, options?: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
 									| ): Promise&lt;
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
-									|  | any&gt;
+									|  | T&gt;
 							td
 								| Encrypts the provided plaintext data into an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope or field-encrypted record. Accepts #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext] options.
 						tr
 							td decrypt
 							td
 								code
-									| abstract decrypt(payload: 
+									| abstract decrypt&lt;T = unknown&gt;(payload: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
-									|  | any, options?: 
+									|  | T, options?: 
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
-									| ): Promise&lt;any&gt;
+									| ): Promise&lt;T&gt;
 							td
 								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope back into plaintext. Must return non-encrypted data unchanged.
 						tr
 							td warmupKey
 							td
 								code warmupKey(options?: IEncryptionContext): Promise&lt;void&gt;
-							td Pre-warms the key cache slot (#[code _cachedKey]) for subsequent high-throughput operations. Default implementation invokes #[code encrypt('')].
+							td Pre-warms the key cache slot (#[code _cachedKey]) for subsequent high-throughput operations. Default implementation invokes #[code encrypt('')]. When configured with #[code keys], warms all keyring keys concurrently.
+						tr
+							td setKeyring
+							td
+								code setKeyring(keys: Record&lt;string, TKeyProvider | IKeyPair&gt;, activeKid?: string): void
+							td Registers or updates the multi-key dictionary for zero-downtime key rotation, automatically setting #[code allowedKids] to the provided key identifiers.
+						tr
+							td setActiveKid
+							td
+								code setActiveKid(kid: string): void
+							td Designates which key identifier from the registered keyring is used for all outbound encryption envelopes.
+						tr
+							td clearKeyring
+							td
+								code clearKeyring(): void
+							td Wipes the multi-key dictionary, allowed kids list, and active kid from memory.
 
 			KPanel
 				template(#header) Related Classes &amp; Interfaces

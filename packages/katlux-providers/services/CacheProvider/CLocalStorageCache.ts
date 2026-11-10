@@ -20,8 +20,11 @@ export class CLocalStorageCache extends ACacheProvider {
 		maxEntries: 1000,
 		maxSizeBytes: 4 * 1024 * 1024, // 4MB default safety margin for LocalStorage
 		quotaThresholdRatio: 0.8,      // Evict when approaching 80%
-		fallbackToMemory: true
+		fallbackToMemory: true,
+		accessThrottleMs: 60_000       // Default: throttle lastAccessed disk write to once per 60s
 	}
+
+	private inMemoryAccessMeta: Map<string, { lastAccessed: number; accessCount: number }> = new Map()
 
 	public configureQuota(options: Partial<ICacheQuotaOptions>): void {
 		this.quotaOptions = { ...this.quotaOptions, ...options }
@@ -108,6 +111,15 @@ export class CLocalStorageCache extends ACacheProvider {
 				if (raw) {
 					try {
 						const entry: ICacheEntry<any> = JSON.parse(raw)
+						const memMeta = this.inMemoryAccessMeta.get(fullKey)
+						if (memMeta) {
+							if (memMeta.lastAccessed > (entry.lastAccessed || 0)) {
+								entry.lastAccessed = memMeta.lastAccessed
+							}
+							if (memMeta.accessCount > (entry.accessCount || 0)) {
+								entry.accessCount = memMeta.accessCount
+							}
+						}
 						// UTF-16 characters are 2 bytes in memory/storage
 						const sizeBytes = (fullKey.length + raw.length) * 2
 						items.push({
@@ -187,16 +199,27 @@ export class CLocalStorageCache extends ACacheProvider {
 				const stored = localStorage.getItem(prefixedKey)
 				if (stored) {
 					const entry: ICacheEntry<T> = JSON.parse(stored)
-					if (Date.now() - entry.timestamp <= entry.lifetime) {
-						entry.lastAccessed = Date.now()
-						entry.accessCount = (entry.accessCount || 0) + 1
-						try {
-							localStorage.setItem(prefixedKey, JSON.stringify(entry))
-						} catch {
-							// Non-critical if updating access timestamp fails
+					const now = Date.now()
+					if (now - entry.timestamp <= entry.lifetime) {
+						// 1. In-memory access metadata tracking (zero disk I/O overhead)
+						const memMeta = this.inMemoryAccessMeta.get(prefixedKey)
+						const currentCount = (memMeta?.accessCount ?? entry.accessCount ?? 0) + 1
+						this.inMemoryAccessMeta.set(prefixedKey, { lastAccessed: now, accessCount: currentCount })
+
+						// 2. Throttled write-back to localStorage: only sync if throttle disabled (<= 0) or interval elapsed
+						const lastWritten = entry.lastAccessed || entry.timestamp || 0
+						if (this.quotaOptions.accessThrottleMs <= 0 || (now - lastWritten >= this.quotaOptions.accessThrottleMs)) {
+							entry.lastAccessed = now
+							entry.accessCount = currentCount
+							try {
+								localStorage.setItem(prefixedKey, JSON.stringify(entry))
+							} catch {
+								// Non-critical if updating access timestamp fails
+							}
 						}
 						return entry.data
 					} else {
+						this.inMemoryAccessMeta.delete(prefixedKey)
 						localStorage.removeItem(prefixedKey)
 					}
 				}
@@ -237,6 +260,7 @@ export class CLocalStorageCache extends ACacheProvider {
 	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const now = Date.now()
+		this.inMemoryAccessMeta.set(prefixedKey, { lastAccessed: now, accessCount: 1 })
 		const entry: ICacheEntry<T> = {
 			data,
 			timestamp: now,
@@ -294,6 +318,7 @@ export class CLocalStorageCache extends ACacheProvider {
 
 	async remove(key: string, context?: any): Promise<void> {
 		const prefixedKey = 'cache:' + key
+		this.inMemoryAccessMeta.delete(prefixedKey)
 		if ((typeof window !== 'undefined')) {
 			localStorage.removeItem(prefixedKey)
 		}
@@ -320,6 +345,7 @@ export class CLocalStorageCache extends ACacheProvider {
 				}
 			}
 			for (const key of keysToDelete) {
+				this.inMemoryAccessMeta.delete(key)
 				localStorage.removeItem(key)
 			}
 		}
@@ -381,6 +407,7 @@ export class CLocalStorageCache extends ACacheProvider {
 				}
 
 				for (const key of keysToDelete) {
+					this.inMemoryAccessMeta.delete(key)
 					localStorage.removeItem(key)
 				}
 			} catch (e) {
