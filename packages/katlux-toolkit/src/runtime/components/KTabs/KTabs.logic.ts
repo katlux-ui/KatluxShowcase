@@ -31,6 +31,7 @@ export function useKTabsLogic(
 	// Track open indexes (array for multi, single value for single)
 	const openIndexes = ref<number[]>([])
 	const registeredItems = ref<any[]>([])
+	const fallbackItems = ref<any[]>([])
 
 	let slots: any = null
 	try {
@@ -39,7 +40,7 @@ export function useKTabsLogic(
 		// Fallback for isolated unit tests outside setup()
 	}
 
-	const items = computed(() => {
+	const parsedSlotItems = computed(() => {
 		if (!slots?.default) return []
 		const vnodes = slots.default()
 		const tabs: any[] = []
@@ -58,12 +59,25 @@ export function useKTabsLogic(
 		return tabs
 	})
 
+	const items = computed(() => {
+		if (registeredItems.value.length > 0) {
+			return registeredItems.value
+		}
+		if (fallbackItems.value.length > 0) {
+			return fallbackItems.value
+		}
+		if (parsedSlotItems.value.length > 0) {
+			return parsedSlotItems.value
+		}
+		return fallbackItems.value
+	})
+
 	const getTargetProp = () => (props.modelValue !== undefined ? props.modelValue : props.activeTab)
 
 	function findIndexForValue(val: number | string | undefined): number {
 		if (val === undefined || val === null) return -1
 
-		const allItems = items.value.length > 0 ? items.value : registeredItems.value
+		const allItems = items.value
 
 		// 1. Direct index match if val is a number
 		if (typeof val === 'number') {
@@ -92,7 +106,7 @@ export function useKTabsLogic(
 	}
 
 	function getValueForIndex(index: number): number | string {
-		const allItems = items.value.length > 0 ? items.value : registeredItems.value
+		const allItems = items.value
 		const item = allItems[index]
 		if (item) {
 			if (item.value !== undefined) return item.value
@@ -150,6 +164,10 @@ export function useKTabsLogic(
 	}, { immediate: true })
 
 	function registerItem(item: any) {
+		const existingIdx = registeredItems.value.indexOf(item)
+		if (existingIdx !== -1) {
+			return existingIdx
+		}
 		registeredItems.value.push(item)
 		const target = getTargetProp()
 		if (target !== undefined && openIndexes.value.length === 0) {
@@ -204,7 +222,7 @@ export function useKTabsLogic(
 	}
 
 	function onTabKeyDown(e: KeyboardEvent, index: number): number | void {
-		const allItems = items.value.length > 0 ? items.value : registeredItems.value
+		const allItems = items.value
 		const total = allItems.length
 		if (total <= 1) return
 
