@@ -121,17 +121,32 @@ describe('Server-Side Data Providers Encrypted Query Rewriting Middleware', () =
 				}
 			})
 
+			// Multi-key keyring: outputs an OR conjunction grouping trigram tokens per key
 			expect(rewritten.filters).toMatchObject({
-				operator: 'contains',
-				field: {
-					name_trigrams: expect.any(Array)
-				},
+				operator: EDataFilterOperator.Or,
+				field: [
+					{
+						operator: 'contains',
+						field: {
+							name_trigrams: expect.any(Array)
+						},
+						active: true
+					},
+					{
+						operator: 'contains',
+						field: {
+							name_trigrams: expect.any(Array)
+						},
+						active: true
+					}
+				],
 				active: true
 			})
 
-			const tokens = (rewritten.filters as any).field.name_trigrams
-			// 'elena' has 3 trigrams: 'ele', 'len', 'ena' * 2 keys = 6 tokens
-			expect(tokens.length).toBe(6)
+			const branches = (rewritten.filters as any).field
+			// 'elena' has 3 trigrams per key ('ele', 'len', 'ena') across 2 keys = 6 total tokens
+			expect(branches[0].field.name_trigrams.length).toBe(3)
+			expect(branches[1].field.name_trigrams.length).toBe(3)
 			expect(rewritten.totalCandidateTokens).toBe(6)
 		})
 
@@ -150,9 +165,21 @@ describe('Server-Side Data Providers Encrypted Query Rewriting Middleware', () =
 			})
 
 			expect(rewritten.filters).toMatchObject({
-				field: 'name_trigrams',
-				operator: 'contains',
-				value: expect.any(Array),
+				operator: EDataFilterOperator.Or,
+				field: [
+					{
+						field: 'name_trigrams',
+						operator: 'contains',
+						value: expect.any(Array),
+						active: true
+					},
+					{
+						field: 'name_trigrams',
+						operator: 'contains',
+						value: expect.any(Array),
+						active: true
+					}
+				],
 				active: true
 			})
 		})
@@ -192,8 +219,8 @@ describe('Server-Side Data Providers Encrypted Query Rewriting Middleware', () =
 				trigramFields: { email: { keyring, column: 'email_trigrams' } }
 			})
 
-			const nameTokens = (rewrittenName.filters as any).field.name_trigrams
-			const emailTokens = (rewrittenEmail.filters as any).field.email_trigrams
+			const nameTokens = (rewrittenName.filters as any).field[0].field.name_trigrams
+			const emailTokens = (rewrittenEmail.filters as any).field[0].field.email_trigrams
 
 			// Even with identical query 'Corp', field domain separation produces different HMACs
 			expect(nameTokens).not.toEqual(emailTokens)

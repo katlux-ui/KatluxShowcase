@@ -14,6 +14,8 @@ export type TDateBucketGranularity = 'year' | 'quarter' | 'month' | 'week' | 'da
 export interface IDateRangeBucketConfig {
 	type: 'date'
 	granularity?: TDateBucketGranularity
+	minDate?: Date | string | number
+	maxDate?: Date | string | number
 }
 
 /**
@@ -23,6 +25,9 @@ export interface ISteppedRangeBucketConfig {
 	type: 'stepped'
 	step: number
 	min?: number
+	max?: number
+	ceiling?: number
+	floor?: number
 }
 
 /**

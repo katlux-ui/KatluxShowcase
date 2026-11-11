@@ -217,24 +217,40 @@ export async function rewriteEncryptedFilters(
 			}
 
 			const trigrams = extractTrigrams(queryStr, normalizeOpts)
-			const tokenCandidates: string[] = []
-			const seen = new Set<string>()
 
-			for (const tri of trigrams) {
-				const tokens = await CKeyManager.computeMultiBlindIndex(tri, keyring, {
-					...normalizeOpts,
-					field: fieldName,
-					type: 'tri'
-				})
-				for (const t of tokens) {
-					if (!seen.has(t)) {
-						seen.add(t)
-						tokenCandidates.push(t)
+			// Multi-key keyring: group candidate tokens by Key ID to avoid invalid multi-key array containment
+			const searchKids = [
+				keyring.activeKid,
+				...Object.keys(keyring.keys || {}).filter(k => k !== keyring.activeKid && keyring.keys[k]?.status === 'search-only')
+			]
+
+			const kidTokensMap = new Map<string, string[]>()
+			let kidTokensTotal = 0
+
+			for (const kid of searchKids) {
+				const keyObj = keyring.keys[kid]?.key
+				if (!keyObj) continue
+				const tokensForKid: string[] = []
+				const seen = new Set<string>()
+
+				for (const tri of trigrams) {
+					const tok = await CKeyManager.computeBlindIndex(tri, keyObj, {
+						...normalizeOpts,
+						field: fieldName,
+						type: 'tri',
+						kid
+					})
+					if (tok && !seen.has(tok)) {
+						seen.add(tok)
+						tokensForKid.push(tok)
 					}
 				}
+
+				kidTokensMap.set(kid, tokensForKid)
+				kidTokensTotal += tokensForKid.length
 			}
 
-			totalCandidatesCount += tokenCandidates.length
+			totalCandidatesCount += kidTokensTotal
 			if (totalCandidatesCount > maxCandidateTokens) {
 				throw new Error(
 					`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
@@ -243,20 +259,48 @@ export async function rewriteEncryptedFilters(
 
 			const outSubOp = op === EDataFilterOperator.NotIn ? EDataFilterOperator.NotIn : EDataFilterOperator.Contains
 
-			if (isDirectDescriptor) {
+			if (searchKids.length <= 1) {
+				const singleTokens = kidTokensMap.get(keyring.activeKid) ?? []
+				if (isDirectDescriptor) {
+					return {
+						field: targetColumn,
+						operator: outSubOp,
+						value: singleTokens,
+						active: active !== false
+					}
+				}
 				return {
-					field: targetColumn,
 					operator: outSubOp,
-					value: tokenCandidates,
+					field: {
+						[targetColumn]: singleTokens
+					},
 					active: active !== false
 				}
 			}
 
+			// For multi-key keyrings, structure as OR across keys so @> applies per key
+			const orBranches = searchKids.map(kid => {
+				const tokens = kidTokensMap.get(kid) ?? []
+				if (isDirectDescriptor) {
+					return {
+						field: targetColumn,
+						operator: outSubOp,
+						value: tokens,
+						active: active !== false
+					}
+				}
+				return {
+					operator: outSubOp,
+					field: {
+						[targetColumn]: tokens
+					},
+					active: active !== false
+				}
+			})
+
 			return {
-				operator: outSubOp,
-				field: {
-					[targetColumn]: tokenCandidates
-				},
+				operator: EDataFilterOperator.Or,
+				field: orBranches,
 				active: active !== false
 			}
 		}
@@ -277,7 +321,11 @@ export async function rewriteEncryptedFilters(
 				const seen = new Set<string>()
 
 				for (const val of rawValues) {
-					const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, normalizeOpts)
+					const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, {
+						...normalizeOpts,
+						field: fieldName,
+						type: 'eq'
+					})
 					for (const t of tokens) {
 						if (!seen.has(t)) {
 							seen.add(t)
@@ -314,7 +362,7 @@ export async function rewriteEncryptedFilters(
 			}
 
 			if (hasRangeBucket) {
-				// Pure shadow bucket field exact equality / membership
+				// Pure shadow bucket field exact equality / membership / negation
 				const targetColumn = (typeof bucketConfigEntry === 'object' && 'column' in bucketConfigEntry && bucketConfigEntry.column)
 					? bucketConfigEntry.column
 					: `${fieldName}_bucket`
@@ -324,8 +372,7 @@ export async function rewriteEncryptedFilters(
 					: (bucketConfigEntry as TRangeBucketConfig)
 
 				const knownBuckets = options.knownBuckets?.[fieldName]
-				const bucketOp = isEquality ? EDataFilterOperator.Equal : EDataFilterOperator.NotEqual
-				const candidateBuckets = Array.from(resolveBucketsForRange(bucketOp, rawValue, bucketConfig, knownBuckets))
+				const candidateBuckets = Array.from(resolveBucketsForRange(op, rawValue, bucketConfig, knownBuckets))
 
 				totalCandidatesCount += candidateBuckets.length
 				if (totalCandidatesCount > maxCandidateTokens) {
@@ -334,7 +381,7 @@ export async function rewriteEncryptedFilters(
 					)
 				}
 
-				const outOp = isEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn
+				const outOp = EDataFilterOperator.In
 
 				if (isDirectDescriptor) {
 					return {
@@ -359,6 +406,70 @@ export async function rewriteEncryptedFilters(
 		throw new Error(
 			`[rewriteEncryptedFilters] ERR_BIDX_UNSUPPORTED_OPERATOR: Operator '${String(op)}' is not supported on blind index field '${fieldName}'. Blind indexes only support exact equality and set membership ('==', '!=', 'in', 'nin'). Plaintext fallback queries on blind-indexed columns are prohibited.`
 		)
+	}
+
+	async function rewriteCriteriaDictionary(
+		dict: Record<string, any>,
+		defaultOp: any = EDataFilterOperator.Equal,
+		active?: boolean
+	): Promise<any[]> {
+		const rewrittenLeaves: any[] = []
+		for (const [key, val] of Object.entries(dict)) {
+			if (key === 'active') continue
+
+			const isManaged = Boolean(
+				blindIndexFields[key] ||
+				trigramFields[key] ||
+				rangeBucketFields[key]
+			)
+
+			if (isManaged) {
+				if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && !(val instanceof RegExp) && !(val instanceof Set)) {
+					if ('operator' in val && ('value' in val || 'target' in val || 'val' in val)) {
+						const subOp = val.operator
+						const subVal = val.value !== undefined ? val.value : (val.target !== undefined ? val.target : val.val)
+						rewrittenLeaves.push(await rewriteLeaf(key, subOp, subVal, val.active !== false && active !== false, false))
+					} else {
+						const opEntries = Object.entries(val)
+						for (const [subOpKey, subOpVal] of opEntries) {
+							rewrittenLeaves.push(await rewriteLeaf(key, subOpKey, subOpVal, active !== false, false))
+						}
+					}
+				} else {
+					const leafOp = (Array.isArray(val) || val instanceof Set) ? EDataFilterOperator.In : defaultOp
+					rewrittenLeaves.push(await rewriteLeaf(key, leafOp, val, active !== false, false))
+				}
+			} else {
+				// Unencrypted field
+				if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && !(val instanceof RegExp) && !(val instanceof Set)) {
+					if ('operator' in val && ('value' in val || 'target' in val || 'val' in val)) {
+						rewrittenLeaves.push({
+							operator: val.operator,
+							field: { [key]: val.value !== undefined ? val.value : (val.target !== undefined ? val.target : val.val) },
+							active: val.active !== false && active !== false
+						})
+					} else if ('operator' in val || EDataFilterOperator.And in val || EDataFilterOperator.Or in val || EDataFilterOperator.Nand in val || EDataFilterOperator.Nor in val) {
+						rewrittenLeaves.push(await rewriteFilterNode(val))
+					} else {
+						const opEntries = Object.entries(val)
+						for (const [subOpKey, subOpVal] of opEntries) {
+							rewrittenLeaves.push({
+								operator: subOpKey,
+								field: { [key]: subOpVal },
+								active: active !== false
+							})
+						}
+					}
+				} else {
+					rewrittenLeaves.push({
+						operator: defaultOp,
+						field: { [key]: val },
+						active: active !== false
+					})
+				}
+			}
+		}
+		return rewrittenLeaves
 	}
 
 	async function rewriteFilterNode(item: any): Promise<any> {
@@ -396,11 +507,11 @@ export async function rewriteEncryptedFilters(
 			}
 
 			if (rawChildren && typeof rawChildren === 'object') {
-				const isSubFilterMap = Object.values(rawChildren).some(
-					v => v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date) && !(v instanceof RegExp)
+				const isNamedFilterMap = Object.values(rawChildren).length > 0 && Object.values(rawChildren).every(
+					(v: any) => v && typeof v === 'object' && !Array.isArray(v) && ('operator' in v || 'field' in v)
 				)
 
-				if (isSubFilterMap) {
+				if (isNamedFilterMap) {
 					const rewrittenField: Record<string, any> = {}
 					for (const [key, sub] of Object.entries(rawChildren)) {
 						rewrittenField[key] = await rewriteFilterNode(sub)
@@ -414,12 +525,7 @@ export async function rewriteEncryptedFilters(
 					}
 				}
 
-				// Key-value criteria
-				const rewrittenLeaves: any[] = []
-				for (const [key, val] of Object.entries(rawChildren)) {
-					const rewrittenLeaf = await rewriteLeaf(key, EDataFilterOperator.Equal, val, active, false)
-					rewrittenLeaves.push(rewrittenLeaf)
-				}
+				const rewrittenLeaves = await rewriteCriteriaDictionary(rawChildren, EDataFilterOperator.Equal, active)
 				return {
 					...item,
 					operator: compoundOp,
@@ -445,7 +551,20 @@ export async function rewriteEncryptedFilters(
 				if (!isManaged) {
 					return item
 				}
-				return rewriteLeaf(key, EDataFilterOperator.Equal, item[key], item.active, false)
+				const val = item[key]
+				if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && !(val instanceof RegExp) && !(val instanceof Set)) {
+					if ('operator' in val && ('value' in val || 'target' in val || 'val' in val)) {
+						const subOp = val.operator
+						const subVal = val.value !== undefined ? val.value : (val.target !== undefined ? val.target : val.val)
+						return rewriteLeaf(key, subOp, subVal, item.active, false)
+					}
+					const opKeys = Object.keys(val)
+					if (opKeys.length === 1) {
+						return rewriteLeaf(key, opKeys[0], val[opKeys[0]], item.active, false)
+					}
+				}
+				const leafOp = (Array.isArray(val) || val instanceof Set) ? EDataFilterOperator.In : EDataFilterOperator.Equal
+				return rewriteLeaf(key, leafOp, val, item.active, false)
 			} else if (leafKeys.length > 1) {
 				const hasEncryptedKey = leafKeys.some(k => Boolean(
 					blindIndexFields[k] ||
@@ -455,9 +574,7 @@ export async function rewriteEncryptedFilters(
 				if (!hasEncryptedKey) {
 					return item
 				}
-				const rewrittenChildren = await Promise.all(
-					leafKeys.map(k => rewriteLeaf(k, EDataFilterOperator.Equal, item[k], item.active, false))
-				)
+				const rewrittenChildren = await rewriteCriteriaDictionary(item, EDataFilterOperator.Equal, item.active)
 				return {
 					operator: EDataFilterOperator.And,
 					field: rewrittenChildren,
@@ -481,12 +598,11 @@ export async function rewriteEncryptedFilters(
 			}
 
 			if (item.field && typeof item.field === 'object') {
-				// Sub-filter dictionary: { f1: filterA, f2: filterB }
-				const isSubFilterMap = Object.values(item.field).some(
-					v => v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date) && !(v instanceof RegExp)
+				const isNamedFilterMap = Object.values(item.field).length > 0 && Object.values(item.field).every(
+					(v: any) => v && typeof v === 'object' && !Array.isArray(v) && ('operator' in v || 'field' in v)
 				)
 
-				if (isSubFilterMap) {
+				if (isNamedFilterMap) {
 					const rewrittenField: Record<string, any> = {}
 					for (const [key, sub] of Object.entries(item.field)) {
 						rewrittenField[key] = await rewriteFilterNode(sub)
@@ -497,15 +613,10 @@ export async function rewriteEncryptedFilters(
 					}
 				}
 
-				// Key-value pairs of criteria under a compound operator
-				const rewrittenLeaves: any[] = []
-				for (const [key, val] of Object.entries(item.field)) {
-					const rewrittenLeaf = await rewriteLeaf(key, EDataFilterOperator.Equal, val, item.active, false)
-					rewrittenLeaves.push(rewrittenLeaf)
-				}
+				const rewrittenChildren = await rewriteCriteriaDictionary(item.field, EDataFilterOperator.Equal, item.active)
 				return {
 					...item,
-					field: rewrittenLeaves
+					field: rewrittenChildren
 				}
 			}
 
@@ -571,9 +682,7 @@ export async function rewriteEncryptedFilters(
 					return item
 				}
 				// Expand multi-key fields into an AND compound filter
-				const rewrittenChildren = await Promise.all(
-					keys.map(k => rewriteLeaf(k, op ?? EDataFilterOperator.Equal, item.field[k], item.active, false))
-				)
+				const rewrittenChildren = await rewriteCriteriaDictionary(item.field, op ?? EDataFilterOperator.Equal, item.active)
 				return {
 					operator: EDataFilterOperator.And,
 					field: rewrittenChildren,

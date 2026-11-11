@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Critical Cryptographic & Query Integrity Vulnerability) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Searchable Encryption / Range Queries / Query Rewriter |
@@ -99,4 +99,9 @@ if (hasObjectCriteria) {
 - [ ] Verify multi-KID trigram rewrites generate an OR structure across key IDs rather than a single flattened array.
 - [ ] Verify compound filter `{ email: 'alice@x.com', status: { eq: 'active' } }` encrypts `email` instead of passing plaintext.
 - [ ] Regression test: ensure all existing searchable encryption tests pass via `npm run ai:test`.
+- [x] Unit tests for `rangeBucketing.ts`: verify `salary >= 82000` without `knownBuckets` returns non-empty matching bucket array for stepped and tier configs.
+- [x] Unit tests for `rewriteEncryptedFilters.ts`: verify equality filter on `email` produces domain-separated tokens matching write-time `computeWriteBlindIndex` tokens with `{ field: 'email', type: 'eq' }`.
+- [x] Verify multi-KID trigram rewrites generate an OR structure across key IDs rather than a single flattened array.
+- [x] Verify compound filter `{ email: 'alice@x.com', status: { eq: 'active' } }` encrypts `email` instead of passing plaintext.
+- [x] Regression test: ensure all existing searchable encryption tests pass via `npm run ai:test`.
 

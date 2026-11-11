@@ -374,6 +374,104 @@ function isIntervalMatchingOperator(
 }
 
 /**
+ * Checks whether an interval [min, max] fully satisfies the given query comparison operator and target value
+ * across all points in the interval (i.e. every point in [min, max] satisfies the condition).
+ */
+export function isIntervalFullyMatchingOperator(
+	interval: { min: number; max: number },
+	operator: string,
+	targetVal: any,
+	isDate: boolean
+): boolean {
+	const op = String(operator).toLowerCase().trim()
+	const num = isDate ? parseDateValue(targetVal)?.getTime() ?? null : parseNumericValue(targetVal)
+	if (num === null) return false
+
+	switch (op) {
+		case EDataFilterOperator.GreaterThan:
+		case 'gt':
+			return interval.min > num
+		case EDataFilterOperator.GreaterThanOrEqual:
+		case 'gte':
+			return interval.min >= num
+		case EDataFilterOperator.LessThan:
+		case 'lt':
+			return interval.max < num
+		case EDataFilterOperator.LessThanOrEqual:
+		case 'lte':
+			return interval.max <= num
+		case EDataFilterOperator.Equal:
+		case '===':
+		case 'eq':
+			return interval.min === num && interval.max === num
+		case EDataFilterOperator.Between: {
+			let v1: number | null = null
+			let v2: number | null = null
+			if (Array.isArray(targetVal)) {
+				v1 = isDate ? parseDateValue(targetVal[0])?.getTime() ?? null : parseNumericValue(targetVal[0])
+				v2 = isDate ? parseDateValue(targetVal[1])?.getTime() ?? null : parseNumericValue(targetVal[1])
+			} else if (targetVal && typeof targetVal === 'object') {
+				v1 = isDate
+					? (parseDateValue(targetVal.min ?? targetVal.gte ?? targetVal.gt ?? targetVal.from)?.getTime() ?? null)
+					: parseNumericValue(targetVal.min ?? targetVal.gte ?? targetVal.gt ?? targetVal.from)
+				v2 = isDate
+					? (parseDateValue(targetVal.max ?? targetVal.lte ?? targetVal.lt ?? targetVal.to)?.getTime() ?? null)
+					: parseNumericValue(targetVal.max ?? targetVal.lte ?? targetVal.lt ?? targetVal.to)
+			}
+			if (v1 === null || v2 === null) return false
+			const minTarget = Math.min(v1, v2)
+			const maxTarget = Math.max(v1, v2)
+			return interval.min >= minTarget && interval.max <= maxTarget
+		}
+		default:
+			return false
+	}
+}
+
+/**
+ * Generates an ordered sequence of date bucket keys spanning from startDate to endDate.
+ */
+function generateDateBucketSequence(
+	startDate: Date,
+	endDate: Date,
+	granularity: TDateBucketGranularity = 'month',
+	maxBuckets = 50
+): Set<string> {
+	const buckets = new Set<string>()
+	let cur = new Date(startDate.getTime())
+	const endMs = endDate.getTime()
+	let count = 0
+
+	while (cur.getTime() <= endMs && count < maxBuckets) {
+		const b = computeDateBucket(cur, granularity)
+		if (b) buckets.add(b)
+		count++
+
+		switch (granularity) {
+			case 'year':
+				cur = new Date(Date.UTC(cur.getUTCFullYear() + 1, 0, 1))
+				break
+			case 'quarter':
+				cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 3, 1))
+				break
+			case 'month':
+				cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1))
+				break
+			case 'week':
+				cur = new Date(cur.getTime() + 7 * 86400000)
+				break
+			case 'day':
+				cur = new Date(cur.getTime() + 86400000)
+				break
+			default:
+				cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1))
+				break
+		}
+	}
+	return buckets
+}
+
+/**
  * Resolves the set of eligible shadow bucket keys that satisfy a given range comparison query.
  *
  * @param operator - Range operator: '>', '>=', '<', '<=', 'between', '==', '!=', 'in'
@@ -391,6 +489,7 @@ export function resolveBucketsForRange(
 	if (!config || typeof config !== 'object') return matching
 
 	const isDate = config.type === 'date'
+	const op = String(operator).toLowerCase().trim()
 
 	// If known buckets are supplied, evaluate candidate status on each existing bucket
 	if (knownBuckets) {
@@ -404,8 +503,7 @@ export function resolveBucketsForRange(
 		return matching
 	}
 
-	// When known buckets are not provided:
-	// For tier bucketing: enumerate all discrete tier categories
+	// ── 1. Tier / Threshold bucketing without knownBuckets ──
 	if (config.type === 'tier' || (config as any).type === 'threshold') {
 		const rawTier = config as ITierRangeBucketConfig
 		const thresholds = [...rawTier.thresholds].sort((a, b) => a - b)
@@ -423,38 +521,148 @@ export function resolveBucketsForRange(
 		return matching
 	}
 
-	// For single equality / in with discrete value:
-	const op = String(operator).toLowerCase().trim()
+	// ── 2. Discrete equality & IN membership ──
 	if (op === EDataFilterOperator.Equal || op === '===' || op === 'eq') {
 		const singleBucket = computeRangeBucket(targetValue, config)
 		if (singleBucket) matching.add(singleBucket)
 		return matching
 	}
 
-	if (op === EDataFilterOperator.In && Array.isArray(targetValue)) {
-		for (const item of targetValue) {
+	if (op === EDataFilterOperator.In && (Array.isArray(targetValue) || targetValue instanceof Set)) {
+		const items = Array.isArray(targetValue) ? targetValue : Array.from(targetValue)
+		for (const item of items) {
 			const b = computeRangeBucket(item, config)
 			if (b) matching.add(b)
 		}
 		return matching
 	}
 
-	// For between queries on stepped intervals without knownBuckets:
-	if (op === EDataFilterOperator.Between && config.type === 'stepped' && Array.isArray(targetValue) && targetValue.length >= 2) {
-		const v1 = parseNumericValue(targetValue[0])
-		const v2 = parseNumericValue(targetValue[1])
-		if (v1 !== null && v2 !== null) {
-			const min = Math.min(v1, v2)
-			const max = Math.max(v1, v2)
-			const baseMin = config.min ?? 0
-			const step = config.step
-			const startIdx = Math.floor((min - baseMin) / step)
-			const endIdx = Math.floor((max - baseMin) / step)
-			for (let idx = startIdx; idx <= endIdx; idx++) {
-				const lower = baseMin + idx * step
-				matching.add(`${lower}-${lower + step - 1}`)
+	// ── 3. Stepped numeric bucketing without knownBuckets ──
+	if (config.type === 'stepped') {
+		const step = config.step
+		if (!step || step <= 0) return matching
+
+		const baseMin = config.min ?? (config as any).floor ?? 0
+		const DEFAULT_MAX_STEPS = 50
+
+		const isGt = op === EDataFilterOperator.GreaterThan || op === 'gt'
+		const isGte = op === EDataFilterOperator.GreaterThanOrEqual || op === 'gte'
+		const isLt = op === EDataFilterOperator.LessThan || op === 'lt'
+		const isLte = op === EDataFilterOperator.LessThanOrEqual || op === 'lte'
+		const isBetween = op === EDataFilterOperator.Between || op === 'between'
+		const isNeq = op === EDataFilterOperator.NotEqual || op === '!==' || op === 'ne' || op === EDataFilterOperator.NotIn || op === 'nin'
+
+		if (isBetween) {
+			let v1: number | null = null
+			let v2: number | null = null
+			if (Array.isArray(targetValue)) {
+				v1 = parseNumericValue(targetValue[0])
+				v2 = parseNumericValue(targetValue[1])
+			} else if (targetValue && typeof targetValue === 'object') {
+				v1 = parseNumericValue(targetValue.min ?? targetValue.gte ?? targetValue.gt ?? targetValue.from ?? targetValue.start ?? Object.values(targetValue)[0])
+				v2 = parseNumericValue(targetValue.max ?? targetValue.lte ?? targetValue.lt ?? targetValue.to ?? targetValue.end ?? Object.values(targetValue)[1])
+			}
+			if (v1 !== null && v2 !== null) {
+				const min = Math.min(v1, v2)
+				const max = Math.max(v1, v2)
+				const startIdx = Math.floor((min - baseMin) / step)
+				const endIdx = Math.floor((max - baseMin) / step)
+				for (let idx = startIdx; idx <= endIdx; idx++) {
+					const lower = baseMin + idx * step
+					matching.add(`${lower}-${lower + step - 1}`)
+				}
+			}
+			return matching
+		}
+
+		const num = parseNumericValue(targetValue)
+		if (num !== null) {
+			const targetIdx = Math.floor((num - baseMin) / step)
+
+			if (isGt || isGte) {
+				const startIdx = targetIdx
+				const maxIdx = config.max !== undefined || (config as any).ceiling !== undefined
+					? Math.floor(((config.max ?? (config as any).ceiling!) - baseMin) / step)
+					: startIdx + DEFAULT_MAX_STEPS - 1
+				for (let idx = startIdx; idx <= maxIdx; idx++) {
+					const lower = baseMin + idx * step
+					matching.add(`${lower}-${lower + step - 1}`)
+				}
+				return matching
+			}
+
+			if (isLt || isLte) {
+				const endIdx = targetIdx
+				const minIdx = config.min !== undefined || (config as any).floor !== undefined
+					? Math.floor(((config.min ?? (config as any).floor!) - baseMin) / step)
+					: Math.max(0, targetIdx - DEFAULT_MAX_STEPS + 1)
+				for (let idx = minIdx; idx <= endIdx; idx++) {
+					const lower = baseMin + idx * step
+					matching.add(`${lower}-${lower + step - 1}`)
+				}
+				return matching
+			}
+
+			if (isNeq) {
+				// Coarse range buckets around target value
+				const startIdx = Math.max(0, targetIdx - Math.floor(DEFAULT_MAX_STEPS / 2))
+				const endIdx = startIdx + DEFAULT_MAX_STEPS - 1
+				for (let idx = startIdx; idx <= endIdx; idx++) {
+					const lower = baseMin + idx * step
+					matching.add(`${lower}-${lower + step - 1}`)
+				}
+				return matching
 			}
 		}
+
+		return matching
+	}
+
+	// ── 4. Date bucketing without knownBuckets ──
+	if (config.type === 'date') {
+		const granularity = config.granularity ?? 'month'
+		const isGt = op === EDataFilterOperator.GreaterThan || op === 'gt'
+		const isGte = op === EDataFilterOperator.GreaterThanOrEqual || op === 'gte'
+		const isLt = op === EDataFilterOperator.LessThan || op === 'lt'
+		const isLte = op === EDataFilterOperator.LessThanOrEqual || op === 'lte'
+		const isBetween = op === EDataFilterOperator.Between || op === 'between'
+
+		if (isBetween) {
+			let d1: Date | null = null
+			let d2: Date | null = null
+			if (Array.isArray(targetValue)) {
+				d1 = parseDateValue(targetValue[0])
+				d2 = parseDateValue(targetValue[1])
+			} else if (targetValue && typeof targetValue === 'object') {
+				d1 = parseDateValue(targetValue.min ?? targetValue.gte ?? targetValue.gt ?? targetValue.from ?? targetValue.start ?? Object.values(targetValue)[0])
+				d2 = parseDateValue(targetValue.max ?? targetValue.lte ?? targetValue.lt ?? targetValue.to ?? targetValue.end ?? Object.values(targetValue)[1])
+			}
+			if (d1 && d2) {
+				const start = d1.getTime() <= d2.getTime() ? d1 : d2
+				const end = d1.getTime() <= d2.getTime() ? d2 : d1
+				return generateDateBucketSequence(start, end, granularity, 100)
+			}
+			return matching
+		}
+
+		const d = parseDateValue(targetValue)
+		if (d) {
+			if (isGt || isGte) {
+				const endYears = 5
+				const maxDate = config.maxDate ? parseDateValue(config.maxDate) : null
+				const endDate = maxDate ?? new Date(Date.UTC(d.getUTCFullYear() + endYears, d.getUTCMonth(), d.getUTCDate()))
+				return generateDateBucketSequence(d, endDate, granularity, 60)
+			}
+
+			if (isLt || isLte) {
+				const startYears = 5
+				const minDate = config.minDate ? parseDateValue(config.minDate) : null
+				const startDate = minDate ?? new Date(Date.UTC(d.getUTCFullYear() - startYears, d.getUTCMonth(), d.getUTCDate()))
+				return generateDateBucketSequence(startDate, d, granularity, 60)
+			}
+		}
+
+		return matching
 	}
 
 	return matching

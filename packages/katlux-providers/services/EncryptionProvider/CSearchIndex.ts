@@ -51,6 +51,84 @@ export interface ISearchIndexRowEntry {
 	bucket?: string
 }
 
+function invertFilterOperator(operator: any): any {
+	const op = String(operator).toLowerCase().trim()
+	switch (op) {
+		case EDataFilterOperator.Equal:
+		case '===':
+		case 'eq':
+			return EDataFilterOperator.NotEqual
+		case EDataFilterOperator.NotEqual:
+		case '!==':
+		case 'ne':
+			return EDataFilterOperator.Equal
+		case EDataFilterOperator.GreaterThan:
+		case 'gt':
+			return EDataFilterOperator.LessThanOrEqual
+		case EDataFilterOperator.GreaterThanOrEqual:
+		case 'gte':
+			return EDataFilterOperator.LessThan
+		case EDataFilterOperator.LessThan:
+		case 'lt':
+			return EDataFilterOperator.GreaterThanOrEqual
+		case EDataFilterOperator.LessThanOrEqual:
+		case 'lte':
+			return EDataFilterOperator.GreaterThan
+		case EDataFilterOperator.In:
+		case 'in':
+			return EDataFilterOperator.NotIn
+		case EDataFilterOperator.NotIn:
+		case 'nin':
+		case 'notIn':
+			return EDataFilterOperator.In
+		default:
+			return operator
+	}
+}
+
+function negateFilterNode(filter: IDataFilter): IDataFilter {
+	if (!filter || typeof filter !== 'object') return filter
+	const op = filter.operator
+
+	if (op === EDataFilterOperator.Nor) {
+		return {
+			...filter,
+			operator: EDataFilterOperator.Or
+		}
+	}
+	if (op === EDataFilterOperator.Nand) {
+		return {
+			...filter,
+			operator: EDataFilterOperator.And
+		}
+	}
+	if (op === EDataFilterOperator.And) {
+		const children = Array.isArray(filter.field)
+			? filter.field.map(sf => negateFilterNode(sf))
+			: filter.field
+		return {
+			...filter,
+			operator: EDataFilterOperator.Or,
+			field: children
+		}
+	}
+	if (op === EDataFilterOperator.Or) {
+		const children = Array.isArray(filter.field)
+			? filter.field.map(sf => negateFilterNode(sf))
+			: filter.field
+		return {
+			...filter,
+			operator: EDataFilterOperator.And,
+			field: children
+		}
+	}
+
+	return {
+		...filter,
+		operator: invertFilterOperator(op)
+	}
+}
+
 /**
  * CSearchIndex provides deterministic blind indexing (HMAC-SHA256) and trigram token sets
  * for client-side privacy-preserving searching and filtering across encrypted fields without decryption.
@@ -782,8 +860,35 @@ export class CSearchIndex {
 		const isCompoundNand = op === EDataFilterOperator.Nand
 		const isCompoundNor = op === EDataFilterOperator.Nor
 
-		// Handle compound filters (and, or, nand, nor)
-		if (isCompoundAnd || isCompoundOr || isCompoundNand || isCompoundNor) {
+		// Apply De Morgan transformation for NOR and NAND compound filters over searchable indices
+		if (isCompoundNor) {
+			const subFilters: IDataFilter[] = Array.isArray(filter.field)
+				? (filter.field as IDataFilter[])
+				: (typeof filter.field === 'object' && filter.field !== null ? Object.values(filter.field as Record<string, any>) : [])
+
+			const deMorganEquivalent: IDataFilter = {
+				operator: EDataFilterOperator.And,
+				field: subFilters.map(sf => negateFilterNode(sf)),
+				active: true
+			}
+			return this._compileEvaluator(deMorganEquivalent)
+		}
+
+		if (isCompoundNand) {
+			const subFilters: IDataFilter[] = Array.isArray(filter.field)
+				? (filter.field as IDataFilter[])
+				: (typeof filter.field === 'object' && filter.field !== null ? Object.values(filter.field as Record<string, any>) : [])
+
+			const deMorganEquivalent: IDataFilter = {
+				operator: EDataFilterOperator.Or,
+				field: subFilters.map(sf => negateFilterNode(sf)),
+				active: true
+			}
+			return this._compileEvaluator(deMorganEquivalent)
+		}
+
+		// Handle compound filters (and, or)
+		if (isCompoundAnd || isCompoundOr) {
 			const subFilters: IDataFilter[] = Array.isArray(filter.field)
 				? (filter.field as IDataFilter[])
 				: (typeof filter.field === 'object' ? Object.values(filter.field as Record<string, any>) : [])
@@ -815,18 +920,6 @@ export class CSearchIndex {
 						if (ev && ev(row)) return true
 					}
 					return false
-				}
-				if (isCompoundNand) {
-					for (const ev of orderedEvaluators) {
-						if (!ev || !ev(row)) return true
-					}
-					return false
-				}
-				if (isCompoundNor) {
-					for (const ev of orderedEvaluators) {
-						if (ev && ev(row)) return false
-					}
-					return true
 				}
 				return true
 			}
@@ -862,6 +955,10 @@ export class CSearchIndex {
 				checks.push({
 					isIndexed: true,
 					fn: (row: any) => {
+						const rawVal = this._getRowFieldValue(row, key)
+						if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
+							return applyOperator(op, rawVal, filterValue, this.options)
+						}
 						const entry = this.getEntry(row, key)
 						if (entry && entry.bucket !== undefined) {
 							return eligibleBuckets.has(entry.bucket)
@@ -869,10 +966,6 @@ export class CSearchIndex {
 						const precomputed = row[`${key}_bucket`] ?? row[`${key}_bkt`]
 						if (precomputed !== undefined) {
 							return eligibleBuckets.has(String(precomputed))
-						}
-						const rawVal = this._getRowFieldValue(row, key)
-						if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
-							return applyOperator(op, rawVal, filterValue, this.options)
 						}
 						return true
 					}
@@ -964,6 +1057,10 @@ export class CSearchIndex {
 							checks.push({
 								isIndexed: true,
 								fn: (row: any) => {
+									const rawVal = this._getRowFieldValue(row, key)
+									if (typeof rawVal === 'string') {
+										return normalizeIndexTerm(rawVal, this.options).includes(normQuery)
+									}
 									const entry = this.getEntry(row, key)
 									if (!entry) return false
 									let matched = true
@@ -984,10 +1081,6 @@ export class CSearchIndex {
 										if (!legacyMatched) return false
 									} else if (!matched) {
 										return false
-									}
-									const rawVal = this._getRowFieldValue(row, key)
-									if (typeof rawVal === 'string') {
-										return normalizeIndexTerm(rawVal, this.options).includes(normQuery)
 									}
 									return true
 								}
@@ -1037,6 +1130,10 @@ export class CSearchIndex {
 							checks.push({
 								isIndexed: true,
 								fn: (row: any) => {
+									const rawVal = this._getRowFieldValue(row, key)
+									if (typeof rawVal === 'string') {
+										return !normalizeIndexTerm(rawVal, this.options).includes(normQuery)
+									}
 									const entry = this.getEntry(row, key)
 									if (!entry) return true
 									let hasMismatch = false
@@ -1057,10 +1154,6 @@ export class CSearchIndex {
 										if (legacyMismatch) return true
 									} else if (hasMismatch) {
 										return true
-									}
-									const rawVal = this._getRowFieldValue(row, key)
-									if (typeof rawVal === 'string') {
-										return !normalizeIndexTerm(rawVal, this.options).includes(normQuery)
 									}
 									return false
 								}
@@ -1094,6 +1187,10 @@ export class CSearchIndex {
 						checks.push({
 							isIndexed: true,
 							fn: (row: any) => {
+								const rawVal = this._getRowFieldValue(row, key)
+								if (typeof rawVal === 'string') {
+									return normalizeIndexTerm(rawVal, this.options).includes(normQuery)
+								}
 								const entry = this.getEntry(row, key)
 								if (!entry) return false
 								let matched = true
@@ -1114,11 +1211,6 @@ export class CSearchIndex {
 									if (!legacyMatched) return false
 								} else if (!matched) {
 									return false
-								}
-								// Stage 2: Secondary Plaintext Verification if row has decrypted / plaintext field
-								const rawVal = this._getRowFieldValue(row, key)
-								if (typeof rawVal === 'string') {
-									return normalizeIndexTerm(rawVal, this.options).includes(normQuery)
 								}
 								return true
 							}
