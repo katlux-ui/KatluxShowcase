@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Development Workflow & CI Parity Technical Debt) |
 | **Package** | `root (tooling & agent configuration)` |
 | **Subsystem** | Developer Scripts & Agent Rules |
@@ -80,8 +80,8 @@ External audit of the repository's automated developer tooling and agent operati
 
 ## 4. Acceptance Criteria
 
-- [ ] `scripts/ai-check.mjs` reports the true total count of TypeScript errors before displaying truncated samples.
-- [ ] `npm run ai:check` validates monorepo packages or reports package typecheck failures matching CI.
-- [ ] `.agents/rules/rules.md` updated to clarify verification requirements (package-level typechecking and targeted regression tests).
-- [ ] Running `npm run ai:check` succeeds with clear, accurate output.
+- [x] `scripts/ai-check.mjs` reports the true total count of TypeScript errors before displaying truncated samples.
+- [x] `npm run ai:check` validates monorepo packages or reports package typecheck failures matching CI.
+- [x] `.agents/rules/rules.md` updated to clarify verification requirements (package-level typechecking and targeted regression tests).
+- [x] Running `npm run ai:check` succeeds with clear, accurate output across all monorepo targets.
 

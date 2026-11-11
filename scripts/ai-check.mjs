@@ -3,67 +3,128 @@
  * scripts/ai-check.mjs
  * Ultra-condensed diagnostic runner for AI pairing sessions and CI.
  * Filters out verbose compiler trees, call-stacks, and banners, returning only
- * concise, actionable TypeScript compiler errors (<30 tokens).
+ * concise, actionable TypeScript compiler errors with true, accurate error counts.
+ *
+ * Verifies all monorepo targets matching CI `typecheck:all`:
+ *  - root (vue-tsc)
+ *  - @katlux/providers (tsc -p packages/katlux-providers/tsconfig.json)
+ *  - @katlux/mcp (tsc -p packages/katlux-mcp/tsconfig.json)
+ *  - @katlux/showcase (vue-tsc -p apps/showcase/tsconfig.json)
  *
  * Usage:
- *   node scripts/ai-check.mjs
- *   node scripts/ai-check.mjs -p apps/showcase/tsconfig.json
- *   node scripts/ai-check.mjs --tsc
+ *   node scripts/ai-check.mjs              # Run full monorepo typecheck
+ *   node scripts/ai-check.mjs --quick      # Run root only
+ *   node scripts/ai-check.mjs --providers  # Run @katlux/providers only
+ *   node scripts/ai-check.mjs --mcp        # Run @katlux/mcp only
+ *   node scripts/ai-check.mjs --showcase   # Run @katlux/showcase only
  */
 
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
 const rawArgs = process.argv.slice(2)
-const useTscOnly = rawArgs.includes('--tsc')
-const filteredArgs = rawArgs.filter(arg => arg !== '--tsc' && arg !== '--vue')
-
-// Choose binary: prefer vue-tsc if available and not explicitly forced to --tsc
-let cmd = useTscOnly ? 'tsc' : 'vue-tsc'
-
-// Check if local node_modules/.bin exists for direct or npx execution
 const isWindows = process.platform === 'win32'
 const binExt = isWindows ? '.cmd' : ''
-const localBin = `./node_modules/.bin/${cmd}${binExt}`
 
-const execCmd = existsSync(localBin) ? localBin : cmd
-const args = ['--noEmit', '--pretty', 'false', ...filteredArgs]
+function resolveBin(cmd) {
+  const localBin = `./node_modules/.bin/${cmd}${binExt}`
+  return existsSync(localBin) ? localBin : cmd
+}
 
-const proc = spawn(execCmd, args, {
-  stdio: ['ignore', 'pipe', 'pipe'],
-  shell: process.platform === 'win32'
-})
+function runTypecheck(name, cmd, args) {
+  return new Promise((resolve) => {
+    const execCmd = resolveBin(cmd)
+    const proc = spawn(execCmd, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: isWindows
+    })
 
-let stdout = ''
-let stderr = ''
+    let stdout = ''
+    let stderr = ''
+    proc.stdout.on('data', (d) => { stdout += d.toString() })
+    proc.stderr.on('data', (d) => { stderr += d.toString() })
 
-proc.stdout.on('data', (d) => { stdout += d.toString() })
-proc.stderr.on('data', (d) => { stderr += d.toString() })
+    proc.on('close', (code) => {
+      if (code === 0) {
+        resolve({ name, code: 0, totalErrors: 0, displayErrors: [] })
+        return
+      }
 
-proc.on('close', (code) => {
-  if (code === 0) {
-    console.log('✔ Typecheck passed (0 errors)')
+      const lines = (stdout + '\n' + stderr).split('\n')
+      const allErrors = lines
+        .map(line => line.trim())
+        .filter(line => /(?:error\s+TS\d+:|:\s*error\s+TS\d+:)/.test(line) || /error TS\d+:/.test(line))
+
+      const displayErrors = allErrors.slice(0, 15)
+
+      let fallback = []
+      if (allErrors.length === 0) {
+        fallback = lines.map(l => l.trim()).filter(Boolean).slice(0, 10)
+      }
+
+      resolve({
+        name,
+        code: code || 1,
+        totalErrors: allErrors.length,
+        displayErrors,
+        fallback
+      })
+    })
+  })
+}
+
+async function main() {
+  const isQuick = rawArgs.includes('--quick')
+  const isProvidersOnly = rawArgs.includes('--providers')
+  const isMcpOnly = rawArgs.includes('--mcp')
+  const isShowcaseOnly = rawArgs.includes('--showcase')
+
+  const tasks = []
+
+  if (isProvidersOnly) {
+    tasks.push({ name: '@katlux/providers', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.json', '--noEmit', '--pretty', 'false'] })
+  } else if (isMcpOnly) {
+    tasks.push({ name: '@katlux/mcp', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp/tsconfig.json', '--noEmit', '--pretty', 'false'] })
+  } else if (isShowcaseOnly) {
+    tasks.push({ name: '@katlux/showcase', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'apps/showcase/tsconfig.json', '--pretty', 'false'] })
+  } else if (isQuick) {
+    tasks.push({ name: 'root', cmd: 'vue-tsc', args: ['--noEmit', '--pretty', 'false'] })
+  } else {
+    // Full monorepo check (CI parity)
+    tasks.push(
+      { name: 'root', cmd: 'vue-tsc', args: ['--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/providers', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/showcase', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'apps/showcase/tsconfig.json', '--pretty', 'false'] }
+    )
+  }
+
+  let hasFailures = false
+
+  for (const t of tasks) {
+    const res = await runTypecheck(t.name, t.cmd, t.args)
+    if (res.code !== 0) {
+      hasFailures = true
+      if (res.totalErrors > 0) {
+        console.log(`✖ [${res.name}] Found ${res.totalErrors} error(s) (displaying first ${res.displayErrors.length}):`)
+        res.displayErrors.forEach(err => console.log(`  - ${err}`))
+      } else {
+        console.log(`✖ [${res.name}] Typecheck failed with exit code ${res.code}:`)
+        res.fallback.forEach(line => console.log(`  ${line}`))
+      }
+      // Fail fast on first failing target
+      process.exit(res.code)
+    }
+  }
+
+  if (!hasFailures) {
+    const scopeLabel = tasks.length > 1 ? `all ${tasks.length} monorepo targets` : tasks[0].name
+    console.log(`✔ Typecheck passed across ${scopeLabel} (0 errors)`)
     process.exit(0)
   }
+}
 
-  // Intercept and condense TypeScript errors
-  const lines = (stdout + '\n' + stderr).split('\n')
-  const errors = lines
-    .map(line => line.trim())
-    .filter(line => /(?:error\s+TS\d+:|:\s*error\s+TS\d+:)/.test(line) || /error TS\d+:/.test(line))
-    .slice(0, 15) // Limit to top 15 errors to keep token footprint ultra small
-
-  if (errors.length > 0) {
-    console.log(`Found ${errors.length} error(s):`)
-    errors.forEach(err => console.log(err))
-  } else {
-    // Fallback if compiler returned non-zero but errors weren't formatted as standard TS
-    const fallbackLines = lines
-      .map(l => l.trim())
-      .filter(Boolean)
-      .slice(0, 10)
-    console.log(fallbackLines.join('\n') || `Typecheck failed with exit code ${code}`)
-  }
-
-  process.exit(code || 1)
+main().catch((err) => {
+  console.error('ai-check execution error:', err)
+  process.exit(1)
 })

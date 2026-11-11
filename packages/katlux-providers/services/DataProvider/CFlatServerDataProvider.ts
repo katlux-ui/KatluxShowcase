@@ -228,7 +228,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * Passes pageSize: 0 to the page data handler without modifying this provider's active paginated `pageSize`.
 	 * Stores the result in `_allData` and returns it.
 	 */
-	async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
+	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
 		if (!this.pageDataHandler) return this.pageData || []
 		const result = await this.pageDataHandler(
 			1,
