@@ -111,10 +111,6 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		options?: IEncryptionContext,
 		iterationsOverride?: number
 	): Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> {
-		if (options?._warmedKey) {
-			return options._warmedKey
-		}
-
 		if (saltOverride) {
 			const rawKey = await this.resolveRawKey(keyProvider)
 			const saltKey = typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride)
@@ -370,9 +366,6 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedIter = res.iter
 		this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
 		this._cachedKeyId = getKeyIdentifier(options?.key, this.defaultKey)
-		if (options) {
-			options._warmedKey = res
-		}
 	}
 
 	/**
@@ -433,13 +426,6 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 
 		if (payload.alg && payload.alg !== 'AES-GCM') {
 			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
-		}
-
-		if (options?.strict && !options?.allowInsecureKdf && !this._allowInsecureKdf) {
-			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
-			if (!kdf || kdf === 'none') {
-				throw new Error(`[CWebCryptoEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
-			}
 		}
 
 		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000

@@ -517,12 +517,65 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 		if (options?.strict && !options?.allowInsecureKdf && !this.allowInsecureKdf) {
 			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
-			if (!kdf || kdf === 'none') {
+			const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) || (this as any)._cachedKey
+			const isHighEntropyKey = this._isRawKeyOrCryptoKey(activeKey)
+
+			if (kdf === 'none') {
+				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+			}
+
+			if (!kdf && !isHighEntropyKey) {
 				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
 			}
 		}
 
 		return undefined
+	}
+
+	/**
+	 * Detects whether a supplied key is a high-entropy raw symmetric key (32 bytes) or a WebCrypto CryptoKey instance.
+	 * Raw symmetric keys and CryptoKeys do not require or use KDF derivation.
+	 */
+	protected _isRawKeyOrCryptoKey(key: any): boolean {
+		if (!key) return false
+		if (typeof CryptoKey !== 'undefined' && key instanceof CryptoKey) return true
+		if (typeof key === 'object' && ('algorithm' in key || key.type === 'secret' || key.type === 'public' || key.type === 'private')) return true
+		if (key instanceof ArrayBuffer && key.byteLength === 32) return true
+		if (ArrayBuffer.isView(key) && key.byteLength === 32) return true
+		if (typeof key === 'function') {
+			try {
+				const evaluated = key()
+				if (evaluated && typeof evaluated === 'object' && !('then' in evaluated)) {
+					return this._isRawKeyOrCryptoKey(evaluated)
+				}
+			} catch {
+				// ignore
+			}
+		}
+		return false
+	}
+
+	/**
+	 * Identifies record fields that violate strict decryption rules by containing unencrypted plaintext.
+	 * Respects explicit unencryptedFields whitelisting and excludes internal metadata fields.
+	 */
+	protected _resolveStrictViolationKeys(
+		record: Record<string, any>,
+		targetKeys: string[],
+		options?: IEncryptionContext
+	): string[] {
+		if (!options?.strict) {
+			return []
+		}
+		const unencryptedWhitelist = new Set(options.unencryptedFields || [])
+		return targetKeys.filter(key =>
+			key !== '__decryptErrors' &&
+			key !== '__encrypted' &&
+			record[key] !== undefined &&
+			record[key] !== null &&
+			!this.isEncrypted(record[key]) &&
+			!unencryptedWhitelist.has(key)
+		)
 	}
 
 	/**
@@ -889,9 +942,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 						? options.fields.filter(f => Object.prototype.hasOwnProperty.call(item, f))
 						: Object.keys(item)
 					const keysToDecrypt = targetKeys.filter(key => this.isEncrypted(item[key]))
-					const strictViolationKeys = (options?.strict === true && options?.fields && options.fields.length > 0)
-						? targetKeys.filter(key => item[key] !== undefined && item[key] !== null && !this.isEncrypted(item[key]))
-						: []
+					const strictViolationKeys = this._resolveStrictViolationKeys(item, targetKeys, options)
 
 					if (keysToDecrypt.length === 0 && strictViolationKeys.length === 0) {
 						return item
@@ -993,9 +1044,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				: Object.keys(payload)
 
 			const keysToDecrypt = targetKeys.filter(key => this.isEncrypted(payload[key]))
-			const strictViolationKeys = (options?.strict === true && options?.fields && options.fields.length > 0)
-				? targetKeys.filter(key => payload[key] !== undefined && payload[key] !== null && !this.isEncrypted(payload[key]))
-				: []
+			const strictViolationKeys = this._resolveStrictViolationKeys(payload, targetKeys, options)
 
 			if (keysToDecrypt.length === 0 && strictViolationKeys.length === 0) {
 				return payload

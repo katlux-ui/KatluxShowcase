@@ -22,6 +22,7 @@ export interface ICWebCryptoAESCBCOptions {
 	allowedKids?: string[]
 	allowInsecureKdf?: boolean
 	maxAllowedIterations?: number
+	hmacKey?: TKeyProvider
 }
 
 interface IDerivedCBCKeys {
@@ -534,13 +535,6 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			}
 			if (options?.strict && !payload.kid) {
 				throw new Error(`[CWebCryptoAESCBCProvider] Unauthorized key: missing kid in envelope while allowedKids is enforced under strict mode.`)
-			}
-		}
-
-		if (options?.strict && !options?.allowInsecureKdf && !this._allowInsecureKdf) {
-			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
-			if (!kdf || kdf === 'none') {
-				throw new Error(`[CWebCryptoAESCBCProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
 			}
 		}
 

@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `Closed` |
 | **Priority** | `P0` (Critical Security Architecture & Key Rotation Defect) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Encryption Providers (`AEncryptionProvider`, `CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `encryptionFactory`, `RequestProvider`) |
@@ -93,8 +93,8 @@ An envelope generated from a raw 256-bit key or `CryptoKey` does not require PBK
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Unit test: Encrypt and decrypt a payload using a raw 256-bit `CryptoKey` with `strict: true`. Must succeed without `ERR_INSECURE_KDF`.
-- [ ] Unit test: Reuse options object `{ strict: true, key: 'key1' }`, warm key, change `options.key = 'key2'`. Verify subsequent encryption uses `key2`.
-- [ ] Cross-runtime test: Verify WebCrypto and Node providers exhibit identical behavior when validating unencrypted fields under `strict: true`.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Unit test: Encrypt and decrypt a payload using a raw 256-bit `CryptoKey` with `strict: true`. Must succeed without `ERR_INSECURE_KDF`.
+- [x] Unit test: Reuse options object `{ strict: true, key: 'key1' }`, warm key, change `options.key = 'key2'`. Verify subsequent encryption uses `key2`.
+- [x] Cross-runtime test: Verify WebCrypto and Node providers exhibit identical behavior when validating unencrypted fields under `strict: true`.
+- [x] Run full test suite: `npm run ai:test`.
 

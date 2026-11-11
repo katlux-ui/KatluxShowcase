@@ -847,6 +847,9 @@ export class RequestProvider {
 			activeKid: encOptions.activeKid,
 			valueEncryption: encOptions.valueEncryption,
 			fields: encOptions.fields,
+			unencryptedFields: encOptions.unencryptedFields,
+			allowInsecureKdf: encOptions.allowInsecureKdf,
+			maxAllowedIterations: encOptions.maxAllowedIterations,
 			publicKey: encOptions.publicKey,
 			privateKey: encOptions.privateKey,
 			recipientPublicKey: encOptions.recipientPublicKey,
@@ -902,7 +905,11 @@ export class RequestProvider {
 		}
 
 		// 3. Otherwise, unwrap inner field-level encryption or nested envelopes if configured/present
-		if (result && typeof result === 'object' && (this.isDataEncrypted(cipherProvider, result) || (encOptions.fields && encOptions.fields.length > 0))) {
+		if (
+			result &&
+			typeof result === 'object' &&
+			(this.isDataEncrypted(cipherProvider, result) || (encOptions.fields && encOptions.fields.length > 0))
+		) {
 			result = await cipherProvider.decrypt(
 				result,
 				this.buildEncryptionContext(encOptions, effectiveUrl, requestMethod, isServer)

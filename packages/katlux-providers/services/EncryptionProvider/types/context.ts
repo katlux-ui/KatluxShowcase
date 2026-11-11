@@ -10,6 +10,8 @@ export interface IEncryptionContext {
 	bindRequestContextAad?: boolean
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
+	/** Whitelist of field names permitted to remain unencrypted in strict mode without triggering security violations (e.g. ['id', '_id']). */
+	unencryptedFields?: string[]
 	/**
 	 * Enforces strict encryption validation. When true:
 	 * 1. Any field in `fields` that is NOT an encrypted envelope triggers a decryption error.
@@ -140,6 +142,8 @@ export interface IProviderEncryptionOptions {
 	lazy?: boolean
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
+	/** Whitelist of field names permitted to remain unencrypted in strict mode without triggering security violations (e.g. ['id', '_id']). */
+	unencryptedFields?: string[]
 	/**
 	 * When enabled (true) with offline queueing, encrypts binary/FormData payloads
 	 * at rest before persisting into IndexedDB/storage, and decrypts them upon flush.

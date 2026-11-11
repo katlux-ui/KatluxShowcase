@@ -893,13 +893,6 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
 		}
 
-		if (options?.strict && !options?.allowInsecureKdf && !this._allowInsecureKdf) {
-			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
-			if (!kdf || kdf === 'none') {
-				throw new Error(`[CNodeCryptoEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
-			}
-		}
-
 		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
 		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
 			throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
@@ -1001,9 +994,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
 				: Object.keys(result)
 
-			const strictViolationKeys = options?.strict
-				? targetKeys.filter(k => result[k] !== undefined && result[k] !== null && !this.isEncrypted(result[k]))
-				: []
+			const strictViolationKeys = this._resolveStrictViolationKeys(result, targetKeys, options)
 
 			let mutated = false
 
@@ -1179,13 +1170,6 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
 		}
 
-		if (options?.strict && !options?.allowInsecureKdf && !this._allowInsecureKdf) {
-			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
-			if (!kdf || kdf === 'none') {
-				throw new Error(`[CNodeCryptoEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
-			}
-		}
-
 		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
 		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
 			throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
@@ -1240,9 +1224,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
 				: Object.keys(result)
 
-			const strictViolationKeys = options?.strict
-				? targetKeys.filter(k => result[k] !== undefined && result[k] !== null && !this.isEncrypted(result[k]))
-				: []
+			const strictViolationKeys = this._resolveStrictViolationKeys(result, targetKeys, options)
 
 			let mutated = false
 
