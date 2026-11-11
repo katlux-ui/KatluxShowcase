@@ -329,7 +329,14 @@ export async function computeBlindIndex(
 
 	const subtle = getSubtleCrypto()
 	const signature = await subtle.sign('HMAC', hmacKey, textEncoder.encode(inputToSign) as BufferSource)
-	return Array.from(new Uint8Array(signature)).map(b => b.toString(16).padStart(2, '0')).join('')
+	const rawHex = Array.from(new Uint8Array(signature)).map(b => b.toString(16).padStart(2, '0')).join('')
+
+	if (options?.versionTag) {
+		const tag = typeof options.versionTag === 'string' ? options.versionTag : (options.version ? String(options.version) : 'v1')
+		return `${tag}:${rawHex}`
+	}
+
+	return rawHex
 }
 
 /**

@@ -121,21 +121,58 @@ export const compareEqual = (rowValue: any, filterValue: any, options?: INormali
 	return rowValue === filterValue
 }
 
+const toComparableNumber = (val: any): number | null => {
+	if (val === null || val === undefined) return null
+	if (typeof val === 'number') {
+		return Number.isNaN(val) ? null : val
+	}
+	if (val instanceof Date) {
+		const ms = val.getTime()
+		return Number.isNaN(ms) ? null : ms
+	}
+	if (typeof val === 'string') {
+		const trimmed = val.trim()
+		if (!trimmed) return null
+		// 1. Numeric string (e.g. "100000", "82000", "-5.2", "1e5")
+		const num = Number(trimmed)
+		if (!Number.isNaN(num)) {
+			return num
+		}
+		// 2. ISO Date string (e.g. "2026-11-11", "2026-11-11T00:00:00.000Z")
+		if (/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(trimmed)) {
+			const ms = Date.parse(trimmed)
+			if (!Number.isNaN(ms)) {
+				return ms
+			}
+		}
+	}
+	return null
+}
+
 export const compareValues = (rowValue: any, filterValue: any, options?: INormalizeOptions): number => {
 	if (isEncryptedPayload(rowValue) || isEncryptedPayload(filterValue)) {
+		return 0
+	}
+	if (rowValue === filterValue) {
 		return 0
 	}
 	if (rowValue == null || filterValue == null) {
 		return rowValue == null ? -1 : 1
 	}
+
+	const numRow = toComparableNumber(rowValue)
+	const numFilter = toComparableNumber(filterValue)
+
+	if (numRow !== null && numFilter !== null) {
+		return numRow < numFilter ? -1 : numRow > numFilter ? 1 : 0
+	}
+
 	if (typeof rowValue === 'string' && typeof filterValue === 'string') {
 		const normRow = normalizeFilterValue(rowValue, options)
 		const normFilter = normalizeFilterValue(filterValue, options)
 		return normRow.localeCompare(normFilter, options?.locale)
 	}
-	if (typeof rowValue === 'number' && typeof filterValue === 'number') {
-		return rowValue - filterValue
-	}
+
 	return String(rowValue).localeCompare(String(filterValue), options?.locale)
 }
 
@@ -206,6 +243,42 @@ export const applyOperator = (
 			return compareValues(rowValue, filterValue, options) >= 0
 		case EDataFilterOperator.LessThanOrEqual:
 			return compareValues(rowValue, filterValue, options) <= 0
+		case EDataFilterOperator.Between: {
+			if (rowValue === null || rowValue === undefined || isEncryptedPayload(rowValue)) {
+				return false
+			}
+			if (Array.isArray(filterValue)) {
+				const [min, max] = filterValue
+				const hasMin = min !== null && min !== undefined
+				const hasMax = max !== null && max !== undefined
+				if (hasMin && hasMax) {
+					return compareValues(rowValue, min, options) >= 0 && compareValues(rowValue, max, options) <= 0
+				}
+				if (hasMin) {
+					return compareValues(rowValue, min, options) >= 0
+				}
+				if (hasMax) {
+					return compareValues(rowValue, max, options) <= 0
+				}
+				return true
+			}
+			if (filterValue && typeof filterValue === 'object') {
+				const min = (filterValue as any).min ?? (filterValue as any).from ?? (filterValue as any).start
+				const max = (filterValue as any).max ?? (filterValue as any).to ?? (filterValue as any).end
+				const hasMin = min !== null && min !== undefined
+				const hasMax = max !== null && max !== undefined
+				if (hasMin && hasMax) {
+					return compareValues(rowValue, min, options) >= 0 && compareValues(rowValue, max, options) <= 0
+				}
+				if (hasMin) {
+					return compareValues(rowValue, min, options) >= 0
+				}
+				if (hasMax) {
+					return compareValues(rowValue, max, options) <= 0
+				}
+			}
+			return false
+		}
 		case EDataFilterOperator.In:
 			return compareIn(rowValue, filterValue, options)
 		case EDataFilterOperator.NotIn:

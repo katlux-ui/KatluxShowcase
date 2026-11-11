@@ -9,6 +9,7 @@ import { CKeyManager } from './CKeyManager'
 import { isEncrypted } from './index'
 import { extractTrigrams } from './CSearchIndex'
 import { getSubtleCrypto, textDecoder, textEncoder } from './cryptoUtils'
+import type { INormalizeOptions } from '../utils/normalization'
 import type {
 	IEncryptedPayload,
 	IReencryptBatchOptions,
@@ -382,94 +383,211 @@ export async function reencryptBatch<TRow = any>(
 				continue
 			}
 
+			let decryptedBuffer: ArrayBuffer | undefined
+			let aad: Uint8Array | undefined
+			let ivBytes!: Uint8Array
+			let ciphertextBytes!: Uint8Array
+
 			// Check if already on targetKid (idempotency)
 			if (envelope.kid === options.targetKid && !options.force) {
-				skippedFields.push(field)
-				continue
-			}
+				if (options.strict) {
+					// In strict mode, verify envelope integrity with targetKey
+					// to prevent forged or corrupted targetKid records from bypassing validation.
+					ivBytes = CKeyManager.fromBase64(envelope.iv!)
+					ciphertextBytes = CKeyManager.fromBase64(envelope.ciphertext)
+					if (envelope.tag) {
+						const tagBytes = CKeyManager.fromBase64(envelope.tag)
+						const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
+						combined.set(ciphertextBytes, 0)
+						combined.set(tagBytes, ciphertextBytes.length)
+						ciphertextBytes = combined
+					}
 
-			// Identify source key
-			const sourceKid = envelope.kid || 'default'
-			let sourceKey: CryptoKey
-			try {
-				sourceKey = await getKey(sourceKid, envelope)
-			} catch (err: any) {
-				if (options.onRowError === 'skip' || options.onRowError === 'record') {
-					console.warn(err.message || err)
-					failedRows.push({ id: rowId, field, error: err })
-					skippedFields.push(field)
-					continue
-				}
-				throw err
-			}
+					if (options.buildAad) {
+						const customAad = options.buildAad(row, field)
+						if (customAad) {
+							aad = typeof customAad === 'string'
+								? textEncoder.encode(customAad)
+								: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
+						}
+					} else if (envelope.aad !== false) {
+						const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId)
+						aad = textEncoder.encode(aadStr)
+					}
 
-			// Resolve contextual AAD
-			let aad: Uint8Array | undefined
-			if (options.buildAad) {
-				const customAad = options.buildAad(row, field)
-				if (customAad) {
-					aad = typeof customAad === 'string'
-						? textEncoder.encode(customAad)
-						: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
-				}
-			} else if (envelope.aad !== false) {
-				const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId)
-				aad = textEncoder.encode(aadStr)
-			}
-
-			// Decrypt source ciphertext
-			const ivBytes = CKeyManager.fromBase64(envelope.iv!)
-			let ciphertextBytes = CKeyManager.fromBase64(envelope.ciphertext)
-			if (envelope.tag) {
-				const tagBytes = CKeyManager.fromBase64(envelope.tag)
-				const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
-				combined.set(ciphertextBytes, 0)
-				combined.set(tagBytes, ciphertextBytes.length)
-				ciphertextBytes = combined
-			}
-
-			const decryptParams: AesGcmParams = {
-				name: 'AES-GCM',
-				iv: ivBytes as BufferSource
-			}
-			if (aad && aad.byteLength > 0) {
-				decryptParams.additionalData = aad as BufferSource
-			}
-
-			let decryptedBuffer!: ArrayBuffer
-			try {
-				decryptedBuffer = await subtle.decrypt(decryptParams, sourceKey, ciphertextBytes as BufferSource)
-			} catch (err: any) {
-				// If envelope.aad !== true and decryption failed with field AAD, retry once with aad: undefined (for unbound legacy envelopes)
-				let decrypted = false
-				if (envelope.aad !== true && aad && aad.byteLength > 0) {
+					let verified = false
 					try {
-						const fallbackParams: AesGcmParams = {
+						const decryptParams: AesGcmParams = {
 							name: 'AES-GCM',
 							iv: ivBytes as BufferSource
 						}
-						decryptedBuffer = await subtle.decrypt(fallbackParams, sourceKey, ciphertextBytes as BufferSource)
-						aad = undefined
-						decrypted = true
+						if (aad && aad.byteLength > 0) {
+							decryptParams.additionalData = aad as BufferSource
+						}
+						const verifiedBuffer = await subtle.decrypt(decryptParams, targetKey, ciphertextBytes as BufferSource)
+						new Uint8Array(verifiedBuffer).fill(0)
+						verified = true
 					} catch {
-						// Fallback failed as well
+						if (envelope.aad !== true && aad && aad.byteLength > 0) {
+							try {
+								const fallbackParams: AesGcmParams = {
+									name: 'AES-GCM',
+									iv: ivBytes as BufferSource
+								}
+								const verifiedBuffer = await subtle.decrypt(fallbackParams, targetKey, ciphertextBytes as BufferSource)
+								new Uint8Array(verifiedBuffer).fill(0)
+								verified = true
+							} catch {
+								verified = false
+							}
+						}
 					}
-				}
 
-				if (!decrypted) {
-					const decryptErr = new Error(
-						`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${sourceKid}' failed: ${err?.message || 'Authentication tag mismatch'}`
-					)
-					;(decryptErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
-					ivBytes.fill(0)
-					ciphertextBytes.fill(0)
-					if (options.onRowError === 'skip' || options.onRowError === 'record') {
-						console.warn(decryptErr.message)
-						failedRows.push({ id: rowId, field, error: decryptErr })
+					if (verified) {
+						ivBytes.fill(0)
+						ciphertextBytes.fill(0)
 						skippedFields.push(field)
 						continue
 					}
-					throw decryptErr
+
+					// Target verification failed: check if another key in keyring can decrypt this record (forged targetKid)
+					let recoveredBuffer: ArrayBuffer | null = null
+					for (const otherKid of Object.keys(options.keyring)) {
+						if (otherKid === options.targetKid) continue
+						try {
+							const otherKey = await getKey(otherKid, envelope)
+							const decryptParams: AesGcmParams = {
+								name: 'AES-GCM',
+								iv: ivBytes as BufferSource
+							}
+							if (aad && aad.byteLength > 0) {
+								decryptParams.additionalData = aad as BufferSource
+							}
+							recoveredBuffer = await subtle.decrypt(decryptParams, otherKey, ciphertextBytes as BufferSource)
+							break
+						} catch {
+							if (envelope.aad !== true && aad && aad.byteLength > 0) {
+								try {
+									const otherKey = await getKey(otherKid, envelope)
+									const fallbackParams: AesGcmParams = {
+										name: 'AES-GCM',
+										iv: ivBytes as BufferSource
+									}
+									recoveredBuffer = await subtle.decrypt(fallbackParams, otherKey, ciphertextBytes as BufferSource)
+									aad = undefined
+									break
+								} catch {
+									// continue
+								}
+							}
+						}
+					}
+
+					if (recoveredBuffer) {
+						decryptedBuffer = recoveredBuffer
+					} else {
+						ivBytes.fill(0)
+						ciphertextBytes.fill(0)
+						const integrityErr = new Error(
+							`[reencryptBatch] ERR_REKEY_INTEGRITY_FAILED: Envelope for field '${field}' on row '${rowId}' claims targetKid '${options.targetKid}', but envelope integrity verification failed.`
+						)
+						;(integrityErr as any).code = 'ERR_REKEY_INTEGRITY_FAILED'
+						if (options.onRowError === 'skip' || options.onRowError === 'record') {
+							console.warn(integrityErr.message)
+							failedRows.push({ id: rowId, field, error: integrityErr })
+							skippedFields.push(field)
+							continue
+						}
+						throw integrityErr
+					}
+				} else {
+					skippedFields.push(field)
+					continue
+				}
+			}
+
+			if (!decryptedBuffer) {
+				// Identify source key
+				const sourceKid = envelope.kid || 'default'
+				let sourceKey: CryptoKey
+				try {
+					sourceKey = await getKey(sourceKid, envelope)
+				} catch (err: any) {
+					if (options.onRowError === 'skip' || options.onRowError === 'record') {
+						console.warn(err.message || err)
+						failedRows.push({ id: rowId, field, error: err })
+						skippedFields.push(field)
+						continue
+					}
+					throw err
+				}
+
+				// Resolve contextual AAD
+				if (options.buildAad) {
+					const customAad = options.buildAad(row, field)
+					if (customAad) {
+						aad = typeof customAad === 'string'
+							? textEncoder.encode(customAad)
+							: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
+					}
+				} else if (envelope.aad !== false) {
+					const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId)
+					aad = textEncoder.encode(aadStr)
+				}
+
+				// Decrypt source ciphertext
+				ivBytes = CKeyManager.fromBase64(envelope.iv!)
+				ciphertextBytes = CKeyManager.fromBase64(envelope.ciphertext)
+				if (envelope.tag) {
+					const tagBytes = CKeyManager.fromBase64(envelope.tag)
+					const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
+					combined.set(ciphertextBytes, 0)
+					combined.set(tagBytes, ciphertextBytes.length)
+					ciphertextBytes = combined
+				}
+
+				const decryptParams: AesGcmParams = {
+					name: 'AES-GCM',
+					iv: ivBytes as BufferSource
+				}
+				if (aad && aad.byteLength > 0) {
+					decryptParams.additionalData = aad as BufferSource
+				}
+
+				try {
+					decryptedBuffer = await subtle.decrypt(decryptParams, sourceKey, ciphertextBytes as BufferSource)
+				} catch (err: any) {
+					// If envelope.aad !== true and decryption failed with field AAD, retry once with aad: undefined (for unbound legacy envelopes)
+					let decrypted = false
+					if (envelope.aad !== true && aad && aad.byteLength > 0) {
+						try {
+							const fallbackParams: AesGcmParams = {
+								name: 'AES-GCM',
+								iv: ivBytes as BufferSource
+							}
+							decryptedBuffer = await subtle.decrypt(fallbackParams, sourceKey, ciphertextBytes as BufferSource)
+							aad = undefined
+							decrypted = true
+						} catch {
+							// Fallback failed as well
+						}
+					}
+
+					if (!decrypted) {
+						const decryptErr = new Error(
+							`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${sourceKid}' failed: ${err?.message || 'Authentication tag mismatch'}`
+						)
+						;(decryptErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
+						ivBytes.fill(0)
+						ciphertextBytes.fill(0)
+						if (options.onRowError === 'skip' || options.onRowError === 'record') {
+							console.warn(decryptErr.message)
+							failedRows.push({ id: rowId, field, error: decryptErr })
+							skippedFields.push(field)
+							continue
+						}
+						throw decryptErr
+					}
 				}
 			}
 
@@ -489,7 +607,7 @@ export async function reencryptBatch<TRow = any>(
 				const newCiphertextBuffer = await subtle.encrypt(
 					encryptParams,
 					currentTargetKey,
-					decryptedBuffer
+					decryptedBuffer as BufferSource
 				)
 
 				const newEnvelope: IEncryptedPayload = {
@@ -524,19 +642,46 @@ export async function reencryptBatch<TRow = any>(
 						plainVal = jsonStr
 					}
 
+					// Resolve shared normalization options
+					const normalizeOpts: INormalizeOptions = {
+						locale: options.blindIndex?.locale ?? options.normalizeOptions?.locale ?? options.locale,
+						asciiFold: options.blindIndex?.asciiFold ?? options.normalizeOptions?.asciiFold ?? options.asciiFold,
+						normalizer: options.blindIndex?.normalizer ?? options.normalizeOptions?.normalizer ?? options.normalizer
+					}
+
+					const tokenVersion = options.blindIndex?.version ?? options.tokenVersion
+					const versionTag = options.blindIndex?.versionTag ?? options.versionTag
+
 					if (isBidxField) {
-						const bidxOpts = options.blindIndex?.domainSeparation
-							? { field, type: 'eq' as const }
-							: undefined
+						const bidxOpts = {
+							...normalizeOpts,
+							...(options.blindIndex?.domainSeparation ? { field, type: 'eq' as const } : {}),
+							...(tokenVersion !== undefined ? { version: tokenVersion } : {}),
+							...(versionTag !== undefined ? { versionTag } : {})
+						}
 						const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, blindKeyring, bidxOpts)
 						const bidxCol = options.blindIndex?.columnMap?.[field] ?? `${field}_bidx`
 						patch[bidxCol] = writeToken
 						updatedFields.push(bidxCol)
+
+						if (tokenVersion !== undefined) {
+							const versionCol = options.blindIndex?.versionColumn
+								?? options.blindIndex?.versionColumnMap?.[field]
+								?? `${bidxCol}_version`
+							patch[versionCol] = tokenVersion
+							updatedFields.push(versionCol)
+						}
 					}
 
 					if (isTrigramField) {
-						const trigrams = extractTrigrams(plainVal)
-						const triOpts = { field, type: 'tri' as const }
+						const trigrams = extractTrigrams(plainVal, normalizeOpts)
+						const triOpts = {
+							...normalizeOpts,
+							field,
+							type: 'tri' as const,
+							...(tokenVersion !== undefined ? { version: tokenVersion } : {}),
+							...(versionTag !== undefined ? { versionTag } : {})
+						}
 						const triTokens = await Promise.all(
 							trigrams.map(tri =>
 								CKeyManager.computeWriteBlindIndex(tri, blindKeyring, triOpts)
@@ -547,6 +692,14 @@ export async function reencryptBatch<TRow = any>(
 							?? (row && typeof row === 'object' && `${field}_tri` in (row as any) ? `${field}_tri` : `${field}_trigrams`)
 						patch[triCol] = triTokens
 						updatedFields.push(triCol)
+
+						if (tokenVersion !== undefined) {
+							const versionCol = options.blindIndex?.versionColumn
+								?? options.blindIndex?.versionColumnMap?.[`${field}_trigrams`]
+								?? `${triCol}_version`
+							patch[versionCol] = tokenVersion
+							updatedFields.push(versionCol)
+						}
 					}
 				}
 			} catch (err: any) {
@@ -559,9 +712,15 @@ export async function reencryptBatch<TRow = any>(
 				throw err
 			} finally {
 				// Best-effort memory zeroization of decrypted intermediate buffer
-				new Uint8Array(decryptedBuffer).fill(0)
-				ivBytes.fill(0)
-				ciphertextBytes.fill(0)
+				if (decryptedBuffer) {
+					new Uint8Array(decryptedBuffer).fill(0)
+				}
+				if (ivBytes) {
+					ivBytes.fill(0)
+				}
+				if (ciphertextBytes) {
+					ciphertextBytes.fill(0)
+				}
 			}
 		}
 

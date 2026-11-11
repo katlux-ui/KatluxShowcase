@@ -1317,5 +1317,178 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)'
 				expect(dec2.secret).toBe('val2')
 			}, 30000)
 		})
+
+		describe('Scenario 6: BUG-067 Hardened Re-Indexing, Locale Normalization, and Idempotency Integrity', () => {
+			it('re-indexes Turkish locale strings (IŞIK) to the exact same blind index token as before key rotation', async () => {
+				const dataKeyV1 = await createAesKey()
+				const dataKeyV2 = await createAesKey()
+				const hmacV1 = await createHmacKey()
+
+				const blindKeyring: IBlindIndexKeyring = {
+					activeKid: 'bidx-v1',
+					keys: {
+						'bidx-v1': { key: hmacV1, status: 'active' }
+					}
+				}
+
+				// Baseline write-token computed with Turkish locale normalization before migration
+				const expectedToken = await CKeyManager.computeWriteBlindIndex('IŞIK', blindKeyring, { locale: 'tr' })
+
+				const providerV1 = new CWebCryptoEncryptionProvider(dataKeyV1, { kid: 'v1' })
+				const row = await providerV1.encrypt({ id: 'TR-1', city: 'IŞIK', updatedAt: 1 }, { fields: ['city'] })
+
+				const batchResult = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: dataKeyV1, v2: dataKeyV2 },
+					encryptedFields: ['city'],
+					locale: 'tr',
+					blindIndex: {
+						fields: ['city'],
+						keyring: blindKeyring
+					}
+				})
+
+				expect(batchResult.migratedCount).toBe(1)
+				const patch = batchResult.rows[0].patch
+				expect(patch.city_bidx).toBe(expectedToken)
+			})
+
+			it('adds schema/version metadata and version tags to regenerated blind index tokens', async () => {
+				const dataKeyV1 = await createAesKey()
+				const dataKeyV2 = await createAesKey()
+				const hmacV1 = await createHmacKey()
+
+				const blindKeyring: IBlindIndexKeyring = {
+					activeKid: 'bidx-v1',
+					keys: {
+						'bidx-v1': { key: hmacV1, status: 'active' }
+					}
+				}
+
+				const providerV1 = new CWebCryptoEncryptionProvider(dataKeyV1, { kid: 'v1' })
+				const row = await providerV1.encrypt({ id: 'V-1', name: 'Alice', updatedAt: 1 }, { fields: ['name'] })
+
+				const batchResult = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: dataKeyV1, v2: dataKeyV2 },
+					encryptedFields: ['name'],
+					blindIndex: {
+						fields: ['name'],
+						keyring: blindKeyring,
+						version: 'v2',
+						versionTag: true
+					}
+				})
+
+				expect(batchResult.migratedCount).toBe(1)
+				const patch = batchResult.rows[0].patch
+				expect(patch.name_bidx_version).toBe('v2')
+				expect(patch.name_bidx).toMatch(/^v2:[0-9a-f]{64}$/)
+				expect(batchResult.rows[0].updatedFields).toContain('name_bidx_version')
+			})
+
+			it('detects forged kid: targetKid and does not bypass re-encryption under strict: true', async () => {
+				const keyV1 = await createAesKey()
+				const keyV2 = await createAesKey()
+
+				const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1' })
+				const genuineRow = await providerV1.encrypt({ id: 'FORGE-1', secret: 'confidential', updatedAt: 1 }, { fields: ['secret'] })
+
+				// Forged record: claims kid: 'v2' (targetKid), but is encrypted with keyV1
+				const forgedEnvelope: IEncryptedPayload = {
+					...(genuineRow.secret as IEncryptedPayload),
+					kid: 'v2' // forged targetKid!
+				}
+				const forgedRow = {
+					id: 'FORGE-1',
+					secret: forgedEnvelope,
+					updatedAt: 1
+				}
+
+				// Under strict: true, the forged record must NOT be bypassed as skipped;
+				// it must be detected, decrypted with keyV1, and properly migrated to authentic keyV2!
+				const strictResult = await reencryptBatch([forgedRow], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret'],
+					strict: true
+				})
+
+				expect(strictResult.scannedCount).toBe(1)
+				expect(strictResult.migratedCount).toBe(1)
+				expect(strictResult.skippedCount).toBe(0)
+				expect(strictResult.failedRows).toHaveLength(0)
+
+				// Verify migrated payload can actually be decrypted by keyV2
+				const providerV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2' })
+				const decrypted = await providerV2.decrypt({ id: 'FORGE-1', ...strictResult.rows[0].patch }, { fields: ['secret'] })
+				expect(decrypted.secret).toBe('confidential')
+			})
+
+			it('fails and records error when forged kid: targetKid has unrecoverable corrupted ciphertext under strict: true', async () => {
+				const keyV1 = await createAesKey()
+				const keyV2 = await createAesKey()
+
+				// Corrupted envelope claiming targetKid
+				const corruptedRow = {
+					id: 'CORRUPT-1',
+					secret: {
+						__encrypted: true,
+						ciphertext: CKeyManager.toBase64(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])),
+						iv: CKeyManager.toBase64(new Uint8Array(12)),
+						kid: 'v2' // claims targetKid
+					},
+					updatedAt: 1
+				}
+
+				// With onRowError: 'record' and strict: true
+				const result = await reencryptBatch([corruptedRow], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret'],
+					strict: true,
+					onRowError: 'record'
+				})
+
+				expect(result.failedRows).toHaveLength(1)
+				expect((result.failedRows[0].error as any).code).toBe('ERR_REKEY_INTEGRITY_FAILED')
+				expect(result.migratedCount).toBe(0)
+
+				// In reencryptDataset, this ensures summary.success is false!
+				const summary = await reencryptDataset({
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret'],
+					strict: true,
+					onRowError: 'record',
+					fetchBatch: async () => ({ rows: [corruptedRow], totalCount: 1 }),
+					updateRow: async () => true
+				})
+
+				expect(summary.success).toBe(false)
+				expect(summary.failedRows).toHaveLength(1)
+			})
+
+			it('safely skips already-migrated genuine records after verifying integrity under strict: true', async () => {
+				const keyV1 = await createAesKey()
+				const keyV2 = await createAesKey()
+
+				const providerV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2' })
+				const genuineV2Row = await providerV2.encrypt({ id: 'GENUINE-2', secret: 'already-v2', updatedAt: 1 }, { fields: ['secret'] })
+
+				const result = await reencryptBatch([genuineV2Row], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret'],
+					strict: true
+				})
+
+				expect(result.migratedCount).toBe(0)
+				expect(result.skippedCount).toBe(1)
+				expect(result.rows[0].needsUpdate).toBe(false)
+				expect(result.rows[0].skippedFields).toContain('secret')
+				expect(result.failedRows).toHaveLength(0)
+			})
+		})
 	})
 })

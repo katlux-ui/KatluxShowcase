@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Data Query & Integrity Vulnerability) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | In-Memory Filter Engine (`filterLogic`) / Re-Indexing Orchestrator (`reencryptDataset`) |
@@ -84,9 +84,9 @@ return String(a).localeCompare(String(b)) // '100000' < '82000' is true!
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Unit tests for `filterLogic.ts`: verify `EDataFilterOperator.Between` correctly matches numbers between 50,000 and 100,000.
-- [ ] Unit tests for `compareValues`: verify `compareValues('100000', 82000) > 0` and `compareValues(82000, '100000') < 0`.
-- [ ] Re-indexing test with Turkish locale (`locale: 'tr'`): verify `IŞIK` re-indexes to the exact same blind index token as before key rotation.
-- [ ] Concurrency and idempotency test: verify forged `kid: targetKid` does not bypass re-encryption under `strict: true`.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Unit tests for `filterLogic.ts`: verify `EDataFilterOperator.Between` correctly matches numbers between 50,000 and 100,000.
+- [x] Unit tests for `compareValues`: verify `compareValues('100000', 82000) > 0` and `compareValues(82000, '100000') < 0`.
+- [x] Re-indexing test with Turkish locale (`locale: 'tr'`): verify `IŞIK` re-indexes to the exact same blind index token as before key rotation.
+- [x] Concurrency and idempotency test: verify forged `kid: targetKid` does not bypass re-encryption under `strict: true`.
+- [x] Run full test suite: `npm run ai:test`.
 

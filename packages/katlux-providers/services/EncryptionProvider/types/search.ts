@@ -95,6 +95,10 @@ export interface IBlindIndexOptions extends INormalizeOptions {
 	type?: 'eq' | 'tri'
 	/** Optional Key Identifier */
 	kid?: string
+	/** Optional schema or token version identifier */
+	version?: string | number
+	/** Optional version tag prefix for the generated token (e.g. 'v1' produces 'v1:<token>') */
+	versionTag?: string | boolean
 }
 
 /**
@@ -137,7 +141,7 @@ export type IRewrittenPersistenceQuery = IRewrittenEncryptedFilters
 /**
  * Options for reencryptBatch.
  */
-export interface IReencryptBatchOptions<TRow = any> {
+export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 	/** Target Key Identifier to migrate payloads to */
 	targetKid: string
 	/** Keyring containing source keys and target key */
@@ -158,7 +162,27 @@ export interface IReencryptBatchOptions<TRow = any> {
 		columnMap?: Record<string, string>
 		/** Enable cryptographic domain separation for blind index tokens */
 		domainSeparation?: boolean
+		/** Optional normalization locale */
+		locale?: string
+		/** Optional normalization ASCII folding */
+		asciiFold?: boolean
+		/** Optional custom normalizer */
+		normalizer?: (value: string) => string
+		/** Optional schema or token version identifier */
+		version?: string | number
+		/** Optional version tag prefix for regenerated tokens */
+		versionTag?: string | boolean
+		/** Optional column name for version metadata (defaults to `${bidxCol}_version`) */
+		versionColumn?: string
+		/** Optional mapping from field name to version column name */
+		versionColumnMap?: Record<string, string>
 	}
+	/** Optional normalization options override */
+	normalizeOptions?: INormalizeOptions
+	/** Optional schema or token version identifier for regenerated blind index tokens */
+	tokenVersion?: string | number
+	/** Optional version tag prefix for regenerated blind index tokens */
+	versionTag?: string | boolean
 	/** Maximum PBKDF2 iterations allowed during key derivation (default: 350,000) */
 	maxAllowedIterations?: number
 	/** Whether to allow insecure KDF (kdf: 'none') under strict mode */
