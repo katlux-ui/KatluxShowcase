@@ -136,6 +136,29 @@ function getEphemeralPassphraseDiscriminator(rawKey: any): string {
 }
 
 export class RequestProvider {
+	private static _activeProvidersWithEncryption: Set<RequestProvider> = new Set()
+
+	static resolveCipherProvider(kid?: string): IEncryptionProvider | undefined {
+		const providers = [...this._activeProvidersWithEncryption].reverse()
+		if (kid) {
+			for (const p of providers) {
+				const enc = p.encryption
+				if (enc?.enabled) {
+					if (enc.kid === kid || enc.keyId === kid || enc.activeKid === kid || (enc.keys && enc.keys[kid])) {
+						return p.getCipherProvider(enc)
+					}
+				}
+			}
+		}
+		for (const p of providers) {
+			const enc = p.encryption
+			if (enc?.enabled) {
+				return p.getCipherProvider(enc)
+			}
+		}
+		return undefined
+	}
+
 	/**
 	 * Clears ephemeral session key discriminators. Used for testing fresh runtime sessions.
 	 */
@@ -143,6 +166,7 @@ export class RequestProvider {
 		ephemeralKeyDiscriminators.clear()
 		warnedMissingKid = false
 		RequestProvider.inFlightBridges.clear()
+		RequestProvider._activeProvidersWithEncryption.clear()
 	}
 
 	cacheProvider: ACacheProvider | null = null
@@ -245,6 +269,10 @@ export class RequestProvider {
 		this.encryption = encryption
 		this._cachedCipherProvider = undefined
 		this._lastEncryptionConfig = undefined
+		RequestProvider._activeProvidersWithEncryption.delete(this)
+		if (encryption?.enabled) {
+			RequestProvider._activeProvidersWithEncryption.add(this)
+		}
 	}
 
 	clearEncryption(): void {
@@ -268,6 +296,7 @@ export class RequestProvider {
 		this.encryption = undefined
 		this._cachedCipherProvider = undefined
 		this._lastEncryptionConfig = undefined
+		RequestProvider._activeProvidersWithEncryption.delete(this)
 	}
 
 	onDataReceived(callback: (data: any, generation?: number) => void): void {
@@ -500,6 +529,7 @@ export class RequestProvider {
 					(typeof ArrayBuffer !== 'undefined' && (effectiveBody instanceof ArrayBuffer || ArrayBuffer.isView(effectiveBody)))
 				)
 				if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null) {
+					RequestProvider._activeProvidersWithEncryption.add(this)
 					const cipherProvider = this.getCipherProvider(encOptions)
 					const isServer = typeof window === 'undefined'
 					const effectiveUrl = this.resolveFullRequestUrl(url, effectiveOptions.query)
@@ -510,10 +540,25 @@ export class RequestProvider {
 								serialized,
 								this.buildEncryptionContext(encOptions, effectiveUrl, method, isServer)
 							)
+							const kid = encOptions.kid || encOptions.keyId || encOptions.activeKid
+							let resolvedAad: string | undefined
+							if (typeof encOptions.aad === 'string') {
+								resolvedAad = encOptions.aad
+							} else if (encOptions.aad instanceof Uint8Array || encOptions.aad instanceof ArrayBuffer) {
+								resolvedAad = new TextDecoder().decode(encOptions.aad)
+							} else if (typeof encOptions.aad === 'function') {
+								try {
+									const res = (encOptions.aad as any)(undefined, '')
+									if (typeof res === 'string') resolvedAad = res
+								} catch {}
+							}
 							effectiveBody = {
 								__katlux_encrypted_binary_payload: true,
 								payload: encryptedPayload,
-								encryption: encOptions
+								...(kid ? { kid } : {}),
+								...(encOptions.bindRequestContextAad !== undefined ? { bindRequestContextAad: encOptions.bindRequestContextAad } : {}),
+								...(resolvedAad ? { aad: resolvedAad } : {}),
+								...(encOptions.algorithm ? { algorithm: encOptions.algorithm } : {})
 							}
 						}
 					} else {
@@ -523,8 +568,9 @@ export class RequestProvider {
 						)
 					}
 				}
+				const { encryption: _enc, ...sanitizedEffective } = effectiveOptions
 				const queuedOptions: IRequestOptions = {
-					...effectiveOptions,
+					...sanitizedEffective,
 					body: effectiveBody
 				}
 				return RequestQueue.enqueue({
@@ -778,31 +824,7 @@ export class RequestProvider {
 	}
 
 	private resolveFullRequestUrl(url: string, query?: any): string {
-		if (!query) return url
-		if (typeof query === 'string') {
-			const separator = url.includes('?') ? '&' : '?'
-			return `${url}${separator}${query}`
-		}
-		if (typeof query === 'object') {
-			const searchParams = new URLSearchParams()
-			for (const [k, v] of Object.entries(query)) {
-				if (v !== undefined && v !== null) {
-					if (Array.isArray(v)) {
-						for (const item of v) {
-							searchParams.append(k, String(item))
-						}
-					} else {
-						searchParams.append(k, String(v))
-					}
-				}
-			}
-			const qStr = searchParams.toString()
-			if (qStr) {
-				const separator = url.includes('?') ? '&' : '?'
-				return `${url}${separator}${qStr}`
-			}
-		}
-		return url
+		return RequestQueue.resolveFullRequestUrl(url, query)
 	}
 
 	private buildEncryptionContext(encOptions: IProviderEncryptionOptions, url: string, method: string, isServer: boolean = false): IEncryptionContext {
@@ -1060,3 +1082,9 @@ export class RequestProvider {
 		return finalData
 	}
 }
+
+// Automatically bind RequestProvider active cipher resolution to RequestQueue default cipher resolver
+RequestQueue.setDefaultCipherResolver((kid?: string) => RequestProvider.resolveCipherProvider(kid))
+RequestQueue.onReset(() => {
+	RequestProvider.resetEphemeralKeyDiscriminators()
+})

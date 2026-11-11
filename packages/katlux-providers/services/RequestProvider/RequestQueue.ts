@@ -2,6 +2,7 @@ import type { IQueuedOperation, IDeadLetterItem, IFlushOptions, EQueueStorage } 
 import { QueueStorageFactory, type IQueueStorageAdapter } from './QueueStorageFactory'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
+import type { IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
 import { $fetch } from 'ofetch'
 
 function generateId(): string {
@@ -109,6 +110,37 @@ export class RequestQueue {
 
 	static setMaxDeadLetterSize(limit: number): void {
 		this.MAX_DEAD_LETTER_SIZE = limit
+	}
+
+	/**
+	 * Canonical URL resolver appending query parameters consistently with RequestProvider.
+	 */
+	static resolveFullRequestUrl(url: string, query?: any): string {
+		if (!query) return url
+		if (typeof query === 'string') {
+			const separator = url.includes('?') ? '&' : '?'
+			return `${url}${separator}${query}`
+		}
+		if (typeof query === 'object') {
+			const searchParams = new URLSearchParams()
+			for (const [k, v] of Object.entries(query)) {
+				if (v !== undefined && v !== null) {
+					if (Array.isArray(v)) {
+						for (const item of v) {
+							searchParams.append(k, String(item))
+						}
+					} else {
+						searchParams.append(k, String(v))
+					}
+				}
+			}
+			const qStr = searchParams.toString()
+			if (qStr) {
+				const separator = url.includes('?') ? '&' : '?'
+				return `${url}${separator}${qStr}`
+			}
+		}
+		return url
 	}
 
 	/**
@@ -378,6 +410,27 @@ export class RequestQueue {
 		if (options.body !== undefined) {
 			try {
 				const serializedBody = await this.serializeBody(options.body)
+				if (serializedBody && typeof serializedBody === 'object' && serializedBody.__katlux_encrypted_binary_payload) {
+					// Ensure plaintext encryption configuration and key material are NEVER persisted in queue storage (BUG-063)
+					if ('encryption' in serializedBody) {
+						if (!serializedBody.kid && (serializedBody.encryption?.kid || serializedBody.encryption?.keyId || serializedBody.encryption?.activeKid)) {
+							serializedBody.kid = serializedBody.encryption.kid || serializedBody.encryption.keyId || serializedBody.encryption.activeKid
+						}
+						if (serializedBody.bindRequestContextAad === undefined && serializedBody.encryption?.bindRequestContextAad !== undefined) {
+							serializedBody.bindRequestContextAad = serializedBody.encryption.bindRequestContextAad
+						}
+						if (serializedBody.aad === undefined && typeof serializedBody.encryption?.aad === 'string') {
+							serializedBody.aad = serializedBody.encryption.aad
+						}
+						if (serializedBody.algorithm === undefined && serializedBody.encryption?.algorithm) {
+							serializedBody.algorithm = serializedBody.encryption.algorithm
+						}
+						delete serializedBody.encryption
+					}
+					if ('key' in serializedBody) {
+						delete serializedBody.key
+					}
+				}
 				const serialized = JSON.stringify(serializedBody)
 				if (serialized && serialized.length > this.MAX_PAYLOAD_SIZE_BYTES) {
 					throw new Error(
@@ -426,9 +479,54 @@ export class RequestQueue {
 	private static _onNetworkError:  ((item: IQueuedOperation) => void) | null = null
 	private static _onError:         ((error: Error) => void) | null = null
 	private static _headerProvider:  ((() => Record<string, string> | Promise<Record<string, string>>) | null) = null
+	private static _cipherResolver: ((kid?: string) => IEncryptionProvider | Promise<IEncryptionProvider> | null | undefined) | null = null
+	private static _defaultCipherResolver: ((kid?: string) => IEncryptionProvider | Promise<IEncryptionProvider> | null | undefined) | null = null
+	private static _resetHooks: Set<() => void> = new Set()
+
+	static onReset(hook: () => void): void {
+		this._resetHooks.add(hook)
+	}
 
 	static setHeaderProvider(provider: (() => Record<string, string> | Promise<Record<string, string>>) | null): void {
 		this._headerProvider = provider
+	}
+
+	static setCipherResolver(resolver: ((kid?: string) => IEncryptionProvider | Promise<IEncryptionProvider> | null | undefined) | null): void {
+		this._cipherResolver = resolver
+	}
+
+	static setCipherProvider(provider: IEncryptionProvider | ((kid?: string) => IEncryptionProvider | Promise<IEncryptionProvider> | null | undefined) | null): void {
+		if (typeof provider === 'function') {
+			this._cipherResolver = provider as any
+		} else if (provider) {
+			this._cipherResolver = () => provider
+		} else {
+			this._cipherResolver = null
+		}
+	}
+
+	static setDefaultCipherResolver(resolver: ((kid?: string) => IEncryptionProvider | Promise<IEncryptionProvider> | null | undefined) | null): void {
+		this._defaultCipherResolver = resolver
+	}
+
+	private static async resolveCipher(kid?: string): Promise<IEncryptionProvider | undefined> {
+		if (this._cipherResolver) {
+			try {
+				const resolved = await this._cipherResolver(kid)
+				if (resolved) return resolved
+			} catch (err) {
+				console.error('[RequestQueue] Cipher resolver failed:', err)
+			}
+		}
+		if (this._defaultCipherResolver) {
+			try {
+				const resolved = await this._defaultCipherResolver(kid)
+				if (resolved) return resolved
+			} catch (err) {
+				console.error('[RequestQueue] Default cipher resolver failed:', err)
+			}
+		}
+		return undefined
 	}
 
 	// ── Initialization ────────────────────────────────────────────────────────
@@ -769,11 +867,28 @@ export class RequestQueue {
 		const headers = await this.regenerateHeaders(options.headers)
 		let rawBody = options.body
 		if (rawBody && typeof rawBody === 'object' && rawBody.__katlux_encrypted_binary_payload) {
-			const encConfig = rawBody.encryption
-			if (encConfig) {
-				const cipher = createEncryptionProvider(encConfig)
-				rawBody = await cipher.decrypt(rawBody.payload)
+			const kid = rawBody.kid || rawBody.payload?.kid || rawBody.encryption?.kid || rawBody.encryption?.keyId || rawBody.encryption?.activeKid
+			let cipher = await this.resolveCipher(kid)
+			if (!cipher && rawBody.encryption) {
+				try {
+					cipher = createEncryptionProvider(rawBody.encryption)
+				} catch {}
 			}
+			if (!cipher) {
+				throw new Error(
+					`[RequestQueue] Cannot flush encrypted binary payload: no cipher provider registered for kid '${kid || 'default'}'. ` +
+					`Register a cipher resolver via RequestQueue.setCipherResolver() or RequestQueue.setCipherProvider().`
+				)
+			}
+			const effectiveUrl = this.resolveFullRequestUrl(url, options.query)
+			const decryptContext: IEncryptionContext = {
+				url: effectiveUrl,
+				method: item.method,
+				kid,
+				aad: rawBody.aad,
+				bindRequestContextAad: rawBody.bindRequestContextAad ?? (rawBody.payload?.aad === true && !rawBody.aad)
+			}
+			rawBody = await cipher.decrypt(rawBody.payload, decryptContext)
 		}
 		const body = this.reconstituteBody(rawBody)
 		if (typeof FormData !== 'undefined' && (body instanceof FormData || Object.prototype.toString.call(body) === '[object FormData]')) {
@@ -835,6 +950,10 @@ export class RequestQueue {
 		this._onNetworkError       = null
 		this._onError              = null
 		this._headerProvider       = null
+		this._cipherResolver       = null
+		for (const hook of this._resetHooks) {
+			try { hook() } catch {}
+		}
 		this.MAX_PAYLOAD_SIZE_BYTES = 5 * 1024 * 1024
 		this.MAX_QUEUE_SIZE        = 500
 		this.MAX_DEAD_LETTER_SIZE  = 200

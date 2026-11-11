@@ -1,6 +1,6 @@
 # [BUG-063] Offline Queue (`RequestQueue`) Persists Plaintext Encryption Keys in Browser Storage for Binary Payloads (`encryptBinary: true`) & Fails on `CryptoKey` / Request AAD
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Security / Critical)`
 - **Package**: `@katlux/providers`
 - **Created**: `2026-11-11`
@@ -49,8 +49,8 @@ This causes three critical failures:
 
 ## 3. Acceptance Criteria
 
-- [ ] Inspecting the raw serialized JSON in `localStorage` / `IndexedDB` for a queued `encryptBinary: true` request must **never** contain the secret key or passphrase string.
-- [ ] Queued binary uploads encrypted with a `CryptoKey` or `CKeyManager` key provider replay and decrypt cleanly on `RequestQueue.flushAll()`.
-- [ ] Queued binary uploads encrypted with request AAD enabled (`aad` / `bindRequestContext`) decrypt and reconstitute into `FormData` / `Blob` / `ArrayBuffer` without authentication errors on flush.
-- [ ] Unit tests in `bug046-server-dedup-abort.spec.ts` and `RequestQueue.encryption.spec.ts` explicitly assert that `JSON.stringify(RequestQueue.getQueue())` does not contain the secret key material.
+- [x] Inspecting the raw serialized JSON in `localStorage` / `IndexedDB` for a queued `encryptBinary: true` request must **never** contain the secret key or passphrase string.
+- [x] Queued binary uploads encrypted with a `CryptoKey` or `CKeyManager` key provider replay and decrypt cleanly on `RequestQueue.flushAll()`.
+- [x] Queued binary uploads encrypted with request AAD enabled (`aad` / `bindRequestContext`) decrypt and reconstitute into `FormData` / `Blob` / `ArrayBuffer` without authentication errors on flush.
+- [x] Unit tests in `bug046-server-dedup-abort.spec.ts` and `RequestQueue.encryption.spec.ts` explicitly assert that `JSON.stringify(RequestQueue.getQueue())` does not contain the secret key material.
 
