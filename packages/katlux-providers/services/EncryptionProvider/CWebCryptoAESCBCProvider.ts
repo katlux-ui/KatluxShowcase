@@ -3,16 +3,19 @@ import type {
 	IEncryptionContext,
 	TKeyProvider,
 	IKeyPair,
-	IKDFOptions
+	IKDFOptions,
+	TKdfStrategy,
+	TKdfHash,
+	TEncryptionAlgorithm
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import { getSubtleCrypto, resolveInfoBytes, textEncoder, textDecoder, getKeyIdentifier, getSafeKeyIdentifier } from './cryptoUtils'
 
 export interface ICWebCryptoAESCBCOptions {
-	kdf?: 'none' | 'pbkdf2' | 'hkdf'
+	kdf?: TKdfStrategy
 	kdfIterations?: number
-	kdfHash?: 'SHA-256' | 'SHA-512'
+	kdfHash?: TKdfHash
 	kdfSalt?: string | Uint8Array | ArrayBuffer
 	info?: string | Uint8Array | ArrayBuffer
 	kid?: string
@@ -20,6 +23,7 @@ export interface ICWebCryptoAESCBCOptions {
 	keys?: Record<string, TKeyProvider | IKeyPair | any>
 	activeKid?: string
 	allowedKids?: string[]
+	allowedAlgorithms?: TEncryptionAlgorithm[]
 	allowInsecureKdf?: boolean
 	maxAllowedIterations?: number
 	hmacKey?: TKeyProvider
@@ -43,7 +47,7 @@ interface IDerivedCBCKeys {
  * padding oracle and bit-flipping attacks.
  */
 export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
-	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
+	private _defaultKdf: TKdfStrategy = 'pbkdf2'
 	private _allowInsecureKdf?: boolean
 	private _maxAllowedIterations?: number
 	private _cachedEncKey?: CryptoKey
@@ -490,12 +494,38 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 
 		const ciphertextBytes = new Uint8Array(ciphertextBuffer)
 
-		// Encrypt-then-MAC: HMAC over (iv || ciphertext)
-		const macPayload = new Uint8Array(iv.length + ciphertextBytes.length)
-		macPayload.set(iv, 0)
-		macPayload.set(ciphertextBytes, iv.length)
+		const aad = this._resolveEffectiveAad(outboundOptions)
+		let hasAad = false
+		let aadBytes = new Uint8Array(0)
+		if (aad) {
+			if (typeof aad === 'string') {
+				aadBytes = textEncoder.encode(aad)
+			} else if (aad instanceof Uint8Array) {
+				aadBytes = new Uint8Array(aad)
+			} else {
+				aadBytes = new Uint8Array(aad as ArrayBuffer)
+			}
+			if (aadBytes.byteLength > 0) {
+				hasAad = true
+			}
+		}
 
-		const tagBuffer = await subtle.sign('HMAC', macKey, macPayload)
+		// Encrypt-then-MAC: HMAC over (iv || ciphertext || [len(aad) || aad])
+		let macPayload: Uint8Array
+		if (hasAad) {
+			macPayload = new Uint8Array(iv.length + ciphertextBytes.length + 4 + aadBytes.length)
+			macPayload.set(iv, 0)
+			macPayload.set(ciphertextBytes, iv.length)
+			const view = new DataView(macPayload.buffer, macPayload.byteOffset, macPayload.byteLength)
+			view.setUint32(iv.length + ciphertextBytes.length, aadBytes.length, false)
+			macPayload.set(aadBytes, iv.length + ciphertextBytes.length + 4)
+		} else {
+			macPayload = new Uint8Array(iv.length + ciphertextBytes.length)
+			macPayload.set(iv, 0)
+			macPayload.set(ciphertextBytes, iv.length)
+		}
+
+		const tagBuffer = await subtle.sign('HMAC', macKey, macPayload as BufferSource)
 		const kid = outboundOptions?.kid || outboundOptions?.keyId || outboundOptions?.activeKid || this._configuredKid || this.activeKid
 
 		return {
@@ -507,7 +537,8 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			...(salt ? { salt } : {}),
 			...(kdf && kdf !== 'none' && kdf !== 'raw' && kdf !== 'hkdf-direct' && kdf !== 'direct-pair' ? { kdf } : {}),
 			...(iter ? { iter } : {}),
-			...(kid ? { kid } : {})
+			...(kid ? { kid } : {}),
+			...(hasAad ? { aad: true } : {})
 		}
 	}
 
@@ -557,17 +588,73 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 
 		const subtle = getSubtleCrypto()
 
+		const aad = this._resolveEffectiveAad(options, true)
+		let hasAad = false
+		let aadBytes = new Uint8Array(0)
+
+		const aadExpected = Boolean(
+			aad ||
+			options?.aad !== undefined ||
+			options?.baseAad !== undefined ||
+			options?.bindRequestContextAad === true ||
+			(options?.aadFields && options.aadFields.length > 0)
+		)
+
+		if (options?.strict && aadExpected) {
+			if (payload.aad === false) {
+				throw new Error('[CWebCryptoAESCBCProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
+			}
+			if (!aad) {
+				throw new Error('[CWebCryptoAESCBCProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
+			}
+		}
+
+		if (payload.aad === true && !aad) {
+			const prefix = options?.strict ? '[CWebCryptoAESCBCProvider] ERR_STRICT_AAD_VIOLATION:' : '[CWebCryptoAESCBCProvider]'
+			throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
+		}
+
+		const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
+		if (shouldApplyAad && aad) {
+			if (typeof aad === 'string') {
+				aadBytes = textEncoder.encode(aad)
+			} else if (aad instanceof Uint8Array) {
+				aadBytes = new Uint8Array(aad)
+			} else {
+				aadBytes = new Uint8Array(aad as ArrayBuffer)
+			}
+			if (aadBytes.byteLength > 0) {
+				hasAad = true
+			}
+		}
+
 		try {
 			const iv = CKeyManager.fromBase64(payload.iv!)
 			const ciphertext = CKeyManager.fromBase64(payload.ciphertext)
 			const tag = CKeyManager.fromBase64(payload.tag)
 
 			// 1. Authenticate before decrypting (Encrypt-then-MAC)
-			const macPayload = new Uint8Array(iv.length + ciphertext.length)
-			macPayload.set(iv, 0)
-			macPayload.set(ciphertext, iv.length)
+			let macPayload: Uint8Array
+			if (hasAad) {
+				macPayload = new Uint8Array(iv.length + ciphertext.length + 4 + aadBytes.length)
+				macPayload.set(iv, 0)
+				macPayload.set(ciphertext, iv.length)
+				const view = new DataView(macPayload.buffer, macPayload.byteOffset, macPayload.byteLength)
+				view.setUint32(iv.length + ciphertext.length, aadBytes.length, false)
+				macPayload.set(aadBytes, iv.length + ciphertext.length + 4)
+			} else {
+				macPayload = new Uint8Array(iv.length + ciphertext.length)
+				macPayload.set(iv, 0)
+				macPayload.set(ciphertext, iv.length)
+			}
 
-			const isValid = await subtle.verify('HMAC', macKey, tag as BufferSource, macPayload)
+			let isValid = await subtle.verify('HMAC', macKey, tag as BufferSource, macPayload as BufferSource)
+			if (!isValid && !payload.aad && hasAad && !options?.strict) {
+				const fallbackMacPayload = new Uint8Array(iv.length + ciphertext.length)
+				fallbackMacPayload.set(iv, 0)
+				fallbackMacPayload.set(ciphertext, iv.length)
+				isValid = await subtle.verify('HMAC', macKey, tag as BufferSource, fallbackMacPayload as BufferSource)
+			}
 			if (!isValid) {
 				throw new Error('HMAC authentication tag mismatch (tampered ciphertext or invalid key)')
 			}

@@ -4,16 +4,19 @@ import type {
 	IEncryptionContext,
 	TKeyProvider,
 	IKeyPair,
-	IKDFOptions
+	IKDFOptions,
+	TKdfStrategy,
+	TKdfHash,
+	TEncryptionAlgorithm
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import { safeSetProperty, getSafeKeyIdentifier, isAuthOrDecryptionError } from './cryptoUtils'
 
 export interface ICNodeCryptoOptions {
-	kdf?: 'none' | 'pbkdf2' | 'hkdf'
+	kdf?: TKdfStrategy
 	kdfIterations?: number
-	kdfHash?: 'SHA-256' | 'SHA-512'
+	kdfHash?: TKdfHash
 	kdfSalt?: string | Uint8Array | ArrayBuffer
 	info?: string | Uint8Array | ArrayBuffer
 	kid?: string
@@ -21,6 +24,7 @@ export interface ICNodeCryptoOptions {
 	keys?: Record<string, TKeyProvider | IKeyPair>
 	activeKid?: string
 	allowedKids?: string[]
+	allowedAlgorithms?: TEncryptionAlgorithm[]
 	hmacKey?: TKeyProvider
 	allowInsecureKdf?: boolean
 	maxAllowedIterations?: number
@@ -51,7 +55,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		return (crypto.createDecipheriv as any)(algorithm, key, iv, options)
 	}
 
-	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
+	private _defaultKdf: TKdfStrategy = 'pbkdf2'
 	private _allowInsecureKdf?: boolean
 	private _maxAllowedIterations?: number
 	private _kdfOptions?: IKDFOptions

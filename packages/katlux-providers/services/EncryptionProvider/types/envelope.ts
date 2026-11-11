@@ -1,10 +1,12 @@
+import type { TEncryptionAlgorithm, TKdfStrategy } from './algorithms'
+
 export interface IEncryptedPayload {
 	__encrypted: true
 	ciphertext: string
-	alg: string
+	alg: TEncryptionAlgorithm
 	iv?: string
 	salt?: string
-	kdf?: string
+	kdf?: TKdfStrategy | (string & {})
 	iter?: number
 	tag?: string
 	wrappedKey?: string

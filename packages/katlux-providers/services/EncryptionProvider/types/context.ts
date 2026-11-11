@@ -1,6 +1,7 @@
 import type { IEncryptedPayload, TKeyProvider, IDecryptErrorInfo } from './envelope'
 import type { IKeyPair } from './keyring'
 import type { TRangeBucketConfig } from './search'
+import type { TEncryptionAlgorithm, TKdfStrategy, TKdfHash } from './algorithms'
 
 export interface IEncryptionContext {
 	url?: string
@@ -20,7 +21,7 @@ export interface IEncryptionContext {
 	 */
 	strict?: boolean
 	/** Whitelist of permitted cryptographic algorithms (e.g. ['AES-GCM']). Defaults to ['AES-GCM'] in strict mode. */
-	allowedAlgorithms?: string[]
+	allowedAlgorithms?: TEncryptionAlgorithm[]
 	/** Whitelist of allowed Key Identifiers (kid). */
 	allowedKids?: string[]
 	/** Built-in Keyring dictionary mapping Key Identifiers (kid) to keys or key provider functions */
@@ -56,10 +57,10 @@ export interface IEncryptionContext {
 	recipientPrivateKey?: CryptoKey
 	curve?: 'P-256' | 'P-384' | 'P-521'
 	// KDF overrides:
-	kdf?: 'none' | 'pbkdf2' | 'hkdf'
+	kdf?: TKdfStrategy
 	kdfSalt?: string | Uint8Array | ArrayBuffer
 	kdfIterations?: number
-	kdfHash?: 'SHA-256' | 'SHA-512'
+	kdfHash?: TKdfHash
 	info?: string | Uint8Array | ArrayBuffer
 	/** Whether to allow legacy insecure KDF ('none' / raw SHA-256) when strict mode is active. Defaults to false. */
 	allowInsecureKdf?: boolean
@@ -157,7 +158,7 @@ export interface IProviderEncryptionOptions {
 	 */
 	strict?: boolean
 	/** Whitelist of permitted cryptographic algorithms (e.g. ['AES-GCM']). Defaults to ['AES-GCM'] in strict mode. */
-	allowedAlgorithms?: string[]
+	allowedAlgorithms?: TEncryptionAlgorithm[]
 	/** Whitelist of allowed Key Identifiers (kid). */
 	allowedKids?: string[]
 	/**
@@ -200,7 +201,7 @@ export interface IProviderEncryptionOptions {
 	/** Minimum query length for trigram substring searches (default: 3). Queries shorter than this use fallback verification. */
 	minSearchLength?: number
 	/** Cryptographic algorithm identifier (defaults to 'AES-GCM') */
-	algorithm?: 'AES-GCM' | string
+	algorithm?: TEncryptionAlgorithm
 	/** Custom cipher adapter implementing IEncryptionProvider (e.g. CRSAEncryptionProvider, CECDHEncryptionProvider, CWebCryptoAESCBCProvider) */
 	customProvider?: IEncryptionProvider
 	/** Whether to use synchronous Node.js crypto provider (CNodeCryptoEncryptionProvider) */
@@ -211,11 +212,11 @@ export interface IProviderEncryptionOptions {
 	 * - 'hkdf': For deriving subkeys from high-entropy cryptographic keys or secrets (not for low-entropy human passwords).
 	 * - 'none': Direct key import for raw high-entropy 256-bit symmetric keys or CryptoKeys.
 	 */
-	kdf?: 'none' | 'pbkdf2' | 'hkdf'
+	kdf?: TKdfStrategy
 	/** Number of PBKDF2 iterations (default: 310,000 per OWASP recommendation) */
 	kdfIterations?: number
 	/** Hash algorithm for PBKDF2 or HKDF ('SHA-256' | 'SHA-512', default: 'SHA-256') */
-	kdfHash?: 'SHA-256' | 'SHA-512'
+	kdfHash?: TKdfHash
 	/** Optional static salt for KDF. If omitted, a cryptographically secure random salt is generated and included in the envelope. */
 	kdfSalt?: string | Uint8Array | ArrayBuffer
 	/** Optional public key for asymmetric providers */

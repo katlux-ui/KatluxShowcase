@@ -3,7 +3,7 @@ import { CWebCryptoEncryptionProvider } from './CWebCryptoEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import { isEncrypted } from './index'
 import { isDataEncrypted } from '../DataProvider/AAPIDataProvider'
-import type { IEncryptedPayload } from './types'
+import type { IEncryptedPayload, TKdfStrategy, TKdfHash, TEncryptionAlgorithm } from './types'
 
 describe('CWebCryptoEncryptionProvider', () => {
 	const testSecret = 'super-secret-master-key-32-chars!'
@@ -728,6 +728,75 @@ describe('CWebCryptoEncryptionProvider', () => {
 		expect(cache.size).toBe(2)
 
 		await expect(provider.decrypt(encA, { key: keyFnB })).rejects.toThrow()
+	})
+
+	it('BUG-069: sanitizes SyntaxError when decrypting invalid JSON plaintext without leaking plaintext snippet', async () => {
+		const provider = new CWebCryptoEncryptionProvider(testSecret)
+		const subtle = (globalThis as any).crypto.subtle
+		const rawKeyBytes = new Uint8Array(32).fill(42)
+		const cryptoKey = await subtle.importKey('raw', rawKeyBytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+
+		// Manually encrypt invalid JSON plaintext that contains sensitive data
+		const sensitivePlaintext = 'TOP_SECRET_PASSWORD_DO_NOT_LEAK: { invalid json '
+		const iv = (globalThis as any).crypto.getRandomValues(new Uint8Array(12))
+		const ctBuf = await subtle.encrypt(
+			{ name: 'AES-GCM', iv },
+			cryptoKey,
+			new TextEncoder().encode(sensitivePlaintext)
+		)
+
+		const envelope: IEncryptedPayload = {
+			__encrypted: true,
+			ciphertext: Buffer.from(ctBuf).toString('base64'),
+			iv: Buffer.from(iv).toString('base64'),
+			alg: 'AES-GCM'
+		}
+
+		try {
+			await provider.decryptValue(envelope, { key: cryptoKey })
+			expect.unreachable('Should have thrown')
+		} catch (err: any) {
+			expect(err.message).toBe('[CWebCryptoEncryptionProvider] Decryption failed: Malformed JSON payload.')
+			expect(err.message).not.toContain('TOP_SECRET_PASSWORD')
+			expect(err.stack || '').not.toContain('TOP_SECRET_PASSWORD')
+			if (err.cause) {
+				expect(String(err.cause)).not.toContain('TOP_SECRET_PASSWORD')
+			}
+		}
+	})
+
+	describe('Typesafety: kdf, kdfHash, and supported algorithms', () => {
+		it('enforces and accepts typed kdf, kdfHash, and allowedAlgorithms configurations', async () => {
+			const kdf: TKdfStrategy = 'pbkdf2'
+			const kdfHash: TKdfHash = 'SHA-256'
+			const allowedAlgorithms: TEncryptionAlgorithm[] = [
+				'AES-GCM',
+				'AES-CBC-256+HMAC-SHA-256',
+				'RSA-OAEP-4096+AES-GCM-256',
+				'ECDH-P-256+AES-GCM-256'
+			]
+
+			const provider = new CWebCryptoEncryptionProvider(testSecret, {
+				kdf,
+				kdfHash,
+				allowedAlgorithms
+			})
+
+			const encrypted = await provider.encrypt('typed-crypto-payload', {
+				kdf,
+				kdfHash,
+				allowedAlgorithms
+			})
+
+			expect(encrypted.__encrypted).toBe(true)
+			expect(encrypted.alg).toBe('AES-GCM')
+			expect(encrypted.kdf?.toLowerCase()).toBe('pbkdf2')
+
+			const decrypted = await provider.decrypt(encrypted, {
+				allowedAlgorithms
+			})
+			expect(decrypted).toBe('typed-crypto-payload')
+		})
 	})
 })
 

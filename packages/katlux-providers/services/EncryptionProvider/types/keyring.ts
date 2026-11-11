@@ -1,4 +1,5 @@
 import type { IEncryptedPayload } from './envelope'
+import type { TEncryptionAlgorithm, TKdfHash } from './algorithms'
 
 /**
  * Public and private key pair container for asymmetric / hybrid encryption providers (RSA, ECDH).
@@ -13,7 +14,7 @@ export interface IKeyPair {
  */
 export interface IWrappedKey {
 	wrappedKey: string
-	alg: string
+	alg: TEncryptionAlgorithm
 }
 
 /**
@@ -23,7 +24,7 @@ export interface IKDFOptions {
 	kdf: 'pbkdf2' | 'hkdf'
 	salt?: Uint8Array | ArrayBuffer | string
 	iterations?: number
-	hash?: 'SHA-256' | 'SHA-512'
+	hash?: TKdfHash
 	info?: string | Uint8Array | ArrayBuffer
 	keyLength?: 128 | 256
 	extractable?: boolean
@@ -34,7 +35,7 @@ export interface IKDFOptions {
  */
 export interface IHKDFFromSecretOptions {
 	salt?: Uint8Array | ArrayBuffer | string
-	hash?: 'SHA-256' | 'SHA-512'
+	hash?: TKdfHash
 	info?: string | Uint8Array | ArrayBuffer
 	keyLength?: 128 | 256
 	extractable?: boolean
@@ -86,7 +87,7 @@ export interface IDomainDerivedKeys {
  */
 export interface IDeriveAuthAndEncryptionOptions {
 	iterations?: number
-	hash?: 'SHA-256' | 'SHA-512'
+	hash?: TKdfHash
 	authKeyLength?: 128 | 256
 	encryptionKeyLength?: 128 | 256
 	authAlgorithm?: 'HMAC' | 'AES-GCM'

@@ -1,3 +1,4 @@
+export * from './algorithms'
 export * from './envelope'
 export * from './keyring'
 export * from './context'

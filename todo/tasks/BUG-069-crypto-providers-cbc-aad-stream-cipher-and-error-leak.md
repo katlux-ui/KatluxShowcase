@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `Closed` |
 | **Priority** | `P0` (Cryptographic Integrity, Ciphertext Swapping & Plaintext Leakage) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Encryption Providers (`CWebCryptoAESCBCProvider`, `CRSAEncryptionProvider`, `CECDHEncryptionProvider`, `CWebCryptoStreamCipher`, `CWebCryptoEncryptionProvider`) |
@@ -91,9 +91,9 @@ Re-throwing `err` when `err instanceof SyntaxError` exposes V8 internal parse er
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Security test: Encrypt a record field with AES-CBC and contextual AAD. Attempt to decrypt with a different record's AAD. Must reject with authentication failure.
-- [ ] Security test: Test RSA and ECDH providers with `strict: true` and invalid `kid` or modified `aad`. Verify rejection.
-- [ ] Stream cipher test: Verify unique salts are generated per stream and raw base64 string keys are imported correctly.
-- [ ] Plaintext leak test: Decrypt invalid JSON plaintext with `CWebCryptoEncryptionProvider`. Ensure exception message does not contain plaintext data.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Security test: Encrypt a record field with AES-CBC and contextual AAD. Attempt to decrypt with a different record's AAD. Must reject with authentication failure.
+- [x] Security test: Test RSA and ECDH providers with `strict: true` and invalid `kid` or modified `aad`. Verify rejection.
+- [x] Stream cipher test: Verify unique salts are generated per stream and raw base64 string keys are imported correctly.
+- [x] Plaintext leak test: Decrypt invalid JSON plaintext with `CWebCryptoEncryptionProvider`. Ensure exception message does not contain plaintext data.
+- [x] Run full test suite: `npm run ai:test`.
 

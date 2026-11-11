@@ -7,7 +7,8 @@ import type {
 	TKeyProvider,
 	TRawKey,
 	IDecryptErrorInfo,
-	IBlindIndexOptions
+	IBlindIndexOptions,
+	TEncryptionAlgorithm
 } from './types'
 import { safeSetProperty, isAuthOrDecryptionError, textDecoder, getSubtleCrypto, areKeysIdentical } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
@@ -23,7 +24,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected keys?: Record<string, TKeyProvider | IKeyPair>
 	protected activeKid?: string
 	protected allowedKids?: string[]
-	protected defaultAllowedAlgorithms: string[] = ['AES-GCM']
+	protected defaultAllowedAlgorithms: TEncryptionAlgorithm[] = ['AES-GCM']
 	protected allowInsecureKdf?: boolean
 	protected maxAllowedIterations?: number
 
@@ -516,16 +517,23 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		}
 
 		if (options?.strict && !options?.allowInsecureKdf && !this.allowInsecureKdf) {
-			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
-			const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) || (this as any)._cachedKey
-			const isHighEntropyKey = this._isRawKeyOrCryptoKey(activeKey)
+			const isAsymmetric = Boolean(
+				payload.wrappedKey ||
+				payload.epk ||
+				(typeof payload.alg === 'string' && (payload.alg.startsWith('RSA') || payload.alg.startsWith('ECDH')))
+			)
+			if (!isAsymmetric) {
+				const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
+				const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) || (this as any)._cachedKey
+				const isHighEntropyKey = this._isRawKeyOrCryptoKey(activeKey)
 
-			if (kdf === 'none') {
-				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
-			}
+				if (kdf === 'none') {
+					return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+				}
 
-			if (!kdf && !isHighEntropyKey) {
-				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+				if (!kdf && !isHighEntropyKey) {
+					return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+				}
 			}
 		}
 
@@ -539,7 +547,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected _isRawKeyOrCryptoKey(key: any): boolean {
 		if (!key) return false
 		if (typeof CryptoKey !== 'undefined' && key instanceof CryptoKey) return true
-		if (typeof key === 'object' && ('algorithm' in key || key.type === 'secret' || key.type === 'public' || key.type === 'private')) return true
+		if (typeof key === 'object') {
+			if ('algorithm' in key || key.type === 'secret' || key.type === 'public' || key.type === 'private') return true
+			if ('privateKey' in key || 'publicKey' in key) {
+				return this._isRawKeyOrCryptoKey(key.privateKey || key.publicKey)
+			}
+		}
 		if (key instanceof ArrayBuffer && key.byteLength === 32) return true
 		if (ArrayBuffer.isView(key) && key.byteLength === 32) return true
 		if (typeof key === 'function') {
@@ -637,7 +650,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			return effectiveKeys[effectiveActiveKid]
 		}
 
-		return options?.key || this.defaultKey
+		return options?.key || (this as any).privateKey || (this as any).recipientPrivateKey || this.defaultKey
 	}
 
 	/**

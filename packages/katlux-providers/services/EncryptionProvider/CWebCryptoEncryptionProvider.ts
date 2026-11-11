@@ -4,16 +4,19 @@ import type {
 	TKeyProvider,
 	IKeyPair,
 	IProviderEncryptionOptions,
-	IKDFOptions
+	IKDFOptions,
+	TKdfStrategy,
+	TKdfHash,
+	TEncryptionAlgorithm
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import { getSubtleCrypto, textEncoder, textDecoder, getKeyIdentifier, getSafeKeyIdentifier } from './cryptoUtils'
 
 export interface ICWebCryptoOptions {
-	kdf?: 'none' | 'pbkdf2' | 'hkdf'
+	kdf?: TKdfStrategy
 	kdfIterations?: number
-	kdfHash?: 'SHA-256' | 'SHA-512'
+	kdfHash?: TKdfHash
 	kdfSalt?: string | Uint8Array | ArrayBuffer
 	info?: string | Uint8Array | ArrayBuffer
 	kid?: string
@@ -21,6 +24,7 @@ export interface ICWebCryptoOptions {
 	keys?: Record<string, TKeyProvider | IKeyPair>
 	activeKid?: string
 	allowedKids?: string[]
+	allowedAlgorithms?: TEncryptionAlgorithm[]
 	hmacKey?: TKeyProvider
 	allowInsecureKdf?: boolean
 	maxAllowedIterations?: number
@@ -38,7 +42,7 @@ export interface ICWebCryptoOptions {
  *   and remains the responsibility of the client endpoint device owner.
  */
 export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
-	private _defaultKdf: 'none' | 'pbkdf2' | 'hkdf' = 'pbkdf2'
+	private _defaultKdf: TKdfStrategy = 'pbkdf2'
 	private _allowInsecureKdf?: boolean
 	private _maxAllowedIterations?: number
 	private _cachedKey?: CryptoKey
@@ -534,7 +538,9 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				new Uint8Array(decryptedBuffer).fill(0)
 			}
 		} catch (err: any) {
-			if (err instanceof SyntaxError) throw err
+			if (err instanceof SyntaxError) {
+				throw new SyntaxError('[CWebCryptoEncryptionProvider] Decryption failed: Malformed JSON payload.')
+			}
 			const decryptError = new Error(`[CWebCryptoEncryptionProvider] Decryption failed: ${err?.message || 'Authentication tag mismatch or corrupted ciphertext'}`)
 			if (err?.name) {
 				decryptError.name = err.name
