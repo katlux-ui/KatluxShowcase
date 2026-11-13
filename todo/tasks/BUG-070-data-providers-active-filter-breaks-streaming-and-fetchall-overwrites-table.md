@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Data Streaming & View State Corruption) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Data Providers (`CAPIFlatClientDataProvider`, `CFlatClientDataProvider`, `CAPIFlatServerDataProvider`, `CFlatServerDataProvider`) |
@@ -60,8 +60,8 @@ Audit of `@katlux/providers` streaming and server data layer revealed critical c
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Test client batch streaming with an active filter: verify that background streaming ingests all batches (1 through N) and updates `filteredData` reactively as batches arrive.
-- [ ] Test `loadMore()` with active filter: verify calling `loadMore()` fetches subsequent batches when total server records exceed `allData.length`.
-- [ ] Test `fetchAll()` on `CAPIFlatServerDataProvider`: verify `fetchAll()` returns all rows for a chart without modifying `pageData` or discarding an in-flight table page request.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Test client batch streaming with an active filter: verify that background streaming ingests all batches (1 through N) and updates `filteredData` reactively as batches arrive.
+- [x] Test `loadMore()` with active filter: verify calling `loadMore()` fetches subsequent batches when total server records exceed `allData.length`.
+- [x] Test `fetchAll()` on `CAPIFlatServerDataProvider`: verify `fetchAll()` returns all rows for a chart without modifying `pageData` or discarding an in-flight table page request.
+- [x] Run full test suite: `npm run ai:test`.
 

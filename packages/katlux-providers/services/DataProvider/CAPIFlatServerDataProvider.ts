@@ -1,5 +1,5 @@
 import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TDataRow } from '../types'
-import { CFlatServerDataProvider } from './CFlatServerDataProvider';
+import { CFlatServerDataProvider, SIDE_CHANNEL_REQUEST } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
 
@@ -97,11 +97,14 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				pageSize: number,
 				filter: IDataFilter | null,
 				sortList: IDataSort[],
-				options?: { disableCache?: boolean; signal?: AbortSignal }
+				options?: { disableCache?: boolean; signal?: AbortSignal; [SIDE_CHANNEL_REQUEST]?: boolean }
 			): Promise<IDataResult<TRow>> => {
-				// Increment generation so any in-flight response from a previous
-				// request will be discarded by the onDataReceived callback.
-				const generation = ++this._requestGeneration
+				const isSideChannel = Boolean(options?.[SIDE_CHANNEL_REQUEST])
+				// Increment generation for normal paginated requests so any in-flight response
+				// from a previous request will be discarded by the onDataReceived callback.
+				// Side-channel requests (e.g. fetchAll) use -1 so they neither invalidate
+				// active table requests nor overwrite pageData via onDataReceived.
+				const generation = isSideChannel ? -1 : ++this._requestGeneration
 				const queryParams: any = {
 					pageNumber: currentPage,
 					pageSize: pageSize,
@@ -124,7 +127,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				})
 				// If a newer request overtook us, return empty so the provider
 				// ignores this stale result (onDataReceived will also discard it).
-				if (generation !== this._requestGeneration) return { rows: [], rowCount: 0 } as IDataResult<TRow>
+				if (!isSideChannel && generation !== this._requestGeneration) return { rows: [], rowCount: 0 } as IDataResult<TRow>
 				return result
 			}
 		)

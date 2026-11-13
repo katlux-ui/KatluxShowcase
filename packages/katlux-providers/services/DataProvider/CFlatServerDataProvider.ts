@@ -4,6 +4,8 @@ import { getSSRData, fetchWithSSR } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
 import { clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
 
+export const SIDE_CHANNEL_REQUEST = Symbol('katluxSideChannelRequest')
+
 export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
 	pageDataHandler: TPageDataHandler<TRow> = (
 		_currentPage: number,
@@ -229,13 +231,13 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * Stores the result in `_allData` and returns it.
 	 */
 	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
-		if (!this.pageDataHandler) return this.pageData || []
-		const result = await this.pageDataHandler(
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return []
+		const result = await (this.pageDataHandler as any)(
 			1,
 			0,
 			this.filter,
 			this._sortList,
-			options
+			{ ...options, [SIDE_CHANNEL_REQUEST]: true }
 		)
 		if (result) {
 			const normalized = normalizeDataResult<TRow>(result)

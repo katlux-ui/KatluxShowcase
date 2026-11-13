@@ -102,8 +102,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	}
 
 	override get hasMore(): boolean {
-		if (this._rowCount <= 0) return false
-		if (this.allData.length < this._rowCount) {
+		const expectedTotal = this._expectedRowCount ?? this._rowCount
+		if (expectedTotal <= 0) return false
+		if (this.allData.length < expectedTotal) {
 			return true
 		}
 		return (this._currentPage * this._pageSize) < this._rowCount
@@ -124,7 +125,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			await this.nextPage()
 			return
 		}
-		if (this.allData.length >= this.rowCount) {
+		const expectedTotal = this._expectedRowCount ?? this.rowCount
+		if (this.allData.length >= expectedTotal) {
 			await this.nextPage()
 			return
 		}
@@ -241,6 +243,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this._filterDirty = true
 					this._sortDirty = true
 					if (normalized.rowCount !== undefined) {
+						this._expectedRowCount = normalized.rowCount
 						this.rowCount = normalized.rowCount
 					}
 					await this.loadPageData()
@@ -270,6 +273,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this._filterDirty = true
 					this._sortDirty = true
 					if (normalized.rowCount !== undefined) {
+						this._expectedRowCount = normalized.rowCount
 						this.rowCount = normalized.rowCount
 					}
 					await this.loadPageData()
@@ -354,6 +358,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this._filterDirty = true
 					this._sortDirty = true
 					if (normalized.rowCount !== undefined) {
+						this._expectedRowCount = normalized.rowCount
 						this.rowCount = normalized.rowCount
 					}
 					await this.loadPageData()
@@ -361,7 +366,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this.loading = false
 					this.notify()
 
-					if (this.batchLoad !== 'onDemand' && this.allData.length < this.rowCount && normalized.rows.length >= batchSize) {
+					if (this.batchLoad !== 'onDemand' && this.allData.length < (this._expectedRowCount ?? this.rowCount) && normalized.rows.length >= batchSize) {
 						this._streamRemainingBatches(batchGen, batchSize, disableCache, shouldSkipDecryption, 2)
 					}
 					return
@@ -394,6 +399,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this._filterDirty = true
 					this._sortDirty = true
 					if (normalized.rowCount !== undefined) {
+						this._expectedRowCount = normalized.rowCount
 						this.rowCount = normalized.rowCount
 					}
 					await this.loadPageData()
@@ -448,7 +454,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					pageNumber: 1,
 					rows: batch1Rows,
 					totalLoaded: this.allData.length,
-					rowCount: this.rowCount
+					rowCount: this._expectedRowCount ?? this.rowCount
 				})
 			} catch (e) {
 				console.error('[Katlux Providers] onBatchLoaded error:', e)
@@ -456,13 +462,14 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 
 		// Check if everything is loaded or onDemand
-		if (this.allData.length >= this.rowCount || batch1Rows.length < batchSize || this.batchLoad === 'onDemand') {
+		const expectedTotal = this._expectedRowCount ?? this.rowCount
+		if (this.allData.length >= expectedTotal || batch1Rows.length < batchSize || this.batchLoad === 'onDemand') {
 			this.isBatchLoading = false
 			const loadedCount = this.allData.filter(r => r !== undefined).length
 			this.batchProgress = {
 				loaded: loadedCount,
-				total: this.rowCount,
-				percent: Math.min(100, Math.round((loadedCount / this.rowCount) * 100))
+				total: expectedTotal,
+				percent: expectedTotal > 0 ? Math.min(100, Math.round((loadedCount / expectedTotal) * 100)) : 100
 			}
 			this.notify()
 			return
@@ -481,10 +488,11 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	): Promise<void> {
 		this.isBatchLoading = true
 		this._isAccumulating = true
+		const expectedTotal = this._expectedRowCount ?? this.rowCount
 		this.batchProgress = {
 			loaded: this.allData.length,
-			total: this.rowCount,
-			percent: Math.min(99, Math.round((this.allData.length / this.rowCount) * 100))
+			total: expectedTotal,
+			percent: expectedTotal > 0 ? Math.min(99, Math.round((this.allData.length / expectedTotal) * 100)) : 0
 		}
 		this.notify()
 
@@ -492,7 +500,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		while (
 			this._isAccumulating &&
 			batchGen === this._batchGeneration &&
-			this.allData.length < this.rowCount
+			this.allData.length < (this._expectedRowCount ?? this.rowCount)
 		) {
 			try {
 				const batchRes = await this.requestProvider.registerRequest<any>(this.apiUrl, {
@@ -511,13 +519,14 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				const batchRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
 				this.loadedBatches.add(currentPageNumber)
 
+				const currentExpected = this._expectedRowCount ?? this.rowCount
 				if (this.onBatchLoaded) {
 					try {
 						this.onBatchLoaded({
 							pageNumber: currentPageNumber,
 							rows: batchRows,
 							totalLoaded: this.allData.length,
-							rowCount: this.rowCount
+							rowCount: currentExpected
 						})
 					} catch (e) {
 						console.error('[Katlux Providers] onBatchLoaded error:', e)
@@ -526,8 +535,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 
 				this.batchProgress = {
 					loaded: this.allData.length,
-					total: this.rowCount,
-					percent: Math.min(100, Math.round((this.allData.length / this.rowCount) * 100))
+					total: currentExpected,
+					percent: currentExpected > 0 ? Math.min(100, Math.round((this.allData.length / currentExpected) * 100)) : 100
 				}
 				this.notify()
 
@@ -547,11 +556,12 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 
 		if (batchGen === this._batchGeneration) {
+			const finalExpected = this._expectedRowCount ?? this.rowCount
 			this.isBatchLoading = false
 			this._isAccumulating = false
 			this.batchProgress = {
 				loaded: this.allData.length,
-				total: this.rowCount,
+				total: finalExpected,
 				percent: 100
 			}
 			this.notify()
@@ -627,10 +637,11 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					}
 				}
 
+				const expectedTotal = this._expectedRowCount ?? this.rowCount
 				this.batchProgress = {
 					loaded: loadedCount,
-					total: this.rowCount,
-					percent: Math.min(100, Math.round((loadedCount / this.rowCount) * 100))
+					total: expectedTotal,
+					percent: expectedTotal > 0 ? Math.min(100, Math.round((loadedCount / expectedTotal) * 100)) : 100
 				}
 				this.notify()
 			} catch (err) {
@@ -660,7 +671,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		const batchSize = this.batchSize
 		const startBatch = Math.floor(startIndex / batchSize) + 1
 		const endBatch = Math.floor(Math.max(startIndex, endIndex - 1) / batchSize) + 1
-		const maxBatch = this.rowCount > 0 ? Math.ceil(this.rowCount / batchSize) : Infinity
+		const total = this._expectedRowCount ?? this.rowCount
+		const maxBatch = total > 0 ? Math.ceil(total / batchSize) : Infinity
 
 		for (let b = startBatch; b <= endBatch && b <= maxBatch; b++) {
 			if (!this.loadedBatches.has(b)) {
@@ -800,6 +812,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this._filterDirty = true
 					this._sortDirty = true
 					if (normalized.rowCount !== undefined) {
+						this._expectedRowCount = normalized.rowCount
 						this.rowCount = normalized.rowCount
 					}
 					await this.loadPageData()
