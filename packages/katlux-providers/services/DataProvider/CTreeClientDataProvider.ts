@@ -686,15 +686,28 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		// Apply filtering if present
 		if (this.filter && this.filter.active !== false) {
 			if (!this._filteredNodesCache) {
+				let warnedUncached = false
 				const filterEvaluator = (node: any) => {
 					if (this._activeFilterEvaluator) {
 						return this._activeFilterEvaluator(node)
 					}
 					const rowData = node.data || (node as any)
-					const evalData = this.encryption?.decryptedCache
-						? (this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id) || rowData)
-						: rowData
-					return evaluateFilter(this.filter!, evalData, this._getNormalizeOptions())
+					if (this.encryption?.decryptedCache) {
+						const dec = this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id)
+						if (dec !== undefined) {
+							return evaluateFilter(this.filter!, dec, this._getNormalizeOptions())
+						}
+						if (this._hasEncryptedRowFilterField(rowData, this.filter!)) {
+							if (!warnedUncached) {
+								warnedUncached = true
+								console.warn(
+									'[Katlux Providers] Encrypted tree node skipped during filter evaluation because its decrypted cache entry is unavailable.'
+								)
+							}
+							return false
+						}
+					}
+					return evaluateFilter(this.filter!, rowData, this._getNormalizeOptions())
 				}
 				const matchingNodes = this._staticNodes.filter(filterEvaluator)
 				const matchingIds = new Set(matchingNodes.map(node => node.id))
@@ -775,14 +788,35 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 	protected override async _executeLoadPageData(): Promise<void> {
 		if (this._filterDirty) {
+			if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
+				if (this._hasUnindexedEncryptedFilter(this.filter, this.allData)) {
+					const uncached = this.allData.filter(r => r !== undefined && r !== null && !this.getDecryptedRow(r))
+					if (uncached.length > 0) {
+						await this.populateDecryptedCache(uncached)
+					}
+				}
+			}
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
 			if (this.searchIndex && this.filter && this.filter.active !== false) {
 				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
 			} else if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
+				let warnedUncached = false
 				this._activeFilterEvaluator = (node: any) => {
 					const rowData = node.data || (node as any)
-					const evalData = this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id) || rowData
-					return evaluateFilter(this.filter!, evalData, this._getNormalizeOptions())
+					const dec = this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id)
+					if (dec !== undefined) {
+						return evaluateFilter(this.filter!, dec, this._getNormalizeOptions())
+					}
+					if (this._hasEncryptedRowFilterField(rowData, this.filter!)) {
+						if (!warnedUncached) {
+							warnedUncached = true
+							console.warn(
+								'[Katlux Providers] Encrypted tree node skipped during filter evaluation because its decrypted cache entry is unavailable.'
+							)
+						}
+						return false
+					}
+					return evaluateFilter(this.filter!, rowData, this._getNormalizeOptions())
 				}
 			} else {
 				this._activeFilterEvaluator = null

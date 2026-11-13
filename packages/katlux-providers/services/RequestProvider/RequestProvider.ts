@@ -192,7 +192,7 @@ export class RequestProvider {
 
 	private lastUrl?: string;
 	private lastOptions?: IRequestOptions;
-	private dataReceivedCallback?: (data: any, generation?: number) => void;
+	private dataReceivedCallback?: (data: any, generation?: number, url?: string) => void;
 
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
 		if (provider) this.setCacheProvider(provider)
@@ -299,14 +299,14 @@ export class RequestProvider {
 		RequestProvider._activeProvidersWithEncryption.delete(this)
 	}
 
-	onDataReceived(callback: (data: any, generation?: number) => void): void {
+	onDataReceived(callback: (data: any, generation?: number, url?: string) => void): void {
 		this.dataReceivedCallback = callback;
 	}
 
-	private invokeDataReceivedCallback(data: any, generation?: number): void {
+	private invokeDataReceivedCallback(data: any, generation?: number, url?: string): void {
 		if (this.dataReceivedCallback) {
 			try {
-				this.dataReceivedCallback(data, generation);
+				this.dataReceivedCallback(data, generation, url);
 			} catch (err) {
 				console.error('[RequestProvider] dataReceivedCallback threw an error:', err);
 			}
@@ -604,7 +604,7 @@ export class RequestProvider {
 						resolve: (val) => {
 							this.lastUrl = url
 							this.lastOptions = options
-							this.invokeDataReceivedCallback(val, options?._generation)
+							this.invokeDataReceivedCallback(val, options?._generation, url)
 							resolve(val)
 						},
 						reject
@@ -614,10 +614,14 @@ export class RequestProvider {
 						const onAbort = () => {
 							bridge.subscribers.delete(subId)
 							subscriber.cleanup?.()
-							reject(new DOMException('The operation was aborted', 'AbortError'))
 							if (bridge.subscribers.size === 0) {
+								if (bridgeMap.get(uniqueKey) === bridge) {
+									inFlightMap.delete(uniqueKey)
+									bridgeMap.delete(uniqueKey)
+								}
 								bridge.controller.abort()
 							}
+							reject(new DOMException('The operation was aborted', 'AbortError'))
 						}
 						options.signal.addEventListener('abort', onAbort, { once: true })
 						subscriber.cleanup = () => options.signal?.removeEventListener('abort', onAbort)
@@ -633,7 +637,7 @@ export class RequestProvider {
 				this.lastUrl = url;
 				this.lastOptions = options;
 				if (method === 'GET') {
-					this.invokeDataReceivedCallback(result, options?._generation);
+					this.invokeDataReceivedCallback(result, options?._generation, url);
 				}
 				return result;
 			}).catch((err) => {
@@ -674,10 +678,14 @@ export class RequestProvider {
 					const onAbort = () => {
 						bridge.subscribers.delete(subId)
 						leaderSubscriber.cleanup?.()
-						reject(new DOMException('The operation was aborted', 'AbortError'))
 						if (bridge.subscribers.size === 0) {
+							if (bridgeMap.get(uniqueKey) === bridge) {
+								inFlightMap.delete(uniqueKey)
+								bridgeMap.delete(uniqueKey)
+							}
 							bridge.controller.abort()
 						}
+						reject(new DOMException('The operation was aborted', 'AbortError'))
 					}
 					options.signal.addEventListener('abort', onAbort, { once: true })
 					leaderSubscriber.cleanup = () => options.signal?.removeEventListener('abort', onAbort)
@@ -713,8 +721,10 @@ export class RequestProvider {
 				})
 				RequestProvider.executeAll()
 			}).finally(() => {
-				inFlightMap.delete(uniqueKey)
-				bridgeMap.delete(uniqueKey)
+				if (bridgeMap.get(uniqueKey) === bridge) {
+					inFlightMap.delete(uniqueKey)
+					bridgeMap.delete(uniqueKey)
+				}
 			})
 
 			inFlightMap.set(uniqueKey, promise)
@@ -1001,7 +1011,7 @@ export class RequestProvider {
 				this.lastUrl = url;
 				this.lastOptions = options;
 				
-				this.invokeDataReceivedCallback(cachedData, options?._generation);
+				this.invokeDataReceivedCallback(cachedData, options?._generation, url);
 				
 				return cachedData
 			}
@@ -1073,7 +1083,7 @@ export class RequestProvider {
 		this.lastOptions = options;
 
 		if (isGetRequest && (finalData !== undefined && finalData !== null)) {
-			this.invokeDataReceivedCallback(finalData, options?._generation);
+			this.invokeDataReceivedCallback(finalData, options?._generation, url);
 		}
 
 		const requestTags = options?.tags || this.tags

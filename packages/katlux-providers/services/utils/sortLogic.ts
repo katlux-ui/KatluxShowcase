@@ -10,12 +10,12 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISor
 		return rows
 	}
 
-	const getValue = options?.resolveValue ?? ((row: TDataRow, field: string) => row[field])
+	const getValue = options?.resolveValue ?? ((row: TDataRow, field: string) => (row && typeof row === 'object' ? row[field] : undefined))
 
 	// Explicit sort guard for encrypted fields: warn in development and do not execute raw object string comparisons
 	for (const sort of sortList) {
 		const field = sort.field
-		const isEncryptedField = rows.some(r => isEncryptedPayload(getValue(r, field)))
+		const isEncryptedField = rows.some(r => r !== undefined && r !== null && isEncryptedPayload(getValue(r, field)))
 		if (isEncryptedField) {
 			console.warn(
 				`[Katlux Providers] Sorting on encrypted field "${field}" is not supported without deterministic sortable shadow buckets (TASK-031). Skipping raw envelope comparisons for this field.`
@@ -23,7 +23,7 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISor
 		}
 	}
 
-	const sortedRows = [...rows]
+	const sortedRows = rows.filter((r): r is TDataRow => r !== undefined && r !== null)
 
 	const compare = (a: TDataRow, b: TDataRow): number => {
 		for (const sort of sortList) {

@@ -546,7 +546,7 @@ export const filterData = (
 	if (!options?.rowEvaluator && len > 0) {
 		const filterFields = extractFilterFieldNames(filter)
 		for (const field of filterFields) {
-			const hasEncryptedInSample = data.some(item => isEncryptedPayload(item?.[field]))
+			const hasEncryptedInSample = data.some(item => item !== undefined && item !== null && isEncryptedPayload(item?.[field]))
 			if (hasEncryptedInSample) {
 				console.warn(
 					`[Katlux Providers] Filtering on encrypted field "${field}" without a searchIndex or decryptedCache is not supported. Encrypted records cannot be evaluated against plaintext filter values.`
@@ -560,8 +560,10 @@ export const filterData = (
 		: (item: any) => evaluateFilter(filter, item, options?.normalizeOptions)
 
 	for (let i = 0; i < len; i++) {
-		if (evaluator(data[i])) {
-			results.push(data[i])
+		const item = data[i]
+		if (item === undefined || item === null) continue
+		if (evaluator(item)) {
+			results.push(item)
 		}
 	}
 	return { results }

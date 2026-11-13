@@ -70,6 +70,27 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		this._decryptedRefCache = new WeakMap()
 	}
 
+	/**
+	 * Invalidate cached decrypted representations for a single row or row ID.
+	 */
+	invalidateDecryptedRow(rowOrId: any): void {
+		if (rowOrId === undefined || rowOrId === null) {
+			return
+		}
+		if (typeof rowOrId === 'object') {
+			this._decryptedRefCache.delete(rowOrId)
+			const idKey = this.idKey || 'id'
+			const rowId = rowOrId[idKey] ?? rowOrId.id ?? rowOrId._id
+			if (rowId !== undefined && rowId !== null) {
+				this._decryptedCache.delete(rowId)
+				this._decryptedCache.delete(String(rowId))
+			}
+			return
+		}
+		this._decryptedCache.delete(rowOrId)
+		this._decryptedCache.delete(String(rowOrId))
+	}
+
 	async populateDecryptedCache(rows: TRow[]): Promise<void> {
 		if (!this.isEncryptionEnabled || !rows || rows.length === 0) return
 		try {
@@ -181,6 +202,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		if (this.encryption && this.encryption !== encryption) {
 			clearCachedCipherProvider(this.encryption)
 		}
+		this.clearDecryptedCache()
 		this.encryption = encryption
 		this._initSearchIndex()
 		this._warmupKeyAsync()

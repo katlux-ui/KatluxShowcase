@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Data Integrity & Client Search Failure) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Client Data Providers (`CAPIFlatClientDataProvider`, `CFlatClientDataProvider`) |
@@ -78,8 +78,8 @@ External review of client data providers identified multiple critical failures i
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Test on-demand sparse buffer: load batch 1 and batch 5, delete an item from batch 1; verify batch 5 elements retain their correct virtual positions.
-- [ ] Test encrypted filter with `decryptedCache`: verify filter does not run against raw ciphertext on unvisited rows.
-- [ ] Test race condition: call `setAPIUrl('url-A')` followed immediately by `setAPIUrl('url-B')`; verify late responses from `url-A` are completely discarded.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Test on-demand sparse buffer: load batch 1 and batch 5, delete an item from batch 1; verify batch 5 elements retain their correct virtual positions.
+- [x] Test encrypted filter with `decryptedCache`: verify filter does not run against raw ciphertext on unvisited rows.
+- [x] Test race condition: call `setAPIUrl('url-A')` followed immediately by `setAPIUrl('url-B')`; verify late responses from `url-A` are completely discarded.
+- [x] Run full test suite: `npm run ai:test`.
 
