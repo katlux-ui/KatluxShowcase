@@ -161,18 +161,26 @@
 						}
 
 			KTabItem(title="VS Code / GitHub Copilot")
-				p Configured via #[code npx @katlux/toolkit katlux-ai-init --vscode] or manually in #[code .vscode/mcp.json]. Notice VS Code requires #[code servers] and #[code "type": "stdio"]:
+				p Automatically configured via #[code npx @katlux/toolkit katlux-ai-init --vscode] (writes #[code .vscode/mcp.json] and enables autostart in #[code .vscode/settings.json]). Or manually:
 				CodeBlock(lang="json")
 					pre.
+						// .vscode/mcp.json
 						{
 						  "servers": {
 						    "katlux": {
 						      "type": "stdio",
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp@0.1.0-alpha.24"]
+						      "args": ["-y", "@katlux/mcp@alpha"]
 						    }
 						  }
 						}
+
+						// .vscode/settings.json
+						{
+						  "chat.mcp.autostart": "newAndOutdated",
+						  "chat.mcp.discovery.enabled": true
+						}
+				p.api-description #[strong Note:] VS Code boots MCP servers on demand when sending prompts in Copilot (requires #[strong Agent Mode] and #[strong Workspace Trust]). To verify or connect immediately, use #[code MCP: List Servers] from the Command Palette.
 
 			KTabItem(title="Antigravity / Agentic IDEs")
 				p Automatically configured by #[code katlux-ai-init] in #[code .agents/mcp_config.json]. In your User Rules, configure the agent context:

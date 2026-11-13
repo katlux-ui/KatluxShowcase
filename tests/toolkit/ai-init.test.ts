@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import {
 	stripJsonComments,
 	updateMcpConfig,
+	updateVsCodeSettings,
 	scaffoldAgentFiles,
 	injectPackageScript,
 	syncSkills,
@@ -107,6 +108,25 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 				args: ['-y', '@katlux/mcp@0.1.0-alpha.24']
 			})
 			expect(onDisk.servers).toBeUndefined()
+		})
+
+		it('correctly configures VS Code settings (.vscode/settings.json) for MCP autostart and discovery', () => {
+			const settingsPath = resolve(tempDir, '.vscode/settings.json')
+			mkdirSync(resolve(tempDir, '.vscode'), { recursive: true })
+			writeFileSync(settingsPath, JSON.stringify({
+				'editor.tabSize': 2
+			}, null, 2))
+
+			const res = updateVsCodeSettings({
+				filePath: settingsPath,
+				dryRun: false
+			})
+
+			expect(res.status).toBe('success')
+			const onDisk = JSON.parse(readFileSync(settingsPath, 'utf-8'))
+			expect(onDisk['editor.tabSize']).toBe(2)
+			expect(onDisk['chat.mcp.autostart']).toBe('newAndOutdated')
+			expect(onDisk['chat.mcp.discovery.enabled']).toBe(true)
 		})
 
 		it('safely merges with JSONC files containing comments without data loss', () => {

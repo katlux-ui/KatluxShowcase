@@ -168,6 +168,48 @@ export function updateMcpConfig({
 }
 
 /**
+ * Updates VS Code workspace settings (.vscode/settings.json) non-destructively
+ * to enable MCP server autostart and discovery.
+ */
+export function updateVsCodeSettings({ filePath, dryRun = false }) {
+	const dir = dirname(filePath)
+	let rawContent = ''
+	let config = {}
+
+	if (existsSync(filePath)) {
+		try {
+			rawContent = readFileSync(filePath, 'utf-8')
+			const cleanJson = stripJsonComments(rawContent)
+			config = JSON.parse(cleanJson)
+		} catch (err) {
+			return {
+				status: 'parse_error',
+				error: err.message,
+				filePath
+			}
+		}
+	}
+
+	if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+		config = {}
+	}
+
+	config['chat.mcp.autostart'] = 'newAndOutdated'
+	config['chat.mcp.discovery.enabled'] = true
+
+	if (!dryRun) {
+		if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+		writeFileSync(filePath, JSON.stringify(config, null, 2) + '\n', 'utf-8')
+	}
+
+	return {
+		status: 'success',
+		filePath,
+		config
+	}
+}
+
+/**
  * Scaffolds AGENTS.md and .agents/rules/rules.md only if missing.
  */
 export function scaffoldAgentFiles({ projectRoot, dryRun = false }) {
@@ -478,8 +520,19 @@ ${BOLD}Options:${RESET}
 		} else {
 			log(YELLOW, '  warning', `Failed to parse .vscode/mcp.json: ${vscodeMcp.error}. File was left untouched.`)
 		}
+
+		const vscodeSettingsPath = resolve(projectRoot, '.vscode/settings.json')
+		const vscodeSettings = updateVsCodeSettings({
+			filePath: vscodeSettingsPath,
+			dryRun
+		})
+		if (vscodeSettings.status === 'success') {
+			log(GREEN, '  configured', `.vscode/settings.json ${DIM}(chat.mcp.autostart & discovery enabled)${RESET}`)
+		} else {
+			log(YELLOW, '  warning', `Failed to parse .vscode/settings.json: ${vscodeSettings.error}. File was left untouched.`)
+		}
 	} else {
-		log(DIM, '  info', `Run with --vscode to configure VS Code (.vscode/mcp.json)`)
+		log(DIM, '  info', `Run with --vscode to configure VS Code (.vscode/mcp.json & .vscode/settings.json)`)
 	}
 
 	// 6. Scripts injection if requested
@@ -500,6 +553,11 @@ ${BOLD}Options:${RESET}
 	console.log(`  ${CYAN}Context:${RESET}    AGENTS.md`)
 	console.log(`  ${CYAN}Rules:${RESET}      .agents/rules/rules.md`)
 	console.log(`  ${CYAN}MCP Server:${RESET} @katlux/mcp@${mcpVersion}`)
+	if (withVsCode) {
+		console.log()
+		console.log(`  ${DIM}💡 VS Code Notice:${RESET} Ensure ${CYAN}Workspace Trust${RESET} is granted and Copilot is in ${CYAN}Agent Mode${RESET}.`)
+		console.log(`     MCP tools connect on the first prompt or via ${CYAN}MCP: List Servers${RESET}.`)
+	}
 	console.log()
 	return 0
 }
