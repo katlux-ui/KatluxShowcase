@@ -2,11 +2,11 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Data Migration Integrity & Defect) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Dataset Migration & Rekeying (`reencryptDataset`, `reencryptBatch`) |
-| **Affected Files** | `packages/katlux-providers/services/EncryptionProvider/reencryptDataset.ts`<br>`packages/katlux-providers/services/EncryptionProvider/types/search.ts` |
+| **Affected Files** | `packages/katlux-providers/services/EncryptionProvider/reencryptDataset.ts`<br>`packages/katlux-providers/services/types/encryption/search.ts` |
 | **Target Milestone** | `v0.3.0-alpha` |
 
 ---
@@ -95,8 +95,8 @@ External audit of the dataset migration tool (`reencryptDataset` / `reencryptBat
 
 ## 4. Acceptance Criteria
 
-- [ ] Rows with `uuid`, `key`, or custom `options.getRowId` correctly bind record ID into contextual AAD in `buildAadString`.
-- [ ] Running `reencryptDataset` on a dataset containing corrupted rows logs failures into `failedRows` without aborting the entire migration by default.
-- [ ] `IMigrationSummary` correctly reports `failedRows`, `migratedRows`, and `skippedRows`.
-- [ ] Unit tests in `reencryptDataset.spec.ts` verify non-standard primary keys and resilient error handling.
+- [x] Rows with `uuid`, `key`, or custom `options.getRowId` correctly bind record ID into contextual AAD in `buildAadString`.
+- [x] Running `reencryptDataset` on a dataset containing corrupted rows logs failures into `failedRows` without aborting the entire migration by default.
+- [x] `IMigrationSummary` correctly reports `failedRows`, `migratedRows`, and `skippedRows`.
+- [x] Unit tests in `reencryptDataset.spec.ts` verify non-standard primary keys and resilient error handling.
 

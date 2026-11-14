@@ -202,8 +202,10 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 	baseAad?: string
 	aadFields?: string[]
 	buildAad?: (row: TRow, fieldName: string) => string | Uint8Array | undefined
-	/** Error handling strategy when decryption or processing of a row/field fails (default: 'abort') */
+	/** Error handling strategy when decryption or processing of a row/field fails (default: 'abort' in reencryptBatch, 'record' in reencryptDataset) */
 	onRowError?: 'abort' | 'skip' | 'record'
+	/** Fail-fast on first row/field decryption or processing error (overrides onRowError when true; default: false in reencryptDataset) */
+	abortOnError?: boolean
 	/** Key derivation algorithm for string passphrases (default: 'pbkdf2') */
 	kdf?: 'pbkdf2' | 'hkdf' | 'none'
 	/** PBKDF2 iterations for string passphrases (default: 310,000) */
@@ -279,6 +281,8 @@ export interface IMigrationProgress {
 	skippedRows: number
 	conflictRows: number
 	failedRows?: number
+	/** Unique identifiers of rows that encountered errors so far */
+	failedRowIds?: any[]
 	currentCursor?: string | number
 	percentComplete?: number
 	/** Persistent checkpoint payload */
@@ -303,6 +307,8 @@ export interface IMigrationSummary {
 	completed: boolean
 	durationMs: number
 	failedRows?: Array<{ id: any; field: string; error: Error | string }>
+	/** Unique identifiers of rows that failed during migration */
+	failedRowIds?: any[]
 	/** Whether the migration was cancelled/aborted via AbortSignal */
 	aborted?: boolean
 }

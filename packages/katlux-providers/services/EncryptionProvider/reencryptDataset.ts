@@ -20,22 +20,41 @@ import type {
 } from './types'
 
 /**
- * Builds standard contextual AAD string matching Katlux AEAD convention.
+ * Extracts a record's primary key using standard Katlux primary key fallbacks
+ * (`id`, `_id`, `uuid`, `key`).
  */
-function buildAadString(
+function extractDefaultRowId(row: any): any {
+	if (row && typeof row === 'object') {
+		if (row.id !== undefined && row.id !== null) return row.id
+		if (row._id !== undefined && row._id !== null) return row._id
+		if (row.uuid !== undefined && row.uuid !== null) return row.uuid
+		if (row.key !== undefined && row.key !== null) return row.key
+	}
+	return undefined
+}
+
+/**
+ * Builds standard contextual AAD string matching Katlux AEAD convention.
+ * Prioritizes explicit `recordId`, then `getRowId(row)`, then standard PK fallbacks (`id`, `_id`, `uuid`, `key`).
+ */
+export function buildAadString(
 	row: any,
 	field: string,
 	baseAad?: string,
 	aadFields?: string[],
-	recordId?: string | number
+	recordId?: string | number,
+	getRowId?: (row: any) => string | number | undefined
 ): string {
 	const base = baseAad || ''
-	let recId = ''
-	if (row && typeof row === 'object' && (row.id !== undefined || row._id !== undefined)) {
-		recId = String(row.id ?? row._id)
-	} else if (recordId !== undefined && recordId !== null && recordId !== '') {
-		recId = String(recordId)
+	let rawRecId: any
+	if (recordId !== undefined && recordId !== null && recordId !== '') {
+		rawRecId = recordId
+	} else if (getRowId) {
+		rawRecId = getRowId(row)
+	} else {
+		rawRecId = extractDefaultRowId(row)
 	}
+	const recId = rawRecId !== undefined && rawRecId !== null && rawRecId !== '' ? String(rawRecId) : ''
 	const recordPart = recId ? `|record:${recId}` : ''
 	let contextPart = ''
 	if (aadFields && aadFields.length > 0 && row && typeof row === 'object') {
@@ -54,6 +73,49 @@ function buildAadString(
 		contextPart = `|ctx:${parts.join(',')}`
 	}
 	return `aad:${base}${recordPart}${contextPart}|field:${field}`
+}
+
+/**
+ * Resolves the encoded AAD bytes for a field envelope using `options.buildAad` or `buildAadString`.
+ */
+function resolveFieldAad<TRow>(
+	row: TRow,
+	field: string,
+	envelope: IEncryptedPayload,
+	rowId: string | number | undefined,
+	getRowId: (r: TRow) => string | number | undefined,
+	options: IReencryptBatchOptions<TRow>
+): Uint8Array | undefined {
+	if (options.buildAad) {
+		const customAad = options.buildAad(row, field)
+		if (customAad) {
+			return typeof customAad === 'string'
+				? textEncoder.encode(customAad)
+				: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
+		}
+		return undefined
+	}
+	if (envelope.aad !== false) {
+		const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId, getRowId)
+		return textEncoder.encode(aadStr)
+	}
+	return undefined
+}
+
+/**
+ * Decodes base64 IV and ciphertext (concatenating detached GCM tag if present) from an envelope.
+ */
+function decodeEnvelopeBytes(envelope: IEncryptedPayload): { ivBytes: Uint8Array; ciphertextBytes: Uint8Array } {
+	const ivBytes = CKeyManager.fromBase64(envelope.iv!)
+	let ciphertextBytes = CKeyManager.fromBase64(envelope.ciphertext)
+	if (envelope.tag) {
+		const tagBytes = CKeyManager.fromBase64(envelope.tag)
+		const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
+		combined.set(ciphertextBytes, 0)
+		combined.set(tagBytes, ciphertextBytes.length)
+		ciphertextBytes = combined
+	}
+	return { ivBytes, ciphertextBytes }
 }
 
 interface IResolvedKeyringKey {
@@ -265,15 +327,10 @@ export async function reencryptBatch<TRow = any>(
 	const targetKdfMeta = targetResolved.kdfMeta
 
 	const subtle = getSubtleCrypto()
-	const getRowId = options.getRowId ?? ((r: any) => {
-		if (r && typeof r === 'object') {
-			if (r.id !== undefined) return r.id
-			if (r._id !== undefined) return r._id
-			if (r.uuid !== undefined) return r.uuid
-			if (r.key !== undefined) return r.key
-		}
-		return undefined as any
-	})
+	const getRowId: (r: TRow) => string | number = options.getRowId ?? extractDefaultRowId
+	const effectiveOnRowError: 'abort' | 'skip' | 'record' = options.abortOnError === true
+		? 'abort'
+		: (options.abortOnError === false ? (options.onRowError ?? 'record') : (options.onRowError ?? 'abort'))
 
 	const versionField = options.versionField ?? 'updatedAt'
 	const getVersion = (r: any) => {
@@ -311,10 +368,24 @@ export async function reencryptBatch<TRow = any>(
 		const expectedVersion = getVersion(row)
 		if (expectedVersion === undefined) {
 			if (options.strict) {
+				const versionErr = new Error(`[reencryptBatch] Record "${rowId}" lacks required concurrency version field "${versionField}" under strict mode.`)
+				if (options.abortOnError === true) {
+					throw versionErr
+				}
 				failedRows.push({
 					id: rowId,
 					field: versionField,
-					error: new Error(`[reencryptBatch] Record "${rowId}" lacks required concurrency version field "${versionField}" under strict mode.`)
+					error: versionErr
+				})
+				skippedCount++
+				resultRows.push({
+					row,
+					id: rowId,
+					needsUpdate: false,
+					patch: {},
+					expectedVersion,
+					updatedFields: [],
+					skippedFields: [...options.encryptedFields]
 				})
 				continue
 			} else {
@@ -327,6 +398,16 @@ export async function reencryptBatch<TRow = any>(
 		const patch: any = {}
 		const updatedFields: string[] = []
 		const skippedFields: string[] = []
+
+		const handleFieldError = (err: Error, fieldName: string): boolean => {
+			if (effectiveOnRowError === 'skip' || effectiveOnRowError === 'record') {
+				console.warn(err.message || err)
+				failedRows.push({ id: rowId, field: fieldName, error: err })
+				skippedFields.push(fieldName)
+				return true
+			}
+			return false
+		}
 
 		let rowTargetKey = targetKey
 		let rowTargetKdfMeta = targetKdfMeta
@@ -357,7 +438,7 @@ export async function reencryptBatch<TRow = any>(
 		}
 
 		for (const field of options.encryptedFields) {
-			const val = (row as any)[field]
+			const val = row && typeof row === 'object' ? (row as any)[field] : undefined
 
 			let envelope: IEncryptedPayload
 			let wasString = false
@@ -393,26 +474,18 @@ export async function reencryptBatch<TRow = any>(
 				if (options.strict) {
 					// In strict mode, verify envelope integrity with targetKey
 					// to prevent forged or corrupted targetKid records from bypassing validation.
-					ivBytes = CKeyManager.fromBase64(envelope.iv!)
-					ciphertextBytes = CKeyManager.fromBase64(envelope.ciphertext)
-					if (envelope.tag) {
-						const tagBytes = CKeyManager.fromBase64(envelope.tag)
-						const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
-						combined.set(ciphertextBytes, 0)
-						combined.set(tagBytes, ciphertextBytes.length)
-						ciphertextBytes = combined
-					}
-
-					if (options.buildAad) {
-						const customAad = options.buildAad(row, field)
-						if (customAad) {
-							aad = typeof customAad === 'string'
-								? textEncoder.encode(customAad)
-								: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
+					try {
+						;({ ivBytes, ciphertextBytes } = decodeEnvelopeBytes(envelope))
+						aad = resolveFieldAad(row, field, envelope, rowId, getRowId, options)
+					} catch (err: any) {
+						const decodeErr = new Error(
+							`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Envelope decoding failed for field '${field}' on row '${rowId}': ${err?.message || 'Malformed envelope'}`
+						)
+						;(decodeErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
+						if (handleFieldError(decodeErr, field)) {
+							continue
 						}
-					} else if (envelope.aad !== false) {
-						const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId)
-						aad = textEncoder.encode(aadStr)
+						throw decodeErr
 					}
 
 					let verified = false
@@ -492,10 +565,7 @@ export async function reencryptBatch<TRow = any>(
 							`[reencryptBatch] ERR_REKEY_INTEGRITY_FAILED: Envelope for field '${field}' on row '${rowId}' claims targetKid '${options.targetKid}', but envelope integrity verification failed.`
 						)
 						;(integrityErr as any).code = 'ERR_REKEY_INTEGRITY_FAILED'
-						if (options.onRowError === 'skip' || options.onRowError === 'record') {
-							console.warn(integrityErr.message)
-							failedRows.push({ id: rowId, field, error: integrityErr })
-							skippedFields.push(field)
+						if (handleFieldError(integrityErr, field)) {
 							continue
 						}
 						throw integrityErr
@@ -513,37 +583,25 @@ export async function reencryptBatch<TRow = any>(
 				try {
 					sourceKey = await getKey(sourceKid, envelope)
 				} catch (err: any) {
-					if (options.onRowError === 'skip' || options.onRowError === 'record') {
-						console.warn(err.message || err)
-						failedRows.push({ id: rowId, field, error: err })
-						skippedFields.push(field)
+					if (handleFieldError(err, field)) {
 						continue
 					}
 					throw err
 				}
 
-				// Resolve contextual AAD
-				if (options.buildAad) {
-					const customAad = options.buildAad(row, field)
-					if (customAad) {
-						aad = typeof customAad === 'string'
-							? textEncoder.encode(customAad)
-							: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
+				// Resolve contextual AAD & decode source ciphertext
+				try {
+					aad = resolveFieldAad(row, field, envelope, rowId, getRowId, options)
+					;({ ivBytes, ciphertextBytes } = decodeEnvelopeBytes(envelope))
+				} catch (err: any) {
+					const decodeErr = new Error(
+						`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Envelope decoding failed for field '${field}' on row '${rowId}': ${err?.message || 'Malformed envelope'}`
+					)
+					;(decodeErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
+					if (handleFieldError(decodeErr, field)) {
+						continue
 					}
-				} else if (envelope.aad !== false) {
-					const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId)
-					aad = textEncoder.encode(aadStr)
-				}
-
-				// Decrypt source ciphertext
-				ivBytes = CKeyManager.fromBase64(envelope.iv!)
-				ciphertextBytes = CKeyManager.fromBase64(envelope.ciphertext)
-				if (envelope.tag) {
-					const tagBytes = CKeyManager.fromBase64(envelope.tag)
-					const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
-					combined.set(ciphertextBytes, 0)
-					combined.set(tagBytes, ciphertextBytes.length)
-					ciphertextBytes = combined
+					throw decodeErr
 				}
 
 				const decryptParams: AesGcmParams = {
@@ -580,10 +638,7 @@ export async function reencryptBatch<TRow = any>(
 						;(decryptErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
 						ivBytes.fill(0)
 						ciphertextBytes.fill(0)
-						if (options.onRowError === 'skip' || options.onRowError === 'record') {
-							console.warn(decryptErr.message)
-							failedRows.push({ id: rowId, field, error: decryptErr })
-							skippedFields.push(field)
+						if (handleFieldError(decryptErr, field)) {
 							continue
 						}
 						throw decryptErr
@@ -703,10 +758,7 @@ export async function reencryptBatch<TRow = any>(
 					}
 				}
 			} catch (err: any) {
-				if (options.onRowError === 'skip' || options.onRowError === 'record') {
-					console.warn(`[reencryptBatch] Encryption failed for field '${field}' on row '${rowId}':`, err?.message || err)
-					failedRows.push({ id: rowId, field, error: err })
-					skippedFields.push(field)
+				if (handleFieldError(err, field)) {
 					continue
 				}
 				throw err
@@ -780,8 +832,13 @@ export async function reencryptDataset<TRow = any>(
 	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
 	let completed = false
 
+	const effectiveOnRowError: 'abort' | 'skip' | 'record' = options.abortOnError
+		? 'abort'
+		: (options.onRowError ?? 'record')
+
 	const effectiveOptions: IReencryptBatchOptions<TRow> = {
 		...options,
+		onRowError: effectiveOnRowError,
 		signal: undefined, // reencryptDataset coordinates cancellation at batch boundaries
 		kdfSalt: options.perRowSalt
 			? undefined
@@ -790,15 +847,7 @@ export async function reencryptDataset<TRow = any>(
 				: undefined))
 	}
 
-	const getRowId = options.getRowId ?? ((r: any) => {
-		if (r && typeof r === 'object') {
-			if (r.id !== undefined) return r.id
-			if (r._id !== undefined) return r._id
-			if (r.uuid !== undefined) return r.uuid
-			if (r.key !== undefined) return r.key
-		}
-		return undefined as any
-	})
+	const getRowId: (r: TRow) => string | number = options.getRowId ?? extractDefaultRowId
 
 	let aborted = false
 	while (true) {
@@ -908,6 +957,7 @@ export async function reencryptDataset<TRow = any>(
 				skippedRows,
 				conflictRows,
 				failedRows: failedRows.length,
+				failedRowIds: Array.from(new Set(failedRows.map(f => f.id))),
 				currentCursor,
 				percentComplete,
 				lastProcessedId: currentCursor,
@@ -942,6 +992,7 @@ export async function reencryptDataset<TRow = any>(
 		completed: !aborted && completed,
 		durationMs: Date.now() - startTime,
 		failedRows,
+		failedRowIds: Array.from(new Set(failedRows.map(f => f.id))),
 		aborted
 	}
 }
