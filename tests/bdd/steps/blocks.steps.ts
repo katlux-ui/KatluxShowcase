@@ -36,7 +36,7 @@ When('the user hovers over a data point or series segment', async ({ page }) => 
     for (const yr of yRatios) {
       for (const xr of xRatios) {
         await page.mouse.move(box.x + box.width * xr, box.y + box.height * yr)
-        if (await page.locator('.k-chart-tooltip').first().isVisible()) {
+        if (await page.locator('.k-chart-tooltip').count() > 0) {
           return
         }
       }
@@ -204,11 +204,7 @@ let lastEcommerceAlert = ''
 
 When('the user clicks {string} on the item {string}', async ({ page }, action: string, itemTitle: string) => {
   lastEcommerceAlert = ''
-  const card = page.locator(`.custom-product-card:has-text("${itemTitle}"), .k-product-list-item:has-text("${itemTitle}")`).first()
-  let btn = card.locator(`button:has-text("${action}")`).first()
-  if (!await btn.isVisible().catch(() => false)) {
-    btn = page.locator(`.custom-product-card button:has-text("${action}"), .k-product-list button:has-text("${action}")`).first()
-  }
+  const btn = page.locator(`.k-product-list-item:has-text("${itemTitle}") button:has-text("${action}"), .custom-product-card:has-text("${itemTitle}") button:has-text("${action}")`).first()
   await expect(btn).toBeVisible({ timeout: 5000 })
   page.once('dialog', async (dialog) => {
     lastEcommerceAlert = dialog.message()

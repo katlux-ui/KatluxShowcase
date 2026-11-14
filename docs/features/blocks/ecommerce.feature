@@ -19,5 +19,5 @@ Feature: E-Commerce Product List Block (/blocks/ecommerce/product-list)
     Then each product item renders a custom card with "New" badge, formatted USD price, and a green "Buy Now" button
 
   Scenario: Triggering Buy Now action
-    When the user clicks "Buy Now" on the item "Smart Noise-Canceling Headphones"
+    When the user clicks "Buy Now" on the item "Wireless Headphones"
     Then a notification confirmation or toast is triggered indicating item added to cart

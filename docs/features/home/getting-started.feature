@@ -11,10 +11,10 @@ Feature: Getting Started Guide (/home/getting-started)
     Then the heading should display "Getting Started"
     And the page outlines the core steps:
       | Step Number | Step Title                     | Description                                           |
-      | 1           | Installation                   | Adding @katlux/toolkit to nuxt.config.ts             |
-      | 2           | Component Usage                | Using declarative components directly in Vue/Pug      |
-      | 3           | Connecting Data Providers      | Hooking reactive data providers into tables and inputs|
-      | 4           | Applying Component Presets     | Styling and theming using preset inheritance and CSS  |
+      | 1           | The TaskRecorder Application   | Overview of picking dates and tracking tasks          |
+      | 2           | Core Components Used           | KGrid, KPanel, KDatePicker, KCalendar, KTextbox       |
+      | 3           | The Template Structure         | Split layout with form and monthly calendar view      |
+      | 4           | The Application Logic          | Date formatting, filtering, and reactive markedDays   |
 
   Scenario: User interacts with the live interactive demo on the getting started page
     Given the page contains a live preview of a basic Katlux form

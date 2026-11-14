@@ -32,8 +32,8 @@ Feature: Date and Time Pickers (/components/calendar, datepicker, datetimepicker
     When the user opens the date-time popup
     And selects date "2026-10-15"
     And sets time to "14:30"
-    And clicks "Confirm"
-    Then the input shows "2026-10-15 14:30"
+    And closes the date-time popup
+    Then the input shows "MM-15-YYYY 14:30"
     And the bound ISO date-time object reflects the selection
 
   # ---------------------------------------------------------

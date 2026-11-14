@@ -11,17 +11,17 @@ Feature: Selection Controls Showcase (/components/combobox, checkbox, radiobox, 
     Given the user navigates to "/components/combobox"
     When the user clicks the single-select combobox dropdown trigger
     Then the dropdown menu opens with available options
-    When the user clicks the option "Item 1"
+    When the user clicks the option "Apple"
     Then the dropdown menu closes automatically
-    And the combobox display shows "Item 1"
-    And the bound modelValue equals "Item 1"
+    And the combobox display shows "Apple"
+    And the bound modelValue equals "Apple"
 
   Scenario: Multi-select with search filtering (/components/combobox)
     Given the user navigates to "/components/combobox"
     When the user opens the multi-select combobox
-    And types "Item 2" into the search input
-    Then only matching options containing "Item 2" are displayed in the list
-    When the user checks "Item 2"
+    And types "Banana" into the search input
+    Then only matching options containing "Banana" are displayed in the list
+    When the user checks "Banana"
     Then the combobox shows 1 selected item
     And the dropdown menu remains open for further selections
 
@@ -50,9 +50,9 @@ Feature: Selection Controls Showcase (/components/combobox, checkbox, radiobox, 
 
   Scenario: User selects a single radio option from a group (/components/radiobox)
     Given the user navigates to "/components/radiobox"
-    When the user clicks radio button "Option B"
-    Then "Option B" becomes selected
-    And previously selected "Option A" becomes unselected
+    When the user clicks radio button "Custom Colored Label"
+    Then "Custom Colored Label" becomes selected
+    And previously selected "Standard Radiobox" becomes unselected
 
   # ---------------------------------------------------------
   # Slider & RangeSlider

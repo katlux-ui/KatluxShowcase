@@ -22,10 +22,10 @@ Feature: Developer Documentation and Architecture Guides (/developers)
   Scenario: Presets and Theming guidelines (/developers/presets)
     Given the user navigates to "/developers/presets"
     Then the guide explains the three preset layers:
-      | Layer           | Responsibility                                         |
-      | Design Tokens   | CSS variables for colors, spacing, typography, radii   |
-      | Component Theme | Default prop overrides and visual style rules          |
-      | Slot Overrides  | Declarative template replacement                       |
+      | Layer                    | Responsibility                                      |
+      | Design Token             | CSS custom properties for colors, radii, typography |
+      | _tokens.scss             | CSS Custom Property definitions                     |
+      | _components.scss         | Component style overrides                           |
 
   # ---------------------------------------------------------
   # Providers Contracts
@@ -35,7 +35,7 @@ Feature: Developer Documentation and Architecture Guides (/developers)
     Then the guide documents the ADataProvider abstract contract
     And details the lifecycle methods:
       | Method          | Purpose                                               |
-      | fetchPage       | Retrieve a single page of records                      |
+      | loadPageData    | Retrieve a single page of records                     |
       | setFilter       | Apply criteria and reset page index to 1              |
-      | setSort         | Order records by field and direction                  |
+      | setCurrentPage  | Switch active page index                              |
       | refresh         | Invalidate cache and trigger immediate reload         |

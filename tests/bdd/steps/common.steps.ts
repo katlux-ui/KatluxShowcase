@@ -33,23 +33,7 @@ Then('the page title should display {string}', async ({ page }, title: string) =
 
 // Clicks and Interactions
 When('the user clicks {string}', async ({ page }, text: string) => {
-  let target = page.locator(`button:has-text("${text}"), a:has-text("${text}"), [role="button"]:has-text("${text}")`).first()
-  if (!await target.isVisible().catch(() => false)) {
-    const variations = [
-      text.replace(/^(Show|Open)\s+/i, ''),
-      text.replace(/\s*Confirmation/i, ''),
-      text.replace(/^(Show|Open)\s+/i, '').replace(/\s*Confirmation/i, ''),
-      text.split(' ')[0],
-      text.split(' ').slice(-1)[0]
-    ]
-    for (const v of variations) {
-      const candidate = page.locator(`button:has-text("${v}"), a:has-text("${v}"), [role="button"]:has-text("${v}")`).first()
-      if (await candidate.isVisible().catch(() => false)) {
-        target = candidate
-        break
-      }
-    }
-  }
+  const target = page.locator(`main button:has-text("${text}"):visible, main a:has-text("${text}"):visible, main [role="button"]:has-text("${text}"):visible, button:has-text("${text}"):visible`).first()
   await expect(target).toBeVisible({ timeout: 5000 })
   await target.click()
 })

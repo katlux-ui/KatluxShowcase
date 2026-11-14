@@ -42,7 +42,12 @@ Then('fallback translation keys are demonstrated', async ({ page }) => {
 Then('the guide explains the three preset layers:', async ({ page }, dataTable: DataTable) => {
   const container = page.locator('.page-developers-presets').first()
   await expect(container).toBeVisible({ timeout: 5000 })
-  await expect(container).toContainText(/preset|token|theme/i)
+  for (const row of dataTable.hashes()) {
+    const key = row['Layer'] || Object.values(row)[0]
+    if (key) {
+      await expect(container).toContainText(key)
+    }
+  }
 })
 
 Then('the guide documents the ADataProvider abstract contract', async ({ page }) => {
@@ -52,7 +57,12 @@ Then('the guide documents the ADataProvider abstract contract', async ({ page })
 Then('details the lifecycle methods:', async ({ page }, dataTable: DataTable) => {
   const container = page.locator('.page-developers-providers').first()
   await expect(container).toBeVisible({ timeout: 5000 })
-  await expect(container).toContainText(/dataProvider|fetch/i)
+  for (const row of dataTable.hashes()) {
+    const method = row['Method'] || Object.values(row)[0]
+    if (method) {
+      await expect(container).toContainText(method)
+    }
+  }
 })
 
 // ==========================================
@@ -79,6 +89,12 @@ Then('a link to {string} is present with target {string}', async ({ page }, href
 Then('the page outlines the core steps:', async ({ page }, dataTable: DataTable) => {
   const items = page.locator('.getting-started-page .steps-container, .getting-started-page .component-list, .getting-started-page').first()
   await expect(items).toBeVisible({ timeout: 5000 })
+  for (const row of dataTable.hashes()) {
+    const stepTitle = row['Step Title'] || Object.values(row)[1] || Object.values(row)[0]
+    if (stepTitle) {
+      await expect(items).toContainText(stepTitle)
+    }
+  }
 })
 
 Given('the page contains a live preview of a basic Katlux form', async ({ page }) => {
@@ -184,11 +200,6 @@ Given('the showcase application is loaded with the default preset', async ({ pag
 })
 
 When('the user selects the {string} preset from the preset switcher', async ({ page }, preset: string) => {
-  const directBtn = page.locator(`button:has-text("${preset}"), [data-preset-switch="${preset}"]`).first()
-  if (await directBtn.isVisible().catch(() => false)) {
-    await directBtn.click()
-    return
-  }
   const combobox = page.locator('.preset-combobox [role="combobox"], .preset-combobox').first()
   await expect(combobox).toBeVisible({ timeout: 5000 })
   await combobox.click()
@@ -205,11 +216,6 @@ Then('all buttons, inputs, panels, and tables transition to modern border radii 
 })
 
 When('the user toggles dark mode', async ({ page }) => {
-  const toggle = page.locator('.dark-toggle, button[aria-label*="dark" i], button:has-text("Dark"), button:has-text("Theme")').first()
-  if (await toggle.isVisible().catch(() => false)) {
-    await toggle.click()
-    return
-  }
   const combobox = page.locator('.preset-combobox [role="combobox"], .preset-combobox').first()
   await expect(combobox).toBeVisible({ timeout: 5000 })
   await combobox.click()
@@ -235,7 +241,8 @@ Then('CSS custom properties like {string} and {string} swap to their dark palett
   }, [prop1, prop2])
 
   expect(result.preset).toContain('dark')
-  expect(result.val1.length + result.val2.length).toBeGreaterThan(0)
+  expect(result.val1.length).toBeGreaterThan(0)
+  expect(result.val2.length).toBeGreaterThan(0)
 })
 
 Then('the design tokens table displays all token names, category groupings, and default CSS values:', async ({ page }, dataTable: DataTable) => {

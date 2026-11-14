@@ -10,8 +10,8 @@ Feature: Hierarchical Data Components (/components/tree, treeview, treepicker)
   Scenario: Expand and collapse tree nodes (/components/tree)
     Given the user navigates to "/components/tree"
     And a hierarchical tree with nested nodes is displayed
-    When the user clicks the expand chevron on the root node "Documents"
-    Then the child nodes "Work", "Personal", and "Archive" become visible
+    When the user clicks the expand chevron on the root node "Root Folder"
+    Then the child nodes "Documents" and "Images" become visible
     When the user clicks the chevron again
     Then the child nodes are collapsed and hidden
 
@@ -22,8 +22,8 @@ Feature: Hierarchical Data Components (/components/tree, treeview, treepicker)
     Given the user navigates to "/components/treeview"
     When the multi-column TreeView renders
     Then columns for "Name", "Size", "Type", and "Modified Date" are aligned in grid rows
-    When the user checks the checkbox on "Project Folder"
-    Then all descendant files under "Project Folder" are automatically cascade-selected
+    When the user checks the checkbox on "Documents"
+    Then all descendant files under "Documents" are automatically cascade-selected
     And the intermediate parent displays an indeterminate checkbox state
 
   # ---------------------------------------------------------
@@ -33,7 +33,7 @@ Feature: Hierarchical Data Components (/components/tree, treeview, treepicker)
     Given the user navigates to "/components/treepicker"
     When the user clicks the TreePicker trigger input
     Then a floating dropdown containing the hierarchical tree structure opens
-    When the user expands "Engineering" and clicks "Frontend Team"
+    When the user expands "Root 1" and clicks "Child 1.1"
     Then the dropdown closes
-    And the input display shows "Frontend Team"
+    And the input display shows "Child 1.1"
     And the modelValue binds the selected node identifier

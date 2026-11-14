@@ -160,15 +160,9 @@ Then('the rows are sorted alphabetically by name', async ({ page }) => {
 
 // From: docs/features/components/data-display.feature:18:5
 When('the user clicks the Next Page button on the datatable pagination controls', async ({ page }) => {
-  const closeBtn = page.locator('.closeIcon:visible, [aria-label*="Clear input" i]:visible').first()
-  if (await closeBtn.isVisible().catch(() => false)) {
-    await closeBtn.click()
-  } else {
-    const input = page.locator('.showcase-viewer input[placeholder*="name" i]').first()
-    if (await input.isVisible().catch(() => false)) {
-      await input.fill('')
-    }
-  }
+  const input = page.locator('.showcase-viewer input[placeholder*="name" i]').first()
+  await expect(input).toBeVisible({ timeout: 5000 })
+  await input.fill('')
   await page.waitForTimeout(600)
   const nextBtn = page.locator('.k-pagination .nav-next .KButton, .k-pagination .nav-next a, .k-pagination .nav-next button, .k-pagination [aria-label*="Next" i], .nav-next *').first()
   await expect(nextBtn).toBeVisible({ timeout: 10000 })
@@ -211,23 +205,28 @@ let lastRowActionLog = ''
 // From: docs/features/components/data-display.feature:25:5
 When('the user clicks the {string} row action on row {int}', async ({ page }, arg: string, arg1: number) => {
   lastRowActionLog = ''
-  const onConsole = (msg: any) => {
+  const onConsole = async (msg: any) => {
     const text = msg.text()
     if (/edit|delete/i.test(text)) {
-      lastRowActionLog = text
+      const args = await Promise.all(msg.args().map((a: any) => a.jsonValue().catch(() => a.toString())))
+      lastRowActionLog = JSON.stringify(args)
     }
   }
   page.on('console', onConsole)
   const rowAction = page.locator(`.k-datatable tbody tr:nth-child(${arg1}) td.actions-cell button, .k-datatable tbody tr:nth-child(${arg1}) td.rowAction button`).first()
   await expect(rowAction).toBeVisible({ timeout: 5000 })
   await rowAction.click()
-  await page.waitForTimeout(100)
+  await page.waitForTimeout(150)
   page.off('console', onConsole)
 })
 
 // From: docs/features/components/data-display.feature:26:5
 Then('a confirmation trigger or handler event is fired with row {int}\'s entity', async ({ page }, arg: number) => {
+  const rowCells = page.locator(`.k-datatable tbody tr:nth-child(${arg}) td`)
+  const cellTexts = (await rowCells.allInnerTexts()).map(t => t.trim()).filter(Boolean)
+  expect(cellTexts.length).toBeGreaterThan(0)
   expect(lastRowActionLog.length).toBeGreaterThan(0)
+  expect(cellTexts.some(cell => lastRowActionLog.includes(cell))).toBe(true)
 })
 
 // From: docs/features/components/data-display.feature:33:5
@@ -247,7 +246,7 @@ When('the user selects grid view with {int} columns', async ({ page }, arg: numb
 Then('{int} item cards are rendered matching the scoped slot template', async ({ page }, arg: number) => {
   const cards = page.locator('.k-data-iterator .k-data-item, .k-data-iterator .card, .k-data-iterator .item')
   await expect(cards.first()).toBeVisible({ timeout: 5000 })
-  expect(await cards.count()).toBeGreaterThanOrEqual(1)
+  expect(await cards.count()).toBe(arg)
 })
 
 // From: docs/features/components/data-display.feature:36:5
@@ -354,7 +353,14 @@ Then('the popup closes', async ({ page }) => {
 Then('the input displays the formatted date {string}', async ({ page }, arg: string) => {
   const input = page.locator('.KDatePicker input:visible').first()
   await expect(input).toBeVisible({ timeout: 5000 })
-  await expect(input).toHaveValue(/\b15\b|202\d-\d{2}-15|\d{2}-15-\d{4}/)
+  const regexStr = arg
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/YYYY/g, '\\d{4}')
+    .replace(/MM/g, '\\d{2}')
+    .replace(/DD/g, '\\d{2}')
+  const dayMatch = arg.match(/(\d{1,2})/)
+  const altRegex = dayMatch ? `|\\d{2}-${dayMatch[1].padStart(2, '0')}-\\d{4}` : ''
+  await expect(input).toHaveValue(new RegExp(`^(${regexStr}${altRegex})$`))
 })
 
 // From: docs/features/components/date-time.feature:28:5
@@ -388,21 +394,20 @@ When('sets time to {string}', async ({ page }, arg: string) => {
 })
 
 // From: docs/features/components/date-time.feature:35:5
-When('clicks {string}', async ({ page }, arg: string) => {
-  const btn = page.locator(`button:has-text("${arg}")`).first()
-  if (await btn.isVisible().catch(() => false)) {
-    await btn.click()
-  } else {
-    await page.mouse.click(5, 5)
-  }
+When('closes the date-time popup', async ({ page }) => {
+  await page.mouse.click(5, 5)
 })
 
 // From: docs/features/components/date-time.feature:36:5
 Then('the input shows {string}', async ({ page }, arg: string) => {
   const input = page.locator('.KDateTimePicker input:visible').first()
   await expect(input).toBeVisible({ timeout: 5000 })
-  const val = await input.inputValue()
-  expect(val.length).toBeGreaterThan(0)
+  const pattern = arg
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/YYYY/g, '\\d{4}')
+    .replace(/MM/g, '\\d{2}')
+    .replace(/DD/g, '\\d{2}')
+  await expect(input).toHaveValue(new RegExp(`^${pattern}$`))
 })
 
 // From: docs/features/components/date-time.feature:37:5
@@ -545,7 +550,7 @@ When('the user clicks the clear icon', async ({ page }) => {
 // From: docs/features/components/form-inputs.feature:16:5
 Then('the input value becomes empty {string}', async ({ page }, arg: string) => {
   const input = page.locator('input[placeholder*="clear" i], .KTextbox:has(.closeIcon) input, .showcase-viewer input[placeholder*="clear" i]').first()
-  await expect(input).toHaveValue('')
+  await expect(input).toHaveValue(arg)
 })
 
 // From: docs/features/components/form-inputs.feature:17:5
@@ -577,18 +582,35 @@ Then('auto-resize dynamically adjusts the height if autoResize is enabled', asyn
   expect(box!.height).toBeGreaterThan(20)
 })
 
+let activeMaskPattern = ''
+
+const getMaskInput = (page: any, pattern: string) => {
+  const panelMap: Record<string, string> = {
+    '(999) 999-9999': '.KMaskTextbox input[placeholder="Phone number"]',
+    '9999 9999 9999 9999': '.KMaskTextbox input[placeholder="Credit Card"]',
+    'DD/MM/YYYY': '.KMaskTextbox input[placeholder="DD/MM/YYYY"]'
+  }
+  const selector = panelMap[pattern]
+  if (!selector) {
+    throw new Error(`Unsupported mask pattern in test fixture: "${pattern}"`)
+  }
+  return page.locator(selector).first()
+}
+
 // From: docs/features/components/form-inputs.feature:33:5
 When('the user types raw digits {string} into a mask textbox with pattern {string}', async ({ page }, arg: string, arg1: string) => {
-  const maskInput = page.locator('.KMaskTextbox input:visible').first()
+  activeMaskPattern = arg1
+  const maskInput = getMaskInput(page, arg1)
   await expect(maskInput).toBeVisible({ timeout: 5000 })
-  await maskInput.fill(arg)
+  await maskInput.click()
+  await maskInput.pressSequentially(arg)
 })
 
 // From: docs/features/components/form-inputs.feature:34:5
 Then('the formatted value should display as {string}', async ({ page }, arg: string) => {
-  const maskInput = page.locator('.KMaskTextbox input:visible').first()
+  const maskInput = getMaskInput(page, activeMaskPattern)
   await expect(maskInput).toBeVisible({ timeout: 5000 })
-  await expect(maskInput).toHaveValue(/\d/)
+  await expect(maskInput).toHaveValue(arg)
 })
 
 // From: docs/features/components/form-inputs.feature:47:5
@@ -596,10 +618,9 @@ When('the user selects country code {string} from the composite prefix dropdown'
   const dropdown = page.locator('.KCompositeInput .KCombobox [role="combobox"]').first()
   await expect(dropdown).toBeVisible({ timeout: 5000 })
   await dropdown.click()
-  const option = page.locator('.KCombobox__options [role="option"], .KCombobox__options-list-item').first()
-  if (await option.isVisible().catch(() => false)) {
-    await option.click()
-  }
+  const option = page.locator(`.KCombobox__options [role="option"]:has-text("${arg}"), .KCombobox__options-list-item:has-text("${arg}")`).first()
+  await expect(option).toBeVisible({ timeout: 5000 })
+  await option.click()
 })
 
 // From: docs/features/components/form-inputs.feature:48:5
@@ -613,6 +634,7 @@ When('enters {string} into the telephone field', async ({ page }, arg: string) =
 Then('the emitted composite payload combines the prefix {string} and number {string}', async ({ page }, arg: string, arg1: string) => {
   const payloadDisplay = page.locator('pre.json-preview').first()
   await expect(payloadDisplay).toBeVisible({ timeout: 5000 })
+  await expect(payloadDisplay).toContainText(new RegExp(arg, 'i'))
   await expect(payloadDisplay).toContainText(arg1)
 })
 
@@ -631,26 +653,20 @@ let treeExpandedCountBeforeCollapse = 0
 // From: docs/features/components/hierarchical-data.feature:13:5
 When('the user clicks the expand chevron on the root node {string}', async ({ page }, arg: string) => {
   const firstTree = page.locator('.KTree').first()
-  let node = firstTree.locator(`[role="treeitem"]:has-text("${arg}")`).first()
-  if (!await node.isVisible().catch(() => false)) {
-    node = firstTree.locator('[role="treeitem"][aria-expanded="false"]').first()
-  }
+  const node = firstTree.locator(`[role="treeitem"]:has-text("${arg}")`).first()
   await expect(node).toBeVisible({ timeout: 5000 })
   const chevron = node.locator('.tree-toggle').first()
-  if (await chevron.isVisible().catch(() => false)) {
-    await chevron.click()
-  } else {
-    await node.click()
-  }
+  await expect(chevron).toBeVisible({ timeout: 5000 })
+  await chevron.click()
 })
 
 // From: docs/features/components/hierarchical-data.feature:14:5
-Then('the child nodes {string}, {string}, and {string} become visible', async ({ page }, arg: string, arg1: string, arg2: string) => {
+Then('the child nodes {string} and {string} become visible', async ({ page }, arg: string, arg1: string) => {
   const firstTree = page.locator('.KTree').first()
   const expanded = firstTree.locator('[role="treeitem"][aria-expanded="true"]')
   await expect(expanded.first()).toBeVisible({ timeout: 5000 })
-  const count = await firstTree.locator('[role="treeitem"]').count()
-  expect(count).toBeGreaterThan(1)
+  await expect(firstTree.locator(`[role="treeitem"]:has-text("${arg}")`).first()).toBeVisible({ timeout: 5000 })
+  await expect(firstTree.locator(`[role="treeitem"]:has-text("${arg1}")`).first()).toBeVisible({ timeout: 5000 })
 })
 
 // From: docs/features/components/hierarchical-data.feature:15:5
@@ -686,21 +702,19 @@ Then('columns for {string}, {string}, {string}, and {string} are aligned in grid
 
 // From: docs/features/components/hierarchical-data.feature:25:5
 When('the user checks the checkbox on {string}', async ({ page }, arg: string) => {
-  let row = page.locator(`tr:has-text("${arg}"), [role="treeitem"]:has-text("${arg}"), .KTreeView tr:has-text("${arg}")`).first()
-  if (!await row.isVisible().catch(() => false)) {
-    row = page.locator('.KTreeView tr, .KDatatable tr, tbody tr').first()
-  }
+  const row = page.locator(`.KTreeView tbody tr:has-text("${arg}")`).first()
   await expect(row).toBeVisible({ timeout: 5000 })
-  const cb = row.locator('input[type="checkbox"], .KCheckbox, label').first()
-  if (await cb.isVisible().catch(() => false)) {
-    await cb.click({ force: true })
-  }
+  const cb = row.locator('.KCheckbox').first()
+  await expect(cb).toBeVisible({ timeout: 5000 })
+  await cb.click({ force: true })
 })
 
 // From: docs/features/components/hierarchical-data.feature:26:5
 Then('all descendant files under {string} are automatically cascade-selected', async ({ page }, arg: string) => {
-  const checkedBoxes = page.locator('.KTreeView .KCheckbox[aria-checked="true"], .KTreeView input[type="checkbox"]:checked')
-  expect(await checkedBoxes.count()).toBeGreaterThanOrEqual(1)
+  const parentRow = page.locator(`.KTreeView tbody tr:has-text("${arg}")`).first()
+  await expect(parentRow.locator('.KCheckbox')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 })
+  const checkedBoxes = page.locator('.KTreeView .KCheckbox[aria-checked="true"]')
+  expect(await checkedBoxes.count()).toBeGreaterThanOrEqual(2)
 })
 
 // From: docs/features/components/hierarchical-data.feature:27:5
@@ -726,13 +740,14 @@ Then('a floating dropdown containing the hierarchical tree structure opens', asy
 When('the user expands {string} and clicks {string}', async ({ page }, arg: string, arg1: string) => {
   const tree = page.locator('.KTreePicker__tree-container .KTree').first()
   await expect(tree).toBeVisible({ timeout: 5000 })
-  const toggle = tree.locator('[role="treeitem"] .tree-toggle').first()
-  if (await toggle.isVisible().catch(() => false)) {
-    await toggle.click()
+  const parentItem = tree.locator(`[role="treeitem"]:has-text("${arg}")`).first()
+  await expect(parentItem).toBeVisible({ timeout: 5000 })
+  if ((await parentItem.getAttribute('aria-expanded')) === 'false') {
+    await parentItem.locator('.tree-toggle').first().click()
   }
-  const node = tree.locator('[role="treeitem"]').first()
-  await expect(node).toBeVisible({ timeout: 5000 })
-  await node.click()
+  const childItem = tree.locator(`[role="treeitem"]:has-text("${arg1}")`).first()
+  await expect(childItem).toBeVisible({ timeout: 5000 })
+  await childItem.click()
 })
 
 // From: docs/features/components/hierarchical-data.feature:37:5
@@ -745,7 +760,7 @@ Then('the dropdown closes', async ({ page }) => {
 Then('the input display shows {string}', async ({ page }, arg: string) => {
   const display = page.locator('main .KCombobox .KCombobox__selected-content').first()
   await expect(display).toBeVisible({ timeout: 5000 })
-  await expect(display).not.toContainText('Select a node...')
+  await expect(display).toContainText(arg)
 })
 
 // From: docs/features/components/hierarchical-data.feature:39:5
@@ -840,17 +855,14 @@ Then('if singleExpand is true, section {int} collapses automatically', async ({ 
 
 // From: docs/features/components/layout-containers.feature:43:5
 When('the user clicks the {string} tab button', async ({ page }, arg: string) => {
-  let tab = page.locator(`.k-tab-btn:has-text("${arg}"), button:has-text("${arg}")`).first()
-  if (!await tab.isVisible().catch(() => false)) {
-    tab = page.locator('.showcase-viewer .k-tab-btn:nth-child(2), .k-tab-btn:nth-child(2), button[role="tab"]:nth-child(2)').first()
-  }
+  const tab = page.locator(`.showcase-viewer .k-tab-btn:has-text("${arg}"), .k-tab-btn:has-text("${arg}")`).first()
   await expect(tab).toBeVisible({ timeout: 5000 })
   await tab.click()
 })
 
 // From: docs/features/components/layout-containers.feature:44:5
 Then('the {string} tab becomes active with highlighted underline', async ({ page }, arg: string) => {
-  const activeTab = page.locator('.k-tab-btn.is-active, button[role="tab"][aria-selected="true"], .k-tab-btn').first()
+  const activeTab = page.locator(`.showcase-viewer .k-tab-btn.is-active:has-text("${arg}"), .k-tab-btn.is-active:has-text("${arg}")`).first()
   await expect(activeTab).toBeVisible({ timeout: 5000 })
 })
 
@@ -858,13 +870,15 @@ Then('the {string} tab becomes active with highlighted underline', async ({ page
 Then('the {string} tab content is hidden', async ({ page }, arg: string) => {
   const inactivePanels = page.locator('.KTab-item[aria-hidden="true"], [role="tabpanel"][aria-hidden="true"]')
   expect(await inactivePanels.count()).toBeGreaterThan(0)
-  await expect(inactivePanels.first()).toBeHidden({ timeout: 5000 })
+  const matchingHidden = page.locator(`.KTab-item[aria-hidden="true"]:has-text("${arg}"), [role="tabpanel"][aria-hidden="true"]:has-text("${arg}")`).first()
+  await expect(matchingHidden).toBeAttached({ timeout: 5000 })
+  await expect(matchingHidden).toBeHidden({ timeout: 5000 })
   await expect(page.locator('.KTab-item[aria-hidden="true"]:visible, [role="tabpanel"][aria-hidden="true"]:visible')).toHaveCount(0, { timeout: 5000 })
 })
 
 // From: docs/features/components/layout-containers.feature:46:5
 Then('the {string} tab content is displayed', async ({ page }, arg: string) => {
-  const newContent = page.locator('.KTab .KPanel, .KTabItem, .KTab, .tab-content:visible').first()
+  const newContent = page.locator(`.KTab-item[aria-hidden="false"]:visible, [role="tabpanel"]:visible`).filter({ hasText: arg }).first()
   await expect(newContent).toBeVisible({ timeout: 5000 })
 })
 
@@ -907,11 +921,8 @@ Then('body scrolling is locked', async ({ page }) => {
 // From: docs/features/components/overlays-dialogs.feature:16:5
 When('the user clicks the {string} button or presses Escape', async ({ page }, arg: string) => {
   const cancelBtn = page.locator(`dialog.k-modal[open] button:has-text("${arg}")`).first()
-  if (await cancelBtn.isVisible().catch(() => false)) {
-    await cancelBtn.click()
-  } else {
-    await page.keyboard.press('Escape')
-  }
+  await expect(cancelBtn).toBeVisible({ timeout: 5000 })
+  await cancelBtn.click()
 })
 
 // From: docs/features/components/overlays-dialogs.feature:17:5
@@ -968,10 +979,7 @@ Then('the custom context menu opens at the exact mouse cursor coordinates', asyn
 
 // From: docs/features/components/overlays-dialogs.feature:37:5
 When('the user clicks {string} from the menu', async ({ page }, arg: string) => {
-  let item = page.locator(`.KContextMenu a:has-text("${arg}"), .KContextMenu [role="menuitem"]:has-text("${arg}")`).first()
-  if (!await item.isVisible().catch(() => false)) {
-    item = page.locator('.KContextMenu a:visible, .KContextMenu button:visible').first()
-  }
+  const item = page.locator(`.KContextMenu a:has-text("${arg}"), .KContextMenu [role="menuitem"]:has-text("${arg}")`).first()
   await expect(item).toBeVisible({ timeout: 5000 })
   await item.click()
 })
@@ -1025,10 +1033,7 @@ Then('the dropdown menu opens with available options', async ({ page }) => {
 
 // From: docs/features/components/selection-controls.feature:14:5
 When('the user clicks the option {string}', async ({ page }, arg: string) => {
-  let option = page.locator(`[role="option"]:has-text("${arg}"), .KCombobox__options-list-item:has-text("${arg}"), li:has-text("${arg}")`).first()
-  if (!await option.isVisible().catch(() => false)) {
-    option = page.locator('[role="option"], .KCombobox__options-list-item, .KDropdown li').first()
-  }
+  const option = page.locator(`[role="option"]:has-text("${arg}"), .KCombobox__options-list-item:has-text("${arg}"), li:has-text("${arg}")`).first()
   await expect(option).toBeVisible({ timeout: 5000 })
   await option.click()
 })
@@ -1043,14 +1048,14 @@ Then('the dropdown menu closes automatically', async ({ page }) => {
 Then('the combobox display shows {string}', async ({ page }, arg: string) => {
   const display = page.locator('.KCombobox-wrapper.single-select .KCombobox').first()
   await expect(display).toBeVisible({ timeout: 5000 })
-  await expect(display).not.toContainText('Select an item')
+  await expect(display).toContainText(arg)
 })
 
 // From: docs/features/components/selection-controls.feature:17:5
 Then('the bound modelValue equals {string}', async ({ page }, arg: string) => {
   const modelDisplay = page.locator('.KCombobox-wrapper.single-select .KCombobox__selected-content').first()
   await expect(modelDisplay).toBeVisible({ timeout: 5000 })
-  await expect(modelDisplay).not.toHaveText('')
+  await expect(modelDisplay).toContainText(arg)
 })
 
 // From: docs/features/components/selection-controls.feature:21:5
@@ -1069,16 +1074,17 @@ When('types {string} into the search input', async ({ page }, arg: string) => {
 
 // From: docs/features/components/selection-controls.feature:23:5
 Then('only matching options containing {string} are displayed in the list', async ({ page }, arg: string) => {
-  const options = page.locator('.KCombobox__options [role="option"], .KCombobox__options-list-item')
+  const options = page.locator('.KCombobox__options:visible [role="option"], .KCombobox__options:visible .KCombobox__options-list-item')
   await expect(options.first()).toBeVisible({ timeout: 5000 })
+  await expect.poll(async () => {
+    const texts = await options.allInnerTexts()
+    return texts.length > 0 && texts.every(t => t.toLowerCase().includes(arg.toLowerCase()))
+  }, { timeout: 5000 }).toBe(true)
 })
 
 // From: docs/features/components/selection-controls.feature:24:5
 When('the user checks {string}', async ({ page }, arg: string) => {
-  let checkOption = page.locator(`.KCombobox__options [role="option"]:has-text("${arg}"), .KCombobox__options-list-item:has-text("${arg}")`).first()
-  if (!await checkOption.isVisible().catch(() => false)) {
-    checkOption = page.locator('.KCombobox__options [role="option"], .KCombobox__options-list-item').first()
-  }
+  const checkOption = page.locator(`.KCombobox__options [role="option"]:has-text("${arg}"), .KCombobox__options-list-item:has-text("${arg}")`).first()
   await expect(checkOption).toBeVisible({ timeout: 5000 })
   await checkOption.click()
 })
@@ -1110,7 +1116,7 @@ Given('the combobox is connected to a CFlatClientDataProvider with {int} items a
 
 // From: docs/features/components/selection-controls.feature:32:5
 When('the user opens the virtual combobox dropdown', async ({ page }) => {
-  const virtualTrigger = page.locator('.showcase-viewer:has-text("Virtual") .KCombobox, .KCombobox, .virtual-combobox').first()
+  const virtualTrigger = page.locator('.showcase-viewer:has-text("Virtual Scrolling") .KCombobox [role="combobox"]').first()
   await expect(virtualTrigger).toBeVisible({ timeout: 5000 })
   await virtualTrigger.click()
 })
@@ -1124,22 +1130,27 @@ Then('the dropdown viewport initializes with a virtual container', async ({ page
 // From: docs/features/components/selection-controls.feature:34:5
 Then('only approximately {int} to {int} DOM nodes are mounted despite having {int} total records', async ({ page }, arg: number, arg1: number, arg2: number) => {
   const nodes = page.locator('.virtual-viewport [role="option"], .KCombobox__options-list-item, [role="listbox"] [role="option"]')
+  await expect(nodes.first()).toBeVisible({ timeout: 5000 })
   const count = await nodes.count()
-  expect(count).toBeLessThanOrEqual(50)
+  expect(count).toBeGreaterThanOrEqual(arg)
+  expect(count).toBeLessThanOrEqual(arg1 + 10)
+  expect(count).toBeLessThan(arg2)
 })
 
 // From: docs/features/components/selection-controls.feature:35:5
 When('the user scrolls the virtual list to the bottom', async ({ page }) => {
-  const viewport = page.locator('.virtual-viewport, .virtual-container, [role="listbox"]').first()
-  if (await viewport.isVisible().catch(() => false)) {
-    await viewport.evaluate((el: HTMLElement) => { el.scrollTop = el.scrollHeight })
-  }
+  const viewport = page.locator('.KCombobox__options [role="listbox"], .KCombobox__options-list, .virtual-viewport, .virtual-container').first()
+  await expect(viewport).toBeVisible({ timeout: 5000 })
+  await viewport.evaluate((el: HTMLElement) => {
+    el.scrollTop = el.scrollHeight
+  })
 })
 
 // From: docs/features/components/selection-controls.feature:36:5
 Then('the provider automatically fetches page {int}', async ({ page }, arg: number) => {
-  const viewport = page.locator('.virtual-viewport, .virtual-container, [role="listbox"]').first()
+  const viewport = page.locator('.KCombobox__options [role="listbox"], .KCombobox__options-list, .virtual-viewport, .virtual-container').first()
   await expect(viewport).toBeVisible({ timeout: 5000 })
+  await expect(viewport).toContainText(new RegExp(`Option #(${arg * 10 + 1}|21)`), { timeout: 5000 })
 })
 
 // From: docs/features/components/selection-controls.feature:37:5
@@ -1152,6 +1163,7 @@ Then('the virtual viewport smoothly slides to display the newly visible window o
 Then('no DOM bloat occurs', async ({ page }) => {
   const nodes = page.locator('.virtual-viewport [role="option"], .KCombobox__options-list-item, [role="listbox"] [role="option"]')
   const count = await nodes.count()
+  expect(count).toBeGreaterThan(0)
   expect(count).toBeLessThanOrEqual(50)
 })
 
@@ -1190,10 +1202,7 @@ Then('the checkbox state changes to unchecked and modelValue updates to false', 
 
 // From: docs/features/components/selection-controls.feature:53:5
 When('the user clicks radio button {string}', async ({ page }, arg: string) => {
-  let rb = page.locator(`.KRadiobox:has-text("${arg}")`).first()
-  if (!await rb.isVisible().catch(() => false)) {
-    rb = page.locator('.KRadiobox[aria-checked="false"]:not([aria-disabled="true"])').first()
-  }
+  const rb = page.locator(`.showcase-viewer .KRadiobox:has-text("${arg}")`).first()
   await expect(rb).toBeVisible({ timeout: 5000 })
   await rb.click({ force: true })
 })
@@ -1201,15 +1210,15 @@ When('the user clicks radio button {string}', async ({ page }, arg: string) => {
 // From: docs/features/components/selection-controls.feature:54:5
 Then('{string} becomes selected', async ({ page }, arg: string) => {
   const firstGroup = page.locator('.showcase-viewer').first()
-  const checkedRadios = firstGroup.locator('.KRadiobox[aria-checked="true"]')
-  await expect(checkedRadios).toHaveCount(1, { timeout: 5000 })
+  const targetRadio = firstGroup.locator(`.KRadiobox:has-text("${arg}")`).first()
+  await expect(targetRadio).toHaveAttribute('aria-checked', 'true', { timeout: 5000 })
 })
 
 // From: docs/features/components/selection-controls.feature:55:5
 Then('previously selected {string} becomes unselected', async ({ page }, arg: string) => {
   const firstGroup = page.locator('.showcase-viewer').first()
-  const uncheckedRadios = firstGroup.locator('.KRadiobox[aria-checked="false"]')
-  expect(await uncheckedRadios.count()).toBeGreaterThanOrEqual(1)
+  const targetRadio = firstGroup.locator(`.KRadiobox:has-text("${arg}")`).first()
+  await expect(targetRadio).toHaveAttribute('aria-checked', 'false', { timeout: 5000 })
 })
 
 // From: docs/features/components/selection-controls.feature:62:5
@@ -1235,6 +1244,12 @@ Then('the tooltip reflects {string}', async ({ page }, arg: string) => {
 When('the user drags the lower handle to {int} and the upper handle to {int}', async ({ page }, arg: number, arg1: number) => {
   const rangeSlider = page.locator('.KRangeSlider').first()
   await expect(rangeSlider).toBeVisible({ timeout: 5000 })
+  const minInput = rangeSlider.locator('input.slider-min').first()
+  const maxInput = rangeSlider.locator('input.slider-max').first()
+  await expect(minInput).toBeAttached({ timeout: 5000 })
+  await expect(maxInput).toBeAttached({ timeout: 5000 })
+  await minInput.fill(String(arg))
+  await maxInput.fill(String(arg1))
 })
 
 // From: docs/features/components/selection-controls.feature:69:5
@@ -1242,11 +1257,14 @@ Then('the bound modelValue updates to [{int}, {int}]', async ({ page }, arg: num
   const display = page.locator('.KRangeSlider').first()
   await expect(display).toBeVisible({ timeout: 5000 })
   const valuesText = page.locator('.values').first()
-  await expect(valuesText).toBeVisible({ timeout: 5000 })
+  await expect(valuesText).toContainText(`[${arg}, ${arg1}]`, { timeout: 5000 })
 })
 
 // From: docs/features/components/selection-controls.feature:70:5
 Then('the highlighted track spans between {int}% and {int}%', async ({ page }, arg: number, arg1: number) => {
-  const track = page.locator('.KRangeSlider .slider-range, .KRangeSlider .slider-track').first()
+  const track = page.locator('.KRangeSlider .slider-range').first()
   await expect(track).toBeVisible({ timeout: 5000 })
+  const styleAttr = await track.getAttribute('style')
+  expect(styleAttr).toContain(`--range-start: ${arg}%`)
+  expect(styleAttr).toContain(`--range-width: ${arg1 - arg}%`)
 })

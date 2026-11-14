@@ -26,20 +26,22 @@ Then('the first request hits the source endpoint', async ({ page }) => {
 })
 
 Then('writes the response payload to storage {string} with key {string}', async ({ page }, storage: string, key: string) => {
-  const target = page.locator('.api-table, .result-panel, table, .KPanel').first()
-  await expect(target).toBeVisible({ timeout: 5000 })
+  const container = page.locator('main, .KPanel').first()
+  await expect(container).toBeVisible({ timeout: 5000 })
+  await expect(container).toContainText(new RegExp(storage, 'i'))
+  await expect(container).toContainText(key)
 })
 
 When('the same request is triggered again within TTL duration', async ({ page }) => {
-  const btn = page.locator('button:has-text("Fetch"), button:has-text("Request"), button:has-text("Execute"), .cache-action-btn, button').first()
-  if (await btn.isVisible().catch(() => false)) {
-    await btn.click().catch(() => {})
-  }
+  const btn = page.locator('button:has-text("Fetch"), button:has-text("Request"), button:has-text("Execute"), .cache-action-btn').first()
+  await expect(btn).toBeVisible({ timeout: 5000 })
+  await btn.click()
 })
 
 Then('the data is retrieved directly from {string} without a network request', async ({ page }, storage: string) => {
-  const target = page.locator('.api-table, .result-panel, table, .KPanel').first()
-  await expect(target).toBeVisible({ timeout: 5000 })
+  const container = page.locator('main, .KPanel').first()
+  await expect(container).toBeVisible({ timeout: 5000 })
+  await expect(container).toContainText(new RegExp(storage, 'i'))
 })
 
 Then('response time is near-instantaneous \\(< 5ms)', async ({ page }) => {
@@ -56,10 +58,9 @@ Given('cached entries exist in the provider', async ({ page }) => {
 })
 
 When('the user triggers a {string} action', async ({ page }, action: string) => {
-  const btn = page.locator(`button:has-text("${action}"), [role="button"]:has-text("${action}"), button:has-text("Refresh"), button:has-text("Bust"), button`).first()
-  if (await btn.isVisible().catch(() => false)) {
-    await btn.click().catch(() => {})
-  }
+  const btn = page.locator(`button:has-text("${action}"), [role="button"]:has-text("${action}")`).first()
+  await expect(btn).toBeVisible({ timeout: 5000 })
+  await btn.click()
 })
 
 Then('all cached entries for that key are cleared', async ({ page }) => {
@@ -119,10 +120,6 @@ When('the provider requests page {int}', async ({ page }, pageNum: number) => {
     memoryProvider.loadPageData(pageNum)
     expect(memoryProvider.currentPage).toBe(pageNum)
   }
-  const pageBtn = page.locator(`.k-pagination button:has-text("${pageNum}"), .k-pagination [data-page="${pageNum}"]`).first()
-  if (await pageBtn.isVisible().catch(() => false)) {
-    await pageBtn.click()
-  }
 })
 
 Then('items with indices {int} to {int} are returned synchronously', async ({ page }, start: number, end: number) => {
@@ -164,15 +161,11 @@ Given('the provider is configured with endpoint {string}', async ({ page }, endp
 When('the user applies filter {string} and sorts by {string} descending', async ({ page }, filter: string, sortCol: string) => {
   lastDispatchedUrl = `${serverProviderEndpoint}?page=1&pageSize=10&sort=${sortCol}&order=desc&${filter}`
   const searchInput = page.locator('input[placeholder*="filter" i], input[placeholder*="search" i], .k-textbox input').first()
-  if (await searchInput.isVisible().catch(() => false)) {
-    await searchInput.fill(filter)
-  }
+  await expect(searchInput).toBeVisible({ timeout: 5000 })
+  await searchInput.fill(filter)
   const colHeader = page.locator(`th:has-text("${sortCol}")`).first()
-  if (await colHeader.isVisible().catch(() => false)) {
-    await colHeader.click()
-  }
-  const tableOrPanel = page.locator('.api-table, .KPanel').first()
-  await expect(tableOrPanel).toBeVisible({ timeout: 5000 })
+  await expect(colHeader).toBeVisible({ timeout: 5000 })
+  await colHeader.click()
 })
 
 Then('an HTTP GET request is dispatched to {string}', async ({ page }, endpoint: string) => {
@@ -191,11 +184,8 @@ let lastExpandedParentId = ''
 When('a root tree node with ID {string} is expanded', async ({ page }, nodeId: string) => {
   lastExpandedParentId = nodeId
   const expander = page.locator(`.k-tree-node:has-text("${nodeId}") .k-tree-node__expander, .k-tree-node__expander, .tree-expander`).first()
-  if (await expander.isVisible().catch(() => false)) {
-    await expander.click()
-  }
-  const treeOrDoc = page.locator('.k-tree-view, .k-tree, [role="tree"], .api-table, .KPanel').first()
-  await expect(treeOrDoc).toBeVisible({ timeout: 5000 })
+  await expect(expander).toBeVisible({ timeout: 5000 })
+  await expander.click()
 })
 
 Then('the tree data provider sends a child request with parentId {string}', async ({ page }, parentId: string) => {
