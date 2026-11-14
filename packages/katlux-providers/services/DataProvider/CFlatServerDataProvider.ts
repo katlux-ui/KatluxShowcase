@@ -31,6 +31,15 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
+	private _rangeCache = new Map<number, TRow[]>()
+	private _rangeCacheSignature: string | null = null
+	private _inFlightRangePages = new Map<number, Promise<TRow[]>>()
+
+	protected _invalidateRangeCache(): void {
+		this._rangeCache.clear()
+		this._inFlightRangePages.clear()
+		this._rangeCacheSignature = null
+	}
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
@@ -44,6 +53,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			clearCachedCipherProvider(this.encryption)
 		}
 		this.encryption = encryption
+		this._invalidateRangeCache()
 	}
 
 	clearEncryption(): void {
@@ -51,6 +61,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			clearCachedCipherProvider(this.encryption)
 		}
 		this.encryption = undefined
+		this._invalidateRangeCache()
 	}
 
 	setContextKey(key: string) {
@@ -59,6 +70,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	async setPageDataHandler(handler: TPageDataHandler<TRow>) {
 		this.pageDataHandler = handler
+		this._invalidateRangeCache()
 		await this.loadPageData()
 	}
 
@@ -94,6 +106,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		// Accumulation is an explicit per-request intent (set only by loadMore), never inferred from
 		// instance state, so a regular reload racing a loadMore can never be appended.
 		const accumulate = options?.accumulate === true
+		if (!accumulate) {
+			this._invalidateRangeCache()
+		}
 		const querySignature = this._querySignature()
 		const targetPage = options?.page ?? (accumulate ? ((this._loadedThroughPage ?? this._currentPage) + 1) : this.currentPage)
 
@@ -281,7 +296,105 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		this._currentPage = 1
+		this._invalidateRangeCache()
 		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
+	}
+
+	/**
+	 * Side-channel random-access window slice resolution for server virtual scrolling.
+	 * Fetches only the target server pages covering [startIndex, endIndex) without mutating
+	 * `currentPage`, `pageData`, `loading`, or downloading preceding pages sequentially.
+	 */
+	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0) return []
+		if (this._rowCount > 0 && startIndex >= this._rowCount) return []
+		if (this._pageSize <= 0 || !this.pageDataHandler) {
+			return super.resolveRangeRows(startIndex, endIndex)
+		}
+		if (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server) return []
+
+		const effectiveEnd = this._rowCount > 0 ? Math.min(endIndex, this._rowCount) : endIndex
+		if (effectiveEnd <= startIndex) return []
+
+		const sig = this._querySignature()
+		if (this._rangeCacheSignature !== sig) {
+			this._rangeCache.clear()
+			this._inFlightRangePages.clear()
+			this._rangeCacheSignature = sig
+		}
+
+		const ps = this._pageSize
+		const startPage = Math.floor(startIndex / ps) + 1
+		const endPage = Math.floor((effectiveEnd - 1) / ps) + 1
+
+		const fetchPage = async (page: number): Promise<TRow[]> => {
+			if (this._rangeCache.has(page)) {
+				return this._rangeCache.get(page)!
+			}
+			const pStart = (page - 1) * ps
+			const pEnd = this._rowCount > 0 ? Math.min(pStart + ps, this._rowCount) : pStart + ps
+			if (
+				(this._loadedQuerySignature === null || this._loadedQuerySignature === sig) &&
+				this._allData.length >= pEnd &&
+				(page === 1 || (this._loadedThroughPage !== null && page <= this._loadedThroughPage))
+			) {
+				const existing = this._allData.slice(pStart, pEnd)
+				if (existing.length > 0 && existing.every(r => r !== undefined)) {
+					this._rangeCache.set(page, existing)
+					return existing
+				}
+			}
+			if (this._inFlightRangePages.has(page)) {
+				return this._inFlightRangePages.get(page)!
+			}
+			const promise = (async () => {
+				const returnedData: any = await this.pageDataHandler(
+					page,
+					ps,
+					this.filter,
+					this.sortList as IDataSort[],
+					{ sideChannel: true }
+				)
+				if (this._querySignature() !== sig || this._rangeCacheSignature !== sig) {
+					return []
+				}
+				if (!returnedData) return []
+				const normalized = normalizeDataResult<TRow>(returnedData)
+				let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
+				if (this.encryption?.enabled && rows && rows.length > 0) {
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+					if (decrypted) rows = decRows
+				}
+				if (this._querySignature() === sig && this._rangeCacheSignature === sig) {
+					this._rangeCache.set(page, rows)
+				}
+				return rows
+			})().finally(() => {
+				if (this._inFlightRangePages.get(page) === promise) {
+					this._inFlightRangePages.delete(page)
+				}
+			})
+			this._inFlightRangePages.set(page, promise)
+			return promise
+		}
+
+		const pageResults = await Promise.all(
+			Array.from({ length: endPage - startPage + 1 }, (_, idx) => fetchPage(startPage + idx))
+		)
+
+		const collected: TRow[] = []
+		for (let i = 0; i < pageResults.length; i++) {
+			const page = startPage + i
+			const pageRows = pageResults[i]
+			const pageStartIdx = (page - 1) * ps
+			for (let j = 0; j < pageRows.length; j++) {
+				const absIdx = pageStartIdx + j
+				if (absIdx >= startIndex && absIdx < effectiveEnd) {
+					collected.push(pageRows[j])
+				}
+			}
+		}
+		return collected
 	}
 
 	override cancelPending(): void {

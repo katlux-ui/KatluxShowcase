@@ -320,7 +320,10 @@ export function useVirtualDataset<T = any>(
 		onThresholdReach: () => {
 			const dp = dpBridge.rawProvider as any
 			if (unref(options.virtualScroll)) {
-				if (typeof dp?.loadMore === 'function') {
+				const isServerRandomJump = Boolean(
+					dp && typeof dp.pageDataHandler === 'function' && startIndex.value > datasetItems.value.length
+				)
+				if (typeof dp?.loadMore === 'function' && !isServerRandomJump) {
 					dp.loadMore()
 				}
 			} else {
@@ -351,24 +354,42 @@ export function useVirtualDataset<T = any>(
 
 	// 6. Delivered rows caching and page queueing
 	const deliveredRowsCache = shallowRef<Map<any, T>>(new Map())
+	const deliveredIndexCache = shallowRef<Map<number, T>>(new Map())
 	const requestedPages = new Set<number>()
 	let isFetchingPage = false
 	const pageQueue: number[] = []
 	let cacheGeneration = 0
+	let hasInitializedPageRows = false
 
 	// Track delivered page rows in persistent cache so previously loaded pages stay decrypted
 	watch(pageRows, (rows) => {
+		const dp = dpBridge.rawProvider as any
+		const isFreshPageLoad = !(dp && dp._loadedThroughPage !== null && dp._loadedThroughPage !== undefined)
+		if (hasInitializedPageRows && isFreshPageLoad) {
+			deliveredIndexCache.value = new Map()
+			requestedPages.clear()
+		}
+		const wasInitialized = hasInitializedPageRows
+		hasInitializedPageRows = true
+
 		if (Array.isArray(rows) && rows.length > 0) {
 			const idKey = rowIdKey.value
-			const nextCache = new Map(deliveredRowsCache.value)
-			for (const r of rows) {
+			const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
+			const shouldResetIdCache = wasInitialized && isFreshPageLoad && curPage === 1
+			const nextCache = shouldResetIdCache ? new Map<any, T>() : new Map(deliveredRowsCache.value)
+			const ps = effectivePageSize.value
+			const baseIdx = curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0
+			const nextIndexCache = isFreshPageLoad ? new Map<number, T>() : new Map(deliveredIndexCache.value)
+			for (let i = 0; i < rows.length; i++) {
+				const r = rows[i]
+				nextIndexCache.set(baseIdx + i, r)
 				const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id
 				if (id !== undefined && id !== null) {
 					nextCache.set(id, r)
 				}
 			}
 			deliveredRowsCache.value = nextCache
-			const curPage = dpBridge.currentPage.value || (dpBridge.rawProvider as any)?.currentPage || 1
+			deliveredIndexCache.value = nextIndexCache
 			requestedPages.add(curPage)
 		}
 	}, { immediate: true })
@@ -377,10 +398,14 @@ export function useVirtualDataset<T = any>(
 		if (isFetchingPage || pageQueue.length === 0) return
 		const nextPage = pageQueue.shift()!
 		const dp = dpBridge.rawProvider as any
-		if (!dp) return
+		if (!dp) {
+			requestedPages.delete(nextPage)
+			return
+		}
 
 		const currentGen = cacheGeneration
 		isFetchingPage = true
+		let resolved = false
 		try {
 			const ps = effectivePageSize.value
 			const pageStart = (nextPage - 1) * ps
@@ -403,19 +428,25 @@ export function useVirtualDataset<T = any>(
 			if (Array.isArray(resolvedRows) && resolvedRows.length > 0) {
 				const idKey = rowIdKey.value
 				const nextCache = new Map(deliveredRowsCache.value)
-				for (const r of resolvedRows) {
+				const nextIndexCache = new Map(deliveredIndexCache.value)
+				for (let i = 0; i < resolvedRows.length; i++) {
+					const r = resolvedRows[i]
+					nextIndexCache.set(pageStart + i, r)
 					const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id
 					if (id !== undefined && id !== null) {
 						nextCache.set(id, r)
 					}
 				}
 				deliveredRowsCache.value = nextCache
-			} else {
-				requestedPages.delete(nextPage)
+				deliveredIndexCache.value = nextIndexCache
+				resolved = true
 			}
 		} catch (err) {
 			console.warn('[useVirtualDataset] processPageQueue error:', err)
 		} finally {
+			if (!resolved && currentGen === cacheGeneration) {
+				requestedPages.delete(nextPage)
+			}
 			isFetchingPage = false
 			if (pageQueue.length > 0) {
 				processPageQueue()
@@ -432,7 +463,7 @@ export function useVirtualDataset<T = any>(
 	}
 
 	const ensureVisiblePagesLoaded = () => {
-		if (!unref(options.virtualScroll)) return
+		if (typeof window === 'undefined' || !unref(options.virtualScroll)) return
 		const start = startIndex.value
 		const end = endIndex.value
 
@@ -441,12 +472,25 @@ export function useVirtualDataset<T = any>(
 			dp.ensureRangeLoaded(start, end)
 		}
 
-		// Progressive accumulation for paginated API and server data providers
+		const ps = effectivePageSize.value
+		if (!ps || ps <= 0) return
+
+		const startPage = Math.floor(start / ps) + 1
+		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
+
+		// Progressive accumulation for paginated API and sequential server scroll.
+		// Server providers supporting random-access pageDataHandler skip sequential loadMore()
+		// when jumping past unloaded pages, fetching only the target [startPage..endPage] window.
+		const isServerRandomAccess = Boolean(dp && typeof dp.pageDataHandler === 'function')
+		const loadedCount = datasetItems.value.length
+		const nextSequentialPage = Math.floor(loadedCount / ps) + 1
+		const isAdjacentToLoaded = startPage <= nextSequentialPage && nextSequentialPage <= endPage
+
 		const vHeight = typeof viewportHeight.value === 'number' && viewportHeight.value > 0 ? viewportHeight.value : 500
 		const rawH = unref(options.itemHeight)
 		const iHeight = typeof rawH === 'number' && rawH > 0 ? rawH : 40
 		const visibleEnd = Math.ceil((scrollTop.value + vHeight) / iHeight)
-		const needsMore = (scrollTop.value > 0 && end > datasetItems.value.length) || (visibleEnd > datasetItems.value.length)
+		const needsMore = (scrollTop.value > 0 && end > loadedCount) || (visibleEnd > loadedCount)
 
 		if (
 			dp &&
@@ -455,7 +499,8 @@ export function useVirtualDataset<T = any>(
 			dp.hasMore &&
 			!dp.loading &&
 			!dp._inFlightLoadMore &&
-			needsMore
+			needsMore &&
+			(!isServerRandomAccess || isAdjacentToLoaded)
 		) {
 			const res = dp.loadMore()
 			if (res instanceof Promise) {
@@ -465,40 +510,42 @@ export function useVirtualDataset<T = any>(
 			}
 		}
 
-		const ps = effectivePageSize.value
-		if (!ps || ps <= 0) return
-
-		const startPage = Math.floor(start / ps) + 1
-		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
-
 		for (let p = startPage; p <= endPage; p++) {
 			queuePage(p)
 		}
 	}
 
 	watch([startIndex, endIndex, () => datasetItems.value.length, dpBridge.stateVersion, () => unref(options.virtualScroll)], () => {
+		if (typeof window === 'undefined') return
 		ensureVisiblePagesLoaded()
 	}, { immediate: true })
 
 	const invalidateCache = () => {
 		cacheGeneration++
 		deliveredRowsCache.value = new Map()
+		deliveredIndexCache.value = new Map()
 		requestedPages.clear()
 		pageQueue.length = 0
 		if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
 			const idKey = rowIdKey.value
 			const nextCache = new Map()
-			for (const r of pageRows.value) {
+			const nextIndexCache = new Map<number, T>()
+			const curPage = dpBridge.currentPage.value || (dpBridge.rawProvider as any)?.currentPage || 1
+			const ps = effectivePageSize.value
+			const baseIdx = curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0
+			for (let i = 0; i < pageRows.value.length; i++) {
+				const r = pageRows.value[i]
+				nextIndexCache.set(baseIdx + i, r)
 				const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id
 				if (id !== undefined && id !== null) {
 					nextCache.set(id, r)
 				}
 			}
 			deliveredRowsCache.value = nextCache
-			const curPage = dpBridge.currentPage.value || (dpBridge.rawProvider as any)?.currentPage || 1
+			deliveredIndexCache.value = nextIndexCache
 			requestedPages.add(curPage)
 		}
-		if (unref(options.virtualScroll)) {
+		if (typeof window !== 'undefined' && unref(options.virtualScroll)) {
 			ensureVisiblePagesLoaded()
 		}
 	}
@@ -516,26 +563,49 @@ export function useVirtualDataset<T = any>(
 	// 7. Projected display rows combining visible window with delivered rows cache
 	const displayRows = computed<T[]>(() => {
 		if (unref(options.virtualScroll)) {
+			const start = startIndex.value
+			const end = endIndex.value
+			const count = Math.max(0, end - start)
+			if (count === 0) return []
+
+			const rawAll = datasetItems.value
 			const items = visibleItems.value
 			const cache = deliveredRowsCache.value
+			const indexCache = deliveredIndexCache.value
 			const dp = dpBridge.rawProvider as any
 			const hasRefDecrypt = dp && typeof dp.getDecryptedRow === 'function'
+			const idKey = rowIdKey.value
 
-			if (cache.size > 0 || hasRefDecrypt) {
-				const idKey = rowIdKey.value
-				return items.map((item) => {
+			const result = new Array<T>(count)
+			for (let i = 0; i < count; i++) {
+				const absIdx = start + i
+				const item = i < items.length ? items[i] : rawAll[absIdx]
+
+				if (item !== undefined && item !== null) {
 					const id = (item as any)?.[idKey] ?? (item as any)?.id ?? (item as any)?._id
 					if (id !== undefined && id !== null && cache.has(id)) {
-						return cache.get(id)!
+						result[i] = cache.get(id)!
+						continue
 					}
-					if (hasRefDecrypt && typeof item === 'object' && item !== null) {
+					if (hasRefDecrypt && typeof item === 'object') {
 						const decrypted = dp.getDecryptedRow(item)
-						if (decrypted) return decrypted
+						if (decrypted) {
+							result[i] = decrypted
+							continue
+						}
 					}
-					return item
-				})
+					result[i] = item
+					continue
+				}
+
+				if (indexCache.has(absIdx)) {
+					result[i] = indexCache.get(absIdx)!
+					continue
+				}
+
+				result[i] = { __encrypted: true, __skeleton: true } as unknown as T
 			}
-			return items
+			return result
 		}
 		return pageRows.value
 	})

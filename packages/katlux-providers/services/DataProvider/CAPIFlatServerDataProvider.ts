@@ -62,6 +62,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 		}
 		this._currentPage = 1
+		this._invalidateRangeCache()
 		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
 	}
 

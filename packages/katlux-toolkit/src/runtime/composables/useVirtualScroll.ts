@@ -81,7 +81,8 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 	const getItemHeight = (item: T, index: number): number => {
 		const raw = unref(options.itemHeight)
 		if (typeof raw === 'function') {
-			return raw(item, index)
+			const h = raw(item, index)
+			return typeof h === 'number' && Number.isFinite(h) && h > 0 ? h : defaultHeight
 		}
 		return typeof raw === 'number' && raw > 0 ? raw : defaultHeight
 	}
@@ -280,13 +281,18 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		}
 	})
 
-	const containerCssVars = computed<Record<string, string>>(() => ({
-		'--virtual-spacer-top': `${topSpacerHeight.value}px`,
-		'--virtual-spacer-bottom': `${bottomSpacerHeight.value}px`,
-		'--virtual-total-height': `${totalHeight.value}px`,
-		'--virtual-item-height': `${baseItemHeight.value}px`,
-		'--virtual-container-height': `${configuredContainerHeight.value}px`,
-	}))
+	const containerCssVars = computed<Record<string, string>>(() => {
+		const vars: Record<string, string> = {
+			'--virtual-spacer-top': `${topSpacerHeight.value}px`,
+			'--virtual-spacer-bottom': `${bottomSpacerHeight.value}px`,
+			'--virtual-total-height': `${totalHeight.value}px`,
+			'--virtual-container-height': `${configuredContainerHeight.value}px`,
+		}
+		if (!isDynamicHeight.value) {
+			vars['--virtual-item-height'] = `${baseItemHeight.value}px`
+		}
+		return vars
+	})
 
 	const scrollThreshold = options.scrollThreshold ?? 100
 

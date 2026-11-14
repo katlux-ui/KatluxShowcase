@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (UI Freezes, Infinite Skeletons & Layout Broken) |
 | **Package** | `@katlux/toolkit`, `@katlux/preset-modern` |
 | **Subsystem** | Virtual Dataset (`useVirtualDataset`, `useVirtualScroll`, `KDatatable`) |
@@ -89,9 +89,9 @@ CSS variable assignment failed to guard against non-numeric `itemHeight` values.
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Error recovery test: Simulate a network error on page 3 fetch; verify scrolling away and back re-requests page 3 and resolves successfully.
-- [ ] Random access test: Drag virtual scroll to row 50,000 on a server provider; verify page ~2,500 is requested immediately without downloading pages 1 through 2,499.
-- [ ] SSR test: Render `<KDatatable virtual-scroll ...>` on Nuxt SSR; verify no asynchronous `loadMore` calls fire on the server.
-- [ ] Dynamic height test: Pass `itemHeight: (item, index) => (index % 2 === 0 ? 60 : 40)`; verify CSS variables do not contain function source code and row positions match spacers.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Error recovery test: Simulate a network error on page 3 fetch; verify scrolling away and back re-requests page 3 and resolves successfully.
+- [x] Random access test: Drag virtual scroll to row 50,000 on a server provider; verify page ~2,500 is requested immediately without downloading pages 1 through 2,499.
+- [x] SSR test: Render `<KDatatable virtual-scroll ...>` on Nuxt SSR; verify no asynchronous `loadMore` calls fire on the server.
+- [x] Dynamic height test: Pass `itemHeight: (item, index) => (index % 2 === 0 ? 60 : 40)`; verify CSS variables do not contain function source code and row positions match spacers.
+- [x] Run full test suite: `npm run ai:test`.
 

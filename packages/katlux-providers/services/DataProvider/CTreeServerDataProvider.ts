@@ -56,6 +56,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			clearCachedCipherProvider(this.encryption)
 		}
 		this.encryption = encryption
+		this._invalidateRangeCache()
 	}
 
 	clearEncryption(): void {
@@ -63,6 +64,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			clearCachedCipherProvider(this.encryption)
 		}
 		this.encryption = undefined
+		this._invalidateRangeCache()
 	}
 
 	setContextKey(key: string) {
@@ -71,11 +73,21 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	async setPageDataHandler(handler: TTreePageDataHandler<TRow>) {
 		this.pageDataHandler = handler
+		this._invalidateRangeCache()
 		await this.loadPageData()
 	}
 
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
+	private _rangeCache = new Map<number, TRow[]>()
+	private _rangeCacheSignature: string | null = null
+	private _inFlightRangePages = new Map<number, Promise<TRow[]>>()
+
+	protected _invalidateRangeCache(): void {
+		this._rangeCache.clear()
+		this._inFlightRangePages.clear()
+		this._rangeCacheSignature = null
+	}
 
 	protected override _querySignature(): string {
 		const expandedArray = Array.from(this.expandedNodes).sort()
@@ -101,6 +113,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	private async _runLoadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
 		if (!this.pageDataHandler) return
+		this._invalidateRangeCache()
 
 		// Abort previous in-flight request
 		if (this.abortController) {
@@ -220,7 +233,85 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
+		this._invalidateRangeCache()
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
+	}
+
+	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0) return []
+		if (this._rowCount > 0 && startIndex >= this._rowCount) return []
+		if (this._pageSize <= 0 || !this.pageDataHandler) {
+			return super.resolveRangeRows(startIndex, endIndex)
+		}
+		if (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server) return []
+
+		const effectiveEnd = this._rowCount > 0 ? Math.min(endIndex, this._rowCount) : endIndex
+		if (effectiveEnd <= startIndex) return []
+
+		const sig = this._querySignature()
+		if (this._rangeCacheSignature !== sig) {
+			this._rangeCache.clear()
+			this._inFlightRangePages.clear()
+			this._rangeCacheSignature = sig
+		}
+
+		const ps = this._pageSize
+		const startPage = Math.floor(startIndex / ps) + 1
+		const endPage = Math.floor((effectiveEnd - 1) / ps) + 1
+
+		const fetchPage = async (page: number): Promise<TRow[]> => {
+			if (this._rangeCache.has(page)) {
+				return this._rangeCache.get(page)!
+			}
+			const pStart = (page - 1) * ps
+			const pEnd = this._rowCount > 0 ? Math.min(pStart + ps, this._rowCount) : pStart + ps
+			if (
+				(this._loadedQuerySignature === null || this._loadedQuerySignature === sig) &&
+				this.pageData.length >= pEnd &&
+				(page === 1 || (this._loadedThroughPage !== null && page <= this._loadedThroughPage))
+			) {
+				const existing = this.pageData.slice(pStart, pEnd)
+				if (existing.length > 0 && existing.every(r => r !== undefined)) {
+					this._rangeCache.set(page, existing)
+					return existing
+				}
+			}
+			if (this._inFlightRangePages.has(page)) {
+				return this._inFlightRangePages.get(page)!
+			}
+			const promise = (async () => {
+				const rows = await this.fetchPageForLoadMore(page)
+				if (this._querySignature() !== sig || this._rangeCacheSignature !== sig) {
+					return []
+				}
+				this._rangeCache.set(page, rows)
+				return rows
+			})().finally(() => {
+				if (this._inFlightRangePages.get(page) === promise) {
+					this._inFlightRangePages.delete(page)
+				}
+			})
+			this._inFlightRangePages.set(page, promise)
+			return promise
+		}
+
+		const pageResults = await Promise.all(
+			Array.from({ length: endPage - startPage + 1 }, (_, idx) => fetchPage(startPage + idx))
+		)
+
+		const collected: TRow[] = []
+		for (let i = 0; i < pageResults.length; i++) {
+			const page = startPage + i
+			const pageRows = pageResults[i]
+			const pageStartIdx = (page - 1) * ps
+			for (let j = 0; j < pageRows.length; j++) {
+				const absIdx = pageStartIdx + j
+				if (absIdx >= startIndex && absIdx < effectiveEnd) {
+					collected.push(pageRows[j])
+				}
+			}
+		}
+		return collected
 	}
 
 	protected override async fetchPageForLoadMore(page: number): Promise<TRow[]> {
