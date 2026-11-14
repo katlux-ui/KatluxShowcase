@@ -880,18 +880,26 @@ export function resolveExternalTypeDeclaration(
 }
 
 /**
+ * Escapes special regular expression metacharacters in a literal string.
+ */
+export function escapeRegExp(str: string): string {
+	return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
  * Parses an external .d.ts content to extract declaration metadata for symbolName,
  * including JSDoc @deprecated tags on the symbol or individual fields/methods.
  */
-function parseTypeDeclarationFromDts(
+export function parseTypeDeclarationFromDts(
 	packageName: string,
 	symbolName: string,
 	filePath: string,
 	dtsContent: string
 ): IExternalTypeDeclaration | null {
+	const escapedSymbol = escapeRegExp(symbolName)
 	// Pattern to match interface, type, class, or enum
 	const symbolPattern = new RegExp(
-		`((?:\\/\\*\\*[\\s\\S]*?\\*\\/\\s*)?)(?:export\\s+)?(interface|type|class|enum)\\s+${symbolName}\\b([^{;]*)(?:\\{([\\s\\S]*?)\\})?`,
+		`((?:\\/\\*\\*[\\s\\S]*?\\*\\/\\s*)?)(?:export\\s+)?(interface|type|class|enum)\\s+${escapedSymbol}(?![a-zA-Z0-9_$])([^{;]*)(?:\\{([\\s\\S]*?)\\})?`,
 		'm'
 	)
 	const match = symbolPattern.exec(dtsContent)

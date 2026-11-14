@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { assertInspectableRoot, safeReadFile } from '../utils/pathConfinement.js'
 import { getOrSyncWorkspaceIndex } from '../introspection/cache.js'
-import { redactProviderOptions } from '../introspection/redact.js'
+import { redactProviderOptions, redactSourceSecrets } from '../introspection/redact.js'
 import { analyzePresets } from '../introspection/analyzers/presetAnalyzer.js'
 import { resolveExternalTypeDeclaration } from '../introspection/scanner.js'
 import type {
@@ -165,22 +165,17 @@ function extractSourceSnippet(
 	const content = safeReadFile(root, relPath)
 	if (!content) return ''
 
-	const lines = content.split('\n')
+	// Redact full content prior to slicing so multi-line secrets (e.g. PEM private keys)
+	// are caught even when a snippet starts or ends mid-block, while preserving line numbers.
+	const redactedContent = redactSourceSecrets(content)
+	const lines = redactedContent.split('\n')
 	const startIdx = Math.max(0, lineStart - 1)
 	const endIdx = Math.min(lines.length, lineEnd)
 	const sliceLines = lines.slice(startIdx, endIdx)
 
 	const formatted = sliceLines.map((line, idx) => {
 		const currentLineNum = lineStart + idx
-		// Redact potential inline secret strings if any
-		let safeLine = line
-		if (/(?:key|secret|password|token|passphrase)\s*[:=]\s*['"`]([^'"`]+)['"`]/i.test(safeLine)) {
-			safeLine = safeLine.replace(
-				/((?:key|secret|password|token|passphrase)\s*[:=]\s*['"`])([^'"`]+)(['"`])/gi,
-				'$1<redacted>$3'
-			)
-		}
-		return `${currentLineNum}: ${safeLine}`
+		return `${currentLineNum}: ${line}`
 	})
 
 	return formatted.join('\n')

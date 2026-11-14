@@ -7,6 +7,7 @@ import {
 	isInspectableSourceFile,
 	walkProjectWorkspace,
 	resolveExternalTypeDeclaration,
+	parseTypeDeclarationFromDts,
 	getOrSyncWorkspaceIndex,
 	clearWorkspaceIndexCache,
 	schedulePrewarm
@@ -312,6 +313,31 @@ describe('Introspection Scanner & RAM Cache (TASK-057-1)', () => {
 
 			const getDisplayNameMethod = decl?.methods?.find((m) => m.name === 'getDisplayName')
 			expect(getDisplayNameMethod).toBeDefined()
+		})
+
+		it('safely handles malicious regex/ReDoS symbol names without syntax errors or backtracking (BUG-077)', () => {
+			const largeDts = `
+				export interface ${'a'.repeat(5000)} {
+					id: string;
+				}
+				/** @deprecated Use NewConfig instead */
+				export interface $SpecialConfig {
+					enabled: boolean;
+				}
+			`
+
+			const start = performance.now()
+			expect(() => parseTypeDeclarationFromDts('@example/types', '([a-zA-Z]+)*$', 'index.d.ts', largeDts)).not.toThrow()
+			expect(parseTypeDeclarationFromDts('@example/types', '([a-zA-Z]+)*$', 'index.d.ts', largeDts)).toBeNull()
+			expect(parseTypeDeclarationFromDts('@example/types', '(a+)+$', 'index.d.ts', largeDts)).toBeNull()
+			const elapsed = performance.now() - start
+			expect(elapsed).toBeLessThan(100)
+
+			// Adjacent positive: valid identifier containing $ resolves cleanly
+			const validDecl = parseTypeDeclarationFromDts('@example/types', '$SpecialConfig', 'index.d.ts', largeDts)
+			expect(validDecl).not.toBeNull()
+			expect(validDecl?.symbolName).toBe('$SpecialConfig')
+			expect(validDecl?.deprecated).toBe('Use NewConfig instead')
 		})
 	})
 

@@ -402,6 +402,36 @@ describe('pathConfinement utility', () => {
 			}
 		})
 
+		it('rejects symlinks inside workspace pointing to denylisted secret files via realTarget check (BUG-077)', () => {
+			const temp = mkdtempSync(join(tmpdir(), 'katlux-symlink-denylist-'))
+			const openSpy = vi.spyOn(fsSecurityHooks, 'openSync')
+			const readSpy = vi.spyOn(fsSecurityHooks, 'readFileSync')
+
+			try {
+				writeFileSync(join(temp, '.env'), 'DATABASE_URL=postgres://user:pass@host/db')
+				writeFileSync(join(temp, 'allowed.txt'), 'safe content')
+				symlinkSync(join(temp, '.env'), join(temp, 'link-to-env'))
+				symlinkSync(join(temp, 'allowed.txt'), join(temp, 'link-to-allowed.txt'))
+
+				const openCallsBefore = openSpy.mock.calls.length
+				const readCallsBefore = readSpy.mock.calls.length
+
+				// Negative case: symlink to .env must throw Security Error before opening or reading
+				expect(() => safeReadFile(temp, 'link-to-env')).toThrowError(
+					/Security Error: File "link-to-env" resolves to a secret denylist path/
+				)
+				expect(openSpy.mock.calls.length).toBe(openCallsBefore)
+				expect(readSpy.mock.calls.length).toBe(readCallsBefore)
+
+				// Adjacent positive case: symlink to non-denylisted file inside workspace is readable
+				expect(safeReadFile(temp, 'link-to-allowed.txt')).toBe('safe content')
+			} finally {
+				openSpy.mockRestore()
+				readSpy.mockRestore()
+				rmSync(temp, { recursive: true, force: true })
+			}
+		})
+
 		it('skips oversized files without reading full buffer', () => {
 			const temp = mkdtempSync(join(tmpdir(), 'katlux-oversize-'))
 			try {

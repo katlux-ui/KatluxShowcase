@@ -12,7 +12,7 @@ import componentsData from '../data/components.manifest.json' with { type: 'json
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
 import { assertInspectableRoot, safeReadFile } from '../utils/pathConfinement.js'
-import { resolveExternalTypeDeclaration } from '../introspection/scanner.js'
+import { resolveExternalTypeDeclaration, escapeRegExp } from '../introspection/scanner.js'
 import type { IPresetContract } from './scaffoldPresetComponent.js'
 
 export const validateCodeSchema = {
@@ -685,7 +685,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 							try {
 								const targetContent = readFileSync(cand, 'utf-8')
 								const symRegex = new RegExp(
-									`((?:\\/\\*\\*[\\s\\S]*?\\*\\/\\s*)?)(?:export\\s+)?(?:interface|type|class|enum|const|function)\\s+${sym}\\b`
+									`((?:\\/\\*\\*[\\s\\S]*?\\*\\/\\s*)?)(?:export\\s+)?(?:interface|type|class|enum|const|function)\\s+${escapeRegExp(sym)}(?![a-zA-Z0-9_$])`
 								)
 								const sm = symRegex.exec(targetContent)
 								if (sm && sm[1]) {

@@ -409,10 +409,13 @@ export function safeReadFile(root: string, relPath: string, options?: ISafeReadO
 		return null
 	}
 
-	// 2. Reject symlink escapes
+	// 2. Reject symlink escapes and symlinked denylist targets
 	const realTarget = fsSecurityHooks.realpathSync(targetPath)
 	if (!isDescendantOf(realRoot, realTarget)) {
 		throw new Error(`Security Error: Path "${relPath}" resolves outside root "${root}".`)
+	}
+	if (isDenylistedPath(realTarget)) {
+		throw new Error(`Security Error: File "${relPath}" resolves to a secret denylist path and cannot be read.`)
 	}
 
 	// 3. Enforce max file size

@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Information Leakage & Server ReDoS Denial of Service) |
 | **Package** | `@katlux/mcp` |
 | **Subsystem** | Code Inspection & Sanitization (`inspectProject.ts`, `pathConfinement.ts`, `scanner.ts`) |
@@ -83,8 +83,8 @@ Dynamic strings used inside `new RegExp()` must always be escaped using `escapeR
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Redaction test: Inspect a file containing `const dbUrl = "postgres://admin:SuperSecret123@db.prod.com/app"`. Verify the output displays `postgres://admin:<redacted>@db.prod.com/app`.
-- [ ] Denylist test: Create a symlink `link-to-env` pointing to `.env`. Verify calling `safeReadFile` on `link-to-env` throws `Security Error`.
-- [ ] ReDoS test: Call `parseTypeDeclarationFromDts` with a malicious regex symbol name like `([a-zA-Z]+)*$`. Verify no catastrophic backtracking or syntax errors occur.
-- [ ] Run test suite: `npm run ai:test`.
+- [x] Redaction test: Inspect a file containing `const dbUrl = "postgres://admin:SuperSecret123@db.prod.com/app"`. Verify the output displays `postgres://admin:<redacted>@db.prod.com/app`.
+- [x] Denylist test: Create a symlink `link-to-env` pointing to `.env`. Verify calling `safeReadFile` on `link-to-env` throws `Security Error`.
+- [x] ReDoS test: Call `parseTypeDeclarationFromDts` with a malicious regex symbol name like `([a-zA-Z]+)*$`. Verify no catastrophic backtracking or syntax errors occur.
+- [x] Run test suite: `npm run ai:test`.
 

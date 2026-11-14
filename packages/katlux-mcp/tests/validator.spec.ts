@@ -339,5 +339,39 @@ const auth = useLegacyAuth()
 
 			expect(text).toContain('[deprecated] symbol "useLegacyAuth" is deprecated — Use useModernAuth instead')
 		})
+
+		it('safely escapes regex metacharacters in imported symbol names to prevent ReDoS/SyntaxError (BUG-077)', () => {
+			writeFileSync(
+				join(testWs, 'services', 'normalExports.ts'),
+				`/**
+ * @deprecated Use modernHelper instead
+ */
+export const $specialLegacyHelper = () => true
+export const ${'a'.repeat(500)} = 1
+`
+			)
+
+			const malPage = 'pages/orders/redos-test.vue'
+			writeFileSync(
+				join(testWs, malPage),
+				`<template lang="pug">
+div
+</template>
+
+<script setup lang="ts">
+import { ([a-zA-Z]+)*$, $specialLegacyHelper } from '../../services/normalExports'
+</script>
+`
+			)
+
+			const start = performance.now()
+			const res = handleValidateCode({ cwd: testWs, filePath: malPage })
+			const elapsed = performance.now() - start
+
+			expect(res.isError).toBeFalsy()
+			expect(elapsed).toBeLessThan(200)
+			// Adjacent positive: $specialLegacyHelper still detected as deprecated
+			expect(res.content[0].text).toContain('[deprecated] symbol "$specialLegacyHelper" is deprecated — Use modernHelper instead')
+		})
 	})
 })

@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { redactProviderOptions, identifiersOnly, isSensitiveKey, redactCommentMessage } from '../src/introspection/redact.js'
+import {
+	redactProviderOptions,
+	identifiersOnly,
+	isSensitiveKey,
+	redactCommentMessage,
+	redactSourceSecrets
+} from '../src/introspection/redact.js'
 
 describe('redaction utilities (src/introspection/redact.ts)', () => {
 	describe('isSensitiveKey', () => {
@@ -194,6 +200,108 @@ describe('redaction utilities (src/introspection/redact.ts)', () => {
 		it('preserves non-sensitive keys like idKey and partitionKey', () => {
 			const msg = 'Check if idKey=orderId is properly passed'
 			expect(redactCommentMessage(msg)).toBe(msg)
+		})
+	})
+
+	describe('redactSourceSecrets (BUG-077)', () => {
+		it('redacts passwords in database and broker connection URIs while preserving structure', () => {
+			const input = [
+				'const dbUrl = "postgres://admin:SuperSecret123@db.prod.com/app"',
+				'const prismaUrl = "postgresql://prisma:PrismaPass!9@localhost:5432/mydb?schema=public"',
+				"const mysqlUrl = 'mysql://root:MysqlPwd42@10.0.0.2:3306/orders'",
+				'const mongoUrl = "mongodb+srv://appuser:MongoPass99@cluster0.xyz.mongodb.net/prod"',
+				'const redisUrl = "redis://:RedisPass77@cache.internal:6379/0"',
+				'const amqpUrl = "amqp://guest:GuestPass@mq.internal:5672/"'
+			].join('\n')
+
+			const result = redactSourceSecrets(input)
+
+			expect(result).toContain('postgres://admin:<redacted>@db.prod.com/app')
+			expect(result).toContain('postgresql://prisma:<redacted>@localhost:5432/mydb?schema=public')
+			expect(result).toContain('mysql://root:<redacted>@10.0.0.2:3306/orders')
+			expect(result).toContain('mongodb+srv://appuser:<redacted>@cluster0.xyz.mongodb.net/prod')
+			expect(result).toContain('redis://:<redacted>@cache.internal:6379/0')
+			expect(result).toContain('amqp://guest:<redacted>@mq.internal:5672/')
+			expect(result).not.toContain('SuperSecret123')
+			expect(result).not.toContain('PrismaPass!9')
+			expect(result).not.toContain('MysqlPwd42')
+			expect(result).not.toContain('MongoPass99')
+			expect(result).not.toContain('RedisPass77')
+			expect(result).not.toContain('GuestPass')
+		})
+
+		it('redacts Authorization Bearer tokens and quoted header secrets', () => {
+			const input = [
+				"const hdrs = { Authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.sig+1/2==' }",
+				"const apiHdr = { 'x-api-key': 'my-secret-header-value' }",
+				'const basicHdr = { Authorization: "Basic dXNlcjpwYXNzd29yZA==" }'
+			].join('\n')
+
+			const result = redactSourceSecrets(input)
+
+			expect(result).toContain("Authorization: 'Bearer <redacted>'")
+			expect(result).toContain("'x-api-key': '<redacted>'")
+			expect(result).toContain('Authorization: "<redacted>"')
+			expect(result).not.toContain('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9')
+			expect(result).not.toContain('my-secret-header-value')
+			expect(result).not.toContain('dXNlcjpwYXNzd29yZA==')
+		})
+
+		it('redacts single-line and multi-line private key blocks while preserving line count', () => {
+			const input = [
+				'const before = 1',
+				'const pem = `-----BEGIN RSA PRIVATE KEY-----',
+				'MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn/ygWyF8PbnGy0AHB7M',
+				'567890abcdefSecretKeyMaterial1234567890',
+				'-----END RSA PRIVATE KEY-----`',
+				'const single = "-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG\\n-----END PRIVATE KEY-----"',
+				'const after = 2'
+			].join('\n')
+
+			const result = redactSourceSecrets(input)
+			const lines = result.split('\n')
+
+			expect(lines).toHaveLength(input.split('\n').length)
+			expect(lines[0]).toBe('const before = 1')
+			expect(lines[6]).toBe('const after = 2')
+			expect(result).not.toContain('MIIEowIBAAKCAQEA')
+			expect(result).not.toContain('SecretKeyMaterial')
+			expect(result).not.toContain('MIIEvQIBADANBgkqhkiG')
+			expect(lines[2]).toBe('<redacted>')
+			expect(lines[3]).toBe('<redacted>')
+		})
+
+		it('redacts known API key prefixes and generic high-entropy quoted literals', () => {
+			const input = [
+				'const aws = "AKIAIOSFODNN7EXAMPLE"',
+				'const gh = "ghp_1234567890abcdefghijklmnopqrstuvwxyz"',
+				'const stripe = "sk_live_51ABCdef1234567890"',
+				'const google = "AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGew1x"',
+				'const neutral = "xK9mP2qR7vN4wZ8cB3yH6fJ1aS5dG0hL9"'
+			].join('\n')
+
+			const result = redactSourceSecrets(input)
+
+			expect(result).not.toContain('AKIAIOSFODNN7EXAMPLE')
+			expect(result).not.toContain('ghp_1234567890')
+			expect(result).not.toContain('sk_live_51ABC')
+			expect(result).not.toContain('AIzaSyDaGmWKa4')
+			expect(result).not.toContain('xK9mP2qR7vN4wZ8cB3yH6fJ1aS5dG0hL9')
+		})
+
+		it('preserves non-secret identifiers, URLs without passwords, template interpolations, and Vue :key', () => {
+			const input = [
+				"const opts = { idKey: 'orderId', foreignKey: 'userId', apiUrl: '/api/v1/orders' }",
+				'const safeDb = "postgres://db.prod.com:5432/app"',
+				'const dynBearer = `Bearer ${accessToken}`',
+				'const dynDb = `postgres://${dbUser}:${dbPass}@db.prod.com/app`',
+				'const comp = "CAPIFlatServerDataProvider"',
+				'const uuid = "550e8400-e29b-41d4-a716-446655440000"',
+				'<div v-for="item in items" :key="item.id">{{ item.name }}</div>'
+			].join('\n')
+
+			const result = redactSourceSecrets(input)
+			expect(result).toBe(input)
 		})
 	})
 })

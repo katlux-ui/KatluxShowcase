@@ -424,6 +424,41 @@ Refactors pages/orders.vue and composables/useOrders.ts
 			expect(text).toContain('```ts')
 			expect(text).not.toContain('MY_VERY_SECRET_KEY_NEVER_REVEAL')
 		})
+
+		it('redacts DB connection URIs, Bearer tokens, and multi-line private keys in includeCode: true (BUG-077)', async () => {
+			mkdirSync(join(fixtureDir, 'server/services'), { recursive: true })
+			writeFileSync(
+				join(fixtureDir, 'server/services/dbConnector.ts'),
+				[
+					'export function connectDatabase() {',
+					'  const dbUrl = "postgres://admin:SuperSecret123@db.prod.com/app"',
+					"  const authHeader = 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiYSJ9.sig'",
+					'  const cert = `-----BEGIN RSA PRIVATE KEY-----',
+					'MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn/ygWyF8PbnGy0AHB7M',
+					'-----END RSA PRIVATE KEY-----`',
+					'  const idKey = "orderId"',
+					'  return { dbUrl, authHeader, cert, idKey }',
+					'}'
+				].join('\n')
+			)
+			clearWorkspaceIndexCache()
+
+			const res = await handleInspectProject({
+				scope: 'slice',
+				target: 'connectDatabase',
+				includeCode: true,
+				cwd: fixtureDir
+			})
+
+			expect(res.isError).toBeFalsy()
+			const text = res.content[0].text
+			expect(text).toContain('postgres://admin:<redacted>@db.prod.com/app')
+			expect(text).toContain("authHeader = 'Bearer <redacted>'")
+			expect(text).toContain('idKey = "orderId"')
+			expect(text).not.toContain('SuperSecret123')
+			expect(text).not.toContain('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9')
+			expect(text).not.toContain('MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn')
+		})
 	})
 
 	describe('Deterministic Output & Token Cap', () => {

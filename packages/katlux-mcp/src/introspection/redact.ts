@@ -124,6 +124,46 @@ export function identifiersOnly(sql: string): string {
 	return cleaned.replace(/[ \t]+/g, ' ').trim()
 }
 
+const DB_URI_CREDENTIAL_REGEX =
+	/((?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|cockroachdb|mssql|sqlserver):\/\/[^:@\s'"`/?#]*:)([^@\s'"`/?#]+)(@[^\s'"`]+)/gi
+
+const BEARER_TOKEN_REGEX = /\b(Bearer)\s+[A-Za-z0-9\-._~+/]+=*/gi
+
+const KNOWN_SECRET_TOKEN_REGEX =
+	/\b(?:(?:AKIA|ASIA)[0-9A-Z]{16}|(?:gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{20,})|sk-[A-Za-z0-9_\-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{35}|SG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{16,}|npm_[A-Za-z0-9]{30,}|eyJ[A-Za-z0-9\-_]{10,}\.eyJ[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]+)\b/g
+
+const PRIVATE_KEY_BLOCK_REGEX =
+	/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----(?:(?!-----BEGIN |-----END )[\s\S])*-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/g
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function shannonEntropy(str: string): number {
+	const counts = new Map<string, number>()
+	for (const ch of str) {
+		counts.set(ch, (counts.get(ch) || 0) + 1)
+	}
+	let entropy = 0
+	const len = str.length
+	for (const count of counts.values()) {
+		const p = count / len
+		entropy -= p * Math.log2(p)
+	}
+	return entropy
+}
+
+function isLikelyHighEntropyApiKey(token: string): boolean {
+	if (token.length < 32 || UUID_REGEX.test(token)) {
+		return false
+	}
+	if (/^[0-9a-f]+$/i.test(token)) {
+		return /[0-9]/.test(token) && /[a-f]/i.test(token) && shannonEntropy(token) >= 3.5
+	}
+	const hasUpper = /[A-Z]/.test(token)
+	const hasLower = /[a-z]/.test(token)
+	const digitCount = (token.match(/[0-9]/g) || []).length
+	return hasUpper && hasLower && digitCount >= 3 && shannonEntropy(token) >= 3.8
+}
+
 /**
  * Redacts secret literals, credentials, tokens, and passwords inside code comment messages.
  * Preserves normal English prose and code identifiers.
@@ -142,13 +182,74 @@ export function redactCommentMessage(message: string): string {
 		return _match
 	})
 
-	// 2. Bearer tokens: Bearer eyJhbGciOi...
-	cleaned = cleaned.replace(/\bBearer\s+[A-Za-z0-9\-_.]+\b/gi, 'Bearer <redacted>')
+	// 2. Database connection URIs (postgres://, mongodb://, redis://, etc.)
+	cleaned = cleaned.replace(DB_URI_CREDENTIAL_REGEX, '$1<redacted>$3')
 
-	// 3. Known token signatures (ghp_..., sk-...)
-	cleaned = cleaned.replace(/\b(?:ghp_[a-zA-Z0-9]{10,}|sk-[a-zA-Z0-9_\-]{10,})\b/g, '<redacted>')
+	// 3. Bearer tokens: Bearer eyJhbGciOi...
+	cleaned = cleaned.replace(BEARER_TOKEN_REGEX, '$1 <redacted>')
+
+	// 4. Known token signatures (ghp_..., sk-..., AKIA..., JWT, etc.)
+	cleaned = cleaned.replace(KNOWN_SECRET_TOKEN_REGEX, '<redacted>')
 
 	return cleaned
+}
+
+/**
+ * Comprehensively redacts secrets, credentials, connection URIs, Bearer tokens,
+ * private key blocks, and high-entropy API keys from source code snippets while
+ * preserving exact line count so line numbers remain accurate.
+ */
+export function redactSourceSecrets(source: string): string {
+	if (!source) return ''
+
+	// 1. Private key blocks (single-line or multi-line; preserve newline count for line numbers)
+	let safe = source.replace(PRIVATE_KEY_BLOCK_REGEX, (match) => {
+		if (!match.includes('\n')) {
+			return '<redacted>'
+		}
+		return match
+			.split('\n')
+			.map(() => '<redacted>')
+			.join('\n')
+	})
+
+	// 2. Database / broker connection URIs with embedded passwords
+	safe = safe.replace(DB_URI_CREDENTIAL_REGEX, (fullMatch, prefix: string, pass: string, suffix: string) => {
+		if (/^\$\{[^}]+\}$/.test(pass)) {
+			return fullMatch
+		}
+		return `${prefix}<redacted>${suffix}`
+	})
+
+	// 3. HTTP Authorization Bearer tokens
+	safe = safe.replace(BEARER_TOKEN_REGEX, '$1 <redacted>')
+
+	// 4. Known API key / token signatures (AWS, GitHub, Stripe/OpenAI, Slack, Google, JWT, etc.)
+	safe = safe.replace(KNOWN_SECRET_TOKEN_REGEX, '<redacted>')
+
+	// 5. Quoted key-value secret assignments (including quoted header keys like 'x-api-key': '...')
+	safe = safe.replace(
+		/(^|[^:@\w])(['"`]?)([a-zA-Z0-9_-]*(?:key|secret|password|passwd|passphrase|token|credential|authorization|auth_?header|dsn|connection_?string))\2(\s*[:=]\s*)(['"`])([^'"`]+)\5/gi,
+		(fullMatch, lead: string, keyQuote: string, rawKey: string, sep: string, valQuote: string, value: string) => {
+			if (NON_SECRET_KEYS.has(rawKey.toLowerCase())) {
+				return fullMatch
+			}
+			if (value.includes('<redacted>') || /^\$\{[^}]+\}$/.test(value)) {
+				return fullMatch
+			}
+			return `${lead}${keyQuote}${rawKey}${keyQuote}${sep}${valQuote}<redacted>${valQuote}`
+		}
+	)
+
+	// 6. Generic high-entropy quoted API key literals (even under neutral variable names)
+	safe = safe.replace(/(['"`])([A-Za-z0-9+/=_-]{32,})\1/g, (fullMatch, quote: string, token: string) => {
+		if (isLikelyHighEntropyApiKey(token)) {
+			return `${quote}<redacted>${quote}`
+		}
+		return fullMatch
+	})
+
+	return safe
 }
 
 
