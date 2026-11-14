@@ -140,6 +140,7 @@ function setByPath(obj: unknown, path: string, value: unknown): void {
  */
 function deepClone<T>(val: T): T {
 	if (val === null || typeof val !== 'object') return val
+	if (val instanceof Date) return new Date(val.getTime()) as unknown as T
 	if (Array.isArray(val)) return val.map(deepClone) as unknown as T
 	const copy: Record<string, unknown> = {}
 	for (const key of Object.keys(val as Record<string, unknown>)) {

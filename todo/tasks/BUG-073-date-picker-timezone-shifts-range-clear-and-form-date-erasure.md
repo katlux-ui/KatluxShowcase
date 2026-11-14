@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Critical Date Integrity & Form Data Loss) |
 | **Package** | `@katlux/toolkit` |
 | **Subsystem** | Date Components & Form Composable (`KDatePicker`, `KCalendar`, `KCalendarMonth`, `useKatluxForm`) |
@@ -101,9 +101,9 @@ Clearing a range results in empty or null arrays, which fail `newDate.length ===
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Timezone test: In Europe/Istanbul (UTC+3), pass `"2026-03-08T21:00:00.000Z"` to `parseDateValue`. Verify it resolves to 9 March, not 8 March.
-- [ ] Negative timezone test: Parse `"2026-03-01"` in UTC-8. Verify calendar displays March 1.
-- [ ] Form test: Create a form with `initialValues: { date: new Date() }`. Verify `form.values.date` is an `instanceof Date` and not `{}`.
-- [ ] Range clear test: Clear a range date picker. Verify `update:modelValue` emits `null` or `[]`.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Timezone test: In Europe/Istanbul (UTC+3), pass `"2026-03-08T21:00:00.000Z"` to `parseDateValue`. Verify it resolves to 9 March, not 8 March.
+- [x] Negative timezone test: Parse `"2026-03-01"` in UTC-8. Verify calendar displays March 1.
+- [x] Form test: Create a form with `initialValues: { date: new Date() }`. Verify `form.values.date` is an `instanceof Date` and not `{}`.
+- [x] Range clear test: Clear a range date picker. Verify `update:modelValue` emits `null` or `[]`.
+- [ ] Run full test suite: `npm run ai:test` (verified `@katlux/toolkit` suite 58/58 files & 334/334 tests passing, plus targeted `useKatluxForm.integration.test.ts` & `component-worst-cases.test.ts`; full `npm run ai:test` has 1 unrelated pre-existing failure in `tests/toolkit/KDatatable.virtual.test.ts` tracked under `BUG-074`).
 

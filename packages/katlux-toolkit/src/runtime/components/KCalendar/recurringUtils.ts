@@ -1,5 +1,6 @@
 import type { IMarkedDay, IDefinedDay, IRecurringDate, IRecurringRule, TDAY_NAME, TDayOfYear } from './types'
 import { DAY_NAMES } from './types'
+import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
 type TDayWithRecurring = IMarkedDay | IDefinedDay
 
@@ -137,7 +138,7 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 			!(dateVal && typeof dateVal === 'object' && 'recurringRules' in dateVal)
 		) {
 			// Convert to Date for comparison
-			const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
+			const d = parseDateValue(dateVal);
 			if (
 				d instanceof Date &&
 				!isNaN(d.getTime()) &&
@@ -157,12 +158,12 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 		let rangeStart = startDate;
 		let rangeEnd = endDate;
 		if (recurringDate.startDate) {
-			const s = new Date(recurringDate.startDate);
-			if (s > rangeStart) rangeStart = s;
+			const s = parseDateValue(recurringDate.startDate);
+			if (s && s > rangeStart) rangeStart = s;
 		}
 		if (recurringDate.endDate) {
-			const e = new Date(recurringDate.endDate);
-			if (e < rangeEnd) rangeEnd = e;
+			const e = parseDateValue(recurringDate.endDate);
+			if (e && e < rangeEnd) rangeEnd = e;
 		}
 		if (rangeEnd < rangeStart) return [];
 

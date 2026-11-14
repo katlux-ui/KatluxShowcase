@@ -328,6 +328,54 @@ describe('TASK-026-3: useKatluxForm ↔ Real K* Components Integration', () => {
 			expect(isValid).toBe(true)
 			expect(formInstance.errors.value.eventDate).toBeUndefined()
 		})
+
+		it('preserves Date instances and Date arrays in initialValues, reset(), and handleSubmit() without erasing them to {}', async () => {
+			const schema = z.object({
+				date: z.date(),
+				period: z.tuple([z.date(), z.date()])
+			})
+
+			const start = new Date(2026, 2, 1)
+			const end = new Date(2026, 2, 15)
+			const single = new Date(2026, 5, 10)
+			const initial = { date: single, period: [start, end] as [Date, Date] }
+
+			const form = useKatluxForm({
+				schema,
+				initialValues: initial
+			})
+
+			// Preserves Date instances in form.values (not {})
+			expect(form.values.date).toBeInstanceOf(Date)
+			expect(form.values.date.getTime()).toBe(single.getTime())
+			expect(form.values.period[0]).toBeInstanceOf(Date)
+			expect(form.values.period[1]).toBeInstanceOf(Date)
+			expect(form.values.period[0].getTime()).toBe(start.getTime())
+			expect(form.values.period[1].getTime()).toBe(end.getTime())
+
+			// Deep-cloned: mutating source initialValues object does not mutate form.values
+			single.setFullYear(2035)
+			expect(form.values.date.getFullYear()).toBe(2026)
+
+			// handleSubmit() clones values for validation snapshot and preserves Date instances for Zod
+			let submittedValues: any = null
+			const onSubmit = form.handleSubmit((vals) => {
+				submittedValues = vals
+			})
+			await onSubmit()
+			expect(submittedValues).not.toBeNull()
+			expect(submittedValues.date).toBeInstanceOf(Date)
+			expect(submittedValues.period[0]).toBeInstanceOf(Date)
+			expect(submittedValues.period[1]).toBeInstanceOf(Date)
+
+			// Mutate value, then reset() restores cloned Date instances
+			form.setValue('date', new Date(2027, 0, 1))
+			expect(form.values.date.getFullYear()).toBe(2027)
+			form.reset()
+			expect(form.values.date).toBeInstanceOf(Date)
+			expect(form.values.date.getFullYear()).toBe(2026)
+			expect(form.values.period[0]).toBeInstanceOf(Date)
+		})
 	})
 
 	describe('6. KSlider & KRangeSlider: Numeric value and tuple for range', () => {
