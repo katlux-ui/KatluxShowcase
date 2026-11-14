@@ -77,12 +77,30 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
 
+	protected override _querySignature(): string {
+		const expandedArray = Array.from(this.expandedNodes).sort()
+		return `${super._querySignature()}|${JSON.stringify(expandedArray)}|${this.paginateBy}`
+	}
+
 	/**
 	 * Load page data from server
 	 * Server handles tree building, visibility, and pagination
 	 */
 	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
 		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return
+		const promise = this._runLoadPageData(options)
+		this._activePageLoad = promise
+		try {
+			await promise
+		} finally {
+			if (this._activePageLoad === promise) {
+				this._activePageLoad = null
+			}
+		}
+	}
+
+	private async _runLoadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
+		if (!this.pageDataHandler) return
 
 		// Abort previous in-flight request
 		if (this.abortController) {
@@ -203,6 +221,33 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
+	}
+
+	protected override async fetchPageForLoadMore(page: number): Promise<TRow[]> {
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return []
+		const treeParams = {
+			expandedNodes: this.expandedNodes,
+			parentKey: this.parentKey,
+			idKey: this.idKey,
+			paginateBy: this.paginateBy,
+			expandedByDefault: this.expandedByDefault
+		}
+		const returnedData: any = await this.pageDataHandler(
+			page,
+			this.pageSize,
+			this.filter,
+			this.sortList as IDataSort[],
+			treeParams,
+			{ sideChannel: true }
+		)
+		if (!returnedData) return []
+		const normalized = normalizeDataResult<TRow>(returnedData)
+		let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
+		if (this.encryption?.enabled && rows && rows.length > 0) {
+			const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+			if (decrypted) rows = decRows
+		}
+		return rows
 	}
 
 	override cancelPending(): void {

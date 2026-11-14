@@ -70,7 +70,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import type { KProductItemData, KProductRowAction } from '@katlux/providers'
+import type { KProductItemData, KProductRowAction } from '../../types/product'
 import { ADataProvider } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'

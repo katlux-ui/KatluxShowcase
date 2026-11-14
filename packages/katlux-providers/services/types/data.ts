@@ -29,7 +29,7 @@ export type TPageDataHandler<TRow = TDataRow> = (
 	pageSize: number,
 	filter: IDataFilter | null,
 	sortList: IDataSort[],
-	options?: { disableCache?: boolean; signal?: AbortSignal }
+	options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean }
 ) => IDataResult<TRow> | Promise<IDataResult<TRow>>
 
 export interface IBatchProgress {

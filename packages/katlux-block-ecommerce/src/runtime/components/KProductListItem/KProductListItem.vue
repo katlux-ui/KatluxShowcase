@@ -22,7 +22,7 @@
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-import type { KProductItemData, KProductRowAction } from '@katlux/providers'
+import type { KProductItemData, KProductRowAction } from '../../types/product'
 
 const props = defineProps<{
 	item: KProductItemData

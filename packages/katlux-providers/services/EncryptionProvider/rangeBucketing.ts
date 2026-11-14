@@ -5,7 +5,7 @@ import type {
 	IDateRangeBucketConfig,
 	ISteppedRangeBucketConfig,
 	ITierRangeBucketConfig
-} from './types/search'
+} from '../types/encryption/search'
 
 /**
  * Safely parses any date string, Unix timestamp (in seconds or ms), or Date instance.

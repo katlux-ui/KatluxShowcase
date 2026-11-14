@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Security Leakage & Pagination Integrity Defect) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Server Data Providers (`CAPIFlatServerDataProvider`, `CFlatServerDataProvider`, `ADataProvider`) |
@@ -80,8 +80,8 @@ Audit of server data providers revealed three major security and pagination corr
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Security test: Set up encrypted field `ssn` with searchable encryption; apply filter `{ ssn: '123-45-6789' }`. Verify HTTP query parameters contain blind index tokens and no plaintext SSN.
-- [ ] Test `hasMore`: Given 25 total records and page size 10, navigate to page 3. Verify `hasMore` is `false`.
-- [ ] Test tree provider: Verify expanding nodes or calling `loadMore` does not alter `currentPage`.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Security test: Set up encrypted field `ssn` with searchable encryption; apply filter `{ ssn: '123-45-6789' }`. Verify HTTP query parameters contain blind index tokens and no plaintext SSN.
+- [x] Test `hasMore`: Given 25 total records and page size 10, navigate to page 3. Verify `hasMore` is `false`.
+- [x] Test tree provider: Verify expanding nodes or calling `loadMore` does not alter `currentPage`.
+- [ ] Run full test suite: `npm run ai:test` (`packages/katlux-providers` passed 88/88 files, 1102/1102 tests; `npm run ai:check` passed with 0 errors across all 4 targets; full `npm run ai:test` had 1 unrelated pre-existing failure in `tests/toolkit/KDatatable.virtual.test.ts:833`).
 

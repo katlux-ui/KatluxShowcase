@@ -1,4 +1,4 @@
-import { ECacheStrategy, type IRequestOptions } from '../types'
+import { ECacheStrategy, type IRequestOptions, type IQueuedRequest, type InFlightSubscriber, type InFlightBridge } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 import { CApplicationCache } from '../CacheProvider/CApplicationCache'
@@ -9,29 +9,6 @@ import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEn
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
 import { $fetch } from 'ofetch'
-
-interface IQueuedRequest {
-	url: string
-	options?: IRequestOptions
-	instance: RequestProvider
-	context?: any
-	resolve?: (value: unknown) => void
-	reject?: (error: Error) => void
-}
-
-interface InFlightSubscriber {
-	id: number
-	signal?: AbortSignal
-	cleanup?: () => void
-	resolve: (val: any) => void
-	reject: (err: any) => void
-}
-
-interface InFlightBridge {
-	controller: AbortController
-	subscribers: Map<number, InFlightSubscriber>
-	nextId: number
-}
 
 /**
  * Hashes auth identity to safely isolate cache keys across users on the server without
@@ -310,6 +287,18 @@ export class RequestProvider {
 			} catch (err) {
 				console.error('[RequestProvider] dataReceivedCallback threw an error:', err);
 			}
+		}
+	}
+
+	/**
+	 * Records request metadata for refresh() and emits onDataReceived unless suppressed by sideChannel.
+	 */
+	private finalizeResponse(url: string, options: IRequestOptions | undefined, data: any, emitCallback: boolean): void {
+		if (options?.sideChannel) return
+		this.lastUrl = url
+		this.lastOptions = options
+		if (emitCallback) {
+			this.invokeDataReceivedCallback(data, options?._generation, url)
 		}
 	}
 
@@ -602,9 +591,7 @@ export class RequestProvider {
 						id: subId,
 						signal: options?.signal,
 						resolve: (val) => {
-							this.lastUrl = url
-							this.lastOptions = options
-							this.invokeDataReceivedCallback(val, options?._generation, url)
+							this.finalizeResponse(url, options, val, true)
 							resolve(val)
 						},
 						reject
@@ -634,11 +621,7 @@ export class RequestProvider {
 			// Fallback for mock/injected inFlightMap entries without a bridge
 			const inflightPromise = inFlightMap.get(uniqueKey) as Promise<T>
 			return inflightPromise.then((result) => {
-				this.lastUrl = url;
-				this.lastOptions = options;
-				if (method === 'GET') {
-					this.invokeDataReceivedCallback(result, options?._generation, url);
-				}
+				this.finalizeResponse(url, options, result, method === 'GET');
 				return result;
 			}).catch((err) => {
 				const ownSignal = options?.signal
@@ -1008,10 +991,7 @@ export class RequestProvider {
 			const cached = await provider.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
 				const cachedData = await this.decryptPayloadIfNeeded(cached, encOptions, skipDecryption, url, requestMethod, isServer, query)
-				this.lastUrl = url;
-				this.lastOptions = options;
-				
-				this.invokeDataReceivedCallback(cachedData, options?._generation, url);
+				this.finalizeResponse(url, options, cachedData, true);
 				
 				return cachedData
 			}
@@ -1079,12 +1059,7 @@ export class RequestProvider {
 			}
 		}
 
-		this.lastUrl = url;
-		this.lastOptions = options;
-
-		if (isGetRequest && (finalData !== undefined && finalData !== null)) {
-			this.invokeDataReceivedCallback(finalData, options?._generation, url);
-		}
+		this.finalizeResponse(url, options, finalData, isGetRequest && (finalData !== undefined && finalData !== null));
 
 		const requestTags = options?.tags || this.tags
 		// Notify registry after a successful non-GET request

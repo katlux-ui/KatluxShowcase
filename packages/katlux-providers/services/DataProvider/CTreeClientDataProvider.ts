@@ -1,3 +1,4 @@
+import { ADataProvider } from './ADataProvider'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
 import { evaluateFilter, isEncryptedPayload } from '../utils/filterLogic'
 import { sortData } from '../utils/sortLogic'
@@ -1240,5 +1241,15 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		const node = this.getNode(nodeId)
 		if (!node || node.parentId == null) return undefined
 		return this.getNode(node.parentId)
+	}
+
+	/**
+	 * Load the next page of visible tree rows without mutating `_currentPage`.
+	 */
+	override async loadMore(): Promise<void> {
+		if (this.batchLoad === 'onDemand' && this.hasMissingBatches()) {
+			return super.loadMore()
+		}
+		return ADataProvider.prototype.loadMore.call(this)
 	}
 }

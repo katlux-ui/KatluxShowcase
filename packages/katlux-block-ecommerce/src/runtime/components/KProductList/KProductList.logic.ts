@@ -1,4 +1,5 @@
-import type { ADataProvider, KProductItemData, KProductRowAction } from '@katlux/providers'
+import type { ADataProvider } from '@katlux/providers'
+import type { KProductItemData, KProductRowAction } from '../../types/product'
 import { computed, watch, type PropType } from 'vue'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
 

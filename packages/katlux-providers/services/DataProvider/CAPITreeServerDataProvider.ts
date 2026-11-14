@@ -1,5 +1,6 @@
 import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TreePaginationMode, TDataRow } from '../types'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
+import { prepareOutboundFilter } from './outboundFilter'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 
@@ -92,33 +93,41 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					paginateBy: TreePaginationMode,
 					expandedByDefault: boolean
 				},
-				options?: { disableCache?: boolean; signal?: AbortSignal }
+				options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean }
 			): Promise<IDataResult<TRow>> => {
-				const generation = ++this._requestGeneration
+				const isSideChannel = Boolean(options?.sideChannel)
+				const generation = isSideChannel ? undefined : ++this._requestGeneration
+				const outboundFilter = filter && filter.active
+					? await prepareOutboundFilter(filter, this.encryption)
+					: (filter && filter.active === false ? undefined : filter)
 				// Send all parameters to server for server-side tree pagination
+				const queryParams: any = {
+					pageNumber: currentPage,
+					pageSize: pageSize,
+					sortList: sortList,
+					// Tree-specific params for server-side processing
+					expandedNodes: JSON.stringify(Array.from(treeParams.expandedNodes)),
+					parentKey: treeParams.parentKey,
+					idKey: treeParams.idKey,
+					paginateBy: treeParams.paginateBy,
+					expandedByDefault: treeParams.expandedByDefault
+				}
+				if (outboundFilter !== undefined) {
+					queryParams.filter = outboundFilter
+				}
 				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
-					query: {
-						pageNumber: currentPage,
-						pageSize: pageSize,
-						filter: filter,
-						sortList: sortList,
-						// Tree-specific params for server-side processing
-						expandedNodes: JSON.stringify(Array.from(treeParams.expandedNodes)),
-						parentKey: treeParams.parentKey,
-						idKey: treeParams.idKey,
-						paginateBy: treeParams.paginateBy,
-						expandedByDefault: treeParams.expandedByDefault
-					},
+					query: queryParams,
 					deduplicate: this.deduplicate,
 					context: this.context,
 					disableCache: options?.disableCache,
 					signal: options?.signal,
 					skipDecryption: Boolean(this.encryption?.enabled),
-					_generation: generation
+					_generation: generation,
+					sideChannel: isSideChannel
 				})
 				// If a newer request overtook us, return empty so the provider
 				// ignores this stale result (onDataReceived will also discard it).
-				if (generation !== this._requestGeneration) return { rows: [], rowCount: 0 } as IDataResult<TRow>
+				if (!isSideChannel && generation !== this._requestGeneration) return { rows: [], rowCount: 0 } as IDataResult<TRow>
 				return result
 			}
 		)
