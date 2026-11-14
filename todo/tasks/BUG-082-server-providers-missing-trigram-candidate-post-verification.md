@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Data Query Correctness & Information Leakage Defect) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Server Data Providers (`CAPIFlatServerDataProvider`, `CFlatServerDataProvider`, `CAPITreeServerDataProvider`, `CTreeServerDataProvider`) |
@@ -56,8 +56,8 @@ External audit of searchable encryption across data provider architectures revea
 
 ## 4. Acceptance Criteria
 
-- [ ] Searching with substring/trigram filters on server data providers never displays false positive records in the rendered table or tree.
-- [ ] Post-decryption verification in server providers properly prunes candidate rows that do not match the decrypted query string.
-- [ ] Pagination controls and page data accurately reflect true verified matches.
-- [ ] Unit tests in `packages/katlux-providers` verify that false positive candidate rows returned by a mock server are filtered out after client-side decryption.
+- [x] Searching with substring/trigram filters on server data providers never displays false positive records in the rendered table or tree.
+- [x] Post-decryption verification in server providers properly prunes candidate rows that do not match the decrypted query string.
+- [x] Pagination controls and page data accurately reflect true verified matches.
+- [x] Unit tests in `packages/katlux-providers` verify that false positive candidate rows returned by a mock server are filtered out after client-side decryption.
 

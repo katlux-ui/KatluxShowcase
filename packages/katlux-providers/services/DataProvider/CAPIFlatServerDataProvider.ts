@@ -63,6 +63,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		}
 		this._currentPage = 1
 		this._invalidateRangeCache()
+		this._invalidateVerifiedStream()
 		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
 	}
 

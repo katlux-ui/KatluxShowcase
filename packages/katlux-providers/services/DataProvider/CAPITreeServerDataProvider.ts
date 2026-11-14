@@ -66,6 +66,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 		}
 		this._invalidateRangeCache()
+		this._invalidateVerifiedStream()
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
 
