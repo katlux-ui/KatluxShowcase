@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ref, computed, nextTick } from 'vue'
-import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
+import { CFlatClientDataProvider, CFlatServerDataProvider, EDataFilterOperator } from '@katlux/providers'
 import { useVirtualDataset } from './useVirtualDataset'
 
 describe('useVirtualDataset Composable Unit Tests (DEBT-019)', () => {
@@ -379,5 +379,230 @@ describe('useVirtualDataset Composable Unit Tests (DEBT-019)', () => {
 		handleKeyDown({ key: 'ArrowDown', preventDefault } as any)
 		expect(focusedIndex.value).toBe(0)
 		expect(mockContainer.querySelector).toHaveBeenCalled()
+	})
+
+	describe('BUG-083: deliveredRowsCache invalidation and version integrity on setData() and mutations', () => {
+		it('immediately updates displayRows when setData() replaces rows sharing identical IDs (sync and after scroll)', async () => {
+			const v1 = Array.from({ length: 50 }, (_, i) => ({
+				id: i + 1,
+				name: `V1 Row ${i + 1}`
+			}))
+			const dp = new CFlatClientDataProvider({ pageSize: 10 })
+			dp.setData(v1)
+
+			const { displayRows, deliveredRowsCache, onScroll } = useVirtualDataset({
+				dataProvider: dp,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 0,
+				pageSize: 10
+			})
+
+			await nextTick()
+			// Scroll to page 3 (indices 20..29, IDs 21..30)
+			onScroll({ target: { scrollTop: 20 * 40, clientHeight: 400, scrollHeight: 50 * 40 } } as any)
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 40))
+			await nextTick()
+
+			expect(displayRows.value[0].id).toBe(21)
+			expect(displayRows.value[0].name).toBe('V1 Row 21')
+			expect(deliveredRowsCache.value.get(21)?.name).toBe('V1 Row 21')
+
+			// Replace dataset with modified fields for the exact same IDs 1..50
+			const v2 = Array.from({ length: 50 }, (_, i) => ({
+				id: i + 1,
+				name: `V2 Row ${i + 1}`
+			}))
+			dp.setData(v2)
+
+			// Must immediately reflect V2 synchronously before nextTick
+			expect(displayRows.value[0].id).toBe(21)
+			expect(displayRows.value[0].name).toBe('V2 Row 21')
+
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 40))
+			await nextTick()
+
+			expect(displayRows.value[0].name).toBe('V2 Row 21')
+			expect(deliveredRowsCache.value.get(21)?.name).toBe('V2 Row 21')
+			expect(deliveredRowsCache.value.get(1)?.name).toBe('V2 Row 1')
+		})
+
+		it('re-decrypts and updates displayRows on encrypted provider setData() with identical IDs', async () => {
+			const v1 = Array.from({ length: 40 }, (_, i) => ({
+				id: i + 1,
+				secret: `Secret-v1-${i + 1}`
+			}))
+			const dp = new CFlatClientDataProvider({
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: 'test-virtual-dataset-key-32-chars!',
+					fields: ['secret']
+				}
+			})
+			await dp.setData(v1)
+
+			const { displayRows, deliveredRowsCache, onScroll } = useVirtualDataset({
+				dataProvider: dp,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 0,
+				pageSize: 10
+			})
+
+			await nextTick()
+			onScroll({ target: { scrollTop: 20 * 40, clientHeight: 400, scrollHeight: 40 * 40 } } as any)
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 50))
+			await nextTick()
+
+			expect(displayRows.value[0].secret).toBe('Secret-v1-21')
+
+			const v2 = Array.from({ length: 40 }, (_, i) => ({
+				id: i + 1,
+				secret: `Secret-v2-${i + 1}`
+			}))
+			await dp.setData(v2)
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 60))
+			await nextTick()
+
+			expect(displayRows.value[0].secret).toBe('Secret-v2-21')
+			expect(deliveredRowsCache.value.get(21)?.secret).toBe('Secret-v2-21')
+			expect(deliveredRowsCache.value.get(1)?.secret).toBe('Secret-v2-1')
+		})
+
+		it('purges stale cached IDs on setData() even when currentPage !== 1 and on empty setData([])', async () => {
+			const v1 = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, label: `Old ${i + 1}` }))
+			const dp = new CFlatClientDataProvider({ pageSize: 10 })
+			dp.setData(v1)
+
+			const { displayRows, deliveredRowsCache, setCurrentPage, onScroll } = useVirtualDataset({
+				dataProvider: dp,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 0,
+				pageSize: 10
+			})
+
+			await nextTick()
+			// Populate page 1 (IDs 1..10) and page 2 (IDs 11..20) while currentPage becomes 2
+			await setCurrentPage(2)
+			await nextTick()
+			expect(deliveredRowsCache.value.has(1)).toBe(true)
+			expect(deliveredRowsCache.value.get(1)?.label).toBe('Old 1')
+
+			// Call setData with updated labels while currentPage === 2
+			const v2 = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, label: `New ${i + 1}` }))
+			dp.setData(v2)
+			await nextTick()
+
+			// Old page 1 entry must have been evicted (not kept stale because curPage === 2)
+			expect(deliveredRowsCache.value.get(1)?.label).not.toBe('Old 1')
+
+			// Scroll back to top (page 1) and verify fresh V2 label is displayed
+			onScroll({ target: { scrollTop: 0, clientHeight: 400, scrollHeight: 30 * 40 } } as any)
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 30))
+			await nextTick()
+			expect(displayRows.value[0].label).toBe('New 1')
+
+			// Empty setData([]) must clear deliveredRowsCache completely
+			dp.setData([])
+			await nextTick()
+			expect(deliveredRowsCache.value.size).toBe(0)
+			expect(displayRows.value.length).toBe(0)
+		})
+
+		it('invalidates stale cached rows on refresh() and updateMap(), while preserving cache during loadMore()', async () => {
+			let version = 1
+			const dp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
+			await dp.setPageDataHandler(async (page, size) => {
+				const start = (page - 1) * size
+				return {
+					rowCount: 40,
+					rows: Array.from({ length: size }, (_, i) => ({
+						id: start + i + 1,
+						name: `Srv v${version} #${start + i + 1}`
+					}))
+				}
+			})
+
+			const { displayRows, deliveredRowsCache, onScroll } = useVirtualDataset({
+				dataProvider: dp,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 0,
+				pageSize: 10
+			})
+
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 30))
+			expect(deliveredRowsCache.value.get(1)?.name).toBe('Srv v1 #1')
+
+			// Accumulate page 2 via loadMore(): page 1 must remain cached
+			await dp.loadMore()
+			await nextTick()
+			expect(deliveredRowsCache.value.get(1)?.name).toBe('Srv v1 #1')
+			expect(deliveredRowsCache.value.get(11)?.name).toBe('Srv v1 #11')
+
+			// Scroll to page 3
+			onScroll({ target: { scrollTop: 20 * 40, clientHeight: 400, scrollHeight: 40 * 40 } } as any)
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 40))
+			expect(displayRows.value[0].name).toBe('Srv v1 #21')
+
+			// Refresh with new server version -> stale v1 cache must be purged
+			version = 2
+			await dp.refresh(true)
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 50))
+			await nextTick()
+
+			expect(displayRows.value[0].name).toBe('Srv v2 #21')
+			expect(deliveredRowsCache.value.get(1)?.name).toBe('Srv v2 #1')
+		})
+
+		it('invalidates stale cached rows when allData is mutated in-place and updateMap() is called', async () => {
+			const items = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, title: `Initial ${i + 1}` }))
+			const dp = new CFlatClientDataProvider({ pageSize: 10 })
+			dp.setData(items)
+
+			const { displayRows, deliveredRowsCache, onScroll } = useVirtualDataset({
+				dataProvider: dp,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 0,
+				pageSize: 10
+			})
+
+			await nextTick()
+			onScroll({ target: { scrollTop: 20 * 40, clientHeight: 400, scrollHeight: 30 * 40 } } as any)
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 40))
+			await nextTick()
+
+			expect(displayRows.value[0].title).toBe('Initial 21')
+			expect(deliveredRowsCache.value.get(21)?.title).toBe('Initial 21')
+
+			// Mutate row 21 in place with a new object and rebuild map via updateMap()
+			dp.allData[20] = { id: 21, title: 'Mutated 21' }
+			dp.updateMap()
+
+			expect(displayRows.value[0].title).toBe('Mutated 21')
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 40))
+			await nextTick()
+
+			expect(displayRows.value[0].title).toBe('Mutated 21')
+			expect(deliveredRowsCache.value.get(21)?.title).toBe('Mutated 21')
+		})
 	})
 })

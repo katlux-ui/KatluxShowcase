@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Virtual Dataset Data Integrity Defect) |
 | **Package** | `@katlux/toolkit` |
 | **Subsystem** | Virtualization Composables (`useVirtualDataset`) |
@@ -83,7 +83,7 @@ External audit of virtual dataset state synchronization identified a silent cach
 
 ## 4. Acceptance Criteria
 
-- [ ] Calling `setData()` with modified records sharing existing IDs immediately updates `displayRows`.
-- [ ] `deliveredRowsCache` is invalidated or version-checked on `stateVersion` changes.
-- [ ] Dedicated unit test in `packages/katlux-toolkit/src/runtime/composables/useVirtualDataset.spec.ts` verifies `setData()` with identical IDs updates rendered rows.
+- [x] Calling `setData()` with modified records sharing existing IDs immediately updates `displayRows`.
+- [x] `deliveredRowsCache` is invalidated or version-checked on `stateVersion` changes.
+- [x] Dedicated unit test in `packages/katlux-toolkit/src/runtime/composables/useVirtualDataset.spec.ts` verifies `setData()` with identical IDs updates rendered rows.
 
