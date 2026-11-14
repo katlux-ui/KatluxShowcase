@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Broken Components, Production Minification Bug & CLI Failure) |
 | **Package** | `@katlux/toolkit`, `@katlux/mcp` |
 | **Subsystem** | Components (`MultiTabs`, `KBulkActions`), CLI (`bin/cli.mjs`), Event Contracts |
@@ -70,9 +70,9 @@ Node.js security patches require `shell: true` when launching `.cmd` files via `
 1. **Forward All Props in `<MultiTabs>` Wrapper (`MultiTabs.global.vue`)**:
    - Update template to pass `v-bind="{ ...$props, ...$attrs }"`.
    - Add unit test verifying that `v-model` and `tabs` are correctly received by `<KMultiTabs>`.
-2. **Replace Parameter Name Sniffing with Explicit Metadata or Runtime Type Guards (`KBulkActions.logic.ts`)**:
-   - Remove `action.visible.toString()` regex sniffing.
-   - Use explicit action metadata `scope: 'bulk' | 'row'` or inspect predicate return values and invocation behavior without relying on parameter names.
+2. **Replace Parameter Name Sniffing with Runtime `Array` Proxy Detection (`KBulkActions.logic.ts`)**:
+   - Remove `action.visible.toString()` regex sniffing without adding extra props (`scope` / `isBulk`) to `IKDatatableAction`.
+   - Probe single-argument `visible` predicates with a single `Array` Proxy (`Reflect.has(Array.prototype, prop) || prop === 'length' || /^\d+$/.test(prop)`): array-only access evaluates the selection as a bulk predicate, while any non-array property access filters per-row.
 3. **Add `shell: true` for Windows `spawn` in CLI (`bin/cli.mjs`)**:
    - In `runCli`, pass `shell: process.platform === 'win32'` to `spawn(npxCmd, mcpArgs, { stdio: 'inherit', shell: process.platform === 'win32' })`.
 4. **Restore Event Aliases with Deprecation Warnings**:
@@ -82,9 +82,9 @@ Node.js security patches require `shell: true` when launching `.cmd` files via `
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Wrapper test: Render `<MultiTabs v-model="active" :tabs="tabList" />`; verify tabs render correctly and `modelValue` updates.
-- [ ] Minification test: Test `getApplicableRows` with a minified predicate `a => a.length > 0`; verify it functions as a bulk predicate.
-- [ ] Windows CLI test: Verify `resolveMcpCommand` and `spawn` execute with `shell: true` on Windows platform.
-- [ ] Event compatibility test: Verify `KDataIterator` emits both `update:page` and `page-change`.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Wrapper test: Render `<MultiTabs v-model="active" :tabs="tabList" />`; verify tabs render correctly and `modelValue` updates.
+- [x] Minification test: Test `getApplicableRows` with a minified predicate `a => a.length > 0`; verify it functions as a bulk predicate.
+- [x] Windows CLI test: Verify `resolveMcpCommand` and `spawn` execute with `shell: true` on Windows platform.
+- [x] Event compatibility test: Verify `KDataIterator` emits both `update:page` and `page-change`.
+- [x] Run full test suite: `npm run ai:test`.
 

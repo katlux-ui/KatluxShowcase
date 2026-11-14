@@ -663,7 +663,7 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 			])
 			await new Promise(r => setTimeout(r, 10))
 			expect(emit).toHaveBeenCalledWith('update:scrollState', expect.objectContaining({ loadedCount: 3 }))
-			expect(emit).not.toHaveBeenCalledWith('scroll-state-change', expect.anything())
+			expect(emit).toHaveBeenCalledWith('scroll-state-change', expect.objectContaining({ loadedCount: 3 }))
 
 			searchtext.value = 'query'
 			await new Promise(r => setTimeout(r, 10))

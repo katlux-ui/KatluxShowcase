@@ -117,6 +117,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
+	(e: 'task-change', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
@@ -454,6 +455,7 @@ const onMouseUp = () => {
 	}
 
 	emit('update:task', emitPayload)
+	emit('task-change', emitPayload)
 
 	activeDragState.value = null
 }

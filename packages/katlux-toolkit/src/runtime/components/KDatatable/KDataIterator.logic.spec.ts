@@ -88,13 +88,13 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		setCurrentPage(2)
 		await new Promise(r => setTimeout(r, 10))
 		expect(emitFn).toHaveBeenCalledWith('update:currentPage', 2)
-		expect(emitFn).not.toHaveBeenCalledWith('update:page', 2)
-		expect(emitFn).not.toHaveBeenCalledWith('page-change', 2)
+		expect(emitFn).toHaveBeenCalledWith('update:page', 2)
+		expect(emitFn).toHaveBeenCalledWith('page-change', 2)
 
 		setPageSize(4)
 		await new Promise(r => setTimeout(r, 10))
 		expect(emitFn).toHaveBeenCalledWith('update:pageSize', 4)
-		expect(emitFn).not.toHaveBeenCalledWith('update:itemsPerPage', 4)
+		expect(emitFn).toHaveBeenCalledWith('update:itemsPerPage', 4)
 	})
 })
 

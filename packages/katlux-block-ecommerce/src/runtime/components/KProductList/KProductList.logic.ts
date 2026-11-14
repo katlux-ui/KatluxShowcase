@@ -2,6 +2,7 @@ import type { ADataProvider } from '@katlux/providers'
 import type { KProductItemData, KProductRowAction } from '../../types/product'
 import { computed, watch, type PropType } from 'vue'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
+import { createLegacyEventEmitter } from '#toolkit/utils/deprecation'
 
 export interface KProductListProps {
 	dataProvider: ADataProvider
@@ -22,6 +23,7 @@ export interface KProductListProps {
 export type KProductListEmits = {
 	(e: 'update:currentPage', page: number): void
 	(e: 'update:pageSize', size: number): void
+	(e: 'page-change', page: number): void
 }
 
 export const KProductListDefaultProps = {
@@ -80,6 +82,7 @@ export const KProductListDefaultProps = {
 }
 
 export function useKProductListLogic(props: KProductListProps, emit?: KProductListEmits) {
+	const emitWithLegacy = createLegacyEventEmitter('KProductList', emit)
 	const isGrid = computed(() => props.layout !== 'list')
 	const {
 		pageData,
@@ -111,7 +114,7 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 
 	// Watch internal provider state and emit events
 	watch(dpCurrentPage, (val) => {
-		emit?.('update:currentPage', val)
+		emitWithLegacy('update:currentPage', ['page-change'], val)
 	})
 
 	watch(dpPageSize, (val) => {

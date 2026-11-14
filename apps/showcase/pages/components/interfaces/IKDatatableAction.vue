@@ -44,7 +44,7 @@ KTabs
 								tr
 									td visible?
 									td Function
-									td Controls visibility. Row Action: `(row) => boolean`. Bulk Action: `(selectedRows, selectAll) => boolean`.
+									td Controls visibility. Row Action: `(row) => boolean`. Bulk Action: `(selectedRows, selectAll) => boolean` or array-only `(rows) => boolean`; `KBulkActions` detects per-row vs. bulk predicates automatically at runtime without extra action props.
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

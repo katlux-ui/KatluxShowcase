@@ -117,7 +117,7 @@ KTabs
 						tr
 							td visible
 							td #[code (rowOrRows: any, selectAll?: boolean) => boolean]
-							td Optional predicate function. Can be defined per-row or as a bulk predicate; KBulkActions filters rows to only applicable items.
+							td Optional predicate. Supports per-row `(row) => boolean` (filters selected rows when accessing row fields) or bulk `(rows, selectAll) => boolean` / array-only checks (`rows.length > 1`, `Array.isArray(rows)`), detected automatically at runtime without extra action props.
 </template>
 
 <script lang="ts" setup>

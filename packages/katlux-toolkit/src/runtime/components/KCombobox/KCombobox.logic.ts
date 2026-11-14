@@ -6,6 +6,7 @@ import {
 } from '@katlux/providers'
 import { ref, watch, computed, onMounted, unref, isRef, type PropType } from 'vue'
 import { useDataProvider } from '../../composables/useDataProvider'
+import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 export type ComboboxItem = TDataRow
 
@@ -41,6 +42,7 @@ export interface KComboboxEmits {
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:scrollState', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
+	(e: 'scroll-state-change', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
 	(e: 'blur', event: FocusEvent): void
 }
 
@@ -141,6 +143,7 @@ export const KComboboxDefaultProps = {
 }
 
 export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
+	const emitWithLegacy = createLegacyEventEmitter('KCombobox', emit)
 	const {
 		pageData: dpPageData,
 		loading: dpLoading,
@@ -177,7 +180,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	}))
 
 	watch(virtualScrollState, (state) => {
-		emit('update:scrollState', state)
+		emitWithLegacy('update:scrollState', ['scroll-state-change'], state)
 	}, { deep: true })
 
 	function getItemKey(item: ComboboxItem, index?: number): any {

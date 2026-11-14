@@ -20,7 +20,7 @@ defineExpose({
 </script>
 
 <template lang="pug">
-KMultiTabs(ref="kMultiTabsRef" v-bind="$attrs" @update:modelValue="emit('update:modelValue', $event)")
+KMultiTabs(ref="kMultiTabsRef" v-bind="{ ...$props, ...$attrs }" @update:modelValue="emit('update:modelValue', $event)")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

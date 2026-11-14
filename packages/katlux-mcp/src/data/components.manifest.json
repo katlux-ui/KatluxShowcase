@@ -319,7 +319,7 @@
         "name": "bulkActions",
         "type": "IKDatatableAction[]",
         "default": "Required",
-        "description": "Defined actions"
+        "description": "Defined actions. Action `visible` predicates require no extra props: `(rows, selectAll) => boolean` and array-only checks evaluate across the selection, while row-field checks `(row) => boolean` filter `selectedRows` per-row at runtime."
       },
       {
         "name": "selectedRows",

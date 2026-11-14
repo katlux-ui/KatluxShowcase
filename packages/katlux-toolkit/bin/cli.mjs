@@ -59,12 +59,14 @@ ${BOLD}Examples:${RESET}
 /**
  * Resolves the pinned MCP command and arguments for spawning npx.
  */
-export function resolveMcpCommand(projectRoot = process.cwd(), extraArgs = []) {
+export function resolveMcpCommand(projectRoot = process.cwd(), extraArgs = [], platform = process.platform) {
 	const { mcpVersion } = resolvePackageVersions(projectRoot)
-	const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+	const isWindows = platform === 'win32'
+	const npxCmd = isWindows ? 'npx.cmd' : 'npx'
 	return {
 		command: npxCmd,
 		args: ['-y', `@katlux/mcp@${mcpVersion}`, ...extraArgs],
+		shell: isWindows,
 		mcpVersion
 	}
 }
@@ -72,8 +74,10 @@ export function resolveMcpCommand(projectRoot = process.cwd(), extraArgs = []) {
 /**
  * Main dispatcher logic
  */
-export function runCli(argv = process.argv.slice(2)) {
+export function runCli(argv = process.argv.slice(2), options = {}) {
 	const command = argv[0]
+	const spawnFn = options.spawnFn || spawn
+	const platform = options.platform || process.platform
 
 	if (!command || command === '--help' || command === '-h' || command === 'help') {
 		printHelp()
@@ -93,10 +97,10 @@ export function runCli(argv = process.argv.slice(2)) {
 		scriptPath = resolve(__dirname, 'ai-tokens.mjs')
 		forwardedArgs = argv.slice(1)
 	} else if (command === 'mcp') {
-		const { command: npxCmd, args: mcpArgs, mcpVersion } = resolveMcpCommand(process.cwd(), argv.slice(1))
-		const child = spawn(npxCmd, mcpArgs, { stdio: 'inherit' })
+		const { command: npxCmd, args: mcpArgs, shell, mcpVersion } = resolveMcpCommand(process.cwd(), argv.slice(1), platform)
+		const child = spawnFn(npxCmd, mcpArgs, { stdio: 'inherit', shell })
 		child.on('exit', (code) => process.exit(code ?? 0))
-		return { status: 'spawned', child, command: npxCmd, args: mcpArgs, mcpVersion }
+		return { status: 'spawned', child, command: npxCmd, args: mcpArgs, shell, mcpVersion }
 	} else {
 		console.log(`${RED}${BOLD}[katlux] ✖${RESET} Unknown command: "${command}"`)
 		printHelp()
@@ -104,7 +108,7 @@ export function runCli(argv = process.argv.slice(2)) {
 	}
 
 	if (scriptPath) {
-		const child = spawn(process.execPath, [scriptPath, ...forwardedArgs], {
+		const child = spawnFn(process.execPath, [scriptPath, ...forwardedArgs], {
 			stdio: 'inherit',
 		})
 

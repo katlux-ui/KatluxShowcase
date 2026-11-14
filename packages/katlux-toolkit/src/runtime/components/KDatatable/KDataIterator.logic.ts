@@ -1,6 +1,7 @@
 import { ref, watch, computed, type Ref } from 'vue'
 import { ADataProvider, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
+import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 export interface KDataIteratorProps {
 	dataProvider: ADataProvider
@@ -8,7 +9,9 @@ export interface KDataIteratorProps {
 	loading?: boolean
 	search?: string
 	pageSize?: number
+	itemsPerPage?: number
 	currentPage?: number
+	page?: number
 	filter?: IDataFilter | null
 	selectedRows?: any[]
 	selectAll?: boolean
@@ -24,13 +27,17 @@ export interface KDataIteratorProps {
 
 export type KDataIteratorEmits = {
 	(e: 'update:currentPage', page: number): void
+	(e: 'update:page', page: number): void
 	(e: 'update:pageSize', size: number): void
+	(e: 'update:itemsPerPage', size: number): void
 	(e: 'update:search', query: string): void
 	(e: 'update:selectedRows', rows: any[]): void
 	(e: 'update:selectAll', selectAll: boolean): void
 	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
 	(e: 'update:unselectedRows', rows: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
+	(e: 'page-change', page: number): void
+	(e: 'search-change', query: string): void
 }
 
 export const KDataIteratorDefaultProps = {
@@ -47,6 +54,7 @@ export const KDataIteratorDefaultProps = {
 }
 
 export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIteratorEmits) {
+	const emitWithLegacy = createLegacyEventEmitter('KDataIterator', emit)
 	const {
 		pageData,
 		currentPage: dpCurrentPage,
@@ -74,21 +82,23 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	})
 
 	// Two-way sync: watch external props and sync to provider
-	watch(() => props.currentPage, (cp) => {
-		if (cp !== undefined && cp !== dpCurrentPage.value) {
-			setCurrentPage(cp)
+	watch([() => props.currentPage, () => props.page], ([cp, p]) => {
+		const targetPage = cp ?? p
+		if (targetPage !== undefined && targetPage !== dpCurrentPage.value) {
+			setCurrentPage(targetPage)
 		}
 	})
 
-	watch(() => props.pageSize, (ps) => {
-		if (ps !== undefined && ps !== dpPageSize.value) {
-			setPageSize(ps)
+	watch([() => props.pageSize, () => props.itemsPerPage], ([ps, ipp]) => {
+		const targetSize = ps ?? ipp
+		if (targetSize !== undefined && targetSize !== dpPageSize.value) {
+			setPageSize(targetSize)
 		}
 	})
 
 	watch(() => props.search, (newVal) => {
 		if (newVal !== undefined) {
-			emit?.('update:search', newVal)
+			emitWithLegacy('update:search', ['search-change'], newVal)
 		}
 	})
 
@@ -107,11 +117,11 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	// Two-way sync: provider changes emit update events to parent
 	watch(dpCurrentPage, (newVal) => {
 		if (props.virtualScroll) return
-		emit?.('update:currentPage', newVal)
+		emitWithLegacy('update:currentPage', ['update:page', 'page-change'], newVal)
 	})
 
 	watch(dpPageSize, (newVal) => {
-		emit?.('update:pageSize', newVal)
+		emitWithLegacy('update:pageSize', ['update:itemsPerPage'], newVal)
 	})
 
 	watch(dpFilter, (newVal, oldVal) => {

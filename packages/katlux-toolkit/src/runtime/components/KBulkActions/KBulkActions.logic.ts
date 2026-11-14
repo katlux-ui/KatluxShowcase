@@ -15,6 +15,19 @@ export interface KBulkActionsProps {
 
 export const KBulkActionsDefaultProps = {}
 
+function isArrayPropertyAccess(prop: string | symbol): boolean {
+	if (typeof prop === 'symbol') return true
+	return prop === 'length' || /^\d+$/.test(prop) || Reflect.has(Array.prototype, prop)
+}
+
+/**
+ * Resolves the subset of `selectedRows` an action applies to without requiring extra action props
+ * or `fn.toString()` parameter-name inspection (which breaks under production minification).
+ *
+ * - 2-argument `visible(rows, selectAll)` predicates are evaluated directly against the selection.
+ * - 1-argument `visible(arg)` predicates are probed with an `Array` Proxy: accessing only `Array`
+ *   properties/methods evaluates the whole selection; accessing any row property filters per-row.
+ */
 export function getApplicableRows(
 	action: IKDatatableAction,
 	selectedRows: TDataRow[],
@@ -27,9 +40,8 @@ export function getApplicableRows(
 		return []
 	}
 
-	// 1. Check if action is explicitly declared as bulk or has bulk arity (rows, selectAll)
-	const isBulkAction = (action as any).isBulk === true || (action as any).bulk === true || (action as any).scope === 'bulk' || (typeof action.visible === 'function' && action.visible.length >= 2)
-	if (isBulkAction) {
+	// Bulk arity predicates (rows, selectAll) always evaluate against the full selection
+	if (typeof action.visible === 'function' && action.visible.length >= 2) {
 		try {
 			const isVisible = Boolean(action.visible(selectedRows || [], selectAll))
 			return isVisible ? (selectedRows || []) : []
@@ -39,79 +51,41 @@ export function getApplicableRows(
 		}
 	}
 
-	// If selectAll is true and no selected rows, per-row predicates cannot be evaluated
+	// If selectAll is true and no selected rows, single-arg row predicates cannot be evaluated
 	if (selectAll && (!selectedRows || selectedRows.length === 0)) {
 		return []
 	}
 
-	// 2. Check if action is explicitly declared as a per-row predicate
-	if ((action as any).isBulk === false || (action as any).scope === 'row') {
-		return (selectedRows || []).filter(row => {
-			try {
-				return Boolean(action.visible!(row))
-			} catch (err) {
-				console.error(`[KBulkActions] Error evaluating row visible predicate for "${action.label}":`, err)
-				return false
-			}
-		})
-	}
-
-	// 3. Inspect single-parameter predicate safely using a hybrid probe
-	let isBulkPredicate = false
-	if (typeof action.visible === 'function' && selectedRows && selectedRows.length > 0) {
-		let accessedArrayMethod = false
-		let accessedRowProperty = false
-		const sampleRow = selectedRows[0] || {}
-
-		const probe = new Proxy(sampleRow, {
+	// Evaluate single-argument predicate with an Array Proxy so Array.isArray(arg) is natively true
+	// and any non-Array property access cleanly identifies a per-row predicate without fn.toString()
+	const rows = selectedRows || []
+	if (typeof action.visible === 'function' && rows.length > 0) {
+		let accessedNonArrayProp = false
+		const arrayProbe = new Proxy(rows, {
 			get(target, prop, receiver) {
-				if (typeof prop === 'string' && ['length', 'filter', 'map', 'slice', 'forEach', 'some', 'every', 'find', 'includes', 'reduce'].includes(prop)) {
-					accessedArrayMethod = true
-					if (prop === 'length') return selectedRows.length
-					if (typeof (selectedRows as any)[prop] === 'function') {
-						return (selectedRows as any)[prop].bind(selectedRows)
-					}
+				if (!isArrayPropertyAccess(prop)) {
+					accessedNonArrayProp = true
 				}
-				if (typeof prop === 'string' && prop in target) {
-					accessedRowProperty = true
-				}
-				return Reflect.get(target, prop, receiver)
+				const value = Reflect.get(target, prop, receiver)
+				return typeof value === 'function' ? value.bind(target) : value
 			}
 		})
 
 		try {
-			const probeResult = action.visible(probe)
-			if (accessedArrayMethod && !accessedRowProperty) {
-				isBulkPredicate = true
-			} else if (accessedRowProperty) {
-				isBulkPredicate = false
-			} else if (typeof probeResult === 'boolean') {
-				// No specific array method or row property accessed; determine by parameter name if available
-				const fnStr = action.visible.toString()
-				const paramMatch = fnStr.match(/^(?:async\s*)?(?:function\s*\w*\s*)?\(([^)]*)\)/) || fnStr.match(/^(?:async\s*)?([a-zA-Z0-9_$]+)\s*=>/)
-				const paramName = paramMatch ? paramMatch[1].trim().split(/[\s,]+/)[0] : ''
-				if (['rows', 'items', 'selection', 'records'].includes(paramName)) {
-					isBulkPredicate = true
-				}
+			const probeResult = action.visible(arrayProbe, selectAll)
+			if (!accessedNonArrayProp) {
+				return Boolean(probeResult) ? rows : []
 			}
 		} catch (err) {
-			console.error(`[KBulkActions] Error probing visible predicate for "${action.label}":`, err)
-			return []
+			if (!accessedNonArrayProp) {
+				console.error(`[KBulkActions] Error probing visible predicate for "${action.label}":`, err)
+				return []
+			}
 		}
 	}
 
-	if (isBulkPredicate) {
-		try {
-			const isVisible = Boolean(action.visible(selectedRows || [], selectAll))
-			return isVisible ? (selectedRows || []) : []
-		} catch (err) {
-			console.error(`[KBulkActions] Error evaluating bulk action visible predicate for "${action.label}":`, err)
-			return []
-		}
-	}
-
-	// 4. Default to per-row filtering with informative error logging
-	return (selectedRows || []).filter(row => {
+	// Per-row filtering
+	return rows.filter(row => {
 		try {
 			return Boolean(action.visible!(row))
 		} catch (err) {
