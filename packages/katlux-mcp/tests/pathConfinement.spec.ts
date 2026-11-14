@@ -1,11 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { resolve, join } from 'node:path'
-import { mkdtempSync, rmSync, writeFileSync, symlinkSync } from 'node:fs'
-import * as fs from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, symlinkSync, realpathSync } from 'node:fs'
 import { tmpdir, homedir } from 'node:os'
 import {
+	INITIAL_SERVER_ROOT,
 	assertSafeWorkspace,
 	assertInspectableRoot,
+	toCanonical,
+	isUncPath,
 	isDescendantOf,
 	isKatluxWorkspace,
 	hasProjectSignals,
@@ -41,11 +43,17 @@ describe('pathConfinement utility', () => {
 	})
 
 	describe('isKatluxWorkspace', () => {
-		it('identifies directories containing package.json or nuxt configs', () => {
+		it('rejects generic directories containing only an unrelated package.json and requires Vue/Nuxt/Katlux signals', () => {
 			const temp = mkdtempSync(join(tmpdir(), 'katlux-test-ws-'))
 			try {
 				expect(isKatluxWorkspace(temp)).toBe(false)
 				writeFileSync(join(temp, 'package.json'), '{}')
+				expect(isKatluxWorkspace(temp)).toBe(false)
+
+				writeFileSync(join(temp, 'package.json'), JSON.stringify({ dependencies: { express: '^4.0.0' } }))
+				expect(isKatluxWorkspace(temp)).toBe(false)
+
+				writeFileSync(join(temp, 'nuxt.config.ts'), 'export default {}')
 				expect(isKatluxWorkspace(temp)).toBe(true)
 			} finally {
 				rmSync(temp, { recursive: true, force: true })
@@ -121,6 +129,122 @@ describe('pathConfinement utility', () => {
 		it('rejects path traversal attempts escaping the project root', () => {
 			const escaped = resolve(process.cwd(), '../../../../../../etc')
 			expect(() => assertSafeWorkspace(escaped)).toThrowError(/Security Error/)
+		})
+
+		it('pins INITIAL_SERVER_ROOT to the startup workspace and rejects external package.json directories', () => {
+			expect(INITIAL_SERVER_ROOT).toBe(realpathSync(process.cwd()))
+			expect(() => assertSafeWorkspace('/some/other/project/with/package.json')).toThrowError(
+				/Security Error: Directory ".*" is outside the allowed project workspace/
+			)
+		})
+
+		it('rejects existing external directories on disk even if they contain package.json and nuxt.config.ts', () => {
+			const externalRepo = '/external/client/app'
+			const existsSpy = vi.spyOn(fsSecurityHooks, 'existsSync').mockImplementation((p) => {
+				return (
+					p === externalRepo ||
+					p === resolve(externalRepo, 'package.json') ||
+					p === resolve(externalRepo, 'nuxt.config.ts')
+				)
+			})
+			const realpathSpy = vi.spyOn(fsSecurityHooks, 'realpathSync').mockImplementation((p) => p)
+
+			try {
+				expect(() => assertSafeWorkspace(externalRepo)).toThrowError(
+					/Security Error: Directory ".*" is outside the allowed project workspace/
+				)
+				expect(() => assertInspectableRoot(externalRepo)).toThrowError(
+					/Security Error: Directory ".*" is outside the allowed project workspace/
+				)
+			} finally {
+				existsSpy.mockRestore()
+				realpathSpy.mockRestore()
+			}
+		})
+
+		it('rejects symlink directories inside tmpdir pointing outside allowed boundaries', () => {
+			const temp = mkdtempSync(join(tmpdir(), 'katlux-symlink-ws-'))
+			const escapedLink = join(temp, 'escape-link')
+			try {
+				symlinkSync(homedir(), escapedLink)
+				expect(() => assertSafeWorkspace(escapedLink)).toThrowError(
+					/Security Error: Directory ".*" is outside the allowed project workspace/
+				)
+			} finally {
+				rmSync(temp, { recursive: true, force: true })
+			}
+		})
+
+		it('remains pinned to INITIAL_SERVER_ROOT even if process.cwd() shifts externally', () => {
+			const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue('/external/hijacked-cwd')
+			try {
+				expect(() => assertSafeWorkspace()).toThrowError(
+					/Security Error: Directory ".*" is outside the allowed project workspace/
+				)
+				// Adjacent positive: explicit descendant of INITIAL_SERVER_ROOT is still accepted
+				const subDir = resolve(INITIAL_SERVER_ROOT, 'packages/katlux-mcp')
+				expect(assertSafeWorkspace(subDir)).toBe(subDir)
+			} finally {
+				cwdSpy.mockRestore()
+			}
+		})
+	})
+
+	describe('UNC path rejection without filesystem access (BUG-076)', () => {
+		it('identifies UNC and mixed-slash network paths while allowing normal local paths', () => {
+			expect(isUncPath('\\\\192.168.1.50\\share\\app')).toBe(true)
+			expect(isUncPath('//192.168.1.50/share/app')).toBe(true)
+			expect(isUncPath('\\\\?\\UNC\\server\\share')).toBe(true)
+			expect(isUncPath('\\/192.168.1.50/share')).toBe(true)
+			expect(isUncPath('/\\192.168.1.50\\share')).toBe(true)
+
+			// Adjacent positive local paths
+			expect(isUncPath('/home/user/project')).toBe(false)
+			expect(isUncPath('C:\\Users\\dev\\project')).toBe(false)
+			expect(isUncPath('packages/katlux-mcp')).toBe(false)
+		})
+
+		it('throws Security Error synchronously on UNC paths without invoking any filesystem checks', () => {
+			const existsSpy = vi.spyOn(fsSecurityHooks, 'existsSync')
+			const realpathSpy = vi.spyOn(fsSecurityHooks, 'realpathSync')
+			const statSpy = vi.spyOn(fsSecurityHooks, 'statSync')
+			const openSpy = vi.spyOn(fsSecurityHooks, 'openSync')
+			const readSpy = vi.spyOn(fsSecurityHooks, 'readFileSync')
+
+			const uncInputs = [
+				'\\\\192.168.1.50\\share\\app',
+				'//192.168.1.50/share/app',
+				'\\\\attacker-ip\\share\\folder',
+				'//attacker-ip/share/folder',
+				'\\/attacker-ip/share',
+				'/\\attacker-ip\\share'
+			]
+
+			try {
+				for (const unc of uncInputs) {
+					expect(() => assertSafeWorkspace(unc)).toThrowError(/Security Error: UNC paths are strictly forbidden/)
+					expect(() => assertInspectableRoot(unc)).toThrowError(/Security Error: UNC paths are strictly forbidden/)
+					expect(() => toCanonical(unc)).toThrowError(/Security Error: UNC paths are strictly forbidden/)
+					expect(() => safeReadFile(unc, 'package.json')).toThrowError(
+						/Security Error: UNC paths are strictly forbidden/
+					)
+					expect(() => safeReadFile(process.cwd(), unc)).toThrowError(
+						/Security Error: UNC paths are strictly forbidden/
+					)
+				}
+
+				expect(existsSpy).not.toHaveBeenCalled()
+				expect(realpathSpy).not.toHaveBeenCalled()
+				expect(statSpy).not.toHaveBeenCalled()
+				expect(openSpy).not.toHaveBeenCalled()
+				expect(readSpy).not.toHaveBeenCalled()
+			} finally {
+				existsSpy.mockRestore()
+				realpathSpy.mockRestore()
+				statSpy.mockRestore()
+				openSpy.mockRestore()
+				readSpy.mockRestore()
+			}
 		})
 	})
 

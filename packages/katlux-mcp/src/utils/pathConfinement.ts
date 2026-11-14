@@ -114,30 +114,78 @@ export function isDescendantOf(parent: string, candidate: string): boolean {
 }
 
 /**
+ * Internal filesystem hooks that can be observed/spied on in tests to verify
+ * that denylisted secret files and UNC paths are never accessed on disk.
+ */
+export const fsSecurityHooks = {
+	existsSync: (path: string) => existsSync(path),
+	realpathSync: (path: string) => realpathSync(path),
+	statSync: (path: string) => statSync(path),
+	openSync: (path: string, flags: string) => openSync(path, flags),
+	readSync: (fd: number, buffer: Buffer, offset: number, length: number, position: number) =>
+		readSync(fd, buffer, offset, length, position),
+	closeSync: (fd: number) => closeSync(fd),
+	readFileSync: (path: string, encoding: BufferEncoding) => readFileSync(path, encoding)
+}
+
+const UNC_PATH_REGEX = /^(\\\\[^\\]+\\[^\\]+|\/\/[^/]+\/[^/]+)/
+
+/**
+ * Returns true if the input string is a UNC / network share path (\\server\share or //server/share).
+ */
+export function isUncPath(p: string): boolean {
+	if (!p || typeof p !== 'string') return false
+	const trimmed = p.trim()
+	return (
+		p.startsWith('\\\\') ||
+		p.startsWith('//') ||
+		trimmed.startsWith('\\\\') ||
+		trimmed.startsWith('//') ||
+		/^[\\/]{2}/.test(trimmed) ||
+		UNC_PATH_REGEX.test(trimmed)
+	)
+}
+
+/**
+ * Immediately rejects UNC paths without invoking any filesystem calls
+ * (prevents Windows outbound SMB / NetNTLMv2 hash leakage).
+ */
+export function assertNotUncPath(p: string): void {
+	if (isUncPath(p)) {
+		throw new Error('Security Error: UNC paths are strictly forbidden.')
+	}
+}
+
+/**
  * Safely resolves a path to its canonical real path if it exists,
  * otherwise returns the resolved absolute path.
+ * Rejects UNC paths immediately before any filesystem access.
  */
 export function toCanonical(p: string): string {
+	assertNotUncPath(p)
 	const resolved = resolve(p)
+	assertNotUncPath(resolved)
 	try {
-		return existsSync(resolved) ? realpathSync(resolved) : resolved
+		return fsSecurityHooks.existsSync(resolved) ? fsSecurityHooks.realpathSync(resolved) : resolved
 	} catch {
 		return resolved
 	}
 }
 
 /**
- * Checks whether a given directory contains standard Katlux / Nuxt project manifests.
+ * Pinned initial server workspace root captured at server initialization.
+ * Prevents runtime directory changes or client-supplied `cwd` arguments from escaping
+ * the startup workspace.
+ */
+export const INITIAL_SERVER_ROOT: string = toCanonical(process.cwd())
+
+/**
+ * Checks whether a given directory contains genuine Katlux / Nuxt / Vue project signals.
+ * Rejects generic directories containing only an unrelated package.json.
  */
 export function isKatluxWorkspace(dir: string): boolean {
-	const resolved = resolve(dir)
-	return (
-		existsSync(resolve(resolved, 'nuxt.config.ts')) ||
-		existsSync(resolve(resolved, 'nuxt.config.js')) ||
-		existsSync(resolve(resolved, 'nuxt.config.mjs')) ||
-		existsSync(resolve(resolved, 'app.config.ts')) ||
-		existsSync(resolve(resolved, 'package.json'))
-	)
+	assertNotUncPath(dir)
+	return hasProjectSignals(dir)
 }
 
 /**
@@ -147,29 +195,31 @@ export function isKatluxWorkspace(dir: string): boolean {
  * 3. workspaces containing packages with Vue/Nuxt/Katlux signals.
  */
 export function hasProjectSignals(dir: string): boolean {
+	assertNotUncPath(dir)
 	const resolved = resolve(dir)
+	assertNotUncPath(resolved)
 
 	// 1. Direct nuxt.config at root
 	if (
-		existsSync(resolve(resolved, 'nuxt.config.ts')) ||
-		existsSync(resolve(resolved, 'nuxt.config.js')) ||
-		existsSync(resolve(resolved, 'nuxt.config.mjs'))
+		fsSecurityHooks.existsSync(resolve(resolved, 'nuxt.config.ts')) ||
+		fsSecurityHooks.existsSync(resolve(resolved, 'nuxt.config.js')) ||
+		fsSecurityHooks.existsSync(resolve(resolved, 'nuxt.config.mjs'))
 	) {
 		return true
 	}
 
 	// 2. Monorepo sub-apps: apps/*/nuxt.config.{ts,js,mjs}
 	const appsDir = resolve(resolved, 'apps')
-	if (existsSync(appsDir)) {
+	if (fsSecurityHooks.existsSync(appsDir)) {
 		try {
 			const subdirs = readdirSync(appsDir, { withFileTypes: true })
 			for (const sub of subdirs) {
 				if (sub.isDirectory()) {
 					const p = resolve(appsDir, sub.name)
 					if (
-						existsSync(resolve(p, 'nuxt.config.ts')) ||
-						existsSync(resolve(p, 'nuxt.config.js')) ||
-						existsSync(resolve(p, 'nuxt.config.mjs'))
+						fsSecurityHooks.existsSync(resolve(p, 'nuxt.config.ts')) ||
+						fsSecurityHooks.existsSync(resolve(p, 'nuxt.config.js')) ||
+						fsSecurityHooks.existsSync(resolve(p, 'nuxt.config.mjs'))
 					) {
 						return true
 					}
@@ -182,7 +232,7 @@ export function hasProjectSignals(dir: string): boolean {
 
 	// 3. Inspect package.json for Vue, Nuxt, vue-tsc, or @katlux/* packages
 	const pkgPath = resolve(resolved, 'package.json')
-	if (existsSync(pkgPath)) {
+	if (fsSecurityHooks.existsSync(pkgPath)) {
 		try {
 			const pkgContent = readFileSync(pkgPath, 'utf-8')
 			const pkg = JSON.parse(pkgContent)
@@ -206,13 +256,13 @@ export function hasProjectSignals(dir: string): boolean {
 				for (const pat of patterns) {
 					const cleanPat = pat.replace(/\/\*$/, '')
 					const targetFolder = resolve(resolved, cleanPat)
-					if (existsSync(targetFolder)) {
+					if (fsSecurityHooks.existsSync(targetFolder)) {
 						try {
 							const subdirs = readdirSync(targetFolder, { withFileTypes: true })
 							for (const sub of subdirs) {
 								if (sub.isDirectory()) {
 									const wsPkgPath = resolve(targetFolder, sub.name, 'package.json')
-									if (existsSync(wsPkgPath)) {
+									if (fsSecurityHooks.existsSync(wsPkgPath)) {
 										const wsPkg = JSON.parse(readFileSync(wsPkgPath, 'utf-8'))
 										const wsDeps = {
 											...(wsPkg.dependencies || {}),
@@ -248,17 +298,19 @@ export function hasProjectSignals(dir: string): boolean {
 }
 
 /**
- * Validates and confines a user-supplied cwd to either:
- * 1. Inside the active project workspace (process.cwd())
- * 2. Inside the OS temporary directory (os.tmpdir()) for test runners and ephemeral scratchpads
- * 3. A validated Katlux / Nuxt project directory containing project manifests
+ * Validates and confines a user-supplied cwd strictly to either:
+ * 1. Inside the pinned initial server project workspace (INITIAL_SERVER_ROOT)
+ * 2. Inside the OS temporary directory (os.tmpdir()) for isolated unit tests
  *
- * Uses pure relative boundary containment (path.relative) instead of hardcoding OS folder names.
+ * Rejects UNC paths before any filesystem calls and rejects arbitrary external directories
+ * on disk even if they contain a package.json or nuxt.config.
  * Throws an explicit Security Error if the path escapes these boundaries.
  */
 export function assertSafeWorkspace(cwd: string = process.cwd()): string {
+	assertNotUncPath(cwd)
+
 	const resolved = resolve(cwd)
-	const canonicalTarget = toCanonical(resolved)
+	assertNotUncPath(resolved)
 
 	// Block filesystem roots ('/' or 'C:\')
 	const isFilesystemRoot = resolved === resolve('/') || /^[a-zA-Z]:\\?$/.test(resolved)
@@ -266,42 +318,42 @@ export function assertSafeWorkspace(cwd: string = process.cwd()): string {
 		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
 	}
 
-	// 1. Allowed if inside the active project workspace (process.cwd())
-	const canonicalWorkspace = toCanonical(process.cwd())
-	if (isDescendantOf(canonicalWorkspace, canonicalTarget)) {
+	const canonicalTarget = toCanonical(resolved)
+
+	// 1. Allowed strictly if inside the pinned initial server project workspace (INITIAL_SERVER_ROOT)
+	if (isDescendantOf(INITIAL_SERVER_ROOT, canonicalTarget)) {
 		return resolved
 	}
 
-	// 2. Allowed if inside the OS temporary directory (os.tmpdir())
+	// 2. Allowed if inside the OS temporary directory (os.tmpdir()) for isolated test runners
 	const canonicalTmp = toCanonical(tmpdir())
 	if (isDescendantOf(canonicalTmp, canonicalTarget)) {
 		return resolved
 	}
 
-	// 3. Allowed if an explicit cwd points to a recognized Katlux/Nuxt project workspace
-	if (isKatluxWorkspace(canonicalTarget)) {
-		return resolved
-	}
-
 	throw new Error(
-		`Security Error: Directory "${cwd}" is outside the allowed project workspace (${canonicalWorkspace}).`
+		`Security Error: Directory "${cwd}" is outside the allowed project workspace (${INITIAL_SERVER_ROOT}).`
 	)
 }
 
 /**
  * Stricter inspection root validation for workspace introspection crawlers (TASK-057-1).
- * Runs assertSafeWorkspace(cwd) first, rejects filesystem root and user home directory,
+ * Runs UNC check and assertSafeWorkspace(cwd), rejects filesystem root and user home directory,
  * and requires genuine Vue, Nuxt, or Katlux project signals.
  */
 export function assertInspectableRoot(cwd: string = process.cwd()): string {
+	assertNotUncPath(cwd)
+
 	const resolved = resolve(cwd)
-	const canonicalTarget = toCanonical(resolved)
+	assertNotUncPath(resolved)
 
 	// Block filesystem roots ('/' or 'C:\')
 	const isFilesystemRoot = resolved === resolve('/') || /^[a-zA-Z]:\\?$/.test(resolved)
 	if (isFilesystemRoot) {
 		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
 	}
+
+	const canonicalTarget = toCanonical(resolved)
 
 	// Block user home directory itself
 	const canonicalHome = toCanonical(homedir())
@@ -309,7 +361,7 @@ export function assertInspectableRoot(cwd: string = process.cwd()): string {
 		throw new Error(`Security Error: User home directory "${cwd}" cannot be inspected as a project root.`)
 	}
 
-	// Must pass standard safe workspace confinement
+	// Must pass standard safe workspace confinement (pinned to INITIAL_SERVER_ROOT or tmpdir())
 	assertSafeWorkspace(cwd)
 
 	// Must possess project signals
@@ -323,52 +375,48 @@ export function assertInspectableRoot(cwd: string = process.cwd()): string {
 }
 
 /**
- * Internal filesystem hooks that can be observed/spied on in tests to verify
- * that denylisted secret files are never opened.
- */
-export const fsSecurityHooks = {
-	openSync: (path: string, flags: string) => openSync(path, flags),
-	readSync: (fd: number, buffer: Buffer, offset: number, length: number, position: number) =>
-		readSync(fd, buffer, offset, length, position),
-	closeSync: (fd: number) => closeSync(fd),
-	readFileSync: (path: string, encoding: BufferEncoding) => readFileSync(path, encoding)
-}
-
-/**
  * Safely reads a file with strict security boundaries:
- * 1. Checks secret denylist BEFORE opening/reading any bytes (guarantees denylisted files are never opened).
- * 2. Confines target path to realRoot, rejecting symlink escapes.
- * 3. Enforces max file size (default 512 KB) without allocating oversized buffers.
- * 4. Detects binary files (NUL byte \0 in first 8 KB) and skips them.
+ * 1. Rejects UNC paths BEFORE any filesystem operations.
+ * 2. Checks secret denylist BEFORE opening/reading any bytes (guarantees denylisted files are never opened).
+ * 3. Confines target path to realRoot, rejecting symlink escapes.
+ * 4. Enforces max file size (default 512 KB) without allocating oversized buffers.
+ * 5. Detects binary files (NUL byte \0 in first 8 KB) and skips them.
  *
  * Returns file content as string if valid, or null if file doesn't exist, is oversized, or is binary.
- * Throws an explicit Security Error on symlink escapes or denylisted file accesses.
+ * Throws an explicit Security Error on UNC paths, symlink escapes, or denylisted file accesses.
  */
 export function safeReadFile(root: string, relPath: string, options?: ISafeReadOptions): string | null {
+	assertNotUncPath(root)
+	assertNotUncPath(relPath)
+
 	// 1. Secret denylist check BEFORE any filesystem operations
 	if (isDenylistedPath(relPath)) {
 		throw new Error(`Security Error: File "${relPath}" is on the secret denylist and cannot be read.`)
 	}
 
-	const realRoot = realpathSync(resolve(root))
+	const resolvedRoot = resolve(root)
+	assertNotUncPath(resolvedRoot)
+
+	const realRoot = fsSecurityHooks.realpathSync(resolvedRoot)
 	const targetPath = resolve(realRoot, relPath)
+	assertNotUncPath(targetPath)
 
 	if (isDenylistedPath(targetPath)) {
 		throw new Error(`Security Error: File "${relPath}" is on the secret denylist and cannot be read.`)
 	}
 
-	if (!existsSync(targetPath)) {
+	if (!fsSecurityHooks.existsSync(targetPath)) {
 		return null
 	}
 
 	// 2. Reject symlink escapes
-	const realTarget = realpathSync(targetPath)
+	const realTarget = fsSecurityHooks.realpathSync(targetPath)
 	if (!isDescendantOf(realRoot, realTarget)) {
 		throw new Error(`Security Error: Path "${relPath}" resolves outside root "${root}".`)
 	}
 
 	// 3. Enforce max file size
-	const stat = statSync(realTarget)
+	const stat = fsSecurityHooks.statSync(realTarget)
 	if (!stat.isFile()) {
 		return null
 	}

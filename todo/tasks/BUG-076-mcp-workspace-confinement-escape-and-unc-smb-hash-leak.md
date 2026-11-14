@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Critical Security: Remote File Access & NetNTLMv2 Hash Leak) |
 | **Package** | `@katlux/mcp` |
 | **Subsystem** | Path Confinement & Access Control (`pathConfinement.ts`) |
@@ -86,7 +86,7 @@ The workspace root was treated as an arbitrary per-tool parameter rather than be
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Security test: Call `assertSafeWorkspace('\\\\192.168.1.50\\share\\app')`. Verify it throws `Security Error` synchronously without invoking filesystem `existsSync`.
-- [ ] Confinement test: Call `assertSafeWorkspace('/some/other/project/with/package.json')` when server was started in KatluxShowcase. Verify it throws `Security Error: Directory is outside the allowed project workspace`.
-- [ ] Run MCP test suite: `npm run ai:test`.
+- [x] Security test: Call `assertSafeWorkspace('\\\\192.168.1.50\\share\\app')`. Verify it throws `Security Error` synchronously without invoking filesystem `existsSync`.
+- [x] Confinement test: Call `assertSafeWorkspace('/some/other/project/with/package.json')` when server was started in KatluxShowcase. Verify it throws `Security Error: Directory is outside the allowed project workspace`.
+- [x] Run MCP test suite: `npm run ai:test`.
 
