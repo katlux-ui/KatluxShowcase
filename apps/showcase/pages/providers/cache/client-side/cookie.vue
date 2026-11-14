@@ -6,9 +6,16 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) CCookieCache Example
-					p The Cookie Cache Provider is useful when you need cache data to be readily available on both the client side and the server side without a separate payload sync.
+				KGrid(direction="column" gap="md")
+					KPanel
+						template(#header) CCookieCache Example
+						p The Cookie Cache Provider is useful when you need cache data to be readily available on both the client side and the server side without a separate payload sync.
+					CacheProviderDemo(
+						strategy="Cookie"
+						storageTarget="Browser Cookie"
+						cacheKey="user_session_pref"
+						description="Persists compact cache payloads in Browser Cookies shared between client and SSR."
+					)
 			template(#code)
 				CodeBlock
 					pre.

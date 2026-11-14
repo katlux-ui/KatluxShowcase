@@ -8,9 +8,16 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) CServerSessionCache Example
-					p CServerSessionCache provides server-side in-memory caching isolated per user session (using the user's session identifier). Like traditional server sessions (PHP-style), it persists across requests for that specific user session on stateful Node.js servers, and is never hydrated to the client.
+				KGrid(direction="column" gap="md")
+					KPanel
+						template(#header) CServerSessionCache Example
+						p CServerSessionCache provides server-side in-memory caching isolated per user session (using the user's session identifier). Like traditional server sessions (PHP-style), it persists across requests for that specific user session on stateful Node.js servers, and is never hydrated to the client.
+					CacheProviderDemo(
+						strategy="ServerSession"
+						storageTarget="SessionStorage (Server Session)"
+						cacheKey="wizard_step_data"
+						description="Reads and writes isolated per-session entries on the Nitro server without client hydration."
+					)
 			template(#code)
 				CodeBlock
 					pre.

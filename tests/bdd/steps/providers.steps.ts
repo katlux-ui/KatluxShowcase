@@ -21,15 +21,16 @@ When('a data request is executed using strategy {string}', async ({ page }, stra
 })
 
 Then('the first request hits the source endpoint', async ({ page }) => {
-  const content = page.locator('.api-table, .result-panel, table, .KPanel').first()
-  await expect(content).toBeVisible({ timeout: 5000 })
+  const result = page.locator('.cache-demo-panel .result-panel[data-status="source"], .cache-demo-panel .result-panel[data-status="hit"]').first()
+  await expect(result).toBeVisible({ timeout: 8000 })
 })
 
 Then('writes the response payload to storage {string} with key {string}', async ({ page }, storage: string, key: string) => {
-  const container = page.locator('main, .KPanel').first()
+  const container = page.locator('.cache-demo-panel').first()
   await expect(container).toBeVisible({ timeout: 5000 })
   await expect(container).toContainText(new RegExp(storage, 'i'))
   await expect(container).toContainText(key)
+  await expect(container.locator('.result-payload')).toBeVisible({ timeout: 5000 })
 })
 
 When('the same request is triggered again within TTL duration', async ({ page }) => {
@@ -39,22 +40,25 @@ When('the same request is triggered again within TTL duration', async ({ page })
 })
 
 Then('the data is retrieved directly from {string} without a network request', async ({ page }, storage: string) => {
-  const container = page.locator('main, .KPanel').first()
+  const container = page.locator('.cache-demo-panel').first()
   await expect(container).toBeVisible({ timeout: 5000 })
+  await expect(container.locator('.result-panel[data-status="hit"]')).toBeVisible({ timeout: 5000 })
+  await expect(container).toContainText(/Cache Hit/i)
   await expect(container).toContainText(new RegExp(storage, 'i'))
 })
 
 Then('response time is near-instantaneous \\(< 5ms)', async ({ page }) => {
-  const panel = page.locator('.KPanel, .api-table').first()
+  const panel = page.locator('.cache-demo-panel').first()
   await expect(panel).toBeVisible({ timeout: 5000 })
+  await expect(panel).toContainText(/\d+\.\d+\s*ms/i)
 })
 
 Given('cached entries exist in the provider', async ({ page }) => {
   if (page.url().includes('about:blank') || !page.url().includes('/providers/cache/')) {
     await page.goto('/providers/cache/client-side/memory')
   }
-  const panel = page.locator('.KPanel, .api-table, table').first()
-  await expect(panel).toBeVisible({ timeout: 5000 })
+  const result = page.locator('.cache-demo-panel .result-panel[data-status="source"], .cache-demo-panel .result-panel[data-status="hit"]').first()
+  await expect(result).toBeVisible({ timeout: 8000 })
 })
 
 When('the user triggers a {string} action', async ({ page }, action: string) => {
@@ -64,13 +68,16 @@ When('the user triggers a {string} action', async ({ page }, action: string) => 
 })
 
 Then('all cached entries for that key are cleared', async ({ page }) => {
-  const panel = page.locator('.KPanel, .api-table').first()
-  await expect(panel).toBeVisible({ timeout: 5000 })
+  const result = page.locator('.cache-demo-panel .result-panel[data-status="busted"]').first()
+  await expect(result).toBeVisible({ timeout: 5000 })
+  await expect(result).toContainText(/Cleared/i)
 })
 
 Then('the subsequent query dispatches an actual network request to re-fetch live data', async ({ page }) => {
-  const panel = page.locator('.KPanel, .api-table').first()
-  await expect(panel).toBeVisible({ timeout: 5000 })
+  const result = page.locator('.cache-demo-panel .result-panel[data-status="busted"]').first()
+  await expect(result).toBeVisible({ timeout: 5000 })
+  await expect(result).toContainText(/live network request/i)
+  await expect(result.locator('.result-payload')).toBeVisible({ timeout: 5000 })
 })
 
 // ==========================================

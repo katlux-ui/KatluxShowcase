@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `[ ] OPEN` |
+| **Status** | `[x] CLOSED` (Resolved `2026-11-14`) |
 | **Priority** | `P2` (Showcase Parity / Documentation Gap) |
 | **Package** | `apps/showcase` |
 | **Subsystem** | `/providers/cache/*` (`/client-side/memory`, `local-storage`, `indexed-db`, `cookie`, `/server-side/session`) |
@@ -21,6 +21,6 @@ During `[DEBT-034]` removal of silent `if (await btn.isVisible().catch(() => fal
 
 ## 2. Acceptance Criteria
 
-- [ ] Add interactive live cache demo panels (displaying storage target, cache key, TTL state, Fetch, and Hard Refresh buttons) to `/providers/cache/*` showcase routes after Feature Freeze, or align `cache-providers.feature` specs with static documentation scope.
-- [ ] Verify `docs/features/providers/cache-providers.feature` passes 100% under strict `providers.steps.ts` assertions.
+- [x] Add interactive live cache demo panels (displaying storage target, cache key, TTL state, Fetch, and Hard Refresh buttons) to `/providers/cache/*` showcase routes after Feature Freeze, or align `cache-providers.feature` specs with static documentation scope.
+- [x] Verify `docs/features/providers/cache-providers.feature` passes 100% under strict `providers.steps.ts` assertions.
 

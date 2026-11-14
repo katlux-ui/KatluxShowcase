@@ -6,9 +6,16 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) CMemoryCache Example
-					p The Memory Cache provider is useful for non-persistent, fast-access storage during an application session.
+				KGrid(direction="column" gap="md")
+					KPanel
+						template(#header) CMemoryCache Example
+						p The Memory Cache provider is useful for non-persistent, fast-access storage during an application session.
+					CacheProviderDemo(
+						strategy="Memory"
+						storageTarget="In-Memory Map"
+						cacheKey="users_list_page_1"
+						description="Stores fetched records in an in-memory Map for instant sub-5ms repeat reads."
+					)
 			template(#code)
 				CodeBlock
 					pre.
