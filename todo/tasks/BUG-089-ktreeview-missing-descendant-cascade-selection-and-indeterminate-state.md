@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `[ ] OPEN` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Component Feature Parity Defect) |
 | **Package** | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` |
 | **Subsystem** | `KTreeView` / `/components/treeview` |
@@ -21,6 +21,6 @@ During `[DEBT-034]` removal of weak `>= 1` / silent checkbox assertions in `test
 
 ## 2. Acceptance Criteria
 
-- [ ] Implement tree cascade selection and indeterminate parent checkbox state in `KTreeView` (`toggleRowSelection`) or document/configure `cascadeSelection` on `/components/treeview`.
-- [ ] Verify `docs/features/components/hierarchical-data.feature` passes 100% under strict `components.steps.ts` assertions.
+- [x] Implement tree cascade selection and indeterminate parent checkbox state in `KTreeView` (`toggleRowSelection`) or document/configure `cascadeSelection` on `/components/treeview`.
+- [x] Verify `docs/features/components/hierarchical-data.feature` passes 100% under strict `components.steps.ts` assertions.
 

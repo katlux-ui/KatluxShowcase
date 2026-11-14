@@ -162,6 +162,68 @@ function isUseDataProviderReturn<T>(val: any): val is IUseDataProviderReturn<T> 
 	)
 }
 
+export function getTreeBranchRows(row: any, dp: any, fallbackRows: any[], idKey: string): any[] {
+	if (!dp || (!('parentKey' in dp) && typeof dp.toggleNode !== 'function')) {
+		return [row]
+	}
+	const parentKey = dp.parentKey || 'parentId'
+	const sourceRows: any[] = unref(dp.allData) || fallbackRows || []
+	const getId = (r: any) => r?.__treeNode?.id ?? r?.[idKey] ?? r?.id ?? r?._id
+	const rootId = getId(row)
+	if (rootId === null || rootId === undefined) return [row]
+
+	const childrenByParent = new Map<any, any[]>()
+	for (const r of sourceRows) {
+		const pId = r?.__treeNode?.parentId ?? r?.[parentKey]
+		if (pId === null || pId === undefined) continue
+		let list = childrenByParent.get(pId)
+		if (!list) {
+			list = []
+			childrenByParent.set(pId, list)
+		}
+		list.push(r)
+	}
+
+	const result: any[] = [row]
+	const visited = new Set<any>([rootId])
+	const queue: any[] = [rootId]
+	while (queue.length > 0) {
+		const curr = queue.shift()
+		for (const child of childrenByParent.get(curr) || []) {
+			const cId = getId(child)
+			if (cId !== null && cId !== undefined && !visited.has(cId)) {
+				visited.add(cId)
+				result.push(child)
+				queue.push(cId)
+			}
+		}
+	}
+	return result
+}
+
+export function getTreeAncestorIds(row: any, dp: any, fallbackRows: any[], idKey: string): any[] {
+	if (!dp || (!('parentKey' in dp) && typeof dp.toggleNode !== 'function')) return []
+	const parentKey = dp.parentKey || 'parentId'
+	const sourceRows: any[] = unref(dp.allData) || fallbackRows || []
+	const getId = (r: any) => r?.__treeNode?.id ?? r?.[idKey] ?? r?.id ?? r?._id
+	const parentById = new Map<any, any>()
+	for (const r of sourceRows) {
+		const id = getId(r)
+		if (id !== null && id !== undefined) parentById.set(id, r?.__treeNode?.parentId ?? r?.[parentKey] ?? null)
+	}
+
+	const ancestors: any[] = []
+	const startId = getId(row)
+	const visited = new Set<any>([startId])
+	let currParent = row?.__treeNode?.parentId ?? row?.[parentKey] ?? parentById.get(startId) ?? null
+	while (currParent !== null && currParent !== undefined && !visited.has(currParent)) {
+		visited.add(currParent)
+		ancestors.push(currParent)
+		currParent = parentById.get(currParent) ?? null
+	}
+	return ancestors
+}
+
 /**
  * useVirtualDataset
  *
@@ -866,7 +928,11 @@ export function useVirtualDataset<T = any>(
 		const idKey = rowIdKey.value
 		if (isAllSelected.value) {
 			const pageIdSet = new Set(
-				datasetItems.value.map((r: any) => r?.[idKey] ?? r?.id ?? r?._id ?? r)
+				datasetItems.value.flatMap((r: any) =>
+					getTreeBranchRows(r, dpBridge.rawProvider, datasetItems.value, idKey).map(
+						(b: any) => b?.[idKey] ?? b?.id ?? b?._id ?? b
+					)
+				)
 			)
 			selectedRows.value = (selectedRows.value || []).filter((r: any) => {
 				const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
@@ -875,11 +941,17 @@ export function useVirtualDataset<T = any>(
 			unselectedRows.value = []
 			selectAll.value = false
 		} else {
-			const existingIds = selectedRowIds.value
-			const toAdd = datasetItems.value.filter((r: any) => {
-				const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
-				return !existingIds.has(id) && !existingIds.has(r)
-			})
+			const existingIds = new Set(selectedRowIds.value)
+			const toAdd: any[] = []
+			for (const r of datasetItems.value) {
+				for (const item of getTreeBranchRows(r, dpBridge.rawProvider, datasetItems.value, idKey)) {
+					const id = item?.[idKey] ?? item?.id ?? item?._id ?? item
+					if (!existingIds.has(id) && !existingIds.has(item)) {
+						existingIds.add(id)
+						toAdd.push(item)
+					}
+				}
+			}
 			selectedRows.value = [...(selectedRows.value || []), ...toAdd]
 			unselectedRows.value = []
 			selectAll.value = false
@@ -889,6 +961,12 @@ export function useVirtualDataset<T = any>(
 	const toggleRow = (row: any) => {
 		const idKey = rowIdKey.value
 		const rowId = (row as any)?.[idKey] ?? (row as any)?.id ?? (row as any)?._id ?? row
+		const branchRows = getTreeBranchRows(row, dpBridge.rawProvider, datasetItems.value, idKey)
+		const branchIdSet = new Set<any>([
+			row,
+			rowId,
+			...branchRows.map((b: any) => b?.[idKey] ?? b?.id ?? b?._id ?? b)
+		])
 
 		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
 			const isCurrentlyExcluded =
@@ -896,23 +974,40 @@ export function useVirtualDataset<T = any>(
 			if (isCurrentlyExcluded) {
 				unselectedRows.value = (unselectedRows.value || []).filter((r: any) => {
 					const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-					return rId !== rowId && r !== row
+					return !branchIdSet.has(rId) && !branchIdSet.has(r)
 				})
 			} else {
-				unselectedRows.value = [...(unselectedRows.value || []), row]
+				const existing = unselectedRowIds.value
+				const toAdd = branchRows.filter((b: any) => {
+					const bId = b?.[idKey] ?? b?.id ?? b?._id ?? b
+					return !existing.has(bId) && !existing.has(b)
+				})
+				unselectedRows.value = [...(unselectedRows.value || []), ...toAdd]
 			}
 			return
 		}
 
 		const isSelected = isRowSelected(row)
 		if (isSelected) {
+			for (const ancId of getTreeAncestorIds(row, dpBridge.rawProvider, datasetItems.value, idKey)) {
+				branchIdSet.add(ancId)
+			}
 			const next = (selectedRows.value || []).filter((r: any) => {
 				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-				return rId !== rowId && r !== row
+				return !branchIdSet.has(rId) && !branchIdSet.has(r)
 			})
 			selectedRows.value = next
 		} else {
-			selectedRows.value = [...(selectedRows.value || []), row]
+			const existing = new Set(selectedRowIds.value)
+			const toAdd: any[] = []
+			for (const b of branchRows) {
+				const bId = b?.[idKey] ?? b?.id ?? b?._id ?? b
+				if (!existing.has(bId) && !existing.has(b)) {
+					existing.add(bId)
+					toAdd.push(b)
+				}
+			}
+			selectedRows.value = [...(selectedRows.value || []), ...toAdd]
 		}
 	}
 
