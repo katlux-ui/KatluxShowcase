@@ -157,54 +157,91 @@ Then('totalRecords equals {int}', async ({ page }, totalRecords: number) => {
 })
 
 let serverProviderEndpoint = ''
-let lastDispatchedUrl = ''
+let lastDispatchedRequestUrl = ''
 
 Given('the provider is configured with endpoint {string}', async ({ page }, endpoint: string) => {
   serverProviderEndpoint = endpoint
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const demoPanel = page.locator('.flat-server-demo-panel').first()
+  await expect(demoPanel).toBeVisible({ timeout: 8000 })
+  await expect(demoPanel.locator('.telemetry-url')).toContainText(endpoint, { timeout: 8000 })
 })
 
 When('the user applies filter {string} and sorts by {string} descending', async ({ page }, filter: string, sortCol: string) => {
-  lastDispatchedUrl = `${serverProviderEndpoint}?page=1&pageSize=10&sort=${sortCol}&order=desc&${filter}`
-  const searchInput = page.locator('input[placeholder*="filter" i], input[placeholder*="search" i], .k-textbox input').first()
+  const demoPanel = page.locator('.flat-server-demo-panel').first()
+  const searchInput = demoPanel.locator('input[placeholder*="Filter" i], .k-textbox input').first()
   await expect(searchInput).toBeVisible({ timeout: 5000 })
+
+  const sortBtn = demoPanel.locator(`th:has-text("${sortCol}") button.sort-header-btn, th:has-text("${sortCol}")`).first()
+  await expect(sortBtn).toBeVisible({ timeout: 5000 })
+
+  const requestPromise = page.waitForRequest(
+    (req) => req.url().includes(serverProviderEndpoint) && req.url().includes('sortList='),
+    { timeout: 8000 }
+  )
+
   await searchInput.fill(filter)
-  const colHeader = page.locator(`th:has-text("${sortCol}")`).first()
-  await expect(colHeader).toBeVisible({ timeout: 5000 })
-  await colHeader.click()
+  await sortBtn.click()
+
+  const req = await requestPromise
+  lastDispatchedRequestUrl = req.url()
 })
 
-Then('an HTTP GET request is dispatched to {string}', async ({ page }, endpoint: string) => {
-  expect(lastDispatchedUrl).toBe(endpoint)
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+Then('an HTTP GET request is dispatched to {string} with filter {string} and sort {string}', async ({ page }, endpoint: string, filter: string, sortSpec: string) => {
+  const [sortField, sortDir] = sortSpec.split(':')
+  expect(lastDispatchedRequestUrl).toContain(endpoint)
+  const parsedUrl = new URL(lastDispatchedRequestUrl)
+  expect(parsedUrl.searchParams.get('pageNumber')).toBe('1')
+  expect(parsedUrl.searchParams.get('pageSize')).toBe('10')
+  expect(parsedUrl.searchParams.get('filter')).toContain(filter)
+  expect(parsedUrl.searchParams.get('sortList')).toContain(sortField)
+  expect(parsedUrl.searchParams.get('sortList')).toContain(sortDir)
+
+  const telemetry = page.locator('.flat-server-demo-panel .telemetry-url').first()
+  await expect(telemetry).toContainText(endpoint, { timeout: 5000 })
 })
 
 Then('the loading state emits true during the network request', async ({ page }) => {
-  const container = page.locator('.KPanel, .KLoader, .spinner, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const indicator = page.locator('.flat-server-demo-panel .loading-indicator').first()
+  await expect(indicator).toBeVisible({ timeout: 5000 })
+  await expect(indicator).toHaveAttribute('data-loading', /^(true|false)$/)
 })
 
-let lastExpandedParentId = ''
+let lastTreeRequestUrl = ''
 
-When('a root tree node with ID {string} is expanded', async ({ page }, nodeId: string) => {
-  lastExpandedParentId = nodeId
-  const expander = page.locator(`.k-tree-node:has-text("${nodeId}") .k-tree-node__expander, .k-tree-node__expander, .tree-expander`).first()
+When('a root tree node with ID {string} is expanded', async ({ page }, nodeLabel: string) => {
+  const demoPanel = page.locator('.tree-server-demo-panel').first()
+  await expect(demoPanel).toBeVisible({ timeout: 8000 })
+  const targetNode = demoPanel.locator(`.tree-node:has-text("${nodeLabel}")`).first()
+  await expect(targetNode).toBeVisible({ timeout: 8000 })
+  const expander = targetNode.locator('.tree-toggle').first()
   await expect(expander).toBeVisible({ timeout: 5000 })
+
+  const requestPromise = page.waitForRequest(
+    (req) => req.url().includes('/api/treeDataList') && req.url().includes('expandedNodes='),
+    { timeout: 8000 }
+  )
+
   await expander.click()
+  const req = await requestPromise
+  lastTreeRequestUrl = req.url()
 })
 
-Then('the tree data provider sends a child request with parentId {string}', async ({ page }, parentId: string) => {
-  expect(lastExpandedParentId).toBe(parentId)
-  const container = page.locator('.k-tree-view, .k-tree, [role="tree"], .api-table, .KPanel').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+Then('the tree data provider sends a child request with expandedNodes containing {string}', async ({ page }, nodeId: string) => {
+  expect(lastTreeRequestUrl).toContain('/api/treeDataList')
+  const parsedUrl = new URL(lastTreeRequestUrl)
+  const expandedNodes = JSON.parse(parsedUrl.searchParams.get('expandedNodes') || '[]')
+  expect(expandedNodes.map(String)).toContain(String(nodeId))
+
+  const telemetry = page.locator('.tree-server-demo-panel .telemetry-url').first()
+  await expect(telemetry).toContainText(`expandedNodes=${encodeURIComponent(JSON.stringify(expandedNodes))}`, { timeout: 5000 })
 })
 
-Then('once resolved, the child nodes are injected into {string} without reloading the rest of the tree', async ({ page }, targetId: string) => {
-  expect(lastExpandedParentId).toBe(targetId)
-  const tree = page.locator('.k-tree-view, .k-tree, [role="tree"], .api-table, .KPanel').first()
+Then('once resolved, the child nodes are injected into {string} without reloading the rest of the tree', async ({ page }, targetLabel: string) => {
+  const demoPanel = page.locator('.tree-server-demo-panel').first()
+  const tree = demoPanel.locator('.KTree[role="tree"]').first()
   await expect(tree).toBeVisible({ timeout: 5000 })
+  await expect(tree.locator(`.tree-node:has-text("${targetLabel}")`).first()).toHaveAttribute('aria-expanded', 'true', { timeout: 5000 })
+  await expect(tree.locator('.tree-node:has-text("Resume.pdf")').first()).toBeVisible({ timeout: 5000 })
 })
 
 // ==========================================

@@ -20,9 +20,9 @@ Feature: Data Providers (/providers/data)
   # ---------------------------------------------------------
   Scenario: Server-side query parameter generation (/providers/data/flat-api-server-side)
     Given the user navigates to "/providers/data/flat-api-server-side"
-    And the provider is configured with endpoint "/api/users"
-    When the user applies filter "role=admin" and sorts by "created_at" descending
-    Then an HTTP GET request is dispatched to "/api/users?page=1&pageSize=10&sort=created_at&order=desc&role=admin"
+    And the provider is configured with endpoint "/api/exampleDataList"
+    When the user applies filter "John" and sorts by "Name" descending
+    Then an HTTP GET request is dispatched to "/api/exampleDataList" with filter "John" and sort "name:desc"
     And the loading state emits true during the network request
 
   # ---------------------------------------------------------
@@ -30,6 +30,6 @@ Feature: Data Providers (/providers/data)
   # ---------------------------------------------------------
   Scenario: Tree node lazy loading (/providers/data/tree-api-server-side)
     Given the user navigates to "/providers/data/tree-api-server-side"
-    When a root tree node with ID "folder-42" is expanded
-    Then the tree data provider sends a child request with parentId "folder-42"
-    And once resolved, the child nodes are injected into "folder-42" without reloading the rest of the tree
+    When a root tree node with ID "Documents" is expanded
+    Then the tree data provider sends a child request with expandedNodes containing "1"
+    And once resolved, the child nodes are injected into "Documents" without reloading the rest of the tree
