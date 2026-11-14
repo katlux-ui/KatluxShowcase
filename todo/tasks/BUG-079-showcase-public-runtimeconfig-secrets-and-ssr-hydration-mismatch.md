@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Security & Hydration Defect) |
 | **Package** | `apps/showcase` |
 | **Subsystem** | Showcase Config & Provider Demo Pages |
@@ -76,10 +76,10 @@ External audit of the Katlux Showcase (`apps/showcase`) revealed three security,
 
 ## 4. Acceptance Criteria
 
-- [ ] `runtimeConfig.public.demoCrypto` is completely removed from `apps/showcase/nuxt.config.ts`.
-- [ ] Inspecting page source (`__NUXT_DATA__`) on showcase pages confirms zero passphrase leakage.
-- [ ] Navigating to `/providers/request/encryption` produces zero Vue SSR hydration mismatch warnings in the browser console.
-- [ ] Ephemeral tenant key is consistent between SSR render and client mount, or safely generated client-side inside `onMounted`.
-- [ ] `getDemoCryptoConfig()` is utilized by demo pages or replaced with a documented `useDemoCrypto()` composable.
-- [ ] All showcase pages build cleanly (`npm run build` in `apps/showcase`).
+- [x] `runtimeConfig.public.demoCrypto` is completely removed from `apps/showcase/nuxt.config.ts`.
+- [x] Inspecting page source (`__NUXT_DATA__`) on showcase pages confirms zero passphrase leakage.
+- [x] Navigating to `/providers/request/encryption` produces zero Vue SSR hydration mismatch warnings in the browser console.
+- [x] Ephemeral tenant key is consistent between SSR render and client mount, or safely generated client-side inside `onMounted`.
+- [x] `getDemoCryptoConfig()` is utilized by demo pages or replaced with a documented `useDemoCrypto()` composable.
+- [x] All showcase pages build cleanly (`npm run build` in `apps/showcase`).
 

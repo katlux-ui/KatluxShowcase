@@ -26,6 +26,7 @@ KTabs
 
 					KPanel
 						template(#header) Live Migration Sandbox
+						DemoCryptoNotice
 						KGrid(direction="column" gap="1rem")
 							KGrid(:columns="3" gap="1rem")
 								KTextbox(v-model="sourceKid" label="Source Key ID (Legacy)" :disabled="true")
@@ -78,10 +79,10 @@ KTabs
 					pre.
 						import { reencryptDataset } from '@katlux/providers'
 
-						// Define keyring containing legacy and newly rotated target key
+						// Define keyring containing legacy and newly rotated target key from KMS / env
 						const keyring = {
-						    k2025: 'legacy-symmetric-secret-key-2025-katlux',
-						    k2026: 'modern-symmetric-secret-key-2026-katlux'
+						    k2025: process.env.LEGACY_KEY_2025!,
+						    k2026: process.env.CURRENT_KEY_2026!
 						}
 
 						// Execute dataset re-encryption orchestrator
@@ -113,6 +114,9 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, reactive, onMounted } from 'vue'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { createEphemeralKey } = useDemoCrypto()
 
 const apiInterfaceCode = `interface IMigrationSummary {
     scannedRows: number
@@ -146,14 +150,14 @@ const progress = reactive({
 	durationMs: 0
 })
 
-const keyring: Record<string, string> = {
-	k2025: 'legacy-symmetric-passphrase-2025',
-	k2026: 'modern-symmetric-passphrase-2026'
-}
+// Lazily populated strictly in browser memory on mount via useDemoCrypto()
+const keyring: Record<string, string> = {}
 
 const mockRows = ref<IMockRow[]>([])
 
 async function initMockDataset() {
+	if (!keyring.k2025) keyring.k2025 = createEphemeralKey()
+	if (!keyring.k2026) keyring.k2026 = createEphemeralKey()
 	const initialData = [
 		{ id: 1, name: 'Alice Smith', rawSalary: '$145,000' },
 		{ id: 2, name: 'Bob Jones', rawSalary: '$110,000' },

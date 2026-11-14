@@ -564,14 +564,23 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-	import { ref, reactive } from 'vue'
+	import { ref, reactive, onMounted } from 'vue'
 	import { CKeyManager, CWebCryptoEncryptionProvider, type IEncryptedPayload } from '@katlux/providers'
-	import { generateEphemeralTenantKey } from '~/config/demoCrypto'
+	import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
-	const secretKey = ref(generateEphemeralTenantKey())
+	const { createEphemeralKey } = useDemoCrypto()
+
+	// Initialize deterministically for SSR/hydration; generate ephemeral key strictly on client mount.
+	const secretKey = ref('')
+
+	onMounted(() => {
+		if (!secretKey.value) {
+			secretKey.value = createEphemeralKey()
+		}
+	})
 
 	const regenerateKey = () => {
-		secretKey.value = generateEphemeralTenantKey()
+		secretKey.value = createEphemeralKey()
 		encryptedEnvelope.value = null
 		decryptedResult.value = null
 	}
@@ -585,6 +594,9 @@ KTabs
 	const decryptedResult = ref<unknown>(null)
 
 	const handleEncrypt = async () => {
+		if (!secretKey.value) {
+			secretKey.value = createEphemeralKey()
+		}
 		const cipher = new CWebCryptoEncryptionProvider(secretKey.value)
 		encryptedEnvelope.value = await cipher.encrypt({ ...sampleData })
 		decryptedResult.value = null

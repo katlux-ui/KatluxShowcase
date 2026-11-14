@@ -1515,6 +1515,10 @@
         "signature": "(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void"
       },
       {
+        "name": "task-change",
+        "signature": "(e: 'task-change', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void"
+      },
+      {
         "name": "update:selectedRows",
         "signature": "(e: 'update:selectedRows', value: any[]): void"
       },

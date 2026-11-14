@@ -208,6 +208,7 @@ KTabs
 			template(#showcase)
 				p.description Demonstrates zero-trust in-memory security with virtual scrolling using #[code CFlatClientDataProvider] in unpaged mode. All 100 employee records are stored strictly encrypted in provider memory (#[code allData]), while the full dataset is decrypted for seamless virtual scrolling. The #[code KDatatable] component remains completely encryption-agnostic.
 				KGrid(direction="column" gap="16px")
+					DemoCryptoNotice
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
@@ -248,7 +249,7 @@ KTabs
 						  pageSize: 10,
 						  encryption: {
 						    enabled: true,
-						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 						    fields: ['salary', 'secretCode']
 						  }
 						})
@@ -274,6 +275,7 @@ KTabs
 			template(#showcase)
 				p.description Demonstrates a server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted at rest with AES-256-GCM. When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
 				KGrid(direction="column" gap="16px")
+					DemoCryptoNotice(mode="server")
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
@@ -343,7 +345,8 @@ KTabs
 						  cacheLifetime: 60 * 60 * 1000,
 						  encryption: {
 						    enabled: true,
-						    key: DEMO_SERVER_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
+						    decryptOnSSR: false,
 						    fields: ['name', 'email', 'salary']
 						  }
 						})
@@ -533,7 +536,9 @@ KTabs
 	} from '@katlux/providers'
 	import {EDataFilterOperator} from '@katlux/providers'
 	import { ECacheStrategy } from '@katlux/providers'
-	import { DEMO_CLIENT_PASSPHRASE, DEMO_SERVER_PASSPHRASE } from '~/config/demoCrypto'
+	import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+	const { getClientKey, getServerDemoKey } = useDemoCrypto()
 
 	const name = ref('')
 	const email = ref('')
@@ -817,7 +822,7 @@ KTabs
 		pageSize: 10,
 		encryption: {
 			enabled: true,
-			key: DEMO_CLIENT_PASSPHRASE,
+			key: () => getClientKey(),
 			fields: ['salary', 'secretCode'],
 		},
 	})
@@ -880,7 +885,8 @@ KTabs
 		deduplicate: false,
 		encryption: {
 			enabled: true,
-			key: DEMO_SERVER_PASSPHRASE,
+			key: () => getServerDemoKey(),
+			decryptOnSSR: false,
 			fields: ['name', 'email', 'salary']
 		}
 	})

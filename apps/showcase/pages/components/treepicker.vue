@@ -93,6 +93,7 @@ KTabs
 			template(#showcase)
 				p.description Demonstrates selecting hierarchical security nodes from a tree data provider where node names and confidential vault codes are encrypted with AES-GCM at rest. As dropdown tree branches are expanded, #[code CTreeClientDataProvider] lazily decrypts the nodes on the fly. The #[code KTreePicker] component is completely encryption-agnostic.
 				KGrid(direction="column" gap="16px")
+					DemoCryptoNotice
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
@@ -137,7 +138,7 @@ KTabs
 						  expandedByDefault: true,
 						  encryption: {
 						    enabled: true,
-						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 						    fields: ['name', 'vaultCode']
 						  }
 						})
@@ -332,7 +333,9 @@ KTabs
 import { ref, onMounted } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import { CTreeClientDataProvider } from '@katlux/providers'
-import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { getClientKey } = useDemoCrypto()
 
 const isMultiSelect = ref(false)
 const hasSearch = ref(false)
@@ -410,7 +413,7 @@ const encryptedPickerProvider = new CTreeClientDataProvider({
 	expandedByDefault: true,
 	encryption: {
 		enabled: true,
-		key: DEMO_CLIENT_PASSPHRASE,
+		key: () => getClientKey(),
 		fields: ['name', 'vaultCode']
 	}
 })

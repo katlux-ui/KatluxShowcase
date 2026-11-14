@@ -317,6 +317,7 @@ KTabs
 					p.mb-2.text-sm.text-neutral-600
 						| Demonstrates choosing payment/vault channels from a client data provider where account numbers and sensitive codes are stored encrypted with AES-GCM in memory. The #[code KCompositeInput] adapts its input component dynamically per selection while remaining completely encryption-agnostic.
 					KGrid(direction="column" gap="16px")
+						DemoCryptoNotice
 						.encryption-status-card
 							.status-header
 								KIcon(iconname="lock" :width="18" :height="18")
@@ -357,7 +358,7 @@ KTabs
 							const secureProvider = new CFlatClientDataProvider({
 							  encryption: {
 							    enabled: true,
-							    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+							    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 							    fields: ['secretIdentifier', 'label']
 							  }
 							})
@@ -572,7 +573,9 @@ KTabs
 <script lang="ts" setup>
 import { ref, computed, onMounted } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { getClientKey } = useDemoCrypto()
 
 // ---- Languages (existing) ----
 const languages = [
@@ -794,7 +797,7 @@ const encryptedCompositeProvider = new CFlatClientDataProvider({
 	idKey: 'code',
 	encryption: {
 		enabled: true,
-		key: DEMO_CLIENT_PASSPHRASE,
+		key: () => getClientKey(),
 		fields: ['secretIdentifier', 'label']
 	}
 })

@@ -80,6 +80,7 @@ KTabs
 			template(#showcase)
 				p.api-description Demonstrates rendering custom cards from a client data provider where sensitive patient medical records (SSN, medical condition, confidential treatment billing) are encrypted at rest with AES-GCM. The #[code KDataIterator] seamlessly iterates over decrypted page records while records in memory remain ciphertext.
 				KGrid(direction="column" gap="16px")
+					DemoCryptoNotice
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
@@ -118,7 +119,7 @@ KTabs
 						  pageSize: 4,
 						  encryption: {
 						    enabled: true,
-						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 						    fields: ['diagnosis', 'ssn', 'billing']
 						  }
 						})
@@ -282,7 +283,9 @@ KTabs
 import { ref, watch, onMounted } from 'vue'
 import { CAPIFlatServerDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 import { EDataFilterOperator, type IDataFilter, type TDataRow, type IKDatatableAction } from '@katlux/providers'
-import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { getClientKey } = useDemoCrypto()
 
 const dataProvider = new CAPIFlatServerDataProvider({
 	pageSize: 10,
@@ -315,7 +318,7 @@ const encryptedIteratorProvider = new CFlatClientDataProvider({
 	pageSize: 4,
 	encryption: {
 		enabled: true,
-		key: DEMO_CLIENT_PASSPHRASE,
+		key: () => getClientKey(),
 		fields: ['diagnosis', 'ssn', 'billing']
 	}
 })

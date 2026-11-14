@@ -59,7 +59,7 @@ KTabs
 						// ── 3. High-Throughput HKDF Key Expansion ────────────────
 						// In production, pass high-entropy IKM from environment / KMS
 						const { key: hkdfKey, salt: hkdfSalt } = await CKeyManager.deriveKey(
-						    DEMO_MACHINE_KEY,
+						    process.env.KATLUX_MASTER_IKM!,
 						    {
 						        kdf: 'hkdf',
 						        hash: 'SHA-256',

@@ -30,6 +30,7 @@ KTabs
 
 					KPanel
 						template(#header) Live Multi-KID Blind Index Search Sandbox
+						DemoCryptoNotice
 						KGrid(direction="column" gap="1rem")
 							KGrid(:columns="2" gap="1rem")
 								KTextbox(v-model="searchTerm" label="Search Encrypted Field (Email / User)" placeholder="e.g. alice@securesuite.io, bob@securesuite.io")
@@ -227,6 +228,9 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { createEphemeralKey } = useDemoCrypto()
 
 const apiInterfaceCode = `interface IBlindIndexKeyring {
     activeKid: string
@@ -276,10 +280,8 @@ fieldOptionsProvider.setData([
 	{ label: 'Email (email_bidx)', value: 'email' }
 ])
 
-const hmacKeyring: Record<string, string> = {
-	k2025: 'legacy-hmac-salt-for-blind-indexing-2025',
-	k2026: 'modern-hmac-salt-for-blind-indexing-2026'
-}
+// Lazily populated strictly in browser memory on mount via useDemoCrypto()
+const hmacKeyring: Record<string, string> = {}
 
 const allEncryptedRecords = ref<IEncryptedRecord[]>([])
 const matchingRows = ref<IEncryptedRecord[]>([])
@@ -289,6 +291,9 @@ const rewrittenAst = ref<any>(null)
 const hmacCryptoKeys: Record<string, CryptoKey> = {}
 
 async function getOrCreateHmacKey(kid: string): Promise<CryptoKey> {
+	if (!hmacKeyring[kid]) {
+		hmacKeyring[kid] = createEphemeralKey()
+	}
 	if (!hmacCryptoKeys[kid]) {
 		const enc = new TextEncoder().encode(hmacKeyring[kid])
 		hmacCryptoKeys[kid] = await crypto.subtle.importKey(
@@ -309,6 +314,8 @@ async function computeHmacToken(val: string, kid: string): Promise<string> {
 }
 
 async function initDataset() {
+	if (!hmacKeyring.k2025) hmacKeyring.k2025 = createEphemeralKey()
+	if (!hmacKeyring.k2026) hmacKeyring.k2026 = createEphemeralKey()
 	const rawUsers = [
 		{ id: 1, name: 'Alice Smith', email: 'alice@securesuite.io', kid: 'k2025' },
 		{ id: 2, name: 'Bob Jones', email: 'bob@securesuite.io', kid: 'k2025' },

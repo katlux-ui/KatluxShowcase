@@ -136,6 +136,7 @@
 				template(#showcase)
 					p.description Demonstrates an interactive Gantt chart schedule where sensitive resource names, departmental designations, and confidential project budgets are stored strictly encrypted with AES-GCM in #[code allData]. As resources and hierarchical projects are expanded and rendered, the tree data provider lazily decrypts the resource rows on demand. The #[code KGantt] component remains completely encryption-agnostic.
 					KGrid(direction="column" gap="16px")
+						DemoCryptoNotice
 						.encryption-status-card
 							.status-header
 								KIcon(iconname="lock" :width="18" :height="18")
@@ -175,7 +176,7 @@
 							  expandedByDefault: true,
 							  encryption: {
 							    enabled: true,
-							    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+							    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 							    fields: ['resource', 'department', 'budget']
 							  }
 							})
@@ -376,7 +377,9 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { CTreeClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
-import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { getClientKey } = useDemoCrypto()
 
 // ── Modes Configuration ──────────────────────────────────────────
 const modes = [
@@ -976,7 +979,7 @@ const encryptedGanttProvider = new CTreeClientDataProvider({
 	expandedByDefault: true,
 	encryption: {
 		enabled: true,
-		key: DEMO_CLIENT_PASSPHRASE,
+		key: () => getClientKey(),
 		fields: ['resource', 'department', 'budget']
 	}
 })

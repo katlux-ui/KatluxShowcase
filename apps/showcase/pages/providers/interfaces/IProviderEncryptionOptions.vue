@@ -29,12 +29,13 @@ KTabs
 							| :
 						KGrid(:columns="2")
 							KPanel
-								template(#header) 1 · Runtime config / environment key
+								template(#header) 1 · Server-side runtimeConfig / environment key
 								pre.code-preview.
+									// Server-side only (never use runtimeConfig.public for secrets!)
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: useRuntimeConfig().public.dataEncryptionKey
+									    key: () => useRuntimeConfig().dataEncryptionKey
 									  }
 									})
 							KPanel
@@ -63,7 +64,7 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: DEMO_CLIENT_PASSPHRASE,
+									    key: () => useAuth().getSessionKey(),
 									    fields: ['ssn', 'balance', 'fullName']
 									  }
 									})
@@ -85,7 +86,7 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: DEMO_CLIENT_PASSPHRASE,
+									    key: () => useAuth().getSessionKey(),
 									    fields: ['email'],
 									    aadFields: ['contact_id', 'version'],
 									    strict: true,
@@ -99,7 +100,7 @@ KTabs
 									const provider = new CFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: useRuntimeConfig().public.dataEncryptionKey,
+									    key: () => useAuth().getSessionKey(),
 									    fields: ['secretNote', 'ssn'],
 									    decryptedCache: true // Evaluates filters locally without blind index
 									  }
@@ -110,8 +111,8 @@ KTabs
 									const provider = new CFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: useRuntimeConfig().public.dataEncryptionKey,
-									    hmacKey: useRuntimeConfig().public.hmacIndexKey,
+									    key: () => useAuth().getSessionKey(),
+									    hmacKey: () => useAuth().getHmacIndexKey(),
 									    fields: ['email', 'phone'],
 									    searchIndex: true // Keeps memory encrypted at rest
 									  }

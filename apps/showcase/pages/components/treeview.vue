@@ -176,6 +176,7 @@ KTabs
 			template(#showcase)
 				p.description Demonstrates a multi-column hierarchical grid powered by #[code CTreeClientDataProvider] with client-side AES-GCM field encryption. Sensitive organizational columns (Security Lead, Clearance Code, Operating Budget) remain encrypted at rest in #[code allData], while #[code KTreeView] seamlessly renders decrypted column values as nodes expand.
 				KGrid(direction="column" gap="16px")
+					DemoCryptoNotice
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
@@ -210,7 +211,7 @@ KTabs
 						  expandedByDefault: true,
 						  encryption: {
 						    enabled: true,
-						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 						    fields: ['securityLead', 'clearanceCode', 'budget']
 						  }
 						})
@@ -451,7 +452,9 @@ import { CAPIFlatServerDataProvider } from '@katlux/providers'
 import { ECacheStrategy, EDataFilterOperator } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
 import { ref, reactive, watch, onMounted } from 'vue'
-import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { getClientKey } = useDemoCrypto()
 
 // Static tree data for CTreeClientDataProvider
 const _staticTreeData = [
@@ -1058,7 +1061,7 @@ const encryptedTreeViewModelProvider = new CTreeClientDataProvider({
 	expandedByDefault: true,
 	encryption: {
 		enabled: true,
-		key: DEMO_CLIENT_PASSPHRASE,
+		key: () => getClientKey(),
 		fields: ['securityLead', 'clearanceCode', 'budget']
 	}
 })
