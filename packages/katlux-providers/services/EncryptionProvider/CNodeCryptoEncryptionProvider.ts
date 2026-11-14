@@ -335,12 +335,28 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		return rawKey
 	}
 
+	private _assertKdfAllowed(kdf: string, isEncrypt: boolean, options?: IEncryptionContext): void {
+		if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
+			throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
+		}
+		if (kdf === 'none') {
+			if (isEncrypt) {
+				throw new Error(`[CNodeCryptoEncryptionProvider] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`)
+			}
+			const allowInsecure = Boolean(options?.allowInsecureKdf ?? this._allowInsecureKdf ?? this.allowInsecureKdf)
+			if (!allowInsecure) {
+				throw new Error(`[CNodeCryptoEncryptionProvider] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`)
+			}
+		}
+	}
+
 	private deriveKeySync(
 		keyProvider?: TKeyProvider | IKeyPair | any,
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
-		iterationsOverride?: number
+		iterationsOverride?: number,
+		isEncrypt: boolean = false
 	): { key: Buffer; salt?: string; kdf?: string; iter?: number } {
 		const raw = this.resolveRawKeySync(keyProvider)
 		const currentKeyId = getSafeKeyIdentifier(raw)
@@ -364,6 +380,13 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		const passphrase = raw as string
 		const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase() as 'none' | 'pbkdf2' | 'hkdf'
+		this._assertKdfAllowed(kdf, isEncrypt, options)
+		if (kdf === 'none') {
+			console.warn(
+				'[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
+				'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
+			)
+		}
 
 		// Fast path: reuse pre-warmed / cached key if parameters match
 		const targetIter = iterationsOverride || options?.kdfIterations
@@ -479,14 +502,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				}
 			}
 		} else {
-			// 'none': SHA-256 digest
-			if (kdf === 'none') {
-				console.warn(
-					'[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
-					'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
-				)
-			}
-
+			// 'none': SHA-256 digest (Decryption-only legacy path with allowInsecureKdf: true)
 			if ((!keyProvider || keyProvider === this.defaultKey) && this._cachedKey && this._cachedKdf === 'none' && this._cachedKeyId === currentKeyId) {
 				return { key: this._cachedKey, kdf: 'none' }
 			}
@@ -523,7 +539,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
-		iterationsOverride?: number
+		iterationsOverride?: number,
+		isEncrypt: boolean = false
 	): Promise<{ key: Buffer; salt?: string; kdf?: string; iter?: number }> {
 		const raw = await this.resolveRawKeyAsync(keyProvider)
 		const currentKeyId = getSafeKeyIdentifier(raw)
@@ -547,6 +564,13 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		const passphrase = raw as string
 		const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase() as 'none' | 'pbkdf2' | 'hkdf'
+		this._assertKdfAllowed(kdf, isEncrypt, options)
+		if (kdf === 'none') {
+			console.warn(
+				'[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
+				'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
+			)
+		}
 
 		// Fast path: reuse pre-warmed / cached key if parameters match
 		const targetIter = iterationsOverride || options?.kdfIterations
@@ -683,14 +707,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				return res
 			}
 
-			// 'none': SHA-256 digest
-			if (kdf === 'none') {
-				console.warn(
-					'[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
-					'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
-				)
-			}
-
+			// 'none': SHA-256 digest (Decryption-only legacy path with allowInsecureKdf: true)
 			if ((!keyProvider || keyProvider === this.defaultKey) && this._cachedKey && this._cachedKdf === 'none' && this._cachedKeyId === currentKeyId) {
 				return { key: this._cachedKey, kdf: 'none' }
 			}
@@ -752,7 +769,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			options?.key,
 			options?.kdf as any,
 			options?.kdfSalt,
-			options
+			options,
+			undefined,
+			true
 		)
 
 		try {
@@ -1124,7 +1143,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			options?.key,
 			options?.kdf as any,
 			options?.kdfSalt,
-			options
+			options,
+			undefined,
+			true
 		)
 		try {
 			const jsonString = JSON.stringify(data)

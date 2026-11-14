@@ -21,7 +21,7 @@ describe('CKeyManager', () => {
 	})
 
 	it('generates, exports, and imports AES keys', async () => {
-		const key = await CKeyManager.generateAESKey(256, 'AES-GCM')
+		const key = await CKeyManager.generateAESKey(256, 'AES-GCM', true)
 		expect(key.algorithm.name).toBe('AES-GCM')
 
 		const exported = await CKeyManager.exportAESKey(key)
@@ -33,7 +33,7 @@ describe('CKeyManager', () => {
 	})
 
 	it('generates, exports, and imports RSA key pairs via JWK', async () => {
-		const pair = await CKeyManager.generateRSAKeyPair(2048)
+		const pair = await CKeyManager.generateRSAKeyPair(2048, 'SHA-256', true)
 		expect(pair.publicKey).toBeDefined()
 		expect(pair.privateKey).toBeDefined()
 
@@ -51,7 +51,7 @@ describe('CKeyManager', () => {
 	})
 
 	it('generates, exports, and imports ECDH key pairs via JWK', async () => {
-		const pair = await CKeyManager.generateECDHKeyPair('P-256')
+		const pair = await CKeyManager.generateECDHKeyPair('P-256', true)
 		expect(pair.publicKey).toBeDefined()
 		expect(pair.privateKey).toBeDefined()
 
@@ -70,7 +70,7 @@ describe('CKeyManager', () => {
 
 	it('wraps and unwraps a target CryptoKey using AES-KW', async () => {
 		// Key to wrap (e.g. Account Symmetric Key)
-		const askKey = await CKeyManager.generateAESKey(256, 'AES-GCM')
+		const askKey = await CKeyManager.generateAESKey(256, 'AES-GCM', true)
 		// Key-encrypting-key (KEK) using AES-KW
 		const kek = await CKeyManager.generateAESKey(256, 'AES-KW')
 
@@ -91,7 +91,7 @@ describe('CKeyManager', () => {
 	})
 
 	it('wraps and unwraps a target CryptoKey using RSA-OAEP', async () => {
-		const askKey = await CKeyManager.generateAESKey(256, 'AES-GCM')
+		const askKey = await CKeyManager.generateAESKey(256, 'AES-GCM', true)
 		const rsaPair = await CKeyManager.generateRSAKeyPair(2048)
 
 		const wrapped = await CKeyManager.wrapKey(askKey, rsaPair.publicKey)
@@ -179,7 +179,7 @@ describe('CKeyManager', () => {
 	})
 
 	it('Pass 3 #6: importPublicKey and importPrivateKey accept string algorithms (ECDH, RSA-OAEP)', async () => {
-		const ecdhPair = await CKeyManager.generateECDHKeyPair('P-256')
+		const ecdhPair = await CKeyManager.generateECDHKeyPair('P-256', true)
 		const ecPubJwk = await CKeyManager.exportPublicKey(ecdhPair.publicKey)
 		const ecPrivJwk = await CKeyManager.exportPrivateKey(ecdhPair.privateKey)
 
@@ -188,7 +188,7 @@ describe('CKeyManager', () => {
 		const importedEcPriv = await CKeyManager.importPrivateKey(ecPrivJwk, 'ECDH')
 		expect(importedEcPriv.algorithm.name).toBe('ECDH')
 
-		const rsaPair = await CKeyManager.generateRSAKeyPair(2048)
+		const rsaPair = await CKeyManager.generateRSAKeyPair(2048, 'SHA-256', true)
 		const rsaPubJwk = await CKeyManager.exportPublicKey(rsaPair.publicKey)
 		const rsaPrivJwk = await CKeyManager.exportPrivateKey(rsaPair.privateKey)
 
@@ -216,7 +216,7 @@ describe('CKeyManager', () => {
 	})
 
 	it('Pass 4 #8: imports and exports RSA public and private keys as PEM strings', async () => {
-		const pair = await CKeyManager.generateRSAKeyPair(2048)
+		const pair = await CKeyManager.generateRSAKeyPair(2048, 'SHA-256', true)
 		const pubPem = await CKeyManager.exportPublicKeyToPEM(pair.publicKey)
 		const privPem = await CKeyManager.exportPrivateKeyToPEM(pair.privateKey)
 
@@ -233,7 +233,7 @@ describe('CKeyManager', () => {
 	})
 
 	it('Pass 4 #8: imports and exports ECDH public and private keys as PEM strings', async () => {
-		const pair = await CKeyManager.generateECDHKeyPair('P-256')
+		const pair = await CKeyManager.generateECDHKeyPair('P-256', true)
 		const pubPem = await CKeyManager.exportPublicKeyToPEM(pair.publicKey)
 		const privPem = await CKeyManager.exportPrivateKeyToPEM(pair.privateKey)
 
@@ -272,7 +272,7 @@ describe('CKeyManager', () => {
 
 	it('Pass 7 #3: wrapKey and unwrapKey accept format parameter', async () => {
 		const wrappingKey = await CKeyManager.generateAESKey(256, 'AES-KW')
-		const keyToWrap = await CKeyManager.generateAESKey(256, 'AES-GCM')
+		const keyToWrap = await CKeyManager.generateAESKey(256, 'AES-GCM', true)
 
 		const wrapped = await CKeyManager.wrapKey(keyToWrap, wrappingKey, 'raw')
 		expect(typeof wrapped).toBe('string')
@@ -783,7 +783,7 @@ describe('CKeyManager', () => {
 		})
 
 		it('importPrivateKey defaults to non-extractable, and allows extractable when specified', async () => {
-			const pair = await CKeyManager.generateRSAKeyPair(2048)
+			const pair = await CKeyManager.generateRSAKeyPair(2048, 'SHA-256', true)
 			const privJwk = await CKeyManager.exportPrivateKey(pair.privateKey)
 
 			// Default extractable should be false
@@ -796,7 +796,7 @@ describe('CKeyManager', () => {
 		})
 
 		it('importPrivateKeyFromPEM defaults to non-extractable, and allows extractable when specified', async () => {
-			const pair = await CKeyManager.generateRSAKeyPair(2048)
+			const pair = await CKeyManager.generateRSAKeyPair(2048, 'SHA-256', true)
 			const privPem = await CKeyManager.exportPrivateKeyToPEM(pair.privateKey)
 
 			// Default extractable should be false
@@ -806,6 +806,57 @@ describe('CKeyManager', () => {
 			// Explicit opt-in extractable: true
 			const importedExtractable = await CKeyManager.importPrivateKeyFromPEM(privPem, 'RSA-OAEP', 'P-256', 'SHA-256', true)
 			expect(importedExtractable.extractable).toBe(true)
+		})
+	})
+
+	describe('BUG-081: Non-extractable key generation defaults', () => {
+		it('generateAESKey defaults to extractable: false and blocks export/wrap unless extractable: true is passed', async () => {
+			const defaultKey = await CKeyManager.generateAESKey(256, 'AES-GCM')
+			expect(defaultKey.extractable).toBe(false)
+			await expect(CKeyManager.exportAESKey(defaultKey)).rejects.toThrow()
+
+			const kek = await CKeyManager.generateAESKey(256, 'AES-KW')
+			expect(kek.extractable).toBe(false)
+			await expect(CKeyManager.wrapKey(defaultKey, kek)).rejects.toThrow()
+
+			const exportableKey = await CKeyManager.generateAESKey(256, 'AES-GCM', true)
+			expect(exportableKey.extractable).toBe(true)
+			const exported = await CKeyManager.exportAESKey(exportableKey)
+			expect(typeof exported).toBe('string')
+			const wrapped = await CKeyManager.wrapKey(exportableKey, kek)
+			expect(typeof wrapped).toBe('string')
+		})
+
+		it('generateRSAKeyPair defaults privateKey to extractable: false while permitting publicKey export', async () => {
+			const defaultPair = await CKeyManager.generateRSAKeyPair(2048)
+			expect(defaultPair.privateKey.extractable).toBe(false)
+			expect(defaultPair.publicKey.extractable).toBe(true)
+
+			await expect(CKeyManager.exportPrivateKey(defaultPair.privateKey)).rejects.toThrow()
+			await expect(CKeyManager.exportPrivateKeyToPEM(defaultPair.privateKey)).rejects.toThrow()
+			const pubJwk = await CKeyManager.exportPublicKey(defaultPair.publicKey)
+			expect(pubJwk.kty).toBe('RSA')
+
+			const exportablePair = await CKeyManager.generateRSAKeyPair(2048, 'SHA-256', true)
+			expect(exportablePair.privateKey.extractable).toBe(true)
+			const privJwk = await CKeyManager.exportPrivateKey(exportablePair.privateKey)
+			expect(privJwk.kty).toBe('RSA')
+		})
+
+		it('generateECDHKeyPair defaults privateKey to extractable: false while permitting publicKey export', async () => {
+			const defaultPair = await CKeyManager.generateECDHKeyPair('P-256')
+			expect(defaultPair.privateKey.extractable).toBe(false)
+			expect(defaultPair.publicKey.extractable).toBe(true)
+
+			await expect(CKeyManager.exportPrivateKey(defaultPair.privateKey)).rejects.toThrow()
+			await expect(CKeyManager.exportPrivateKeyToPEM(defaultPair.privateKey)).rejects.toThrow()
+			const pubJwk = await CKeyManager.exportPublicKey(defaultPair.publicKey)
+			expect(pubJwk.kty).toBe('EC')
+
+			const exportablePair = await CKeyManager.generateECDHKeyPair('P-256', true)
+			expect(exportablePair.privateKey.extractable).toBe(true)
+			const privJwk = await CKeyManager.exportPrivateKey(exportablePair.privateKey)
+			expect(privJwk.kty).toBe('EC')
 		})
 	})
 })

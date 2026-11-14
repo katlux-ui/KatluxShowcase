@@ -220,7 +220,10 @@ describe('CWebCryptoEncryptionProvider', () => {
 			__encrypted: true as const,
 			ciphertext: '!!!not-valid-base64@@@',
 			iv: 'not-valid-iv###',
-			alg: 'AES-GCM'
+			alg: 'AES-GCM',
+			kdf: 'PBKDF2',
+			salt: CKeyManager.toBase64(new Uint8Array(16)),
+			iter: 1000
 		}
 
 		await expect(provider.decrypt(malformedEnvelope)).rejects.toThrow(/Decryption failed/)
@@ -348,17 +351,28 @@ describe('CWebCryptoEncryptionProvider', () => {
 		expect(decrypted).toEqual({ warmed: true })
 	})
 
-	it('preserves 100% backward compatibility with legacy envelopes lacking salt and kdf', async () => {
-		const legacyProvider = new CWebCryptoEncryptionProvider(testSecret, { kdf: 'none' })
-		// Encrypt with explicit legacy kdf ('none')
-		const legacyEnvelope = await legacyProvider.encrypt({ legacy: true, version: 1 })
-		expect(legacyEnvelope.salt).toBeUndefined()
-		expect(legacyEnvelope.kdf).toBeUndefined()
+	it('preserves 100% backward compatibility with legacy envelopes lacking salt and kdf when allowInsecureKdf: true is set', async () => {
+		const subtle = (globalThis as any).crypto.subtle
+		const enc = new TextEncoder()
+		const keyHash = await subtle.digest('SHA-256', enc.encode(testSecret))
+		const cryptoKey = await subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt'])
+		const iv = (globalThis as any).crypto.getRandomValues(new Uint8Array(12))
+		const payload = { legacy: true, version: 1 }
+		const ciphertextBuffer = await subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, enc.encode(JSON.stringify(payload)))
+		const legacyEnvelope: IEncryptedPayload = {
+			__encrypted: true,
+			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
+			iv: CKeyManager.toBase64(iv),
+			alg: 'AES-GCM'
+		}
 
-		// Decrypt should work seamlessly using default PBKDF2 provider instance
+		// Default PBKDF2 provider rejects without allowInsecureKdf: true
 		const defaultProvider = new CWebCryptoEncryptionProvider(testSecret)
-		const decrypted = await defaultProvider.decrypt(legacyEnvelope)
-		expect(decrypted).toEqual({ legacy: true, version: 1 })
+		await expect(defaultProvider.decrypt(legacyEnvelope)).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+		// Decrypt succeeds with explicit allowInsecureKdf: true
+		const decrypted = await defaultProvider.decrypt(legacyEnvelope, { allowInsecureKdf: true })
+		expect(decrypted).toEqual(payload)
 	})
 
 	it('Fix #5: encrypt with { kdf: "pbkdf2" } hits pre-warmed cache without re-deriving', async () => {
@@ -392,7 +406,7 @@ describe('CWebCryptoEncryptionProvider', () => {
 			kdf: 'none'
 		}
 
-		await expect(provider.decrypt(envelope)).rejects.toThrow(SyntaxError)
+		await expect(provider.decrypt(envelope, { allowInsecureKdf: true })).rejects.toThrow(SyntaxError)
 	})
 
 	it('Fix #A: inherits and executes resolveRawKey from AEncryptionProvider correctly', async () => {
@@ -486,15 +500,23 @@ describe('CWebCryptoEncryptionProvider', () => {
 	})
 
 	it('Pass 5 #1: decrypting a legacy envelope does not poison _cachedKey or degrade subsequent encrypt() calls', async () => {
-		// 1. Create a legacy envelope without KDF
-		const legacyProvider = new CWebCryptoEncryptionProvider(testSecret, { kdf: 'none' })
-		const legacyEnvelope = await legacyProvider.encrypt({ secret: 'legacy-data' })
-		expect(legacyEnvelope.kdf).toBeUndefined()
-		expect(legacyEnvelope.salt).toBeUndefined()
+		// 1. Construct a legacy envelope without KDF
+		const subtle = (globalThis as any).crypto.subtle
+		const enc = new TextEncoder()
+		const keyHash = await subtle.digest('SHA-256', enc.encode(testSecret))
+		const cryptoKey = await subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt'])
+		const iv = (globalThis as any).crypto.getRandomValues(new Uint8Array(12))
+		const ciphertextBuffer = await subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, enc.encode(JSON.stringify({ secret: 'legacy-data' })))
+		const legacyEnvelope: IEncryptedPayload = {
+			__encrypted: true,
+			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
+			iv: CKeyManager.toBase64(iv),
+			alg: 'AES-GCM'
+		}
 
-		// 2. A default PBKDF2 provider decrypts the legacy envelope
+		// 2. A default PBKDF2 provider decrypts the legacy envelope with allowInsecureKdf: true
 		const standardProvider = new CWebCryptoEncryptionProvider(testSecret)
-		const decryptedLegacy = await standardProvider.decrypt(legacyEnvelope)
+		const decryptedLegacy = await standardProvider.decrypt(legacyEnvelope, { allowInsecureKdf: true })
 		expect(decryptedLegacy).toEqual({ secret: 'legacy-data' })
 
 		// 3. Subsequent outbound encrypt() call MUST still use PBKDF2 and generate a salt, not the weak 'none' key
@@ -796,6 +818,84 @@ describe('CWebCryptoEncryptionProvider', () => {
 				allowedAlgorithms
 			})
 			expect(decrypted).toBe('typed-crypto-payload')
+		})
+	})
+
+	describe('BUG-081: kdf: "none" locked to decryption-only with explicit opt-in', () => {
+		async function makeLegacyEnvelope(secret: string, data: any, includeKdfField = false): Promise<IEncryptedPayload> {
+			const subtle = (globalThis as any).crypto.subtle
+			const enc = new TextEncoder()
+			const keyHash = await subtle.digest('SHA-256', enc.encode(secret))
+			const key = await subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt'])
+			const iv = (globalThis as any).crypto.getRandomValues(new Uint8Array(12))
+			const ct = await subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(data)))
+			return {
+				__encrypted: true,
+				ciphertext: CKeyManager.toBase64(ct),
+				iv: CKeyManager.toBase64(iv),
+				alg: 'AES-GCM',
+				...(includeKdfField ? { kdf: 'none' } : {})
+			}
+		}
+
+		it('unconditionally rejects encrypt() with kdf: "none" even when allowInsecureKdf: true is passed', async () => {
+			const ctorNone = new CWebCryptoEncryptionProvider(testSecret, { kdf: 'none', allowInsecureKdf: true })
+			await expect(ctorNone.encrypt({ a: 1 })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			const defaultProvider = new CWebCryptoEncryptionProvider(testSecret)
+			await expect(defaultProvider.encrypt({ a: 1 }, { kdf: 'none' as any })).rejects.toThrow(/ERR_INSECURE_KDF/)
+			await expect(defaultProvider.encrypt({ a: 1 }, { kdf: 'none' as any, allowInsecureKdf: true })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			// Even after warmupKey with allowInsecureKdf: true, encrypt() must remain blocked
+			await ctorNone.warmupKey({ allowInsecureKdf: true })
+			await expect(ctorNone.encrypt({ a: 1 })).rejects.toThrow(/ERR_INSECURE_KDF/)
+		})
+
+		it('rejects decrypt() of unsalted legacy passphrase envelopes unless allowInsecureKdf: true is opted in', async () => {
+			const legacyMissingKdf = await makeLegacyEnvelope(testSecret, { mode: 'missing' }, false)
+			const legacyExplicitNone = await makeLegacyEnvelope(testSecret, { mode: 'explicit' }, true)
+
+			const defaultProvider = new CWebCryptoEncryptionProvider(testSecret)
+			await expect(defaultProvider.decrypt(legacyMissingKdf)).rejects.toThrow(/ERR_INSECURE_KDF/)
+			await expect(defaultProvider.decrypt(legacyExplicitNone)).rejects.toThrow(/ERR_INSECURE_KDF/)
+			await expect(defaultProvider.decrypt(legacyExplicitNone, { strict: true })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			try {
+				// Per-call opt-in emits warning even on unsalted envelopes (saltOverride undefined)
+				expect(await defaultProvider.decrypt(legacyMissingKdf, { allowInsecureKdf: true })).toEqual({ mode: 'missing' })
+				expect(warnSpy).toHaveBeenCalledWith(
+					expect.stringContaining('[CWebCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF')
+				)
+
+				// Calling again WITHOUT allowInsecureKdf must still reject despite cached key
+				await expect(defaultProvider.decrypt(legacyExplicitNone)).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+				// Constructor opt-in permits decryption
+				const optInProvider = new CWebCryptoEncryptionProvider(testSecret, { allowInsecureKdf: true })
+				expect(await optInProvider.decrypt(legacyExplicitNone)).toEqual({ mode: 'explicit' })
+			} finally {
+				warnSpy.mockRestore()
+			}
+		})
+
+		it('rejects unrecognized KDF strategies instead of falling back to raw SHA-256', async () => {
+			const provider = new CWebCryptoEncryptionProvider(testSecret)
+			await expect(provider.encrypt({ x: 1 }, { kdf: 'unknown-kdf' as any })).rejects.toThrow(/Unsupported KDF strategy/)
+		})
+
+		it('continues to allow raw 32-byte keys and CryptoKey instances regardless of kdf: "none" or missing kdf', async () => {
+			const rawBytes = new Uint8Array(32).fill(7)
+			const rawProvider = new CWebCryptoEncryptionProvider(rawBytes, { kdf: 'none' })
+			const enc = await rawProvider.encrypt({ direct: true })
+			expect(enc.kdf).toBeUndefined()
+			expect(await rawProvider.decrypt(enc)).toEqual({ direct: true })
+
+			const cryptoKey = await CKeyManager.generateAESKey(256, 'AES-GCM')
+			const ckProvider = new CWebCryptoEncryptionProvider(cryptoKey)
+			const ckEnc = await ckProvider.encrypt({ ck: true }, { kdf: 'none' })
+			expect(ckEnc.kdf).toBeUndefined()
+			expect(await ckProvider.decrypt(ckEnc)).toEqual({ ck: true })
 		})
 	})
 })

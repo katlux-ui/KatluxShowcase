@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Cryptographic Security Vulnerability) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Cryptographic Key Management & Providers (`CKeyManager`, `CWebCryptoEncryptionProvider`) |
@@ -74,9 +74,9 @@ External cryptographic review identified two severe security anti-patterns in th
 
 ## 4. Acceptance Criteria
 
-- [ ] `CKeyManager.generateAESKey()`, `generateRSAKeyPair()`, and `generateECDHKeyPair()` return non-extractable keys (`key.extractable === false`) by default.
-- [ ] Attempting to `encrypt()` with `kdf: 'none'` throws `ERR_INSECURE_KDF`.
-- [ ] Decrypting legacy envelopes with no KDF succeeds only when legacy support is enabled, with appropriate warning.
-- [ ] Existing tests requiring key export pass `extractable: true` explicitly.
-- [ ] All cryptographic unit tests in `packages/katlux-providers` pass.
+- [x] `CKeyManager.generateAESKey()`, `generateRSAKeyPair()`, and `generateECDHKeyPair()` return non-extractable keys (`key.extractable === false`) by default.
+- [x] Attempting to `encrypt()` with `kdf: 'none'` throws `ERR_INSECURE_KDF`.
+- [x] Decrypting legacy envelopes with no KDF succeeds only when legacy support is enabled, with appropriate warning.
+- [x] Existing tests requiring key export pass `extractable: true` explicitly.
+- [x] All cryptographic unit tests in `packages/katlux-providers` pass.
 

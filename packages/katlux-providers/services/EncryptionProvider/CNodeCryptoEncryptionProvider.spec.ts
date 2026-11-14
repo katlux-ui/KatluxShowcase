@@ -155,7 +155,7 @@ describe('CNodeCryptoEncryptionProvider', () => {
 	it('decrypts field-level envelope that includes separate tag property in decryptFieldsSync', () => {
 		const provider = new CNodeCryptoEncryptionProvider(testSecret)
 		const iv = crypto.randomBytes(12)
-		const { key } = (provider as any).deriveKeySync(testSecret, 'none')
+		const key = crypto.createHash('sha256').update(testSecret, 'utf8').digest()
 		const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
 		const plaintext = JSON.stringify('secret-field-value')
 		const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
@@ -172,7 +172,7 @@ describe('CNodeCryptoEncryptionProvider', () => {
 			}
 		}
 
-		const decrypted = provider.decryptSync(record, { fields: ['secretField'] })
+		const decrypted = provider.decryptSync(record, { fields: ['secretField'], allowInsecureKdf: true })
 		expect(decrypted.id).toBe(42)
 		expect(decrypted.secretField).toBe('secret-field-value')
 	})
@@ -245,7 +245,7 @@ describe('CNodeCryptoEncryptionProvider', () => {
 	it('Fix #7: rethrows SyntaxError unwrapped when decrypted plaintext is invalid JSON', () => {
 		const provider = new CNodeCryptoEncryptionProvider(testSecret)
 		const iv = crypto.randomBytes(12)
-		const { key } = (provider as any).deriveKeySync(testSecret, 'none')
+		const key = crypto.createHash('sha256').update(testSecret, 'utf8').digest()
 		const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
 		const malformedJson = '{ not-valid-json: '
 		const ciphertext = Buffer.concat([cipher.update(malformedJson, 'utf8'), cipher.final()])
@@ -259,7 +259,7 @@ describe('CNodeCryptoEncryptionProvider', () => {
 			alg: 'AES-GCM'
 		}
 
-		expect(() => provider.decryptSync(badEnvelope)).toThrow(SyntaxError)
+		expect(() => provider.decryptSync(badEnvelope, { allowInsecureKdf: true })).toThrow(SyntaxError)
 	})
 
 	it('Pass 3 #2: preserves custom kdfIterations in sync field-level encryption and decrypts accurately', () => {
@@ -358,13 +358,20 @@ describe('CNodeCryptoEncryptionProvider', () => {
 	})
 
 	it('Pass 5 #1: decrypting a legacy envelope does not poison _cachedKey or degrade subsequent encrypt() calls', async () => {
-		const legacyProvider = new CNodeCryptoEncryptionProvider(testSecret, { kdf: 'none' })
-		const legacyEnvelope = legacyProvider.encryptSync({ secret: 'legacy-node' })
-		expect(legacyEnvelope.kdf).toBeUndefined()
-		expect(legacyEnvelope.salt).toBeUndefined()
+		const iv = crypto.randomBytes(12)
+		const key = crypto.createHash('sha256').update(testSecret, 'utf8').digest()
+		const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
+		const ct = Buffer.concat([cipher.update(JSON.stringify({ secret: 'legacy-node' }), 'utf8'), cipher.final()])
+		const tag = cipher.getAuthTag()
+		const legacyEnvelope: IEncryptedPayload = {
+			__encrypted: true,
+			ciphertext: Buffer.concat([ct, tag]).toString('base64'),
+			iv: iv.toString('base64'),
+			alg: 'AES-GCM'
+		}
 
 		const standardProvider = new CNodeCryptoEncryptionProvider(testSecret)
-		const decryptedLegacy = standardProvider.decryptSync(legacyEnvelope)
+		const decryptedLegacy = standardProvider.decryptSync(legacyEnvelope, { allowInsecureKdf: true })
 		expect(decryptedLegacy).toEqual({ secret: 'legacy-node' })
 
 		// Subsequent encryptSync call must still use PBKDF2 with salt, not 'none'
@@ -554,17 +561,30 @@ describe('CNodeCryptoEncryptionProvider', () => {
 	})
 
 	it('Pass 13 #7: emits warning when decrypting legacy envelope with no KDF in deriveKeySync and deriveKeyAsync', async () => {
+		const iv = crypto.randomBytes(12)
+		const key = crypto.createHash('sha256').update('legacy-pass', 'utf8').digest()
+		const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
+		const ct = Buffer.concat([cipher.update(JSON.stringify({ legacy: true }), 'utf8'), cipher.final()])
+		const tag = cipher.getAuthTag()
+		const legacyEnvelope: IEncryptedPayload = {
+			__encrypted: true,
+			ciphertext: Buffer.concat([ct, tag]).toString('base64'),
+			iv: iv.toString('base64'),
+			alg: 'AES-GCM',
+			kdf: 'none'
+		}
+
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 		try {
-			const providerSync = new CNodeCryptoEncryptionProvider('legacy-pass', { kdf: 'none' })
-			providerSync.encryptSync({ legacy: true }, { kdf: 'none' })
+			const providerSync = new CNodeCryptoEncryptionProvider('legacy-pass', { allowInsecureKdf: true })
+			expect(providerSync.decryptSync(legacyEnvelope)).toEqual({ legacy: true })
 			expect(warnSpy).toHaveBeenCalledWith(
 				expect.stringContaining('[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF')
 			)
 			warnSpy.mockClear()
 
-			const providerAsync = new CNodeCryptoEncryptionProvider('legacy-pass', { kdf: 'none' })
-			await providerAsync.encrypt({ legacy: true }, { kdf: 'none' })
+			const providerAsync = new CNodeCryptoEncryptionProvider('legacy-pass', { allowInsecureKdf: true })
+			expect(await providerAsync.decrypt(legacyEnvelope)).toEqual({ legacy: true })
 			expect(warnSpy).toHaveBeenCalledWith(
 				expect.stringContaining('[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF')
 			)
@@ -863,6 +883,83 @@ describe('CNodeCryptoEncryptionProvider', () => {
 				}
 			}
 			expect(hasLastSalt).toBe(true)
+		})
+	})
+
+	describe('BUG-081: kdf: "none" locked to decryption-only with explicit opt-in (sync & async)', () => {
+		function makeLegacyEnvelopeSync(secret: string, data: any, includeKdfField = false): IEncryptedPayload {
+			const iv = crypto.randomBytes(12)
+			const key = crypto.createHash('sha256').update(secret, 'utf8').digest()
+			const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
+			const ct = Buffer.concat([cipher.update(JSON.stringify(data), 'utf8'), cipher.final()])
+			const tag = cipher.getAuthTag()
+			return {
+				__encrypted: true,
+				ciphertext: Buffer.concat([ct, tag]).toString('base64'),
+				iv: iv.toString('base64'),
+				alg: 'AES-GCM',
+				...(includeKdfField ? { kdf: 'none' } : {})
+			}
+		}
+
+		it('unconditionally rejects encryptSync() and encrypt() with kdf: "none" even with allowInsecureKdf: true', async () => {
+			const ctorNone = new CNodeCryptoEncryptionProvider(testSecret, { kdf: 'none', allowInsecureKdf: true })
+			expect(() => ctorNone.encryptSync({ a: 1 })).toThrow(/ERR_INSECURE_KDF/)
+			await expect(ctorNone.encrypt({ a: 1 })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			const defaultProvider = new CNodeCryptoEncryptionProvider(testSecret)
+			expect(() => defaultProvider.encryptSync({ a: 1 }, { kdf: 'none' as any })).toThrow(/ERR_INSECURE_KDF/)
+			expect(() => defaultProvider.encryptSync({ a: 1 }, { kdf: 'none' as any, allowInsecureKdf: true })).toThrow(/ERR_INSECURE_KDF/)
+			await expect(defaultProvider.encrypt({ a: 1 }, { kdf: 'none' as any, allowInsecureKdf: true })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			// Even after warmupKeySync with allowInsecureKdf: true, encryptSync/encrypt stay blocked
+			ctorNone.warmupKeySync({ allowInsecureKdf: true })
+			expect(() => ctorNone.encryptSync({ a: 1 })).toThrow(/ERR_INSECURE_KDF/)
+			await expect(ctorNone.encrypt({ a: 1 })).rejects.toThrow(/ERR_INSECURE_KDF/)
+		})
+
+		it('rejects decryptSync() and decrypt() of legacy passphrase envelopes unless allowInsecureKdf: true is set', async () => {
+			const legacyMissingKdf = makeLegacyEnvelopeSync(testSecret, { mode: 'missing' }, false)
+			const legacyExplicitNone = makeLegacyEnvelopeSync(testSecret, { mode: 'explicit' }, true)
+
+			const defaultProvider = new CNodeCryptoEncryptionProvider(testSecret)
+			expect(() => defaultProvider.decryptSync(legacyMissingKdf)).toThrow(/ERR_INSECURE_KDF/)
+			expect(() => defaultProvider.decryptSync(legacyExplicitNone)).toThrow(/ERR_INSECURE_KDF/)
+			await expect(defaultProvider.decrypt(legacyMissingKdf)).rejects.toThrow(/ERR_INSECURE_KDF/)
+			await expect(defaultProvider.decrypt(legacyExplicitNone)).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			try {
+				expect(defaultProvider.decryptSync(legacyMissingKdf, { allowInsecureKdf: true })).toEqual({ mode: 'missing' })
+				expect(await defaultProvider.decrypt(legacyExplicitNone, { allowInsecureKdf: true })).toEqual({ mode: 'explicit' })
+				expect(warnSpy).toHaveBeenCalledWith(
+					expect.stringContaining('[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF')
+				)
+
+				// Subsequent decrypt without allowInsecureKdf must still fail
+				expect(() => defaultProvider.decryptSync(legacyMissingKdf)).toThrow(/ERR_INSECURE_KDF/)
+				await expect(defaultProvider.decrypt(legacyExplicitNone)).rejects.toThrow(/ERR_INSECURE_KDF/)
+			} finally {
+				warnSpy.mockRestore()
+			}
+		})
+
+		it('rejects unrecognized KDF strategies in sync and async paths', async () => {
+			const provider = new CNodeCryptoEncryptionProvider(testSecret)
+			expect(() => provider.encryptSync({ x: 1 }, { kdf: 'unknown-kdf' as any })).toThrow(/Unsupported KDF strategy/)
+			await expect(provider.encrypt({ x: 1 }, { kdf: 'unknown-kdf' as any })).rejects.toThrow(/Unsupported KDF strategy/)
+		})
+
+		it('continues to allow raw 32-byte Buffer keys in sync and async regardless of kdf: "none" or missing kdf', async () => {
+			const rawKey = Buffer.alloc(32, 9)
+			const provider = new CNodeCryptoEncryptionProvider(rawKey, { kdf: 'none' })
+			const encSync = provider.encryptSync({ rawSync: true })
+			expect(encSync.kdf).toBeUndefined()
+			expect(provider.decryptSync(encSync)).toEqual({ rawSync: true })
+
+			const encAsync = await provider.encrypt({ rawAsync: true })
+			expect(encAsync.kdf).toBeUndefined()
+			expect(await provider.decrypt(encAsync)).toEqual({ rawAsync: true })
 		})
 	})
 })

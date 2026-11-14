@@ -105,6 +105,21 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 	}
 
+	private _assertKdfAllowed(kdf: string, isEncrypt: boolean, options?: IEncryptionContext): void {
+		if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
+			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
+		}
+		if (kdf === 'none') {
+			if (isEncrypt) {
+				throw new Error(`[CWebCryptoEncryptionProvider] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`)
+			}
+			const allowInsecure = Boolean(options?.allowInsecureKdf ?? this._allowInsecureKdf ?? this.allowInsecureKdf)
+			if (!allowInsecure) {
+				throw new Error(`[CWebCryptoEncryptionProvider] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`)
+			}
+		}
+	}
+
 	/**
 	 * Derives or returns a CryptoKey for encryption/decryption based on KDF settings.
 	 */
@@ -113,7 +128,8 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
-		iterationsOverride?: number
+		iterationsOverride?: number,
+		isEncrypt: boolean = false
 	): Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> {
 		if (saltOverride) {
 			const rawKey = await this.resolveRawKey(keyProvider)
@@ -123,7 +139,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 
 			let cached = this._decryptSaltCache.get(compoundKey)
 			if (!cached) {
-				cached = this._resolveCryptoKeyInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride).catch(err => {
+				cached = this._resolveCryptoKeyInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt).catch(err => {
 					this._decryptSaltCache.delete(compoundKey)
 					throw err
 				})
@@ -133,13 +149,23 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				}
 				this._decryptSaltCache.set(compoundKey, cached)
 			} else {
+				if (typeof rawKey === 'string') {
+					const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
+					this._assertKdfAllowed(kdf, isEncrypt, options)
+					if (kdf === 'none') {
+						console.warn(
+							'[CWebCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
+							'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
+						)
+					}
+				}
 				this._decryptSaltCache.delete(compoundKey)
 				this._decryptSaltCache.set(compoundKey, cached)
 			}
 			return await cached
 		}
 
-		return await this._resolveCryptoKeyInternal(keyProvider, kdfOverride, saltOverride, options, iterationsOverride)
+		return await this._resolveCryptoKeyInternal(keyProvider, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt)
 	}
 
 	private async _resolveCryptoKeyInternal(
@@ -147,7 +173,8 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
-		iterationsOverride?: number
+		iterationsOverride?: number,
+		isEncrypt: boolean = false
 	): Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> {
 		const rawKey = await this.resolveRawKey(keyProvider)
 		const currentKeyId = getSafeKeyIdentifier(rawKey)
@@ -195,6 +222,13 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 
 		const passphrase = rawKey as string
 		const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase() as 'none' | 'pbkdf2' | 'hkdf'
+		this._assertKdfAllowed(kdf, isEncrypt, options)
+		if (kdf === 'none') {
+			console.warn(
+				'[CWebCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
+				'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
+			)
+		}
 
 		// Fast path: reuse pre-warmed / cached key if parameters match
 		const targetIter = iterationsOverride || options?.kdfIterations
@@ -284,17 +318,8 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			return res
 		}
 
-		// 3. Fallback: SHA-256 digest directly (Backward compatible, zero salt)
-		if (kdf === 'none') {
-			if (saltOverride) {
-				console.warn(
-					'[CWebCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
-					'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
-				)
-			}
-		}
-
-		if (!keyProvider && this._cachedKey && this._cachedKdf === 'none') {
+		// 3. Fallback: SHA-256 digest directly (Decryption-only legacy path with allowInsecureKdf: true)
+		if ((!keyProvider || keyProvider === this.defaultKey) && this._cachedKey && this._cachedKdf === 'none' && this._cachedKeyId === currentKeyId) {
 			return { cryptoKey: this._cachedKey, kdf: 'none' }
 		}
 
@@ -324,6 +349,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		if (!keyProvider || keyProvider === this.defaultKey) {
 			this._cachedKey = cryptoKey
 			this._cachedKdf = 'none'
+			this._cachedKeyId = currentKeyId
 		}
 
 		return res
@@ -380,7 +406,9 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			options?.key,
 			options?.kdf as any,
 			options?.kdfSalt,
-			options
+			options,
+			undefined,
+			true
 		)
 		const subtle = getSubtleCrypto()
 		const jsonString = JSON.stringify(data)

@@ -53,25 +53,44 @@ describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 			).toThrow(/ERR_INSECURE_KDF/)
 		})
 
-		it('allows kdf: "none" in strict mode when allowInsecureKdf: true is explicitly provided', async () => {
-			const webProvider = new CWebCryptoEncryptionProvider(passphrase, { kdf: 'none' })
+		it('allows kdf: "none" in strict mode when allowInsecureKdf: true is explicitly provided (decryption-only)', async () => {
+			const webProvider = new CWebCryptoEncryptionProvider(passphrase)
 			const plainText = { secret: 'legacy-data-123' }
 
-			// Encrypt using raw SHA-256 (kdf: 'none')
-			const encrypted = await webProvider.encrypt(plainText)
-			expect(encrypted.kdf).toBeUndefined() // 'none' envelopes do not stamp kdf
+			// Encrypt with kdf: 'none' is unconditionally blocked
+			const blockedProvider = new CWebCryptoEncryptionProvider(passphrase, { kdf: 'none', allowInsecureKdf: true })
+			await expect(blockedProvider.encrypt(plainText)).rejects.toThrow(/ERR_INSECURE_KDF/)
 
-			// In strict: true mode without allowInsecureKdf, it rejects
-			await expect(
-				webProvider.decrypt(encrypted, { strict: true })
-			).rejects.toThrow(/ERR_INSECURE_KDF/)
+			// Construct a legacy unsalted SHA-256 envelope
+			const subtle = (globalThis as any).crypto.subtle
+			const enc = new TextEncoder()
+			const keyHash = await subtle.digest('SHA-256', enc.encode(passphrase))
+			const cryptoKey = await subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt'])
+			const iv = (globalThis as any).crypto.getRandomValues(new Uint8Array(12))
+			const ciphertextBuf = await subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, enc.encode(JSON.stringify(plainText)))
+			const legacyEnvelope: IEncryptedPayload = {
+				__encrypted: true,
+				ciphertext: CKeyManager.toBase64(ciphertextBuf),
+				iv: CKeyManager.toBase64(iv),
+				alg: 'AES-GCM'
+			}
 
-			// With allowInsecureKdf: true, it successfully decrypts
-			const decrypted = await webProvider.decrypt(encrypted, {
-				strict: true,
-				allowInsecureKdf: true
-			})
-			expect(decrypted).toEqual(plainText)
+			// Rejected in both non-strict and strict: true modes without allowInsecureKdf: true
+			await expect(webProvider.decrypt(legacyEnvelope)).rejects.toThrow(/ERR_INSECURE_KDF/)
+			await expect(webProvider.decrypt(legacyEnvelope, { strict: true })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			// With allowInsecureKdf: true, it successfully decrypts (and warns)
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			try {
+				const decrypted = await webProvider.decrypt(legacyEnvelope, {
+					strict: true,
+					allowInsecureKdf: true
+				})
+				expect(decrypted).toEqual(plainText)
+				expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('WARNING: Decrypting a legacy envelope with no KDF'))
+			} finally {
+				warnSpy.mockRestore()
+			}
 		})
 
 		it('enforces PBKDF2 iteration ceiling (default 350,000) and rejects excessive iterations with ERR_EXCESSIVE_KDF_ITERATIONS', async () => {
