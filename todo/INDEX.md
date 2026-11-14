@@ -26,6 +26,10 @@
 | `[TASK-068]` | `PAUSED (Feature Freeze)` | `v0.3.0-alpha` | `@katlux/toolkit`, `apps/showcase` | KIcon Multi-Color Brand Icons & Dynamic Component Support | [TASK-068](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-068-kicon-brand-icons-and-component-support.md) |
 | `[TASK-069]` | `PAUSED (Feature Freeze)` | `v0.3.0-alpha` | `@katlux/toolkit` | KGantt Mouse Drag-to-Pan (Move Timeline by Mouse Drag When Zoomed) | [TASK-069](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-069-kgantt-mouse-drag-to-pan-timeline.md) |
 | `[TASK-070]` | `[ ] TODO` | `v0.3.0-alpha` | `apps/showcase` | Showcase Docs: Add Script Setup Sections and Variable References to Component Examples | [TASK-070](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-070-showcase-docs-add-script-sections-to-examples.md) |
+| `[TASK-071]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Semantic Git Diff & Change-Impact Indexing (`scope: 'diff'`, lazy + memoized git layers, hardened git runner) | [TASK-071](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-071-mcp-semantic-git-diff-and-change-impact-indexing.md) |
+| `[TASK-072]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/dev-mcp`, `@katlux/mcp`, `apps/showcase` | Published `@katlux/dev-mcp` Package (KatluxShowcase AI Workflow Engine) & Installation Docs Update (`install.vue`) | [TASK-072](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-072-mcp-consumer-agnostic-core-and-internal-showcase-mcp-split.md) |
+| `[TASK-073]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Test Suite Indexing (`scope: 'tests'`), Test↔Source Graph & Failure Localization | [TASK-073](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-073-mcp-test-suite-indexing-and-failure-localization.md) |
+| `[TASK-074]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Vue `<script setup>` Reactive Ranges (`computed`/`watch`), Nuxt Auto-Import & `provide`/`inject` Graph, and i18n Key Indexing | [TASK-074](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-074-mcp-vue-reactive-ranges-auto-imports-and-i18n-indexing.md) |
 
 ---
 
@@ -68,6 +72,7 @@
 | `[DEBT-041]` | `P2` | `@katlux/toolkit`, `@katlux/providers` | Toolkit Virtualization & Bulk Architecture: KTree Consolidation with `useVirtualDataset`, Non-Reactive Prop Access, and Dataset Bulk Operations Contract | [DEBT-041](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-041-ktree-virtual-dataset-consolidation-and-bulk-operations-contract.md) |
 | `[DEBT-042]` | `P2` | `@katlux/providers`, `docs` | Searchable Range Bucketing Architecture & Threat Model: Minimum Bucket Width Enforcement, Sensitive Field Restrictions & Zero-Leakage Claim Sanitization | [DEBT-042](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-042-range-bucketing-architecture-honesty-and-minimum-width-guards.md) |
 | `[DEBT-043]` | `P2` | `root (release & docs)` | Open-Source Release Readiness: Monorepo Public Release Manifest, Breaking Change Event Aliases Grace Period & Automated Changelog Pipeline | [DEBT-043](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-043-open-source-release-readiness-changelog-and-event-compatibility.md) |
+| `[DEBT-044]` | `P2` | `@katlux/mcp` | Public `@katlux/mcp` Repo-Agnostic Decoupling, Test Fixture Isolation & Git Runner Hardening | [DEBT-044](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-044-mcp-repo-agnostic-decoupling-and-test-fixture-isolation.md) |
 
 ---
 
