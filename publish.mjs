@@ -34,6 +34,7 @@ export const isDryRun = hasCliFlag('dry-run')
 export const isSyncTags = hasCliFlag('sync-tags', 'dist-tag', 'dist-tags', 'sync-tags')
 export const isYes = hasCliFlag('yes', '-y')
 export const isAll = hasCliFlag('all')
+export const forceLatest = hasCliFlag('force-latest', 'force')
 export const targetPkgArg = getCliOption('package') || getCliOption('pkg')
 export const atomicTagArg = getCliOption('tag') || getCliOption('channel')
 export const explicitVersionArg = getCliOption('version') || getCliOption('ver')
@@ -106,6 +107,14 @@ export function parseVersion(version) {
 		}
 	}
 	return { base: version, channel: 'latest', num: null }
+}
+
+/**
+ * Determine whether a semver string contains a pre-release identifier (e.g. -alpha.1, -beta.0, -rc.1)
+ */
+export function isPrereleaseVersion(version) {
+	if (!version || typeof version !== 'string') return false
+	return /^\d+\.\d+\.\d+-[0-9A-Za-z.-]+$/.test(version.trim())
 }
 
 /**
@@ -271,6 +280,94 @@ export function formatSummaryTable(results, { title = 'Release Execution Summary
 	return lines.join('\n')
 }
 
+export const CORE_PACKAGES = new Set(['@katlux/providers', '@katlux/toolkit'])
+
+/**
+ * Checks whether a package depends on a given upstream package name,
+ * inspecting its package.json dependencies/peerDependencies plus workspace core rules.
+ */
+export function isDependentOnPackage(pkg, upstreamName, pkgJson = null) {
+	if (pkg.name === upstreamName) return false
+	if (pkgJson) {
+		if (pkgJson.dependencies?.[upstreamName] || pkgJson.peerDependencies?.[upstreamName]) {
+			return true
+		}
+	}
+	if (upstreamName === '@katlux/providers') {
+		return (
+			pkg.name === '@katlux/toolkit' ||
+			pkg.name.startsWith('@katlux/preset-') ||
+			pkg.name.startsWith('@katlux/block-')
+		)
+	}
+	if (upstreamName === '@katlux/toolkit') {
+		return (
+			pkg.name.startsWith('@katlux/preset-') ||
+			pkg.name.startsWith('@katlux/block-')
+		)
+	}
+	return false
+}
+
+/**
+ * Returns the name of the first unavailable upstream package that blocks `pkg`, or null.
+ */
+export function findBlockedUpstream(pkg, unavailablePackages) {
+	if (!unavailablePackages || unavailablePackages.size === 0) return null
+	let pkgJson = null
+	if (pkg.jsonPath && fs.existsSync(pkg.jsonPath)) {
+		try {
+			pkgJson = JSON.parse(fs.readFileSync(pkg.jsonPath, 'utf-8'))
+		} catch {
+			pkgJson = null
+		}
+	}
+	for (const upstream of unavailablePackages) {
+		if (isDependentOnPackage(pkg, upstream, pkgJson)) {
+			return upstream
+		}
+	}
+	return null
+}
+
+/**
+ * Apply target versions and internal workspace dependency updates to all package.json files
+ * in the release plan prior to building so build artifacts (e.g. dist/module.json) embed
+ * the new target version.
+ */
+export function applyReleasePlanToPackageJsons(releasePlan, { isDryRun = false } = {}) {
+	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
+	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
+	const mcpItem = releasePlan.find(p => p.name === '@katlux/mcp')
+
+	for (const item of releasePlan) {
+		if (isDryRun) {
+			console.log(`   ${c.dim}[dry-run] Pre-bump ${item.jsonPath} version to ${item.targetVersion}${c.reset}`)
+			continue
+		}
+		const pkgJson = JSON.parse(fs.readFileSync(item.jsonPath, 'utf-8'))
+		pkgJson.version = item.targetVersion
+
+		// Sync internal dependencies
+		if (toolkitItem && item.name !== '@katlux/toolkit' && pkgJson.dependencies?.['@katlux/toolkit']) {
+			if (pkgJson.dependencies['@katlux/toolkit'] === '*' || pkgJson.dependencies['@katlux/toolkit'].startsWith('^')) {
+				pkgJson.dependencies['@katlux/toolkit'] = `^${toolkitItem.targetVersion}`
+			}
+		}
+		if (providersItem && item.name !== '@katlux/providers' && pkgJson.dependencies?.['@katlux/providers']) {
+			if (pkgJson.dependencies['@katlux/providers'] === '*' || pkgJson.dependencies['@katlux/providers'].startsWith('^')) {
+				pkgJson.dependencies['@katlux/providers'] = `^${providersItem.targetVersion}`
+			}
+		}
+		if (mcpItem && item.name === '@katlux/toolkit') {
+			pkgJson.katlux = pkgJson.katlux || {}
+			pkgJson.katlux.mcpVersion = mcpItem.targetVersion
+		}
+
+		fs.writeFileSync(item.jsonPath, JSON.stringify(pkgJson, null, '\t') + '\n')
+	}
+}
+
 /**
  * Pre-build all selected packages in topological order before OTP prompt.
  * This guarantees packages are built upfront so back-to-back npm publish calls
@@ -297,6 +394,27 @@ export function prebuildPackages(releasePlan, { isDryRun = false, execFn = execS
 		}
 	}
 	console.log(`\n${c.green}✅ All packages built successfully! Ready for publish.${c.reset}\n`)
+}
+
+/**
+ * Bump package.json versions/dependencies first, then run pre-builds so generated
+ * dist/module.json files contain the target release version. Restores snapshots on build failure.
+ */
+export function prepareAndPrebuild(releasePlan, packageSnapshots, { isDryRun = false, execFn = execSync } = {}) {
+	applyReleasePlanToPackageJsons(releasePlan, { isDryRun })
+	if (isDryRun) {
+		prebuildPackages(releasePlan, { isDryRun: true, execFn })
+		return
+	}
+	try {
+		prebuildPackages(releasePlan, { isDryRun: false, execFn })
+	} catch (err) {
+		const restored = restoreUnpublishedPackages(releasePlan, new Set(), packageSnapshots)
+		if (restored.length > 0) {
+			console.log(`   ${c.yellow}Restored ${restored.length} package.json file(s) after pre-build failure: ${restored.join(', ')}${c.reset}`)
+		}
+		throw err
+	}
 }
 
 export function runPreflight({ execFn = execSync } = {}) {
@@ -420,6 +538,8 @@ export async function runSyncTags(pkgs, options = {}) {
 	let targetTag = options.atomicTagArg || atomicTagArg ? (options.atomicTagArg || atomicTagArg).toLowerCase() : null
 	let targetVersion = options.explicitVersionArg || explicitVersionArg || null
 	let otpFlag = options.otpFlag || (explicitOtpArg ? ` --otp=${explicitOtpArg}` : '')
+	const isYesFlag = Boolean(options.isYes || hasCliFlag('yes', '-y'))
+	const isForceLatest = Boolean(options.forceLatest !== undefined ? options.forceLatest : forceLatest)
 
 	if (!targetTag) {
 		const action = await prompt.ask(`${c.bold}Sync an npm dist-tag across packages? (Enter tag name, e.g. 'latest', 'alpha', 'beta', or 'q' to quit): ${c.reset}`)
@@ -430,16 +550,11 @@ export async function runSyncTags(pkgs, options = {}) {
 		targetTag = action.trim().toLowerCase()
 	}
 
-	if (!targetVersion && !hasCliFlag('yes', '-y') && !options.isYes) {
+	if (!targetVersion && !isYesFlag) {
 		const verInput = await prompt.ask(`Target version to tag (press Enter to use each package's local version): `)
 		if (verInput.trim()) {
 			targetVersion = verInput.trim()
 		}
-	}
-
-	if (!dryRun && !otpFlag && !options.skipOtpPrompt) {
-		const otpAnswer = await prompt.ask(`🔑 Enter npm 2FA OTP code (if required, or press Enter to skip): `)
-		otpFlag = otpAnswer ? ` --otp=${otpAnswer}` : ''
 	}
 
 	const packagesToSync = (options.targetPkgArg || targetPkgArg)
@@ -455,7 +570,49 @@ export async function runSyncTags(pkgs, options = {}) {
 		return []
 	}
 
-	if (!hasCliFlag('yes', '-y') && !options.isYes) {
+	let guardConfirmed = false
+	if (targetTag === 'latest') {
+		const prereleaseTargets = packagesToSync
+			.map(item => ({ name: item.name, version: targetVersion || item.localVersion }))
+			.filter(t => isPrereleaseVersion(t.version))
+
+		if (prereleaseTargets.length > 0) {
+			console.warn(`\n${c.bold}${c.yellow}⚠️  WARNING: Pre-release Dist-Tag Protection Triggered!${c.reset}`)
+			console.warn(`${c.yellow}You are attempting to assign the stable 'latest' dist-tag to pre-release version(s):${c.reset}`)
+			for (const t of prereleaseTargets) {
+				console.warn(`   - ${c.bold}${t.name}@${t.version}${c.reset}`)
+			}
+
+			if (dryRun) {
+				console.log(`${c.yellow}   [dry-run] Live execution requires --force-latest or explicit confirmation.${c.reset}\n`)
+			} else if (isForceLatest) {
+				console.warn(`${c.yellow}   --force-latest enabled. Proceeding with pre-release 'latest' assignment.${c.reset}\n`)
+				guardConfirmed = true
+			} else if (isYesFlag) {
+				console.error(`${c.red}❌ Refusing to assign 'latest' dist-tag to pre-release version(s) without --force-latest.${c.reset}`)
+				if (!options.prompt) prompt.close()
+				return []
+			} else {
+				const guardAnswer = await prompt.ask(
+					`${c.bold}${c.red}Type 'force' or 'yes' to confirm setting 'latest' to pre-release version(s) (or press Enter to cancel): ${c.reset}`
+				)
+				const normalized = guardAnswer.trim().toLowerCase()
+				if (normalized !== 'force' && normalized !== 'yes') {
+					console.log(`${c.yellow}Tag synchronization cancelled by pre-release guard.${c.reset}`)
+					if (!options.prompt) prompt.close()
+					return []
+				}
+				guardConfirmed = true
+			}
+		}
+	}
+
+	if (!dryRun && !otpFlag && !options.skipOtpPrompt) {
+		const otpAnswer = await prompt.ask(`🔑 Enter npm 2FA OTP code (if required, or press Enter to skip): `)
+		otpFlag = otpAnswer ? ` --otp=${otpAnswer}` : ''
+	}
+
+	if (!isYesFlag && !guardConfirmed) {
 		const confirm = await prompt.ask(`Proceed with syncing dist-tag '${targetTag}' on ${packagesToSync.length} package(s)? (Y/n): `)
 		if (confirm.toLowerCase() === 'n' || confirm.toLowerCase() === 'no') {
 			console.log(`${c.yellow}Tag synchronization cancelled.${c.reset}`)
@@ -542,6 +699,177 @@ export async function runSyncTags(pkgs, options = {}) {
 
 	console.log(formatSummaryTable(results, { title: 'Dist-Tag Synchronization Summary', isDryRun: dryRun }))
 	return results
+}
+
+/**
+ * Execute the publishing loop for a prepared releasePlan with cascade abort protection.
+ * If an upstream dependency (such as @katlux/providers or @katlux/toolkit) is skipped or fails,
+ * all dependent packages are immediately aborted and restored to their snapshot package.json.
+ */
+export async function executeReleasePlan(releasePlan, packageSnapshots, options = {}) {
+	const dryRun = options.isDryRun !== undefined ? options.isDryRun : isDryRun
+	const execFn = options.execFn || execSync
+	const askFn = options.askFn || null
+	const publishedPackages = options.publishedPackages || new Set()
+	const results = options.results || releasePlan.map(item => ({
+		name: item.name,
+		targetVersion: item.targetVersion,
+		targetChannel: item.targetChannel,
+		currentVersion: item.currentVersion,
+		status: 'pending',
+		details: ''
+	}))
+	let otpFlag = options.otpFlag || ''
+
+	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
+	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
+	const mcpItem = releasePlan.find(p => p.name === '@katlux/mcp')
+	const unavailablePackages = new Set()
+
+	const restorePackage = (item) => {
+		if (packageSnapshots?.has(item.jsonPath)) {
+			fs.writeFileSync(item.jsonPath, packageSnapshots.get(item.jsonPath), 'utf-8')
+		}
+	}
+
+	if (!dryRun && !options.alreadyPrepared) {
+		applyReleasePlanToPackageJsons(releasePlan, { isDryRun: false })
+	}
+
+	for (let i = 0; i < releasePlan.length; i++) {
+		const item = releasePlan[i]
+		const itemResult = results[i]
+
+		const blockedBy = findBlockedUpstream(item, unavailablePackages)
+		if (blockedBy) {
+			if (!dryRun) {
+				restorePackage(item)
+			}
+			itemResult.status = 'reverted'
+			itemResult.details = `Aborted: upstream dependency ${blockedBy} was not published`
+			unavailablePackages.add(item.name)
+			console.error(`   ${c.red}🛑 Aborting ${item.name}: upstream dependency ${blockedBy} was not published.${c.reset}`)
+			continue
+		}
+
+		console.log(`\n🚀 Processing ${c.bold}${item.name}${c.reset} → ${c.green}${item.targetVersion}${c.reset} (${item.targetChannel})...`)
+
+		if (dryRun) {
+			console.log(`   ${c.dim}[dry-run] Update ${item.jsonPath} version to ${item.targetVersion}${c.reset}`)
+			if (toolkitItem && item.name !== '@katlux/toolkit') {
+				console.log(`   ${c.dim}[dry-run] Sync dependency @katlux/toolkit to ^${toolkitItem.targetVersion}${c.reset}`)
+			}
+			if (providersItem && item.name !== '@katlux/providers') {
+				console.log(`   ${c.dim}[dry-run] Sync dependency @katlux/providers to ^${providersItem.targetVersion}${c.reset}`)
+			}
+			if (mcpItem && item.name === '@katlux/toolkit') {
+				console.log(`   ${c.dim}[dry-run] Sync katlux.mcpVersion in @katlux/toolkit to ${mcpItem.targetVersion}${c.reset}`)
+			}
+			console.log(`   ${c.dim}[dry-run] cd ${item.dir} && npm publish --tag ${item.targetChannel} --access public --ignore-scripts${c.reset}`)
+			console.log(`   ✅ ${item.name} simulated successfully`)
+			itemResult.status = 'simulated'
+			itemResult.details = 'Simulated publish'
+			continue
+		}
+
+		try {
+			// Publish package with retry & OTP handling using --ignore-scripts
+			let published = false
+			let attempt = 0
+			const maxAttempts = 3
+			while (!published && attempt < maxAttempts) {
+				attempt++
+				try {
+					console.log(`   Publishing to npm with tag '${item.targetChannel}' (--ignore-scripts)...`)
+					execFn(`npm publish --tag ${item.targetChannel} --access public --ignore-scripts${otpFlag}`, {
+						cwd: item.dir,
+						stdio: 'inherit'
+					})
+					published = true
+					publishedPackages.add(item.name)
+					itemResult.status = 'published'
+					itemResult.details = `Published to npm (tag: ${item.targetChannel})`
+					console.log(`   ✅ ${c.green}${item.name}@${item.targetVersion} published successfully!${c.reset}`)
+				} catch (err) {
+					console.error(`   ${c.red}❌ Publish failed on ${item.name} (attempt ${attempt}/${maxAttempts}):${c.reset}`, err.message)
+					if (attempt < maxAttempts) {
+						let retryAnswer = ''
+						const retryQuestion = `   🔑 Enter new 2FA OTP code to retry ${item.name} (or 's' to skip, 'a' to abort): `
+						if (askFn) {
+							retryAnswer = await askFn(retryQuestion)
+						} else {
+							const retryPrompt = createPrompt()
+							retryAnswer = await retryPrompt.ask(retryQuestion)
+							retryPrompt.close()
+						}
+						const ans = (retryAnswer || '').trim()
+						if (ans.toLowerCase() === 'a' || ans.toLowerCase() === 'abort') {
+							console.error(`\n${c.yellow}⚠️ Release aborted by operator. Rolling back unpublished packages...${c.reset}`)
+							restorePackage(item)
+							itemResult.status = 'failed'
+							itemResult.details = `Aborted during attempt ${attempt}`
+							unavailablePackages.add(item.name)
+
+							for (let j = i + 1; j < releasePlan.length; j++) {
+								results[j].status = 'reverted'
+								results[j].details = 'Not attempted (release aborted)'
+							}
+							restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
+							return { results, publishedPackages, aborted: true, exitCode: 1, failedItem: item }
+						}
+						if (ans.toLowerCase() === 's' || ans.toLowerCase() === 'skip') {
+							console.warn(`   ${c.yellow}⚠️ Skipping ${item.name}. Reverting package.json to original version...${c.reset}`)
+							restorePackage(item)
+							itemResult.status = 'skipped'
+							itemResult.details = 'Skipped by operator'
+							unavailablePackages.add(item.name)
+							if (CORE_PACKAGES.has(item.name)) {
+								console.warn(`   ${c.red}🛑 Core package ${item.name} was skipped. Dependent packages will be aborted.${c.reset}`)
+							}
+							break
+						}
+						if (ans) {
+							otpFlag = ` --otp=${ans}`
+						}
+					} else {
+						console.error(`\n${c.red}❌ Max publish retries reached for ${item.name}.${c.reset}`)
+						restorePackage(item)
+						itemResult.status = 'failed'
+						itemResult.details = 'Max retries exhausted'
+						unavailablePackages.add(item.name)
+
+						for (let j = i + 1; j < releasePlan.length; j++) {
+							results[j].status = 'reverted'
+							results[j].details = 'Not attempted (prior package failed)'
+						}
+						restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
+						return { results, publishedPackages, aborted: true, exitCode: 1, failedItem: item, maxRetriesExhausted: true }
+					}
+				}
+			}
+		} catch (err) {
+			console.error(`   ${c.red}❌ Error preparing ${item.name}:${c.reset}`, err.message)
+			restorePackage(item)
+			itemResult.status = 'failed'
+			itemResult.details = `Preparation error: ${err.message}`
+			unavailablePackages.add(item.name)
+			for (let j = i + 1; j < releasePlan.length; j++) {
+				results[j].status = 'reverted'
+				results[j].details = 'Not attempted (prior error)'
+			}
+			restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
+			return { results, publishedPackages, aborted: true, exitCode: 1, failedItem: item }
+		}
+	}
+
+	restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
+	const hasFailureOrRevert = results.some(r => r.status === 'failed' || r.status === 'reverted')
+	return {
+		results,
+		publishedPackages,
+		aborted: hasFailureOrRevert,
+		exitCode: hasFailureOrRevert ? 1 : 0
+	}
 }
 
 export async function main() {
@@ -704,33 +1032,11 @@ export async function main() {
 	}
 	prompt.close()
 
-	// Pre-flight validation gate (tests) runs BEFORE building and OTP prompt
+	// Pre-flight validation gate (tests) runs BEFORE mutating package.json, building, and OTP prompt
 	if (!isDryRun) {
 		runPreflight()
 	}
 
-	// Pre-build all selected packages BEFORE prompting for OTP
-	// This ensures npm publish can pass --ignore-scripts and execute back-to-back within 30s TOTP window
-	if (!isDryRun) {
-		try {
-			prebuildPackages(releasePlan, { isDryRun })
-		} catch (err) {
-			console.error(`${c.red}Release aborted due to pre-build failure.${c.reset}`)
-			process.exit(1)
-		}
-	}
-
-	let otpFlag = explicitOtpArg ? ` --otp=${explicitOtpArg}` : ''
-	if (!isDryRun && !otpFlag) {
-		console.log(`${c.green}✅ All packages pre-built and ready!${c.reset}`)
-		const otpPrompt = createPrompt()
-		const otp = await otpPrompt.ask(`🔑 Enter your npm 2FA OTP code (or press Enter to skip): `)
-		otpPrompt.close()
-		otpFlag = otp ? ` --otp=${otp}` : ''
-	}
-
-	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
-	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
 	const publishedPackages = new Set()
 	const results = releasePlan.map(item => ({
 		name: item.name,
@@ -758,169 +1064,74 @@ export async function main() {
 		process.exit(130)
 	}
 
-	process.once('SIGINT', () => handleInterrupt('SIGINT'))
-	process.once('SIGTERM', () => handleInterrupt('SIGTERM'))
+	const onSigint = () => handleInterrupt('SIGINT')
+	const onSigterm = () => handleInterrupt('SIGTERM')
+	process.once('SIGINT', onSigint)
+	process.once('SIGTERM', onSigterm)
 
-	// Execute release plan
-	for (let i = 0; i < releasePlan.length; i++) {
-		const item = releasePlan[i]
-		const itemResult = results[i]
-		console.log(`\n🚀 Processing ${c.bold}${item.name}${c.reset} → ${c.green}${item.targetVersion}${c.reset} (${item.targetChannel})...`)
-
-		const mcpItem = releasePlan.find(p => p.name === '@katlux/mcp')
-
-		if (isDryRun) {
-			console.log(`   ${c.dim}[dry-run] Update ${item.jsonPath} version to ${item.targetVersion}${c.reset}`)
-			if (toolkitItem && item.name !== '@katlux/toolkit') {
-				console.log(`   ${c.dim}[dry-run] Sync dependency @katlux/toolkit to ^${toolkitItem.targetVersion}${c.reset}`)
+	try {
+		// Bump package.json versions/dependencies BEFORE pre-building so dist/module.json matches targetVersion
+		if (!isDryRun) {
+			try {
+				prepareAndPrebuild(releasePlan, packageSnapshots, { isDryRun })
+			} catch (err) {
+				console.error(`${c.red}Release aborted due to pre-build failure.${c.reset}`)
+				process.exit(1)
 			}
-			if (providersItem && item.name !== '@katlux/providers') {
-				console.log(`   ${c.dim}[dry-run] Sync dependency @katlux/providers to ^${providersItem.targetVersion}${c.reset}`)
-			}
-			if (mcpItem && item.name === '@katlux/toolkit') {
-				console.log(`   ${c.dim}[dry-run] Sync katlux.mcpVersion in @katlux/toolkit to ${mcpItem.targetVersion}${c.reset}`)
-			}
-			console.log(`   ${c.dim}[dry-run] cd ${item.dir} && npm publish --tag ${item.targetChannel} --access public --ignore-scripts${c.reset}`)
-			console.log(`   ✅ ${item.name} simulated successfully`)
-			itemResult.status = 'simulated'
-			itemResult.details = 'Simulated publish'
-			continue
 		}
 
-		try {
-			// Update package.json version
-			const pkgJson = JSON.parse(fs.readFileSync(item.jsonPath, 'utf-8'))
-			pkgJson.version = item.targetVersion
+		let otpFlag = explicitOtpArg ? ` --otp=${explicitOtpArg}` : ''
+		if (!isDryRun && !otpFlag) {
+			console.log(`${c.green}✅ All packages pre-built and ready!${c.reset}`)
+			const otpPrompt = createPrompt()
+			const otp = await otpPrompt.ask(`🔑 Enter your npm 2FA OTP code (or press Enter to skip): `)
+			otpPrompt.close()
+			otpFlag = otp ? ` --otp=${otp}` : ''
+		}
 
-			// Sync internal dependencies
-			if (toolkitItem && item.name !== '@katlux/toolkit' && pkgJson.dependencies?.['@katlux/toolkit']) {
-				if (pkgJson.dependencies['@katlux/toolkit'] === '*' || pkgJson.dependencies['@katlux/toolkit'].startsWith('^')) {
-					pkgJson.dependencies['@katlux/toolkit'] = `^${toolkitItem.targetVersion}`
-				}
-			}
-			if (providersItem && item.name !== '@katlux/providers' && pkgJson.dependencies?.['@katlux/providers']) {
-				if (pkgJson.dependencies['@katlux/providers'] === '*' || pkgJson.dependencies['@katlux/providers'].startsWith('^')) {
-					pkgJson.dependencies['@katlux/providers'] = `^${providersItem.targetVersion}`
-				}
-			}
-			if (mcpItem && item.name === '@katlux/toolkit') {
-				pkgJson.katlux = pkgJson.katlux || {}
-				pkgJson.katlux.mcpVersion = mcpItem.targetVersion
-			}
+		// Execute release plan with cascade abort protection
+		const execResult = await executeReleasePlan(releasePlan, packageSnapshots, {
+			isDryRun,
+			otpFlag,
+			results,
+			publishedPackages,
+			alreadyPrepared: !isDryRun
+		})
 
-			fs.writeFileSync(item.jsonPath, JSON.stringify(pkgJson, null, '\t') + '\n')
+		// Sync skill documentation versions automatically for published packages
+		const publishedPlan = releasePlan.filter(p => publishedPackages.has(p.name))
+		if (publishedPlan.length > 0 || isDryRun) {
+			syncSkillDocs(isDryRun ? releasePlan : publishedPlan, isDryRun)
+		}
 
-			// Publish package with retry & OTP handling using --ignore-scripts
-			let published = false
-			let attempt = 0
-			const maxAttempts = 3
-			while (!published && attempt < maxAttempts) {
-				attempt++
-				try {
-					console.log(`   Publishing to npm with tag '${item.targetChannel}' (--ignore-scripts)...`)
-					execSync(`npm publish --tag ${item.targetChannel} --access public --ignore-scripts${otpFlag}`, {
-						cwd: item.dir,
-						stdio: 'inherit'
-					})
-					published = true
-					publishedPackages.add(item.name)
-					itemResult.status = 'published'
-					itemResult.details = `Published to npm (tag: ${item.targetChannel})`
-					console.log(`   ✅ ${c.green}${item.name}@${item.targetVersion} published successfully!${c.reset}`)
-				} catch (err) {
-					console.error(`   ${c.red}❌ Publish failed on ${item.name} (attempt ${attempt}/${maxAttempts}):${c.reset}`, err.message)
-					if (attempt < maxAttempts) {
-						const retryPrompt = createPrompt()
-						const retryAnswer = await retryPrompt.ask(`   🔑 Enter new 2FA OTP code to retry ${item.name} (or 's' to skip, 'a' to abort): `)
-						retryPrompt.close()
-						const ans = retryAnswer.trim()
-						if (ans.toLowerCase() === 'a' || ans.toLowerCase() === 'abort') {
-							console.error(`\n${c.yellow}⚠️ Release aborted by operator. Rolling back unpublished packages...${c.reset}`)
-							// Restore this package's package.json
-							fs.writeFileSync(item.jsonPath, packageSnapshots.get(item.jsonPath), 'utf-8')
-							itemResult.status = 'failed'
-							itemResult.details = `Aborted during attempt ${attempt}`
+		console.log(formatSummaryTable(results, { isDryRun }))
 
-							// Mark remaining as reverted
-							for (let j = i + 1; j < releasePlan.length; j++) {
-								results[j].status = 'reverted'
-								results[j].details = 'Not attempted (release aborted)'
-							}
-							restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
-							console.log(formatSummaryTable(results, { isDryRun }))
-							process.exit(1)
-						}
-						if (ans.toLowerCase() === 's' || ans.toLowerCase() === 'skip') {
-							console.warn(`   ${c.yellow}⚠️ Skipping ${item.name}. Reverting package.json to original version...${c.reset}`)
-							fs.writeFileSync(item.jsonPath, packageSnapshots.get(item.jsonPath), 'utf-8')
-							itemResult.status = 'skipped'
-							itemResult.details = 'Skipped by operator'
-							break
-						}
-						if (ans) {
-							otpFlag = ` --otp=${ans}`
-						}
-					} else {
-						console.error(`\n${c.red}❌ Max publish retries reached for ${item.name}.${c.reset}`)
-						// Restore this package's package.json
-						fs.writeFileSync(item.jsonPath, packageSnapshots.get(item.jsonPath), 'utf-8')
-						itemResult.status = 'failed'
-						itemResult.details = 'Max retries exhausted'
+		if (execResult.maxRetriesExhausted && execResult.failedItem) {
+			const failedItem = execResult.failedItem
+			console.error(`${c.yellow}💡 Recovery guidance:${c.reset}`)
+			console.error(`   If publish succeeded on npm but tag assignment failed, run:`)
+			console.error(`     npm dist-tag add ${failedItem.name}@${failedItem.targetVersion} ${failedItem.targetChannel}`)
+			console.error(`   To resume with remaining packages, re-run: npm run release`)
+		}
 
-						// Mark remaining as reverted
-						for (let j = i + 1; j < releasePlan.length; j++) {
-							results[j].status = 'reverted'
-							results[j].details = 'Not attempted (prior package failed)'
-						}
-						restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
-						console.log(formatSummaryTable(results, { isDryRun }))
-						console.error(`${c.yellow}💡 Recovery guidance:${c.reset}`)
-						console.error(`   If publish succeeded on npm but tag assignment failed, run:`)
-						console.error(`     npm dist-tag add ${item.name}@${item.targetVersion} ${item.targetChannel}`)
-						console.error(`   To resume with remaining packages, re-run: npm run release`)
-						process.exit(1)
-					}
-				}
-			}
-		} catch (err) {
-			console.error(`   ${c.red}❌ Error preparing ${item.name}:${c.reset}`, err.message)
-			// Restore this package's package.json
-			if (packageSnapshots.has(item.jsonPath)) {
-				fs.writeFileSync(item.jsonPath, packageSnapshots.get(item.jsonPath), 'utf-8')
-			}
-			itemResult.status = 'failed'
-			itemResult.details = `Preparation error: ${err.message}`
-			for (let j = i + 1; j < releasePlan.length; j++) {
-				results[j].status = 'reverted'
-				results[j].details = 'Not attempted (prior error)'
-			}
-			restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
-			console.log(formatSummaryTable(results, { isDryRun }))
+		const hasFailed = results.some(r => r.status === 'failed')
+		const hasReverted = results.some(r => r.status === 'reverted')
+		const hasSkipped = results.some(r => r.status === 'skipped')
+
+		if (hasFailed) {
+			console.error(`\n${c.red}❌ Release completed with failures. Check summary table above.${c.reset}\n`)
 			process.exit(1)
+		} else if (hasReverted) {
+			console.error(`\n${c.red}❌ Release partially aborted: dependent packages were reverted due to skipped upstream dependencies. Check summary table above.${c.reset}\n`)
+			process.exit(1)
+		} else if (hasSkipped) {
+			console.warn(`\n${c.yellow}⚠️ Release completed with skipped packages. Check summary table above.${c.reset}\n`)
+		} else {
+			console.log(`\n${c.bold}${c.green}🎉 Release process finished successfully!${c.reset}\n`)
 		}
-	}
-
-	// Defensive check: ensure any skipped packages are reverted
-	restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
-
-	// Sync skill documentation versions automatically for published packages
-	const publishedPlan = releasePlan.filter(p => publishedPackages.has(p.name))
-	if (publishedPlan.length > 0 || isDryRun) {
-		syncSkillDocs(isDryRun ? releasePlan : publishedPlan, isDryRun)
-	}
-
-	console.log(formatSummaryTable(results, { isDryRun }))
-
-	const hasFailed = results.some(r => r.status === 'failed')
-	const hasSkipped = results.some(r => r.status === 'skipped')
-
-	if (hasFailed) {
-		console.error(`\n${c.red}❌ Release completed with failures. Check summary table above.${c.reset}\n`)
-		process.exit(1)
-	} else if (hasSkipped) {
-		console.warn(`\n${c.yellow}⚠️ Release completed with skipped packages. Check summary table above.${c.reset}\n`)
-	} else {
-		console.log(`\n${c.bold}${c.green}🎉 Release process finished successfully!${c.reset}\n`)
+	} finally {
+		process.removeListener('SIGINT', onSigint)
+		process.removeListener('SIGTERM', onSigterm)
 	}
 }
 

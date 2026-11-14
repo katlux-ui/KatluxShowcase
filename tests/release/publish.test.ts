@@ -4,12 +4,16 @@ import path from 'node:path'
 import os from 'node:os'
 import {
 	parseVersion,
+	isPrereleaseVersion,
 	suggestNextVersion,
 	sortPackagesTopologically,
 	snapshotPackageJsons,
 	restoreUnpublishedPackages,
 	formatSummaryTable,
+	applyReleasePlanToPackageJsons,
 	prebuildPackages,
+	prepareAndPrebuild,
+	executeReleasePlan,
 	runSyncTags,
 	syncSkillDocs
 } from '../../publish.mjs'
@@ -307,10 +311,36 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(addCalls).toHaveLength(0)
 		})
 
-		it('executes npm dist-tag add with target tag and OTP flag', async () => {
+		it('executes npm dist-tag add with target tag and OTP flag for stable versions', async () => {
 			const execMock = vi.fn().mockImplementation((cmd: string) => {
 				if (cmd.startsWith('npm view')) {
-					return JSON.stringify({ latest: '0.1.0-alpha.1', alpha: '0.1.1-alpha.145' })
+					return JSON.stringify({ latest: '0.1.0', alpha: '0.1.1-alpha.145' })
+				}
+				return ''
+			})
+
+			const results = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'latest',
+				explicitVersionArg: '0.1.1',
+				otpFlag: ' --otp=123456',
+				execFn: execMock as any,
+				isYes: true,
+				skipOtpPrompt: true
+			})
+
+			expect(results).toHaveLength(1)
+			expect(results[0].status).toBe('updated')
+
+			const addCall = execMock.mock.calls.find(call => call[0].includes('npm dist-tag add'))
+			expect(addCall).toBeDefined()
+			expect(addCall![0]).toBe('npm dist-tag add @katlux/toolkit@0.1.1 latest --otp=123456')
+		})
+
+		it('blocks setting latest dist-tag to a prerelease version without forceLatest in non-interactive mode', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify({ latest: '0.1.0-beta.0', alpha: '0.1.1-alpha.145' })
 				}
 				return ''
 			})
@@ -325,12 +355,347 @@ describe('Release Tooling (publish.mjs)', () => {
 				skipOtpPrompt: true
 			})
 
+			expect(results).toEqual([])
+			const addCalls = execMock.mock.calls.filter(call => call[0].includes('npm dist-tag add'))
+			expect(addCalls).toHaveLength(0)
+		})
+
+		it('allows setting latest dist-tag to a prerelease version when forceLatest is true', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify({ latest: '0.1.0-beta.0', alpha: '0.1.1-alpha.145' })
+				}
+				return ''
+			})
+
+			const results = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'latest',
+				explicitVersionArg: '0.1.1-alpha.145',
+				otpFlag: ' --otp=123456',
+				execFn: execMock as any,
+				isYes: true,
+				forceLatest: true,
+				skipOtpPrompt: true
+			})
+
 			expect(results).toHaveLength(1)
 			expect(results[0].status).toBe('updated')
-
 			const addCall = execMock.mock.calls.find(call => call[0].includes('npm dist-tag add'))
-			expect(addCall).toBeDefined()
 			expect(addCall![0]).toBe('npm dist-tag add @katlux/toolkit@0.1.1-alpha.145 latest --otp=123456')
+		})
+
+		it('cancels latest prerelease assignment when interactive guard prompt is rejected and proceeds when confirmed', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify({ latest: '0.1.0-beta.0', alpha: '0.1.1-alpha.145' })
+				}
+				return ''
+			})
+
+			const cancelPrompt = { ask: vi.fn().mockResolvedValue(''), close: vi.fn() }
+			const cancelled = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'latest',
+				explicitVersionArg: '0.1.1-rc.2',
+				execFn: execMock as any,
+				prompt: cancelPrompt,
+				skipOtpPrompt: true
+			})
+			expect(cancelled).toEqual([])
+			expect(execMock.mock.calls.filter(c => c[0].includes('npm dist-tag add'))).toHaveLength(0)
+
+			const confirmPrompt = { ask: vi.fn().mockResolvedValue('force'), close: vi.fn() }
+			const confirmed = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'latest',
+				explicitVersionArg: '0.1.1-rc.2',
+				otpFlag: ' --otp=999999',
+				execFn: execMock as any,
+				prompt: confirmPrompt,
+				skipOtpPrompt: true
+			})
+			expect(confirmed).toHaveLength(1)
+			expect(confirmed[0].status).toBe('updated')
+			expect(execMock.mock.calls.filter(c => c[0].includes('npm dist-tag add'))).toHaveLength(1)
+		})
+
+		it('allows syncing prerelease versions to alpha channel without forceLatest', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify({ latest: '0.1.0', alpha: '0.1.1-alpha.144' })
+				}
+				return ''
+			})
+
+			const results = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'alpha',
+				explicitVersionArg: '0.1.1-alpha.145',
+				otpFlag: ' --otp=123456',
+				execFn: execMock as any,
+				isYes: true,
+				skipOtpPrompt: true
+			})
+
+			expect(results).toHaveLength(1)
+			expect(results[0].status).toBe('updated')
+		})
+	})
+
+	describe('isPrereleaseVersion', () => {
+		it('identifies prerelease identifiers and excludes stable semver strings', () => {
+			expect(isPrereleaseVersion('0.1.1-alpha.146')).toBe(true)
+			expect(isPrereleaseVersion('0.1.0-beta.0')).toBe(true)
+			expect(isPrereleaseVersion('1.0.0-rc.1')).toBe(true)
+			expect(isPrereleaseVersion('0.1.1')).toBe(false)
+			expect(isPrereleaseVersion('1.2.3')).toBe(false)
+			expect(isPrereleaseVersion('1.2.3+build.1')).toBe(false)
+		})
+	})
+
+	describe('BUG-078: Pre-build Version Bump Ordering & Cascade Abort', () => {
+		let tempDir: string
+
+		const createMockMonorepo = () => {
+			tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'katlux-publish-bug078-'))
+			const mkPkg = (folder: string, pkgData: Record<string, unknown>) => {
+				const dir = path.join(tempDir, folder)
+				fs.mkdirSync(dir, { recursive: true })
+				const jsonPath = path.join(dir, 'package.json')
+				fs.writeFileSync(jsonPath, JSON.stringify(pkgData, null, '\t') + '\n', 'utf-8')
+				return {
+					folder,
+					dir,
+					jsonPath,
+					name: pkgData.name as string,
+					version: pkgData.version as string
+				}
+			}
+
+			const providers = mkPkg('katlux-providers', {
+				name: '@katlux/providers',
+				version: '0.1.1-alpha.133'
+			})
+			const toolkit = mkPkg('katlux-toolkit', {
+				name: '@katlux/toolkit',
+				version: '0.1.1-alpha.145',
+				dependencies: { '@katlux/providers': '^0.1.1-alpha.133' }
+			})
+			const presetModern = mkPkg('katlux-preset-modern', {
+				name: '@katlux/preset-modern',
+				version: '0.1.1-alpha.119',
+				dependencies: { '@katlux/toolkit': '^0.1.1-alpha.145' }
+			})
+			const blockEcommerce = mkPkg('katlux-block-ecommerce', {
+				name: '@katlux/block-ecommerce',
+				version: '0.1.1-alpha.119',
+				dependencies: {
+					'@katlux/providers': '^0.1.1-alpha.133',
+					'@katlux/toolkit': '^0.1.1-alpha.145'
+				}
+			})
+			const mcp = mkPkg('katlux-mcp', {
+				name: '@katlux/mcp',
+				version: '0.1.0-alpha.24'
+			})
+
+			return { providers, toolkit, presetModern, blockEcommerce, mcp }
+		}
+
+		afterEach(() => {
+			if (tempDir && fs.existsSync(tempDir)) {
+				fs.rmSync(tempDir, { recursive: true, force: true })
+			}
+		})
+
+		it('bumps package.json versions and dependencies BEFORE prebuild so dist/module.json embeds the new target version', () => {
+			const { providers, toolkit, presetModern, blockEcommerce, mcp } = createMockMonorepo()
+			const pkgs = [providers, toolkit, presetModern, blockEcommerce, mcp]
+			const snapshots = snapshotPackageJsons(pkgs)
+
+			const releasePlan = [
+				{ ...providers, currentVersion: providers.version, targetVersion: '0.1.1-alpha.134', targetChannel: 'alpha' },
+				{ ...toolkit, currentVersion: toolkit.version, targetVersion: '0.1.1-alpha.146', targetChannel: 'alpha' },
+				{ ...presetModern, currentVersion: presetModern.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' },
+				{ ...blockEcommerce, currentVersion: blockEcommerce.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' },
+				{ ...mcp, currentVersion: mcp.version, targetVersion: '0.1.0-alpha.25', targetChannel: 'alpha' }
+			]
+
+			// Simulate @nuxt/module-builder reading package.json during npm run build to generate dist/module.json
+			const execMock = vi.fn().mockImplementation((cmd: string, opts: { cwd: string }) => {
+				if (cmd === 'npm run build') {
+					const builtPkgJson = JSON.parse(fs.readFileSync(path.join(opts.cwd, 'package.json'), 'utf-8'))
+					const distDir = path.join(opts.cwd, 'dist')
+					fs.mkdirSync(distDir, { recursive: true })
+					fs.writeFileSync(
+						path.join(distDir, 'module.json'),
+						JSON.stringify({ name: builtPkgJson.name, version: builtPkgJson.version }, null, 2)
+					)
+				}
+			})
+
+			prepareAndPrebuild(releasePlan, snapshots, { isDryRun: false, execFn: execMock as any })
+
+			const toolkitModuleJson = JSON.parse(fs.readFileSync(path.join(toolkit.dir, 'dist', 'module.json'), 'utf-8'))
+			expect(toolkitModuleJson.version).toBe('0.1.1-alpha.146')
+
+			const presetModuleJson = JSON.parse(fs.readFileSync(path.join(presetModern.dir, 'dist', 'module.json'), 'utf-8'))
+			expect(presetModuleJson.version).toBe('0.1.1-alpha.120')
+
+			const updatedToolkitPkg = JSON.parse(fs.readFileSync(toolkit.jsonPath, 'utf-8'))
+			expect(updatedToolkitPkg.dependencies['@katlux/providers']).toBe('^0.1.1-alpha.134')
+			expect(updatedToolkitPkg.katlux.mcpVersion).toBe('0.1.0-alpha.25')
+		})
+
+		it('restores all package.json snapshots if prebuild fails', () => {
+			const { providers, toolkit, presetModern } = createMockMonorepo()
+			const pkgs = [providers, toolkit, presetModern]
+			const snapshots = snapshotPackageJsons(pkgs)
+
+			const releasePlan = [
+				{ ...providers, currentVersion: providers.version, targetVersion: '0.1.1-alpha.134', targetChannel: 'alpha' },
+				{ ...toolkit, currentVersion: toolkit.version, targetVersion: '0.1.1-alpha.146', targetChannel: 'alpha' },
+				{ ...presetModern, currentVersion: presetModern.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' }
+			]
+
+			const execMock = vi.fn().mockImplementation((_cmd: string, opts: { cwd: string }) => {
+				if (opts.cwd === toolkit.dir) {
+					throw new Error('nuxt-module-build failed')
+				}
+			})
+
+			expect(() => prepareAndPrebuild(releasePlan, snapshots, { isDryRun: false, execFn: execMock as any })).toThrow(
+				'nuxt-module-build failed'
+			)
+
+			expect(JSON.parse(fs.readFileSync(providers.jsonPath, 'utf-8')).version).toBe('0.1.1-alpha.133')
+			expect(JSON.parse(fs.readFileSync(toolkit.jsonPath, 'utf-8')).version).toBe('0.1.1-alpha.145')
+			expect(JSON.parse(fs.readFileSync(presetModern.jsonPath, 'utf-8')).version).toBe('0.1.1-alpha.119')
+		})
+
+		it('cascade-aborts downstream dependent packages when @katlux/toolkit is skipped', async () => {
+			const { providers, toolkit, presetModern, blockEcommerce, mcp } = createMockMonorepo()
+			const pkgs = [providers, toolkit, presetModern, blockEcommerce, mcp]
+			const snapshots = snapshotPackageJsons(pkgs)
+
+			const releasePlan = [
+				{ ...providers, currentVersion: providers.version, targetVersion: '0.1.1-alpha.134', targetChannel: 'alpha' },
+				{ ...toolkit, currentVersion: toolkit.version, targetVersion: '0.1.1-alpha.146', targetChannel: 'alpha' },
+				{ ...presetModern, currentVersion: presetModern.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' },
+				{ ...blockEcommerce, currentVersion: blockEcommerce.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' },
+				{ ...mcp, currentVersion: mcp.version, targetVersion: '0.1.0-alpha.25', targetChannel: 'alpha' }
+			]
+
+			const publishedDirs: string[] = []
+			const execMock = vi.fn().mockImplementation((cmd: string, opts: { cwd: string }) => {
+				if (cmd.startsWith('npm publish')) {
+					if (opts.cwd === toolkit.dir) {
+						throw new Error('EOTP')
+					}
+					publishedDirs.push(opts.cwd)
+				}
+			})
+
+			const askMock = vi.fn().mockResolvedValue('s')
+
+			const outcome = await executeReleasePlan(releasePlan, snapshots, {
+				isDryRun: false,
+				execFn: execMock as any,
+				askFn: askMock
+			})
+
+			expect(outcome.aborted).toBe(true)
+			expect(outcome.results.find(r => r.name === '@katlux/providers')?.status).toBe('published')
+			expect(outcome.results.find(r => r.name === '@katlux/toolkit')?.status).toBe('skipped')
+			expect(outcome.results.find(r => r.name === '@katlux/preset-modern')?.status).toBe('reverted')
+			expect(outcome.results.find(r => r.name === '@katlux/block-ecommerce')?.status).toBe('reverted')
+			// @katlux/mcp has no dependency on @katlux/toolkit
+			expect(outcome.results.find(r => r.name === '@katlux/mcp')?.status).toBe('published')
+
+			// Dependent packages must NEVER have npm publish invoked
+			expect(publishedDirs).not.toContain(toolkit.dir)
+			expect(publishedDirs).not.toContain(presetModern.dir)
+			expect(publishedDirs).not.toContain(blockEcommerce.dir)
+
+			// Skipped & reverted packages must be restored to snapshot versions & dependencies
+			const restoredToolkit = JSON.parse(fs.readFileSync(toolkit.jsonPath, 'utf-8'))
+			expect(restoredToolkit.version).toBe('0.1.1-alpha.145')
+			const restoredPreset = JSON.parse(fs.readFileSync(presetModern.jsonPath, 'utf-8'))
+			expect(restoredPreset.version).toBe('0.1.1-alpha.119')
+			expect(restoredPreset.dependencies['@katlux/toolkit']).toBe('^0.1.1-alpha.145')
+		})
+
+		it('transitively cascade-aborts toolkit and downstream packages when @katlux/providers is skipped', async () => {
+			const { providers, toolkit, presetModern, blockEcommerce } = createMockMonorepo()
+			const pkgs = [providers, toolkit, presetModern, blockEcommerce]
+			const snapshots = snapshotPackageJsons(pkgs)
+
+			const releasePlan = [
+				{ ...providers, currentVersion: providers.version, targetVersion: '0.1.1-alpha.134', targetChannel: 'alpha' },
+				{ ...toolkit, currentVersion: toolkit.version, targetVersion: '0.1.1-alpha.146', targetChannel: 'alpha' },
+				{ ...presetModern, currentVersion: presetModern.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' },
+				{ ...blockEcommerce, currentVersion: blockEcommerce.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' }
+			]
+
+			const publishedDirs: string[] = []
+			const execMock = vi.fn().mockImplementation((cmd: string, opts: { cwd: string }) => {
+				if (cmd.startsWith('npm publish')) {
+					if (opts.cwd === providers.dir) {
+						throw new Error('EOTP')
+					}
+					publishedDirs.push(opts.cwd)
+				}
+			})
+
+			const outcome = await executeReleasePlan(releasePlan, snapshots, {
+				isDryRun: false,
+				execFn: execMock as any,
+				askFn: vi.fn().mockResolvedValue('s')
+			})
+
+			expect(outcome.aborted).toBe(true)
+			expect(publishedDirs).toHaveLength(0)
+			expect(outcome.results.find(r => r.name === '@katlux/providers')?.status).toBe('skipped')
+			expect(outcome.results.find(r => r.name === '@katlux/toolkit')?.status).toBe('reverted')
+			expect(outcome.results.find(r => r.name === '@katlux/preset-modern')?.status).toBe('reverted')
+			expect(outcome.results.find(r => r.name === '@katlux/block-ecommerce')?.status).toBe('reverted')
+		})
+
+		it('allows non-dependent packages to publish if only a leaf package is skipped', async () => {
+			const { providers, toolkit, presetModern, blockEcommerce } = createMockMonorepo()
+			const pkgs = [providers, toolkit, presetModern, blockEcommerce]
+			const snapshots = snapshotPackageJsons(pkgs)
+
+			const releasePlan = [
+				{ ...providers, currentVersion: providers.version, targetVersion: '0.1.1-alpha.134', targetChannel: 'alpha' },
+				{ ...toolkit, currentVersion: toolkit.version, targetVersion: '0.1.1-alpha.146', targetChannel: 'alpha' },
+				{ ...presetModern, currentVersion: presetModern.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' },
+				{ ...blockEcommerce, currentVersion: blockEcommerce.version, targetVersion: '0.1.1-alpha.120', targetChannel: 'alpha' }
+			]
+
+			const publishedDirs: string[] = []
+			const execMock = vi.fn().mockImplementation((cmd: string, opts: { cwd: string }) => {
+				if (cmd.startsWith('npm publish')) {
+					if (opts.cwd === presetModern.dir) {
+						throw new Error('403 Forbidden')
+					}
+					publishedDirs.push(opts.cwd)
+				}
+			})
+
+			const outcome = await executeReleasePlan(releasePlan, snapshots, {
+				isDryRun: false,
+				execFn: execMock as any,
+				askFn: vi.fn().mockResolvedValue('s')
+			})
+
+			expect(outcome.aborted).toBe(false)
+			expect(outcome.results.find(r => r.name === '@katlux/providers')?.status).toBe('published')
+			expect(outcome.results.find(r => r.name === '@katlux/toolkit')?.status).toBe('published')
+			expect(outcome.results.find(r => r.name === '@katlux/preset-modern')?.status).toBe('skipped')
+			expect(outcome.results.find(r => r.name === '@katlux/block-ecommerce')?.status).toBe('published')
+			expect(publishedDirs).toEqual([providers.dir, toolkit.dir, blockEcommerce.dir])
 		})
 	})
 })

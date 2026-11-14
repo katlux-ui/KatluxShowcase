@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P0` (Release Pipeline & Package Integrity Defect) |
 | **Package** | `root (release tooling)` |
 | **Subsystem** | Release Script (`publish.mjs`) |
@@ -78,7 +78,7 @@ Skipping or failing a core dependency (`@katlux/toolkit` or `@katlux/providers`)
 
 ## 4. Verification & Testing Criteria
 
-- [ ] Test dry-run build: Verify that `dist/module.json` matches the new target version when `publish.mjs` runs.
-- [ ] Test skip cascade: Simulate skipping `@katlux/toolkit` during multi-package publish; verify downstream packages are safely aborted and not published with phantom versions.
-- [ ] Test dist-tag guard: Attempt to set `latest` to an alpha version; verify confirmation guard triggers.
+- [x] Test dry-run build: Verify that `dist/module.json` matches the new target version when `publish.mjs` runs.
+- [x] Test skip cascade: Simulate skipping `@katlux/toolkit` during multi-package publish; verify downstream packages are safely aborted and not published with phantom versions.
+- [x] Test dist-tag guard: Attempt to set `latest` to an alpha version; verify confirmation guard triggers.
 
