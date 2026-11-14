@@ -744,8 +744,8 @@ const reqNameValidation = computed(() => {
 	return 'success'
 })
 const reqNameValidationText = computed(() => {
-	if (!reqName.value.trim()) return 'Full Name is required'
-	return 'Name verified'
+	if (!reqName.value.trim()) return 'This field is required'
+	return 'Name is valid'
 })
 
 const reqDeptValidation = computed(() => {

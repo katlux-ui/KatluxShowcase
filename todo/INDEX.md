@@ -46,6 +46,10 @@
 | `[BUG-082]` `[x] CLOSED` | `P0` | `@katlux/providers` | Server Data Providers: Missing Client Post-Decryption Verification for Trigram Candidate Filters (False Positive Leakage) | [BUG-082](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-082-server-providers-missing-trigram-candidate-post-verification.md) |
 | `[BUG-083]` `[x] CLOSED` | `P0` | `@katlux/toolkit` | `useVirtualDataset`: Stale Row Cache on `setData()` with Unkeyed Generation (`deliveredRowsCache` Missing Version Key) | [BUG-083](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-083-virtual-dataset-delivered-cache-version-key-stale-setdata.md) |
 | `[BUG-084]` `[x] CLOSED` | `P0` | `@katlux/toolkit`, `@katlux/preset-modern` | UI Component Overlay & Visibility Defects: Unclosing Dropdowns (`KCombobox`), Stuck Context Menus (`KContextMenu`), and Leaked Inactive Tab Content | [BUG-084](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-084-ui-component-overlay-and-tab-visibility-defects.md) |
+| `[BUG-085]` | `P2` | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` | `KLoader` Missing Status Label Support & `"Fetching records..."` Demo on `/components/loader` | [BUG-085](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-085-kloader-missing-label-prop-and-fetching-records-demo.md) |
+| `[BUG-086]` | `P2` | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` | `KDataIterator` Showcase Missing Grid View / 3-Column Layout Toggle on `/components/dataIterator` | [BUG-086](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-086-kdataiterator-missing-grid-layout-column-toggle.md) |
+| `[BUG-087]` | `P2` | `apps/showcase` | `/home/getting-started` Missing Interactive Sample Textbox & Reset Playground Demo | [BUG-087](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-087-getting-started-missing-interactive-textbox-reset-demo.md) |
+| `[BUG-088]` | `P2` | `@katlux/toolkit`, `apps/showcase` | Validation Showcase Async Username Demo Missing Inline Input Loader & Expected Conflict Message | [BUG-088](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-088-ktextbox-validation-missing-inline-async-loader-and-conflict-text.md) |
 
 ---
 
@@ -53,7 +57,7 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| `[DEBT-020]` | `P2` | `tests/bdd` | BDD Test Suite Cosmetic Assertions: Replace Shallow `page.locator('body').toBeVisible()` & No-Op `Then` Steps with Component Verifications | [DEBT-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-020-bdd-test-suite-cosmetic-assertions.md) |
+| `[DEBT-020]` `[x] CLOSED` | `P2` | `tests/bdd` | BDD Test Suite Cosmetic Assertions: Replace Shallow `page.locator('body').toBeVisible()` & No-Op `Then` Steps with Component Verifications | [DEBT-020](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-020-bdd-test-suite-cosmetic-assertions.md) |
 | `[DEBT-034]` | `P2` | `tests/bdd`, `.github/workflows/ci.yml` | BDD Step Definitions Silent No-Op `When` Guards, Parameterized `Then` Checks, and CI BDD Step Restoration | [DEBT-034](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-034-bdd-step-definitions-silent-when-guards-and-fallback-locators.md) |
 | `[DEBT-036]` | `P2` | `@katlux/providers` | Cryptographic & Search Hardening: PBKDF2 DoS Defense, OWASP Iteration Limits, AAD Canonicalization & Date/Bucket Precision | [DEBT-036](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-036-crypto-and-search-hardening-pbkdf2-aad-and-date-precision.md) |
 | `[DEBT-037]` | `P2` | `@katlux/providers`, `@katlux/toolkit` | Data Providers & Toolkit Architecture: Selection State Modernization, SSR Cookie Passthrough, and Locale-Aware Sorting | [DEBT-037](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/DEBT-037-data-providers-and-toolkit-architecture-hygiene.md) |

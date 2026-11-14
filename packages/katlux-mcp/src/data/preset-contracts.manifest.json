@@ -375,6 +375,11 @@
         "required": true
       },
       {
+        "name": "focusRequestId",
+        "type": "number",
+        "required": false
+      },
+      {
         "name": "labelField",
         "type": "string",
         "required": true
@@ -686,6 +691,11 @@
         "name": "clickoutside",
         "type": "() => void",
         "required": true
+      },
+      {
+        "name": "closeMenu",
+        "type": "() => void",
+        "required": false
       },
       {
         "name": "teleportTarget",

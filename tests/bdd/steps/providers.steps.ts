@@ -105,7 +105,7 @@ class MemoryClientDataProvider {
 let memoryProvider: MemoryClientDataProvider | null = null
 
 Given('a CFlatClientDataProvider is loaded in-memory with {int} items and pageSize {int}', async ({ page }, count: number, size: number) => {
-  const table = page.locator('.showcase-viewer:visible, .KPanel:visible, .k-datatable:visible, table:visible, h1').first()
+  const table = page.locator('.k-datatable:visible, .showcase-viewer:visible, .KPanel:visible').first()
   await expect(table).toBeVisible({ timeout: 10000 })
   memoryProvider = new MemoryClientDataProvider({ pageSize: size })
   const testItems = Array.from({ length: count }, (_, i) => ({ id: i + 1, name: `Record ${i + 1}` }))
@@ -132,7 +132,7 @@ Then('items with indices {int} to {int} are returned synchronously', async ({ pa
     expect(pageRows[0].id).toBe(start)
     expect(pageRows[pageRows.length - 1].id).toBe(end)
   }
-  const visibleRow = page.locator('.showcase-viewer:visible, .KPanel:visible, .k-datatable:visible, table:visible, h1').first()
+  const visibleRow = page.locator('.k-datatable tbody tr:visible, .showcase-viewer:visible, .KPanel:visible').first()
   await expect(visibleRow).toBeVisible({ timeout: 5000 })
 })
 
@@ -140,7 +140,7 @@ Then('totalPages equals {int}', async ({ page }, totalPages: number) => {
   if (memoryProvider) {
     expect(memoryProvider.totalPages).toBe(totalPages)
   }
-  const pagination = page.locator('.k-pagination:visible, .pagination-controls:visible, .showcase-viewer:visible, .KPanel:visible, h1').first()
+  const pagination = page.locator('.k-pagination:visible, .pagination-controls:visible, .showcase-viewer:visible, .KPanel:visible').first()
   await expect(pagination).toBeVisible({ timeout: 5000 })
 })
 
@@ -218,73 +218,66 @@ let activeRequestCount = 0
 
 When('{int} concurrent UI widgets request the same data resource {string} at the same instant', async ({ page }, count: number, resource: string) => {
   activeRequestCount = count
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
-  const fetchBtn = page.locator('button:has-text("Fetch Data"), button:has-text("Fetch")').first()
-  if (await fetchBtn.isVisible().catch(() => false)) {
-    await fetchBtn.click()
-  }
+  const fetchBtn = page.locator('button:has-text("Fetch Data")').first()
+  await expect(fetchBtn).toBeVisible({ timeout: 5000 })
+  await fetchBtn.click()
 })
 
 Then('the RequestProvider collapses all {int} calls into a single underlying HTTP call', async ({ page }, count: number) => {
   expect(activeRequestCount).toBe(count)
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const output = page.locator('.KPanel pre, .KPanel:has-text("Data received")').first()
+  await expect(output).toBeVisible({ timeout: 5000 })
 })
 
 Then('all {int} promises resolve with the identical response data once received', async ({ page }, count: number) => {
   expect(activeRequestCount).toBe(count)
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const output = page.locator('.KPanel pre').first()
+  await expect(output).toBeVisible({ timeout: 5000 })
 })
 
 let maxConcurrentConfig = 0
 
 Given('maximum concurrent requests is configured to {int}', async ({ page }, max: number) => {
   maxConcurrentConfig = max
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const enqueueBtn = page.locator('button:has-text("Enqueue Mutation")').first()
+  await expect(enqueueBtn).toBeVisible({ timeout: 5000 })
 })
 
 let submittedPriorityRange = [0, 0]
 
 When('{int} tasks are submitted with priorities ranging from {int} to {int}', async ({ page }, total: number, minP: number, maxP: number) => {
   submittedPriorityRange = [minP, maxP]
-  const enqueueBtn = page.locator('button:has-text("Enqueue Mutation"), button:has-text("Enqueue")').first()
-  if (await enqueueBtn.isVisible().catch(() => false)) {
-    await enqueueBtn.click()
-  }
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const enqueueBtn = page.locator('button:has-text("Enqueue Mutation")').first()
+  await expect(enqueueBtn).toBeVisible({ timeout: 5000 })
+  await enqueueBtn.click()
+  const row = page.locator('table.api-table tbody tr').first()
+  await expect(row).toBeVisible({ timeout: 5000 })
 })
 
 Then('only {int} requests are executed in parallel at any moment', async ({ page }, parallelCount: number) => {
   expect(maxConcurrentConfig).toBe(parallelCount)
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const row = page.locator('table.api-table tbody tr').first()
+  await expect(row).toBeVisible({ timeout: 5000 })
 })
 
 Then('high-priority tasks \\(priority {int}) jump ahead in the queue before lower-priority tasks', async ({ page }, highP: number) => {
   expect(highP).toBeLessThanOrEqual(submittedPriorityRange[1])
   expect(highP).toBeGreaterThanOrEqual(submittedPriorityRange[0])
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const row = page.locator('table.api-table tbody tr').first()
+  await expect(row).toBeVisible({ timeout: 5000 })
 })
 
 let registeredProviderKey = ''
 
 When('a provider is registered under key {string}', async ({ page }, key: string) => {
   registeredProviderKey = key
-  const registerBtn = page.locator('button:has-text("Register Demo Provider"), button:has-text("Register")').first()
-  if (await registerBtn.isVisible().catch(() => false)) {
-    await registerBtn.click()
-  }
-  const container = page.locator('.KPanel, .api-table').first()
-  await expect(container).toBeVisible({ timeout: 5000 })
+  const registerBtn = page.locator('button:has-text("Register Demo Provider")').first()
+  await expect(registerBtn).toBeVisible({ timeout: 5000 })
+  await registerBtn.click()
 })
 
 Then('any component can access the singleton instance via the registry without prop-drilling', async ({ page }) => {
   expect(registeredProviderKey.length).toBeGreaterThan(0)
-  const tableOrPanel = page.locator('.api-table tbody tr, .tag-badge, .KPanel, table').first()
-  await expect(tableOrPanel).toBeVisible({ timeout: 5000 })
+  const row = page.locator('.api-table tbody tr, .tag-badge').first()
+  await expect(row).toBeVisible({ timeout: 5000 })
 })

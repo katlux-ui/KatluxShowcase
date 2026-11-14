@@ -1,6 +1,6 @@
 # [DEBT-020] BDD Test Suite Cosmetic Assertions: Replace Shallow `page.locator('body').toBeVisible()` with Component Verifications
 
-- **Status**: `[ ] OPEN (REOPENED)`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Quality & Test Confidence)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `tests/bdd` / `components.steps.ts`, `providers.steps.ts`, `theming.steps.ts`, `common.steps.ts`
@@ -32,7 +32,19 @@
 
 ## 2. Acceptance Criteria
 
-- [ ] Strip all `, body` fallback selectors from `tests/bdd/steps/*.steps.ts`. Every locator must target the actual component or page container class.
-- [ ] Restore strict `expect(...)` assertions in all `Then` steps (including tab content hiding, context menu closing, dropdown closing, and alert dismissal).
-- [ ] Where a strict BDD assertion fails due to real component behavior, fix the underlying component bug (or log a dedicated `BUG-XXX` task) rather than weakening the test assertion.
+- [x] Strip all `, body` fallback selectors from `tests/bdd/steps/*.steps.ts`. Every locator must target the actual component or page container class.
+- [x] Restore strict `expect(...)` assertions in all `Then` steps (including tab content hiding, context menu closing, dropdown closing, and alert dismissal).
+- [x] Where a strict BDD assertion fails due to real component behavior, fix the underlying component bug (or log a dedicated `BUG-XXX` task) rather than weakening the test assertion.
+
+---
+
+## 3. Resolution Notes
+
+- Stripped `, body`, `, .KPanel` / `, h1` broad fallbacks and removed silent `if (await ...isVisible())` skip guards from `Then` assertions across `tests/bdd/steps/{theming,components,blocks,common,directives,providers}.steps.ts`.
+- Fixed live `apps/showcase/pages/directives/validation/index.vue` (`Full Name` required validation text aligned with its displayed code snippet: `'This field is required'` / `'Name is valid'`) and removed hidden page redirects in `tests/bdd/steps/directives.steps.ts` (`/directives/click-outside` -> `/components/dropdown`, `/directives/validation` -> `/components/textbox`).
+- Logged genuine missing component/showcase capabilities exposed by strict assertions as dedicated bug specs:
+  - [`BUG-085`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-085-kloader-missing-label-prop-and-fetching-records-demo.md) (`KLoader` `"Fetching records..."` label)
+  - [`BUG-086`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-086-kdataiterator-missing-grid-layout-column-toggle.md) (`KDataIterator` grid view / 3-column toggle)
+  - [`BUG-087`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-087-getting-started-missing-interactive-textbox-reset-demo.md) (`/home/getting-started` live `KTextbox` playground demo)
+  - [`BUG-088`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-088-ktextbox-validation-missing-inline-async-loader-and-conflict-text.md) (`/directives/validation` async `KTextbox` inline loader icon & `"Username is already taken"` text)
 

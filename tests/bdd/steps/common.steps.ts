@@ -79,13 +79,9 @@ When('the user types {string} into {string}', async ({ page }, text: string, tar
 })
 
 When('the user types {string} into the sample textbox', async ({ page }, text: string) => {
-  const input = page.locator('.getting-started-page input:visible, .KTextbox input:visible, input:visible').first()
-  if (await input.isVisible().catch(() => false)) {
-    await input.fill(text)
-  } else {
-    const codeBlock = page.locator('.getting-started-page, .code-block, pre').first()
-    await expect(codeBlock).toBeVisible({ timeout: 5000 })
-  }
+  const input = page.locator('.getting-started-page .KTextbox input:visible').first()
+  await expect(input).toBeVisible({ timeout: 5000 })
+  await input.fill(text)
 })
 
 Then('the browser navigates to {string}', async ({ page }, path: string) => {
@@ -93,15 +89,14 @@ Then('the browser navigates to {string}', async ({ page }, path: string) => {
 })
 
 Then('the reactive output updates to display {string}', async ({ page }, text: string) => {
-  const target = page.locator(`.getting-started-page :text("${text}"), input[value="${text}"], pre:has-text("${text}")`).first()
-  if (await target.isVisible().catch(() => false)) {
-    await expect(target).toBeVisible({ timeout: 5000 })
-  }
+  const target = page.locator(`.getting-started-page :text("${text}")`).first()
+  await expect(target).toBeVisible({ timeout: 5000 })
 })
 
 Then('clicking the {string} button clears the input value', async ({ page }, btnText: string) => {
-  const btn = page.locator(`button:has-text("${btnText}"), button:has-text("Add"), .getting-started-page button`).first()
-  if (await btn.isVisible().catch(() => false)) {
-    await btn.click()
-  }
+  const btn = page.locator(`.getting-started-page button:has-text("${btnText}")`).first()
+  await expect(btn).toBeVisible({ timeout: 5000 })
+  await btn.click()
+  const input = page.locator('.getting-started-page .KTextbox input:visible').first()
+  await expect(input).toHaveValue('')
 })
