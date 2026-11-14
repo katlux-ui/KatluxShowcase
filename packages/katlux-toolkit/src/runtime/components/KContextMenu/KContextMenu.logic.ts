@@ -64,10 +64,15 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		maxHeight: 500,
 	})
 
-	const clickoutside = () => {
+	let openRequestId = 0
+
+	const closeMenu = () => {
+		openRequestId++
 		open.value = false
-		emit('update:isOpen', open.value)
+		emit('update:isOpen', false)
 	}
+
+	const clickoutside = closeMenu
 
 	const updatePosition = () => {
 		if (typeof document === 'undefined') return
@@ -107,6 +112,7 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		event.preventDefault()
 		event.stopPropagation()
 
+		openRequestId++
 		localX.value = event.clientX
 		localY.value = event.clientY
 		open.value = true
@@ -145,12 +151,6 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		}
 	}
 
-	onMounted(() => {
-		nextTick(() => {
-			setupTriggerListener()
-		})
-	})
-
 	watch(() => [props.target, sourceRef.value, props.x, props.y], () => {
 		setupTriggerListener()
 	})
@@ -158,13 +158,18 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 	watch(
 		() => props.isOpen,
 		(newValue) => {
+			const requestId = ++openRequestId
 			if (newValue) {
 				updatePosition()
 				nextTick(() => {
-					open.value = true
-					nextTick(() => {
-						updatePosition()
-					})
+					if (requestId === openRequestId && props.isOpen) {
+						open.value = true
+						nextTick(() => {
+							if (requestId === openRequestId && open.value) {
+								updatePosition()
+							}
+						})
+					}
 				})
 			} else {
 				open.value = false
@@ -186,7 +191,9 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		if (typeof window !== 'undefined') {
 			window.addEventListener('scroll', repositionOnScroll, true)
 		}
-		setupTriggerListener()
+		nextTick(() => {
+			setupTriggerListener()
+		})
 	})
 
 	onUnmounted(() => {
@@ -204,6 +211,7 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		menuRef,
 		menuRect,
 		clickoutside,
+		closeMenu,
 		teleportTarget,
 		isInModal,
 		updatePosition

@@ -143,7 +143,7 @@ export function useKTabsLogic(
 			const target = getTargetProp()
 			if (target !== undefined) {
 				const targetIndex = findIndexForValue(target)
-				if (targetIndex !== -1 && !openIndexes.value.includes(targetIndex)) {
+				if (targetIndex !== -1 && (openIndexes.value.length !== 1 || openIndexes.value[0] !== targetIndex)) {
 					openIndexes.value = [targetIndex]
 				}
 			}
@@ -155,11 +155,16 @@ export function useKTabsLogic(
 		if (synced) return
 
 		if (openIndexes.value.length === 0) {
-			newItems.forEach((item, index) => {
-				if (item.isOpen === true || item.isOpen === 'true' || item.isOpen === '') {
-					openIndexes.value.push(index)
-				}
-			})
+			const firstOpenIndex = newItems.findIndex(
+				(item) => item.isOpen === true || item.isOpen === 'true' || item.isOpen === ''
+			)
+			if (firstOpenIndex !== -1) {
+				openIndexes.value = [firstOpenIndex]
+			} else if (newItems.length > 0 && getTargetProp() === undefined) {
+				openIndexes.value = [0]
+			}
+		} else if (openIndexes.value.length > 1) {
+			openIndexes.value = [openIndexes.value[0]]
 		}
 	}, { immediate: true })
 
@@ -170,7 +175,7 @@ export function useKTabsLogic(
 		}
 		registeredItems.value.push(item)
 		const target = getTargetProp()
-		if (target !== undefined && openIndexes.value.length === 0) {
+		if (target !== undefined && (openIndexes.value.length === 0 || openIndexes.value.length > 1)) {
 			const targetIndex = findIndexForValue(target)
 			if (targetIndex !== -1) {
 				openIndexes.value = [targetIndex]

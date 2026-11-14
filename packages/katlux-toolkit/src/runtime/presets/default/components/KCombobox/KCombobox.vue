@@ -3,6 +3,7 @@
 	label.k-input-label(v-if="label" :for="comboboxId") {{ label }}
 	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
 		KGrid(
+			ref="triggerRef"
 			:id="comboboxId"
 			@click.stop="toggleDropdown"
 			@keydown="onKeyDown"
@@ -54,8 +55,9 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useSlots, watch, useId } from 'vue'
+import { computed, ref, useSlots, watch, useId, type ComponentPublicInstance } from 'vue'
 const activatorRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<(ComponentPublicInstance & { focus?: () => void }) | null>(null)
 const slots = useSlots()
 const comboboxId = useId()
 const listboxId = `${comboboxId}-listbox`
@@ -66,6 +68,7 @@ const props = withDefaults(defineProps<{
 	label?: string
 	disabled: boolean
 	isOptionsOpen: boolean
+	focusRequestId?: number
 	labelField: string
 	placeholder: string
 	searchbox: boolean
@@ -118,10 +121,13 @@ const isOptionsOpenModel = computed({
 	set: (value) => emit('update:isOptionsOpen', value)
 })
 
-watch(isOptionsOpenModel, (isOpen, oldOpen) => {
-	if (oldOpen && !isOpen && activatorRef.value) {
-		const trigger = activatorRef.value.querySelector<HTMLElement>('[role="combobox"]')
-		trigger?.focus()
+watch(() => props.focusRequestId, (reqId, prevReqId) => {
+	if (reqId && reqId !== prevReqId) {
+		if (typeof triggerRef.value?.focus === 'function') {
+			triggerRef.value.focus()
+		} else {
+			triggerRef.value?.$el?.focus?.()
+		}
 	}
 })
 </script>

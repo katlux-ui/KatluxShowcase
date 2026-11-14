@@ -79,7 +79,10 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 		resolvedAlign: 'left' as 'left' | 'right' | 'top' | 'bottom',
 	})
 
+	let openRequestId = 0
+
 	const clickoutside = () => {
+		openRequestId++
 		open.value = false
 		emit('update:isOpen', open.value)
 	}
@@ -210,12 +213,15 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	watch(
 		() => props.isOpen,
 		(newValue) => {
+			const requestId = ++openRequestId
 			if (newValue) {
 				updatePosition()
 				// Use nextTick to ensure the opening click event is completely finished
 				// before mounting the dropdown and its click-outside directive
 				nextTick(() => {
-					open.value = true
+					if (requestId === openRequestId && props.isOpen) {
+						open.value = true
+					}
 				})
 			} else {
 				open.value = false

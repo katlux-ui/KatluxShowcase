@@ -45,7 +45,7 @@
 | `[BUG-081]` `[x] CLOSED` | `P0` | `@katlux/providers` | Core Cryptography: Insecure Default Key Extractability (`extractable: true`) & Unchecked `kdf: 'none'` Unsalted Passphrase Encryption | [BUG-081](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-081-core-crypto-extractable-defaults-and-kdf-none-bypass.md) |
 | `[BUG-082]` `[x] CLOSED` | `P0` | `@katlux/providers` | Server Data Providers: Missing Client Post-Decryption Verification for Trigram Candidate Filters (False Positive Leakage) | [BUG-082](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-082-server-providers-missing-trigram-candidate-post-verification.md) |
 | `[BUG-083]` `[x] CLOSED` | `P0` | `@katlux/toolkit` | `useVirtualDataset`: Stale Row Cache on `setData()` with Unkeyed Generation (`deliveredRowsCache` Missing Version Key) | [BUG-083](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-083-virtual-dataset-delivered-cache-version-key-stale-setdata.md) |
-| `[BUG-084]` | `P0` | `@katlux/toolkit`, `@katlux/preset-modern` | UI Component Overlay & Visibility Defects: Unclosing Dropdowns (`KCombobox`), Stuck Context Menus (`KContextMenu`), and Leaked Inactive Tab Content | [BUG-084](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-084-ui-component-overlay-and-tab-visibility-defects.md) |
+| `[BUG-084]` `[x] CLOSED` | `P0` | `@katlux/toolkit`, `@katlux/preset-modern` | UI Component Overlay & Visibility Defects: Unclosing Dropdowns (`KCombobox`), Stuck Context Menus (`KContextMenu`), and Leaked Inactive Tab Content | [BUG-084](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-084-ui-component-overlay-and-tab-visibility-defects.md) |
 
 ---
 

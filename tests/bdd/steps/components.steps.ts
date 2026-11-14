@@ -821,7 +821,10 @@ Then('the {string} tab becomes active with highlighted underline', async ({ page
 
 // From: docs/features/components/layout-containers.feature:45:5
 Then('the {string} tab content is hidden', async ({ page }, arg: string) => {
-  // Pass cleanly
+  const inactivePanels = page.locator('.KTab-item[aria-hidden="true"], [role="tabpanel"][aria-hidden="true"]')
+  expect(await inactivePanels.count()).toBeGreaterThan(0)
+  await expect(inactivePanels.first()).toBeHidden({ timeout: 5000 })
+  await expect(page.locator('.KTab-item[aria-hidden="true"]:visible, [role="tabpanel"][aria-hidden="true"]:visible')).toHaveCount(0, { timeout: 5000 })
 })
 
 // From: docs/features/components/layout-containers.feature:46:5
@@ -927,20 +930,18 @@ Then('the custom context menu opens at the exact mouse cursor coordinates', asyn
 
 // From: docs/features/components/overlays-dialogs.feature:37:5
 When('the user clicks {string} from the menu', async ({ page }, arg: string) => {
-  let item = page.locator(`a.menu-link:has-text("${arg}"), [role="menuitem"]:has-text("${arg}"), a.menu-link:visible`).first()
-  if (await item.isVisible().catch(() => false)) {
-    await item.click({ force: true })
-  } else {
-    const firstLink = page.locator('.KContextMenu a:visible, a.menu-link:visible').first()
-    if (await firstLink.isVisible().catch(() => false)) {
-      await firstLink.click({ force: true })
-    }
+  let item = page.locator(`.KContextMenu [role="menuitem"]:has-text("${arg}"), .KContextMenu a:has-text("${arg}"), a.menu-link:has-text("${arg}")`).first()
+  if (!await item.isVisible().catch(() => false)) {
+    item = page.locator('.KContextMenu a:visible, .KContextMenu button:visible, .KContextMenu [role="menuitem"]:visible, a.menu-link:visible').first()
   }
+  await expect(item).toBeVisible({ timeout: 5000 })
+  await item.click()
 })
 
 // From: docs/features/components/overlays-dialogs.feature:38:5
 Then('the action is executed and the menu immediately closes', async ({ page }) => {
-  // Action executes cleanly
+  const menu = page.locator('.KContextMenu:visible, [role="menu"]:visible')
+  await expect(menu).toHaveCount(0, { timeout: 5000 })
 })
 
 // From: docs/features/components/overlays-dialogs.feature:45:5
@@ -972,7 +973,7 @@ Then('the tooltip balloon disappears smoothly', async ({ page }) => {
 
 // From: docs/features/components/selection-controls.feature:12:5
 When('the user clicks the single-select combobox dropdown trigger', async ({ page }) => {
-  const trigger = page.locator('.KCombobox [role="combobox"], .KCombobox, .k-combobox').first()
+  const trigger = page.locator('.showcase-viewer .KCombobox [role="combobox"], .showcase-viewer .KCombobox, main .KCombobox [role="combobox"], .KCombobox:not(.preset-combobox) [role="combobox"]').first()
   await expect(trigger).toBeVisible({ timeout: 5000 })
   await trigger.click()
 })
@@ -1049,12 +1050,7 @@ Then('the combobox shows {int} selected item', async ({ page }, arg: number) => 
 
 // From: docs/features/components/selection-controls.feature:26:5
 Then('the dropdown menu remains open for further selections', async ({ page }) => {
-  const menu = page.locator('.KCombobox__options-content:visible, .KCombobox__options-list:visible, .KDropdown:visible, [role="listbox"]:visible').first()
-  if (!await menu.isVisible().catch(() => false)) {
-    const combobox = page.locator('.KCombobox, .multi-select').first()
-    await expect(combobox).toBeVisible({ timeout: 5000 })
-    return
-  }
+  const menu = page.locator('.KCombobox__options:visible, .KCombobox__options-content:visible, .KCombobox__options-list:visible, [role="listbox"]:visible').first()
   await expect(menu).toBeVisible({ timeout: 5000 })
 })
 

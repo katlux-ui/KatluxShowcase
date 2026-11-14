@@ -10,10 +10,11 @@
 				aria-orientation="vertical"
 				tabindex="-1"
 				@keydown="handleKeydown"
+				@click.capture="handleMenuClick"
 				v-bind="$attrs"
 			)
 				KPanel.KContextMenu-container(:style="containerStyle")
-					slot(:close="clickoutside")
+					slot(:close="closeMenuHandler")
 </template>
 
 <script lang="ts" setup>
@@ -28,14 +29,37 @@ const props = defineProps<{
 	open: boolean
 	menuRect: { top: number, left: number, maxHeight: number }
 	clickoutside: () => void
+	closeMenu?: () => void
 	teleportTarget: string | null
 	isInModal: boolean
 }>()
 
 const emit = defineEmits(['update:isOpen', 'registerRef', 'registerSourceRef'])
 
+const closeMenuHandler = () => {
+	;(props.closeMenu ?? props.clickoutside)()
+}
+
 const internalMenuRef = ref<HTMLElement | null>(null)
 const sourceElementRef = ref<HTMLElement | null>(null)
+let previousActiveElement: HTMLElement | null = null
+
+const handleMenuClick = (e: MouseEvent) => {
+	const target = e.target as HTMLElement | null
+	if (!target || !internalMenuRef.value) return
+	const item = target.closest<HTMLElement>(
+		'a, button, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], .menu-link'
+	)
+	if (!item || !internalMenuRef.value.contains(item)) return
+	if (
+		item.hasAttribute('disabled') ||
+		item.getAttribute('aria-disabled') === 'true' ||
+		item.classList.contains('disabled')
+	) {
+		return
+	}
+	closeMenuHandler()
+}
 
 const menuStyle = computed(() => ({
 	top: `${props.menuRect.top}px`,
@@ -67,7 +91,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 
 	if (e.key === 'Tab') {
 		e.stopPropagation()
-		props.clickoutside()
+		closeMenuHandler()
 		return
 	}
 
@@ -118,13 +142,14 @@ const handleKeydown = (e: KeyboardEvent) => {
 const handleWindowKeydown = (e: KeyboardEvent) => {
 	if (e.key === 'Escape' && props.open) {
 		e.preventDefault()
-		props.clickoutside()
+		closeMenuHandler()
 	}
 }
 
-watch(() => props.open, (isOpen) => {
+watch(() => props.open, (isOpen, wasOpen) => {
 	if (typeof window !== 'undefined') {
 		if (isOpen) {
+			previousActiveElement = document.activeElement instanceof HTMLElement ? document.activeElement : null
 			window.addEventListener('keydown', handleWindowKeydown)
 			nextTick(() => {
 				const items = getFocusableItems()
@@ -136,6 +161,18 @@ watch(() => props.open, (isOpen) => {
 			})
 		} else {
 			window.removeEventListener('keydown', handleWindowKeydown)
+			if (wasOpen) {
+				const activeEl = document.activeElement
+				const focusWasInMenu =
+					!activeEl ||
+					activeEl === document.body ||
+					activeEl === document.documentElement ||
+					(internalMenuRef.value ? internalMenuRef.value.contains(activeEl) : false)
+				if (focusWasInMenu && previousActiveElement && previousActiveElement.isConnected) {
+					previousActiveElement.focus()
+				}
+			}
+			previousActiveElement = null
 		}
 	}
 }, { immediate: true })

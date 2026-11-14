@@ -11,6 +11,7 @@ const emit = defineEmits<KComboboxEmits>()
 const {
 	selectedItems,
 	isOptionsOpen,
+	focusRequestId,
 	searchtext,
 	selectItem,
 	isSelected,
@@ -50,6 +51,7 @@ const templateProps = computed(() => ({
 	label: props.label,
 	disabled: props.disabled,
 	isOptionsOpen: isOptionsOpen.value,
+	focusRequestId: focusRequestId.value,
 	highlightedIndex: highlightedIndex.value,
 	onKeyDown,
 	setHighlightedIndex,

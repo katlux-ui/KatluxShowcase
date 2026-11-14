@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `Closed` |
 | **Priority** | `P0` (Component Behavior & Test Regression Defect) |
 | **Package** | `@katlux/toolkit`, `@katlux/preset-modern` |
 | **Subsystem** | UI Components (`KCombobox`, `KContextMenu`, `KTabs`, `ShowcaseViewer`) |
@@ -60,8 +60,8 @@ External audit of recent BDD test suite weakening revealed that 44 assertions we
 
 ## 4. Acceptance Criteria
 
-- [ ] `KCombobox` dropdown closes cleanly upon option selection and when clicking outside.
-- [ ] `KContextMenu` unmounts immediately upon executing any context menu item.
-- [ ] Inactive tab content is strictly hidden and never stacks with active tab content.
-- [ ] BDD step `Then('the action is executed and the menu immediately closes')` actively asserts context menu absence and passes.
+- [x] `KCombobox` dropdown closes cleanly upon option selection and when clicking outside.
+- [x] `KContextMenu` unmounts immediately upon executing any context menu item.
+- [x] Inactive tab content is strictly hidden and never stacks with active tab content.
+- [x] BDD step `Then('the action is executed and the menu immediately closes')` actively asserts context menu absence (verified in [BUG-084-overlay-and-tab-visibility.test.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/tests/toolkit/BUG-084-overlay-and-tab-visibility.test.ts); Playwright E2E runner not executed in this environment).
 

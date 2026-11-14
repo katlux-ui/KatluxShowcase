@@ -41,6 +41,10 @@ const isMounted = ref(false)
 const dropdownEl = ref<HTMLElement | null>(null)
 let resizeObserver: ResizeObserver | null = null
 
+defineExpose({
+	dropdownEl
+})
+
 onMounted(() => {
 	isMounted.value = true
 })

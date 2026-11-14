@@ -155,6 +155,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
+	const focusRequestId = ref(0)
 	const highlightedIndex = ref<number>(-1)
 	const searchtext = ref(props.searchtext || '')
 	const loadedOptions = ref<ComboboxItem[]>([])
@@ -257,7 +258,11 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			selectedItems.value = [option]
 		}
 
-		isOptionsOpen.value = !props.closeOnSelect
+		if (props.closeOnSelect) {
+			closeDropdown(true)
+		} else {
+			isOptionsOpen.value = true
+		}
 
 		if (props.multiSelect) {
 			const value = props.valueField
@@ -325,10 +330,13 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		isOptionsOpen.value = !isOptionsOpen.value
 	}
 
-	function closeDropdown() {
+	function closeDropdown(restoreFocus = false) {
 		isOptionsOpen.value = false
 		searchtext.value = ''
 		highlightedIndex.value = -1
+		if (restoreFocus) {
+			focusRequestId.value += 1
+		}
 	}
 
 	function setHighlightedIndex(index: number) {
@@ -406,13 +414,13 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			case 'Escape': {
 				if (isOptionsOpen.value) {
 					e.preventDefault()
-					closeDropdown()
+					closeDropdown(true)
 				}
 				break
 			}
 			case 'Tab': {
 				if (isOptionsOpen.value) {
-					closeDropdown()
+					closeDropdown(false)
 				}
 				break
 			}
@@ -668,6 +676,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	return {
 		selectedItems,
 		isOptionsOpen,
+		focusRequestId,
 		highlightedIndex,
 		onKeyDown,
 		setHighlightedIndex,
