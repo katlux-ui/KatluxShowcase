@@ -1059,7 +1059,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)'
 		})
 
 		describe('Scenario 3: Excessive Iteration Guard (maxAllowedIterations)', () => {
-			it('rejects envelope with iter > maxAllowedIterations (default 350,000) with ERR_EXCESSIVE_KDF_ITERATIONS', async () => {
+			it('rejects envelope with iter > maxAllowedIterations (default 1,000,000) with ERR_EXCESSIVE_KDF_ITERATIONS', async () => {
 				const sourcePassphrase = 'source-pass'
 				const targetPassphrase = 'target-pass'
 
@@ -1073,7 +1073,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)'
 						kid: 'v1',
 						kdf: 'pbkdf2',
 						salt: CKeyManager.toBase64(CKeyManager.randomBytes(16)),
-						iter: 600_000,
+						iter: 1_500_000,
 						aad: false
 					} as IEncryptedPayload,
 					updatedAt: 1
@@ -1103,7 +1103,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)'
 				})
 			})
 
-			it('permits higher iteration count when maxAllowedIterations is explicitly configured', async () => {
+			it('permits 600,000 OWASP iterations by default and enforces explicit lower maxAllowedIterations ceiling', async () => {
 				const sourcePassphrase = 'high-iter-pass'
 				const targetPassphrase = 'target-pass'
 
@@ -1120,21 +1120,21 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044)'
 				row.secret.salt = derived.salt
 				row.secret.iter = 400_000
 
-				// Rejected with default 350,000 ceiling
+				// Explicit lower ceiling (350,000) rejects 400,000 iterations
 				await expect(
 					reencryptBatch([row], {
 						targetKid: 'v2',
 						keyring: { v1: sourcePassphrase, v2: targetPassphrase },
-						encryptedFields: ['secret']
+						encryptedFields: ['secret'],
+						maxAllowedIterations: 350_000
 					})
 				).rejects.toThrow('ERR_EXCESSIVE_KDF_ITERATIONS')
 
-				// Allowed when maxAllowedIterations is set to 500,000
+				// Default ceiling (1,000,000) permits 400,000 iterations
 				const result = await reencryptBatch([row], {
 					targetKid: 'v2',
 					keyring: { v1: sourcePassphrase, v2: targetPassphrase },
-					encryptedFields: ['secret'],
-					maxAllowedIterations: 500_000
+					encryptedFields: ['secret']
 				})
 
 				expect(result.migratedCount).toBe(1)

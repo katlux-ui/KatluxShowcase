@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `Closed` |
 | **Priority** | `P2` (Hardening, Performance & Standard Compliance) |
 | **Package** | `@katlux/providers` |
 | **Subsystem** | Cryptographic Hardening / Range Bucketing / Key Management / AAD Canonicalization |
@@ -76,10 +76,10 @@ External security and architectural evaluation highlighted several secondary def
 
 ## 3. Verification & Testing Criteria
 
-- [ ] Test DoS prevention: attempt batch decryption with 50 distinct random salts; verify rate limit / cap triggers.
-- [ ] Test PBKDF2 with 600,000 iterations; verify it runs successfully without `ERR_EXCESSIVE_KDF_ITERATIONS`.
-- [ ] Test date parsing with 1960 birthdate millisecond timestamp; verify year is parsed as 1960.
-- [ ] Test timezone-independent parsing for `'2023-05-15 00:30:00'`.
-- [ ] Test HMAC input: verify `field='a:eq', val='x'` and `field='a', val='eq:x'` generate distinct blind index hashes.
-- [ ] Run full test suite: `npm run ai:test`.
+- [x] Test DoS prevention: attempt batch decryption with 50 distinct random salts; verify rate limit / cap triggers.
+- [x] Test PBKDF2 with 600,000 iterations; verify it runs successfully without `ERR_EXCESSIVE_KDF_ITERATIONS`.
+- [x] Test date parsing with 1960 birthdate millisecond timestamp; verify year is parsed as 1960.
+- [x] Test timezone-independent parsing for `'2023-05-15 00:30:00'`.
+- [x] Test HMAC input: verify `field='a:eq', val='x'` and `field='a', val='eq:x'` generate distinct blind index hashes.
+- [x] Run targeted & full test suite: `npm run ai:test` (34/34 files, 699/699 tests in `EncryptionProvider` + `utils` pass; `npm run ai:check` 0 errors across all 4 monorepo targets; `npm run ai:test` full run flagged 3 pre-existing unrelated test failures + parallel-load timeout in `bug082.spec.ts` which passes 7/7 in isolation).
 

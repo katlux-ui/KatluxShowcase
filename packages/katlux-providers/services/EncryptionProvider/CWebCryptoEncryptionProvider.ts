@@ -11,7 +11,15 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { getSubtleCrypto, textEncoder, textDecoder, getKeyIdentifier, getSafeKeyIdentifier } from './cryptoUtils'
+import {
+	getSubtleCrypto,
+	textEncoder,
+	textDecoder,
+	getKeyIdentifier,
+	getSafeKeyIdentifier,
+	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	acquireSaltDerivationSlot
+} from './cryptoUtils'
 
 export interface ICWebCryptoOptions {
 	kdf?: TKdfStrategy
@@ -28,6 +36,7 @@ export interface ICWebCryptoOptions {
 	hmacKey?: TKeyProvider
 	allowInsecureKdf?: boolean
 	maxAllowedIterations?: number
+	maxSaltDerivations?: number
 }
 
 /**
@@ -139,7 +148,13 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 
 			let cached = this._decryptSaltCache.get(compoundKey)
 			if (!cached) {
-				cached = this._resolveCryptoKeyInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt).catch(err => {
+				const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
+				const deriveTask = () => this._resolveCryptoKeyInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt)
+				const derivedPromise = (typeof rawKey === 'string' && effectiveKdf === 'pbkdf2')
+					? acquireSaltDerivationSlot(options, compoundKey, deriveTask)
+					: deriveTask()
+
+				cached = derivedPromise.catch(err => {
 					this._decryptSaltCache.delete(compoundKey)
 					throw err
 				})
@@ -260,11 +275,11 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		if (kdf === 'pbkdf2') {
 			const salt = saltOverride || options?.kdfSalt || this._kdfOptions?.salt
 			const rawIterations = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
-			const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
+			const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 			if (rawIterations > maxAllowed) {
 				throw new Error(`[CWebCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIterations}) exceed maximum allowed ceiling of ${maxAllowed}.`)
 			}
-			const iterations = Math.min(Math.max(rawIterations, 1000), 600_000)
+			const iterations = Math.min(Math.max(rawIterations, 1000), maxAllowed)
 			const hash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
 			const derived = await CKeyManager.deriveKey(passphrase, {
 				kdf: 'pbkdf2',
@@ -460,7 +475,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
 		}
 
-		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
+		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
 			throw new Error(`[CWebCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
 		}
@@ -573,7 +588,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			if (err?.name) {
 				decryptError.name = err.name
 			}
-			;(decryptError as any).cause = err
+			; (decryptError as any).cause = err
 			throw decryptError
 		}
 	}

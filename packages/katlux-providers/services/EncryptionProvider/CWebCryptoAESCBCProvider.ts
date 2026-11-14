@@ -10,7 +10,16 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { getSubtleCrypto, resolveInfoBytes, textEncoder, textDecoder, getKeyIdentifier, getSafeKeyIdentifier } from './cryptoUtils'
+import {
+	getSubtleCrypto,
+	resolveInfoBytes,
+	textEncoder,
+	textDecoder,
+	getKeyIdentifier,
+	getSafeKeyIdentifier,
+	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	acquireSaltDerivationSlot
+} from './cryptoUtils'
 
 export interface ICWebCryptoAESCBCOptions {
 	kdf?: TKdfStrategy
@@ -26,6 +35,7 @@ export interface ICWebCryptoAESCBCOptions {
 	allowedAlgorithms?: TEncryptionAlgorithm[]
 	allowInsecureKdf?: boolean
 	maxAllowedIterations?: number
+	maxSaltDerivations?: number
 	hmacKey?: TKeyProvider
 }
 
@@ -159,7 +169,13 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 
 			let cached = this._decryptSaltCache.get(compoundKey)
 			if (!cached) {
-				cached = this._deriveCBCKeysInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride).catch(err => {
+				const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'none').toLowerCase()
+				const deriveTask = () => this._deriveCBCKeysInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride)
+				const derivedPromise = (typeof rawKey === 'string' && effectiveKdf === 'pbkdf2')
+					? acquireSaltDerivationSlot(options, compoundKey, deriveTask)
+					: deriveTask()
+
+				cached = derivedPromise.catch(err => {
 					this._decryptSaltCache.delete(compoundKey)
 					throw err
 				})
@@ -360,7 +376,11 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				saltStr = CKeyManager.toBase64(saltBytes)
 				kdfType = 'PBKDF2'
 				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
-				const iterations = Math.min(Math.max(rawIter, 1000), 600_000)
+				const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
+				if (rawIter > maxAllowed) {
+					throw new Error(`[CWebCryptoAESCBCProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
+				}
+				const iterations = Math.min(Math.max(rawIter, 1000), maxAllowed)
 				iterNum = iterations
 
 				const baseKey = await subtle.importKey(
@@ -569,7 +589,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			}
 		}
 
-		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? 350_000
+		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
 			throw new Error(`[CWebCryptoAESCBCProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
 		}

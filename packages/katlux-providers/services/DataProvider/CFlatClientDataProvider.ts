@@ -423,7 +423,8 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			const encryption = this.encryption
 			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
 			return sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
-				resolveValue: (row: any, field: string) => this._resolveSortValue(row, field, rangeBuckets)
+				resolveValue: (row: any, field: string) => this._resolveSortValue(row, field, rangeBuckets),
+				rangeBuckets
 			}) as TRow[]
 		}
 		return this.isEncryptionEnabled ? [...this.filteredData] : this.filteredData

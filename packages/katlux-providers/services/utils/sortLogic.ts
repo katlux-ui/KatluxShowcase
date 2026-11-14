@@ -1,8 +1,11 @@
 import type { TDataRow, IDataSort } from '../types'
+import type { TRangeBucketConfig } from '../types/encryption/search'
 import { isEncryptedPayload } from './filterLogic'
+import { compareRangeBuckets } from '../EncryptionProvider/rangeBucketing'
 
 export interface ISortDataOptions {
 	resolveValue?: (row: TDataRow, field: string) => any
+	rangeBuckets?: Record<string, TRangeBucketConfig>
 }
 
 export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISortDataOptions): TDataRow[] => {
@@ -40,6 +43,15 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISor
 
 			// Sort guard: do not execute raw object string comparisons on encrypted envelopes
 			if (isEncryptedPayload(aVal) || isEncryptedPayload(bVal)) {
+				continue
+			}
+
+			const bucketConfig = options?.rangeBuckets?.[sort.field]
+			if (bucketConfig) {
+				const cmp = compareRangeBuckets(aVal, bVal, bucketConfig)
+				if (cmp !== 0) {
+					return sort.direction === 'asc' ? cmp : -cmp
+				}
 				continue
 			}
 

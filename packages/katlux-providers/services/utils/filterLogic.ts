@@ -138,9 +138,14 @@ const toComparableNumber = (val: any): number | null => {
 		if (!Number.isNaN(num)) {
 			return num
 		}
-		// 2. ISO Date string (e.g. "2026-11-11", "2026-11-11T00:00:00.000Z")
-		if (/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(trimmed)) {
-			const ms = Date.parse(trimmed)
+		// 2. ISO Date string (e.g. "2026-11-11", "2026-11-11 00:30:00", "2026-11-11T00:00:00.000Z")
+		const isoMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?)?$/)
+		if (isoMatch) {
+			const [, datePart, timePart, tzPart] = isoMatch
+			const isoNormalized = timePart
+				? `${datePart}T${timePart}${tzPart || 'Z'}`
+				: `${datePart}T00:00:00Z`
+			const ms = Date.parse(isoNormalized)
 			if (!Number.isNaN(ms)) {
 				return ms
 			}

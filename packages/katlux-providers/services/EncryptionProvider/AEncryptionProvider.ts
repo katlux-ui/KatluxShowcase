@@ -10,7 +10,16 @@ import type {
 	IBlindIndexOptions,
 	TEncryptionAlgorithm
 } from './types'
-import { safeSetProperty, isAuthOrDecryptionError, textDecoder, getSubtleCrypto, areKeysIdentical } from './cryptoUtils'
+import {
+	safeSetProperty,
+	isAuthOrDecryptionError,
+	textDecoder,
+	getSubtleCrypto,
+	areKeysIdentical,
+	escapeAadComponent,
+	attachSaltDerivationBudget,
+	DEFAULT_MAX_ALLOWED_ITERATIONS
+} from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 
 /**
@@ -27,6 +36,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected defaultAllowedAlgorithms: TEncryptionAlgorithm[] = ['AES-GCM']
 	protected allowInsecureKdf?: boolean
 	protected maxAllowedIterations?: number
+	protected maxSaltDerivations?: number
 
 	constructor(
 		key?: TKeyProvider | IKeyPair | any,
@@ -37,6 +47,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			hmacKey?: TKeyProvider
 			allowInsecureKdf?: boolean
 			maxAllowedIterations?: number
+			maxSaltDerivations?: number
 			[key: string]: any
 		}
 	) {
@@ -76,6 +87,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		}
 		if (options?.maxAllowedIterations !== undefined) {
 			this.maxAllowedIterations = options.maxAllowedIterations
+		}
+		if (options?.maxSaltDerivations !== undefined) {
+			this.maxSaltDerivations = options.maxSaltDerivations
 		}
 	}
 
@@ -325,7 +339,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (queryString) {
 			const searchParams = new URLSearchParams(queryString)
 			const TRANSIENT_TRACKING_PARAMS = new Set([
-				'_t', '_', 't', 'timestamp', 'cb', 'nocache', '_ts',
+				'_t', '_', 'timestamp', 'cb', 'nocache', '_ts',
 				'gclid', 'gbraid', 'wbraid', '_ga', '_gl',
 				'fbclid', 'msclkid', 'twclid', 'yclid',
 				'mc_cid', 'mc_eid', 'igshid', 'srsltid'
@@ -446,7 +460,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		const recordId = data && typeof data === 'object' && (data.id !== undefined || data._id !== undefined)
 			? String(data.id ?? data._id)
 			: ''
-		const recordPart = recordId ? `|record:${recordId}` : ''
+		const recordPart = recordId ? `|record:${escapeAadComponent(recordId)}` : ''
 
 		let contextPart = ''
 		if (options?.aadFields && options.aadFields.length > 0 && data && typeof data === 'object') {
@@ -460,7 +474,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				} else if (val !== undefined) {
 					serializedVal = typeof val === 'object' ? JSON.stringify(val) : String(val)
 				}
-				parts.push(`${f}=${serializedVal}`)
+				parts.push(`${escapeAadComponent(f)}=${escapeAadComponent(serializedVal)}`)
 			}
 			contextPart = `|ctx:${parts.join(',')}`
 		}
@@ -468,7 +482,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		return {
 			...options,
 			bindRequestContextAad: false,
-			aad: `aad:${baseAad}${recordPart}${contextPart}|field:${field}`
+			aad: `aad:${baseAad}${recordPart}${contextPart}|field:${escapeAadComponent(field)}`
 		}
 	}
 
@@ -511,7 +525,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			}
 		}
 
-		const maxAllowedIterations = options?.maxAllowedIterations ?? this.maxAllowedIterations ?? 350_000
+		const maxAllowedIterations = options?.maxAllowedIterations ?? this.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 		if (typeof payload.iter === 'number' && payload.iter > maxAllowedIterations) {
 			return new Error(`[AEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: Envelope specifies ${payload.iter} iterations, exceeding the maximum allowed ceiling of ${maxAllowedIterations}.`)
 		}
@@ -904,6 +918,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	 */
 	async decrypt(payload: any, options?: IEncryptionContext): Promise<any> {
 		if (payload === undefined || payload === null) return payload
+		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 
 		// 1. Single encrypted envelope
 		if (this.isEncrypted(payload)) {
@@ -1001,7 +1016,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 											// Backwards compatibility fallback for older envelopes that bound request context into field AAD under BUG-015
 											if (!options?.strict && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
 												const legacyReqPart = `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
-												const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${key}`, `${legacyReqPart}|field:${key}`) }
+												const escapedFieldKey = escapeAadComponent(key)
+												const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${escapedFieldKey}`, `${legacyReqPart}|field:${escapedFieldKey}`) }
 												try {
 													return await this.decryptValue(env, legacyOptions)
 												} catch {
@@ -1097,7 +1113,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 							// Backwards compatibility fallback for older envelopes that bound request context into field AAD under BUG-015
 							if (!options?.strict && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
 								const legacyReqPart = `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
-								const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${key}`, `${legacyReqPart}|field:${key}`) }
+								const escapedFieldKey = escapeAadComponent(key)
+								const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${escapedFieldKey}`, `${legacyReqPart}|field:${escapedFieldKey}`) }
 								try {
 									decryptedVal = await this.decryptValue(env, legacyOptions)
 								} catch {

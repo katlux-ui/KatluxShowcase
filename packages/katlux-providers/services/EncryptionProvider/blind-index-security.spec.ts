@@ -98,7 +98,9 @@ describe('BUG-030: Blind Index Dedicated HMAC Key & Domain Separation', () => {
 				false,
 				['sign']
 			)
-			const expectedSig = await subtle.sign('HMAC', expectedHmacKey, textEncoder.encode(':eq:admin@corp.com'))
+			// Expect length-prefixed HMAC framing: len(kid):kid|len(field):field|len(type):type|len(val):val
+			const expectedInput = '0:|0:|2:eq|14:admin@corp.com'
+			const expectedSig = await subtle.sign('HMAC', expectedHmacKey, textEncoder.encode(expectedInput))
 			const expectedToken = Array.from(new Uint8Array(expectedSig))
 				.map(b => b.toString(16).padStart(2, '0'))
 				.join('')

@@ -474,6 +474,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			const encryption = this.encryption
 			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
 			const sortedData = sortData(this.sortList, dataRows, {
+				rangeBuckets,
 				resolveValue: (row: any, field: string) => {
 					if (this.encryption?.decryptedCache) {
 						const decrypted = this.getDecryptedRow(row)

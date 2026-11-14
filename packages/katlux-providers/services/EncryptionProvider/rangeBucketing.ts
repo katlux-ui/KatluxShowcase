@@ -16,14 +16,42 @@ export function parseDateValue(val: any): Date | null {
 		return isNaN(val.getTime()) ? null : val
 	}
 	if (typeof val === 'number') {
-		if (isNaN(val)) return null
-		// Heuristic: unix timestamp in seconds (< 1e11) vs milliseconds (>= 1e11)
-		const ms = val < 1e11 ? val * 1000 : val
+		if (!Number.isFinite(val)) return null
+		// Safely differentiate Unix timestamps in seconds (|val| < 1e10, covers ~1653..2286 in seconds)
+		// from milliseconds (|val| >= 1e10, including negative pre-1973 ms timestamps such as 1960: -315619200000).
+		const ms = Math.abs(val) < 1e10 ? val * 1000 : val
 		const d = new Date(ms)
 		return isNaN(d.getTime()) ? null : d
 	}
 	if (typeof val === 'string') {
-		const d = new Date(val)
+		const trimmed = val.trim()
+		if (!trimmed) return null
+
+		// Parse timezone-naive ISO/SQL date & datetime strings deterministically in UTC
+		// (e.g. '2023-05-15', '2023-05-15 00:30:00', '2023-05-15T00:30:00') so buckets do not shift by host TZ.
+		const naiveIsoMatch = trimmed.match(
+			/^(\d{4})[-/](\d{2})[-/](\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?)?$/
+		)
+		if (naiveIsoMatch) {
+			const [, y, m, day, hh = '00', mm = '00', ss = '00', frac = ''] = naiveIsoMatch
+			const msStr = frac ? `.${frac.slice(0, 3).padEnd(3, '0')}` : ''
+			const d = new Date(`${y}-${m}-${day}T${hh}:${mm}:${ss}${msStr}Z`)
+			return isNaN(d.getTime()) ? null : d
+		}
+
+		// Explicit timezone offset / marker present (e.g. 'Z', '+03:00', '-0500', 'GMT', 'UTC')
+		if (/(?:Z|[+-]\d{2}:?\d{2}|\b(?:GMT|UTC))\b\s*$/i.test(trimmed)) {
+			const d = new Date(trimmed)
+			return isNaN(d.getTime()) ? null : d
+		}
+
+		// Non-ISO date string without timezone specifier (e.g. 'May 15, 2023 00:30:00'): anchor to UTC
+		const utcAnchored = new Date(`${trimmed} UTC`)
+		if (!isNaN(utcAnchored.getTime())) {
+			return utcAnchored
+		}
+
+		const d = new Date(trimmed)
 		return isNaN(d.getTime()) ? null : d
 	}
 	return null
@@ -295,6 +323,49 @@ export function getRangeBucketRange(
 	}
 
 	return null
+}
+
+/**
+ * Comparator for stepped numeric shadow bucket keys (e.g. `'25000-49999'` vs `'100000-124999'`).
+ * Orders buckets mathematically by their lower bound (and upper bound as tie-breaker) rather than ASCII order.
+ */
+export function compareSteppedBuckets(a: string, b: string): number {
+	if (a === b) return 0
+	const rangeA = getSteppedBucketRange(a)
+	const rangeB = getSteppedBucketRange(b)
+	if (rangeA && rangeB) {
+		if (rangeA.min !== rangeB.min) return rangeA.min < rangeB.min ? -1 : 1
+		if (rangeA.max !== rangeB.max) return rangeA.max < rangeB.max ? -1 : 1
+		return 0
+	}
+	if (rangeA) return -1
+	if (rangeB) return 1
+	return a < b ? -1 : a > b ? 1 : 0
+}
+
+/**
+ * Compares two shadow bucket values (or resolved sort values) numerically/chronologically
+ * using the configured TRangeBucketConfig (supports stepped, tier, and date buckets).
+ */
+export function compareRangeBuckets(a: any, b: any, config?: TRangeBucketConfig): number {
+	if (a === b) return 0
+	if (typeof a === 'number' && typeof b === 'number') {
+		return a < b ? -1 : a > b ? 1 : 0
+	}
+	if (typeof a === 'string' && typeof b === 'string') {
+		if (config) {
+			const rangeA = getRangeBucketRange(a, config)
+			const rangeB = getRangeBucketRange(b, config)
+			if (rangeA && rangeB) {
+				if (rangeA.min !== rangeB.min) return rangeA.min < rangeB.min ? -1 : 1
+				if (rangeA.max !== rangeB.max) return rangeA.max < rangeB.max ? -1 : 1
+				return 0
+			}
+		} else {
+			return compareSteppedBuckets(a, b)
+		}
+	}
+	return a < b ? -1 : a > b ? 1 : 0
 }
 
 /**

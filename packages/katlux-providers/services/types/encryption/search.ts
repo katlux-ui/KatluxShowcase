@@ -188,7 +188,7 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 	tokenVersion?: string | number
 	/** Optional version tag prefix for regenerated blind index tokens */
 	versionTag?: string | boolean
-	/** Maximum PBKDF2 iterations allowed during key derivation (default: 350,000) */
+	/** Maximum PBKDF2 iterations allowed during key derivation (default: 1,000,000) */
 	maxAllowedIterations?: number
 	/** Whether to allow insecure KDF (kdf: 'none') under strict mode */
 	allowInsecureKdf?: boolean

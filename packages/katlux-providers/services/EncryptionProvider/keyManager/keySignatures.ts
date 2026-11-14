@@ -299,11 +299,11 @@ export async function deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | Crypto
 }
 
 /**
- * Computes a deterministic HMAC-SHA256 blind index hash for an arbitrary term using the supplied CryptoKey.
+ * Computes a deterministic, length-prefixed, domain-separated HMAC-SHA256 blind index token.
  * Performs Unicode NFKC normalization, trimming, and lowercasing before computing the signature.
  *
- * Enforces cryptographic domain separation:
- * `token = HMAC("${kid ? kid + ':' : ''}${fieldName}:${tokenType}:${normalizedValue}", key)`
+ * Enforces cryptographic domain separation and unambiguous length-prefixed framing:
+ * `token = HMAC("${bytes(kid)}:${kid}|${bytes(field)}:${field}|${bytes(type)}:${type}|${bytes(val)}:${normalizedValue}", key)`
  *
  * @param value - The input string, number, or object to compute the blind index for.
  * @param hmacKey - CryptoKey configured for HMAC signing.
@@ -322,10 +322,11 @@ export async function computeBlindIndex(
 		throw new Error('[CKeyManager] computeBlindIndex requires an HMAC CryptoKey.')
 	}
 
+	const frame = (part: string): string => `${textEncoder.encode(part).length}:${part}`
+	const kidPart = options?.kid ?? ''
 	const fieldPart = options?.field ?? ''
 	const typePart = options?.type ?? 'eq'
-	const kidPart = options?.kid ? `${options.kid}:` : ''
-	const inputToSign = `${kidPart}${fieldPart}:${typePart}:${normalized}`
+	const inputToSign = `${frame(kidPart)}|${frame(fieldPart)}|${frame(typePart)}|${frame(normalized)}`
 
 	const subtle = getSubtleCrypto()
 	const signature = await subtle.sign('HMAC', hmacKey, textEncoder.encode(inputToSign) as BufferSource)

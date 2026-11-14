@@ -64,8 +64,10 @@ export interface IEncryptionContext {
 	info?: string | Uint8Array | ArrayBuffer
 	/** Whether to allow legacy insecure KDF ('none' / raw SHA-256) when strict mode is active. Defaults to false. */
 	allowInsecureKdf?: boolean
-	/** Maximum allowable PBKDF2 iterations during decryption (default: 350,000). Envelopes exceeding this ceiling are rejected with ERR_EXCESSIVE_KDF_ITERATIONS. */
+	/** Maximum allowable PBKDF2 iterations during decryption (default: 1,000,000). Envelopes exceeding this ceiling are rejected with ERR_EXCESSIVE_KDF_ITERATIONS. */
 	maxAllowedIterations?: number
+	/** Maximum distinct uncached PBKDF2 salt derivations permitted per batch/call (default: 5 in strict mode; queued up to safety cap in non-strict mode). */
+	maxSaltDerivations?: number
 }
 
 /**
@@ -233,6 +235,8 @@ export interface IProviderEncryptionOptions {
 	info?: string | Uint8Array | ArrayBuffer
 	/** Whether to allow legacy insecure KDF ('none' / raw SHA-256) when strict mode is active. Defaults to false. */
 	allowInsecureKdf?: boolean
-	/** Maximum allowable PBKDF2 iterations during decryption (default: 350,000). Envelopes exceeding this ceiling are rejected with ERR_EXCESSIVE_KDF_ITERATIONS. */
+	/** Maximum allowable PBKDF2 iterations during decryption (default: 1,000,000). Envelopes exceeding this ceiling are rejected with ERR_EXCESSIVE_KDF_ITERATIONS. */
 	maxAllowedIterations?: number
+	/** Maximum distinct uncached PBKDF2 salt derivations permitted per batch/call (default: 5 in strict mode; queued up to safety cap in non-strict mode). */
+	maxSaltDerivations?: number
 }

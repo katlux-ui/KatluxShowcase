@@ -8,7 +8,13 @@
 import { CKeyManager } from './CKeyManager'
 import { isEncrypted } from './index'
 import { extractTrigrams } from './CSearchIndex'
-import { getSubtleCrypto, textDecoder, textEncoder } from './cryptoUtils'
+import {
+	getSubtleCrypto,
+	textDecoder,
+	textEncoder,
+	escapeAadComponent,
+	DEFAULT_MAX_ALLOWED_ITERATIONS
+} from './cryptoUtils'
 import type { INormalizeOptions } from '../utils/normalization'
 import type {
 	IEncryptedPayload,
@@ -55,7 +61,7 @@ export function buildAadString(
 		rawRecId = extractDefaultRowId(row)
 	}
 	const recId = rawRecId !== undefined && rawRecId !== null && rawRecId !== '' ? String(rawRecId) : ''
-	const recordPart = recId ? `|record:${recId}` : ''
+	const recordPart = recId ? `|record:${escapeAadComponent(recId)}` : ''
 	let contextPart = ''
 	if (aadFields && aadFields.length > 0 && row && typeof row === 'object') {
 		const sortedFields = [...aadFields].sort()
@@ -68,11 +74,11 @@ export function buildAadString(
 			} else if (v !== undefined) {
 				serialized = typeof v === 'object' ? JSON.stringify(v) : String(v)
 			}
-			parts.push(`${f}=${serialized}`)
+			parts.push(`${escapeAadComponent(f)}=${escapeAadComponent(serialized)}`)
 		}
 		contextPart = `|ctx:${parts.join(',')}`
 	}
-	return `aad:${base}${recordPart}${contextPart}|field:${field}`
+	return `aad:${base}${recordPart}${contextPart}|field:${escapeAadComponent(field)}`
 }
 
 /**
@@ -190,7 +196,7 @@ async function resolveKeyringKey(
 		}
 
 		// PBKDF2 or HKDF
-		const maxAllowed = options?.maxAllowedIterations ?? 350_000
+		const maxAllowed = options?.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 		const rawIter = kdfContext?.iter
 		if (rawIter !== undefined && rawIter > maxAllowed) {
 			const err = new Error(
