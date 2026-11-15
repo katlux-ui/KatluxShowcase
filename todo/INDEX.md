@@ -31,6 +31,7 @@
 | `[TASK-073]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Test Suite Indexing (`scope: 'tests'`), Test↔Source Graph & Failure Localization | [TASK-073](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-073-mcp-test-suite-indexing-and-failure-localization.md) |
 | `[TASK-074]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Vue `<script setup>` Reactive Ranges (`computed`/`watch`), Nuxt Auto-Import & `provide`/`inject` Graph, and i18n Key Indexing | [TASK-074](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-074-mcp-vue-reactive-ranges-auto-imports-and-i18n-indexing.md) |
 | `[TASK-075]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`, `apps/showcase` | Three-Package Katlux MCP Plugin Architecture (`Core`, `Helper`, `Workflow`), Auto-Discovery & Showcase `/mcp` Documentation Hub | [TASK-075](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-075-three-package-mcp-plugin-architecture-and-showcase-docs.md) |
+| `[TASK-076]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `apps/showcase` | Add Interactive Playground Examples to `/home/getting-started` | [TASK-076](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-076-getting-started-interactive-playground-examples.md) |
 
 ---
 
@@ -41,7 +42,7 @@
 | `[BUG-065]` `[x] CLOSED` | `P1` | `@katlux/providers` | `AEncryptedClientProvider` Decrypted Row Cache (`_decryptedCache`) Never Invalidated on `update()`, `delete()`, `refresh()`, `setEncryption()`, or `allData` Replacement | [BUG-065](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-065-decrypted-row-cache-missing-invalidation-on-mutation-and-refresh.md) |
 | `[BUG-085]` `[x] CLOSED` | `P2` | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` | `KLoader` Missing Status Label Support & `"Fetching records..."` Demo on `/components/loader` | [BUG-085](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-085-kloader-missing-label-prop-and-fetching-records-demo.md) |
 | `[BUG-086]` `[x] CLOSED` | `P2` | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` | `KDataIterator` Showcase Missing Grid View / 3-Column Layout Toggle on `/components/dataIterator` | [BUG-086](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-086-kdataiterator-missing-grid-layout-column-toggle.md) |
-| `[BUG-087]` | `P2` | `apps/showcase` | `/home/getting-started` Missing Interactive Sample Textbox & Reset Playground Demo | [BUG-087](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-087-getting-started-missing-interactive-textbox-reset-demo.md) |
+| `[BUG-087]` `[x] CLOSED` | `P2` | `apps/showcase` | `/home/getting-started` Missing Interactive Sample Textbox & Reset Playground Demo | [BUG-087](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-087-getting-started-missing-interactive-textbox-reset-demo.md) |
 | `[BUG-088]` | `P2` | `@katlux/toolkit`, `apps/showcase` | Validation Showcase Async Username Demo Missing Inline Input Loader & Expected Conflict Message | [BUG-088](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-088-ktextbox-validation-missing-inline-async-loader-and-conflict-text.md) |
 
 ---

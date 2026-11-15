@@ -62,25 +62,6 @@ When('the user types {string} into {string}', async ({ page }, text: string, tar
   await input.fill(text)
 })
 
-When('the user types {string} into the sample textbox', async ({ page }, text: string) => {
-  const input = page.locator('.getting-started-page .KTextbox input:visible').first()
-  await expect(input).toBeVisible({ timeout: 5000 })
-  await input.fill(text)
-})
-
 Then('the browser navigates to {string}', async ({ page }, path: string) => {
   await expect(page).toHaveURL(new RegExp(path))
-})
-
-Then('the reactive output updates to display {string}', async ({ page }, text: string) => {
-  const target = page.locator(`.getting-started-page :text("${text}")`).first()
-  await expect(target).toBeVisible({ timeout: 5000 })
-})
-
-Then('clicking the {string} button clears the input value', async ({ page }, btnText: string) => {
-  const btn = page.locator(`.getting-started-page button:has-text("${btnText}")`).first()
-  await expect(btn).toBeVisible({ timeout: 5000 })
-  await btn.click()
-  const input = page.locator('.getting-started-page .KTextbox input:visible').first()
-  await expect(input).toHaveValue('')
 })

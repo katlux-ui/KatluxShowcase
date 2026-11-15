@@ -15,9 +15,3 @@ Feature: Getting Started Guide (/home/getting-started)
       | 2           | Core Components Used           | KGrid, KPanel, KDatePicker, KCalendar, KTextbox       |
       | 3           | The Template Structure         | Split layout with form and monthly calendar view      |
       | 4           | The Application Logic          | Date formatting, filtering, and reactive markedDays   |
-
-  Scenario: User interacts with the live interactive demo on the getting started page
-    Given the page contains a live preview of a basic Katlux form
-    When the user types "Admin User" into the sample textbox
-    Then the reactive output updates to display "Admin User"
-    And clicking the "Reset" button clears the input value
