@@ -1,24 +1,24 @@
-import { ref, computed, unref, isRef, watch, getCurrentScope, onScopeDispose, type Ref, type ComputedRef } from 'vue'
+import { ref, computed, unref, toValue, watch, getCurrentScope, onScopeDispose, type Ref, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 
 export interface IUseVirtualScrollOptions<T> {
 	/** Reactive array, computed ref, or getter function for items (optional if totalCount is provided) */
-	items?: Ref<T[]> | ComputedRef<T[]> | (() => T[])
+	items?: MaybeRefOrGetter<T[]>
 	/** Total count of items for virtualization (takes precedence over items.length if provided) */
-	totalCount?: number | Ref<number> | ComputedRef<number> | (() => number)
+	totalCount?: MaybeRefOrGetter<number | undefined>
 	/** Optional on-demand item resolver callback for index */
 	getItem?: (index: number) => T
 	/** Height of each item in px (default: 40) or dynamic calculation function */
-	itemHeight?: number | ((item: T, index: number) => number) | Ref<number | ((item: T, index: number) => number)> | ComputedRef<number | ((item: T, index: number) => number)>
+	itemHeight?: MaybeRefOrGetter<number | ((item: T, index: number) => number) | undefined>
 	/** Viewport height of the scroll container in px (default: 400) */
-	containerHeight?: number | Ref<number> | ComputedRef<number> | (() => number)
+	containerHeight?: MaybeRefOrGetter<number | undefined>
 	/** Number of buffer items above and below the visible window (default: 5) */
-	buffer?: number | Ref<number>
+	buffer?: MaybeRefOrGetter<number | undefined>
 	/** Parametric opt-in flag. When false, returns all items with 0 spacers (default: false) */
-	virtualScroll?: boolean | Ref<boolean>
+	virtualScroll?: MaybeRefOrGetter<boolean | undefined>
 	/** Number of columns for grid virtualization (default: 1) */
-	columns?: number | Ref<number>
+	columns?: MaybeRefOrGetter<number | undefined>
 	/** Distance from bottom in px to trigger infinite/streaming load (default: 100) */
-	scrollThreshold?: number
+	scrollThreshold?: MaybeRefOrGetter<number | undefined>
 	/** Callback fired when user scrolls near the bottom */
 	onThresholdReach?: () => void
 }
@@ -43,18 +43,14 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 	const scrollTop = ref(0)
 
 	const resolveItems = (): T[] => {
-		if (typeof options.items === 'function') {
-			return options.items()
-		}
-		return unref(options.items) || []
+		return toValue(options.items) || []
 	}
 
 	const allItems = computed<T[]>(() => resolveItems())
 
 	const resolveTotalCount = (): number => {
 		if (options.totalCount !== undefined) {
-			if (typeof options.totalCount === 'function') return options.totalCount()
-			const val = unref(options.totalCount)
+			const val = toValue(options.totalCount)
 			return typeof val === 'number' && val >= 0 ? val : 0
 		}
 		return allItems.value.length
@@ -64,22 +60,31 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 
 	const isVirtual = computed(() => {
 		if (options.virtualScroll === undefined) return false
-		return unref(options.virtualScroll) === true
+		return toValue(options.virtualScroll) === true
 	})
 
 	const colCount = computed(() => {
-		const c = unref(options.columns)
+		const c = toValue(options.columns)
 		return typeof c === 'number' && c > 1 ? c : 1
 	})
 
 	const buf = computed(() => {
-		const b = unref(options.buffer)
-		return typeof b === 'number' ? b : 5
+		const b = toValue(options.buffer)
+		return typeof b === 'number' && Number.isFinite(b) && b >= 0 ? b : 5
 	})
 
 	const defaultHeight = 40
-	const getItemHeight = (item: T, index: number): number => {
+	// Avoid invoking dynamic height callbacks `(item, index) => number` as 0-arg Vue getters via toValue()
+	const resolveItemHeightOption = (): number | ((item: T, index: number) => number) | undefined => {
 		const raw = unref(options.itemHeight)
+		if (typeof raw === 'function' && raw.length === 0) {
+			return (raw as () => number | ((item: T, index: number) => number))()
+		}
+		return raw as number | ((item: T, index: number) => number) | undefined
+	}
+
+	const getItemHeight = (item: T, index: number): number => {
+		const raw = resolveItemHeightOption()
 		if (typeof raw === 'function') {
 			const h = raw(item, index)
 			return typeof h === 'number' && Number.isFinite(h) && h > 0 ? h : defaultHeight
@@ -88,16 +93,13 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 	}
 
 	const baseItemHeight = computed(() => {
-		const h = unref(options.itemHeight)
+		const h = resolveItemHeightOption()
 		if (typeof h === 'number' && h > 0) return h
 		return defaultHeight
 	})
 
 	const resolveContainerHeight = (): number => {
-		if (typeof options.containerHeight === 'function') {
-			return options.containerHeight() || 400
-		}
-		const val = unref(options.containerHeight)
+		const val = toValue(options.containerHeight)
 		return typeof val === 'number' && val > 0 ? val : 400
 	}
 
@@ -142,7 +144,7 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		})
 	}
 
-	const isDynamicHeight = computed(() => typeof unref(options.itemHeight) === 'function')
+	const isDynamicHeight = computed(() => typeof resolveItemHeightOption() === 'function')
 
 	// Dynamic height prefix-sums when itemHeight is a function
 	const rowOffsets = computed<(number)[]>(() => {
@@ -294,7 +296,10 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		return vars
 	})
 
-	const scrollThreshold = options.scrollThreshold ?? 100
+	const scrollThreshold = computed(() => {
+		const val = toValue(options.scrollThreshold)
+		return typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : 100
+	})
 
 	const onScroll = (e: Event | UIEvent) => {
 		const target = e.target as HTMLElement
@@ -306,7 +311,7 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		}
 
 		const distanceToBottom = target.scrollHeight - (target.scrollTop + target.clientHeight)
-		if (distanceToBottom <= scrollThreshold && typeof options.onThresholdReach === 'function') {
+		if (distanceToBottom <= scrollThreshold.value && typeof options.onThresholdReach === 'function') {
 			options.onThresholdReach()
 		}
 	}

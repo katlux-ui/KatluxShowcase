@@ -985,9 +985,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 					this.rowCount = this._filteredNodesCache.length
 				}
 
-				const targetNodes = this.pageSize <= 0
-					? this.allVisibleNodes
-					: this.allVisibleNodes.slice((this.currentPage - 1) * this.pageSize, (this.currentPage - 1) * this.pageSize + this.pageSize)
+				const targetNodes = this.paginateNodes(this._filteredNodesCache ?? this.allVisibleNodes)
 
 				const nodesToDecrypt = targetNodes.filter(node => !this._decryptedNodeMap.has(node.id) && !this.getDecryptedRow(node.data))
 				if (nodesToDecrypt.length > 0) {

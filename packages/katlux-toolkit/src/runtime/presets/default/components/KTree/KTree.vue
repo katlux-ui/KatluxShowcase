@@ -86,8 +86,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import type { TTreeRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
-import { useDataProvider } from '#toolkit/composables/useDataProvider'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import KTreeNodeItem, { type ITreeRenderNode } from './KTreeNodeItem.vue'
 
 const { t } = useKatluxI18n()
@@ -161,90 +160,42 @@ const isSelected = (row: TTreeRow): boolean => {
 	return false
 }
 
-const { loading: dpLoading, initialLoad: dpInitialLoad, stateVersion: dpStateVersion } = useDataProvider(() => props.dataProvider)
+const {
+	datasetItems,
+	displayRows: datasetDisplayRows,
+	startIndex,
+	containerRef,
+	onScroll,
+	scrollToIndex,
+	containerCssVars,
+	isLoading: datasetIsLoading
+} = useVirtualDataset<TTreeRow>({
+	dataProvider: () => props.dataProvider,
+	virtualScroll: () => !!props.virtualScroll,
+	itemHeight: () => (typeof props.itemHeight === 'function' ? props.itemHeight : (props.itemHeight || 32)),
+	viewportHeight: () => props.viewportHeight || 400,
+	buffer: () => props.buffer ?? 5,
+	idKey: () => props.idKey || 'id'
+})
 
 const isLoading = computed(() => {
 	if (typeof props.loading === 'boolean') {
 		return props.loading
 	}
-	if (props.dataProvider) {
-		return Boolean(dpLoading.value || dpInitialLoad.value)
-	}
-	return false
+	return Boolean(datasetIsLoading.value)
 })
 
 // Virtual scrolling data source
 const treeRows = computed<TTreeRow[]>(() => {
-	const _ver = dpStateVersion?.value
-	const currentVisible = props.visibleRows || []
-	const dp = props.dataProvider as any
 	if (props.virtualScroll) {
-		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
-		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
-		if (Array.isArray(dp?.allVisibleNodes)) return dp.allVisibleNodes
-		if (Array.isArray(dp?.allVisibleNodes?.value)) return dp.allVisibleNodes.value
-		if (Array.isArray(dp?.visibleRows)) return dp.visibleRows
-		if (Array.isArray(dp?.visibleRows?.value)) return dp.visibleRows.value
+		return datasetItems.value
 	}
-	return currentVisible
+	return props.visibleRows || []
 })
 
-const {
-	visibleItems,
-	startIndex,
-	endIndex,
-	topSpacerHeight,
-	bottomSpacerHeight,
-	containerRef,
-	onScroll,
-	scrollToIndex,
-	containerCssVars
-} = useVirtualScroll({
-	items: treeRows,
-	itemHeight: computed(() => (typeof props.itemHeight === 'function' ? props.itemHeight : (props.itemHeight || 32))),
-	containerHeight: computed(() => props.viewportHeight || 400),
-	buffer: props.buffer ?? 5,
-	virtualScroll: computed(() => !!props.virtualScroll),
-	onThresholdReach: () => {
-		const dp = props.dataProvider as any
-		if (typeof dp?.loadMore === 'function') {
-			dp.loadMore()
-		}
-	}
-})
-
-watch(
-	[startIndex, endIndex, () => props.virtualScroll],
-	([start, end, isVirt]) => {
-		if (!isVirt) return
-		const dp = props.dataProvider as any
-		if (!dp) return
-		if (typeof dp.resolveRangeRows === 'function') {
-			dp.resolveRangeRows(start, end)
-		} else if (typeof dp.getWindowRows === 'function') {
-			dp.getWindowRows(start, end)
-		}
-	},
-	{ immediate: true }
-)
-
-const displayRows = computed(() => {
+const displayRows = computed<TTreeRow[]>(() => {
 	if (props.virtualScroll) {
-		const dp = props.dataProvider as any
-		return visibleItems.value.map((r: any) => {
-			if (dp && dp.isEncryptionEnabled && typeof dp._decryptedNodeMap?.get === 'function') {
-				const id = r?.[props.idKey] ?? r?.id ?? r?.__treeNode?.id
-				const dec = dp._decryptedNodeMap.get(id)
-				if (dec) {
-					return {
-						...r,
-						...dec,
-						data: { ...(r.data || {}), ...dec }
-					}
-				}
-			}
-			return r
-		})
+		return datasetDisplayRows.value
 	}
 	return props.visibleRows || []
 })

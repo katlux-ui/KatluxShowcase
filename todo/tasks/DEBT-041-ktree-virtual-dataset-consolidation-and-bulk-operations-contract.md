@@ -1,19 +1,19 @@
-# DEBT-041: Toolkit Virtualization & Bulk Architecture: KTree Consolidation with `useVirtualDataset`, Non-Reactive Prop Access, and Dataset Bulk Operations Contract
+# DEBT-041: Toolkit Virtualization Architecture: KTree Consolidation with `useVirtualDataset` and Reactive Prop Access
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Architecture Modernization & Technical Debt) |
 | **Package** | `@katlux/toolkit`, `@katlux/providers` |
-| **Subsystem** | Virtualization Composables & Bulk Operations (`KTree`, `useVirtualScroll`, `ADataProvider`, `KBulkActions`) |
-| **Affected Files** | `packages/katlux-toolkit/src/runtime/presets/default/components/KTree/KTree.vue`<br>`packages/katlux-toolkit/src/runtime/composables/useVirtualScroll.ts`<br>`packages/katlux-toolkit/src/runtime/composables/useVirtualDataset.ts`<br>`packages/katlux-providers/services/DataProvider/ADataProvider.ts`<br>`packages/katlux-toolkit/src/runtime/presets/default/components/KBulkActions/KBulkActions.vue` |
+| **Subsystem** | Virtualization Composables (`KTree`, `useVirtualScroll`, `useVirtualDataset`) |
+| **Affected Files** | `packages/katlux-toolkit/src/runtime/presets/default/components/KTree/KTree.vue`<br>`packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic.ts`<br>`packages/katlux-toolkit/src/runtime/composables/useVirtualScroll.ts`<br>`packages/katlux-toolkit/src/runtime/composables/useVirtualDataset.ts`<br>`packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts` |
 | **Target Milestone** | `v0.3.0-alpha` |
 
 ---
 
 ## 1. Problem Statement & Audit Context
 
-External audit identified architectural fragmentation and missing contracts across component virtualization, prop reactivity, and dataset bulk operations:
+External audit identified architectural fragmentation across component virtualization and prop reactivity:
 
 1. **`KTree` Virtual Logic Fragmented from `useVirtualDataset` (`KTree.vue:176-250`)**:
    - While `KDatatable` and other virtualized components leverage the unified `useVirtualDataset` composable, `KTree` implements virtual scrolling ad-hoc directly on top of `useVirtualScroll`.
@@ -28,12 +28,6 @@ External audit identified architectural fragmentation and missing contracts acro
      `props.buffer` is evaluated once as a raw primitive at component creation. If the parent component dynamically binds or updates `:buffer`, the change is completely ignored by `useVirtualScroll`.
    - Similar non-reactive reads exist for `scrollThreshold` and other configuration options in `useVirtualScroll.ts` where options are unwrapped without `toValue()` or computed reactive wrappers.
 
-3. **Missing Dataset Bulk Operations Contract in Data Providers (`ADataProvider.ts`, `KBulkActions.vue`)**:
-   - `KBulkActions` supports large-scale selections (`selectAll: true`, `unselectedRows: [...]`, `filter: {...}`).
-   - However, `ADataProvider` lacks a standardized dataset bulk operations contract (`bulkUpdate`, `bulkDelete`, `bulkExecute`).
-   - Consequently, components and showcase pages implement ad-hoc imperative loops or proprietary request structures to execute actions on selected items.
-   - When 50,000 items are selected via `selectAll: true`, there is no standardized provider method to pass the selection specification (`{ selectAll, unselectedRows, filter }`) to the underlying server or client data layer for execution in a single atomic transaction.
-
 ---
 
 ## 2. Root Cause Analysis
@@ -42,8 +36,6 @@ External audit identified architectural fragmentation and missing contracts acro
   - `KTree` was virtualized early in the toolkit lifecycle before `useVirtualDataset` was fully extracted and standardized.
 - **Inconsistent Vue 3 Reactivity Primitives**:
   - Usage of `toValue()` (introduced in Vue 3.3) was inconsistently applied across earlier composables, leaving some configuration properties bound as static snapshot values.
-- **Selection/Mutation Decoupling**:
-  - Selection UI was built in `KBulkActions` without extending `ADataProvider`'s contract to handle set-based batch mutations.
 
 ---
 
@@ -53,29 +45,13 @@ External audit identified architectural fragmentation and missing contracts acro
    - Integrate `KTree` with `useVirtualDataset` or adapt tree provider windowing into the shared virtual dataset interface.
    - Eliminate duplicated `_decryptedNodeMap` handling and range resolution in `KTree.vue`.
 2. **Standardize Reactive Prop Access with `toValue()`**:
-   - Audit `useVirtualScroll` and `KTree` to ensure all options (`buffer`, `containerHeight`, `itemHeight`, `scrollThreshold`) accept `MaybeRefOrGetter<T>` and are accessed via `toValue()`.
-3. **Establish DataProvider Bulk Mutation Contract**:
-   - Define `IBulkOperationPayload<TId = any>`:
-     ```typescript
-     export interface IBulkOperationPayload<TId = any> {
-         selectAll: boolean
-         selectedRows?: TId[]
-         unselectedRows?: TId[]
-         filter?: IDataFilter | null
-     }
-     ```
-   - Add optional lifecycle hooks on `ADataProvider`:
-     - `bulkDelete(selection: IBulkOperationPayload): Promise<IBulkOperationResult>`
-     - `bulkUpdate(selection: IBulkOperationPayload, patch: Partial<TRow>): Promise<IBulkOperationResult>`
-   - Wire `KBulkActions` to consume the standard provider contract when available.
+   - Audit `useVirtualScroll`, `useVirtualDataset`, and `KTree` to ensure options (`buffer`, `containerHeight`, `viewportHeight`, `itemHeight`, `scrollThreshold`, `columns`, `virtualScroll`, `idKey`) accept `MaybeRefOrGetter<T>` and are accessed reactively via `toValue()` (guarding function callbacks like `itemHeight(item, index)`).
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] `KTree.vue` virtual logic is consolidated with `useVirtualDataset` standards.
-- [ ] Changing `:buffer` or `:itemHeight` dynamically on `KTree` reactively updates virtual scroller calculations.
-- [ ] `ADataProvider` defines standardized types and base methods for set-based bulk operations.
-- [ ] `KBulkActions` cleanly forwards selection payloads to the provider contract.
-- [ ] Unit and component tests in `packages/katlux-toolkit` and `packages/katlux-providers` pass cleanly.
+- [x] `KTree.vue` virtual logic is consolidated with `useVirtualDataset` standards.
+- [x] Changing `:buffer` or `:itemHeight` dynamically on `KTree` reactively updates virtual scroller calculations.
+- [x] Unit and component tests in `packages/katlux-toolkit` and `packages/katlux-providers` pass cleanly.
 

@@ -4,11 +4,13 @@ import {
 	computed,
 	unref,
 	isRef,
+	toValue,
 	watch,
 	onScopeDispose,
 	type Ref,
 	type ComputedRef,
-	type ShallowRef
+	type ShallowRef,
+	type MaybeRefOrGetter
 } from 'vue'
 import { isEncrypted, type IDataFilter, type IDataSort, type TDataRow, type IDataProviderState } from '@katlux/providers'
 import { useVirtualScroll, type IUseVirtualScrollReturn } from './useVirtualScroll'
@@ -19,34 +21,34 @@ export interface IUseVirtualDatasetOptions<T = any> {
 	 * Data provider instance, reactive ref to data provider, getter function,
 	 * or an already initialized useDataProvider return object.
 	 */
-	dataProvider?: any | Ref<any> | ComputedRef<any> | (() => any) | IUseDataProviderReturn<T>
+	dataProvider?: MaybeRefOrGetter<any> | IUseDataProviderReturn<T>
 
 	/** Enable or disable virtualization. When false, acts as standard paginated dataset. */
-	virtualScroll?: boolean | Ref<boolean> | ComputedRef<boolean>
+	virtualScroll?: MaybeRefOrGetter<boolean | undefined>
 
 	/** Height of each item in px (default: 40) or dynamic calculation callback */
-	itemHeight?: number | ((item: T, index: number) => number) | Ref<number | ((item: T, index: number) => number)> | ComputedRef<number | ((item: T, index: number) => number)>
+	itemHeight?: MaybeRefOrGetter<number | ((item: T, index: number) => number) | undefined>
 
 	/** Viewport height of the scroll container in px (default: 500) */
-	viewportHeight?: number | Ref<number> | ComputedRef<number> | (() => number)
+	viewportHeight?: MaybeRefOrGetter<number | undefined>
 
 	/** Viewport height alias (same as viewportHeight) */
-	containerHeight?: number | Ref<number> | ComputedRef<number> | (() => number)
+	containerHeight?: MaybeRefOrGetter<number | undefined>
 
 	/** Number of buffer items above and below visible window (default: 5) */
-	buffer?: number | Ref<number> | ComputedRef<number>
+	buffer?: MaybeRefOrGetter<number | undefined>
 
 	/** Page size override (falls back to provider pageSize, then 10) */
-	pageSize?: number | Ref<number | undefined> | Ref<number> | ComputedRef<number | undefined>
+	pageSize?: MaybeRefOrGetter<number | undefined>
 
 	/** Primary key field name (default: provider.idKey || 'id') */
-	idKey?: string | Ref<string> | ComputedRef<string>
+	idKey?: MaybeRefOrGetter<string | undefined>
 
 	/** Columns count for grid layouts (default: 1) */
-	columns?: number | Ref<number> | ComputedRef<number>
+	columns?: MaybeRefOrGetter<number | undefined>
 
 	/** Distance from bottom in px to trigger infinite/streaming load (default: 100) */
-	scrollThreshold?: number
+	scrollThreshold?: MaybeRefOrGetter<number | undefined>
 
 	/** Callback fired when user scrolls near the bottom */
 	onThresholdReach?: () => void
@@ -65,7 +67,7 @@ export interface IUseVirtualDatasetOptions<T = any> {
 	unselectedRows?: Ref<any[]>
 
 	/** Selection scope ('page' or 'dataset'). Note: virtual mode automatically enforces 'dataset' */
-	selectAllScope?: 'page' | 'dataset' | Ref<'page' | 'dataset' | undefined> | Ref<'page' | 'dataset'> | ComputedRef<'page' | 'dataset' | undefined>
+	selectAllScope?: MaybeRefOrGetter<'page' | 'dataset' | undefined>
 }
 
 export interface IUseVirtualDatasetReturn<T = any> {
@@ -239,18 +241,15 @@ export function useVirtualDataset<T = any>(
 		if (isUseDataProviderReturn<T>(options.dataProvider)) {
 			return options.dataProvider.rawProvider
 		}
-		if (typeof options.dataProvider === 'function') {
-			return options.dataProvider()
-		}
-		return isRef(options.dataProvider) ? options.dataProvider.value : options.dataProvider
+		return toValue(options.dataProvider)
 	}
 
 	const rawProvider = resolveRawProvider()
-	const initialPageSize = unref(options.pageSize) ?? (rawProvider as any)?.pageSize ?? 10
+	const initialPageSize = toValue(options.pageSize) ?? (rawProvider as any)?.pageSize ?? 10
 	const datasetPageSize = ref<number>(initialPageSize)
 
-	if (options.pageSize !== undefined && isRef(options.pageSize)) {
-		watch(() => unref(options.pageSize), (newVal) => {
+	if (options.pageSize !== undefined && (isRef(options.pageSize) || typeof options.pageSize === 'function')) {
+		watch(() => toValue(options.pageSize), (newVal) => {
 			if (newVal !== undefined && newVal !== datasetPageSize.value) {
 				datasetPageSize.value = newVal
 			}
@@ -311,7 +310,7 @@ export function useVirtualDataset<T = any>(
 	})
 
 	const effectivePageSize = computed<number>(() => {
-		const ps = unref(options.pageSize) ?? dpBridge.pageSize.value ?? (dpBridge.rawProvider as any)?.pageSize
+		const ps = toValue(options.pageSize) ?? dpBridge.pageSize.value ?? (dpBridge.rawProvider as any)?.pageSize
 		return typeof ps === 'number' && ps > 0 ? ps : 10
 	})
 
@@ -332,8 +331,17 @@ export function useVirtualDataset<T = any>(
 	})
 
 	const rowIdKey = computed<string>(() => {
-		return unref(options.idKey) || (dpBridge.rawProvider as any)?.idKey || 'id'
+		return toValue(options.idKey) || (dpBridge.rawProvider as any)?.idKey || 'id'
 	})
+
+	// Avoid invoking dynamic height callbacks `(item, index) => number` as 0-arg Vue getters via toValue()
+	const resolveItemHeightOption = (): number | ((item: T, index: number) => number) | undefined => {
+		const raw = unref(options.itemHeight)
+		if (typeof raw === 'function' && raw.length === 0) {
+			return (raw as () => number | ((item: T, index: number) => number) | undefined)()
+		}
+		return raw as number | ((item: T, index: number) => number) | undefined
+	}
 
 	// 4. Data source for virtualization: full items array when virtualScroll is true
 	const datasetItems = computed<T[]>(() => {
@@ -341,7 +349,7 @@ export function useVirtualDataset<T = any>(
 		const _ver = dpBridge.stateVersion.value
 		const currentRows = pageRows.value
 		const dp = dpBridge.rawProvider
-		const isVirtual = unref(options.virtualScroll)
+		const isVirtual = Boolean(toValue(options.virtualScroll))
 
 		if (isVirtual && dp) {
 			if (Array.isArray(dp.rowMap)) return dp.rowMap
@@ -350,6 +358,8 @@ export function useVirtualDataset<T = any>(
 			if (Array.isArray(dp.allVisibleRows?.value)) return dp.allVisibleRows.value
 			if (Array.isArray(dp.allVisibleNodes)) return dp.allVisibleNodes
 			if (Array.isArray(dp.allVisibleNodes?.value)) return dp.allVisibleNodes.value
+			if (Array.isArray(dp.visibleRows)) return dp.visibleRows
+			if (Array.isArray(dp.visibleRows?.value)) return dp.visibleRows.value
 			if (Array.isArray(dp.filteredData?.value)) return dp.filteredData.value
 			if (Array.isArray(dp.filteredData)) return dp.filteredData
 			if (Array.isArray(dp.allData?.value)) return dp.allData.value
@@ -363,27 +373,32 @@ export function useVirtualDataset<T = any>(
 	const virtualScrollReturn: IUseVirtualScrollReturn<T> = useVirtualScroll<T>({
 		totalCount: computed(() => {
 			const _ver = dpBridge.stateVersion.value
-			const isVirtual = unref(options.virtualScroll)
+			const isVirtual = Boolean(toValue(options.virtualScroll))
 			if (isVirtual) {
-				const rc = dpBridge.rowCount.value ?? (dpBridge.rawProvider as any)?.rowCount
-				const count = typeof rc === 'number' ? rc : unref(rc)
-				if (typeof count === 'number' && count >= 0) return count
-				if (Array.isArray((dpBridge.rawProvider as any)?.rowMap)) {
-					return (dpBridge.rawProvider as any).rowMap.length
+				const rawDp = dpBridge.rawProvider as any
+				if (rawDp?.paginateBy === 'root' && Array.isArray(rawDp.allVisibleRows)) {
+					return rawDp.allVisibleRows.length
 				}
+				const rc = dpBridge.rowCount.value ?? rawDp?.rowCount
+				const count = typeof rc === 'number' ? rc : unref(rc)
+				if (typeof count === 'number' && (count > 0 || datasetItems.value.length === 0)) return count
+				if (Array.isArray(rawDp?.rowMap)) {
+					return rawDp.rowMap.length
+				}
+				return datasetItems.value.length
 			}
 			return pageRows.value.length
 		}),
 		items: datasetItems,
-		itemHeight: options.itemHeight ?? 40,
-		containerHeight: options.viewportHeight ?? options.containerHeight ?? 500,
-		buffer: options.buffer ?? 5,
-		virtualScroll: computed(() => !!unref(options.virtualScroll)),
+		itemHeight: computed(() => resolveItemHeightOption() ?? 40),
+		containerHeight: computed(() => toValue(options.viewportHeight) ?? toValue(options.containerHeight) ?? 500),
+		buffer: computed(() => toValue(options.buffer) ?? 5),
+		virtualScroll: computed(() => !!toValue(options.virtualScroll)),
 		columns: options.columns,
 		scrollThreshold: options.scrollThreshold,
 		onThresholdReach: () => {
 			const dp = dpBridge.rawProvider as any
-			if (unref(options.virtualScroll)) {
+			if (toValue(options.virtualScroll)) {
 				const isServerRandomJump = Boolean(
 					dp && typeof dp.pageDataHandler === 'function' && startIndex.value > datasetItems.value.length
 				)
@@ -474,7 +489,7 @@ export function useVirtualDataset<T = any>(
 			for (let i = 0; i < rows.length; i++) {
 				const r = rows[i]
 				nextIndexCache.set(startIdx + i, r)
-				const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id
+				const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id ?? (r as any)?.__treeNode?.id
 				if (id !== undefined && id !== null) {
 					nextCache.set(id, r)
 					deliveredRowVersions.set(id, dataVersion)
@@ -537,9 +552,9 @@ export function useVirtualDataset<T = any>(
 			dpBridge.error.value !== lastError ||
 			dp?.batchProgress !== lastBatchProgress ||
 			Boolean(dp?.isBatchLoading) !== lastIsBatchLoading
-		const rangeRowCountOnly = isFetchingPage && dpBridge.rowCount.value !== lastRowCount
+		const rangeInFlightOnly = isFetchingPage
 
-		if (loadingChanged || rangeRowCountOnly) {
+		if (loadingChanged || rangeInFlightOnly) {
 			return 'skip'
 		}
 
@@ -567,6 +582,9 @@ export function useVirtualDataset<T = any>(
 		}
 
 		const currentGen = cacheGeneration
+		const versionBefore = dpBridge.stateVersion.value
+		const pageBefore = pageRows.value
+		const allBefore = resolveAllDataRef(dp)
 		isFetchingPage = true
 		let resolved = false
 		try {
@@ -587,6 +605,17 @@ export function useVirtualDataset<T = any>(
 			}
 
 			if (currentGen !== cacheGeneration) return
+
+			if (
+				dpBridge.stateVersion.value !== versionBefore &&
+				pageRows.value === pageBefore &&
+				resolveAllDataRef(dp) === allBefore &&
+				dpBridge.currentPage.value === lastCurrentPage
+			) {
+				// Providers like CTreeClientDataProvider decrypt nodes and call notify() inside resolveRangeRows without replacing pageData/allData
+				lastSyncedStateVersion = dpBridge.stateVersion.value
+				lastRowCount = dpBridge.rowCount.value
+			}
 
 			if (Array.isArray(resolvedRows) && resolvedRows.length > 0) {
 				writeRowsToCache(resolvedRows, pageStart, false)
@@ -614,7 +643,7 @@ export function useVirtualDataset<T = any>(
 	}
 
 	const ensureVisiblePagesLoaded = () => {
-		if (typeof window === 'undefined' || !unref(options.virtualScroll)) return
+		if (typeof window === 'undefined' || !toValue(options.virtualScroll)) return
 		const start = startIndex.value
 		const end = endIndex.value
 
@@ -638,7 +667,7 @@ export function useVirtualDataset<T = any>(
 		const isAdjacentToLoaded = startPage <= nextSequentialPage && nextSequentialPage <= endPage
 
 		const vHeight = typeof viewportHeight.value === 'number' && viewportHeight.value > 0 ? viewportHeight.value : 500
-		const rawH = unref(options.itemHeight)
+		const rawH = resolveItemHeightOption()
 		const iHeight = typeof rawH === 'number' && rawH > 0 ? rawH : 40
 		const visibleEnd = Math.ceil((scrollTop.value + vHeight) / iHeight)
 		const needsMore = (scrollTop.value > 0 && end > loadedCount) || (visibleEnd > loadedCount)
@@ -666,7 +695,7 @@ export function useVirtualDataset<T = any>(
 		}
 	}
 
-	watch([startIndex, endIndex, () => datasetItems.value.length, dpBridge.stateVersion, () => unref(options.virtualScroll)], () => {
+	watch([startIndex, endIndex, () => datasetItems.value.length, dpBridge.stateVersion, () => !!toValue(options.virtualScroll)], () => {
 		if (typeof window === 'undefined') return
 		ensureVisiblePagesLoaded()
 	}, { immediate: true })
@@ -685,7 +714,7 @@ export function useVirtualDataset<T = any>(
 			requestedPages.add(curPage)
 		}
 		captureProviderSnapshot(dp)
-		if (typeof window !== 'undefined' && unref(options.virtualScroll)) {
+		if (typeof window !== 'undefined' && toValue(options.virtualScroll)) {
 			ensureVisiblePagesLoaded()
 		}
 	}
@@ -728,7 +757,7 @@ export function useVirtualDataset<T = any>(
 
 	// 7. Projected display rows combining visible window with delivered rows cache
 	const displayRows = computed<T[]>(() => {
-		if (unref(options.virtualScroll)) {
+		if (toValue(options.virtualScroll)) {
 			const _ver = dpBridge.stateVersion.value
 			const start = startIndex.value
 			const end = endIndex.value
@@ -750,7 +779,7 @@ export function useVirtualDataset<T = any>(
 				const item = absIdx < rawAll.length ? rawAll[absIdx] : (i < items.length ? items[i] : undefined)
 
 				if (item !== undefined && item !== null) {
-					const id = (item as any)?.[idKey] ?? (item as any)?.id ?? (item as any)?._id
+					const id = (item as any)?.[idKey] ?? (item as any)?.id ?? (item as any)?._id ?? (item as any)?.__treeNode?.id
 					if (
 						cache !== null &&
 						id !== undefined &&
@@ -802,15 +831,15 @@ export function useVirtualDataset<T = any>(
 	const selectAllFilter = ref<string | null>(null)
 
 	const effectiveSelectAllScope = computed<'page' | 'dataset'>(() => {
-		if (unref(options.virtualScroll)) {
-			if (unref(options.selectAllScope) === 'page') {
+		if (toValue(options.virtualScroll)) {
+			if (toValue(options.selectAllScope) === 'page') {
 				console.warn(
 					'[useVirtualDataset] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.'
 				)
 			}
 			return 'dataset'
 		}
-		return unref(options.selectAllScope) || 'page'
+		return toValue(options.selectAllScope) || 'page'
 	})
 
 	const getRowKey = (row: any, index: number): string | number => {
@@ -824,7 +853,7 @@ export function useVirtualDataset<T = any>(
 		if (row && row._id !== undefined && row._id !== null) {
 			return row._id
 		}
-		return unref(options.virtualScroll) ? startIndex.value + index : index
+		return toValue(options.virtualScroll) ? startIndex.value + index : index
 	}
 
 	const selectedRowIds = computed<Set<any>>(() => {
@@ -1032,7 +1061,7 @@ export function useVirtualDataset<T = any>(
 				return rowEl.offsetHeight
 			}
 		}
-		const raw = unref(options.itemHeight)
+		const raw = resolveItemHeightOption()
 		if (typeof raw === 'function') return 40
 		return typeof raw === 'number' && raw > 0 ? raw : 40
 	}
@@ -1044,9 +1073,7 @@ export function useVirtualDataset<T = any>(
 		if (viewportHeight.value > 0) {
 			return viewportHeight.value
 		}
-		const v = options.viewportHeight ?? options.containerHeight
-		if (typeof v === 'function') return v() || 500
-		const num = unref(v)
+		const num = toValue(options.viewportHeight) ?? toValue(options.containerHeight)
 		return typeof num === 'number' && num > 0 ? num : 500
 	}
 
@@ -1073,7 +1100,7 @@ export function useVirtualDataset<T = any>(
 	}
 
 	const handleKeyDown = (e: KeyboardEvent) => {
-		if (!unref(options.virtualScroll)) return
+		if (!toValue(options.virtualScroll)) return
 		const total = datasetItems.value.length
 		if (total === 0) return
 
