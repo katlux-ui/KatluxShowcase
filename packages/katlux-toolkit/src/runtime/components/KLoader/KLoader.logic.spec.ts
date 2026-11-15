@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { useKLoaderLogic } from './KLoader.logic'
+import { KLoaderDefaultProps, useKLoaderLogic } from './KLoader.logic'
 
 describe('KLoader Logic', () => {
+	it('defines undefined default for optional label prop', () => {
+		expect(KLoaderDefaultProps.label.default).toBeUndefined()
+	})
+
 	it('includes is-medium class by default', () => {
 		const { loaderClasses } = useKLoaderLogic({})
 		const classes = loaderClasses.value as any[]

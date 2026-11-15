@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `[ ] OPEN` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Component / Showcase Parity Defect) |
 | **Package** | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` |
 | **Subsystem** | `KLoader` / `/components/loader` |
@@ -24,6 +24,6 @@ During `[DEBT-020]` hardening of `tests/bdd/steps/components.steps.ts`, removing
 
 ## 2. Acceptance Criteria
 
-- [ ] Decide whether `KLoader` supports a `label` / default status text slot or `/components/loader` renders a loading label alongside the overlay spinner.
-- [ ] Verify `docs/features/components/feedback-status.feature` passes 100% under strict `components.steps.ts` assertions without weakening the test.
+- [x] Decide whether `KLoader` supports a `label` / default status text slot or `/components/loader` renders a loading label alongside the overlay spinner.
+- [x] Verify `docs/features/components/feedback-status.feature` passes 100% under strict `components.steps.ts` assertions without weakening the test.
 

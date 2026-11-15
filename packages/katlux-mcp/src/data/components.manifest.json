@@ -2015,6 +2015,12 @@
         "type": "string",
         "default": "'medium'",
         "description": "Spinner dimensions"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "default": "undefined",
+        "description": "Optional status text rendered below the spinner"
       }
     ],
     "slots": [],

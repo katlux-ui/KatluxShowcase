@@ -1801,6 +1801,11 @@
         "required": false
       },
       {
+        "name": "label",
+        "type": "string",
+        "required": false
+      },
+      {
         "name": "loaderClasses",
         "type": "any",
         "required": false

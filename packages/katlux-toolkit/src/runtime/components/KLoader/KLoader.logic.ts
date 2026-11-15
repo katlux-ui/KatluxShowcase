@@ -4,6 +4,7 @@ export interface KLoaderProps {
 	loading?: boolean
 	overlay?: boolean
 	size?: 'small' | 'medium' | 'large'
+	label?: string
 }
 
 export const KLoaderDefaultProps = {
@@ -18,6 +19,10 @@ export const KLoaderDefaultProps = {
 	size: {
 		type: String as PropType<'small' | 'medium' | 'large'>,
 		default: 'medium'
+	},
+	label: {
+		type: String,
+		default: undefined
 	}
 }
 

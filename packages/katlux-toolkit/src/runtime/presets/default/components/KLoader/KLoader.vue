@@ -1,7 +1,8 @@
 <template lang="pug">
-.KLoader(:class="computedClasses")
+.KLoader(:class="computedClasses" role="status" :aria-live="props.loading ? 'polite' : undefined")
 	.KLoader__spinner
-	slot
+	.KLoader__label(v-if="props.label || $slots.default")
+		slot {{ props.label }}
 </template>
 
 <script lang="ts" setup>
@@ -10,6 +11,7 @@ const props = defineProps<{
 	loading: boolean
 	overlay?: boolean
 	size?: 'small' | 'medium' | 'large'
+	label?: string
 	loaderClasses?: any
 }>()
 
@@ -33,8 +35,17 @@ const computedClasses = computed(() => {
 	
 	&.is-loading {
 		display: flex;
+		flex-direction: column;
 		justify-content: center;
 		align-items: center;
+		gap: var(--gap-sm);
+	}
+
+	&__label {
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		color: var(--font-color-primary);
+		text-align: center;
 	}
 
 	&.is-overlay {
