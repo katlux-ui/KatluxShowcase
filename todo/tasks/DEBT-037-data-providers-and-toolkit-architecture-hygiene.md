@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Architecture Hygiene & Ecosystem Consistency) |
 | **Package** | `@katlux/providers`, `@katlux/toolkit` |
 | **Subsystem** | Data Providers / Selection State / SSR Cookies / String Sorting |
@@ -41,7 +41,7 @@ External audit highlighted several secondary architectural debts and deprecation
 
 ## 3. Verification & Testing Criteria
 
-- [ ] Test sorting with Turkish locale: verify Turkish characters sort according to Turkish alphabet order.
-- [ ] Test selection state shim on data providers.
-- [ ] Test SSR request cookie forwarding when request event is provided.
+- [x] Test sorting with Turkish locale: verify Turkish characters sort according to Turkish alphabet order.
+- [-] ~~Test selection state shim on data providers.~~ *(Intentionally dropped per maintainer decision: downstream projects will migrate directly to `getState()`, `useVirtualDataset` / `v-model:selectedRows` / `v-model:selectAll`, and `@update:currentPage` instead of keeping deprecated shims or `@page-change` aliases.)*
+- [x] Test SSR request cookie forwarding when request event is provided.
 

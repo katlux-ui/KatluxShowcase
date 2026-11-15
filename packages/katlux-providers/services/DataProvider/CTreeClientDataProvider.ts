@@ -473,8 +473,10 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			const dataRows = nodesToSort.map(n => n.data as TDataRow)
 			const encryption = this.encryption
 			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+			const locale = this.locale ?? this._options?.locale ?? encryption?.locale
 			const sortedData = sortData(this.sortList, dataRows, {
 				rangeBuckets,
+				locale,
 				resolveValue: (row: any, field: string) => {
 					if (this.encryption?.decryptedCache) {
 						const decrypted = this.getDecryptedRow(row)

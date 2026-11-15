@@ -63,7 +63,7 @@
 		KPagination.pagination(
 			:dataProvider="props.dataProvider"
 			:urlPageParam="props.urlPageParam"
-			@update:currentPage="emit('update:currentPage', $event)"
+			@update:currentPage="emitPageUpdate($event)"
 			@update:pageSize="emit('update:pageSize', $event)"
 		)
 </template>
@@ -81,7 +81,6 @@ const { t } = useKatluxI18n()
 const emit = defineEmits<{
 	(e: 'update:currentPage', page: number): void
 	(e: 'update:pageSize', size: number): void
-	(e: 'page-change', page: number): void
 }>()
 
 const props = withDefaults(defineProps<{
@@ -115,7 +114,7 @@ const props = withDefaults(defineProps<{
 	urlPageParam: undefined
 })
 
-const { isGrid, pageRows, loading } = useKProductListLogic(props as any, emit)
+const { isGrid, pageRows, loading, emitPageUpdate } = useKProductListLogic(props as any, emit)
 
 const skeletonCount = computed(() => Number(props.gridColumns) || 4)
 

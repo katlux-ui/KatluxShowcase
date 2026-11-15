@@ -15,6 +15,7 @@ import { getPlatformApp } from '../hydration'
 // DataProvider abstract class
 export abstract class ADataProvider<TRow = TDataRow> {
 	idKey: string = 'id'
+	locale?: string
 	protected _pageData: TRow[] = []
 	get pageData(): TRow[] {
 		return this._pageData
@@ -287,6 +288,9 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
 		if (options?.idKey) {
 			this.idKey = options.idKey
+		}
+		if (options?.locale) {
+			this.locale = options.locale
 		}
 		if (options?.fields && Array.isArray(options.fields)) {
 			this._fields = [...options.fields]

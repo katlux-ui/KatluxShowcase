@@ -81,3 +81,10 @@ export const useRequestEvent = () => {
   }
   return null
 }
+
+export const useRequestHeaders = (include?: string[]) => {
+  if (typeof (globalThis as any).useRequestHeaders === 'function') {
+    return (globalThis as any).useRequestHeaders(include)
+  }
+  return {}
+}

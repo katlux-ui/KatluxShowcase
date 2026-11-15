@@ -6,6 +6,15 @@ import { compareRangeBuckets } from '../EncryptionProvider/rangeBucketing'
 export interface ISortDataOptions {
 	resolveValue?: (row: TDataRow, field: string) => any
 	rangeBuckets?: Record<string, TRangeBucketConfig>
+	locale?: string
+}
+
+function createCollator(locale?: string): Intl.Collator {
+	try {
+		return new Intl.Collator(locale, { numeric: true })
+	} catch {
+		return new Intl.Collator(undefined, { numeric: true })
+	}
 }
 
 export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISortDataOptions): TDataRow[] => {
@@ -14,6 +23,13 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISor
 	}
 
 	const getValue = options?.resolveValue ?? ((row: TDataRow, field: string) => (row && typeof row === 'object' ? row[field] : undefined))
+	let collator: Intl.Collator | undefined
+	const getCollator = (): Intl.Collator => {
+		if (!collator) {
+			collator = createCollator(options?.locale)
+		}
+		return collator
+	}
 
 	// Explicit sort guard for encrypted fields: warn in development and do not execute raw object string comparisons
 	for (const sort of sortList) {
@@ -49,6 +65,14 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISor
 			const bucketConfig = options?.rangeBuckets?.[sort.field]
 			if (bucketConfig) {
 				const cmp = compareRangeBuckets(aVal, bVal, bucketConfig)
+				if (cmp !== 0) {
+					return sort.direction === 'asc' ? cmp : -cmp
+				}
+				continue
+			}
+
+			if (typeof aVal === 'string' || typeof bVal === 'string') {
+				const cmp = getCollator().compare(String(aVal), String(bVal))
 				if (cmp !== 0) {
 					return sort.direction === 'asc' ? cmp : -cmp
 				}

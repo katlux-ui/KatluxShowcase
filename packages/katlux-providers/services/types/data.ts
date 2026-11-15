@@ -68,6 +68,8 @@ export interface IDataProviderOptions {
 	batchLoad?: 'initially' | 'onDemand'
 	onDemandFilterPolicy?: 'ingestAll' | 'warnOnly'
 	onBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void
+	/** Locale identifier (e.g. 'tr', 'tr-TR', 'de-DE') for locale-aware sorting and string normalization. */
+	locale?: string
 }
 
 export interface IDataProviderState<TRow = TDataRow> {

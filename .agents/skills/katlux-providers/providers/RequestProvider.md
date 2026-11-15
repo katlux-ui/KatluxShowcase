@@ -40,10 +40,10 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `_generation` | `number` | Internal request generation counter to discard stale responses |
 
 - **Static Context Resolution & Multi-Subscriber Abort Bridge**:
-  - `RequestProvider.setContextResolver(fn)`: Pluggable resolver returning `{ event }` for SSR environments (e.g. Nuxt `useRequestEvent()`).
+  - `RequestProvider.setContextResolver(fn)`: Pluggable resolver returning `{ event, headers }` for SSR environments (e.g. Nuxt `useRequestEvent()` and `useRequestHeaders(['cookie'])`).
   - **Multi-Subscriber Abort Bridge**: Concurrent GET requests joining an in-flight deduplication promise register independent subscriber listeners. The underlying network request is only aborted when **all** active subscribers have aborted their signals.
   - **Offline Queue Binary Encryption**: When `encryption.enabled = true` and `encryption.encryptBinary = true`, binary payloads (`FormData`, `Blob`, `File`, `ArrayBuffer`) are encrypted into ciphertext envelopes before persistence into IndexedDB, and transparently decrypted on flush.
-  - **SSR Cache & Tenant Isolation**: On SSR (`isServer`), when request context is uncontextualized (`!event`) and per-tenant encryption key ID is missing, shared server cache reads and writes are automatically bypassed to prevent cross-tenant data leaks. A developer warning is logged if relative same-origin requests lack event context to forward Cookies.
+  - **SSR Cache & Tenant Isolation**: On SSR (`isServer`), when request context is uncontextualized (`!event`) and per-tenant encryption key ID is missing, shared server cache reads and writes are automatically bypassed to prevent cross-tenant data leaks. When inside a Nuxt SSR context, cookies are automatically forwarded on same-origin requests via `event` or `useRequestHeaders(['cookie'])`. A developer warning is logged only if relative same-origin requests lack both event context and Nuxt request headers to forward cookies.
 
 ### `RequestProviderRegistry`
 Framework-agnostic static registry mapping active `RequestProvider` instances to tag arrays. When mutations complete (or offline queues flush), `RequestProviderRegistry` automatically triggers `refresh(true)` on all matching registered GET providers.

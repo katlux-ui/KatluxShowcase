@@ -324,9 +324,20 @@ export class RequestProvider {
 		return this.request(this.lastUrl, options);
 	}
 
-	private resolveContext(options?: IRequestOptions): any {
-		if (options?.context) return options.context
-		if (options?.event) return { event: options.event }
+	private resolveSsrRequestHeaders(fields: string[]): Record<string, string> | null {
+		try {
+			const getReqHeaders = (globalThis as any).useRequestHeaders
+			if (typeof getReqHeaders === 'function') {
+				const res = getReqHeaders(fields)
+				if (res && typeof res === 'object') {
+					return res as Record<string, string>
+				}
+			}
+		} catch {}
+		return null
+	}
+
+	private resolveAmbientContext(options?: IRequestOptions): any {
 		try {
 			if (RequestProvider.contextResolver) {
 				const resolved = RequestProvider.contextResolver(options)
@@ -348,8 +359,67 @@ export class RequestProvider {
 			if (nitroEvent) {
 				return { event: nitroEvent }
 			}
+			const reqHeaders = this.resolveSsrRequestHeaders(['cookie'])
+			if (reqHeaders?.cookie || (reqHeaders as any)?.Cookie) {
+				return { headers: reqHeaders, isServer: true }
+			}
 		} catch {}
 		return null
+	}
+
+	private resolveContext(options?: IRequestOptions): any {
+		if (options?.context) {
+			const ctx = options.context as any
+			const hasExplicitEventOrHeaders = Boolean(
+				ctx.event ||
+				ctx.ssrContext?.event ||
+				ctx.node ||
+				ctx.headers
+			)
+			if (hasExplicitEventOrHeaders) {
+				return ctx
+			}
+			const ambient = this.resolveAmbientContext(options)
+			return ambient ? { ...ambient, ...ctx } : ctx
+		}
+		if (options?.event) return { event: options.event }
+		return this.resolveAmbientContext(options)
+	}
+
+	private filterAuthCookies(cookieHeader: string): string {
+		if (!cookieHeader) return ''
+		// Filter out known non-auth analytics/tracking/consent cookies to avoid cache thrashing
+		const nonAuthPrefixes = ['_ga', '_gid', '_gat', '_fbp', '_clck', '_clsk', 'cookieconsent']
+		return cookieHeader
+			.split(';')
+			.map(c => c.trim())
+			.filter(c => {
+				if (!c) return false
+				const name = c.split('=')[0].trim().toLowerCase()
+				return !nonAuthPrefixes.some(prefix => name.startsWith(prefix))
+			})
+			.join('; ')
+	}
+
+	private async resolveSsrCookieHeader(event: any, context: any): Promise<string | undefined> {
+		if (event) {
+			try {
+				const { getRequestHeader } = await import('h3')
+				const cookieHeader = getRequestHeader(event, 'cookie')
+				if (cookieHeader) return cookieHeader
+			} catch {
+				const cookieHeader = event.node?.req?.headers?.cookie || event.headers?.get?.('cookie')
+				if (cookieHeader) return cookieHeader
+			}
+		}
+		const ctxCookie = context?.headers?.cookie || context?.headers?.Cookie || context?.req?.headers?.cookie
+		if (ctxCookie) return ctxCookie
+
+		const reqHeaders = this.resolveSsrRequestHeaders(['cookie'])
+		const nuxtCookie = reqHeaders?.cookie || (reqHeaders as any)?.Cookie
+		if (nuxtCookie) return nuxtCookie
+
+		return undefined
 	}
 
 	private getInFlightMap(options?: IRequestOptions): Map<string, Promise<any>> {
@@ -416,23 +486,16 @@ export class RequestProvider {
 			const userContext = event?.context?.user || event?.context?.auth || ctx?.user || ctx?.auth
 			const tenantContext = event?.context?.tenant || event?.context?.tenantId || ctx?.tenant || ctx?.tenantId
 
-			// Filter out known non-auth analytics/tracking/consent cookies to avoid cache thrashing
-			const nonAuthPrefixes = ['_ga', '_gid', '_gat', '_fbp', '_clck', '_clsk', 'cookieconsent']
-			let authCookies = ''
-			if (cookieHeader) {
-				authCookies = (cookieHeader as string)
-					.split(';')
-					.map(c => c.trim())
-					.filter(c => {
-						const name = c.split('=')[0].trim().toLowerCase()
-						return !nonAuthPrefixes.some(prefix => name.startsWith(prefix))
-					})
-					.join('; ')
-			}
+			const authCookies = this.filterAuthCookies(cookieHeader as string)
 
 			serverAuthIdentity = authHeader || authCookies || ''
 			serverTenantIdentity = tenantHeader || (tenantContext ? String(tenantContext) : '')
 			serverUserIdentity = userContext ? (typeof userContext === 'object' ? JSON.stringify(userContext) : String(userContext)) : ''
+		} else if (isServer) {
+			const fallbackCookie = ctx?.headers?.cookie || ctx?.headers?.Cookie || this.resolveSsrRequestHeaders(['cookie'])?.cookie || ''
+			if (fallbackCookie) {
+				serverAuthIdentity = this.filterAuthCookies(String(fallbackCookie))
+			}
 		}
 
 		const identityParts = [
@@ -761,7 +824,7 @@ export class RequestProvider {
 				return targetUrl.origin === window.location.origin
 			}
 			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
-			const host = event?.node?.req?.headers?.host || event?.headers?.get?.('host')
+			const host = event?.node?.req?.headers?.host || event?.headers?.get?.('host') || context?.headers?.host || context?.headers?.Host || this.resolveSsrRequestHeaders(['host'])?.host
 			if (host) {
 				return targetUrl.host === host
 			}
@@ -918,34 +981,24 @@ export class RequestProvider {
 
 		// Get context if possible (environment agnostic)
 		const context = this.resolveContext(options)
-		let serverHeaders = {}
+		let serverHeaders: Record<string, string> = {}
 
 		const isServer = (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && (import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node || !!context?.isServer || !!context?.ssr
 		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
 		const isSameOrigin = this.isSameOriginUrl(url, context)
 
 		// Forward incoming visitor cookie ONLY if the target URL is same-origin / relative
-		if (context && isServer && isSameOrigin) {
-			// Use h3's getRequestHeader — works on Node, Cloudflare Workers, Bun, Deno
-			if (event) {
-				try {
-					const { getRequestHeader } = await import('h3')
-					const cookieHeader = getRequestHeader(event, 'cookie')
-					if (cookieHeader) {
-						serverHeaders = { cookie: cookieHeader }
-					}
-				} catch {
-					const cookieHeader = event.node?.req?.headers?.cookie || event.headers?.get?.('cookie')
-					if (cookieHeader) {
-						serverHeaders = { cookie: cookieHeader }
-					}
-				}
+		if (isServer && isSameOrigin) {
+			const cookieHeader = await this.resolveSsrCookieHeader(event, context)
+			if (cookieHeader) {
+				serverHeaders = { cookie: cookieHeader }
 			}
 		}
 
 		// Developer warning if running on server without request event and Cookie headers cannot be forwarded
 		const hasExplicitCookie = Boolean((headers as any)?.cookie || (headers as any)?.Cookie)
-		if (isServer && !event && isSameOrigin && !hasExplicitCookie) {
+		const hasResolvedCookie = Boolean(serverHeaders.cookie)
+		if (isServer && !event && isSameOrigin && !hasExplicitCookie && !hasResolvedCookie) {
 			if (typeof console !== 'undefined' && console.warn) {
 				console.warn(`[RequestProvider] SSR request to '${url}' executed without request event context; Cookie headers cannot be forwarded. Pass context with event or configure RequestProvider.setContextResolver().`)
 			}
@@ -960,7 +1013,7 @@ export class RequestProvider {
 		const requestMethod = method || 'GET'
 		const isGetRequest = requestMethod === 'GET'
 
-		const effectiveHeaders = { ...headers, ...serverHeaders }
+		const effectiveHeaders = { ...serverHeaders, ...headers }
 		const hasCookieOrAuth = !!(serverHeaders as any).cookie ||
 			!!(headers as any)?.cookie ||
 			!!(headers as any)?.Cookie ||

@@ -1,11 +1,15 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick, h } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+import { clearDeprecationWarnings } from '#toolkit/utils/deprecation'
 import KProductList from './KProductList.vue'
 import KProductListItem from '../KProductListItem/KProductListItem.vue'
 
 describe('KProductList Pagination & Reactivity Unit Tests', () => {
+	beforeEach(() => {
+		clearDeprecationWarnings()
+	})
 	it('reactively updates displayed items when provider page changes', async () => {
 		const provider = new CFlatClientDataProvider({ pageSize: 2, currentPage: 1 })
 		provider.setData([
@@ -174,8 +178,8 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 
 		expect(wrapper.emitted('update:currentPage')).toBeTruthy()
 		expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([2])
-		expect(wrapper.emitted('page-change')).toBeTruthy()
-		expect(wrapper.emitted('page-change')?.[0]).toEqual([2])
+		expect(wrapper.emitted('page-change')).toBeUndefined()
+		expect(wrapper.emitted('update:page')).toBeUndefined()
 
 		// Setting prop currentPage updates provider
 		await wrapper.setProps({ currentPage: 3 })
@@ -186,6 +190,39 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 		await wrapper.setProps({ pageSize: 4 })
 		await nextTick()
 		expect(provider.pageSize).toBe(4)
+	})
+
+	it('forwards canonical @update:currentPage from KPagination without emitting legacy @page-change or @update:page', async () => {
+		const canonicalSpy = vi.fn()
+		const provider = new CFlatClientDataProvider({ pageSize: 2, currentPage: 1 })
+		provider.setData([
+			{ id: 1, title: 'Product 1', price: 10 },
+			{ id: 2, title: 'Product 2', price: 20 },
+			{ id: 3, title: 'Product 3', price: 30 },
+		])
+
+		const wrapper = mount(KProductList, {
+			props: {
+				dataProvider: provider,
+				'onUpdate:currentPage': canonicalSpy
+			},
+			global: {
+				stubs: {
+					KPagination: {
+						template: '<button class="next-page-stub" @click="$emit(\'update:currentPage\', 2)" />'
+					},
+					KProductListItem: { template: '<div class="k-product-list-item-stub" />' },
+				}
+			}
+		})
+
+		await wrapper.find('.next-page-stub').trigger('click')
+		await nextTick()
+
+		expect(canonicalSpy).toHaveBeenCalledWith(2)
+		expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([2])
+		expect(wrapper.emitted('page-change')).toBeUndefined()
+		expect(wrapper.emitted('update:page')).toBeUndefined()
 	})
 })
 

@@ -376,11 +376,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		if (this.searchIndex?.options) {
 			return this.searchIndex.options
 		}
-		if (this.encryption?.locale || this.encryption?.asciiFold || this.encryption?.normalizer) {
+		const effectiveLocale = this.encryption?.locale ?? this.locale ?? this._options?.locale
+		if (effectiveLocale || this.encryption?.asciiFold || this.encryption?.normalizer) {
 			return {
-				locale: this.encryption.locale,
-				asciiFold: this.encryption.asciiFold,
-				normalizer: this.encryption.normalizer
+				locale: effectiveLocale,
+				asciiFold: this.encryption?.asciiFold,
+				normalizer: this.encryption?.normalizer
 			}
 		}
 		return undefined
@@ -422,9 +423,11 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		if (this.sortList.length > 0) {
 			const encryption = this.encryption
 			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+			const locale = this.locale ?? this._options?.locale ?? encryption?.locale
 			return sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
 				resolveValue: (row: any, field: string) => this._resolveSortValue(row, field, rangeBuckets),
-				rangeBuckets
+				rangeBuckets,
+				locale
 			}) as TRow[]
 		}
 		return this.isEncryptionEnabled ? [...this.filteredData] : this.filteredData
