@@ -7,6 +7,7 @@
 | **Package** | `@katlux/mcp` |
 | **Subsystem** | Workspace Scanner, Graph & Slice Formatter (`scanner.ts`, `graph.ts`, `inspectProject.ts`) |
 | **Affected Files** | `packages/katlux-mcp/src/introspection/scanner.ts`<br>`packages/katlux-mcp/src/introspection/graph.ts`<br>`packages/katlux-mcp/src/tools/inspectProject.ts` |
+| **Depends On** | `[TASK-075]` (Three-Package Katlux MCP Plugin Architecture: `Core`, `Helper`, `Workflow`) |
 | **Target Milestone** | `v0.4.0-alpha` |
 
 ---

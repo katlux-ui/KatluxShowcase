@@ -3,8 +3,9 @@
 - **Status**: `PAUSED (Feature Freeze)`
 - **Priority**: `P2 (Medium / New Package & Ecosystem DX)`
 - **Target Milestone**: `v0.4.0-alpha`
-- **Component / Package**: `@katlux/dev-mcp` (new npm package in `packages/katlux-dev-mcp`), `@katlux/mcp` (`packages/katlux-mcp`), `@katlux/showcase` (`apps/showcase/pages/home/install.vue`, `apps/showcase/pages/developers/index.vue`), `.agents/rules/rules.md`
-- **Related Tasks**: `[TASK-071]`, `[TASK-073]`, `[DEBT-038]`, `[DEBT-044]`
+- **Component / Package**: `@katlux/mcp-workflow` (new npm package in `packages/katlux-mcp-workflow`, depending on `@katlux/mcp-core`), `@katlux/mcp-core` (`packages/katlux-mcp-core`), `@katlux/mcp-helper` (`packages/katlux-mcp-helper`), `@katlux/showcase` (`apps/showcase/pages/home/install.vue`, `apps/showcase/pages/mcp/`, `apps/showcase/pages/developers/index.vue`), `.agents/rules/rules.md`
+- **Depends On**: `[TASK-075]` (Three-Package Katlux MCP Plugin Architecture: `Core`, `Helper`, `Workflow`)
+- **Related Tasks**: `[TASK-075]`, `[TASK-071]`, `[TASK-073]`, `[DEBT-038]`, `[DEBT-044]`
 - **Assignee**: Unassigned
 
 ---
