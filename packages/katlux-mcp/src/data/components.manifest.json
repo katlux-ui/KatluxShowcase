@@ -1017,6 +1017,24 @@
         "type": "IDataFilter | null",
         "default": "undefined",
         "description": "Active data provider filter with two-way sync"
+      },
+      {
+        "name": "v-model:layout / layout",
+        "type": "'list' | 'grid'",
+        "default": "'list'",
+        "description": "Item layout mode with two-way sync"
+      },
+      {
+        "name": "v-model:columns / columns",
+        "type": "number | string",
+        "default": "3",
+        "description": "Number of grid columns when layout is 'grid'"
+      },
+      {
+        "name": "showLayoutToggle",
+        "type": "boolean",
+        "default": "false",
+        "description": "Renders built-in List / Grid layout switcher controls"
       }
     ],
     "slots": [
@@ -1057,6 +1075,14 @@
       {
         "name": "update:filter",
         "description": "Emitted when filter changes"
+      },
+      {
+        "name": "update:layout",
+        "description": "Emitted when layout switches between 'list' and 'grid'"
+      },
+      {
+        "name": "update:columns",
+        "description": "Emitted when grid column count changes"
       }
     ],
     "example": "KDataIterator"

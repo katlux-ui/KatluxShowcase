@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useKDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps, type KDataIteratorEmits } from './KDataIterator.logic'
+import { useKDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps, type KDataIteratorEmits, type KDataIteratorLayout } from './KDataIterator.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
@@ -29,6 +29,9 @@ interface Props {
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
+	layout?: KDataIteratorLayout
+	columns?: number | string
+	showLayoutToggle?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
 	visibleFields: null,
@@ -50,7 +53,10 @@ const props = withDefaults(defineProps<Props>(), {
 	gap: 10,
 	viewportHeight: 500,
 	buffer: 5,
-	urlPageParam: undefined
+	urlPageParam: undefined,
+	layout: 'list',
+	columns: 3,
+	showLayoutToggle: false
 })
 
 const emit = defineEmits<{
@@ -64,13 +70,15 @@ const emit = defineEmits<{
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
+	(e: 'update:layout', value: KDataIteratorLayout): void
+	(e: 'update:columns', value: number): void
 	(e: 'page-change', value: number): void
 	(e: 'search-change', value: string): void
 }>()
 
 const emitWithLegacy = createLegacyEventEmitter('KDataIterator', emit)
 
-const { selectedRows, selectAll, currentPage, pageSize, setCurrentPage, setPageSize } = useKDataIteratorLogic(props as KDataIteratorProps, emit)
+const { selectedRows, selectAll, activeLayout, activeColumns, currentPage, pageSize, setCurrentPage, setPageSize, setLayout, setColumns } = useKDataIteratorLogic(props as KDataIteratorProps, emit)
 
 const slots = useSlots()
 const mergedSlots = computed(() => ({
@@ -99,7 +107,10 @@ const templateProps = computed(() => ({
 	viewportHeight: props.viewportHeight,
 	buffer: props.buffer,
 	filter: props.filter,
-	urlPageParam: props.urlPageParam
+	urlPageParam: props.urlPageParam,
+	layout: activeLayout.value,
+	columns: activeColumns.value,
+	showLayoutToggle: props.showLayoutToggle
 }))
 
 const updateSelectedRows = (val: any[]) => {
@@ -135,6 +146,8 @@ component(
 	@update:pageSize="updatePageSize"
 	@update:search="updateSearch"
 	@update:filter="emit('update:filter', $event)"
+	@update:layout="setLayout"
+	@update:columns="setColumns"
 )
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")

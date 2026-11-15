@@ -41,7 +41,12 @@ export const en: Record<string, string> = {
 	'All items selected ({count} excluded)': 'All items selected ({count} excluded)',
 	'Actions': 'Actions',
 	'Data Iterator': 'Data Iterator',
-	'No record': 'No record'
+	'No record': 'No record',
+	'Layout view': 'Layout view',
+	'List view': 'List view',
+	'Grid view': 'Grid view',
+	'List': 'List',
+	'Grid': 'Grid'
 }
 
 export const es: Record<string, string> = {
@@ -919,7 +924,12 @@ export const tr: Record<string, string> = {
 	'All items selected ({count} excluded)': 'Tüm öğeler seçildi ({count} hariç)',
 	'Actions': 'İşlemler',
 	'Data Iterator': 'Veri Yineleyici',
-	'No record': 'Kayıt bulunamadı'
+	'No record': 'Kayıt bulunamadı',
+	'Layout view': 'Görünüm düzeni',
+	'List view': 'Liste görünümü',
+	'Grid view': 'Izgara görünümü',
+	'List': 'Liste',
+	'Grid': 'Izgara'
 }
 
 const rawLocales: Record<string, Record<string, string>> = {

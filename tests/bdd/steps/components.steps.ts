@@ -237,14 +237,20 @@ Given('a KDataIterator is bound to a provider with {int} items', async ({ page }
 
 // From: docs/features/components/data-display.feature:34:5
 When('the user selects grid view with {int} columns', async ({ page }, arg: number) => {
-	const gridBtn = page.locator('.k-data-iterator button[aria-label*="grid" i], .k-data-iterator button:has-text("Grid")').first()
+	const iterator = page.locator('.k-data-iterator, .KDataIterator').first()
+	const gridBtn = iterator.locator('button[aria-label*="grid" i], button:has-text("Grid")').first()
 	await expect(gridBtn).toBeVisible({ timeout: 5000 })
 	await gridBtn.click()
+	await expect(iterator).toHaveClass(/is-grid/, { timeout: 5000 })
+	await expect(iterator).toHaveCSS('--k-data-iterator-columns', String(arg))
+	const itemsContainer = iterator.locator('.k-data-iterator-items.is-grid').first()
+	await expect(itemsContainer).toHaveCSS('display', 'grid')
 })
 
 // From: docs/features/components/data-display.feature:35:5
 Then('{int} item cards are rendered matching the scoped slot template', async ({ page }, arg: number) => {
-	const cards = page.locator('.k-data-iterator .k-data-item, .k-data-iterator .card, .k-data-iterator .item')
+	const iterator = page.locator('.k-data-iterator, .KDataIterator').first()
+	const cards = iterator.locator('.k-data-item, .card, .item')
 	await expect(cards.first()).toBeVisible({ timeout: 5000 })
 	expect(await cards.count()).toBe(arg)
 })

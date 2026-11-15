@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `[ ] OPEN` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Component / Showcase Parity Defect) |
 | **Package** | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` |
 | **Subsystem** | `KDataIterator` / `/components/dataIterator` |
@@ -21,6 +21,6 @@ During `[DEBT-020]` hardening of `tests/bdd/steps/components.steps.ts`, the prev
 
 ## 2. Acceptance Criteria
 
-- [ ] Implement Grid / List layout toggle controls (`columns="3"` / grid view) in `KDataIterator` and/or `/components/dataIterator` (or align the BDD feature specification with the intended showcase scope after Feature Freeze).
-- [ ] Verify `docs/features/components/data-display.feature` passes 100% under strict `components.steps.ts` assertions.
+- [x] Implement Grid / List layout toggle controls (`columns="3"` / grid view) in `KDataIterator` and/or `/components/dataIterator` (or align the BDD feature specification with the intended showcase scope after Feature Freeze).
+- [x] Verify `docs/features/components/data-display.feature` passes 100% under strict `components.steps.ts` assertions.
 

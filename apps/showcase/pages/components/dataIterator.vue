@@ -8,7 +8,7 @@ KTabs
 			template(#showcase)
 				KGrid(direction="column" gap="10px" align="stretch")
 					KTextbox(v-model="search" placeholder="Search..." showClear)
-					KDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions")
+					KDataIterator(:dataProvider="dataProvider" :rowActions="rowActions" :bulkActions="bulkActions" :columns="3" showLayoutToggle)
 						template(#row="{ row }")
 							KPanel.iterator-card
 								template(#header) {{ row.name }}
@@ -29,11 +29,11 @@ KTabs
 				CodeBlock
 					pre(v-pre).
 						// 1. Setup Data Provider
-						const dataProvider = new CAPIFlatServerDataProvider({ pageSize: 10 })
+						const dataProvider = new CAPIFlatServerDataProvider({ pageSize: 12 })
 						dataProvider.setAPIUrl('/api/exampleDataList')
 
-						// 2. Use Component with Icon Buttons
-						KDataIterator(:dataProvider="dataProvider" :bulkActions="bulkActions")
+						// 2. Use Component with Layout Toggle & Icon Buttons
+						KDataIterator(:dataProvider="dataProvider" :bulkActions="bulkActions" :columns="3" showLayoutToggle)
 						  template(#row="{ row }")
 						    .my-card
 						      span {{ row.name }}
@@ -226,6 +226,21 @@ KTabs
 									td number
 									td 5
 									td Extra items rendered before and after the visible viewport
+								tr
+									td layout (v-model:layout)
+									td 'list' | 'grid'
+									td 'list'
+									td Item layout mode ('list' stacked or 'grid' multi-column) with two-way sync
+								tr
+									td columns (v-model:columns)
+									td number | string
+									td 3
+									td Number of columns when layout is 'grid'
+								tr
+									td showLayoutToggle
+									td boolean
+									td false
+									td Displays built-in List / Grid layout switcher controls in the iterator toolbar
 					KPanel
 						template(#header) Events
 						p.api-description Events emitted by the KDataIterator component.
@@ -260,6 +275,14 @@ KTabs
 									td update:filter
 									td IDataFilter | null
 									td Emitted when filter changes
+								tr
+									td update:layout
+									td 'list' | 'grid'
+									td Emitted when layout mode switches between 'list' and 'grid'
+								tr
+									td update:columns
+									td number
+									td Emitted when grid column count changes
 					KPanel
 						template(#header) Slots
 						table.api-table
@@ -288,7 +311,7 @@ import { useDemoCrypto } from '~/composables/useDemoCrypto'
 const { getClientKey } = useDemoCrypto()
 
 const dataProvider = new CAPIFlatServerDataProvider({
-	pageSize: 10,
+	pageSize: 12,
 })
 dataProvider.setAPIUrl('/api/exampleDataList')
 
@@ -421,7 +444,8 @@ function deleteRecord(row: TDataRow){
 
 <style lang="scss" scoped>
 .iterator-card {
-	margin-bottom: 10px;
+	margin-bottom: 0;
+	height: 100%;
 }
 .data-id {
 	font-family: monospace;

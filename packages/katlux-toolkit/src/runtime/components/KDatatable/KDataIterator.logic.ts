@@ -3,6 +3,16 @@ import { ADataProvider, EDataFilterOperator, type IDataFilter } from '@katlux/pr
 import { useDataProvider } from '../../composables/useDataProvider'
 import { createLegacyEventEmitter } from '../../utils/deprecation'
 
+export type KDataIteratorLayout = 'list' | 'grid'
+
+export function normalizeIteratorColumns(value: number | string | undefined, fallback = 3): number {
+	const parsed = Number(value)
+	if (!Number.isFinite(parsed) || parsed < 1) {
+		return fallback
+	}
+	return Math.floor(parsed)
+}
+
 export interface KDataIteratorProps {
 	dataProvider: ADataProvider
 	visibleFields?: Array<string> | null
@@ -23,6 +33,9 @@ export interface KDataIteratorProps {
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
+	layout?: KDataIteratorLayout
+	columns?: number | string
+	showLayoutToggle?: boolean
 }
 
 export type KDataIteratorEmits = {
@@ -36,6 +49,8 @@ export type KDataIteratorEmits = {
 	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
 	(e: 'update:unselectedRows', rows: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
+	(e: 'update:layout', layout: KDataIteratorLayout): void
+	(e: 'update:columns', columns: number): void
 	(e: 'page-change', page: number): void
 	(e: 'search-change', query: string): void
 }
@@ -50,7 +65,10 @@ export const KDataIteratorDefaultProps = {
 	itemHeight: 60,
 	gap: 10,
 	viewportHeight: 500,
-	buffer: 5
+	buffer: 5,
+	layout: 'list' as KDataIteratorLayout,
+	columns: 3,
+	showLayoutToggle: false
 }
 
 export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIteratorEmits) {
@@ -152,15 +170,46 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		emit?.('update:selectedRows', newVal || [])
 	})
 
+	const activeLayout = ref<KDataIteratorLayout>(props.layout === 'grid' ? 'grid' : 'list')
+	const activeColumns = ref<number>(normalizeIteratorColumns(props.columns, 3))
+
+	watch(() => props.layout, (val) => {
+		if (val === 'grid' || val === 'list') {
+			activeLayout.value = val
+		}
+	})
+
+	watch(() => props.columns, (val) => {
+		if (val !== undefined) {
+			activeColumns.value = normalizeIteratorColumns(val, 3)
+		}
+	})
+
+	const setLayout = (nextLayout: KDataIteratorLayout) => {
+		const normalized: KDataIteratorLayout = nextLayout === 'grid' ? 'grid' : 'list'
+		activeLayout.value = normalized
+		emit?.('update:layout', normalized)
+	}
+
+	const setColumns = (nextColumns: number | string) => {
+		const normalized = normalizeIteratorColumns(nextColumns, 3)
+		activeColumns.value = normalized
+		emit?.('update:columns', normalized)
+	}
+
 	return {
 		selectedRows,
 		selectAll,
+		activeLayout,
+		activeColumns,
 		pageData: pageRows,
 		currentPage: dpCurrentPage,
 		pageSize: dpPageSize,
 		loading: dpLoading,
 		initialLoad: dpInitialLoad,
 		setCurrentPage,
-		setPageSize
+		setPageSize,
+		setLayout,
+		setColumns
 	}
 }

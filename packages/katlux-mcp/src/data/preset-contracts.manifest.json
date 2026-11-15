@@ -819,6 +819,21 @@
         "name": "urlPageParam",
         "type": "string",
         "required": false
+      },
+      {
+        "name": "layout",
+        "type": "KDataIteratorLayout",
+        "required": false
+      },
+      {
+        "name": "columns",
+        "type": "number | string",
+        "required": false
+      },
+      {
+        "name": "showLayoutToggle",
+        "type": "boolean",
+        "required": false
       }
     ],
     "defaults": {
@@ -832,7 +847,10 @@
       "gap": "10",
       "viewportHeight": "500",
       "buffer": "5",
-      "urlPageParam": "undefined"
+      "urlPageParam": "undefined",
+      "layout": "'list'",
+      "columns": "3",
+      "showLayoutToggle": "false"
     },
     "emits": [
       {
@@ -866,6 +884,14 @@
       {
         "name": "update:filter",
         "signature": "(e: 'update:filter', value: IDataFilter | null): void"
+      },
+      {
+        "name": "update:layout",
+        "signature": "(e: 'update:layout', value: KDataIteratorLayout): void"
+      },
+      {
+        "name": "update:columns",
+        "signature": "(e: 'update:columns', value: number): void"
       }
     ],
     "slots": [
@@ -875,7 +901,8 @@
       "import { ADataProvider } from '@katlux/providers'",
       "import type { IKDatatableAction, IDataFilter } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'"
+      "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'",
+      "import { normalizeIteratorColumns, type KDataIteratorLayout } from '#toolkit/components/KDatatable/KDataIterator.logic'"
     ]
   },
   "KDatatable": {
