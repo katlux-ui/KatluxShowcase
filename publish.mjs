@@ -417,14 +417,16 @@ export function prepareAndPrebuild(releasePlan, packageSnapshots, { isDryRun = f
 	}
 }
 
-export function runPreflight({ execFn = execSync } = {}) {
-	if (skipPreflight) {
+export function runPreflight({ execFn = execSync, skip = skipPreflight } = {}) {
+	if (skip) {
 		console.log(`${c.yellow}⚠️ Skipping pre-flight checks (--skip-preflight).${c.reset}\n`)
 		return
 	}
-	console.log(`${c.bold}🔍 Running pre-flight checks (test suite)...${c.reset}`)
+	console.log(`${c.bold}🔍 Running pre-flight checks (typecheck & test suite)...${c.reset}`)
 	try {
-		console.log(`   Running vitest test suite...`)
+		console.log(`   Running monorepo typechecks (npm run typecheck:all)...`)
+		execFn('npm run typecheck:all', { stdio: 'inherit' })
+		console.log(`   Running vitest test suite (npm run test)...`)
 		execFn('npm run test', { stdio: 'inherit' })
 		console.log(`${c.green}✅ Pre-flight checks passed successfully!${c.reset}\n`)
 	} catch (e) {

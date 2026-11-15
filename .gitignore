@@ -29,6 +29,7 @@ logs
 playwright-report
 test-results
 .features-gen
+coverage
 
 # Generated AI reports
 token-report.md

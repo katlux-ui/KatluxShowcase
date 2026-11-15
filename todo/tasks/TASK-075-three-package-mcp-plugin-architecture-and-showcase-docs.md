@@ -82,9 +82,9 @@ Restructure the Katlux MCP ecosystem into **3 modular NPM packages** that operat
 
 ### 2.3 Showcase Header Navigation & `/mcp` Documentation Page (`apps/showcase`)
 1. **Header & Sidebar Navigation**:
-   - [`apps/showcase/components/AppHeader.vue`](file:///home/cagatay/Desktop/projects/KatluxShowcase/apps/showcase/components/AppHeader.vue): Add `MCP` (`to="/mcp"`) to both `.header-navigation` (`L12-L20`) and `.mobile-navigation` (`L29-L37`).
-   - [`apps/showcase/layouts/default.vue`](file:///home/cagatay/Desktop/projects/KatluxShowcase/apps/showcase/layouts/default.vue): Add `if (p.startsWith('/mcp')) return 'mcp'` to `currentSection` (`L114-L123`) and `case 'mcp': return 'MCP'` to `currentSectionLabel` (`L125-L135`).
-   - [`apps/showcase/assets/data/navigation.json`](file:///home/cagatay/Desktop/projects/KatluxShowcase/apps/showcase/assets/data/navigation.json): Add the `"mcp"` navigation tree (Overview & Architecture, `Katlux MCP Core`, `Katlux MCP Helper`, `Katlux MCP Workflow`, IDE Setup & Token Efficiency).
+   - [`apps/showcase/components/AppHeader.vue`](../../apps/showcase/components/AppHeader.vue): Add `MCP` (`to="/mcp"`) to both `.header-navigation` (`L12-L20`) and `.mobile-navigation` (`L29-L37`).
+   - [`apps/showcase/layouts/default.vue`](../../apps/showcase/layouts/default.vue): Add `if (p.startsWith('/mcp')) return 'mcp'` to `currentSection` (`L114-L123`) and `case 'mcp': return 'MCP'` to `currentSectionLabel` (`L125-L135`).
+   - [`apps/showcase/assets/data/navigation.json`](../../apps/showcase/assets/data/navigation.json): Add the `"mcp"` navigation tree (Overview & Architecture, `Katlux MCP Core`, `Katlux MCP Helper`, `Katlux MCP Workflow`, IDE Setup & Token Efficiency).
 2. **Dedicated MCP Documentation Pages (`apps/showcase/pages/mcp/`)**:
    - Create `apps/showcase/pages/mcp/index.vue` (and sub-views or tabs) covering:
      - **Single-Unit Plugin Architecture**: Why running 1 host server (`Core`) with auto-detected plugins (`Helper`, `Workflow`) prevents multi-server token bloat and enables single-turn `batch` calls.
@@ -92,7 +92,7 @@ Restructure the Katlux MCP ecosystem into **3 modular NPM packages** that operat
      - **`@katlux/mcp-helper` (Katlux-Specific)**: Zero-hallucination `K*` component, `C*DataProvider`, `--k-*` token, preset scaffolding, and `validate_code` self-correction (noting that installing `Helper` automatically installs `Core`).
      - **`@katlux/mcp-workflow` (Katlux-Agnostic)**: Opt-in deterministic AI task/bug/debt management (`todo/` state machine, `doctor` auto-repair) (noting that installing `Workflow` automatically installs `Core`).
 3. **Installation Guide Cross-Reference (`apps/showcase/pages/home/install.vue`)**:
-   - Keep the concise AI & MCP setup section in [`apps/showcase/pages/home/install.vue`](file:///home/cagatay/Desktop/projects/KatluxShowcase/apps/showcase/pages/home/install.vue#L129-L208), updated with the new package install commands (`@katlux/mcp-helper` for Katlux projects, optional `@katlux/mcp-workflow`) and add a prominent callout/link to `/mcp` for full documentation.
+   - Keep the concise AI & MCP setup section in [`apps/showcase/pages/home/install.vue`](../../apps/showcase/pages/home/install.vue#L129-L208), updated with the new package install commands (`@katlux/mcp-helper` for Katlux projects, optional `@katlux/mcp-workflow`) and add a prominent callout/link to `/mcp` for full documentation.
 
 ### 2.4 Downstream Dependency Alignment
 - **`[DEBT-044]`** depends on `[TASK-075]`: Decoupling `todo/` and Katlux-specific analyzers out of `scanner.ts` and `inspectProject.ts` happens along the `Core` vs. `Helper` vs. `Workflow` package boundary established here.

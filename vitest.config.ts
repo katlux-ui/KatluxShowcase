@@ -16,10 +16,11 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.ts', 'packages/**/*.spec.ts', 'apps/**/*.spec.ts', '!**/dist/**'],
+    include: ['tests/**/*.test.ts', 'packages/**/*.spec.ts', 'apps/**/*.spec.ts'],
     exclude: ['**/dist/**', '**/node_modules/**', '**/fixtures/**'],
     coverage: {
       provider: 'v8',
+      reporter: ['text', 'text-summary', 'json-summary', 'html'],
       include: [
         'packages/katlux-providers/services/**',
         'packages/katlux-toolkit/src/runtime/**'

@@ -13,7 +13,7 @@ test.describe('Katlux Accessibility (WAI-ARIA & WCAG 2.1 AA) Audits', () => {
   ]
 
   for (const pageInfo of corePages) {
-    test(`should have zero critical accessibility violations on ${pageInfo.name}`, async ({ page }) => {
+    test(`should have zero critical or serious accessibility violations on ${pageInfo.name}`, async ({ page }) => {
       await page.goto(pageInfo.path)
       await page.waitForLoadState('domcontentloaded')
 
@@ -21,11 +21,18 @@ test.describe('Katlux Accessibility (WAI-ARIA & WCAG 2.1 AA) Audits', () => {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze()
 
-      const criticalViolations = scanResults.violations.filter(
-        (v) => v.impact === 'critical'
+      const blockingViolations = scanResults.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious'
       )
 
-      expect(criticalViolations).toEqual([])
+      expect(
+        blockingViolations.map((v) => ({
+          id: v.id,
+          impact: v.impact,
+          description: v.description,
+          nodes: v.nodes.length
+        }))
+      ).toEqual([])
     })
   }
 })

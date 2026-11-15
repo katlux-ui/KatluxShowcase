@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (CI/CD, Security & Infrastructure Hardening Technical Debt) |
 | **Package** | `root (CI & test tooling)` |
 | **Subsystem** | GitHub Actions, Vitest Config, Task Links |
@@ -84,9 +84,17 @@ External audit of the repository's CI/CD pipeline, automated test suite, and tas
 
 ## 4. Acceptance Criteria
 
-- [ ] `@vitest/coverage-v8` is installed and `npm run test:coverage` generates valid coverage reports.
-- [ ] `.github/workflows/ci.yml` includes `permissions: { contents: read }`, pinned action SHAs, and an active lint step.
-- [ ] Job in `ci.yml` is renamed to accurately describe its build and test purpose.
-- [ ] Pre-publish pipeline in `publish.mjs` verifies typechecks prior to package release.
-- [ ] Task links in `todo/INDEX.md` are clean and portable.
+- [x] `@vitest/coverage-v8` is installed and `npm run test:coverage` generates valid coverage reports.
+- [x] `.github/workflows/ci.yml` includes `permissions: { contents: read }` and an active lint step (actions kept on `@v4` tags per user preference instead of SHA pinning).
+- [x] Job in `ci.yml` is renamed to accurately describe its build and test purpose.
+- [x] Pre-publish pipeline in `publish.mjs` verifies typechecks prior to package release.
+- [x] Task links in `todo/INDEX.md` are clean and portable.
+
+## 5. Verification Notes
+
+- **V8 Coverage Baseline**: Fixed negated glob `'!**/dist/**'` inside `vitest.config.ts` `test.include` that caused Vitest v4 picomatch ignores to exclude all files (`Unknown% (0/0)`). Full-suite baseline (excluding `large-dataset-perf.spec.ts` due to 30s timeout under parallel V8 instrumentation, and with 3 pre-existing failing test files: `tests/audit-remediation/e2ee-happy-paths.test.ts`, `tests/toolkit/KBulkActions.predicate.test.ts`, `tests/pages/components/contextmenu.test.ts`):
+  - Statements: `78%` (`15792/20244`) — below 80% threshold
+  - Branches: `68.2%` (`12296/18029`) — below 80% threshold
+  - Functions: `83.15%` (`2256/2713`) — meets 80% threshold
+  - Lines: `80.21%` (`14910/18587`) — meets 80% threshold
 

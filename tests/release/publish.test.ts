@@ -13,6 +13,7 @@ import {
 	applyReleasePlanToPackageJsons,
 	prebuildPackages,
 	prepareAndPrebuild,
+	runPreflight,
 	executeReleasePlan,
 	runSyncTags,
 	syncSkillDocs
@@ -232,6 +233,35 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(plain).toContain('reverted')
 			expect(plain).toContain('failed')
 			expect(plain).toContain('1 Published, 1 Skipped, 1 Reverted, 1 Failed')
+		})
+	})
+
+	describe('runPreflight', () => {
+		it('runs typecheck:all followed by npm run test', () => {
+			const execMock = vi.fn()
+			runPreflight({ execFn: execMock as any, skip: false })
+
+			expect(execMock).toHaveBeenCalledTimes(2)
+			expect(execMock).toHaveBeenNthCalledWith(1, 'npm run typecheck:all', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(2, 'npm run test', { stdio: 'inherit' })
+		})
+
+		it('aborts and does not run tests if typecheck:all fails', () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd === 'npm run typecheck:all') {
+					throw new Error('Typecheck failed')
+				}
+			})
+
+			expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Typecheck failed')
+			expect(execMock).toHaveBeenCalledTimes(1)
+		})
+
+		it('skips execution when skip flag is true', () => {
+			const execMock = vi.fn()
+			runPreflight({ execFn: execMock as any, skip: true })
+
+			expect(execMock).not.toHaveBeenCalled()
 		})
 	})
 

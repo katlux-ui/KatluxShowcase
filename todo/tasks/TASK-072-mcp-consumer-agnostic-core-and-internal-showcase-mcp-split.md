@@ -68,13 +68,13 @@ The AI never writes raw markdown for tasks; it calls `katlux_dev_task` with stru
   - Supports `repair: true` to automatically normalize legacy/broken task headers and re-sync `todo/INDEX.md`.
 
 ### 2.3 Documentation & Installation Page Updates (`apps/showcase`)
-1. **[`apps/showcase/pages/home/install.vue`](file:///home/cagatay/Desktop/projects/KatluxShowcase/apps/showcase/pages/home/install.vue)**:
+1. **[`apps/showcase/pages/home/install.vue`](../../apps/showcase/pages/home/install.vue)**:
    - **Section `1. Install Full Ecosystem` (`L50-L55`)**: Add `@katlux/mcp@alpha` to the `npm install` command. Do **not** include `@katlux/dev-mcp` here.
    - **Section `🤖 AI Assistant Integration & MCP Server` (`L129-L208`)**: Replace stale `@katlux/mcp@0.1.0-alpha.24` pins (`L158`, `L204`) with `@katlux/mcp@alpha`.
    - **New Separate Section `📋 AI Task & Workflow Management (@katlux/dev-mcp) (Optional)`**:
      - Clearly explain that `@katlux/dev-mcp` is a separate, optional MCP server for developers who want to use the KatluxShowcase structured `todo/` task, bug-tracking, and verification workflow.
      - Provide its own dedicated `npm install -D @katlux/dev-mcp@alpha` / `npx @katlux/dev-mcp` setup snippet.
-2. **[`apps/showcase/pages/developers/index.vue`](file:///home/cagatay/Desktop/projects/KatluxShowcase/apps/showcase/pages/developers/index.vue)**:
+2. **[`apps/showcase/pages/developers/index.vue`](../../apps/showcase/pages/developers/index.vue)**:
    - Add cards for `@katlux/mcp` and `@katlux/dev-mcp` explaining their distinct roles.
 
 ---
