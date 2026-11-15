@@ -1,6 +1,6 @@
 # [BUG-064] Concurrent On-Demand Batch Loading (`batchLoad: 'onDemand'`) Corrupts and Overwrites `allData` due to Single `_currentOnDemandBatch` Field
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (Critical)`
 - **Package**: `@katlux/providers`, `@katlux/toolkit`
 - **Created**: `2026-11-11`
@@ -46,7 +46,7 @@ Meanwhile, `useVirtualDataset.ts` (`L441`) triggers `dp.ensureRangeLoaded(start,
 
 ## 3. Acceptance Criteria
 
-- [ ] Remove `_currentOnDemandBatch` from `CAPIFlatClientDataProvider`.
-- [ ] When Batch 2 and Batch 6 are requested concurrently and resolve in either order (2 then 6, or 6 then 2), Batch 2's rows are placed at `(2 - 1) * batchSize`, Batch 6's rows are placed at `(6 - 1) * batchSize`, and Batch 1's rows remain intact.
-- [ ] Add a unit test simulating concurrent out-of-order and in-order resolution of multiple distinct batches (`loadBatch(2)` and `loadBatch(6)` in flight simultaneously) verifying zero data loss or offset corruption.
+- [x] Remove `_currentOnDemandBatch` from `CAPIFlatClientDataProvider`.
+- [x] When Batch 2 and Batch 6 are requested concurrently and resolve in either order (2 then 6, or 6 then 2), Batch 2's rows are placed at `(2 - 1) * batchSize`, Batch 6's rows are placed at `(6 - 1) * batchSize`, and Batch 1's rows remain intact.
+- [x] Add a unit test simulating concurrent out-of-order and in-order resolution of multiple distinct batches (`loadBatch(2)` and `loadBatch(6)` in flight simultaneously) verifying zero data loss or offset corruption.
 

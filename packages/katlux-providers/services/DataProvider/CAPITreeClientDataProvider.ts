@@ -16,8 +16,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	refreshOnMutation: boolean | undefined = undefined
 	protected _isAccumulating: boolean = false
 	protected _inFlightBatches: Map<number, Promise<void>> = new Map()
-	protected _currentOnDemandBatch?: number
 	private _lastDataReceivedPromise: Promise<void> | null = null
+	private _lastBatch1CallbackGen: number = -1
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -42,7 +42,11 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 
 		this.requestProvider.onDataReceived((data: any) => {
+			if (this.batchLoad === 'onDemand' && this._inFlightBatches.size > 0) {
+				return
+			}
 			if (data) {
+				const batchGen = this._batchGeneration
 				const normalized = normalizeDataResult(data)
 				const rows = normalized ? normalized.rows : (data.rows || data)
 				const incomingRows = Array.isArray(rows) ? rows : []
@@ -51,50 +55,50 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 					this.rowCount = normalized.rowCount
 				}
 				this._lastDataReceivedPromise = (async () => {
-					let processed = incomingRows
-					if (this.isEncryptionEnabled && incomingRows.length > 0) {
-						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, incomingRows)
-						if (!isPreEnc && this.encryption?.fields && this.encryption.fields.length > 0) {
-							processed = await this.encryptRows(incomingRows)
-						}
-					}
-					if (this.batchLoad === 'onDemand' && this._currentOnDemandBatch !== undefined) {
-						const idKey = this.idKey || 'id'
-						const existingIds = new Set(
-							this.allData
-								.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
-								.filter(id => id !== undefined && id !== null)
-						)
-						const uniqueIncoming = existingIds.size > 0
-							? processed.filter((r: any) => {
-								const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
-								return id === undefined || id === null || !existingIds.has(id)
-							})
-							: processed
-						this._applyTreeData([...this.allData, ...uniqueIncoming])
-					} else if (this._isAccumulating) {
-						const idKey = this.idKey || 'id'
-						const existingIds = new Set(
-							this.allData
-								.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
-								.filter(id => id !== undefined && id !== null)
-						)
-						const uniqueIncoming = existingIds.size > 0
-							? processed.filter((r: any) => {
-								const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
-								return id === undefined || id === null || !existingIds.has(id)
-							})
-							: processed
-						this._applyTreeData([...this.allData, ...uniqueIncoming])
+					const processed = await this._processIncomingTreeRows(incomingRows, () => batchGen !== this._batchGeneration)
+					if (!processed || batchGen !== this._batchGeneration) return
+					if (this._isAccumulating || (this.batchLoad === 'onDemand' && this.loadedBatches.size > 0)) {
+						this._mergeTreeRows(processed)
 					} else {
 						this._applyTreeData(processed)
 					}
-					if (!(this.batchLoad === 'onDemand' && this._currentOnDemandBatch !== undefined)) {
-						await this.loadPageData()
-					}
+					this._lastBatch1CallbackGen = batchGen
+					await this.loadPageData()
 				})()
 			}
 		})
+	}
+
+	/** Encrypts incoming tree rows when field encryption is enabled. Returns null if stale. */
+	protected async _processIncomingTreeRows(incomingRows: TRow[], isStale: () => boolean): Promise<TRow[] | null> {
+		let processed = incomingRows
+		if (this.isEncryptionEnabled && incomingRows.length > 0) {
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, incomingRows)
+			if (!isPreEnc && this.encryption?.fields && this.encryption.fields.length > 0) {
+				processed = await this.encryptRows(incomingRows)
+				if (isStale()) return null
+			}
+		}
+		return processed
+	}
+
+	/** Deduplicates incoming tree rows by idKey and appends them to the existing tree buffer. */
+	protected _mergeTreeRows(rows: TRow[]): void {
+		const idKey = this.idKey || 'id'
+		const existingIds = new Set(
+			this.allData
+				.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
+				.filter(id => id !== undefined && id !== null)
+		)
+		const uniqueIncoming = existingIds.size > 0
+			? rows.filter((r: any) => {
+				const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
+				return id === undefined || id === null || !existingIds.has(id)
+			})
+			: rows
+		if (uniqueIncoming.length > 0) {
+			this._applyTreeData([...this.allData, ...uniqueIncoming])
+		}
 	}
 
 	override setEncryption(encryption?: IProviderEncryptionOptions): void {
@@ -361,6 +365,24 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this.loading = false
 		const norm1 = normalizeDataResult<TRow>(batch1Result)
 		const batch1Rows = norm1 ? norm1.rows : ((batch1Result?.rows || batch1Result) as TRow[]) || []
+		if (this.batchLoad === 'onDemand' && this._lastBatch1CallbackGen !== batchGen) {
+			if (norm1?.rowCount !== undefined) {
+				this._expectedRowCount = norm1.rowCount
+				this.rowCount = norm1.rowCount
+			}
+			const processed1 = await this._processIncomingTreeRows(
+				Array.isArray(batch1Rows) ? batch1Rows : [],
+				() => batchGen !== this._batchGeneration
+			)
+			if (!processed1 || batchGen !== this._batchGeneration) return
+			if (this.loadedBatches.size > 0) {
+				this._mergeTreeRows(processed1)
+			} else {
+				this._applyTreeData(processed1)
+			}
+			await this.loadPageData()
+			if (batchGen !== this._batchGeneration) return
+		}
 		this.loadedBatches.add(1)
 
 		if (this.onBatchLoaded) {
@@ -490,58 +512,57 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		const batchGen = this._batchGeneration
 		const batchSize = this.batchSize
 		const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
+		const isStale = () => batchGen !== this._batchGeneration
 
-		const loadPromise = (async () => {
+		// Register in _inFlightBatches synchronously before registerRequest so any synchronous
+		// onDataReceived invocation in mocks sees the active batch guard.
+		let resolveBatch!: () => void
+		let rejectBatch!: (err: unknown) => void
+		const loadPromise = new Promise<void>((res, rej) => {
+			resolveBatch = res
+			rejectBatch = rej
+		})
+		this._inFlightBatches.set(batchNumber, loadPromise)
+
+		;(async () => {
 			this.isBatchLoading = true
-			this._currentOnDemandBatch = batchNumber
 			try {
 				const batchRes = await this.requestProvider.registerRequest<any>(this.apiUrl, {
 					query: { pageNumber: batchNumber, pageSize: batchSize },
 					deduplicate: this.deduplicate,
 					context: this.context,
 					disableCache: false,
-					skipDecryption: shouldSkipDecryption
+					skipDecryption: shouldSkipDecryption,
+					sideChannel: true
 				})
 
-				if (batchGen !== this._batchGeneration) return
-
-				if (this._lastDataReceivedPromise) {
-					await this._lastDataReceivedPromise
-					this._lastDataReceivedPromise = null
-				}
+				if (isStale()) return
 
 				const normBatch = normalizeDataResult<TRow>(batchRes)
-				const batchRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
-
-				// Fallback merge if onDataReceived did not execute
-				const idKey = this.idKey || 'id'
-				const existingIds = new Set(
-					this.allData
-						.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined))
-						.filter(id => id !== undefined && id !== null)
-				)
-				const uniqueIncoming = existingIds.size > 0
-					? batchRows.filter((r: any) => {
-						const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
-						return id === undefined || id === null || !existingIds.has(id)
-					})
-					: batchRows
-
-				if (uniqueIncoming.length > 0) {
-					this._applyTreeData([...this.allData, ...uniqueIncoming])
+				if (normBatch?.rowCount !== undefined) {
+					this._expectedRowCount = normBatch.rowCount
+					this.rowCount = normBatch.rowCount
 				}
+				const incomingRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
+				const rawRows = Array.isArray(incomingRows) ? incomingRows : []
+
+				const processedRows = await this._processIncomingTreeRows(rawRows, isStale)
+				if (!processedRows || isStale()) return
+
+				this._mergeTreeRows(processedRows)
 
 				this.loadedBatches.add(batchNumber)
 				this._filterDirty = true
 				this._sortDirty = true
 				await super.loadPageData()
+				if (isStale()) return
 
 				const totalExpected = this._expectedRowCount ?? this.rowCount
 				if (this.onBatchLoaded) {
 					try {
 						this.onBatchLoaded({
 							pageNumber: batchNumber,
-							rows: batchRows,
+							rows: rawRows,
 							totalLoaded: this.allData.length,
 							rowCount: totalExpected
 						})
@@ -557,21 +578,21 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				}
 				this.notify()
 			} catch (err) {
-				if (batchGen === this._batchGeneration) {
+				if (!isStale()) {
 					console.warn(`[Katlux Providers] On-demand tree batch ${batchNumber} failed:`, err)
 					this.error = err
 					this.notify()
 				}
 				throw err
 			} finally {
-				this._inFlightBatches.delete(batchNumber)
-				this._currentOnDemandBatch = undefined
-				this.isBatchLoading = this._inFlightBatches.size > 0
-				this.notify()
+				if (!isStale()) {
+					this._inFlightBatches.delete(batchNumber)
+					this.isBatchLoading = this._inFlightBatches.size > 0
+					this.notify()
+				}
 			}
-		})()
+		})().then(resolveBatch, rejectBatch)
 
-		this._inFlightBatches.set(batchNumber, loadPromise)
 		return loadPromise
 	}
 

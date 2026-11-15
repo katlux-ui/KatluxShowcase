@@ -18,7 +18,6 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	protected _isStreamingBatches: boolean = false
 	protected _inFlightLoadMore: boolean = false
 	protected _inFlightBatches: Map<number, Promise<void>> = new Map()
-	protected _currentOnDemandBatch?: number
 	protected _requestGeneration: number = 0
 	protected _activeUrl: string = ""
 	protected _abortController?: AbortController
@@ -27,10 +26,12 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	protected _optimisticRowCountDelta: number = 0
 	private _streamRefreshTimer?: ReturnType<typeof setTimeout>
 	private _lastDataReceivedPromise: Promise<void> | null = null
+	private _lastBatch1CallbackGen: number = -1
 	private _suppressOnDemandWarn: boolean = false
 
 	override setData(data: TRow[]): Promise<void> | void {
 		this._optimisticRowCountDelta = 0
+		this._inFlightBatches.clear()
 		return super.setData(data)
 	}
 
@@ -132,10 +133,17 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			if (url !== undefined && this._activeUrl && url !== this._activeUrl) {
 				return
 			}
+			if (this.batchLoad === 'onDemand' && this._inFlightBatches.size > 0) {
+				return
+			}
 			if (data) {
 				const reqGen = this._requestGeneration
+				const batchGen = this._batchGeneration
 				const expectedUrl = this._activeUrl
-				const isStale = () => reqGen !== this._requestGeneration || Boolean(expectedUrl && this._activeUrl && expectedUrl !== this._activeUrl)
+				const isStale = () =>
+					reqGen !== this._requestGeneration ||
+					batchGen !== this._batchGeneration ||
+					Boolean(expectedUrl && this._activeUrl && expectedUrl !== this._activeUrl)
 				const normalized = normalizeDataResult<TRow>(data)
 				const rows = normalized ? normalized.rows : ((data.rows || data) as TRow[])
 				const incomingRows = Array.isArray(rows) ? rows : []
@@ -145,52 +153,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this.rowCount = adjustedTotal
 				}
 				this._lastDataReceivedPromise = (async () => {
-					let processed = incomingRows
-					if (this.isEncryptionEnabled && incomingRows.length > 0) {
-						const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, incomingRows)
-						if (isPreEnc) {
-							if (this.searchIndex) {
-								await this.indexPreEncryptedRows(incomingRows)
-								if (isStale()) return
-							}
-						} else if (this.encryption?.fields && this.encryption.fields.length > 0) {
-							processed = await this.encryptRows(incomingRows)
-							if (isStale()) return
-							if (this.encryption?.decryptedCache) {
-								for (let j = 0; j < processed.length; j++) {
-									this.cacheDecryptedRow(processed[j], incomingRows[j])
-								}
-							}
-						}
-					}
-					if (isStale()) return
-					if (this.batchLoad === 'onDemand' && this._currentOnDemandBatch !== undefined) {
-						const batchNum = this._currentOnDemandBatch
-						const batchSize = typeof this.batchSize === 'number' ? this.batchSize : processed.length
-						const targetIndex = (batchNum - 1) * batchSize
-						if (targetIndex > this.allData.length) {
-							this._isSparse = true
-						}
-						if (this.allData.length < targetIndex + processed.length) {
-							this.allData.length = targetIndex + processed.length
-						}
-						for (let i = 0; i < processed.length; i++) {
-							const slot = targetIndex + i
-							const prevRow = this.allData[slot]
-							if (prevRow !== undefined) {
-								const prevId = this._extractRowId(prevRow)
-								if (prevId !== undefined) this._knownIds.delete(prevId)
-								this._loadedRowCount = Math.max(0, this._loadedRowCount - 1)
-							}
-							const nextRow = processed[i]
-							this.allData[slot] = nextRow
-							if (nextRow !== undefined) {
-								this._loadedRowCount++
-								const nextId = this._extractRowId(nextRow)
-								if (nextId !== undefined) this._knownIds.add(nextId)
-							}
-						}
-					} else if (this._isAccumulating) {
+					const processed = await this._processIncomingRows(incomingRows, isStale)
+					if (!processed || isStale()) return
+					if (this._isAccumulating) {
 						for (let i = 0; i < processed.length; i++) {
 							const row = processed[i]
 							const id = this._extractRowId(row)
@@ -203,14 +168,17 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 							this.allData.push(row)
 							this._loadedRowCount++
 						}
+					} else if (this.batchLoad === 'onDemand' && this.loadedBatches.size > 0) {
+						this._placeBatchRowsAt(processed, 0)
 					} else {
 						this.allData = [...processed]
 					}
+					this._lastBatch1CallbackGen = batchGen
 					this._filterDirty = true
 					this._sortDirty = true
 					if (this._isStreamingBatches) {
 						this._scheduleStreamRefresh(reqGen)
-					} else if (!(this.batchLoad === 'onDemand' && this._currentOnDemandBatch !== undefined)) {
+					} else {
 						await this.loadPageData()
 						if (isStale()) return
 					}
@@ -218,6 +186,59 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				})()
 			}
 		})
+	}
+
+	/** Encrypts or indexes incoming rows according to provider encryption settings. Returns null if request became stale. */
+	protected async _processIncomingRows(incomingRows: TRow[], isStale: () => boolean): Promise<TRow[] | null> {
+		let processed = incomingRows
+		if (this.isEncryptionEnabled && incomingRows.length > 0) {
+			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, incomingRows)
+			if (isPreEnc) {
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(incomingRows)
+					if (isStale()) return null
+				}
+			} else if (this.encryption?.fields && this.encryption.fields.length > 0) {
+				processed = await this.encryptRows(incomingRows)
+				if (isStale()) return null
+				if (this.encryption?.decryptedCache) {
+					for (let j = 0; j < processed.length; j++) {
+						this.cacheDecryptedRow(processed[j], incomingRows[j])
+					}
+				}
+			}
+		}
+		if (isStale()) return null
+		return processed
+	}
+
+	/** Places batch rows into `allData` at `targetIndex`, preserving sparse holes and updating row trackers. */
+	protected _placeBatchRowsAt(processed: TRow[], targetIndex: number): void {
+		if (processed.length === 0) return
+		if (targetIndex > this.allData.length) {
+			this._isSparse = true
+		}
+		if (this.allData.length < targetIndex + processed.length) {
+			this.allData.length = targetIndex + processed.length
+		}
+		for (let i = 0; i < processed.length; i++) {
+			const slot = targetIndex + i
+			const prevRow = this.allData[slot]
+			if (prevRow !== undefined) {
+				const prevId = this._extractRowId(prevRow)
+				if (prevId !== undefined) this._knownIds.delete(prevId)
+				this._loadedRowCount = Math.max(0, this._loadedRowCount - 1)
+			}
+			const nextRow = processed[i]
+			this.allData[slot] = nextRow
+			if (nextRow !== undefined) {
+				this._loadedRowCount++
+				const nextId = this._extractRowId(nextRow)
+				if (nextId !== undefined) this._knownIds.add(nextId)
+			}
+		}
+		this._filterDirty = true
+		this._sortDirty = true
 	}
 
 	override get hasMore(): boolean {
@@ -611,6 +632,27 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		this.loading = false
 		const norm1 = normalizeDataResult<TRow>(batch1Result)
 		const batch1Rows = norm1 ? norm1.rows : ((batch1Result?.rows || batch1Result) as TRow[]) || []
+		if (this.batchLoad === 'onDemand' && this._lastBatch1CallbackGen !== batchGen) {
+			if (norm1?.rowCount !== undefined) {
+				const adjustedTotal = Math.max(0, norm1.rowCount + this._optimisticRowCountDelta)
+				this._expectedRowCount = adjustedTotal
+				this.rowCount = adjustedTotal
+			}
+			const processed1 = await this._processIncomingRows(
+				Array.isArray(batch1Rows) ? batch1Rows : [],
+				() => reqGen !== this._requestGeneration || batchGen !== this._batchGeneration
+			)
+			if (!processed1 || reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
+			if (this.loadedBatches.size > 0) {
+				this._placeBatchRowsAt(processed1, 0)
+			} else {
+				this.allData = [...processed1]
+			}
+			this._filterDirty = true
+			this._sortDirty = true
+			await this.loadPageData()
+			if (reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
+		}
 		this.loadedBatches.add(1)
 
 		if (this.onBatchLoaded) {
@@ -761,10 +803,20 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		const requestUrl = this.apiUrl
 		const batchSize = this.batchSize
 		const shouldSkipDecryption = Boolean(this.encryption?.lazy ?? (this.encryption?.fields && this.encryption.fields.length > 0))
+		const isStale = () => reqGen !== this._requestGeneration || batchGen !== this._batchGeneration
 
-		const loadPromise = (async () => {
+		// Register in _inFlightBatches synchronously before registerRequest so any synchronous
+		// onDataReceived invocation in mocks sees the active batch guard.
+		let resolveBatch!: () => void
+		let rejectBatch!: (err: unknown) => void
+		const loadPromise = new Promise<void>((res, rej) => {
+			resolveBatch = res
+			rejectBatch = rej
+		})
+		this._inFlightBatches.set(batchNumber, loadPromise)
+
+		;(async () => {
 			this.isBatchLoading = true
-			this._currentOnDemandBatch = batchNumber
 			try {
 				const batchRes = await this.requestProvider.registerRequest<any>(requestUrl, {
 					query: { pageNumber: batchNumber, pageSize: batchSize },
@@ -773,59 +825,33 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					disableCache: false,
 					skipDecryption: shouldSkipDecryption,
 					_generation: reqGen,
+					sideChannel: true,
 					signal: this._abortController?.signal
 				})
 
-				if (reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
-
-				if (this._lastDataReceivedPromise) {
-					await this._lastDataReceivedPromise
-					this._lastDataReceivedPromise = null
-				}
-
-				if (reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
+				if (isStale()) return
 
 				const normBatch = normalizeDataResult<TRow>(batchRes)
-				const batchRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
-
-				// Splicing fallback if onDataReceived did not place items at targetIndex
-				const targetIndex = (batchNumber - 1) * batchSize
-				if (
-					(this.allData[targetIndex] === undefined || this.allData.length <= targetIndex) &&
-					batchRows.length > 0
-				) {
-					if (targetIndex > this.allData.length) {
-						this._isSparse = true
-					}
-					if (this.allData.length < targetIndex + batchRows.length) {
-						this.allData.length = targetIndex + batchRows.length
-					}
-					for (let i = 0; i < batchRows.length; i++) {
-						const slot = targetIndex + i
-						const prevRow = this.allData[slot]
-						if (prevRow !== undefined) {
-							const prevId = this._extractRowId(prevRow)
-							if (prevId !== undefined) this._knownIds.delete(prevId)
-							this._loadedRowCount = Math.max(0, this._loadedRowCount - 1)
-						}
-						const nextRow = batchRows[i]
-						this.allData[slot] = nextRow
-						if (nextRow !== undefined) {
-							this._loadedRowCount++
-							const nextId = this._extractRowId(nextRow)
-							if (nextId !== undefined) this._knownIds.add(nextId)
-						}
-					}
-					this._filterDirty = true
-					this._sortDirty = true
+				if (normBatch?.rowCount !== undefined) {
+					const adjustedTotal = Math.max(0, normBatch.rowCount + this._optimisticRowCountDelta)
+					this._expectedRowCount = adjustedTotal
+					this.rowCount = adjustedTotal
 				}
+				const incomingRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
+				const rawRows = Array.isArray(incomingRows) ? incomingRows : []
+
+				const processedRows = await this._processIncomingRows(rawRows, isStale)
+				if (!processedRows || isStale()) return
+
+				const targetIndex = (batchNumber - 1) * batchSize
+				this._placeBatchRowsAt(processedRows, targetIndex)
 
 				this.loadedBatches.add(batchNumber)
 				this._filterDirty = true
 				this._sortDirty = true
 				if (!options?.skipPageLoad) {
 					await this.loadPageData()
-					if (reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
+					if (isStale()) return
 				}
 
 				const loadedCount = this._loadedRowCount
@@ -833,7 +859,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					try {
 						this.onBatchLoaded({
 							pageNumber: batchNumber,
-							rows: batchRows,
+							rows: rawRows,
 							totalLoaded: loadedCount,
 							rowCount: this.rowCount
 						})
@@ -850,23 +876,21 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				}
 				this.notify()
 			} catch (err) {
-				if (reqGen === this._requestGeneration && batchGen === this._batchGeneration) {
+				if (!isStale()) {
 					console.warn(`[Katlux Providers] On-demand batch ${batchNumber} failed:`, err)
 					this.error = err
 					this.notify()
 				}
 				throw err
 			} finally {
-				if (reqGen === this._requestGeneration && batchGen === this._batchGeneration) {
+				if (!isStale()) {
 					this._inFlightBatches.delete(batchNumber)
-					this._currentOnDemandBatch = undefined
 					this.isBatchLoading = this._inFlightBatches.size > 0
 					this.notify()
 				}
 			}
-		})()
+		})().then(resolveBatch, rejectBatch)
 
-		this._inFlightBatches.set(batchNumber, loadPromise)
 		return loadPromise
 	}
 
