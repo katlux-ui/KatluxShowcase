@@ -11,7 +11,7 @@ import type {
 } from './types'
 import { CKeyManager } from './CKeyManager'
 import { extractTrigrams } from './CSearchIndex'
-import { resolveBucketsForRange } from './rangeBucketing'
+import { resolveBucketsForRangeUnchecked, validateRangeBucketConfig } from './rangeBucketing'
 import type { INormalizeOptions } from '../utils/normalization'
 
 function isCompoundOperator(op: any): boolean {
@@ -57,6 +57,12 @@ export async function rewriteEncryptedFilters(
 	const rangeBucketFields: Record<string, IRangeBucketFieldConfig | TRangeBucketConfig> = {
 		...(options.rangeBucketFields ?? {}),
 		...(options.rangeBuckets ?? {})
+	}
+	for (const [fieldName, rawEntry] of Object.entries(rangeBucketFields)) {
+		if (!rawEntry) continue
+		const cfg: TRangeBucketConfig =
+			'config' in rawEntry ? (rawEntry as IRangeBucketFieldConfig).config : (rawEntry as TRangeBucketConfig)
+		validateRangeBucketConfig(cfg, fieldName)
 	}
 
 	const rawFields = (options as any).fields
@@ -159,7 +165,7 @@ export async function rewriteEncryptedFilters(
 				: (bucketConfigEntry as TRangeBucketConfig)
 
 			const knownBuckets = options.knownBuckets?.[fieldName]
-			const candidateBuckets = Array.from(resolveBucketsForRange(op, rawValue, bucketConfig, knownBuckets))
+			const candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(op, rawValue, bucketConfig, knownBuckets))
 
 			totalCandidatesCount += candidateBuckets.length
 			if (totalCandidatesCount > maxCandidateTokens) {
@@ -372,7 +378,7 @@ export async function rewriteEncryptedFilters(
 					: (bucketConfigEntry as TRangeBucketConfig)
 
 				const knownBuckets = options.knownBuckets?.[fieldName]
-				const candidateBuckets = Array.from(resolveBucketsForRange(op, rawValue, bucketConfig, knownBuckets))
+				const candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(op, rawValue, bucketConfig, knownBuckets))
 
 				totalCandidatesCount += candidateBuckets.length
 				if (totalCandidatesCount > maxCandidateTokens) {

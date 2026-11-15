@@ -5,7 +5,13 @@ import { getSubtleCrypto } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 import { applyOperator, normalizeFilter, evaluateFilter, compareIn, compareContains } from '../utils/filterLogic'
 import { normalizeFilterValue, type INormalizeOptions } from '../utils/normalization'
-import { computeRangeBucket, resolveBucketsForRange } from './rangeBucketing'
+import {
+	computeRangeBucket,
+	computeRangeBucketUnchecked,
+	resolveBucketsForRange,
+	resolveBucketsForRangeUnchecked,
+	validateRangeBucketConfig
+} from './rangeBucketing'
 
 const textEncoder = new TextEncoder()
 
@@ -153,9 +159,11 @@ export class CSearchIndex {
 		if (options?.minSearchLength !== undefined) {
 			this.minSearchLength = options.minSearchLength
 		}
-		const rangeBuckets = options?.rangeBuckets || (options as any)?.shadowBuckets
+		const rangeBuckets: Record<string, TRangeBucketConfig> | undefined =
+			options?.rangeBuckets || options?.shadowBuckets
 		if (rangeBuckets) {
-			for (const f of Object.keys(rangeBuckets)) {
+			for (const [f, cfg] of Object.entries(rangeBuckets)) {
+				validateRangeBucketConfig(cfg, f)
 				this._indexedFields.add(f)
 			}
 		}
@@ -206,18 +214,21 @@ export class CSearchIndex {
 	setRangeBuckets(rangeBuckets?: Record<string, TRangeBucketConfig>): void {
 		this.options.rangeBuckets = rangeBuckets
 		if (rangeBuckets) {
-			for (const f of Object.keys(rangeBuckets)) {
+			for (const [f, cfg] of Object.entries(rangeBuckets)) {
+				validateRangeBucketConfig(cfg, f)
 				this._indexedFields.add(f)
 			}
 		}
 	}
 
 	computeRangeBucket(val: any, fieldOrConfig: string | TRangeBucketConfig): string | undefined {
-		const config = typeof fieldOrConfig === 'string'
-			? (this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig])
-			: fieldOrConfig
-		if (!config) return undefined
-		return computeRangeBucket(val, config)
+		if (typeof fieldOrConfig === 'string') {
+			const config = this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig]
+			if (!config) return undefined
+			return computeRangeBucketUnchecked(val, config)
+		}
+		if (!fieldOrConfig) return undefined
+		return computeRangeBucket(val, fieldOrConfig)
 	}
 
 	resolveBucketsForRange(
@@ -226,12 +237,14 @@ export class CSearchIndex {
 		fieldOrConfig: string | TRangeBucketConfig,
 		knownBuckets?: Iterable<string>
 	): Set<string> {
-		const config = typeof fieldOrConfig === 'string'
-			? (this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig])
-			: fieldOrConfig
-		if (!config) return new Set()
-		const known = knownBuckets ?? (typeof fieldOrConfig === 'string' ? this.getBucketsForField(fieldOrConfig) : undefined)
-		return resolveBucketsForRange(operator, targetValue, config, known)
+		if (typeof fieldOrConfig === 'string') {
+			const config = this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig]
+			if (!config) return new Set()
+			const known = knownBuckets ?? this.getBucketsForField(fieldOrConfig)
+			return resolveBucketsForRangeUnchecked(operator, targetValue, config, known)
+		}
+		if (!fieldOrConfig) return new Set()
+		return resolveBucketsForRange(operator, targetValue, fieldOrConfig, knownBuckets)
 	}
 
 	getCandidateRowsForBuckets(field: string, bucketKeys: Iterable<string>): Set<any> {
@@ -346,7 +359,7 @@ export class CSearchIndex {
 
 				let bucket: string | undefined
 				if (bucketConfig) {
-					bucket = computeRangeBucket(rawVal, bucketConfig)
+					bucket = computeRangeBucketUnchecked(rawVal, bucketConfig)
 					if (bucket !== undefined) {
 						this._addBucketRow(field, bucket, row)
 					}

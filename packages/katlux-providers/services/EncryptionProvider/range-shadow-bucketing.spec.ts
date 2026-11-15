@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
+	DEFAULT_MIN_BUCKET_STEP,
+	SENSITIVE_RANGE_BUCKET_FIELDS,
+	validateRangeBucketConfig,
 	computeDateBucket,
 	getDateBucketRange,
 	computeSteppedBucket,
@@ -10,6 +13,7 @@ import {
 	resolveBucketsForRange
 } from './rangeBucketing'
 import { CSearchIndex } from './CSearchIndex'
+import { rewriteEncryptedFilters } from './rewriteEncryptedFilters'
 import { CFlatClientDataProvider } from '../DataProvider/CFlatClientDataProvider'
 import { CWebCryptoEncryptionProvider } from './CWebCryptoEncryptionProvider'
 import { EDataFilterOperator } from '../types'
@@ -346,6 +350,134 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 
 			provider.setSortList([{ field: 'salary', direction: 'desc' }])
 			expect(warnSpy).not.toHaveBeenCalled()
+			warnSpy.mockRestore()
+		})
+	})
+
+	describe('7. Minimum Bucket Width Guards & Sensitive Field Warnings (DEBT-042)', () => {
+		it('exposes DEFAULT_MIN_BUCKET_STEP and SENSITIVE_RANGE_BUCKET_FIELDS', () => {
+			expect(DEFAULT_MIN_BUCKET_STEP).toBe(100)
+			expect(SENSITIVE_RANGE_BUCKET_FIELDS).toEqual(
+				expect.arrayContaining(['salary', 'age', 'birthDate', 'creditScore'])
+			)
+		})
+
+		it('rejects narrow stepped bucket widths (<= 1, < DEFAULT_MIN_BUCKET_STEP, invalid <= 0 / NaN)', () => {
+			expect(() => computeSteppedBucket(50000, 1)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeSteppedBucket(50000, 10)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeSteppedBucket(50000, 0)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeSteppedBucket(50000, -50)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeSteppedBucket(50000, Number.NaN)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeRangeBucket(50000, { type: 'stepped', step: 5 }, 'score')).toThrow(
+				/ERR_BUCKET_STEP_TOO_NARROW/
+			)
+			expect(() =>
+				resolveBucketsForRange(EDataFilterOperator.GreaterThan, 100, { type: 'stepped', step: 10 }, undefined, 'score')
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+		})
+
+		it('rejects stepped widths below custom minStep or minBucketWidth', () => {
+			expect(() =>
+				computeRangeBucket(1000, { type: 'stepped', step: 200, minBucketWidth: 500 }, 'amount')
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+
+			expect(() =>
+				validateRangeBucketConfig({ type: 'stepped', step: 50, minStep: 100 }, 'amount')
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+		})
+
+		it('rejects narrow tier threshold gaps unless allowNarrowStep or custom minStep is provided', () => {
+			expect(() => computeTierBucket(15, [0, 10, 20])).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() =>
+				computeRangeBucket(15, { type: 'tier', thresholds: [0, 10, 20] }, 'rank')
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+
+			// Positive: broad tier bands succeed cleanly
+			expect(computeTierBucket(35000, [0, 25000, 50000])).toBe('25000-49999')
+		})
+
+		it('rejects narrow range bucket configs in CSearchIndex, rewriteEncryptedFilters, and CFlatClientDataProvider', async () => {
+			expect(
+				() =>
+					new CSearchIndex('debt042-hmac-key', ['salary'], {
+						rangeBuckets: {
+							salary: { type: 'stepped', step: 1 }
+						}
+					})
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+
+			const idx = new CSearchIndex('debt042-hmac-key', [])
+			expect(() =>
+				idx.setRangeBuckets({
+					amount: { type: 'stepped', step: 10 }
+				})
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+
+			await expect(
+				rewriteEncryptedFilters(
+					{ field: { salary: 50000 }, operator: EDataFilterOperator.GreaterThan, active: true },
+					{
+						rangeBuckets: {
+							salary: { type: 'stepped', step: 10 }
+						}
+					}
+				)
+			).rejects.toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+
+			expect(
+				() =>
+					new CFlatClientDataProvider({
+						idKey: 'id',
+						encryption: {
+							enabled: true,
+							key: 'debt042-test-key-32bytes-padding!',
+							hmacKey: 'debt042-hmac-key',
+							fields: ['salary'],
+							rangeBuckets: {
+								salary: { type: 'stepped', step: 1 }
+							}
+						}
+					})
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+		})
+
+		it('allows valid widths >= DEFAULT_MIN_BUCKET_STEP and custom minStep cleanly without warning', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+			expect(computeSteppedBucket(250, 100)).toBe('200-299')
+			expect(computeRangeBucket(27, { type: 'stepped', step: 10, minStep: 10 }, 'age')).toBe('20-29')
+			expect(
+				computeRangeBucket(75000, { type: 'tier', thresholds: [0, 25000, 50000, 100000] }, 'salary')
+			).toBe('50000-99999')
+			expect(computeRangeBucket('1990-05-12', { type: 'date', granularity: 'year' }, 'birthDate')).toBe('1990')
+
+			expect(warnSpy).not.toHaveBeenCalled()
+			warnSpy.mockRestore()
+		})
+
+		it('allows explicit allowNarrowStep opt-in and emits configuration warnings for micro-buckets and sensitive fields', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+			expect(
+				computeRangeBucket(50500, { type: 'stepped', step: 10, allowNarrowStep: true }, 'salary')
+			).toBe('50500-50509')
+			expect(warnSpy).toHaveBeenCalledTimes(1)
+			expect(warnSpy.mock.calls[0][0]).toMatch(/Narrow shadow bucket width/)
+
+			warnSpy.mockClear()
+			// Narrow financial bucket (500 >= 100, < 10000) warns on sensitive financial field
+			expect(computeRangeBucket(50500, { type: 'stepped', step: 500 }, 'salary')).toBe('50500-50999')
+			expect(warnSpy).toHaveBeenCalledTimes(1)
+			expect(warnSpy.mock.calls[0][0]).toMatch(/Sensitive financial field "salary"/)
+
+			warnSpy.mockClear()
+			// High-sensitivity birthDate with day granularity warns
+			expect(computeRangeBucket('1990-05-12', { type: 'date', granularity: 'day' }, 'birthDate')).toBe(
+				'1990-05-12'
+			)
+			expect(warnSpy).toHaveBeenCalledTimes(1)
+			expect(warnSpy.mock.calls[0][0]).toMatch(/High-sensitivity date field "birthDate"/)
+
 			warnSpy.mockRestore()
 		})
 	})

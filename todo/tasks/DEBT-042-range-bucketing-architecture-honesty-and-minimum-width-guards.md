@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Security Threat Model, Architecture & Documentation Debt) |
 | **Package** | `@katlux/providers`, `docs` |
 | **Subsystem** | Searchable Encryption & Range Bucketing (`rangeBucketing.ts`, `types/search.ts`) |
@@ -55,8 +55,8 @@ External review of Katlux's searchable encryption architecture revealed serious 
 
 ## 4. Acceptance Criteria
 
-- [ ] Documentation and task references remove "zero leakage" claims and accurately describe shadow bucket leakage models.
-- [ ] `rangeBucketing.ts` enforces minimum step width validation or emits configuration warnings on micro-buckets.
-- [ ] Documentation includes a dedicated security disclaimer and "Do Not Use" guidance for sensitive personal data fields.
-- [ ] Tests verify that step validation functions as intended.
+- [x] Documentation and task references remove "zero leakage" claims and accurately describe shadow bucket leakage models.
+- [x] `rangeBucketing.ts` enforces minimum step width validation or emits configuration warnings on micro-buckets.
+- [x] Documentation includes a dedicated security disclaimer and "Do Not Use" guidance for sensitive personal data fields.
+- [x] Tests verify that step validation functions as intended.
 

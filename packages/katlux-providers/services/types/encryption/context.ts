@@ -186,7 +186,11 @@ export interface IProviderEncryptionOptions {
 	asciiFold?: boolean
 	/** Custom normalizer callback for domain- or script-specific character transforms */
 	normalizer?: (value: string) => string
-	/** Range query configuration for shadow bucketing across encrypted numeric or date columns (TASK-031) */
+	/**
+	 * Deterministic Shadow-Bucket Range Index configuration across encrypted numeric or date columns.
+	 * Security note: reveals bucket frequency distributions and order relations (not IND-CPA / not zero-leakage).
+	 * Avoid narrow steps or high-sensitivity fields (`salary`, `age`, `birthDate`, `creditScore`) unless using broad bands (`$25,000+` / `'year'`).
+	 */
 	rangeBuckets?: Record<string, TRangeBucketConfig>
 	/** Alias for rangeBuckets */
 	shadowBuckets?: Record<string, TRangeBucketConfig>

@@ -159,12 +159,12 @@ KTabs
 
 					.matrix-card
 						.strategy-header
-							strong Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)
+							strong Deterministic Shadow-Bucket Range Index (RFC-001 / TASK-031 / DEBT-042)
 							span.entropy-badge Low to Medium Entropy
-						p.strategy-desc #[strong Suitable For:] Numeric ranges, dates, monetary amounts, age groups, salaries (#[code salary_bucket], #[code created_date_bucket], #[code credit_score_range]).
-						p.strategy-query #[strong Queries:] Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket values.
-						p.strategy-leakage #[strong Information Leakage:] Coarse range leakage. Reveals which discrete bucket a record falls into.
-						p.strategy-rec #[strong Recommendation:] #[strong Recommended when range search is strictly necessary]. Tune bucket granularity to balance query precision against distribution leakage.
+						p.strategy-desc #[strong Suitable For:] Coarse dates (#[code created_date_bucket] by year/quarter), non-PII metrics, or broad compliant financial bands.
+						p.strategy-query #[strong Queries:] Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket tokens (#[code ERR_BUCKET_STEP_TOO_NARROW] below width 100).
+						p.strategy-leakage #[strong Information Leakage:] Not zero-leakage. Reveals value frequency distributions, bucket ordering relations, and empirical distribution profiles.
+						p.strategy-rec #[strong Recommendation:] #[strong Do not use narrow buckets on high-sensitivity PII] (#[code salary], #[code age], #[code birthDate], #[code creditScore]). Prefer unindexed AES-256-GCM or broad $25,000+ tiers / year dates.
 
 			KPanel
 				template(#header) Threat Model: Low-Cardinality &amp; Frequency Analysis Attacks
@@ -201,8 +201,8 @@ KTabs
 						strong 2. trigrams (Substring &ge; 3 chars):
 						|  Enables #[code contains] and #[code like]. #[em Controlled Leak:] Exposes substring overlaps and approximate word lengths.
 					li
-						strong 3. rangeBuckets (Intervals &amp; Sorting):
-						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Discloses discrete range buckets (e.g. #[code [50k, 60k)]). Coarse buckets maximize $k$-anonymity.
+						strong 3. rangeBuckets (Deterministic Shadow-Bucket Range Index):
+						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Not zero-leakage — reveals value frequency distributions, bucket order relations, and distribution profiles. Micro-buckets (&lt; 100) throw #[code ERR_BUCKET_STEP_TOO_NARROW]; avoid fine buckets on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore]).
 					li
 						strong 4. decryptedCache (Client Memory Cache):
 						|  Enables instant re-paging without re-running WebCrypto decryption. #[em Controlled Leak:] Decrypted rows remain in browser RAM until page unmount. Disabled by default.

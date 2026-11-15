@@ -8,6 +8,164 @@ import type {
 } from '../types/encryption/search'
 
 /**
+ * Default minimum numeric bucket width enforced to prevent micro-bucketing
+ * (which approaches 1:1 deterministic equality leakage / exact value recovery).
+ */
+export const DEFAULT_MIN_BUCKET_STEP = 100
+
+/**
+ * High-sensitivity personal and demographic fields where deterministic shadow-bucket
+ * range indexes carry elevated distribution-profiling and inference risk.
+ */
+export const SENSITIVE_RANGE_BUCKET_FIELDS: readonly string[] = [
+	'salary',
+	'income',
+	'compensation',
+	'netWorth',
+	'creditScore',
+	'ssn',
+	'age',
+	'birthDate',
+	'dateOfBirth',
+	'dob'
+]
+
+const SENSITIVE_FINANCIAL_FIELDS = new Set(['salary', 'income', 'compensation', 'networth'])
+const SENSITIVE_NUMERIC_FIELDS = new Set(['salary', 'income', 'compensation', 'networth', 'creditscore', 'ssn', 'age'])
+const SENSITIVE_DATE_FIELDS = new Set(['birthdate', 'dateofbirth', 'dob'])
+
+/**
+ * Options controlling bucket width validation and narrow-bucket opt-in behavior.
+ */
+export interface IRangeBucketValidationOptions {
+	minStep?: number
+	minBucketWidth?: number
+	allowNarrowStep?: boolean
+	allowNarrowGranularity?: boolean
+}
+
+function normalizeFieldSegment(fieldName?: string): string | undefined {
+	if (!fieldName || typeof fieldName !== 'string') return undefined
+	const leaf = fieldName.split('.').pop() ?? fieldName
+	return leaf.trim().toLowerCase()
+}
+
+/**
+ * Validates a range bucket configuration against minimum width and sensitivity guards.
+ * Throws `ERR_BUCKET_STEP_TOO_NARROW` when a numeric bucket width is invalid or narrower
+ * than the configured minimum (`minStep` / `minBucketWidth`, defaulting to `DEFAULT_MIN_BUCKET_STEP` = 100)
+ * unless `allowNarrowStep: true` is explicitly set (and `step > 0`).
+ */
+export function validateRangeBucketConfig(
+	config: TRangeBucketConfig,
+	fieldName?: string,
+	options?: IRangeBucketValidationOptions
+): void {
+	if (!config || typeof config !== 'object') return
+
+	const fieldLabel = fieldName ? ` on field "${fieldName}"` : ''
+	const normalizedField = normalizeFieldSegment(fieldName)
+
+	if (config.type === 'stepped') {
+		const rawStep = config.step
+		if (typeof rawStep !== 'number' || !Number.isFinite(rawStep) || rawStep <= 0) {
+			throw new Error(
+				`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Invalid stepped bucket width (${rawStep})${fieldLabel}. Step must be a finite number greater than 0.`
+			)
+		}
+
+		const allowNarrow = Boolean(config.allowNarrowStep || options?.allowNarrowStep)
+		const configuredMin = config.minStep ?? config.minBucketWidth ?? options?.minStep ?? options?.minBucketWidth
+		const effectiveMinStep =
+			typeof configuredMin === 'number' && Number.isFinite(configuredMin) && configuredMin > 0
+				? configuredMin
+				: DEFAULT_MIN_BUCKET_STEP
+
+		if (rawStep <= 1 && !allowNarrow) {
+			throw new Error(
+				`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} creates 1:1 single-value shadow buckets that leak exact ordering and frequency distributions. Increase step to >= ${effectiveMinStep} or set allowNarrowStep: true.`
+			)
+		}
+
+		if (rawStep < effectiveMinStep) {
+			if (!allowNarrow) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} is below minimum width ${effectiveMinStep}. Micro-buckets reveal fine-grained value distributions (not zero-leakage). Increase step or pass allowNarrowStep: true / minStep.`
+				)
+			}
+			console.warn(
+				`[EncryptionProvider] Narrow shadow bucket width (${rawStep} < ${effectiveMinStep})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+			)
+		} else if (normalizedField && SENSITIVE_FINANCIAL_FIELDS.has(normalizedField) && rawStep < 10000) {
+			console.warn(
+				`[EncryptionProvider] Sensitive financial field "${fieldName}" configured with narrow stepped width (${rawStep}). Deterministic shadow buckets reveal salary/income distribution profiles; prefer broad tier bands ($25,000+) or unindexed AES-256-GCM.`
+			)
+		} else if (
+			normalizedField &&
+			SENSITIVE_NUMERIC_FIELDS.has(normalizedField) &&
+			!SENSITIVE_FINANCIAL_FIELDS.has(normalizedField) &&
+			rawStep < 10
+		) {
+			console.warn(
+				`[EncryptionProvider] Sensitive field "${fieldName}" configured with narrow stepped width (${rawStep}). Prefer coarser buckets or unindexed AES-256-GCM.`
+			)
+		}
+		return
+	}
+
+	if (config.type === 'tier' || config.type === 'threshold') {
+		const thresholds = Array.isArray(config.thresholds) ? [...config.thresholds].sort((a, b) => a - b) : []
+		if (thresholds.length < 2) return
+
+		const allowNarrow = Boolean(config.allowNarrowStep || options?.allowNarrowStep)
+		const configuredMin = config.minStep ?? config.minBucketWidth ?? options?.minStep ?? options?.minBucketWidth
+		const effectiveMinStep =
+			typeof configuredMin === 'number' && Number.isFinite(configuredMin) && configuredMin > 0
+				? configuredMin
+				: DEFAULT_MIN_BUCKET_STEP
+
+		let minGap = Infinity
+		for (let i = 0; i < thresholds.length - 1; i++) {
+			const gap = thresholds[i + 1] - thresholds[i]
+			if (gap > 0 && gap < minGap) {
+				minGap = gap
+			}
+		}
+
+		if (minGap !== Infinity && minGap < effectiveMinStep) {
+			if (!allowNarrow) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Tier threshold gap ${minGap}${fieldLabel} is below minimum width ${effectiveMinStep}. Micro-tiers reveal fine-grained value distributions. Widen thresholds or pass allowNarrowStep: true / minStep.`
+				)
+			}
+			console.warn(
+				`[EncryptionProvider] Narrow tier bucket gap (${minGap} < ${effectiveMinStep})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+			)
+		} else if (normalizedField && SENSITIVE_FINANCIAL_FIELDS.has(normalizedField) && minGap !== Infinity && minGap < 10000) {
+			console.warn(
+				`[EncryptionProvider] Sensitive financial field "${fieldName}" configured with narrow tier gap (${minGap}). Prefer broad bands ($25,000+) or unindexed AES-256-GCM.`
+			)
+		}
+		return
+	}
+
+	if (config.type === 'date') {
+		const granularity = config.granularity ?? 'year'
+		const allowNarrowGranularity = Boolean(config.allowNarrowGranularity || options?.allowNarrowGranularity)
+		if (
+			normalizedField &&
+			SENSITIVE_DATE_FIELDS.has(normalizedField) &&
+			(granularity === 'day' || granularity === 'week') &&
+			!allowNarrowGranularity
+		) {
+			console.warn(
+				`[EncryptionProvider] High-sensitivity date field "${fieldName}" uses fine '${granularity}' bucketing. Deterministic shadow buckets leak temporal profiles; prefer 'year' or 'quarter' granularity, or leave unindexed.`
+			)
+		}
+	}
+}
+
+/**
  * Safely parses any date string, Unix timestamp (in seconds or ms), or Date instance.
  */
 export function parseDateValue(val: any): Date | null {
@@ -196,10 +354,7 @@ export function getDateBucketRange(
 	return null
 }
 
-/**
- * Computes a stepped numeric shadow bucket key (e.g. 10000 step -> '0-9999', '10000-19999').
- */
-export function computeSteppedBucket(val: any, step: number, min: number = 0): string | undefined {
+function _computeSteppedBucketCore(val: any, step: number, min: number = 0): string | undefined {
 	const num = parseNumericValue(val)
 	if (num === null || !step || step <= 0) return undefined
 
@@ -209,6 +364,32 @@ export function computeSteppedBucket(val: any, step: number, min: number = 0): s
 	const upper = lower + step - 1
 
 	return `${lower}-${upper}`
+}
+
+/**
+ * Computes a stepped numeric shadow bucket key (e.g. 10000 step -> '0-9999', '10000-19999').
+ * Enforces `DEFAULT_MIN_BUCKET_STEP` (100) unless overridden via `options.minStep` / `options.minBucketWidth`
+ * or opted in with `options.allowNarrowStep: true`.
+ */
+export function computeSteppedBucket(
+	val: any,
+	step: number,
+	min: number = 0,
+	options?: IRangeBucketValidationOptions & { fieldName?: string }
+): string | undefined {
+	validateRangeBucketConfig(
+		{
+			type: 'stepped',
+			step,
+			min,
+			minStep: options?.minStep,
+			minBucketWidth: options?.minBucketWidth,
+			allowNarrowStep: options?.allowNarrowStep
+		},
+		options?.fieldName,
+		options
+	)
+	return _computeSteppedBucketCore(val, step, min)
 }
 
 /**
@@ -227,10 +408,7 @@ export function getSteppedBucketRange(bucketKey: string, step?: number): { min: 
 	return { min: lower, max }
 }
 
-/**
- * Computes a threshold / tier shadow bucket key (e.g. [0, 25000, 50000] -> '<0', '0-24999', '25000-49999', '>=50000').
- */
-export function computeTierBucket(val: any, rawThresholds: number[]): string | undefined {
+function _computeTierBucketCore(val: any, rawThresholds: number[]): string | undefined {
 	const num = parseNumericValue(val)
 	if (num === null || !Array.isArray(rawThresholds) || rawThresholds.length === 0) return undefined
 
@@ -248,6 +426,30 @@ export function computeTierBucket(val: any, rawThresholds: number[]): string | u
 
 	const last = thresholds[thresholds.length - 1]
 	return `>=${last}`
+}
+
+/**
+ * Computes a threshold / tier shadow bucket key (e.g. [0, 25000, 50000] -> '<0', '0-24999', '25000-49999', '>=50000').
+ */
+export function computeTierBucket(
+	val: any,
+	rawThresholds: number[],
+	options?: IRangeBucketValidationOptions & { fieldName?: string }
+): string | undefined {
+	if (Array.isArray(rawThresholds) && rawThresholds.length > 0) {
+		validateRangeBucketConfig(
+			{
+				type: 'tier',
+				thresholds: rawThresholds,
+				minStep: options?.minStep,
+				minBucketWidth: options?.minBucketWidth,
+				allowNarrowStep: options?.allowNarrowStep
+			},
+			options?.fieldName,
+			options
+		)
+	}
+	return _computeTierBucketCore(val, rawThresholds)
 }
 
 /**
@@ -281,9 +483,10 @@ export function getTierBucketRange(bucketKey: string, rawThresholds: number[]): 
 }
 
 /**
- * Computes a shadow range bucket key for any value according to its configuration.
+ * Computes a shadow range bucket key without re-running config validation (for internal loops
+ * where config has already been validated at setup time).
  */
-export function computeRangeBucket(val: any, config: TRangeBucketConfig): string | undefined {
+export function computeRangeBucketUnchecked(val: any, config: TRangeBucketConfig): string | undefined {
 	if (!config || typeof config !== 'object') return undefined
 
 	if (config.type === 'date') {
@@ -291,14 +494,29 @@ export function computeRangeBucket(val: any, config: TRangeBucketConfig): string
 	}
 
 	if (config.type === 'stepped') {
-		return computeSteppedBucket(val, config.step, config.min)
+		return _computeSteppedBucketCore(val, config.step, config.min)
 	}
 
 	if (config.type === 'tier' || (config as any).type === 'threshold') {
-		return computeTierBucket(val, config.thresholds)
+		return _computeTierBucketCore(val, config.thresholds)
 	}
 
 	return undefined
+}
+
+/**
+ * Computes a shadow range bucket key for any value according to its configuration.
+ * Validates the configuration via `validateRangeBucketConfig`.
+ */
+export function computeRangeBucket(
+	val: any,
+	config: TRangeBucketConfig,
+	fieldName?: string,
+	options?: IRangeBucketValidationOptions
+): string | undefined {
+	if (!config || typeof config !== 'object') return undefined
+	validateRangeBucketConfig(config, fieldName, options)
+	return computeRangeBucketUnchecked(val, config)
 }
 
 /**
@@ -550,7 +768,7 @@ function generateDateBucketSequence(
  * @param config - Range bucketing configuration ('date', 'stepped', or 'tier')
  * @param knownBuckets - Optional iterable of all unique bucket keys present in the indexed dataset
  */
-export function resolveBucketsForRange(
+export function resolveBucketsForRangeUnchecked(
 	operator: string,
 	targetValue: any,
 	config: TRangeBucketConfig,
@@ -594,7 +812,7 @@ export function resolveBucketsForRange(
 
 	// ── 2. Discrete equality & IN membership ──
 	if (op === EDataFilterOperator.Equal || op === '===' || op === 'eq') {
-		const singleBucket = computeRangeBucket(targetValue, config)
+		const singleBucket = computeRangeBucketUnchecked(targetValue, config)
 		if (singleBucket) matching.add(singleBucket)
 		return matching
 	}
@@ -602,7 +820,7 @@ export function resolveBucketsForRange(
 	if (op === EDataFilterOperator.In && (Array.isArray(targetValue) || targetValue instanceof Set)) {
 		const items = Array.isArray(targetValue) ? targetValue : Array.from(targetValue)
 		for (const item of items) {
-			const b = computeRangeBucket(item, config)
+			const b = computeRangeBucketUnchecked(item, config)
 			if (b) matching.add(b)
 		}
 		return matching
@@ -737,4 +955,21 @@ export function resolveBucketsForRange(
 	}
 
 	return matching
+}
+
+/**
+ * Resolves all candidate shadow bucket keys for a filter operator and target value.
+ * Validates the range bucket configuration via `validateRangeBucketConfig`.
+ */
+export function resolveBucketsForRange(
+	operator: string,
+	targetValue: any,
+	config: TRangeBucketConfig,
+	knownBuckets?: Iterable<string>,
+	fieldName?: string,
+	options?: IRangeBucketValidationOptions
+): Set<string> {
+	if (!config || typeof config !== 'object') return new Set()
+	validateRangeBucketConfig(config, fieldName, options)
+	return resolveBucketsForRangeUnchecked(operator, targetValue, config, knownBuckets)
 }
