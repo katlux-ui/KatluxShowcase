@@ -453,8 +453,9 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 					graph.addEdge(relPath, `katlux#${usage.name}`, 'resolved')
 				} else {
 					let candidateFound = false
-					for (const candidatePath of files.keys()) {
-						if (candidatePath.endsWith(`/${usage.name}.vue`)) {
+					for (const [candidatePath, candidateRec] of files.entries()) {
+						if (candidateRec.facts.kind === 'test') continue
+						if (candidatePath === `${usage.name}.vue` || candidatePath.endsWith(`/${usage.name}.vue`)) {
 							graph.addEdge(relPath, candidatePath, 'resolved')
 							candidateFound = true
 							break
@@ -510,8 +511,9 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 		} else if (record.facts.components) {
 			for (const comp of record.facts.components) {
 				let candidateFound = false
-				for (const candidatePath of files.keys()) {
-					if (candidatePath.endsWith(`/${comp}.vue`)) {
+				for (const [candidatePath, candidateRec] of files.entries()) {
+					if (candidateRec.facts.kind === 'test') continue
+					if (candidatePath === `${comp}.vue` || candidatePath.endsWith(`/${comp}.vue`)) {
 						graph.addEdge(relPath, candidatePath, 'inferred')
 						candidateFound = true
 						break
@@ -544,11 +546,13 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 			}
 		}
 
-		// Todo file references to code files
-		if (record.facts.kind === 'todo') {
-			for (const ref of record.exports) {
-				for (const candPath of files.keys()) {
-					if (candPath.endsWith(ref) || candPath === ref) {
+		// Task/todo file references to code files
+		if (record.facts.kind === 'todo' && record.facts.referencedFiles) {
+			for (const ref of record.facts.referencedFiles) {
+				if (!ref.includes('/')) continue
+				for (const [candPath, candRec] of files.entries()) {
+					if (candRec.facts.kind === 'test' || candRec.facts.kind === 'todo') continue
+					if (candPath === ref || candPath.endsWith(`/${ref}`)) {
 						graph.addEdge(relPath, candPath, 'resolved')
 						break
 					}

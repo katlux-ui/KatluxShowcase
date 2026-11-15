@@ -12,6 +12,7 @@ export type TFileKind =
 	| 'prisma'
 	| 'type-declaration'
 	| 'config'
+	| 'test'
 	| 'todo'
 	| 'other'
 
@@ -204,6 +205,7 @@ export interface IFileFacts {
 	katluxComponents?: string[]
 	declaredProps?: string[]
 	declaredEmits?: string[]
+	declaredSlots?: string[]
 	providers?: IProviderFact[]
 	routes?: IRouteFact[]
 	styles?: IStyleFact
@@ -219,6 +221,7 @@ export interface IFileFacts {
 	}
 	types?: ITypeFact[]
 	todoTasks?: string[]
+	referencedFiles?: string[]
 	annotations?: IAnnotationFact[]
 }
 

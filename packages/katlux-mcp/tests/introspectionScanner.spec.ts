@@ -83,9 +83,17 @@ describe('Introspection Scanner & RAM Cache (TASK-057-1)', () => {
 
 			expect(isInspectableSourceFile('todo/tasks/TASK-001.md').inspectable).toBe(true)
 			expect(isInspectableSourceFile('todo/tasks/TASK-001.md').kind).toBe('todo')
+
+			// Test files are inspectable with explicit 'test' kind
+			expect(isInspectableSourceFile('components/KDatatable.spec.ts')).toMatchObject({ inspectable: true, kind: 'test' })
+			expect(isInspectableSourceFile('utils/format.test.js')).toMatchObject({ inspectable: true, kind: 'test' })
+			expect(isInspectableSourceFile('__tests__/orderFlow.ts')).toMatchObject({ inspectable: true, kind: 'test' })
+			expect(isInspectableSourceFile('tests/helpers/MockCard.vue')).toMatchObject({ inspectable: true, kind: 'test' })
 		})
 
-		it('rejects lockfiles, sourcemaps, general docs, and secret denylist files', () => {
+		it('rejects lockfiles, sourcemaps, general docs, archived specs, and secret denylist files', () => {
+			expect(isInspectableSourceFile('todo/archive/TASK-001.md').inspectable).toBe(false)
+			expect(isInspectableSourceFile('README.md').inspectable).toBe(false)
 			expect(isInspectableSourceFile('package-lock.json').inspectable).toBe(false)
 			expect(isInspectableSourceFile('pnpm-lock.yaml').inspectable).toBe(false)
 			expect(isInspectableSourceFile('yarn.lock').inspectable).toBe(false)

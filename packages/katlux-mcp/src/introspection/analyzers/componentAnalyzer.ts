@@ -329,9 +329,11 @@ function parsePugTemplate(
 ): {
 	componentUsages: IComponentUsageFact[]
 	templateClasses: Set<string>
+	declaredSlots: Set<string>
 } {
 	const componentUsages: IComponentUsageFact[] = []
 	const templateClasses = new Set<string>()
+	const declaredSlots = new Set<string>()
 
 	// Stack to track indentation hierarchy: Array<{ indent: number; usage: IComponentUsageFact }>
 	const parentStack: Array<{ indent: number; usage: IComponentUsageFact }> = []
@@ -425,6 +427,17 @@ function parsePugTemplate(
 			continue
 		}
 
+		// Declared component slot: slot or slot(name="header")
+		if (rawTagName === 'slot') {
+			const slotNameMatch = attrString.match(/(?:^|[\s,])name\s*=\s*["']([^"']+)["']/)
+			if (slotNameMatch) {
+				declaredSlots.add(slotNameMatch[1])
+			} else if (!/(?:^|[\s,]):name\s*=/.test(attrString)) {
+				declaredSlots.add('default')
+			}
+			continue
+		}
+
 		const isStandardHtml = STANDARD_HTML_TAGS.has(rawTagName.toLowerCase())
 		const { canonicalName, isKatlux } = normalizeKatluxComponentName(rawTagName)
 		const isPascalCustom = !isKatlux && !isStandardHtml && /^[A-Z][a-zA-Z0-9]+$/.test(rawTagName)
@@ -450,7 +463,7 @@ function parsePugTemplate(
 		}
 	}
 
-	return { componentUsages, templateClasses }
+	return { componentUsages, templateClasses, declaredSlots }
 }
 
 /**
@@ -462,9 +475,11 @@ function parseHtmlTemplate(
 ): {
 	componentUsages: IComponentUsageFact[]
 	templateClasses: Set<string>
+	declaredSlots: Set<string>
 } {
 	const componentUsages: IComponentUsageFact[] = []
 	const templateClasses = new Set<string>()
+	const declaredSlots = new Set<string>()
 
 	// Extract class="..." or :class="..."
 	const classRegex = /(?:^|\s):?class=["']([^"']+)["']/g
@@ -482,6 +497,17 @@ function parseHtmlTemplate(
 	while ((match = tagRegex.exec(templateContent)) !== null) {
 		const rawTagName = match[1]
 		if (rawTagName.startsWith('/')) continue
+
+		if (rawTagName.toLowerCase() === 'slot') {
+			const attrString = match[2] || ''
+			const slotNameMatch = attrString.match(/(?:^|\s)name\s*=\s*["']([^"']+)["']/)
+			if (slotNameMatch) {
+				declaredSlots.add(slotNameMatch[1])
+			} else if (!/(?:^|\s):name\s*=/.test(attrString)) {
+				declaredSlots.add('default')
+			}
+			continue
+		}
 
 		const isStandardHtml = STANDARD_HTML_TAGS.has(rawTagName.toLowerCase())
 		const { canonicalName, isKatlux } = normalizeKatluxComponentName(rawTagName)
@@ -511,7 +537,7 @@ function parseHtmlTemplate(
 		}
 	}
 
-	return { componentUsages, templateClasses }
+	return { componentUsages, templateClasses, declaredSlots }
 }
 
 /**
@@ -526,12 +552,14 @@ export function analyzeVueComponent(
 	customComponents: string[]
 	declaredProps?: string[]
 	declaredEmits?: string[]
+	declaredSlots?: string[]
 	styles: IStyleFact
 	styleBlocks: IStyleFact[]
 } {
 	const allComponentUsages: IComponentUsageFact[] = []
 	const katluxComponentsSet = new Set<string>()
 	const customComponentsSet = new Set<string>()
+	const declaredSlotsSet = new Set<string>()
 	const allClasses = new Set<string>()
 	const allTokens = new Set<string>()
 	const styleBlocks: IStyleFact[] = []
@@ -550,10 +578,12 @@ export function analyzeVueComponent(
 			const pugResult = parsePugTemplate(templateBody.split('\n'), startLine)
 			allComponentUsages.push(...pugResult.componentUsages)
 			for (const c of pugResult.templateClasses) allClasses.add(c)
+			for (const s of pugResult.declaredSlots) declaredSlotsSet.add(s)
 		} else {
 			const htmlResult = parseHtmlTemplate(templateBody, startLine)
 			allComponentUsages.push(...htmlResult.componentUsages)
 			for (const c of htmlResult.templateClasses) allClasses.add(c)
+			for (const s of htmlResult.declaredSlots) declaredSlotsSet.add(s)
 		}
 	}
 
@@ -673,6 +703,16 @@ export function analyzeVueComponent(
 				}
 			}
 		}
+		// defineSlots<{ ... }>()
+		const tsSlotsMatch = scriptContent.match(/defineSlots\s*<\s*\{([\s\S]*?)\}\s*>/)
+		if (tsSlotsMatch) {
+			const sRegex = /(?:^|\n)\s*(?:['"]([a-zA-Z0-9_:-]+)['"]|([a-zA-Z0-9_$]+))\s*\??\s*\(/g
+			let sm: RegExpExecArray | null
+			while ((sm = sRegex.exec(tsSlotsMatch[1])) !== null) {
+				const slotName = sm[1] || sm[2]
+				if (slotName) declaredSlotsSet.add(slotName)
+			}
+		}
 	}
 
 	return {
@@ -681,6 +721,7 @@ export function analyzeVueComponent(
 		customComponents: Array.from(customComponentsSet),
 		declaredProps,
 		declaredEmits,
+		declaredSlots: Array.from(declaredSlotsSet),
 		styles: {
 			classes: Array.from(allClasses),
 			tokens: Array.from(allTokens)

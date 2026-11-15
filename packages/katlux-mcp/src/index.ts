@@ -350,7 +350,7 @@ export function createServer() {
 							includeGit: {
 								type: 'boolean',
 								description:
-									"If true (with target), appends the last 3 git commits for matched files and lists linked todo/ tasks. Default: false.",
+									"If true (with target), appends the last 3 git commits for matched files and lists linked issue keys or task annotations. Default: false.",
 								default: false
 							},
 							limit: {
@@ -790,6 +790,6 @@ export { handleGetEncryption } from './tools/getEncryption.js'
 export { handleGetType } from './tools/getType.js'
 export { handleBatch } from './tools/batch.js'
 export { handleQuery } from './tools/query.js'
-export { handleInspectProject, inspectProjectSchema, truncateAtLineBoundary, MAX_TEXT_CHARS } from './tools/inspectProject.js'
+export { handleInspectProject, inspectProjectSchema, truncateAtLineBoundary, MAX_TEXT_CHARS, runGit, getGitHistory } from './tools/inspectProject.js'
 export { detectScaffoldKind } from './tools/scaffold/index.js'
 export { formatCompactQuery } from './tools/formatters/compactQueryFormatter.js'

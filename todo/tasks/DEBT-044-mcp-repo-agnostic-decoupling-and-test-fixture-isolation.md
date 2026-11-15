@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Public Package Portability, Signal Hygiene & Security) |
 | **Package** | `@katlux/mcp` |
 | **Subsystem** | Workspace Scanner, Graph & Slice Formatter (`scanner.ts`, `graph.ts`, `inspectProject.ts`) |
@@ -53,9 +53,9 @@
 
 ## 3. Verification & Testing Criteria
 
-- [ ] **Positive**: Running `scope: 'slice'` on a component or logic file lists its sibling/importing `.spec.ts` / `.test.ts` files under `Related Tests:` and never lists test-fixture `CFlatClientDataProvider` instances under `Data Providers:`.
-- [ ] **Negative**: Bare directory names (`todo`) and unrelated archived specs no longer appear in `scope: 'slice'` output; external issue keys (`PROJ-101`, `ENG-42`) in comments are recognized.
-- [ ] **Security (Dual-Case)**: `getGitHistory` in a fixture repo with `core.fsmonitor` set in `.git/config` does not execute the monitor command.
-- [ ] **Custom Component Definition & High-Fanout `slice`**: Inspecting a leaf/shared custom component (e.g. `CodeBlock.vue`) in `scope: 'components'` and `scope: 'slice'` surfaces its own `declaredProps`, `declaredEmits`, and functions first without drowning the output in caller pages' unrelated child components.
-- [ ] `npm run ai:test -- packages/katlux-mcp/tests/inspectProject.spec.ts` and `npm run ai:check` pass.
+- [x] **Positive**: Running `scope: 'slice'` on a component or logic file lists its sibling/importing `.spec.ts` / `.test.ts` files under `Related Tests:` and never lists test-fixture `CFlatClientDataProvider` instances under `Data Providers:`.
+- [x] **Negative**: Bare directory names (`todo`) and unrelated archived specs no longer appear in `scope: 'slice'` output; external issue keys (`PROJ-101`, `ENG-42`) in comments are recognized.
+- [x] **Security (Dual-Case)**: `getGitHistory` in a fixture repo with `core.fsmonitor` set in `.git/config` does not execute the monitor command.
+- [x] **Custom Component Definition & High-Fanout `slice`**: Inspecting a leaf/shared custom component (e.g. `CodeBlock.vue`) in `scope: 'components'` and `scope: 'slice'` surfaces its own `declaredProps`, `declaredEmits`, and functions first without drowning the output in caller pages' unrelated child components.
+- [x] `npm run ai:test -- packages/katlux-mcp/tests/inspectProject.spec.ts` and `npm run ai:check` pass.
 

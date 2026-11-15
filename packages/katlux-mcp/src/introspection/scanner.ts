@@ -45,6 +45,41 @@ export const EXCLUDED_DIRS = new Set([
 
 const LOCKFILES = new Set(['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb'])
 
+const ISSUE_KEY_PATTERN = /\b([A-Z][A-Z0-9]{1,9}-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
+const NON_ISSUE_STANDARD_KEYS = new Set([
+	'UTF-8', 'UTF-16', 'UTF-32',
+	'SHA-1', 'SHA-224', 'SHA-256', 'SHA-384', 'SHA-512',
+	'AES-128', 'AES-192', 'AES-256',
+	'RSA-2048', 'RSA-4096',
+	'PKCS-1', 'PKCS-8', 'PKCS-12',
+	'ISO-8601', 'X-509', 'TLS-1', 'HTTP-2',
+	'HS-256', 'RS-256', 'ES-256'
+])
+
+/**
+ * Extracts comment blocks and line comments from source files so issue-key
+ * matching never mistakes string literals (e.g. taxId: 'US-887766554') for tasks.
+ */
+function extractCommentsText(content: string): string {
+	const commentPattern = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?:^|[^\S\r\n:])\/\/[^\r\n]*|\/\/-?[^\r\n]*|^\s*--[^\r\n]*/gm
+	const matches: string[] = []
+	let m: RegExpExecArray | null
+	while ((m = commentPattern.exec(content)) !== null) {
+		matches.push(m[0])
+	}
+	return matches.join('\n')
+}
+
+function isTestFilePath(normalized: string, base: string): boolean {
+	return (
+		/\.(?:spec|test)\.(?:ts|js|mjs)$/i.test(base) ||
+		normalized.startsWith('tests/') ||
+		normalized.includes('/tests/') ||
+		normalized.startsWith('__tests__/') ||
+		normalized.includes('/__tests__/')
+	)
+}
+
 /**
  * Categorizes a file path and determines if it is an inspectable project source file.
  */
@@ -63,42 +98,56 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 		return { inspectable: false, extGroup: 'other' }
 	}
 
+	const isTestPath = isTestFilePath(normalized, base)
+
 	// 3. Project manifests
 	if (
 		base === 'package.json' ||
 		/^nuxt\.config\.(ts|js|mjs)$/.test(base) ||
 		/^app\.config\.(ts|js|mjs)$/.test(base)
 	) {
+		if (isTestPath && ext !== '.json') {
+			return { inspectable: true, kind: 'test', extGroup: 'tsJs' }
+		}
 		return { inspectable: true, kind: 'config', extGroup: 'tsJs' }
 	}
 
-	// 4. Todo Markdown context
-	if (normalized.startsWith('todo/') && ext === '.md') {
+	// 4. Task / todo Markdown context (excluding tests and archived specs)
+	const isArchivePath = normalized.startsWith('archive/') || normalized.includes('/archive/')
+	const isTaskMdDir =
+		normalized.startsWith('todo/') ||
+		normalized.includes('/todo/') ||
+		normalized.startsWith('tasks/') ||
+		normalized.includes('/tasks/')
+	if (!isTestPath && !isArchivePath && isTaskMdDir && ext === '.md') {
 		return { inspectable: true, kind: 'todo', extGroup: 'todoMd' }
 	}
 
 	// 5. Code, templates and styles
 	if (ext === '.vue') {
+		if (isTestPath) {
+			return { inspectable: true, kind: 'test', extGroup: 'vue' }
+		}
 		const isPage = normalized.includes('/pages/') || normalized.startsWith('pages/')
-		const isComponent = normalized.includes('/components/') || normalized.startsWith('components/')
 		return {
 			inspectable: true,
-			kind: isPage ? 'vue-page' : isComponent ? 'vue-component' : 'vue-component',
+			kind: isPage ? 'vue-page' : 'vue-component',
 			extGroup: 'vue'
 		}
 	}
 
 	if (ext === '.ts' || ext === '.js' || ext === '.mjs') {
+		if (isTestPath) {
+			return { inspectable: true, kind: 'test', extGroup: 'tsJs' }
+		}
 		if (normalized.endsWith('.d.ts')) {
 			return { inspectable: true, kind: 'type-declaration', extGroup: 'tsJs' }
 		}
 		if (
-			!normalized.endsWith('.spec.ts') &&
-			!normalized.endsWith('.test.ts') &&
-			(normalized.includes('/server/api/') ||
-				normalized.startsWith('server/api/') ||
-				normalized.includes('/server/routes/') ||
-				normalized.startsWith('server/routes/'))
+			normalized.includes('/server/api/') ||
+			normalized.startsWith('server/api/') ||
+			normalized.includes('/server/routes/') ||
+			normalized.startsWith('server/routes/')
 		) {
 			return { inspectable: true, kind: 'server-route', extGroup: 'tsJs' }
 		}
@@ -116,15 +165,15 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 	}
 
 	if (ext === '.scss' || ext === '.css') {
-		return { inspectable: true, kind: 'other', extGroup: 'scssCss' }
+		return { inspectable: true, kind: isTestPath ? 'test' : 'other', extGroup: 'scssCss' }
 	}
 
 	if (ext === '.sql') {
-		return { inspectable: true, kind: 'sql', extGroup: 'sqlPrisma' }
+		return { inspectable: true, kind: isTestPath ? 'test' : 'sql', extGroup: 'sqlPrisma' }
 	}
 
 	if (ext === '.prisma') {
-		return { inspectable: true, kind: 'prisma', extGroup: 'sqlPrisma' }
+		return { inspectable: true, kind: isTestPath ? 'test' : 'prisma', extGroup: 'sqlPrisma' }
 	}
 
 	return { inspectable: false, extGroup: 'other' }
@@ -305,10 +354,17 @@ export function extractAnnotations(
 	const annotations: IAnnotationFact[] = []
 	const lines = content.split('\n')
 
+	const isTaskFile =
+		kind === 'todo' ||
+		relPath.startsWith('todo/') ||
+		relPath.includes('/todo/') ||
+		relPath.startsWith('tasks/') ||
+		relPath.includes('/tasks/')
+
 	let fileTaskId: string | undefined
-	if (kind === 'todo' || relPath.startsWith('todo/') || relPath.includes('/todo/')) {
-		const taskMatch = relPath.match(/\b(TASK-\d+(?:-\d+)?|BUG-\d+|DEBT-\d+|RFC-\d+)\b/)
-		if (taskMatch) {
+	if (isTaskFile) {
+		const taskMatch = relPath.match(/\b([A-Z][A-Z0-9]{1,9}-\d+(?:-\d+)?)\b/)
+		if (taskMatch && !NON_ISSUE_STANDARD_KEYS.has(taskMatch[1])) {
 			fileTaskId = taskMatch[1]
 		}
 	}
@@ -321,7 +377,7 @@ export function extractAnnotations(
 		const lineNumber = i + 1
 
 		// 1. Check for markdown task package gates
-		if (kind === 'todo' || relPath.startsWith('todo/') || relPath.includes('/todo/')) {
+		if (isTaskFile) {
 			const mdMatch = line.match(TASK_MD_GATE_REGEX)
 			if (mdMatch) {
 				const gateExpr = mdMatch[1].trim()
@@ -375,13 +431,13 @@ export function extractAnnotations(
 			}
 		}
 
-		// Extract [TASK-xxx] or TASK-xxx if present
+		// Extract [KEY-123] or KEY-123 if present
 		let taskId: string | undefined
-		const taskMatch = rest.match(/\[?\b(TASK-\d+(?:-\d+)?|BUG-\d+|DEBT-\d+|RFC-\d+)\b\]?/)
-		if (taskMatch) {
+		const taskMatch = rest.match(/\[?\b([A-Z][A-Z0-9]{1,9}-\d+(?:-\d+)?)\b\]?/)
+		if (taskMatch && !NON_ISSUE_STANDARD_KEYS.has(taskMatch[1])) {
 			taskId = taskMatch[1]
 			rest = rest.replace(taskMatch[0], ' ')
-		} else if (fileTaskId && (kind === 'todo' || relPath.startsWith('todo/'))) {
+		} else if (fileTaskId && isTaskFile) {
 			taskId = fileTaskId
 		}
 
@@ -488,11 +544,15 @@ export function extractBasicFileFacts(
 		}
 	}
 
-	// 3. Extract TODO task references (TASK-xxx, BUG-xxx, DEBT-xxx, RFC-xxx)
+	// 3. Extract issue / task references (e.g. TASK-057, ENG-123, PROJ-45)
+	// For code files, scan only comments so string literals (like tax IDs) are excluded.
+	const todoSearchText = kind === 'todo' ? content : extractCommentsText(content)
 	const todoSet = new Set<string>()
-	const todoRegex = /\b(TASK-\d+(?:-\d+)?|BUG-\d+|DEBT-\d+|RFC-\d+)\b/g
-	while ((match = todoRegex.exec(content)) !== null) {
-		todoSet.add(match[0])
+	const todoRegex = new RegExp(ISSUE_KEY_PATTERN.source, 'g')
+	while ((match = todoRegex.exec(todoSearchText)) !== null) {
+		if (!NON_ISSUE_STANDARD_KEYS.has(match[1])) {
+			todoSet.add(match[1])
+		}
 	}
 
 	// Extract annotations and package version gates
@@ -503,12 +563,20 @@ export function extractBasicFileFacts(
 		}
 	}
 
-	// For todo Markdown files, extract referenced code/file paths
+	// For task/todo Markdown files, extract referenced code/file paths into facts.referencedFiles
+	let referencedFiles: string[] | undefined
 	if (kind === 'todo') {
+		const fileRefSet = new Set<string>()
 		const fileRefRegex = /(?:[a-zA-Z0-9_\-./]+\.(?:vue|ts|js|mjs|scss|css))/g
 		let frm: RegExpExecArray | null
 		while ((frm = fileRefRegex.exec(content)) !== null) {
-			exportsList.push(frm[0])
+			const cleanedRef = frm[0].replace(/^\.\//, '')
+			if (cleanedRef) {
+				fileRefSet.add(cleanedRef)
+			}
+		}
+		if (fileRefSet.size > 0) {
+			referencedFiles = Array.from(fileRefSet)
 		}
 	}
 
@@ -521,6 +589,7 @@ export function extractBasicFileFacts(
 	let styleBlocks: any[] | undefined
 	let declaredProps: string[] | undefined
 	let declaredEmits: string[] | undefined
+	let declaredSlots: string[] | undefined
 
 	// 4. Vue SFC Analysis (Template, Styles, Components, Props, Slots, Events)
 	if (kind === 'vue-page' || kind === 'vue-component') {
@@ -531,6 +600,7 @@ export function extractBasicFileFacts(
 		if (vueAnalysis.styleBlocks.length > 0) styleBlocks = vueAnalysis.styleBlocks
 		if (vueAnalysis.declaredProps && vueAnalysis.declaredProps.length > 0) declaredProps = vueAnalysis.declaredProps
 		if (vueAnalysis.declaredEmits && vueAnalysis.declaredEmits.length > 0) declaredEmits = vueAnalysis.declaredEmits
+		if (vueAnalysis.declaredSlots && vueAnalysis.declaredSlots.length > 0) declaredSlots = vueAnalysis.declaredSlots
 		styles = vueAnalysis.styles
 
 		// Also check script block in Vue for DataProviders
@@ -552,8 +622,8 @@ export function extractBasicFileFacts(
 			}
 			routes = [parsedRoute]
 		}
-	} else {
-		// 6. TS/JS composables, providers, modules
+	} else if (kind !== 'test' && kind !== 'todo') {
+		// 6. TS/JS composables, providers, modules (skip test fixtures and markdown docs)
 		const provAnalysis = analyzeProviders(relPath, content)
 		if (provAnalysis.providers.length > 0) {
 			providers = provAnalysis.providers
@@ -651,6 +721,7 @@ export function extractBasicFileFacts(
 		katluxComponents,
 		declaredProps,
 		declaredEmits,
+		declaredSlots,
 		providers,
 		routes,
 		styles,
@@ -658,6 +729,7 @@ export function extractBasicFileFacts(
 		database,
 		types: typesList,
 		todoTasks: todoSet.size > 0 ? Array.from(todoSet) : undefined,
+		referencedFiles,
 		annotations: annotations.length > 0 ? annotations : undefined
 	}
 

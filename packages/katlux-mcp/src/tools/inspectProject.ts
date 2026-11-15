@@ -4,7 +4,7 @@
  */
 
 import { z } from 'zod'
-import { resolve, relative, basename } from 'node:path'
+import { resolve, relative, basename, dirname } from 'node:path'
 import { existsSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { assertInspectableRoot, safeReadFile } from '../utils/pathConfinement.js'
@@ -49,7 +49,7 @@ export const inspectProjectSchema = {
 		.boolean()
 		.optional()
 		.default(false)
-		.describe('If true (with target), runs on-demand git log for matched files and lists linked todo/ tasks. Default: false.'),
+		.describe('If true (with target), runs on-demand git log for matched files and lists linked issue keys or task annotations. Default: false.'),
 	limit: z
 		.number()
 		.optional()
@@ -164,21 +164,100 @@ function getProjectPackageInfo(root: string): {
 	return { frameworks, katluxPackages }
 }
 
+const GIT_SAFE_PREFIX_ARGS = [
+	'-c',
+	'core.fsmonitor=false',
+	'-c',
+	'core.hooksPath=/dev/null',
+	'-c',
+	'diff.external=',
+	'--no-pager'
+]
+
 /**
- * Executes fast git log for a given file.
+ * Executes a read-only git subcommand with repo-local fsmonitor, hooks,
+ * external diff drivers, and pager disabled.
  */
-function getGitHistory(root: string, relPath: string): string[] {
+export function runGit(root: string, subcommand: string, args: string[], timeoutMs: number = 2000): string {
+	return execFileSync('git', [...GIT_SAFE_PREFIX_ARGS, subcommand, ...args], {
+		cwd: root,
+		timeout: timeoutMs,
+		encoding: 'utf-8',
+		stdio: ['ignore', 'pipe', 'ignore']
+	})
+}
+
+/**
+ * Executes fast, hardened git log for a given file.
+ */
+export function getGitHistory(root: string, relPath: string): string[] {
 	try {
-		const out = execFileSync('git', ['log', '-n', '3', '--oneline', '--', relPath], {
-			cwd: root,
-			timeout: 2000,
-			encoding: 'utf-8',
-			stdio: ['ignore', 'pipe', 'ignore']
-		})
+		const out = runGit(root, 'log', [
+			'--no-ext-diff',
+			'--no-textconv',
+			'-n',
+			'3',
+			'--oneline',
+			'--end-of-options',
+			'--',
+			relPath
+		])
 		return out.trim().split('\n').filter(Boolean)
 	} catch {
 		return []
 	}
+}
+
+/**
+ * Detects workspace library prefixes (e.g. "packages/") declared in root package.json workspaces.
+ */
+function getWorkspacePackagePrefixes(root: string): string[] {
+	const pkgPath = resolve(root, 'package.json')
+	if (!existsSync(pkgPath)) return []
+	try {
+		const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+		const rawWorkspaces = Array.isArray(pkg.workspaces)
+			? pkg.workspaces
+			: Array.isArray(pkg.workspaces?.packages)
+				? pkg.workspaces.packages
+				: []
+		const prefixes: string[] = []
+		for (const pattern of rawWorkspaces) {
+			if (typeof pattern !== 'string') continue
+			const norm = pattern.replace(/\\/g, '/').replace(/\/+$/, '')
+			if (norm === 'packages/*' || norm === 'packages/**') {
+				prefixes.push('packages/')
+			} else if (norm.startsWith('packages/')) {
+				const clean = norm.replace(/\/\*+$/, '')
+				prefixes.push(`${clean}/`)
+			}
+		}
+		return prefixes
+	} catch {
+		return []
+	}
+}
+
+function isWorkspacePackagePath(filePath: string, prefixes: string[]): boolean {
+	return prefixes.some(prefix => filePath.startsWith(prefix))
+}
+
+/**
+ * Returns sorted non-test, non-todo application file callers for a given file path.
+ */
+function getAppCallers(index: IWorkspaceIndex, filePath: string): string[] {
+	const fileNode = index.graph.getNode(filePath)
+	if (!fileNode) return []
+	const callers = new Set<string>()
+	for (const callerId of fileNode.usedBy) {
+		const [callerFile] = callerId.split('#')
+		if (!callerFile || callerFile === filePath) continue
+		const callerRec = index.files.get(callerFile)
+		if (!callerRec) continue
+		if (callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo') continue
+		callers.add(callerFile)
+	}
+	return Array.from(callers).sort()
 }
 
 /**
@@ -222,6 +301,7 @@ function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'): string
 	const katluxUsageCounts = new Map<string, number>()
 
 	for (const record of index.files.values()) {
+		if (record.facts.kind === 'test' || record.facts.kind === 'todo') continue
 		if (record.facts.kind === 'vue-page') pageCount++
 		if (record.facts.kind === 'vue-component') customCompCount++
 		if (record.facts.providers) providerCount += record.facts.providers.length
@@ -334,6 +414,7 @@ function handleStats(index: IWorkspaceIndex, format: 'text' | 'json'): string {
 		composables: 0,
 		providers: 0,
 		types: 0,
+		tests: 0,
 		todo: 0,
 		other: 0
 	}
@@ -352,6 +433,7 @@ function handleStats(index: IWorkspaceIndex, format: 'text' | 'json'): string {
 			case 'composable': breakdown.composables++; break
 			case 'provider': breakdown.providers++; break
 			case 'type-declaration': breakdown.types++; break
+			case 'test': breakdown.tests++; break
 			case 'todo': breakdown.todo++; break
 			default: breakdown.other++; break
 		}
@@ -427,7 +509,7 @@ function handleStats(index: IWorkspaceIndex, format: 'text' | 'json'): string {
 		`   Node process: heapUsed ${formatMb(mem.heapUsed)} / heapTotal ${formatMb(mem.heapTotal)} | rss ${formatMb(mem.rss)}`,
 		`3. Files Analyzed Breakdown (${index.files.size} indexed):`,
 		`   Vue Pages: ${breakdown.vuePages} | Vue Components: ${breakdown.vueComponents} | Server Routes: ${breakdown.routes}`,
-		`   Composables: ${breakdown.composables} | Providers: ${breakdown.providers} | Todo Tasks: ${breakdown.todo}`,
+		`   Composables: ${breakdown.composables} | Providers: ${breakdown.providers} | Tests: ${breakdown.tests} | Tasks: ${breakdown.todo}`,
 		`   Skipped: ${stats.skipped.gitignore} gitignored, ${stats.skipped.denylist} denylisted, ${stats.skipped.binary} binary, ${stats.skipped.oversized} oversized`,
 		`4. Bidirectional Graph & Entities:`,
 		`   Graph Nodes: ${index.graph.nodes.size} | Cross-stack Edges: ${totalEdges}`,
@@ -437,6 +519,27 @@ function handleStats(index: IWorkspaceIndex, format: 'text' | 'json'): string {
 	]
 
 	return lines.join('\n')
+}
+
+/**
+ * Formats component definition metadata (declaredProps, declaredEmits, declaredSlots) into a compact string.
+ */
+function formatComponentDefinitionLine(
+	declaredProps?: string[],
+	declaredEmits?: string[],
+	declaredSlots?: string[]
+): string | null {
+	const parts: string[] = []
+	if (declaredProps && declaredProps.length > 0) {
+		parts.push(`props: [ ${declaredProps.join(', ')} ]`)
+	}
+	if (declaredEmits && declaredEmits.length > 0) {
+		parts.push(`emits: [ ${declaredEmits.join(', ')} ]`)
+	}
+	if (declaredSlots && declaredSlots.length > 0) {
+		parts.push(`slots: [ ${declaredSlots.map(s => `#${s}`).join(', ')} ]`)
+	}
+	return parts.length > 0 ? parts.join(' | ') : null
 }
 
 /**
@@ -452,8 +555,12 @@ function handleComponents(
 	const results: Array<{
 		filePath: string
 		usages: IComponentUsageFact[]
+		declaredProps?: string[]
+		declaredEmits?: string[]
+		declaredSlots?: string[]
 		styles?: any
 		usedBy?: string[]
+		isDefiningMatch?: boolean
 	}> = []
 
 	const targetLower = target?.toLowerCase()
@@ -463,9 +570,21 @@ function handleComponents(
 
 	for (const relPath of sortedPaths) {
 		const record = index.files.get(relPath)!
-		if (!record.facts.componentUsages || record.facts.componentUsages.length === 0) continue
+		if (record.facts.kind === 'test' || record.facts.kind === 'todo') continue
 
-		const matchedUsages = record.facts.componentUsages.filter(u => {
+		const isVueFile = record.facts.kind === 'vue-component' || record.facts.kind === 'vue-page'
+		const declaredProps = record.facts.declaredProps
+		const declaredEmits = record.facts.declaredEmits
+		const declaredSlots = record.facts.declaredSlots
+		const hasDefinitions = Boolean(
+			(declaredProps && declaredProps.length > 0) ||
+			(declaredEmits && declaredEmits.length > 0) ||
+			(declaredSlots && declaredSlots.length > 0)
+		)
+		const fileMatchesTarget = Boolean(targetLower && relPath.toLowerCase().includes(targetLower))
+		const allUsages = record.facts.componentUsages || []
+
+		const matchedUsages = allUsages.filter(u => {
 			if (!targetLower) return true
 			return (
 				u.name.toLowerCase().includes(targetLower) ||
@@ -474,16 +593,28 @@ function handleComponents(
 			)
 		})
 
-		if (matchedUsages.length > 0) {
-			// Find who uses this component file if it is a component
-			const fileNode = index.graph.getNode(relPath)
-			const usedBy = fileNode ? Array.from(fileNode.usedBy).sort() : []
+		const includeLeafComponent =
+			(targetLower && fileMatchesTarget && isVueFile) ||
+			(!targetLower && record.facts.kind === 'vue-component' && hasDefinitions)
+
+		if (matchedUsages.length > 0 || includeLeafComponent) {
+			const usedBy = getAppCallers(index, relPath)
+			const fileStem = basename(relPath, '.vue').toLowerCase()
+			const isDefiningMatch = Boolean(
+				targetLower &&
+				isVueFile &&
+				(relPath.toLowerCase().includes(targetLower) || fileStem === targetLower)
+			)
 
 			results.push({
 				filePath: relPath,
 				usages: matchedUsages,
+				declaredProps: declaredProps && declaredProps.length > 0 ? declaredProps : undefined,
+				declaredEmits: declaredEmits && declaredEmits.length > 0 ? declaredEmits : undefined,
+				declaredSlots: declaredSlots && declaredSlots.length > 0 ? declaredSlots : undefined,
 				styles: record.facts.styles,
-				usedBy: usedBy.length > 0 ? usedBy : undefined
+				usedBy: usedBy.length > 0 ? usedBy : undefined,
+				isDefiningMatch
 			})
 		}
 	}
@@ -491,6 +622,13 @@ function handleComponents(
 	if (results.length === 0) {
 		return `No components matched target: "${target || ''}".`
 	}
+
+	// Prioritize defining component file(s) before caller pages
+	results.sort((a, b) => {
+		const aDef = a.isDefiningMatch ? 0 : 1
+		const bDef = b.isDefiningMatch ? 0 : 1
+		return aDef - bDef || a.filePath.localeCompare(b.filePath)
+	})
 
 	const startIdx = Math.min(offset, results.length)
 	const endIdx = Math.min(offset + limit, results.length)
@@ -502,7 +640,7 @@ function handleComponents(
 				total: results.length,
 				offset,
 				limit,
-				components: sliced
+				components: sliced.map(({ isDefiningMatch: _flag, ...rest }) => rest)
 			},
 			null,
 			2
@@ -530,6 +668,11 @@ function handleComponents(
 		const item = sliced[i]
 		const blockLines: string[] = [`[components] ${item.filePath}`]
 
+		const defLine = formatComponentDefinitionLine(item.declaredProps, item.declaredEmits, item.declaredSlots)
+		if (defLine) {
+			blockLines.push(`  definition: ${defLine}`)
+		}
+
 		for (const u of item.usages) {
 			const propStr = u.props.length > 0 ? u.props.map(p => `${p.isBound ? ':' : ''}${p.name}${p.value !== undefined ? `="${p.value}"` : ''}`).join(', ') : 'none'
 			const slotStr = u.slots.length > 0 ? u.slots.map(s => `#${s.name}`).join(', ') : ''
@@ -553,7 +696,11 @@ function handleComponents(
 		}
 
 		if (item.usedBy && item.usedBy.length > 0) {
-			blockLines.push(`  usedBy: ${item.usedBy.slice(0, 5).join(', ')}${item.usedBy.length > 5 ? '…' : ''}`)
+			if (item.usedBy.length > 5) {
+				blockLines.push(`  usedBy: ${item.usedBy.length} files (top 5: ${item.usedBy.slice(0, 5).join(', ')})`)
+			} else {
+				blockLines.push(`  usedBy: ${item.usedBy.join(', ')}`)
+			}
 		}
 
 		const blockText = blockLines.join('\n')
@@ -590,6 +737,7 @@ function handleProviders(
 
 	for (const relPath of sortedPaths) {
 		const record = index.files.get(relPath)!
+		if (record.facts.kind === 'test' || record.facts.kind === 'todo') continue
 		if (!record.facts.providers || record.facts.providers.length === 0) continue
 
 		const matchedProviders = record.facts.providers.filter(p => {
@@ -847,6 +995,7 @@ function handleTypes(
 	const sortedFiles = Array.from(index.files.keys()).sort()
 	for (const filePath of sortedFiles) {
 		const rec = index.files.get(filePath)!
+		if (rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
 		if (!rec.facts.types || rec.facts.types.length === 0) continue
 
 		for (const t of rec.facts.types) {
@@ -1055,6 +1204,7 @@ function handleDatabase(
 	const sortedFiles = Array.from(index.files.keys()).sort()
 	for (const filePath of sortedFiles) {
 		const rec = index.files.get(filePath)!
+		if (rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
 
 		// 1. Check database schemas (SQL DDL, ORM, NoSQL)
 		if (rec.facts.database?.schemas && rec.facts.database.schemas.length > 0) {
@@ -1219,6 +1369,92 @@ function handleDatabase(
 	return outputBlocks.join('\n\n')
 }
 
+function stripCodeExt(filePath: string): string {
+	return basename(filePath).replace(/\.(vue|ts|js|mjs)$/i, '').toLowerCase()
+}
+
+function stripTestExt(filePath: string): string {
+	return basename(filePath).replace(/\.(spec|test)\.(ts|js|mjs)$/i, '').toLowerCase()
+}
+
+function resolveImportPathForMatch(filePath: string, files: Map<string, IFileRecord>): string | undefined {
+	if (files.has(filePath)) return filePath
+	for (const ext of ['.ts', '.js', '.mjs', '.vue', '/index.ts', '/index.js', '/index.vue']) {
+		if (files.has(`${filePath}${ext}`)) return `${filePath}${ext}`
+	}
+	return undefined
+}
+
+/**
+ * Finds test files related to matched/seed files by import graph, sibling naming, or stem convention.
+ */
+function collectRelatedTests(
+	index: IWorkspaceIndex,
+	seedFiles: Set<string>,
+	matchedFiles: Set<string>,
+	matchedTests: Set<string>
+): void {
+	const seedEntries = Array.from(seedFiles).map(seed => ({
+		path: seed,
+		dir: dirname(seed),
+		base: basename(seed).toLowerCase(),
+		stem: stripCodeExt(seed)
+	}))
+
+	for (const [testPath, testRec] of index.files.entries()) {
+		if (testRec.facts.kind !== 'test') continue
+		if (matchedTests.has(testPath)) continue
+
+		// 1. Import match against matchedFiles or seedFiles
+		let isRelated = false
+		for (const imp of testRec.imports) {
+			if (imp.resolvedPath) {
+				const resolved = resolveImportPathForMatch(imp.resolvedPath, index.files)
+				if (resolved && matchedFiles.has(resolved)) {
+					isRelated = true
+					break
+				}
+			}
+			const sourceLower = imp.source.toLowerCase()
+			if (
+				seedEntries.some(
+					s =>
+						s.stem.length > 3 &&
+						(sourceLower.endsWith(`/${s.stem}`) || sourceLower.endsWith(`/${s.base}`))
+				)
+			) {
+				isRelated = true
+				break
+			}
+		}
+
+		// 2. Sibling or stem naming match against seedFiles
+		if (!isRelated && seedEntries.length > 0) {
+			const testDir = dirname(testPath)
+			const testStem = stripTestExt(testPath)
+			for (const s of seedEntries) {
+				const isSiblingDir =
+					testDir === s.dir ||
+					testDir === `${s.dir}/__tests__` ||
+					(s.dir === '.' && testDir === '__tests__')
+				const stemMatches = testStem === s.stem || testStem.startsWith(`${s.stem}.`)
+				if (isSiblingDir && stemMatches) {
+					isRelated = true
+					break
+				}
+				if (!isSiblingDir && s.stem.length > 3 && s.stem !== 'index' && stemMatches) {
+					isRelated = true
+					break
+				}
+			}
+		}
+
+		if (isRelated) {
+			matchedTests.add(testPath)
+		}
+	}
+}
+
 /**
  * Handles 'slice' scope (bidirectional cross-stack inspection).
  */
@@ -1232,6 +1468,10 @@ function handleSlice(
 ): string {
 	const targetLower = target.trim().toLowerCase()
 	const matchedFiles = new Set<string>()
+	const directFileMatches = new Set<string>()
+	const usageOnlyFiles = new Set<string>()
+	const usageOnlyComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
+	const matchedTests = new Set<string>()
 	const matchedProviders: Array<{ file: string; fact: IProviderFact }> = []
 	const matchedComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
 	const matchedRoutes: Array<{ file: string; route: IRouteFact }> = []
@@ -1241,19 +1481,36 @@ function handleSlice(
 
 	// 1. Direct symbol / file matching
 	for (const [relPath, record] of index.files.entries()) {
+		if (record.facts.kind === 'todo') continue
+
 		const fileMatches = relPath.toLowerCase().includes(targetLower)
+
+		if (record.facts.kind === 'test') {
+			const taskMatch = record.facts.todoTasks?.some(t => t.toLowerCase().includes(targetLower))
+			if (fileMatches || taskMatch) {
+				matchedTests.add(relPath)
+			}
+			continue
+		}
+
+		if (fileMatches) {
+			matchedFiles.add(relPath)
+			directFileMatches.add(relPath)
+		}
 
 		// Match pages & components
 		if (record.facts.componentUsages) {
 			for (const u of record.facts.componentUsages) {
-				if (
-					fileMatches ||
+				if (fileMatches) {
+					matchedComponents.push({ file: relPath, usage: u })
+					matchedFiles.add(relPath)
+				} else if (
 					u.name.toLowerCase().includes(targetLower) ||
 					u.rawName.toLowerCase().includes(targetLower) ||
 					(u.dataProviderBinding && u.dataProviderBinding.toLowerCase().includes(targetLower))
 				) {
-					matchedComponents.push({ file: relPath, usage: u })
-					matchedFiles.add(relPath)
+					usageOnlyComponents.push({ file: relPath, usage: u })
+					usageOnlyFiles.add(relPath)
 				}
 			}
 		}
@@ -1356,7 +1613,7 @@ function handleSlice(
 			}
 		}
 
-		// Match TODO tasks
+		// Match TODO / issue keys
 		if (record.facts.todoTasks) {
 			for (const t of record.facts.todoTasks) {
 				if (t.toLowerCase().includes(targetLower) || fileMatches) {
@@ -1383,16 +1640,39 @@ function handleSlice(
 		}
 	}
 
+	const hasDirectComponentMatch = Array.from(directFileMatches).some(
+		f => index.files.get(f)?.facts.kind === 'vue-component'
+	)
+	if (!(hasDirectComponentMatch && usageOnlyFiles.size > 15)) {
+		for (const item of usageOnlyComponents) {
+			matchedComponents.push(item)
+		}
+		for (const f of usageOnlyFiles) {
+			matchedFiles.add(f)
+		}
+	}
+
 	// 2. Transitive graph traversal (bounded cross-stack BFS without sibling fan-out)
 	const seedFiles = new Set<string>(matchedFiles)
 	const visitedNodes = new Set<string>()
 	const queue: Array<{ id: string; depth: number; dir: 'seed' | 'down' | 'up' }> = []
-	const targetIsInPackages = targetLower.startsWith('packages/')
+	const workspacePkgPrefixes = getWorkspacePackagePrefixes(index.root)
+	const targetIsInWorkspacePkg =
+		targetLower.startsWith('packages/') ||
+		Array.from(seedFiles).some(f => isWorkspacePackagePath(f, workspacePkgPrefixes))
+	const isBlockedWorkspacePkg = (filePath: string): boolean =>
+		!targetIsInWorkspacePkg && isWorkspacePackagePath(filePath, workspacePkgPrefixes)
+	const cappedHighFanoutCallers = new Map<string, string[]>()
 	const MAX_SLICE_DEPTH = 4
 
 	// Initialize queue with all node IDs belonging to matched files or matching symbols
 	for (const [nodeId, node] of index.graph.nodes.entries()) {
+		if (node.kind === 'todo' || node.kind === 'test' || nodeId.startsWith('todo#')) continue
 		const [filePath, symbolName] = nodeId.split('#')
+		const fileRec = index.files.get(filePath)
+		if (fileRec && (fileRec.facts.kind === 'todo' || fileRec.facts.kind === 'test')) continue
+		if (isBlockedWorkspacePkg(filePath)) continue
+
 		if (
 			matchedFiles.has(filePath) ||
 			(symbolName && symbolName.toLowerCase().includes(targetLower)) ||
@@ -1406,7 +1686,7 @@ function handleSlice(
 		) {
 			queue.push({ id: nodeId, depth: 0, dir: 'seed' })
 			visitedNodes.add(nodeId)
-			if (index.files.has(filePath)) {
+			if (fileRec) {
 				matchedFiles.add(filePath)
 				seedFiles.add(filePath)
 			}
@@ -1417,7 +1697,7 @@ function handleSlice(
 		const { id: currentId, depth, dir } = queue.shift()!
 		if (depth >= MAX_SLICE_DEPTH) continue
 		const node = index.graph.getNode(currentId)
-		if (!node || node.kind === 'todo' || currentId.startsWith('todo/') || currentId.startsWith('todo#')) continue
+		if (!node || node.kind === 'todo' || node.kind === 'test' || currentId.startsWith('todo#')) continue
 
 		// Downward uses: traverse from seeds, downward chains, or 1-hop from upward backend/composable nodes
 		const allowDownward =
@@ -1429,19 +1709,23 @@ function handleSlice(
 			for (const targetId of node.uses) {
 				if (!visitedNodes.has(targetId)) {
 					const [depFile] = targetId.split('#')
-					if (depFile.startsWith('todo/') || targetId.startsWith('todo#')) {
-						matchedTasks.add(depFile)
+					const depRec = index.files.get(depFile)
+					if (depRec?.facts.kind === 'todo' || targetId.startsWith('todo#')) {
 						continue
 					}
-					// Avoid pulling monorepo library implementation files into app feature slices
-					if (!targetIsInPackages && depFile.startsWith('packages/')) {
+					if (depRec?.facts.kind === 'test') {
+						matchedTests.add(depFile)
+						continue
+					}
+					// Avoid pulling monorepo workspace library implementation files into app feature slices
+					if (isBlockedWorkspacePkg(depFile)) {
 						continue
 					}
 					visitedNodes.add(targetId)
 					const nextDir = dir === 'up' ? 'down' : 'down'
 					const nextDepth = dir === 'up' ? MAX_SLICE_DEPTH - 1 : depth + 1
 					queue.push({ id: targetId, depth: nextDepth, dir: nextDir })
-					if (index.files.has(depFile)) {
+					if (depRec) {
 						matchedFiles.add(depFile)
 					}
 				}
@@ -1450,22 +1734,39 @@ function handleSlice(
 
 		// Upward usedBy: traverse upward from seeds, upward chains, or db#* entity hubs
 		if (dir === 'seed' || dir === 'up' || currentId.startsWith('db#')) {
+			const appCallerIds: string[] = []
+			for (const callerId of node.usedBy) {
+				const [callerFile] = callerId.split('#')
+				const callerRec = index.files.get(callerFile)
+				if (callerRec?.facts.kind === 'test') {
+					matchedTests.add(callerFile)
+					continue
+				}
+				if (callerRec?.facts.kind === 'todo' || callerId.startsWith('todo#')) {
+					continue
+				}
+				appCallerIds.push(callerId)
+			}
+
+			const appCallerFiles = Array.from(
+				new Set(appCallerIds.map(id => id.split('#')[0]).filter(f => index.files.has(f)))
+			).sort()
+			const isHighFanout = appCallerFiles.length > 15 || node.usedBy.size > 15
+			if (isHighFanout && index.files.has(currentId)) {
+				cappedHighFanoutCallers.set(currentId, appCallerFiles)
+			}
+
 			const isSharedPrimitive =
 				currentId.startsWith('katlux#') ||
 				currentId.startsWith('token#') ||
-				currentId.startsWith('class#') ||
-				node.usedBy.size > 15
-			const shouldTraverseUpward = !isSharedPrimitive || currentId.toLowerCase().includes(targetLower)
+				currentId.startsWith('class#')
+			const shouldTraverseUpward = !isHighFanout && (!isSharedPrimitive || currentId.toLowerCase().includes(targetLower))
 
 			if (shouldTraverseUpward) {
-				for (const callerId of node.usedBy) {
+				for (const callerId of appCallerIds) {
 					if (!visitedNodes.has(callerId)) {
 						const [callerFile] = callerId.split('#')
-						if (callerFile.startsWith('todo/') || callerId.startsWith('todo#')) {
-							matchedTasks.add(callerFile)
-							continue
-						}
-						if (!targetIsInPackages && callerFile.startsWith('packages/')) {
+						if (isBlockedWorkspacePkg(callerFile)) {
 							continue
 						}
 						visitedNodes.add(callerId)
@@ -1479,14 +1780,21 @@ function handleSlice(
 		}
 	}
 
-	// Match todo task files that reference matched files or target
+	// Collect sibling and importing test files for matched/seed files
+	collectRelatedTests(index, seedFiles, matchedFiles, matchedTests)
+
+	// Match task markdown files that reference matched files or target (never bare directory names)
 	for (const [filePath, rec] of index.files.entries()) {
 		if (rec.facts.kind === 'todo') {
-			let isLinked = filePath.toLowerCase().includes(targetLower)
-			if (!isLinked) {
+			const fileBase = basename(filePath).toLowerCase()
+			let isLinked = targetLower.length >= 2 && fileBase.includes(targetLower)
+			if (!isLinked && rec.facts.referencedFiles) {
 				for (const mf of matchedFiles) {
-					const base = basename(mf)
-					if (rec.exports.some(e => e.includes(base) || base.includes(e))) {
+					if (
+						rec.facts.referencedFiles.some(
+							ref => mf === ref || (ref.includes('/') && mf.endsWith(`/${ref}`))
+						)
+					) {
 						isLinked = true
 						break
 					}
@@ -1499,11 +1807,26 @@ function handleSlice(
 	}
 
 	// If no matched files found
-	if (matchedFiles.size === 0 && matchedTasks.size === 0) {
+	if (matchedFiles.size === 0 && matchedTasks.size === 0 && matchedTests.size === 0) {
 		return `No project items matched slice target: "${target}".`
 	}
 
-	// Collect final matched providers and routes across all matched files
+	// Prioritize seedFiles first so targeted components/files are never drowned by callers
+	const orderedMatchedFiles = Array.from(matchedFiles).sort((a, b) => {
+		const aSeed = seedFiles.has(a) ? 0 : 1
+		const bSeed = seedFiles.has(b) ? 0 : 1
+		return aSeed - bSeed || a.localeCompare(b)
+	})
+
+	// Collect final matched entities across ordered matched files
+	const finalComponentDefs: Array<{
+		file: string
+		kind: string
+		declaredProps?: string[]
+		declaredEmits?: string[]
+		declaredSlots?: string[]
+		usedBy?: string[]
+	}> = []
 	const finalProviders: Array<{ file: string; fact: IProviderFact }> = []
 	const finalComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
 	const finalRoutes: Array<{ file: string; route: IRouteFact }> = []
@@ -1512,9 +1835,30 @@ function handleSlice(
 	const finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }> = []
 	const finalTokens = new Set<string>()
 
-	for (const f of matchedFiles) {
+	for (const f of orderedMatchedFiles) {
 		const rec = index.files.get(f)
-		if (!rec) continue
+		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
+
+		if (rec.facts.kind === 'vue-component' || rec.facts.kind === 'vue-page') {
+			const hasDefs = Boolean(
+				rec.facts.declaredProps?.length ||
+				rec.facts.declaredEmits?.length ||
+				rec.facts.declaredSlots?.length
+			)
+			const cappedCallers = cappedHighFanoutCallers.get(f)
+			const allAppCallers = cappedCallers || (rec.facts.kind === 'vue-component' ? getAppCallers(index, f) : [])
+			if (hasDefs || (seedFiles.has(f) && rec.facts.kind === 'vue-component') || allAppCallers.length > 15) {
+				finalComponentDefs.push({
+					file: f,
+					kind: rec.facts.kind,
+					declaredProps: rec.facts.declaredProps,
+					declaredEmits: rec.facts.declaredEmits,
+					declaredSlots: rec.facts.declaredSlots,
+					usedBy: allAppCallers.length > 0 ? allAppCallers : undefined
+				})
+			}
+		}
+
 		if (rec.facts.providers) {
 			for (const p of rec.facts.providers) finalProviders.push({ file: f, fact: p })
 		}
@@ -1525,7 +1869,11 @@ function handleSlice(
 			for (const r of rec.facts.routes) finalRoutes.push({ file: f, route: r })
 		}
 		if (rec.facts.types) {
-			const isExactFileTarget = f.toLowerCase() === targetLower || basename(f).toLowerCase() === targetLower
+			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
+			const isExactFileTarget =
+				f.toLowerCase() === targetLower ||
+				basename(f).toLowerCase() === targetLower ||
+				(rec.facts.kind === 'vue-component' && fileStem === targetLower)
 			for (const t of rec.facts.types) {
 				const nameMatches = t.name.toLowerCase().includes(targetLower)
 				if (t.kind !== 'function' || nameMatches || isExactFileTarget || !f.endsWith('.vue')) {
@@ -1548,6 +1896,7 @@ function handleSlice(
 	}
 
 	const allMatchedTokens = Array.from(new Set([...matchedTokens, ...finalTokens])).sort()
+	const sortedRelatedTests = Array.from(matchedTests).sort()
 
 	if (format === 'json') {
 		return JSON.stringify(
@@ -1555,6 +1904,7 @@ function handleSlice(
 				target,
 				filesCount: matchedFiles.size,
 				files: Array.from(matchedFiles).sort(),
+				componentDefinitions: finalComponentDefs.length > 0 ? finalComponentDefs : undefined,
 				components: finalComponents,
 				providers: finalProviders,
 				routes: finalRoutes,
@@ -1562,6 +1912,7 @@ function handleSlice(
 				databaseSchemas: finalSchemas,
 				databaseQueries: finalQueries,
 				tokens: allMatchedTokens,
+				relatedTests: sortedRelatedTests.length > 0 ? sortedRelatedTests : undefined,
 				tasks: Array.from(matchedTasks)
 			},
 			null,
@@ -1571,9 +1922,30 @@ function handleSlice(
 
 	const structuredSections: ISliceSection[] = []
 
-	// 1. Pages and Components section
+	// 1. Pages and Components section (seed definitions first, then template usages)
 	const compItems: ISliceItem[] = []
 	const compFooters: string[] = []
+
+	for (const def of finalComponentDefs) {
+		const leadLines: string[] = [`  ${def.file} (${def.kind})`]
+		const defLine = formatComponentDefinitionLine(def.declaredProps, def.declaredEmits, def.declaredSlots)
+		if (defLine) {
+			leadLines.push(`    definition: ${defLine}`)
+		}
+		if (def.usedBy && def.usedBy.length > 15) {
+			leadLines.push(`    usedBy: ${def.usedBy.length} files (top 5: ${def.usedBy.slice(0, 5).join(', ')})`)
+		} else if (def.usedBy && def.usedBy.length > 0 && cappedHighFanoutCallers.has(def.file)) {
+			leadLines.push(`    usedBy: ${def.usedBy.join(', ')}`)
+		}
+		let codeSnippet: string | undefined
+		if (includeCode && seedFiles.has(def.file)) {
+			const code = extractSourceSnippet(index.root, def.file, 1, 40)
+			if (code) {
+				codeSnippet = formatUntrustedSourceSnippet(def.file, 1, 40, 'vue', code)
+			}
+		}
+		compItems.push({ leadLines, codeSnippet })
+	}
 
 	if (finalComponents.length > 0) {
 		const byFile = new Map<string, IComponentUsageFact[]>()
@@ -1834,7 +2206,24 @@ function handleSlice(
 		})
 	}
 
-	// 8. Linked Tasks & Annotations
+	// 8. Related Tests
+	if (sortedRelatedTests.length > 0) {
+		const maxTestsShown = 10
+		const testItems: ISliceItem[] = sortedRelatedTests.slice(0, maxTestsShown).map(t => ({
+			leadLines: [`  - ${t}`]
+		}))
+		const testFooters =
+			sortedRelatedTests.length > maxTestsShown
+				? [`  … and ${sortedRelatedTests.length - maxTestsShown} more test file(s)`]
+				: undefined
+		structuredSections.push({
+			title: 'Related Tests:',
+			items: testItems,
+			footerLines: testFooters
+		})
+	}
+
+	// 9. Linked Tasks & Annotations
 	const taskItems: ISliceItem[] = []
 	const annotationLines: string[] = []
 
@@ -1873,10 +2262,10 @@ function handleSlice(
 		})
 	}
 
-	// 9. On-Demand Git History (if includeGit)
+	// 10. On-Demand Git History (if includeGit)
 	const gitItems: ISliceItem[] = []
 	if (includeGit) {
-		const topFiles = Array.from(matchedFiles).slice(0, 3)
+		const topFiles = orderedMatchedFiles.slice(0, 3)
 		for (const f of topFiles) {
 			const commits = getGitHistory(index.root, f)
 			if (commits.length > 0) {
