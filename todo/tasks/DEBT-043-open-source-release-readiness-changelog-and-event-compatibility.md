@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Release Engineering & Open Source Readiness Debt) |
 | **Package** | `root (release & documentation tooling)` |
 | **Subsystem** | Monorepo Release Tooling (`publish.mjs`, `CHANGELOG.md`, `README.md`) |
@@ -50,8 +50,8 @@ External audit of the project's trajectory toward open-source publication and pu
 
 ## 4. Acceptance Criteria
 
-- [ ] Deprecated event contracts (e.g. `page-change` in `KProductList`) are bridged with deprecation notices.
-- [ ] Root `CHANGELOG.md` is populated with release history and breaking change notes.
-- [ ] Package `README.md` files reflect current architecture and installation instructions.
-- [ ] `publish.mjs` incorporates changelog validation prior to release.
+- [x] Deprecated event contracts are bridged with single-warn deprecation notices (`MultiTabs.global.vue` via `warnDeprecatedOnce`, plus existing `createLegacyEventEmitter` bridges in `KDataIterator`, `KDatePicker`, `KTreePicker`, `KCombobox`, `KGantt`). *Maintainer decision*: `KProductList` `@page-change` remains removed per closed `DEBT-037` and is documented in `CHANGELOG.md` breaking changes & migration guide.
+- [x] Root `CHANGELOG.md` is populated with release history (`v0.1.x` -> `v0.2.x` -> `v0.3.x`), breaking change notes, and upgrade migration guide.
+- [x] Root `README.md`, `CONTRIBUTING.md`, `LICENSE` files across all 7 packages, and all package `README.md` files reflect current architecture, versions, and installation instructions.
+- [x] `publish.mjs` incorporates pre-release `validateChangelog`, Conventional Commits `syncChangelog` (`--update-changelog`), and `syncReadmeVersions`, covered by unit tests in `tests/release/publish.test.ts`.
 

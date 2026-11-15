@@ -16,7 +16,12 @@ import {
 	runPreflight,
 	executeReleasePlan,
 	runSyncTags,
-	syncSkillDocs
+	syncSkillDocs,
+	parseConventionalCommit,
+	generateChangelogSection,
+	validateChangelog,
+	syncChangelog,
+	syncReadmeVersions
 } from '../../publish.mjs'
 
 describe('Release Tooling (publish.mjs)', () => {
@@ -726,6 +731,159 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(outcome.results.find(r => r.name === '@katlux/preset-modern')?.status).toBe('skipped')
 			expect(outcome.results.find(r => r.name === '@katlux/block-ecommerce')?.status).toBe('published')
 			expect(publishedDirs).toEqual([providers.dir, toolkit.dir, blockEcommerce.dir])
+		})
+	})
+
+	describe('Changelog validation, Conventional Commits generation & README sync', () => {
+		const tempDirs: string[] = []
+		const createTempWorkspace = () => {
+			const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'katlux-changelog-test-'))
+			tempDirs.push(dir)
+			return dir
+		}
+
+		afterEach(() => {
+			while (tempDirs.length > 0) {
+				const dir = tempDirs.pop()!
+				if (fs.existsSync(dir)) {
+					fs.rmSync(dir, { recursive: true, force: true })
+				}
+			}
+		})
+		it('parses conventional commits including breaking changes and infers free-form commit sections', () => {
+			expect(parseConventionalCommit('feat(toolkit): add telemetry hook')).toMatchObject({
+				type: 'feat',
+				scope: 'toolkit',
+				breaking: false,
+				description: 'add telemetry hook',
+				section: 'Added'
+			})
+			expect(parseConventionalCommit('fix(datatable)!: remove legacy row-click event')).toMatchObject({
+				type: 'fix',
+				scope: 'datatable',
+				breaking: true,
+				description: 'remove legacy row-click event',
+				section: 'Breaking Changes'
+			})
+			expect(parseConventionalCommit('BUG-075 resolve MultiTabs warning noise')).toMatchObject({
+				section: 'Fixed',
+				breaking: false
+			})
+		})
+
+		it('generates structured Keep-a-Changelog sections grouped by category and package manifest', () => {
+			const md = generateChangelogSection({
+				version: '0.3.1-alpha',
+				date: '2026-11-16',
+				commits: [
+					'feat(mcp): add preset scaffold validation',
+					'fix(toolkit): guard deprecated MultiTabs warning once',
+					'feat(charts)!: drop legacy axis prop',
+					'release: bump packages'
+				],
+				releasePlan: [
+					{ name: '@katlux/toolkit', targetVersion: '0.1.1-alpha.147' },
+					{ name: '@katlux/mcp', targetVersion: '0.1.0-alpha.26' }
+				]
+			})
+
+			expect(md).toContain('## [0.3.1-alpha] - 2026-11-16')
+			expect(md).toContain('`@katlux/toolkit@0.1.1-alpha.147`, `@katlux/mcp@0.1.0-alpha.26`')
+			expect(md).toContain('### Breaking Changes')
+			expect(md).toContain('- **charts:** drop legacy axis prop')
+			expect(md).toContain('### Added')
+			expect(md).toContain('- **mcp:** add preset scaffold validation')
+			expect(md).toContain('### Fixed')
+			expect(md).toContain('- **toolkit:** guard deprecated MultiTabs warning once')
+			expect(md).not.toContain('release: bump packages')
+		})
+
+		it('validates valid CHANGELOG.md and rejects missing, headerless, placeholder, or empty changelogs', () => {
+			const tmpDir = createTempWorkspace()
+			const validPath = path.join(tmpDir, 'CHANGELOG.md')
+			fs.writeFileSync(
+				validPath,
+				'# Changelog\n\n## [Unreleased]\n\n## [0.3.0-alpha] - 2026-11-16\n\n### Added\n- Initial open-source manifest\n',
+				'utf-8'
+			)
+
+			const ok = validateChangelog(validPath, [{ name: '@katlux/toolkit', targetVersion: '0.1.1-alpha.147' }])
+			expect(ok).toMatchObject({ valid: true, releaseSectionsCount: 2 })
+
+			expect(() => validateChangelog(path.join(tmpDir, 'MISSING.md'))).toThrow(/missing file/)
+
+			const noHeaderPath = path.join(tmpDir, 'NO_HEADER.md')
+			fs.writeFileSync(noHeaderPath, '## [0.1.0] - 2026-01-01\n- change\n', 'utf-8')
+			expect(() => validateChangelog(noHeaderPath)).toThrow(/missing "# Changelog"/)
+
+			const placeholderPath = path.join(tmpDir, 'PLACEHOLDER.md')
+			fs.writeFileSync(placeholderPath, '# Changelog\n\n## [0.1.0]\n\n- TODO write notes\n', 'utf-8')
+			expect(() => validateChangelog(placeholderPath)).toThrow(/placeholder text/)
+
+			const emptyBulletsPath = path.join(tmpDir, 'EMPTY.md')
+			fs.writeFileSync(emptyBulletsPath, '# Changelog\n\n## [0.1.0]\n\nNothing documented.\n', 'utf-8')
+			expect(() => validateChangelog(emptyBulletsPath)).toThrow(/no bullet entries/)
+		})
+
+		it('syncs new release section below [Unreleased] without clobbering history and respects dry-run', () => {
+			const tmpDir = createTempWorkspace()
+			const changelogPath = path.join(tmpDir, 'CHANGELOG.md')
+			const initial = '# Changelog\n\n## [Unreleased]\n\n## [0.3.0-alpha] - 2026-11-15\n\n### Fixed\n- Older fix\n'
+			fs.writeFileSync(changelogPath, initial, 'utf-8')
+
+			const dryRes = syncChangelog(changelogPath, {
+				version: '0.3.1-alpha',
+				date: '2026-11-16',
+				commits: ['feat(toolkit): add badge sync'],
+				isDryRun: true
+			})
+			expect(dryRes.updated).toBe(true)
+			expect(dryRes.dryRun).toBe(true)
+			expect(fs.readFileSync(changelogPath, 'utf-8')).toBe(initial)
+
+			const liveRes = syncChangelog(changelogPath, {
+				version: '0.3.1-alpha',
+				date: '2026-11-16',
+				commits: ['feat(toolkit): add badge sync'],
+				isDryRun: false
+			})
+			expect(liveRes.updated).toBe(true)
+			const updated = fs.readFileSync(changelogPath, 'utf-8')
+			expect(updated.indexOf('## [0.3.1-alpha] - 2026-11-16')).toBeLessThan(updated.indexOf('## [0.3.0-alpha] - 2026-11-15'))
+			expect(updated).toContain('- Older fix')
+
+			const duplicateRes = syncChangelog(changelogPath, {
+				version: '0.3.1-alpha',
+				commits: ['feat(toolkit): duplicate']
+			})
+			expect(duplicateRes.alreadyPresent).toBe(true)
+			expect(duplicateRes.updated).toBe(false)
+		})
+
+		it('syncs root README table and package README shields.io badges with hyphen escaping and respects dry-run', () => {
+			const tmpDir = createTempWorkspace()
+			const pkgDir = path.join(tmpDir, 'packages', 'katlux-toolkit')
+			fs.mkdirSync(pkgDir, { recursive: true })
+
+			const rootReadmePath = path.join(tmpDir, 'README.md')
+			const pkgReadmePath = path.join(pkgDir, 'README.md')
+
+			const initialRoot = '| Package | Version |\n| :--- | :--- |\n| `@katlux/toolkit` | `0.1.1-alpha.146` |\n'
+			const initialPkg = '# @katlux/toolkit\n\n[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.146-orange.svg)](https://www.npmjs.com/package/@katlux/toolkit)\n'
+			fs.writeFileSync(rootReadmePath, initialRoot, 'utf-8')
+			fs.writeFileSync(pkgReadmePath, initialPkg, 'utf-8')
+
+			const plan = [{ name: '@katlux/toolkit', dir: pkgDir, targetVersion: '0.1.1-alpha.147' }]
+
+			const dryUpdated = syncReadmeVersions(plan, true, tmpDir)
+			expect(dryUpdated).toEqual(['README.md', path.join('packages', 'katlux-toolkit', 'README.md')])
+			expect(fs.readFileSync(rootReadmePath, 'utf-8')).toBe(initialRoot)
+			expect(fs.readFileSync(pkgReadmePath, 'utf-8')).toBe(initialPkg)
+
+			const liveUpdated = syncReadmeVersions(plan, false, tmpDir)
+			expect(liveUpdated).toEqual(['README.md', path.join('packages', 'katlux-toolkit', 'README.md')])
+			expect(fs.readFileSync(rootReadmePath, 'utf-8')).toContain('| `@katlux/toolkit` | `0.1.1-alpha.147` |')
+			expect(fs.readFileSync(pkgReadmePath, 'utf-8')).toContain('version-0.1.1--alpha.147-orange.svg')
 		})
 	})
 })

@@ -2,13 +2,15 @@
 import { ref } from 'vue'
 import KMultiTabs from './KMultiTabs.global.vue'
 import { KMultiTabsDefaultProps } from './KMultiTabs.logic'
+import { warnDeprecatedOnce } from '../../utils/deprecation'
 
 defineProps(KMultiTabsDefaultProps)
 const emit = defineEmits(['update:modelValue'])
 
-if (process.env.NODE_ENV !== 'production') {
-	console.warn('[Katlux Toolkit]: <MultiTabs> is deprecated and will be removed in a future release. Use <KMultiTabs> instead.')
-}
+warnDeprecatedOnce(
+	'MultiTabs:component',
+	'<MultiTabs> is deprecated and will be removed in a future release. Use <KMultiTabs> instead.'
+)
 
 const kMultiTabsRef = ref()
 

@@ -28,7 +28,8 @@ KatluxShowcase/
 │   ├── katlux-preset-modern/  # Modern design preset overrides & tokens
 │   ├── katlux-preset-dark/    # Dark mode preset overrides & tokens
 │   ├── katlux-block-charts/   # Charting blocks (Line, Bar, Pie, etc.)
-│   └── katlux-block-ecommerce/# eCommerce blocks
+│   ├── katlux-block-ecommerce/# eCommerce blocks
+│   └── katlux-mcp/            # Model Context Protocol (MCP) server & introspection
 ├── tests/                     # Integration and Playwright E2E tests
 └── .agents/skills/            # AI skill documentation (KATLUX_INDEX.md, katlux-*)
 ```
@@ -197,11 +198,11 @@ docs(reference): update KCompositeInput props table
 
 ## Publishing & Releases (Maintainers)
 
-Packages are published to npm using the automation scripts:
+Packages are published to npm using the unified monorepo release CLI (`publish.mjs`):
 
-- `publish-alpha.mjs`: Publishes alpha releases (`npm run publish-alpha`)
-- `publish-beta.mjs`: Publishes beta releases (`npm run publish-beta`)
-- `publish-latest.mjs`: Publishes stable releases tagged as latest (`npm run publish-latest`)
-- `promote-latest.mjs`: Promotes current package versions to the npm `latest` dist-tag (`npm run promote-latest`)
+- `npm run release`: Interactive release runner (validates `CHANGELOG.md`, runs `typecheck:all` + `npm run test`, bumps versions/dependencies in topological order, pre-builds all packages, and publishes to npm with 2FA OTP retry and atomic rollback).
+- `npm run release:dry`: Simulates the full release plan without modifying files or publishing (`node publish.mjs --dry-run`).
+- `npm run release:tags`: Synchronizes npm `dist-tags` (`alpha`, `beta`, `rc`, `latest`) across workspace packages (`node publish.mjs --sync-tags`) with pre-release `latest` protection.
+- `node publish.mjs --update-changelog`: Auto-generates a new `CHANGELOG.md` entry from Conventional Commits since the last git tag prior to release.
 
 For local testing of publishing workflows, copy `.npmrc.example` to `.npmrc` and insert your personal access token. **Never commit `.npmrc` to git** (it is ignored by `.gitignore`).

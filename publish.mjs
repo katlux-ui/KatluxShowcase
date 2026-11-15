@@ -40,6 +40,8 @@ export const atomicTagArg = getCliOption('tag') || getCliOption('channel')
 export const explicitVersionArg = getCliOption('version') || getCliOption('ver')
 export const explicitOtpArg = getCliOption('otp')
 export const skipPreflight = hasCliFlag('skip-preflight')
+export const skipChangelog = hasCliFlag('skip-changelog')
+export const updateChangelog = hasCliFlag('update-changelog', 'changelog')
 
 // ANSI styles
 export const c = {
@@ -500,6 +502,320 @@ export function syncSkillDocs(releasePlan, dryRun = false, rootDir = __dirname) 
 			}
 		}
 	}
+}
+
+const CONVENTIONAL_SECTION_MAP = {
+	feat: 'Added',
+	fix: 'Fixed',
+	perf: 'Changed',
+	refactor: 'Changed',
+	docs: 'Changed',
+	chore: 'Changed',
+	ci: 'Changed',
+	build: 'Changed',
+	test: 'Changed',
+	style: 'Changed',
+	revert: 'Fixed'
+}
+
+/**
+ * Parse a single commit subject/message into Conventional Commits metadata.
+ */
+export function parseConventionalCommit(message = '') {
+	const raw = String(message || '').trim()
+	const firstLine = raw.split(/\r?\n/)[0].trim()
+	const match = firstLine.match(/^([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/)
+
+	if (match) {
+		const [, rawType, scope = null, bang, description] = match
+		const type = rawType.toLowerCase()
+		const isBreaking = Boolean(bang) || /BREAKING CHANGE:/i.test(raw)
+		return {
+			type,
+			scope,
+			breaking: isBreaking,
+			description: description.trim(),
+			section: isBreaking ? 'Breaking Changes' : (CONVENTIONAL_SECTION_MAP[type] || 'Changed'),
+			raw: firstLine
+		}
+	}
+
+	const lower = firstLine.toLowerCase()
+	const isBreaking = /breaking change/i.test(raw)
+	let inferredSection = 'Changed'
+	if (isBreaking) {
+		inferredSection = 'Breaking Changes'
+	} else if (/^(fix|bug|hotfix|resolve|patch)\b/i.test(lower) || /\bBUG-\d+\b/i.test(firstLine)) {
+		inferredSection = 'Fixed'
+	} else if (/^(add|feat|feature|implement|introduce|support|create)\b/i.test(lower) || /\bFEAT-\d+\b/i.test(firstLine)) {
+		inferredSection = 'Added'
+	} else if (/^(remove|drop|deprecate)\b/i.test(lower)) {
+		inferredSection = 'Deprecated'
+	}
+
+	return {
+		type: 'other',
+		scope: null,
+		breaking: isBreaking,
+		description: firstLine,
+		section: inferredSection,
+		raw: firstLine
+	}
+}
+
+/**
+ * Collect commit subjects since the latest git tag (or recent commits if no tags exist).
+ */
+export function getCommitsSinceLastTag({ execFn = execSync, cwd = __dirname } = {}) {
+	try {
+		const latestTag = String(
+			execFn('git describe --tags --abbrev=0', { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }) || ''
+		).trim()
+		const range = latestTag ? `${latestTag}..HEAD` : '-n 30'
+		const logCmd = latestTag
+			? `git log ${range} --pretty=format:%s`
+			: 'git log -n 30 --pretty=format:%s'
+		const output = String(execFn(logCmd, { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }) || '')
+		return output
+			.split(/\r?\n/)
+			.map(line => line.trim())
+			.filter(Boolean)
+	} catch {
+		try {
+			const output = String(
+				execFn('git log -n 30 --pretty=format:%s', { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }) || ''
+			)
+			return output
+				.split(/\r?\n/)
+				.map(line => line.trim())
+				.filter(Boolean)
+		} catch {
+			return []
+		}
+	}
+}
+
+/**
+ * Build a Keep-a-Changelog markdown release section from commits and releasePlan.
+ */
+export function generateChangelogSection({
+	version = 'Unreleased',
+	date = new Date().toISOString().slice(0, 10),
+	commits = [],
+	releasePlan = []
+} = {}) {
+	const header = version === 'Unreleased' ? '## [Unreleased]' : `## [${version}] - ${date}`
+	const grouped = {
+		'Breaking Changes': [],
+		Added: [],
+		Changed: [],
+		Deprecated: [],
+		Fixed: []
+	}
+
+	for (const msg of commits) {
+		const parsed = typeof msg === 'string' ? parseConventionalCommit(msg) : msg
+		if (!parsed || !parsed.description) continue
+		if (/^release:/i.test(parsed.raw || parsed.description)) continue
+		const bucket = grouped[parsed.section] ? parsed.section : 'Changed'
+		const prefix = parsed.scope ? `**${parsed.scope}:** ` : ''
+		grouped[bucket].push(`- ${prefix}${parsed.description}`)
+	}
+
+	const lines = [header, '']
+	if (Array.isArray(releasePlan) && releasePlan.length > 0) {
+		const manifest = releasePlan
+			.map(p => `\`${p.name}@${p.targetVersion || p.currentVersion}\``)
+			.join(', ')
+		lines.push(`**Packages:** ${manifest}`, '')
+	}
+
+	let hasEntries = false
+	for (const [sectionTitle, items] of Object.entries(grouped)) {
+		if (items.length === 0) continue
+		hasEntries = true
+		lines.push(`### ${sectionTitle}`)
+		lines.push(...items, '')
+	}
+
+	if (!hasEntries) {
+		lines.push('### Changed')
+		lines.push('- Maintenance and package release synchronization.', '')
+	}
+
+	return lines.join('\n').trimEnd() + '\n'
+}
+
+/**
+ * Validate root CHANGELOG.md prior to publishing.
+ */
+export function validateChangelog(changelogPath, releasePlan = [], options = {}) {
+	const { willAutoGenerate = false } = options
+	if (!fs.existsSync(changelogPath)) {
+		throw new Error(`CHANGELOG validation failed: missing file at ${changelogPath}`)
+	}
+
+	const content = fs.readFileSync(changelogPath, 'utf-8')
+	if (!/^#\s+Changelog/im.test(content)) {
+		throw new Error('CHANGELOG validation failed: missing "# Changelog" title heading.')
+	}
+
+	const releaseHeadingMatches = [...content.matchAll(/^##\s+\[([^\]]+)\]/gm)]
+	if (releaseHeadingMatches.length === 0) {
+		throw new Error('CHANGELOG validation failed: no "## [version]" or "## [Unreleased]" release sections found.')
+	}
+
+	if (/TODO|TBD|Lorem ipsum/i.test(content)) {
+		throw new Error('CHANGELOG validation failed: unresolved placeholder text detected in CHANGELOG.md.')
+	}
+
+	const hasVersionedSection = releaseHeadingMatches.some(m => m[1].toLowerCase() !== 'unreleased')
+	if (!hasVersionedSection && !willAutoGenerate) {
+		throw new Error('CHANGELOG validation failed: no released version entries found in CHANGELOG.md.')
+	}
+
+	// Extract [Unreleased] body if present and ensure there is meaningful documented content across the changelog
+	const unreleasedMatch = content.match(/^##\s+\[Unreleased\]\s*\n([\s\S]*?)(?=^##\s+\[|\Z)/im)
+	const unreleasedBody = unreleasedMatch ? unreleasedMatch[1].trim() : ''
+	const hasBulletsAnywhere = /^[-*]\s+\S+/m.test(content)
+
+	if (!hasBulletsAnywhere && !willAutoGenerate) {
+		throw new Error('CHANGELOG validation failed: CHANGELOG.md contains no bullet entries describing changes.')
+	}
+
+	const plannedVersions = Array.isArray(releasePlan)
+		? releasePlan.map(p => p.targetVersion).filter(Boolean)
+		: []
+
+	return {
+		valid: true,
+		hasUnreleasedContent: /^[-*]\s+\S+/m.test(unreleasedBody),
+		releaseSectionsCount: releaseHeadingMatches.length,
+		plannedVersions
+	}
+}
+
+/**
+ * Insert or update a generated release section directly below "## [Unreleased]" in CHANGELOG.md.
+ */
+export function syncChangelog(
+	changelogPath,
+	{
+		version,
+		date = new Date().toISOString().slice(0, 10),
+		commits,
+		releasePlan = [],
+		isDryRun: dryRun = false,
+		execFn = execSync,
+		cwd = __dirname
+	} = {}
+) {
+	if (!fs.existsSync(changelogPath)) {
+		throw new Error(`Cannot sync changelog: file not found at ${changelogPath}`)
+	}
+
+	const resolvedCommits = Array.isArray(commits) ? commits : getCommitsSinceLastTag({ execFn, cwd })
+	const resolvedVersion = version || (releasePlan[0]?.targetVersion) || '0.3.0-alpha'
+	const section = generateChangelogSection({
+		version: resolvedVersion,
+		date,
+		commits: resolvedCommits,
+		releasePlan
+	})
+
+	const current = fs.readFileSync(changelogPath, 'utf-8')
+	if (current.includes(`## [${resolvedVersion}]`)) {
+		return { updated: false, alreadyPresent: true, version: resolvedVersion, section }
+	}
+
+	let nextContent
+	const unreleasedHeaderRegex = /^##\s+\[Unreleased\][^\n]*\n*/im
+	if (unreleasedHeaderRegex.test(current)) {
+		nextContent = current.replace(
+			unreleasedHeaderRegex,
+			`## [Unreleased]\n\n${section}\n`
+		)
+	} else {
+		const h1Regex = /^#\s+[^\n]*\n+/
+		if (h1Regex.test(current)) {
+			nextContent = current.replace(h1Regex, match => `${match}## [Unreleased]\n\n${section}\n`)
+		} else {
+			nextContent = `# Changelog\n\n## [Unreleased]\n\n${section}\n${current}`
+		}
+	}
+
+	if (!dryRun) {
+		fs.writeFileSync(changelogPath, nextContent, 'utf-8')
+	}
+
+	return {
+		updated: true,
+		alreadyPresent: false,
+		dryRun,
+		version: resolvedVersion,
+		section
+	}
+}
+
+/**
+ * Sync package versions in root README.md table and package README.md version badges.
+ */
+export function syncReadmeVersions(releasePlan, dryRun = false, rootDir = __dirname) {
+	const updatedFiles = []
+	if (!Array.isArray(releasePlan) || releasePlan.length === 0) {
+		return updatedFiles
+	}
+
+	const versionByName = new Map(releasePlan.map(p => [p.name, p.targetVersion]))
+
+	// 1. Update root README.md package status table: | `@katlux/pkg` | `version` |
+	const rootReadmePath = path.join(rootDir, 'README.md')
+	if (fs.existsSync(rootReadmePath)) {
+		let rootContent = fs.readFileSync(rootReadmePath, 'utf-8')
+		let rootChanged = false
+		for (const [pkgName, targetVer] of versionByName.entries()) {
+			if (!targetVer) continue
+			const escapedName = pkgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+			const rowRegex = new RegExp(`(\\|\\s*\`${escapedName}\`\\s*\\|\\s*\`)([^\`]+)(\`\\s*\\|)`, 'g')
+			const nextContent = rootContent.replace(rowRegex, `$1${targetVer}$3`)
+			if (nextContent !== rootContent) {
+				rootContent = nextContent
+				rootChanged = true
+			}
+		}
+		if (rootChanged) {
+			if (!dryRun) {
+				fs.writeFileSync(rootReadmePath, rootContent, 'utf-8')
+			}
+			updatedFiles.push(path.relative(rootDir, rootReadmePath))
+		}
+	}
+
+	// 2. Update each package README.md shields.io version badge (escape '-' as '--')
+	for (const plan of releasePlan) {
+		if (!plan.dir || !plan.targetVersion) continue
+		const pkgReadmePath = path.join(plan.dir, 'README.md')
+		if (!fs.existsSync(pkgReadmePath)) continue
+
+		const badgeVersion = String(plan.targetVersion).replace(/-/g, '--')
+		const content = fs.readFileSync(pkgReadmePath, 'utf-8')
+		const badgeRegex = /(https:\/\/img\.shields\.io\/badge\/version-)([^-\s/]+(?:--[^-\s/]+)*)(-[a-z0-9]+\.svg)/gi
+		const nextContent = content.replace(badgeRegex, `$1${badgeVersion}$3`)
+
+		if (nextContent !== content) {
+			if (!dryRun) {
+				fs.writeFileSync(pkgReadmePath, nextContent, 'utf-8')
+			}
+			updatedFiles.push(path.relative(rootDir, pkgReadmePath))
+		}
+	}
+
+	if (updatedFiles.length > 0) {
+		const verb = dryRun ? `${c.dim}[dry-run] Sync README versions in` : `${c.green}✅ Synced README versions in`
+		console.log(`   ${verb} ${updatedFiles.join(', ')}${c.reset}`)
+	}
+
+	return updatedFiles
 }
 
 /**
@@ -1034,6 +1350,20 @@ export async function main() {
 	}
 	prompt.close()
 
+	// Validate CHANGELOG.md prior to pre-flight and release mutations
+	const changelogPath = path.join(__dirname, 'CHANGELOG.md')
+	if (!skipChangelog) {
+		try {
+			const validation = validateChangelog(changelogPath, releasePlan, { willAutoGenerate: updateChangelog })
+			console.log(`${c.green}✅ CHANGELOG.md validated (${validation.releaseSectionsCount} release section(s)).${c.reset}`)
+		} catch (err) {
+			console.error(`${c.red}❌ ${err.message}${c.reset}`)
+			if (!isDryRun) {
+				process.exit(1)
+			}
+		}
+	}
+
 	// Pre-flight validation gate (tests) runs BEFORE mutating package.json, building, and OTP prompt
 	if (!isDryRun) {
 		runPreflight()
@@ -1100,10 +1430,24 @@ export async function main() {
 			alreadyPrepared: !isDryRun
 		})
 
-		// Sync skill documentation versions automatically for published packages
+		// Sync skill documentation, README versions, and optional CHANGELOG.md updates for published packages
 		const publishedPlan = releasePlan.filter(p => publishedPackages.has(p.name))
 		if (publishedPlan.length > 0 || isDryRun) {
-			syncSkillDocs(isDryRun ? releasePlan : publishedPlan, isDryRun)
+			const effectivePlan = isDryRun ? releasePlan : publishedPlan
+			if (updateChangelog) {
+				const primaryTarget = effectivePlan.find(p => p.name === '@katlux/toolkit')?.targetVersion || effectivePlan[0]?.targetVersion
+				const changelogResult = syncChangelog(changelogPath, {
+					version: primaryTarget,
+					releasePlan: effectivePlan,
+					isDryRun
+				})
+				if (changelogResult.updated) {
+					const verb = isDryRun ? `${c.dim}[dry-run] Would insert` : `${c.green}✅ Inserted`
+					console.log(`${verb} CHANGELOG.md section for [${changelogResult.version}]${c.reset}`)
+				}
+			}
+			syncSkillDocs(effectivePlan, isDryRun)
+			syncReadmeVersions(effectivePlan, isDryRun)
 		}
 
 		console.log(formatSummaryTable(results, { isDryRun }))

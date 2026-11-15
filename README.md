@@ -1,21 +1,25 @@
 # Katlux UI Showcase & Monorepo
 
-Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applications.
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+[![Release Channel](https://img.shields.io/badge/channel-alpha-orange.svg)](./CHANGELOG.md)
 
-🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions) *(We will open source it soon)*
+Katlux is a modern, high-performance UI toolkit, data provider engine, and theming framework for Nuxt 3 / Vue 3 applications.
 
-> ⚠️ **Katlux is currently in alpha.** APIs and features may change between releases. We welcome feedback and contributions from the community!
+🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions) &nbsp;|&nbsp; 📋 **Changelog**: [CHANGELOG.md](./CHANGELOG.md)
+
+> ⚠️ **Katlux is currently in alpha.** APIs and features may evolve between releases. Review [CHANGELOG.md](./CHANGELOG.md) for breaking changes and migration guides, and check [CONTRIBUTING.md](./CONTRIBUTING.md) to get involved!
 
 ## Packages
 
 | Package | Version | Description | Install Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.120` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.106` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.97` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.28` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.97` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.97` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.146` | Core UI toolkit, components, presets, and Nuxt module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.133` | Data providers, client/server caching, AEAD & searchable encryption | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.120` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.51` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.120` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.120` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/mcp` | `0.1.0-alpha.25` | Model Context Protocol (MCP) server & workspace introspection | `npm install @katlux/mcp@alpha` |
 
 ## Quick Start
 
@@ -49,9 +53,9 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
    })
    ```
 
-## AI Skills & Reference Guide
+## AI Skills & MCP Server
 
-Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that document every component API, data provider, design token, and preset configuration. These files are designed to be added to your project so that AI coding assistants (such as Cursor, GitHub Copilot, or Antigravity) can understand the full Katlux API without hallucinating.
+Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that document every component API, data provider, design token, and preset configuration, alongside an MCP server (`@katlux/mcp`) for AI coding assistants.
 
 **Add the AI skills to your project with a single command:**
 
@@ -59,18 +63,19 @@ Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that docume
 npx @katlux/toolkit katlux-ai-init --all
 ```
 
-This installs 5 focused skill files and the skill routing index at:
+This installs focused skill files and the skill routing index at:
 ```
 .agents/skills/KATLUX_INDEX.md
 .agents/skills/katlux-*/SKILL.md
 ```
 
-Re-run the command at any time to pull the latest version of the skills from the showcase.
+Re-run the command at any time to pull the latest version of the skills.
 
 ## Developer Guide & Repository
 
-For in-depth monorepo setup, contributing, and local development guides, visit the official Developer's Guide:
-- **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase) *(We will open source it soon)*
+- **GitHub Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **Contributing Guide**: [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Changelog & Migration Guide**: [CHANGELOG.md](./CHANGELOG.md)
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
 ### Local Development & Fresh Clone Setup
@@ -78,11 +83,11 @@ When cloning this repository fresh, initialize package stubs and Nuxt type defin
 ```bash
 npm install
 npm run dev:packages   # Prepares stubbed package builds and .nuxt types
+npm run ai:check       # Runs monorepo typechecks across all targets
 npm test               # Runs complete unit and page test suites
 ```
 
 ## License & Trademark Policy
 
-The code in this repository is completely free and open-source under the **Apache 2.0 License**. 
+The code in this repository is completely free and open-source under the **Apache 2.0 License**.
 However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project.
-
