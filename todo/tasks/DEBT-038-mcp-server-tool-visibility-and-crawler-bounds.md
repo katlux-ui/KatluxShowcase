@@ -2,7 +2,7 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `Open` |
+| **Status** | `Closed` |
 | **Priority** | `P2` (Protocol Compliance, Tool Visibility & Safe Defaults) |
 | **Package** | `@katlux/mcp` |
 | **Subsystem** | MCP Server Infrastructure (`index.ts`, `createPreset.ts`, `scanner.ts`) |
@@ -52,8 +52,8 @@ Audit of `@katlux/mcp` protocol implementation and preset generation identified 
 
 ## 3. Verification & Testing Criteria
 
-- [ ] Verify `tools/list` returns all callable tools or that hidden legacy tools are gracefully migrated.
-- [ ] Test `createPreset` with `previewOnly: false`: verify `package.json` is not mutated without explicit confirmation and indentation is preserved.
-- [ ] Test crawler safety: verify `walkProjectWorkspace` respects `maxFiles` limit and terminates cleanly.
-- [ ] Run test suite: `npm run ai:test`.
+- [x] Verify `tools/list` returns all callable tools or that hidden legacy tools are gracefully migrated.
+- [x] Test `createPreset` with `previewOnly: false`: verify `package.json` is not mutated without explicit confirmation and indentation is preserved.
+- [x] Test crawler safety: verify `walkProjectWorkspace` respects `maxFiles` limit and terminates cleanly.
+- [x] Run test suite: `npm run ai:test -- packages/katlux-mcp` (all 10 test files / 316 tests passed) and `npm run ai:check` (0 errors across all 4 monorepo targets).
 

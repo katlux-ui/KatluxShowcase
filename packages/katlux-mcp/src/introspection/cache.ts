@@ -58,6 +58,8 @@ function updateMemoryStats(index: IWorkspaceIndex): void {
 
 export interface ISyncOptions {
 	yieldEvery?: number
+	maxFiles?: number
+	timeoutMs?: number
 	forceCold?: boolean
 }
 
@@ -99,7 +101,11 @@ export async function getOrSyncWorkspaceIndex(
 					facts: extracted.facts
 				})
 			},
-			{ yieldEvery: options.yieldEvery }
+			{
+				yieldEvery: options.yieldEvery,
+				maxFiles: options.maxFiles,
+				timeoutMs: options.timeoutMs
+			}
 		)
 
 		const graph = buildProjectGraph(files)
@@ -115,6 +121,8 @@ export async function getOrSyncWorkspaceIndex(
 			reparsed: files.size,
 			deleted: 0,
 			skipped: walkResult.skipped,
+			truncated: walkResult.truncated,
+			truncationReason: walkResult.truncationReason,
 			memory: {
 				filesBytes: 0,
 				graphBytes: 0,
@@ -201,7 +209,11 @@ export async function getOrSyncWorkspaceIndex(
 			})
 			reparsed++
 		},
-		{ yieldEvery: options.yieldEvery }
+		{
+			yieldEvery: options.yieldEvery,
+			maxFiles: options.maxFiles,
+			timeoutMs: options.timeoutMs
+		}
 	)
 
 	// Refresh package gates across all files if package manifest changed
@@ -219,11 +231,13 @@ export async function getOrSyncWorkspaceIndex(
 		}
 	}
 
-	// Detect deleted files
-	for (const key of Array.from(existingIndex.files.keys())) {
-		if (!currentFiles.has(key)) {
-			existingIndex.files.delete(key)
-			deleted++
+	// Detect deleted files (skip eviction if walk was truncated to avoid dropping unvisited cached files)
+	if (!walkResult.truncated) {
+		for (const key of Array.from(existingIndex.files.keys())) {
+			if (!currentFiles.has(key)) {
+				existingIndex.files.delete(key)
+				deleted++
+			}
 		}
 	}
 
@@ -240,6 +254,8 @@ export async function getOrSyncWorkspaceIndex(
 	existingIndex.stats.deleted = deleted
 	existingIndex.stats.filesIndexed = existingIndex.files.size
 	existingIndex.stats.skipped = walkResult.skipped
+	existingIndex.stats.truncated = walkResult.truncated
+	existingIndex.stats.truncationReason = walkResult.truncationReason
 
 	updateMemoryStats(existingIndex)
 	return existingIndex

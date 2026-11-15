@@ -668,21 +668,37 @@ export function extractBasicFileFacts(
 	}
 }
 
+export const DEFAULT_WALK_MAX_FILES = 20_000
+export const DEFAULT_WALK_TIMEOUT_MS = 30_000
+
 export interface IWalkOptions {
 	yieldEvery?: number
+	maxFiles?: number
+	timeoutMs?: number
+}
+
+export interface IWalkResult {
+	totalWalked: number
+	skipped: ISkippedStats
+	truncated: boolean
+	truncationReason?: 'maxFiles' | 'timeout'
 }
 
 /**
  * Asynchronously walks the project workspace, respecting .gitignore,
  * skipping excluded directories (node_modules, .nuxt, etc.), secrets, and non-source files.
- * Yields every 50 files so stdio and event loop are never blocked.
+ * Yields every 50 files so stdio and event loop are never blocked, and enforces
+ * configurable maxFiles (default 20,000) and timeoutMs (default 30,000ms) bounds.
  */
 export async function walkProjectWorkspace(
 	root: string,
 	onFile: (relPath: string, stat: { mtimeMs: number; size: number }) => Promise<void> | void,
 	options: IWalkOptions = {}
-): Promise<{ totalWalked: number; skipped: ISkippedStats }> {
+): Promise<IWalkResult> {
 	const yieldEvery = options.yieldEvery ?? 50
+	const maxFiles = options.maxFiles ?? DEFAULT_WALK_MAX_FILES
+	const timeoutMs = options.timeoutMs ?? DEFAULT_WALK_TIMEOUT_MS
+	const startTime = Date.now()
 	const gitignoreMatcher = new GitIgnoreMatcher()
 
 	// Read root .gitignore if present
@@ -712,8 +728,27 @@ export async function walkProjectWorkspace(
 	}
 
 	let fileCounter = 0
+	let truncated = false
+	let truncationReason: 'maxFiles' | 'timeout' | undefined
+
+	function checkBounds(): boolean {
+		if (truncated) return true
+		if (fileCounter >= maxFiles) {
+			truncated = true
+			truncationReason = 'maxFiles'
+			return true
+		}
+		if (Date.now() - startTime >= timeoutMs) {
+			truncated = true
+			truncationReason = 'timeout'
+			return true
+		}
+		return false
+	}
 
 	async function walkDir(currentDir: string, relDir: string): Promise<void> {
+		if (checkBounds()) return
+
 		let entries: Dirent<string>[] = []
 		try {
 			entries = readdirSync(currentDir, { withFileTypes: true, encoding: 'utf-8' })
@@ -734,6 +769,8 @@ export async function walkProjectWorkspace(
 		}
 
 		for (const entry of entries) {
+			if (checkBounds()) return
+
 			const entryName = String(entry.name)
 			const entryRelPath = relDir ? `${relDir}/${entryName}` : entryName
 			const fullPath = resolve(currentDir, entryName)
@@ -750,6 +787,7 @@ export async function walkProjectWorkspace(
 				}
 				// Recurse into subdirectories
 				await walkDir(fullPath, entryRelPath)
+				if (truncated) return
 			} else if (entry.isFile()) {
 				// 1. Secret denylist check BEFORE any read
 				if (isDenylistedPath(entryRelPath)) {
@@ -783,18 +821,20 @@ export async function walkProjectWorkspace(
 					continue
 				}
 
-				fileCounter++
-				if (fileCounter % yieldEvery === 0) {
+				if (checkBounds()) return
+				if (fileCounter > 0 && fileCounter % yieldEvery === 0) {
 					await new Promise((res) => setImmediate(res))
+					if (checkBounds()) return
 				}
 
+				fileCounter++
 				await onFile(entryRelPath, stat)
 			}
 		}
 	}
 
 	await walkDir(root, '')
-	return { totalWalked: fileCounter, skipped }
+	return { totalWalked: fileCounter, skipped, truncated, truncationReason }
 }
 
 /**

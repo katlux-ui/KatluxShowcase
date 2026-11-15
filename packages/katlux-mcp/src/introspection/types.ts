@@ -313,6 +313,8 @@ export interface IWorkspaceIndexStats {
 	cached: number
 	reparsed: number
 	deleted: number
+	truncated?: boolean
+	truncationReason?: 'maxFiles' | 'timeout'
 	skipped: ISkippedStats
 	memory: IMemoryStats
 }

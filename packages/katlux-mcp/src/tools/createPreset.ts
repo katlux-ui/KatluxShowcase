@@ -24,6 +24,13 @@ export const createPresetSchema = {
 		.describe(
 			'When true, returns the preset structure, CSS variables, and config snippet without writing files to disk (default: false)'
 		),
+	addScripts: z
+		.boolean()
+		.optional()
+		.default(false)
+		.describe(
+			'When true, injects a cross-platform "ai:check" typecheck script into package.json if missing (default: false)'
+		),
 	cwd: z
 		.string()
 		.optional()
@@ -40,6 +47,22 @@ export interface ICreatePresetResult {
 	cssVarsFile: string
 	cssVarsContent: string
 	previewOnly: boolean
+	packageJsonUpdated: boolean
+}
+
+/**
+ * Detects indentation style, EOL, and trailing newline of an existing JSON document.
+ */
+function detectJsonFormatting(raw: string): {
+	indent: string | number
+	eol: string
+	trailingNewline: boolean
+} {
+	const eol = raw.includes('\r\n') ? '\r\n' : '\n'
+	const trailingNewline = raw.endsWith('\n')
+	const indentMatch = raw.match(/\r?\n([ \t]+)"/)
+	const indent = indentMatch ? indentMatch[1] : 2
+	return { indent, eol, trailingNewline }
 }
 
 /**
@@ -51,12 +74,14 @@ export function createPresetEngine({
 	base = null,
 	targetDir: customTargetDir,
 	previewOnly = false,
+	addScripts = false,
 	cwd = process.cwd()
 }: {
 	name: string
 	base?: string | null
 	targetDir?: string
 	previewOnly?: boolean
+	addScripts?: boolean
 	cwd?: string
 }): ICreatePresetResult {
 	if (!name || typeof name !== 'string') {
@@ -137,20 +162,38 @@ export function createPresetEngine({
 }
 `
 
+	let packageJsonUpdated = false
+
 	if (!previewOnly) {
 		writeFileSync(cssVarsFile, scssContent, 'utf-8')
 
-		// Optional ai:check helper injection into consumer package.json
-		const pkgJsonPath = resolve(resolvedCwd, 'package.json')
-		if (existsSync(pkgJsonPath)) {
-			try {
-				const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
-				if (!pkg.scripts) pkg.scripts = {}
-				if (!pkg.scripts['ai:check']) {
-					pkg.scripts['ai:check'] = "vue-tsc --noEmit --pretty false | grep -E 'error TS' | head -n 15"
-					writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
+		// Opt-in cross-platform ai:check helper injection into consumer package.json
+		if (addScripts) {
+			const pkgJsonPath = resolve(resolvedCwd, 'package.json')
+			if (existsSync(pkgJsonPath)) {
+				try {
+					const rawPkg = readFileSync(pkgJsonPath, 'utf-8')
+					const pkg = JSON.parse(rawPkg)
+					if (!pkg.scripts || typeof pkg.scripts !== 'object') {
+						pkg.scripts = {}
+					}
+					if (!pkg.scripts['ai:check']) {
+						pkg.scripts['ai:check'] = 'vue-tsc --noEmit --pretty false'
+						const { indent, eol, trailingNewline } = detectJsonFormatting(rawPkg)
+						let formatted = JSON.stringify(pkg, null, indent)
+						if (eol === '\r\n') {
+							formatted = formatted.replace(/\n/g, '\r\n')
+						}
+						if (trailingNewline) {
+							formatted += eol
+						}
+						writeFileSync(pkgJsonPath, formatted, 'utf-8')
+						packageJsonUpdated = true
+					}
+				} catch {
+					// Preserve invalid/unreadable package.json untouched
 				}
-			} catch {}
+			}
 		}
 	}
 
@@ -163,7 +206,8 @@ export function createPresetEngine({
 		componentsDir,
 		cssVarsFile,
 		cssVarsContent: scssContent,
-		previewOnly: Boolean(previewOnly)
+		previewOnly: Boolean(previewOnly),
+		packageJsonUpdated
 	}
 }
 
@@ -174,6 +218,7 @@ export function handleCreatePreset(args: ICreatePresetOptions): IMcpToolResult {
 			base: args.base,
 			targetDir: args.targetDir,
 			previewOnly: args.previewOnly,
+			addScripts: args.addScripts,
 			cwd: args.cwd || process.cwd()
 		})
 
@@ -208,6 +253,7 @@ export function handleCreatePreset(args: ICreatePresetOptions): IMcpToolResult {
 			cssVarsFile: result.cssVarsFile,
 			componentsDir: result.componentsDir,
 			cssVarsContent: result.cssVarsContent,
+			packageJsonUpdated: result.packageJsonUpdated,
 			configSnippet,
 			instructions: 'Register your preset in app.config.ts using configSnippet.'
 		}

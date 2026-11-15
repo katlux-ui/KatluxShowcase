@@ -89,6 +89,13 @@ export function createServer() {
 							}
 						},
 						required: ['query']
+					},
+					annotations: {
+						title: 'Query Katlux Knowledge Base',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
 					}
 				},
 				{
@@ -195,12 +202,39 @@ export function createServer() {
 									"If true, returns companion Vitest test snippet in the response payload for 'preset-component' scaffolding",
 								default: false
 							},
+							targetDir: {
+								type: 'string',
+								description: "Target presets parent directory for 'preset' scaffolding (defaults to '<cwd>/presets')"
+							},
+							targetPresetDir: {
+								type: 'string',
+								description: "Target preset directory path override for 'preset-component' scaffolding"
+							},
+							previewOnly: {
+								type: 'boolean',
+								description:
+									"If true for 'preset' scaffolding, previews generated preset files without writing to disk",
+								default: false
+							},
+							addScripts: {
+								type: 'boolean',
+								description:
+									"Opt-in for 'preset' scaffolding: if true, merges typecheck scripts into the target package.json (default: false)",
+								default: false
+							},
 							cwd: {
 								type: 'string',
 								description:
 									"Target working directory / project root path (defaults to process.cwd())"
 							}
 						}
+					},
+					annotations: {
+						title: 'Scaffold Katlux Code & Presets',
+						readOnlyHint: false,
+						destructiveHint: false,
+						idempotentHint: false,
+						openWorldHint: false
 					}
 				},
 				{
@@ -228,6 +262,13 @@ export function createServer() {
 								description: 'Output format: "compact" (default for filePath) or "json" (default for raw code)'
 							}
 						}
+					},
+					annotations: {
+						title: 'Validate Katlux Code',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
 					}
 				},
 				{
@@ -246,6 +287,7 @@ export function createServer() {
 											enum: [
 												'katlux_query',
 												'katlux_scaffold',
+												'katlux_inspect_project',
 												'katlux_get_type',
 												'katlux_get_component',
 												'katlux_lookup_prop',
@@ -271,6 +313,13 @@ export function createServer() {
 							}
 						},
 						required: ['calls']
+					},
+					annotations: {
+						title: 'Batch Execute Katlux Tools',
+						readOnlyHint: false,
+						destructiveHint: false,
+						idempotentHint: false,
+						openWorldHint: false
 					}
 				},
 				{
@@ -325,6 +374,323 @@ export function createServer() {
 								description: 'Project root directory (defaults to process.cwd())'
 							}
 						}
+					},
+					annotations: {
+						title: 'Inspect Nuxt/Katlux Workspace',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_get_component',
+					description: "[Deprecated: prefer katlux_query with 'component:<Name>'] Get props, slots, events, and usage documentation for a single Katlux K* component.",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							name: { type: 'string', description: "Component name (e.g. 'KDatatable', 'KButton')" },
+							filter: {
+								type: 'string',
+								enum: ['props', 'slots', 'events', 'all'],
+								description: 'Optional section filter'
+							}
+						},
+						required: ['name']
+					},
+					annotations: {
+						title: 'Get Katlux Component (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_list_components',
+					description: '[Deprecated: prefer katlux_query] List available Katlux K* components optionally filtered by category or search query.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							category: {
+								type: 'string',
+								enum: ['form', 'data', 'layout', 'navigation', 'feedback', 'charts', 'ecommerce'],
+								description: 'Component category filter'
+							},
+							query: { type: 'string', description: 'Optional keyword search query' }
+						}
+					},
+					annotations: {
+						title: 'List Katlux Components (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_get_provider',
+					description: "[Deprecated: prefer katlux_query with 'provider:<Name>'] Get constructor signature, methods, and usage examples for a Katlux data provider.",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							name: {
+								type: 'string',
+								description: "Provider class name (e.g. 'CAPIFlatServerDataProvider', 'CFlatClientDataProvider')"
+							}
+						},
+						required: ['name']
+					},
+					annotations: {
+						title: 'Get Katlux Data Provider (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_list_icons',
+					description: "[Deprecated: prefer katlux_query with 'icon:<Name>'] List built-in Katlux SVG icons optionally filtered by name or keyword.",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							query: { type: 'string', description: 'Optional icon search query' }
+						}
+					},
+					annotations: {
+						title: 'List Katlux Icons (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_get_tokens',
+					description: "[Deprecated: prefer katlux_query with 'token:<Category>'] Get Katlux CSS custom property design tokens by category.",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							category: {
+								type: 'string',
+								enum: ['color', 'surface', 'border', 'typography', 'button', 'input', 'table', 'other'],
+								description: 'Token category filter'
+							}
+						}
+					},
+					annotations: {
+						title: 'Get Katlux Design Tokens (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_lookup_prop',
+					description: "[Deprecated: prefer katlux_query with 'prop:<Component>.<Prop>'] Look up the exact type, default value, and description of a specific component prop.",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							component: { type: 'string', description: "Component name (e.g. 'KDatatable')" },
+							prop: { type: 'string', description: "Prop name (e.g. 'virtualScroll')" }
+						},
+						required: ['component', 'prop']
+					},
+					annotations: {
+						title: 'Lookup Katlux Prop (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_get_encryption',
+					description: "[Deprecated: prefer katlux_query with 'crypto:<Topic>'] Get documentation and examples for Katlux WebCrypto / cipher providers.",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							topic: { type: 'string', description: 'Encryption topic or provider name' },
+							section: {
+								type: 'string',
+								enum: ['all', 'reference', 'examples', 'instructions'],
+								description: 'Documentation section to return'
+							},
+							query: { type: 'string', description: 'Optional search query' }
+						}
+					},
+					annotations: {
+						title: 'Get Katlux Encryption Docs (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_get_type',
+					description: "[Deprecated: prefer katlux_query with 'type:<Name>'] Look up TypeScript interfaces, enums, or type definitions from Katlux packages.",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							name: {
+								oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+								description: "Type name or array of type names (e.g. 'IDataFilter')"
+							},
+							category: {
+								type: 'string',
+								enum: ['providers', 'encryption', 'toolkit', 'charts', 'ecommerce', 'all'],
+								description: 'Optional package category filter'
+							}
+						},
+						required: ['name']
+					},
+					annotations: {
+						title: 'Get Katlux Type Definition (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_scaffold_component',
+					description: "[Deprecated: prefer katlux_scaffold with kind='component'] Generate a Vue SFC snippet for a Katlux K* component (no disk writes).",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							component: { type: 'string', description: "Component name (e.g. 'KDatatable', 'KButton')" },
+							variant: { type: 'string', description: 'Optional pattern variant' },
+							format: {
+								type: 'string',
+								enum: ['pug', 'html'],
+								description: "Template syntax: 'pug' (default) or 'html'",
+								default: 'pug'
+							},
+							density: {
+								type: 'string',
+								enum: ['minimal', 'full'],
+								description: "Scaffolding density: 'minimal' (default) or 'full'",
+								default: 'minimal'
+							}
+						},
+						required: ['component']
+					},
+					annotations: {
+						title: 'Scaffold Component Snippet (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_scaffold_provider',
+					description: "[Deprecated: prefer katlux_scaffold with kind='provider'] Generate TypeScript instantiation code for a Katlux data or encryption provider (no disk writes).",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							provider: { type: 'string', description: "Provider class name (e.g. 'CAPIFlatServerDataProvider')" },
+							entityName: { type: 'string', description: "Singular entity name (e.g. 'User')" },
+							features: {
+								type: 'array',
+								items: {
+									type: 'string',
+									enum: ['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation', 'batch']
+								},
+								description: 'Enabled feature presets'
+							},
+							density: {
+								type: 'string',
+								enum: ['minimal', 'full'],
+								description: "Scaffolding density: 'minimal' (default) or 'full'",
+								default: 'minimal'
+							}
+						},
+						required: ['provider']
+					},
+					annotations: {
+						title: 'Scaffold Provider Code (Legacy)',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_create_preset',
+					description: "[Deprecated: prefer katlux_scaffold with kind='preset'] Create a new Katlux theme preset folder structure on disk (or preview without writing when previewOnly=true).",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							name: { type: 'string', description: "Preset name in kebab-case (e.g. 'cyber-brand')" },
+							base: { type: 'string', description: "Base preset to inherit from (e.g. 'modern', 'dark')" },
+							targetDir: { type: 'string', description: 'Target presets parent directory' },
+							previewOnly: {
+								type: 'boolean',
+								description: 'If true, returns generated files without writing to disk',
+								default: false
+							},
+							addScripts: {
+								type: 'boolean',
+								description: 'Opt-in: if true, adds typecheck scripts to target package.json (default: false)',
+								default: false
+							},
+							cwd: { type: 'string', description: 'Project root directory (defaults to process.cwd())' }
+						},
+						required: ['name']
+					},
+					annotations: {
+						title: 'Create Katlux Preset (Legacy)',
+						readOnlyHint: false,
+						destructiveHint: false,
+						idempotentHint: false,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_scaffold_preset_component',
+					description: "[Deprecated: prefer katlux_scaffold with kind='preset-component'] Generate a preset component override contract, optionally writing the SFC to disk when writeToDisk=true.",
+					inputSchema: {
+						type: 'object',
+						properties: {
+							component: { type: 'string', description: "Component name (e.g. 'KButton', 'KDatatable')" },
+							presetName: { type: 'string', description: 'Target preset name in kebab-case' },
+							targetPresetDir: { type: 'string', description: 'Explicit preset directory override' },
+							density: {
+								type: 'string',
+								enum: ['minimal', 'full'],
+								description: "Scaffolding density: 'minimal' (default) or 'full'",
+								default: 'minimal'
+							},
+							format: {
+								type: 'string',
+								enum: ['pug', 'html'],
+								description: "Template syntax: 'pug' (default) or 'html'",
+								default: 'pug'
+							},
+							writeToDisk: {
+								type: 'boolean',
+								description: 'If true, writes the generated SFC into the preset folder on disk',
+								default: false
+							},
+							withTest: {
+								type: 'boolean',
+								description: 'If true, includes a companion Vitest snippet',
+								default: false
+							},
+							cwd: { type: 'string', description: 'Project root directory (defaults to process.cwd())' }
+						},
+						required: ['component']
+					},
+					annotations: {
+						title: 'Scaffold Preset Component (Legacy)',
+						readOnlyHint: false,
+						destructiveHint: false,
+						idempotentHint: false,
+						openWorldHint: false
 					}
 				}
 			]

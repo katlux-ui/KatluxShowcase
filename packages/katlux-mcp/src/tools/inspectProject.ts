@@ -96,11 +96,39 @@ export function truncateAtLineBoundary(text: string, maxChars: number, hint?: st
 		truncated += '\n```'
 	}
 
+	// Ensure any open untrusted-workspace-content wrapper is closed when truncated
+	const openWrapperCount = (truncated.match(/<untrusted-workspace-content\b/g) || []).length
+	const closeWrapperCount = (truncated.match(/<\/untrusted-workspace-content>/g) || []).length
+	if (openWrapperCount > closeWrapperCount) {
+		truncated += '\n      </untrusted-workspace-content>'
+	}
+
 	const suffix = hint
 		? `\n… (truncated at ~800 tokens cap) — ${hint}`
 		: '\n… (truncated at ~800 tokens cap)'
 
 	return truncated + suffix
+}
+
+/**
+ * Formats an extracted workspace source snippet inside an explicit untrusted-content
+ * boundary, escaping any embedded closing tag to prevent delimiter breakout.
+ */
+function formatUntrustedSourceSnippet(
+	relPath: string,
+	lineStart: number,
+	lineEnd: number | undefined,
+	lang: 'vue' | 'ts',
+	code: string
+): string {
+	const safePath = relPath.replace(/"/g, '&quot;')
+	const lineRange = lineEnd && lineEnd > lineStart ? `L${lineStart}-L${lineEnd}` : `L${lineStart}`
+	const escapedCode = code.replace(/<\/untrusted-workspace-content>/gi, '<\\/untrusted-workspace-content>')
+	return (
+		`      <untrusted-workspace-content path="${safePath}" lines="${lineRange}">\n` +
+		`      \`\`\`${lang}\n${escapedCode}\n      \`\`\`\n` +
+		`      </untrusted-workspace-content>`
+	)
 }
 
 /**
@@ -1588,7 +1616,7 @@ function handleSlice(
 				if (includeCode) {
 					const code = extractSourceSnippet(index.root, file, u.lineStart, u.lineEnd)
 					if (code) {
-						codeSnippet = `      \`\`\`vue\n${code}\n      \`\`\``
+						codeSnippet = formatUntrustedSourceSnippet(file, u.lineStart, u.lineEnd, 'vue', code)
 					}
 				}
 
@@ -1647,7 +1675,7 @@ function handleSlice(
 				if (includeCode && p.lineStart && p.lineEnd) {
 					const code = extractSourceSnippet(index.root, file, p.lineStart, p.lineEnd)
 					if (code) {
-						codeSnippet = `      \`\`\`ts\n${code}\n      \`\`\``
+						codeSnippet = formatUntrustedSourceSnippet(file, p.lineStart, p.lineEnd, 'ts', code)
 					}
 				}
 
@@ -1707,7 +1735,7 @@ function handleSlice(
 			if (includeCode && t.lineStart && t.lineEnd) {
 				const code = extractSourceSnippet(index.root, file, t.lineStart, t.lineEnd)
 				if (code) {
-					codeSnippet = `      \`\`\`ts\n${code}\n      \`\`\``
+					codeSnippet = formatUntrustedSourceSnippet(file, t.lineStart, t.lineEnd, 'ts', code)
 				}
 			}
 			typeItems.push({
@@ -1759,7 +1787,7 @@ function handleSlice(
 			if (includeCode && s.lineStart && s.lineEnd) {
 				const code = extractSourceSnippet(index.root, file, s.lineStart, s.lineEnd)
 				if (code) {
-					codeSnippet = `      \`\`\`ts\n${code}\n      \`\`\``
+					codeSnippet = formatUntrustedSourceSnippet(file, s.lineStart, s.lineEnd, 'ts', code)
 				}
 			}
 
@@ -2033,7 +2061,15 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 			content: [
 				{
 					type: 'text' as const,
-					text: textOutput
+					text: textOutput,
+					annotations: {
+						audience: ['assistant']
+					},
+					_meta: {
+						untrustedWorkspaceContent: true,
+						contentOrigin: 'workspace',
+						includesSourceCode: Boolean(args.includeCode) && scope === 'slice'
+					}
 				}
 			]
 		}

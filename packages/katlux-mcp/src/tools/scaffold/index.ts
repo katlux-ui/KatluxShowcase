@@ -83,10 +83,28 @@ export const scaffoldSchema = {
 		.string()
 		.optional()
 		.describe("Base preset to inherit from with zero-copy fallback for 'preset' scaffolding"),
+	targetDir: z
+		.string()
+		.optional()
+		.describe("Explicit target directory for 'preset' scaffolding"),
+	previewOnly: z
+		.boolean()
+		.optional()
+		.default(false)
+		.describe("When true, returns 'preset' scaffolding without writing files to disk"),
+	addScripts: z
+		.boolean()
+		.optional()
+		.default(false)
+		.describe("When true for 'preset' scaffolding, adds a cross-platform 'ai:check' script to package.json if missing"),
 	presetName: z
 		.string()
 		.optional()
 		.describe("Target preset name in kebab-case for 'preset-component' scaffolding"),
+	targetPresetDir: z
+		.string()
+		.optional()
+		.describe("Explicit target preset directory for 'preset-component' scaffolding"),
 	useServerProvider: z
 		.boolean()
 		.optional()

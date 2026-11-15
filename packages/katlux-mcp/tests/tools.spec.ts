@@ -13,7 +13,7 @@ import { handleGetEncryption } from '../src/tools/getEncryption.js'
 import { handleGetType } from '../src/tools/getType.js'
 import { handleBatch } from '../src/tools/batch.js'
 import { handleQuery } from '../src/tools/query.js'
-import { mkdtempSync, rmSync } from 'fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -568,6 +568,55 @@ describe('Katlux MCP Tools', () => {
 				const payload = JSON.parse(res.content[0].text)
 				expect(payload.status).toBe('created')
 				expect(payload.targetDir).toBe(join(testDir, 'layers/theme/presets/layer-theme'))
+			} finally {
+				rmSync(testDir, { recursive: true, force: true })
+			}
+		})
+
+		it('does not modify package.json by default when addScripts is omitted (DEBT-038)', () => {
+			const testDir = mkdtempSync(join(tmpdir(), 'katlux-no-pkg-touch-'))
+			try {
+				const pkgPath = join(testDir, 'package.json')
+				const originalPkg = '{\n    "name": "consumer-app",\n    "scripts": {\n        "dev": "nuxt dev"\n    }\n}\n'
+				writeFileSync(pkgPath, originalPkg, 'utf-8')
+
+				const res = handleCreatePreset({
+					name: 'safe-theme',
+					cwd: testDir
+				})
+				expect(res.isError).toBeUndefined()
+				const payload = JSON.parse(res.content[0].text)
+				expect(payload.status).toBe('created')
+				expect(payload.packageJsonUpdated).toBe(false)
+				expect(readFileSync(pkgPath, 'utf-8')).toBe(originalPkg)
+			} finally {
+				rmSync(testDir, { recursive: true, force: true })
+			}
+		})
+
+		it('injects cross-platform script and preserves indentation/EOL when addScripts is true (DEBT-038)', () => {
+			const testDir = mkdtempSync(join(tmpdir(), 'katlux-pkg-indent-'))
+			try {
+				const pkgPath = join(testDir, 'package.json')
+				const originalPkg = '{\r\n\t"name": "tab-crlf-app",\r\n\t"scripts": {\r\n\t\t"dev": "nuxt dev"\r\n\t}\r\n}\r\n'
+				writeFileSync(pkgPath, originalPkg, 'utf-8')
+
+				const res = handleCreatePreset({
+					name: 'tab-theme',
+					cwd: testDir,
+					addScripts: true
+				})
+				expect(res.isError).toBeUndefined()
+				const payload = JSON.parse(res.content[0].text)
+				expect(payload.packageJsonUpdated).toBe(true)
+
+				const updated = readFileSync(pkgPath, 'utf-8')
+				expect(updated).toContain('\r\n\t"scripts": {\r\n\t\t')
+				expect(updated.endsWith('\r\n')).toBe(true)
+				const parsed = JSON.parse(updated)
+				expect(parsed.scripts['ai:check']).toBe('vue-tsc --noEmit --pretty false')
+				expect(updated).not.toContain('grep')
+				expect(updated).not.toContain('head -n')
 			} finally {
 				rmSync(testDir, { recursive: true, force: true })
 			}
@@ -1129,19 +1178,50 @@ describe('Katlux MCP Tools', () => {
 	})
 
 	describe('MCP Server Tool Consolidation & Schema Deduplication', () => {
-		it('registers consolidated tools in ListToolsRequestSchema', async () => {
+		it('registers all 17 callable tools in ListToolsRequestSchema with permission annotations (DEBT-038)', async () => {
 			const server = createServer()
 			const handler = (server as any)._requestHandlers.get('tools/list')
 			expect(handler).toBeDefined()
 			const result = await handler({ method: 'tools/list' })
-			expect(result.tools.length).toBe(5)
 
 			const toolNames = result.tools.map((t: any) => t.name)
-			expect(toolNames).toContain('katlux_query')
-			expect(toolNames).toContain('katlux_scaffold')
-			expect(toolNames).toContain('katlux_validate_code')
-			expect(toolNames).toContain('katlux_batch')
-			expect(toolNames).toContain('katlux_inspect_project')
+			const expectedTools = [
+				'katlux_query',
+				'katlux_scaffold',
+				'katlux_validate_code',
+				'katlux_batch',
+				'katlux_inspect_project',
+				'katlux_get_component',
+				'katlux_list_components',
+				'katlux_get_provider',
+				'katlux_list_icons',
+				'katlux_get_tokens',
+				'katlux_lookup_prop',
+				'katlux_get_encryption',
+				'katlux_get_type',
+				'katlux_scaffold_component',
+				'katlux_scaffold_provider',
+				'katlux_create_preset',
+				'katlux_scaffold_preset_component'
+			]
+			expect(result.tools.length).toBe(expectedTools.length)
+			for (const name of expectedTools) {
+				expect(toolNames).toContain(name)
+			}
+
+			// Read-only tools are explicitly annotated readOnlyHint: true
+			const inspectTool = result.tools.find((t: any) => t.name === 'katlux_inspect_project')
+			expect(inspectTool.annotations?.readOnlyHint).toBe(true)
+			expect(inspectTool.annotations?.destructiveHint).toBe(false)
+
+			const queryTool = result.tools.find((t: any) => t.name === 'katlux_query')
+			expect(queryTool.annotations?.readOnlyHint).toBe(true)
+
+			// Write-capable tools are explicitly annotated readOnlyHint: false
+			for (const writeToolName of ['katlux_create_preset', 'katlux_scaffold_preset_component', 'katlux_scaffold']) {
+				const tool = result.tools.find((t: any) => t.name === writeToolName)
+				expect(tool.annotations?.readOnlyHint).toBe(false)
+			}
 		})
 
 		it('removes duplicate pattern enum from katlux_scaffold public schema while keeping template', async () => {

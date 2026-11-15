@@ -36,6 +36,7 @@ export interface IUnifiedScaffoldOptions {
 	base?: string
 	targetDir?: string
 	previewOnly?: boolean
+	addScripts?: boolean
 	presetName?: string
 	targetPresetDir?: string
 	writeToDisk?: boolean
@@ -74,6 +75,7 @@ export interface ICreatePresetOptions {
 	base?: string
 	targetDir?: string
 	previewOnly?: boolean
+	addScripts?: boolean
 	cwd?: string
 }
 
@@ -202,8 +204,21 @@ export interface IKatluxBatchArgs {
 	calls: IKatluxBatchCall[]
 }
 
+export interface IMcpToolContentAnnotations {
+	audience?: Array<'user' | 'assistant'>
+	priority?: number
+	lastModified?: string
+}
+
+export interface IMcpToolTextContent {
+	type: 'text'
+	text: string
+	annotations?: IMcpToolContentAnnotations
+	_meta?: Record<string, unknown>
+}
+
 export interface IMcpToolResult {
-	content: Array<{ type: 'text'; text: string }>
+	content: IMcpToolTextContent[]
 	isError?: boolean
 	[key: string]: unknown
 }

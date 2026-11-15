@@ -145,6 +145,45 @@ describe('Introspection Scanner & RAM Cache (TASK-057-1)', () => {
 			expect(visitedFiles).not.toContain('test.secret.ts')
 			expect(visitedFiles.some((f) => f.includes('ignored-dir'))).toBe(false)
 			expect(result.skipped.gitignore).toBeGreaterThanOrEqual(2)
+			expect(result.truncated).toBe(false)
+			expect(result.truncationReason).toBeUndefined()
+		})
+
+		it('terminates cleanly and sets truncated=true when maxFiles cap is reached (DEBT-038)', async () => {
+			const manyDir = join(tempProject, 'many')
+			mkdirSync(manyDir, { recursive: true })
+			for (let i = 0; i < 6; i++) {
+				writeFileSync(join(manyDir, `file-${i}.ts`), `export const v${i} = ${i}`)
+			}
+
+			const visitedFiles: string[] = []
+			const result = await walkProjectWorkspace(
+				tempProject,
+				(relPath) => {
+					visitedFiles.push(relPath)
+				},
+				{ maxFiles: 3 }
+			)
+
+			expect(result.truncated).toBe(true)
+			expect(result.truncationReason).toBe('maxFiles')
+			expect(result.totalWalked).toBe(3)
+			expect(visitedFiles.length).toBe(3)
+		})
+
+		it('terminates cleanly and sets truncated=true when timeoutMs budget expires (DEBT-038)', async () => {
+			writeFileSync(join(tempProject, 'a.ts'), 'export const a = 1')
+			writeFileSync(join(tempProject, 'b.ts'), 'export const b = 2')
+
+			const result = await walkProjectWorkspace(
+				tempProject,
+				() => {},
+				{ timeoutMs: 0 }
+			)
+
+			expect(result.truncated).toBe(true)
+			expect(result.truncationReason).toBe('timeout')
+			expect(result.totalWalked).toBe(0)
 		})
 	})
 
