@@ -19,6 +19,7 @@ const templateProps = computed(() => ({
 	text: text.value,
 	showClear: showClear.value,
 	clear,
+	loading: props.loading,
 	placeholder: props.placeholder,
 	type: props.type,
 	validation: props.validation,

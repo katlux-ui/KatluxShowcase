@@ -2360,6 +2360,11 @@
         "required": true
       },
       {
+        "name": "loading",
+        "type": "boolean",
+        "required": false
+      },
+      {
         "name": "placeholder",
         "type": "string",
         "required": true

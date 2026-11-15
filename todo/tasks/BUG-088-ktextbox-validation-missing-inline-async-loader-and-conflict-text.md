@@ -2,11 +2,11 @@
 
 | Metadata | Details |
 | :--- | :--- |
-| **Status** | `[ ] OPEN` |
+| **Status** | `[x] CLOSED` |
 | **Priority** | `P2` (Component / Showcase Parity Defect) |
-| **Package** | `@katlux/toolkit`, `apps/showcase` |
+| **Package** | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` |
 | **Subsystem** | `KTextbox` / `/directives/validation` |
-| **Affected Files** | `packages/katlux-toolkit/src/runtime/presets/default/components/KTextbox/KTextbox.vue`<br>`apps/showcase/pages/directives/validation/index.vue`<br>`docs/features/directives/validation.feature`<br>`tests/bdd/steps/directives.steps.ts` |
+| **Affected Files** | `packages/katlux-toolkit/src/runtime/components/KTextbox/KTextbox.logic.ts`<br>`packages/katlux-toolkit/src/runtime/components/KTextbox/KTextbox.global.vue`<br>`packages/katlux-toolkit/src/runtime/presets/default/components/KTextbox/KTextbox.vue`<br>`packages/katlux-preset-modern/src/runtime/components/KTextbox/KTextbox.vue`<br>`apps/showcase/pages/directives/validation/index.vue`<br>`apps/showcase/pages/components/textbox.vue`<br>`docs/features/directives/validation.feature`<br>`tests/bdd/steps/directives.steps.ts` |
 | **Target Milestone** | `v0.4.0-alpha` |
 
 ---
@@ -23,6 +23,6 @@ During `[DEBT-020]` hardening of `tests/bdd/steps/directives.steps.ts`, removing
 
 ## 2. Acceptance Criteria
 
-- [ ] Align `KTextbox` loading state indicator support (or async demo/spec) and unify the conflict `validationText` message across `apps/showcase/pages/directives/validation/index.vue` and `docs/features/directives/validation.feature`.
-- [ ] Verify all scenarios in `docs/features/directives/validation.feature` pass under strict `directives.steps.ts` assertions.
+- [x] Align `KTextbox` loading state indicator support (or async demo/spec) and unify the conflict `validationText` message across `apps/showcase/pages/directives/validation/index.vue` and `docs/features/directives/validation.feature`.
+- [x] Verify all scenarios in `docs/features/directives/validation.feature` pass under strict `directives.steps.ts` assertions.
 

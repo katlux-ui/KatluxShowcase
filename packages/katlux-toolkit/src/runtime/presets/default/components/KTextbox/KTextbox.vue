@@ -1,9 +1,11 @@
 <template lang="pug">
 .KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
 	label.k-input-label(v-if="label" :for="inputId") {{ label }}
-	.KTextbox(:class="validation ? `is-${validation}` : ''")
-		input(:id="inputId" v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder")
-		KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10" role="button" :aria-label="t('Clear input')").closeIcon
+	.KTextbox(:class="[validation ? `is-${validation}` : '', { 'is-loading': loading }]")
+		input(:id="inputId" v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder" :aria-busy="loading ? 'true' : undefined")
+		.KTextbox__actions(v-if="loading || showClear")
+			KLoader.KTextbox__loader(v-if="loading" :loading="loading" size="small")
+			KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10" role="button" :aria-label="t('Clear input')").closeIcon
 	span.validation-text(v-if="validation && ['success', 'warning', 'error'].includes(validation) && validationText" :class="`is-${validation}`") {{ validationText }}
 </template>
 
@@ -24,6 +26,7 @@ const props = defineProps<{
 	text: string
 	showClear: boolean
 	clear: () => void
+	loading?: boolean
 	placeholder: string
 	type: string
 	validation?: 'success' | 'warning' | 'error' | null
@@ -106,11 +109,19 @@ const inputAttrs = computed(() => {
 		}
 	}
 	
+	.KTextbox__actions {
+		display: flex;
+		align-items: center;
+		gap: var(--gap-sm);
+		padding-right: var(--component-gap);
+		flex-shrink: 0;
+	}
+
+	.KTextbox__loader {
+		flex-shrink: 0;
+	}
+
 	.closeIcon {
-		position: absolute;
-		right: var(--component-gap);
-		top: 50%;
-		transform: translateY(-50%);
 		color: var(--icon-color-medium);
 		cursor: pointer;
 		flex-shrink: 0;

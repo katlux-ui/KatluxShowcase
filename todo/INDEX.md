@@ -43,7 +43,7 @@
 | `[BUG-085]` `[x] CLOSED` | `P2` | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` | `KLoader` Missing Status Label Support & `"Fetching records..."` Demo on `/components/loader` | [BUG-085](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-085-kloader-missing-label-prop-and-fetching-records-demo.md) |
 | `[BUG-086]` `[x] CLOSED` | `P2` | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` | `KDataIterator` Showcase Missing Grid View / 3-Column Layout Toggle on `/components/dataIterator` | [BUG-086](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-086-kdataiterator-missing-grid-layout-column-toggle.md) |
 | `[BUG-087]` `[x] CLOSED` | `P2` | `apps/showcase` | `/home/getting-started` Missing Interactive Sample Textbox & Reset Playground Demo | [BUG-087](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-087-getting-started-missing-interactive-textbox-reset-demo.md) |
-| `[BUG-088]` | `P2` | `@katlux/toolkit`, `apps/showcase` | Validation Showcase Async Username Demo Missing Inline Input Loader & Expected Conflict Message | [BUG-088](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-088-ktextbox-validation-missing-inline-async-loader-and-conflict-text.md) |
+| `[BUG-088]` `[x] CLOSED` | `P2` | `@katlux/toolkit`, `@katlux/preset-modern`, `apps/showcase` | Validation Showcase Async Username Demo Missing Inline Input Loader & Expected Conflict Message | [BUG-088](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-088-ktextbox-validation-missing-inline-async-loader-and-conflict-text.md) |
 
 ---
 

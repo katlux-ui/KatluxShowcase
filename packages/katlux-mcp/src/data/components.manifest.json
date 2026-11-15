@@ -2856,6 +2856,12 @@
         "description": "(Textbox only) Show clear icon"
       },
       {
+        "name": "loading",
+        "type": "boolean",
+        "default": "false",
+        "description": "(Textbox only) Display inline loading spinner inside the input"
+      },
+      {
         "name": "disabled",
         "type": "boolean",
         "default": "false",
@@ -2930,6 +2936,12 @@
         "type": "boolean",
         "default": "false",
         "description": "(Textbox only) Show clear icon"
+      },
+      {
+        "name": "loading",
+        "type": "boolean",
+        "default": "false",
+        "description": "(Textbox only) Display inline loading spinner inside the input"
       },
       {
         "name": "disabled",

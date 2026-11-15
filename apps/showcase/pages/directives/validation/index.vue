@@ -448,6 +448,7 @@
 									placeholder="e.g. johndoe, admin, katlux"
 									:validation="asyncValidation"
 									:validationText="asyncValidationText"
+									:loading="asyncStatus === 'checking'"
 									showClear
 								)
 							.async-status-card
@@ -469,30 +470,37 @@
 								const asyncUsername = ref('')
 								const asyncValidation = ref&lt;'success' | 'warning' | 'error' | null&gt;(null)
 								const asyncValidationText = ref('')
+								const isChecking = ref(false)
 								let debounceTimer: ReturnType&lt;typeof setTimeout&gt; | null = null
 
 								watch(asyncUsername, (newVal) => {
 								  if (debounceTimer) clearTimeout(debounceTimer)
 								  if (!newVal.trim()) {
+								    isChecking.value = false
 								    asyncValidation.value = null
 								    asyncValidationText.value = ''
 								    return
 								  }
-								  // Pending status
+								  // Pending status with inline input loader
+								  isChecking.value = true
 								  asyncValidation.value = 'warning'
 								  asyncValidationText.value = 'Checking availability with server...'
 
 								  debounceTimer = setTimeout(async () => {
+								    isChecking.value = false
 								    const reserved = ['admin', 'root', 'katlux', 'support', 'test']
 								    if (reserved.includes(newVal.toLowerCase().trim())) {
 								      asyncValidation.value = 'error'
-								      asyncValidationText.value = `Username "${newVal}" is already taken`
+								      asyncValidationText.value = 'Username is already taken'
 								    } else {
 								      asyncValidation.value = 'success'
 								      asyncValidationText.value = `Username "${newVal}" is available!`
 								    }
 								  }, 450)
 								})
+
+								// Template:
+								// KTextbox(v-model="asyncUsername" :loading="isChecking" :validation="asyncValidation" :validationText="asyncValidationText" showClear)
 
 		//- TAB 5: COMPLETE REAL-WORLD FORM
 		KTabItem(title="Full Form Submission")
@@ -990,7 +998,7 @@ watch(asyncUsername, (newVal) => {
 			asyncStatus.value = 'error'
 			asyncStatusLabel.value = 'Conflict detected'
 			asyncValidation.value = 'error'
-			asyncValidationText.value = `Username "${clean}" is already registered by another account`
+			asyncValidationText.value = 'Username is already taken'
 		} else {
 			asyncStatus.value = 'success'
 			asyncStatusLabel.value = 'Available'

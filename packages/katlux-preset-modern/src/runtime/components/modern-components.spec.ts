@@ -202,6 +202,35 @@ describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () =>
 			await clearBtn.trigger('click')
 			expect(clearFn).toHaveBeenCalledTimes(1)
 		})
+
+		it('renders inline KLoader inside .KTextbox when loading is true and omits it when false', async () => {
+			const wrapper = mount(KTextbox, {
+				props: {
+					text: 'admin',
+					showClear: true,
+					clear: vi.fn(),
+					placeholder: 'Username',
+					type: 'text',
+					loading: true
+				},
+				global: {
+					stubs: {
+						KIcon: { template: '<span class="k-icon-stub"></span>' }
+					}
+				}
+			})
+
+			const textbox = wrapper.find('.KTextbox.modern-textbox')
+			expect(textbox.classes()).toContain('is-loading')
+			expect(wrapper.find('input').attributes('aria-busy')).toBe('true')
+			expect(textbox.find('.KLoader.is-loading').exists()).toBe(true)
+			expect(textbox.find('.clear-button').exists()).toBe(true)
+
+			await wrapper.setProps({ loading: false })
+			expect(textbox.classes()).not.toContain('is-loading')
+			expect(wrapper.find('input').attributes('aria-busy')).toBeUndefined()
+			expect(textbox.find('.KLoader').exists()).toBe(false)
+		})
 	})
 
 	describe('KBulkActions', () => {
