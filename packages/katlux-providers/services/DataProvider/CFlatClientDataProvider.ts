@@ -2,6 +2,7 @@ import { AEncryptedClientProvider } from './AEncryptedClientProvider'
 import type {
 	TDataRow,
 	IDataProviderOptions,
+	IProviderEncryptionOptions,
 	IDataFilter,
 	IDataSort,
 	IBatchProgress,
@@ -73,14 +74,21 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		}
 	}
 
+	protected _assignAllData(data: TRow[], preserveDecryptedCache: boolean = false): void {
+		this._allData = Array.isArray(data) ? data : []
+		this._filterDirty = true
+		this._sortDirty = true
+		if (!preserveDecryptedCache) {
+			this.clearDecryptedCache()
+		}
+	}
+
 	get allData(): TRow[] {
 		return this._allData
 	}
 
 	set allData(data: TRow[]) {
-		this._allData = Array.isArray(data) ? data : []
-		this._filterDirty = true
-		this._sortDirty = true
+		this._assignAllData(data, false)
 	}
 
 	get rowMap(): readonly TRow[] {
@@ -132,12 +140,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				}
 			} else {
 				const encBatch1 = await this.encryptRows(batch1)
+				this._assignAllData(encBatch1, true)
 				if (this.encryption?.decryptedCache) {
 					for (let i = 0; i < encBatch1.length; i++) {
 						this.cacheDecryptedRow(encBatch1[i], batch1[i])
 					}
 				}
-				this.allData = encBatch1
 			}
 		} else {
 			this.allData = batch1
@@ -261,12 +269,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				return
 			}
 			const encryptedRows = await this.encryptRows(rows)
+			this._assignAllData(encryptedRows, true)
 			if (this.encryption?.decryptedCache) {
 				for (let i = 0; i < encryptedRows.length; i++) {
 					this.cacheDecryptedRow(encryptedRows[i], rows[i])
 				}
 			}
-			this.allData = encryptedRows
 			await this.loadPageData()
 		} catch (err) {
 			this.error = err
@@ -307,12 +315,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				return
 			}
 			const encryptedRows = await this.encryptRowsChunked(rows, options)
+			this._assignAllData(encryptedRows, true)
 			if (this.encryption?.decryptedCache) {
 				for (let i = 0; i < encryptedRows.length; i++) {
 					this.cacheDecryptedRow(encryptedRows[i], rows[i])
 				}
 			}
-			this.allData = encryptedRows
 			await this.loadPageData()
 		} catch (err) {
 			this.error = err
@@ -342,8 +350,16 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		return super.setSortList(sortList, immediate)
 	}
 
+	override setEncryption(encryption?: IProviderEncryptionOptions): void {
+		super.setEncryption(encryption)
+		this._activeFilterEvaluator = null
+		this._filterDirty = true
+		this._sortDirty = true
+	}
+
 	override clearEncryption(): void {
 		super.clearEncryption()
+		this._activeFilterEvaluator = null
 		this._filterDirty = true
 		this._sortDirty = true
 	}

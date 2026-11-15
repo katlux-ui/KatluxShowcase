@@ -55,12 +55,16 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 					this.rowCount = normalized.rowCount
 				}
 				this._lastDataReceivedPromise = (async () => {
+					const isAppend = this._isAccumulating || (this.batchLoad === 'onDemand' && this.loadedBatches.size > 0)
+					if (!isAppend) {
+						this.clearDecryptedCache()
+					}
 					const processed = await this._processIncomingTreeRows(incomingRows, () => batchGen !== this._batchGeneration)
 					if (!processed || batchGen !== this._batchGeneration) return
-					if (this._isAccumulating || (this.batchLoad === 'onDemand' && this.loadedBatches.size > 0)) {
+					if (isAppend) {
 						this._mergeTreeRows(processed)
 					} else {
-						this._applyTreeData(processed)
+						this._applyTreeData(processed, true)
 					}
 					this._lastBatch1CallbackGen = batchGen
 					await this.loadPageData()
@@ -69,14 +73,28 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		})
 	}
 
-	/** Encrypts incoming tree rows when field encryption is enabled. Returns null if stale. */
+	/** Encrypts or indexes incoming tree rows when field encryption is enabled. Returns null if stale. */
 	protected async _processIncomingTreeRows(incomingRows: TRow[], isStale: () => boolean): Promise<TRow[] | null> {
 		let processed = incomingRows
 		if (this.isEncryptionEnabled && incomingRows.length > 0) {
 			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, incomingRows)
-			if (!isPreEnc && this.encryption?.fields && this.encryption.fields.length > 0) {
+			if (isPreEnc) {
+				if (this.searchIndex) {
+					await this.indexPreEncryptedRows(incomingRows)
+					if (isStale()) return null
+				}
+			} else if (this.encryption?.fields && this.encryption.fields.length > 0) {
 				processed = await this.encryptRows(incomingRows)
 				if (isStale()) return null
+				if (this.encryption?.decryptedCache) {
+					for (let j = 0; j < processed.length; j++) {
+						this.cacheDecryptedRow(processed[j], incomingRows[j])
+						const id = (incomingRows[j] as any)?.[this.idKey] ?? (incomingRows[j] as any)?.id
+						if (id !== undefined && id !== null) {
+							this._decryptedNodeMap.set(id, incomingRows[j])
+						}
+					}
+				}
 			}
 		}
 		return processed
@@ -97,7 +115,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			})
 			: rows
 		if (uniqueIncoming.length > 0) {
-			this._applyTreeData([...this.allData, ...uniqueIncoming])
+			this._applyTreeData([...this.allData, ...uniqueIncoming], true)
 		}
 	}
 
@@ -123,6 +141,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	}
 
 	override async refreshData(options?: { disableCache?: boolean }): Promise<void> {
+		this.clearDecryptedCache()
+		this.invalidateStaticCache()
 		if (typeof this.batchSize === 'number' && this.batchSize > 0) {
 			await this._initialFetch(options?.disableCache ?? false)
 			return
@@ -137,6 +157,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this.error = null
 		try {
 			await this.requestProvider.refresh(options?.disableCache ?? false)
+			if (this._lastDataReceivedPromise) {
+				await this._lastDataReceivedPromise
+				this._lastDataReceivedPromise = null
+			}
 		} catch (err) {
 			this.error = err
 			throw err
@@ -151,6 +175,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this._isAccumulating = false
 		this._inFlightBatches.clear()
 		this.loadedBatches.clear()
+		this.clearDecryptedCache()
+		this.invalidateStaticCache()
 
 		if (!this.SSR && typeof window === 'undefined') return
 
@@ -524,74 +550,74 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		})
 		this._inFlightBatches.set(batchNumber, loadPromise)
 
-		;(async () => {
-			this.isBatchLoading = true
-			try {
-				const batchRes = await this.requestProvider.registerRequest<any>(this.apiUrl, {
-					query: { pageNumber: batchNumber, pageSize: batchSize },
-					deduplicate: this.deduplicate,
-					context: this.context,
-					disableCache: false,
-					skipDecryption: shouldSkipDecryption,
-					sideChannel: true
-				})
+			; (async () => {
+				this.isBatchLoading = true
+				try {
+					const batchRes = await this.requestProvider.registerRequest<any>(this.apiUrl, {
+						query: { pageNumber: batchNumber, pageSize: batchSize },
+						deduplicate: this.deduplicate,
+						context: this.context,
+						disableCache: false,
+						skipDecryption: shouldSkipDecryption,
+						sideChannel: true
+					})
 
-				if (isStale()) return
+					if (isStale()) return
 
-				const normBatch = normalizeDataResult<TRow>(batchRes)
-				if (normBatch?.rowCount !== undefined) {
-					this._expectedRowCount = normBatch.rowCount
-					this.rowCount = normBatch.rowCount
-				}
-				const incomingRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
-				const rawRows = Array.isArray(incomingRows) ? incomingRows : []
+					const normBatch = normalizeDataResult<TRow>(batchRes)
+					if (normBatch?.rowCount !== undefined) {
+						this._expectedRowCount = normBatch.rowCount
+						this.rowCount = normBatch.rowCount
+					}
+					const incomingRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
+					const rawRows = Array.isArray(incomingRows) ? incomingRows : []
 
-				const processedRows = await this._processIncomingTreeRows(rawRows, isStale)
-				if (!processedRows || isStale()) return
+					const processedRows = await this._processIncomingTreeRows(rawRows, isStale)
+					if (!processedRows || isStale()) return
 
-				this._mergeTreeRows(processedRows)
+					this._mergeTreeRows(processedRows)
 
-				this.loadedBatches.add(batchNumber)
-				this._filterDirty = true
-				this._sortDirty = true
-				await super.loadPageData()
-				if (isStale()) return
+					this.loadedBatches.add(batchNumber)
+					this._filterDirty = true
+					this._sortDirty = true
+					await super.loadPageData()
+					if (isStale()) return
 
-				const totalExpected = this._expectedRowCount ?? this.rowCount
-				if (this.onBatchLoaded) {
-					try {
-						this.onBatchLoaded({
-							pageNumber: batchNumber,
-							rows: rawRows,
-							totalLoaded: this.allData.length,
-							rowCount: totalExpected
-						})
-					} catch (e) {
-						console.error('[Katlux Providers] onBatchLoaded error:', e)
+					const totalExpected = this._expectedRowCount ?? this.rowCount
+					if (this.onBatchLoaded) {
+						try {
+							this.onBatchLoaded({
+								pageNumber: batchNumber,
+								rows: rawRows,
+								totalLoaded: this.allData.length,
+								rowCount: totalExpected
+							})
+						} catch (e) {
+							console.error('[Katlux Providers] onBatchLoaded error:', e)
+						}
+					}
+
+					this.batchProgress = {
+						loaded: this.allData.length,
+						total: totalExpected,
+						percent: Math.min(100, Math.round((this.allData.length / totalExpected) * 100))
+					}
+					this.notify()
+				} catch (err) {
+					if (!isStale()) {
+						console.warn(`[Katlux Providers] On-demand tree batch ${batchNumber} failed:`, err)
+						this.error = err
+						this.notify()
+					}
+					throw err
+				} finally {
+					if (!isStale()) {
+						this._inFlightBatches.delete(batchNumber)
+						this.isBatchLoading = this._inFlightBatches.size > 0
+						this.notify()
 					}
 				}
-
-				this.batchProgress = {
-					loaded: this.allData.length,
-					total: totalExpected,
-					percent: Math.min(100, Math.round((this.allData.length / totalExpected) * 100))
-				}
-				this.notify()
-			} catch (err) {
-				if (!isStale()) {
-					console.warn(`[Katlux Providers] On-demand tree batch ${batchNumber} failed:`, err)
-					this.error = err
-					this.notify()
-				}
-				throw err
-			} finally {
-				if (!isStale()) {
-					this._inFlightBatches.delete(batchNumber)
-					this.isBatchLoading = this._inFlightBatches.size > 0
-					this.notify()
-				}
-			}
-		})().then(resolveBatch, rejectBatch)
+			})().then(resolveBatch, rejectBatch)
 
 		return loadPromise
 	}
@@ -720,6 +746,9 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	}
 
 	async setAPIUrl(url: string) {
+		const prevUrl = this.apiUrl
+		const urlChanged = url !== prevUrl
+		const urlSwitched = Boolean(prevUrl) && urlChanged
 		this._batchGeneration++
 		this._isAccumulating = false
 		this.isBatchLoading = false
@@ -728,6 +757,18 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this.apiUrl = url
 		if (!this.contextKey) {
 			this.setContextKey(url)
+		}
+		if (urlSwitched) {
+			this.clearDecryptedCache()
+			this.invalidateStaticCache()
+			this._expectedRowCount = undefined
+			this.rowCount = 0
+			this.allData = []
+			this.filteredData = []
+			this.pageData = []
+			this._currentPage = 1
+			this._filterDirty = true
+			this._sortDirty = true
 		}
 
 		// Synchronous SSR hydration check on client
@@ -751,7 +792,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			}
 		}
 
-		if (this.allData.length === 0) {
+		if (urlSwitched || this.allData.length === 0) {
 			await this.refreshData()
 		} else {
 			this.loading = false
@@ -787,9 +828,25 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 					if (this.searchIndex) {
 						await this.indexPreEncryptedRows([newItem])
 					}
+					if (this.encryption?.decryptedCache) {
+						await this.populateDecryptedCache([newItem])
+						const dec = this.getDecryptedRow(newItem)
+						const newId = (newItem as any)[this.idKey] ?? (newItem as any).id ?? (newItem as any)._id
+						if (dec && newId !== undefined && newId !== null) {
+							this._decryptedNodeMap.set(newId, dec)
+						}
+					}
 				} else {
+					const plainBeforeEncrypt = { ...newItem }
 					const encryptedRows = await this.encryptRows([newItem])
 					newItem = encryptedRows[0]
+					if (this.encryption?.decryptedCache) {
+						this.cacheDecryptedRow(newItem, plainBeforeEncrypt)
+						const newId = (newItem as any)[this.idKey] ?? (newItem as any).id ?? (newItem as any)._id
+						if (newId !== undefined && newId !== null) {
+							this._decryptedNodeMap.set(newId, plainBeforeEncrypt)
+						}
+					}
 				}
 			}
 
@@ -821,12 +878,13 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (this.refreshOnMutation) {
 			await this.refresh(true)
 		} else {
-			const targetId = (item as any)[this.idKey] ?? (item as any).id
+			const targetId = (item as any)[this.idKey] ?? (item as any).id ?? (item as any)._id
 			const index = this.allData.findIndex(row => {
-				const rowId = (row as any)[this.idKey] ?? (row as any).id
+				const rowId = (row as any)?.[this.idKey] ?? (row as any)?.id ?? (row as any)?._id
 				return rowId === targetId
 			})
 			if (index !== -1) {
+				const existingRow = this.allData[index]
 				let updatedPlain: any
 				if (result && typeof result === 'object' && 'item' in result) {
 					updatedPlain = (result as { item: TRow }).item
@@ -839,25 +897,50 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				if (this.isEncryptionEnabled) {
 					const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, updatedPlain)
 					if (isPreEnc) {
-						this.allData[index] = { ...this.allData[index], ...updatedPlain }
+						this.invalidateDecryptedRow(existingRow)
+						if (targetId !== undefined) this.invalidateDecryptedRow(targetId)
+						const merged = { ...existingRow, ...updatedPlain }
+						this.allData[index] = merged
 						if (this.searchIndex) {
-							await this.indexPreEncryptedRows([this.allData[index]])
+							await this.indexPreEncryptedRows([merged])
+						}
+						if (this.encryption?.decryptedCache) {
+							await this.populateDecryptedCache([merged])
+							const dec = this.getDecryptedRow(merged)
+							if (dec && targetId !== undefined && targetId !== null) {
+								this._decryptedNodeMap.set(targetId, dec)
+							}
 						}
 					} else {
-						let existingPlain: any = this.allData[index]
-						const { rows: decRows, decrypted } = await this.decryptRows([this.allData[index]])
-						if (decrypted && decRows && decRows.length > 0) {
-							existingPlain = decRows[0]
+						let existingPlain: any = this.getDecryptedRow(existingRow) || (targetId !== undefined ? this._decryptedNodeMap.get(targetId) : undefined)
+						if (!existingPlain) {
+							existingPlain = existingRow
+							const { rows: decRows, decrypted } = await this.decryptRows([existingRow])
+							if (decrypted && decRows && decRows.length > 0) {
+								existingPlain = decRows[0]
+							}
 						}
 						const fullPlain = { ...existingPlain, ...updatedPlain }
 						const [encryptedUpdated] = await this.encryptRows([fullPlain])
+						this.invalidateDecryptedRow(existingRow)
+						if (targetId !== undefined) this.invalidateDecryptedRow(targetId)
 						this.allData[index] = encryptedUpdated
+						if (this.encryption?.decryptedCache) {
+							this.cacheDecryptedRow(encryptedUpdated, fullPlain)
+							if (targetId !== undefined && targetId !== null) {
+								this._decryptedNodeMap.set(targetId, fullPlain)
+							}
+						}
 					}
 				} else {
-					this.allData[index] = { ...this.allData[index], ...updatedPlain }
+					this.allData[index] = { ...existingRow, ...updatedPlain }
 				}
 				this.invalidateStaticCache()
+				this._filterDirty = true
+				this._sortDirty = true
 				await this.loadPageData()
+			} else if (targetId !== undefined) {
+				this.invalidateDecryptedRow(targetId)
 			}
 
 			// Clear cache
@@ -874,7 +957,9 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (!this.apiUrl) return
 		if (!items || items.length === 0) return
 
-		const ids = items.map(i => (i as Record<string, unknown>)[this.idKey] ?? (i as Record<string, unknown>).id)
+		const ids = items
+			.map(i => (i as Record<string, unknown>)[this.idKey] ?? (i as Record<string, unknown>).id ?? (i as Record<string, unknown>)._id)
+			.filter((id): id is string | number => id !== undefined && id !== null)
 
 		// Use RequestProvider for the delete request
 		await this.requestProvider.registerRequest(this.apiUrl, {
@@ -889,9 +974,28 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		} else {
 			// Optimization: Remove deleted items locally instead of refetching
 			const idsToDelete = new Set(ids)
-			this.allData = this.allData.filter(row => !idsToDelete.has(row[this.idKey]))
+			const remaining: TRow[] = []
+			let deletedCount = 0
+			for (const row of this.allData) {
+				const rowId = (row as any)?.[this.idKey] ?? (row as any)?.id ?? (row as any)?._id
+				if (rowId !== undefined && idsToDelete.has(rowId)) {
+					this.invalidateDecryptedRow(row)
+					deletedCount++
+				} else {
+					remaining.push(row)
+				}
+			}
+			for (const id of idsToDelete) {
+				this.invalidateDecryptedRow(id)
+			}
+			this._assignAllData(remaining, true)
+			if (deletedCount > 0 && this._expectedRowCount !== undefined) {
+				this._expectedRowCount = Math.max(0, this._expectedRowCount - deletedCount)
+			}
 			this.invalidateStaticCache()
-			this.loadPageData()
+			this._filterDirty = true
+			this._sortDirty = true
+			await this.loadPageData()
 
 			// Clear the cache for this provider to prevent stale data on reload
 			if (this.requestProvider.cacheProvider) {

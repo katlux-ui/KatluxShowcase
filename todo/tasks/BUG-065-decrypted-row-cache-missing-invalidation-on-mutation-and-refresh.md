@@ -1,6 +1,6 @@
 # [BUG-065] `AEncryptedClientProvider` Decrypted Row Cache (`_decryptedCache`) Never Invalidated on `update()`, `delete()`, `refresh()`, `setEncryption()`, or `allData` Replacement
 
-- **Status**: `[ ] OPEN`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (Critical)`
 - **Package**: `@katlux/providers`
 - **Created**: `2026-11-11`
@@ -61,8 +61,8 @@ Currently, `clearDecryptedCache()` is **only** called inside `clearEncryption()`
 
 ## 3. Acceptance Criteria
 
-- [ ] Updating a row on a provider with `decryptedCache: true` immediately reflects the new updated field values in `getPageData()`, `getDecryptedRow()`, filtering, and sorting.
-- [ ] Deleting a row on a provider with `decryptedCache: true` removes its plaintext entry from `_decryptedCache` (`getDecryptedRow(deletedId)` returns `undefined`).
-- [ ] Calling `refresh()`, replacing `allData`, or calling `setEncryption()` clears `_decryptedCache`.
-- [ ] Unit tests cover `update()`, `delete()`, `refresh()`, and `setEncryption()` cache invalidation with `decryptedCache: true`.
+- [x] Updating a row on a provider with `decryptedCache: true` immediately reflects the new updated field values in `getPageData()`, `getDecryptedRow()`, filtering, and sorting.
+- [x] Deleting a row on a provider with `decryptedCache: true` removes its plaintext entry from `_decryptedCache` (`getDecryptedRow(deletedId)` returns `undefined`).
+- [x] Calling `refresh()`, replacing `allData`, or calling `setEncryption()` clears `_decryptedCache`.
+- [x] Unit tests cover `update()`, `delete()`, `refresh()`, and `setEncryption()` cache invalidation with `decryptedCache: true`.
 

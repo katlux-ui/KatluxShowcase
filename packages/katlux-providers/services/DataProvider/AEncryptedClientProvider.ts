@@ -36,12 +36,24 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		return this._searchIndex
 	}
 
+	protected _deleteCacheIdVariants(map: Map<string | number, TRow>, id: unknown): void {
+		if (id === undefined || id === null) return
+		map.delete(id as string | number)
+		map.delete(String(id))
+		if (typeof id === 'string' && id !== '') {
+			const num = Number(id)
+			if (Number.isFinite(num) && String(num) === id) {
+				map.delete(num)
+			}
+		}
+	}
+
 	getDecryptedRow(rowOrId: any): TRow | undefined {
 		if (rowOrId === undefined || rowOrId === null) return undefined
 		if (typeof rowOrId === 'object') {
 			const ref = this._decryptedRefCache.get(rowOrId)
 			if (ref) return ref
-			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id
+			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id ?? (rowOrId as any)._id
 			if (id !== undefined && id !== null && this._decryptedCache.has(id)) {
 				return this._decryptedCache.get(id)
 			}
@@ -56,7 +68,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 	cacheDecryptedRow(rowOrId: any, decryptedRow: TRow): void {
 		if (rowOrId && typeof rowOrId === 'object') {
 			this._decryptedRefCache.set(rowOrId, decryptedRow)
-			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id
+			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id ?? (rowOrId as any)._id
 			if (id !== undefined && id !== null) {
 				this._decryptedCache.set(id, decryptedRow)
 			}
@@ -81,14 +93,17 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 			this._decryptedRefCache.delete(rowOrId)
 			const idKey = this.idKey || 'id'
 			const rowId = rowOrId[idKey] ?? rowOrId.id ?? rowOrId._id
-			if (rowId !== undefined && rowId !== null) {
-				this._decryptedCache.delete(rowId)
-				this._decryptedCache.delete(String(rowId))
-			}
+			this._deleteCacheIdVariants(this._decryptedCache, rowId)
 			return
 		}
-		this._decryptedCache.delete(rowOrId)
-		this._decryptedCache.delete(String(rowOrId))
+		this._deleteCacheIdVariants(this._decryptedCache, rowOrId)
+	}
+
+	/**
+	 * Evicts a single row or row ID from both `_decryptedCache` and `_decryptedRefCache`.
+	 */
+	evictDecryptedRow(rowOrId: any): void {
+		this.invalidateDecryptedRow(rowOrId)
 	}
 
 	async populateDecryptedCache(rows: TRow[]): Promise<void> {

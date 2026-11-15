@@ -35,9 +35,13 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		return super.setData(data)
 	}
 
-	override set allData(data: TRow[]) {
-		super.allData = data
+	protected override _assignAllData(data: TRow[], preserveDecryptedCache: boolean = false): void {
+		super._assignAllData(data, preserveDecryptedCache)
 		this._resetIndexTrackers(this.allData)
+	}
+
+	override set allData(data: TRow[]) {
+		this._assignAllData(data, false)
 	}
 
 	override get allData(): TRow[] {
@@ -153,6 +157,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this.rowCount = adjustedTotal
 				}
 				this._lastDataReceivedPromise = (async () => {
+					const isReplacingDataset = !this._isAccumulating && !(this.batchLoad === 'onDemand' && this.loadedBatches.size > 0)
+					if (isReplacingDataset) {
+						this.clearDecryptedCache()
+					}
 					const processed = await this._processIncomingRows(incomingRows, isStale)
 					if (!processed || isStale()) return
 					if (this._isAccumulating) {
@@ -171,7 +179,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					} else if (this.batchLoad === 'onDemand' && this.loadedBatches.size > 0) {
 						this._placeBatchRowsAt(processed, 0)
 					} else {
-						this.allData = [...processed]
+						this._assignAllData([...processed], true)
 					}
 					this._lastBatch1CallbackGen = batchGen
 					this._filterDirty = true
@@ -224,16 +232,22 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		for (let i = 0; i < processed.length; i++) {
 			const slot = targetIndex + i
 			const prevRow = this.allData[slot]
+			const nextRow = processed[i]
+			const nextId = nextRow !== undefined ? this._extractRowId(nextRow) : undefined
 			if (prevRow !== undefined) {
 				const prevId = this._extractRowId(prevRow)
+				if (prevRow !== nextRow) {
+					this._decryptedRefCache.delete(prevRow as object)
+					if (prevId !== undefined && prevId !== nextId) {
+						this.invalidateDecryptedRow(prevId)
+					}
+				}
 				if (prevId !== undefined) this._knownIds.delete(prevId)
 				this._loadedRowCount = Math.max(0, this._loadedRowCount - 1)
 			}
-			const nextRow = processed[i]
 			this.allData[slot] = nextRow
 			if (nextRow !== undefined) {
 				this._loadedRowCount++
-				const nextId = this._extractRowId(nextRow)
 				if (nextId !== undefined) this._knownIds.add(nextId)
 			}
 		}
@@ -646,7 +660,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			if (this.loadedBatches.size > 0) {
 				this._placeBatchRowsAt(processed1, 0)
 			} else {
-				this.allData = [...processed1]
+				this._assignAllData([...processed1], true)
 			}
 			this._filterDirty = true
 			this._sortDirty = true
@@ -815,81 +829,81 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		})
 		this._inFlightBatches.set(batchNumber, loadPromise)
 
-		;(async () => {
-			this.isBatchLoading = true
-			try {
-				const batchRes = await this.requestProvider.registerRequest<any>(requestUrl, {
-					query: { pageNumber: batchNumber, pageSize: batchSize },
-					deduplicate: this.deduplicate,
-					context: this.context,
-					disableCache: false,
-					skipDecryption: shouldSkipDecryption,
-					_generation: reqGen,
-					sideChannel: true,
-					signal: this._abortController?.signal
-				})
+			; (async () => {
+				this.isBatchLoading = true
+				try {
+					const batchRes = await this.requestProvider.registerRequest<any>(requestUrl, {
+						query: { pageNumber: batchNumber, pageSize: batchSize },
+						deduplicate: this.deduplicate,
+						context: this.context,
+						disableCache: false,
+						skipDecryption: shouldSkipDecryption,
+						_generation: reqGen,
+						sideChannel: true,
+						signal: this._abortController?.signal
+					})
 
-				if (isStale()) return
-
-				const normBatch = normalizeDataResult<TRow>(batchRes)
-				if (normBatch?.rowCount !== undefined) {
-					const adjustedTotal = Math.max(0, normBatch.rowCount + this._optimisticRowCountDelta)
-					this._expectedRowCount = adjustedTotal
-					this.rowCount = adjustedTotal
-				}
-				const incomingRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
-				const rawRows = Array.isArray(incomingRows) ? incomingRows : []
-
-				const processedRows = await this._processIncomingRows(rawRows, isStale)
-				if (!processedRows || isStale()) return
-
-				const targetIndex = (batchNumber - 1) * batchSize
-				this._placeBatchRowsAt(processedRows, targetIndex)
-
-				this.loadedBatches.add(batchNumber)
-				this._filterDirty = true
-				this._sortDirty = true
-				if (!options?.skipPageLoad) {
-					await this.loadPageData()
 					if (isStale()) return
-				}
 
-				const loadedCount = this._loadedRowCount
-				if (this.onBatchLoaded) {
-					try {
-						this.onBatchLoaded({
-							pageNumber: batchNumber,
-							rows: rawRows,
-							totalLoaded: loadedCount,
-							rowCount: this.rowCount
-						})
-					} catch (e) {
-						console.error('[Katlux Providers] onBatchLoaded error:', e)
+					const normBatch = normalizeDataResult<TRow>(batchRes)
+					if (normBatch?.rowCount !== undefined) {
+						const adjustedTotal = Math.max(0, normBatch.rowCount + this._optimisticRowCountDelta)
+						this._expectedRowCount = adjustedTotal
+						this.rowCount = adjustedTotal
+					}
+					const incomingRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
+					const rawRows = Array.isArray(incomingRows) ? incomingRows : []
+
+					const processedRows = await this._processIncomingRows(rawRows, isStale)
+					if (!processedRows || isStale()) return
+
+					const targetIndex = (batchNumber - 1) * batchSize
+					this._placeBatchRowsAt(processedRows, targetIndex)
+
+					this.loadedBatches.add(batchNumber)
+					this._filterDirty = true
+					this._sortDirty = true
+					if (!options?.skipPageLoad) {
+						await this.loadPageData()
+						if (isStale()) return
+					}
+
+					const loadedCount = this._loadedRowCount
+					if (this.onBatchLoaded) {
+						try {
+							this.onBatchLoaded({
+								pageNumber: batchNumber,
+								rows: rawRows,
+								totalLoaded: loadedCount,
+								rowCount: this.rowCount
+							})
+						} catch (e) {
+							console.error('[Katlux Providers] onBatchLoaded error:', e)
+						}
+					}
+
+					const expectedTotal = this._expectedRowCount ?? this.rowCount
+					this.batchProgress = {
+						loaded: loadedCount,
+						total: expectedTotal,
+						percent: expectedTotal > 0 ? Math.min(100, Math.round((loadedCount / expectedTotal) * 100)) : 100
+					}
+					this.notify()
+				} catch (err) {
+					if (!isStale()) {
+						console.warn(`[Katlux Providers] On-demand batch ${batchNumber} failed:`, err)
+						this.error = err
+						this.notify()
+					}
+					throw err
+				} finally {
+					if (!isStale()) {
+						this._inFlightBatches.delete(batchNumber)
+						this.isBatchLoading = this._inFlightBatches.size > 0
+						this.notify()
 					}
 				}
-
-				const expectedTotal = this._expectedRowCount ?? this.rowCount
-				this.batchProgress = {
-					loaded: loadedCount,
-					total: expectedTotal,
-					percent: expectedTotal > 0 ? Math.min(100, Math.round((loadedCount / expectedTotal) * 100)) : 100
-				}
-				this.notify()
-			} catch (err) {
-				if (!isStale()) {
-					console.warn(`[Katlux Providers] On-demand batch ${batchNumber} failed:`, err)
-					this.error = err
-					this.notify()
-				}
-				throw err
-			} finally {
-				if (!isStale()) {
-					this._inFlightBatches.delete(batchNumber)
-					this.isBatchLoading = this._inFlightBatches.size > 0
-					this.notify()
-				}
-			}
-		})().then(resolveBatch, rejectBatch)
+			})().then(resolveBatch, rejectBatch)
 
 		return loadPromise
 	}
@@ -1239,6 +1253,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				this._filterDirty = true
 				this._sortDirty = true
 				await this.loadPageData()
+			} else if (targetId !== undefined) {
+				this.invalidateDecryptedRow(targetId)
 			}
 
 			if (this.requestProvider.cacheProvider) {
@@ -1305,8 +1321,11 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					}
 				}
 				const prevSparse = this._isSparse
-				this.allData = remaining
+				this._assignAllData(remaining, true)
 				if (prevSparse) this._isSparse = true
+			}
+			for (const id of idsToDelete) {
+				this.invalidateDecryptedRow(id)
 			}
 
 			if (deletedCount > 0) {
