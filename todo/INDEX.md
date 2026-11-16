@@ -26,11 +26,11 @@
 | `[TASK-068]` | `PAUSED (Feature Freeze)` | `v0.3.0-alpha` | `@katlux/toolkit`, `apps/showcase` | KIcon Multi-Color Brand Icons & Dynamic Component Support | [TASK-068](tasks/TASK-068-kicon-brand-icons-and-component-support.md) |
 | `[TASK-069]` | `PAUSED (Feature Freeze)` | `v0.3.0-alpha` | `@katlux/toolkit` | KGantt Mouse Drag-to-Pan (Move Timeline by Mouse Drag When Zoomed) | [TASK-069](tasks/TASK-069-kgantt-mouse-drag-to-pan-timeline.md) |
 | `[TASK-070]` | `[ ] TODO` | `v0.3.0-alpha` | `apps/showcase` | Showcase Docs: Add Script Setup Sections and Variable References to Component Examples | [TASK-070](tasks/TASK-070-showcase-docs-add-script-sections-to-examples.md) |
-| `[TASK-071]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Semantic Git Diff & Change-Impact Indexing (`scope: 'diff'`, lazy + memoized git layers, hardened git runner) | [TASK-071](tasks/TASK-071-mcp-semantic-git-diff-and-change-impact-indexing.md) |
-| `[TASK-072]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp-workflow`, `@katlux/mcp-core`, `apps/showcase` | Published `@katlux/mcp-workflow` Plugin Package (Schema-Enforced AI Task & Workflow Engine, Depends on `TASK-075`) & Installation Docs Update | [TASK-072](tasks/TASK-072-mcp-consumer-agnostic-core-and-internal-showcase-mcp-split.md) |
-| `[TASK-073]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp-core` | MCP Core: Test Suite & BDD `.feature` / Step-Definition Indexing (`scope: 'tests'`), Test↔Source Graph & Failure Localization | [TASK-073](tasks/TASK-073-mcp-test-suite-indexing-and-failure-localization.md) |
-| `[TASK-074]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Vue `<script setup>` Reactive Ranges (`computed`/`watch`), Nuxt Auto-Import & `provide`/`inject` Graph, and i18n Key Indexing | [TASK-074](tasks/TASK-074-mcp-vue-reactive-ranges-auto-imports-and-i18n-indexing.md) |
-| `[TASK-075]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`, `apps/showcase` | Three-Package Katlux MCP Plugin Architecture (`Core`, `Helper`, `Workflow`), Auto-Discovery & Showcase `/mcp` Documentation Hub | [TASK-075](tasks/TASK-075-three-package-mcp-plugin-architecture-and-showcase-docs.md) |
+| `[TASK-071]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Semantic Git Diff & Change-Impact Indexing (`scope: 'diff'`, lazy + memoized git layers, hardened git runner) | [TASK-071](tasks/TASK-071-mcp-semantic-git-diff-and-change-impact-indexing.md) |
+| `[TASK-072]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp-workflow`, `@katlux/mcp-core`, `apps/showcase` | Published `@katlux/mcp-workflow` Plugin Package (Schema-Enforced AI Task & Workflow Engine, Depends on `TASK-075`) & Installation Docs Update | [TASK-072](tasks/TASK-072-mcp-consumer-agnostic-core-and-internal-showcase-mcp-split.md) |
+| `[TASK-073]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp-core` | MCP Core: Test Suite & BDD `.feature` / Step-Definition Indexing (`scope: 'tests'`), Test↔Source Graph & Failure Localization | [TASK-073](tasks/TASK-073-mcp-test-suite-indexing-and-failure-localization.md) |
+| `[TASK-074]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp` | MCP Vue `<script setup>` Reactive Ranges (`computed`/`watch`), Nuxt Auto-Import & `provide`/`inject` Graph, and i18n Key Indexing | [TASK-074](tasks/TASK-074-mcp-vue-reactive-ranges-auto-imports-and-i18n-indexing.md) |
+| `[TASK-075]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`, `apps/showcase` | Three-Package Katlux MCP Plugin Architecture (`Core`, `Helper`, `Workflow`), Auto-Discovery & Showcase `/mcp` Documentation Hub | [TASK-075](tasks/TASK-075-three-package-mcp-plugin-architecture-and-showcase-docs.md) |
 | `[TASK-076]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `apps/showcase` | Add Interactive Playground Examples to `/home/getting-started` | [TASK-076](tasks/TASK-076-getting-started-interactive-playground-examples.md) |
 
 ---
@@ -47,13 +47,7 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| `[DEBT-040]` | `[x] CLOSED` (`P2`) | `root (CI & test tooling)` | CI/CD & Testing Infrastructure Hardening: Real Code Coverage Harness, Missing Lint Step, Workflow Permissions & Relative Task Links | [DEBT-040](tasks/DEBT-040-ci-pipeline-hardening-and-real-test-coverage-harness.md) |
-| `[DEBT-041]` | `[x] CLOSED` (`P2`) | `@katlux/toolkit`, `@katlux/providers` | Toolkit Virtualization Architecture: KTree Consolidation with `useVirtualDataset` and Reactive Prop Access | [DEBT-041](tasks/DEBT-041-ktree-virtual-dataset-consolidation-and-bulk-operations-contract.md) |
-| `[DEBT-042]` | `[x] CLOSED` (`P2`) | `@katlux/providers`, `docs` | Searchable Range Bucketing Architecture & Threat Model: Minimum Bucket Width Enforcement, Sensitive Field Restrictions & Zero-Leakage Claim Sanitization | [DEBT-042](tasks/DEBT-042-range-bucketing-architecture-honesty-and-minimum-width-guards.md) |
-| `[DEBT-043]` | `[x] CLOSED` (`P2`) | `root (release & docs)` | Open-Source Release Readiness: Monorepo Public Release Manifest, Breaking Change Event Aliases Grace Period & Automated Changelog Pipeline | [DEBT-043](tasks/DEBT-043-open-source-release-readiness-changelog-and-event-compatibility.md) |
-| `[DEBT-044]` | `[x] CLOSED` (`P2`) | `@katlux/mcp-core`, `@katlux/mcp-helper` | Public `@katlux/mcp` Repo-Agnostic Decoupling, Test Fixture Isolation & Git Runner Hardening (Depends on `TASK-075`) | [DEBT-044](tasks/DEBT-044-mcp-repo-agnostic-decoupling-and-test-fixture-isolation.md) |
-| `[DEBT-045]` | `[x] CLOSED` (`P2`) | `Monorepo (@katlux/mcp, @katlux/providers, @katlux/toolkit, apps/showcase, tests)` | Explode Large Monolithic Files into Focused, Modular Submodules | [DEBT-045](tasks/DEBT-045-explode-large-monolithic-files-into-submodules.md) |
-| `[DEBT-046]` | `[x] CLOSED` (`P2`) | `@katlux/toolkit`, `@katlux/preset-modern` | Preset-Safe Component Architecture: Audit & Refactor `HTMLElement` References and DOM Queries for Custom Preset Compatibility | [DEBT-046](tasks/DEBT-046-preset-safe-htmlelement-reference-audit-and-refactor.md) |
+| *(None)* | — | — | — | — |
 
 ---
 
