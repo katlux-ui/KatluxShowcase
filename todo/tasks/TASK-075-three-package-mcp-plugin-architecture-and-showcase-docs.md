@@ -15,7 +15,7 @@ Restructure the Katlux MCP ecosystem into **3 modular NPM packages** that operat
 
 1. **`Katlux MCP Core` (`@katlux/mcp-core`) — Katlux-Agnostic Host & Dynamic Workspace Indexer**:
    - Acts as the **single MCP server entry point** configured in the developer's IDE and skill files.
-   - Provides the **100% Katlux-agnostic** dynamic codebase introspection engine (`inspect_project`: `overview`, `stats`, `components`, `types`, `sql`, `tests`, `diff`, `slice`), RAM workspace cache, `pathConfinement`, secret redaction, `runGit`, and cross-tool `batch` execution.
+   - Provides the **100% Katlux-agnostic** dynamic codebase introspection engine (`inspect_project`: `overview`, `stats`, `components`, `types`, `sql`, `tests` including BDD `.feature` scenarios & `Given`/`When`/`Then` step definitions, `diff`, `slice`), RAM workspace cache, `pathConfinement`, secret redaction, `runGit`, and cross-tool `batch` execution.
    - Automatically detects installed plugins (`@katlux/mcp-helper`, `@katlux/mcp-workflow`) in the workspace, mounts their tools and AST/graph enrichers into the same process, and directs the AI agent to use them.
 2. **`Katlux MCP Helper` (`@katlux/mcp-helper`) — Katlux-Specific Toolkit Plugin**:
    - Works exclusively with Katlux UI / Providers projects.
@@ -88,15 +88,16 @@ Restructure the Katlux MCP ecosystem into **3 modular NPM packages** that operat
 2. **Dedicated MCP Documentation Pages (`apps/showcase/pages/mcp/`)**:
    - Create `apps/showcase/pages/mcp/index.vue` (and sub-views or tabs) covering:
      - **Single-Unit Plugin Architecture**: Why running 1 host server (`Core`) with auto-detected plugins (`Helper`, `Workflow`) prevents multi-server token bloat and enables single-turn `batch` calls.
-     - **`@katlux/mcp-core` (Katlux-Agnostic)**: Dynamic codebase indexing (`slice`, `diff`, `tests`, `sql`, `types`), security confinement, and secret redaction for any TS/Vue/Nuxt/Node project.
+     - **`@katlux/mcp-core` (Katlux-Agnostic)**: Dynamic codebase indexing (`slice`, `diff`, `tests` + BDD `.feature` / `Given`/`When`/`Then` step linking, `sql`, `types`), security confinement, and secret redaction for any TS/Vue/Nuxt/Node project.
      - **`@katlux/mcp-helper` (Katlux-Specific)**: Zero-hallucination `K*` component, `C*DataProvider`, `--k-*` token, preset scaffolding, and `validate_code` self-correction (noting that installing `Helper` automatically installs `Core`).
-     - **`@katlux/mcp-workflow` (Katlux-Agnostic)**: Opt-in deterministic AI task/bug/debt management (`todo/` state machine, `doctor` auto-repair) (noting that installing `Workflow` automatically installs `Core`).
+     - **`@katlux/mcp-workflow` (Katlux-Agnostic)**: Opt-in deterministic AI task/bug/debt management (`todo/` state machine, `doctor` auto-repair reading `Core`'s shared workspace & test/`.feature` index) (noting that installing `Workflow` automatically installs `Core`).
 3. **Installation Guide Cross-Reference (`apps/showcase/pages/home/install.vue`)**:
    - Keep the concise AI & MCP setup section in [`apps/showcase/pages/home/install.vue`](../../apps/showcase/pages/home/install.vue#L129-L208), updated with the new package install commands (`@katlux/mcp-helper` for Katlux projects, optional `@katlux/mcp-workflow`) and add a prominent callout/link to `/mcp` for full documentation.
 
 ### 2.4 Downstream Dependency Alignment
 - **`[DEBT-044]`** depends on `[TASK-075]`: Decoupling `todo/` and Katlux-specific analyzers out of `scanner.ts` and `inspectProject.ts` happens along the `Core` vs. `Helper` vs. `Workflow` package boundary established here.
 - **`[TASK-072]`** depends on `[TASK-075]`: `@katlux/mcp-workflow` is built as a plugin package depending on `@katlux/mcp-core` rather than a disconnected standalone server.
+- **`[TASK-073]`** lives in `@katlux/mcp-core`: Unit/e2e test indexing, Gherkin `.feature` scenario ranges, `Given`/`When`/`Then` step definition mapping, and unmatched-step detection are built directly into `Core`'s `testAnalyzer.ts` (`scope: 'tests'` and `scope: 'slice'`).
 
 ---
 
