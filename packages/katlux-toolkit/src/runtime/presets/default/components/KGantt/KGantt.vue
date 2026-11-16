@@ -1,9 +1,8 @@
 <template lang="pug">
-.KGantt(ref="chartRef" :class="{ 'is-virtual-scroll': virtualScroll }")
+.KGantt(:class="{ 'is-virtual-scroll': virtualScroll }")
 	.KGantt__scroll-container(
 		ref="scrollContainer"
 		@wheel="onWheel"
-		@mousedown="onMouseDown"
 	)
 		.KGantt__inner
 			KTreeView(
@@ -58,6 +57,7 @@
 						:resourceTypeField="resourceTypeField"
 						:resolvedMapping="resolvedMapping"
 						:activeDrag="activeDragState && activeDragState.sourceRowId === row?.id ? activeDragState : null"
+						@timeline-panstart="onTimelinePanStart"
 						@task-dragstart="onTaskDragStart($event, row)"
 						@cell-mouseenter="onCellMouseEnter($event, row)"
 						@task-click="onTaskClick"
@@ -133,7 +133,6 @@ const emit = defineEmits<{
 interface ActiveDrag {
 	taskId: string | number
 	task: IGanttTask
-	taskElement?: HTMLElement | null
 	sourceRow: any
 	sourceRowId: string | number
 	currentHoverRow: any
@@ -148,21 +147,14 @@ interface ActiveDrag {
 }
 
 const activeDragState = ref<ActiveDrag | null>(null)
-const scrollContainer = ref<HTMLElement | null>(null)
-const chartRef = ref<HTMLElement | null>(null)
+const scrollContainer = ref<{ clientWidth?: number } | null>(null)
 
 // ── Drag to pan state ─────────────
 const isDraggingGantt = ref(false)
 let ganttDragStartX = 0
 
-const onMouseDown = (e: MouseEvent) => {
-	// Only initiate drag if left button and target is not a task bar or its resize handles
+const onTimelinePanStart = (e: MouseEvent) => {
 	if (e.button !== 0) return
-	const target = e.target as HTMLElement
-	if (target.closest('.gantt-bar')) return
-
-	// MUST be inside the timeline cell to start panning
-	if (!target.closest('[data-field="ganttTimeline"]')) return
 
 	isDraggingGantt.value = true
 	ganttDragStartX = e.clientX
@@ -215,11 +207,19 @@ const onWheel = (e: WheelEvent) => {
 let wasDragging = false
 let draggedTaskIdForClick: string | number | null = null
 let captureClickTimer: ReturnType<typeof setTimeout> | null = null
-let activeCaptureHandler: ((e: MouseEvent) => void) | null = null
 
-const onTaskClick = (payload: { task: IGanttTask; row: any }) => {
-	if (wasDragging && draggedTaskIdForClick !== null && payload.task?.id === draggedTaskIdForClick) return
-	emit('task-click', payload)
+const onTaskClick = (payload: { task: IGanttTask; row: any; event?: MouseEvent }) => {
+	if (wasDragging && draggedTaskIdForClick !== null && payload.task?.id === draggedTaskIdForClick) {
+		payload.event?.preventDefault()
+		if (captureClickTimer) {
+			clearTimeout(captureClickTimer)
+			captureClickTimer = null
+		}
+		wasDragging = false
+		draggedTaskIdForClick = null
+		return
+	}
+	emit('task-click', { task: payload.task, row: payload.row })
 }
 
 function formatTaskDate(originalValue: any, ms: number, mode?: 'date' | 'numeric') {
@@ -239,7 +239,7 @@ function formatTaskDate(originalValue: any, ms: number, mode?: 'date' | 'numeric
 }
 
 const onTaskDragStart = (
-	{ event, task, rowId, mode, wrapperEl }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperEl: HTMLElement | null },
+	{ event, task, rowId, mode, wrapperWidth }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperWidth: number },
 	row: any
 ) => {
 	wasDragging = false
@@ -247,26 +247,21 @@ const onTaskDragStart = (
 	if (!props.editable || event.button !== 0) { return }
 	event.preventDefault()
 
-	const wrapperRect = wrapperEl?.getBoundingClientRect()
-	const wrapperWidth = wrapperRect?.width ?? 1000
-
 	const startField = props.resolvedMapping?.startDate ?? 'startDate'
 	const endField = props.resolvedMapping?.endDate ?? 'endDate'
 	const originalStartMs = new Date(task[startField]).getTime()
 	const originalEndMs = new Date(task[endField]).getTime()
-	const taskElement = (event.target as HTMLElement)?.closest('.gantt-bar') as HTMLElement | null
 
 	activeDragState.value = {
 		taskId: task.id,
 		task,
-		taskElement,
 		sourceRow: row,
 		sourceRowId: row?.id,
 		currentHoverRow: row,
 		mode: mode as ActiveDrag['mode'],
 		startX: event.clientX,
 		startY: event.clientY,
-		wrapperWidth,
+		wrapperWidth: wrapperWidth || 1000,
 		originalStartMs,
 		originalEndMs,
 		currentStartMs: originalStartMs,
@@ -337,54 +332,15 @@ const onMouseUp = () => {
 	if (hasMoved || wasDragging) {
 		wasDragging = true
 		draggedTaskIdForClick = state.taskId
-		const draggedTaskId = state.taskId
-		const draggedEl = state.taskElement
-		const root = chartRef.value
-
-		if (activeCaptureHandler && root) {
-			root.removeEventListener('click', activeCaptureHandler, true)
-			activeCaptureHandler = null
-		}
 		if (captureClickTimer) {
 			clearTimeout(captureClickTimer)
 			captureClickTimer = null
 		}
-
-		// Intercept and prevent the browser's subsequent click event in the capture phase
-		// strictly on the Gantt root container, never on window
-		const captureClick = (e: MouseEvent) => {
-			const target = e.target as Element | null
-			const bar = target?.closest?.('.gantt-bar')
-			const isFromDraggedBar = Boolean(
-				(draggedEl && (draggedEl === bar || (target && draggedEl.contains(target)))) ||
-				(bar && draggedTaskId != null && bar.getAttribute('data-task-id') === String(draggedTaskId))
-			)
-
-			if (isFromDraggedBar) {
-				e.stopPropagation()
-				e.stopImmediatePropagation()
-				e.preventDefault()
-				root?.removeEventListener('click', captureClick, true)
-				activeCaptureHandler = null
-			}
-		}
-
-		if (root) {
-			activeCaptureHandler = captureClick
-			root.addEventListener('click', captureClick, true)
-			captureClickTimer = setTimeout(() => {
-				root.removeEventListener('click', captureClick, true)
-				if (activeCaptureHandler === captureClick) {
-					activeCaptureHandler = null
-				}
-				captureClickTimer = null
-				wasDragging = false
-				draggedTaskIdForClick = null
-			}, 100)
-		} else {
+		captureClickTimer = setTimeout(() => {
+			captureClickTimer = null
 			wasDragging = false
 			draggedTaskIdForClick = null
-		}
+		}, 100)
 	}
 
 	if (!hasMoved) {
@@ -466,10 +422,6 @@ onBeforeUnmount(() => {
 		window.removeEventListener('mouseup', onMouseUp)
 		window.removeEventListener('mousemove', onGanttMouseMove)
 		window.removeEventListener('mouseup', onGanttMouseUp)
-	}
-	if (activeCaptureHandler && chartRef.value) {
-		chartRef.value.removeEventListener('click', activeCaptureHandler, true)
-		activeCaptureHandler = null
 	}
 	if (captureClickTimer) {
 		clearTimeout(captureClickTimer)

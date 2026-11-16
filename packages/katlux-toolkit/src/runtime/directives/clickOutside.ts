@@ -1,10 +1,18 @@
-import type { ObjectDirective, DirectiveBinding } from 'vue'
+import { unref, type ObjectDirective, type DirectiveBinding, type ComponentPublicInstance, type Ref } from 'vue'
+import { resolveElements } from '../utils/dom'
 
 interface ClickOutsideBinding extends DirectiveBinding {
   value: (event: Event) => void
 }
 
-type ExtraInsideTarget = string | HTMLElement | { $el?: unknown } | ((target: HTMLElement) => boolean);
+type ExtraInsideTarget =
+  | string
+  | Node
+  | HTMLElement
+  | Ref<unknown>
+  | ComponentPublicInstance
+  | { $el?: unknown }
+  | ((target: HTMLElement) => boolean);
 
 interface ClickOutsideOptions {
   handler: (event: Event) => void;
@@ -26,16 +34,27 @@ function matchesExtraInside(
   if (!extraInside) return false;
   const entries = Array.isArray(extraInside) ? extraInside : [extraInside];
 
-  for (const entry of entries) {
+  for (const rawEntry of entries) {
+    const entry = unref(rawEntry as any);
     if (!entry) continue;
     if (typeof entry === 'string') {
-      const extraEl = document.querySelector(entry);
-      if (isNodeOrPathMatch(extraEl, target, path)) return true;
+      if (typeof document !== 'undefined') {
+        const extraEls = document.querySelectorAll(entry);
+        for (const extraEl of extraEls) {
+          if (isNodeOrPathMatch(extraEl, target, path)) return true;
+        }
+      }
     } else if (typeof entry === 'function') {
       if (entry(target)) return true;
     } else {
-      const resolved = typeof entry === 'object' && '$el' in entry ? entry.$el : entry;
-      if (resolved instanceof Node && isNodeOrPathMatch(resolved, target, path)) return true;
+      const elements = resolveElements(entry);
+      for (const resolved of elements) {
+        if (isNodeOrPathMatch(resolved, target, path)) return true;
+      }
+      if (elements.length === 0) {
+        const resolved = typeof entry === 'object' && '$el' in entry ? entry.$el : entry;
+        if (resolved instanceof Node && isNodeOrPathMatch(resolved, target, path)) return true;
+      }
     }
   }
 

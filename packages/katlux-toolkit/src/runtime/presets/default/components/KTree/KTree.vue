@@ -1,6 +1,5 @@
 <template lang="pug">
 .KTree(
-	ref="treeRootRef"
 	role="tree" 
 	:aria-label="t('Hierarchical Tree')"
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
@@ -18,6 +17,7 @@
 			.tree-node(
 				v-for="(row, idx) in displayRows"
 				:key="getNodeKey(row, startIndex + idx)"
+				:ref="(el) => setVirtualNodeRef(getNodeKey(row, startIndex + idx), el)"
 				:data-node-id="getNodeKey(row, startIndex + idx)"
 				:class="{ 'has-children': (row.__treeNode?.hasChildren || row.hasChildren), 'is-selected': isSelected(row) }"
 				:style="{ '--tree-depth': (row.__treeNode?.depth ?? row.depth ?? 0) }"
@@ -72,6 +72,7 @@
 			:iconField="iconField"
 			:selectable="selectable"
 			:focusedNodeId="effectiveFocusedNodeId"
+			:focusRequestId="focusRequestId"
 			:isSelected="isSelected"
 			@focus="onNodeFocus"
 			@click="onNodeClick"
@@ -287,7 +288,17 @@ const onNodeFocus = (row: TTreeRow, key?: string | number) => {
 	focusedNodeId.value = key ?? getNodeKey(row)
 }
 
-const treeRootRef = ref<HTMLElement | null>(null)
+const focusRequestId = ref(0)
+const virtualNodeRefs = new Map<string, { focus?: () => void }>()
+
+const setVirtualNodeRef = (key: string | number, el: unknown) => {
+	const k = String(key)
+	if (el && typeof (el as { focus?: () => void }).focus === 'function') {
+		virtualNodeRefs.set(k, el as { focus?: () => void })
+	} else {
+		virtualNodeRefs.delete(k)
+	}
+}
 
 const setFocusToNode = (row: TTreeRow, idx?: number) => {
 	const key = getNodeKey(row, idx)
@@ -309,11 +320,10 @@ const setFocusToNode = (row: TTreeRow, idx?: number) => {
 		}
 	}
 	nextTick(() => {
-		const root = containerRef.value || treeRootRef.value
-		if (!root) return
-		const targetEl = root.querySelector<HTMLElement>(`.tree-node[data-node-id="${key}"]`)
-			|| root.querySelector<HTMLElement>(`.tree-node[tabindex="0"]`)
-		targetEl?.focus()
+		focusRequestId.value++
+		if (props.virtualScroll) {
+			virtualNodeRefs.get(String(key))?.focus?.()
+		}
 	})
 }
 

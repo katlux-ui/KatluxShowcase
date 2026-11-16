@@ -1,11 +1,13 @@
 <script lang="ts" setup>
 import { useKComboboxLogic, KComboboxDefaultProps, type KComboboxProps, type KComboboxEmits } from './KCombobox.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import KComboboxDefault from '../../presets/default/components/KCombobox/KCombobox.vue'
+import { focusTarget } from '../../utils/dom'
 
 const props = defineProps(KComboboxDefaultProps)
 const emit = defineEmits<KComboboxEmits>()
+const presetRef = ref<any>(null)
 
 // Use the logic composable
 const {
@@ -40,7 +42,8 @@ defineExpose({
 	isOptionsOpen,
 	selectItem,
 	toggleDropdown,
-	closeDropdown
+	closeDropdown,
+	focus: () => focusTarget(presetRef.value)
 })
 
 // Dynamically load the preset component
@@ -92,7 +95,7 @@ function updateIsOptionsOpen(val: boolean) {
 </script>
 
 <template lang="pug">
-component(:is="presetComponent" v-bind="{...templateProps, ...$attrs}" @update:searchtext="updateSearchText" @update:isOptionsOpen="updateIsOptionsOpen" @blur="emit('blur', $event)")
+component(:is="presetComponent" ref="presetRef" v-bind="{...templateProps, ...$attrs}" @update:searchtext="updateSearchText" @update:isOptionsOpen="updateIsOptionsOpen" @blur="emit('blur', $event)")
 	template(v-for="(_, slot) in $slots" #[slot]="scope")
 		slot(:name="slot" v-bind="scope")
 </template>

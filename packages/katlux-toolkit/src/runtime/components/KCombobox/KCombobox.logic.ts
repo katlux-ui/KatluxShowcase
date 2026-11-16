@@ -343,7 +343,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		highlightedIndex.value = index
 	}
 
-	function onKeyDown(e: KeyboardEvent) {
+	function onKeyDown(e: KeyboardEvent, fromSearchInput = false) {
 		if (props.disabled) return
 
 		const total = filteredOptions.value.length
@@ -398,8 +398,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			}
 			case ' ':
 			case 'Space': {
-				const target = e.target as HTMLElement
-				if (target && target.tagName !== 'INPUT') {
+				if (!fromSearchInput) {
 					e.preventDefault()
 					if (isOptionsOpen.value) {
 						if (highlightedIndex.value >= 0 && highlightedIndex.value < total) {
@@ -426,12 +425,11 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			}
 			default: {
 				if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-					const target = e.target as HTMLElement
 					if (props.searchbox) {
 						if (!isOptionsOpen.value) {
 							isOptionsOpen.value = true
 						}
-						if (target && target.tagName !== 'INPUT') {
+						if (!fromSearchInput) {
 							e.preventDefault()
 							searchtext.value = e.key
 						}

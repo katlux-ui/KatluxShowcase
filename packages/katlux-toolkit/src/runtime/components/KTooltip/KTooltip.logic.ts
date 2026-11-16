@@ -1,4 +1,5 @@
 import { ref, computed, onMounted, onUnmounted, type PropType } from 'vue'
+import { resolveElement, type DomTargetLike } from '../../utils/dom'
 
 export interface KTooltipProps {
 	text: string
@@ -23,12 +24,13 @@ export const KTooltipDefaultProps = {
 
 export function useKTooltipLogic(props: KTooltipProps) {
 	const visible = ref(false)
-	const wrapperRef = ref<HTMLElement | null>(null)
+	const wrapperRef = ref<DomTargetLike>(null)
 	const coords = ref({ top: 0, left: 0 })
 
-	const updateCoords = () => {
-		if (!wrapperRef.value) return
-		const rect = wrapperRef.value.getBoundingClientRect()
+	const updateCoords = (fallbackTarget?: unknown) => {
+		const el = resolveElement(wrapperRef.value) ?? resolveElement(fallbackTarget)
+		if (!el || typeof el.getBoundingClientRect !== 'function') return
+		const rect = el.getBoundingClientRect()
 		
 		if (props.position === 'top') {
 			coords.value = { top: rect.top, left: rect.left + rect.width / 2 }
@@ -41,9 +43,9 @@ export function useKTooltipLogic(props: KTooltipProps) {
 		}
 	}
 
-	const showTooltip = () => {
+	const showTooltip = (event?: Event) => {
 		if (props.disabled) return
-		updateCoords()
+		updateCoords(event?.currentTarget)
 		visible.value = true
 	}
 

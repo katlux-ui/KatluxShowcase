@@ -476,3 +476,30 @@ const { metadata, isCustomTemplate, templateName, refreshTemplate } = useTemplat
 })
 ```
 
+---
+
+## Preset DOM & Component Integration Contracts
+
+Custom preset components (`.vue`) are free to use any HTML structure, custom element tags, Tailwind/utility classes, or multi-root fragments without keeping default CSS classes (e.g., `.modal-portal`, `.KCalendarMonth`, `.KTextbox`). To integrate cleanly with `@katlux/toolkit` logic layers (`*.logic.ts`) and form helpers (`useKatluxForm`), custom presets should observe the following component contracts:
+
+### 1. Imperative Focus Exposure (`defineExpose({ focus })`)
+- **`KTextbox` / `KCombobox`**: Expose `focus()` via `defineExpose({ focus })` on preset templates so parent components (such as `KComboboxList` focusing its filter `KTextbox`) and `useKatluxForm` (`focusTarget()`) can move focus without querying internal `<input>` elements or relying on single-root `.$el`.
+- When a custom preset does not expose `focus()`, `focusTarget()` falls back safely across single-root and multi-root fragment DOM nodes.
+
+### 2. Modal Teleport Host (`KModal` & `modalId`)
+- **`KModal`** injects/provides a unique `modalPortalId` string to descendants and passes `modalId` as a prop to its preset template.
+- Render an element with `:id="modalId"` (no `.modal-portal` CSS class required) inside custom `KModal` templates so nested overlays (`KDropdown`, `KContextMenu`) teleport inside the modal's top-layer `<dialog>` stacking context.
+- If a custom `KModal` omits an element with `id === modalId`, `resolveModalTeleportTarget()` automatically falls back to `'body'` rather than mounting into a missing selector.
+
+### 3. Overlay Geometry & Event Fallbacks (`KDropdown`, `KContextMenu`, `KTooltip`)
+- **`KDropdown` (`anchorEl`)** & **`KContextMenu` (`target`)**: Accept a raw `Element`, `Ref`, or Vue `ComponentPublicInstance` (single-root or multi-root fragment); `resolveElement()` / `resolveElements()` unwraps all roots cleanly and guards missing elements or SSR environments (`typeof document === 'undefined'`).
+- **`KContextMenu`**: Bind `@contextmenu="onContextMenu"` in custom presets directly (emitting `registerSourceRef` is optional). Intentional dismissals (`closeMenu()`) increment the reactive `focusRequestId` prop so presets restore focus without inspecting `document.activeElement` containment on outside clicks.
+- **`KTooltip`**: Bind `@mouseenter="showTooltip($event)"` / `@mouseleave="hideTooltip"` in custom presets; omitting `registerWrapperRef` falls back safely to `event.currentTarget`.
+
+### 4. Reactive Composite & Input Controls (`KCalendarMonth`, `KGantt`, `KTree`, `KMaskTextbox`, `KSlider`, `KRangeSlider`)
+- **`KCalendarMonth`**: `KCalendarMonth.logic.ts` updates reactive `focusedDay` and increments `focusRequestId` on arrow key navigation without querying DOM nodes; presets watch `focusRequestId` to focus their own day elements across any table/grid nesting.
+- **`KGantt` (`KGanttTimeline`)**: `KGanttTimeline` emits `@timeline-panstart` on cell mousedown (with `.stop` on task bars), passes `wrapperWidth` as a number in `@task-dragstart`, and passes the click event in `@task-click`, eliminating `.closest()` DOM queries and capture-phase DOM click listeners in `KGantt`.
+- **`KTree` (`KTreeNodeItem`)**: `KTree` increments reactive `focusRequestId` and passes it to `KTreeNodeItem` (which focuses its own node ref when `isFocused` is true) instead of querying `.tree-node[data-node-id="..."]`.
+- **`KMaskTextbox`, `KSlider`, `KRangeSlider`**: `KMaskTextbox.logic.ts` validates date/time pattern segments (`DD`, `MM`, `HH`, `mm`, `ss`) purely on string values without `@beforeinput` / `HTMLInputElement` inspection; `KSlider` and `KRangeSlider` use `v-model.number` computed bindings without `HTMLElement` track-click or `HTMLInputElement` casts.
+
+

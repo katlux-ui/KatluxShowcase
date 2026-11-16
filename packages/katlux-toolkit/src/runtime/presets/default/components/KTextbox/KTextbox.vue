@@ -2,7 +2,7 @@
 .KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
 	label.k-input-label(v-if="label" :for="inputId") {{ label }}
 	.KTextbox(:class="[validation ? `is-${validation}` : '', { 'is-loading': loading }]")
-		input(:id="inputId" v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder" :aria-busy="loading ? 'true' : undefined")
+		input(ref="inputRef" :id="inputId" v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder" :aria-busy="loading ? 'true' : undefined")
 		.KTextbox__actions(v-if="loading || showClear")
 			KLoader.KTextbox__loader(v-if="loading" :loading="loading" size="small")
 			KIcon(v-if="showClear" @click.stop="clear" @mousedown.stop iconname="close" width="10" height="10" role="button" :aria-label="t('Clear input')").closeIcon
@@ -10,11 +10,16 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, useAttrs, useId } from 'vue'
+import { computed, ref, useAttrs, useId } from 'vue'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 const generatedId = useId()
+const inputRef = ref<{ focus?: () => void } | null>(null)
+
+defineExpose({
+	focus: () => inputRef.value?.focus?.()
+})
 
 defineOptions({
 	inheritAttrs: false

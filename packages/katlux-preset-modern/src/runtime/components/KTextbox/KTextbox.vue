@@ -2,7 +2,7 @@
 .KTextbox-wrapper(:class="$attrs.class" :style="$attrs.style")
 	label.k-input-label(v-if="label") {{ label }}
 	.KTextbox.modern-textbox(:class="[validation ? `is-${validation}` : '', { 'is-loading': loading }]")
-		input(v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder" :aria-busy="loading ? 'true' : undefined")
+		input(ref="inputRef" v-bind="inputAttrs" :type="props.type" v-model="text" :placeholder="placeholder" :aria-busy="loading ? 'true' : undefined")
 		.KTextbox__actions(v-if="loading || showClear")
 			KLoader.KTextbox__loader(v-if="loading" :loading="loading" size="small")
 			.clear-button(v-if="showClear" @click.stop="clear" @mousedown.stop role="button" :aria-label="t('Clear input')")
@@ -11,10 +11,15 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, useAttrs } from 'vue'
+import { computed, ref, useAttrs } from 'vue'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
+const inputRef = ref<{ focus?: () => void } | null>(null)
+
+defineExpose({
+	focus: () => inputRef.value?.focus?.()
+})
 
 defineOptions({
 	inheritAttrs: false

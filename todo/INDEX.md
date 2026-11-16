@@ -53,7 +53,7 @@
 | `[DEBT-043]` | `[x] CLOSED` (`P2`) | `root (release & docs)` | Open-Source Release Readiness: Monorepo Public Release Manifest, Breaking Change Event Aliases Grace Period & Automated Changelog Pipeline | [DEBT-043](tasks/DEBT-043-open-source-release-readiness-changelog-and-event-compatibility.md) |
 | `[DEBT-044]` | `[x] CLOSED` (`P2`) | `@katlux/mcp-core`, `@katlux/mcp-helper` | Public `@katlux/mcp` Repo-Agnostic Decoupling, Test Fixture Isolation & Git Runner Hardening (Depends on `TASK-075`) | [DEBT-044](tasks/DEBT-044-mcp-repo-agnostic-decoupling-and-test-fixture-isolation.md) |
 | `[DEBT-045]` | `[x] CLOSED` (`P2`) | `Monorepo (@katlux/mcp, @katlux/providers, @katlux/toolkit, apps/showcase, tests)` | Explode Large Monolithic Files into Focused, Modular Submodules | [DEBT-045](tasks/DEBT-045-explode-large-monolithic-files-into-submodules.md) |
-| `[DEBT-046]` | `P2` | `@katlux/toolkit`, `@katlux/preset-modern` | Preset-Safe Component Architecture: Audit & Refactor `HTMLElement` References and DOM Queries for Custom Preset Compatibility | [DEBT-046](tasks/DEBT-046-preset-safe-htmlelement-reference-audit-and-refactor.md) |
+| `[DEBT-046]` | `[x] CLOSED` (`P2`) | `@katlux/toolkit`, `@katlux/preset-modern` | Preset-Safe Component Architecture: Audit & Refactor `HTMLElement` References and DOM Queries for Custom Preset Compatibility | [DEBT-046](tasks/DEBT-046-preset-safe-htmlelement-reference-audit-and-refactor.md) |
 
 ---
 

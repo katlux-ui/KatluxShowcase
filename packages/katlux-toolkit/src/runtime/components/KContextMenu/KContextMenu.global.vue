@@ -7,7 +7,7 @@ import KContextMenuDefault from '../../presets/default/components/KContextMenu/K
 const props = defineProps(KContextMenuDefaultProps)
 const emit = defineEmits<KContextMenuEmits>()
 
-const { open, sourceRef, menuRef, menuRect, clickoutside, closeMenu, teleportTarget, isInModal, updatePosition } = useKContextMenuLogic(props as KContextMenuProps, emit)
+const { open, sourceRef, menuRef, menuRect, clickoutside, closeMenu, focusRequestId, onContextMenu, teleportTarget, isInModal, updatePosition } = useKContextMenuLogic(props as KContextMenuProps, emit)
 
 const presetComponent = usePresetComponent('KContextMenu', KContextMenuDefault)
 
@@ -22,6 +22,8 @@ const templateProps = computed(() => ({
 	menuRect: menuRect.value,
 	clickoutside,
 	closeMenu,
+	focusRequestId: focusRequestId.value,
+	onContextMenu,
 	teleportTarget: teleportTarget.value,
 	isInModal: isInModal.value,
 }))

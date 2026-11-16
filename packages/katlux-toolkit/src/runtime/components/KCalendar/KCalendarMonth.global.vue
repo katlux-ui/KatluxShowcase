@@ -10,6 +10,8 @@ const emit = defineEmits<KCalendarMonthEmits>()
 const {
 	weekdays,
 	calendarDays,
+	focusedDay,
+	focusRequestId,
 	isMarked,
 	isSelectedDay,
 	isRangeStart,
@@ -29,6 +31,8 @@ const templateProps = computed(() => ({
 	year: props.year,
 	weekdays: weekdays.value,
 	calendarDays: calendarDays.value,
+	focusedDay: focusedDay.value,
+	focusRequestId: focusRequestId.value,
 	isMarked,
 	isSelectedDay,
 	isRangeStart,

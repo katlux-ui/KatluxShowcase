@@ -1,4 +1,5 @@
 import { ref, computed, unref, toValue, watch, getCurrentScope, onScopeDispose, type Ref, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { resolveElement } from '../utils/dom'
 
 export interface IUseVirtualScrollOptions<T> {
 	/** Reactive array, computed ref, or getter function for items (optional if totalCount is provided) */
@@ -117,29 +118,32 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 
 	watch([containerRef, isVirtual], ([el, virtual], [oldEl]) => {
 		if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') return
-		if (oldEl && (oldEl as any).__vsObserver) {
-			(oldEl as any).__vsObserver.disconnect()
-			delete (oldEl as any).__vsObserver
+		const prevEl = resolveElement(oldEl) ?? oldEl
+		if (prevEl && (prevEl as any).__vsObserver) {
+			;(prevEl as any).__vsObserver.disconnect()
+			delete (prevEl as any).__vsObserver
 		}
-		if (el && virtual) {
+		const targetEl = resolveElement(el) ?? el
+		if (targetEl && virtual && typeof Element !== 'undefined' && targetEl instanceof Element) {
 			const ro = new ResizeObserver((entries) => {
 				for (const entry of entries) {
-					const h = Math.round(entry.contentRect.height || el.clientHeight)
+					const h = Math.round(entry.contentRect.height || targetEl.clientHeight)
 					if (h > 0 && h !== viewportHeight.value) {
 						viewportHeight.value = h
 					}
 				}
 			})
-			ro.observe(el)
-			;(el as any).__vsObserver = ro
+			ro.observe(targetEl)
+			;(targetEl as any).__vsObserver = ro
 		}
 	})
 
 	if (getCurrentScope()) {
 		onScopeDispose(() => {
-			if (containerRef.value && (containerRef.value as any).__vsObserver) {
-				(containerRef.value as any).__vsObserver.disconnect()
-				delete (containerRef.value as any).__vsObserver
+			const targetEl = resolveElement(containerRef.value) ?? containerRef.value
+			if (targetEl && (targetEl as any).__vsObserver) {
+				;(targetEl as any).__vsObserver.disconnect()
+				delete (targetEl as any).__vsObserver
 			}
 		})
 	}
@@ -316,37 +320,31 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		}
 	}
 
+	const applyScrollTop = (targetScrollTop: number, behavior: ScrollBehavior) => {
+		const el = resolveElement(containerRef.value) ?? containerRef.value
+		if (!el) return
+		el.scrollTop = targetScrollTop
+		if (typeof el.scrollTo === 'function') {
+			try {
+				el.scrollTo({
+					top: targetScrollTop,
+					behavior
+				})
+			} catch {}
+		}
+	}
+
 	const scrollToIndex = (index: number, behavior: ScrollBehavior = 'auto', offset: number = 0) => {
 		if (isDynamicHeight.value && colCount.value <= 1) {
 			const targetScrollTop = Math.max(0, (rowOffsets.value[index] || 0) - offset)
 			scrollTop.value = targetScrollTop
-			if (containerRef.value) {
-				containerRef.value.scrollTop = targetScrollTop
-				if (typeof containerRef.value.scrollTo === 'function') {
-					try {
-						containerRef.value.scrollTo({
-							top: targetScrollTop,
-							behavior
-						})
-					} catch {}
-				}
-			}
+			applyScrollTop(targetScrollTop, behavior)
 			return
 		}
 		const targetRow = colCount.value <= 1 ? index : Math.floor(index / colCount.value)
 		const targetScrollTop = Math.max(0, targetRow * baseItemHeight.value - offset)
 		scrollTop.value = targetScrollTop
-		if (containerRef.value) {
-			containerRef.value.scrollTop = targetScrollTop
-			if (typeof containerRef.value.scrollTo === 'function') {
-				try {
-					containerRef.value.scrollTo({
-						top: targetScrollTop,
-						behavior
-					})
-				} catch {}
-			}
-		}
+		applyScrollTop(targetScrollTop, behavior)
 	}
 
 	return {

@@ -1,4 +1,4 @@
-import { computed, type PropType } from 'vue'
+import { computed, ref, type PropType } from 'vue'
 import type { IMarkedDay, IDefinedDay } from './types'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
@@ -242,6 +242,9 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		emit('dayHover', date)
 	}
 
+	const focusedDay = ref<number | null>(null)
+	const focusRequestId = ref(0)
+
 	function onDayKeyDown(e: KeyboardEvent, day: number) {
 		if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault()
@@ -258,9 +261,8 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 			e.preventDefault()
 			const daysInMonth = new Date(props.year, props.month, 0).getDate()
 			if (targetDay >= 1 && targetDay <= daysInMonth) {
-				const container = (e.currentTarget as HTMLElement)?.parentElement
-				const el = container?.querySelector<HTMLElement>(`[data-day="${targetDay}"]`)
-				el?.focus()
+				focusedDay.value = targetDay
+				focusRequestId.value++
 			}
 		}
 	}
@@ -294,6 +296,8 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 	return {
 		weekdays,
 		calendarDays,
+		focusedDay,
+		focusRequestId,
 		isMarked,
 		isSelectedDay,
 		isRangeStart,
