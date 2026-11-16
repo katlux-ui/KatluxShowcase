@@ -331,7 +331,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		return errorResult(`Archive blocked ${existing.id}: Task status is "${existing.status}" instead of "[x] CLOSED". Transition to "[x] CLOSED" first (or pass force: true).`)
 	}
 
-	const targetDir = resolve(archiveDir, milestone)
+	const targetDir = resolve(archiveDir, milestone, 'tasks')
 	const destPath = resolve(targetDir, basename(existing.filePath))
 	if (!isDescendantOf(archiveDir, destPath)) {
 		return errorResult(`Security error: Invalid archive destination "${destPath}".`)
@@ -351,7 +351,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		content: [
 			{
 				type: 'text',
-				text: `Archived **${existing.id}** to \`todo/archive/${milestone}/${basename(existing.filePath)}\`\n- Updated \`todo/archive/${milestone}/INDEX.md\`\n- Removed from active queue in \`todo/INDEX.md\``
+				text: `Archived **${existing.id}** to \`todo/archive/${milestone}/tasks/${basename(existing.filePath)}\`\n- Updated \`todo/archive/${milestone}/INDEX.md\`\n- Removed from active queue in \`todo/INDEX.md\``
 			}
 		]
 	}

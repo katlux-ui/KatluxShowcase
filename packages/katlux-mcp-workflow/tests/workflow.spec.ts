@@ -186,7 +186,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			milestone: 'sprint-02'
 		})
 		expect(archived.isError).toBeFalsy()
-		expect(existsSync(join(root, 'todo/archive/sprint-02/TASK-001-ship-telemetry.md'))).toBe(true)
+		expect(existsSync(join(root, 'todo/archive/sprint-02/tasks/TASK-001-ship-telemetry.md'))).toBe(true)
 		expect(existsSync(join(root, 'todo/archive/sprint-02/INDEX.md'))).toBe(true)
 		expect(readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')).not.toContain('TASK-001')
 

@@ -329,10 +329,10 @@ export function syncArchiveMilestoneIndex(root: string, milestone: string): void
 		'| ID | Title | Priority | Status | Criteria |',
 		'| :--- | :--- | :--- | :--- | :--- |',
 		...entries.map(e => {
-			const fileName = posix.basename(e.relPath)
+			const relFromMilestone = toPosix(relative(milestoneDir, resolve(root, e.relPath)))
 			const title = e.title.replace(/\|/g, '\\|')
 			const criteria = e.totalCount > 0 ? `${e.checkedCount}/${e.totalCount}` : 'legacy'
-			return `| [${e.id}](./${fileName}) | ${title} | ${e.priority || '-'} | ${e.status} | ${criteria} |`
+			return `| [${e.id}](./${relFromMilestone}) | ${title} | ${e.priority || '-'} | ${e.status} | ${criteria} |`
 		}),
 		''
 	]
