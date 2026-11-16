@@ -54,6 +54,7 @@
     [Tool Selection Check]
     - Looking up component, prop, slot, provider, type, or token? -> call_mcp_tool(katlux, katlux_query)
     - Finding usages, routes, or exact line boundaries [Lstart-Lend]? -> call_mcp_tool(katlux, katlux_inspect_project)
+    - Reading a file? -> MUST pass StartLine & EndLine from [Lstart-Lend] (never full-file read)
     - Shell grep/find needed? -> NO (strictly prohibited)
     ```
   - **Symbol / Component / Provider Lookup**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_query"`, e.g.:
@@ -64,8 +65,8 @@
   - **Usages, Line Boundaries & Cross-Stack Traversal**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_inspect_project"`, e.g.:
     - `scope: "slice", target: "<symbol>"` — obtains all usage sites with exact `[Lstart-Lend]` line boundaries in ~150ms.
     - `scope: "overview"` / `scope: "stats"` — project architectural summary.
-  - **No Staircase Micro-Reads**: Once `[Lstart-Lend]` is obtained from `katlux_inspect_project`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**. NEVER make multiple consecutive 30-line micro-reads.
-  - **Inspect Changes via `git diff`**: Check edits with `git diff <file>` (~50 tokens) instead of re-reading modified files with `read_file`.
+  - **Bounded `read_file` Calls (`StartLine` & `EndLine` Mandatory)**: NEVER call `read_file` without `StartLine` and `EndLine` on source or test files (>150 lines). Once `[Lstart-Lend]` is obtained from `katlux_inspect_project`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**. NEVER make multiple consecutive 30-line micro-reads or unbounded 800-line full-file reads.
+  - **Zero Post-Edit Re-Reads**: NEVER call `read_file` on a file you already read or just edited in the current session. Trust the `edit_file` response or check changes via `git diff <file>` (~50 tokens).
   - **Restricted `run_command` Scope**: `run_command` is reserved strictly for executing targeted tests (`npm run ai:test`), global checks (`npm run ai:check`), build scripts, and git operations.
 - **AI-Condensed Testing & Diagnostics**:
   - **Targeted Tests on Minor Edits**: Rather than running full workspace type checks on every minor edit, run unit tests strictly on the exact test file affected using `npm run ai:test -- <test-file>` (or `-t "test name"`). NEVER run verbose `npm test` or `npx vitest run` without filters.

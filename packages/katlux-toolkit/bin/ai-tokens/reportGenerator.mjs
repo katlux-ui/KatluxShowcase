@@ -49,7 +49,7 @@ export function listDetectedProjects(conversations) {
 
 	console.log(`\n${BOLD}Filter Commands:${RESET}`)
 	for (const p of projectMap.values()) {
-		console.log(`  • View ${p.name}: ${CYAN}npx @katlux/toolkit tokens -P ${p.name} --report${RESET}`)
+		console.log(`  • View ${p.name}: ${CYAN}npm run ai:tokens -- -P ${p.name} --report${RESET}`)
 	}
 	console.log()
 }
@@ -74,7 +74,7 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 		filtered = mapped.filter(c => c.preview.project.toLowerCase().includes(q))
 		if (filtered.length === 0) {
 			console.log(`\n${RED}No sessions found for project matching "${projectFilter}".${RESET}`)
-			console.log(`Run ${CYAN}npx @katlux/toolkit tokens --projects${RESET} to view all detected projects.\n`)
+			console.log(`Run ${CYAN}npm run ai:tokens -- --projects${RESET} to view all detected projects.\n`)
 			return
 		}
 	}
@@ -228,10 +228,10 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 	})
 
 	console.log(`${DIM}Commands:${RESET}`)
-	console.log(`  • Filter project:    ${CYAN}npx @katlux/toolkit tokens -P <projectName> --report${RESET}`)
-	console.log(`  • List projects:     ${CYAN}npx @katlux/toolkit tokens --projects${RESET}`)
-	console.log(`  • Save as Markdown:  ${CYAN}npx @katlux/toolkit tokens --report --save${RESET}`)
-	console.log(`  • Filter single week:${CYAN}npx @katlux/toolkit tokens -w W43${RESET}`)
-	console.log(`  • Browse sessions:   ${CYAN}npx @katlux/toolkit tokens -p 1${RESET}\n`)
+	console.log(`  • Filter project:    ${CYAN}npm run ai:tokens -- -P <projectName> --report${RESET}`)
+	console.log(`  • List projects:     ${CYAN}npm run ai:tokens -- --projects${RESET}`)
+	console.log(`  • Save as Markdown:  ${CYAN}npm run ai:tokens -- --report --save${RESET}`)
+	console.log(`  • Filter single week:${CYAN}npm run ai:tokens -- -w W43${RESET}`)
+	console.log(`  • Browse sessions:   ${CYAN}npm run ai:tokens -- -p 1${RESET}\n`)
 }
 

@@ -56,12 +56,12 @@ export function renderConversationListView({ filteredConversations, projectFilte
 	})
 
 	console.log(`\n${BOLD}Navigation & Actions:${RESET}`)
-	if (safePage < totalPages) console.log(`  • Next page:     ${CYAN}npx @katlux/toolkit tokens -p ${safePage + 1}${projectFilter ? ` -P ${projectFilter}` : ''}${RESET}`)
-	if (safePage > 1) console.log(`  • Previous page: ${CYAN}npx @katlux/toolkit tokens -p ${safePage - 1}${projectFilter ? ` -P ${projectFilter}` : ''}${RESET}`)
-	console.log(`  • Filter project:${CYAN}npx @katlux/toolkit tokens -P <projectName>${RESET}`)
-	console.log(`  • Weekly report: ${CYAN}npx @katlux/toolkit tokens --report${projectFilter ? ` -P ${projectFilter}` : ''}${RESET}`)
-	console.log(`  • Inspect one:   ${CYAN}npx @katlux/toolkit tokens <#>${RESET} (e.g. ${CYAN}tokens ${pageItems[0]?.originalIndex}${RESET} or ${CYAN}tokens ${pageItems[0]?.id.slice(0, 8)}${RESET})`)
-	console.log(`  • Detailed steps:${CYAN} npx @katlux/toolkit tokens <#> -d${RESET}\n`)
+	if (safePage < totalPages) console.log(`  • Next page:      ${CYAN}npm run ai:tokens -- -p ${safePage + 1}${projectFilter ? ` -P ${projectFilter}` : ''}${RESET}`)
+	if (safePage > 1) console.log(`  • Previous page:  ${CYAN}npm run ai:tokens -- -p ${safePage - 1}${projectFilter ? ` -P ${projectFilter}` : ''}${RESET}`)
+	console.log(`  • Filter project: ${CYAN}npm run ai:tokens -- -P <projectName>${RESET}`)
+	console.log(`  • Weekly report:  ${CYAN}${projectFilter ? `npm run ai:tokens -- --report -P ${projectFilter}` : 'npm run ai:tokens:report'}${RESET}`)
+	console.log(`  • Inspect one:    ${CYAN}npm run ai:tokens -- <#>${RESET} (e.g. ${CYAN}npm run ai:tokens -- ${pageItems[0]?.originalIndex}${RESET} or ${CYAN}npm run ai:tokens -- ${pageItems[0]?.id.slice(0, 8)}${RESET})`)
+	console.log(`  • Detailed steps: ${CYAN}npm run ai:tokens -- <#> -d${RESET}\n`)
 }
 
 /** Renders the detailed token breakdown and optional chronology for a single session. */
@@ -162,10 +162,10 @@ export function renderSingleConversationDetailView(selectedConv, allConversation
 		})
 	} else {
 		console.log(`\n${DIM}Commands:${RESET}`)
-		console.log(`  • Weekly Report:    ${CYAN}npx @katlux/toolkit tokens --report${RESET}`)
-		console.log(`  • Browse list:      ${CYAN}npx @katlux/toolkit tokens -p 1${RESET}`)
-		console.log(`  • Search topic:     ${CYAN}npx @katlux/toolkit tokens -s "<keyword>"${RESET}`)
-		console.log(`  • View step log:    ${CYAN}npx @katlux/toolkit tokens ${convIndex} -d${RESET}\n`)
+		console.log(`  • Weekly Report:    ${CYAN}npm run ai:tokens:report${RESET}`)
+		console.log(`  • Browse list:      ${CYAN}npm run ai:tokens -- -p 1${RESET}`)
+		console.log(`  • Search topic:     ${CYAN}npm run ai:tokens -- -s "<keyword>"${RESET}`)
+		console.log(`  • View step log:    ${CYAN}npm run ai:tokens -- ${convIndex} -d${RESET}\n`)
 	}
 }
 
@@ -258,7 +258,7 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 		const found = allConversations.find(c => c.id.toLowerCase().startsWith(targetArg.toLowerCase()))
 		if (!found) {
 			console.log(`${RED}Conversation matching "${targetArg}" not found.${RESET}`)
-			console.log(`Run ${CYAN}npx @katlux/toolkit tokens -p 1${RESET} to view all conversations.`)
+			console.log(`Run ${CYAN}npm run ai:tokens -- -p 1${RESET} to view all conversations.`)
 			process.exit(1)
 		}
 		selectedConv = found
