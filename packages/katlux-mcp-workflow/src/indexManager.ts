@@ -254,8 +254,13 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 				const relFromTodo = toPosix(relative(todoDir, t.filePath))
 				const safeTitle = t.title.replace(/\|/g, '\\|')
 				const meta = existingMetaById.get(t.id.toUpperCase())
-				const milestone = meta?.milestone || (t.milestone ? `\`${t.milestone}\`` : '`TBD`')
-				const pkg = meta?.pkg || t.component || '—'
+				const existingMilestone =
+					meta?.milestone && meta.milestone !== '`TBD`' && meta.milestone !== 'TBD' ? meta.milestone : undefined
+				const milestone =
+					existingMilestone || (t.milestone ? `\`${t.milestone.replace(/^`+|`+$/g, '')}\`` : '`TBD`')
+				const existingPkg = meta?.pkg && meta.pkg !== '—' && meta.pkg !== '-' ? meta.pkg : undefined
+				const shortComponent = t.component ? t.component.replace(/\s*\([^)]*\)\s*$/, '').trim() : undefined
+				const pkg = existingPkg || shortComponent || '—'
 				const fileStatusNorm = normalizeTaskStatus(t.status) || t.status
 				const statusNorm =
 					fileStatusNorm === '[ ] TODO' && meta?.status === 'PAUSED (Feature Freeze)'

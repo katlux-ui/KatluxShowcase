@@ -9,7 +9,14 @@ import {
 	syncArchiveMilestoneIndex,
 	syncTodoIndex
 } from '../indexManager.js'
-import { extractIdParts, normalizeTaskStatus, parseTaskMarkdown, serializeCanonicalTask, slugifyTitle } from '../parser.js'
+import {
+	extractIdParts,
+	formatCanonicalPriority,
+	normalizeTaskStatus,
+	parseTaskMarkdown,
+	serializeCanonicalTask,
+	slugifyTitle
+} from '../parser.js'
 import {
 	CANONICAL_TASK_STATUSES,
 	type IParsedTask,
@@ -51,6 +58,7 @@ const WorkflowTaskSchema = z.object({
 	criteriaUpdates: z.array(CriterionUpdateSchema).optional(),
 	status: z.string().optional(),
 	milestone: z.string().optional(),
+	component: z.string().optional(),
 	force: z.boolean().optional()
 })
 
@@ -153,12 +161,14 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			title: args.title.trim(),
 			filePath: absFile,
 			relPath: `todo/tasks/${fileName}`,
-			priority: args.priority?.trim() || 'Medium',
+			priority: formatCanonicalPriority(args.priority),
 			type: args.type?.trim(),
 			created: TODAY_ISO(),
 			status,
 			statusIsCanonical: true,
 			dependencies: args.dependencies?.trim(),
+			milestone: args.milestone?.trim(),
+			component: args.component?.trim(),
 			problem: args.problem.trim(),
 			scope: scopeText,
 			acceptanceCriteria: criteria,
@@ -198,9 +208,11 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		const updated: IParsedTask = {
 			...existing,
 			title: args.title?.trim() || existing.title,
-			priority: args.priority?.trim() || existing.priority,
+			priority: args.priority !== undefined ? formatCanonicalPriority(args.priority) : existing.priority,
 			type: args.type !== undefined ? args.type.trim() || undefined : existing.type,
 			dependencies: args.dependencies !== undefined ? args.dependencies.trim() || undefined : existing.dependencies,
+			milestone: args.milestone !== undefined ? args.milestone.trim() || undefined : existing.milestone,
+			component: args.component !== undefined ? args.component.trim() || undefined : existing.component,
 			problem: args.problem !== undefined ? args.problem.trim() : existing.problem,
 			scope: args.scope !== undefined ? normalizeScope(args.scope) : existing.scope,
 			updated: TODAY_ISO(),

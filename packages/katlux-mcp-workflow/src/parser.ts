@@ -66,6 +66,20 @@ export function normalizeTaskStatus(raw?: string | null): TCanonicalTaskStatus |
 }
 
 /**
+ * Normalizes priority values into canonical Katlux tier format (e.g. `P2 (Medium)`).
+ */
+export function formatCanonicalPriority(raw?: string | null): string {
+	const trimmed = (raw || '').trim().replace(/^`+|`+$/g, '')
+	if (!trimmed) return 'P2 (Medium)'
+	const lower = trimmed.toLowerCase()
+	if (lower === 'critical' || lower === 'p0' || lower === 'p0 (critical)') return 'P0 (Critical)'
+	if (lower === 'high' || lower === 'p1' || lower === 'p1 (high)') return 'P1 (High)'
+	if (lower === 'medium' || lower === 'p2' || lower === 'p2 (medium)') return 'P2 (Medium)'
+	if (lower === 'low' || lower === 'p3' || lower === 'p3 (low)') return 'P3 (Low)'
+	return trimmed
+}
+
+/**
  * Generates a URL/filename-safe kebab-case slug from a task title.
  */
 export function slugifyTitle(title: string): string {
@@ -74,7 +88,8 @@ export function slugifyTitle(title: string): string {
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, '-')
 			.replace(/^-+|-+$/g, '')
-			.slice(0, 64) || 'task'
+			.slice(0, 64)
+			.replace(/-+$/g, '') || 'task'
 	)
 }
 
@@ -240,13 +255,14 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 		title = extractMeta(['Title']) || relPath.split('/').pop()?.replace(/\.md$/i, '') || id
 	}
 
-	const priority = extractMeta(['Priority']) || 'Medium'
+	const priority = formatCanonicalPriority(extractMeta(['Priority']))
 	const type = extractMeta(['Type'])
 	const created = extractMeta(['Created', 'Date']) || TODAY_ISO()
 	const updated = extractMeta(['Updated'])
-	const dependencies = extractMeta(['Dependencies', 'Depends On', 'Related Tasks'])
+	const dependencies = extractMeta(['Related Tasks', 'Dependencies', 'Depends On'])
 	const milestone = extractMeta(['Target Milestone', 'Milestone'])
 	const component = extractMeta(['Component / Package', 'Component', 'Package'], false)
+	const assignee = extractMeta(['Assignee'])
 	const rawStatus = extractMeta(['Status'])
 
 	if (!rawStatus) {
@@ -281,22 +297,30 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 
 		if (
 			!hasProblemSection &&
-			(normalizedHeading === 'problem statement' ||
-				normalizedHeading === 'objective' ||
+			(normalizedHeading.startsWith('problem statement') ||
+				normalizedHeading.startsWith('objective') ||
+				normalizedHeading.startsWith('description') ||
 				normalizedHeading === 'problem' ||
 				normalizedHeading === 'overview' ||
 				normalizedHeading === 'background & problem')
 		) {
 			problem = cleanedContent
 			hasProblemSection = true
-			if (normalizedHeading !== 'problem statement' && normalizedHeading !== 'objective') {
-				formatIssues.push(`Section "## ${sec.heading}" should be "## Problem Statement"`)
+			const isCanonicalProblem =
+				normalizedHeading.startsWith('problem statement') ||
+				normalizedHeading.startsWith('objective') ||
+				normalizedHeading.startsWith('description')
+			if (!isCanonicalProblem) {
+				formatIssues.push(`Section "## ${sec.heading}" should be "## 1. Objective"`)
 			}
 		} else if (
 			!hasScopeSection &&
 			(normalizedHeading === 'implementation scope' ||
 				normalizedHeading.startsWith('deliverables & architecture') ||
 				normalizedHeading.startsWith('scope & requirements') ||
+				normalizedHeading.startsWith('requirements & scope') ||
+				normalizedHeading.startsWith('proposed architecture') ||
+				normalizedHeading.startsWith('technical architecture') ||
 				normalizedHeading === 'proposed solution' ||
 				normalizedHeading === 'technical scope' ||
 				normalizedHeading === 'scope')
@@ -306,9 +330,12 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 			const isCanonicalScope =
 				normalizedHeading === 'implementation scope' ||
 				normalizedHeading.startsWith('deliverables & architecture') ||
-				normalizedHeading.startsWith('scope & requirements')
+				normalizedHeading.startsWith('scope & requirements') ||
+				normalizedHeading.startsWith('requirements & scope') ||
+				normalizedHeading.startsWith('proposed architecture') ||
+				normalizedHeading.startsWith('technical architecture')
 			if (!isCanonicalScope) {
-				formatIssues.push(`Section "## ${sec.heading}" should be "## Implementation Scope"`)
+				formatIssues.push(`Section "## ${sec.heading}" should be "## 2. Scope & Requirements"`)
 			}
 		} else if (!hasAcceptanceSection && normalizedHeading === 'acceptance criteria') {
 			acceptanceCriteria = parseChecklistItems(cleanedContent.split(/\r?\n/))
@@ -352,6 +379,7 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 		dependencies,
 		milestone,
 		component,
+		assignee,
 		problem,
 		scope,
 		acceptanceCriteria,
@@ -366,38 +394,45 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
  * Serializes a parsed or newly created task strictly into canonical Katlux Workflow Markdown.
  */
 export function serializeCanonicalTask(task: IParsedTask): string {
+	const canonicalStatus = normalizeTaskStatus(task.status) || '[ ] TODO'
+	const canonicalPriority = formatCanonicalPriority(task.priority)
 	const metaLines: string[] = [
-		`# ${task.id}: ${task.title}`,
+		`# [${task.id}] ${task.title}`,
 		'',
-		`**Priority:** ${task.priority || 'Medium'}`
+		`- **Status**: \`${canonicalStatus}\``,
+		`- **Priority**: \`${canonicalPriority}\``
 	]
-	if (task.type) metaLines.push(`**Type:** ${task.type}`)
-	metaLines.push(`**Created:** ${task.created || TODAY_ISO()}`)
-	if (task.updated) metaLines.push(`**Updated:** ${task.updated}`)
-	metaLines.push(`**Status:** ${normalizeTaskStatus(task.status) || '[ ] TODO'}`)
-	if (task.dependencies) metaLines.push(`**Dependencies:** ${task.dependencies}`)
+	if (task.milestone) metaLines.push(`- **Target Milestone**: \`${task.milestone.replace(/^`+|`+$/g, '')}\``)
+	if (task.component) metaLines.push(`- **Component / Package**: ${task.component}`)
+	if (task.type) metaLines.push(`- **Type**: \`${task.type}\``)
+	if (task.dependencies) metaLines.push(`- **Related Tasks**: ${task.dependencies}`)
+	metaLines.push(`- **Assignee**: ${task.assignee || 'Unassigned'}`)
+	if (task.updated) metaLines.push(`- **Updated**: ${task.updated}`)
 
 	const blocks: string[] = [
 		metaLines.join('\n'),
 		'',
 		'---',
 		'',
-		'## Problem Statement',
+		'## 1. Objective',
 		'',
-		task.problem?.trim() || '_No problem statement provided._',
+		task.problem?.trim() || '_No objective provided._',
 		'',
 		'---',
 		'',
-		'## Implementation Scope',
+		'## 2. Scope & Requirements',
 		'',
 		task.scope?.trim() || '_Implementation scope pending definition._'
 	]
 
+	let sectionNum = 3
 	for (const sec of task.extraSections || []) {
-		blocks.push('', '---', '', `## ${sec.heading}`, '', sec.body.trim())
+		const cleanHeading = sec.heading.replace(/^\d+\.\s*/, '').trim()
+		blocks.push('', '---', '', `## ${sectionNum}. ${cleanHeading}`, '', sec.body.trim())
+		sectionNum++
 	}
 
-	blocks.push('', '---', '', '## Acceptance Criteria', '')
+	blocks.push('', '---', '', `## ${sectionNum}. Acceptance Criteria`, '')
 	if (task.acceptanceCriteria.length === 0) {
 		blocks.push('- [ ] Define explicit verification criteria')
 	} else {

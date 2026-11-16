@@ -224,11 +224,12 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		expect(doctorRepair.content[0].text).toContain('Issues Repaired')
 
 		const repairedTask = readFileSync(join(root, 'todo/tasks/DEBT-038-legacy-format.md'), 'utf-8')
-		expect(repairedTask).toContain('# DEBT-038: Security Hardening')
-		expect(repairedTask).toContain('**Status:** [~] IN PROGRESS')
-		expect(repairedTask).toContain('## Problem Statement')
-		expect(repairedTask).toContain('## Implementation Scope')
-		expect(repairedTask).toContain('## Acceptance Criteria')
+		expect(repairedTask).toContain('# [DEBT-038] Security Hardening')
+		expect(repairedTask).toContain('- **Status**: `[~] IN PROGRESS`')
+		expect(repairedTask).toContain('- **Priority**: `P1 (High)`')
+		expect(repairedTask).toContain('## 1. Objective')
+		expect(repairedTask).toContain('## 2. Scope & Requirements')
+		expect(repairedTask).toContain('## 3. Acceptance Criteria')
 
 		const repairedIndex = readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')
 		expect(repairedIndex).not.toContain('TASK-999')
@@ -267,6 +268,8 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			action: 'create',
 			prefix: 'BUG',
 			title: 'Fix login race',
+			milestone: 'v0.4.0-alpha',
+			component: '`@katlux/providers` (`packages/katlux-providers/**`)',
 			problem: 'Concurrent requests race.',
 			scope: 'Add mutex',
 			acceptanceCriteria: ['No duplicate refresh calls']
@@ -288,7 +291,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 
 		const indexContent = readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')
 		expect(indexContent).not.toContain('## Active Task Queue')
-		expect(indexContent).toContain('| `[BUG-001]` | `[ ] TODO` |')
+		expect(indexContent).toContain('| `[BUG-001]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` |')
 		expect(indexContent).toContain('| `[RFC-001]` | `[ ] TODO` |')
 
 		// Write a canonical KatluxShowcase-style task file (# [TASK-077] ..., backtick status, numbered H2 headings)

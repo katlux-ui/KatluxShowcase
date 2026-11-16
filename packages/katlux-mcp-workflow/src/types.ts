@@ -40,6 +40,7 @@ export interface IParsedTask {
 	dependencies?: string
 	milestone?: string
 	component?: string
+	assignee?: string
 	problem: string
 	scope: string
 	acceptanceCriteria: ITaskCriterion[]
@@ -131,6 +132,7 @@ export interface IWorkflowTaskArgs {
 	criteriaUpdates?: IWorkflowCriterionUpdate[]
 	status?: TCanonicalTaskStatus | string
 	milestone?: string
+	component?: string
 	force?: boolean
 }
 

@@ -100,7 +100,11 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				},
 				milestone: {
 					type: 'string',
-					description: 'Archive milestone folder name (required for action="archive")'
+					description: 'Target milestone (e.g. "v0.4.0-alpha") on create/update, or archive milestone folder name (required for action="archive")'
+				},
+				component: {
+					type: 'string',
+					description: 'Target component or package for the task (e.g. "`@katlux/mcp-core` (`packages/katlux-mcp-core/**`)")'
 				},
 				force: {
 					type: 'boolean',
