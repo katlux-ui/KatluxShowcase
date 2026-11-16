@@ -83,10 +83,12 @@ describe('Release Tooling (publish.mjs)', () => {
 	})
 
 	describe('sortPackagesTopologically', () => {
-		it('sorts core packages before presets and consumer tools', () => {
+		it('sorts core packages before presets, consumer tools, and MCP plugins after @katlux/mcp-core', () => {
 			const unsorted = [
-				{ name: '@katlux/mcp' },
+				{ name: '@katlux/mcp-workflow' },
+				{ name: '@katlux/mcp-helper' },
 				{ name: '@katlux/preset-modern' },
+				{ name: '@katlux/mcp-core' },
 				{ name: '@katlux/toolkit' },
 				{ name: '@katlux/block-ecommerce' },
 				{ name: '@katlux/providers' },
@@ -99,7 +101,9 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(names[0]).toBe('@katlux/providers')
 			expect(names[1]).toBe('@katlux/toolkit')
 			expect(names.indexOf('@katlux/toolkit')).toBeLessThan(names.indexOf('@katlux/preset-modern'))
-			expect(names.indexOf('@katlux/preset-modern')).toBeLessThan(names.indexOf('@katlux/mcp'))
+			expect(names.indexOf('@katlux/preset-modern')).toBeLessThan(names.indexOf('@katlux/mcp-core'))
+			expect(names.indexOf('@katlux/mcp-core')).toBeLessThan(names.indexOf('@katlux/mcp-helper'))
+			expect(names.indexOf('@katlux/mcp-core')).toBeLessThan(names.indexOf('@katlux/mcp-workflow'))
 		})
 	})
 

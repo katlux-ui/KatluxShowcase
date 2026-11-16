@@ -8,7 +8,7 @@
  * Verifies all monorepo targets matching CI `typecheck:all`:
  *  - root (vue-tsc)
  *  - @katlux/providers (tsc -p packages/katlux-providers/tsconfig.json)
- *  - @katlux/mcp (tsc -p packages/katlux-mcp/tsconfig.json)
+ *  - @katlux/mcp-core, @katlux/mcp-helper, @katlux/mcp-workflow
  *  - @katlux/showcase (vue-tsc -p apps/showcase/tsconfig.json)
  *
  * Usage:
@@ -84,7 +84,11 @@ async function main() {
   if (isProvidersOnly) {
     tasks.push({ name: '@katlux/providers', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.json', '--noEmit', '--pretty', 'false'] })
   } else if (isMcpOnly) {
-    tasks.push({ name: '@katlux/mcp', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp/tsconfig.json', '--noEmit', '--pretty', 'false'] })
+    tasks.push(
+      { name: '@katlux/mcp-core', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-core/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-helper', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-helper/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-workflow', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-workflow/tsconfig.json', '--noEmit', '--pretty', 'false'] }
+    )
   } else if (isShowcaseOnly) {
     tasks.push({ name: '@katlux/showcase', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'apps/showcase/tsconfig.json', '--pretty', 'false'] })
   } else if (isQuick) {
@@ -94,7 +98,9 @@ async function main() {
     tasks.push(
       { name: 'root', cmd: 'vue-tsc', args: ['--noEmit', '--pretty', 'false'] },
       { name: '@katlux/providers', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.json', '--noEmit', '--pretty', 'false'] },
-      { name: '@katlux/mcp', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-core', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-core/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-helper', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-helper/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-workflow', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-workflow/tsconfig.json', '--noEmit', '--pretty', 'false'] },
       { name: '@katlux/showcase', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'apps/showcase/tsconfig.json', '--pretty', 'false'] }
     )
   }

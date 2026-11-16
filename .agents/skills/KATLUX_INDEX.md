@@ -6,22 +6,21 @@
 
 ## Katlux MCP Server (Recommended for AI Agents)
 
-When the **Katlux MCP Server** (`katlux` / `@katlux/mcp`) is configured in your agent environment, **always call MCP tools first** instead of loading full `SKILL.md` reference files. MCP tools return exact, atomic schemas on demand, saving up to ~93% context tokens and preventing hallucinations.
+When the **Katlux MCP Server** (`katlux` / `@katlux/mcp-core` host auto-discovering installed `@katlux/mcp-helper` and opt-in `@katlux/mcp-workflow` plugins) is configured in your agent environment, **always call MCP tools first** instead of loading full `SKILL.md` reference files. MCP tools return exact, atomic schemas on demand, saving up to ~93% context tokens and preventing hallucinations.
 
-| MCP Tool | Purpose & Usage | Token Advantage |
-| --- | --- | --- |
-| `katlux_inspect_project` | Fast read-only project introspection and bidirectional cross-stack map (Page ↔ Component ↔ Provider ↔ API Route ↔ Database/ORM ↔ Types/Services ↔ Styles/Tokens ↔ Tasks). Scopes: `overview`, `stats`, `components`, `providers`, `presets`, `types`, `sql`, `slice`, `diff` (semantic git diff + `usedBy` impact for working tree, `staged`, commit SHA/range, `log:<n>`, or symbol/file filter). Call before running grep or reading multiple project files | ~200-500 tokens vs 20k+ reading multiple project files |
-| `katlux_get_component` | Exact API schema (props, slots, events, examples) for any component. Supports optional `filter: "keyword"` to return only matching props/events | ~100-300 tokens vs 28k in `katlux-components` |
-| `katlux_lookup_prop` | Ultra-compact atomic lookup for a single prop, event, or slot on a component (e.g. `component: 'KDatatable', prop: 'selectAllScope'`) | **~40 tokens** (ideal for micro-edits & single property checks) |
-| `katlux_list_components` | Discover components filtered by category (`form`, `data`, `layout`, `navigation`, `feedback`, `charts`, `ecommerce`) or search query | ~150 tokens vs reading entire docs |
-| `katlux_get_provider` | Data provider architecture, constructor options, caching, encryption, and recipes for `ADataProvider`, `CFlatClientDataProvider`, `CAPIFlatServerDataProvider` | ~400 tokens vs 15k in `katlux-providers` |
-| `katlux_get_encryption` | Cryptographic architectures, cipher provider APIs, E2EE recipes, field-level encryption, tenant key wrapping, blind search indexing, and security instructions | ~200-500 tokens vs 14k in encryption spec |
-| `katlux_list_icons` | Fuzzy search available SVG icons for `KIcon` and `icon` props | ~100 tokens vs guessing icon names |
-| `katlux_get_tokens` | CSS design tokens by category (`color`, `surface`, `border`, `typography`, `button`, `input`, `table`, `other`) | ~300 tokens vs 6k in `katlux-tokens` |
-| `katlux_scaffold` | Boilerplate code generator for common patterns (`datatable-page`, `form-with-validation`, `tree-explorer`, `chart-dashboard`) | Clean boilerplate with zero prompt bloat |
-| `katlux_validate_code` | Self-correction linter validating snippets (`code`) or workspace files (`filePath`) against component APIs, preset contracts, tokens, and deprecated symbols with line-numbered compact diagnostics | Catches errors before user sees them without token bloat |
-| `katlux_create_preset` | Scaffolds a new visual theme preset with directory structure and CSS token overrides | Automates theming setup |
-| `katlux_scaffold_preset_component` | Scaffolds an atomic component override inside a preset with exact typed internal contracts | ~250 tokens vs 8k reading canonical source |
+| MCP Tool | Provider Plugin | Purpose & Usage | Token Advantage |
+| --- | --- | --- | --- |
+| `katlux_inspect_project` | `@katlux/mcp-core` (+ enriches from active plugins) | Fast read-only project introspection and bidirectional cross-stack map. Core scopes: `overview`, `stats`, `components`, `types`, `sql`, `slice`, `diff`. Helper plugin adds `providers` and `presets` when `@katlux/*` is detected | ~200-500 tokens vs 20k+ reading multiple project files |
+| `katlux_batch` | `@katlux/mcp-core` | Executes multiple MCP tool calls across Core and active plugins in one round-trip | Eliminates redundant turns |
+| `katlux_query` | `@katlux/mcp-helper` | Unified compact lookup (`component:Name`, `prop:Comp.prop`, `provider:Name`, `type:Name`, `tokens:cat`, `icon:kw`, `encryption:topic`) | ~40-400 tokens vs 28k in skill docs |
+| `katlux_scaffold` | `@katlux/mcp-helper` | Generates clean Pug components, providers, pages, presets, or preset-component overrides | Clean boilerplate with zero prompt bloat |
+| `katlux_validate_code` | `@katlux/mcp-helper` | Self-correction linter checking snippets or workspace files against component APIs, preset contracts, tokens, and deprecated symbols | Catches errors before user sees them |
+| `katlux_get_component` / `katlux_lookup_prop` / `katlux_list_components` | `@katlux/mcp-helper` | Atomic component schema, prop/event/slot lookup, and category discovery | ~40-300 tokens vs full docs |
+| `katlux_get_provider` / `katlux_get_encryption` / `katlux_get_type` | `@katlux/mcp-helper` | Provider options, encryption recipes, and TS types/enums | ~200-500 tokens vs 15k specs |
+| `katlux_list_icons` / `katlux_get_tokens` / `katlux_create_preset` / `katlux_scaffold_preset_component` | `@katlux/mcp-helper` | SVG icon search, CSS variables, preset scaffolding, and typed preset component overrides | ~100-300 tokens per lookup |
+| `katlux_workflow_init` | `@katlux/mcp-workflow` (opt-in) | Idempotently bootstraps `todo/tasks/`, `todo/archive/`, and `todo/INDEX.md` | Schema-safe workspace setup |
+| `katlux_workflow_task` | `@katlux/mcp-workflow` (opt-in) | Schema-enforced `create`, `update`, `transition` (with close gate), and `archive` over `todo/` | Zero manual markdown corruption |
+| `katlux_workflow_inspect` | `@katlux/mcp-workflow` (opt-in) | `list`, `get`, `archive` history indexing, and `doctor` (with `repair: true`) | Automated index & ref hygiene |
 
 ## Available Skills (Fallback & Deep Architectural Context)
 

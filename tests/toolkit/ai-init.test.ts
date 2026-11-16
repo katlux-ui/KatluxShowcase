@@ -77,7 +77,7 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(onDisk.servers.katlux).toEqual({
 				type: 'stdio',
 				command: 'npx',
-				args: ['-y', '@katlux/mcp@0.1.0-alpha.24']
+				args: ['-y', '@katlux/mcp-core@0.1.0-alpha.24']
 			})
 			expect(onDisk.mcpServers).toBeUndefined()
 		})
@@ -105,7 +105,7 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(onDisk.mcpServers.github).toBeDefined()
 			expect(onDisk.mcpServers.katlux).toEqual({
 				command: 'npx',
-				args: ['-y', '@katlux/mcp@0.1.0-alpha.24']
+				args: ['-y', '@katlux/mcp-core@0.1.0-alpha.24']
 			})
 			expect(onDisk.servers).toBeUndefined()
 		})
@@ -336,28 +336,28 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 	})
 
 	describe('Supply Chain & Repo Hygiene: CLI MCP Version Pinning (BUG-051)', () => {
-		it('pins @katlux/mcp@<version> when resolving MCP spawn command and never leaves it unpinned', () => {
+		it('pins @katlux/mcp-core@<version> when resolving MCP spawn command and never leaves it unpinned', () => {
 			const mcpCmd = resolveMcpCommand(tempDir)
 			expect(mcpCmd.command).toBe(process.platform === 'win32' ? 'npx.cmd' : 'npx')
 			expect(mcpCmd.args[0]).toBe('-y')
-			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp@\d+\.\d+\.\d+/)
-			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp')
-			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp@latest')
+			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp-core@\d+\.\d+\.\d+/)
+			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp-core')
+			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp-core@latest')
 		})
 
 		it('forwards CLI arguments after the pinned package specifier', () => {
 			const mcpCmd = resolveMcpCommand(tempDir, ['--stats', '--json'])
 			expect(mcpCmd.args[0]).toBe('-y')
-			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp@/)
+			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp-core@/)
 			expect(mcpCmd.args[2]).toBe('--stats')
 			expect(mcpCmd.args[3]).toBe('--json')
 		})
 
 		it('reads companion mcpVersion from consumer node_modules when present', () => {
-			const consumerMcpDir = resolve(tempDir, 'node_modules/@katlux/mcp')
+			const consumerMcpDir = resolve(tempDir, 'node_modules/@katlux/mcp-core')
 			mkdirSync(consumerMcpDir, { recursive: true })
 			writeFileSync(resolve(consumerMcpDir, 'package.json'), JSON.stringify({
-				name: '@katlux/mcp',
+				name: '@katlux/mcp-core',
 				version: '0.2.0-custom.9'
 			}))
 
@@ -365,7 +365,7 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(mcpVersion).toBe('0.2.0-custom.9')
 
 			const mcpCmd = resolveMcpCommand(tempDir)
-			expect(mcpCmd.args[1]).toBe('@katlux/mcp@0.2.0-custom.9')
+			expect(mcpCmd.args[1]).toBe('@katlux/mcp-core@0.2.0-custom.9')
 		})
 	})
 })

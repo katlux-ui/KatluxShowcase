@@ -55,7 +55,7 @@ export function syncSkillDocs(releasePlan, dryRun = false, rootDir = REPO_ROOT) 
 					aiInitContent = aiInitContent.replace(regex, `$1${item.targetVersion}$2`)
 					aiInitUpdated = true
 				}
-			} else if (item.name === '@katlux/mcp') {
+			} else if (item.name === '@katlux/mcp-core' || item.name === '@katlux/mcp') {
 				const regex = /(let mcpVersion = ')[^']+(')/
 				if (regex.test(aiInitContent)) {
 					aiInitContent = aiInitContent.replace(regex, `$1${item.targetVersion}$2`)

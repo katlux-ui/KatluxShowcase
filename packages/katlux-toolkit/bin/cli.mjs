@@ -44,8 +44,8 @@ ${BOLD}Commands:${RESET}
       Analyze AI conversation token usage, week-by-week trends, and session logs.
 
   ${CYAN}mcp${RESET}
-      Start the Katlux Model Context Protocol (MCP) server over stdio for AI coding assistants.
-      Pins @katlux/mcp version to match installed @katlux/toolkit.
+      Start the Katlux Model Context Protocol (MCP) Core host server over stdio for AI coding assistants.
+      Pins @katlux/mcp-core version to match installed @katlux/toolkit.
 
 ${BOLD}Examples:${RESET}
   npx @katlux/toolkit katlux-ai-init --all
@@ -65,7 +65,7 @@ export function resolveMcpCommand(projectRoot = process.cwd(), extraArgs = [], p
 	const npxCmd = isWindows ? 'npx.cmd' : 'npx'
 	return {
 		command: npxCmd,
-		args: ['-y', `@katlux/mcp@${mcpVersion}`, ...extraArgs],
+		args: ['-y', `@katlux/mcp-core@${mcpVersion}`, ...extraArgs],
 		shell: isWindows,
 		mcpVersion
 	}

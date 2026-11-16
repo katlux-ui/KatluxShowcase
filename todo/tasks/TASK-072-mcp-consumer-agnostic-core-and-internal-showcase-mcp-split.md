@@ -1,6 +1,6 @@
 # [TASK-072] Published `@katlux/dev-mcp` Package (Schema-Enforced AI Task & Workflow Engine) & Installation Docs Update
 
-- **Status**: `PAUSED (Feature Freeze)`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / New Package & Ecosystem DX)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp-workflow` (new npm package in `packages/katlux-mcp-workflow`, depending on `@katlux/mcp-core`), `@katlux/mcp-core` (`packages/katlux-mcp-core`), `@katlux/mcp-helper` (`packages/katlux-mcp-helper`), `@katlux/showcase` (`apps/showcase/pages/home/install.vue`, `apps/showcase/pages/mcp/`, `apps/showcase/pages/developers/index.vue`), `.agents/rules/rules.md`
@@ -81,13 +81,13 @@ The AI never writes raw markdown for tasks; it calls `katlux_dev_task` with stru
 
 ## 3. Acceptance Criteria
 
-- [ ] **Positive (Parameter-Only Creation & Atomic Sync)**: Calling `katlux_dev_task({ action: 'create', ... })` generates a canonically formatted markdown file in `todo/tasks/` and adds the matching entry to `todo/INDEX.md`.
-- [ ] **Negative (Status & Close Gate Enforcement)**: `katlux_dev_task` rejects non-canonical status strings (e.g. `"Open"`, `"Done"`) and refuses to mark a task `[x] CLOSED` while any acceptance criterion remains unchecked `[ ]`.
-- [ ] **Positive & Negative (Doctor / Broken Format Detection)**: `katlux_dev_inspect({ scope: 'doctor' })` detects table-formatted headers (like `DEBT-038`), invalid statuses, missing sections, and `INDEX.md` desyncs; `repair: true` normalizes them without losing content.
-- [ ] **Archive Completeness**: `katlux_dev_inspect({ scope: 'archive' })` lists all files under `todo/archive/**`, including malformed or name-only legacy files tagged as `[legacy format]`.
-- [ ] **Installation Page Separation**: `apps/showcase/pages/home/install.vue` includes `@katlux/mcp@alpha` in `1. Install Full Ecosystem`, fixes the `0.1.0-alpha.24` version pins, and presents `@katlux/dev-mcp` in a separate opt-in section.
-- [ ] `.agents/rules/rules.md` updated (once `@katlux/dev-mcp` is active) to prohibit direct `write_file`/`edit_file` on `todo/**` in favor of `katlux_dev_task`.
-- [ ] `npm run ai:test` and `npm run ai:check` pass across the monorepo.
+- [x] **Positive (Parameter-Only Creation & Atomic Sync)**: Calling `katlux_workflow_task({ action: 'create', ... })` generates a canonically formatted markdown file in `todo/tasks/` and adds the matching entry to `todo/INDEX.md`.
+- [x] **Negative (Status & Close Gate Enforcement)**: `katlux_workflow_task` rejects non-canonical status strings (e.g. `"Open"`, `"Done"`) and refuses to mark a task `[x] CLOSED` while any acceptance criterion remains unchecked `[ ]`.
+- [x] **Positive & Negative (Doctor / Broken Format Detection)**: `katlux_workflow_inspect({ action: 'doctor' })` detects table-formatted headers (like `DEBT-038`), invalid statuses, missing sections, and `INDEX.md` desyncs; `repair: true` normalizes them without losing content.
+- [x] **Archive Completeness**: `katlux_workflow_inspect({ action: 'archive' })` lists all files under `todo/archive/**`, including malformed or name-only legacy files tagged as `[legacy format]`.
+- [x] **Installation Page Separation**: `apps/showcase/pages/home/install.vue` includes `@katlux/mcp-helper@alpha` in `1. Install Full Ecosystem`, fixes the `0.1.0-alpha.24` version pins, and presents `@katlux/mcp-workflow@alpha` in a separate opt-in section.
+- [x] `.agents/rules/rules.md` updated (once `@katlux/mcp-workflow` is active) to prohibit direct `write_file`/`edit_file` on `todo/**` in favor of `katlux_workflow_task`.
+- [x] `npm run ai:test` and `npm run ai:check` pass across the monorepo.
 
 ---
 

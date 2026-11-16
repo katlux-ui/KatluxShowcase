@@ -1,0 +1,58 @@
+export type CoreInspectScope =
+	| 'overview'
+	| 'stats'
+	| 'components'
+	| 'types'
+	| 'sql'
+	| 'slice'
+	| 'diff'
+
+export type InspectProjectScope = CoreInspectScope | 'providers' | 'presets' | (string & {})
+
+export interface IInspectProjectArgs {
+	/** Inspection scope ('overview' | 'stats' | 'components' | 'types' | 'sql' | 'slice' | 'diff', plus plugin scopes such as 'providers' | 'presets'). Default 'overview'. */
+	scope?: InspectProjectScope
+	/** Keyword, entity, page, component, CSS class/token, DB table, relative path, or git ref/range/target for 'diff'. Required for 'slice'. */
+	target?: string
+	/** If true (with target), includes exact source snippet with line numbers (via safeReadFile + redaction). Default: false. */
+	includeCode?: boolean
+	/** If true (with target), runs on-demand git log for matched files and lists linked tasks. Default: false. */
+	includeGit?: boolean
+	/** Max items before truncation (bounded by ~800-token response cap). */
+	limit?: number
+	/** Pagination offset index for list scopes (default: 0). */
+	offset?: number
+	/** 'text' (default, compact) | 'json' (programmatic) */
+	format?: 'text' | 'json'
+	/** Project root; validated by assertInspectableRoot. */
+	cwd?: string
+}
+
+export interface IMcpBatchCall {
+	tool: string
+	args: Record<string, unknown>
+}
+
+export interface IMcpBatchArgs {
+	calls: IMcpBatchCall[]
+}
+
+export interface IMcpToolContentAnnotations {
+	audience?: Array<'user' | 'assistant'>
+	priority?: number
+	lastModified?: string
+}
+
+export interface IMcpToolTextContent {
+	type: 'text'
+	text: string
+	annotations?: IMcpToolContentAnnotations
+	_meta?: Record<string, unknown>
+}
+
+export interface IMcpToolResult {
+	content: IMcpToolTextContent[]
+	isError?: boolean
+	[key: string]: unknown
+}
+

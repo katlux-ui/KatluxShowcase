@@ -77,7 +77,7 @@ export function resolvePackageVersions(projectRoot) {
 	} catch {}
 
 	try {
-		const mcpPkgPath = resolve(__dirname, '../../katlux-mcp/package.json')
+		const mcpPkgPath = resolve(__dirname, '../../katlux-mcp-core/package.json')
 		if (existsSync(mcpPkgPath)) {
 			const mcpPkg = JSON.parse(readFileSync(mcpPkgPath, 'utf-8'))
 			if (mcpPkg.version) mcpVersion = mcpPkg.version
@@ -86,7 +86,7 @@ export function resolvePackageVersions(projectRoot) {
 
 	if (projectRoot) {
 		try {
-			const consumerMcpPkg = resolve(projectRoot, 'node_modules/@katlux/mcp/package.json')
+			const consumerMcpPkg = resolve(projectRoot, 'node_modules/@katlux/mcp-core/package.json')
 			if (existsSync(consumerMcpPkg)) {
 				const mcpPkg = JSON.parse(readFileSync(consumerMcpPkg, 'utf-8'))
 				if (mcpPkg.version) mcpVersion = mcpPkg.version
@@ -139,8 +139,8 @@ export function updateMcpConfig({
 			type: 'stdio',
 			command: isMonorepo ? 'node' : 'npx',
 			args: isMonorepo
-				? ['packages/katlux-mcp/bin/katlux-mcp.mjs']
-				: ['-y', `@katlux/mcp@${mcpVersion}`]
+				? ['packages/katlux-mcp-core/bin/katlux-mcp-core.mjs']
+				: ['-y', `@katlux/mcp-core@${mcpVersion}`]
 		}
 	} else {
 		// Cursor & Antigravity/Agents format uses root "mcpServers"
@@ -150,8 +150,8 @@ export function updateMcpConfig({
 		config.mcpServers.katlux = {
 			command: isMonorepo ? 'node' : 'npx',
 			args: isMonorepo
-				? ['packages/katlux-mcp/bin/katlux-mcp.mjs']
-				: ['-y', `@katlux/mcp@${mcpVersion}`]
+				? ['packages/katlux-mcp-core/bin/katlux-mcp-core.mjs']
+				: ['-y', `@katlux/mcp-core@${mcpVersion}`]
 		}
 	}
 
@@ -481,7 +481,7 @@ ${BOLD}Options:${RESET}
 		dryRun
 	})
 	if (agentsMcp.status === 'success') {
-		log(GREEN, '  configured', `.agents/mcp_config.json ${DIM}(@katlux/mcp@${mcpVersion})${RESET}`)
+		log(GREEN, '  configured', `.agents/mcp_config.json ${DIM}(@katlux/mcp-core@${mcpVersion})${RESET}`)
 	} else {
 		log(YELLOW, '  warning', `Failed to parse .agents/mcp_config.json: ${agentsMcp.error}. File was left untouched.`)
 	}
@@ -552,7 +552,7 @@ ${BOLD}Options:${RESET}
 	console.log(`  ${CYAN}Index:${RESET}      .agents/skills/KATLUX_INDEX.md`)
 	console.log(`  ${CYAN}Context:${RESET}    AGENTS.md`)
 	console.log(`  ${CYAN}Rules:${RESET}      .agents/rules/rules.md`)
-	console.log(`  ${CYAN}MCP Server:${RESET} @katlux/mcp@${mcpVersion}`)
+	console.log(`  ${CYAN}MCP Server:${RESET} @katlux/mcp-core@${mcpVersion}`)
 	if (withVsCode) {
 		console.log()
 		console.log(`  ${DIM}💡 VS Code Notice:${RESET} Ensure ${CYAN}Workspace Trust${RESET} is granted and Copilot is in ${CYAN}Agent Mode${RESET}.`)

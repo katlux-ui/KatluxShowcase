@@ -33,7 +33,8 @@
   - Always read `todo/INDEX.md` first to check task statuses, priorities, or pick up a task (~500 tokens).
   - When working on a task, load **only** its specific atomic file in `todo/tasks/TASK-XXX-*.md` (~300 tokens).
   - **Archive Policy**: Do not read entire directories in `todo/archive/` in bulk. However, when investigating a bug fix or regression, reading the specific historical task spec file in `todo/archive/` (e.g. to inspect past acceptance criteria or prior root cause) is permitted and encouraged.
-  - When completing a task, update its checkbox to `[x] CLOSED` in `todo/tasks/`, and update `todo/INDEX.md`.
+  - **Task Tooling Mandate (`@katlux/mcp-workflow`)**: When the `@katlux/mcp-workflow` plugin is active in the MCP server, **NEVER** call `write_file` or `edit_file` directly on `todo/**` (`todo/INDEX.md` or `todo/tasks/*.md`). Always manage tasks through `katlux_workflow_init`, `katlux_workflow_task`, and `katlux_workflow_inspect`.
+  - When completing a task, update its acceptance criteria and transition it to `[x] CLOSED` via `katlux_workflow_task` (or update `todo/tasks/` and `todo/INDEX.md` consistently when running outside MCP).
   - **Session Scoping (Zero History Compounding)**: Complete one task or bug per conversation session. When a task is verified and closed, create a git commit/checkpoint and start a fresh session for the next task rather than compounding conversation trajectory tokens across unrelated epics.
 - **🛑 Systemic Architecture & Anti-"Whack-a-Mole" Standards**:
   - **Strict Feature Freeze**: No new feature development is permitted until all active defects (`BUG-063` through `BUG-084`) and technical debt items are resolved and verified.
@@ -44,7 +45,7 @@
   - **Zero Assertion Silencing**: NEVER use conditional guards such as `if (await locator.isVisible().catch(() => false))` or remove `expect` assertions to make a failing test pass. If a test assertion fails, the underlying component or provider is broken and MUST be fixed directly.
 - **True Verification Gates (Monorepo & CI Parity)**:
   - Before any task or bug can be marked `[x] CLOSED`:
-    1. **Monorepo Compilation Parity**: `npm run ai:check` must pass cleanly across all 4 monorepo targets (root, `@katlux/providers`, `@katlux/mcp`, `@katlux/showcase`).
+    1. **Monorepo Compilation Parity**: `npm run ai:check` must pass cleanly across all monorepo targets (root, `@katlux/providers`, `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`, `@katlux/showcase`).
     2. **Package Subsystem Tests**: Run the package-level test suite for modified code (e.g. `npx vitest run packages/katlux-providers/` or `npm run ai:test -- <spec>`).
     3. **True Error Counts**: Never rely on truncated diagnostics. Investigate the full error count reported by `npm run ai:check`.
 - **Mandatory Tool Gatekeeper & MCP-First Discipline**:

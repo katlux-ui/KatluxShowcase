@@ -1,0 +1,73 @@
+<template lang="pug">
+.page-mcp-setup
+	.header-section
+		h1 MCP Setup &amp; IDE Configuration
+		p.lead Configure your editor once with @katlux/mcp-core; Core automatically discovers and mounts any @katlux/mcp-* plugins installed in your project.
+
+	KGrid(direction="column" gap="lg")
+		KPanel
+			template(#header) ⚡ Automatic CLI Setup (Katlux Nuxt Projects)
+			p Inside any project using #[code @katlux/toolkit], run #[code katlux-ai-init] to configure IDE configs and sync AI skills:
+			CodeBlock(lang="bash")
+				pre.
+					npx @katlux/toolkit katlux-ai-init --all
+
+		KPanel
+			template(#header) 🔧 Manual IDE Configuration
+			KTabs
+				KTabItem(title="Cursor / Antigravity" :isOpen="true")
+					CodeBlock(lang="json")
+						pre.
+							{
+							  "mcpServers": {
+							    "katlux": {
+							      "command": "npx",
+							      "args": ["-y", "@katlux/mcp-core@alpha"]
+							    }
+							  }
+							}
+				KTabItem(title="VS Code Copilot")
+					CodeBlock(lang="json")
+						pre.
+							{
+							  "servers": {
+							    "katlux": {
+							      "type": "stdio",
+							      "command": "npx",
+							      "args": ["-y", "@katlux/mcp-core@alpha"]
+							    }
+							  }
+							}
+				KTabItem(title="Non-Katlux Repo (Core + Workflow)")
+					p Use Core + Workflow in any non-Katlux backend or library without installing Katlux UI components:
+					CodeBlock(lang="bash")
+						pre.
+							npm install -D @katlux/mcp-core@alpha @katlux/mcp-workflow@alpha
+</template>
+
+<script lang="ts" setup>
+// MCP IDE Setup page
+</script>
+
+<style lang="scss" scoped>
+.page-mcp-setup {
+	padding-bottom: var(--gap-lg, 2rem);
+
+	.header-section {
+		margin-bottom: 1.5rem;
+
+		h1 {
+			font-size: 2rem;
+			font-weight: 700;
+			margin-bottom: 0.5rem;
+			color: var(--font-color-heading);
+		}
+
+		.lead {
+			color: var(--font-color-secondary);
+			font-size: 1.05rem;
+		}
+	}
+}
+</style>
+

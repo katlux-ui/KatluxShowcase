@@ -49,7 +49,10 @@ export function sortPackagesTopologically(plan) {
 		'@katlux/preset-dark': 11,
 		'@katlux/block-ecommerce': 20,
 		'@katlux/block-charts': 21,
-		'@katlux/mcp': 30
+		'@katlux/mcp-core': 30,
+		'@katlux/mcp': 30,
+		'@katlux/mcp-helper': 31,
+		'@katlux/mcp-workflow': 32
 	}
 	return [...plan].sort((a, b) => (priority[a.name] || 99) - (priority[b.name] || 99))
 }
@@ -164,7 +167,7 @@ export function findBlockedUpstream(pkg, unavailablePackages) {
 export function applyReleasePlanToPackageJsons(releasePlan, { isDryRun = false } = {}) {
 	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
 	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
-	const mcpItem = releasePlan.find(p => p.name === '@katlux/mcp')
+	const mcpCoreItem = releasePlan.find(p => p.name === '@katlux/mcp-core') || releasePlan.find(p => p.name === '@katlux/mcp')
 
 	for (const item of releasePlan) {
 		if (isDryRun) {
@@ -183,9 +186,14 @@ export function applyReleasePlanToPackageJsons(releasePlan, { isDryRun = false }
 				pkgJson.dependencies['@katlux/providers'] = `^${providersItem.targetVersion}`
 			}
 		}
-		if (mcpItem && item.name === '@katlux/toolkit') {
+		if (mcpCoreItem && item.name !== '@katlux/mcp-core' && pkgJson.dependencies?.['@katlux/mcp-core']) {
+			if (pkgJson.dependencies['@katlux/mcp-core'] === '*' || pkgJson.dependencies['@katlux/mcp-core'].startsWith('^')) {
+				pkgJson.dependencies['@katlux/mcp-core'] = `^${mcpCoreItem.targetVersion}`
+			}
+		}
+		if (mcpCoreItem && item.name === '@katlux/toolkit') {
 			pkgJson.katlux = pkgJson.katlux || {}
-			pkgJson.katlux.mcpVersion = mcpItem.targetVersion
+			pkgJson.katlux.mcpVersion = mcpCoreItem.targetVersion
 		}
 		fs.writeFileSync(item.jsonPath, JSON.stringify(pkgJson, null, '\t') + '\n')
 	}

@@ -541,6 +541,7 @@
       "default"
     ],
     "typeImports": [
+      "import { focusTarget, type DomTargetLike } from '#toolkit/utils/dom'",
       "import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'"
     ]
   },
@@ -695,6 +696,11 @@
       {
         "name": "closeMenu",
         "type": "() => void",
+        "required": false
+      },
+      {
+        "name": "focusRequestId",
+        "type": "number",
         "required": false
       },
       {
@@ -1343,7 +1349,7 @@
       },
       {
         "name": "anchorEl",
-        "type": "HTMLElement",
+        "type": "DomTargetLike",
         "required": false
       },
       {
@@ -1387,7 +1393,9 @@
     "slots": [
       "default"
     ],
-    "typeImports": []
+    "typeImports": [
+      "import type { DomTargetLike } from '#toolkit/utils/dom'"
+    ]
   },
   "KGantt": {
     "name": "KGantt",
@@ -1898,9 +1906,7 @@
       }
     ],
     "slots": [],
-    "typeImports": [
-      "import { getMaskPatternDef } from '#toolkit/components/KMaskTextbox/KMaskTextbox.logic'"
-    ]
+    "typeImports": []
   },
   "KModal": {
     "name": "KModal",

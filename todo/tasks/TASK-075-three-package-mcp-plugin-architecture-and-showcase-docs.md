@@ -1,6 +1,6 @@
 # [TASK-075] Three-Package Katlux MCP Plugin Architecture (`Core`, `Helper`, `Workflow`), Auto-Discovery & Showcase `/mcp` Documentation Hub
 
-- **Status**: `PAUSED (Feature Freeze)`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Core MCP Ecosystem Architecture & Token Efficiency)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core`), `@katlux/mcp-helper` (`packages/katlux-mcp-helper`), `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow`), `apps/showcase` (`AppHeader.vue`, `layouts/default.vue`, `navigation.json`, `pages/mcp/`, `pages/home/install.vue`), `.agents/skills/`
@@ -103,12 +103,12 @@ Restructure the Katlux MCP ecosystem into **3 modular NPM packages** that operat
 
 ## 3. Acceptance Criteria
 
-- [ ] **Positive (3-Package Build & NPM Dependency Chain)**: `packages/katlux-mcp-core`, `packages/katlux-mcp-helper`, and `packages/katlux-mcp-workflow` compile cleanly; both `Helper` and `Workflow` declare `@katlux/mcp-core` in their `package.json` `dependencies`.
-- [ ] **Positive (Single-Unit Plugin Auto-Discovery)**: Starting `@katlux/mcp-core` in a workspace with `Helper` and `Workflow` installed exposes Core + Helper + Workflow tools through a single MCP server instance, shares one in-memory `IWorkspaceIndex`, and allows `batch` to invoke tools across all three packages in a single turn.
-- [ ] **Negative (Katlux-Agnostic Core & Workflow Isolation)**: Running `@katlux/mcp-core` (with or without `@katlux/mcp-workflow`) in a non-Katlux project without `@katlux/mcp-helper` exposes zero Katlux UI static tools (`katlux_query`, `katlux_scaffold`, `katlux_validate_code`) and zero `K*`/`C*DataProvider` enrichers.
-- [ ] **Positive (Showcase Header & `/mcp` Documentation)**: The Showcase header displays the `MCP` link on desktop and mobile, `/mcp` renders the documentation for `Core`, `Helper`, and `Workflow`, and `/home/install` links to `/mcp` for detailed MCP documentation.
-- [ ] **Positive (Skill Files Single Entry Point)**: `.agents/skills/` references only `MCP Core`, and `Core` dynamically directs the AI to installed plugins in its tool/overview responses.
-- [ ] `npm run ai:test` and `npm run ai:check` pass across all monorepo targets.
+- [x] **Positive (3-Package Build & NPM Dependency Chain)**: `packages/katlux-mcp-core`, `packages/katlux-mcp-helper`, and `packages/katlux-mcp-workflow` compile cleanly; both `Helper` and `Workflow` declare `@katlux/mcp-core` in their `package.json` `dependencies`.
+- [x] **Positive (Single-Unit Plugin Auto-Discovery)**: Starting `@katlux/mcp-core` in a workspace with `Helper` and `Workflow` installed exposes Core + Helper + Workflow tools through a single MCP server instance, shares one in-memory `IWorkspaceIndex`, and allows `batch` to invoke tools across all three packages in a single turn.
+- [x] **Negative (Katlux-Agnostic Core & Workflow Isolation)**: Running `@katlux/mcp-core` (with or without `@katlux/mcp-workflow`) in a non-Katlux project without `@katlux/mcp-helper` exposes zero Katlux UI static tools (`katlux_query`, `katlux_scaffold`, `katlux_validate_code`) and zero `K*`/`C*DataProvider` enrichers.
+- [x] **Positive (Showcase Header & `/mcp` Documentation)**: The Showcase header displays the `MCP` link on desktop and mobile, `/mcp` renders the documentation for `Core`, `Helper`, and `Workflow`, and `/home/install` links to `/mcp` for detailed MCP documentation.
+- [x] **Positive (Skill Files Single Entry Point)**: `.agents/skills/` references only `MCP Core`, and `Core` dynamically directs the AI to installed plugins in its tool/overview responses.
+- [x] `npm run ai:test` and `npm run ai:check` pass across all monorepo targets.
 
 ---
 

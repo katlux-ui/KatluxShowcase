@@ -49,7 +49,10 @@ export default defineConfig({
       '@katlux/toolkit/composables': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/composables'),
       '@katlux/toolkit/utils': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/utils'),
       '@katlux/toolkit/components': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/components'),
-      '@katlux/toolkit': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime')
+      '@katlux/toolkit': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime'),
+      '@katlux/mcp-core': path.resolve(__dirname, './packages/katlux-mcp-core/src/index.ts'),
+      '@katlux/mcp-helper': path.resolve(__dirname, './packages/katlux-mcp-helper/src/index.ts'),
+      '@katlux/mcp-workflow': path.resolve(__dirname, './packages/katlux-mcp-workflow/src/index.ts')
     }
   }
 })

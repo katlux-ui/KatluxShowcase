@@ -17,6 +17,7 @@ export function getSectionForPath(path: string): string | null {
 	if (p.startsWith('/blocks')) return 'blocks'
 	if (p.startsWith('/providers')) return 'providers'
 	if (p.startsWith('/presetting')) return 'presetting'
+	if (p.startsWith('/mcp')) return 'mcp'
 	if (p.startsWith('/developers')) return 'developers'
 	return null
 }
@@ -31,6 +32,7 @@ export function getSectionLabel(section: string | null): string {
 		case 'blocks': return 'Blocks'
 		case 'providers': return 'Providers'
 		case 'presetting': return 'Presetting'
+		case 'mcp': return 'MCP'
 		case 'developers': return 'Developers'
 		default: return 'Menu'
 	}
