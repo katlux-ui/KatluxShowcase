@@ -2660,8 +2660,7 @@
     "typeImports": [
       "import type { TTreeRow } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'",
-      "import { useDataProvider } from '#toolkit/composables/useDataProvider'"
+      "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'"
     ]
   },
   "KTreePicker": {

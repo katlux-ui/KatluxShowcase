@@ -300,10 +300,16 @@ export function buildProjectGraph(files: Map<string, IFileRecord>): IProjectGrap
 			let targetPath = imp.resolvedPath
 			if (targetPath) {
 				if (!files.has(targetPath)) {
-					for (const ext of ['.ts', '.js', '.mjs', '.vue', '/index.ts', '/index.js', '/index.vue']) {
-						if (files.has(`${targetPath}${ext}`)) {
-							targetPath = `${targetPath}${ext}`
-							break
+					if (targetPath.endsWith('.js') && files.has(`${targetPath.slice(0, -3)}.ts`)) {
+						targetPath = `${targetPath.slice(0, -3)}.ts`
+					} else if (targetPath.endsWith('.mjs') && files.has(`${targetPath.slice(0, -4)}.mts`)) {
+						targetPath = `${targetPath.slice(0, -4)}.mts`
+					} else {
+						for (const ext of ['.ts', '.js', '.mjs', '.vue', '/index.ts', '/index.js', '/index.vue']) {
+							if (files.has(`${targetPath}${ext}`)) {
+								targetPath = `${targetPath}${ext}`
+								break
+							}
 						}
 					}
 				}

@@ -206,7 +206,7 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 	describe('Scenario S6: KatluxShowcase Dogfooding Slice', { timeout: 30000 }, () => {
 		it('achieves >= 70% token reduction inspecting the live datatable slice in KatluxShowcase', async () => {
 			const datatablePagePath = join(showcaseRoot, 'apps/showcase/pages/components/datatable.vue')
-			const exampleApiPath = join(showcaseRoot, 'apps/showcase/server/api/exampleDataList.get.ts')
+			const exampleApiPath = join(showcaseRoot, 'apps/showcase/server/api/encryptedDataList.get.ts')
 
 			expect(existsSync(datatablePagePath)).toBe(true)
 			expect(existsSync(exampleApiPath)).toBe(true)
@@ -226,9 +226,9 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 			const reductionPct = ((baselineTokens - discoveredTokens) / baselineTokens) * 100
 			expect(reductionPct).toBeGreaterThanOrEqual(70)
 
-			expect(toolText).toContain('CAPIFlatClientDataProvider')
-			expect(toolText).toContain('/api/exampleDataList')
-			expect(toolText).toContain('apps/showcase/server/api/exampleDataList.get.ts')
+			expect(toolText).toContain('CAPIFlatServerDataProvider')
+			expect(toolText).toContain('/api/encryptedDataList')
+			expect(toolText).toContain('apps/showcase/server/api/encryptedDataList.get.ts')
 		})
 	})
 
