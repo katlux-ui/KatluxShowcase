@@ -5,6 +5,7 @@
 
 import type { IGraphNode, IProjectGraph, IFileRecord, TConfidence } from './types.js'
 import type { IWorkspaceEnricher } from '../plugin/types.js'
+import { linkTestAndBddEdges } from './analyzers/testAnalyzer.js'
 
 export class ProjectGraph implements IProjectGraph {
 	public nodes = new Map<string, IGraphNode>()
@@ -389,6 +390,8 @@ export function buildProjectGraph(
 			}
 		}
 	}
+
+	linkTestAndBddEdges(files, graph)
 
 	if (enrichers.length > 0) {
 		const stubIndex: any = {

@@ -80,6 +80,8 @@ export interface IDoctorIssue {
 		| 'INDEX_METADATA_MISMATCH'
 		| 'DUPLICATE_ID'
 		| 'STALE_FILE_REF'
+		| 'UNMATCHED_BDD_STEP'
+		| 'UNTESTED_TASK_FILE'
 	taskId?: string
 	file: string
 	message: string

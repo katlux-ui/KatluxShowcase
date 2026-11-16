@@ -111,6 +111,8 @@ export function renderSliceOutput(
 		matchedTasks,
 		allMatchedTokens,
 		sortedRelatedTests,
+		relatedTestDetails,
+		untestedModifiedSymbols,
 		finalComponentDefs,
 		finalProviders,
 		finalComponents,
@@ -135,6 +137,8 @@ export function renderSliceOutput(
 				databaseQueries: finalQueries,
 				tokens: allMatchedTokens,
 				relatedTests: sortedRelatedTests.length > 0 ? sortedRelatedTests : undefined,
+				relatedTestDetails: relatedTestDetails.length > 0 ? relatedTestDetails : undefined,
+				untestedModifiedSymbols: untestedModifiedSymbols.length > 0 ? untestedModifiedSymbols : undefined,
 				tasks: Array.from(matchedTasks)
 			},
 			null,
@@ -381,11 +385,54 @@ export function renderSliceOutput(
 		structuredSections.push({ title: 'Stylings & Design Tokens:', items: styleItems })
 	}
 
-	if (sortedRelatedTests.length > 0) {
+	if (sortedRelatedTests.length > 0 || untestedModifiedSymbols.length > 0) {
 		const maxTestsShown = 10
-		const testItems: ISliceItem[] = sortedRelatedTests.slice(0, maxTestsShown).map(t => ({
-			leadLines: [`  - ${t}`]
-		}))
+		const detailMap = new Map(relatedTestDetails.map(d => [d.filePath, d]))
+		const testItems: ISliceItem[] = sortedRelatedTests.slice(0, maxTestsShown).map(t => {
+			const detail = detailMap.get(t)
+			const kindBadge = detail ? ` (${detail.testKind}, ${detail.runner})` : ''
+			const detailLines: string[] = []
+
+			if (detail?.blocks) {
+				for (const b of detail.blocks) {
+					detailLines.push(`    L${b.lineStart}-L${b.lineEnd} ${b.kind}("${b.title}")`)
+				}
+			}
+			if (detail?.scenarios) {
+				for (const sc of detail.scenarios) {
+					const tags = sc.tags.length > 0 ? ` (${sc.tags.join(' ')})` : ''
+					detailLines.push(`    L${sc.lineStart}-L${sc.lineEnd} Scenario: ${sc.title}${tags}`)
+					for (const st of sc.steps) {
+						if (st.matchedDefinition) {
+							detailLines.push(
+								`      -> ${st.keyword} "${st.text}" -> ${st.matchedDefinition.filePath} [L${st.matchedDefinition.lineStart}-L${st.matchedDefinition.lineEnd}]`
+							)
+						} else {
+							detailLines.push(`      -> ${st.keyword} "${st.text}" -> [UNMATCHED STEP]`)
+						}
+					}
+				}
+			}
+			if (detail?.stepDefinitions) {
+				for (const sd of detail.stepDefinitions) {
+					detailLines.push(`    L${sd.lineStart}-L${sd.lineEnd} ${sd.keyword}("${sd.pattern}")`)
+				}
+			}
+
+			return {
+				leadLines: [`  - ${t}${kindBadge}`],
+				detailLines: detailLines.length > 0 ? detailLines : undefined
+			}
+		})
+
+		if (untestedModifiedSymbols.length > 0) {
+			const warnLines = untestedModifiedSymbols.slice(0, 5).map(u => {
+				const range = u.lineStart ? ` [L${u.lineStart}-L${u.lineEnd ?? u.lineStart}]` : ''
+				return `  ! [0 linked tests] modified ${u.kind} ${u.name}${range} in ${u.filePath} (${u.change})`
+			})
+			testItems.push({ leadLines: warnLines })
+		}
+
 		const testFooters =
 			sortedRelatedTests.length > maxTestsShown
 				? [`  … and ${sortedRelatedTests.length - maxTestsShown} more test file(s)`]

@@ -41,11 +41,14 @@ export interface IWalkResult {
 
 function isTestFilePath(normalized: string, base: string): boolean {
 	return (
-		/\.(?:spec|test)\.(?:ts|js|mjs)$/i.test(base) ||
+		/\.(?:spec|test|steps)\.(?:ts|js|mjs)$/i.test(base) ||
+		normalized.endsWith('.feature') ||
 		normalized.startsWith('tests/') ||
 		normalized.includes('/tests/') ||
 		normalized.startsWith('__tests__/') ||
-		normalized.includes('/__tests__/')
+		normalized.includes('/__tests__/') ||
+		normalized.startsWith('e2e/') ||
+		normalized.includes('/e2e/')
 	)
 }
 
@@ -123,6 +126,10 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 			return { inspectable: true, kind: 'provider', extGroup: 'tsJs' }
 		}
 		return { inspectable: true, kind: 'other', extGroup: 'tsJs' }
+	}
+
+	if (ext === '.feature') {
+		return { inspectable: true, kind: 'test', extGroup: 'other' }
 	}
 
 	if (ext === '.scss' || ext === '.css') {

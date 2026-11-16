@@ -399,6 +399,45 @@ export async function handleWorkflowInspect(
 		syncTodoIndex(root, reloadedActive)
 	}
 
+	// 4. Shared index test & BDD diagnostics (zero file re-parsing via IWorkspaceIndex.testSummary)
+	if (_hostCtx?.getWorkspaceIndex) {
+		try {
+			const wsIndex = await _hostCtx.getWorkspaceIndex(root)
+			const testSummary = wsIndex.testSummary
+			if (testSummary) {
+				for (const unmatched of testSummary.unmatchedBddSteps) {
+					issues.push({
+						severity: 'warning',
+						code: 'UNMATCHED_BDD_STEP',
+						file: `${unmatched.featureFile}:${unmatched.line}`,
+						message: `Unmatched BDD step in Scenario "${unmatched.scenarioTitle}": ${unmatched.keyword} "${unmatched.text}".`
+					})
+				}
+
+				if (testSummary.totalTestFiles > 0 && testSummary.untestedSourceFiles.length > 0) {
+					const untestedSet = new Set(testSummary.untestedSourceFiles)
+					for (const task of reloadedActive) {
+						if (normalizeTaskStatus(task.status) === '[x] CLOSED') continue
+						for (const refPath of task.backtickPaths) {
+							const normRef = refPath.replace(/\\/g, '/').replace(/^\.\//, '')
+							if (untestedSet.has(normRef)) {
+								issues.push({
+									severity: 'warning',
+									code: 'UNTESTED_TASK_FILE',
+									taskId: task.id,
+									file: normRef,
+									message: `Source file \`${normRef}\` referenced by ${task.id} has 0 linked test files.`
+								})
+							}
+						}
+					}
+				}
+			}
+		} catch {
+			// Best-effort index enrichment; never block core todo doctor checks
+		}
+	}
+
 	const report: IDoctorReport = {
 		healthy: issues.length === 0,
 		checkedActiveTasks: activeTasks.length,

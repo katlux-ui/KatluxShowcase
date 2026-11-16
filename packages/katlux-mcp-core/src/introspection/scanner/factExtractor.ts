@@ -10,6 +10,7 @@ import { parseServerRoute } from '../analyzers/routeAnalyzer.js'
 import { analyzeOrmAndDatabase } from '../analyzers/ormAnalyzer.js'
 import { analyzeSqlFile, analyzeEmbeddedQueries } from '../analyzers/sql.js'
 import { analyzeTypesAndClasses } from '../analyzers/typeAnalyzer.js'
+import { analyzeTestFile } from '../analyzers/testAnalyzer.js'
 import { extractAnnotations, NON_ISSUE_STANDARD_KEYS } from './packageGates.js'
 import type { IFileImport, IFileFacts, TFileKind } from '../types.js'
 import type { IWorkspaceEnricher } from '../../plugin/types.js'
@@ -272,6 +273,8 @@ export function extractBasicFileFacts(
 		}
 	}
 
+	const testFact = kind === 'test' ? analyzeTestFile(relPath, content, root, packageCache) : undefined
+
 	const facts: IFileFacts = {
 		kind,
 		components: customComponents,
@@ -286,7 +289,8 @@ export function extractBasicFileFacts(
 		types: typesList,
 		todoTasks: todoSet.size > 0 ? Array.from(todoSet) : undefined,
 		referencedFiles,
-		annotations: annotations.length > 0 ? annotations : undefined
+		annotations: annotations.length > 0 ? annotations : undefined,
+		...(testFact ? { test: testFact } : {})
 	}
 
 	for (const enricher of enrichers) {

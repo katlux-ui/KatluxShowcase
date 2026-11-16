@@ -201,6 +201,110 @@ export interface IAnnotationFact {
 	packageGate?: IPackageVersionGate
 }
 
+export type TTestKind = 'unit' | 'e2e' | 'bdd' | 'bdd-steps'
+
+export type TTestRunner =
+	| 'vitest'
+	| 'jest'
+	| 'playwright'
+	| 'playwright-bdd'
+	| 'cucumber'
+	| 'cypress'
+	| 'unknown'
+
+export interface ITestBlockFact {
+	kind: 'describe' | 'it' | 'test'
+	title: string
+	lineStart: number
+	lineEnd: number
+	parentTitle?: string
+	modifier?: 'only' | 'skip' | 'todo' | 'each'
+	children?: ITestBlockFact[]
+}
+
+export type TBddStepKeyword = 'Given' | 'When' | 'Then' | 'And' | 'But'
+
+export interface IBddStepMatchedDefinition {
+	filePath: string
+	lineStart: number
+	lineEnd: number
+	keyword: 'Given' | 'When' | 'Then' | 'Step'
+	pattern: string
+}
+
+export interface IBddStepUsage {
+	keyword: TBddStepKeyword
+	resolvedKeyword: 'Given' | 'When' | 'Then'
+	text: string
+	line: number
+	matchedDefinition?: IBddStepMatchedDefinition
+}
+
+export interface IBddScenarioFact {
+	kind: 'background' | 'scenario' | 'scenario-outline'
+	title: string
+	lineStart: number
+	lineEnd: number
+	tags: string[]
+	steps: IBddStepUsage[]
+}
+
+export interface IBddFeatureFact {
+	title: string
+	lineStart: number
+	lineEnd: number
+	tags: string[]
+	scenarios: IBddScenarioFact[]
+}
+
+export interface IBddStepDefinitionFact {
+	keyword: 'Given' | 'When' | 'Then' | 'Step'
+	pattern: string
+	isRegex: boolean
+	regexFlags?: string
+	parameters: string[]
+	lineStart: number
+	lineEnd: number
+	referencedRoutes?: string[]
+	referencedComponents?: string[]
+}
+
+export interface ITestFileFact {
+	testKind: TTestKind
+	runner: TTestRunner
+	blocks?: ITestBlockFact[]
+	feature?: IBddFeatureFact
+	stepDefinitions?: IBddStepDefinitionFact[]
+	mountedComponents?: string[]
+	visitedRoutes?: string[]
+}
+
+export interface IUnmatchedBddStep {
+	featureFile: string
+	scenarioTitle: string
+	scenarioLine: number
+	keyword: TBddStepKeyword
+	resolvedKeyword: 'Given' | 'When' | 'Then'
+	text: string
+	line: number
+}
+
+export interface IWorkspaceTestSummary {
+	detectedRunners: TTestRunner[]
+	totalTestFiles: number
+	unitFiles: number
+	e2eFiles: number
+	bddFeatureFiles: number
+	bddStepFiles: number
+	totalTestCases: number
+	totalBddScenarios: number
+	totalStepDefinitions: number
+	unmatchedBddSteps: IUnmatchedBddStep[]
+	untestedSourceFiles: string[]
+	coverageBySource: Map<string, string[]>
+	sourcesByTest: Map<string, string[]>
+}
+
 export interface IFileFacts {
 	kind: TFileKind
 	components?: string[]
@@ -226,6 +330,7 @@ export interface IFileFacts {
 	todoTasks?: string[]
 	referencedFiles?: string[]
 	annotations?: IAnnotationFact[]
+	test?: ITestFileFact
 }
 
 export interface IFileRecord {
@@ -334,6 +439,7 @@ export interface IWorkspaceIndex {
 	externalTypes: Map<string, IExternalTypeDeclaration>
 	packageVersions: Map<string, string>
 	gitCache?: IWorkspaceGitCache
+	testSummary?: IWorkspaceTestSummary
 	activePlugins?: IActivePluginInfo[]
 	enrichers?: IWorkspaceEnricher[]
 	enricherSignature?: string

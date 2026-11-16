@@ -1,6 +1,6 @@
 # [TASK-073] Katlux MCP Core: Test Suite & BDD `.feature` / Step-Definition Indexing (`scope: 'tests'`), Test↔Source Graph & Failure Localization
 
-- **Status**: `PAUSED (Feature Freeze)`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / AI Test Diagnostics & Coverage Intelligence)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/introspection/analyzers/testAnalyzer.ts`, `packages/katlux-mcp-core/src/tools/inspectProject.ts`, `packages/katlux-mcp-core/src/introspection/graph.ts`)
@@ -72,13 +72,13 @@ Example output:
 
 ## 3. Acceptance Criteria
 
-- [ ] **Positive (Unit & BDD Block Extraction)**: `testAnalyzer.ts` in `@katlux/mcp-core` extracts `describe`/`it`/`test` blocks from `.spec.ts`/`.test.ts`, `Feature`/`Scenario` blocks from `.feature` files, and `Given`/`When`/`Then` step definitions from `*.steps.ts` with accurate `[Lstart-Lend]` ranges.
-- [ ] **Positive (Scenario ↔ Step Definition ↔ Source Linking)**: `ProjectGraph` links `.feature` scenario steps to matching `Given`/`When`/`Then` definitions (supporting Cucumber `{string}`/`{int}` expressions and regexes) and links test/step files to imported symbols, mounted components, and co-located source files.
-- [ ] **Negative (Unmatched BDD Step Detection)**: When a `.feature` scenario contains a `Given`/`When`/`Then` step with no matching definition in `*.steps.ts`, `inspect_project({ scope: 'tests' })` explicitly flags the unmatched step and its `[file:line]` location.
-- [ ] **Positive & Negative (`slice` Isolation)**: `scope: 'slice'` includes `Related Tests:` (including BDD scenarios and step ranges) with `[Lstart-Lend]` ranges and does not leak test fixture providers/components into application sections.
-- [ ] **Positive (`tests` Scope Queries)**: `scope: 'tests'` supports querying by symbol/component name, test/scenario name, `'steps'`, `'unmatched-steps'`, or `'untested'`.
-- [ ] **Passive Report Correlation**: Passive report reader parses a fixture Vitest/Playwright JSON report and links a failing test to the modified source symbol from `TASK-071` without spawning a test runner.
-- [ ] Unit tests in `packages/katlux-mcp-core/tests/testAnalyzer.spec.ts`.
+- [x] **Positive (Unit & BDD Block Extraction)**: `testAnalyzer.ts` in `@katlux/mcp-core` extracts `describe`/`it`/`test` blocks from `.spec.ts`/`.test.ts`, `Feature`/`Scenario` blocks from `.feature` files, and `Given`/`When`/`Then` step definitions from `*.steps.ts` with accurate `[Lstart-Lend]` ranges.
+- [x] **Positive (Scenario ↔ Step Definition ↔ Source Linking)**: `ProjectGraph` links `.feature` scenario steps to matching `Given`/`When`/`Then` definitions (supporting Cucumber `{string}`/`{int}` expressions and regexes) and links test/step files to imported symbols, mounted components, and co-located source files.
+- [x] **Negative (Unmatched BDD Step Detection)**: When a `.feature` scenario contains a `Given`/`When`/`Then` step with no matching definition in `*.steps.ts`, `inspect_project({ scope: 'tests' })` explicitly flags the unmatched step and its `[file:line]` location.
+- [x] **Positive & Negative (`slice` Isolation)**: `scope: 'slice'` includes `Related Tests:` (including BDD scenarios and step ranges) with `[Lstart-Lend]` ranges and does not leak test fixture providers/components into application sections.
+- [x] **Positive (`tests` Scope Queries)**: `scope: 'tests'` supports querying by symbol/component name, test/scenario name, `'steps'`, `'unmatched-steps'`, or `'untested'`.
+- [x] **Passive Report Correlation**: Passive report reader parses a fixture Vitest/Playwright JSON report and links a failing test to the modified source symbol from `TASK-071` without spawning a test runner.
+- [x] Unit tests in `packages/katlux-mcp-core/tests/testAnalyzer.spec.ts`.
 
 ---
 

@@ -10,6 +10,8 @@ import {
 	getAppCallers,
 	collectRelatedTests
 } from './helpers.js'
+import { flattenTestBlocks } from '../../introspection/analyzers/testAnalyzer.js'
+import { computeWorkingTreeDiff } from '../../introspection/git/semanticDiff.js'
 import type {
 	IWorkspaceIndex,
 	IComponentUsageFact,
@@ -17,7 +19,9 @@ import type {
 	IRouteFact,
 	IDatabaseTableFact,
 	IEmbeddedQueryFact,
-	ITypeFact
+	ITypeFact,
+	TTestKind,
+	TTestRunner
 } from '../../introspection/types.js'
 
 export interface ISliceComponentDef {
@@ -27,6 +31,36 @@ export interface ISliceComponentDef {
 	declaredEmits?: string[]
 	declaredSlots?: string[]
 	usedBy?: string[]
+}
+
+export interface IRelatedTestDetail {
+	filePath: string
+	testKind: TTestKind
+	runner: TTestRunner
+	blocks?: Array<{ kind: string; title: string; lineStart: number; lineEnd: number }>
+	scenarios?: Array<{
+		kind: string
+		title: string
+		lineStart: number
+		lineEnd: number
+		tags: string[]
+		steps: Array<{
+			keyword: string
+			text: string
+			line: number
+			matchedDefinition?: { filePath: string; lineStart: number; lineEnd: number }
+		}>
+	}>
+	stepDefinitions?: Array<{ keyword: string; pattern: string; lineStart: number; lineEnd: number }>
+}
+
+export interface IUntestedModifiedSymbol {
+	filePath: string
+	name: string
+	kind: string
+	change: string
+	lineStart?: number
+	lineEnd?: number
 }
 
 export interface ISliceCollection {
@@ -39,6 +73,8 @@ export interface ISliceCollection {
 	matchedTasks: Set<string>
 	allMatchedTokens: string[]
 	sortedRelatedTests: string[]
+	relatedTestDetails: IRelatedTestDetail[]
+	untestedModifiedSymbols: IUntestedModifiedSymbol[]
 	finalComponentDefs: ISliceComponentDef[]
 	finalProviders: Array<{ file: string; fact: IProviderFact }>
 	finalComponents: Array<{ file: string; usage: IComponentUsageFact }>
@@ -69,7 +105,27 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 
 		if (record.facts.kind === 'test') {
 			const taskMatch = record.facts.todoTasks?.some(t => t.toLowerCase().includes(targetLower))
-			if (fileMatches || taskMatch) {
+			const tf = record.facts.test
+			const mountedMatch = tf?.mountedComponents?.some(c => c.toLowerCase().includes(targetLower))
+			const routeMatch = tf?.visitedRoutes?.some(r => r.toLowerCase().includes(targetLower))
+			const blockMatch = tf?.blocks
+				? flattenTestBlocks(tf.blocks).some(b => b.title.toLowerCase().includes(targetLower))
+				: false
+			const bddMatch = tf?.feature
+				? tf.feature.title.toLowerCase().includes(targetLower) ||
+					tf.feature.scenarios.some(
+						sc =>
+							sc.title.toLowerCase().includes(targetLower) ||
+							sc.steps.some(st => st.text.toLowerCase().includes(targetLower))
+					)
+				: false
+			const stepDefMatch = tf?.stepDefinitions?.some(
+				d =>
+					d.pattern.toLowerCase().includes(targetLower) ||
+					d.referencedComponents?.some(c => c.toLowerCase().includes(targetLower)) ||
+					d.referencedRoutes?.some(r => r.toLowerCase().includes(targetLower))
+			)
+			if (fileMatches || taskMatch || mountedMatch || routeMatch || blockMatch || bddMatch || stepDefMatch) {
 				matchedTests.add(relPath)
 			}
 			continue
@@ -431,6 +487,109 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		}
 	}
 
+	const sortedRelatedTests = Array.from(matchedTests).sort()
+	const relatedTestDetails: IRelatedTestDetail[] = []
+
+	for (const testPath of sortedRelatedTests) {
+		const testRec = index.files.get(testPath)
+		const tf = testRec?.facts.test
+		if (!tf) continue
+
+		const detail: IRelatedTestDetail = {
+			filePath: testPath,
+			testKind: tf.testKind,
+			runner: tf.runner
+		}
+
+		if (tf.blocks && tf.blocks.length > 0) {
+			const flat = flattenTestBlocks(tf.blocks)
+			const matching = flat.filter(b => b.title.toLowerCase().includes(targetLower))
+			const selected = (matching.length > 0 ? matching : flat).slice(0, 4)
+			detail.blocks = selected.map(b => ({
+				kind: b.kind,
+				title: b.title,
+				lineStart: b.lineStart,
+				lineEnd: b.lineEnd
+			}))
+		}
+
+		if (tf.feature && tf.feature.scenarios.length > 0) {
+			const matchingScenarios = tf.feature.scenarios.filter(
+				sc =>
+					sc.title.toLowerCase().includes(targetLower) ||
+					sc.steps.some(st => st.text.toLowerCase().includes(targetLower))
+			)
+			const selectedScenarios = (matchingScenarios.length > 0 ? matchingScenarios : tf.feature.scenarios).slice(0, 3)
+			detail.scenarios = selectedScenarios.map(sc => ({
+				kind: sc.kind,
+				title: sc.title,
+				lineStart: sc.lineStart,
+				lineEnd: sc.lineEnd,
+				tags: sc.tags,
+				steps: sc.steps.slice(0, 6).map(st => ({
+					keyword: st.keyword,
+					text: st.text,
+					line: st.line,
+					...(st.matchedDefinition
+						? {
+								matchedDefinition: {
+									filePath: st.matchedDefinition.filePath,
+									lineStart: st.matchedDefinition.lineStart,
+									lineEnd: st.matchedDefinition.lineEnd
+								}
+							}
+						: {})
+				}))
+			}))
+		}
+
+		if (tf.stepDefinitions && tf.stepDefinitions.length > 0) {
+			const matchingDefs = tf.stepDefinitions.filter(
+				d =>
+					d.pattern.toLowerCase().includes(targetLower) ||
+					d.referencedComponents?.some(c => c.toLowerCase().includes(targetLower)) ||
+					d.referencedRoutes?.some(r => r.toLowerCase().includes(targetLower))
+			)
+			const selectedDefs = (matchingDefs.length > 0 ? matchingDefs : tf.stepDefinitions).slice(0, 4)
+			detail.stepDefinitions = selectedDefs.map(d => ({
+				keyword: d.keyword,
+				pattern: d.pattern,
+				lineStart: d.lineStart,
+				lineEnd: d.lineEnd
+			}))
+		}
+
+		relatedTestDetails.push(detail)
+	}
+
+	// Flag modified symbols (from TASK-071) on matched source files that have 0 linked tests
+	const untestedModifiedSymbols: IUntestedModifiedSymbol[] = []
+	const filesNeedingCoverageCheck = Array.from(matchedFiles).filter(f => {
+		const rec = index.files.get(f)
+		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo' || rec.facts.kind === 'config') return false
+		const linked = index.testSummary?.coverageBySource.get(f) || []
+		return linked.length === 0
+	})
+	if (filesNeedingCoverageCheck.length > 0) {
+		const workingDiff = computeWorkingTreeDiff(index, 'working')
+		if (workingDiff.available) {
+			const checkSet = new Set(filesNeedingCoverageCheck)
+			for (const df of workingDiff.files) {
+				if (!checkSet.has(df.path)) continue
+				for (const sym of df.symbols) {
+					untestedModifiedSymbols.push({
+						filePath: df.path,
+						name: sym.name,
+						kind: sym.kind,
+						change: sym.change,
+						lineStart: sym.lineStart,
+						lineEnd: sym.lineEnd
+					})
+				}
+			}
+		}
+	}
+
 	return {
 		target,
 		targetLower,
@@ -440,7 +599,9 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		matchedClasses,
 		matchedTasks,
 		allMatchedTokens: Array.from(new Set([...matchedTokens, ...finalTokens])).sort(),
-		sortedRelatedTests: Array.from(matchedTests).sort(),
+		sortedRelatedTests,
+		relatedTestDetails,
+		untestedModifiedSymbols,
 		finalComponentDefs,
 		finalProviders,
 		finalComponents,

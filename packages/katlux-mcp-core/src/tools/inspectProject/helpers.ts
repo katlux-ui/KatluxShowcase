@@ -135,6 +135,16 @@ export function collectRelatedTests(
 	matchedFiles: Set<string>,
 	matchedTests: Set<string>
 ): void {
+	// Include any tests directly linked via Layer 2 testSummary coverage or ProjectGraph
+	if (index.testSummary) {
+		for (const mf of matchedFiles) {
+			const covering = index.testSummary.coverageBySource.get(mf)
+			if (covering) {
+				for (const t of covering) matchedTests.add(t)
+			}
+		}
+	}
+
 	const seedEntries = Array.from(seedFiles).map(seed => ({
 		path: seed,
 		dir: dirname(seed),
@@ -168,6 +178,14 @@ export function collectRelatedTests(
 			}
 		}
 
+		// Also match mounted/referenced components from test or step files to seed Vue components
+		if (!isRelated && testRec.facts.test?.mountedComponents?.length) {
+			const mountedLower = new Set(testRec.facts.test.mountedComponents.map(c => c.toLowerCase()))
+			if (seedEntries.some(s => mountedLower.has(s.stem))) {
+				isRelated = true
+			}
+		}
+
 		if (!isRelated && seedEntries.length > 0) {
 			const testDir = dirname(testPath)
 			const testStem = stripTestExt(testPath)
@@ -190,6 +208,24 @@ export function collectRelatedTests(
 
 		if (isRelated) {
 			matchedTests.add(testPath)
+		}
+	}
+
+	// Propagate from matched *.steps.* files to any .feature file that uses their step definitions
+	const matchedStepsFiles = new Set(
+		Array.from(matchedTests).filter(t => index.files.get(t)?.facts.test?.testKind === 'bdd-steps')
+	)
+	if (matchedStepsFiles.size > 0) {
+		for (const [testPath, testRec] of index.files.entries()) {
+			if (testRec.facts.kind !== 'test' || matchedTests.has(testPath)) continue
+			const feature = testRec.facts.test?.feature
+			if (!feature) continue
+			const usesMatchedSteps = feature.scenarios.some(sc =>
+				sc.steps.some(st => st.matchedDefinition && matchedStepsFiles.has(st.matchedDefinition.filePath))
+			)
+			if (usesMatchedSteps) {
+				matchedTests.add(testPath)
+			}
 		}
 	}
 }
