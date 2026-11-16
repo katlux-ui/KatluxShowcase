@@ -1,6 +1,6 @@
 # [TASK-071] Katlux MCP: Semantic Git Diff & Change-Impact Indexing (`scope: 'diff'`) with Lazy, Memoized Git Layers
 
-- **Status**: `PAUSED (Feature Freeze)` — Phase 0 (git invocation hardening) may be pulled forward into the active MCP defect burn-down (`BUG-077` / `DEBT-038`) since it hardens existing code.
+- **Status**: `[x] CLOSED` — Phases 0, 1, 2, RAM-only caches & invalidation, API surface, skill doc update, and unit tests implemented and verified (Phase 3 remains evidence-gated).
 - **Priority**: `P2 (Medium / AI Context Efficiency)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`packages/katlux-mcp/src/tools/inspectProject.ts`, `packages/katlux-mcp/src/introspection/` (new `git/` module), `packages/katlux-mcp/src/introspection/cache.ts`, `packages/katlux-mcp/src/index.ts`, `packages/katlux-mcp/src/types/tools.ts`)
@@ -92,20 +92,20 @@ All git caches live inside the per-root `IWorkspaceIndex` (RAM-only, never writt
 
 ## 3. Acceptance Criteria
 
-- [ ] **Phase 0**: every git call goes through `runGit`; existing `getGitHistory` migrated.
-- [ ] **Phase 0 (negative)**: a fixture repo with a malicious `core.fsmonitor` / `diff.external` in `.git/config` produces **no** command execution (marker file not created) for `diff`, `slice includeGit`, and commit targets.
-- [ ] **Phase 0 (negative)**: refs like `--output=/tmp/x`, `-p`, `HEAD;rm`, and `../x` are rejected; no file is written.
-- [ ] **Phase 0 (positive)**: valid refs (`HEAD~2`, `abc1234`, `main..HEAD`, `HEAD^`) are accepted.
-- [ ] Non-git directory / git missing / timeout → graceful "git unavailable" message, `isError` not thrown into the server.
-- [ ] **Phase 1**: modified function body, added export, removed export (with `usedBy` warning), signature change, provider option change, and `<K*>` prop change are each reported with correct `[Lstart-Lend]`.
-- [ ] Pure-deletion hunks, renames (`-M`), untracked new files, binary files, and staged-only changes (`target: 'staged'`) are handled.
-- [ ] Denylisted files (e.g. `.env`) appear only as a count; never named, never snippeted.
-- [ ] Working-tree cache: hit on repeated query; **evicted** after file edit, `git add`, commit (HEAD move), and `clearWorkspaceIndexCache`.
-- [ ] **Phase 2**: commit diff maps symbols correctly when later commits shifted line numbers (fixture: insert 50 lines above the symbol in a later commit).
-- [ ] Commit LRU respects max size; cached SHA is not recomputed (spawn counter in test).
-- [ ] Output respects `MAX_TEXT_CHARS` (and the `includeCode` budget) with section-balanced truncation.
-- [ ] `schedulePrewarm` and warm sync spawn **zero** git processes (asserted in test).
-- [ ] Unit tests in `packages/katlux-mcp/tests/inspectProjectDiff.spec.ts` (temp git repo fixtures) + `runGit.spec.ts`.
+- [x] **Phase 0**: every git call goes through `runGit`; existing `getGitHistory` migrated.
+- [x] **Phase 0 (negative)**: a fixture repo with a malicious `core.fsmonitor` / `diff.external` in `.git/config` produces **no** command execution (marker file not created) for `diff`, `slice includeGit`, and commit targets.
+- [x] **Phase 0 (negative)**: refs like `--output=/tmp/x`, `-p`, `HEAD;rm`, and `../x` are rejected; no file is written.
+- [x] **Phase 0 (positive)**: valid refs (`HEAD~2`, `abc1234`, `main..HEAD`, `HEAD^`) are accepted.
+- [x] Non-git directory / git missing / timeout → graceful "git unavailable" message, `isError` not thrown into the server.
+- [x] **Phase 1**: modified function body, added export, removed export (with `usedBy` warning), signature change, provider option change, and `<K*>` prop change are each reported with correct `[Lstart-Lend]`.
+- [x] Pure-deletion hunks, renames (`-M`), untracked new files, binary files, and staged-only changes (`target: 'staged'`) are handled.
+- [x] Denylisted files (e.g. `.env`) appear only as a count; never named, never snippeted.
+- [x] Working-tree cache: hit on repeated query; **evicted** after file edit, `git add`, commit (HEAD move), and `clearWorkspaceIndexCache`.
+- [x] **Phase 2**: commit diff maps symbols correctly when later commits shifted line numbers (fixture: insert 50 lines above the symbol in a later commit).
+- [x] Commit LRU respects max size; cached SHA is not recomputed (spawn counter in test).
+- [x] Output respects `MAX_TEXT_CHARS` (and the `includeCode` budget) with section-balanced truncation.
+- [x] `schedulePrewarm` and warm sync spawn **zero** git processes (asserted in test).
+- [x] Unit tests in `packages/katlux-mcp/tests/inspectProjectDiff.spec.ts` (temp git repo fixtures) + `runGit.spec.ts`.
 
 ---
 
@@ -114,5 +114,10 @@ All git caches live inside the per-root `IWorkspaceIndex` (RAM-only, never writt
 - `npm run ai:test -- packages/katlux-mcp/tests/inspectProjectDiff.spec.ts`
 - `npm run ai:test -- packages/katlux-mcp/tests/inspectProject.spec.ts` (no regressions in `slice` / `includeGit`)
 - `npm run ai:check` (all 4 monorepo targets)
-- Manual: benchmark cold/warm `scope: 'diff'` latency on this repo and record the real numbers here (the earlier ms/KB figures were estimates).
+- Manual benchmark on `KatluxShowcase` (`packages/katlux-mcp/dist/index.mjs`, 22 working-tree changed files / 125 symbols):
+  - Cold workspace index: `1055.78 ms`
+  - Working-tree `scope: 'diff'` cold: `180.98 ms` (`3441 B` text output)
+  - Working-tree `scope: 'diff'` warm (cache hit + warm sync): `164.55 ms`
+  - Commit `HEAD~1` `scope: 'diff'` cold: `119.48 ms` (`767 B` text output)
+  - Commit `HEAD~1` `scope: 'diff'` warm (LRU hit + warm sync): `51.55 ms`
 

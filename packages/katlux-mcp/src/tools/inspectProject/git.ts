@@ -1,50 +1,32 @@
 /**
- * Hardened read-only git command execution for on-demand inspect_project history.
+ * On-demand git history helper for `scope: 'slice'` (`includeGit: true`).
+ * Delegates all git execution to the hardened `runGit` runner in `introspection/git/runGit.ts`.
  */
 
-import { execFileSync } from 'node:child_process'
+import { isDenylistedPath } from '../../utils/pathConfinement.js'
+import { runGit } from '../../introspection/git/runGit.js'
 
-const GIT_SAFE_PREFIX_ARGS = [
-	'-c',
-	'core.fsmonitor=false',
-	'-c',
-	'core.hooksPath=/dev/null',
-	'-c',
-	'diff.external=',
-	'--no-pager'
-]
-
-/**
- * Executes a read-only git subcommand with repo-local fsmonitor, hooks,
- * external diff drivers, and pager disabled.
- */
-export function runGit(root: string, subcommand: string, args: string[], timeoutMs: number = 2000): string {
-	return execFileSync('git', [...GIT_SAFE_PREFIX_ARGS, subcommand, ...args], {
-		cwd: root,
-		timeout: timeoutMs,
-		encoding: 'utf-8',
-		stdio: ['ignore', 'pipe', 'ignore']
-	})
-}
+export { runGit }
 
 /**
  * Executes fast, hardened git log for a given file.
  */
 export function getGitHistory(root: string, relPath: string): string[] {
-	try {
-		const out = runGit(root, 'log', [
-			'--no-ext-diff',
-			'--no-textconv',
-			'-n',
-			'3',
-			'--oneline',
-			'--end-of-options',
-			'--',
-			relPath
-		])
-		return out.trim().split('\n').filter(Boolean)
-	} catch {
+	if (!relPath || isDenylistedPath(relPath) || relPath.startsWith('-')) {
 		return []
 	}
+	const res = runGit(root, [
+		'log',
+		'-n',
+		'3',
+		'--oneline',
+		'--end-of-options',
+		'--',
+		relPath
+	])
+	if (!res.ok || !res.stdout) {
+		return []
+	}
+	return res.stdout.trim().split('\n').filter(Boolean)
 }
 

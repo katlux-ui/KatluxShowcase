@@ -17,13 +17,13 @@ import type {
 	IProviderFact
 } from '../../introspection/types.js'
 
-interface ISliceItem {
+export interface ISliceItem {
 	leadLines: string[]
 	detailLines?: string[]
 	codeSnippet?: string
 }
 
-interface ISliceSection {
+export interface ISliceSection {
 	title: string
 	items: ISliceItem[]
 	footerLines?: string[]
@@ -35,7 +35,7 @@ interface ISliceSection {
  * receives guaranteed presence in the skeleton output before allocating remaining budget
  * for verbose details and code snippets.
  */
-function renderSliceSections(
+export function renderSliceSections(
 	header: string,
 	sections: ISliceSection[],
 	maxChars: number,

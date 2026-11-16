@@ -226,7 +226,9 @@ describe('DEBT-044: Repo-agnostic decoupling, test isolation, git hardening & cu
 		expect(existsSync(sentinelFile)).toBe(false)
 
 		expect(getGitHistory(gitDir, '--version')).toEqual([])
-		expect(runGit(gitDir, 'log', ['-n', '1', '--oneline', '--end-of-options', '--', '--version']).trim()).toBe('')
+		const rawLog = runGit(gitDir, ['log', '-n', '1', '--oneline', '--end-of-options', '--', '--version'])
+		expect(rawLog.ok).toBe(true)
+		expect(rawLog.stdout.trim()).toBe('')
 	})
 
 	it('surfaces custom component definitions (props/emits/slots/functions) and caps high-fanout callers in slice', async () => {

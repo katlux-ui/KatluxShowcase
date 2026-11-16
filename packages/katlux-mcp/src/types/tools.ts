@@ -161,9 +161,9 @@ export interface IKatluxQueryArgs {
 }
 
 export interface IInspectProjectArgs {
-	/** Inspection scope ('overview' | 'stats' | 'components' | 'providers' | 'presets' | 'types' | 'sql' | 'slice'). Default 'overview'. */
-	scope?: 'overview' | 'stats' | 'components' | 'providers' | 'presets' | 'types' | 'sql' | 'slice'
-	/** Keyword, entity, page, component (e.g. 'KDatatable'), CSS class/token, DB table, or relative path. Required for 'slice'. */
+	/** Inspection scope ('overview' | 'stats' | 'components' | 'providers' | 'presets' | 'types' | 'sql' | 'slice' | 'diff'). Default 'overview'. */
+	scope?: 'overview' | 'stats' | 'components' | 'providers' | 'presets' | 'types' | 'sql' | 'slice' | 'diff'
+	/** Keyword, entity, page, component (e.g. 'KDatatable'), CSS class/token, DB table, relative path, or git ref/range/target for 'diff'. Required for 'slice'. */
 	target?: string
 	/** If true (with target), includes the exact Lstart-Lend source code snippet (via safeReadFile + redaction) to save a read_file turn. Default: false. */
 	includeCode?: boolean

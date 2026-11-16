@@ -14,20 +14,21 @@ import { handleOverview, handleStats } from './inspectProject/overviewAndStats.j
 import { handleComponents, handleProviders, handlePresets } from './inspectProject/componentsProvidersPresets.js'
 import { handleTypes, handleDatabase } from './inspectProject/typesAndDatabase.js'
 import { handleSlice } from './inspectProject/sliceScope.js'
+import { handleDiff } from './inspectProject/diffScope.js'
 import type { IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
 
 export { MAX_TEXT_CHARS, truncateAtLineBoundary, runGit, getGitHistory }
 
 export const inspectProjectSchema = {
 	scope: z
-		.enum(['overview', 'stats', 'components', 'providers', 'presets', 'types', 'sql', 'slice'])
+		.enum(['overview', 'stats', 'components', 'providers', 'presets', 'types', 'sql', 'slice', 'diff'])
 		.optional()
 		.default('overview')
-		.describe('Inspection scope: "overview" (default), "stats", "components", "providers", "presets", "types", "sql", or "slice"'),
+		.describe('Inspection scope: "overview" (default), "stats", "components", "providers", "presets", "types", "sql", "slice", or "diff"'),
 	target: z
 		.string()
 		.optional()
-		.describe('Target keyword, entity, page, component (e.g. "KDatatable"), CSS class/token, route, or relative path. Required for "slice".'),
+		.describe('Target keyword, entity, page, component (e.g. "KDatatable"), CSS class/token, route, relative path, or git ref/range ("staged", "HEAD~1", "main..HEAD", "log:5", or symbol/file filter) for "diff". Required for "slice".'),
 	includeCode: z
 		.boolean()
 		.optional()
@@ -116,6 +117,28 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 					format
 				)
 				break
+			case 'diff': {
+				const diffRes = handleDiff(
+					index,
+					args.target,
+					Boolean(args.includeCode),
+					limit,
+					format
+				)
+				if (diffRes.isError) {
+					return {
+						isError: true,
+						content: [
+							{
+								type: 'text' as const,
+								text: diffRes.text
+							}
+						]
+					}
+				}
+				textOutput = diffRes.text
+				break
+			}
 			default:
 				throw new Error(`Unsupported inspection scope: "${scope}"`)
 		}
@@ -139,7 +162,7 @@ export async function handleInspectProject(args: IInspectProjectArgs): Promise<I
 					_meta: {
 						untrustedWorkspaceContent: true,
 						contentOrigin: 'workspace',
-						includesSourceCode: Boolean(args.includeCode) && scope === 'slice'
+						includesSourceCode: Boolean(args.includeCode) && (scope === 'slice' || scope === 'diff')
 					}
 				}
 			]

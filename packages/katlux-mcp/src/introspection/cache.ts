@@ -116,6 +116,7 @@ export async function getOrSyncWorkspaceIndex(
 			warmMs: 0,
 			lastSyncedAt: Date.now(),
 			syncCount: 1,
+			mutationVersion: 1,
 			filesIndexed: files.size,
 			cached: 0,
 			reparsed: files.size,
@@ -244,6 +245,10 @@ export async function getOrSyncWorkspaceIndex(
 	// Conditional Layer 2 graph rebuild: only when files were modified, added or deleted
 	if (reparsed > 0 || deleted > 0) {
 		existingIndex.graph = buildProjectGraph(existingIndex.files)
+		existingIndex.stats.mutationVersion = (existingIndex.stats.mutationVersion ?? 0) + 1
+		if (existingIndex.gitCache) {
+			existingIndex.gitCache.workingTree.clear()
+		}
 	}
 
 	existingIndex.stats.warmMs = Date.now() - startTime

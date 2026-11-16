@@ -10,7 +10,7 @@ When the **Katlux MCP Server** (`katlux` / `@katlux/mcp`) is configured in your 
 
 | MCP Tool | Purpose & Usage | Token Advantage |
 | --- | --- | --- |
-| `katlux_inspect_project` | Fast read-only project introspection and bidirectional cross-stack map (Page ↔ Component ↔ Provider ↔ API Route ↔ Database/ORM ↔ Types/Services ↔ Styles/Tokens ↔ Tasks). Scopes: `overview`, `stats`, `components`, `providers`, `presets`, `types`, `sql`, `slice`. Call before running grep or reading multiple project files | ~200-500 tokens vs 20k+ reading multiple project files |
+| `katlux_inspect_project` | Fast read-only project introspection and bidirectional cross-stack map (Page ↔ Component ↔ Provider ↔ API Route ↔ Database/ORM ↔ Types/Services ↔ Styles/Tokens ↔ Tasks). Scopes: `overview`, `stats`, `components`, `providers`, `presets`, `types`, `sql`, `slice`, `diff` (semantic git diff + `usedBy` impact for working tree, `staged`, commit SHA/range, `log:<n>`, or symbol/file filter). Call before running grep or reading multiple project files | ~200-500 tokens vs 20k+ reading multiple project files |
 | `katlux_get_component` | Exact API schema (props, slots, events, examples) for any component. Supports optional `filter: "keyword"` to return only matching props/events | ~100-300 tokens vs 28k in `katlux-components` |
 | `katlux_lookup_prop` | Ultra-compact atomic lookup for a single prop, event, or slot on a component (e.g. `component: 'KDatatable', prop: 'selectAllScope'`) | **~40 tokens** (ideal for micro-edits & single property checks) |
 | `katlux_list_components` | Discover components filtered by category (`form`, `data`, `layout`, `navigation`, `feedback`, `charts`, `ecommerce`) or search query | ~150 tokens vs reading entire docs |

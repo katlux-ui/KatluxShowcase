@@ -2,6 +2,8 @@
  * Core type declarations for Katlux MCP project introspection & in-memory graph.
  */
 
+import type { IWorkspaceGitCache } from './git/types.js'
+
 export type TFileKind =
 	| 'vue-page'
 	| 'vue-component'
@@ -312,6 +314,7 @@ export interface IWorkspaceIndexStats {
 	prewarmedAt?: number
 	lastSyncedAt: number
 	syncCount: number
+	mutationVersion?: number
 	filesIndexed: number
 	cached: number
 	reparsed: number
@@ -329,5 +332,6 @@ export interface IWorkspaceIndex {
 	graph: IProjectGraph
 	externalTypes: Map<string, IExternalTypeDeclaration>
 	packageVersions?: Map<string, string>
+	gitCache?: IWorkspaceGitCache
 }
 

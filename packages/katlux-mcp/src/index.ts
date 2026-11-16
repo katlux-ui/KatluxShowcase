@@ -325,21 +325,21 @@ export function createServer() {
 				{
 					name: 'katlux_inspect_project',
 					description:
-						"Project introspection and cross-stack architectural inspection tool for Nuxt/Vue projects using Katlux. Analyzes pages, custom components, Katlux K* components, data providers, server API routes, and stylings. Call this tool before running grep or reading multiple project files to save context tokens and avoid hallucinations. Scopes: 'overview' (default, compact summary of packages, counts, index RAM), 'stats' (full diagnostic report of memory, timing, skipped files, and graph), 'components' (Vue SFC templates, props, slots, events, styles), 'providers' (C*DataProvider instances, options, API route linking), 'slice' (bidirectional cross-stack traversal for a target page, component, provider, or route).",
+						"Project introspection and cross-stack architectural inspection tool for Nuxt/Vue projects using Katlux. Analyzes pages, custom components, Katlux K* components, data providers, server API routes, and stylings. Call this tool before running grep or reading multiple project files to save context tokens and avoid hallucinations. Scopes: 'overview' (default, compact summary of packages, counts, index RAM), 'stats' (full diagnostic report of memory, timing, skipped files, and graph), 'components' (Vue SFC templates, props, slots, events, styles), 'providers' (C*DataProvider instances, options, API route linking), 'slice' (bidirectional cross-stack traversal for a target page, component, provider, or route), 'diff' (semantic git diff & change-impact blast radius for working tree, staged, commit SHA/range, or symbol/file filter).",
 					inputSchema: {
 						type: 'object',
 						properties: {
 							scope: {
 								type: 'string',
-								enum: ['overview', 'stats', 'components', 'providers', 'presets', 'types', 'sql', 'slice'],
+								enum: ['overview', 'stats', 'components', 'providers', 'presets', 'types', 'sql', 'slice', 'diff'],
 								description:
-									"Inspection scope: 'overview' (default), 'stats', 'components', 'providers', 'presets', 'types', 'sql', or 'slice'",
+									"Inspection scope: 'overview' (default), 'stats', 'components', 'providers', 'presets', 'types', 'sql', 'slice', or 'diff'",
 								default: 'overview'
 							},
 							target: {
 								type: 'string',
 								description:
-									"Target identifier, entity, component name (e.g. 'KDatatable'), CSS class/token, route, or relative file path. Required for scope='slice'."
+									"Target identifier, entity, component name (e.g. 'KDatatable'), CSS class/token, route, relative file path, or git ref/range ('staged', 'HEAD~1', 'main..HEAD', 'log:5', or symbol/file filter) for scope='diff'. Required for scope='slice'."
 							},
 							includeCode: {
 								type: 'boolean',

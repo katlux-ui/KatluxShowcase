@@ -15,4 +15,20 @@ export * from './analyzers/ormAnalyzer.js'
 export * from './analyzers/typeAnalyzer.js'
 export * from './analyzers/presetAnalyzer.js'
 export * from './analyzers/sql.js'
+export * from './git/types.js'
+export {
+	EMPTY_TREE_SHA,
+	GIT_SAFE_PREFIX_ARGS,
+	gitExecHooks,
+	validateGitRef,
+	validateGitRefOrRange,
+	isDangerousTargetInput,
+	classifyGitReturnedPath,
+	getGitRepoMetadata,
+	resolveCommitSha,
+	readGitBlob
+} from './git/runGit.js'
+export * from './git/diffParser.js'
+export * from './git/symbolDiff.js'
+export * from './git/semanticDiff.js'
 
