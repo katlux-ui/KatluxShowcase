@@ -32,6 +32,7 @@
 | `[TASK-074]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/mcp-core`, `@katlux/mcp-helper` | MCP Vue `<script setup>` Reactive Ranges (`computed`/`watch`), Nuxt Auto-Import & `provide`/`inject` Graph, and i18n Key Indexing | [TASK-074](tasks/TASK-074-mcp-vue-reactive-ranges-auto-imports-and-i18n-indexing.md) |
 | `[TASK-075]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`, `apps/showcase` | Three-Package Katlux MCP Plugin Architecture (`Core`, `Helper`, `Workflow`), Auto-Discovery & Showcase `/mcp` Documentation Hub | [TASK-075](tasks/TASK-075-three-package-mcp-plugin-architecture-and-showcase-docs.md) |
 | `[TASK-076]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `apps/showcase` | Add Interactive Playground Examples to `/home/getting-started` | [TASK-076](tasks/TASK-076-getting-started-interactive-playground-examples.md) |
+| `[TASK-077]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp-helper`, `@katlux/mcp-core`, `@katlux/mcp-workflow`, `@katlux/toolkit` | Katlux MCP Audit Fixes: Remove 12 Deprecated Legacy Tools, Fix False-Positive Indexing, Cap Single-File Slice Depth & Sync Configs | [TASK-077](tasks/TASK-077-mcp-deprecated-tools-removal-and-audit-fixes.md) |
 
 ---
 
