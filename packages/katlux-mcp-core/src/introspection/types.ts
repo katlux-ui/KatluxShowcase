@@ -14,6 +14,7 @@ export type TFileKind =
 	| 'sql'
 	| 'prisma'
 	| 'type-declaration'
+	| 'locale'
 	| 'config'
 	| 'test'
 	| 'todo'
@@ -156,7 +157,7 @@ export interface IProjectMember {
 
 export interface ITypeFact {
 	name: string
-	kind: 'class' | 'interface' | 'type' | 'enum' | 'function'
+	kind: 'class' | 'interface' | 'type' | 'enum' | 'function' | 'computed' | 'watch'
 	lineStart?: number
 	lineEnd?: number
 	deprecated?: string | boolean
@@ -305,6 +306,37 @@ export interface IWorkspaceTestSummary {
 	sourcesByTest: Map<string, string[]>
 }
 
+export interface IProvideInjectFact {
+	key: string
+	line: number
+	isSymbol?: boolean
+}
+
+export interface ILocaleKeyFact {
+	key: string
+	locale: string
+	lineStart: number
+	lineEnd: number
+}
+
+export interface II18nCallFact {
+	key: string
+	line: number
+	isDynamic: boolean
+}
+
+export interface IWorkspaceI18nLocation {
+	filePath: string
+	locale: string
+	lineStart: number
+	lineEnd: number
+}
+
+export interface IWorkspaceI18nSummary {
+	locales: string[]
+	keys: Map<string, IWorkspaceI18nLocation[]>
+}
+
 export interface IFileFacts {
 	kind: TFileKind
 	components?: string[]
@@ -313,6 +345,10 @@ export interface IFileFacts {
 	declaredProps?: string[]
 	declaredEmits?: string[]
 	declaredSlots?: string[]
+	templateRange?: [number, number]
+	scriptRange?: [number, number]
+	scriptIsSetup?: boolean
+	styleRanges?: Array<[number, number]>
 	providers?: IProviderFact[]
 	routes?: IRouteFact[]
 	styles?: IStyleFact
@@ -327,6 +363,11 @@ export interface IFileFacts {
 		seedInserts?: Record<string, number>
 	}
 	types?: ITypeFact[]
+	autoImportedCalls?: string[]
+	provides?: IProvideInjectFact[]
+	injects?: IProvideInjectFact[]
+	localeKeys?: ILocaleKeyFact[]
+	i18nCalls?: II18nCallFact[]
 	todoTasks?: string[]
 	referencedFiles?: string[]
 	annotations?: IAnnotationFact[]
@@ -440,6 +481,7 @@ export interface IWorkspaceIndex {
 	packageVersions: Map<string, string>
 	gitCache?: IWorkspaceGitCache
 	testSummary?: IWorkspaceTestSummary
+	i18nSummary?: IWorkspaceI18nSummary
 	activePlugins?: IActivePluginInfo[]
 	enrichers?: IWorkspaceEnricher[]
 	enricherSignature?: string

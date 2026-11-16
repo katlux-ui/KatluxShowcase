@@ -1,9 +1,9 @@
 # [TASK-074] Katlux MCP: Vue `<script setup>` Reactive Ranges (`computed`/`watch`), Nuxt Auto-Import & `provide`/`inject` Graph, and i18n Key Indexing
 
-- **Status**: `PAUSED (Feature Freeze)`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / AI Context Efficiency & Token Reduction)`
 - **Target Milestone**: `v0.4.0-alpha`
-- **Component / Package**: `@katlux/mcp` (`packages/katlux-mcp/src/introspection/analyzers/typeAnalyzer.ts`, `componentAnalyzer.ts`, `i18nAnalyzer.ts`, `packages/katlux-mcp/src/introspection/graph.ts`, `packages/katlux-mcp/src/tools/inspectProject.ts`, `packages/katlux-mcp/src/tools/validateCode.ts`)
+- **Component / Package**: `@katlux/mcp-core` & `@katlux/mcp-helper` (`packages/katlux-mcp-core/src/introspection/analyzers/typeAnalyzer.ts`, `componentAnalyzer.ts`, `sfcSections.ts`, `vueCompositionAnalyzer.ts`, `i18nAnalyzer.ts`, `packages/katlux-mcp-core/src/introspection/scanner/fileClassifier.ts`, `factExtractor.ts`, `packages/katlux-mcp-core/src/introspection/graph.ts`, `cache.ts`, `packages/katlux-mcp-core/src/tools/inspectProject/sliceCollector.ts`, `sliceRenderer.ts`, `typesAndDatabase.ts`, `packages/katlux-mcp-helper/src/analyzers/katluxEnricher.ts`, `packages/katlux-mcp-helper/src/tools/validateCode.ts`)
 - **Related Tasks**: `[TASK-061]`, `[TASK-071]`, `[DEBT-044]`
 - **Assignee**: Unassigned
 
@@ -55,12 +55,12 @@ Eliminate the remaining full-file `read_file` calls in Vue 3 / Nuxt 3 + Katlux p
 
 ## 3. Acceptance Criteria
 
-- [ ] **Positive (Reactive Ranges)**: Inspecting `CodeBlock.vue` in `scope: 'slice'` lists `computed highlighted [L115-L139]`, `computed displayLang [L170-L181]`, `fn syncCode [L159-L165]`, and SFC section boundaries (`<template>`, `<script setup>`, `<style>`).
-- [ ] **Positive (Auto-Imports & `provide`/`inject`)**: A `.vue` component calling an auto-imported workspace composable `useOrders()` (without an `import` statement) or `inject(TABS_KEY)` is linked in `ProjectGraph` (`uses` / `usedBy`) and appears in `scope: 'slice'`.
-- [ ] **Negative (No False-Positive Auto-Imports)**: Standard JS/Vue primitives or local variables that do not match a workspace composable or known Katlux composable do not create dangling graph nodes.
-- [ ] **Positive & Negative (i18n Keys)**: Valid `t('...')` keys resolve to their locale file `[Lstart-Lend]`; a missing key in a `.vue` file triggers a diagnostic warning in `katlux_validate_code`, while dynamic template keys (`t(\`status.\${code}\`)`) are marked `dynamic` without false-positive errors.
-- [ ] **Cache Invalidation**: Modifying a locale file or composable triggers warm delta reparse and updates the Layer 2 graph and i18n key map on next sync.
-- [ ] `npm run ai:test` and `npm run ai:check` pass across all monorepo targets.
+- [x] **Positive (Reactive Ranges)**: Inspecting `CodeBlock.vue` in `scope: 'slice'` lists `computed highlighted [L115-L139]`, `computed displayLang [L170-L181]`, `fn syncCode [L159-L165]`, and SFC section boundaries (`<template>`, `<script setup>`, `<style>`).
+- [x] **Positive (Auto-Imports & `provide`/`inject`)**: A `.vue` component calling an auto-imported workspace composable `useOrders()` (without an `import` statement) or `inject(TABS_KEY)` is linked in `ProjectGraph` (`uses` / `usedBy`) and appears in `scope: 'slice'`.
+- [x] **Negative (No False-Positive Auto-Imports)**: Standard JS/Vue primitives or local variables that do not match a workspace composable or known Katlux composable do not create dangling graph nodes.
+- [x] **Positive & Negative (i18n Keys)**: Valid `t('...')` keys resolve to their locale file `[Lstart-Lend]`; a missing key in a `.vue` file triggers a diagnostic warning in `katlux_validate_code`, while dynamic template keys (`t(\`status.\${code}\`)`) are marked `dynamic` without false-positive errors.
+- [x] **Cache Invalidation**: Modifying a locale file or composable triggers warm delta reparse and updates the Layer 2 graph and i18n key map on next sync.
+- [x] `npm run ai:test` and `npm run ai:check` pass across all monorepo targets.
 
 ---
 

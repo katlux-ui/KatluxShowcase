@@ -11,8 +11,10 @@ import { analyzeOrmAndDatabase } from '../analyzers/ormAnalyzer.js'
 import { analyzeSqlFile, analyzeEmbeddedQueries } from '../analyzers/sql.js'
 import { analyzeTypesAndClasses } from '../analyzers/typeAnalyzer.js'
 import { analyzeTestFile } from '../analyzers/testAnalyzer.js'
+import { analyzeLocaleFile, extractI18nCalls } from '../analyzers/i18nAnalyzer.js'
+import { analyzeVueCompositionCalls } from '../analyzers/vueCompositionAnalyzer.js'
 import { extractAnnotations, NON_ISSUE_STANDARD_KEYS } from './packageGates.js'
-import type { IFileImport, IFileFacts, TFileKind } from '../types.js'
+import type { IFileImport, IFileFacts, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, TFileKind } from '../types.js'
 import type { IWorkspaceEnricher } from '../../plugin/types.js'
 
 const ISSUE_KEY_PATTERN = /\b([A-Z][A-Z0-9]{1,9}-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
@@ -183,6 +185,10 @@ export function extractBasicFileFacts(
 	let declaredProps: string[] | undefined
 	let declaredEmits: string[] | undefined
 	let declaredSlots: string[] | undefined
+	let templateRange: [number, number] | undefined
+	let scriptRange: [number, number] | undefined
+	let scriptIsSetup: boolean | undefined
+	let styleRanges: Array<[number, number]> | undefined
 
 	if (kind === 'vue-page' || kind === 'vue-component') {
 		const vueAnalysis = analyzeVueComponent(relPath, content)
@@ -192,6 +198,10 @@ export function extractBasicFileFacts(
 		if (vueAnalysis.declaredProps && vueAnalysis.declaredProps.length > 0) declaredProps = vueAnalysis.declaredProps
 		if (vueAnalysis.declaredEmits && vueAnalysis.declaredEmits.length > 0) declaredEmits = vueAnalysis.declaredEmits
 		if (vueAnalysis.declaredSlots && vueAnalysis.declaredSlots.length > 0) declaredSlots = vueAnalysis.declaredSlots
+		templateRange = vueAnalysis.templateRange
+		scriptRange = vueAnalysis.scriptRange
+		scriptIsSetup = vueAnalysis.scriptIsSetup
+		styleRanges = vueAnalysis.styleRanges
 		styles = vueAnalysis.styles
 	} else if (kind === 'server-route') {
 		const parsedRoute = parseServerRoute(relPath)
@@ -275,6 +285,52 @@ export function extractBasicFileFacts(
 
 	const testFact = kind === 'test' ? analyzeTestFile(relPath, content, root, packageCache) : undefined
 
+	let localeKeys: ILocaleKeyFact[] | undefined
+	if (kind === 'locale') {
+		const localeRes = analyzeLocaleFile(relPath, content)
+		if (localeRes.localeKeys.length > 0) {
+			localeKeys = localeRes.localeKeys
+		}
+	}
+
+	let autoImportedCalls: string[] | undefined
+	let provides: IProvideInjectFact[] | undefined
+	let injects: IProvideInjectFact[] | undefined
+	let i18nCalls: II18nCallFact[] | undefined
+
+	const isScriptOrVueSource =
+		kind === 'vue-page' ||
+		kind === 'vue-component' ||
+		kind === 'composable' ||
+		kind === 'provider' ||
+		kind === 'server-route' ||
+		(kind === 'other' && /\.(vue|ts|js|mjs)$/i.test(relPath))
+
+	if (isScriptOrVueSource) {
+		const importedLocals = new Set<string>()
+		for (const imp of imports) {
+			for (const spec of imp.specifiers) {
+				importedLocals.add(spec.local)
+			}
+		}
+		const declaredLocals = new Set<string>(exportsSet)
+		if (typesList) {
+			for (const t of typesList) {
+				declaredLocals.add(t.name)
+			}
+		}
+
+		const compRes = analyzeVueCompositionCalls(relPath, content, importedLocals, declaredLocals)
+		if (compRes.autoImportedCalls.length > 0) autoImportedCalls = compRes.autoImportedCalls
+		if (compRes.provides.length > 0) provides = compRes.provides
+		if (compRes.injects.length > 0) injects = compRes.injects
+
+		const extractedI18n = extractI18nCalls(relPath, content)
+		if (extractedI18n.length > 0) {
+			i18nCalls = extractedI18n
+		}
+	}
+
 	const facts: IFileFacts = {
 		kind,
 		components: customComponents,
@@ -282,11 +338,20 @@ export function extractBasicFileFacts(
 		declaredProps,
 		declaredEmits,
 		declaredSlots,
+		templateRange,
+		scriptRange,
+		scriptIsSetup,
+		styleRanges,
 		routes,
 		styles,
 		styleBlocks,
 		database,
 		types: typesList,
+		autoImportedCalls,
+		provides,
+		injects,
+		localeKeys,
+		i18nCalls,
 		todoTasks: todoSet.size > 0 ? Array.from(todoSet) : undefined,
 		referencedFiles,
 		annotations: annotations.length > 0 ? annotations : undefined,

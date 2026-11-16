@@ -52,6 +52,40 @@ function isTestFilePath(normalized: string, base: string): boolean {
 	)
 }
 
+export function isLocaleFilePath(relPath: string): boolean {
+	const normalized = relPath.replace(/\\/g, '/')
+	const base = basename(normalized)
+	const ext = extname(normalized).toLowerCase()
+
+	if (ext !== '.json' && ext !== '.ts' && ext !== '.js' && ext !== '.mjs') {
+		return false
+	}
+	if (
+		LOCKFILES.has(base) ||
+		base === 'package.json' ||
+		base === 'tsconfig.json' ||
+		/^tsconfig\..+\.json$/i.test(base) ||
+		/^i18n\.config\.(ts|js|mjs)$/i.test(base) ||
+		normalized.endsWith('.d.ts') ||
+		isDenylistedPath(normalized) ||
+		isTestFilePath(normalized, base)
+	) {
+		return false
+	}
+
+	const inLocaleDir =
+		normalized.startsWith('locales/') ||
+		normalized.includes('/locales/') ||
+		normalized.startsWith('i18n/') ||
+		normalized.includes('/i18n/')
+
+	if (inLocaleDir) {
+		return true
+	}
+
+	return base === 'en.json' || base === 'en.ts'
+}
+
 export function isInspectableSourceFile(relPath: string): { inspectable: boolean; kind?: TFileKind; extGroup?: string } {
 	const normalized = relPath.replace(/\\/g, '/')
 	const base = basename(normalized)
@@ -76,6 +110,10 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 			return { inspectable: true, kind: 'test', extGroup: 'tsJs' }
 		}
 		return { inspectable: true, kind: 'config', extGroup: 'tsJs' }
+	}
+
+	if (isLocaleFilePath(normalized)) {
+		return { inspectable: true, kind: 'locale', extGroup: 'tsJs' }
 	}
 
 	const isArchivePath = normalized.startsWith('archive/') || normalized.includes('/archive/')

@@ -52,6 +52,7 @@ describe('katlux_inspect_project (TASK-057-3)', () => {
 				'sql',
 				'slice',
 				'diff',
+				'tests',
 				'providers',
 				'presets'
 			])

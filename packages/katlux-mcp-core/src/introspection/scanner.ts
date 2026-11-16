@@ -7,6 +7,7 @@ export {
 	DEFAULT_WALK_MAX_FILES,
 	DEFAULT_WALK_TIMEOUT_MS,
 	isInspectableSourceFile,
+	isLocaleFilePath,
 	walkProjectWorkspace,
 	type IWalkOptions,
 	type IWalkResult

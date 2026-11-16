@@ -119,7 +119,11 @@ export function renderSliceOutput(
 		finalRoutes,
 		finalTypes,
 		finalSchemas,
-		finalQueries
+		finalQueries,
+		finalAutoImports,
+		finalProvideInjects,
+		finalI18nCalls,
+		finalLocaleKeys
 	} = collected
 
 	if (format === 'json') {
@@ -135,6 +139,10 @@ export function renderSliceOutput(
 				types: finalTypes,
 				databaseSchemas: finalSchemas,
 				databaseQueries: finalQueries,
+				autoImportedComposables: finalAutoImports.length > 0 ? finalAutoImports : undefined,
+				provideInjects: finalProvideInjects.length > 0 ? finalProvideInjects : undefined,
+				i18nCalls: finalI18nCalls.length > 0 ? finalI18nCalls : undefined,
+				localeKeys: finalLocaleKeys.length > 0 ? finalLocaleKeys : undefined,
 				tokens: allMatchedTokens,
 				relatedTests: sortedRelatedTests.length > 0 ? sortedRelatedTests : undefined,
 				relatedTestDetails: relatedTestDetails.length > 0 ? relatedTestDetails : undefined,
@@ -161,6 +169,22 @@ export function renderSliceOutput(
 		const leadLines: string[] = [`  ${def.file} (${def.kind})`]
 		const defLine = formatComponentDefinitionLine(def.declaredProps, def.declaredEmits, def.declaredSlots)
 		if (defLine) leadLines.push(`    definition: ${defLine}`)
+		const sectionParts: string[] = []
+		if (def.templateRange) {
+			sectionParts.push(`<template L${def.templateRange[0]}-L${def.templateRange[1]}>`)
+		}
+		if (def.scriptRange) {
+			const scriptLabel = def.scriptIsSetup ? 'script setup' : 'script'
+			sectionParts.push(`<${scriptLabel} L${def.scriptRange[0]}-L${def.scriptRange[1]}>`)
+		}
+		if (def.styleRanges && def.styleRanges.length > 0) {
+			for (const sr of def.styleRanges) {
+				sectionParts.push(`<style L${sr[0]}-L${sr[1]}>`)
+			}
+		}
+		if (sectionParts.length > 0) {
+			leadLines.push(`    sections: ${sectionParts.join(' ')}`)
+		}
 		if (def.usedBy && def.usedBy.length > 15) {
 			leadLines.push(`    usedBy: ${def.usedBy.length} files (top 5: ${def.usedBy.slice(0, 5).join(', ')})`)
 		} else if (def.usedBy && def.usedBy.length > 0 && cappedHighFanoutCallers.has(def.file)) {
@@ -300,10 +324,17 @@ export function renderSliceOutput(
 	if (finalTypes.length > 0) {
 		for (const { file, type: t } of finalTypes) {
 			const dep = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
-			const isFn = t.kind === 'function'
-			const leadLine = isFn
-				? `  ${file} -> fn ${t.name}${t.signature || '()'} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]${dep}`
-				: `  ${file} -> ${t.kind} ${t.name} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]${dep}`
+			let leadLine: string
+			if (t.kind === 'function') {
+				leadLine = `  ${file} -> fn ${t.name}${t.signature || '()'} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]${dep}`
+			} else if (t.kind === 'watch') {
+				const watchLabel = t.name.startsWith('watch')
+					? (t.name === 'watchEffect' ? 'watchEffect()' : t.name)
+					: `watch ${t.name}${t.signature || ''}`
+				leadLine = `  ${file} -> ${watchLabel} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]${dep}`
+			} else {
+				leadLine = `  ${file} -> ${t.kind} ${t.name} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]${dep}`
+			}
 			const leadLines = [leadLine]
 			const detailLines: string[] = []
 			if (t.members && t.members.length > 0) {
@@ -383,6 +414,64 @@ export function renderSliceOutput(
 		for (const cls of Array.from(matchedClasses).slice(0, 8)) lines.push(`  - class: .${cls}`)
 		styleItems.push({ leadLines: lines })
 		structuredSections.push({ title: 'Stylings & Design Tokens:', items: styleItems })
+	}
+
+	if (finalAutoImports.length > 0) {
+		const autoItems: ISliceItem[] = finalAutoImports.slice(0, 10).map(item => ({
+			leadLines: [`  ${item.file} -> auto-imported: ${item.calls.join(', ')}`]
+		}))
+		structuredSections.push({ title: 'Auto-Imported Composables & Stores:', items: autoItems })
+	}
+
+	if (finalProvideInjects.length > 0) {
+		const piItems: ISliceItem[] = finalProvideInjects.slice(0, 10).map(pi => {
+			const provStr = pi.provides.length > 0
+				? pi.provides.map(p => `${p.filePath}:L${p.line}`).join(', ')
+				: 'none'
+			const injStr = pi.injects.length > 0
+				? pi.injects.map(i => `${i.filePath}:L${i.line}`).join(', ')
+				: 'none'
+			return {
+				leadLines: [`  provide#${pi.key}: provided by ${provStr} -> injected by ${injStr}`]
+			}
+		})
+		structuredSections.push({ title: 'Provide / Inject:', items: piItems })
+	}
+
+	if (finalI18nCalls.length > 0 || finalLocaleKeys.length > 0) {
+		const i18nItems: ISliceItem[] = []
+		const formatLocs = (locs?: Array<{ filePath: string; locale: string; lineStart: number; lineEnd: number }>) => {
+			if (!locs || locs.length === 0) return ''
+			const shown = locs.slice(0, 3).map(l => `${l.locale}:${l.filePath}[L${l.lineStart}-L${l.lineEnd}]`)
+			const extra = locs.length > 3 ? `, +${locs.length - 3} more` : ''
+			return `${shown.join(', ')}${extra}`
+		}
+		for (const c of finalI18nCalls.slice(0, 12)) {
+			if (c.status === 'dynamic') {
+				i18nItems.push({ leadLines: [`  ${c.file}:L${c.line} t(${c.key}) [dynamic]`] })
+			} else if (c.status === 'missing') {
+				i18nItems.push({
+					leadLines: [`  ${c.file}:L${c.line} t('${c.key}') [warning: missing in ${c.missingLocales?.join(', ') || 'locales'}]`]
+				})
+			} else if (c.status === 'partial') {
+				i18nItems.push({
+					leadLines: [`  ${c.file}:L${c.line} t('${c.key}') -> ${formatLocs(c.locations)} [warning: missing in ${c.missingLocales?.join(', ')}]`]
+				})
+			} else {
+				const locText = formatLocs(c.locations)
+				i18nItems.push({
+					leadLines: [`  ${c.file}:L${c.line} t('${c.key}')${locText ? ` -> ${locText}` : ''}`]
+				})
+			}
+		}
+		for (const lk of finalLocaleKeys.slice(0, 12)) {
+			i18nItems.push({
+				leadLines: [`  '${lk.key}' -> ${formatLocs(lk.locations)}`]
+			})
+		}
+		const totalI18n = finalI18nCalls.length + finalLocaleKeys.length
+		const i18nFooter = totalI18n > 24 ? [`  … and ${totalI18n - 24} more i18n entries`] : undefined
+		structuredSections.push({ title: 'i18n Keys:', items: i18nItems, footerLines: i18nFooter })
 	}
 
 	if (sortedRelatedTests.length > 0 || untestedModifiedSymbols.length > 0) {

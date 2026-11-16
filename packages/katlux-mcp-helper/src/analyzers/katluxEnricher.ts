@@ -9,6 +9,13 @@ import { analyzeProviders } from './providerAnalyzer.js'
 import { analyzeRouteDataFilters, enrichKatluxVueFacts } from './katluxComponentEnricher.js'
 import { handleProvidersScope, handlePresetsScope } from './providersAndPresetsScope.js'
 
+const KNOWN_KATLUX_COMPOSABLES = new Set([
+	'useKatluxI18n',
+	'useKatluxValidation',
+	'useVirtualDataset',
+	'useDataProvider'
+])
+
 export const katluxEnricher: IWorkspaceEnricher = {
 	id: 'helper',
 	contributedScopes: ['providers', 'presets'],
@@ -182,6 +189,14 @@ export const katluxEnricher: IWorkspaceEnricher = {
 								}
 							}
 						}
+					}
+				}
+			}
+
+			if (record.facts.autoImportedCalls) {
+				for (const callName of record.facts.autoImportedCalls) {
+					if (KNOWN_KATLUX_COMPOSABLES.has(callName)) {
+						graph.addEdge(relPath, `katlux#${callName}`, 'inferred')
 					}
 				}
 			}

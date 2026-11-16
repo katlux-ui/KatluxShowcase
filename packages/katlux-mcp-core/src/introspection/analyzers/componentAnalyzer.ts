@@ -4,6 +4,7 @@
  * CSS classes, and CSS custom properties without referencing Katlux manifests.
  */
 
+import { extractSfcSections } from './sfcSections.js'
 import type {
 	IComponentUsageFact,
 	IComponentPropUsage,
@@ -349,6 +350,10 @@ export function analyzeVueComponent(
 	declaredProps?: string[]
 	declaredEmits?: string[]
 	declaredSlots?: string[]
+	templateRange?: [number, number]
+	scriptRange?: [number, number]
+	scriptIsSetup?: boolean
+	styleRanges?: Array<[number, number]>
 	styles: IStyleFact
 	styleBlocks: IStyleFact[]
 } {
@@ -359,14 +364,14 @@ export function analyzeVueComponent(
 	const allTokens = new Set<string>()
 	const styleBlocks: IStyleFact[] = []
 
-	const templateMatch = content.match(/<template([\s\S]*?)>([\s\S]*?)<\/template>/)
-	if (templateMatch) {
-		const templateAttrs = templateMatch[1]
-		const templateBody = templateMatch[2]
+	const sections = extractSfcSections(content)
+
+	if (sections.template) {
+		const templateAttrs = sections.template.attrs
+		const templateBody = sections.template.body
 		const isPug = /lang=["']pug["']/.test(templateAttrs)
 
-		const contentBeforeTemplate = content.slice(0, templateMatch.index! + `<template${templateAttrs}>`.length)
-		const startLine = contentBeforeTemplate.split('\n').length
+		const startLine = content.slice(0, sections.template.bodyStartOffset).split('\n').length
 
 		if (isPug) {
 			const pugResult = parsePugTemplate(templateBody.split('\n'), startLine)
@@ -381,19 +386,15 @@ export function analyzeVueComponent(
 		}
 	}
 
-	const styleRegex = /<style([\s\S]*?)>([\s\S]*?)<\/style>/g
-	let styleMatch: RegExpExecArray | null
-
-	while ((styleMatch = styleRegex.exec(content)) !== null) {
-		const styleAttrs = styleMatch[1]
-		const styleBody = styleMatch[2]
+	for (const sb of sections.styles) {
+		const styleAttrs = sb.attrs
+		const styleBody = sb.body
 		const isScoped = /scoped/.test(styleAttrs)
 		const langMatch = styleAttrs.match(/lang=["']([^"']+)["']/)
 		const lang = langMatch ? langMatch[1] : 'css'
 
-		const startOffset = styleMatch.index
-		const lineStart = content.slice(0, startOffset).split('\n').length
-		const lineEnd = lineStart + styleMatch[0].split('\n').length - 1
+		const lineStart = sb.lineStart
+		const lineEnd = sb.lineEnd
 
 		const blockClasses = new Set<string>()
 		const blockTokens = new Set<string>()
@@ -438,9 +439,8 @@ export function analyzeVueComponent(
 	const declaredProps: string[] = []
 	const declaredEmits: string[] = []
 
-	const scriptMatch = content.match(/<script([\s\S]*?)>([\s\S]*?)<\/script>/)
-	if (scriptMatch) {
-		const scriptContent = scriptMatch[2]
+	if (sections.primaryScript) {
+		const scriptContent = sections.primaryScript.body
 
 		const tsPropsMatch = scriptContent.match(/defineProps\s*<\s*\{([\s\S]*?)\}\s*>/)
 		if (tsPropsMatch) {
@@ -495,6 +495,10 @@ export function analyzeVueComponent(
 		declaredProps,
 		declaredEmits,
 		declaredSlots: Array.from(declaredSlotsSet),
+		templateRange: sections.templateRange,
+		scriptRange: sections.scriptRange,
+		scriptIsSetup: sections.scriptIsSetup,
+		styleRanges: sections.styleRanges,
 		styles: {
 			classes: Array.from(allClasses),
 			tokens: Array.from(allTokens)

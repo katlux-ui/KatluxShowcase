@@ -15,7 +15,9 @@ import {
 	assertInspectableRoot,
 	safeReadFile,
 	resolveExternalTypeDeclaration,
-	escapeRegExp
+	escapeRegExp,
+	extractI18nCalls,
+	collectWorkspaceLocaleKeysSync
 } from '@katlux/mcp-core'
 import type { IPresetContract } from './scaffoldPresetComponent.js'
 
@@ -721,6 +723,51 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 							message: `[deprecated] symbol "${sym}" is deprecated${replacement ? ` — ${replacement}` : ''}`,
 							suggestion: replacement
 						})
+					}
+				}
+			}
+		}
+	}
+
+	// 5b. Validate static i18n translation keys against workspace locale dictionaries
+	const i18nRoot =
+		rootDir ??
+		(args.cwd
+			? (() => {
+					try {
+						return assertInspectableRoot(args.cwd!)
+					} catch {
+						return null
+					}
+				})()
+			: null)
+
+	if (i18nRoot && (isVueFile || /\.(ts|js|mjs)$/i.test(normalizedFilePath))) {
+		const i18nCalls = extractI18nCalls(normalizedFilePath, code)
+		const staticCalls = i18nCalls.filter(c => !c.isDynamic)
+		if (staticCalls.length > 0) {
+			const i18nSummary = collectWorkspaceLocaleKeysSync(i18nRoot)
+			if (i18nSummary.locales.length > 0) {
+				for (const call of staticCalls) {
+					const locs = i18nSummary.keys.get(call.key) || []
+					if (locs.length === 0) {
+						issues.push({
+							severity: 'warning',
+							line: call.line,
+							message: `Missing translation key "${call.key}" (not found in locale dictionaries: ${i18nSummary.locales.join(', ')}).`,
+							suggestion: `Add "${call.key}" to your locale dictionary files.`
+						})
+					} else {
+						const defined = new Set(locs.map(l => l.locale))
+						const missingLocales = i18nSummary.locales.filter(loc => !defined.has(loc))
+						if (missingLocales.length > 0) {
+							issues.push({
+								severity: 'warning',
+								line: call.line,
+								message: `Translation key "${call.key}" is missing in secondary locale(s): ${missingLocales.join(', ')}.`,
+								suggestion: `Add "${call.key}" to ${missingLocales.join(', ')} locale file(s).`
+							})
+						}
 					}
 				}
 			}

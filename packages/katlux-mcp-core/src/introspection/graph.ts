@@ -3,7 +3,8 @@
  * Keyed by unique symbol keys (${filePath}#${symbolName}) with automatic bidirectional edges (uses <-> usedBy).
  */
 
-import type { IGraphNode, IProjectGraph, IFileRecord, TConfidence } from './types.js'
+import { basename } from 'node:path'
+import type { IGraphNode, IProjectGraph, IFileRecord, IProvideInjectFact, TConfidence } from './types.js'
 import type { IWorkspaceEnricher } from '../plugin/types.js'
 import { linkTestAndBddEdges } from './analyzers/testAnalyzer.js'
 
@@ -103,6 +104,39 @@ export class ProjectGraph implements IProjectGraph {
 	}
 }
 
+function resolveInjectionKeyName(record: IFileRecord, fact: IProvideInjectFact): string {
+	if (!fact.isSymbol) return fact.key
+	for (const imp of record.imports) {
+		const spec = imp.specifiers.find(s => s.local === fact.key)
+		if (spec && spec.imported !== 'default' && spec.imported !== '*') {
+			return spec.imported
+		}
+	}
+	return fact.key
+}
+
+function ensureProvideHubNode(graph: ProjectGraph, hubId: string, key: string, isSymbol?: boolean): IGraphNode {
+	let node = graph.getNode(hubId)
+	if (!node) {
+		graph.addNode({
+			id: hubId,
+			filePath: hubId,
+			symbolName: key,
+			kind: 'provide-key',
+			confidence: isSymbol ? 'resolved' : 'inferred',
+			uses: new Set(),
+			usedBy: new Set(),
+			metadata: {
+				key,
+				provides: [] as Array<{ filePath: string; line: number }>,
+				injects: [] as Array<{ filePath: string; line: number }>
+			}
+		})
+		node = graph.getNode(hubId)!
+	}
+	return node
+}
+
 /**
  * Builds the bidirectional cross-stack graph from Layer 1 file records.
  */
@@ -112,6 +146,38 @@ export function buildProjectGraph(
 	root: string = ''
 ): IProjectGraph {
 	const graph = new ProjectGraph()
+	const autoImportMap = new Map<string, string[]>()
+
+	for (const [candPath, candRec] of files.entries()) {
+		if (
+			candRec.facts.kind === 'test' ||
+			candRec.facts.kind === 'todo' ||
+			candRec.facts.kind === 'type-declaration' ||
+			candRec.facts.kind === 'locale'
+		) {
+			continue
+		}
+		const norm = candPath.replace(/\\/g, '/')
+		if (!/(?:^|\/)(?:composables|stores)\//.test(norm)) continue
+
+		const registerAutoImport = (name: string) => {
+			if (!/^use[A-Z]/.test(name)) return
+			let list = autoImportMap.get(name)
+			if (!list) {
+				list = []
+				autoImportMap.set(name, list)
+			}
+			if (!list.includes(candPath)) list.push(candPath)
+		}
+
+		for (const exp of candRec.exports) {
+			registerAutoImport(exp)
+		}
+		if (candRec.exports.includes('default')) {
+			const stem = basename(norm).replace(/\.(ts|js|mjs)$/i, '')
+			registerAutoImport(stem)
+		}
+	}
 
 	for (const [relPath, record] of files.entries()) {
 		graph.addNode({
@@ -387,6 +453,38 @@ export function buildProjectGraph(
 						break
 					}
 				}
+			}
+		}
+
+		if (record.facts.autoImportedCalls) {
+			for (const callName of record.facts.autoImportedCalls) {
+				const targets = autoImportMap.get(callName)
+				if (!targets || targets.length === 0) continue
+				for (const targetFile of targets) {
+					if (targetFile === relPath) continue
+					graph.addEdge(relPath, targetFile, 'inferred')
+					graph.addEdge(relPath, `${targetFile}#${callName}`, 'inferred')
+				}
+			}
+		}
+
+		if (record.facts.provides) {
+			for (const p of record.facts.provides) {
+				const key = resolveInjectionKeyName(record, p)
+				const hubId = `provide#${key}`
+				const hub = ensureProvideHubNode(graph, hubId, key, p.isSymbol)
+				hub.metadata!.provides.push({ filePath: relPath, line: p.line })
+				graph.addEdge(hubId, relPath, p.isSymbol ? 'resolved' : 'inferred')
+			}
+		}
+
+		if (record.facts.injects) {
+			for (const inj of record.facts.injects) {
+				const key = resolveInjectionKeyName(record, inj)
+				const hubId = `provide#${key}`
+				const hub = ensureProvideHubNode(graph, hubId, key, inj.isSymbol)
+				hub.metadata!.injects.push({ filePath: relPath, line: inj.line })
+				graph.addEdge(relPath, hubId, inj.isSymbol ? 'resolved' : 'inferred')
 			}
 		}
 	}

@@ -140,6 +140,11 @@ export function handleTypes(
 		if (t.kind === 'function') {
 			const sig = t.signature || '()'
 			headerLine = `  fn ${t.name}${sig}${depStr}${usedByStr} [L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}]`
+		} else if (t.kind === 'watch') {
+			const watchLabel = t.name.startsWith('watch')
+				? (t.name === 'watchEffect' ? 'watchEffect()' : t.name)
+				: `watch ${t.name}${t.signature || ''}`
+			headerLine = `  L${t.lineStart ?? 1}-L${t.lineEnd ?? 1} ${watchLabel}${depStr}${usedByStr}`
 		} else {
 			headerLine = `  L${t.lineStart ?? 1}-L${t.lineEnd ?? 1} ${t.kind} ${t.name}${depStr}${usedByStr}`
 		}

@@ -4,6 +4,7 @@
  */
 
 import type { ITypeFact, IProjectMember } from '../types.js'
+import { blankNonScriptSfcBlocks } from './sfcSections.js'
 import {
 	extractLeadingJsDoc,
 	findBalancedClose,
@@ -17,17 +18,103 @@ import {
 	extractInterfaceMembers
 } from './typeAnalyzer/memberExtractors.js'
 
+function skipGenericAngleArgs(maskedContent: string, angleStart: number): number {
+	if (maskedContent[angleStart] !== '<') return angleStart
+	let depth = 1
+	let i = angleStart + 1
+	while (i < maskedContent.length && depth > 0) {
+		const ch = maskedContent[i]
+		if (ch === '=' && maskedContent[i + 1] === '>') {
+			i += 2
+			continue
+		}
+		if (ch === '<') depth++
+		else if (ch === '>') depth--
+		i++
+	}
+	return depth === 0 ? i : -1
+}
+
+function skipConstTypeAnnotation(maskedContent: string, afterNameIdx: number): number {
+	let i = afterNameIdx
+	while (i < maskedContent.length && /\s/.test(maskedContent[i])) i++
+	if (maskedContent[i] === '=') return i + 1
+	if (maskedContent[i] !== ':') return -1
+	i++
+	let angleDepth = 0
+	let parenDepth = 0
+	let bracketDepth = 0
+	let braceDepth = 0
+	while (i < maskedContent.length) {
+		const ch = maskedContent[i]
+		if (ch === '=' && maskedContent[i + 1] === '>') {
+			i += 2
+			continue
+		}
+		if (ch === '<') angleDepth++
+		else if (ch === '>' && angleDepth > 0) angleDepth--
+		else if (ch === '(') parenDepth++
+		else if (ch === ')' && parenDepth > 0) parenDepth--
+		else if (ch === '[') bracketDepth++
+		else if (ch === ']' && bracketDepth > 0) bracketDepth--
+		else if (ch === '{') braceDepth++
+		else if (ch === '}' && braceDepth > 0) braceDepth--
+		else if (ch === '=' && angleDepth === 0 && parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+			return i + 1
+		} else if (ch === ';' && angleDepth === 0 && parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+			return -1
+		}
+		i++
+	}
+	return -1
+}
+
+function extractFirstArg(maskedContent: string, cleanContent: string, parenStart: number, parenEnd: number): string {
+	let parenDepth = 0
+	let bracketDepth = 0
+	let braceDepth = 0
+	let splitIdx = parenEnd
+	for (let i = parenStart + 1; i < parenEnd; i++) {
+		const ch = maskedContent[i]
+		if (ch === '(') parenDepth++
+		else if (ch === ')' && parenDepth > 0) parenDepth--
+		else if (ch === '[') bracketDepth++
+		else if (ch === ']' && bracketDepth > 0) bracketDepth--
+		else if (ch === '{') braceDepth++
+		else if (ch === '}' && braceDepth > 0) braceDepth--
+		else if (ch === ',' && parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+			splitIdx = i
+			break
+		}
+	}
+	const raw = cleanContent.slice(parenStart + 1, splitIdx).replace(/\s+/g, ' ').trim()
+	return raw.length > 60 ? `${raw.slice(0, 57)}...` : raw
+}
+
+function createTopLevelChecker(maskedContent: string): (offset: number) => boolean {
+	let pos = 0
+	let braceDepth = 0
+	let parenDepth = 0
+	return (offset: number) => {
+		while (pos < offset && pos < maskedContent.length) {
+			const ch = maskedContent[pos]
+			if (ch === '{') braceDepth++
+			else if (ch === '}' && braceDepth > 0) braceDepth--
+			else if (ch === '(') parenDepth++
+			else if (ch === ')' && parenDepth > 0) parenDepth--
+			pos++
+		}
+		return braceDepth === 0 && parenDepth === 0
+	}
+}
+
 export function analyzeTypesAndClasses(
 	relPath: string,
 	content: string
 ): { types: ITypeFact[] } {
 	const types: ITypeFact[] = []
 
-	const cleanContent = relPath.endsWith('.vue')
-		? content
-				.replace(/<template[\s\S]*?<\/template>/g, m => m.replace(/[^\n]/g, ' '))
-				.replace(/<style[\s\S]*?<\/style>/g, m => m.replace(/[^\n]/g, ' '))
-		: content
+	const cleanContent = relPath.endsWith('.vue') ? blankNonScriptSfcBlocks(content) : content
 
 	if (
 		!cleanContent.includes('interface ') &&
@@ -35,7 +122,9 @@ export function analyzeTypesAndClasses(
 		!cleanContent.includes('type ') &&
 		!cleanContent.includes('enum ') &&
 		!cleanContent.includes('function') &&
-		!cleanContent.includes('=>')
+		!cleanContent.includes('=>') &&
+		!cleanContent.includes('computed') &&
+		!cleanContent.includes('watch')
 	) {
 		return { types }
 	}
@@ -199,14 +288,115 @@ export function analyzeTypesAndClasses(
 		})
 	}
 
-	const constDeclRegex = /(?:export\s+)?const\s+([a-zA-Z0-9_$]+)\s*(?::\s*[^=]+)?\s*=\s*(?:async\s+)?/g
+	// Extract computed() declarations before general const arrow extraction
+	const computedConstRegex = /(?:export\s+)?const\s+([a-zA-Z0-9_$]+)/g
+	const isTopLevelComputed = createTopLevelChecker(maskedContent)
+	let compMatch: RegExpExecArray | null
+
+	while ((compMatch = computedConstRegex.exec(maskedContent)) !== null) {
+		const topLevel = isTopLevelComputed(compMatch.index)
+		if (isInsideOccupied(compMatch.index) || !topLevel) continue
+
+		const name = compMatch[1]
+		const afterEq = skipConstTypeAnnotation(maskedContent, compMatch.index + compMatch[0].length)
+		if (afterEq === -1) continue
+
+		let idx = afterEq
+		while (idx < maskedContent.length && /\s/.test(maskedContent[idx])) idx++
+		if (!maskedContent.slice(idx).match(/^computed\b/)) continue
+
+		idx += 'computed'.length
+		while (idx < maskedContent.length && /\s/.test(maskedContent[idx])) idx++
+		if (maskedContent[idx] === '<') {
+			idx = skipGenericAngleArgs(maskedContent, idx)
+			if (idx === -1) continue
+			while (idx < maskedContent.length && /\s/.test(maskedContent[idx])) idx++
+		}
+		if (maskedContent[idx] !== '(') continue
+
+		const parenEnd = findBalancedClose(maskedContent, idx, '(', ')')
+		if (parenEnd === -1) continue
+
+		const { deprecated, startOffset } = extractLeadingJsDoc(cleanContent, compMatch.index)
+		const lineStart = cleanContent.slice(0, startOffset).split('\n').length
+		const lineEnd = cleanContent.slice(0, parenEnd + 1).split('\n').length
+
+		occupiedRanges.push({ start: startOffset, end: parenEnd })
+		computedConstRegex.lastIndex = parenEnd + 1
+
+		types.push({
+			name,
+			kind: 'computed',
+			lineStart,
+			lineEnd,
+			deprecated
+		})
+	}
+
+	// Extract watch() and watchEffect() declarations at top-level
+	const watchRegex = /(?:(?:export\s+)?(?:const|let)\s+([a-zA-Z0-9_$]+)\s*(?::[^=]+)?=\s*)?\b(watch|watchEffect)\s*(?=<|\()/g
+	const isTopLevelWatch = createTopLevelChecker(maskedContent)
+	let wm: RegExpExecArray | null
+
+	while ((wm = watchRegex.exec(maskedContent)) !== null) {
+		const topLevel = isTopLevelWatch(wm.index)
+		if (isInsideOccupied(wm.index) || !topLevel) continue
+		if (!wm[1] && wm.index > 0 && maskedContent[wm.index - 1] === '.') continue
+
+		const varName = wm[1]
+		const watchFn = wm[2]
+		let idx = wm.index + wm[0].length
+		while (idx < maskedContent.length && /\s/.test(maskedContent[idx])) idx++
+		if (maskedContent[idx] === '<') {
+			idx = skipGenericAngleArgs(maskedContent, idx)
+			if (idx === -1) continue
+			while (idx < maskedContent.length && /\s/.test(maskedContent[idx])) idx++
+		}
+		if (maskedContent[idx] !== '(') continue
+
+		const parenEnd = findBalancedClose(maskedContent, idx, '(', ')')
+		if (parenEnd === -1) continue
+
+		const sourceExpr = watchFn === 'watch'
+			? extractFirstArg(maskedContent, cleanContent, idx, parenEnd)
+			: ''
+		const name = varName || (watchFn === 'watch' && sourceExpr ? `watch(${sourceExpr})` : watchFn)
+		const signature = sourceExpr ? `(${sourceExpr})` : '()'
+
+		const { deprecated, startOffset } = extractLeadingJsDoc(cleanContent, wm.index)
+		const lineStart = cleanContent.slice(0, startOffset).split('\n').length
+		const lineEnd = cleanContent.slice(0, parenEnd + 1).split('\n').length
+
+		occupiedRanges.push({ start: startOffset, end: parenEnd })
+		watchRegex.lastIndex = parenEnd + 1
+
+		types.push({
+			name,
+			kind: 'watch',
+			signature,
+			lineStart,
+			lineEnd,
+			deprecated
+		})
+	}
+
+	const constDeclRegex = /(?:export\s+)?const\s+([a-zA-Z0-9_$]+)/g
+	const isTopLevelConst = createTopLevelChecker(maskedContent)
 	let cdm: RegExpExecArray | null
 
 	while ((cdm = constDeclRegex.exec(maskedContent)) !== null) {
-		if (isInsideOccupied(cdm.index)) continue
+		const topLevel = isTopLevelConst(cdm.index)
+		if (isInsideOccupied(cdm.index) || !topLevel) continue
 
 		const name = cdm[1]
-		const afterEqIndex = cdm.index + cdm[0].length
+		const afterEq = skipConstTypeAnnotation(maskedContent, cdm.index + cdm[0].length)
+		if (afterEq === -1) continue
+
+		let afterEqIndex = afterEq
+		while (afterEqIndex < maskedContent.length && /\s/.test(maskedContent[afterEqIndex])) afterEqIndex++
+		if (maskedContent.slice(afterEqIndex).match(/^async\b/)) {
+			afterEqIndex += 'async'.length
+		}
 		const rest = maskedContent.slice(afterEqIndex)
 		const trimmedRest = rest.trimStart()
 		const leadingSpace = rest.length - trimmedRest.length
@@ -227,8 +417,16 @@ export function analyzeTypesAndClasses(
 			if (!sigAndBody) continue
 			returnType = sigAndBody.returnType
 			bodyStartIndex = sigAndBody.bodyOpenIndex
-		} else if (trimmedRest.startsWith('(')) {
-			const parenStart = candidateIndex
+		} else if (trimmedRest.startsWith('(') || trimmedRest.startsWith('<')) {
+			let parenStart = candidateIndex
+			if (trimmedRest.startsWith('<')) {
+				const afterGeneric = skipGenericAngleArgs(maskedContent, candidateIndex)
+				if (afterGeneric === -1) continue
+				let pIdx = afterGeneric
+				while (pIdx < maskedContent.length && /\s/.test(maskedContent[pIdx])) pIdx++
+				if (maskedContent[pIdx] !== '(') continue
+				parenStart = pIdx
+			}
 			const parenEnd = findBalancedClose(maskedContent, parenStart, '(', ')')
 			if (parenEnd === -1) continue
 			args = cleanContent.slice(parenStart + 1, parenEnd)

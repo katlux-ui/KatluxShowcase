@@ -20,6 +20,7 @@ import type {
 	IDatabaseTableFact,
 	IEmbeddedQueryFact,
 	ITypeFact,
+	IWorkspaceI18nLocation,
 	TTestKind,
 	TTestRunner
 } from '../../introspection/types.js'
@@ -30,7 +31,31 @@ export interface ISliceComponentDef {
 	declaredProps?: string[]
 	declaredEmits?: string[]
 	declaredSlots?: string[]
+	templateRange?: [number, number]
+	scriptRange?: [number, number]
+	scriptIsSetup?: boolean
+	styleRanges?: Array<[number, number]>
 	usedBy?: string[]
+}
+
+export interface ISliceProvideInject {
+	key: string
+	provides: Array<{ filePath: string; line: number }>
+	injects: Array<{ filePath: string; line: number }>
+}
+
+export interface ISliceI18nEntry {
+	file: string
+	line: number
+	key: string
+	status: 'resolved' | 'dynamic' | 'missing' | 'partial'
+	locations?: IWorkspaceI18nLocation[]
+	missingLocales?: string[]
+}
+
+export interface ISliceLocaleDefinition {
+	key: string
+	locations: IWorkspaceI18nLocation[]
 }
 
 export interface IRelatedTestDetail {
@@ -82,6 +107,10 @@ export interface ISliceCollection {
 	finalTypes: Array<{ file: string; type: ITypeFact }>
 	finalSchemas: Array<{ file: string; table: IDatabaseTableFact }>
 	finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }>
+	finalAutoImports: Array<{ file: string; calls: string[] }>
+	finalProvideInjects: ISliceProvideInject[]
+	finalI18nCalls: ISliceI18nEntry[]
+	finalLocaleKeys: ISliceLocaleDefinition[]
 }
 
 export function collectSliceData(index: IWorkspaceIndex, target: string): ISliceCollection | null {
@@ -266,6 +295,25 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 				}
 			}
 		}
+
+		if (record.facts.autoImportedCalls?.some(c => c.toLowerCase().includes(targetLower))) {
+			matchedFiles.add(relPath)
+		}
+
+		if (
+			record.facts.provides?.some(p => p.key.toLowerCase().includes(targetLower)) ||
+			record.facts.injects?.some(inj => inj.key.toLowerCase().includes(targetLower))
+		) {
+			matchedFiles.add(relPath)
+		}
+
+		if (record.facts.i18nCalls?.some(c => c.key.toLowerCase().includes(targetLower))) {
+			matchedFiles.add(relPath)
+		}
+
+		if (record.facts.localeKeys?.some(lk => lk.key.toLowerCase().includes(targetLower))) {
+			matchedFiles.add(relPath)
+		}
 	}
 
 	const hasDirectComponentMatch = Array.from(directFileMatches).some(
@@ -432,20 +480,38 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
 
 		if (rec.facts.kind === 'vue-component' || rec.facts.kind === 'vue-page') {
+			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
+			const isExactFileTarget =
+				f.toLowerCase() === targetLower ||
+				basename(f).toLowerCase() === targetLower ||
+				(rec.facts.kind === 'vue-component' && fileStem === targetLower)
 			const hasDefs = Boolean(
 				rec.facts.declaredProps?.length ||
 				rec.facts.declaredEmits?.length ||
 				rec.facts.declaredSlots?.length
 			)
+			const hasSections = Boolean(
+				rec.facts.templateRange ||
+				rec.facts.scriptRange ||
+				(rec.facts.styleRanges && rec.facts.styleRanges.length > 0)
+			)
 			const cappedCallers = cappedHighFanoutCallers.get(f)
 			const allAppCallers = cappedCallers || (rec.facts.kind === 'vue-component' ? getAppCallers(index, f) : [])
-			if (hasDefs || (seedFiles.has(f) && rec.facts.kind === 'vue-component') || allAppCallers.length > 15) {
+			if (hasDefs || (seedFiles.has(f) && (rec.facts.kind === 'vue-component' || (isExactFileTarget && hasSections))) || allAppCallers.length > 15) {
 				finalComponentDefs.push({
 					file: f,
 					kind: rec.facts.kind,
 					declaredProps: rec.facts.declaredProps,
 					declaredEmits: rec.facts.declaredEmits,
 					declaredSlots: rec.facts.declaredSlots,
+					...(isExactFileTarget && hasSections
+						? {
+								templateRange: rec.facts.templateRange,
+								scriptRange: rec.facts.scriptRange,
+								scriptIsSetup: rec.facts.scriptIsSetup,
+								styleRanges: rec.facts.styleRanges
+							}
+						: {}),
 					usedBy: allAppCallers.length > 0 ? allAppCallers : undefined
 				})
 			}
@@ -468,7 +534,8 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 				(rec.facts.kind === 'vue-component' && fileStem === targetLower)
 			for (const t of rec.facts.types) {
 				const nameMatches = t.name.toLowerCase().includes(targetLower)
-				if (t.kind !== 'function' || nameMatches || isExactFileTarget || !f.endsWith('.vue')) {
+				const isLocalVueReactive = t.kind === 'function' || t.kind === 'computed' || t.kind === 'watch'
+				if (!isLocalVueReactive || nameMatches || isExactFileTarget || !f.endsWith('.vue')) {
 					finalTypes.push({ file: f, type: t })
 				}
 			}
@@ -590,6 +657,97 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		}
 	}
 
+	const finalAutoImports: Array<{ file: string; calls: string[] }> = []
+	const finalProvideInjects: ISliceProvideInject[] = []
+	const finalI18nCalls: ISliceI18nEntry[] = []
+	const finalLocaleKeys: ISliceLocaleDefinition[] = []
+
+	for (const f of orderedMatchedFiles) {
+		const rec = index.files.get(f)
+		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
+
+		if ((seedFiles.has(f) || directFileMatches.has(f)) && rec.facts.autoImportedCalls?.length) {
+			const fileNode = index.graph.getNode(f)
+			const resolvedCalls = rec.facts.autoImportedCalls.filter(callName =>
+				fileNode
+					? Array.from(fileNode.uses).some(u => u.endsWith(`#${callName}`) || u === `katlux#${callName}`)
+					: false
+			)
+			if (resolvedCalls.length > 0) {
+				finalAutoImports.push({ file: f, calls: resolvedCalls })
+			}
+		}
+
+		if ((seedFiles.has(f) || directFileMatches.has(f)) && rec.facts.i18nCalls?.length) {
+			const locales = index.i18nSummary?.locales || []
+			if (locales.length > 0) {
+				for (const call of rec.facts.i18nCalls) {
+					if (call.isDynamic) {
+						finalI18nCalls.push({
+							file: f,
+							line: call.line,
+							key: call.key,
+							status: 'dynamic'
+						})
+						continue
+					}
+					const locs = index.i18nSummary?.keys.get(call.key) || []
+					if (locs.length === 0) {
+						finalI18nCalls.push({
+							file: f,
+							line: call.line,
+							key: call.key,
+							status: 'missing',
+							missingLocales: locales
+						})
+					} else {
+						const defined = new Set(locs.map(l => l.locale))
+						const missingLocales = locales.filter(loc => !defined.has(loc))
+						finalI18nCalls.push({
+							file: f,
+							line: call.line,
+							key: call.key,
+							status: missingLocales.length > 0 ? 'partial' : 'resolved',
+							locations: locs,
+							missingLocales: missingLocales.length > 0 ? missingLocales : undefined
+						})
+					}
+				}
+			}
+		}
+	}
+
+	for (const node of index.graph.nodes.values()) {
+		if (node.kind !== 'provide-key' || !node.metadata) continue
+		const provides: Array<{ filePath: string; line: number }> = node.metadata.provides || []
+		const injects: Array<{ filePath: string; line: number }> = node.metadata.injects || []
+		const keyMatches = String(node.metadata.key || '').toLowerCase().includes(targetLower)
+		const fileInSlice =
+			provides.some(p => matchedFiles.has(p.filePath)) ||
+			injects.some(inj => matchedFiles.has(inj.filePath))
+		if (keyMatches || fileInSlice) {
+			finalProvideInjects.push({
+				key: String(node.metadata.key),
+				provides,
+				injects
+			})
+		}
+	}
+	finalProvideInjects.sort((a, b) => a.key.localeCompare(b.key))
+
+	if (index.i18nSummary) {
+		const alreadyShownKeys = new Set(finalI18nCalls.map(c => c.key))
+		for (const [key, locs] of index.i18nSummary.keys.entries()) {
+			if (alreadyShownKeys.has(key)) continue
+			const keyMatches = key.toLowerCase().includes(targetLower)
+			const fileMatches = locs.some(l => directFileMatches.has(l.filePath))
+			if (keyMatches || fileMatches) {
+				finalLocaleKeys.push({ key, locations: locs })
+			}
+		}
+		finalLocaleKeys.sort((a, b) => a.key.localeCompare(b.key))
+	}
+
 	return {
 		target,
 		targetLower,
@@ -608,7 +766,11 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		finalRoutes,
 		finalTypes,
 		finalSchemas,
-		finalQueries
+		finalQueries,
+		finalAutoImports,
+		finalProvideInjects,
+		finalI18nCalls,
+		finalLocaleKeys
 	}
 }
 
