@@ -6,7 +6,6 @@
 import { basename } from 'node:path'
 import {
 	getWorkspacePackagePrefixes,
-	isWorkspacePackagePath,
 	getAppCallers,
 	collectRelatedTests
 } from './helpers.js'
@@ -328,13 +327,33 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 	const visitedNodes = new Set<string>()
 	const queue: Array<{ id: string; depth: number; dir: 'seed' | 'down' | 'up' }> = []
 	const workspacePkgPrefixes = getWorkspacePackagePrefixes(index.root)
-	const targetIsInWorkspacePkg =
-		targetLower.startsWith('packages/') ||
-		Array.from(seedFiles).some(f => isWorkspacePackagePath(f, workspacePkgPrefixes))
-	const isBlockedWorkspacePkg = (filePath: string): boolean =>
-		!targetIsInWorkspacePkg && isWorkspacePackagePath(filePath, workspacePkgPrefixes)
+	const getPkgPrefix = (filePath: string): string | null => {
+		const lower = filePath.toLowerCase()
+		for (const prefix of workspacePkgPrefixes) {
+			if (lower.startsWith(prefix.toLowerCase())) {
+				if (prefix === 'packages/') {
+					const parts = filePath.split('/')
+					return parts.length >= 2 && parts[1] ? `${parts[0]}/${parts[1]}/` : prefix
+				}
+				return prefix
+			}
+		}
+		return null
+	}
+	const allowedPkgPrefixes = new Set<string>()
+	const targetPkgPrefix = getPkgPrefix(targetLower)
+	if (targetPkgPrefix) allowedPkgPrefixes.add(targetPkgPrefix.toLowerCase())
+	for (const f of seedFiles) {
+		const seedPkgPrefix = getPkgPrefix(f)
+		if (seedPkgPrefix) allowedPkgPrefixes.add(seedPkgPrefix.toLowerCase())
+	}
+	const isBlockedWorkspacePkg = (filePath: string): boolean => {
+		if (allowedPkgPrefixes.has('packages/')) return false
+		const pkgPrefix = getPkgPrefix(filePath)
+		return pkgPrefix !== null && !allowedPkgPrefixes.has(pkgPrefix.toLowerCase())
+	}
 	const cappedHighFanoutCallers = new Map<string, string[]>()
-	const MAX_SLICE_DEPTH = 4
+	const MAX_SLICE_DEPTH = directFileMatches.size === 1 && allowedPkgPrefixes.size > 0 ? 1 : 4
 
 	for (const [nodeId, node] of index.graph.nodes.entries()) {
 		if (node.kind === 'todo' || node.kind === 'test' || nodeId.startsWith('todo#')) continue

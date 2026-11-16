@@ -33,10 +33,11 @@ npx @katlux/toolkit create-preset cyber-brand --base=modern
 npx @katlux/toolkit create-preset cyber-brand
 ```
 
-### Option B: Model Context Protocol (MCP) Tool (`katlux_create_preset`)
+### Option B: Model Context Protocol (MCP) Tool (`katlux_scaffold`)
 ```json
-// Call katlux_create_preset tool on @katlux/mcp server:
+// Call katlux_scaffold tool on katlux MCP server:
 {
+  "kind": "preset",
   "name": "cyber-brand",
   "base": "modern"
 }

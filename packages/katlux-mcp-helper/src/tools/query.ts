@@ -9,6 +9,7 @@ import encryptionData from '../data/encryption.manifest.json' with { type: 'json
 
 import { handleGetType } from './getType.js'
 import { handleGetComponent } from './getComponent.js'
+import { handleListComponents } from './listComponents.js'
 import { handleLookupProp } from './lookupProp.js'
 import { handleGetProvider } from './getProvider.js'
 import { handleGetTokens } from './getTokens.js'
@@ -58,6 +59,8 @@ const PREFIX_MAP: Record<string, 'type' | 'component' | 'prop' | 'provider' | 't
 	encryption: 'crypto'
 }
 
+const COMPONENT_CATEGORIES = new Set(['form', 'data', 'layout', 'navigation', 'feedback', 'charts', 'ecommerce'])
+
 interface DomainResolution {
 	domain: 'type' | 'component' | 'prop' | 'provider' | 'token' | 'icon' | 'crypto'
 	value: string
@@ -100,6 +103,11 @@ function detectDomain(rawQuery: string): DomainResolution | null {
 	// 5. Types / Enums: starts with I, E, or T followed by uppercase letter (e.g. IDataFilter, ECacheStrategy, TDataRow)
 	if (/^[IET][A-Z]/.test(trimmed)) {
 		return { domain: 'type', value: trimmed }
+	}
+
+	// 5b. Component list / category queries (e.g. 'components', 'form', 'data', 'charts')
+	if (trimmed.toLowerCase() === 'components' || COMPONENT_CATEGORIES.has(trimmed.toLowerCase())) {
+		return { domain: 'component', value: trimmed }
 	}
 
 	// 6. Check exact matches in manifests
@@ -213,9 +221,24 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 		case 'type':
 			subResult = handleGetType({ name: value, category: args.filter as any })
 			break
-		case 'component':
-			subResult = handleGetComponent({ name: value, filter: args.filter })
+		case 'component': {
+			const valueLower = value.trim().toLowerCase()
+			const filterLower = args.filter?.trim().toLowerCase()
+			if (COMPONENT_CATEGORIES.has(valueLower)) {
+				subResult = handleListComponents({
+					category: valueLower as any,
+					query: args.filter
+				})
+			} else if (valueLower === 'all' || valueLower === 'list' || valueLower === 'components' || valueLower === '') {
+				subResult = handleListComponents({
+					category: filterLower && COMPONENT_CATEGORIES.has(filterLower) ? (filterLower as any) : undefined,
+					query: filterLower && !COMPONENT_CATEGORIES.has(filterLower) ? args.filter : undefined
+				})
+			} else {
+				subResult = handleGetComponent({ name: value, filter: args.filter })
+			}
 			break
+		}
 		case 'prop': {
 			let comp = ''
 			let prop = ''

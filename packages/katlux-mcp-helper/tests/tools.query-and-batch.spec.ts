@@ -13,16 +13,16 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			const res = await handleBatch({
 				calls: [
 					{
-						tool: 'katlux_get_type',
-						args: { name: 'IDataFilter' }
+						tool: 'katlux_query',
+						args: { query: 'type:IDataFilter', format: 'json' }
 					},
 					{
-						tool: 'katlux_lookup_prop',
-						args: { component: 'KDatatable', prop: 'virtualScroll' }
+						tool: 'katlux_query',
+						args: { query: 'prop:KDatatable.virtualScroll', format: 'json' }
 					},
 					{
-						tool: 'katlux_scaffold_component',
-						args: { component: 'KCombobox', variant: 'remote-search' }
+						tool: 'katlux_scaffold',
+						args: { kind: 'component', component: 'KCombobox', variant: 'remote-search' }
 					}
 				]
 			})
@@ -33,16 +33,16 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			expect(payload.successful).toBe(3)
 			expect(payload.failed).toBe(0)
 
-			expect(payload.results[0].tool).toBe('katlux_get_type')
+			expect(payload.results[0].tool).toBe('katlux_query')
 			expect(payload.results[0].status).toBe('success')
-			expect(payload.results[0].data.name).toBe('IDataFilter')
+			expect(payload.results[0].data.result.name).toBe('IDataFilter')
 
-			expect(payload.results[1].tool).toBe('katlux_lookup_prop')
+			expect(payload.results[1].tool).toBe('katlux_query')
 			expect(payload.results[1].status).toBe('success')
-			expect(payload.results[1].data.component).toBe('KDatatable')
-			expect(payload.results[1].data.definition.name).toBe('virtualScroll')
+			expect(payload.results[1].data.result.component).toBe('KDatatable')
+			expect(payload.results[1].data.result.definition.name).toBe('virtualScroll')
 
-			expect(payload.results[2].tool).toBe('katlux_scaffold_component')
+			expect(payload.results[2].tool).toBe('katlux_scaffold')
 			expect(payload.results[2].status).toBe('success')
 			expect(payload.results[2].data).toContain(':dataProvider="comboboxProvider"')
 		})
@@ -51,12 +51,12 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			const res = await handleBatch({
 				calls: [
 					{
-						tool: 'katlux_get_type',
-						args: { name: 'NonExistentType12345' }
+						tool: 'katlux_query',
+						args: { query: 'type:NonExistentType12345' }
 					},
 					{
-						tool: 'katlux_get_component',
-						args: { name: 'KButton' }
+						tool: 'katlux_query',
+						args: { query: 'component:KButton', format: 'json' }
 					}
 				]
 			})
@@ -71,19 +71,19 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			expect(payload.results[0].error).toContain('not found')
 
 			expect(payload.results[1].status).toBe('success')
-			expect(payload.results[1].data.name).toBe('KButton')
+			expect(payload.results[1].data.result.name).toBe('KButton')
 		})
 
 		it('supports density parameter in batch calls for both minimal and full scaffolding', async () => {
 			const res = await handleBatch({
 				calls: [
 					{
-						tool: 'katlux_scaffold_component',
-						args: { component: 'KDatatable', density: 'minimal' }
+						tool: 'katlux_scaffold',
+						args: { kind: 'component', component: 'KDatatable', density: 'minimal' }
 					},
 					{
-						tool: 'katlux_scaffold_component',
-						args: { component: 'KDatatable', density: 'full' }
+						tool: 'katlux_scaffold',
+						args: { kind: 'component', component: 'KDatatable', density: 'full' }
 					}
 				]
 			})
@@ -226,6 +226,20 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			expect(res.content[0].text).toContain('Could not resolve query')
 		})
 
+		it('lists all components and category-filtered components via component:all and component:form', () => {
+			const allRes = handleQuery({ query: 'component:all' })
+			expect(allRes.isError).toBeUndefined()
+			expect(allRes.content[0].text).toContain('[components]')
+			expect(allRes.content[0].text).toContain('KButton')
+			expect(allRes.content[0].text).toContain('KDatatable')
+
+			const formRes = handleQuery({ query: 'component:form' })
+			expect(formRes.isError).toBeUndefined()
+			expect(formRes.content[0].text).toContain('[components]')
+			expect(formRes.content[0].text).toContain('KTextbox')
+			expect(formRes.content[0].text).not.toContain('KDatatable')
+		})
+
 		it('supports katlux_query inside katlux_batch with format="json"', async () => {
 			const res = await handleBatch({
 				calls: [
@@ -263,7 +277,7 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 	})
 
 	describe('MCP Server Tool Consolidation & Schema Deduplication', () => {
-		it('registers all 17 callable tools in ListToolsRequestSchema with permission annotations (DEBT-038)', async () => {
+		it('registers only the 5 canonical Core + Helper tools in ListToolsRequestSchema with permission annotations', async () => {
 			const server = createServer()
 			const handler = (server as any)._requestHandlers.get('tools/list')
 			expect(handler).toBeDefined()
@@ -275,7 +289,9 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 				'katlux_scaffold',
 				'katlux_validate_code',
 				'katlux_batch',
-				'katlux_inspect_project',
+				'katlux_inspect_project'
+			]
+			const removedLegacyTools = [
 				'katlux_get_component',
 				'katlux_list_components',
 				'katlux_get_provider',
@@ -289,9 +305,14 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 				'katlux_create_preset',
 				'katlux_scaffold_preset_component'
 			]
+
 			expect(result.tools.length).toBe(expectedTools.length)
 			for (const name of expectedTools) {
 				expect(toolNames).toContain(name)
+			}
+			for (const legacyName of removedLegacyTools) {
+				expect(toolNames).not.toContain(legacyName)
+				expect(dispatchHelperTool(legacyName, {})).toBeNull()
 			}
 
 			const inspectTool = result.tools.find((t: any) => t.name === 'katlux_inspect_project')
@@ -301,10 +322,8 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			const queryTool = result.tools.find((t: any) => t.name === 'katlux_query')
 			expect(queryTool.annotations?.readOnlyHint).toBe(true)
 
-			for (const writeToolName of ['katlux_create_preset', 'katlux_scaffold_preset_component', 'katlux_scaffold']) {
-				const tool = result.tools.find((t: any) => t.name === writeToolName)
-				expect(tool.annotations?.readOnlyHint).toBe(false)
-			}
+			const scaffoldTool = result.tools.find((t: any) => t.name === 'katlux_scaffold')
+			expect(scaffoldTool.annotations?.readOnlyHint).toBe(false)
 		})
 
 		it('removes duplicate pattern enum from katlux_scaffold public schema while keeping template', async () => {
@@ -336,24 +355,31 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			expect(props.format.default).toBe('text')
 		})
 
-		it('dispatches legacy tool calls in CallToolRequestSchema with backward compatibility', async () => {
+		it('rejects removed legacy tools with Unknown tool while dispatching canonical tools in CallToolRequestSchema', async () => {
 			const server = createServer()
 			const handler = (server as any)._requestHandlers.get('tools/call')
 			expect(handler).toBeDefined()
 
-			const resComp = await handler({
-				method: 'tools/call',
-				params: { name: 'katlux_scaffold_component', arguments: { component: 'KButton' } }
-			})
-			expect(resComp.isError).toBeUndefined()
-			expect(resComp.content[0].text).toContain('KButton(')
+			await expect(
+				handler({
+					method: 'tools/call',
+					params: { name: 'katlux_scaffold_component', arguments: { component: 'KButton' } }
+				})
+			).rejects.toThrow('Unknown tool: katlux_scaffold_component')
 
-			const resProv = await handler({
+			await expect(
+				handler({
+					method: 'tools/call',
+					params: { name: 'katlux_get_component', arguments: { name: 'KButton' } }
+				})
+			).rejects.toThrow('Unknown tool: katlux_get_component')
+
+			const resQuery = await handler({
 				method: 'tools/call',
-				params: { name: 'katlux_scaffold_provider', arguments: { provider: 'CFlatClientDataProvider' } }
+				params: { name: 'katlux_query', arguments: { query: 'component:KButton' } }
 			})
-			expect(resProv.isError).toBeUndefined()
-			expect(resProv.content[0].text).toContain('CFlatClientDataProvider')
+			expect(resQuery.isError).toBeUndefined()
+			expect(resQuery.content[0].text).toContain('[component] KButton')
 
 			const resScaffold = await handler({
 				method: 'tools/call',
@@ -361,6 +387,41 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			})
 			expect(resScaffold.isError).toBeUndefined()
 			expect(resScaffold.content[0].text).toContain('KButton(')
+		})
+
+		it('strips comments in analyzeProviders and skips internal mcp/scaffold files in katluxEnricher', async () => {
+			const { analyzeProviders, katluxEnricher } = await import('../src/index.js')
+
+			const sampleCode = [
+				'// const commentedProvider = new CAPIFlatServerDataProvider({ apiUrl: "/api/fake" })',
+				'/* const blockProvider = new CFlatClientDataProvider([{ id: 1 }]) */',
+				'const realProvider = new CAPIFlatServerDataProvider({ apiUrl: "/api/real" })',
+				'const urlWithComment = "https://example.com//not-a-comment"'
+			].join('\n')
+
+			const analyzed = analyzeProviders('apps/showcase/composables/useOrders.ts', sampleCode)
+			expect(analyzed.providers).toHaveLength(1)
+			expect(analyzed.providers[0].name).toBe('realProvider')
+			expect(analyzed.providers[0].lineStart).toBe(3)
+
+			const scaffoldFacts: any = { kind: 'composable' }
+			katluxEnricher.enrichFileFacts?.(
+				'packages/katlux-mcp-helper/src/tools/scaffold/providers.ts',
+				sampleCode,
+				scaffoldFacts,
+				{ root: process.cwd() }
+			)
+			expect(scaffoldFacts.providers).toBeUndefined()
+
+			const appFacts: any = { kind: 'composable' }
+			katluxEnricher.enrichFileFacts?.(
+				'apps/showcase/composables/useOrders.ts',
+				sampleCode,
+				appFacts,
+				{ root: process.cwd() }
+			)
+			expect(appFacts.providers).toHaveLength(1)
+			expect(appFacts.providers[0].name).toBe('realProvider')
 		})
 	})
 })

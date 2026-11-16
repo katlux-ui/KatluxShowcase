@@ -299,12 +299,13 @@ describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 	})
 
 	describe('5. katlux_batch Integration', () => {
-		it('executes katlux_scaffold_preset_component within katlux_batch', async () => {
+		it('executes katlux_scaffold (preset-component) within katlux_batch', async () => {
 			const batchResult = await handleBatch({
 				calls: [
 					{
-						tool: 'katlux_scaffold_preset_component',
+						tool: 'katlux_scaffold',
 						args: {
+							kind: 'preset-component',
 							component: 'KButton',
 							density: 'minimal',
 							writeToDisk: false
@@ -318,7 +319,7 @@ describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 			expect(payload.total).toBe(1)
 			expect(payload.successful).toBe(1)
 			expect(payload.failed).toBe(0)
-			expect(payload.results[0].tool).toBe('katlux_scaffold_preset_component')
+			expect(payload.results[0].tool).toBe('katlux_scaffold')
 			expect(payload.results[0].status).toBe('success')
 			expect(payload.results[0].data).toContain('.KButton')
 		})

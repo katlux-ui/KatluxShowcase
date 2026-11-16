@@ -10,7 +10,7 @@ export type TCanonicalTaskStatus = (typeof CANONICAL_TASK_STATUSES)[number]
 export const TASK_PRIORITIES = ['Critical', 'High', 'Medium', 'Low'] as const
 export type TTaskPriority = (typeof TASK_PRIORITIES)[number]
 
-export const TASK_PREFIXES = ['TASK', 'DEBT'] as const
+export const TASK_PREFIXES = ['TASK', 'BUG', 'DEBT', 'RFC'] as const
 export type TTaskPrefix = (typeof TASK_PREFIXES)[number]
 
 export interface ITaskCriterion {
@@ -38,6 +38,8 @@ export interface IParsedTask {
 	status: TCanonicalTaskStatus | string
 	statusIsCanonical: boolean
 	dependencies?: string
+	milestone?: string
+	component?: string
 	problem: string
 	scope: string
 	acceptanceCriteria: ITaskCriterion[]
@@ -140,6 +142,9 @@ export interface IWorkflowInspectArgs {
 	priority?: string
 	type?: string
 	milestone?: string
+	relatedTask?: string
+	component?: string
+	sortBy?: 'id' | 'priority' | 'status' | 'milestone'
 	limit?: number
 	repair?: boolean
 }

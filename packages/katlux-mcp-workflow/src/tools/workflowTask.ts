@@ -6,7 +6,6 @@ import {
 	allocateNextTaskId,
 	getTodoPaths,
 	loadActiveTasks,
-	loadArchiveEntries,
 	syncArchiveMilestoneIndex,
 	syncTodoIndex
 } from '../indexManager.js'
@@ -39,7 +38,7 @@ const WorkflowTaskSchema = z.object({
 	cwd: z.string().optional(),
 	action: z.enum(['create', 'update', 'transition', 'archive']),
 	id: z.string().optional(),
-	prefix: z.enum(['TASK', 'DEBT']).optional(),
+	prefix: z.enum(['TASK', 'BUG', 'DEBT', 'RFC']).optional(),
 	title: z.string().optional(),
 	priority: z.string().optional(),
 	type: z.string().optional(),
@@ -120,6 +119,11 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 	const { tasksDir, archiveDir } = getTodoPaths(root)
 
 	if (args.action === 'create') {
+		if (args.id !== undefined && args.id.trim() !== '') {
+			return errorResult(
+				'Validation error: "id" must not be provided for action="create". Task ID and filename (<ID>-<slug>.md) are allocated automatically from "prefix" and "title".'
+			)
+		}
 		if (!args.title?.trim()) return errorResult('Validation error: "title" is required for action="create".')
 		if (!args.problem?.trim()) return errorResult('Validation error: "problem" is required for action="create".')
 		const scopeText = normalizeScope(args.scope)
@@ -128,23 +132,12 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			return errorResult('Validation error: At least one entry in "acceptanceCriteria" is required for action="create".')
 		}
 
-		const status = args.status?.trim() || '[ ] TODO'
+		const status = args.status !== undefined ? args.status.trim() : '[ ] TODO'
 		if (!validateCanonicalStatusExact(status)) {
 			return errorResult(`Invalid status "${status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
 		}
 
-		const existingIds = new Set<string>([
-			...loadActiveTasks(root).map(t => t.id.toUpperCase()),
-			...loadArchiveEntries(root).map(a => a.id.toUpperCase())
-		])
-
-		const id = args.id
-			? extractIdParts(args.id).id
-			: allocateNextTaskId(root, args.prefix || 'TASK')
-		if (existingIds.has(id.toUpperCase())) {
-			return errorResult(`Duplicate ID error: Task "${id}" already exists in todo/tasks/ or todo/archive/.`)
-		}
-
+		const id = allocateNextTaskId(root, args.prefix || 'TASK')
 		const criteria = normalizeCriteriaList(args.acceptanceCriteria as Array<string | IWorkflowTaskCriterionInput>)
 		const { prefix, numericId } = extractIdParts(id)
 		const fileName = `${id}-${slugifyTitle(args.title)}.md`

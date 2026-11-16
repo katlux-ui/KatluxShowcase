@@ -37,6 +37,67 @@ function parseOptionsObject(rawOptions: string): Record<string, any> {
 }
 
 /**
+ * Replaces JS/TS line and block comments with spaces while preserving newlines
+ * and string literals so line/column offsets stay identical.
+ */
+function stripCommentsPreservingLines(code: string): string {
+	const out: string[] = []
+	let inQuote: string | null = null
+	for (let i = 0; i < code.length; i++) {
+		const ch = code[i]
+		const next = code[i + 1]
+
+		if (inQuote) {
+			out.push(ch)
+			if (ch === '\\' && i + 1 < code.length) {
+				out.push(next)
+				i++
+			} else if (ch === inQuote) {
+				inQuote = null
+			}
+			continue
+		}
+
+		if (ch === '"' || ch === "'" || ch === '`') {
+			inQuote = ch
+			out.push(ch)
+			continue
+		}
+
+		if (ch === '/' && next === '/') {
+			out.push(' ', ' ')
+			i += 2
+			while (i < code.length && code[i] !== '\n') {
+				out.push(' ')
+				i++
+			}
+			if (i < code.length && code[i] === '\n') {
+				out.push('\n')
+			}
+			continue
+		}
+
+		if (ch === '/' && next === '*') {
+			out.push(' ', ' ')
+			i += 2
+			while (i < code.length) {
+				if (code[i] === '*' && code[i + 1] === '/') {
+					out.push(' ', ' ')
+					i++
+					break
+				}
+				out.push(code[i] === '\n' ? '\n' : ' ')
+				i++
+			}
+			continue
+		}
+
+		out.push(ch)
+	}
+	return out.join('')
+}
+
+/**
  * Analyzes source code for provider instantiations, setAPIUrl calls, and deprecations.
  */
 export function analyzeProviders(
@@ -71,12 +132,13 @@ export function analyzeProviders(
 		}
 	}
 
-	// 2. Extract provider instantiations: const ordersProvider = new CAPIFlatServerDataProvider(...)
+	// 2. Extract provider instantiations from comment-stripped code so commented-out examples never match
+	const codeOnlyContent = stripCommentsPreservingLines(content)
 	// Matches: (const|let|var|this\.)?name = new C*DataProvider<GenericType>(
 	const providerHeadRegex = /(?:(?:const|let|var)\s+)?([a-zA-Z0-9_$]+)\s*=\s*(?:shallowRef\s*<\s*[^>]*>\s*\(\s*)?new\s+(C[A-Z][a-zA-Z0-9]*(?:DataProvider|EncryptionProvider|Cipher))\s*(?:<([^>]+)>)?\s*\(/g
 	let provMatch: RegExpExecArray | null
 
-	while ((provMatch = providerHeadRegex.exec(content)) !== null) {
+	while ((provMatch = providerHeadRegex.exec(codeOnlyContent)) !== null) {
 		const varName = provMatch[1]
 		const className = provMatch[2]
 		const genericType = provMatch[3]?.trim()
@@ -85,10 +147,10 @@ export function analyzeProviders(
 		const argsStart = provMatch.index + provMatch[0].length
 		let parenDepth = 1
 		let inQuote: string | null = null
-		let argsEnd = content.length
-		for (let i = argsStart; i < content.length; i++) {
-			const ch = content[i]
-			const prev = i > 0 ? content[i - 1] : ''
+		let argsEnd = codeOnlyContent.length
+		for (let i = argsStart; i < codeOnlyContent.length; i++) {
+			const ch = codeOnlyContent[i]
+			const prev = i > 0 ? codeOnlyContent[i - 1] : ''
 			if (inQuote) {
 				if (ch === inQuote && prev !== '\\') inQuote = null
 				continue
@@ -106,12 +168,12 @@ export function analyzeProviders(
 				}
 			}
 		}
-		const rawArgs = content.slice(argsStart, argsEnd)
+		const rawArgs = codeOnlyContent.slice(argsStart, argsEnd)
 
 		// Calculate line numbers
 		const startOffset = provMatch.index
-		const lineStart = content.slice(0, startOffset).split('\n').length
-		const lineEnd = content.slice(0, argsEnd + 1).split('\n').length
+		const lineStart = codeOnlyContent.slice(0, startOffset).split('\n').length
+		const lineEnd = codeOnlyContent.slice(0, argsEnd + 1).split('\n').length
 
 		// Parse and redact options
 		let parsedOpts: Record<string, any> | undefined
@@ -145,7 +207,7 @@ export function analyzeProviders(
 
 		// Look for setAPIUrl calls on this provider variable: e.g. ordersProvider.setAPIUrl('/api/orders')
 		const setApiRegex = new RegExp(`\\b${varName}\\.setAPIUrl\\s*\\(\\s*(['"\`])([^'"\`]+)\\1\\s*\\)`)
-		const setApiMatch = content.match(setApiRegex)
+		const setApiMatch = codeOnlyContent.match(setApiRegex)
 		if (setApiMatch) {
 			const quote = setApiMatch[1]
 			const urlVal = setApiMatch[2]
@@ -163,7 +225,7 @@ export function analyzeProviders(
 		} else {
 			// Look for dynamic setAPIUrl with variable: ordersProvider.setAPIUrl(dynamicUrl)
 			const dynApiRegex = new RegExp(`\\b${varName}\\.setAPIUrl\\s*\\(\\s*([a-zA-Z0-9_$.]+)\\s*\\)`)
-			const dynMatch = content.match(dynApiRegex)
+			const dynMatch = codeOnlyContent.match(dynApiRegex)
 			if (dynMatch && !setApiMatch) {
 				apiUrlInfo = {
 					url: `<dynamic:${dynMatch[1]}>`,

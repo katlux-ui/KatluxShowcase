@@ -37,7 +37,7 @@
 
 			KPanel
 				template(#header) 🧩 @katlux/mcp-helper (Katlux UI &amp; Providers Plugin)
-				p.pkg-desc Katlux-specific toolkit plugin adding #[code katlux_query], #[code katlux_scaffold], #[code katlux_validate_code], 12 legacy lookup tools, and the Katlux AST enricher (#[code providers] &amp; #[code presets] scopes).
+				p.pkg-desc Katlux-specific toolkit plugin adding #[code katlux_query], #[code katlux_scaffold], #[code katlux_validate_code], and the Katlux AST enricher (#[code providers] &amp; #[code presets] scopes).
 				.pkg-meta
 					span.badge Package: #[code @katlux/mcp-helper]
 					span.badge Depends on: #[code @katlux/mcp-core]

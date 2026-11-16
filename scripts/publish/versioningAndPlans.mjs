@@ -3,7 +3,7 @@ import { execSync } from 'child_process'
 import { c, skipPreflight } from './cliAndConfig.mjs'
 
 export const ALLOWED_CHANNELS = ['alpha', 'beta', 'rc', 'latest']
-export const CORE_PACKAGES = new Set(['@katlux/providers', '@katlux/toolkit'])
+export const CORE_PACKAGES = new Set(['@katlux/providers', '@katlux/toolkit', '@katlux/mcp-core'])
 
 /** Parses semver string into base version, release channel, and numeric pre-release counter. */
 export function parseVersion(version) {
@@ -142,6 +142,9 @@ export function isDependentOnPackage(pkg, upstreamName, pkgJson = null) {
 	}
 	if (upstreamName === '@katlux/toolkit') {
 		return pkg.name.startsWith('@katlux/preset-') || pkg.name.startsWith('@katlux/block-')
+	}
+	if (upstreamName === '@katlux/mcp-core') {
+		return pkg.name === '@katlux/mcp-helper' || pkg.name === '@katlux/mcp-workflow'
 	}
 	return false
 }

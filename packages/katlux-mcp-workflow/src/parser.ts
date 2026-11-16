@@ -79,7 +79,7 @@ export function slugifyTitle(title: string): string {
 }
 
 export function extractIdParts(rawId: string, fallbackFile?: string): { id: string; prefix: string; numericId: number } {
-	const match = (rawId || '').match(/\b(TASK|DEBT|BUG|FEAT)-(\d+)\b/i)
+	const match = (rawId || '').match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)\b/i)
 	if (match) {
 		const prefix = match[1].toUpperCase()
 		const num = parseInt(match[2], 10)
@@ -90,7 +90,7 @@ export function extractIdParts(rawId: string, fallbackFile?: string): { id: stri
 		}
 	}
 	if (fallbackFile) {
-		const fileMatch = fallbackFile.match(/\b(TASK|DEBT|BUG|FEAT)-(\d+)\b/i)
+		const fileMatch = fallbackFile.match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)\b/i)
 		if (fileMatch) {
 			const prefix = fileMatch[1].toUpperCase()
 			const num = parseInt(fileMatch[2], 10)
@@ -195,7 +195,7 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 
 	if (h1Line) {
 		const h1Text = h1Line.replace(/^#\s+/, '').trim()
-		const idTitleMatch = h1Text.match(/^((?:TASK|DEBT|BUG|FEAT)-\d+)\s*[:\-–—]\s*(.+)$/i)
+		const idTitleMatch = h1Text.match(/^\[?((?:TASK|DEBT|BUG|FEAT|RFC)-\d+(?:-\d+)?)\]?\s*(?:[:\-–—]\s*|\s+)(.+)$/i)
 		if (idTitleMatch) {
 			rawId = idTitleMatch[1]
 			title = idTitleMatch[2].trim()
@@ -213,15 +213,21 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 	}
 
 	// Extract metadata keys from both bold lines and table rows
-	const extractMeta = (keys: string[]): string | undefined => {
+	const extractMeta = (keys: string[], stripAllOuterBackticks = true): string | undefined => {
 		for (const key of keys) {
 			const boldRegex = new RegExp(`^[-*]?\\s*\\*\\*${key}\\s*:?\\*\\*\\s*:?\\s*(.+)$`, 'im')
 			const bm = rawContent.match(boldRegex)
-			if (bm) return bm[1].trim().replace(/\|$/, '').trim()
+			if (bm) {
+				const raw = bm[1].trim().replace(/\|$/, '').trim()
+				return stripAllOuterBackticks ? raw.replace(/^`+([^`]+)`+$/, '$1').trim() : raw
+			}
 
 			const tableRegex = new RegExp(`^\\|\\s*\\*?\\*?${key}\\*?\\*?\\s*\\|\\s*([^|\\n]+)\\|`, 'im')
 			const tm = rawContent.match(tableRegex)
-			if (tm) return tm[1].trim()
+			if (tm) {
+				const raw = tm[1].trim()
+				return stripAllOuterBackticks ? raw.replace(/^`+([^`]+)`+$/, '$1').trim() : raw
+			}
 		}
 		return undefined
 	}
@@ -238,7 +244,9 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 	const type = extractMeta(['Type'])
 	const created = extractMeta(['Created', 'Date']) || TODAY_ISO()
 	const updated = extractMeta(['Updated'])
-	const dependencies = extractMeta(['Dependencies', 'Depends On'])
+	const dependencies = extractMeta(['Dependencies', 'Depends On', 'Related Tasks'])
+	const milestone = extractMeta(['Target Milestone', 'Milestone'])
+	const component = extractMeta(['Component / Package', 'Component', 'Package'], false)
 	const rawStatus = extractMeta(['Status'])
 
 	if (!rawStatus) {
@@ -268,21 +276,41 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 
 	for (const sec of sections) {
 		const lower = sec.heading.toLowerCase()
+		const normalizedHeading = lower.replace(/^\d+\.\s*/, '').trim()
 		const cleanedContent = sec.content.replace(/\n---\s*$/g, '').trim()
 
-		if (!hasProblemSection && (lower === 'problem statement' || lower === 'problem' || lower === 'overview' || lower === 'background & problem')) {
+		if (
+			!hasProblemSection &&
+			(normalizedHeading === 'problem statement' ||
+				normalizedHeading === 'objective' ||
+				normalizedHeading === 'problem' ||
+				normalizedHeading === 'overview' ||
+				normalizedHeading === 'background & problem')
+		) {
 			problem = cleanedContent
 			hasProblemSection = true
-			if (lower !== 'problem statement') {
+			if (normalizedHeading !== 'problem statement' && normalizedHeading !== 'objective') {
 				formatIssues.push(`Section "## ${sec.heading}" should be "## Problem Statement"`)
 			}
-		} else if (!hasScopeSection && (lower === 'implementation scope' || lower === 'proposed solution' || lower === 'technical scope' || lower === 'scope')) {
+		} else if (
+			!hasScopeSection &&
+			(normalizedHeading === 'implementation scope' ||
+				normalizedHeading.startsWith('deliverables & architecture') ||
+				normalizedHeading.startsWith('scope & requirements') ||
+				normalizedHeading === 'proposed solution' ||
+				normalizedHeading === 'technical scope' ||
+				normalizedHeading === 'scope')
+		) {
 			scope = cleanedContent
 			hasScopeSection = true
-			if (lower !== 'implementation scope') {
+			const isCanonicalScope =
+				normalizedHeading === 'implementation scope' ||
+				normalizedHeading.startsWith('deliverables & architecture') ||
+				normalizedHeading.startsWith('scope & requirements')
+			if (!isCanonicalScope) {
 				formatIssues.push(`Section "## ${sec.heading}" should be "## Implementation Scope"`)
 			}
-		} else if (!hasAcceptanceSection && lower === 'acceptance criteria') {
+		} else if (!hasAcceptanceSection && normalizedHeading === 'acceptance criteria') {
 			acceptanceCriteria = parseChecklistItems(cleanedContent.split(/\r?\n/))
 			hasAcceptanceSection = true
 		} else {
@@ -322,6 +350,8 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 		status,
 		statusIsCanonical: statusIsCanonical && Boolean(normalizedStatus),
 		dependencies,
+		milestone,
+		component,
 		problem,
 		scope,
 		acceptanceCriteria,

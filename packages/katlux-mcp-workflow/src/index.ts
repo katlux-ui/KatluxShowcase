@@ -33,7 +33,7 @@ export function createKatluxWorkflowPlugin(): IMcpPlugin {
 		getTools: () => WORKFLOW_PLUGIN_TOOLS,
 		handleTool: (name, args, ctx) => dispatchWorkflowTool(name, args, ctx),
 		getGuidance: () => [
-			'Task & Workflow Management (@katlux/mcp-workflow active): Never write_file/edit_file todo/** directly; always use katlux_workflow_init, katlux_workflow_task, and katlux_workflow_inspect.'
+			'Task & Workflow Management (@katlux/mcp-workflow active): Never read/write/edit todo/** directly. Use katlux_workflow_inspect(action="list", status/priority/milestone/relatedTask/component, sortBy="priority"|"id") for a compact ID+Title list, katlux_workflow_inspect(action="get", id="<ID>") for full single-task details, and katlux_workflow_task for create/update/transition/archive.'
 		]
 	}
 }

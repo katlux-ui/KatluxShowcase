@@ -21,11 +21,17 @@ export const katluxEnricher: IWorkspaceEnricher = {
 	contributedScopes: ['providers', 'presets'],
 
 	enrichFileFacts(relPath: string, content: string, facts: IFileFacts): void {
+		const normRel = relPath.replace(/\\/g, '/')
+		const skipProviderExtraction =
+			normRel.startsWith('packages/katlux-mcp-') || normRel.includes('/tools/scaffold/')
+
 		if (facts.kind === 'vue-page' || facts.kind === 'vue-component') {
 			enrichKatluxVueFacts(content, facts)
-			const provAnalysis = analyzeProviders(relPath, content)
-			if (provAnalysis.providers.length > 0) {
-				facts.providers = provAnalysis.providers
+			if (!skipProviderExtraction) {
+				const provAnalysis = analyzeProviders(relPath, content)
+				if (provAnalysis.providers.length > 0) {
+					facts.providers = provAnalysis.providers
+				}
 			}
 			return
 		}
@@ -44,9 +50,11 @@ export const katluxEnricher: IWorkspaceEnricher = {
 		}
 
 		if (facts.kind !== 'test' && facts.kind !== 'todo') {
-			const provAnalysis = analyzeProviders(relPath, content)
-			if (provAnalysis.providers.length > 0) {
-				facts.providers = provAnalysis.providers
+			if (!skipProviderExtraction) {
+				const provAnalysis = analyzeProviders(relPath, content)
+				if (provAnalysis.providers.length > 0) {
+					facts.providers = provAnalysis.providers
+				}
 			}
 
 			const tokensSet = new Set<string>(facts.styles?.tokens || [])

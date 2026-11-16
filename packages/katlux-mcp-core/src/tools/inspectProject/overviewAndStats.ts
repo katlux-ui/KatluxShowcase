@@ -49,6 +49,7 @@ export function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'):
 	}> = []
 
 	for (const [relPath, record] of index.files.entries()) {
+		if (record.facts.kind === 'test') continue
 		if (record.facts.annotations) {
 			for (const ann of record.facts.annotations) {
 				if (ann.packageGate && ann.packageGate.status === 'ready') {

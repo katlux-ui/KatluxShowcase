@@ -255,7 +255,7 @@ This file serves as the main entry point for AI agents to understand the workspa
 
 ## Katlux AI Pairing & Token Efficiency Standards
 
-1. **MCP Tools First**: Always call Katlux MCP tools (\`katlux_get_component\`, \`katlux_get_provider\`, \`katlux_get_tokens\`) for exact component APIs, slots, props, and provider options (~200 tokens) instead of searching or reading deep package source files.
+1. **MCP Tools First**: Always call Katlux MCP tools (\`katlux_inspect_project\`, \`katlux_query\`, \`katlux_scaffold\`, \`katlux_validate_code\`) for exact component APIs, slots, props, and provider options (~200 tokens) instead of searching or reading deep package source files.
 2. **Surgical File Reads**: When inspecting code, use targeted line ranges (30–50 lines maximum). Pinpoint lines with symbol searches or grep before reading.
 3. **Compact Test Execution**: When running tests during AI pairing, use compact flags (e.g. \`--changed\`, \`--reporter=summary\`, or \`--reporter=agent\`) to prevent verbose logs from consuming context tokens.
 4. **Focused Sessions**: Complete one feature or bug per conversation session. Start a fresh session when moving to an unrelated task to keep the AI context lean and token-efficient.
@@ -427,7 +427,7 @@ ${BOLD}Options:${RESET}
 	const withVsCode = args.includes('--vscode') || args.includes('--all') || options.vscode || false
 	const withScripts = args.includes('--scripts') || options.scripts || false
 
-	const localMcpPath = resolve(projectRoot, 'packages/katlux-mcp/bin/katlux-mcp.mjs')
+	const localMcpPath = resolve(projectRoot, 'packages/katlux-mcp-core/bin/katlux-mcp-core.mjs')
 	const isMonorepo = existsSync(localMcpPath)
 
 	const { toolkitVersion, mcpVersion } = resolvePackageVersions(projectRoot)

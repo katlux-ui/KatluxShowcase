@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, posix, relative, resolve } from 'node:path'
 import { isDescendantOf } from '@katlux/mcp-core'
 import { extractIdParts, normalizeTaskStatus, parseTaskMarkdown } from './parser.js'
-import type { IArchiveEntry, IIndexRow, IParsedTask } from './types.js'
+import type { IArchiveEntry, IIndexRow, IParsedTask, TTaskPrefix } from './types.js'
 
 function toPosix(p: string): string {
 	return p.split('\\').join('/')
@@ -78,14 +78,14 @@ export function loadArchiveEntries(root: string): Array<IArchiveEntry & { numeri
 /**
  * Computes the next unused numeric ID across both active `todo/tasks/` and `todo/archive/**`.
  */
-export function allocateNextTaskId(root: string, prefix: 'TASK' | 'DEBT' = 'TASK'): string {
+export function allocateNextTaskId(root: string, prefix: TTaskPrefix = 'TASK'): string {
 	const active = loadActiveTasks(root)
 	const archived = loadArchiveEntries(root)
 	let maxNum = 0
 
 	for (const item of [...active, ...archived]) {
-		const { numericId } = extractIdParts(item.id, item.relPath)
-		if (numericId > maxNum) maxNum = numericId
+		const { prefix: itemPrefix, numericId } = extractIdParts(item.id, item.relPath)
+		if (itemPrefix === prefix && numericId > maxNum) maxNum = numericId
 	}
 
 	return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`
@@ -111,6 +111,41 @@ export function parseTodoIndexRows(indexContent: string): IIndexRow[] {
 		if (cells.length < 4) continue
 
 		const idCell = cells[0]
+		if (/^\*?\(none\)\*?$/i.test(idCell) || idCell === '—' || idCell === '-') continue
+
+		if (cells.length >= 6) {
+			const cleanId = idCell.replace(/[`*\[\]]/g, '').trim()
+			const status = cells[1].replace(/^`+|`+$/g, '').trim()
+			const specMatch = cells[5].match(/^\[([^\]]+)\]\(([^)]+)\)$/)
+			const linkPath = specMatch ? specMatch[2].trim() : ''
+			if (!cleanId) continue
+			rows.push({
+				id: cleanId,
+				linkPath,
+				title: cells[4],
+				priority: '',
+				status,
+				rawLine: i + 1
+			})
+			continue
+		}
+
+		if (cells.length === 5) {
+			const cleanId = idCell.replace(/[`*\[\]]/g, '').trim()
+			const specMatch = cells[4].match(/^\[([^\]]+)\]\(([^)]+)\)$/)
+			const linkPath = specMatch ? specMatch[2].trim() : ''
+			if (!cleanId) continue
+			rows.push({
+				id: cleanId,
+				linkPath,
+				title: cells[3],
+				priority: cells[1],
+				status: '',
+				rawLine: i + 1
+			})
+			continue
+		}
+
 		const linkMatch = idCell.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
 		const id = linkMatch ? linkMatch[1].trim() : idCell.replace(/\*\*/g, '').trim()
 		const linkPath = linkMatch ? linkMatch[2].trim() : ''
@@ -176,6 +211,68 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 
 	const existing = readFileSync(indexPath, 'utf-8')
 	const lines = existing.split(/\r?\n/)
+
+	// Check for canonical 6-column table: | ID | Status | Target Milestone | Component / Package | Title | Spec File |
+	let sixColStart = -1
+	let sixColEnd = -1
+	for (let i = 0; i < lines.length; i++) {
+		if (/^\|\s*ID\s*\|\s*Status\s*\|\s*Target Milestone\s*\|\s*Component\s*\/\s*Package\s*\|\s*Title\s*\|\s*Spec File\s*\|/i.test(lines[i])) {
+			sixColStart = i
+			let j = i + 1
+			while (j < lines.length && lines[j].trim().startsWith('|')) {
+				j++
+			}
+			sixColEnd = j
+			break
+		}
+	}
+
+	if (sixColStart >= 0) {
+		const existingMetaById = new Map<string, { status: string; milestone: string; pkg: string }>()
+		for (let i = sixColStart + 2; i < sixColEnd; i++) {
+			const cells = lines[i]
+				.trim()
+				.split('|')
+				.slice(1, -1)
+				.map(c => c.trim())
+			if (cells.length >= 6) {
+				const cleanId = cells[0].replace(/[`*\[\]]/g, '').trim().toUpperCase()
+				if (cleanId) {
+					existingMetaById.set(cleanId, {
+						status: cells[1].replace(/^`+|`+$/g, '').trim(),
+						milestone: cells[2],
+						pkg: cells[3]
+					})
+				}
+			}
+		}
+
+		const sixColLines: string[] = [
+			'| ID | Status | Target Milestone | Component / Package | Title | Spec File |',
+			'| :--- | :--- | :--- | :--- | :--- | :--- |',
+			...tasks.map(t => {
+				const relFromTodo = toPosix(relative(todoDir, t.filePath))
+				const safeTitle = t.title.replace(/\|/g, '\\|')
+				const meta = existingMetaById.get(t.id.toUpperCase())
+				const milestone = meta?.milestone || (t.milestone ? `\`${t.milestone}\`` : '`TBD`')
+				const pkg = meta?.pkg || t.component || '—'
+				const fileStatusNorm = normalizeTaskStatus(t.status) || t.status
+				const statusNorm =
+					fileStatusNorm === '[ ] TODO' && meta?.status === 'PAUSED (Feature Freeze)'
+						? 'PAUSED (Feature Freeze)'
+						: fileStatusNorm
+				return `| \`[${t.id}]\` | \`${statusNorm}\` | ${milestone} | ${pkg} | ${safeTitle} | [${t.id}](${relFromTodo}) |`
+			})
+		]
+
+		const updated = [
+			...lines.slice(0, sixColStart),
+			...sixColLines,
+			...lines.slice(sixColEnd)
+		].join('\n')
+		writeFileSync(indexPath, updated.endsWith('\n') ? updated : `${updated}\n`, 'utf-8')
+		return
+	}
 
 	let tableStart = -1
 	let tableEnd = -1

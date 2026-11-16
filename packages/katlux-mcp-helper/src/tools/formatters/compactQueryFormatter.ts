@@ -22,7 +22,7 @@ export function formatCompactQuery(domain: string, data: unknown): string {
 	try {
 		switch (domain) {
 			case 'component':
-				return formatComponent(data as Record<string, any>)
+				return formatComponent(data)
 			case 'prop':
 				return formatProp(data as Record<string, any>)
 			case 'provider':
@@ -43,7 +43,26 @@ export function formatCompactQuery(domain: string, data: unknown): string {
 	}
 }
 
-function formatComponent(data: Record<string, any>): string {
+function formatComponent(raw: unknown): string {
+	if (Array.isArray(raw)) {
+		const lines: string[] = [`[components] ${raw.length} component(s)`]
+		for (const item of raw) {
+			const cat = item.category ? ` (${item.category})` : ''
+			const counts =
+				typeof item.propsCount === 'number'
+					? ` [${item.propsCount}p/${item.slotsCount ?? 0}s/${item.eventsCount ?? 0}e]`
+					: ''
+			const desc = item.description ? ` — ${item.description}` : ''
+			lines.push(`  - ${item.name}${cat}${counts}${desc}`)
+		}
+		return lines.join('\n')
+	}
+
+	const data = raw as Record<string, any>
+	if (Array.isArray(data.components)) {
+		return formatComponent(data.components)
+	}
+
 	const lines: string[] = []
 
 	if (data.filter) {

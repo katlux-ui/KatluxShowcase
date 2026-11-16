@@ -347,6 +347,57 @@ const orders = ref([])
 			expect(text).toContain('[TODO] [TASK-061]: Replace custom filter with KDatePicker range mode')
 			expect(text).toContain('[FIXME]: Handle empty dataset edge case')
 		})
+
+		it('excludes @workaround annotations inside *.spec.ts test files from scope: overview', async () => {
+			mkdirSync(join(e2eDir, 'tests'), { recursive: true })
+			writeFileSync(
+				join(e2eDir, 'tests/fixture.spec.ts'),
+				`// @workaround(pinia >= 2.3.0) [TASK-999]: Test fixture workaround should never appear in overview\nconst x = 1\n`
+			)
+			clearWorkspaceIndexCache()
+
+			const resJson = await handleInspectProject({
+				scope: 'overview',
+				format: 'json',
+				cwd: e2eDir
+			})
+			expect(resJson.isError).toBeFalsy()
+			const parsed = JSON.parse(resJson.content[0].text)
+			expect(parsed.actionableWorkarounds).toHaveLength(1)
+			expect(parsed.actionableWorkarounds[0].file).toBe('pages/orders.vue')
+		})
+
+		it('caps single-file slice traversal to 1 hop and confines traversal to the seed package', async () => {
+			mkdirSync(join(e2eDir, 'packages/pkg-a/src'), { recursive: true })
+			mkdirSync(join(e2eDir, 'packages/pkg-b/src'), { recursive: true })
+			writeFileSync(
+				join(e2eDir, 'package.json'),
+				JSON.stringify({ name: 'mono', workspaces: ['packages/*'] })
+			)
+			writeFileSync(join(e2eDir, 'packages/pkg-a/src/targetLeaf.ts'), `export function getLeafVal(): number { return 42 }\n`)
+			writeFileSync(
+				join(e2eDir, 'packages/pkg-a/src/index.ts'),
+				`import { getLeafVal } from './targetLeaf.js'\nimport { getUnrelatedVal } from './unrelatedAnalyzer.js'\nexport function pkgAEntry(): number { return getLeafVal() + getUnrelatedVal() }\n`
+			)
+			writeFileSync(join(e2eDir, 'packages/pkg-a/src/unrelatedAnalyzer.ts'), `export function getUnrelatedVal(): number { return 99 }\n`)
+			writeFileSync(
+				join(e2eDir, 'packages/pkg-b/src/consumer.ts'),
+				`import { getLeafVal } from '../../pkg-a/src/targetLeaf.js'\nexport function pkgBConsumer(): number { return getLeafVal() }\n`
+			)
+			clearWorkspaceIndexCache()
+
+			const res = await handleInspectProject({
+				scope: 'slice',
+				target: 'targetLeaf.ts',
+				cwd: e2eDir
+			})
+			expect(res.isError).toBeFalsy()
+			const text = res.content[0].text
+			expect(text).toContain('packages/pkg-a/src/targetLeaf.ts')
+			expect(text).toContain('packages/pkg-a/src/index.ts')
+			expect(text).not.toContain('unrelatedAnalyzer.ts')
+			expect(text).not.toContain('packages/pkg-b/src/consumer.ts')
+		})
 	})
 })
 

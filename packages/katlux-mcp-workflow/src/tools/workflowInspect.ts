@@ -20,9 +20,30 @@ const WorkflowInspectSchema = z.object({
 	priority: z.string().optional(),
 	type: z.string().optional(),
 	milestone: z.string().optional(),
+	relatedTask: z.string().optional(),
+	component: z.string().optional(),
+	sortBy: z.enum(['id', 'priority', 'status', 'milestone']).optional(),
 	limit: z.number().int().min(1).max(500).optional(),
 	repair: z.boolean().optional()
 })
+
+function getPriorityRank(priority?: string): number {
+	const p = (priority || '').toLowerCase()
+	if (/\bp0\b/.test(p) || p.includes('critical') || p.includes('urgent') || p.includes('blocker')) return 0
+	if (/\bp1\b/.test(p) || p.includes('high')) return 1
+	if (/\bp2\b/.test(p) || p.includes('medium')) return 2
+	if (/\bp3\b/.test(p) || p.includes('low')) return 3
+	return 4
+}
+
+function matchesPriorityFilter(taskPriority: string, filterRaw: string): boolean {
+	const tp = (taskPriority || '').toLowerCase()
+	const fp = filterRaw.trim().toLowerCase()
+	if (!fp) return true
+	if (tp.includes(fp)) return true
+	const filterRank = getPriorityRank(fp)
+	return filterRank < 4 && getPriorityRank(tp) === filterRank
+}
 
 function errorResult(message: string): IMcpToolResult {
 	return {
@@ -53,6 +74,18 @@ export async function handleWorkflowInspect(
 
 	if (args.action === 'list') {
 		let tasks = loadActiveTasks(root)
+		if (existsSync(indexPath)) {
+			const indexRows = parseTodoIndexRows(readFileSync(indexPath, 'utf-8'))
+			const rowById = new Map(indexRows.map(r => [r.id.toUpperCase(), r]))
+			tasks = tasks.map(t => {
+				const row = rowById.get(t.id.toUpperCase())
+				if (row && normalizeTaskStatus(t.status) === '[ ] TODO' && normalizeTaskStatus(row.status) === 'PAUSED (Feature Freeze)') {
+					return { ...t, status: 'PAUSED (Feature Freeze)' }
+				}
+				return t
+			})
+		}
+
 		if (args.status) {
 			const filterRaw = args.status.trim().toLowerCase()
 			if (filterRaw === 'open' || filterRaw === 'active') {
@@ -60,37 +93,55 @@ export async function handleWorkflowInspect(
 			} else {
 				const targetStatus = normalizeTaskStatus(args.status) || args.status.trim()
 				tasks = tasks.filter(
-					t => (normalizeTaskStatus(t.status) || t.status).toLowerCase() === targetStatus.toLowerCase()
+					t =>
+						(normalizeTaskStatus(t.status) || t.status).toLowerCase() === targetStatus.toLowerCase() ||
+						String(t.status).toLowerCase().includes(filterRaw)
 				)
 			}
 		}
 		if (args.priority) {
-			const p = args.priority.trim().toLowerCase()
-			tasks = tasks.filter(t => t.priority.toLowerCase() === p)
+			tasks = tasks.filter(t => matchesPriorityFilter(t.priority, args.priority!))
+		}
+		if (args.milestone) {
+			const m = args.milestone.trim().toLowerCase()
+			tasks = tasks.filter(t => (t.milestone || '').toLowerCase().includes(m))
+		}
+		if (args.relatedTask) {
+			const relNeedle = args.relatedTask.trim().toLowerCase().replace(/^\[|\]$/g, '')
+			tasks = tasks.filter(t => (t.dependencies || '').toLowerCase().includes(relNeedle))
+		}
+		if (args.component) {
+			const compNeedle = args.component.trim().toLowerCase()
+			tasks = tasks.filter(t => (t.component || '').toLowerCase().includes(compNeedle))
 		}
 		if (args.type) {
 			const ty = args.type.trim().toLowerCase()
-			tasks = tasks.filter(t => (t.type || '').toLowerCase() === ty)
+			tasks = tasks.filter(t => (t.type || '').toLowerCase().includes(ty))
 		}
 
-		tasks.sort((a, b) => a.numericId - b.numericId || a.id.localeCompare(b.id))
+		const sortBy = args.sortBy || 'id'
+		tasks.sort((a, b) => {
+			if (sortBy === 'priority') {
+				const diff = getPriorityRank(a.priority) - getPriorityRank(b.priority)
+				if (diff !== 0) return diff
+			} else if (sortBy === 'status') {
+				const diff = String(a.status).localeCompare(String(b.status))
+				if (diff !== 0) return diff
+			} else if (sortBy === 'milestone') {
+				const diff = String(a.milestone || 'zzz').localeCompare(String(b.milestone || 'zzz'))
+				if (diff !== 0) return diff
+			}
+			return a.numericId - b.numericId || a.id.localeCompare(b.id)
+		})
 		if (args.limit) tasks = tasks.slice(0, args.limit)
 
 		const lines = [
-			`## Active Tasks (${tasks.length})`,
-			'',
-			'| ID | Title | Priority | Status | Criteria | File |',
-			'| :--- | :--- | :--- | :--- | :--- | :--- |',
-			...tasks.map(t => {
-				const checked = t.acceptanceCriteria.filter(c => c.checked).length
-				const total = t.acceptanceCriteria.length
-				const legacyTag = t.legacyFormat ? ' `[legacy format]`' : ''
-				return `| ${t.id} | ${t.title}${legacyTag} | ${t.priority} | ${t.status} | ${checked}/${total} | \`${t.relPath}\` |`
-			})
+			`Active Tasks (${tasks.length}):`,
+			...(tasks.length > 0
+				? tasks.map(t => `- ${t.id}: ${t.title}`)
+				: ['- _No matching tasks in `todo/tasks/`._']),
+			`Hint: Call katlux_workflow_inspect({ action: "get", id: "<ID>" }) for full task details.`
 		]
-		if (tasks.length === 0) {
-			lines.push('| - | _No matching tasks in `todo/tasks/`._ | - | - | - | - |')
-		}
 
 		return {
 			content: [{ type: 'text', text: lines.join('\n') }]
@@ -114,9 +165,11 @@ export async function handleWorkflowInspect(
 				`- **Priority**: ${foundActive.priority}`,
 				...(foundActive.type ? [`- **Type**: ${foundActive.type}`] : []),
 				`- **Status**: \`${foundActive.status}\``,
+				...(foundActive.milestone ? [`- **Target Milestone**: \`${foundActive.milestone}\``] : []),
+				...(foundActive.component ? [`- **Component / Package**: ${foundActive.component}`] : []),
 				`- **Created**: ${foundActive.created}`,
 				...(foundActive.updated ? [`- **Updated**: ${foundActive.updated}`] : []),
-				...(foundActive.dependencies ? [`- **Dependencies**: ${foundActive.dependencies}`] : []),
+				...(foundActive.dependencies ? [`- **Related Tasks / Dependencies**: ${foundActive.dependencies}`] : []),
 				`- **Legacy Format**: ${foundActive.legacyFormat ? `yes (${foundActive.formatIssues.join('; ')})` : 'no'}`,
 				'',
 				'### Problem Statement',
@@ -357,7 +410,7 @@ export async function handleWorkflowInspect(
 
 			const cleanRowStatus = normalizeTaskStatus(row.status.replace(/\*\*/g, ''))
 			const cleanTaskStatus = normalizeTaskStatus(matchingTask.status)
-			if (cleanRowStatus !== cleanTaskStatus || row.priority !== matchingTask.priority) {
+			if (cleanRowStatus !== cleanTaskStatus || (row.priority && row.priority !== matchingTask.priority)) {
 				const issue: IDoctorIssue = {
 					severity: 'warning',
 					code: 'INDEX_METADATA_MISMATCH',

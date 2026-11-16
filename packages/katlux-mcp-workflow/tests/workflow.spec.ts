@@ -69,13 +69,12 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		expect(indexText).toContain('[ ] TODO')
 	})
 
-	it('rejects duplicate IDs, invalid statuses, and closing tasks with unchecked acceptance criteria', () => {
+	it('rejects AI-supplied id on create, rejects invalid statuses, and enforces closing gate', () => {
 		handleWorkflowInit({ cwd: root })
 
 		const created = handleWorkflowTask({
 			cwd: root,
 			action: 'create',
-			id: 'TASK-010',
 			title: 'Enforce strict lifecycle',
 			priority: 'Critical',
 			problem: 'Tasks were closed prematurely.',
@@ -83,33 +82,36 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			acceptanceCriteria: ['First check passes', 'Second check passes']
 		})
 		expect(created.isError).toBeFalsy()
+		expect(created.content[0].text).toContain('TASK-001')
 
-		const dup = handleWorkflowTask({
+		const manualIdRejected = handleWorkflowTask({
 			cwd: root,
 			action: 'create',
 			id: 'TASK-010',
-			title: 'Duplicate ID attempt',
+			title: 'Manual ID attempt',
 			problem: 'Should fail',
 			scope: 'Fail',
 			acceptanceCriteria: ['Check']
 		})
-		expect(dup.isError).toBe(true)
-		expect(dup.content[0].text).toContain('Duplicate ID')
+		expect(manualIdRejected.isError).toBe(true)
+		expect(manualIdRejected.content[0].text).toContain('must not be provided for action="create"')
 
-		const badStatus = handleWorkflowTask({
-			cwd: root,
-			action: 'transition',
-			id: 'TASK-010',
-			status: 'DONE'
-		})
-		expect(badStatus.isError).toBe(true)
-		expect(badStatus.content[0].text).toContain('Invalid status')
+		for (const bad of ['TODO', 'Open', 'Done', 'WIP', 'Frozen']) {
+			const badStatus = handleWorkflowTask({
+				cwd: root,
+				action: 'transition',
+				id: 'TASK-001',
+				status: bad
+			})
+			expect(badStatus.isError).toBe(true)
+			expect(badStatus.content[0].text).toContain('Invalid status')
+		}
 
 		// Transition to IN PROGRESS succeeds
 		const inProgress = handleWorkflowTask({
 			cwd: root,
 			action: 'transition',
-			id: 'TASK-010',
+			id: 'TASK-001',
 			status: '[~] IN PROGRESS'
 		})
 		expect(inProgress.isError).toBeFalsy()
@@ -118,18 +120,18 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		const blockedClose = handleWorkflowTask({
 			cwd: root,
 			action: 'transition',
-			id: 'TASK-010',
+			id: 'TASK-001',
 			status: '[x] CLOSED'
 		})
 		expect(blockedClose.isError).toBe(true)
-		expect(blockedClose.content[0].text).toContain('Close gate blocked TASK-010')
+		expect(blockedClose.content[0].text).toContain('Close gate blocked TASK-001')
 		expect(blockedClose.content[0].text).toContain('2 acceptance criterion(s) remain unchecked')
 
 		// Update criteria cleanly then close
 		const checkedUpdate = handleWorkflowTask({
 			cwd: root,
 			action: 'update',
-			id: 'TASK-010',
+			id: 'TASK-001',
 			criteriaUpdates: [
 				{ index: 0, checked: true },
 				{ match: 'Second check', checked: true }
@@ -140,7 +142,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		const closed = handleWorkflowTask({
 			cwd: root,
 			action: 'transition',
-			id: 'TASK-010',
+			id: 'TASK-001',
 			status: '[x] CLOSED'
 		})
 		expect(closed.isError).toBeFalsy()
@@ -151,20 +153,22 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		handleWorkflowInit({ cwd: root })
 
 		// 1. Create and close a clean task, then archive it
-		handleWorkflowTask({
+		const created = handleWorkflowTask({
 			cwd: root,
 			action: 'create',
-			id: 'TASK-020',
 			title: 'Ship telemetry',
 			problem: 'Missing request timing logs',
 			scope: 'Add middleware timer',
 			acceptanceCriteria: [{ text: 'Middleware emits latency', checked: true }]
 		})
+		expect(created.isError).toBeFalsy()
+		expect(created.content[0].text).toContain('TASK-001')
+
 		// Archiving while still TODO should fail
 		const earlyArchive = handleWorkflowTask({
 			cwd: root,
 			action: 'archive',
-			id: 'TASK-020',
+			id: 'TASK-001',
 			milestone: 'sprint-02'
 		})
 		expect(earlyArchive.isError).toBe(true)
@@ -172,19 +176,19 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		handleWorkflowTask({
 			cwd: root,
 			action: 'transition',
-			id: 'TASK-020',
+			id: 'TASK-001',
 			status: '[x] CLOSED'
 		})
 		const archived = handleWorkflowTask({
 			cwd: root,
 			action: 'archive',
-			id: 'TASK-020',
+			id: 'TASK-001',
 			milestone: 'sprint-02'
 		})
 		expect(archived.isError).toBeFalsy()
-		expect(existsSync(join(root, 'todo/archive/sprint-02/TASK-020-ship-telemetry.md'))).toBe(true)
+		expect(existsSync(join(root, 'todo/archive/sprint-02/TASK-001-ship-telemetry.md'))).toBe(true)
 		expect(existsSync(join(root, 'todo/archive/sprint-02/INDEX.md'))).toBe(true)
-		expect(readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')).not.toContain('TASK-020')
+		expect(readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')).not.toContain('TASK-001')
 
 		// 2. Add a malformed historical archive file (never modified by repair)
 		const legacyArchivePath = join(root, 'todo/archive/sprint-01/OLD-NOTE-001.md')
@@ -243,6 +247,190 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		expect(names).toContain('katlux_workflow_task')
 		expect(names).toContain('katlux_workflow_inspect')
 		expect(names).not.toContain('katlux_query')
+	})
+
+	it('supports BUG/RFC prefixes, parses canonical KatluxShowcase markdown without warnings, and updates 6-column INDEX.md in place', async () => {
+		handleWorkflowInit({ cwd: root })
+		writeFileSync(
+			join(root, 'todo/INDEX.md'),
+			[
+				'# Master Index',
+				'',
+				'| ID | Status | Target Milestone | Component / Package | Title | Spec File |',
+				'| :--- | :--- | :--- | :--- | :--- | :--- |',
+				''
+			].join('\n')
+		)
+
+		const bugRes = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			prefix: 'BUG',
+			title: 'Fix login race',
+			problem: 'Concurrent requests race.',
+			scope: 'Add mutex',
+			acceptanceCriteria: ['No duplicate refresh calls']
+		})
+		expect(bugRes.isError).toBeFalsy()
+		expect(bugRes.content[0].text).toContain('BUG-001')
+
+		const rfcRes = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			prefix: 'RFC',
+			title: 'Plugin registry v2',
+			problem: 'Need plugin discovery.',
+			scope: 'Define manifest',
+			acceptanceCriteria: ['Manifest schema documented']
+		})
+		expect(rfcRes.isError).toBeFalsy()
+		expect(rfcRes.content[0].text).toContain('RFC-001')
+
+		const indexContent = readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')
+		expect(indexContent).not.toContain('## Active Task Queue')
+		expect(indexContent).toContain('| `[BUG-001]` | `[ ] TODO` |')
+		expect(indexContent).toContain('| `[RFC-001]` | `[ ] TODO` |')
+
+		// Write a canonical KatluxShowcase-style task file (# [TASK-077] ..., backtick status, numbered H2 headings)
+		writeFileSync(
+			join(root, 'todo/tasks/TASK-077-canonical-style.md'),
+			[
+				'# [TASK-077] Canonical Katlux Task Format',
+				'',
+				'- **Status**: `[ ] TODO`',
+				'- **Priority**: `P1 (High)`',
+				'- **Target Milestone**: `v0.4.0-alpha`',
+				'- **Component / Package**: `@katlux/mcp-workflow`',
+				'',
+				'## 1. Objective',
+				'',
+				'Verify parser compatibility.',
+				'',
+				'## 2. Deliverables & Architecture (Strict Anti-Hallucination Implementation Guide)',
+				'',
+				'Update parser rules.',
+				'',
+				'## 3. Acceptance Criteria',
+				'',
+				'- [ ] Parser emits zero format issues',
+				''
+			].join('\n')
+		)
+
+		const { parseTaskMarkdown } = await import('../src/parser.js')
+		const parsed = parseTaskMarkdown(
+			readFileSync(join(root, 'todo/tasks/TASK-077-canonical-style.md'), 'utf-8'),
+			join(root, 'todo/tasks/TASK-077-canonical-style.md'),
+			'todo/tasks/TASK-077-canonical-style.md'
+		)
+		expect(parsed.id).toBe('TASK-077')
+		expect(parsed.status).toBe('[ ] TODO')
+		expect(parsed.statusIsCanonical).toBe(true)
+		expect(parsed.legacyFormat).toBe(false)
+		expect(parsed.formatIssues).toEqual([])
+	})
+
+	it('filters list by status, priority, milestone, relatedTask, component, sorts by priority, and outputs compact ID+Title only on list vs full details on get', async () => {
+		handleWorkflowInit({ cwd: root })
+
+		writeFileSync(
+			join(root, 'todo/tasks/TASK-001-low-task.md'),
+			[
+				'# [TASK-001] Low Priority Feature',
+				'',
+				'- **Status**: `PAUSED (Feature Freeze)`',
+				'- **Priority**: `P3 (Low)`',
+				'- **Target Milestone**: `v0.4.0-alpha`',
+				'- **Component / Package**: `@katlux/presets`',
+				'- **Related Tasks**: `[TASK-050]`',
+				'',
+				'## 1. Objective',
+				'Low priority objective.',
+				'## 2. Deliverables & Architecture',
+				'Low scope.',
+				'## 3. Acceptance Criteria',
+				'- [ ] Low check'
+			].join('\n')
+		)
+
+		writeFileSync(
+			join(root, 'todo/tasks/TASK-002-critical-task.md'),
+			[
+				'# [TASK-002] Critical Security Fix',
+				'',
+				'- **Status**: `[ ] TODO`',
+				'- **Priority**: `P0 (Critical)`',
+				'- **Target Milestone**: `v0.3.0-alpha`',
+				'- **Component / Package**: `@katlux/providers`',
+				'- **Related Tasks**: `[TASK-071], [DEBT-038]`',
+				'',
+				'## 1. Objective',
+				'Critical objective.',
+				'## 2. Deliverables & Architecture',
+				'Critical scope.',
+				'## 3. Acceptance Criteria',
+				'- [ ] Critical check'
+			].join('\n')
+		)
+
+		writeFileSync(
+			join(root, 'todo/tasks/TASK-003-high-task.md'),
+			[
+				'# [TASK-003] High Priority Toolkit Enhancement',
+				'',
+				'- **Status**: `[ ] TODO`',
+				'- **Priority**: `P1 (High)`',
+				'- **Target Milestone**: `v0.3.0-alpha`',
+				'- **Component / Package**: `@katlux/toolkit`',
+				'- **Related Tasks**: `[TASK-071]`',
+				'',
+				'## 1. Objective',
+				'High objective.',
+				'## 2. Deliverables & Architecture',
+				'High scope.',
+				'## 3. Acceptance Criteria',
+				'- [ ] High check'
+			].join('\n')
+		)
+
+		// 1. Sort by priority: TASK-002 (P0) -> TASK-003 (P1) -> TASK-001 (P3), compact output (ID + Title only)
+		const sortedList = await handleWorkflowInspect({ cwd: root, action: 'list', sortBy: 'priority' })
+		const listText = sortedList.content[0].text
+		expect(listText).toContain('Active Tasks (3):')
+		expect(listText).toContain('- TASK-002: Critical Security Fix\n- TASK-003: High Priority Toolkit Enhancement\n- TASK-001: Low Priority Feature')
+		expect(listText).not.toContain('Critical objective.')
+
+		// 2. Filter by priority tier ("High" matches "P1 (High)")
+		const highOnly = await handleWorkflowInspect({ cwd: root, action: 'list', priority: 'High' })
+		expect(highOnly.content[0].text).toContain('Active Tasks (1):')
+		expect(highOnly.content[0].text).toContain('- TASK-003: High Priority Toolkit Enhancement')
+
+		// 3. Filter by target milestone ("v0.3.0-alpha")
+		const milestoneFiltered = await handleWorkflowInspect({ cwd: root, action: 'list', milestone: 'v0.3.0-alpha' })
+		expect(milestoneFiltered.content[0].text).toContain('Active Tasks (2):')
+		expect(milestoneFiltered.content[0].text).toContain('TASK-002')
+		expect(milestoneFiltered.content[0].text).toContain('TASK-003')
+
+		// 4. Filter by relatedTask ("TASK-071")
+		const relatedFiltered = await handleWorkflowInspect({ cwd: root, action: 'list', relatedTask: 'TASK-071' })
+		expect(relatedFiltered.content[0].text).toContain('Active Tasks (2):')
+		expect(relatedFiltered.content[0].text).not.toContain('TASK-001')
+
+		// 5. Filter by status ("PAUSED")
+		const pausedFiltered = await handleWorkflowInspect({ cwd: root, action: 'list', status: 'PAUSED (Feature Freeze)' })
+		expect(pausedFiltered.content[0].text).toContain('Active Tasks (1):')
+		expect(pausedFiltered.content[0].text).toContain('- TASK-001: Low Priority Feature')
+
+		// 6. Single-task "get" returns full details
+		const fullTask = await handleWorkflowInspect({ cwd: root, action: 'get', id: 'TASK-002' })
+		const getText = fullTask.content[0].text
+		expect(getText).toContain('## TASK-002: Critical Security Fix')
+		expect(getText).toContain('- **Target Milestone**: `v0.3.0-alpha`')
+		expect(getText).toContain('- **Component / Package**: `@katlux/providers`')
+		expect(getText).toContain('- **Related Tasks / Dependencies**: [TASK-071], [DEBT-038]')
+		expect(getText).toContain('Critical objective.')
+		expect(getText).toContain('Critical scope.')
+		expect(getText).toContain('Critical check')
 	})
 })
 

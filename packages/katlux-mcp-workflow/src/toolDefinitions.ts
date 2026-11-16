@@ -40,8 +40,8 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 					enum: ['create', 'update', 'transition', 'archive'],
 					description: 'Operation to perform on a task'
 				},
-				id: { type: 'string', description: 'Task ID (e.g. "TASK-072"). Optional for create; required for update/transition/archive.' },
-				prefix: { type: 'string', enum: ['TASK', 'DEBT'], description: 'ID prefix when auto-allocating on create (default: TASK)' },
+				id: { type: 'string', description: 'Task ID (e.g. "TASK-072") for existing tasks. Forbidden on action="create" (auto-generated); required for update/transition/archive.' },
+				prefix: { type: 'string', enum: ['TASK', 'BUG', 'DEBT', 'RFC'], description: 'ID prefix when auto-allocating on create (default: TASK)' },
 				title: { type: 'string', description: 'Task title (required on create)' },
 				priority: { type: 'string', enum: [...TASK_PRIORITIES], description: 'Priority level' },
 				type: { type: 'string', description: 'Task type (e.g. Feature, Refactor, Bugfix, Architecture)' },
@@ -120,7 +120,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 	{
 		name: 'katlux_workflow_inspect',
 		description:
-			'Read, audit, and repair todo/tasks/, todo/archive/, and todo/INDEX.md. Supports list, get, historical archive indexing (with legacy format tagging), and doctor (+ repair: true).',
+			'Read, filter, sort, audit, and repair todo/tasks/, todo/archive/, and todo/INDEX.md. action="list" returns a compact, token-efficient summary (ID + Title only); use action="get" with id="<ID>" to fetch full task details, metadata, problem statement, scope, and acceptance criteria. Supports filtering by status, priority, milestone, relatedTask, component, type, and sorting via sortBy="priority" | "id" | "status" | "milestone".',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -128,13 +128,35 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				action: {
 					type: 'string',
 					enum: ['list', 'get', 'archive', 'doctor'],
-					description: 'Inspection or repair mode'
+					description: 'Inspection or repair mode ("list" returns compact ID + Title; "get" returns full single-task spec)'
 				},
-				id: { type: 'string', description: 'Task ID for action="get"' },
-				status: { type: 'string', description: 'Filter by status ("open", "active", or canonical status)' },
-				priority: { type: 'string', description: 'Filter by priority' },
+				id: { type: 'string', description: 'Task ID for action="get" (e.g. "TASK-067")' },
+				status: {
+					type: 'string',
+					description: 'Filter by status ("open", "active", or canonical status: "[ ] TODO", "[~] IN PROGRESS", "PAUSED (Feature Freeze)", "[x] CLOSED")'
+				},
+				priority: {
+					type: 'string',
+					description: 'Filter by priority tier or keyword (e.g. "P0", "P1", "P2", "P3", "Critical", "High", "Medium", "Low")'
+				},
 				type: { type: 'string', description: 'Filter by task type' },
-				milestone: { type: 'string', description: 'Filter archive entries by milestone directory' },
+				milestone: {
+					type: 'string',
+					description: 'Filter active (action="list") or archived (action="archive") tasks by target milestone (e.g. "v0.3.0-alpha", "v0.4.0-alpha")'
+				},
+				relatedTask: {
+					type: 'string',
+					description: 'Filter active tasks by related task or dependency ID (e.g. "TASK-071", "DEBT-038")'
+				},
+				component: {
+					type: 'string',
+					description: 'Filter active tasks by component or package name (e.g. "@katlux/toolkit", "KDatatable")'
+				},
+				sortBy: {
+					type: 'string',
+					enum: ['id', 'priority', 'status', 'milestone'],
+					description: 'Sort order for action="list" (default: "id"; "priority" sorts P0/Critical -> P1/High -> P2/Medium -> P3/Low)'
+				},
 				limit: { type: 'number', description: 'Maximum entries returned' },
 				repair: {
 					type: 'boolean',
