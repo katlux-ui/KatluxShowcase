@@ -61,6 +61,33 @@
 				.action-row
 					NuxtLink(to="/developers/i18n")
 						KButton(type="primary" size="small") View i18n Guide
+
+			KPanel
+				template(#header) 🧠 @katlux/mcp-core
+				p.repo-desc Katlux-agnostic MCP server host, workspace plugin auto-discovery loader, cross-plugin batch dispatcher, and deep architectural workspace introspection.
+				.repo-meta
+					span.badge Path: #[code packages/katlux-mcp-core]
+				.action-row
+					NuxtLink(to="/mcp/core")
+						KButton(type="primary" size="small") View MCP Core Docs
+
+			KPanel
+				template(#header) 🧩 @katlux/mcp-helper
+				p.repo-desc Katlux UI component/provider/token query engine, scaffolding, validator, and Katlux AST workspace enricher plugin.
+				.repo-meta
+					span.badge Path: #[code packages/katlux-mcp-helper]
+				.action-row
+					NuxtLink(to="/mcp/helper")
+						KButton(type="primary" size="small") View MCP Helper Docs
+
+			KPanel
+				template(#header) 📋 @katlux/mcp-workflow
+				p.repo-desc Optional Katlux-agnostic schema-enforced AI task, archive, and todo/INDEX.md doctor plugin.
+				.repo-meta
+					span.badge Path: #[code packages/katlux-mcp-workflow]
+				.action-row
+					NuxtLink(to="/mcp/workflow")
+						KButton(type="primary" size="small") View MCP Workflow Docs
 </template>
 
 <script lang="ts" setup>

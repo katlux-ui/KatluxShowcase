@@ -1,5 +1,6 @@
 import { ref, watch, onMounted, onUnmounted, nextTick, type PropType, inject, computed, type Ref } from 'vue'
 import { KMODAL_PORTAL_ID_KEY } from '../KModal/KModal.logic'
+import { resolveElement, resolveModalTeleportTarget, type DomTargetLike } from '../../utils/dom'
 
 export type KDropdownDirection = 'auto' | 'bottom' | 'top' | 'left' | 'right'
 export type KDropdownAlign = 'left' | 'right' | 'top' | 'bottom'
@@ -7,7 +8,7 @@ export type KDropdownAlign = 'left' | 'right' | 'top' | 'bottom'
 export interface KDropdownProps {
 	isOpen: boolean
 	fullWidth: boolean
-	anchorEl?: HTMLElement
+	anchorEl?: DomTargetLike
 	teleportTo?: string
 	align?: KDropdownAlign
 	direction?: KDropdownDirection
@@ -28,7 +29,7 @@ export const KDropdownDefaultProps = {
 		default: false,
 	},
 	anchorEl: {
-		type: Object as PropType<HTMLElement>,
+		type: Object as PropType<DomTargetLike>,
 		default: undefined
 	},
 	teleportTo: {
@@ -52,21 +53,14 @@ export const KDropdownDefaultProps = {
 export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	const modalPortalId = inject<Ref<string | null> | null>(KMODAL_PORTAL_ID_KEY, null)
 	const isInModal = computed(() => !!modalPortalId?.value)
-	const teleportTarget = computed(() => {
-		if (props.teleportTo) return props.teleportTo
-		if (isInModal.value && modalPortalId?.value) {
-			const targetId = `#${modalPortalId.value}`
-			// Safety: if the injected ID is not in the DOM but another modal portal is, use that
-			if (typeof document !== 'undefined' && !document.querySelector(targetId)) {
-				const activePortal = document.querySelector('.modal-portal')
-				if (activePortal && activePortal.id) return `#${activePortal.id}`
-			}
-			return targetId
-		}
-		return 'body'
-	})
-
+	const isMounted = ref(false)
 	const open = ref(false)
+	const teleportTarget = computed(() => {
+		// Track mount/open transitions so portal host lookup re-runs after parent modal DOM mounts
+		void isMounted.value
+		void open.value
+		return resolveModalTeleportTarget(props.teleportTo, modalPortalId)
+	})
 	const dropdownRect = ref({
 		top: 0,
 		left: 0,
@@ -79,7 +73,10 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 		resolvedAlign: 'left' as 'left' | 'right' | 'top' | 'bottom',
 	})
 
+	let openRequestId = 0
+
 	const clickoutside = () => {
+		openRequestId++
 		open.value = false
 		emit('update:isOpen', open.value)
 	}
@@ -156,7 +153,7 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	const updatePosition = () => {
 		try {
 			if (props.anchorEl) {
-				const el = (props.anchorEl as any).$el || props.anchorEl
+				const el = resolveElement(props.anchorEl)
 				if (el && typeof el.getBoundingClientRect === 'function') {
 					const rect = el.getBoundingClientRect()
 					const viewportWidth = document.documentElement.clientWidth
@@ -210,12 +207,15 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	watch(
 		() => props.isOpen,
 		(newValue) => {
+			const requestId = ++openRequestId
 			if (newValue) {
 				updatePosition()
 				// Use nextTick to ensure the opening click event is completely finished
 				// before mounting the dropdown and its click-outside directive
 				nextTick(() => {
-					open.value = true
+					if (requestId === openRequestId && props.isOpen) {
+						open.value = true
+					}
 				})
 			} else {
 				open.value = false
@@ -234,6 +234,7 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 	)
 
 	onMounted(() => {
+		isMounted.value = true
 		// Close or reposition the dropdown on scroll/resize
 		window.addEventListener('scroll', repositionOnScroll, true)
 		window.addEventListener('resize', repositionOnScroll)

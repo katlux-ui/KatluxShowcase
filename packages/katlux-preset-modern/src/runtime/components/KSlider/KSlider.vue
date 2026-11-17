@@ -1,17 +1,16 @@
 <template lang="pug">
 .KSlider(:class="{ disabled: isDisabled }")
 	label.k-input-label(v-if="label") {{ label }}
-	.slider-container(@click="handleTrackClick")
+	.slider-container
 		.slider-track
 		.slider-fill(:style="{ '--slider-fill': valuePercent + '%' }")
 		input.slider-input(
+			v-model.number="sliderValue"
 			type="range"
 			:min="rangeMin"
 			:max="rangeMax"
 			:step="rangeStep"
-			:value="currentValue"
 			:disabled="isDisabled"
-			@input="updateValue"
 		)
 </template>
 
@@ -33,26 +32,15 @@ const emit = defineEmits<{
 	(e: 'update:value', value: number): void
 }>()
 
-const updateValue = (event: Event) => {
-	const value = parseFloat((event.target as HTMLInputElement).value)
-	emit('update:value', value)
-}
-
-const handleTrackClick = (event: MouseEvent) => {
-	if (props.isDisabled) return
-	
-	const target = event.currentTarget as HTMLElement
-	const rect = target.getBoundingClientRect()
-	const clickX = event.clientX - rect.left
-	const percentage = clickX / rect.width
-	const rawValue = props.rangeMin + (percentage * (props.rangeMax - props.rangeMin))
-	
-	// Round to step
-	const steppedValue = Math.round(rawValue / props.rangeStep) * props.rangeStep
-	const value = Math.max(props.rangeMin, Math.min(props.rangeMax, steppedValue))
-	
-	emit('update:value', value)
-}
+const sliderValue = computed({
+	get: () => props.currentValue,
+	set: (val: number) => {
+		const numeric = Number(val)
+		if (!Number.isNaN(numeric)) {
+			emit('update:value', Math.max(props.rangeMin, Math.min(props.rangeMax, numeric)))
+		}
+	}
+})
 </script>
 
 <style lang="scss" scoped>

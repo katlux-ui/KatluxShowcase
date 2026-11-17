@@ -2,6 +2,7 @@ import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProvid
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
+import { prepareOutboundFilter } from './outboundFilter';
 
 export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider {
 	apiUrl: string = ""
@@ -33,27 +34,12 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					// to prevent strict-mode decryption violations.
 					return
 				}
+				// Accumulating (loadMore) responses are merged centrally by loadPageData()
+				// so the same chunk is never appended twice (rows without ids would duplicate).
+				if (this._isAccumulating) return
 				let rows = data.rows || data;
-				if (this._isAccumulating) {
-					const idKey = this.idKey || 'id'
-					const getId = (r: any) => (r && typeof r === 'object' ? (r[idKey] ?? r.id ?? r._id) : undefined)
-					const existingIds = new Set(
-						this._allData
-							.map(getId)
-							.filter(id => id !== undefined && id !== null)
-					)
-					const uniqueIncoming = existingIds.size > 0
-						? rows.filter((r: any) => {
-							const id = getId(r)
-							return id === undefined || id === null || !existingIds.has(id)
-						})
-						: rows
-					this._allData = [...this._allData, ...uniqueIncoming]
-					this.pageData = this._allData
-				} else {
-					this._allData = rows
-					this.pageData = rows
-				}
+				this._allData = rows
+				this.pageData = rows
 				if (data.rowCount !== undefined) {
 					this.rowCount = data.rowCount;
 				}
@@ -76,6 +62,8 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
 		}
 		this._currentPage = 1
+		this._invalidateRangeCache()
+		this._invalidateVerifiedStream()
 		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
 	}
 
@@ -97,17 +85,22 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				pageSize: number,
 				filter: IDataFilter | null,
 				sortList: IDataSort[],
-				options?: { disableCache?: boolean; signal?: AbortSignal }
+				options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean }
 			): Promise<IDataResult<TRow>> => {
-				// Increment generation so any in-flight response from a previous
-				// request will be discarded by the onDataReceived callback.
-				const generation = ++this._requestGeneration
+				const isSideChannel = Boolean(options?.sideChannel)
+				// Increment generation for normal paginated requests so any in-flight response
+				// from a previous request will be discarded by the onDataReceived callback.
+				// Side-channel requests (e.g. fetchAll / background loadMore) leave generation unset
+				// so RequestProvider skips onDataReceived and preserves lastUrl/lastOptions.
+				const generation = isSideChannel ? undefined : ++this._requestGeneration
 				const queryParams: any = {
 					pageNumber: currentPage,
 					pageSize: pageSize,
 				}
 				if (filter && filter.active) {
-					queryParams.filter = filter
+					// Encrypted fields must never leave the client in plaintext: rewrite them into
+					// blind-index / trigram / range-bucket tokens (fails closed if not possible).
+					queryParams.filter = await prepareOutboundFilter(filter, this.encryption)
 				}
 				if (sortList && sortList.length > 0) {
 					queryParams.sortList = sortList
@@ -120,11 +113,12 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					disableCache: options?.disableCache,
 					signal: options?.signal,
 					skipDecryption: shouldSkipDecryption,
-					_generation: generation
+					_generation: generation,
+					sideChannel: isSideChannel
 				})
 				// If a newer request overtook us, return empty so the provider
 				// ignores this stale result (onDataReceived will also discard it).
-				if (generation !== this._requestGeneration) return { rows: [], rowCount: 0 } as IDataResult<TRow>
+				if (!isSideChannel && generation !== this._requestGeneration) return { rows: [], rowCount: 0 } as IDataResult<TRow>
 				return result
 			}
 		)

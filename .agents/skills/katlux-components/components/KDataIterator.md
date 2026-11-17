@@ -16,6 +16,9 @@
 | `v-model:unselectedRows` / `unselectedRows` | `Record<string, unknown>[]` | `[]` | Excluded row objects when `selectAll: true` in dataset scope |
 | `selectAllScope` | `'page' \| 'dataset'` | `'page'` | Scope for select-all toggle. Defaults to `'dataset'` when `virtualScroll: true` |
 | `v-model:filter` / `filter` | `IDataFilter \| null` | `undefined` | Active data provider filter with two-way sync |
+| `v-model:layout` / `layout` | `'list' \| 'grid'` | `'list'` | Item layout mode with two-way sync |
+| `v-model:columns` / `columns` | `number \| string` | `3` | Number of grid columns when `layout` is `'grid'` |
+| `showLayoutToggle` | `boolean` | `false` | Renders built-in List / Grid layout switcher controls |
 
 - **Events / Emits**:
 | Event | Payload | Description |
@@ -28,6 +31,8 @@
 | `@update:selectAllScope`| `(scope: 'page' \| 'dataset')` | Emitted when selectAllScope changes |
 | `@update:unselectedRows`| `(rows: any[])` | Emitted when unselectedRows changes |
 | `@update:filter` | `(filter: IDataFilter \| null)` | Emitted when filter changes |
+| `@update:layout` | `(layout: 'list' \| 'grid')` | Emitted when layout switches between `'list'` and `'grid'` |
+| `@update:columns` | `(columns: number)` | Emitted when grid column count changes |
 
 - **Selection Contract & Filter Boundary**:
   - Bulk actions receive `(selectedRows, isAllSelected, filter)`. When `isAllSelected` is true, `selectedRows` is `[]`, and the developer is responsible for executing query-level operations using `filter` and `unselectedRows`.

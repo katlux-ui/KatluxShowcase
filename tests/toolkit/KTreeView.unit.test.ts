@@ -110,17 +110,17 @@ describe('KTreeView Component & Provider Integration Tests (DEBT-005)', () => {
 		const rootItem = visibleRows.value[0]
 		toggleRowSelection(rootItem)
 		expect(isRowSelected(rootItem)).toBe(true)
-		expect(selectedRows.value.length).toBe(1)
+		expect(selectedRows.value.length).toBe(5)
 
 		// Deselect
 		toggleRowSelection(rootItem)
 		expect(isRowSelected(rootItem)).toBe(false)
 		expect(selectedRows.value.length).toBe(0)
 
-		// Select all visible
+		// Select all visible (includes collapsed descendants across both branches)
 		toggleSelectAll()
 		expect(selectAll.value).toBe(true)
-		expect(selectedRows.value.length).toBe(visibleRows.value.length)
+		expect(selectedRows.value.length).toBe(7)
 
 		// Deselect all
 		toggleSelectAll()

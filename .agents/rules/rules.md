@@ -30,11 +30,24 @@
 - **Continuous Reference Sync**: Whenever the project is updated, a component/preset/block is added, core logic is refactored, or NPM packages are published/bumped, update the relevant split skill file(s) to keep all package versions, component APIs, design tokens, and instructions accurate and up-to-date.
 - **Task Management & Token Optimization**:
   - **Single Centralized Location**: Keep **all** task and debt files unified in the root `todo/` directory (`todo/tasks/` and `todo/archive/`). Do not create scattered `todo` folders inside individual packages (`packages/*`).
-  - Always read `todo/INDEX.md` first to check task statuses, priorities, or pick up a task (~500 tokens).
-  - When working on a task, load **only** its specific atomic file in `todo/tasks/TASK-XXX-*.md` (~300 tokens).
-  - Do **not** read or scan files in `todo/archive/` unless explicitly instructed to review historical release manifests.
-  - When completing a task, update its checkbox to `[x] CLOSED` in `todo/tasks/`, and update `todo/INDEX.md`.
+  - **Task Tooling Mandate (`@katlux/mcp-workflow`)**: When the `@katlux/mcp-workflow` plugin is active in the MCP server, **NEVER** call `write_file` or `edit_file` directly on `todo/**` (`todo/INDEX.md` or `todo/tasks/*.md`). Always manage tasks through `katlux_workflow_init`, `katlux_workflow_task`, and `katlux_workflow_inspect`:
+    - **Browse / Filter / Sort Tasks (Compact)**: Call `katlux_workflow_inspect` with `action: "list"` (supports `status`, `priority`, `milestone`, `relatedTask`, `component`, `type`, and `sortBy: "priority" | "id" | "status" | "milestone"`). It returns a token-efficient `ID: Title` list.
+    - **Read Full Single-Task Spec**: Call `katlux_workflow_inspect` with `action: "get", id: "<ID>"` to load full task details, scope, and acceptance criteria for only the specific task being worked on.
+  - **Archive Policy**: Do not read entire directories in `todo/archive/` in bulk. Use `katlux_workflow_inspect({ action: "archive", milestone })` or `action: "get", id: "<ID>"` when investigating historical tasks.
+  - When completing a task, update its acceptance criteria and transition it to `[x] CLOSED` via `katlux_workflow_task` (or update `todo/tasks/` and `todo/INDEX.md` consistently when running outside MCP).
   - **Session Scoping (Zero History Compounding)**: Complete one task or bug per conversation session. When a task is verified and closed, create a git commit/checkpoint and start a fresh session for the next task rather than compounding conversation trajectory tokens across unrelated epics.
+- **🛑 Systemic Architecture & Anti-"Whack-a-Mole" Standards**:
+  - **Strict Feature Freeze**: No new feature development is permitted until all active defects (`BUG-063` through `BUG-084`) and technical debt items are resolved and verified.
+  - **Dual-Case Testing (Positive + Negative Pairs)**: Every bug fix must include tests for both:
+    1. The negative/boundary condition (verifying that the corrupted state or vulnerability is prevented/rejected).
+    2. The adjacent/complementary positive condition (e.g. if fixing negative timezones, verify positive timezones; if fixing client-side provider search, verify server-side provider; if adding an in-memory cache, test cache invalidation on `update`, `delete`, `refresh`, and `setData`).
+  - **Cache Invalidation Completeness**: Every caching layer (`_decryptedCache`, `deliveredRowsCache`, `_rowMap`, `_decryptedNodeMap`) MUST implement explicit invalidation hooks for all mutation operations (`update`, `delete`, `refresh`, `setData`, `setEncryption`, `setAPIUrl`). Never introduce or touch a cache without verifying its eviction lifecycle.
+  - **Zero Assertion Silencing**: NEVER use conditional guards such as `if (await locator.isVisible().catch(() => false))` or remove `expect` assertions to make a failing test pass. If a test assertion fails, the underlying component or provider is broken and MUST be fixed directly.
+- **True Verification Gates (Monorepo & CI Parity)**:
+  - Before any task or bug can be marked `[x] CLOSED`:
+    1. **Monorepo Compilation Parity**: `npm run ai:check` must pass cleanly across all monorepo targets (root, `@katlux/providers`, `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`, `@katlux/showcase`).
+    2. **Package Subsystem Tests**: Run the package-level test suite for modified code (e.g. `npx vitest run packages/katlux-providers/` or `npm run ai:test -- <spec>`).
+    3. **True Error Counts**: Never rely on truncated diagnostics. Investigate the full error count reported by `npm run ai:check`.
 - **Mandatory Tool Gatekeeper & MCP-First Discipline**:
   - **🛑 STRICT PROHIBITION**: NEVER execute shell commands containing `grep`, `egrep`, `rg`, `find`, or `git grep` via `run_command` for codebase search or symbol exploration. Emitting a raw grep or find command for codebase investigation is a strict rule violation.
   - **Pre-Tool Thinking Checkpoint**: In your reasoning before initiating any codebase lookup, you must explicitly verify:
@@ -42,6 +55,7 @@
     [Tool Selection Check]
     - Looking up component, prop, slot, provider, type, or token? -> call_mcp_tool(katlux, katlux_query)
     - Finding usages, routes, or exact line boundaries [Lstart-Lend]? -> call_mcp_tool(katlux, katlux_inspect_project)
+    - Reading a file? -> MUST pass StartLine & EndLine from [Lstart-Lend] (never full-file read)
     - Shell grep/find needed? -> NO (strictly prohibited)
     ```
   - **Symbol / Component / Provider Lookup**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_query"`, e.g.:
@@ -52,8 +66,8 @@
   - **Usages, Line Boundaries & Cross-Stack Traversal**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_inspect_project"`, e.g.:
     - `scope: "slice", target: "<symbol>"` — obtains all usage sites with exact `[Lstart-Lend]` line boundaries in ~150ms.
     - `scope: "overview"` / `scope: "stats"` — project architectural summary.
-  - **No Staircase Micro-Reads**: Once `[Lstart-Lend]` is obtained from `katlux_inspect_project`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**. NEVER make multiple consecutive 30-line micro-reads.
-  - **Inspect Changes via `git diff`**: Check edits with `git diff <file>` (~50 tokens) instead of re-reading modified files with `read_file`.
+  - **Bounded `read_file` Calls (`StartLine` & `EndLine` Mandatory)**: NEVER call `read_file` without `StartLine` and `EndLine` on source or test files (>150 lines). Once `[Lstart-Lend]` is obtained from `katlux_inspect_project`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**. NEVER make multiple consecutive 30-line micro-reads or unbounded 800-line full-file reads.
+  - **Zero Post-Edit Re-Reads**: NEVER call `read_file` on a file you already read or just edited in the current session. Trust the `edit_file` response or check changes via `git diff <file>` (~50 tokens).
   - **Restricted `run_command` Scope**: `run_command` is reserved strictly for executing targeted tests (`npm run ai:test`), global checks (`npm run ai:check`), build scripts, and git operations.
 - **AI-Condensed Testing & Diagnostics**:
   - **Targeted Tests on Minor Edits**: Rather than running full workspace type checks on every minor edit, run unit tests strictly on the exact test file affected using `npm run ai:test -- <test-file>` (or `-t "test name"`). NEVER run verbose `npm test` or `npx vitest run` without filters.

@@ -1,4 +1,4 @@
-name: CI Deployment Structure
+name: CI
 
 on:
   push:
@@ -10,10 +10,13 @@ on:
       - master
       - dev
 
+permissions:
+  contents: read
+
 jobs:
-  build_and_deploy:
+  build_and_test:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -21,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install Dependencies
@@ -30,20 +33,26 @@ jobs:
       - name: Build Packages
         run: npm run build:packages
 
+      - name: Run Lint
+        run: npm run lint
+
       - name: Run Typecheck
         run: npm run typecheck:all
 
       - name: Build Project
         run: npm run build:showcase
 
-      - name: Run Tests
-        run: npm test
+      - name: Run Tests with Coverage
+        run: npm run test:coverage
 
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium
 
       - name: Run E2E Tests
         run: npm run test:e2e
+
+      - name: Run Automated BDD Feature Tests
+        run: npm run test:bdd
 
       # Note on Vercel Deployments:
       # If you have linked your GitHub repository directly in the Vercel Dashboard,

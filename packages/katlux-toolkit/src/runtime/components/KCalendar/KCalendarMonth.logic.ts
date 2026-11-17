@@ -1,5 +1,6 @@
-import { computed, type PropType } from 'vue'
+import { computed, ref, type PropType } from 'vue'
 import type { IMarkedDay, IDefinedDay } from './types'
+import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
 export interface KCalendarMonthProps {
 	month: number
@@ -100,7 +101,7 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 	function getCalendarDaysData(day: number): IMarkedDay[] {
 		if (!day) return []
 		const defined = (props.definedDays || []).filter((d) => {
-			const raw = typeof d.date === 'string' ? new Date(d.date) : d.date
+			const raw = parseDateValue(d.date)
 			return (
 				raw instanceof Date &&
 				raw.getDate() === day &&
@@ -109,10 +110,7 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 			)
 		})
 		const marked = (props.markedDays || []).filter((markedDay) => {
-			const raw =
-				typeof markedDay.date === 'string'
-					? new Date(markedDay.date)
-					: markedDay.date
+			const raw = parseDateValue(markedDay.date)
 			return (
 				raw instanceof Date &&
 				raw.getDate() === day &&
@@ -126,11 +124,8 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 	function isMarked(day: number | string): boolean {
 		if (!day || typeof day === 'string') return false
 		return (props.markedDays || []).some((markedDay) => {
-			const date =
-				typeof markedDay.date === 'string'
-					? new Date(markedDay.date)
-					: markedDay.date
-			if (!(date instanceof Date)) return false
+			const date = parseDateValue(markedDay.date)
+			if (!date) return false
 			return (
 				date.getDate() === day &&
 				date.getMonth() + 1 === props.month &&
@@ -140,9 +135,9 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 	}
 
 	function isSameDay(a: Date | string, b: Date | string): boolean {
-		const da = a instanceof Date ? a : new Date(a)
-		const db = b instanceof Date ? b : new Date(b)
-		if (isNaN(da.getTime()) || isNaN(db.getTime())) return false
+		const da = parseDateValue(a)
+		const db = parseDateValue(b)
+		if (!da || !db) return false
 		return da.getFullYear() === db.getFullYear() &&
 			da.getMonth() === db.getMonth() &&
 			da.getDate() === db.getDate()
@@ -157,10 +152,8 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 			const isD2 = d2 ? isSameDay(cur, d2) : false
 			return isD1 || isD2
 		}
-		const selected =
-			typeof props.selectedDay === 'string'
-				? new Date(props.selectedDay)
-				: props.selectedDay
+		const selected = parseDateValue(props.selectedDay)
+		if (!selected) return false
 		return (
 			selected.getDate() === day &&
 			selected.getMonth() + 1 === props.month &&
@@ -172,13 +165,17 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		if (!props.range || !props.selectedDay || !day) return false
 		if (Array.isArray(props.selectedDay)) {
 			const [d1, d2] = props.selectedDay
-			if (!d1) return false
+			const pd1 = d1 ? parseDateValue(d1) : null
+			if (!pd1) return false
 			const cur = new Date(props.year, props.month - 1, day)
-			if (d1 && d2) {
-				const start = new Date(d1).getTime() <= new Date(d2).getTime() ? d1 : d2
-				return isSameDay(cur, start)
+			if (d2) {
+				const pd2 = parseDateValue(d2)
+				if (pd2) {
+					const start = pd1.getTime() <= pd2.getTime() ? pd1 : pd2
+					return isSameDay(cur, start)
+				}
 			}
-			return isSameDay(cur, d1)
+			return isSameDay(cur, pd1)
 		}
 		return false
 	}
@@ -187,14 +184,20 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		if (!props.range || !props.selectedDay || !day) return false
 		if (Array.isArray(props.selectedDay)) {
 			const [d1, d2] = props.selectedDay
+			const pd1 = d1 ? parseDateValue(d1) : null
+			if (!pd1) return false
 			const cur = new Date(props.year, props.month - 1, day)
-			if (d1 && d2) {
-				const end = new Date(d1).getTime() <= new Date(d2).getTime() ? d2 : d1
-				return isSameDay(cur, end)
+			if (d2) {
+				const pd2 = parseDateValue(d2)
+				if (pd2) {
+					const end = pd1.getTime() <= pd2.getTime() ? pd2 : pd1
+					return isSameDay(cur, end)
+				}
 			}
-			if (d1 && !d2 && props.hoverDate) {
-				if (new Date(props.hoverDate).getTime() >= new Date(d1).getTime()) {
-					return isSameDay(cur, props.hoverDate)
+			if (!d2 && props.hoverDate) {
+				const hover = parseDateValue(props.hoverDate)
+				if (hover && hover.getTime() >= pd1.getTime()) {
+					return isSameDay(cur, hover)
 				}
 			}
 		}
@@ -205,10 +208,10 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		if (!props.range || !props.selectedDay || !day) return false
 		if (Array.isArray(props.selectedDay)) {
 			const [d1, d2] = props.selectedDay
-			let start = d1 ? (d1 instanceof Date ? d1 : new Date(d1)) : null
-			let end = d2 ? (d2 instanceof Date ? d2 : new Date(d2)) : null
+			let start = d1 ? parseDateValue(d1) : null
+			let end = d2 ? parseDateValue(d2) : null
 			if (start && !end && props.hoverDate) {
-				end = props.hoverDate instanceof Date ? props.hoverDate : new Date(props.hoverDate)
+				end = parseDateValue(props.hoverDate)
 			}
 			if (!start || !end) return false
 			let minTime = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime()
@@ -239,6 +242,9 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		emit('dayHover', date)
 	}
 
+	const focusedDay = ref<number | null>(null)
+	const focusRequestId = ref(0)
+
 	function onDayKeyDown(e: KeyboardEvent, day: number) {
 		if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault()
@@ -255,9 +261,8 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 			e.preventDefault()
 			const daysInMonth = new Date(props.year, props.month, 0).getDate()
 			if (targetDay >= 1 && targetDay <= daysInMonth) {
-				const container = (e.currentTarget as HTMLElement)?.parentElement
-				const el = container?.querySelector<HTMLElement>(`[data-day="${targetDay}"]`)
-				el?.focus()
+				focusedDay.value = targetDay
+				focusRequestId.value++
 			}
 		}
 	}
@@ -291,6 +296,8 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 	return {
 		weekdays,
 		calendarDays,
+		focusedDay,
+		focusRequestId,
 		isMarked,
 		isSelectedDay,
 		isRangeStart,

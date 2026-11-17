@@ -6,20 +6,52 @@
  *
  * Usage:
  *   node scripts/audit-test-coverage.mjs
+ *   node scripts/audit-test-coverage.mjs --v8
  *   node scripts/audit-test-coverage.mjs --json
  *   node scripts/audit-test-coverage.mjs --fail-under=100
  */
 
-import { readdirSync, statSync, readFileSync } from 'node:fs'
+import { readdirSync, statSync, readFileSync, existsSync } from 'node:fs'
+import { execSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 const ROOT_DIR = process.cwd()
 const COMPONENTS_DIR = resolve(ROOT_DIR, 'packages/katlux-toolkit/src/runtime/components')
 const TESTS_DIR = resolve(ROOT_DIR, 'tests/toolkit')
+const COVERAGE_SUMMARY_PATH = resolve(ROOT_DIR, 'coverage/coverage-summary.json')
 
 const isJson = process.argv.includes('--json')
+const runV8 = process.argv.includes('--v8') || process.argv.includes('--run-coverage')
 const failUnderArg = process.argv.find(arg => arg.startsWith('--fail-under='))
 const minThreshold = failUnderArg ? parseFloat(failUnderArg.split('=')[1]) : 0
+
+if (runV8) {
+	try {
+		execSync('npm run test:coverage', {
+			cwd: ROOT_DIR,
+			stdio: isJson ? 'ignore' : 'inherit'
+		})
+	} catch {
+		// Coverage report file may still be written even if thresholds fail
+	}
+}
+
+let v8Summary = null
+if (existsSync(COVERAGE_SUMMARY_PATH)) {
+	try {
+		const rawSummary = JSON.parse(readFileSync(COVERAGE_SUMMARY_PATH, 'utf-8'))
+		if (rawSummary?.total) {
+			v8Summary = {
+				statements: rawSummary.total.statements?.pct ?? null,
+				branches: rawSummary.total.branches?.pct ?? null,
+				functions: rawSummary.total.functions?.pct ?? null,
+				lines: rawSummary.total.lines?.pct ?? null
+			}
+		}
+	} catch {
+		v8Summary = null
+	}
+}
 
 // 1. Discover all components
 const componentDirs = readdirSync(COMPONENTS_DIR).filter(name => {
@@ -98,6 +130,7 @@ if (isJson) {
 		testedCount,
 		untestedCount: untested.length,
 		coveragePercent: Math.round(coveragePercent * 10) / 10,
+		v8Coverage: v8Summary,
 		tested,
 		untested,
 		details: coverageReport
@@ -109,7 +142,18 @@ if (isJson) {
 	console.log(`Total Components:             ${totalComponents}`)
 	console.log(`Components with Unit Tests:   ${testedCount}`)
 	console.log(`Components Missing Unit Test: ${untested.length}`)
-	console.log(`Unit Test Coverage Ratio:     ${coveragePercent.toFixed(1)}%\n`)
+	console.log(`Unit Test Coverage Ratio:     ${coveragePercent.toFixed(1)}%`)
+
+	if (v8Summary) {
+		console.log('\n--- V8 Execution Coverage Summary (vitest --coverage) ---')
+		console.log(` Statements: ${v8Summary.statements}%`)
+		console.log(` Branches:   ${v8Summary.branches}%`)
+		console.log(` Functions:  ${v8Summary.functions}%`)
+		console.log(` Lines:      ${v8Summary.lines}%`)
+	} else {
+		console.log('\n(No coverage/coverage-summary.json found. Run `npm run test:coverage` or pass `--v8` for real V8 metrics.)')
+	}
+	console.log('')
 
 	console.log('--- Component Unit Test Status ---')
 	for (const item of coverageReport) {

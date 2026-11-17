@@ -47,7 +47,7 @@ KTabs
 
 						// ── 1. Asymmetric Key Pair Generation ────────────────────
 						const rsaPair = await CKeyManager.generateRSAKeyPair(4096)
-						const ecdhPair = await CKeyManager.generateECDHKeyPair('P-256')
+						const ecdhPair = await CKeyManager.generateECDHKeyPair('P-256', true)
 
 						// ── 2. JWK Export & Import ───────────────────────────────
 						const pubJwk = await CKeyManager.exportPublicKey(ecdhPair.publicKey)
@@ -59,7 +59,7 @@ KTabs
 						// ── 3. High-Throughput HKDF Key Expansion ────────────────
 						// In production, pass high-entropy IKM from environment / KMS
 						const { key: hkdfKey, salt: hkdfSalt } = await CKeyManager.deriveKey(
-						    DEMO_MACHINE_KEY,
+						    process.env.KATLUX_MASTER_IKM!,
 						    {
 						        kdf: 'hkdf',
 						        hash: 'SHA-256',
@@ -116,13 +116,13 @@ KTabs
 						tr
 							td generateRSAKeyPair
 							td
-								code generateRSAKeyPair(bits?: 2048 | 4096, hash?: 'SHA-256' | 'SHA-512'): Promise&lt;IKeyPair&gt;
-							td Generates an RSA-OAEP public/private key pair.
+								code generateRSAKeyPair(bits?: 2048 | 4096, hash?: 'SHA-256' | 'SHA-512', extractable?: boolean): Promise&lt;IKeyPair&gt;
+							td Generates an RSA-OAEP public/private key pair (defaults to non-extractable private key).
 						tr
 							td generateECDHKeyPair
 							td
-								code generateECDHKeyPair(curve?: 'P-256' | 'P-384' | 'P-521'): Promise&lt;IKeyPair&gt;
-							td Generates an ECDH public/private key pair.
+								code generateECDHKeyPair(curve?: 'P-256' | 'P-384' | 'P-521', extractable?: boolean): Promise&lt;IKeyPair&gt;
+							td Generates an ECDH public/private key pair (defaults to non-extractable private key).
 						tr
 							td exportPublicKey / exportPrivateKey
 							td

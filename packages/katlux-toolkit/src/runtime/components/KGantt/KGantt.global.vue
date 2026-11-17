@@ -2,6 +2,7 @@
 import { computed, useSlots } from 'vue'
 import { useKGanttLogic, KGanttDefaultProps, type KGanttProps } from './KGantt.logic'
 import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
+import { createLegacyEventEmitter } from '#toolkit/utils/deprecation'
 import KGanttDefault from '#toolkit/presets/default/components/KGantt/KGantt.vue'
 
 const props = defineProps(KGanttDefaultProps)
@@ -24,6 +25,7 @@ const emit = defineEmits([
 	'update:startingPoint',
 	'update:endingPoint',
 	'update:task',
+	'task-change',
 	'update:selectedRows',
 	'update:selectAll',
 	'update:selectAllScope',
@@ -34,6 +36,11 @@ const emit = defineEmits([
 	'task-contextmenu',
 	'task-rightclick'
 ])
+
+const emitWithLegacy = createLegacyEventEmitter('KGantt', emit)
+const onUpdateTask = (payload: any) => {
+	emitWithLegacy('update:task', ['task-change'], payload)
+}
 
 const moveTime = (amount: number) => {
 	const result = moveTimeLogic(amount, props.startingPoint, props.endingPoint)
@@ -98,7 +105,7 @@ const templateProps = computed(() => ({
 component(
 	:is="presetComponent" 
 	v-bind="templateProps" 
-	@update:task="$emit('update:task', $event)"
+	@update:task="onUpdateTask"
 	@update:selectedRows="$emit('update:selectedRows', $event)"
 	@update:selectAll="$emit('update:selectAll', $event)"
 	@update:selectAllScope="$emit('update:selectAllScope', $event)"

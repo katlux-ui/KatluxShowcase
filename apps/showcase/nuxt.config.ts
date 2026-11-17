@@ -128,13 +128,6 @@ export default defineNuxtConfig({
 				template: 'default',
 				templatesDir: '~/templates',
 			},
-			demoCrypto: {
-				clientPassphrase: 'katlux-client-secret-passphrase-32ch',
-				serverPassphrase: 'katlux-demo-aes-256-secret-passphrase',
-				hmacKey: 'katlux-demo-hmac-blind-index-key-32ch',
-				legacyCbcPassphrase: 'legacy-db-passphrase-32chars!',
-				machineKey: 'machine-generated-secret-key',
-			},
 		},
 	},
 	watchers: {

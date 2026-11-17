@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { useKDatePickerLogic } from './KDatePicker.logic'
+import { mount } from '@vue/test-utils'
+import { defineComponent, nextTick, ref } from 'vue'
+import { useKDatePickerLogic, parseDateValue, areDateValuesEqual } from './KDatePicker.logic'
+import KDatePicker from './KDatePicker.global.vue'
+import KMaskTextbox from '../KMaskTextbox/KMaskTextbox.global.vue'
+import KDropdown from '../KDropdown/KDropdown.global.vue'
+import KCalendar from '../KCalendar/KCalendar.global.vue'
+import KCalendarMonth from '../KCalendar/KCalendarMonth.global.vue'
+import KIcon from '../KIcon/KIcon.global.vue'
+import KPanel from '../KPanel/KPanel.global.vue'
 
 describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 	it('formats selected date according to specified format string', () => {
@@ -180,6 +189,140 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 			expect(_date.value[0].getMonth()).toBe(2)
 			expect(_date.value[0].getDate()).toBe(1)
 			expect(_date.value[1].getDate()).toBe(15)
+		})
+	})
+
+	describe('BUG-073: Timezone-Safe parseDateValue & Range Clear Emits', () => {
+		it('parses full ISO timestamps with timezone offset without truncating to date prefix (UTC+3 positive & UTC-8 negative)', () => {
+			const prevTz = process.env.TZ
+			try {
+				// Positive timezone: Europe/Istanbul (UTC+3)
+				// 2026-03-08T21:00:00.000Z === 2026-03-09 00:00:00 TRT
+				process.env.TZ = 'Europe/Istanbul'
+				const istanbulDate = parseDateValue('2026-03-08T21:00:00.000Z')
+				expect(istanbulDate).toBeInstanceOf(Date)
+				expect(istanbulDate!.getFullYear()).toBe(2026)
+				expect(istanbulDate!.getMonth()).toBe(2) // March
+				expect(istanbulDate!.getDate()).toBe(9)
+				expect(istanbulDate!.getHours()).toBe(0)
+
+				// Complementary negative timezone: America/Los_Angeles (UTC-7 PDT / UTC-8 PST)
+				// 2026-03-08T21:00:00.000Z === 2026-03-08 14:00 PDT
+				process.env.TZ = 'America/Los_Angeles'
+				const laDate = parseDateValue('2026-03-08T21:00:00.000Z')
+				expect(laDate).toBeInstanceOf(Date)
+				expect(laDate!.getFullYear()).toBe(2026)
+				expect(laDate!.getMonth()).toBe(2)
+				expect(laDate!.getDate()).toBe(8)
+			} finally {
+				process.env.TZ = prevTz
+			}
+		})
+
+		it('parses pure YYYY-MM-DD date strings as local calendar midnight in both negative and positive timezones', () => {
+			const prevTz = process.env.TZ
+			try {
+				for (const tz of ['America/Los_Angeles', 'Europe/Istanbul']) {
+					process.env.TZ = tz
+					const parsed = parseDateValue('2026-03-01')
+					expect(parsed).toBeInstanceOf(Date)
+					expect(parsed!.getFullYear()).toBe(2026)
+					expect(parsed!.getMonth()).toBe(2) // March
+					expect(parsed!.getDate()).toBe(1)
+					expect(parsed!.getHours()).toBe(0)
+				}
+			} finally {
+				process.env.TZ = prevTz
+			}
+		})
+
+		it('treats YYYY-MM-DD string and equivalent local Date as equal via areDateValuesEqual', () => {
+			const prevTz = process.env.TZ
+			try {
+				process.env.TZ = 'America/Los_Angeles'
+				expect(areDateValuesEqual('2026-03-01', new Date(2026, 2, 1))).toBe(true)
+				expect(areDateValuesEqual(['2026-03-01', '2026-03-15'], [new Date(2026, 2, 1), new Date(2026, 2, 15)])).toBe(true)
+			} finally {
+				process.env.TZ = prevTz
+			}
+		})
+
+		it('emits update:modelValue and update:day with [] when clearing a range date picker by typing', async () => {
+			const globalComponents = { KDatePicker, KMaskTextbox, KDropdown, KCalendar, KCalendarMonth, KIcon }
+			const model = ref<any>([new Date(2026, 2, 1), new Date(2026, 2, 15)])
+			const emittedUpdates: any[] = []
+
+			const Host = defineComponent({
+				components: globalComponents,
+				setup() {
+					const onUpdate = (val: any) => {
+						emittedUpdates.push(val)
+						model.value = val
+					}
+					return { model, onUpdate }
+				},
+				template: `<KDatePicker range format="YYYY-MM-DD" :modelValue="model" @update:modelValue="onUpdate" />`
+			})
+
+			const wrapper = mount(Host, {
+				global: { components: globalComponents }
+			})
+
+			const input = wrapper.find('input')
+			expect((input.element as HTMLInputElement).value).toBe('2026-03-01 - 2026-03-15')
+
+			// User clears the input by typing empty string
+			await input.setValue('')
+			await nextTick()
+			await nextTick()
+
+			expect(emittedUpdates).toHaveLength(1)
+			expect(emittedUpdates[0]).toEqual([])
+			expect(model.value).toEqual([])
+		})
+
+		it('does not emit empty array when parent resets range modelValue to null, and does not emit on partial first click', async () => {
+			const globalComponents = { KDatePicker, KMaskTextbox, KDropdown, KCalendar, KCalendarMonth, KIcon, KPanel }
+			const model = ref<any>([new Date(2026, 2, 1), new Date(2026, 2, 15)])
+
+			const wrapper = mount(KDatePicker, {
+				props: {
+					range: true,
+					format: 'YYYY-MM-DD',
+					modelValue: model.value,
+					isOpen: true,
+				},
+				global: {
+					components: globalComponents,
+					stubs: { Teleport: { template: '<div><slot /></div>' } }
+				}
+			})
+
+			// Parent clears modelValue externally to null
+			await wrapper.setProps({ modelValue: null as any })
+			await nextTick()
+			await nextTick()
+			expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+			// Partial first click in range mode should not emit
+			const monthComp = wrapper.findComponent(KCalendarMonth)
+			expect(monthComp.exists()).toBe(true)
+			const day10 = monthComp.find('.day[data-day="10"]')
+			expect(day10.exists()).toBe(true)
+			await day10.trigger('click')
+			await nextTick()
+			expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+			// Completing second click in range mode emits the range tuple
+			const day20 = monthComp.find('.day[data-day="20"]')
+			expect(day20.exists()).toBe(true)
+			await day20.trigger('click')
+			await nextTick()
+			const emitted = wrapper.emitted('update:modelValue')
+			expect(emitted).toBeDefined()
+			expect(emitted!).toHaveLength(1)
+			expect(emitted![0][0]).toHaveLength(2)
+			wrapper.unmount()
 		})
 	})
 })

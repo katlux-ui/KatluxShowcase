@@ -1,4 +1,5 @@
-import type { ADataProvider, KProductItemData, KProductRowAction } from '@katlux/providers'
+import type { ADataProvider } from '@katlux/providers'
+import type { KProductItemData, KProductRowAction } from '../../types/product'
 import { computed, watch, type PropType } from 'vue'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
 
@@ -109,8 +110,18 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 	}, { immediate: true })
 
 	// Watch internal provider state and emit events
-	watch(dpCurrentPage, (val) => {
+	let lastEmittedPage: number | undefined
+	const emitPageUpdate = (val: number) => {
+		if (lastEmittedPage === val) return
+		lastEmittedPage = val
+		queueMicrotask(() => {
+			if (lastEmittedPage === val) lastEmittedPage = undefined
+		})
 		emit?.('update:currentPage', val)
+	}
+
+	watch(dpCurrentPage, (val) => {
+		emitPageUpdate(val)
 	})
 
 	watch(dpPageSize, (val) => {
@@ -128,6 +139,7 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 		currentPage: dpCurrentPage,
 		pageSize: dpPageSize,
 		setCurrentPage,
-		setPageSize
+		setPageSize,
+		emitPageUpdate
 	}
 }

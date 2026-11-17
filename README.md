@@ -1,21 +1,25 @@
 # Katlux UI Showcase & Monorepo
 
-Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applications.
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+[![Release Channel](https://img.shields.io/badge/channel-alpha-orange.svg)](./CHANGELOG.md)
 
-🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions) *(We will open source it soon)*
+Katlux is a modern, high-performance UI toolkit, data provider engine, and theming framework for Nuxt 3 / Vue 3 applications.
 
-> ⚠️ **Katlux is currently in alpha.** APIs and features may change between releases. We welcome feedback and contributions from the community!
+🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions) &nbsp;|&nbsp; 📋 **Changelog**: [CHANGELOG.md](./CHANGELOG.md)
+
+> ⚠️ **Katlux is currently in alpha.** APIs and features may evolve between releases. Review [CHANGELOG.md](./CHANGELOG.md) for breaking changes and migration guides, and check [CONTRIBUTING.md](./CONTRIBUTING.md) to get involved!
 
 ## Packages
 
 | Package | Version | Description | Install Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.120` | Core UI toolkit, components, and module | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.106` | Data providers, client-side caching & state | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.97` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.28` | Dark mode preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.97` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.97` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.146` | Core UI toolkit, components, presets, and Nuxt module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.133` | Data providers, client/server caching, AEAD & searchable encryption | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.120` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.51` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.120` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.120` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/mcp` | `0.1.0-alpha.25` | Model Context Protocol (MCP) server & workspace introspection | `npm install @katlux/mcp@alpha` |
 
 ## Quick Start
 
@@ -49,9 +53,9 @@ Katlux is a modern, high-performance UI toolkit and framework for Nuxt 3 applica
    })
    ```
 
-## AI Skills & Reference Guide
+## AI Skills & MCP Server
 
-Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that document every component API, data provider, design token, and preset configuration. These files are designed to be added to your project so that AI coding assistants (such as Cursor, GitHub Copilot, or Antigravity) can understand the full Katlux API without hallucinating.
+Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that document every component API, data provider, design token, and preset configuration, alongside an MCP server (`@katlux/mcp`) for AI coding assistants.
 
 **Add the AI skills to your project with a single command:**
 
@@ -59,18 +63,19 @@ Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that docume
 npx @katlux/toolkit katlux-ai-init --all
 ```
 
-This installs 5 focused skill files and the skill routing index at:
+This installs focused skill files and the skill routing index at:
 ```
 .agents/skills/KATLUX_INDEX.md
 .agents/skills/katlux-*/SKILL.md
 ```
 
-Re-run the command at any time to pull the latest version of the skills from the showcase.
+Re-run the command at any time to pull the latest version of the skills.
 
 ## Developer Guide & Repository
 
-For in-depth monorepo setup, contributing, and local development guides, visit the official Developer's Guide:
-- **GitHub Repository & Developer Guide**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase) *(We will open source it soon)*
+- **GitHub Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **Contributing Guide**: [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Changelog & Migration Guide**: [CHANGELOG.md](./CHANGELOG.md)
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
 ### Local Development & Fresh Clone Setup
@@ -78,11 +83,56 @@ When cloning this repository fresh, initialize package stubs and Nuxt type defin
 ```bash
 npm install
 npm run dev:packages   # Prepares stubbed package builds and .nuxt types
-npm test               # Runs complete unit and page test suites
+npm run ai:check       # Runs fast monorepo typechecks & lint checks
+npm run ai:test        # Runs full unit/page suite (error-only output)
 ```
+
+### Scripts & Testing Reference
+
+#### AI-Compact & Token Scripts
+| Script | Description |
+| --- | --- |
+| `npm run ai:check` | Fast monorepo pre-flight check (typechecks/lint; not the full test suite) |
+| `npm run ai:test` | Full Vitest unit & page suite with verbose passing output suppressed (errors only) |
+| `npm run ai:test:changed` | Runs `ai:test` only for files changed in git |
+| `npm run ai:test:e2e` | Playwright E2E suite in AI-compact error-only mode |
+| `npm run ai:test:bdd` | Playwright BDD suite in AI-compact error-only mode |
+| `npm run ai:test:all` | Runs `ai:test`, `ai:test:e2e`, and `ai:test:bdd` sequentially |
+| `npm run ai:tokens` | Runs the Katlux design token CLI (`@katlux/toolkit`) |
+| `npm run ai:tokens:report` | Generates a full design token usage/coverage report |
+| `npm run ai:mcp:stats` | Prints `@katlux/mcp-core` workspace index memory & timing stats |
+
+#### Unit, Page, E2E & BDD Tests
+| Script | Description |
+| --- | --- |
+| `npm test` | Full Vitest suite (`vitest run --reporter=verbose`) |
+| `npm run test:unit` | Package unit tests only (`vitest run packages/ --reporter=verbose`) |
+| `npm run test:pages` | Showcase page tests only (`vitest run tests/pages --reporter=verbose`) |
+| `npm run test:changed` | Vitest for git-changed files |
+| `npm run test:related` | Vitest for files related to specified paths |
+| `npm run test:watch` | Interactive Vitest watch mode |
+| `npm run test:ui` | Vitest browser UI |
+| `npm run test:coverage` | Full Vitest suite with V8 code coverage |
+| `npm run audit:coverage` | Audits test coverage across packages and pages |
+| `npm run test:e2e` | Playwright end-to-end tests |
+| `npm run test:e2e:ui` | Playwright E2E interactive UI |
+| `npm run bdd:gen` | Generates Playwright BDD test files from `.feature` specs |
+| `npm run test:bdd` | Generates and runs Playwright BDD tests |
+
+#### Build, Lint, Typecheck & Verification
+| Script | Description |
+| --- | --- |
+| `npm run dev` | Builds package stubs and starts the Showcase Nuxt dev server |
+| `npm run dev:packages` | Runs `unbuild --stub` / `dev` across all workspace packages |
+| `npm run build` | Builds all workspace packages and the Showcase app |
+| `npm run build:packages` | Builds all workspace packages |
+| `npm run build:showcase` | Builds `@katlux/showcase` |
+| `npm run lint` | Prepares Nuxt types and runs ESLint (`--quiet`) |
+| `npm run typecheck:all` | Runs `vue-tsc` / `tsc` across root, providers, MCP packages, and showcase |
+| `npm run verify` | Builds packages & showcase, runs `typecheck:all`, and runs `ai:test` |
+| `npm run verify:full` | Full build, `typecheck:all`, `npm test`, `test:e2e`, and `test:bdd` |
 
 ## License & Trademark Policy
 
-The code in this repository is completely free and open-source under the **Apache 2.0 License**. 
+The code in this repository is completely free and open-source under the **Apache 2.0 License**.
 However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project.
-

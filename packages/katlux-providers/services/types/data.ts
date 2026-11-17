@@ -29,7 +29,7 @@ export type TPageDataHandler<TRow = TDataRow> = (
 	pageSize: number,
 	filter: IDataFilter | null,
 	sortList: IDataSort[],
-	options?: { disableCache?: boolean; signal?: AbortSignal }
+	options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean }
 ) => IDataResult<TRow> | Promise<IDataResult<TRow>>
 
 export interface IBatchProgress {
@@ -68,6 +68,8 @@ export interface IDataProviderOptions {
 	batchLoad?: 'initially' | 'onDemand'
 	onDemandFilterPolicy?: 'ingestAll' | 'warnOnly'
 	onBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void
+	/** Locale identifier (e.g. 'tr', 'tr-TR', 'de-DE') for locale-aware sorting and string normalization. */
+	locale?: string
 }
 
 export interface IDataProviderState<TRow = TDataRow> {

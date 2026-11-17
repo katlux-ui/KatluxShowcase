@@ -40,10 +40,10 @@ Feature: Layout and Container Components (/components/grid, panel, accordion, ta
   # ---------------------------------------------------------
   Scenario: Tab switching and dynamic content rendering (/components/tabs)
     Given the user navigates to "/components/tabs"
-    When the user clicks the "Configuration" tab button
-    Then the "Configuration" tab becomes active with highlighted underline
-    And the "General" tab content is hidden
-    And the "Configuration" tab content is displayed
+    When the user clicks the "Settings" tab button
+    Then the "Settings" tab becomes active with highlighted underline
+    And the "Profile" tab content is hidden
+    And the "Settings" tab content is displayed
 
   Scenario: Grouped tab management in MultiTabs (/components/multitabs)
     Given the user navigates to "/components/multitabs"

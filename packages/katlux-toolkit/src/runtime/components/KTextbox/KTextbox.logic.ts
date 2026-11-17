@@ -5,6 +5,7 @@ export interface KTextboxProps {
 	modelValue?: string
 	placeholder?: string
 	showClear?: boolean
+	loading?: boolean
 	type?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
@@ -55,6 +56,10 @@ export const KTextboxDefaultProps = {
 		default: '',
 	},
 	showClear: {
+		type: Boolean,
+		default: false,
+	},
+	loading: {
 		type: Boolean,
 		default: false,
 	},

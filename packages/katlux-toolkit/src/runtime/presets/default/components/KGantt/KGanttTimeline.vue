@@ -2,6 +2,7 @@
 .gantt-cell(
 	:data-row-id="row?.id ?? ''"
 	@mouseenter="onCellMouseEnter"
+	@mousedown.left="emit('timeline-panstart', $event)"
 )
 	.gantt-bar-wrapper(ref="wrapperRef")
 		//- Month grid lines behind bars
@@ -18,20 +19,20 @@
 			:style="getBarStyle(task)"
 			:title="task[titleField] || ''"
 			:class="[{ 'is-dragging': isDraggingThisTask(task.id) }, 'gantt-bar--' + getTaskAppearance(task)]"
-			@mousedown.left="editable ? $emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'move', wrapperEl: wrapperRef }) : null"
-			@click.left.stop="$emit('task-click', { task, row })"
+			@mousedown.left.stop="onBarMouseDown($event, task, 'move')"
+			@click.left.stop="emit('task-click', { task, row, event: $event })"
 			@dblclick.left.stop="$emit('task-dblclick', { task, row })"
 			@contextmenu.stop="onContextMenu($event, task)"
 		)
 			.gantt-resize-handle.left(
 				v-if="editable"
-				@mousedown.left.stop="$emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'resize-left', wrapperEl: wrapperRef })"
+				@mousedown.left.stop="onBarMouseDown($event, task, 'resize-left')"
 				@click.stop
 			)
 			span.gantt-title {{ task[titleField] || '' }}
 			.gantt-resize-handle.right(
 				v-if="editable"
-				@mousedown.left.stop="$emit('task-dragstart', { event: $event, task, rowId: row?.id, mode: 'resize-right', wrapperEl: wrapperRef })"
+				@mousedown.left.stop="onBarMouseDown($event, task, 'resize-right')"
 				@click.stop
 			)
 </template>
@@ -62,13 +63,28 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'task-dragstart', payload: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperEl: HTMLElement | null }): void
+	(e: 'timeline-panstart', event: MouseEvent): void
+	(e: 'task-dragstart', payload: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperWidth: number }): void
 	(e: 'cell-mouseenter', rowId: any): void
-	(e: 'task-click', payload: { task: IGanttTask; row: any }): void
+	(e: 'task-click', payload: { task: IGanttTask; row: any; event?: MouseEvent }): void
 	(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void
 	(e: 'task-contextmenu', payload: { event: MouseEvent; task: IGanttTask; row: any; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
 	(e: 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: any; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
 }>()
+
+const wrapperRef = ref<{ clientWidth?: number; getBoundingClientRect?: () => { width: number } } | null>(null)
+
+const onBarMouseDown = (event: MouseEvent, task: IGanttTask, mode: 'move' | 'resize-left' | 'resize-right') => {
+	if (!props.editable) return
+	const wrapperWidth = wrapperRef.value?.getBoundingClientRect?.().width || wrapperRef.value?.clientWidth || 1000
+	emit('task-dragstart', {
+		event,
+		task,
+		rowId: props.row?.id,
+		mode,
+		wrapperWidth
+	})
+}
 
 const onContextMenu = (event: MouseEvent, task: IGanttTask) => {
 	const payload = {
@@ -85,8 +101,6 @@ const onContextMenu = (event: MouseEvent, task: IGanttTask) => {
 	emit('task-contextmenu', payload)
 	emit('task-rightclick', payload)
 }
-
-const wrapperRef = ref<HTMLElement | null>(null)
 
 const onCellMouseEnter = () => {
 	emit('cell-mouseenter', props.row?.id)

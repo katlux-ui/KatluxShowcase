@@ -1,12 +1,11 @@
 <template lang="pug">
 .page-home-introduction
 	.hero-banner
-		.hero-brand-mark
-			KatluxLogo(variant="icon" size="hero")
 		.ai-badge
 			KatluxLogo.badge-icon(variant="icon" size="sm")
 			span.ai-badge-text Optimized for AI-Assisted Engineering
-		h1.hero-title Katlux
+		h1.hero-title
+			KatluxLogo(variant="full" size="hero")
 		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3, tailored for #[strong AI-assisted engineering]. Build and scale enterprise Vue applications with component presetting, data providers, and production-ready blocks.
 		KGrid(gap="1.5rem" justify="center" align="center")
 			KButton(type="primary" href="/home/install" size="large") Install
@@ -24,11 +23,11 @@
 						.pillar-header
 							.pillar-icon.theme-bg-ai-mcp 🤖
 							h3.pillar-title Model Context Protocol (MCP)
-					p.pillar-desc Instead of pasting entire files into prompt context, #[code @katlux/mcp] lets your AI fetch only the exact schema, props, or design tokens it needs on-demand.
+					p.pillar-desc Instead of pasting entire files into prompt context, #[code @katlux/mcp] lets your AI assistant fetch exact component schemas, design tokens, and project slice introspection on-demand.
 					ul.features-list
-						li Targeted schema queries via #[code katlux_get_component]
-						li Token inspection via #[code katlux_get_tokens]
-						li Saves context tokens with on-demand tool calls
+						li Single polymorphic query via #[code katlux_query]
+						li Self-correction linting via #[code katlux_validate_code]
+						li One-step setup via #[code npx @katlux/toolkit katlux-ai-init --vscode]
 
 				KPanel.ai-feature-card(:noGap="false")
 					template(#header)
@@ -166,16 +165,73 @@
 								})
 
 					KAccordionItem(title="🤖 Tooling for AI Assistants & MCP")
-						p Katlux provides tools tailored for AI-assisted workflows. Through the official #[code @katlux/mcp] server, AI assistants can look up component schemas, design tokens, and templates dynamically during development.
+						p Katlux provides surgical tooling for AI assistants (GitHub Copilot in VS Code, Cursor, Antigravity, Claude Desktop). Through the official #[code @katlux/mcp] server, your AI assistant directly queries component props, design tokens, and project slices without polluting conversation context.
+
+						h4 Automated IDE Setup
+						p Run the CLI command in your project root to automatically generate and link the MCP configuration and enable automatic startup settings for your IDE:
 						CodeBlock(lang="bash")
 							pre(v-pre).
-								# Start Katlux MCP server in Claude Desktop, Cursor, or Antigravity
-								npx @katlux/mcp@alpha
-						p AI assistants can query tools such as:
+								# Configure VS Code (creates .vscode/mcp.json & enables autostart in .vscode/settings.json)
+								npx @katlux/toolkit katlux-ai-init --vscode
+
+								# Or configure all IDEs (.vscode, .cursor, .agents)
+								npx @katlux/toolkit katlux-ai-init --all
+
+						h4 Manual Configuration
+						KTabs
+							KTabItem(title="VS Code / GitHub Copilot" :isOpen="true")
+								p 1. Create or update #[code .vscode/mcp.json]:
+								CodeBlock(lang="json")
+									pre(v-pre).
+										{
+										  "servers": {
+										    "katlux": {
+										      "type": "stdio",
+										      "command": "npx",
+										      "args": ["-y", "@katlux/mcp@alpha"]
+										    }
+										  }
+										}
+								p 2. To allow VS Code to start the server automatically upon chat requests, configure #[code .vscode/settings.json]:
+								CodeBlock(lang="json")
+									pre(v-pre).
+										{
+										  "chat.mcp.autostart": "newAndOutdated",
+										  "chat.mcp.discovery.enabled": true
+										}
+								p.api-description #[strong Important:] VS Code launches MCP servers lazily when you send a prompt in Copilot (ensure #[strong Agent Mode] and #[strong Workspace Trust] are active). To verify or connect immediately, run #[code MCP: List Servers] from the Command Palette (#[kbd Ctrl+Shift+P] / #[kbd Cmd+Shift+P]).
+							KTabItem(title="Cursor")
+								p Add to #[code .cursor/mcp.json]:
+								CodeBlock(lang="json")
+									pre(v-pre).
+										{
+										  "mcpServers": {
+										    "katlux": {
+										      "command": "npx",
+										      "args": ["-y", "@katlux/mcp@alpha"]
+										    }
+										  }
+										}
+							KTabItem(title="Claude Desktop")
+								p Add to your #[code claude_desktop_config.json]:
+								CodeBlock(lang="json")
+									pre(v-pre).
+										{
+										  "mcpServers": {
+										    "katlux": {
+										      "command": "npx",
+										      "args": ["-y", "@katlux/mcp@alpha"]
+										    }
+										  }
+										}
+
+						h4 Available MCP Tools
 						ul.provider-features
-							li #[code katlux_get_component]: Look up props, slots, events, and usage examples for any component.
-							li #[code katlux_get_tokens]: Discover design tokens and theme color palettes.
-							li #[code katlux_scaffold]: Generate boilerplate components and preset structures.
+							li #[code katlux_query]: Polymorphic query for components (#[code component:KModal]), props, tokens (#[code token:color]), icons, and provider types.
+							li #[code katlux_validate_code]: Real-time AST validation for Pug templates and Vue SFCs, diagnosing incorrect props, missing providers, or hardcoded styles.
+							li #[code katlux_inspect_project]: Surgical codebase introspection (component usage, routing slices, SQL schemas) without scanning entire folders.
+							li #[code katlux_scaffold]: Boilerplate generator for components, presets, provider classes, and page architecture patterns.
+							li #[code katlux_batch]: Executes multiple MCP tool calls in a single round-trip to minimize prompt tokens.
 </template>
 
 <script lang="ts" setup>
@@ -201,19 +257,6 @@
 		border: 1px solid var(--border-color-light);
 		box-shadow: var(--shadow-sm);
 
-		.hero-brand-mark {
-			margin-bottom: 1.5rem;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			filter: drop-shadow(0 6px 20px rgba(6, 182, 212, 0.25));
-			transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-
-			&:hover {
-				transform: translateY(-2px) scale(1.04);
-			}
-		}
-
 		.ai-badge {
 			display: inline-flex;
 			align-items: center;
@@ -222,7 +265,7 @@
 			background: var(--neutral-100, #f3f4f6);
 			border: 1px solid var(--border-color-light, #e5e7eb);
 			border-radius: 9999px;
-			margin-bottom: 1.25rem;
+			margin-bottom: 1.5rem;
 			box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.05));
 
 			.badge-icon {
@@ -240,11 +283,10 @@
 		}
 
 		.hero-title {
-			font-size: 3.2rem;
-			font-weight: 800;
-			color: var(--primary-500);
-			margin-bottom: 1rem;
-			letter-spacing: -0.025em;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			margin: 0 auto 1.5rem;
 		}
 
 		.hero-subtitle {

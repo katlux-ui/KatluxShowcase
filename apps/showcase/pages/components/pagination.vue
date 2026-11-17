@@ -49,6 +49,7 @@ KTabs
 			template(#showcase)
 				p.description Demonstrates navigating an encrypted financial ledger where balances, transaction amounts, and confidential audit hashes are stored encrypted with AES-GCM in memory (#[code allData]). As the user paginates with #[code KPagination], the provider lazily decrypts only the active page's records (#[code pageData]) while all other rows remain ciphertext.
 				KGrid(direction="column" gap="16px")
+					DemoCryptoNotice
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
@@ -82,7 +83,7 @@ KTabs
 						  pageSize: 5,
 						  encryption: {
 						    enabled: true,
-						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 						    fields: ['amount', 'secretHash']
 						  }
 						})
@@ -166,7 +167,9 @@ KTabs
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { getClientKey } = useDemoCrypto()
 
 const standalonePage = ref(1)
 const totalItems = ref(100)
@@ -195,7 +198,7 @@ const encryptedPaginationProvider = new CFlatClientDataProvider({
 	pageSize: 5,
 	encryption: {
 		enabled: true,
-		key: DEMO_CLIENT_PASSPHRASE,
+		key: () => getClientKey(),
 		fields: ['amount', 'secretHash']
 	}
 })

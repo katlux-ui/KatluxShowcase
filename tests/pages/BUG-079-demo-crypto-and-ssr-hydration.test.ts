@@ -1,0 +1,227 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createSSRApp, h } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { CFlatClientDataProvider } from '@katlux/providers'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+import { DEMO_SERVER_PASSPHRASE, getDemoCryptoConfig } from '~/config/demoCrypto'
+import DemoCryptoNotice from '~/components/DemoCryptoNotice.vue'
+import RequestEncryptionPage from '~/pages/providers/request/encryption.vue'
+
+const SHOWCASE_ROOT = resolve(__dirname, '../../apps/showcase')
+
+describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR Hydration', () => {
+	beforeEach(() => {
+		useDemoCrypto().resetClientKey()
+	})
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	describe('1. Public runtimeConfig isolation', () => {
+		it('removes demoCrypto passphrases from runtimeConfig.public in apps/showcase/nuxt.config.ts', () => {
+			const nuxtConfigSrc = readFileSync(resolve(SHOWCASE_ROOT, 'nuxt.config.ts'), 'utf8')
+			expect(nuxtConfigSrc).not.toContain('demoCrypto')
+			expect(nuxtConfigSrc).not.toContain('clientPassphrase')
+			expect(nuxtConfigSrc).not.toContain('serverPassphrase')
+			expect(nuxtConfigSrc).not.toContain('katlux-client-secret-passphrase-32ch')
+			expect(nuxtConfigSrc).not.toContain('katlux-demo-aes-256-secret-passphrase')
+			expect(nuxtConfigSrc).not.toContain('katlux-demo-hmac-blind-index-key-32ch')
+		})
+
+		it('does not read runtimeConfig.public.demoCrypto in getDemoCryptoConfig()', () => {
+			vi.stubGlobal('useRuntimeConfig', () => ({
+				public: {
+					demoCrypto: {
+						clientPassphrase: 'should-never-be-read-from-public-runtime-config'
+					}
+				}
+			}))
+			const cfg = getDemoCryptoConfig()
+			expect(cfg.clientPassphrase).not.toBe('should-never-be-read-from-public-runtime-config')
+			expect(cfg.serverPassphrase).toBe(DEMO_SERVER_PASSPHRASE)
+		})
+	})
+
+	describe('2. useDemoCrypto() client-only ephemeral key management', () => {
+		it('throws when getClientKey() or createEphemeralKey() is invoked during SSR (negative case)', () => {
+			const originalWindow = globalThis.window
+			try {
+				vi.stubGlobal('window', undefined)
+				const { getClientKey, createEphemeralKey } = useDemoCrypto()
+				expect(() => getClientKey()).toThrow(/client context/i)
+				expect(() => createEphemeralKey()).toThrow(/client context/i)
+			} finally {
+				vi.stubGlobal('window', originalWindow)
+			}
+		})
+
+		it('lazily generates and caches a 32-char hex ephemeral client key in browser memory (positive case)', () => {
+			const { getClientKey, createEphemeralKey, resetClientKey, getServerDemoKey } = useDemoCrypto()
+			const key1 = getClientKey()
+			const key2 = getClientKey()
+			expect(key1).toMatch(/^[0-9a-f]{32}$/)
+			expect(key2).toBe(key1)
+
+			const fresh = createEphemeralKey()
+			expect(fresh).toMatch(/^[0-9a-f]{32}$/)
+			expect(fresh).not.toBe(key1)
+
+			resetClientKey()
+			const keyAfterReset = getClientKey()
+			expect(keyAfterReset).toMatch(/^[0-9a-f]{32}$/)
+			expect(keyAfterReset).not.toBe(key1)
+
+			expect(getServerDemoKey()).toBe(DEMO_SERVER_PASSPHRASE)
+		})
+
+		it('works with CFlatClientDataProvider to encrypt at rest in allData and decrypt pageData', async () => {
+			const { getClientKey } = useDemoCrypto()
+			const provider = new CFlatClientDataProvider({
+				idKey: 'id',
+				pageSize: 5,
+				encryption: {
+					enabled: true,
+					key: () => getClientKey(),
+					fields: ['secret']
+				}
+			})
+
+			await provider.setData([
+				{ id: 1, name: 'Row 1', secret: 'top-secret-alpha' },
+				{ id: 2, name: 'Row 2', secret: 'top-secret-beta' }
+			])
+
+			const rawStored = provider.allData[0] as any
+			expect(rawStored.secret.__encrypted).toBe(true)
+			expect((provider.pageData[0] as any).secret).toBe('top-secret-alpha')
+		})
+	})
+
+	describe('3. SSR deterministic render & client-mount key generation in encryption.vue', () => {
+		const pageStubs = {
+			KTabs: { template: '<div><slot /></div>' },
+			KTabItem: { template: '<div><slot /></div>' },
+			ShowcaseViewer: { template: '<div><slot name="showcase" /><slot name="code" /></div>' },
+			CodeBlock: { template: '<pre><slot /></pre>' },
+			KGrid: { template: '<div><slot /></div>' },
+			KPanel: { template: '<div><slot name="header" /><slot /></div>' },
+			KTextbox: {
+				props: ['modelValue', 'label'],
+				template: '<input :data-label="label" :value="modelValue" />'
+			},
+			KButton: {
+				props: ['type', 'disabled'],
+				template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>'
+			},
+			NuxtLink: { template: '<a><slot /></a>' }
+		}
+
+		it('renders deterministic empty secretKey during SSR (no random key in SSR HTML)', async () => {
+			const originalWindow = globalThis.window
+			try {
+				vi.stubGlobal('window', undefined)
+				const app = createSSRApp({
+					render: () => h(RequestEncryptionPage)
+				})
+				app.config.globalProperties.$t = (k: string) => k
+				for (const [name, comp] of Object.entries(pageStubs)) {
+					app.component(name, comp as any)
+				}
+				const ssrHtml1 = await renderToString(app)
+
+				const app2 = createSSRApp({
+					render: () => h(RequestEncryptionPage)
+				})
+				app2.config.globalProperties.$t = (k: string) => k
+				for (const [name, comp] of Object.entries(pageStubs)) {
+					app2.component(name, comp as any)
+				}
+				const ssrHtml2 = await renderToString(app2)
+
+				// Both SSR renders must be 100% identical (no random key embedded during setup)
+				expect(ssrHtml1).toBe(ssrHtml2)
+				expect(ssrHtml1).toContain('<input data-label="Secret Key / Passphrase" value>')
+			} finally {
+				vi.stubGlobal('window', originalWindow)
+			}
+		})
+
+		it('generates ephemeral tenant key on client mount and encrypts/decrypts round-trip', async () => {
+			const wrapper = mount(RequestEncryptionPage, {
+				global: {
+					stubs: pageStubs
+				}
+			})
+
+			await wrapper.vm.$nextTick()
+			const keyInput = wrapper.find('input[data-label="Secret Key / Passphrase"]')
+			const initialKey = (keyInput.element as HTMLInputElement).value
+			expect(initialKey).toMatch(/^[0-9a-f]{32}$/)
+
+			// Encrypt and decrypt round-trip
+			const buttons = wrapper.findAll('button')
+			await buttons[0].trigger('click')
+			await vi.waitFor(() => {
+				expect(wrapper.text()).toContain('Encrypted Envelope')
+				expect((buttons[1].element as HTMLButtonElement).disabled).toBe(false)
+			}, { timeout: 5000 })
+
+			await buttons[1].trigger('click')
+			await vi.waitFor(() => {
+				expect(wrapper.text()).toContain('Global Logistics Corp')
+			}, { timeout: 5000 })
+
+			// Regenerating key produces a distinct 32-char hex key
+			await buttons[2].trigger('click')
+			await wrapper.vm.$nextTick()
+			const regeneratedKey = (keyInput.element as HTMLInputElement).value
+			expect(regeneratedKey).toMatch(/^[0-9a-f]{32}$/)
+			expect(regeneratedKey).not.toBe(initialKey)
+		})
+	})
+
+	describe('4. DemoCryptoNotice & Showcase page hygiene', () => {
+		it('renders production security notice for both client and server demo modes', () => {
+			const clientNotice = mount(DemoCryptoNotice)
+			expect(clientNotice.text()).toContain('Production Security Notice')
+			expect(clientNotice.text()).toContain('useDemoCrypto()')
+			expect(clientNotice.text()).toContain('must NEVER be used in production')
+
+			const serverNotice = mount(DemoCryptoNotice, { props: { mode: 'server' } })
+			expect(serverNotice.text()).toContain('Production Security Notice')
+			expect(serverNotice.text()).toContain('/api/encryptedDataList')
+			expect(serverNotice.text()).toContain('runtimeConfig.public')
+		})
+
+		it('removes static passphrase imports across all 9 component demo pages and fixes public runtimeConfig examples', () => {
+			const componentPages = [
+				'pages/components/combobox.vue',
+				'pages/components/composite-input.vue',
+				'pages/components/dataIterator.vue',
+				'pages/components/datatable.vue',
+				'pages/components/gantt.vue',
+				'pages/components/pagination.vue',
+				'pages/components/tree.vue',
+				'pages/components/treepicker.vue',
+				'pages/components/treeview.vue'
+			]
+
+			for (const relPath of componentPages) {
+				const content = readFileSync(resolve(SHOWCASE_ROOT, relPath), 'utf8')
+				expect(content, `${relPath} still references DEMO_CLIENT_PASSPHRASE`).not.toContain('DEMO_CLIENT_PASSPHRASE')
+				expect(content, `${relPath} still references DEMO_SERVER_PASSPHRASE`).not.toContain('DEMO_SERVER_PASSPHRASE')
+				expect(content, `${relPath} should use useDemoCrypto`).toContain('useDemoCrypto')
+				expect(content, `${relPath} should render DemoCryptoNotice`).toContain('DemoCryptoNotice')
+			}
+
+			const optionsDoc = readFileSync(resolve(SHOWCASE_ROOT, 'pages/providers/interfaces/IProviderEncryptionOptions.vue'), 'utf8')
+			expect(optionsDoc).not.toContain('useRuntimeConfig().public.dataEncryptionKey')
+			expect(optionsDoc).not.toContain('useRuntimeConfig().public.hmacIndexKey')
+			expect(optionsDoc).not.toContain('DEMO_CLIENT_PASSPHRASE')
+		})
+	})
+})

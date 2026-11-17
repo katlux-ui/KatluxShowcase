@@ -14,7 +14,7 @@ KTabs
 								KButton(@click="toggleLoading") Toggle Loading
 
 							.loader-container
-								KLoader(:loading="isLoading" overlay)
+								KLoader(:loading="isLoading" overlay label="Fetching records...")
 								p This represents content that is being loaded.
 								p When loading is active, an overlay appears over this content.
 								p Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
@@ -35,7 +35,7 @@ KTabs
 					pre.
 						// Overlay usage (covers parent container which should have position: relative)
 						.loader-container
-						  KLoader(:loading="isLoading" overlay)
+						  KLoader(:loading="isLoading" overlay label="Fetching records...")
 						  p Content inside container
 
 						// Inline usage
@@ -68,6 +68,11 @@ KTabs
 									td 'small' | 'medium' | 'large'
 									td 'medium'
 									td The size of the loader
+								tr
+									td label
+									td string
+									td undefined
+									td Optional status label displayed below the spinner (can also be overridden via the default slot)
 </template>
 
 <script lang="ts" setup>
@@ -87,8 +92,8 @@ function toggleLoading() {
 .loader-container {
 	position: relative;
 	min-height: 200px;
-	border: 1px solid #ccc;
+	border: 1px solid var(--border-color-medium);
 	padding: 20px;
-	background-color: #f9f9f9;
+	background-color: var(--background-color-light);
 }
 </style>

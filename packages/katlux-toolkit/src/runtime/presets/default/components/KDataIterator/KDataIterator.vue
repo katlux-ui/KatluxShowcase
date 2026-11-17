@@ -2,10 +2,29 @@
 .k-data-iterator(
 	role="region" 
 	:aria-label="t('Data Iterator')"
-	:class="{ 'is-virtual-scroll': props.virtualScroll }"
-	:style="{ '--k-data-iterator-gap': (props.gap ?? 10) + 'px' }"
+	:class="{ 'is-virtual-scroll': props.virtualScroll, 'is-grid': isGridLayout, 'is-list': !isGridLayout }"
+	:style="rootCssVars"
 )
 	KLoader(:loading="isLoading" overlay)
+	.k-data-iterator-toolbar(
+		v-if="props.showLayoutToggle"
+		role="group"
+		:aria-label="t('Layout view')"
+	)
+		KButton.k-data-iterator-layout-btn(
+			size="small"
+			:type="!isGridLayout ? 'primary' : 'light'"
+			:aria-label="t('List view')"
+			:aria-pressed="!isGridLayout"
+			@click="setLayout('list')"
+		) {{ t('List') }}
+		KButton.k-data-iterator-layout-btn(
+			size="small"
+			:type="isGridLayout ? 'primary' : 'light'"
+			:aria-label="t('Grid view')"
+			:aria-pressed="isGridLayout"
+			@click="setLayout('grid')"
+		) {{ t('Grid') }}
 	KGrid(v-if="hasData" direction="column" align="stretch")
 		//- Virtual scrolling mode
 		.k-data-iterator-virtual-container(
@@ -20,18 +39,19 @@
 			@keydown.up.prevent="onKeyDownUp"
 		)
 			.k-virtual-spacer.is-top(aria-hidden="true")
-			.k-data-iterator-item(
-				v-for="(row, index) in displayRows" 
-				:key="getRowKey(row, startIndex + index)"
-				:data-index="startIndex + index"
-			)
-				slot(name="row" :row="row" :index="startIndex + index" :rowActions="props.rowActions")
-					slot(:row="row" :index="startIndex + index" :rowActions="props.rowActions")
+			.k-data-iterator-items(:class="{ 'is-grid': isGridLayout, 'is-list': !isGridLayout }")
+				.k-data-iterator-item.k-data-item(
+					v-for="(row, index) in displayRows" 
+					:key="getRowKey(row, startIndex + index)"
+					:data-index="startIndex + index"
+				)
+					slot(name="row" :row="row" :index="startIndex + index" :rowActions="props.rowActions")
+						slot(:row="row" :index="startIndex + index" :rowActions="props.rowActions")
 			.k-virtual-spacer.is-bottom(aria-hidden="true")
 
 		//- Traditional paginated mode
-		KGrid(v-else direction="column" align="stretch")
-			.k-data-iterator-item(v-for="(row, index) in pageRows" :key="getRowKey(row, index)")
+		.k-data-iterator-items(v-else :class="{ 'is-grid': isGridLayout, 'is-list': !isGridLayout }")
+			.k-data-iterator-item.k-data-item(v-for="(row, index) in pageRows" :key="getRowKey(row, index)")
 				slot(name="row" :row="row" :index="index" :rowActions="props.rowActions")
 					slot(:row="row" :index="index" :rowActions="props.rowActions")
 		
@@ -50,11 +70,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import { normalizeIteratorColumns, type KDataIteratorLayout } from '#toolkit/components/KDatatable/KDataIterator.logic'
 
 const { t } = useKatluxI18n()
 
@@ -79,6 +100,9 @@ const props = withDefaults(defineProps<{
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
+	layout?: KDataIteratorLayout
+	columns?: number | string
+	showLayoutToggle?: boolean
 }>(), {
 	selectedRows: () => [],
 	selectAll: false,
@@ -90,7 +114,10 @@ const props = withDefaults(defineProps<{
 	gap: 10,
 	viewportHeight: 500,
 	buffer: 5,
-	urlPageParam: undefined
+	urlPageParam: undefined,
+	layout: 'list',
+	columns: 3,
+	showLayoutToggle: false
 })
 
 const emit = defineEmits<{
@@ -102,7 +129,30 @@ const emit = defineEmits<{
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
+	(e: 'update:layout', value: KDataIteratorLayout): void
+	(e: 'update:columns', value: number): void
 }>()
+
+const internalLayout = ref<KDataIteratorLayout>(props.layout === 'grid' ? 'grid' : 'list')
+
+watch(() => props.layout, (val) => {
+	if (val === 'grid' || val === 'list') {
+		internalLayout.value = val
+	}
+})
+
+const setLayout = (next: KDataIteratorLayout) => {
+	const normalized: KDataIteratorLayout = next === 'grid' ? 'grid' : 'list'
+	internalLayout.value = normalized
+	emit('update:layout', normalized)
+}
+
+const isGridLayout = computed(() => internalLayout.value === 'grid')
+const normalizedColumns = computed(() => normalizeIteratorColumns(props.columns, 3))
+const rootCssVars = computed(() => ({
+	'--k-data-iterator-gap': (props.gap ?? 10) + 'px',
+	'--k-data-iterator-columns': String(normalizedColumns.value)
+}))
 
 const selectedRows = computed({
 	get: () => props.selectedRows || [],
@@ -160,6 +210,7 @@ const {
 	itemHeight: effectivePitchHeight,
 	viewportHeight: computed(() => props.viewportHeight || 500),
 	buffer: computed(() => props.buffer ?? 5),
+	columns: computed(() => (isGridLayout.value ? normalizedColumns.value : 1)),
 	selectedRows,
 	selectAll,
 	unselectedRows,
@@ -194,6 +245,39 @@ const showNoRecord = computed(() => !isLoading.value && !hasData.value)
 	position: relative;
 	width: 100%;
 
+	.k-data-iterator-toolbar {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: var(--gap-sm, 0.5rem);
+		margin-bottom: var(--k-data-iterator-gap, var(--component-gap, var(--grid-gap, 10px)));
+	}
+
+	.k-data-iterator-items {
+		width: 100%;
+
+		&.is-list {
+			display: flex;
+			flex-direction: column;
+			gap: var(--k-data-iterator-gap, var(--component-gap, var(--grid-gap, 10px)));
+		}
+
+		&.is-grid {
+			display: grid;
+			grid-template-columns: repeat(var(--k-data-iterator-columns, 3), minmax(0, 1fr));
+			gap: var(--k-data-iterator-gap, var(--component-gap, var(--grid-gap, 10px)));
+			align-items: stretch;
+
+			@media (max-width: 768px) {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+
+			@media (max-width: 480px) {
+				grid-template-columns: minmax(0, 1fr);
+			}
+		}
+	}
+
 	.no-record {
 		display: block;
 		padding: 1rem;
@@ -214,8 +298,12 @@ const showNoRecord = computed(() => !isLoading.value && !hasData.value)
 			outline-offset: -2px;
 		}
 
-		.k-data-iterator-item {
-			margin-bottom: var(--k-data-iterator-gap, var(--component-gap, var(--grid-gap, 10px)));
+		.k-data-iterator-items.is-list {
+			gap: 0;
+
+			.k-data-iterator-item {
+				margin-bottom: var(--k-data-iterator-gap, var(--component-gap, var(--grid-gap, 10px)));
+			}
 		}
 
 		.k-virtual-spacer {

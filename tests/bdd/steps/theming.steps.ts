@@ -42,7 +42,12 @@ Then('fallback translation keys are demonstrated', async ({ page }) => {
 Then('the guide explains the three preset layers:', async ({ page }, dataTable: DataTable) => {
   const container = page.locator('.page-developers-presets').first()
   await expect(container).toBeVisible({ timeout: 5000 })
-  await expect(container).toContainText(/preset|token|theme/i)
+  for (const row of dataTable.hashes()) {
+    const key = row['Layer'] || Object.values(row)[0]
+    if (key) {
+      await expect(container).toContainText(key)
+    }
+  }
 })
 
 Then('the guide documents the ADataProvider abstract contract', async ({ page }) => {
@@ -52,7 +57,12 @@ Then('the guide documents the ADataProvider abstract contract', async ({ page })
 Then('details the lifecycle methods:', async ({ page }, dataTable: DataTable) => {
   const container = page.locator('.page-developers-providers').first()
   await expect(container).toBeVisible({ timeout: 5000 })
-  await expect(container).toContainText(/dataProvider|fetch/i)
+  for (const row of dataTable.hashes()) {
+    const method = row['Method'] || Object.values(row)[0]
+    if (method) {
+      await expect(container).toContainText(method)
+    }
+  }
 })
 
 // ==========================================
@@ -79,6 +89,12 @@ Then('a link to {string} is present with target {string}', async ({ page }, href
 Then('the page outlines the core steps:', async ({ page }, dataTable: DataTable) => {
   const items = page.locator('.getting-started-page .steps-container, .getting-started-page .component-list, .getting-started-page').first()
   await expect(items).toBeVisible({ timeout: 5000 })
+  for (const row of dataTable.hashes()) {
+    const stepTitle = row['Step Title'] || Object.values(row)[1] || Object.values(row)[0]
+    if (stepTitle) {
+      await expect(items).toContainText(stepTitle)
+    }
+  }
 })
 
 Given('the page contains a live preview of a basic Katlux form', async ({ page }) => {
@@ -114,17 +130,21 @@ When('the user clicks the {string} tab', async ({ page }, tabName: string) => {
 
 Then('the active tab displays the production-grade installation command containing:', async ({ page }, dataTable: DataTable) => {
   const rows = dataTable.hashes()
-  const pageContainer = page.locator('.installation-page, .getting-started-page, body').first()
+  const activeTab = page.locator('.installation-page .KTab-item[aria-hidden="false"], .getting-started-page .KTab-item[aria-hidden="false"]').first()
+  await expect(activeTab).toBeVisible({ timeout: 5000 })
   for (const row of rows) {
     const val = Object.values(row)[0]
     if (val) {
-      await expect(pageContainer).toContainText(val)
+      await expect(activeTab).toContainText(val)
     }
   }
 })
 
 Then('the page shows advanced {string} options including build transpile and optimizeDeps', async ({ page }, name: string) => {
-  await expect(page.locator('.installation-page, .getting-started-page, body').first()).toContainText(name)
+  const activeTab = page.locator('.installation-page .KTab-item[aria-hidden="false"], .getting-started-page .KTab-item[aria-hidden="false"]').first()
+  await expect(activeTab).toContainText(name)
+  await expect(activeTab).toContainText('transpile')
+  await expect(activeTab).toContainText('optimizeDeps')
 })
 
 Then('the subtitle should describe {string}', async ({ page }, subtitle: string) => {
@@ -156,16 +176,17 @@ Then('the performance section describes handling {string} rows in real time', as
 })
 
 Then('the page highlights the {string} custom visual preset', async ({ page }, preset: string) => {
-  await expect(page.locator('.taskrecorder-page, .KPanel, .hero-section, .pillar-card, .preset-card, body').first()).toContainText(preset)
+  await expect(page.locator('.taskrecorder-page, .KPanel, .hero-section, .pillar-card, .preset-card').first()).toContainText(preset)
 })
 
 Then('the clone instructions show:', async ({ page }, docString: string) => {
-  const codeElem = page.locator('.taskrecorder-page .code-block, .community-page pre, .code-block, .taskrecorder-page, body').first()
+  const codeElem = page.locator('.taskrecorder-page pre, .taskrecorder-page .code-block, .community-page pre, .code-block').first()
   await expect(codeElem).toBeVisible({ timeout: 5000 })
-  if (docString.trim()) {
-    const firstLine = docString.trim().split('\n')[0].trim()
-    const textToCheck = firstLine.split(' ').slice(0, 2).join(' ') || firstLine
-    await expect(codeElem).toContainText(textToCheck)
+  for (const line of docString.trim().split('\n')) {
+    const trimmed = line.trim()
+    if (trimmed) {
+      await expect(codeElem).toContainText(trimmed)
+    }
   }
 })
 
@@ -179,11 +200,6 @@ Given('the showcase application is loaded with the default preset', async ({ pag
 })
 
 When('the user selects the {string} preset from the preset switcher', async ({ page }, preset: string) => {
-  const directBtn = page.locator(`button:has-text("${preset}"), [data-preset-switch="${preset}"]`).first()
-  if (await directBtn.isVisible().catch(() => false)) {
-    await directBtn.click()
-    return
-  }
   const combobox = page.locator('.preset-combobox [role="combobox"], .preset-combobox').first()
   await expect(combobox).toBeVisible({ timeout: 5000 })
   await combobox.click()
@@ -200,11 +216,6 @@ Then('all buttons, inputs, panels, and tables transition to modern border radii 
 })
 
 When('the user toggles dark mode', async ({ page }) => {
-  const toggle = page.locator('.dark-toggle, button[aria-label*="dark" i], button:has-text("Dark"), button:has-text("Theme")').first()
-  if (await toggle.isVisible().catch(() => false)) {
-    await toggle.click()
-    return
-  }
   const combobox = page.locator('.preset-combobox [role="combobox"], .preset-combobox').first()
   await expect(combobox).toBeVisible({ timeout: 5000 })
   await combobox.click()
@@ -230,7 +241,8 @@ Then('CSS custom properties like {string} and {string} swap to their dark palett
   }, [prop1, prop2])
 
   expect(result.preset).toContain('dark')
-  expect(result.val1.length + result.val2.length).toBeGreaterThan(0)
+  expect(result.val1.length).toBeGreaterThan(0)
+  expect(result.val2.length).toBeGreaterThan(0)
 })
 
 Then('the design tokens table displays all token names, category groupings, and default CSS values:', async ({ page }, dataTable: DataTable) => {
@@ -241,10 +253,8 @@ Then('the design tokens table displays all token names, category groupings, and 
     const token = row['Token Name'] || row['Token'] || Object.values(row)[0]
     if (token) {
       const tokenName = token.replace('-base', '')
-      const el = page.locator(`code:has-text("${token}"), code:has-text("${tokenName}"), :text("${token}")`).first()
-      if (await el.isVisible().catch(() => false)) {
-        await expect(el).toBeVisible({ timeout: 5000 })
-      }
+      const el = page.locator(`.token-grid code:has-text("${token}"), .token-grid code:has-text("${tokenName}"), code:has-text("${token}"), code:has-text("${tokenName}")`).first()
+      await expect(el).toBeVisible({ timeout: 5000 })
     }
   }
 })
@@ -255,11 +265,11 @@ When('the developer scaffolds a custom preset extending a base preset with the K
 })
 
 Then('the guide explains that any preset can be token-only without differentiating structural types', async ({ page }) => {
-  const doc = page.locator('.preset-docs, .presetting-landing, .page-developers-presets, body').first()
+  const doc = page.locator('.preset-docs, .presetting-landing, .page-developers-presets').first()
   await expect(doc).toContainText(/token-only/i)
 })
 
 Then('inheritance cascades dynamically via multi-preset activePreset configuration without copying files from the base preset', async ({ page }) => {
-  const doc = page.locator('.preset-docs, .presetting-landing, .page-developers-presets, body').first()
+  const doc = page.locator('.preset-docs, .presetting-landing, .page-developers-presets').first()
   await expect(doc).toContainText(/cascade|no files are copied|activePreset|fallback/i)
 })

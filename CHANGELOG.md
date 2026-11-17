@@ -9,13 +9,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Release Readiness & Changelog Automation (`publish.mjs`)**: Added `validateChangelog()`, Conventional Commits parser (`parseConventionalCommit()`), and automated changelog section generation (`generateChangelogSection()` / `syncChangelog()`) with snapshot rollback safety prior to npm publication.
+- **Package Documentation & Licensing**: Standardized `README.md` (with version and license badges) and `LICENSE` (`Apache-2.0`) across all seven publishable monorepo packages, including `@katlux/preset-dark`, `@katlux/block-charts`, `@katlux/block-ecommerce`, and `@katlux/mcp`.
+- **Single-Warn Deprecation Helper (`MultiTabs`)**: Consolidated `<MultiTabs>` component alias warnings onto `warnDeprecatedOnce()` so dev-mode deprecation notices log once per session.
+
+---
+
+## [0.3.0-alpha] - 2026-11-16
+
+### Package Manifest
+| Package | Version |
+| :--- | :--- |
+| `@katlux/toolkit` | `0.1.1-alpha.146` |
+| `@katlux/providers` | `0.1.1-alpha.133` |
+| `@katlux/preset-modern` | `0.1.1-alpha.120` |
+| `@katlux/preset-dark` | `0.1.1-alpha.51` |
+| `@katlux/block-charts` | `0.1.1-alpha.120` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.120` |
+| `@katlux/mcp` | `0.1.0-alpha.25` |
+
+### ⚠ Breaking API Changes & Deprecations
+- **Pure Vue 3 `update:*` Event Standardization**:
+  - **`KProductList` (`@katlux/block-ecommerce`)**: Removed `@page-change` in favor of `@update:currentPage` (also removed duplicate emission loops via microtask deduplication).
+  - **`KDatatable` (`@katlux/toolkit`)**: Removed `@page-change`, `@sort-change`, and `@filter-change` in favor of `@update:currentPage`, `@update:sortList`, and `@update:filter`.
+  - **Bridged Deprecation Aliases (Grace Period — Next Major Removal)**: The following legacy events remain bridged via `createLegacyEventEmitter` and emit a single dev-mode `console.warn` when a legacy listener is bound:
+    - `KDataIterator`: `@page-change` / `@update:page` → use `@update:currentPage`; `@update:itemsPerPage` → use `@update:pageSize`; `@search-change` → use `@update:search`.
+    - `KDatePicker` & `KTreePicker`: `@change` → use `@update:modelValue`.
+    - `KCombobox` & `KTreePicker`: `@scroll-state-change` → use `@update:scrollState`.
+    - `KGantt`: `@task-change` → use `@update:task`.
+    - `<MultiTabs>` component → use `<KMultiTabs>`.
+- **Provider Selection State Removal**:
+  - Removed `selectedRows` and `selectAll` from `IDataProviderState`; DataProviders are strictly headless data engines. Manage selection via component `v-model:selectedRows` / `v-model:selectAll` / `selectAllScope` or `useVirtualDataset`.
+- **Cryptographic Defaults & Searchable Encryption Hardening (`@katlux/providers`)**:
+  - `extractable` now defaults to `false` for derived/imported WebCrypto keys.
+  - `kdf: 'none'` with raw passphrase strings is rejected when `strict: true` is active.
+  - Removed the legacy in-house SQL string generator from `rewriteEncryptedFilters`; unsupported operators on blind-indexed fields now throw explicitly instead of falling back to plaintext or leaking queries.
+  - Range bucketing (`encryptRange` / shadow bucketing) enforces minimum bucket width guards (`minBucketWidth`) and restricts sensitive field patterns unless explicitly opted in, with documented leakage boundaries.
+- **Nuxt Module `autoAiReference` Opt-In (`@katlux/toolkit`)**:
+  - `autoAiReference` now defaults to `false` so `nuxt dev` never modifies consumer repositories unexpectedly. Opt in via `nuxt.config.ts` or run `npx @katlux/toolkit katlux-ai-init --all`.
+
+### Added
+- **Rogue-Admin Cryptographic Defenses (`@katlux/providers`)**: Context-bound AEAD with dynamic AAD (`aadFields`, `aad` callback), strict decryption mode with algorithm whitelisting (`allowedKids`), multi-key keyring rotation (`CKeyManager`), atomic account key re-wrapping, canonical JSON (JCS) grant signing, and domain-separated key derivation (`deriveAuthAndEncryptionKeys`).
+- **Streaming AEAD & Key Lifecycle (`@katlux/providers`)**: Web Streams chunked AEAD encryption for large payloads, TOFU key pinning & reset attestations, multi-KID blind index resolution, and pluggable batch re-encryption (`reencryptDataset` / `reencryptBatch`).
+- **MCP Workspace Intelligence (`@katlux/mcp`)**: Added `katlux_inspect_project` (AST/SFC cross-stack slice inspection, SQL/ORM detection, workaround indexing, line-range indexing), `katlux_query` consolidated lookup tool, `katlux_validate_code`, and scaffolding tools.
+- **On-Demand Batch Ingestion & Virtualization (`@katlux/providers`, `@katlux/toolkit`)**: Added `batchLoad: "onDemand"` and sequential `batchSize` streaming; unified `KTree` and `KDatatable` virtualization onto `useVirtualDataset` with side-channel windowing (`BUG-049`) and reactive prop access.
+- **Component & CI Enhancements**: Added `KDatePicker` range mode (`range`, `viewCount`, `quickPresets`), `KDataIterator` grid/list layout toggle, `KLoader` status `label` prop, `KTreeView` cascade selection with indeterminate state, `npm run ai:check`, `npm run ai:test`, and real Vitest coverage thresholds (`npm run test:coverage`).
+
+### Fixed & Hardened
+- Fixed offline `RequestQueue` key leakage for binary payloads and request AAD replay validation.
+- Fixed server provider trigram candidate post-verification, client provider encrypted sorting with locale-aware `Intl.Collator`, and `_decryptedCache` invalidation on `update()`, `delete()`, `refresh()`, and `setData()`.
+- Fixed `KCombobox` / `KContextMenu` overlay dismissal, inactive `KTabItem` content leakage, `KBulkActions` minification-safe predicate detection, `KMultiTabs` prop forwarding, and `KGantt` SSR hydration mismatches.
+- Hardened `publish.mjs` with pre-build version bumping, per-package OTP retry, topological cascade abort, and npm dist-tag pre-release protection.
+
+---
+
+## [0.2.0-alpha] - 2026-10-06
+
+### Package Manifest
+| Package | Version |
+| :--- | :--- |
+| `@katlux/toolkit` | `0.1.1-alpha.120` |
+| `@katlux/providers` | `0.1.1-alpha.106` |
+| `@katlux/preset-modern` | `0.1.1-alpha.97` |
+| `@katlux/preset-dark` | `0.1.1-alpha.28` |
+| `@katlux/block-charts` | `0.1.1-alpha.97` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.97` |
+
 ### ⚠ Breaking API Changes
 - **`@katlux/toolkit` Calendar Prop Standardization**:
   - Removed `calendarDefinedDays` and `calendarMarkedDays` props from `KDatePicker` and `KDateTimePicker` to unify prop naming with `KCalendar`.
   - Both components now exclusively use concise `definedDays` and `markedDays`.
-  - **Migration**:
-    - Replace `:calendarDefinedDays="..."` with `:definedDays="..."`
-    - Replace `:calendarMarkedDays="..."` with `:markedDays="..."`
+
+### Added
+- **Layout, Notifications, Forms & Presets (`@katlux/toolkit`)**: Added `KLayout` preset slot architecture, `KToast` / `KToastContainer` queue (`useToast`), `useKatluxForm` with Zod validation, and `create-preset` CLI scaffolding.
+- **Tree & Component Virtualization (`@katlux/toolkit`)**: Virtualized `KTreeView`, `KTree`, `KTreePicker`, `KDatatable`, and `KDataIterator` with sticky headers and WAI-ARIA keyboard navigation.
+- **Provider Security & Encryption Suite (`@katlux/providers`)**: Client-side & in-flight payload encryption (`CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`), `CServerSessionCache`, `CBrowserSessionCache`, `CCookieCache`, `sanitizeHtml`, and timerless watermark cache eviction.
+- **MCP Server Initial Release (`@katlux/mcp`)**: Introduced Model Context Protocol server for Katlux components, providers, tokens, and icons.
+
+### Fixed & Hardened
+- Eliminated `CompatRef` / `CompatArray` call-stack crash on 1M+ datasets, fixed SSR request dedup/cookie session isolation, and resolved chart canvas hover redraw loops and `Math.random()` SSR hydration mismatches.
 
 ---
 
@@ -84,3 +157,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - **Unused Search Tree Components**: Removed stubbed `KSearchTree` and `KSearchTreeDropdown` components; search functionality will be integrated directly via DataProvider filter parameters in a future release.
+
+---
+
+## Migration Guide (`v0.1.x` → `v0.2.x` → `v0.3.x`)
+
+### 1. `v0.1.x` → `v0.2.x`
+- **DataProvider Reactive Properties**:
+  ```ts
+  // Before (v0.1.x)
+  const rows = provider.pageData.value
+  const page = provider.currentPage.value
+
+  // After (v0.2.x+)
+  const rows = provider.pageData
+  const page = provider.currentPage
+  // Inside Vue components, use the composable bridge:
+  const { pageData, currentPage } = useDataProvider(() => provider)
+  ```
+- **Calendar Props (`KDatePicker`, `KDateTimePicker`)**:
+  ```vue
+  <!-- Before -->
+  <KDatePicker :calendarDefinedDays="defined" :calendarMarkedDays="marked" />
+  <!-- After -->
+  <KDatePicker :definedDays="defined" :markedDays="marked" />
+  ```
+
+### 2. `v0.2.x` → `v0.3.x`
+- **Pure Vue 3 `update:*` Events**:
+  - `KProductList`: replace `@page-change="handler"` with `@update:currentPage="handler"`.
+  - `KDatatable`: replace `@page-change`, `@sort-change`, `@filter-change` with `@update:currentPage`, `@update:sortList`, `@update:filter`.
+  - `KDataIterator` *(bridged with dev warning)*: migrate `@page-change` / `@update:page` → `@update:currentPage`, `@update:itemsPerPage` → `@update:pageSize`, `@search-change` → `@update:search`.
+  - `KDatePicker` / `KTreePicker` *(bridged with dev warning)*: migrate `@change` → `@update:modelValue`.
+  - `KCombobox` / `KTreePicker` *(bridged with dev warning)*: migrate `@scroll-state-change` → `@update:scrollState`.
+  - `KGantt` *(bridged with dev warning)*: migrate `@task-change` → `@update:task`.
+  - `<MultiTabs>` *(bridged with dev warning)*: rename component tags to `<KMultiTabs>`.
+- **Component Selection State**:
+  - Replace `provider.state.selectedRows` / `provider.state.selectAll` with component bindings `v-model:selectedRows`, `v-model:selectAll`, and `selectAllScope`.
+- **Encryption & Range Bucketing (`@katlux/providers`)**:
+  - Pass explicit `kdf: 'pbkdf2'` (default) instead of `kdf: 'none'` when using passphrase strings in strict mode.
+  - When configuring range bucketing (`encryptRange`), supply an explicit `minBucketWidth` above the minimum guard and avoid bucketing restricted PII fields without explicit opt-in.
+- **Nuxt Dev AI Reference Sync (`@katlux/toolkit`)**:
+  - `autoAiReference` now defaults to `false`. Run `npx @katlux/toolkit katlux-ai-init --all` once or opt in via `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts`.

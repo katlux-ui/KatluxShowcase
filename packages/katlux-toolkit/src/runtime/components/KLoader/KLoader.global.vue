@@ -14,6 +14,7 @@ const templateProps = computed(() => ({
 	loading: props.loading,
 	overlay: props.overlay,
 	size: props.size,
+	label: props.label,
 	loaderClasses: loaderClasses.value
 }))
 

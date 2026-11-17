@@ -21,7 +21,7 @@ describe('E2EE SaaS Architecture — Happy Path Scenarios', () => {
 	describe('HP 1: Multi-User Role-Based Key Sharing (Database Wrapped Keys)', () => {
 		it('allows a tenant owner to generate a data key, wrap it for Role B, and allows Role B to decrypt shared data', async () => {
 			// 1. Tenant Owner generates a symmetric data encryption key (DEK) for the tenant
-			const dataKey = await CKeyManager.generateAESKey(256, 'AES-GCM')
+			const dataKey = await CKeyManager.generateAESKey(256, 'AES-GCM', true)
 
 			// 2. Encrypt tenant sensitive record using DEK
 			const webCryptoCipher = new CWebCryptoEncryptionProvider()

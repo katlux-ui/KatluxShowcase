@@ -27,20 +27,23 @@ describe('Loader Component Page (apps/showcase/pages/components/loader.vue)', ()
     const loaders = wrapper.findAllComponents(KLoader)
     expect(loaders.length).toBeGreaterThanOrEqual(4)
 
-    // Overlay loader is initially not loading
+    // Overlay loader is initially not loading and displays status label when triggered
     const overlayLoader = loaders[0]
     expect(overlayLoader.classes()).not.toContain('is-loading')
+    expect(overlayLoader.props('label')).toBe('Fetching records...')
 
     // Click toggle button to trigger loading state
     const toggleBtn = wrapper.find('button')
     await toggleBtn.trigger('click')
     expect(overlayLoader.classes()).toContain('is-loading')
     expect(overlayLoader.classes()).toContain('is-overlay')
+    expect(overlayLoader.find('.KLoader__label').text()).toBe('Fetching records...')
 
-    // Verify size class mapping on sized loaders
+    // Verify size class mapping on sized loaders without labels
     const largeLoader = loaders.find((l) => l.props('size') === 'large')
     expect(largeLoader).toBeDefined()
     expect(largeLoader!.classes()).toContain('is-large')
+    expect(largeLoader!.find('.KLoader__label').exists()).toBe(false)
   })
 })
 

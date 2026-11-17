@@ -91,6 +91,7 @@ KTabs
 			template(#showcase)
 				p.description Demonstrates end-to-end client-side encryption on a hierarchical tree dataset. Node labels, clearance levels, and classified filenames are encrypted with AES-GCM in provider storage (#[code allData]). As branches are expanded, #[code CTreeClientDataProvider] lazily decrypts the visible tree nodes on the fly. The #[code KTree] component is completely encryption-agnostic.
 				KGrid(direction="column" gap="16px")
+					DemoCryptoNotice
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
@@ -125,7 +126,7 @@ KTabs
 						  expandedByDefault: true,
 						  encryption: {
 						    enabled: true,
-						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 						    fields: ['name', 'classification']
 						  }
 						})
@@ -309,7 +310,9 @@ import { CTreeClientDataProvider } from '@katlux/providers'
 import { CAPITreeServerDataProvider } from '@katlux/providers'
 import { ECacheStrategy } from '@katlux/providers'
 import { ref, onMounted } from 'vue'
-import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { getClientKey } = useDemoCrypto()
 
 const _staticTreeData = [
 	{ id: 1, parentId: null, name: 'Root Folder', type: 'folder' },
@@ -393,7 +396,7 @@ const encryptedTreeProvider = new CTreeClientDataProvider({
 	expandedByDefault: true,
 	encryption: {
 		enabled: true,
-		key: DEMO_CLIENT_PASSPHRASE,
+		key: () => getClientKey(),
 		fields: ['name', 'classification']
 	}
 })

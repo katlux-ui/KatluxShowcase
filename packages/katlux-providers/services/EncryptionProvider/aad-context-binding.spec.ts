@@ -9,7 +9,7 @@ describe('Context-Bound AEAD & Dynamic AAD Extensions (TASK-029-1)', () => {
 		let provider: CWebCryptoEncryptionProvider
 
 		beforeEach(() => {
-			provider = new CWebCryptoEncryptionProvider(passphrase, { kdf: 'none' })
+			provider = new CWebCryptoEncryptionProvider(passphrase, { kdf: 'pbkdf2', kdfIterations: 1000 })
 		})
 
 		it('successfully round-trips field encryption with aadFields', async () => {
@@ -327,7 +327,7 @@ describe('Context-Bound AEAD & Dynamic AAD Extensions (TASK-029-1)', () => {
 		let nodeProvider: CNodeCryptoEncryptionProvider
 
 		beforeEach(() => {
-			nodeProvider = new CNodeCryptoEncryptionProvider(passphrase, { kdf: 'none' })
+			nodeProvider = new CNodeCryptoEncryptionProvider(passphrase, { kdf: 'pbkdf2', kdfIterations: 1000 })
 		})
 
 		it('supports aadFields in synchronous Node crypto operations', () => {
@@ -404,7 +404,8 @@ describe('Context-Bound AEAD & Dynamic AAD Extensions (TASK-029-1)', () => {
 				encryption: {
 					enabled: true,
 					key: passphrase,
-					kdf: 'none',
+					kdf: 'pbkdf2',
+					kdfIterations: 1000,
 					fields: ['bonus'],
 					aadFields: ['org_id', 'department']
 				}

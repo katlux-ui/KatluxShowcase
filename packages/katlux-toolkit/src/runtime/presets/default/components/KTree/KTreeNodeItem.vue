@@ -1,5 +1,6 @@
 <template lang="pug">
 .tree-node(
+	ref="nodeRef"
 	:data-node-id="node.key"
 	:class="{ 'has-children': hasChildren, 'is-selected': isSelected(node.row) }"
 	:style="{ '--tree-depth': node.row.__treeNode?.depth ?? node.row.depth ?? 0 }"
@@ -50,6 +51,7 @@
 			:iconField="iconField"
 			:selectable="selectable"
 			:focusedNodeId="focusedNodeId"
+			:focusRequestId="focusRequestId"
 			:isSelected="isSelected"
 			@focus="(row, key) => $emit('focus', row, key)"
 			@click="row => $emit('click', row)"
@@ -61,7 +63,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { TTreeRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
@@ -72,6 +74,7 @@ export interface ITreeRenderNode {
 }
 
 const { t } = useKatluxI18n()
+const nodeRef = ref<{ focus?: () => void } | null>(null)
 
 const props = defineProps<{
 	node: ITreeRenderNode
@@ -79,6 +82,7 @@ const props = defineProps<{
 	iconField: string
 	selectable: boolean
 	focusedNodeId: string | number | null
+	focusRequestId?: number
 	isSelected: (row: TTreeRow) => boolean
 }>()
 
@@ -98,7 +102,13 @@ const isExpanded = computed(() => {
 })
 
 const isFocused = computed(() => {
-	return props.focusedNodeId === props.node.key
+	return String(props.focusedNodeId) === String(props.node.key)
+})
+
+watch(() => props.focusRequestId, (reqId, prevReqId) => {
+	if (reqId && reqId !== prevReqId && isFocused.value) {
+		nodeRef.value?.focus?.()
+	}
 })
 </script>
 

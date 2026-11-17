@@ -1,0 +1,181 @@
+import type { IMcpPluginTool } from '@katlux/mcp-core'
+import { CANONICAL_TASK_STATUSES, TASK_PRIORITIES } from './types.js'
+
+export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
+	{
+		name: 'katlux_workflow_init',
+		description:
+			'Idempotently initializes todo/tasks/, todo/archive/, and todo/INDEX.md inside the workspace without overwriting existing tasks.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				cwd: {
+					type: 'string',
+					description: 'Optional workspace root path (defaults to current MCP workspace root)'
+				},
+				projectName: {
+					type: 'string',
+					description: 'Optional project name for initial INDEX header'
+				}
+			}
+		},
+		annotations: {
+			title: 'Initialize Workflow Workspace',
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		}
+	},
+	{
+		name: 'katlux_workflow_task',
+		description:
+			'Schema-enforced CRUD and lifecycle manager for todo/tasks/ and todo/INDEX.md. Enforces canonical statuses and close-gate checks instead of raw markdown edits.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				cwd: { type: 'string', description: 'Optional workspace root path' },
+				action: {
+					type: 'string',
+					enum: ['create', 'update', 'transition', 'archive'],
+					description: 'Operation to perform on a task'
+				},
+				id: { type: 'string', description: 'Task ID (e.g. "TASK-072") for existing tasks. Forbidden on action="create" (auto-generated); required for update/transition/archive.' },
+				prefix: { type: 'string', enum: ['TASK', 'BUG', 'DEBT', 'RFC'], description: 'ID prefix when auto-allocating on create (default: TASK)' },
+				title: { type: 'string', description: 'Task title (required on create)' },
+				priority: { type: 'string', enum: [...TASK_PRIORITIES], description: 'Priority level' },
+				type: { type: 'string', description: 'Task type (e.g. Feature, Refactor, Bugfix, Architecture)' },
+				dependencies: { type: 'string', description: 'Comma-separated task IDs or None' },
+				problem: { type: 'string', description: 'Problem statement markdown (required on create)' },
+				scope: {
+					oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+					description: 'Implementation scope markdown or bullet list (required on create)'
+				},
+				notes: { type: 'string', description: 'Optional notes section' },
+				acceptanceCriteria: {
+					type: 'array',
+					description: 'Checklist items required on create',
+					items: {
+						oneOf: [
+							{ type: 'string' },
+							{
+								type: 'object',
+								properties: { text: { type: 'string' }, checked: { type: 'boolean' } },
+								required: ['text']
+							}
+						]
+					}
+				},
+				addCriteria: {
+					type: 'array',
+					description: 'Additional acceptance criteria to append during update',
+					items: {
+						oneOf: [
+							{ type: 'string' },
+							{
+								type: 'object',
+								properties: { text: { type: 'string' }, checked: { type: 'boolean' } },
+								required: ['text']
+							}
+						]
+					}
+				},
+				criteriaUpdates: {
+					type: 'array',
+					description: 'Toggle acceptance criteria by 0-based index or case-insensitive substring match',
+					items: {
+						type: 'object',
+						properties: {
+							index: { type: 'number' },
+							match: { type: 'string' },
+							checked: { type: 'boolean' }
+						},
+						required: ['checked']
+					}
+				},
+				status: {
+					type: 'string',
+					enum: [...CANONICAL_TASK_STATUSES],
+					description: 'Canonical task status enum'
+				},
+				milestone: {
+					type: 'string',
+					description: 'Target milestone (e.g. "v0.4.0-alpha") on create/update, or archive milestone folder name (required for action="archive")'
+				},
+				component: {
+					type: 'string',
+					description: 'Target component or package for the task (e.g. "`@katlux/mcp-core` (`packages/katlux-mcp-core/**`)")'
+				},
+				force: {
+					type: 'boolean',
+					description: 'Allow archiving even if status is not [x] CLOSED'
+				}
+			},
+			required: ['action']
+		},
+		annotations: {
+			title: 'Manage Workflow Tasks',
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: false,
+			openWorldHint: false
+		}
+	},
+	{
+		name: 'katlux_workflow_inspect',
+		description:
+			'Read, filter, sort, audit, and repair todo/tasks/, todo/archive/, and todo/INDEX.md. action="list" returns a compact, token-efficient summary (ID + Title only); use action="get" with id="<ID>" to fetch full task details, metadata, problem statement, scope, and acceptance criteria. Supports filtering by status, priority, milestone, relatedTask, component, type, and sorting via sortBy="priority" | "id" | "status" | "milestone".',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				cwd: { type: 'string', description: 'Optional workspace root path' },
+				action: {
+					type: 'string',
+					enum: ['list', 'get', 'archive', 'doctor'],
+					description: 'Inspection or repair mode ("list" returns compact ID + Title; "get" returns full single-task spec)'
+				},
+				id: { type: 'string', description: 'Task ID for action="get" (e.g. "TASK-067")' },
+				status: {
+					type: 'string',
+					description: 'Filter by status ("open", "active", or canonical status: "[ ] TODO", "[~] IN PROGRESS", "PAUSED (Feature Freeze)", "[x] CLOSED")'
+				},
+				priority: {
+					type: 'string',
+					description: 'Filter by priority tier or keyword (e.g. "P0", "P1", "P2", "P3", "Critical", "High", "Medium", "Low")'
+				},
+				type: { type: 'string', description: 'Filter by task type' },
+				milestone: {
+					type: 'string',
+					description: 'Filter active (action="list") or archived (action="archive") tasks by target milestone (e.g. "v0.3.0-alpha", "v0.4.0-alpha")'
+				},
+				relatedTask: {
+					type: 'string',
+					description: 'Filter active tasks by related task or dependency ID (e.g. "TASK-071", "DEBT-038")'
+				},
+				component: {
+					type: 'string',
+					description: 'Filter active tasks by component or package name (e.g. "@katlux/toolkit", "KDatatable")'
+				},
+				sortBy: {
+					type: 'string',
+					enum: ['id', 'priority', 'status', 'milestone'],
+					description: 'Sort order for action="list" (default: "id"; "priority" sorts P0/Critical -> P1/High -> P2/Medium -> P3/Low)'
+				},
+				limit: { type: 'number', description: 'Maximum entries returned' },
+				repair: {
+					type: 'boolean',
+					description: 'When true on action="doctor", repairs malformed active headers, invalid statuses, missing sections, and todo/INDEX.md desyncs'
+				}
+			},
+			required: ['action']
+		},
+		annotations: {
+			title: 'Inspect & Audit Workflow Tasks',
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		}
+	}
+]
+

@@ -8,7 +8,7 @@ import { toBase64, fromBase64 } from './encodingUtils'
 export async function generateRSAKeyPair(
 	bits: 2048 | 4096 = 4096,
 	hash: 'SHA-256' | 'SHA-512' = 'SHA-256',
-	extractable: boolean = true
+	extractable: boolean = false
 ): Promise<IKeyPair> {
 	const subtle = getSubtleCrypto()
 	const pair = (await subtle.generateKey(
@@ -33,7 +33,7 @@ export async function generateRSAKeyPair(
  */
 export async function generateECDHKeyPair(
 	curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
-	extractable: boolean = true
+	extractable: boolean = false
 ): Promise<IKeyPair> {
 	const subtle = getSubtleCrypto()
 	const pair = (await subtle.generateKey(

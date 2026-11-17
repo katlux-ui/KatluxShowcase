@@ -2,7 +2,8 @@
 .KCombobox-wrapper
 	label.k-input-label(v-if="label" :for="comboboxId") {{ label }}
 	.KCombobox(ref="activatorRef" :class="{ disabled: disabled, open: isOptionsOpen, ... (validation ? { [`is-${validation}`]: true } : {}) }")
-		KGrid(
+		.KCombobox__selected-content-container(
+			ref="triggerRef"
 			:id="comboboxId"
 			@click.stop="toggleDropdown"
 			@keydown="onKeyDown"
@@ -14,17 +15,16 @@
 			:aria-activedescendant="highlightedIndex !== undefined && highlightedIndex >= 0 ? `${listboxId}-opt-${highlightedIndex}` : undefined"
 			:aria-disabled="disabled"
 			:tabindex="disabled ? -1 : 0"
-			align="center"
-			justify="space-between"
-		).KCombobox__selected-content-container
-			KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
-				.KCombobox__selected-content-item(
-					v-if="getSelectedContent().length>0"
-					v-for="(item, index) in getSelectedContent()"
-					:key="item.value || item.id || index"
-				) {{ item[labelField] }}
-				.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
-			KIcon(iconname="chevron" width="20" height="20").chevron
+		)
+			KGrid(align="center" justify="space-between").KCombobox__trigger-grid
+				KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
+					.KCombobox__selected-content-item(
+						v-if="getSelectedContent().length>0"
+						v-for="(item, index) in getSelectedContent()"
+						:key="item.value || item.id || index"
+					) {{ item[labelField] }}
+					.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
+				KIcon(iconname="chevron" width="20" height="20").chevron
 		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo" :maxHeight="maxHeight").KCombobox__options
 			template(v-if="slots.default")
 				slot(name="default")
@@ -55,7 +55,9 @@
 
 <script lang="ts" setup>
 import { computed, ref, useSlots, watch, useId } from 'vue'
-const activatorRef = ref<HTMLElement | null>(null)
+import { focusTarget, type DomTargetLike } from '#toolkit/utils/dom'
+const activatorRef = ref<DomTargetLike>(null)
+const triggerRef = ref<{ focus?: () => void } | null>(null)
 const slots = useSlots()
 const comboboxId = useId()
 const listboxId = `${comboboxId}-listbox`
@@ -66,6 +68,7 @@ const props = withDefaults(defineProps<{
 	label?: string
 	disabled: boolean
 	isOptionsOpen: boolean
+	focusRequestId?: number
 	labelField: string
 	placeholder: string
 	searchbox: boolean
@@ -118,11 +121,14 @@ const isOptionsOpenModel = computed({
 	set: (value) => emit('update:isOptionsOpen', value)
 })
 
-watch(isOptionsOpenModel, (isOpen, oldOpen) => {
-	if (oldOpen && !isOpen && activatorRef.value) {
-		const trigger = activatorRef.value.querySelector<HTMLElement>('[role="combobox"]')
-		trigger?.focus()
+watch(() => props.focusRequestId, (reqId, prevReqId) => {
+	if (reqId && reqId !== prevReqId) {
+		focusTarget(triggerRef.value)
 	}
+})
+
+defineExpose({
+	focus: () => focusTarget(triggerRef.value)
 })
 </script>
 
@@ -159,6 +165,10 @@ watch(isOptionsOpenModel, (isOpen, oldOpen) => {
 
 		box-sizing: border-box;
 		height: 100%;
+	}
+	&__trigger-grid {
+		height: 100%;
+		width: 100%;
 	}
 	.chevron {
 		transform: rotate(90deg);

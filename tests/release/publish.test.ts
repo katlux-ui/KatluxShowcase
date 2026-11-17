@@ -9,9 +9,9 @@ import {
 	snapshotPackageJsons,
 	restoreUnpublishedPackages,
 	formatSummaryTable,
+	runPreflight,
 	prebuildPackages,
-	runSyncTags,
-	syncSkillDocs
+	runSyncTags
 } from '../../publish.mjs'
 
 describe('Release Tooling (publish.mjs)', () => {
@@ -83,10 +83,12 @@ describe('Release Tooling (publish.mjs)', () => {
 	})
 
 	describe('sortPackagesTopologically', () => {
-		it('sorts core packages before presets and consumer tools', () => {
+		it('sorts core packages before presets, consumer tools, and MCP plugins after @katlux/mcp-core', () => {
 			const unsorted = [
-				{ name: '@katlux/mcp' },
+				{ name: '@katlux/mcp-workflow' },
+				{ name: '@katlux/mcp-helper' },
 				{ name: '@katlux/preset-modern' },
+				{ name: '@katlux/mcp-core' },
 				{ name: '@katlux/toolkit' },
 				{ name: '@katlux/block-ecommerce' },
 				{ name: '@katlux/providers' },
@@ -99,7 +101,9 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(names[0]).toBe('@katlux/providers')
 			expect(names[1]).toBe('@katlux/toolkit')
 			expect(names.indexOf('@katlux/toolkit')).toBeLessThan(names.indexOf('@katlux/preset-modern'))
-			expect(names.indexOf('@katlux/preset-modern')).toBeLessThan(names.indexOf('@katlux/mcp'))
+			expect(names.indexOf('@katlux/preset-modern')).toBeLessThan(names.indexOf('@katlux/mcp-core'))
+			expect(names.indexOf('@katlux/mcp-core')).toBeLessThan(names.indexOf('@katlux/mcp-helper'))
+			expect(names.indexOf('@katlux/mcp-core')).toBeLessThan(names.indexOf('@katlux/mcp-workflow'))
 		})
 	})
 
@@ -231,6 +235,35 @@ describe('Release Tooling (publish.mjs)', () => {
 		})
 	})
 
+	describe('runPreflight', () => {
+		it('runs typecheck:all followed by npm run test', () => {
+			const execMock = vi.fn()
+			runPreflight({ execFn: execMock as any, skip: false })
+
+			expect(execMock).toHaveBeenCalledTimes(2)
+			expect(execMock).toHaveBeenNthCalledWith(1, 'npm run typecheck:all', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(2, 'npm run test', { stdio: 'inherit' })
+		})
+
+		it('aborts and does not run tests if typecheck:all fails', () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd === 'npm run typecheck:all') {
+					throw new Error('Typecheck failed')
+				}
+			})
+
+			expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Typecheck failed')
+			expect(execMock).toHaveBeenCalledTimes(1)
+		})
+
+		it('skips execution when skip flag is true', () => {
+			const execMock = vi.fn()
+			runPreflight({ execFn: execMock as any, skip: true })
+
+			expect(execMock).not.toHaveBeenCalled()
+		})
+	})
+
 	describe('prebuildPackages', () => {
 		it('executes npm run build for each selected package in order', () => {
 			const plan = [
@@ -307,10 +340,36 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(addCalls).toHaveLength(0)
 		})
 
-		it('executes npm dist-tag add with target tag and OTP flag', async () => {
+		it('executes npm dist-tag add with target tag and OTP flag for stable versions', async () => {
 			const execMock = vi.fn().mockImplementation((cmd: string) => {
 				if (cmd.startsWith('npm view')) {
-					return JSON.stringify({ latest: '0.1.0-alpha.1', alpha: '0.1.1-alpha.145' })
+					return JSON.stringify({ latest: '0.1.0', alpha: '0.1.1-alpha.145' })
+				}
+				return ''
+			})
+
+			const results = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'latest',
+				explicitVersionArg: '0.1.1',
+				otpFlag: ' --otp=123456',
+				execFn: execMock as any,
+				isYes: true,
+				skipOtpPrompt: true
+			})
+
+			expect(results).toHaveLength(1)
+			expect(results[0].status).toBe('updated')
+
+			const addCall = execMock.mock.calls.find(call => call[0].includes('npm dist-tag add'))
+			expect(addCall).toBeDefined()
+			expect(addCall![0]).toBe('npm dist-tag add @katlux/toolkit@0.1.1 latest --otp=123456')
+		})
+
+		it('blocks setting latest dist-tag to a prerelease version without forceLatest in non-interactive mode', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify({ latest: '0.1.0-beta.0', alpha: '0.1.1-alpha.145' })
 				}
 				return ''
 			})
@@ -325,13 +384,91 @@ describe('Release Tooling (publish.mjs)', () => {
 				skipOtpPrompt: true
 			})
 
+			expect(results).toEqual([])
+			const addCalls = execMock.mock.calls.filter(call => call[0].includes('npm dist-tag add'))
+			expect(addCalls).toHaveLength(0)
+		})
+
+		it('allows setting latest dist-tag to a prerelease version when forceLatest is true', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify({ latest: '0.1.0-beta.0', alpha: '0.1.1-alpha.145' })
+				}
+				return ''
+			})
+
+			const results = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'latest',
+				explicitVersionArg: '0.1.1-alpha.145',
+				otpFlag: ' --otp=123456',
+				execFn: execMock as any,
+				isYes: true,
+				forceLatest: true,
+				skipOtpPrompt: true
+			})
+
 			expect(results).toHaveLength(1)
 			expect(results[0].status).toBe('updated')
-
 			const addCall = execMock.mock.calls.find(call => call[0].includes('npm dist-tag add'))
-			expect(addCall).toBeDefined()
 			expect(addCall![0]).toBe('npm dist-tag add @katlux/toolkit@0.1.1-alpha.145 latest --otp=123456')
+		})
+
+		it('cancels latest prerelease assignment when interactive guard prompt is rejected and proceeds when confirmed', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify({ latest: '0.1.0-beta.0', alpha: '0.1.1-alpha.145' })
+				}
+				return ''
+			})
+
+			const cancelPrompt = { ask: vi.fn().mockResolvedValue(''), close: vi.fn() }
+			const cancelled = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'latest',
+				explicitVersionArg: '0.1.1-rc.2',
+				execFn: execMock as any,
+				prompt: cancelPrompt,
+				skipOtpPrompt: true
+			})
+			expect(cancelled).toEqual([])
+			expect(execMock.mock.calls.filter(c => c[0].includes('npm dist-tag add'))).toHaveLength(0)
+
+			const confirmPrompt = { ask: vi.fn().mockResolvedValue('force'), close: vi.fn() }
+			const confirmed = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'latest',
+				explicitVersionArg: '0.1.1-rc.2',
+				otpFlag: ' --otp=999999',
+				execFn: execMock as any,
+				prompt: confirmPrompt,
+				skipOtpPrompt: true
+			})
+			expect(confirmed).toHaveLength(1)
+			expect(confirmed[0].status).toBe('updated')
+			expect(execMock.mock.calls.filter(c => c[0].includes('npm dist-tag add'))).toHaveLength(1)
+		})
+
+		it('allows syncing prerelease versions to alpha channel without forceLatest', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify({ latest: '0.1.0', alpha: '0.1.1-alpha.144' })
+				}
+				return ''
+			})
+
+			const results = await runSyncTags([samplePkgs[0]], {
+				isDryRun: false,
+				atomicTagArg: 'alpha',
+				explicitVersionArg: '0.1.1-alpha.145',
+				otpFlag: ' --otp=123456',
+				execFn: execMock as any,
+				isYes: true,
+				skipOtpPrompt: true
+			})
+
+			expect(results).toHaveLength(1)
+			expect(results[0].status).toBe('updated')
 		})
 	})
 })
-

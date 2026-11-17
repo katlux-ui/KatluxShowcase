@@ -1,0 +1,95 @@
+<template lang="pug">
+.page-mcp-core
+	.header-section
+		h1 @katlux/mcp-core
+		p.lead Katlux-agnostic MCP server host, workspace plugin auto-discovery loader, cross-plugin batch dispatcher, and deep workspace introspection engine.
+
+	.package-banner
+		.banner-item
+			strong Package:
+			code @katlux/mcp-core
+		.banner-item
+			strong Path:
+			code packages/katlux-mcp-core
+		.banner-item
+			strong Dependencies:
+			span Zero Katlux UI coupling
+
+	KGrid(direction="column" gap="lg")
+		KPanel
+			template(#header) 🔍 Workspace Introspection (#[code katlux_inspect_project])
+			p Indexes Vue, TypeScript, JavaScript, SQL DDL, Drizzle/Prisma/Kysely/Mongoose models, H3/server routes, Git semantic diffs, and task references purely in RAM (never writes cache files to disk).
+			ul.scope-list
+				li #[code overview] — Project framework, dependencies, active MCP plugins, and index RAM telemetry
+				li #[code stats] — Index latency, file kind distribution, and token-efficiency diagnostics
+				li #[code components] — Generic Vue SFC definitions (declared props, emits, slots, template bindings)
+				li #[code types] — Exported interfaces, types, classes, enums, and function signatures
+				li #[code sql] — SQL DDL tables/views/alterations, ORMs, and embedded NoSQL/SQL query mapping
+				li #[code slice] — Bidirectional dependency graph trace for any symbol, route, or DB table
+				li #[code diff] — Semantic symbol &amp; UI prop diff across working tree or commit ranges
+
+		KPanel
+			template(#header) ⚡ Cross-Plugin Batching (#[code katlux_batch])
+			p Executes heterogeneous calls across Core and every active plugin (#[code @katlux/mcp-helper], #[code @katlux/mcp-workflow]) sequentially in a single tool round-trip.
+
+		KPanel
+			template(#header) 🧩 Plugin Extension API (#[code IMcpPlugin])
+			p Workspace plugins export #[code createPlugin] implementing #[code IMcpPlugin] (#[code getTools], #[code handleTool], #[code enricher], and #[code isActiveForWorkspace]). Core auto-discovers installed packages matching #[code @katlux/mcp-*] inside #[code node_modules].
+			CodeBlock(lang="bash")
+				pre.
+					# Standalone inspection stats:
+					npx @katlux/mcp-core --stats
+</template>
+
+<script lang="ts" setup>
+// @katlux/mcp-core documentation page
+</script>
+
+<style lang="scss" scoped>
+.page-mcp-core {
+	padding-bottom: var(--gap-lg, 2rem);
+
+	.header-section {
+		margin-bottom: 1.5rem;
+
+		h1 {
+			font-size: 2rem;
+			font-weight: 700;
+			margin-bottom: 0.5rem;
+			color: var(--font-color-heading);
+		}
+
+		.lead {
+			color: var(--font-color-secondary);
+			font-size: 1.05rem;
+		}
+	}
+
+	.package-banner {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1.25rem;
+		padding: 0.9rem 1.1rem;
+		border-radius: var(--border-radius-md, 8px);
+		border: 1px solid var(--border-color-light);
+		background-color: var(--bg-color-secondary);
+		margin-bottom: 1.5rem;
+
+		.banner-item {
+			display: flex;
+			gap: 0.45rem;
+			align-items: center;
+		}
+	}
+
+	.scope-list {
+		margin: 0.75rem 0 0 1.25rem;
+		line-height: 1.7;
+
+		li {
+			margin-bottom: 0.4rem;
+		}
+	}
+}
+</style>
+

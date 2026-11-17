@@ -1,26 +1,24 @@
 <template lang="pug">
 .KRangeSlider(:class="{ disabled: isDisabled }")
 	label.k-input-label(v-if="label") {{ label }}
-	.slider-container(@click="handleTrackClick")
+	.slider-container
 		.slider-track
 		.slider-range(:style="{ '--range-start': minPercent + '%', '--range-width': (maxPercent - minPercent) + '%' }")
 		input.slider-input.slider-min(
+			v-model.number="minInputValue"
 			type="range"
 			:min="rangeMin"
 			:max="rangeMax"
 			:step="rangeStep"
-			:value="currentMinValue"
 			:disabled="isDisabled"
-			@input="updateMinValue"
 		)
 		input.slider-input.slider-max(
+			v-model.number="maxInputValue"
 			type="range"
 			:min="rangeMin"
 			:max="rangeMax"
 			:step="rangeStep"
-			:value="currentMaxValue"
 			:disabled="isDisabled"
-			@input="updateMaxValue"
 		)
 </template>
 
@@ -45,51 +43,25 @@ const emit = defineEmits<{
 	(e: 'update:maxValue', value: number): void
 }>()
 
-const updateMinValue = (event: Event) => {
-	const value = parseFloat((event.target as HTMLInputElement).value)
-	// Ensure min doesn't exceed max
-	if (value <= props.currentMaxValue) {
-		emit('update:minValue', value)
-	}
-}
-
-const updateMaxValue = (event: Event) => {
-	const value = parseFloat((event.target as HTMLInputElement).value)
-	// Ensure max doesn't go below min
-	if (value >= props.currentMinValue) {
-		emit('update:maxValue', value)
-	}
-}
-
-const handleTrackClick = (event: MouseEvent) => {
-	if (props.isDisabled) return
-	
-	const target = event.currentTarget as HTMLElement
-	const rect = target.getBoundingClientRect()
-	const clickX = event.clientX - rect.left
-	const percentage = clickX / rect.width
-	const rawValue = props.rangeMin + (percentage * (props.rangeMax - props.rangeMin))
-	
-	// Round to step
-	const steppedValue = Math.round(rawValue / props.rangeStep) * props.rangeStep
-	const value = Math.max(props.rangeMin, Math.min(props.rangeMax, steppedValue))
-	
-	// Determine which handle is closer
-	const distanceToMin = Math.abs(value - props.currentMinValue)
-	const distanceToMax = Math.abs(value - props.currentMaxValue)
-	
-	if (distanceToMin < distanceToMax) {
-		// Move min handle
-		if (value <= props.currentMaxValue) {
-			emit('update:minValue', value)
-		}
-	} else {
-		// Move max handle
-		if (value >= props.currentMinValue) {
-			emit('update:maxValue', value)
+const minInputValue = computed({
+	get: () => props.currentMinValue,
+	set: (val: number) => {
+		const numeric = Number(val)
+		if (!Number.isNaN(numeric) && numeric <= props.currentMaxValue) {
+			emit('update:minValue', numeric)
 		}
 	}
-}
+})
+
+const maxInputValue = computed({
+	get: () => props.currentMaxValue,
+	set: (val: number) => {
+		const numeric = Number(val)
+		if (!Number.isNaN(numeric) && numeric >= props.currentMinValue) {
+			emit('update:maxValue', numeric)
+		}
+	}
+})
 </script>
 
 <style lang="scss" scoped>

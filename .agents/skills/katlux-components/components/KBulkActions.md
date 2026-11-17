@@ -11,7 +11,7 @@
 | `idKey` | `string` | `'id'` | Unique identifier field for row key extraction |
 
 - **Feature — Interchangeable Row & Bulk Actions & Rich Context**:
-  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions. When invoked via `KBulkActions`, the callback receives `(payload, selectAll, filter)` where `payload` is the array of applicable rows, augmented with context properties `isAllSelected`, `selectedRows`, `selectedRowKeys`, `unselectedRows`, `unselectedRowKeys`, and `filter`.
+  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions (`:rowActions` vs. `:bulkActions` on `KDatatable`). For `visible` predicates inside `KBulkActions`, no extra action props are needed: `(rows, selectAll) => boolean` and array-only checks (`rows.length > 0`, `Array.isArray(rows)`, `rows.some(...)`) evaluate against the whole selection, while predicates accessing row fields (`row.status === 'active'`) filter `selectedRows` per-row via minification-safe `Array` Proxy detection. When invoked via `KBulkActions`, the callback receives `(payload, selectAll, filter)` where `payload` is the array of applicable rows, augmented with context properties `isAllSelected`, `selectedRows`, `selectedRowKeys`, `unselectedRows`, `unselectedRowKeys`, and `filter`.
 
 - **Architectural Principle — Client/Server Parity & Developer Responsibility**:
   Katlux components are simple, flexible, and free of arbitrary exceptions. Data providers behave identically whether running on client-side or server-side:

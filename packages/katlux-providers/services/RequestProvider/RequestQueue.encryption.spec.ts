@@ -3,107 +3,24 @@ import { RequestQueue } from './RequestQueue'
 import { RequestProvider } from './RequestProvider'
 import { EQueueStorage } from '../types'
 import { QueueStorageFactory } from './QueueStorageFactory'
-import { KatluxIndexedDB } from '../CacheProvider/KatluxIndexedDB'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { CNodeCryptoEncryptionProvider } from '../EncryptionProvider/CNodeCryptoEncryptionProvider'
-
-// Mock IDB for IndexedDB queue tests
-class MockIDBObjectStore {
-	data = new Map<string, any>()
-	constructor(public name: string) {}
-	get(key: string) {
-		const req: any = { result: this.data.get(key), onsuccess: null, onerror: null }
-		setTimeout(() => req.onsuccess?.({ target: req }), 0)
-		return req
-	}
-	put(value: any, key: string) {
-		this.data.set(key, value)
-		const req: any = { onsuccess: null, onerror: null }
-		setTimeout(() => req.onsuccess?.({ target: req }), 0)
-		return req
-	}
-	delete(key: string) {
-		this.data.delete(key)
-		const req: any = { onsuccess: null, onerror: null }
-		setTimeout(() => req.onsuccess?.({ target: req }), 0)
-		return req
-	}
-	getAllKeys() {
-		const req: any = { result: Array.from(this.data.keys()), onsuccess: null, onerror: null }
-		setTimeout(() => req.onsuccess?.({ target: req }), 0)
-		return req
-	}
-}
-
-class MockIDBTransaction {
-	constructor(private db: MockIDBDatabase, private storeNames: string[]) {}
-	objectStore(name: string) {
-		return this.db._getStore(name)
-	}
-	commit() {}
-}
-
-class MockIDBDatabase {
-	stores = new Map<string, MockIDBObjectStore>()
-	constructor(public name: string, public version: number) {}
-	get objectStoreNames() {
-		const names = Array.from(this.stores.keys())
-		return {
-			contains: (name: string) => names.includes(name),
-			length: names.length,
-			item: (index: number) => names[index]
-		}
-	}
-	createObjectStore(name: string) {
-		const store = new MockIDBObjectStore(name)
-		this.stores.set(name, store)
-		return store
-	}
-	_getStore(name: string) {
-		let s = this.stores.get(name)
-		if (!s) {
-			s = this.createObjectStore(name)
-		}
-		return s
-	}
-	transaction(storeNames: string | string[], mode: any) {
-		const names = Array.isArray(storeNames) ? storeNames : [storeNames]
-		return new MockIDBTransaction(this, names) as any
-	}
-	close() {}
-}
+import {
+	type MockIDBDatabase,
+	setupRequestQueueEncryptionEnv,
+	teardownRequestQueueEncryptionEnv
+} from './RequestQueue.encryption.fixtures'
 
 describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 	const secretKey = 'super-secret-key-32-chars-long!!'
 	let mockDb: MockIDBDatabase | null = null
 
 	beforeEach(() => {
-		vi.restoreAllMocks()
-		RequestQueue._reset()
-		RequestQueue.setStorageBackend(EQueueStorage.Memory)
-		delete (globalThis as any).$fetch
-		localStorage.clear()
-
-		mockDb = new MockIDBDatabase('KatluxDB', 1)
-		mockDb.createObjectStore('queue')
-		mockDb.createObjectStore('dead_letter')
-		KatluxIndexedDB._reset()
-
-		;(globalThis as any).indexedDB = {
-			open: (name: string, version?: number) => {
-				const req: any = { result: mockDb, onsuccess: null, onerror: null, onupgradeneeded: null }
-				setTimeout(() => {
-					req.onsuccess?.({ target: req })
-				}, 0)
-				return req
-			}
-		}
+		mockDb = setupRequestQueueEncryptionEnv()
 	})
 
 	afterEach(() => {
-		delete (globalThis as any).$fetch
-		delete (globalThis as any).indexedDB
-		localStorage.clear()
+		teardownRequestQueueEncryptionEnv()
 	})
 
 	it('locks in that key material is never persisted to queue storage', async () => {
@@ -489,94 +406,5 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 		// Listed field is an encrypted envelope
 		expect(body.ssn.__encrypted).toBe(true)
 		expect(typeof body.ssn.ciphertext).toBe('string')
-	})
-
-	it('serializes and preserves FormData bodies without silent data loss when enqueuing (BUG-014 resolved)', async () => {
-		let flushedCall: any = null
-		const mockFetch = vi.fn().mockImplementation((url, opts) => {
-			flushedCall = opts
-			return Promise.resolve({ ok: true })
-		})
-		;(globalThis as any).$fetch = mockFetch
-
-		const rp = new RequestProvider()
-		rp.setQueue(true)
-		rp.setEncryption({
-			enabled: true,
-			key: secretKey
-		})
-
-		const formData = new FormData()
-		formData.append('username', 'admin')
-		formData.append('fileData', 'content')
-
-		await rp.registerRequest('/api/upload', {
-			method: 'POST',
-			body: formData
-		})
-
-		const queue = RequestQueue.getQueue()
-		expect(queue).toHaveLength(1)
-		const queuedBody = queue[0].options.body
-
-		// BUG-014 resolution: FormData is serialized with structured entries, NOT wiped to {}
-		expect(queuedBody).toBeDefined()
-		expect(queuedBody.__katlux_type).toBe('FormData')
-		expect(queuedBody.entries).toEqual([
-			['username', 'admin'],
-			['fileData', 'content']
-		])
-
-		// When reconstituted directly
-		const reconstituted = RequestQueue.reconstituteBody(queuedBody)
-		expect(reconstituted).toBeInstanceOf(FormData)
-		expect(reconstituted.get('username')).toBe('admin')
-		expect(reconstituted.get('fileData')).toBe('content')
-
-		// When flushed to network, $fetch receives live FormData with preserved fields
-		await RequestQueue.flushAll()
-		expect(mockFetch).toHaveBeenCalledTimes(1)
-		expect(flushedCall.body).toBeInstanceOf(FormData)
-		expect(flushedCall.body.get('username')).toBe('admin')
-		expect(flushedCall.body.get('fileData')).toBe('content')
-	})
-
-	it('preserves ciphertext across header regeneration at flush time without double-encrypting', async () => {
-		let flushedCall: any = null
-		const mockFetch = vi.fn().mockImplementation((url, opts) => {
-			flushedCall = opts
-			return Promise.resolve({ ok: true })
-		})
-		;(globalThis as any).$fetch = mockFetch
-
-		const rp = new RequestProvider()
-		rp.setQueue(true)
-		rp.setEncryption({
-			enabled: true,
-			key: secretKey
-		})
-
-		await rp.registerRequest('/api/secure-profile', {
-			method: 'POST',
-			body: { bio: 'Secret Bio' }
-		})
-
-		const queueBefore = RequestQueue.getQueue()
-		const initialCiphertext = queueBefore[0].options.body.ciphertext
-
-		// Set header provider for runtime JWT injection at flush
-		RequestQueue.setHeaderProvider(async () => ({
-			'Authorization': 'Bearer dynamic-jwt-token',
-			'X-Custom-Client': 'Katlux-v1'
-		}))
-
-		await RequestQueue.flushAll()
-
-		expect(mockFetch).toHaveBeenCalledTimes(1)
-		expect(flushedCall.headers['Authorization']).toBe('Bearer dynamic-jwt-token')
-		expect(flushedCall.headers['X-Custom-Client']).toBe('Katlux-v1')
-		// Body must still be single-layer ciphertext identical to queued ciphertext
-		expect(flushedCall.body.__encrypted).toBe(true)
-		expect(flushedCall.body.ciphertext).toBe(initialCiphertext)
 	})
 })

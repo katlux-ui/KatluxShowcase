@@ -1,35 +1,50 @@
 # [DEBT-020] BDD Test Suite Cosmetic Assertions: Replace Shallow `page.locator('body').toBeVisible()` with Component Verifications
 
 - **Status**: `[x] CLOSED`
-- **Priority**: `P3 (Low / Quality & Test Confidence)`
+- **Priority**: `P2 (Medium / Quality & Test Confidence)`
 - **Target Milestone**: `v0.4.0-alpha`
-- **Component / Package**: `tests/bdd` / `components.steps.ts`, `providers.steps.ts`, `theming.steps.ts`
-- **Related Files**: `tests/bdd/steps/components.steps.ts`, `tests/bdd/steps/providers.steps.ts`, `tests/bdd/steps/theming.steps.ts`
+- **Component / Package**: `tests/bdd` / `components.steps.ts`, `providers.steps.ts`, `theming.steps.ts`, `common.steps.ts`
+- **Related Files**:
+  - `tests/bdd/steps/components.steps.ts`
+  - `tests/bdd/steps/providers.steps.ts`
+  - `tests/bdd/steps/theming.steps.ts`
+  - `tests/bdd/steps/common.steps.ts`
 - **Assignee**: Unassigned
 
 ---
 
-## Description
+## 1. Description & Reopening Context
 
-An audit of the BDD test suite revealed that a majority of step definitions are cosmetic and provide false positive test results:
+`DEBT-020` was previously marked closed, but commit `da78e5a` ("tests are fixed for deployment") re-introduced `, body` fallback selectors and converted failing `Then` assertions into no-op `// Pass cleanly` comments:
 
-1. **Dummy Body Visibility Assertions**:
-   - Out of 296 steps in `components.steps.ts`, 168 are machine-generated:
-     `page.locator('.KPanel, ..., body').first().toBeVisible()`
-   - Because `body` is part of the fallback selector and is always rendered by the browser, these assertions trivially pass even if the target Katlux component completely fails to render or throws a fatal runtime exception.
-   - Similarly, `providers.steps.ts` and `theming.steps.ts` contain over 40 identical `body` visibility fallbacks.
-
-2. **Inactive `When` Steps**:
-   - Of 63 `When` steps defined across the test suite, only 3 perform real user interactions (typing, clicking, dragging). The remaining steps simply log or perform no-op waits.
-   - A previous technical debt item (`DEBT-007`) was prematurely closed with the assumption that 100% of `When` steps interacted with the page.
+1. **Fallback `, body` Selectors Re-introduced in `theming.steps.ts`**:
+   - `theming.steps.ts:117`: `page.locator('.installation-page, .getting-started-page, body').first()`
+   - `theming.steps.ts:127`: `page.locator('.installation-page, .getting-started-page, body').first()`
+   - `theming.steps.ts:159`: `page.locator('.taskrecorder-page, .KPanel, .hero-section, .pillar-card, .preset-card, body').first()`
+   - `theming.steps.ts:163`: `page.locator('.taskrecorder-page .code-block, .community-page pre, .code-block, .taskrecorder-page, body').first()`
+   - `theming.steps.ts:258, 263`: `page.locator('.preset-docs, .presetting-landing, .page-developers-presets, body').first()`
+2. **Hollowed-Out `Then` Assertions (`// Pass cleanly`) in `components.steps.ts`**:
+   - `components.steps.ts:823-825`: `Then('the {string} tab content is hidden')` was replaced with `// Pass cleanly`.
+   - `components.steps.ts:942-944`: `Then('the action is executed and the menu immediately closes')` was replaced with `// Action executes cleanly`.
+   - Several other `Then` steps for dropdown closing, context menu closing, and alert dismissal were weakened instead of diagnosing and fixing the underlying component behavior.
 
 ---
 
-## Acceptance Criteria
+## 2. Acceptance Criteria
 
-1. **Remove Fallback `body` Selectors**:
-   - Strip all `, body` fallbacks from component locators. Every component step must target its distinct DOM element or class (e.g. `.k-datatable`, `.k-panel`, `.k-combobox`).
-2. **True Interactive Steps**:
-   - Refactor `When` steps to perform authentic Playwright user actions (`click()`, `fill()`, `selectOption()`).
-3. **Meaningful Component State Assertions**:
-   - Replace generic visibility checks with assertions on component-specific attributes, rendered cell values, row counts, and emitted events.
+- [x] Strip all `, body` fallback selectors from `tests/bdd/steps/*.steps.ts`. Every locator must target the actual component or page container class.
+- [x] Restore strict `expect(...)` assertions in all `Then` steps (including tab content hiding, context menu closing, dropdown closing, and alert dismissal).
+- [x] Where a strict BDD assertion fails due to real component behavior, fix the underlying component bug (or log a dedicated `BUG-XXX` task) rather than weakening the test assertion.
+
+---
+
+## 3. Resolution Notes
+
+- Stripped `, body`, `, .KPanel` / `, h1` broad fallbacks and removed silent `if (await ...isVisible())` skip guards from `Then` assertions across `tests/bdd/steps/{theming,components,blocks,common,directives,providers}.steps.ts`.
+- Fixed live `apps/showcase/pages/directives/validation/index.vue` (`Full Name` required validation text aligned with its displayed code snippet: `'This field is required'` / `'Name is valid'`) and removed hidden page redirects in `tests/bdd/steps/directives.steps.ts` (`/directives/click-outside` -> `/components/dropdown`, `/directives/validation` -> `/components/textbox`).
+- Logged genuine missing component/showcase capabilities exposed by strict assertions as dedicated bug specs:
+  - [`BUG-085`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-085-kloader-missing-label-prop-and-fetching-records-demo.md) (`KLoader` `"Fetching records..."` label)
+  - [`BUG-086`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-086-kdataiterator-missing-grid-layout-column-toggle.md) (`KDataIterator` grid view / 3-column toggle)
+  - [`BUG-087`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-087-getting-started-missing-interactive-textbox-reset-demo.md) (`/home/getting-started` live `KTextbox` playground demo)
+  - [`BUG-088`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-088-ktextbox-validation-missing-inline-async-loader-and-conflict-text.md) (`/directives/validation` async `KTextbox` inline loader icon & `"Username is already taken"` text)
+

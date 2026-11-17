@@ -47,6 +47,7 @@
 					v-for="(row, index) in displayRows"
 					:key="getRowKey(row, index)"
 					:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index) }"
+					:style="getRowStyle(row, index)"
 				)
 					td.check-cell(v-if="props.bulkActions && props.bulkActions.length > 0")
 						KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
@@ -248,18 +249,34 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
+const getRowStyle = (row: any, index: number) => {
+	if (typeof props.itemHeight !== 'function') return undefined
+	const absIndex = props.virtualScroll ? startIndex.value + index : index
+	const h = props.itemHeight(row, absIndex)
+	if (typeof h === 'number' && Number.isFinite(h) && h > 0) {
+		return {
+			'--k-datatable-row-height': `${h}px`,
+			height: `${h}px`
+		}
+	}
+	return undefined
+}
+
 const rootStyle = computed(() => {
-	const rowHeight = `${props.itemHeight || 50}px`
+	const styles: Record<string, string> = {}
+	if (typeof props.itemHeight === 'number' && props.itemHeight > 0) {
+		styles['--k-datatable-row-height'] = `${props.itemHeight}px`
+	}
 	if (props.virtualScroll) {
 		return {
 			...containerCssVars.value,
 			'--k-datatable-viewport-height': `${props.viewportHeight || 500}px`,
-			'--k-datatable-row-height': rowHeight
+			...styles
 		}
 	}
 	return {
 		'--page-size': String(effectivePageSize.value),
-		'--k-datatable-row-height': rowHeight
+		...styles
 	}
 })
 

@@ -48,10 +48,11 @@
 
 				KPanel
 					template(#header) 1. Install Full Ecosystem
-					p Install the toolkit, providers, presets, and any block collections you need:
+					p Install the toolkit, providers, presets, any block collections you need, plus the Katlux UI MCP Helper plugin (which brings #[code @katlux/mcp-core] automatically as its dependency):
 					CodeBlock(lang="bash")
 						pre.
 							npm install @katlux/toolkit@alpha @katlux/providers@alpha @katlux/preset-modern@alpha @katlux/block-ecommerce@alpha @katlux/block-charts@alpha
+							npm install -D @katlux/mcp-helper@alpha
 
 				KPanel
 					template(#header) 2. Configure nuxt.config.ts
@@ -128,14 +129,14 @@
 
 	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration & MCP Server (Optional)
-		p If you use AI coding assistants (Cursor, Antigravity, Claude, Copilot, Windsurf), Katlux provides modular AI skill files and a high-performance #[strong Model Context Protocol (MCP)] server.
-		p The MCP server gives your assistant surgical, on-demand tool access to component APIs, exact SVG icons, design tokens, and self-correction code validation — saving 90%+ tokens per query.
+		p If you use AI coding assistants (Cursor, Antigravity, Claude Desktop, Copilot, Windsurf), Katlux provides a modular 3-package #[strong Model Context Protocol (MCP)] suite hosted inside one process via #[code @katlux/mcp-core].
+		p When you register #[code @katlux/mcp-core], it auto-discovers installed workspace plugins (#[code @katlux/mcp-helper] for UI/providers/tokens and opt-in #[code @katlux/mcp-workflow] for #[code todo/] task management) over one shared RAM index — saving 90%+ tokens per query. See the full #[NuxtLink(to="/mcp") MCP Documentation] for package details.
 
 		.info-banner.sub-section
 			p #[strong Safe Two-Tier AI Architecture:]
 			ul
 				li #[strong Automatic on #[code nuxt dev] (Opt-in):] Syncs skill references to #[code .agents/skills/katlux-*] when enabled via #[code katluxToolkit: { autoAiReference: true }] in #[code nuxt.config.ts] (defaults to #[code false] to keep consumer repos untouched). User-edited files are protected by hash verification.
-				li #[strong Explicit IDE Tooling (#[code katlux-ai-init]):] IDE configs (Cursor, VS Code) and MCP registrations are opt-in and non-destructive.
+				li #[strong Explicit IDE Tooling (#[code katlux-ai-init]):] IDE configs (Cursor, VS Code) and #[code @katlux/mcp-core] registrations are opt-in and non-destructive.
 
 		CodeBlock(lang="bash")
 			pre.
@@ -155,24 +156,32 @@
 						  "mcpServers": {
 						    "katlux": {
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp@0.1.0-alpha.24"]
+						      "args": ["-y", "@katlux/mcp-core@alpha"]
 						    }
 						  }
 						}
 
 			KTabItem(title="VS Code / GitHub Copilot")
-				p Configured via #[code npx @katlux/toolkit katlux-ai-init --vscode] or manually in #[code .vscode/mcp.json]. Notice VS Code requires #[code servers] and #[code "type": "stdio"]:
+				p Automatically configured via #[code npx @katlux/toolkit katlux-ai-init --vscode] (writes #[code .vscode/mcp.json] and enables autostart in #[code .vscode/settings.json]). Or manually:
 				CodeBlock(lang="json")
 					pre.
+						// .vscode/mcp.json
 						{
 						  "servers": {
 						    "katlux": {
 						      "type": "stdio",
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp@0.1.0-alpha.24"]
+						      "args": ["-y", "@katlux/mcp-core@alpha"]
 						    }
 						  }
 						}
+
+						// .vscode/settings.json
+						{
+						  "chat.mcp.autostart": "newAndOutdated",
+						  "chat.mcp.discovery.enabled": true
+						}
+				p.api-description #[strong Note:] VS Code boots MCP servers on demand when sending prompts in Copilot (requires #[strong Agent Mode] and #[strong Workspace Trust]). To verify or connect immediately, use #[code MCP: List Servers] from the Command Palette.
 
 			KTabItem(title="Antigravity / Agentic IDEs")
 				p Automatically configured by #[code katlux-ai-init] in #[code .agents/mcp_config.json]. In your User Rules, configure the agent context:
@@ -186,17 +195,27 @@
 						&lt;/RULE[AGENTS.md]&gt;
 
 			KTabItem(title="Claude Desktop")
-				p Add the Katlux MCP server to your #[code claude_desktop_config.json]:
+				p Add the Katlux MCP Core host to your #[code claude_desktop_config.json]:
 				CodeBlock(lang="json")
 					pre.
 						{
 						  "mcpServers": {
 						    "katlux": {
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp@0.1.0-alpha.24"]
+						      "args": ["-y", "@katlux/mcp-core@alpha"]
 						    }
 						  }
 						}
+
+	KPanel.section-panel
+		template(#header) 📋 Optional Opt-In: AI Workflow & Task Manager (@katlux/mcp-workflow)
+		p Want schema-enforced AI task management (#[code todo/tasks/], #[code todo/INDEX.md], acceptance close-gates, and #[code doctor --repair]) inside any project — even non-Katlux repos?
+		p Install #[code @katlux/mcp-workflow@alpha] separately as an opt-in devDependency. Once installed, #[code @katlux/mcp-core] automatically mounts #[code katlux_workflow_init], #[code katlux_workflow_task], and #[code katlux_workflow_inspect] into the same single MCP server.
+		CodeBlock(lang="bash")
+			pre.
+				npm install -D @katlux/mcp-workflow@alpha
+		p
+			NuxtLink.dev-link(to="/mcp/workflow") Explore @katlux/mcp-workflow Guide
 
 	KPanel.section-panel
 		template(#header) 🛠️ Developer Guide & Contributing

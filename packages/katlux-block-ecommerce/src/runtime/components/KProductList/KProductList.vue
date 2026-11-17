@@ -63,14 +63,14 @@
 		KPagination.pagination(
 			:dataProvider="props.dataProvider"
 			:urlPageParam="props.urlPageParam"
-			@update:currentPage="emit('update:currentPage', $event)"
+			@update:currentPage="emitPageUpdate($event)"
 			@update:pageSize="emit('update:pageSize', $event)"
 		)
 </template>
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import type { KProductItemData, KProductRowAction } from '@katlux/providers'
+import type { KProductItemData, KProductRowAction } from '../../types/product'
 import { ADataProvider } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
@@ -114,7 +114,7 @@ const props = withDefaults(defineProps<{
 	urlPageParam: undefined
 })
 
-const { isGrid, pageRows, loading } = useKProductListLogic(props as any, emit)
+const { isGrid, pageRows, loading, emitPageUpdate } = useKProductListLogic(props as any, emit)
 
 const skeletonCount = computed(() => Number(props.gridColumns) || 4)
 
