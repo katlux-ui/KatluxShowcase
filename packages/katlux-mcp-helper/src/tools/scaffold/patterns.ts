@@ -1,0 +1,5 @@
+export { renderEmptyPage, renderChartDashboard } from './patterns/emptyAndChart.js'
+export { renderDatatableWithFilters } from './patterns/datatableFilters.js'
+export { renderDatatableBulkActions } from './patterns/datatableBulkActions.js'
+export { renderModalCrudForm } from './patterns/modalCrudForm.js'
+export { renderTreeMasterDetail } from './patterns/treeMasterDetail.js'

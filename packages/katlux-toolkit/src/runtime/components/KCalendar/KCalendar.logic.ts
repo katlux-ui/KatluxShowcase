@@ -1,6 +1,7 @@
 import { watch, ref, computed, onMounted, type PropType } from 'vue'
 import type { IMarkedDay, IDefinedDay } from './types'
 import { expandAllRecurringDaysForRange } from './recurringUtils'
+import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
 export interface KCalendarProps {
 	view?: string
@@ -70,8 +71,8 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 		if (!dateInput) return false
 		const target = Array.isArray(dateInput) ? dateInput[0] : dateInput
 		if (!target) return false
-		const date: Date = typeof target === 'string' ? new Date(target as string) : target as Date
-		if (!isNaN(date.getTime())) {
+		const date = parseDateValue(target)
+		if (date && !isNaN(date.getTime())) {
 			actualMonth.value = date.getMonth() + 1
 			actualYear.value = date.getFullYear()
 			activeDate.value = new Date(date)
@@ -213,8 +214,8 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 		const targetDay = date.getDate()
 
 		return allDays.filter((markedDay) => {
-			const d = typeof markedDay.date === 'string' ? new Date(markedDay.date) : markedDay.date
-			if (!(d instanceof Date) || isNaN(d.getTime())) return false
+			const d = parseDateValue(markedDay.date)
+			if (!d) return false
 			return (
 				d.getFullYear() === targetYear &&
 				d.getMonth() === targetMonth &&

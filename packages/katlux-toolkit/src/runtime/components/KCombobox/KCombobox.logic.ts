@@ -6,6 +6,7 @@ import {
 } from '@katlux/providers'
 import { ref, watch, computed, onMounted, unref, isRef, type PropType } from 'vue'
 import { useDataProvider } from '../../composables/useDataProvider'
+import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 export type ComboboxItem = TDataRow
 
@@ -41,6 +42,7 @@ export interface KComboboxEmits {
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:scrollState', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
+	(e: 'scroll-state-change', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
 	(e: 'blur', event: FocusEvent): void
 }
 
@@ -141,6 +143,7 @@ export const KComboboxDefaultProps = {
 }
 
 export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
+	const emitWithLegacy = createLegacyEventEmitter('KCombobox', emit)
 	const {
 		pageData: dpPageData,
 		loading: dpLoading,
@@ -152,6 +155,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
+	const focusRequestId = ref(0)
 	const highlightedIndex = ref<number>(-1)
 	const searchtext = ref(props.searchtext || '')
 	const loadedOptions = ref<ComboboxItem[]>([])
@@ -177,7 +181,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	}))
 
 	watch(virtualScrollState, (state) => {
-		emit('update:scrollState', state)
+		emitWithLegacy('update:scrollState', ['scroll-state-change'], state)
 	}, { deep: true })
 
 	function getItemKey(item: ComboboxItem, index?: number): any {
@@ -254,7 +258,11 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			selectedItems.value = [option]
 		}
 
-		isOptionsOpen.value = !props.closeOnSelect
+		if (props.closeOnSelect) {
+			closeDropdown(true)
+		} else {
+			isOptionsOpen.value = true
+		}
 
 		if (props.multiSelect) {
 			const value = props.valueField
@@ -322,17 +330,20 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		isOptionsOpen.value = !isOptionsOpen.value
 	}
 
-	function closeDropdown() {
+	function closeDropdown(restoreFocus = false) {
 		isOptionsOpen.value = false
 		searchtext.value = ''
 		highlightedIndex.value = -1
+		if (restoreFocus) {
+			focusRequestId.value += 1
+		}
 	}
 
 	function setHighlightedIndex(index: number) {
 		highlightedIndex.value = index
 	}
 
-	function onKeyDown(e: KeyboardEvent) {
+	function onKeyDown(e: KeyboardEvent, fromSearchInput = false) {
 		if (props.disabled) return
 
 		const total = filteredOptions.value.length
@@ -387,8 +398,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			}
 			case ' ':
 			case 'Space': {
-				const target = e.target as HTMLElement
-				if (target && target.tagName !== 'INPUT') {
+				if (!fromSearchInput) {
 					e.preventDefault()
 					if (isOptionsOpen.value) {
 						if (highlightedIndex.value >= 0 && highlightedIndex.value < total) {
@@ -403,24 +413,23 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			case 'Escape': {
 				if (isOptionsOpen.value) {
 					e.preventDefault()
-					closeDropdown()
+					closeDropdown(true)
 				}
 				break
 			}
 			case 'Tab': {
 				if (isOptionsOpen.value) {
-					closeDropdown()
+					closeDropdown(false)
 				}
 				break
 			}
 			default: {
 				if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-					const target = e.target as HTMLElement
 					if (props.searchbox) {
 						if (!isOptionsOpen.value) {
 							isOptionsOpen.value = true
 						}
-						if (target && target.tagName !== 'INPUT') {
+						if (!fromSearchInput) {
 							e.preventDefault()
 							searchtext.value = e.key
 						}
@@ -665,6 +674,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	return {
 		selectedItems,
 		isOptionsOpen,
+		focusRequestId,
 		highlightedIndex,
 		onKeyDown,
 		setHighlightedIndex,

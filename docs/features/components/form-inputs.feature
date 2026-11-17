@@ -34,16 +34,16 @@ Feature: Form Inputs Showcase (/components/textbox, textarea, masktextbox, compo
     Then the formatted value should display as "<FormattedOutput>"
 
     Examples:
-      | MaskPattern       | RawInput    | FormattedOutput   |
-      | (###) ###-####    | 5551234567  | (555) 123-4567    |
-      | ####-####-####    | 123456789012| 1234-5678-9012    |
-      | ##/##/####        | 31122026    | 31/12/2026        |
+      | MaskPattern         | RawInput         | FormattedOutput     |
+      | (999) 999-9999      | 5551234567       | (555) 123-4567      |
+      | 9999 9999 9999 9999 | 1234567890123456 | 1234 5678 9012 3456 |
+      | DD/MM/YYYY          | 31122026         | 31/12/2026          |
 
   # ---------------------------------------------------------
   # Composite Input Component
   # ---------------------------------------------------------
   Scenario: User configures composite input with prefix dropdown and text input (/components/composite-input)
     Given the user navigates to "/components/composite-input"
-    When the user selects country code "+90" from the composite prefix dropdown
+    When the user selects country code "TR" from the composite prefix dropdown
     And enters "5551112233" into the telephone field
-    Then the emitted composite payload combines the prefix "+90" and number "5551112233"
+    Then the emitted composite payload combines the prefix "TR" and number "5551112233"

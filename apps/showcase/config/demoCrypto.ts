@@ -1,14 +1,15 @@
 /**
  * Centralized Demo Cryptographic Configuration & Ephemeral Key Utilities
  *
- * (DEBT-022) Centralizes demo encryption keys, passphrases, and key derivation parameters
- * across the showcase application.
+ * (BUG-079 / DEBT-022) Centralizes server-side mock demo keys and ephemeral client key generation.
  *
  * SECURITY NOTICE:
- * All constants in this file are strictly intended for local showcase demos and documentation.
- * Never hardcode secret keys or passphrases in production client bundles or source files.
- * In production environments, retrieve secrets dynamically from secure runtime configuration
- * (e.g., Nuxt runtimeConfig, environment variables, KMS, or authenticated sessions).
+ * - Never place passphrases or symmetric secrets in Nuxt `runtimeConfig.public`, as public runtime
+ *   config is serialized into `__NUXT_DATA__` in the SSR HTML payload of every page.
+ * - Client-side browser demos must use `useDemoCrypto()` to lazily generate ephemeral in-memory keys
+ *   strictly after client mount (never synchronously during SSR setup).
+ * - In production applications, obtain keys dynamically from authenticated sessions, KMS,
+ *   or server-only `runtimeConfig` / environment variables.
  */
 
 export const DEMO_CLIENT_PASSPHRASE = 'katlux-client-secret-passphrase-32ch'
@@ -16,6 +17,14 @@ export const DEMO_SERVER_PASSPHRASE = 'katlux-demo-aes-256-secret-passphrase'
 export const DEMO_HMAC_KEY = 'katlux-demo-hmac-blind-index-key-32ch'
 export const DEMO_LEGACY_CBC_PASSPHRASE = 'legacy-db-passphrase-32chars!'
 export const DEMO_MACHINE_KEY = 'machine-generated-secret-key'
+
+export interface IDemoCryptoConfig {
+	clientPassphrase: string
+	serverPassphrase: string
+	hmacKey: string
+	legacyCbcPassphrase: string
+	machineKey: string
+}
 
 /**
  * Generates an ephemeral cryptographic tenant key (32-character hex) for interactive sandbox sessions,
@@ -31,20 +40,10 @@ export function generateEphemeralTenantKey(): string {
 }
 
 /**
- * Returns the centralized demo encryption config.
- * Resolves against Nuxt runtimeConfig if available, falling back to defaults.
+ * Returns the centralized demo encryption configuration for server-side mock endpoints and tests.
+ * Never reads from `runtimeConfig.public` so secrets are never exposed in SSR HTML payloads.
  */
-export function getDemoCryptoConfig() {
-	if (typeof globalThis !== 'undefined' && typeof (globalThis as any).useRuntimeConfig === 'function') {
-		try {
-			const config = (globalThis as any).useRuntimeConfig()
-			if (config?.public?.demoCrypto) {
-				return config.public.demoCrypto
-			}
-		} catch {
-			// Fall through if called outside Nuxt context
-		}
-	}
+export function getDemoCryptoConfig(): IDemoCryptoConfig {
 	return {
 		clientPassphrase: DEMO_CLIENT_PASSPHRASE,
 		serverPassphrase: DEMO_SERVER_PASSPHRASE,

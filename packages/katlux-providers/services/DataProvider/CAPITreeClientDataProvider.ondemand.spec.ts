@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CAPITreeClientDataProvider } from './CAPITreeClientDataProvider'
 import { EDataFilterOperator } from '../types'
 import type { IDataResult, ITreeNode, IBatchLoadedEvent } from '../types'
@@ -43,6 +43,10 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 
 	beforeEach(() => {
 		vi.restoreAllMocks()
+	})
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
 	})
 
 	it('1. Initial Load: only requests batch 1 initially and preserves loadedBatches registry', async () => {
@@ -233,5 +237,61 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 		expect(batchEvents.length).toBe(2)
 		expect(batchEvents[1].pageNumber).toBe(3)
 		expect(provider.getState().loadedBatches).toEqual([1, 3])
+	})
+
+	it('6. BUG-064: Concurrent on-demand tree batches resolving out-of-order (4 then 2) preserve all nodes without wiping allData', async () => {
+		const createDeferred = <T>() => {
+			let resolve!: (val: T) => void
+			let reject!: (err: unknown) => void
+			const promise = new Promise<T>((res, rej) => {
+				resolve = res
+				reject = rej
+			})
+			return { promise, resolve, reject }
+		}
+
+		const pending = new Map<number, ReturnType<typeof createDeferred<IDataResult>>>()
+		vi.stubGlobal('$fetch', vi.fn().mockImplementation((_url: string, opts: any) => {
+			const pageNumber = Number(opts?.query?.pageNumber) || 1
+			if (pageNumber === 1) {
+				return Promise.resolve({
+					rowCount: TOTAL_NODES,
+					rows: mockNodes.slice(0, BATCH_SIZE)
+				})
+			}
+			const d = createDeferred<IDataResult>()
+			pending.set(pageNumber, d)
+			return d.promise
+		}))
+
+		const provider = new CAPITreeClientDataProvider<ICategoryNode>({
+			apiUrl: API_URL,
+			batchSize: BATCH_SIZE,
+			batchLoad: 'onDemand'
+		})
+
+		await provider.refreshData()
+		expect(provider.allData.map(n => n.id)).toEqual([1, 2, 3, 4, 5])
+
+		const p2 = provider.loadBatch(2)
+		const p4 = provider.loadBatch(4)
+		await vi.waitFor(() => {
+			expect(pending.has(2)).toBe(true)
+			expect(pending.has(4)).toBe(true)
+		})
+		expect(provider.isBatchLoading).toBe(true)
+
+		// Resolve Batch 4 FIRST, then Batch 2 SECOND
+		pending.get(4)!.resolve({ rowCount: TOTAL_NODES, rows: mockNodes.slice(15, 20) })
+		await p4
+		expect(provider.isBatchLoading).toBe(true)
+
+		pending.get(2)!.resolve({ rowCount: TOTAL_NODES, rows: mockNodes.slice(5, 10) })
+		await p2
+		expect(provider.isBatchLoading).toBe(false)
+
+		const ids = provider.allData.map(n => n.id)
+		expect(ids).toHaveLength(15)
+		expect(ids).toEqual(expect.arrayContaining([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 17, 18, 19, 20]))
 	})
 })

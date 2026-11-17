@@ -42,5 +42,7 @@ export function useRequestQueue() {
 		onDeadLetter: RequestQueue.onDeadLetter.bind(RequestQueue),
 		onFlushComplete: RequestQueue.onFlushComplete.bind(RequestQueue),
 		onNetworkError: RequestQueue.onNetworkError.bind(RequestQueue),
+		setCipherResolver: RequestQueue.setCipherResolver.bind(RequestQueue),
+		setCipherProvider: RequestQueue.setCipherProvider.bind(RequestQueue),
 	}
 }

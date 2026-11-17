@@ -1,4 +1,5 @@
 import { ref, reactive, computed, nextTick, type Ref, type ComputedRef } from 'vue'
+import { focusTarget } from '../utils/dom'
 
 /**
  * Standard Schema V1 Specification interface (Lightweight definition)
@@ -140,6 +141,7 @@ function setByPath(obj: unknown, path: string, value: unknown): void {
  */
 function deepClone<T>(val: T): T {
 	if (val === null || typeof val !== 'object') return val
+	if (val instanceof Date) return new Date(val.getTime()) as unknown as T
 	if (Array.isArray(val)) return val.map(deepClone) as unknown as T
 	const copy: Record<string, unknown> = {}
 	for (const key of Object.keys(val as Record<string, unknown>)) {
@@ -457,14 +459,14 @@ export function useKatluxForm<TValues extends Record<string, unknown> = Record<s
 	function focusFirstInvalid(fieldPath: string) {
 		if (typeof document === 'undefined') return
 		nextTick(() => {
-			const selector = `[name="${fieldPath}"], #${CSS.escape(fieldPath)}, [data-field="${CSS.escape(fieldPath)}"]`
-			let el = document.querySelector<HTMLElement>(selector)
+			const escapeSelector = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+				? CSS.escape
+				: (v: string) => v.replace(/["\\]/g, '\\$&')
+			const escaped = escapeSelector(fieldPath)
+			const selector = `[name="${escaped}"], #${escaped}, [data-field="${escaped}"]`
+			const el = document.querySelector(selector)
 			if (el) {
-				if (!['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(el.tagName)) {
-					const inner = el.querySelector<HTMLElement>('input, select, textarea, [tabindex]')
-					if (inner) el = inner
-				}
-				el.focus?.()
+				focusTarget(el)
 			}
 		})
 	}

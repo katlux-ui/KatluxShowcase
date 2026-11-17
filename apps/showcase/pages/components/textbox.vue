@@ -92,6 +92,11 @@ KTabs
 									td false
 									td Displays an 'x' icon to clear the input when it has a value
 								tr
+									td loading
+									td boolean
+									td false
+									td Displays an inline loading spinner inside the textbox
+								tr
 									td type
 									td string
 									td 'text'

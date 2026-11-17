@@ -270,3 +270,127 @@ export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string
 	return JSON.stringify(value)
 }
 
+export const DEFAULT_MAX_ALLOWED_ITERATIONS = 1_000_000
+export const DEFAULT_MAX_SALT_DERIVATIONS = 5
+
+const SALT_BUDGET_SYM = Symbol('katluxSaltDerivationBudget')
+
+export interface ISaltDerivationBudget {
+	maxDistinctSalts: number
+	hardCapSalts: number
+	strict: boolean
+	explicitLimit: boolean
+	seenSalts: Set<string>
+	queue: Promise<void>
+}
+
+/**
+ * Escapes AAD delimiter characters (`%`, `|`, `:`, `=`, `,`) so user-supplied
+ * record IDs, field names, and context values cannot collide with canonical AAD structure.
+ */
+export function escapeAadComponent(value: string): string {
+	return value.replace(/[%|:=,]/g, ch => {
+		switch (ch) {
+			case '%': return '%25'
+			case '|': return '%7C'
+			case ':': return '%3A'
+			case '=': return '%3D'
+			case ',': return '%2C'
+			default: return ch
+		}
+	})
+}
+
+/**
+ * Attaches a request/batch-scoped PBKDF2 distinct salt derivation budget to options
+ * without adding enumerable string keys. Preserved across object-spread copies.
+ */
+export function attachSaltDerivationBudget<T extends Record<string, any> | undefined>(
+	options: T,
+	providerMaxSaltDerivations?: number
+): T & { [SALT_BUDGET_SYM]?: ISaltDerivationBudget } {
+	if (options && (options as any)[SALT_BUDGET_SYM]) {
+		return options as any
+	}
+	const explicitVal = options?.maxSaltDerivations ?? providerMaxSaltDerivations
+	const strict = Boolean(options?.strict)
+	const maxDistinctSalts = explicitVal !== undefined ? Math.max(1, Math.floor(explicitVal)) : DEFAULT_MAX_SALT_DERIVATIONS
+	const explicitLimit = explicitVal !== undefined
+	const hardCapSalts = (strict || explicitLimit)
+		? maxDistinctSalts
+		: Math.max(maxDistinctSalts, Math.min(maxDistinctSalts * 4, 20))
+
+	const budget: ISaltDerivationBudget = {
+		maxDistinctSalts,
+		hardCapSalts,
+		strict,
+		explicitLimit,
+		seenSalts: new Set<string>(),
+		queue: Promise.resolve()
+	}
+
+	const cloned: any = options ? { ...options } : {}
+	cloned[SALT_BUDGET_SYM] = budget
+	return cloned
+}
+
+export function getSaltDerivationBudget(options?: Record<string, any>): ISaltDerivationBudget | undefined {
+	return options ? (options as any)[SALT_BUDGET_SYM] : undefined
+}
+
+/**
+ * Synchronously claims a PBKDF2 salt derivation slot for `saltKey` within a request/batch budget.
+ * Rejects with `ERR_KDF_SALT_LIMIT_EXCEEDED` when distinct uncached salts exceed the budget cap.
+ */
+export function claimSaltDerivationSlotSync(options: Record<string, any> | undefined, saltKey: string): void {
+	const budget = getSaltDerivationBudget(options)
+	if (!budget || !saltKey) return
+	if (budget.seenSalts.has(saltKey)) return
+
+	if (budget.seenSalts.size >= budget.hardCapSalts) {
+		throw new Error(
+			`[CryptoUtils] ERR_KDF_SALT_LIMIT_EXCEEDED: Batch decryption exceeded the maximum allowed distinct PBKDF2 salt derivations (${budget.hardCapSalts}).`
+		)
+	}
+	budget.seenSalts.add(saltKey)
+}
+
+/**
+ * Acquires a PBKDF2 salt derivation slot for `saltKey` within a request/batch budget.
+ * Rejects immediately under strict mode or explicit caps, and safely serializes non-strict
+ * overflow bursts up to `hardCapSalts` before rejecting with `ERR_KDF_SALT_LIMIT_EXCEEDED`.
+ */
+export async function acquireSaltDerivationSlot<R>(
+	options: Record<string, any> | undefined,
+	saltKey: string,
+	task: () => Promise<R>
+): Promise<R> {
+	const budget = getSaltDerivationBudget(options)
+	if (!budget || !saltKey || budget.seenSalts.has(saltKey)) {
+		return task()
+	}
+
+	if (budget.seenSalts.size >= budget.hardCapSalts) {
+		throw new Error(
+			`[CryptoUtils] ERR_KDF_SALT_LIMIT_EXCEEDED: Batch decryption exceeded the maximum allowed distinct PBKDF2 salt derivations (${budget.hardCapSalts}).`
+		)
+	}
+
+	const slotIndex = budget.seenSalts.size
+	budget.seenSalts.add(saltKey)
+
+	if (slotIndex < budget.maxDistinctSalts) {
+		return task()
+	}
+
+	// Non-strict overflow within [maxDistinctSalts .. hardCapSalts): queue safely (concurrency = 1 + event loop yield)
+	const run = async (): Promise<R> => {
+		await new Promise(resolve => setTimeout(resolve, 0))
+		return task()
+	}
+	const prev = budget.queue
+	const next = prev.catch(() => undefined).then(run)
+	budget.queue = next.then(() => undefined, () => undefined)
+	return next
+}
+

@@ -6,12 +6,12 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer(title="Dynamic Split Screen Layout")
 			template(#showcase)
-				KGrid.showcase-grid-container(columns="1")
-					KGrid.action-bar(direction="row" :flexChild="false")
+				KGrid.showcase-grid-container(direction="column" align="stretch" :noGap="true")
+					KGrid.action-bar(direction="row" :flexChild="false" gap="0.5rem" align="center")
 						KButton(@click="openSplit" type="primary") Split Screen
-						KButton.ml-10(@click="addTabToFirst") Add Tab
-						KButton.ml-10(v-if="groups.length > 1" @click="addTabToLast") Add to Split
-						KButton.ml-10(v-if="groups.length > 1" @click="closeLastSplit" type="danger") Close Split
+						KButton(@click="addTabToFirst") Add Tab
+						KButton(v-if="groups.length > 1" @click="addTabToLast") Add to Split
+						KButton(v-if="groups.length > 1" @click="closeLastSplit" type="danger") Close Split
 					KMultiTabs.multi-tabs-wrapper(ref="workspaceRef" v-model="groups")
 						template(#tab-1="{ tab }")
 							h2 User Profile
@@ -102,7 +102,11 @@ const groups = ref([
 ])
 
 const openSplit = () => {
-	workspaceRef.value?.splitScreen()
+	workspaceRef.value?.splitScreen({
+		id: 'tab-3',
+		title: 'Preview',
+		isOpen: true
+	})
 }
 
 const addTabToFirst = () => {
@@ -110,6 +114,7 @@ const addTabToFirst = () => {
 	workspaceRef.value?.addTab({
 		id: `tab-${Date.now()}`,
 		title: `Tab ${nextIndex}`,
+		content: `Dynamically loaded view for Tab ${nextIndex}`,
 		isOpen: true
 	})
 }
@@ -121,6 +126,7 @@ const addTabToLast = () => {
 	workspaceRef.value?.addTab({
 		id: `tab-${Date.now()}`,
 		title: `Split Tab ${nextIndex}`,
+		content: `Dynamically loaded split view for Split Tab ${nextIndex}`,
 		isOpen: true
 	}, lastGroup.id)
 }
@@ -134,25 +140,23 @@ const closeLastSplit = () => {
 
 <style lang="scss" scoped>
 .showcase-grid-container {
-	height: 350px;
-	border: 1px solid var(--border-color, #e2e8f0);
-	border-radius: 6px;
+	height: 380px;
+	border: 1px solid var(--border-color-light, #e2e8f0);
+	border-radius: var(--border-radius-md, 8px);
 	overflow: hidden;
+	box-shadow: var(--shadow-sm);
 }
 
 .action-bar {
-	padding: 8px;
+	padding: 8px 12px;
 	background: var(--bg-surface-secondary, #f8fafc);
-	border-bottom: 1px solid var(--border-color, #e2e8f0);
-}
-
-.ml-10 {
-	margin-left: 10px;
+	border-bottom: 1px solid var(--border-color-light, #e2e8f0);
 }
 
 .multi-tabs-wrapper {
 	height: 100%;
 	flex: 1;
+	min-height: 0;
 }
 
 .empty-pane {
@@ -160,7 +164,7 @@ const closeLastSplit = () => {
 	align-items: center;
 	justify-content: center;
 	height: 100%;
-	color: var(--text-muted, #94a3b8);
+	color: var(--font-color-secondary, #94a3b8);
 	font-style: italic;
 }
 </style>

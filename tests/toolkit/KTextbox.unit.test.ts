@@ -87,4 +87,28 @@ describe('KTextbox Component (Toolkit Unit Tests)', () => {
 		expect(valText.exists()).toBe(true)
 		expect(valText.text()).toBe('Username is taken')
 	})
+
+	it('renders inline KLoader inside .KTextbox when loading is true and omits it when false', async () => {
+		const wrapper = mount(KTextbox, {
+			props: {
+				modelValue: 'admin',
+				showClear: true,
+				loading: true
+			}
+		})
+
+		const textbox = wrapper.find('.KTextbox')
+		expect(textbox.classes()).toContain('is-loading')
+		expect(wrapper.find('input').attributes('aria-busy')).toBe('true')
+		const loader = textbox.find('.KLoader.is-loading')
+		expect(loader.exists()).toBe(true)
+		expect(loader.classes()).toContain('is-small')
+		// Clear icon remains accessible alongside inline loader
+		expect(textbox.find('.closeIcon').exists()).toBe(true)
+
+		await wrapper.setProps({ loading: false })
+		expect(textbox.classes()).not.toContain('is-loading')
+		expect(wrapper.find('input').attributes('aria-busy')).toBeUndefined()
+		expect(textbox.find('.KLoader').exists()).toBe(false)
+	})
 })

@@ -6,6 +6,7 @@
 		.day(
 			v-for="(day, index) of calendarDays" 
 			:key="`${year}-${month}-${index}`"
+			:ref="(el) => setDayRef(day, el)"
 			:data-day="day || undefined"
 			:tabindex="day ? 0 : -1"
 			:role="day ? 'button' : undefined"
@@ -28,6 +29,7 @@
 </template>
 
 <script lang="ts" setup>
+import { watch } from 'vue'
 import type { IMarkedDay } from '#toolkit/components/KCalendar/types'
 
 const props = defineProps<{
@@ -35,6 +37,8 @@ const props = defineProps<{
 	month: number
 	weekdays: string[]
 	calendarDays: (number|string)[]
+	focusedDay?: number | null
+	focusRequestId?: number
 	isMarked: (day: number | string) => boolean
 	isSelectedDay: (day: number) => boolean
 	isRangeStart?: (day: number) => boolean
@@ -46,6 +50,26 @@ const props = defineProps<{
 	selectDay: (day: number) => void
 	getCalendarDaysData: (day: number) => IMarkedDay[]
 }>()
+
+const dayRefs = new Map<number, { focus?: () => void }>()
+
+const setDayRef = (day: number | string, el: unknown) => {
+	if (typeof day !== 'number' || day <= 0) return
+	if (el && typeof (el as { focus?: () => void }).focus === 'function') {
+		dayRefs.set(day, el as { focus?: () => void })
+	} else {
+		dayRefs.delete(day)
+	}
+}
+
+watch(
+	() => [props.focusRequestId, props.focusedDay] as const,
+	([reqId, day], [prevReqId]) => {
+		if (reqId && reqId !== prevReqId && typeof day === 'number') {
+			dayRefs.get(day)?.focus?.()
+		}
+	}
+)
 </script>
 
 <style lang="scss" scoped>

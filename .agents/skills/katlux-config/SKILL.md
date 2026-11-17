@@ -121,7 +121,9 @@ export default defineAppConfig({
 | `@katlux/preset-dark` | `0.1.1-alpha.51` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
 | `@katlux/block-charts` | `0.1.1-alpha.120` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
 | `@katlux/block-ecommerce` | `0.1.1-alpha.120` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
-| `@katlux/mcp` | `0.1.0-alpha.25` | Model Context Protocol server for AI assistant integration | `npm install @katlux/mcp@alpha` |
+| `@katlux/mcp-core` | `0.1.0-alpha.25` | Katlux-agnostic MCP server host, plugin auto-discovery loader, `katlux_batch`, and workspace introspection | `npm install -D @katlux/mcp-core@alpha` |
+| `@katlux/mcp-helper` | `0.1.0-alpha.25` | Katlux UI & DataProvider MCP plugin (automatically depends on `@katlux/mcp-core`) | `npm install -D @katlux/mcp-helper@alpha` |
+| `@katlux/mcp-workflow` | `0.1.0-alpha.25` | Optional Katlux-agnostic AI `todo/` task & workflow plugin for `@katlux/mcp-core` | `npm install -D @katlux/mcp-workflow@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
@@ -162,6 +164,7 @@ The repository enforces three distinct typecheck scopes to guarantee type safety
 | :--- | :--- | :--- | :--- |
 | **Root (Packages & Tests)** | `npm run typecheck` | `vue-tsc --noEmit` | Validates all packages (`packages/**`) and integration tests (`tests/**`), excluding `apps/**`. |
 | **Strict Providers Package** | `npm run typecheck:providers` | `tsc -p packages/katlux-providers/tsconfig.json --noEmit` | Strict mode check on `@katlux/providers` source and unit specs. |
+| **MCP Packages Suite** | `npm run typecheck:mcp` | `tsc` across `katlux-mcp-core`, `katlux-mcp-helper`, `katlux-mcp-workflow` | Strict mode check on the 3-package MCP suite and specs. |
 | **Showcase Application** | `npm run typecheck:showcase` | `npx nuxi prepare apps/showcase && vue-tsc --noEmit -p apps/showcase/tsconfig.json` | Validates the showcase Nuxt app including layouts, pages, and components using generated `.nuxt` types. |
 | **Complete Monorepo Suite** | `npm run typecheck:all` | Runs all three scopes sequentially | Enforced in GitHub Actions CI (`.github/workflows/ci.yml`) on every push and PR. |
 

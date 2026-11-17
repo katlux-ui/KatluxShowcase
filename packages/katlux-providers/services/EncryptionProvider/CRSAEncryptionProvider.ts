@@ -62,10 +62,15 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		publicKeyOrPair?: CryptoKey | IKeyPair | { publicKey?: CryptoKey; privateKey?: CryptoKey; recipientPublicKey?: CryptoKey; recipientPrivateKey?: CryptoKey },
+		publicKeyOrPair?: CryptoKey | IKeyPair | { publicKey?: CryptoKey; privateKey?: CryptoKey; recipientPublicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; allowedKids?: string[]; activeKid?: string; keys?: Record<string, any> },
 		privateKey?: CryptoKey
 	) {
-		super()
+		super(undefined, typeof publicKeyOrPair === 'object' && !('algorithm' in publicKeyOrPair) ? publicKeyOrPair as any : undefined)
+		this.defaultAllowedAlgorithms = [
+			'RSA-OAEP-4096+AES-GCM-256',
+			'RSA-OAEP-2048+AES-GCM-256',
+			'RSA-OAEP'
+		]
 		if (publicKeyOrPair && typeof publicKeyOrPair === 'object' && !('algorithm' in publicKeyOrPair)) {
 			const k = publicKeyOrPair as any
 			if (k.publicKey) this.setPublicKey(k.publicKey)
@@ -176,8 +181,22 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		// 2. Encrypt plaintext payload with AES-GCM
 		const jsonString = JSON.stringify(data)
 		const iv = CKeyManager.randomBytes(12)
+		const encryptParams: AesGcmParams = {
+			name: 'AES-GCM',
+			iv: iv as BufferSource
+		}
+		const aad = this._resolveEffectiveAad(options)
+		let hasAad = false
+		if (aad) {
+			const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+			if (aadBytes.byteLength > 0) {
+				encryptParams.additionalData = aadBytes as BufferSource
+				hasAad = true
+			}
+		}
+
 		const ciphertextBuffer = await subtle.encrypt(
-			{ name: 'AES-GCM', iv: iv as BufferSource },
+			encryptParams,
 			dataKey,
 			textEncoder.encode(jsonString)
 		)
@@ -196,14 +215,15 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		}
 
 		const modulusLength = (pubKey.algorithm as RsaHashedKeyAlgorithm)?.modulusLength || 4096
-		const kid = options?.kid || options?.keyId
+		const kid = options?.kid || options?.keyId || this.activeKid
 		return {
 			__encrypted: true,
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 			iv: CKeyManager.toBase64(iv),
 			wrappedKey: CKeyManager.toBase64(wrappedKeyBuffer),
 			alg: `RSA-OAEP-${modulusLength}+AES-GCM-256`,
-			...(kid ? { kid } : {})
+			...(kid ? { kid } : {}),
+			...(hasAad ? { aad: true } : {})
 		}
 	}
 
@@ -211,6 +231,9 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	 * Decrypts a single hybrid RSA-OAEP + AES-GCM envelope back into its plaintext.
 	 */
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		const metaErr = this._validateEnvelopeMetadata(payload, options)
+		if (metaErr) throw metaErr
+
 		const privKey = (options?.privateKey as CryptoKey) || (options?.recipientPrivateKey as CryptoKey) || this.privateKey
 		if (!privKey) {
 			throw new Error('[CRSAEncryptionProvider] No RSA private key provided for decryption.')
@@ -258,11 +281,67 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 					combined.set(tagBytes, ciphertextBytes.length)
 					ciphertextBytes = combined
 				}
-				const decryptedBuffer = await subtle.decrypt(
-					{ name: 'AES-GCM', iv: iv as BufferSource },
-					dataKey,
-					ciphertextBytes as BufferSource
+
+				const decryptParams: AesGcmParams = {
+					name: 'AES-GCM',
+					iv: iv as BufferSource
+				}
+				const aad = this._resolveEffectiveAad(options, true)
+				let hasAad = false
+
+				const aadExpected = Boolean(
+					aad ||
+					options?.aad !== undefined ||
+					options?.baseAad !== undefined ||
+					options?.bindRequestContextAad === true ||
+					(options?.aadFields && options.aadFields.length > 0)
 				)
+
+				if (options?.strict && aadExpected) {
+					if (payload.aad === false) {
+						throw new Error('[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
+					}
+					if (!aad) {
+						throw new Error('[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
+					}
+				}
+
+				if (payload.aad === true && !aad) {
+					const prefix = options?.strict ? '[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CRSAEncryptionProvider]'
+					throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
+				}
+
+				const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
+				if (shouldApplyAad && aad) {
+					const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+					if (aadBytes.byteLength > 0) {
+						decryptParams.additionalData = aadBytes as BufferSource
+						hasAad = true
+					}
+				}
+
+				let decryptedBuffer: ArrayBuffer
+				try {
+					decryptedBuffer = await subtle.decrypt(
+						decryptParams,
+						dataKey,
+						ciphertextBytes as BufferSource
+					)
+				} catch (firstErr: any) {
+					if (!payload.aad && hasAad && !options?.strict) {
+						try {
+							decryptedBuffer = await subtle.decrypt(
+								{ name: 'AES-GCM', iv: iv as BufferSource },
+								dataKey,
+								ciphertextBytes as BufferSource
+							)
+						} catch {
+							throw firstErr
+						}
+					} else {
+						throw firstErr
+					}
+				}
 
 				try {
 					jsonString = textDecoder.decode(decryptedBuffer)
@@ -275,6 +354,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 			return JSON.parse(jsonString)
 		} catch (err: any) {
 			if (err instanceof SyntaxError) throw err
+			if (err.message && err.message.startsWith('[CRSAEncryptionProvider]')) throw err
 			throw new Error(`[CRSAEncryptionProvider] Decryption failed: ${err?.message || 'Invalid private key or corrupted ciphertext'}`)
 		}
 	}
@@ -329,12 +409,26 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 				const val = result[field]
 				const jsonString = JSON.stringify(val)
 				const iv = CKeyManager.randomBytes(12)
+				const fieldOptions = this._bindFieldAad(data, field, options)
+				const aad = this._resolveEffectiveAad(fieldOptions)
+				let hasAad = false
+				const encryptParams: AesGcmParams = {
+					name: 'AES-GCM',
+					iv: iv as BufferSource
+				}
+				if (aad) {
+					const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+					if (aadBytes.byteLength > 0) {
+						encryptParams.additionalData = aadBytes as BufferSource
+						hasAad = true
+					}
+				}
 				const ciphertextBuffer = await subtle.encrypt(
-					{ name: 'AES-GCM', iv: iv as BufferSource },
+					encryptParams,
 					dataKey,
 					textEncoder.encode(jsonString)
 				)
-				const kid = options?.kid || options?.keyId
+				const kid = options?.kid || options?.keyId || this.activeKid
 				const fieldPayload: Record<string, any> = {
 					__encrypted: true,
 					ciphertext: CKeyManager.toBase64(ciphertextBuffer),
@@ -342,7 +436,8 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 					wrappedKey: wrappedKeyBase64,
 					sharedKey: true,
 					alg,
-					...(kid ? { kid } : {})
+					...(kid ? { kid } : {}),
+					...(hasAad ? { aad: true } : {})
 				}
 				safeSetProperty(result, field, fieldPayload)
 			}
@@ -375,6 +470,13 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 			const targetKeys = (options?.fields && options.fields.length > 0)
 				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
 				: Object.keys(result)
+
+			const strictViolationKeys = this._resolveStrictViolationKeys(result, targetKeys, options)
+			for (const key of strictViolationKeys) {
+				const err = new Error(`[AEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
+				const fallbackVal = this._handleDecryptError(err, result, key, payload[key], undefined, options)
+				safeSetProperty(result, key, fallbackVal)
+			}
 
 			const subtle = getSubtleCrypto()
 			const unwrappedKeyCache: Map<string, CryptoKey> = (options as any)?._batchKeyCache || new Map<string, CryptoKey>()
@@ -415,6 +517,10 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 			for (const key of targetKeys) {
 				if (this.isEncrypted(result[key])) {
 					const fieldPayload = result[key]
+					const fieldOptions = this._bindFieldAad(result, key, options)
+					const metaErr = this._validateEnvelopeMetadata(fieldPayload, fieldOptions)
+					if (metaErr) throw metaErr
+
 					const wrappedKeyToUse = fieldPayload.wrappedKey || activeTopWrappedKey
 					if (!wrappedKeyToUse) {
 						throw new Error(`[CRSAEncryptionProvider] No wrappedKey found for encrypted field '${key}'.`)
@@ -429,11 +535,68 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 						combined.set(tagBytes, ciphertextBytes.length)
 						ciphertextBytes = combined
 					}
-					const decryptedBuffer = await subtle.decrypt(
-						{ name: 'AES-GCM', iv: iv as BufferSource },
-						dataKey,
-						ciphertextBytes as BufferSource
+
+					const decryptParams: AesGcmParams = {
+						name: 'AES-GCM',
+						iv: iv as BufferSource
+					}
+					const aad = this._resolveEffectiveAad(fieldOptions, true)
+					let hasAad = false
+
+					const aadExpected = Boolean(
+						aad ||
+						fieldOptions?.aad !== undefined ||
+						fieldOptions?.baseAad !== undefined ||
+						fieldOptions?.bindRequestContextAad === true ||
+						(fieldOptions?.aadFields && fieldOptions.aadFields.length > 0)
 					)
+
+					if (fieldOptions?.strict && aadExpected) {
+						if (fieldPayload.aad === false) {
+							throw new Error('[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
+						}
+						if (!aad) {
+							throw new Error('[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
+						}
+					}
+
+					if (fieldPayload.aad === true && !aad) {
+						const prefix = fieldOptions?.strict ? '[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CRSAEncryptionProvider]'
+						throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
+					}
+
+					const shouldApplyAad = fieldPayload.aad === true || (fieldPayload.aad !== false && (fieldOptions?.strict || fieldOptions?.bindRequestContextAad === true || fieldOptions?.aad !== undefined || Boolean(aad)))
+					if (shouldApplyAad && aad) {
+						const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+						if (aadBytes.byteLength > 0) {
+							decryptParams.additionalData = aadBytes as BufferSource
+							hasAad = true
+						}
+					}
+
+					let decryptedBuffer: ArrayBuffer
+					try {
+						decryptedBuffer = await subtle.decrypt(
+							decryptParams,
+							dataKey,
+							ciphertextBytes as BufferSource
+						)
+					} catch (firstErr: any) {
+						if (!fieldPayload.aad && hasAad && !fieldOptions?.strict) {
+							try {
+								decryptedBuffer = await subtle.decrypt(
+									{ name: 'AES-GCM', iv: iv as BufferSource },
+									dataKey,
+									ciphertextBytes as BufferSource
+								)
+							} catch {
+								throw firstErr
+							}
+						} else {
+							throw firstErr
+						}
+					}
+
 					let jsonString: string
 					try {
 						jsonString = textDecoder.decode(decryptedBuffer)

@@ -160,3 +160,85 @@ describe('useKCalendarMonthLogic Empty Cell Guard (Finding 5B)', () => {
 		expect(emit).toHaveBeenCalledWith('dayClicked', new Date(2026, 5, 15))
 	})
 })
+
+describe('BUG-073: Timezone-Safe Date Parsing in KCalendar & KCalendarMonth', () => {
+	it('parses YYYY-MM-DD strings without shifting backward in negative timezones (UTC-8) or skipping end-of-month marks in positive timezones (UTC+3)', () => {
+		const prevTz = process.env.TZ
+		try {
+			// Negative timezone: UTC-8 / UTC-7 (America/Los_Angeles)
+			process.env.TZ = 'America/Los_Angeles'
+
+			const cal = useKCalendarLogic(
+				{
+					day: '2026-03-01',
+					modelValue: '2026-03-01',
+					markedDays: [{ date: '2026-03-01', label: 'March Start', type: 'primary' }],
+					view: 'month',
+					viewCount: 1,
+				} as any,
+				(() => {}) as any
+			)
+
+			// Calendar must open to March 2026 (not February 2026)
+			expect(cal.actualYear.value).toBe(2026)
+			expect(cal.actualMonth.value).toBe(3)
+			expect(cal.activeDate.value.getDate()).toBe(1)
+			expect(cal.getExpandedMarkedDays(1).length).toBe(1)
+
+			// KCalendarMonth must highlight March 1 (not Feb 28)
+			const marchMonth = useKCalendarMonthLogic(
+				{
+					month: 3,
+					year: 2026,
+					selectedDay: '2026-03-01',
+					markedDays: [{ date: '2026-03-01', label: 'March Start', type: 'primary' }],
+				} as any,
+				(() => {}) as any
+			)
+			expect(marchMonth.isSelectedDay(1)).toBe(true)
+			expect(marchMonth.isMarked(1)).toBe(true)
+
+			const febMonth = useKCalendarMonthLogic(
+				{
+					month: 2,
+					year: 2026,
+					selectedDay: '2026-03-01',
+				} as any,
+				(() => {}) as any
+			)
+			expect(febMonth.isSelectedDay(28)).toBe(false)
+
+			// Range selection with YYYY-MM-DD strings in UTC-8
+			const rangeMonth = useKCalendarMonthLogic(
+				{
+					month: 3,
+					year: 2026,
+					range: true,
+					selectedDay: ['2026-03-01', '2026-03-05'],
+				} as any,
+				(() => {}) as any
+			)
+			expect(rangeMonth.isSelectedDay(1)).toBe(true)
+			expect(rangeMonth.isRangeStart(1)).toBe(true)
+			expect(rangeMonth.isInRange(3)).toBe(true)
+			expect(rangeMonth.isRangeEnd(5)).toBe(true)
+
+			// Complementary positive timezone: Europe/Istanbul (UTC+3)
+			process.env.TZ = 'Europe/Istanbul'
+			const istanbulCal = useKCalendarLogic(
+				{
+					day: '2026-03-01',
+					markedDays: [{ date: '2026-03-31', label: 'March End', type: 'success' }],
+					view: 'month',
+					viewCount: 1,
+				} as any,
+				(() => {}) as any
+			)
+			expect(istanbulCal.actualYear.value).toBe(2026)
+			expect(istanbulCal.actualMonth.value).toBe(3)
+			expect(istanbulCal.getExpandedMarkedDays(1).length).toBe(1)
+		} finally {
+			process.env.TZ = prevTz
+		}
+	})
+})

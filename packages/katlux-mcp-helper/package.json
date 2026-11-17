@@ -1,0 +1,42 @@
+{
+	"name": "@katlux/mcp-helper",
+	"version": "0.1.0-alpha.25",
+	"description": "Katlux UI Toolkit & Data Providers plugin for @katlux/mcp-core (component/provider/token queries, scaffolding, validation, and Katlux AST enricher)",
+	"author": "Katlux",
+	"license": "Apache-2.0",
+	"publishConfig": {
+		"access": "public"
+	},
+	"katluxMcpPlugin": true,
+	"type": "module",
+	"main": "./dist/index.mjs",
+	"types": "./dist/index.d.ts",
+	"bin": {
+		"katlux-mcp-helper": "./bin/katlux-mcp-helper.mjs"
+	},
+	"files": [
+		"dist",
+		"bin"
+	],
+	"scripts": {
+		"build:manifests": "node scripts/buildManifests.mjs",
+		"build": "node scripts/buildManifests.mjs && unbuild",
+		"dev": "unbuild --stub",
+		"prepublishOnly": "npm run build"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.mjs",
+			"require": "./dist/index.cjs"
+		}
+	},
+	"dependencies": {
+		"@katlux/mcp-core": "^0.1.0-alpha.25",
+		"zod": "^3.24.2"
+	},
+	"devDependencies": {
+		"@types/node": "^22.13.0"
+	}
+}
+

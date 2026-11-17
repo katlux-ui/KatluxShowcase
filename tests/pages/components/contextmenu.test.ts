@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import ContextMenuPage from '~/pages/components/contextmenu.vue'
 import KContextMenu from '#toolkit/components/KContextMenu/KContextMenu.global.vue'
 
@@ -26,6 +26,8 @@ describe('ContextMenu Component Page (apps/showcase/pages/components/contextmenu
       }
     })
 
+    await flushPromises()
+
     const contextArea = wrapper.find('.context-area')
     expect(contextArea.exists()).toBe(true)
 
@@ -34,6 +36,7 @@ describe('ContextMenu Component Page (apps/showcase/pages/components/contextmenu
 
     // Right-click to trigger context menu
     contextArea.element.dispatchEvent(new MouseEvent('contextmenu', { clientX: 100, clientY: 100, bubbles: true }))
+    await flushPromises()
     await wrapper.vm.$nextTick()
 
     // Verify teleported context menu items are rendered

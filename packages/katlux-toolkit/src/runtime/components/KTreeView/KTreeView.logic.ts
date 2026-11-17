@@ -125,6 +125,7 @@ export const KTreeViewDefaultProps = {
 
 
 import { useDataProvider } from '../../composables/useDataProvider'
+import { getTreeBranchRows, getTreeAncestorIds } from '../../composables/useVirtualDataset'
 
 export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) {
 	const { pageData } = useDataProvider(props.dataProvider)
@@ -205,21 +206,31 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 	// Selection management
 	const toggleRowSelection = (row: any) => {
 		const rowKey = getRowKey(row)
+		const branchRows = getTreeBranchRows(row, props.dataProvider, visibleRows.value, idKey)
+		const branchIdSet = new Set<any>([row, rowKey, ...branchRows.map(getRowKey)])
+
 		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
-			const index = unselectedRows.value.findIndex(r => getRowKey(r) === rowKey)
-			if (index > -1) {
-				unselectedRows.value = unselectedRows.value.filter(r => getRowKey(r) !== rowKey)
+			const isExcluded = unselectedRows.value.some(r => getRowKey(r) === rowKey)
+			if (isExcluded) {
+				unselectedRows.value = unselectedRows.value.filter(r => !branchIdSet.has(getRowKey(r)))
 			} else {
-				unselectedRows.value = [...unselectedRows.value, row]
+				const existing = new Set(unselectedRows.value.map(getRowKey))
+				const toAdd = branchRows.filter(b => !existing.has(getRowKey(b)))
+				unselectedRows.value = [...unselectedRows.value, ...toAdd]
 			}
 			return
 		}
 
-		const index = selectedRows.value.findIndex(r => getRowKey(r) === rowKey)
-		if (index > -1) {
-			selectedRows.value = selectedRows.value.filter(r => getRowKey(r) !== rowKey)
+		const isSelected = selectedRows.value.some(r => getRowKey(r) === rowKey)
+		if (isSelected) {
+			for (const ancId of getTreeAncestorIds(row, props.dataProvider, visibleRows.value, idKey)) {
+				branchIdSet.add(ancId)
+			}
+			selectedRows.value = selectedRows.value.filter(r => !branchIdSet.has(getRowKey(r)))
 		} else {
-			selectedRows.value = [...selectedRows.value, row]
+			const existing = new Set(selectedRows.value.map(getRowKey))
+			const toAdd = branchRows.filter(b => !existing.has(getRowKey(b)))
+			selectedRows.value = [...selectedRows.value, ...toAdd]
 		}
 	}
 
@@ -239,7 +250,18 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 
 		selectAll.value = !selectAll.value
 		if (selectAll.value) {
-			selectedRows.value = visibleRows.value.map((n: any) => n)
+			const seen = new Set<any>()
+			const allSelected: any[] = []
+			for (const r of visibleRows.value) {
+				for (const item of getTreeBranchRows(r, props.dataProvider, visibleRows.value, idKey)) {
+					const k = getRowKey(item)
+					if (!seen.has(k)) {
+						seen.add(k)
+						allSelected.push(item)
+					}
+				}
+			}
+			selectedRows.value = allSelected
 		} else {
 			selectedRows.value = []
 		}

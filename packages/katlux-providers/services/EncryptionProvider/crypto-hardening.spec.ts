@@ -53,32 +53,51 @@ describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 			).toThrow(/ERR_INSECURE_KDF/)
 		})
 
-		it('allows kdf: "none" in strict mode when allowInsecureKdf: true is explicitly provided', async () => {
-			const webProvider = new CWebCryptoEncryptionProvider(passphrase, { kdf: 'none' })
+		it('allows kdf: "none" in strict mode when allowInsecureKdf: true is explicitly provided (decryption-only)', async () => {
+			const webProvider = new CWebCryptoEncryptionProvider(passphrase)
 			const plainText = { secret: 'legacy-data-123' }
 
-			// Encrypt using raw SHA-256 (kdf: 'none')
-			const encrypted = await webProvider.encrypt(plainText)
-			expect(encrypted.kdf).toBeUndefined() // 'none' envelopes do not stamp kdf
+			// Encrypt with kdf: 'none' is unconditionally blocked
+			const blockedProvider = new CWebCryptoEncryptionProvider(passphrase, { kdf: 'none', allowInsecureKdf: true })
+			await expect(blockedProvider.encrypt(plainText)).rejects.toThrow(/ERR_INSECURE_KDF/)
 
-			// In strict: true mode without allowInsecureKdf, it rejects
-			await expect(
-				webProvider.decrypt(encrypted, { strict: true })
-			).rejects.toThrow(/ERR_INSECURE_KDF/)
+			// Construct a legacy unsalted SHA-256 envelope
+			const subtle = (globalThis as any).crypto.subtle
+			const enc = new TextEncoder()
+			const keyHash = await subtle.digest('SHA-256', enc.encode(passphrase))
+			const cryptoKey = await subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt'])
+			const iv = (globalThis as any).crypto.getRandomValues(new Uint8Array(12))
+			const ciphertextBuf = await subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, enc.encode(JSON.stringify(plainText)))
+			const legacyEnvelope: IEncryptedPayload = {
+				__encrypted: true,
+				ciphertext: CKeyManager.toBase64(ciphertextBuf),
+				iv: CKeyManager.toBase64(iv),
+				alg: 'AES-GCM'
+			}
 
-			// With allowInsecureKdf: true, it successfully decrypts
-			const decrypted = await webProvider.decrypt(encrypted, {
-				strict: true,
-				allowInsecureKdf: true
-			})
-			expect(decrypted).toEqual(plainText)
+			// Rejected in both non-strict and strict: true modes without allowInsecureKdf: true
+			await expect(webProvider.decrypt(legacyEnvelope)).rejects.toThrow(/ERR_INSECURE_KDF/)
+			await expect(webProvider.decrypt(legacyEnvelope, { strict: true })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			// With allowInsecureKdf: true, it successfully decrypts (and warns)
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			try {
+				const decrypted = await webProvider.decrypt(legacyEnvelope, {
+					strict: true,
+					allowInsecureKdf: true
+				})
+				expect(decrypted).toEqual(plainText)
+				expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('WARNING: Decrypting a legacy envelope with no KDF'))
+			} finally {
+				warnSpy.mockRestore()
+			}
 		})
 
-		it('enforces PBKDF2 iteration ceiling (default 350,000) and rejects excessive iterations with ERR_EXCESSIVE_KDF_ITERATIONS', async () => {
+		it('enforces PBKDF2 iteration ceiling (default 1,000,000) and rejects excessive iterations with ERR_EXCESSIVE_KDF_ITERATIONS', async () => {
 			const webProvider = new CWebCryptoEncryptionProvider(passphrase)
 			const nodeProvider = new CNodeCryptoEncryptionProvider(passphrase)
 
-			// Malicious envelope specifying 500,000 iterations to cause CPU exhaustion DoS
+			// Malicious envelope specifying 1,500,000 iterations to cause CPU exhaustion DoS
 			const maliciousEnvelope: IEncryptedPayload = {
 				__encrypted: true,
 				alg: 'AES-GCM',
@@ -87,7 +106,7 @@ describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 				tag: 'MDEyMzQ1Njc4OWFiY2RlZg==',
 				kdf: 'PBKDF2',
 				salt: 'MDEyMzQ1Njc4OWFiY2RlZg==',
-				iter: 500_000
+				iter: 1_500_000
 			}
 
 			// WebCrypto rejects with ERR_EXCESSIVE_KDF_ITERATIONS
@@ -109,29 +128,36 @@ describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 			).toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
 		})
 
-		it('permits higher iteration counts when maxAllowedIterations is explicitly configured', async () => {
-			const configuredProvider = new CWebCryptoEncryptionProvider(passphrase, {
-				maxAllowedIterations: 400_000
-			})
+		it('permits OWASP 600,000 iterations by default and enforces explicit maxAllowedIterations ceilings', async () => {
+			const owaspProvider = new CWebCryptoEncryptionProvider(passphrase)
 
-			// Encrypt with 360,000 iterations
-			const encrypted = await configuredProvider.encrypt(
-				{ balance: 999 },
-				{ kdfIterations: 360_000 }
+			// Encrypt with OWASP-recommended 600,000 iterations
+			const owaspEncrypted = await owaspProvider.encrypt(
+				{ balance: 600 },
+				{ kdfIterations: 600_000 }
 			)
-			expect(encrypted.iter).toBe(360_000)
+			expect(owaspEncrypted.iter).toBe(600_000)
 
-			// Default provider ceiling (350,000) rejects this envelope
-			const defaultProvider = new CWebCryptoEncryptionProvider(passphrase)
+			// Default provider permits 600,000 iterations (ceiling is 1,000,000)
+			const owaspDecrypted = await owaspProvider.decrypt(owaspEncrypted)
+			expect(owaspDecrypted).toEqual({ balance: 600 })
+
+			// Explicit lower ceiling rejects 600,000 iterations
+			const restrictedProvider = new CWebCryptoEncryptionProvider(passphrase, {
+				maxAllowedIterations: 350_000
+			})
 			await expect(
-				defaultProvider.decrypt(encrypted)
+				restrictedProvider.decrypt(owaspEncrypted)
 			).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
 
-			// Custom ceiling allows it
-			const decrypted = await defaultProvider.decrypt(encrypted, {
-				maxAllowedIterations: 400_000
+			// Explicit higher ceiling allows > 1,000,000 iterations
+			const highIterProvider = new CWebCryptoEncryptionProvider(passphrase, {
+				maxAllowedIterations: 1_200_000
 			})
-			expect(decrypted).toEqual({ balance: 999 })
+			await expect(
+				owaspProvider.decrypt(owaspEncrypted, { maxAllowedIterations: 500_000 })
+			).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+			expect(await highIterProvider.decrypt(owaspEncrypted)).toEqual({ balance: 600 })
 		})
 	})
 

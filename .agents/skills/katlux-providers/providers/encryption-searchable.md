@@ -50,12 +50,13 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
    - **Security Warning**:
      > [!WARNING]
      > Do not enable trigrams on confidential tokens, passwords, or short secrets. Substring queries $< 3$ characters throw `ERR_TRIGRAM_QUERY_TOO_SHORT` to enforce vocabulary integrity.
-3. **`rangeBuckets` (`_bucket`) [Toggle 3 - Opt-In]**:
+3. **`rangeBuckets` (`_bucket`) [Toggle 3 - Opt-In Deterministic Shadow-Bucket Range Index]**:
    - **Enables**: Range operators (`<`, `<=`, `>`, `>=`, `between`) and coarse bucket sorting.
-   - **Controlled Leak**: Discrete bucket membership (e.g. `[50k, 60k)`, `2026-Q1`). Stored in plaintext companion columns for database B-Tree index traversal.
-   - **Security Warning**:
-     > [!TIP]
-     > Coarse buckets maximize $k$-anonymity privacy (e.g., \$25k–\$50k salary steps or year-level dates). Finer buckets increase query selectivity at the expense of revealing narrower plaintext approximations.
+   - **Controlled Leak**: **Not IND-CPA / Not Zero-Leakage.** Deterministic bucket tokens reveal record value frequency distributions, bucket ordering relations, and distribution profiles (coarse Order-Preserving Encryption equivalence) in companion persistence columns.
+   - **Minimum Width Guard (`ERR_BUCKET_STEP_TOO_NARROW`)**: Stepped widths and tier gaps below `DEFAULT_MIN_BUCKET_STEP` (`100`) are rejected unless `minStep` / `minBucketWidth` or `allowNarrowStep: true` is explicitly configured.
+   - **Security Warning ("Do Not Use" Sensitive Field Guidance)**:
+     > [!CAUTION]
+     > **DO NOT USE fine-grained deterministic range buckets on high-sensitivity personal data** (`salary`, `age`, `birthDate`, `creditScore`, `income`, `ssn`) — distribution profiling and order inference attacks apply. Either leave these columns as unindexed **AES-256-GCM** envelope ciphertext (filtered client-side after decryption), or use broad tier bands only where compliance permits (e.g., `$25,000+` salary bands or `'year'`/`'quarter'` date granularity).
 4. **`decryptedCache` [Toggle 4 - Opt-In Client Memory]**:
    - **Enables**: Re-rendering and navigating back and forth across previously loaded pages without re-running CPU-intensive WebCrypto AES decryption.
    - **Controlled Leak**: Decrypted rows are retained in client JavaScript memory (`WeakMap`/RAM) until page unmount.
@@ -95,7 +96,7 @@ Selecting an appropriate cryptographic representation for application fields req
 | **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
 | **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
 | **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
-| **Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)** | Numeric ranges, dates, monetary amounts, age groups, salaries (e.g. `salary_bucket`, `created_date_bucket`, `credit_score_range`) | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket values | Coarse range leakage. Reveals which discrete bucket (e.g. `$50k-$75k`, `2026-Q1`) a record falls into. | **Recommended when range search is strictly necessary**. Tune bucket granularity to balance query precision against distribution leakage. |
+| **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042`)** | Coarse dates (`created_at` by year/quarter), non-PII counters, or compliant broad financial bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket keys | **Not zero-leakage.** Reveals bucket membership frequency, bucket order relations, and value distribution profiles (coarse OPE-equivalent leakage). | **DO NOT USE narrow buckets on high-sensitivity PII** (`salary`, `age`, `birthDate`, `creditScore`). Leave sensitive attributes unindexed (`AES-256-GCM`) or restrict strictly to broad tiers (e.g., `$25,000+` salary bands, `'year'` dates); enforce minimum step widths (`DEFAULT_MIN_BUCKET_STEP = 100`). |
 
 ---
 
@@ -179,9 +180,15 @@ SELECT id, email_encrypted FROM users WHERE email_trigrams @> $1::text[];
 
 ---
 
-## 6. Plaintext Shadow Bucketing Recipes & Range Queries (`TASK-031`)
+## 6. Deterministic Shadow-Bucket Range Index Recipes & Security Disclaimer (`TASK-031` / `DEBT-042`)
 
-To support range filtering (`<`, `<=`, `>`, `>=`, `between`) and sorting on encrypted numeric or date columns without leaking order via OPE, configure `rangeBuckets`:
+> [!CAUTION]
+> **Security Disclaimer & Sensitive Field ("Do Not Use") Guidance**:
+> `rangeBuckets` implements a **Deterministic Shadow-Bucket Range Index**, NOT a zero-leakage or IND-CPA scheme. Observers with access to persistence columns or queries can infer **value frequency distributions**, **bucket ordering relations**, and **empirical distribution profiles** across records.
+> - **Minimum Bucket Width Guard**: `rangeBucketing.ts` enforces `DEFAULT_MIN_BUCKET_STEP = 100` (throwing `ERR_BUCKET_STEP_TOO_NARROW` on micro-buckets such as `step: 1` or `step: 10` unless overridden via `minStep` / `minBucketWidth` or explicit `allowNarrowStep: true`).
+> - **DO NOT USE** narrow steps or fine date granularities (`'week'`, `'day'`) on high-sensitivity personal attributes (`salary`, `age`, `birthDate`, `creditScore`). For sensitive PII, keep fields unindexed with `AES-256-GCM` or use broad tiers (e.g., `$25,000+` salary bands or `'year'` birth-date granularity) where compliance permits.
+
+To support coarse range filtering (`<`, `<=`, `>`, `>=`, `between`) on encrypted numeric or date columns under these constraints, configure `rangeBuckets` with broad bands:
 
 ```ts
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
@@ -194,14 +201,15 @@ const provider = new CFlatClientDataProvider({
     key: 'master-encryption-secret',
     fields: ['salary', 'birthDate'],
     rangeBuckets: {
-      salary: { type: 'stepped', step: 25000 },
+      // Broad $25k+ tier bands for sensitive compensation data
+      salary: { type: 'tier', thresholds: [0, 25000, 50000, 75000, 100000, 250000] },
       birthDate: { type: 'date', granularity: 'year' }
     }
   }
 })
 
 // Query: salary >= 82000
-// Stage 1 (Coarse Matching): CSearchIndex resolves eligible bucket keys (75000-99999, 100000-124999...)
+// Stage 1 (Coarse Matching): CSearchIndex resolves eligible tier keys ('75000-99999', '100000-249999', '>=250000')
 // Stage 2 (Fine-Grained Verification): Provider lazily decrypts the current page slice and eliminates false positives (e.g. 76k)
 provider.setFilter({
   operator: EDataFilterOperator.GreaterThanOrEqual,
@@ -211,8 +219,8 @@ provider.setFilter({
 ```
 
 ### Supported Bucketing Strategies
-- **Date Granularities**: `'year'` (`2026`), `'quarter'` (`2026-Q1`), `'month'` (`2026-03`), `'week'` (`2026-W08`), `'day'` (`2026-03-15`).
-- **Stepped Numeric**: `{ type: 'stepped', step: 25000, min?: 0 }` -> `'0-24999'`, `'25000-49999'`, `'75000-99999'`.
-- **Threshold / Tier Numeric**: `{ type: 'tier', thresholds: [0, 25000, 50000, 100000] }` -> `'<0'`, `'0-24999'`, `'25000-49999'`, `'>=100000'`.
+- **Date Granularities**: `'year'` (`2026`), `'quarter'` (`2026-Q1`), `'month'` (`2026-03`), `'week'` (`2026-W08`), `'day'` (`2026-03-15`). Avoid `'week'`/`'day'` on `birthDate` / `dob` (emits a configuration warning unless `allowNarrowGranularity: true`).
+- **Stepped Numeric**: `{ type: 'stepped', step: 25000, min?: 0, minStep?: number, allowNarrowStep?: boolean }` -> `'0-24999'`, `'25000-49999'`, `'75000-99999'`. Rejects widths below `DEFAULT_MIN_BUCKET_STEP` (`100`) with `ERR_BUCKET_STEP_TOO_NARROW`.
+- **Threshold / Tier Numeric (Recommended for sensitive fields)**: `{ type: 'tier', thresholds: [0, 25000, 50000, 100000, 250000] }` -> `'<0'`, `'0-24999'`, `'25000-49999'`, `'50000-99999'`, `'>=250000'`. Enforces minimum threshold gaps unless overridden.
 
 

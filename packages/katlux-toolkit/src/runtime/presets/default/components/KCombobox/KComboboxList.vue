@@ -1,6 +1,6 @@
 <template lang="pug">
-.KCombobox__options-content(ref="contentRef")
-	KTextbox(v-if="searchbox" v-model="searchtextModel" :placeholder="searchPlaceholder" :showClear="true" @keydown="onKeyDown")
+.KCombobox__options-content
+	KTextbox(v-if="searchbox" ref="searchInputRef" v-model="searchtextModel" :placeholder="searchPlaceholder" :showClear="true" @keydown="onKeyDown && onKeyDown($event, true)")
 	.KCombobox__loading(v-if="initialLoading || (loading && filteredOptions.length === 0)")
 		.KCombobox__loading-spinner
 	.KCombobox__empty(v-else-if="filteredOptions.length === 0")
@@ -35,6 +35,7 @@
 <script lang="ts" setup>
 import { computed, ref, onMounted, onBeforeUnmount, watch, useId } from 'vue'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
+import { focusTarget } from '#toolkit/utils/dom'
 import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
 const { t } = useKatluxI18n()
@@ -57,7 +58,7 @@ const props = withDefaults(defineProps<{
 	selectItem: (option: ComboboxItem) => void
 	isSelected: (option: ComboboxItem) => boolean
 	highlightedIndex?: number
-	onKeyDown?: (e: KeyboardEvent) => void
+	onKeyDown?: (e: KeyboardEvent, fromSearchInput?: boolean) => void
 	setHighlightedIndex?: (idx: number) => void
 }>(), {
 	virtualScroll: true,
@@ -80,8 +81,8 @@ const searchtextModel = computed({
 	set: (value) => emit('update:searchtext', value)
 })
 
-const contentRef = ref<HTMLElement | null>(null)
-const listRef = ref<HTMLElement | null>(null)
+const searchInputRef = ref<{ focus?: () => void } | null>(null)
+const listRef = ref<{ scrollTop: number; scrollHeight: number; clientHeight: number } | null>(null)
 const scrollTop = ref(0)
 const containerHeight = ref(200)
 
@@ -130,8 +131,8 @@ function getItemKey(option: any, fallbackIndex: number): any {
 	return fallbackIndex
 }
 
-function onScroll(e: Event) {
-	const target = e.target as HTMLElement
+function onScroll() {
+	const target = listRef.value
 	if (!target) return
 	scrollTop.value = target.scrollTop
 
@@ -167,14 +168,13 @@ let resizeObserver: ResizeObserver | null = null
 onMounted(() => {
 	if (props.searchbox && typeof requestAnimationFrame !== 'undefined') {
 		requestAnimationFrame(() => {
-			const inputEl = contentRef.value?.querySelector('input')
-			inputEl?.focus()
+			focusTarget(searchInputRef.value)
 		})
 	}
 
 	if (listRef.value) {
 		containerHeight.value = listRef.value.clientHeight || 200
-		if (typeof ResizeObserver !== 'undefined') {
+		if (typeof ResizeObserver !== 'undefined' && typeof Element !== 'undefined' && listRef.value instanceof Element) {
 			resizeObserver = new ResizeObserver((entries) => {
 				for (const entry of entries) {
 					if (entry.contentRect.height > 0) {

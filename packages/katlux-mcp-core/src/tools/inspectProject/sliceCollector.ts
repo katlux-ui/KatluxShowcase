@@ -1,0 +1,795 @@
+/**
+ * Cross-stack slice collector: direct symbol/file matching, bounded bidirectional BFS,
+ * related test discovery, and entity aggregation across architectural layers.
+ */
+
+import { basename } from 'node:path'
+import {
+	getWorkspacePackagePrefixes,
+	getAppCallers,
+	collectRelatedTests
+} from './helpers.js'
+import { flattenTestBlocks } from '../../introspection/analyzers/testAnalyzer.js'
+import { computeWorkingTreeDiff } from '../../introspection/git/semanticDiff.js'
+import type {
+	IWorkspaceIndex,
+	IComponentUsageFact,
+	IProviderFact,
+	IRouteFact,
+	IDatabaseTableFact,
+	IEmbeddedQueryFact,
+	ITypeFact,
+	IWorkspaceI18nLocation,
+	TTestKind,
+	TTestRunner
+} from '../../introspection/types.js'
+
+export interface ISliceComponentDef {
+	file: string
+	kind: string
+	declaredProps?: string[]
+	declaredEmits?: string[]
+	declaredSlots?: string[]
+	templateRange?: [number, number]
+	scriptRange?: [number, number]
+	scriptIsSetup?: boolean
+	styleRanges?: Array<[number, number]>
+	usedBy?: string[]
+}
+
+export interface ISliceProvideInject {
+	key: string
+	provides: Array<{ filePath: string; line: number }>
+	injects: Array<{ filePath: string; line: number }>
+}
+
+export interface ISliceI18nEntry {
+	file: string
+	line: number
+	key: string
+	status: 'resolved' | 'dynamic' | 'missing' | 'partial'
+	locations?: IWorkspaceI18nLocation[]
+	missingLocales?: string[]
+}
+
+export interface ISliceLocaleDefinition {
+	key: string
+	locations: IWorkspaceI18nLocation[]
+}
+
+export interface IRelatedTestDetail {
+	filePath: string
+	testKind: TTestKind
+	runner: TTestRunner
+	blocks?: Array<{ kind: string; title: string; lineStart: number; lineEnd: number }>
+	scenarios?: Array<{
+		kind: string
+		title: string
+		lineStart: number
+		lineEnd: number
+		tags: string[]
+		steps: Array<{
+			keyword: string
+			text: string
+			line: number
+			matchedDefinition?: { filePath: string; lineStart: number; lineEnd: number }
+		}>
+	}>
+	stepDefinitions?: Array<{ keyword: string; pattern: string; lineStart: number; lineEnd: number }>
+}
+
+export interface IUntestedModifiedSymbol {
+	filePath: string
+	name: string
+	kind: string
+	change: string
+	lineStart?: number
+	lineEnd?: number
+}
+
+export interface ISliceCollection {
+	target: string
+	targetLower: string
+	matchedFiles: Set<string>
+	seedFiles: Set<string>
+	cappedHighFanoutCallers: Map<string, string[]>
+	matchedClasses: Set<string>
+	matchedTasks: Set<string>
+	allMatchedTokens: string[]
+	sortedRelatedTests: string[]
+	relatedTestDetails: IRelatedTestDetail[]
+	untestedModifiedSymbols: IUntestedModifiedSymbol[]
+	finalComponentDefs: ISliceComponentDef[]
+	finalProviders: Array<{ file: string; fact: IProviderFact }>
+	finalComponents: Array<{ file: string; usage: IComponentUsageFact }>
+	finalRoutes: Array<{ file: string; route: IRouteFact }>
+	finalTypes: Array<{ file: string; type: ITypeFact }>
+	finalSchemas: Array<{ file: string; table: IDatabaseTableFact }>
+	finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }>
+	finalAutoImports: Array<{ file: string; calls: string[] }>
+	finalProvideInjects: ISliceProvideInject[]
+	finalI18nCalls: ISliceI18nEntry[]
+	finalLocaleKeys: ISliceLocaleDefinition[]
+}
+
+export function collectSliceData(index: IWorkspaceIndex, target: string): ISliceCollection | null {
+	const targetLower = target.trim().toLowerCase()
+	const matchedFiles = new Set<string>()
+	const directFileMatches = new Set<string>()
+	const usageOnlyFiles = new Set<string>()
+	const usageOnlyComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
+	const matchedTests = new Set<string>()
+	const matchedProviders: Array<{ file: string; fact: IProviderFact }> = []
+	const matchedComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
+	const matchedRoutes: Array<{ file: string; route: IRouteFact }> = []
+	const matchedTokens = new Set<string>()
+	const matchedClasses = new Set<string>()
+	const matchedTasks = new Set<string>()
+
+	for (const [relPath, record] of index.files.entries()) {
+		if (record.facts.kind === 'todo') continue
+
+		const fileMatches = relPath.toLowerCase().includes(targetLower)
+
+		if (record.facts.kind === 'test') {
+			const taskMatch = record.facts.todoTasks?.some(t => t.toLowerCase().includes(targetLower))
+			const tf = record.facts.test
+			const mountedMatch = tf?.mountedComponents?.some(c => c.toLowerCase().includes(targetLower))
+			const routeMatch = tf?.visitedRoutes?.some(r => r.toLowerCase().includes(targetLower))
+			const blockMatch = tf?.blocks
+				? flattenTestBlocks(tf.blocks).some(b => b.title.toLowerCase().includes(targetLower))
+				: false
+			const bddMatch = tf?.feature
+				? tf.feature.title.toLowerCase().includes(targetLower) ||
+					tf.feature.scenarios.some(
+						sc =>
+							sc.title.toLowerCase().includes(targetLower) ||
+							sc.steps.some(st => st.text.toLowerCase().includes(targetLower))
+					)
+				: false
+			const stepDefMatch = tf?.stepDefinitions?.some(
+				d =>
+					d.pattern.toLowerCase().includes(targetLower) ||
+					d.referencedComponents?.some(c => c.toLowerCase().includes(targetLower)) ||
+					d.referencedRoutes?.some(r => r.toLowerCase().includes(targetLower))
+			)
+			if (fileMatches || taskMatch || mountedMatch || routeMatch || blockMatch || bddMatch || stepDefMatch) {
+				matchedTests.add(relPath)
+			}
+			continue
+		}
+
+		if (fileMatches) {
+			matchedFiles.add(relPath)
+			directFileMatches.add(relPath)
+		}
+
+		if (record.facts.componentUsages) {
+			for (const u of record.facts.componentUsages) {
+				if (fileMatches) {
+					matchedComponents.push({ file: relPath, usage: u })
+					matchedFiles.add(relPath)
+				} else if (
+					u.name.toLowerCase().includes(targetLower) ||
+					u.rawName.toLowerCase().includes(targetLower) ||
+					(u.dataProviderBinding && u.dataProviderBinding.toLowerCase().includes(targetLower))
+				) {
+					usageOnlyComponents.push({ file: relPath, usage: u })
+					usageOnlyFiles.add(relPath)
+				}
+			}
+		}
+
+		if (record.facts.providers) {
+			for (const p of record.facts.providers) {
+				if (
+					fileMatches ||
+					p.name.toLowerCase().includes(targetLower) ||
+					p.type.toLowerCase().includes(targetLower) ||
+					(p.apiUrl?.url && p.apiUrl.url.toLowerCase().includes(targetLower))
+				) {
+					matchedProviders.push({ file: relPath, fact: p })
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
+		if (record.facts.routes) {
+			for (const r of record.facts.routes) {
+				if (fileMatches || r.path.toLowerCase().includes(targetLower)) {
+					matchedRoutes.push({ file: relPath, route: r })
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
+		if (record.facts.styles) {
+			if (record.facts.styles.tokens) {
+				for (const tok of record.facts.styles.tokens) {
+					if (tok.toLowerCase().includes(targetLower)) {
+						matchedTokens.add(tok)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (record.facts.styles.classes) {
+				for (const cls of record.facts.styles.classes) {
+					if (cls.toLowerCase().includes(targetLower)) {
+						matchedClasses.add(cls)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+		}
+
+		if (record.facts.database?.schemas) {
+			for (const s of record.facts.database.schemas) {
+				if (
+					fileMatches ||
+					s.name.toLowerCase().includes(targetLower) ||
+					s.columns.some(c => c.name.toLowerCase().includes(targetLower))
+				) {
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
+		if (record.facts.database?.alterations) {
+			for (const alt of record.facts.database.alterations) {
+				if (
+					fileMatches ||
+					(alt.tableName && alt.tableName.toLowerCase().includes(targetLower)) ||
+					(alt.columnName && alt.columnName.toLowerCase().includes(targetLower)) ||
+					alt.statement.toLowerCase().includes(targetLower)
+				) {
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
+		if (record.facts.database?.queries) {
+			for (const q of record.facts.database.queries) {
+				if (
+					fileMatches ||
+					q.target.toLowerCase().includes(targetLower) ||
+					q.operation.toLowerCase().includes(targetLower)
+				) {
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
+		if (record.facts.types) {
+			for (const t of record.facts.types) {
+				if (
+					fileMatches ||
+					t.name.toLowerCase().includes(targetLower) ||
+					(t.members && t.members.some(m => m.name.toLowerCase().includes(targetLower)))
+				) {
+					matchedFiles.add(relPath)
+				}
+			}
+		}
+
+		if (record.facts.todoTasks) {
+			for (const t of record.facts.todoTasks) {
+				if (t.toLowerCase().includes(targetLower) || fileMatches) {
+					matchedTasks.add(t)
+				}
+			}
+		}
+
+		if (record.facts.annotations) {
+			for (const ann of record.facts.annotations) {
+				if (
+					fileMatches ||
+					ann.message.toLowerCase().includes(targetLower) ||
+					(ann.taskId && ann.taskId.toLowerCase().includes(targetLower)) ||
+					(ann.packageGate && ann.packageGate.packageName.toLowerCase().includes(targetLower))
+				) {
+					matchedFiles.add(relPath)
+					if (ann.taskId) {
+						matchedTasks.add(ann.taskId)
+					}
+				}
+			}
+		}
+
+		if (record.facts.autoImportedCalls?.some(c => c.toLowerCase().includes(targetLower))) {
+			matchedFiles.add(relPath)
+		}
+
+		if (
+			record.facts.provides?.some(p => p.key.toLowerCase().includes(targetLower)) ||
+			record.facts.injects?.some(inj => inj.key.toLowerCase().includes(targetLower))
+		) {
+			matchedFiles.add(relPath)
+		}
+
+		if (record.facts.i18nCalls?.some(c => c.key.toLowerCase().includes(targetLower))) {
+			matchedFiles.add(relPath)
+		}
+
+		if (record.facts.localeKeys?.some(lk => lk.key.toLowerCase().includes(targetLower))) {
+			matchedFiles.add(relPath)
+		}
+	}
+
+	const hasDirectComponentMatch = Array.from(directFileMatches).some(
+		f => index.files.get(f)?.facts.kind === 'vue-component'
+	)
+	if (!(hasDirectComponentMatch && usageOnlyFiles.size > 15)) {
+		for (const item of usageOnlyComponents) matchedComponents.push(item)
+		for (const f of usageOnlyFiles) matchedFiles.add(f)
+	}
+
+	const seedFiles = new Set<string>(matchedFiles)
+	const visitedNodes = new Set<string>()
+	const queue: Array<{ id: string; depth: number; dir: 'seed' | 'down' | 'up' }> = []
+	const workspacePkgPrefixes = getWorkspacePackagePrefixes(index.root)
+	const getPkgPrefix = (filePath: string): string | null => {
+		const lower = filePath.toLowerCase()
+		for (const prefix of workspacePkgPrefixes) {
+			if (lower.startsWith(prefix.toLowerCase())) {
+				if (prefix === 'packages/') {
+					const parts = filePath.split('/')
+					return parts.length >= 2 && parts[1] ? `${parts[0]}/${parts[1]}/` : prefix
+				}
+				return prefix
+			}
+		}
+		return null
+	}
+	const allowedPkgPrefixes = new Set<string>()
+	const targetPkgPrefix = getPkgPrefix(targetLower)
+	if (targetPkgPrefix) allowedPkgPrefixes.add(targetPkgPrefix.toLowerCase())
+	for (const f of seedFiles) {
+		const seedPkgPrefix = getPkgPrefix(f)
+		if (seedPkgPrefix) allowedPkgPrefixes.add(seedPkgPrefix.toLowerCase())
+	}
+	const isBlockedWorkspacePkg = (filePath: string): boolean => {
+		if (allowedPkgPrefixes.has('packages/')) return false
+		const pkgPrefix = getPkgPrefix(filePath)
+		return pkgPrefix !== null && !allowedPkgPrefixes.has(pkgPrefix.toLowerCase())
+	}
+	const cappedHighFanoutCallers = new Map<string, string[]>()
+	const MAX_SLICE_DEPTH = directFileMatches.size === 1 && allowedPkgPrefixes.size > 0 ? 1 : 4
+
+	for (const [nodeId, node] of index.graph.nodes.entries()) {
+		if (node.kind === 'todo' || node.kind === 'test' || nodeId.startsWith('todo#')) continue
+		const [filePath, symbolName] = nodeId.split('#')
+		const fileRec = index.files.get(filePath)
+		if (fileRec && (fileRec.facts.kind === 'todo' || fileRec.facts.kind === 'test')) continue
+		if (isBlockedWorkspacePkg(filePath)) continue
+
+		if (
+			matchedFiles.has(filePath) ||
+			(symbolName && symbolName.toLowerCase().includes(targetLower)) ||
+			nodeId.toLowerCase().includes(targetLower) ||
+			nodeId.toLowerCase() === `db#${targetLower}` ||
+			nodeId.toLowerCase() === `type#${targetLower}` ||
+			nodeId.toLowerCase() === `token#${targetLower}` ||
+			nodeId.toLowerCase() === `class#${targetLower}` ||
+			(node.metadata?.columns && node.metadata.columns.some((c: any) => c.name.toLowerCase().includes(targetLower))) ||
+			(node.metadata?.alterations && node.metadata.alterations.some((a: any) => (a.columnName && a.columnName.toLowerCase().includes(targetLower)) || a.statement.toLowerCase().includes(targetLower)))
+		) {
+			queue.push({ id: nodeId, depth: 0, dir: 'seed' })
+			visitedNodes.add(nodeId)
+			if (fileRec) {
+				matchedFiles.add(filePath)
+				seedFiles.add(filePath)
+			}
+		}
+	}
+
+	while (queue.length > 0) {
+		const { id: currentId, depth, dir } = queue.shift()!
+		if (depth >= MAX_SLICE_DEPTH) continue
+		const node = index.graph.getNode(currentId)
+		if (!node || node.kind === 'todo' || node.kind === 'test' || currentId.startsWith('todo#')) continue
+
+		const allowDownward =
+			dir === 'seed' ||
+			dir === 'down' ||
+			(dir === 'up' && node.kind !== 'vue-page' && node.kind !== 'vue-component')
+
+		if (allowDownward) {
+			for (const targetId of node.uses) {
+				if (!visitedNodes.has(targetId)) {
+					const [depFile] = targetId.split('#')
+					const depRec = index.files.get(depFile)
+					if (depRec?.facts.kind === 'todo' || targetId.startsWith('todo#')) continue
+					if (depRec?.facts.kind === 'test') {
+						matchedTests.add(depFile)
+						continue
+					}
+					if (isBlockedWorkspacePkg(depFile)) continue
+					visitedNodes.add(targetId)
+					const nextDepth = dir === 'up' ? MAX_SLICE_DEPTH - 1 : depth + 1
+					queue.push({ id: targetId, depth: nextDepth, dir: 'down' })
+					if (depRec) matchedFiles.add(depFile)
+				}
+			}
+		}
+
+		if (dir === 'seed' || dir === 'up' || currentId.startsWith('db#')) {
+			const appCallerIds: string[] = []
+			for (const callerId of node.usedBy) {
+				const [callerFile] = callerId.split('#')
+				const callerRec = index.files.get(callerFile)
+				if (callerRec?.facts.kind === 'test') {
+					matchedTests.add(callerFile)
+					continue
+				}
+				if (callerRec?.facts.kind === 'todo' || callerId.startsWith('todo#')) continue
+				appCallerIds.push(callerId)
+			}
+
+			const appCallerFiles = Array.from(
+				new Set(appCallerIds.map(id => id.split('#')[0]).filter(f => index.files.has(f)))
+			).sort()
+			const isHighFanout = appCallerFiles.length > 15 || node.usedBy.size > 15
+			if (isHighFanout && index.files.has(currentId)) {
+				cappedHighFanoutCallers.set(currentId, appCallerFiles)
+			}
+
+			const isSharedPrimitive =
+				currentId.startsWith('katlux#') ||
+				currentId.startsWith('token#') ||
+				currentId.startsWith('class#')
+			const shouldTraverseUpward = !isHighFanout && (!isSharedPrimitive || currentId.toLowerCase().includes(targetLower))
+
+			if (shouldTraverseUpward) {
+				for (const callerId of appCallerIds) {
+					if (!visitedNodes.has(callerId)) {
+						const [callerFile] = callerId.split('#')
+						if (isBlockedWorkspacePkg(callerFile)) continue
+						visitedNodes.add(callerId)
+						queue.push({ id: callerId, depth: depth + 1, dir: 'up' })
+						if (index.files.has(callerFile)) matchedFiles.add(callerFile)
+					}
+				}
+			}
+		}
+	}
+
+	collectRelatedTests(index, seedFiles, matchedFiles, matchedTests)
+
+	for (const [filePath, rec] of index.files.entries()) {
+		if (rec.facts.kind === 'todo') {
+			const fileBase = basename(filePath).toLowerCase()
+			let isLinked = targetLower.length >= 2 && fileBase.includes(targetLower)
+			if (!isLinked && rec.facts.referencedFiles) {
+				for (const mf of matchedFiles) {
+					if (
+						rec.facts.referencedFiles.some(
+							ref => mf === ref || (ref.includes('/') && mf.endsWith(`/${ref}`))
+						)
+					) {
+						isLinked = true
+						break
+					}
+				}
+			}
+			if (isLinked) matchedTasks.add(filePath)
+		}
+	}
+
+	if (matchedFiles.size === 0 && matchedTasks.size === 0 && matchedTests.size === 0) {
+		return null
+	}
+
+	const orderedMatchedFiles = Array.from(matchedFiles).sort((a, b) => {
+		const aSeed = seedFiles.has(a) ? 0 : 1
+		const bSeed = seedFiles.has(b) ? 0 : 1
+		return aSeed - bSeed || a.localeCompare(b)
+	})
+
+	const finalComponentDefs: ISliceComponentDef[] = []
+	const finalProviders: Array<{ file: string; fact: IProviderFact }> = []
+	const finalComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
+	const finalRoutes: Array<{ file: string; route: IRouteFact }> = []
+	const finalTypes: Array<{ file: string; type: ITypeFact }> = []
+	const finalSchemas: Array<{ file: string; table: IDatabaseTableFact }> = []
+	const finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }> = []
+	const finalTokens = new Set<string>()
+
+	for (const f of orderedMatchedFiles) {
+		const rec = index.files.get(f)
+		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
+
+		if (rec.facts.kind === 'vue-component' || rec.facts.kind === 'vue-page') {
+			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
+			const isExactFileTarget =
+				f.toLowerCase() === targetLower ||
+				basename(f).toLowerCase() === targetLower ||
+				(rec.facts.kind === 'vue-component' && fileStem === targetLower)
+			const hasDefs = Boolean(
+				rec.facts.declaredProps?.length ||
+				rec.facts.declaredEmits?.length ||
+				rec.facts.declaredSlots?.length
+			)
+			const hasSections = Boolean(
+				rec.facts.templateRange ||
+				rec.facts.scriptRange ||
+				(rec.facts.styleRanges && rec.facts.styleRanges.length > 0)
+			)
+			const cappedCallers = cappedHighFanoutCallers.get(f)
+			const allAppCallers = cappedCallers || (rec.facts.kind === 'vue-component' ? getAppCallers(index, f) : [])
+			if (hasDefs || (seedFiles.has(f) && (rec.facts.kind === 'vue-component' || (isExactFileTarget && hasSections))) || allAppCallers.length > 15) {
+				finalComponentDefs.push({
+					file: f,
+					kind: rec.facts.kind,
+					declaredProps: rec.facts.declaredProps,
+					declaredEmits: rec.facts.declaredEmits,
+					declaredSlots: rec.facts.declaredSlots,
+					...(isExactFileTarget && hasSections
+						? {
+								templateRange: rec.facts.templateRange,
+								scriptRange: rec.facts.scriptRange,
+								scriptIsSetup: rec.facts.scriptIsSetup,
+								styleRanges: rec.facts.styleRanges
+							}
+						: {}),
+					usedBy: allAppCallers.length > 0 ? allAppCallers : undefined
+				})
+			}
+		}
+
+		if (rec.facts.providers) {
+			for (const p of rec.facts.providers) finalProviders.push({ file: f, fact: p })
+		}
+		if (rec.facts.componentUsages) {
+			for (const u of rec.facts.componentUsages) finalComponents.push({ file: f, usage: u })
+		}
+		if (rec.facts.routes) {
+			for (const r of rec.facts.routes) finalRoutes.push({ file: f, route: r })
+		}
+		if (rec.facts.types) {
+			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
+			const isExactFileTarget =
+				f.toLowerCase() === targetLower ||
+				basename(f).toLowerCase() === targetLower ||
+				(rec.facts.kind === 'vue-component' && fileStem === targetLower)
+			for (const t of rec.facts.types) {
+				const nameMatches = t.name.toLowerCase().includes(targetLower)
+				const isLocalVueReactive = t.kind === 'function' || t.kind === 'computed' || t.kind === 'watch'
+				if (!isLocalVueReactive || nameMatches || isExactFileTarget || !f.endsWith('.vue')) {
+					finalTypes.push({ file: f, type: t })
+				}
+			}
+		}
+		if (rec.facts.database?.schemas) {
+			for (const s of rec.facts.database.schemas) finalSchemas.push({ file: f, table: s })
+		}
+		if (rec.facts.database?.queries) {
+			for (const q of rec.facts.database.queries) finalQueries.push({ file: f, query: q })
+		}
+		if (rec.facts.styles?.tokens) {
+			for (const tok of rec.facts.styles.tokens) finalTokens.add(tok)
+		}
+		if (rec.facts.todoTasks) {
+			for (const t of rec.facts.todoTasks) matchedTasks.add(t)
+		}
+	}
+
+	const sortedRelatedTests = Array.from(matchedTests).sort()
+	const relatedTestDetails: IRelatedTestDetail[] = []
+
+	for (const testPath of sortedRelatedTests) {
+		const testRec = index.files.get(testPath)
+		const tf = testRec?.facts.test
+		if (!tf) continue
+
+		const detail: IRelatedTestDetail = {
+			filePath: testPath,
+			testKind: tf.testKind,
+			runner: tf.runner
+		}
+
+		if (tf.blocks && tf.blocks.length > 0) {
+			const flat = flattenTestBlocks(tf.blocks)
+			const matching = flat.filter(b => b.title.toLowerCase().includes(targetLower))
+			const selected = (matching.length > 0 ? matching : flat).slice(0, 4)
+			detail.blocks = selected.map(b => ({
+				kind: b.kind,
+				title: b.title,
+				lineStart: b.lineStart,
+				lineEnd: b.lineEnd
+			}))
+		}
+
+		if (tf.feature && tf.feature.scenarios.length > 0) {
+			const matchingScenarios = tf.feature.scenarios.filter(
+				sc =>
+					sc.title.toLowerCase().includes(targetLower) ||
+					sc.steps.some(st => st.text.toLowerCase().includes(targetLower))
+			)
+			const selectedScenarios = (matchingScenarios.length > 0 ? matchingScenarios : tf.feature.scenarios).slice(0, 3)
+			detail.scenarios = selectedScenarios.map(sc => ({
+				kind: sc.kind,
+				title: sc.title,
+				lineStart: sc.lineStart,
+				lineEnd: sc.lineEnd,
+				tags: sc.tags,
+				steps: sc.steps.slice(0, 6).map(st => ({
+					keyword: st.keyword,
+					text: st.text,
+					line: st.line,
+					...(st.matchedDefinition
+						? {
+								matchedDefinition: {
+									filePath: st.matchedDefinition.filePath,
+									lineStart: st.matchedDefinition.lineStart,
+									lineEnd: st.matchedDefinition.lineEnd
+								}
+							}
+						: {})
+				}))
+			}))
+		}
+
+		if (tf.stepDefinitions && tf.stepDefinitions.length > 0) {
+			const matchingDefs = tf.stepDefinitions.filter(
+				d =>
+					d.pattern.toLowerCase().includes(targetLower) ||
+					d.referencedComponents?.some(c => c.toLowerCase().includes(targetLower)) ||
+					d.referencedRoutes?.some(r => r.toLowerCase().includes(targetLower))
+			)
+			const selectedDefs = (matchingDefs.length > 0 ? matchingDefs : tf.stepDefinitions).slice(0, 4)
+			detail.stepDefinitions = selectedDefs.map(d => ({
+				keyword: d.keyword,
+				pattern: d.pattern,
+				lineStart: d.lineStart,
+				lineEnd: d.lineEnd
+			}))
+		}
+
+		relatedTestDetails.push(detail)
+	}
+
+	// Flag modified symbols (from TASK-071) on matched source files that have 0 linked tests
+	const untestedModifiedSymbols: IUntestedModifiedSymbol[] = []
+	const filesNeedingCoverageCheck = Array.from(matchedFiles).filter(f => {
+		const rec = index.files.get(f)
+		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo' || rec.facts.kind === 'config') return false
+		const linked = index.testSummary?.coverageBySource.get(f) || []
+		return linked.length === 0
+	})
+	if (filesNeedingCoverageCheck.length > 0) {
+		const workingDiff = computeWorkingTreeDiff(index, 'working')
+		if (workingDiff.available) {
+			const checkSet = new Set(filesNeedingCoverageCheck)
+			for (const df of workingDiff.files) {
+				if (!checkSet.has(df.path)) continue
+				for (const sym of df.symbols) {
+					untestedModifiedSymbols.push({
+						filePath: df.path,
+						name: sym.name,
+						kind: sym.kind,
+						change: sym.change,
+						lineStart: sym.lineStart,
+						lineEnd: sym.lineEnd
+					})
+				}
+			}
+		}
+	}
+
+	const finalAutoImports: Array<{ file: string; calls: string[] }> = []
+	const finalProvideInjects: ISliceProvideInject[] = []
+	const finalI18nCalls: ISliceI18nEntry[] = []
+	const finalLocaleKeys: ISliceLocaleDefinition[] = []
+
+	for (const f of orderedMatchedFiles) {
+		const rec = index.files.get(f)
+		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
+
+		if ((seedFiles.has(f) || directFileMatches.has(f)) && rec.facts.autoImportedCalls?.length) {
+			const fileNode = index.graph.getNode(f)
+			const resolvedCalls = rec.facts.autoImportedCalls.filter(callName =>
+				fileNode
+					? Array.from(fileNode.uses).some(u => u.endsWith(`#${callName}`) || u === `katlux#${callName}`)
+					: false
+			)
+			if (resolvedCalls.length > 0) {
+				finalAutoImports.push({ file: f, calls: resolvedCalls })
+			}
+		}
+
+		if ((seedFiles.has(f) || directFileMatches.has(f)) && rec.facts.i18nCalls?.length) {
+			const locales = index.i18nSummary?.locales || []
+			if (locales.length > 0) {
+				for (const call of rec.facts.i18nCalls) {
+					if (call.isDynamic) {
+						finalI18nCalls.push({
+							file: f,
+							line: call.line,
+							key: call.key,
+							status: 'dynamic'
+						})
+						continue
+					}
+					const locs = index.i18nSummary?.keys.get(call.key) || []
+					if (locs.length === 0) {
+						finalI18nCalls.push({
+							file: f,
+							line: call.line,
+							key: call.key,
+							status: 'missing',
+							missingLocales: locales
+						})
+					} else {
+						const defined = new Set(locs.map(l => l.locale))
+						const missingLocales = locales.filter(loc => !defined.has(loc))
+						finalI18nCalls.push({
+							file: f,
+							line: call.line,
+							key: call.key,
+							status: missingLocales.length > 0 ? 'partial' : 'resolved',
+							locations: locs,
+							missingLocales: missingLocales.length > 0 ? missingLocales : undefined
+						})
+					}
+				}
+			}
+		}
+	}
+
+	for (const node of index.graph.nodes.values()) {
+		if (node.kind !== 'provide-key' || !node.metadata) continue
+		const provides: Array<{ filePath: string; line: number }> = node.metadata.provides || []
+		const injects: Array<{ filePath: string; line: number }> = node.metadata.injects || []
+		const keyMatches = String(node.metadata.key || '').toLowerCase().includes(targetLower)
+		const fileInSlice =
+			provides.some(p => matchedFiles.has(p.filePath)) ||
+			injects.some(inj => matchedFiles.has(inj.filePath))
+		if (keyMatches || fileInSlice) {
+			finalProvideInjects.push({
+				key: String(node.metadata.key),
+				provides,
+				injects
+			})
+		}
+	}
+	finalProvideInjects.sort((a, b) => a.key.localeCompare(b.key))
+
+	if (index.i18nSummary) {
+		const alreadyShownKeys = new Set(finalI18nCalls.map(c => c.key))
+		for (const [key, locs] of index.i18nSummary.keys.entries()) {
+			if (alreadyShownKeys.has(key)) continue
+			const keyMatches = key.toLowerCase().includes(targetLower)
+			const fileMatches = locs.some(l => directFileMatches.has(l.filePath))
+			if (keyMatches || fileMatches) {
+				finalLocaleKeys.push({ key, locations: locs })
+			}
+		}
+		finalLocaleKeys.sort((a, b) => a.key.localeCompare(b.key))
+	}
+
+	return {
+		target,
+		targetLower,
+		matchedFiles,
+		seedFiles,
+		cappedHighFanoutCallers,
+		matchedClasses,
+		matchedTasks,
+		allMatchedTokens: Array.from(new Set([...matchedTokens, ...finalTokens])).sort(),
+		sortedRelatedTests,
+		relatedTestDetails,
+		untestedModifiedSymbols,
+		finalComponentDefs,
+		finalProviders,
+		finalComponents,
+		finalRoutes,
+		finalTypes,
+		finalSchemas,
+		finalQueries,
+		finalAutoImports,
+		finalProvideInjects,
+		finalI18nCalls,
+		finalLocaleKeys
+	}
+}
+

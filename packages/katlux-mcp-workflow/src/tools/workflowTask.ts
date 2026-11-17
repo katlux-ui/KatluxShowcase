@@ -1,0 +1,358 @@
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, resolve } from 'node:path'
+import { z } from 'zod'
+import { assertSafeWorkspace, isDescendantOf, type IMcpToolResult } from '@katlux/mcp-core'
+import {
+	allocateNextTaskId,
+	getTodoPaths,
+	loadActiveTasks,
+	syncArchiveMilestoneIndex,
+	syncTodoIndex
+} from '../indexManager.js'
+import {
+	extractIdParts,
+	formatCanonicalPriority,
+	normalizeTaskStatus,
+	parseTaskMarkdown,
+	serializeCanonicalTask,
+	slugifyTitle
+} from '../parser.js'
+import {
+	CANONICAL_TASK_STATUSES,
+	type IParsedTask,
+	type ITaskCriterion,
+	type IWorkflowTaskArgs,
+	type IWorkflowTaskCriterionInput
+} from '../types.js'
+
+const TODAY_ISO = () => new Date().toISOString().slice(0, 10)
+
+const CriterionInputSchema = z.union([
+	z.string().min(1),
+	z.object({
+		text: z.string().min(1),
+		checked: z.boolean().optional()
+	})
+])
+
+const CriterionUpdateSchema = z.object({
+	index: z.number().int().min(0).optional(),
+	match: z.string().min(1).optional(),
+	checked: z.boolean()
+})
+
+const WorkflowTaskSchema = z.object({
+	cwd: z.string().optional(),
+	action: z.enum(['create', 'update', 'transition', 'archive']),
+	id: z.string().optional(),
+	prefix: z.enum(['TASK', 'BUG', 'DEBT', 'RFC']).optional(),
+	title: z.string().optional(),
+	priority: z.string().optional(),
+	type: z.string().optional(),
+	dependencies: z.string().optional(),
+	problem: z.string().optional(),
+	scope: z.union([z.string(), z.array(z.string())]).optional(),
+	notes: z.string().optional(),
+	acceptanceCriteria: z.array(CriterionInputSchema).optional(),
+	addCriteria: z.array(CriterionInputSchema).optional(),
+	criteriaUpdates: z.array(CriterionUpdateSchema).optional(),
+	status: z.string().optional(),
+	milestone: z.string().optional(),
+	component: z.string().optional(),
+	force: z.boolean().optional()
+})
+
+function errorResult(message: string): IMcpToolResult {
+	return {
+		isError: true,
+		content: [{ type: 'text', text: message }]
+	}
+}
+
+function normalizeScope(scope?: string | string[]): string {
+	if (!scope) return ''
+	if (Array.isArray(scope)) {
+		return scope.map(s => (s.trim().startsWith('-') ? s.trim() : `- ${s.trim()}`)).join('\n')
+	}
+	return scope.trim()
+}
+
+function normalizeCriteriaList(items: Array<string | IWorkflowTaskCriterionInput>): ITaskCriterion[] {
+	return items.map((item, idx) => {
+		if (typeof item === 'string') {
+			return { index: idx, checked: false, text: item.trim() }
+		}
+		return { index: idx, checked: Boolean(item.checked), text: item.text.trim() }
+	})
+}
+
+function validateCanonicalStatusExact(raw?: string): raw is (typeof CANONICAL_TASK_STATUSES)[number] {
+	return typeof raw === 'string' && (CANONICAL_TASK_STATUSES as readonly string[]).includes(raw.trim())
+}
+
+function enforceCloseGate(task: IParsedTask, targetStatus: string): string | null {
+	if (targetStatus !== '[x] CLOSED') return null
+	if (task.acceptanceCriteria.length === 0) {
+		return `Close gate blocked ${task.id}: Cannot transition to "[x] CLOSED" without defined acceptance criteria.`
+	}
+	const unchecked = task.acceptanceCriteria.filter(c => !c.checked)
+	if (unchecked.length > 0) {
+		const list = unchecked.map(c => `  - [ ] [${c.index}] ${c.text}`).join('\n')
+		return `Close gate blocked ${task.id}: Cannot transition to "[x] CLOSED" while ${unchecked.length} acceptance criterion(s) remain unchecked:\n${list}`
+	}
+	return null
+}
+
+function findActiveTaskById(root: string, idInput?: string): IParsedTask | null {
+	if (!idInput) return null
+	const target = extractIdParts(idInput).id.toUpperCase()
+	const active = loadActiveTasks(root)
+	return active.find(t => t.id.toUpperCase() === target) || null
+}
+
+export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: string): IMcpToolResult {
+	const parsedArgs = WorkflowTaskSchema.safeParse(rawArgs)
+	if (!parsedArgs.success) {
+		return errorResult(`Schema validation error: ${parsedArgs.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
+	}
+
+	const args = parsedArgs.data
+	let root: string
+	try {
+		root = assertSafeWorkspace(args.cwd || defaultCwd)
+	} catch (error) {
+		return errorResult(`Workspace security error: ${error instanceof Error ? error.message : String(error)}`)
+	}
+
+	const { tasksDir, archiveDir } = getTodoPaths(root)
+
+	if (args.action === 'create') {
+		if (args.id !== undefined && args.id.trim() !== '') {
+			return errorResult(
+				'Validation error: "id" must not be provided for action="create". Task ID and filename (<ID>-<slug>.md) are allocated automatically from "prefix" and "title".'
+			)
+		}
+		if (!args.title?.trim()) return errorResult('Validation error: "title" is required for action="create".')
+		if (!args.problem?.trim()) return errorResult('Validation error: "problem" is required for action="create".')
+		const scopeText = normalizeScope(args.scope)
+		if (!scopeText) return errorResult('Validation error: "scope" is required for action="create".')
+		if (!args.acceptanceCriteria || args.acceptanceCriteria.length === 0) {
+			return errorResult('Validation error: At least one entry in "acceptanceCriteria" is required for action="create".')
+		}
+
+		const status = args.status !== undefined ? args.status.trim() : '[ ] TODO'
+		if (!validateCanonicalStatusExact(status)) {
+			return errorResult(`Invalid status "${status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
+		}
+
+		const id = allocateNextTaskId(root, args.prefix || 'TASK')
+		const criteria = normalizeCriteriaList(args.acceptanceCriteria as Array<string | IWorkflowTaskCriterionInput>)
+		const { prefix, numericId } = extractIdParts(id)
+		const fileName = `${id}-${slugifyTitle(args.title)}.md`
+		const absFile = resolve(tasksDir, fileName)
+		if (!isDescendantOf(tasksDir, absFile)) {
+			return errorResult(`Security error: Invalid task path "${absFile}".`)
+		}
+
+		const task: IParsedTask = {
+			id,
+			prefix,
+			numericId,
+			title: args.title.trim(),
+			filePath: absFile,
+			relPath: `todo/tasks/${fileName}`,
+			priority: formatCanonicalPriority(args.priority),
+			type: args.type?.trim(),
+			created: TODAY_ISO(),
+			status,
+			statusIsCanonical: true,
+			dependencies: args.dependencies?.trim(),
+			milestone: args.milestone?.trim(),
+			component: args.component?.trim(),
+			problem: args.problem.trim(),
+			scope: scopeText,
+			acceptanceCriteria: criteria,
+			extraSections: args.notes?.trim() ? [{ heading: 'Notes', body: args.notes.trim() }] : [],
+			legacyFormat: false,
+			formatIssues: [],
+			backtickPaths: []
+		}
+
+		const closeError = enforceCloseGate(task, status)
+		if (closeError) return errorResult(closeError)
+
+		mkdirSync(tasksDir, { recursive: true })
+		writeFileSync(absFile, serializeCanonicalTask(task), 'utf-8')
+		syncTodoIndex(root)
+
+		return {
+			content: [
+				{
+					type: 'text',
+					text: `Created task **${task.id}**: ${task.title}\n- File: \`${task.relPath}\`\n- Status: \`${task.status}\`\n- Criteria: ${task.acceptanceCriteria.filter(c => c.checked).length}/${task.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\``
+				}
+			]
+		}
+	}
+
+	if (!args.id) {
+		return errorResult(`Validation error: "id" is required for action="${args.action}".`)
+	}
+
+	const existing = findActiveTaskById(root, args.id)
+	if (!existing) {
+		return errorResult(`Task "${args.id}" was not found in todo/tasks/. Use katlux_workflow_inspect (action="list" or "archive") to verify task location.`)
+	}
+
+	if (args.action === 'update') {
+		const updated: IParsedTask = {
+			...existing,
+			title: args.title?.trim() || existing.title,
+			priority: args.priority !== undefined ? formatCanonicalPriority(args.priority) : existing.priority,
+			type: args.type !== undefined ? args.type.trim() || undefined : existing.type,
+			dependencies: args.dependencies !== undefined ? args.dependencies.trim() || undefined : existing.dependencies,
+			milestone: args.milestone !== undefined ? args.milestone.trim() || undefined : existing.milestone,
+			component: args.component !== undefined ? args.component.trim() || undefined : existing.component,
+			problem: args.problem !== undefined ? args.problem.trim() : existing.problem,
+			scope: args.scope !== undefined ? normalizeScope(args.scope) : existing.scope,
+			updated: TODAY_ISO(),
+			acceptanceCriteria: existing.acceptanceCriteria.map(c => ({ ...c })),
+			extraSections: existing.extraSections.map(s => ({ ...s }))
+		}
+
+		if (args.notes !== undefined) {
+			const noteIdx = updated.extraSections.findIndex(s => s.heading.toLowerCase() === 'notes')
+			if (noteIdx >= 0) {
+				updated.extraSections[noteIdx].body = args.notes.trim()
+			} else if (args.notes.trim()) {
+				updated.extraSections.push({ heading: 'Notes', body: args.notes.trim() })
+			}
+		}
+
+		if (args.addCriteria && args.addCriteria.length > 0) {
+			for (const item of args.addCriteria) {
+				const normalized = typeof item === 'string'
+					? { text: item.trim(), checked: false }
+					: { text: item.text.trim(), checked: Boolean(item.checked) }
+				updated.acceptanceCriteria.push({
+					index: updated.acceptanceCriteria.length,
+					checked: normalized.checked,
+					text: normalized.text
+				})
+			}
+		}
+
+		if (args.criteriaUpdates && args.criteriaUpdates.length > 0) {
+			for (const cu of args.criteriaUpdates) {
+				if (cu.index !== undefined) {
+					const target = updated.acceptanceCriteria[cu.index]
+					if (!target) {
+						return errorResult(`Criterion index ${cu.index} out of bounds for ${updated.id} (0..${updated.acceptanceCriteria.length - 1}).`)
+					}
+					target.checked = cu.checked
+				} else if (cu.match) {
+					const needle = cu.match.toLowerCase()
+					const matches = updated.acceptanceCriteria.filter(c => c.text.toLowerCase().includes(needle))
+					if (matches.length === 0) {
+						return errorResult(`No acceptance criterion matched substring "${cu.match}" on ${updated.id}.`)
+					}
+					for (const m of matches) m.checked = cu.checked
+				}
+			}
+		}
+
+		if (args.status !== undefined) {
+			const candidateStatus = args.status.trim()
+			if (!validateCanonicalStatusExact(candidateStatus)) {
+				return errorResult(`Invalid status "${args.status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
+			}
+			const closeError = enforceCloseGate(updated, candidateStatus)
+			if (closeError) return errorResult(closeError)
+			updated.status = candidateStatus
+			updated.statusIsCanonical = true
+		} else {
+			updated.status = normalizeTaskStatus(updated.status) || updated.status
+		}
+
+		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		syncTodoIndex(root)
+
+		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
+		return {
+			content: [
+				{
+					type: 'text',
+					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\``
+				}
+			]
+		}
+	}
+
+	if (args.action === 'transition') {
+		if (!args.status) {
+			return errorResult('Validation error: "status" is required for action="transition".')
+		}
+		const targetStatus = args.status.trim()
+		if (!validateCanonicalStatusExact(targetStatus)) {
+			return errorResult(`Invalid status "${args.status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
+		}
+
+		const closeError = enforceCloseGate(existing, targetStatus)
+		if (closeError) return errorResult(closeError)
+
+		const updated: IParsedTask = {
+			...existing,
+			status: targetStatus,
+			statusIsCanonical: true,
+			updated: TODAY_ISO()
+		}
+
+		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		syncTodoIndex(root)
+
+		return {
+			content: [
+				{
+					type: 'text',
+					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Updated \`todo/INDEX.md\``
+				}
+			]
+		}
+	}
+
+	// action === 'archive'
+	const milestone = args.milestone?.trim().replace(/[^a-zA-Z0-9._-]/g, '-').replace(/^-+|-+$/g, '')
+	if (!milestone) {
+		return errorResult('Validation error: "milestone" (e.g. "sprint-04" or "alpha-25") is required for action="archive".')
+	}
+
+	const currentCanonical = normalizeTaskStatus(existing.status)
+	if (!args.force && currentCanonical !== '[x] CLOSED') {
+		return errorResult(`Archive blocked ${existing.id}: Task status is "${existing.status}" instead of "[x] CLOSED". Transition to "[x] CLOSED" first (or pass force: true).`)
+	}
+
+	const targetDir = resolve(archiveDir, milestone, 'tasks')
+	const destPath = resolve(targetDir, basename(existing.filePath))
+	if (!isDescendantOf(archiveDir, destPath)) {
+		return errorResult(`Security error: Invalid archive destination "${destPath}".`)
+	}
+
+	mkdirSync(targetDir, { recursive: true })
+	const contentToArchive = readFileSync(existing.filePath, 'utf-8')
+	writeFileSync(destPath, contentToArchive, 'utf-8')
+	if (existsSync(existing.filePath) && existing.filePath !== destPath) {
+		unlinkSync(existing.filePath)
+	}
+
+	syncArchiveMilestoneIndex(root, milestone)
+	syncTodoIndex(root)
+
+	return {
+		content: [
+			{
+				type: 'text',
+				text: `Archived **${existing.id}** to \`todo/archive/${milestone}/tasks/${basename(existing.filePath)}\`\n- Updated \`todo/archive/${milestone}/INDEX.md\`\n- Removed from active queue in \`todo/INDEX.md\``
+			}
+		]
+	}
+}

@@ -33,7 +33,7 @@ KTabs
 						import { CWebCryptoEncryptionProvider } from '@katlux/providers'
 
 						// In production, retrieve credentials dynamically from environment variables, KMS, or user input:
-						const cipher = new CWebCryptoEncryptionProvider(DEMO_CLIENT_PASSPHRASE)
+						const cipher = new CWebCryptoEncryptionProvider(() => useAuth().getSessionKey())
 
 						// Encrypt arbitrary object, string, or array
 						const envelope = await cipher.encrypt({

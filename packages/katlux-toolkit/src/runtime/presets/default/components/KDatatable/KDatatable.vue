@@ -47,6 +47,7 @@
 						v-for="(row, index) in displayRows"
 						:key="getRowKey(row, index)"
 						:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index), 'alt-row': (props.virtualScroll ? (startIndex + index) % 2 === 1 : index % 2 === 1) }"
+						:style="getRowStyle(row, index)"
 					)
 						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
 							KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
@@ -225,6 +226,19 @@ const getCellSlot = (fieldName: string) => {
 const getHeaderSlot = (fieldName: string) => {
 	const slotName = 'header-' + fieldName
 	return props.headerSlots?.[slotName] || props.cellSlots?.[slotName]
+}
+
+const getRowStyle = (row: any, index: number) => {
+	if (typeof props.itemHeight !== 'function') return undefined
+	const absIndex = props.virtualScroll ? startIndex.value + index : index
+	const h = props.itemHeight(row, absIndex)
+	if (typeof h === 'number' && Number.isFinite(h) && h > 0) {
+		return {
+			'--virtual-item-height': `${h}px`,
+			height: `${h}px`
+		}
+	}
+	return undefined
 }
 
 const getColumnStyle = (field: string) => {

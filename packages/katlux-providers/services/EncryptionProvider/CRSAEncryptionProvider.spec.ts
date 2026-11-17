@@ -471,6 +471,51 @@ describe('CRSAEncryptionProvider', () => {
 		expect(decrypted.secret).toBe('hidden')
 		expect((Object.prototype as any).polluted).toBeUndefined()
 	})
+
+	describe('BUG-069: strict mode, allowedKids, and AAD enforcement', () => {
+		it('enforces allowedKids in strict mode and rejects unauthorized kid', async () => {
+			const enc = await provider.encryptValue('confidential-rsa', { kid: 'key-unauthorized' })
+			expect(enc.kid).toBe('key-unauthorized')
+
+			await expect(
+				provider.decryptValue(enc, {
+					strict: true,
+					allowedKids: ['key-authorized-only']
+				})
+			).rejects.toThrow(/Unauthorized key: kid 'key-unauthorized' is not in allowedKids/)
+		})
+
+		it('enforces allowedKids in strict mode and rejects missing kid in envelope', async () => {
+			const enc = await provider.encryptValue('confidential-rsa')
+			expect(enc.kid).toBeUndefined()
+
+			await expect(
+				provider.decryptValue(enc, {
+					strict: true,
+					allowedKids: ['key-v1']
+				})
+			).rejects.toThrow(/Unauthorized key: missing kid in envelope while allowedKids is enforced under strict mode/)
+		})
+
+		it('binds and verifies AAD in hybrid AES-GCM decryption; rejects modified AAD', async () => {
+			const enc = await provider.encryptValue('confidential-data', { aad: 'tenant-42', strict: true })
+			expect(enc.aad).toBe(true)
+
+			// Correct AAD succeeds
+			const dec = await provider.decryptValue(enc, { aad: 'tenant-42', strict: true })
+			expect(dec).toBe('confidential-data')
+
+			// Modified AAD rejects
+			await expect(
+				provider.decryptValue(enc, { aad: 'tenant-99', strict: true })
+			).rejects.toThrow(/Decryption failed/)
+
+			// Missing AAD rejects
+			await expect(
+				provider.decryptValue(enc, { strict: true })
+			).rejects.toThrow(/Payload requires Authenticated Additional Data/)
+		})
+	})
 })
 
 

@@ -1,5 +1,5 @@
 import { computed, type PropType } from 'vue'
-import type { KProductItemData, KProductRowAction } from '@katlux/providers'
+import type { KProductItemData, KProductRowAction } from '../../types/product'
 
 export interface KProductListItemProps {
 	item: KProductItemData

@@ -142,9 +142,9 @@ describe('CAPIFlatClientDataProvider Generic Typing Tests', () => {
 		expect(provider.pageData[0].username).toBe('server_user_1')
 		expect(provider.hasMore).toBe(true)
 
-		// loadMore accumulates page 2
+		// loadMore accumulates page 2 without mutating currentPage (BUG-072)
 		await provider.loadMore()
-		expect(provider.currentPage).toBe(2)
+		expect(provider.currentPage).toBe(1)
 		expect(provider.allData.length).toBe(20)
 		expect(provider.pageData.length).toBe(20)
 		expect(provider.allData[0].username).toBe('server_user_1')
