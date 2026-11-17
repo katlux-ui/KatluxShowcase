@@ -103,7 +103,7 @@ describe('KBulkActions Predicate Evaluation and Error Handling', () => {
 		const result = getApplicableRows(action, sampleRows, false)
 		expect(result).toEqual([])
 		expect(errorSpy).toHaveBeenCalledWith(
-			expect.stringContaining('[KBulkActions] Error evaluating bulk action visible predicate for "Faulty Bulk":'),
+			expect.stringContaining('[KBulkActions] Error probing visible predicate for "Faulty Bulk":'),
 			expect.any(Error)
 		)
 

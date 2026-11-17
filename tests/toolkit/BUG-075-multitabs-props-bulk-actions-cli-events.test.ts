@@ -168,7 +168,7 @@ describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Eve
 			expect(resolved.command).toBe('npx.cmd')
 			expect(resolved.shell).toBe(true)
 			expect(resolved.args[0]).toBe('-y')
-			expect(resolved.args[1]).toMatch(/^@katlux\/mcp@/)
+			expect(resolved.args[1]).toMatch(/^@katlux\/mcp-core@/)
 			expect(resolved.args[2]).toBe('--stats')
 
 			const fakeChild = new EventEmitter()

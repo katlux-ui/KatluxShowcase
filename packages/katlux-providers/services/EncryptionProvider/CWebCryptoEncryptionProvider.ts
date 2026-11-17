@@ -64,6 +64,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _configuredKid?: string
 	private _decryptSaltCache: Map<string, Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }>> = new Map()
 	private _keyringCache: Map<string, { cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }> = new Map()
+	private _inflightKeyCache: Map<string, Promise<{ cryptoKey: CryptoKey; salt?: string; kdf?: string; iter?: number }>> = new Map()
 
 	override setDefaultKey(key: TKeyProvider): void {
 		super.setDefaultKey(key)
@@ -75,6 +76,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
 		this._keyringCache.clear()
+		this._inflightKeyCache.clear()
 	}
 
 	override clearKeys(): void {
@@ -87,6 +89,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
 		this._keyringCache.clear()
+		this._inflightKeyCache.clear()
 	}
 
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoOptions) {
@@ -248,10 +251,13 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		// Fast path: reuse pre-warmed / cached key if parameters match
 		const targetIter = iterationsOverride || options?.kdfIterations
 		const targetHash = options?.kdfHash
+		const normalizedSalt = saltOverride
+			? (typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride))
+			: undefined
 		const matchesIter = !targetIter || (this._cachedIter !== undefined && targetIter === this._cachedIter)
 		const matchesHash = !targetHash || (this._cachedHash !== undefined && targetHash.toLowerCase() === this._cachedHash.toLowerCase())
 		const matchesKdf = this._cachedKdf !== undefined && kdf === this._cachedKdf.toLowerCase()
-		const matchesSalt = !saltOverride || (this._cachedSalt !== undefined && saltOverride === this._cachedSalt)
+		const matchesSalt = !normalizedSalt || (this._cachedSalt !== undefined && normalizedSalt === this._cachedSalt)
 
 		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
 			if (this._cachedKeyId === currentKeyId) {
@@ -259,13 +265,14 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 		}
 
-		// Check multi-key keyring cache if no saltOverride or options.kdfSalt
-		if (!saltOverride && !options?.kdfSalt) {
+		// Check multi-key keyring cache if no options.kdfSalt and saltOverride is absent or matches cached salt
+		if (!options?.kdfSalt) {
 			const cached = this._keyringCache.get(currentKeyId)
 			if (cached) {
 				const cMatchesKdf = !cached.kdf || cached.kdf.toLowerCase() === kdf
 				const cMatchesIter = !targetIter || cached.iter === targetIter
-				if (cMatchesKdf && cMatchesIter) {
+				const cMatchesSalt = !normalizedSalt || (cached.salt !== undefined && normalizedSalt === cached.salt)
+				if (cMatchesKdf && cMatchesIter && cMatchesSalt) {
 					return cached
 				}
 			}
@@ -281,25 +288,44 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 			const iterations = Math.min(Math.max(rawIterations, 1000), maxAllowed)
 			const hash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
-			const derived = await CKeyManager.deriveKey(passphrase, {
-				kdf: 'pbkdf2',
-				salt,
-				iterations,
-				hash
-			})
-			const res = { cryptoKey: derived.key, salt: derived.salt, kdf: 'PBKDF2', iter: iterations }
-			if (!saltOverride && !options?.kdfSalt) {
-				this._keyringCache.set(currentKeyId, res)
-				if (!keyProvider || keyProvider === this.defaultKey) {
-					this._cachedKey = derived.key
-					this._cachedSalt = derived.salt
-					this._cachedKdf = 'PBKDF2'
-					this._cachedIter = iterations
-					this._cachedHash = hash
-					this._cachedKeyId = currentKeyId
+			const canDedupeInflight = !saltOverride && !options?.kdfSalt
+			const inflightKey = canDedupeInflight ? `${currentKeyId}:pbkdf2:${iterations}:${hash}` : ''
+			if (canDedupeInflight) {
+				const existingInflight = this._inflightKeyCache.get(inflightKey)
+				if (existingInflight) {
+					return await existingInflight
 				}
 			}
-			return res
+			const derivePromise = (async () => {
+				const derived = await CKeyManager.deriveKey(passphrase, {
+					kdf: 'pbkdf2',
+					salt,
+					iterations,
+					hash
+				})
+				const res = { cryptoKey: derived.key, salt: derived.salt, kdf: 'PBKDF2', iter: iterations }
+				if (canDedupeInflight) {
+					this._keyringCache.set(currentKeyId, res)
+					if (!keyProvider || keyProvider === this.defaultKey) {
+						this._cachedKey = derived.key
+						this._cachedSalt = derived.salt
+						this._cachedKdf = 'PBKDF2'
+						this._cachedIter = iterations
+						this._cachedHash = hash
+						this._cachedKeyId = currentKeyId
+					}
+				}
+				return res
+			})()
+			if (canDedupeInflight) {
+				this._inflightKeyCache.set(inflightKey, derivePromise)
+				try {
+					return await derivePromise
+				} finally {
+					this._inflightKeyCache.delete(inflightKey)
+				}
+			}
+			return await derivePromise
 		}
 
 		// 2. HKDF

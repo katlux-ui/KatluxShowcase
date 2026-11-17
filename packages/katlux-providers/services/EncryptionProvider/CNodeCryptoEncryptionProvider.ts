@@ -269,18 +269,22 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		const targetIter = iterationsOverride || options?.kdfIterations
 		const targetHash = options?.kdfHash
+		const normalizedSalt = saltOverride
+			? (typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride))
+			: undefined
 		const matchesIter = !targetIter || (this._cachedIter !== undefined && targetIter === this._cachedIter)
 		const matchesHash = !targetHash || (this._cachedHash !== undefined && targetHash.toLowerCase() === this._cachedHash.toLowerCase())
 		const matchesKdf = this._cachedKdf !== undefined && kdf === this._cachedKdf.toLowerCase()
-		const matchesSalt = !saltOverride || (this._cachedSalt !== undefined && saltOverride === this._cachedSalt)
+		const matchesSalt = !normalizedSalt || (this._cachedSalt !== undefined && normalizedSalt === this._cachedSalt)
 
 		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash && this._cachedKeyId === currentKeyId) {
 			return { cached: { key: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }, currentKeyId, compoundKey: '' }
 		}
 
-		if (!saltOverride && !options?.kdfSalt) {
+		if (!options?.kdfSalt) {
 			const cached = this._keyringCache.get(currentKeyId)
-			if (cached && (!cached.kdf || cached.kdf.toLowerCase() === kdf) && (!targetIter || cached.iter === targetIter)) {
+			const cMatchesSalt = !normalizedSalt || (cached?.salt !== undefined && normalizedSalt === cached.salt)
+			if (cached && cMatchesSalt && (!cached.kdf || cached.kdf.toLowerCase() === kdf) && (!targetIter || cached.iter === targetIter)) {
 				return { cached, currentKeyId, compoundKey: '' }
 			}
 		}
